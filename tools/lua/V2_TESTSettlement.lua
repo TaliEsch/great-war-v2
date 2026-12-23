@@ -88,8 +88,14 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
         receipt('M3 closing ' .. field.depth, last, data.report.rows)
         return first, last
     end
-    verify(cfg, may, ticket, saved)
-    local second, tag = rule.second(cfg, util), ticket .. '_B'
+    local oldFirst, oldLast = verify(cfg, may, ticket, saved)
+    local function next_field()
+        if cfg.remember then
+            return rule.receiving(cfg, util)
+        end
+        return rule.second(cfg, util)
+    end
+    local second, tag = next_field(), ticket .. '_B'
     item.data = second
     local function absent(key)
         settlement.empty(link, key)
@@ -117,7 +123,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
         return entry
     end
     if saved.rejected or returned == true and packet == 'rejected ' .. tag then
-        assert(not cfg.ornes, 'incomplete June')
+        assert(not cfg.ornes and not cfg.remember, 'incomplete June')
         return stars()
     end
     local function archive(field, label, old)
@@ -168,6 +174,24 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
     local function stage(key, value)
         assert(link.KV_Set(key, value) == true and link.KV_Get(key) == value, 'failed staging')
     end
+    local function next_visit(a, b)
+        if cfg.remember then
+            -- A hold is not a crossing. Stage both pairs for the read-only comparison;
+            -- never suppress native recreation. Publish the one-use ticket last.
+            assert(not onward and returned == false, 'unexpected crossing')
+            for _, key in ipairs({ 'hold.first', 'hold.last', 'hold.ticket' }) do
+                absent(key)
+            end
+            stage('hold.first', oldFirst)
+            stage('hold.last', oldLast)
+            stage('c3.first', a)
+            stage('c3.last', b)
+            stage('hold.ticket', tag)
+            assert(link.Log('INFO', 'Occupation native hold ' .. tag) == true, 'lost hold')
+        else
+            onward(link, tag, first, b)
+        end
+    end
     local function matched(label)
         assert(link.Log('INFO', 'M3 matched ' .. label) == true, 'missing match')
     end
@@ -206,7 +230,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
     else
         matched(tag)
     end
-    onward(link, tag, first, last)
+    next_visit(first, last)
     -- Drop the stamps. No duplicate staging from this VM or another save of it.
     result.before, result.after = nil, nil
     june.before, june.after = nil, nil

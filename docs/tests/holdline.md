@@ -1,0 +1,15 @@
+# P211 · hold the line you turned
+
+Does a paid choice last through a real ceasefire, campaign save and restart? One private General **V2_TEST holdline** / HOLD THE LINE / BEZONVAUX · JULY. Use only the agreed Step 4 seal, German R19 pair and same build as [P210](occupation.md). Keep its safety and startup stops. No launch permission here. Require agreement on both windows and the unique listed save **before** starting. Never use Continue, a different save or a different ZIP.
+
+## Fresh campaign through June
+
+1. Follow [P210 steps 1–4](occupation.md) on **this** kit. May Ornes, tied sweep at tick 60, Verdun 3→2. June Bezonvaux at 2/4. Read both balances, the complete line and any marks. Select East, confirm the south-facing order, hold through payment, then man it with one German rifle company. Keep West empty. Check company and trench together at Begin and live tick 60. Finish with the first legal stock Cease Fire after that.
+2. Keep every closing row, `Occupation hold reported R19_…_B` and `Occupation closing complete` before cache. Require **both** German digs intact in place with the same free ends; distinguish damage in battle from transfer damage. On return require `M3 saved R19_…_B`, both pairs of campaign receipts, the same attacker and defender and unchanged Verdun **2/4**. A lost site, changed star or missing settlement stops this route. Do not try to fix it with another attack.
+3. Before End Turn, make just the named campaign save through the agreed runner window. Confirm successful completion. Exit normally. Require clean drain, pin and file checks, listed save receipt, stock handback and explicit release for the second window.
+
+## Cold load and July
+
+1. Load the named June save explicitly. Check the date, holders, stars, both May and June report pairs against the originals, `M3 matched R19_…_B` and `Occupation native hold` with that ticket. No crossing request at load. Only then end June. Holders and stars must stay unchanged and neither front may gain a battle. Do not fight or simulate another battle there to force the test.
+2. Repeat **Thionville → Verdun** in July. Require Bezonvaux, human Germany, R19, age 19, two previous battles, no suppression. No orders, placement, quote, manning or Begin. Record supply, every native row at the first objective, then every later row at settlement. Take the same verge views if marks qualified. No delay to fish for a better reading.
+3. Compare the entire closing line by site **before** fresh French orders. Require both HQs, count, owner, class, heading, HP ceiling and numbered contacts, including the same peer at each end. IDs and manning are local to a battle. East remains German Basic facing south; West remains German Basic 03 facing north. Record any native full heal separately; do not rewind it. Later French orders can differ. Require both German digs unchanged right through settlement, no second German charge, `Occupation hold complete` and **July hold checked / exit**. Exit normally from deployment. If anything disagrees keep the first mismatch and stop. Marks and French fire are separate observations, not conditions for a hold.

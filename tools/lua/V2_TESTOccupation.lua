@@ -320,6 +320,25 @@ local function install(t)
         'no ObjectUnselected'
     )
 end
+local function archive(t, label, packet)
+    if label == 'begin' then
+        t.first = packet
+    elseif label == 'battle' then
+        t.checked = true
+    else
+        assert(label == 'closing' and t.checked and t.sold == t.east, 'incomplete hold')
+        local pair = { opening = t.first, report = packet }
+        assert(t.rule.valid(pair, t.field, 0, t.runtime.util), 'invalid hold')
+        local function stage(key, value)
+            bootstrap.empty(t.link, key)
+            local text = t.rule.encode(value, t.ticket, t.field, t.runtime.util)
+            assert(t.link.KV_Set(key, text) == true and t.link.KV_Get(key) == text, 'lost June line')
+        end
+        stage('c3.start', pair.opening)
+        stage('c2.out', pair.report)
+        log(t, 'hold reported ' .. t.ticket)
+    end
+end
 local function inspect(t, label)
     assert(t.closed and t.paid and t.rifles and not t.stopped, 'no manned receipt')
     local packet = assert(report(t, label), 'short battle')
@@ -334,6 +353,9 @@ local function inspect(t, label)
     if label ~= 'closing' then
         assert(occupant(t) == t.rifles, 'missing company')
         log(t, label .. ' manned ' .. t.paid.id .. ' rifles=' .. t.rifles)
+    end
+    if t.ticket then
+        archive(t, label, packet)
     end
     log(t, label .. ' complete')
 end
@@ -353,6 +375,9 @@ local function setup(t, frame, read, links, baseline, seat, ask, plan)
     t.runtime, t.link = frame.runtime, frame.link
     t.rule = t.runtime.modules[1].rule
     t.field = t.rule.receiving(frame.cfg, t.runtime.util)
+    if t.field.remember then
+        t.ticket = frame.ticket .. '_B'
+    end
     for n, w in pairs(seat.works) do
         log(t, 'captured ' .. w.line)
         if math.abs(w.x - 980) < 1 and math.abs(w.rawY - 14020) < 1 then
@@ -374,9 +399,59 @@ local function setup(t, frame, read, links, baseline, seat, ask, plan)
         run(t, inspect, label)
     end
 end
+-- A native hold must be read before any order. No callbacks, sale, wound,
+-- placement or requisition are armed in this VM. Consume the tag even on error.
+local function revisit(t, link, read, links, tag)
+    assert(link.KV_Del('hold.ticket') == true, 'spent hold')
+    local ticket = assert(tag:match('^(R19_[1-9]%d*)_B$'), 'bad hold')
+    local rt, _, cfg = bootstrap.start(require, 'carry')
+    assert(cfg.occupation and cfg.verdun and cfg.remember and #tag <= 32, 'not a hold')
+    local rule, util = rt.modules[1].rule, rt.util
+    t.rule, t.runtime, t.link, t.read, t.links, t.baseline = rule, rt, link, read, links, {}
+    local function take(key, label, field)
+        local text = link.KV_Get(key)
+        assert(link.KV_Del(key) == true, 'lost hold report')
+        return rule.decode(text, label, field, util)
+    end
+    local first = take('hold.first', ticket, cfg)
+    local last = take('hold.last', ticket, cfg)
+    local sites = rule.southward(first, last, cfg, util)
+    local field = rule.receiving(cfg, util)
+    local opening = take('c3.first', tag, field)
+    local closing = take('c3.last', tag, field)
+    assert(rule.valid({ opening = opening, report = closing }, field, 0, util), 'bad June hold')
+    local before, _, _, age = beach.balances(true, 1, true)
+    t.field = util.copy(field)
+    t.field.previous, t.field.age = field.previous + 1, age
+    log(t, 'native supply=' .. before)
+    local pristine
+    return function(label)
+        assert(t.deploy and not t.stopped and not t.callbacks, 'not a fresh deployment')
+        if label == 'pristine' then
+            local seen = assert(report(t, 'native'), 'short hold')
+            local count, healed = rule.repeat_visit(closing, seen, field, age, util)
+            pristine = seen
+            log(t, 'matched ' .. tag .. ' works=' .. count .. ' healed=' .. healed)
+            scenery(t, { cfg = cfg, sites = sites })
+        elseif label == 'settled' then
+            -- Later French deployment may already differ; log it separately.
+            local later = assert(report(t, 'later'), 'short update')
+            rule.settled_hold(pristine, later, t.field, util)
+            local amount = beach.balances(true, 1, true)
+            assert(before:match('^%d+/') == amount:match('^%d+/'), 'unexpected German debit')
+            log(t, 'hold complete supply=' .. amount)
+            show('July hold checked / exit')
+        else
+            assert(label == 'restore', 'do not Begin')
+        end
+    end
+end
 return function()
     local t = {}
     return {
+        revisit = function(...)
+            return revisit(t, ...)
+        end,
         setup = function(...)
             local ok, inspect_order = pcall(setup, t, ...)
             if not ok then

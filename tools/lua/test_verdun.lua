@@ -1,8 +1,10 @@
 -- Two independent campaign VMs, two tactical deployments and a cold mailbox.
 -- With a staged tree, load only kit scripts into the shipped sandbox.
 local host, confirm, factory = dofile('tools/lua/harness.lua')
-local path, source = arg[1] ~= 'occupation' and arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
-local order = arg[1] == 'occupation' or arg[3] == 'occupation'
+local kind = arg[3] or arg[1]
+local remember = kind == 'holdline'
+local order = remember or kind == 'occupation'
+local path, source = arg[2] and arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local load, sandbox, restricted = host(source)
 local folder = source and path .. 'MapScripts/' or 'tools/lua/'
 local function noop() end
@@ -13,7 +15,7 @@ local function fixed(value)
 end
 local function configure(data)
     if not source then
-        data.occupation = order
+        data.occupation, data.remember = order, remember
         data.verdun, data.restart, data.roster, data.limit = true, true, true, 192
         data.region, data.route.region, data.depth, data.controlHP = 19, 19, 2, 317.5
         data.instance, data.route.start = data.route.next, data.route.next
@@ -345,6 +347,12 @@ local function exercise(env, field, log, fault)
     end
     return select_order(env, field, log, fault)
 end
+local function fortify(field)
+    field.add(90, 'FIRING_TRENCH_BASIC_03', 9140, -5980, field.french)
+    field.add(91, 'GRID_PLACE_BARBWIRE_00', 9620, -9500, field.french)
+    field.add(92, 'TRENCH_SPUR_MG_VICKERS_02', 8820, -5020, field.french)
+    field.add(93, 'TRENCH_SPUR_MORTAR_STOKES', 7860, -5020, field.french)
+end
 local function ready(log, field, env, may, fault, enter)
     local dig = field.digs
     local expected = may and 317.5 or fault == 'damage' and 216 or 317.5
@@ -352,10 +360,7 @@ local function ready(log, field, env, may, fault, enter)
     if may then
         dig.east.occupied, dig.west.occupied = true, true
     end
-    field.add(90, 'FIRING_TRENCH_BASIC_03', 9140, -5980, field.french)
-    field.add(91, 'GRID_PLACE_BARBWIRE_00', 9620, -9500, field.french)
-    field.add(92, 'TRENCH_SPUR_MG_VICKERS_02', 8820, -5020, field.french)
-    field.add(93, 'TRENCH_SPUR_MORTAR_STOKES', 7860, -5020, field.french)
+    fortify(field)
     for _ = 1, 10 do
         env.CTrenchPauseTimer()
     end
@@ -487,7 +492,45 @@ local function alter(field, may, fault)
         dig.east.x = dig.east.x + 0.01
     end
 end
-local function battle(link, log, may, fault)
+local function native(env, field, link, fault)
+    local function refuse()
+        error('unexpected order')
+    end
+    local server = env.PGServer
+    server.Get_Current_Front_Age = fixed(19)
+    server.Get_Current_Front_Battle_Count = fixed(2)
+    server.Request_Create_Structure, link.Set_Object_Health = refuse, refuse
+    link.Remove_Structure, link.Check_Structure_Placement = refuse, refuse
+    fortify(field)
+    if fault ~= 'lost' then
+        field.add(281, 'FIRING_TRENCH_BASIC_03', -3819.96875, 12420.01171875, field.german)
+    end
+    local east = field.add(283, 'FIRING_TRENCH_BASIC', 980.02734375, 14019.9765625, field.german)
+    if fault ~= 'reset' then
+        east.facing = 269.97802734375
+    end
+    return east
+end
+local function held(env, field, link, log, east, fault)
+    if fault == 'late' then
+        east.facing = 90.022003173828125
+    elseif fault == 'debit' then
+        field.german.funds = field.german.funds - 1
+    end
+    for _ = 1, 12 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(not link.KV_Get('hold.ticket') and not link.cache and field.orders() == 0)
+    if fault then
+        local early = fault == 'lost' or fault == 'reset'
+        expect(log, early and 'C3 pristine mismatch' or 'C3 settled mismatch')
+        confirm(not table.concat(log):find('Occupation hold complete', 1, true))
+    else
+        expect(log, 'Occupation matched R19_61_B works=7 healed=1')
+        expect(log, 'Occupation hold complete supply=925/424')
+    end
+end
+local function battle(link, log, may, fault, visit)
     local env = vm(link)
     local field = ground(env, link, may, fault)
     local sent, ticks = 0, 0
@@ -516,6 +559,7 @@ local function battle(link, log, may, fault)
         fetch('MapScripts.V2_TESTLine'),
         control or may
     )
+    local east = visit and native(env, field, link, fault)
     if control then
         control.bind()
     end
@@ -525,6 +569,9 @@ local function battle(link, log, may, fault)
     end
     enter('PRE_BATTLE')
     env.SetObjectiveText()
+    if visit then
+        return held(env, field, link, log, east, fault)
+    end
     if not purchased(log, field, link, env, may, fault) then
         return
     end
@@ -549,6 +596,25 @@ local function battle(link, log, may, fault)
 end
 local stops =
     { release = true, ghost = true, foreign = true, absent = true, keep = true, restore = true, cache = true }
+local function restart(mailbox, saved, fault)
+    confirm(saved and saved.june and saved.june.before and saved.june.after)
+    local link, log = mailbox(confirm)
+    link.KV_Clear()
+    if fault == 'june' then
+        saved.june.before = saved.june.after .. '0'
+    elseif fault == 'may' then
+        saved.after = saved.before .. '0'
+    end
+    local copy = campaign(link, log, saved)
+    if fault == 'may' or fault == 'june' then
+        expect(log, 'C3 campaign failed')
+        confirm(not copy and not link.KV_Get('hold.ticket'))
+        return
+    end
+    expect(log, 'Occupation native hold R19_61_B')
+    confirm(not copy.before and not copy.june.before)
+    battle(link, log, false, fault, true)
+end
 local function live(mailbox, fault)
     local link, log, returned = mailbox(confirm)
     local fresh = campaign(link, log)
@@ -567,8 +633,14 @@ local function live(mailbox, fault)
     end
     confirm(not stops[fault])
     returned()
-    campaign(link, log, saved)
-    expect(log, 'Occupation returned')
+    local closing = campaign(link, log, saved)
+    if remember then
+        expect(log, 'M3 saved R19_61_B')
+        confirm(not link.KV_Get('hold.ticket'))
+        restart(mailbox, closing, fault)
+    else
+        expect(log, 'Occupation returned')
+    end
 end
 local function run(mailbox, fault)
     local link, log, returned = mailbox(confirm)
@@ -606,6 +678,14 @@ local function run(mailbox, fault)
     battle(link, log, false, fault)
 end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
+if remember then
+    live(helpers)
+    for _, fault in ipairs({ 'may', 'june', 'lost', 'reset', 'late', 'debit' }) do
+        live(helpers, fault)
+    end
+    print('Holdline: two reports, cold reload, free native reconstruction with new IDs (doubles only)')
+    return
+end
 if order then
     live(helpers)
     for _, fault in ipairs({

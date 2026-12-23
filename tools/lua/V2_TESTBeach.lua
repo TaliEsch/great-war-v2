@@ -18,6 +18,9 @@ end
 
 local function field(again, visit, reverse)
     if reverse then
+        if again and visit == 1 then
+            return 19, 2, PGServer.Get_Current_Front_Age() == 19
+        end
         assert(not again and (visit == 1 or visit == 3), 'unknown German visit')
         local start = visit == 3
         return 19, start and 0 or 1, PGServer.Get_Current_Front_Age() == (start and 17 or 18)
