@@ -161,8 +161,7 @@ function settlement.resume(link, onward, receipt, runtime, root, saved, returned
             stage('c3.first', first)
             stage('c3.last', last)
             stage('c3.ticket', tag)
-            assert(link.Set_Native_Recreate(false, 32, 3) == true, 'Ornes refused')
-            assert(link.Log('INFO', 'M3 requested Ornes ' .. tag) == true, 'missing request')
+            require('MapScripts.V2_TESTCrossing')(link, tag)
             result.crossing = tag
             return result
         end

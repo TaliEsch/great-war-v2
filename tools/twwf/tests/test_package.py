@@ -2024,7 +2024,12 @@ class FinishTest(unittest.TestCase):
             third = package.readback(received[-1])
             self.assertEqual(third[META], replay[META])
             entry = package.LUA + "MapScripts/V2_FrontC.lua"
-            self.assertEqual(third.keys() - replay.keys(), {entry, "Data/XML/V2_Ornes.xml"})
+            request = package.LUA + "MapScripts/V2_TESTCrossing.lua"
+            self.assertEqual(third.keys() - replay.keys(), {entry, "Data/XML/V2_Ornes.xml", request})
+            self.assertIn(b"Set_Native_Recreate(false, 32, 3)", third[request])
+            instance = ET.fromstring(third["Data/XML/V2_Ornes.xml"]).find("Instance")
+            self.assertEqual(instance.get("Name"), "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
+            self.assertEqual(instance.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontC.lua")
             self.assertIn(b"('ORNES')", third[entry])
             self.assertIn(b"V2_TESTLine", third[entry])
             self.assertIn(b"ornes = true,", third[package.LUA + "V2/Mechanics/carryData.lua"])

@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import json
 import os
 import re
 import stat
@@ -18,6 +19,7 @@ from .validation import label, unique
 
 PRIVATE_MODE = 0o700
 FIELD_FILES = 18
+CAMPAIGN_LEAF_REFERENCES = 6  # Instance plus five asset names.
 ALTERNATE_COUNT = 2
 MIN_TEXT_ROWS = 2
 TEXT_COLUMNS = 23
@@ -1850,8 +1852,16 @@ def _ornes(rev, files):
     ET.SubElement(config.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = "V2_Ornes.xml"
     files[CONFIG] = xml_bytes(config)
     entry = folder + "V2_FrontC.lua"
-    parts = snapshot(rev, ["mod/" + entry, "mod/Data/XML/V2_Ornes.xml"])
-    files.update({name[4:]: blob for name, blob in parts.items()})
+    request = "tools/lua/V2_TESTCrossing.lua"
+    parts = snapshot(rev, ["mod/" + entry, request, "maps/ornes/advance.json"])
+    files[entry] = parts["mod/" + entry]
+    files[folder + Path(request).name] = parts[request]
+    # Ornes has one name and one set of art, never two registrations in one kit.
+    card = files["Data/XML/V2_Advance.xml"]
+    old = b"V2_THIONVILLE_EXT_SLICE2_ALLIED_1916"
+    leaf = json.loads(parts["maps/ornes/advance.json"])["leaf"].encode("ascii")
+    require(card.count(old) == CAMPAIGN_LEAF_REFERENCES and card.count(b"V2_FrontB.lua") == 1)
+    files["Data/XML/V2_Ornes.xml"] = card.replace(old, leaf).replace(b"V2_FrontB.lua", b"V2_FrontC.lua")
     _, sep, observer = files[folder + "V2_FrontB.lua"].partition(b"require('MapScripts.V2_TESTGround')('ADVANCE')\n")
     require(sep and b"V2_TESTLine" in observer)
     files[entry] += sep.replace(b"ADVANCE", b"ORNES") + observer

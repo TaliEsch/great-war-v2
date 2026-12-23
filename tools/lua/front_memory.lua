@@ -35,6 +35,7 @@ if source then
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
                 or (arg[3] == 'recovery' or arg[3] == 'ornes') and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
+                or arg[3] == 'ornes' and file == 'MapScripts/V2_TESTCrossing.lua'
                 or file == 'MapScripts/V2_TESTSettlement.lua'
         )
         local f = assert(io.open((file == stock and source .. 'lua/' or path) .. file, 'rb'))
@@ -428,6 +429,7 @@ local function trial(options)
         if
             key == 'MapScripts.V2_TESTSettlement'
             or key == 'MapScripts.V2_TESTReturn'
+            or key == 'MapScripts.V2_TESTCrossing'
             or key == 'MapScripts.V2_TESTWatch'
         then
             return load('tools/lua/' .. file:sub(12), e)
