@@ -128,7 +128,7 @@ local function check(link, id, site)
             and ok == (why == 'Success'),
         'invalid result'
     )
-    return ok, name
+    return ok, name, why, code
 end
 
 local function ask(link, id, sites)

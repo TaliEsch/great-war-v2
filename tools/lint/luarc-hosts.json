@@ -70,6 +70,14 @@
         "V2Engine": "{Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string)}",
         "PGGame": "{Create_ObjectSet: (fun(): userdata), Collect_Player_Objects: (fun(set: userdata, player: userdata)), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Object_Classification: (fun(ref: userdata): string?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?)}"
     },
+    "occupation": {
+        "require": "fun(name: string): any",
+        "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected', fn: function): userdata?",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?), Get_Object_Facing: (fun(ref: userdata): number?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Trench_Occupied_By_Company: (fun(ref: userdata): userdata?), Get_Companies_Occupying_Trench: (fun(trench: userdata, set: userdata)), Get_Player_Supply: (fun(ref: userdata): integer?), Get_Player_Currency: (fun(player: userdata): integer?), Get_Player_Faction: (fun(ref: userdata): string?), Is_Object_In_State: (fun(ref: userdata, name: 'Dead'|'CanGarrison'|'Damaged'): boolean?), Collect_Objects_In_Range_Of_Point: (fun(set: userdata, x: number, y: number, radius: number))}",
+        "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
+        "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: false)), ListBoxText_Set_Hidden: (fun(group: 'designerTextGroup', hidden: false)), StartTacticalStrategicGameEvent: (fun(name: 'V2_REVERSE_PARAPET'))}"
+    },
     "volley": {
         "require": "fun(name: string): any",
         "Register_Global_Signal": "fun(kind: 'ObjectHealthChanged', fn: function): userdata?",

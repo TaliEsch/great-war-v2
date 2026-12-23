@@ -9,7 +9,13 @@ local function census(link, read, runtime, cfg, links, baseline)
             if baseline[id] ~= row and not name:match('^TRENCH_CONNECTOR_') then
                 if cfg.verdun then
                     assert(
-                        side == 'F1' and y < 0 and (y > cfg.height - cfg.shift or name:find('WIRE', 1, true)),
+                        side == 'F1'
+                            and y < 0
+                            and (
+                                cfg.occupation and cfg.previous == 1
+                                or y > cfg.height - cfg.shift
+                                or name:find('WIRE', 1, true)
+                            ),
                         'unknown defence'
                     )
                     assert(link.Log('INFO', 'M4 southern F1 ' .. row) == true, 'lost southern order')
@@ -45,6 +51,9 @@ local function census(link, read, runtime, cfg, links, baseline)
                 and { record = record, external = (cfg.ornes or cfg.verdun) and baseline, verdun = cfg.verdun }
             or record
     )
+    if cfg.occupation and cfg.previous == 1 and result == '?hq' then
+        return nil
+    end
     assert(
         result:sub(1, 1) ~= '?'
             and controls.P == cfg.homeX .. ',' .. cfg.homeY
@@ -56,7 +65,7 @@ end
 
 local function capture(link, read, runtime, cfg, ticket, links, baseline)
     local rule = runtime.modules[1].rule
-    local rows = census(link, read, runtime, cfg, links, baseline)
+    local rows = assert(census(link, read, runtime, cfg, links, baseline), 'short capture')
     local report = {
         instance = cfg.instance,
         region = cfg.region,
@@ -413,7 +422,7 @@ return function(offer, read, swept, wound, links, control)
         return setup(offer, read, swept, wound, links)
     end
     if control == 'recovery' then
-        return capture, collect
+        return capture, collect, census
     end
     if control then
         return home(read, wound, control)

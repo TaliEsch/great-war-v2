@@ -61,6 +61,16 @@ function V2_TESTReceive(link, onward)
     end
     local returned, packet = V2_TESTReadReturn(link)
     local function resumed()
+        if cfg.occupation then
+            assert(cfg.verdun and returned == true, 'occupation needs a tactical return')
+            if slot.data.report then
+                -- The second field has no onward ticket. Never interpret a missing
+                -- packet as an invitation to play the first one again.
+                assert(not packet and link.KV_Clear() == true, 'unexpected second packet')
+                assert(link.Log('INFO', 'Occupation returned') == true, 'lost close')
+                return true
+            end
+        end
         if cfg.verdun and returned == false then
             for _, key in ipairs({
                 'c2.in',
@@ -216,6 +226,11 @@ function V2_TESTReceive(link, onward)
         end
     end
     local function restart(original)
+        if cfg.occupation then
+            assert(returned == true and cfg.verdun, 'no live crossing')
+            settlement.verdun(link, runtime, ticket, original, text)
+            return true
+        end
         local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
         receipt(returned and 'C6 original' or 'C6 reload', original, slot.data.opening.rows)
         if returned then

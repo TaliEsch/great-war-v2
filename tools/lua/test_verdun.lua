@@ -2,6 +2,7 @@
 -- With a staged tree, load only kit scripts into the shipped sandbox.
 local host, confirm, factory = dofile('tools/lua/harness.lua')
 local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local order = arg[3] == 'occupation'
 local load, sandbox, restricted = host(source)
 local folder = source and path .. 'MapScripts/' or 'tools/lua/'
 local function noop() end
@@ -29,7 +30,7 @@ local function vm(link)
             env.Main = noop
             return true
         end
-        if key:match('^MapScripts%.V2_TEST%a+$') then
+        if key:match('^MapScripts%.V2_TEST%a+$') or key == 'MapScripts.V2_Craters' then
             return load(folder .. key:sub(12) .. '.lua', env) or true
         end
         confirm(key:match('^V2%.[%a%.]+$'), key)
@@ -95,7 +96,7 @@ local function campaign(link, log, saved)
 end
 local function ground(env, link, may, fault)
     local make, api, map, french, german = factory.work_fixture(0, 0)
-    local objects, ids = {}, {}
+    local objects, ids = {}, { [11] = french, [12] = german }
     local function add(id, name, x, y, owner)
         local ref = make(id, name, x, y)
         ref.owner, ref.facing = owner, 90.022003173828125
@@ -157,7 +158,10 @@ local function ground(env, link, may, fault)
     end
     local orders, asked = 0, 0
     link.Check_Structure_Placement = function(name, seat)
-        confirm(name == 'FIRING_TRENCH_BASIC_03' and seat == (may and 11 or 12))
+        confirm(
+            name == (orders == 2 and 'FIRING_TRENCH_BASIC' or 'FIRING_TRENCH_BASIC_03')
+                and seat == (may and 11 or 12)
+        )
         asked = asked + 1
         return true, 'Success', 0
     end
@@ -172,11 +176,18 @@ local function ground(env, link, may, fault)
         end
         local id = (may and 80 or 180) + orders
         local ref = add(id, name, x, y, player)
-        confirm(orders <= 2 and angle == ref.facing)
+        if orders == 3 then
+            confirm(order and not may and angle == 269.97802734375)
+            ref.facing = angle
+        else
+            confirm(orders <= 2 and angle == ref.facing)
+        end
         digs[x > 0 and 'east' or 'west'] = ref
         return ref
     end
     return {
+        ids = ids,
+        objects = objects,
         add = add,
         a = a,
         b = b,
@@ -209,6 +220,57 @@ local function purchased(log, field, link, env, may, fault)
     end
     return true
 end
+local function garrison(env, field, log, fault, side, ref)
+    local chosen = field.digs[side]
+    confirm(field.german.funds == 924 and chosen.id == 183 and chosen.hp == ref.hp)
+    expect(log, (side == 'east' and 'East' or 'West') .. ' 183 empty / man')
+    chosen.occupied, field.manned = true, chosen
+    if fault == 'ghost' then
+        env.PGGame.Get_Companies_Occupying_Trench = function(_, set)
+            set.objects = {}
+        end
+        env.CTrenchPauseTimer()
+        expect(log, 'garrison mismatch')
+        return false
+    end
+    env.CTrenchPauseTimer()
+    expect(log, 'R218 Begin')
+    return true
+end
+local function select_order(env, field, log, fault)
+    local side = fault == 'west' and 'west' or 'east'
+    local signal, ref = field.signals, field.digs[side]
+    expect(log, 'Occupation ready ' .. field.digs.east.id)
+    expect(log, fault == 'damage' and 'craters placed 3' or 'craters placed 0')
+    signal.ObjectSelected({ Object = ref, Player = field.german, IsSelected = true })
+    expect(log, 'quote V2_REVERSE_PARAPET')
+    local function answer(button)
+        env.ServerTacticalStrategicScriptEvent_Handler({
+            StrategicEvent = 'V2_REVERSE_PARAPET',
+            ScriptString = 'V2_REVERSE_' .. button,
+        })
+    end
+    if fault == 'release' then
+        signal.ObjectUnselected({ Object = ref, Player = field.german, IsSelected = false })
+    elseif fault == 'foreign' then
+        field.french.funds = field.french.funds + 1
+    end
+    answer('TURN')
+    answer('TURN_CONFIRM')
+    if fault == 'release' or fault == 'foreign' then
+        expect(log, 'Occupation STOP')
+        confirm(not ref.expired and field.german.funds == 925)
+        return false
+    end
+    expect(log, 'Occupation built 183')
+    for _ = 1, 9 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(field.german.funds == 925)
+    env.CTrenchPauseTimer()
+    expect(log, 'Occupation settled ')
+    return garrison(env, field, log, fault, side, ref)
+end
 local function ready(log, field, env, may, fault, enter)
     local dig = field.digs
     local expected = may and 317.5 or fault == 'damage' and 216 or 317.5
@@ -226,6 +288,9 @@ local function ready(log, field, env, may, fault, enter)
     expect(log, may and 'May settled' or 'M1 settled exact')
     if may then
         expect(log, 'M4 southern F1 91 GRID_PLACE_BARBWIRE_00')
+    end
+    if not may and order and not select_order(env, field, log, fault) then
+        return false
     end
     field.north.occupied = true
     enter('PRE_BATTLE_EVENTS')
@@ -264,13 +329,93 @@ local function swept(log, field, link, sent, fault, env)
     end
     expect(log, 'C2 field C2:R19_61:')
 end
+local function pilot(env, link, field)
+    local api, ids = env.PGGame, field.ids
+    api.Get_Is_Campaign, api.Get_Instance_Name = env.Get_Is_Campaign, env.Get_Instance_Name
+    api.Get_Player_Currency = api.Get_Player_Supply
+    api.Get_Object_By_ID = function(id)
+        return ids[id]
+    end
+    api.Collect_Objects_In_Range_Of_Point = function(set, x, y, radius)
+        if radius == 80 then
+            local socket = ids[(x < 0 and x < -3820 or x >= 0 and x < 1000) and 71 or 72]
+            socket.x, socket.y = x, y
+            set.objects = { socket }
+        else
+            set.objects = {}
+        end
+    end
+    local rifles = { id = 218, owner = field.german, name = 'COMPANY_INFANTRY_GERMAN' }
+    ids[218] = rifles
+    api.Get_Trench_Occupied_By_Company = function(ref)
+        confirm(ref == rifles)
+        return field.manned
+    end
+    api.Get_Companies_Occupying_Trench = function(ref, set)
+        set.objects = ref.occupied and { rifles } or {}
+    end
+    local neutral, decoration = {}, 300
+    api.Get_Environment_Player = fixed(neutral)
+    env.PGServer.Create_Object = function(owner, mesh, x, y, angle)
+        decoration = decoration + 1
+        ids[decoration] =
+            { id = decoration, name = mesh, owner = owner, class = 'DECORATION', x = x, y = y, facing = angle }
+        return ids[decoration]
+    end
+    env.Phase01_ObjectiveObjects.Bonus_02 = { Obj = 'designerTextListBoxrow2' }
+    field.signals = {}
+    env.Register_Global_Signal = function(name, fn)
+        field.signals[name] = fn
+        return {}
+    end
+    env.Misc = {
+        ListBoxText_Set_Text = noop,
+        ListBoxText_Set_Hidden = noop,
+        StartTacticalStrategicGameEvent = function(card)
+            confirm(card == 'V2_REVERSE_PARAPET')
+        end,
+        GiveTacticalSupply = function(ref, n)
+            confirm(ref == field.german and n == -1)
+            ref.funds = ref.funds + n
+        end,
+    }
+    function link.Remove_Structure(id)
+        for i, w in ipairs(field.objects) do
+            if w.id == id then
+                table.remove(field.objects, i)
+                w.expired = true
+                field.signals.ObjectUnselected({ Object = w, Player = field.german, IsSelected = false })
+                return true
+            end
+        end
+    end
+    return env.require('MapScripts.V2_TESTOccupation')()
+end
+local function alter(field, may, fault)
+    local dig, a = field.digs, field.a
+    if fault == 'refused' then
+        a.CPoints.CPointsOwned = 2
+    end
+    if may and fault == 'damage' then
+        dig.east.hp = 216
+    end
+    if not may and fault == 'combat' then
+        dig.east.hp, dig.west.owner = 202, field.french
+    elseif not may and fault == 'heal' then
+        dig.east.hp = 400
+    elseif not may and fault == 'drift' then
+        dig.east.x = dig.east.x + 0.01
+    end
+end
 local function battle(link, log, may, fault)
     local env = vm(link)
     local field = ground(env, link, may, fault)
-    local dig, a = field.digs, field.a
     local sent, ticks = 0, 0
     env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
     env.ServerTacticalStrategicScriptEvent_Handler = function(data)
+        if order and not may then
+            return
+        end
         confirm(
             may
                 and ticks == 60
@@ -285,7 +430,15 @@ local function battle(link, log, may, fault)
         ticks = ticks + 1
     end
     local fetch = env.require
-    fetch('MapScripts.V2_TESTLanding')(fetch('MapScripts.V2_TESTWork'), fetch('MapScripts.V2_TESTLine'), may)
+    local control = not may and order and pilot(env, link, field)
+    fetch('MapScripts.V2_TESTLanding')(
+        fetch('MapScripts.V2_TESTWork'),
+        fetch('MapScripts.V2_TESTLine'),
+        control or may
+    )
+    if control then
+        control.bind()
+    end
     env.FillTrenchDataByInstance()
     local function enter(phase)
         env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. phase })
@@ -295,29 +448,44 @@ local function battle(link, log, may, fault)
     if not purchased(log, field, link, env, may, fault) then
         return
     end
-    ready(log, field, env, may, fault, enter)
+    if ready(log, field, env, may, fault, enter) == false then
+        return false
+    end
     ticks = 0
-    if fault == 'refused' then
-        a.CPoints.CPointsOwned = 2
-    end
-    if may and fault == 'damage' then
-        dig.east.hp = 216
-    end
-    if not may and fault == 'combat' then
-        dig.east.hp, dig.west.owner = 202, field.french
-    elseif not may and fault == 'heal' then
-        dig.east.hp = 400
-    elseif not may and fault == 'drift' then
-        dig.east.x = dig.east.x + 0.01
-    end
+    alter(field, may, fault)
     for _ = 1, 62 do
         env.CTrenchPauseTimer()
     end
     if may then
         swept(log, field, link, sent, fault, env)
+    elseif order then
+        expect(log, 'Occupation begin manned 183 rifles=218')
+        expect(log, 'Occupation battle manned 183 rifles=218')
+        link.cache()
+        expect(log, 'Occupation closing complete')
     else
         arrived(log, field, link, sent, fault)
     end
+end
+local function live(mailbox, fault)
+    local link, log, returned = mailbox(confirm)
+    local fresh = campaign(link, log)
+    battle(link, log, true, fault)
+    returned()
+    link.cache = nil
+    function link.Set_Native_Recreate(enabled, region, depth, side)
+        confirm(enabled == false and region == 19 and depth == 3 and side == 'GERMAN')
+        return true
+    end
+    local saved = campaign(link, log, fresh)
+    expect(log, 'M4 requested Bezonvaux R19_61')
+    if battle(link, log, false, fault) == false then
+        confirm(fault == 'release' or fault == 'ghost' or fault == 'foreign')
+        return
+    end
+    returned()
+    campaign(link, log, saved)
+    expect(log, 'Occupation returned')
 end
 local function run(mailbox, fault)
     local link, log, returned = mailbox(confirm)
@@ -355,6 +523,14 @@ local function run(mailbox, fault)
     battle(link, log, false, fault)
 end
 local helpers = dofile('tools/lua/test_report.lua')(nil)
+if order then
+    live(helpers)
+    for _, fault in ipairs({ 'damage', 'west', 'release', 'ghost', 'foreign' }) do
+        live(helpers, fault)
+    end
+    print('Occupation: live crossing, selection, paid turn, manned opening and closure (doubles only)')
+    return
+end
 run(helpers)
 for _, fault in ipairs({
     'no debit',
