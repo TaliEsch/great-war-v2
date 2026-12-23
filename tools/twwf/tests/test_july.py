@@ -502,7 +502,7 @@ class Occupation(Sandbox):
                 self.enter(run, args, 2)()
         with self.assertRaises(ValueError):
             self.enter("P210a", self.fresh, 2, kit=self.host / about.ARCHIVE)()
-        self.watch["pin_bytes"] = (about.SEAL + "\\n").encode()
+        self.watch["pin_bytes"] = (about.SEAL + "\n").encode()
         with self.assertRaises(ValueError):
             self.enter("P210c", self.fresh, 2, seal=about.SEAL)()
         self.watch["operation"] = "remove"
