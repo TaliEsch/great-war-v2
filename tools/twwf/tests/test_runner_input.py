@@ -359,6 +359,15 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("UTC marker: game client start #2", out)
         self.assertFalse(self.actions)
 
+    def test_markers_refuse_unknown_network_before_pgrep(self):
+        marker = self.home / "game-markers"
+        source = marker.read_text()
+        marker.unlink()
+        marker.write_text(source.replace("/proc/{pid}/ns/net", "./missing/{pid}/net"))
+        out = self.invoke("markers", "123", samples=1, status=1)
+        self.assertIn("client markers unavailable", out)
+        self.assertFalse(self.calls)
+
     def test_marker_direct_pid_change_logs_exit_before_restart(self):
         out = self.invoke("markers", "123", samples=3, clients=[42, 43, 43])
         self.assertEqual(out.count("game client exited"), 1)
