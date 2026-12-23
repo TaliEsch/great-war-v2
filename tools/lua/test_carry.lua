@@ -191,6 +191,58 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
     last.rows[3] = original
 end
 
+-- Two reversals meet at a branch. A new work joins after the second
+-- settlement. The reverse of an already reversed edge must also change.
+local function adjacent(confirm, rule, util, cfg, run, network)
+    local a, b = network.works[3].original, network.works[4].original
+    local old, angle, second = a.tag, a.angle, b.angle
+    a.tag, a.angle, b.angle = 'A', cfg.chain.south, cfg.chain.south
+    local function test(broken)
+        run(nil, nil, nil, function(seat, rows)
+            local function turn(key, id, new, tag, links)
+                local w = seat.works[id]
+                local line = rule.row(new, tag, 'F1', '001', false, w.x, w.rawY, cfg.chain.north, 800, 800)
+                rows[key] = line .. '#' .. links
+                confirm(seat.changed(id, { id = new, line = rows[key] }, true))
+            end
+            turn(4, 920, 120, 'A03', '0:23:0,0:71:0')
+            turn(5, 23, 123, 'B03', '1:120:0,1:71:0')
+            rows[3] = rows[3]:gsub('#.*', '#0:120:0,0:123:1,1:6:0')
+            rows[4] = rows[4]:gsub('0:23:0', '0:123:1') .. ',1:80:0'
+            rows[9] = rule.row(80, 'C', 'F1', '001', false, -7160, -10020, 90, 800, 800) .. '#0:120:1'
+            if broken then
+                rows[4] = rows[4]:gsub('0:123:1', '0:123:0')
+                rows[5] = rows[5]:gsub('1:120:0', '0:120:0')
+            end
+            rows[1] = rule.row(63, 'H', 'F2', '001', false, cfg.northX, cfg.northY, 90, 2000, 2000) .. '#'
+            local ok, captured = pcall(seat.begin, {
+                region = cfg.region,
+                depth = 2,
+                age = cfg.route.june,
+                instance = cfg.route.finish,
+                previous = 1,
+                count = 9,
+                rows = rows,
+            })
+            if broken then
+                confirm(not ok and tostring(captured):find('lost contact', 1, true))
+            else
+                assert(ok, captured)
+                confirm(#captured[120].peers == 3 and #captured[123].peers == 2 and not captured[80])
+            end
+        end)
+    end
+    test(false)
+    test(true)
+    a.tag, a.angle, b.angle = old, angle, second
+    local field = util.copy(cfg)
+    field.recovery = true
+    confirm(not pcall(rule.delivery, network, rule.second(field, util), util, 23))
+    for _, player in ipairs({ 0, 32767, -1, 2.5 }) do
+        confirm(not pcall(rule.delivery, network, cfg, util, player))
+    end
+end
+
 -- Receipts are observations after the turner's independent verification.
 -- A lost connection can still be reciprocal if *both* ends vanished.
 local function transfer_cases(confirm, rule, util, cfg, run)
@@ -199,7 +251,8 @@ local function transfer_cases(confirm, rule, util, cfg, run)
     local field = rule.second(data, util)
     local function observe(seat)
         confirm(seat.player == 23 and seat.side == 'F1' and seat.heading == 'north')
-        confirm(not seat.works[6] and not seat.works[44] and seat.works[46].tag == 'A')
+        confirm(not seat.works[6] and not seat.works[44] and not seat.works[46])
+        confirm(not seat.works[920] and not seat.works[23])
         local w = seat.works[45]
         confirm(w.tag == 'B' and w.hp == 401.5 and w.peers[1].peer == 44)
         return w
@@ -208,12 +261,47 @@ local function transfer_cases(confirm, rule, util, cfg, run)
         local id = fault == 'reuse' and 46 or 56
         local tag = fault == 'tier' and 'A03' or 'B03'
         local hp = fault == 'heal' and 800 or 401.5
-        local north = rule.row(id, tag, 'F1', '011', false, w.x, w.rawY, cfg.chain.north, hp, 800)
+        local north =
+            rule.row(id, tag, 'F1', '011', false, w.x + 0.03125, w.rawY - 0.03125, cfg.chain.north, hp, 800)
         local turn = fault ~= 'restore'
         local line = turn and north .. '#1:44:0' or w.line:gsub('^45|', '56|')
         local measured = { id = id, line = line }
         return measured, turn
     end
+    local function refusal(reason, edit)
+        run(nil, nil, nil, function(seat)
+            local w = observe(seat)
+            local measured = replace(w)
+            local ok, why = pcall(seat.changed, 45, edit(measured, w), true)
+            confirm(not ok and tostring(why):find(reason, 1, true), tostring(why))
+            confirm(not pcall(seat.begin, {}))
+        end)
+    end
+    refusal('bad receipt', function()
+        return nil
+    end)
+    refusal('wrong custodian', function(m)
+        m.line = m.line:gsub('F1', 'F2')
+        return m
+    end)
+    refusal('wrong custodian', function(m)
+        m.line = m.line:gsub('|011|0|', '|011|1|')
+        return m
+    end)
+    refusal('not reversed', function(m)
+        m.line = m.line:gsub('|90%.022[^|]*|', '|90|')
+        return m
+    end)
+    refusal('moved work', function(m, w)
+        m.line = rule.row(56, 'B03', 'F1', '011', false, w.x, w.rawY + 0.05, cfg.chain.north, 401.5, 800)
+            .. '#1:44:0'
+        return m
+    end)
+    run(nil, nil, nil, function(seat)
+        local measured = replace(observe(seat))
+        local ok, why = pcall(seat.changed, 45, measured, false)
+        confirm(not ok and tostring(why):find('failed restoration', 1, true))
+    end)
     local function start(rows, line, turn, fault)
         local report = {
             region = field.region,
@@ -227,7 +315,9 @@ local function transfer_cases(confirm, rule, util, cfg, run)
         rows[1] = rule.row(63, 'H', 'F2', '001', false, field.awayX, field.awayY, 90, 2000, 2000) .. '#'
         rows[7] = line:gsub('|011|0|', '|011|1|')
         rows[6] = rows[6]:gsub('0:45:0', turn and '0:56:1' or '0:56:0')
-        if fault == 'break' then
+        if fault == 'resnap' then
+            rows[7] = rows[7]:gsub('3380%.03125', '3380')
+        elseif fault == 'break' then
             rows[6], rows[7] = rows[6]:gsub('#.*', '#'), rows[7]:gsub('#.*', '#')
         elseif fault == 'drift' then
             rows[8] = rows[8]:gsub('5300', '5301')
@@ -282,6 +372,7 @@ local function transfer_cases(confirm, rule, util, cfg, run)
         'break',
         'drift',
         'retired',
+        'resnap',
         'command',
         'foreign',
     }) do
@@ -373,6 +464,7 @@ local function muster_cases(confirm, rule, cfg, util, network, moves)
     saved.angle = cfg.chain.south
     transfer_cases(confirm, rule, util, cfg, run)
     saved.angle = angle
+    adjacent(confirm, rule, util, cfg, run, network)
     -- Only misses the file centre, then only misses the captured centre.
     run(nil, 'missed file HQ', -7660.0234375)
     run(function(rows)

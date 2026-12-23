@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **23 Dec · Tali via Claude, 17:16 UTC.** [One period map](docs/designs/map-layout.md#checklist-before-the-map-editor) suffices. Keep main roads, villages and big woods recognisable, shapes natural, joins exact, and stock field and attack side right. No metre limits or rework for small differences. Play wins over historical precision.
 - **23 Dec · Tali via Claude, 16:33–34 and 17:03 UTC.** After P202 and P201c close and the temporary helpers come out, isolate the start of copy 1 like copy 2. Gemini prepares the separate change. Remove only the requirement for Steam’s own launch record, with no substitute. Keep Steam offline and all other safeguards. Require a hidden screen at the current size and settings for runner capture, input, replay and the play-tester. Keep the freeze marker and relaunch rules. Count ordinary starts, no trial batch. No simultaneous loads. Prove the new order with copy 2 already at the menu and copy 1 entering a skirmish, then check settings and saves. Until then copy 1 starts first.
 
 - **23 Dec · Tali via Claude, 13:25–13:50 UTC.** [No warm-ups](docs/SANITY.md#new-runs). P134 cut. Go straight to [M4](docs/tests/verdun.md), including the forced win and retained manual save. Run the disposable M5 turn in parallel on the isolated second copy. Campaign turn after M4. Claude checks, Tester1 and Tester2 play their own copies.

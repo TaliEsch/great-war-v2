@@ -1470,24 +1470,39 @@ function rule.muster(sites, cfg, util, note)
     end
 end
 
+-- Only the stock east-west pairs. Oblique variants remain in the survey,
+-- but their opposite footprints and socket order have not been confirmed.
+function rule.opposite(work, heading, chain)
+    if work.occupied ~= false or work.maximum ~= 800 or work.hp <= 0 or work.hp > work.maximum then
+        return
+    end
+    local base = work.tag:match('^([AB])')
+    if base and heading == 'north' and work.tag == base and work.angle == chain.south then
+        return base .. '03', chain.north
+    end
+    if base and heading == 'south' and work.tag == base .. '03' and work.angle == chain.north then
+        return base, chain.south
+    end
+end
+
+local function near(work, x, y, margin)
+    return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
+end
+
 -- Deployment-only receipts. Facing determines whether a paid order was
 -- honoured, never whether the player captured this work in the first place.
-local function receipt(old, measured, turned, cfg)
+local function receipt(old, measured, turned, heading, chain)
     assert(not measured.occupied and old.side == measured.side, 'wrong custodian')
     condition(old, measured, old, false)
-    -- A sale replaces an already snapped work, not the earlier blueprint.
-    assert(old.x == measured.x and old.rawY == measured.rawY, 'moved work')
+    -- Only the creation may snap. Begin uses this exact measurement.
+    assert(near(measured, old.x, old.rawY, 0.04), 'moved work')
     if turned == false then
         assert(old.tag == measured.tag and old.angle == measured.angle, 'failed restoration')
         return
     end
-    -- The stock reverse variant is not at (old + 180) degrees.
-    local south, north = old, measured
-    if cfg.verdun then
-        south, north = measured, old
-    end
-    assert(turned == true and #south.tag == 1 and north.tag == south.tag .. '03', 'wrong tier')
-    assert(south.angle == cfg.chain.south and north.angle == cfg.chain.north, 'not reversed')
+    local tag, angle = rule.opposite(old, heading, chain)
+    assert(turned == true and measured.tag == tag, 'wrong tier')
+    assert(measured.angle == angle, 'not reversed')
 end
 
 -- Links are directed. A turned neighbour also swaps *its* socket number.
@@ -1543,6 +1558,7 @@ end
 
 local function handover(sites, cfg, rows, util, player)
     local side = cfg.verdun and 'F2' or 'F1'
+    local heading = cfg.verdun and 'south' or 'north'
     local slots, used, offered = {}, {}, {}
     for _, site in ipairs(sites.works) do
         local old = site.original
@@ -1551,7 +1567,7 @@ local function handover(sites, cfg, rows, util, player)
         read_edges(w, {}, util)
         local slot = { original = w, work = w, captured = false, turned = false }
         slots[w.id] = slot
-        if old.side ~= side and not site.destroyed and old.tag:match('^[AB]') then
+        if old.side ~= side and not site.destroyed and rule.opposite(w, heading, cfg.chain) then
             assert(not dead(w) and w.side == side and not w.occupied, 'not delivered')
             slot.captured, offered[w.id] = true, util.copy(w)
         end
@@ -1562,9 +1578,10 @@ local function handover(sites, cfg, rows, util, player)
         open = false
         local slot = slots[id]
         assert(slot and slot.captured and slot.work == slot.original, 'not captured')
+        assert(type(measured) == 'table', 'bad receipt')
         local new = assert(check(measured.line, cfg, util), 'bad receipt')
         assert(not used[new.id] and new.id == measured.id, 'reused handle')
-        receipt(slot.original, new, turned, cfg)
+        receipt(slot.original, new, turned, heading, cfg.chain)
         slot.work, slot.turned, used[new.id] = new, turned, true
         open = true
         return true
@@ -1577,7 +1594,7 @@ local function handover(sites, cfg, rows, util, player)
     return {
         player = player,
         side = side,
-        heading = cfg.verdun and 'south' or 'north',
+        heading = heading,
         works = offered,
         changed = changed,
         begin = begin,
@@ -1628,9 +1645,6 @@ function rule.detachment(rows, cfg, util)
     )
     local line, labels, original, occupied = {}, {}, {}, {}
     local chain = cfg.chain
-    local function near(work, x, y, margin)
-        return math.abs(work.x - x) <= margin and math.abs(work.rawY - y) <= margin
-    end
     for key, row in pairs(rows) do
         local work = assert(check(row, cfg, util), 'invalid settled work')
         assert(not occupied[work.id], 'duplicate work')
