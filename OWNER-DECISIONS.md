@@ -2,6 +2,9 @@
 
 ## Active rules
 
+- **23 Dec · save listing, Claude’s P132 ruling.** Keep capture and explicit load together. An intervening start, even to the menu, can drop the listing despite a verified fixture. No intervening game or Steam-connected process. Stop on absent, grey or refused. Never enable mismatched mods. Tali’s approval for Claude’s one June listing trial does not authorize any future change.
+- **23 Dec · Tali via Claude, 11:28 UTC.** No play-test may depend on winning a battle unless the fight itself is being tested. Force setup victories in private TEST kits. Keep ordinary settlement and verify the outcome before continuing.
+
 - **23 Dec · Tali via Claude, 08:49 UTC.** Enemy trench siting, including reserve lines on carried ground and whether the AI may choose its own spots, is parked until the AI work resumes. No map or Deep Front gate.
 - **23 Dec · Claude by delegation, 12:23 UTC.** The only exception to one game/editor is a separate, save-free side job run by Claude, never by this runner. [Limits](docs/SANITY.md#side-job). No change to campaign or milestone evidence requirements.
 - **22 Dec · Tali via Claude, 10:25 UTC. Deep Front first.** It has first call on game time once the final upkeep run (P127c) releases. Each milestone meets the 48-hour growth rule once, when an independent evaluator passes it in the game: (1) a whole trench network moves with its links, facing and damage; (2) a full battle on Ornes with reinforcements and a working opponent; (3) Bezonvaux → Ornes → Bezonvaux restores every work; (4) a push back, and the other side attacking; (5) a paid turn of a captured trench. Milestones are not mechanics: the 14 count rises only when Deep Front passes as a whole. Nothing earlier counts retroactively, and no gate is lowered.
