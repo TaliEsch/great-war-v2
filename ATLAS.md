@@ -18,7 +18,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
 | What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: return to Bezonvaux after recovery. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
-| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, first Deep Front milestone, latest P/E results, known debt. | 2026-12-22 |
+| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, two Deep Front milestones, latest P/E results, known debt. | 2026-12-23 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
 | What is in flight and which ZIPs are pinned? | [Day 9](workers/P131-contract.md), [handoff](HANDOFF.md) | Stopped at campaign selection. One repeat after fixing the screen check. No fixture. | 2026-12-23 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |

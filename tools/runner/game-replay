@@ -97,7 +97,7 @@ MIN_LETTER_LUMA = 145
 FACTION_TEXT = (946, 131, 1119, 149)
 SCENARIO_TEXT = (946, 150, 1120, 161)
 CAMPAIGN_TEXT = (FACTION_TEXT, SCENARIO_TEXT, DIFFICULTY_TEXT)
-# P131: the movie plays independently of the faction and start date above it.
+# The movie plays independently of the faction and start date above it.
 MOVIE = (935, 169, 1130, 319)
 DIFFICULTY = (
     (FACTION_TEXT, 6),
