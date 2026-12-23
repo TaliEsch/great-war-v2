@@ -269,10 +269,30 @@ local function inspect(set, x, y, radius, commands, visit, report)
     return result(commands, matches, witness, centre, visit)
 end
 
-local function sample(x, y, radius, visit)
+local function sample(x, y, radius, visit, socket)
     local set = PGGame.Create_ObjectSet()
     if not set or PGGame.Collect_Objects_In_Range_Of_Point(set, x, y, radius) ~= nil then
         return '?set'
+    end
+    if socket then
+        -- A deleted joint can truncate the global Building set in a sale
+        -- callback. Require a positive local witness; never infer an empty slot.
+        local found, size = nil, 0
+        for ref in PGGame.ObjectSet_Values(set) do
+            size = size + 1
+            assert(size <= 128, 'socket overflow')
+            local id = assert(identity(ref), 'socket ID')
+            if assert(PGGame.Get_Object_Classification(ref), 'socket class'):upper() == 'BUILDING' then
+                local u, v = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
+                assert(u and v and coordinate(u) and coordinate(v), 'socket position')
+                if (u - x) ^ 2 + (v - y) ^ 2 <= radius ^ 2 then
+                    assert(not found and u == x and v == y, 'duplicate or moved socket')
+                    found = true
+                    visit(id, type_name(ref), u, v)
+                end
+            end
+        end
+        return found and 'socket' or 'none'
     end
     return inspect(set, x, y, radius, nil, visit)
 end
@@ -300,8 +320,8 @@ local function full(x, y, visit, report)
     return ok and row or '?api'
 end
 
-local function scan(x, y, radius, visit)
-    local ok, row = pcall(sample, x, y, radius, visit)
+local function scan(x, y, radius, visit, socket)
+    local ok, row = pcall(sample, x, y, radius, visit, socket)
     return ok and row or '?api'
 end
 
@@ -338,7 +358,7 @@ return function(x, y, dig, visit, report, fresh)
     if visit then
         -- The capture rule needs only the exact site. A wide query can overflow
         -- on nearby infantry; never infer anything about the surrounding sector.
-        return scan(x, y, 80, visit)
+        return scan(x, y, 80, visit, report == 'socket')
     end
     local row = scan(x, y, 1000)
     if row:sub(1, 1) ~= '?' then
