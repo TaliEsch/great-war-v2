@@ -148,6 +148,7 @@ struct SetHealthReq {
 struct RecreateReq {
     bool allow = true;
     bool scoped = false;
+    maps::FactionKey faction = maps::FactionKey::kAny;
     DWORD region = 0;
     DWORD depth = 0;
 };
