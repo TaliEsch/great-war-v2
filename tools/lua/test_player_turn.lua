@@ -30,8 +30,17 @@ local function field(s, fixture, reverse)
     list[32] = trench(32, 'TRENCH_CONNECTOR_02C_02', -860, 800)
     list[33] = trench(33, 'TRENCH_CONNECTOR_01_02', 1060, 800)
     list[34] = trench(34, 'TRENCH_CONNECTOR_01_05', -2780, 800)
+    if s.free then
+        s.from, s.to = 'FIRING_TRENCH_BASIC_03', 'FIRING_TRENCH_BASIC'
+        list[31].name, list[30].name = s.from, s.from
+        list[31].x, list[31].y = 980, 14020
+        list[30].x, list[30].y = -3820, 12420
+        list[32] = trench(32, 'TRENCH_CONNECTOR_01', 20, 14020)
+        list[33] = trench(33, 'TRENCH_CONNECTOR_01_03', 1940, 14020)
+    end
+    s.east, s.row = list[31].x, list[31].y
     g.Collect_Objects_In_Range_Of_Point = function(set, x)
-        set.objects = { list[x > 0 and 33 or x < -2000 and 34 or 32] }
+        set.objects = { list[x > s.east and 33 or x < -2000 and 34 or 32] }
     end
     g.Get_Player_Currency = function()
         return s.funds
@@ -43,7 +52,7 @@ end
 local function network(s)
     local function link(id)
         local a, b = s.left, s.right
-        if not a or not b then
+        if s.free or not a or not b then
             return points()
         end
         local function point(n)
@@ -132,6 +141,8 @@ local function writes(s, confirm)
         end
         s.sales = s.sales + 1
         if s.fault == 'nested' then
+            s.select(30)
+        elseif s.fault == 'deselected' then
             s.actions.unselect(s.player.id, id)
         end
         if s.fault == 'refund' then
@@ -147,7 +158,7 @@ local function writes(s, confirm)
         return true, 'Success', 0
     end
     s.place = function(player, name, x, y, angle)
-        confirm(player == s.player and y == 800)
+        confirm(player == s.player and y == s.row)
         s.requests = s.requests + 1
         if s.fault == 'refuse' and name == s.to then
             return nil, 'declined'
@@ -161,7 +172,7 @@ local function writes(s, confirm)
         ref.y = y - (s.fault == 'offset' and 0.05 or 0.0234375)
         ref.facing, ref.owner, ref.hp = angle, player, 800
         list[id] = ref
-        if x == 100 then
+        if x == s.east then
             s.right = id
         else
             s.left = id
@@ -201,6 +212,7 @@ local function setup(t, reverse, fault)
         bills = 0,
         scans = 0,
         fault = fault,
+        free = fault == 'unlinked',
     }
     field(s, t.fixture, reverse)
     network(s)
@@ -220,7 +232,7 @@ local function setup(t, reverse, fault)
     end
     s.changed = function(id, w, turned)
         t.confirm((id == 30 or id == 31) and (w.id == s.left or w.id == s.right))
-        t.confirm(w.rawY == 799.9765625)
+        t.confirm(w.rawY == s.row - 0.0234375)
         s.accepted, s.turned = s.accepted + 1, turned
         return true
     end
@@ -314,10 +326,14 @@ local function faults(t, confirm)
     end
 end
 local function cancels(t, confirm)
-    for _, interrupt in ipairs({ 'unselect', 'check', 'switch', 'close', 'spend', 'manned', 'order' }) do
+    for _, interrupt in ipairs({ 'survey', 'unselect', 'check', 'switch', 'close', 'spend', 'manned', 'order' }) do
         local s = setup(t, false)
         s.select()
-        if interrupt == 'unselect' then
+        if interrupt == 'survey' then
+            s.census = function()
+                return nil
+            end
+        elseif interrupt == 'unselect' then
             s.actions.unselect(s.player.id, 31)
         elseif interrupt == 'check' then
             s.choose('TURN_CONFIRM')
@@ -335,6 +351,66 @@ local function cancels(t, confirm)
         s.buy()
         s.wait(35)
         confirm(s.sales == 0 and s.bills == 0)
+        if interrupt == 'unselect' or interrupt == 'survey' then
+            confirm(s.stops == 1 and s.reason:find(interrupt == 'survey' and 'short survey' or 'unselected'))
+        end
+    end
+end
+local function unlinked(t, confirm)
+    local s = setup(t, true, 'unlinked')
+    local west = s.seat.works[30].line
+    confirm(s.seat.works[31].tag == 'B03' and s.seat.works[31].connections == '')
+    s.select()
+    s.buy()
+    s.wait(12)
+    confirm(s.turned and s.bills == 1 and s.accepted == 1 and s.stops == 0)
+    local result = s.census()
+    local east = result[s.right]
+    confirm(not result[31] and result[30].line == west)
+    confirm(east.tag == 'B' and east.angle == s.newAngle and east.hp == 401.5)
+    confirm(east.connections == '' and #east.peers == 0 and east.line:sub(-1) == '#')
+end
+local function settlement(t, confirm)
+    for tick = 0, 9 do
+        local s = setup(t, false, 'deselected')
+        s.select()
+        s.buy()
+        s.wait(tick)
+        s.actions.unselect(s.player.id, 31)
+        s.wait(15)
+        confirm(s.stops == 0 and s.bills == 1 and s.accepted == 1)
+        s = setup(t, false)
+        s.select()
+        s.buy()
+        s.wait(tick)
+        s.actions.close()
+        s.wait(15)
+        confirm(s.stops == 1 and s.reason:find('interrupted settlement') and s.bills == 0 and s.accepted == 0)
+    end
+end
+local function stock(t, confirm)
+    local s = setup(t, true)
+    -- Both registered tiers override MaxHealth to 800. Never infer a new tier from a modded cap.
+    s.seat.works[31].maximum = 1000
+    s.select()
+    confirm(s.offers == 0 and s.sales == 0 and s.stops == 0)
+    s = setup(t, true)
+    s.list[32].name = 'TRENCH_CONNECTOR_06'
+    s.list[33].name = 'TRENCH_CONNECTOR_01'
+    local scan = s.game.Collect_Objects_In_Range_Of_Point
+    s.game.Collect_Objects_In_Range_Of_Point = function(set, x)
+        scan(set, x)
+        set.objects[2] = s.player -- No building classification.
+    end
+    s.select()
+    s.buy()
+    s.wait(12)
+    confirm(s.accepted == 1 and s.stops == 0)
+    for _, suffix in ipairs({ '01_00', '06_01', '03C_02', '02D', '04C_03', 'TRIANGLE_TEST' }) do
+        s = setup(t, false)
+        s.list[32].name = 'TRENCH_CONNECTOR_' .. suffix
+        s.select()
+        confirm(s.stops == 1 and s.reason:find('not connector') and s.offers == 0)
     end
 end
 local function bundles(t, rule, player, control)
@@ -382,4 +458,7 @@ return function(confirm, fixture, source)
     restoration(t, confirm)
     faults(t, confirm)
     cancels(t, confirm)
+    unlinked(t, confirm)
+    settlement(t, confirm)
+    stock(t, confirm)
 end

@@ -23,7 +23,7 @@ local factions = { F1 = 'Faction1', F2 = 'Faction2' }
 -- assume that adding 180 gives the native orientation of the opposite work.
 local function opposite(w, heading, card)
     local north, south = card.north, card.south
-    if w.occupied ~= false or w.maximum ~= 800 or not (w.hp > 0 and w.hp <= 800) then
+    if w.occupied ~= false or w.maximum ~= 800 or not (w.hp > 0 and w.hp <= w.maximum) then
         return
     end
     local base = w.tag:match('^([AB])')
@@ -78,13 +78,39 @@ local function direct(t, w, ref, fresh)
     end
     assert(identity(t, g.Get_Object_Owner_Player(ref)) == t.seat.player, 'owner')
     local hp, full = e.health(w.id)
-    assert(full == 800 and hp == (fresh and 800 or w.hp), 'health')
+    assert(full == w.maximum and hp == (fresh and w.maximum or w.hp), 'health')
     assert(
         g.Is_Object_In_State(ref, 'Dead') == false and g.Is_Object_In_State(ref, 'CanGarrison') == true,
         'unusable'
     )
     assert(g.Is_Object_In_State(ref, 'Damaged') == (not fresh and w.flags == '011'), 'damage')
     assert(e.occupied(w.id) == false, 'occupied')
+end
+-- Trench_Connectors.xml (17044257): rotation zero is the bare name.
+-- Symmetric joints have fewer rotations; the six-way has only its base.
+local rotations = {
+    ['01'] = 5,
+    ['02A'] = 5,
+    ['02B'] = 5,
+    ['02C'] = 2,
+    ['03A'] = 5,
+    ['03B'] = 5,
+    ['03C'] = 1,
+    ['03D'] = 5,
+    ['04A'] = 5,
+    ['04B'] = 5,
+    ['04C'] = 2,
+    ['05'] = 5,
+    ['06'] = 0,
+}
+local function connector(name)
+    local key, suffix = name:upper():match('^TRENCH_CONNECTOR_(0%d[A-D]?)(.*)$')
+    local limit = rotations[key]
+    if not limit or suffix == '' then
+        return limit ~= nil
+    end
+    local rotation = suffix:match('^_0([1-5])$')
+    return rotation and assert(tonumber(rotation)) <= limit
 end
 local function socket(t, x, y)
     local g = t.host.game
@@ -97,14 +123,12 @@ local function socket(t, x, y)
         count = count + 1
         -- Bound corrupt iterators; even the busiest measured joint has only eight links.
         assert(count <= 128 and identity(t, ref), 'crowded end')
-        if g.Get_Object_Classification(ref):upper() == 'BUILDING' then
+        local class = g.Get_Object_Classification(ref)
+        if type(class) == 'string' and class:upper() == 'BUILDING' then
             local u, v = g.Get_Object_X(ref), g.Get_Object_Y(ref)
             if (u - x) ^ 2 + (v - y) ^ 2 <= 80 ^ 2 then
                 assert(not found and math.abs(u - x) <= 1 and math.abs(v - y) <= 1, 'ambiguous end')
-                assert(
-                    g.Get_Object_Type_Name(ref):upper():match('^TRENCH_CONNECTOR_0[1-6][A-D]?_0[1-5]$'),
-                    'not connector'
-                )
+                assert(connector(g.Get_Object_Type_Name(ref)), 'not connector')
                 found = { x = u, y = v }
             end
         end
@@ -209,12 +233,12 @@ local function place(t, q, old, tag, angle)
         side = w.side,
         flags = w.flags,
         hp = w.hp,
-        maximum = 800,
+        maximum = w.maximum,
         occupied = false,
     }
     q.work = new
     direct(t, new, ref, true)
-    if w.hp < 800 then
+    if w.hp < w.maximum then
         guard(t, q)
         assert(h.occupied(id) == false and not t.closed, 'unsafe damage')
         local changed, err = h.wound(id, w.hp)
@@ -232,6 +256,8 @@ local function replace(t, q)
     guard(t, q)
     direct(t, w, old)
     assert(not t.closed, 'interrupted')
+    -- Destruction can synchronously deselect this very ID or notify a few ticks later.
+    q.selling = true
     local ok, why = h.sell(w.id)
     assert(ok == true and why == nil, 'sale refused')
     guard(t, q)
@@ -315,7 +341,7 @@ local function selectWork(t, player, id)
         angle = angle,
     }
     for a, other, b in live.connections:gmatch('([01]):(%d+):([01])') do
-        local key = tonumber(other)
+        local key = assert(tonumber(other), 'bad peer ID')
         local peer = assert(field[key], 'absent peer')
         local reverse = ',' .. b .. ':' .. id .. ':' .. a .. ','
         assert(peer.id == key and (',' .. peer.connections .. ','):find(reverse, 1, true), 'one-way joint')
@@ -332,7 +358,7 @@ local function answer(t, event, button)
         return
     end
     assert(not q.ticks and type(button) == 'string' and wallet(t, false) == q.funds, 'stale answer')
-    verify(t, q, t.host.census())
+    verify(t, q, assert(t.host.census(), 'short survey'))
     local phase = step(t, q, event, button)
     if phase == 'ordered' then
         t.used[q.old.id] = true
@@ -349,7 +375,7 @@ local function close(t)
 end
 local function unselect(t, player, id)
     if t.order and player == t.seat.player and id == t.order.old.id then
-        close(t)
+        error('unselected')
     end
 end
 local function callbacks(t)
@@ -366,6 +392,13 @@ local function callbacks(t)
         return function(...)
             if t.closed then
                 return
+            end
+            -- Ignore only the sold work's own deselection, including inside sell().
+            if fn == unselect and t.order and t.order.selling then
+                local player, id = ...
+                if player == t.seat.player and id == t.order.old.id then
+                    return
+                end
             end
             if not t.busy then
                 t.busy = true
