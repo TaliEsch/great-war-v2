@@ -48,17 +48,26 @@ local function direct(t, phase, fresh)
             read(t, w, fresh and w == fresh.site and fresh.ref or nil)
         end
     end
-    ends(t, phase)
+    if not t.pending then
+        ends(t, phase)
+    end
 end
 local function gap(t)
+    local seen = {}
     for _, i in ipairs({ 1, 3 }) do
         local w = t.sites[i]
         read(t, w)
         assert(links('roster', runtime, { w }) == '#', 'still attached')
+        local point = t.inner[i == 1 and 2 or 3]
+        local function loose(id, name, x, y)
+            t.log('gap ' .. item(id, name, x, y))
+            assert(name:match('^TRENCH_CONNECTOR_01_0[1-5]$') and not seen[id], 'not a loose end')
+            seen[id], t.used[id] = true, true
+        end
+        assert(t.read(point.x, point.y, false, loose, 'socket') == 'socket', 'missing loose end')
     end
 end
--- One observation on the next tick after a failed order. A new socket ID
--- is a defect even if the replacement happens to occupy the same position.
+-- One observation on the next tick after a failed order.
 local function trace(t)
     local function visit(id, name, x, y, role)
         if y < 0 and name:find('TRENCH') then
@@ -68,8 +77,14 @@ local function trace(t)
     local status =
         t.read(-20000, 20000, true, visit, { record = function() end, inventory = t.bare, keys = {} })
     t.log('stopped scan ' .. status)
-    -- Read both flanks before the potentially missing centre (diagnostics only).
-    links('stopped', runtime, { t.sites[1], t.sites[3], t.sites[2] })
+    -- Do not query a sold X, even for diagnostics.
+    if t.vacant then
+        for _, i in ipairs({ 1, 3 }) do
+            t.log('flank ' .. t.sites[i].id .. ' ' .. links('roster', runtime, { t.sites[i] }))
+        end
+    else
+        links('stopped', runtime, t.sites)
+    end
 end
 local function verify(t, rows, kind)
     for id, row in pairs(rows) do
@@ -124,6 +139,20 @@ local function locate(t, x, y)
     end
     error('unexpected socket X')
 end
+local function socket(t, positions, caps, id, row, x, y)
+    local slot = locate(t, x, y)
+    assert(not positions[slot], 'duplicate socket')
+    positions[slot] = true
+    if slot == 1 or slot == 4 then
+        caps[id] = row
+    else
+        -- P201a: sale swaps shared joints for loose ends, not in place
+        -- updates of the same IDs. Pin both coordinates to the first census.
+        local point = t.inner[slot] or { x = x, y = y }
+        assert(point.x == x and point.y == y, 'moved joint')
+        t.inner[slot] = point
+    end
+end
 local function census(t, phase)
     t.north, t.ends = {}, {}
     local keys, found, field, caps, positions = {}, {}, {}, {}, {}
@@ -159,9 +188,7 @@ local function census(t, phase)
                     end
                 end
                 assert(connector, 'extra southern work')
-                local slot = locate(t, x, y)
-                assert(not positions[slot], 'duplicate socket')
-                positions[slot], caps[id] = true, row
+                socket(t, positions, caps, id, row, x, y)
             else
                 assert(connector or side == 'F2', 'unknown northern work')
                 local entries = connector and t.ends or t.north
@@ -178,10 +205,12 @@ local function census(t, phase)
         assert(found[id], 'missing work')
     end
     assert(t.sites[1].id == t.west and t.sites[3].id == t.east, 'changed neighbour')
-    ends(t, phase)
     equal(t.bare, field)
-    for i = 1, 4 do
-        assert(positions[i], 'missing socket')
+    assert(positions[1] and positions[4], 'missing outer socket')
+    if not t.pending or phase ~= 'watch' then
+        assert(positions[2] and positions[3], 'missing joint')
+        ends(t, phase)
+        t.pending = false
     end
     for id in pairs(field) do
         t.used[id] = true
