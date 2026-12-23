@@ -48,7 +48,7 @@ local function faction(player)
     return '?'
 end
 
-local function owner(ref, strict)
+local function owner(ref, strict, reverse)
     local player = PGGame.Get_Object_Owner_Player(ref)
     local id = identity(player)
     if not id then
@@ -57,7 +57,7 @@ local function owner(ref, strict)
     local side = faction(player)
     if strict then
         local a, b = MapData.SideAInfo, MapData.SideBInfo
-        if faction(a.PlayerRef) == 'F2' and faction(b.PlayerRef) == 'F1' then
+        if reverse then
             a, b = b, a
         end
         local team = side == 'F1' and a or b
@@ -197,6 +197,7 @@ local function building(ref, id, visit, command, report)
     assert(coordinate(x) and coordinate(y), 'unknown building position')
     if report then
         local tag
+        local reverse = type(report) == 'table' and report.verdun
         if type(report) == 'table' then
             -- The receiving line is identified by its own placement handles.
             -- Read foreign defences by name and side, not by trench getters.
@@ -204,7 +205,7 @@ local function building(ref, id, visit, command, report)
                 local name = type_name(ref)
                 local side
                 if not report.inventory[id] and not name:match('^TRENCH_CONNECTOR_') then
-                    side = owner(ref, true)
+                    side = owner(ref, true, reverse)
                 end
                 return visit(id, name, x, y, command, side)
             end
@@ -212,7 +213,7 @@ local function building(ref, id, visit, command, report)
             if not tag and report.external and not report.external[id] then
                 local name = type_name(ref)
                 if not name:match('^TRENCH_CONNECTOR_') then
-                    return visit(id, name, x, y, command, owner(ref, true))
+                    return visit(id, name, x, y, command, owner(ref, true, reverse))
                 end
             end
             report = report.record
@@ -221,7 +222,7 @@ local function building(ref, id, visit, command, report)
         end
         if tag then
             local _, angle = facing(ref)
-            report(id, tag, x, y, angle, owner(ref, true), states(ref))
+            report(id, tag, x, y, angle, owner(ref, true, reverse), states(ref))
         end
     end
     visit(id, type_name(ref), x, y, command)

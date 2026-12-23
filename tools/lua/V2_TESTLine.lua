@@ -68,20 +68,27 @@ local function inventory(t, read, describe, keys, phase, home, north, baseline)
             end
         end
     end
-    local status = read(-20000, 20000, true, visit, { record = record, inventory = baseline, keys = keys })
+    local status = read(
+        -20000,
+        20000,
+        true,
+        visit,
+        { record = record, inventory = baseline, keys = keys, verdun = t.cfg.verdun }
+    )
     assert(status:sub(1, 1) ~= '?', 'census ' .. status)
     assert(seen.P == home and seen.G == north, 'wrong commands')
     log(link, phase .. ' HQ ' .. seen.P .. ' ' .. seen.G .. ' ends=' .. sockets)
     return entries, additions, occupied
 end
 
-local function prefix(link, read, describe, refs, inspect, label)
+local function prefix(t, read, describe, refs, inspect, label)
+    local link = t.link
     local rows = {}
     for key, ref in pairs(refs) do
         local function record(...)
             rows[key] = describe(...)
         end
-        read(nil, nil, false, function() end, { record = record }, ref)
+        read(nil, nil, false, function() end, { record = record, verdun = t.cfg.verdun }, ref)
         assert(rows[key], 'no direct reading')
     end
     log(link, 'direct ' .. label .. ' ' .. rows[label])
@@ -129,14 +136,13 @@ local function place(t, player, site, ask, keys)
 end
 
 local function assemble(t, ask, read, keys, inspect, describe)
-    local link = t.link
     local refs = {}
     local function command(anchor, old)
         assert(anchor and PGGame.Is_Object_Valid(anchor), 'missing command')
         local id = PGGame.Get_Object_ID(anchor)
         assert(id and valid(id) and not keys[id], 'unknown command')
         keys[id], refs[old] = old, anchor
-        prefix(link, read, describe, refs, inspect, old)
+        prefix(t, read, describe, refs, inspect, old)
     end
     local anchor = PGGame.Get_Object_By_Name('PLAYER_COMMAND_TRENCH')
     if t.cfg.verdun then
@@ -153,7 +159,7 @@ local function assemble(t, ask, read, keys, inspect, describe)
         local player = t.again and w.side == 'F2' and b or a
         local id, created = place(t, player, site, ask, keys)
         keys[id], refs[w.id] = w.id, created
-        prefix(link, read, describe, refs, inspect, w.id)
+        prefix(t, read, describe, refs, inspect, w.id)
     end
 end
 
