@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **23 Dec · Tali via Claude, 17:32 UTC.** [M5 verified by owner decision](docs/tests/about-face.md#23-dec--result): P202b paid campaign turn and P201c manned skirmish. No P202c. Watch for the manned Begin and closing census in the next campaign with the player control. The five milestones are not a full Deep Front pass. After isolation, combine the player turn, garrison and battle craters in campaign, then retire the spent controls.
+- **23 Dec · Tali via Claude, 17:25–28 UTC.** Match the base game. Keep the stock-colour ground, not the richer alternative. Smooth roads and wheel ruts before comparing both fields in play. Then vary relief and rebake movement. Turn each look fault into a check for later maps.
 - **23 Dec · Tali via Claude, 17:16 UTC.** [One period map](docs/designs/map-layout.md#checklist-before-the-map-editor) suffices. Keep main roads, villages and big woods recognisable, shapes natural, joins exact, and stock field and attack side right. No metre limits or rework for small differences. Play wins over historical precision.
 - **23 Dec · Tali via Claude, 16:33–34 and 17:03 UTC.** After P202 and P201c close and the temporary helpers come out, isolate the start of copy 1 like copy 2. Gemini prepares the separate change. Remove only the requirement for Steam’s own launch record, with no substitute. Keep Steam offline and all other safeguards. Require a hidden screen at the current size and settings for runner capture, input, replay and the play-tester. Keep the freeze marker and relaunch rules. Count ordinary starts, no trial batch. No simultaneous loads. Prove the new order with copy 2 already at the menu and copy 1 entering a skirmish, then check settings and saves. Until then copy 1 starts first.
 
