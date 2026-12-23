@@ -246,7 +246,7 @@ local function campaign(t, frame, keys, baseline, ask, plan, scan, describe)
     end
     t.direct = function(old, direct)
         local current = t.sites[2].id
-        keys[current], keys[old] = assert(keys[old]), nil
+        keys[current], keys[old] = assert(keys[old], 'missing X receipt'), nil
         -- The two shared sockets can be absent until the next census.
         local function pending(id, tag, x, y, angle, side, flags)
             return describe(id, tag, x, y, angle, side, flags, id == current or id == t.west or id == t.east)
