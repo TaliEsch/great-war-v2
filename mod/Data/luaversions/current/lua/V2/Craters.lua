@@ -86,8 +86,12 @@ local function clear(game, x, y)
     return game.ObjectSet_Values(set)() == nil
 end
 
-local function check(game, ref, owner, name, x, y)
+local function check(game, ref, owner, name, x, y, made)
     assert(ref and game.Is_Object_Valid(ref) == true, 'no crater')
+    local id = game.Get_Object_ID(ref)
+    assert(id > 0 and id < 2147483648 and id ~= 32767 and id == math.floor(id), 'bad crater ID')
+    assert(not made[id] and game.Get_Object_By_ID(id) == ref, 'ambiguous crater')
+    made[id] = ref
     assert(
         game.Get_Object_Owner_Player(ref) == owner
             and game.Get_Object_Classification(ref):upper() == 'DECORATION',
@@ -100,7 +104,7 @@ local function check(game, ref, owner, name, x, y)
     )
 end
 
-local function scatter_at(host, site, shift)
+local function scatter_at(host, site, shift, made)
     local game, server = host.game, host.server
     local x, y = site[1], site[2] - shift
     if not clear(game, x, y) then
@@ -112,7 +116,7 @@ local function scatter_at(host, site, shift)
         local u, v = x + site[3] * hole[2], y + site[4] * hole[3]
         assert(host.fresh() == true, 'deployment ended')
         local ref = server.Create_Object(owner, hole[1], u, v, hole[4], false)
-        check(game, ref, owner, hole[1], u, v)
+        check(game, ref, owner, hole[1], u, v, made)
     end
     return #scatter
 end
@@ -130,14 +134,17 @@ local function place(host, rule, util, ...)
         util.integer(age, 1, 999) and util.integer(server.Get_Current_Front_Battle_Count(), 1, 999),
         'not a return'
     )
-    local marked, count = {}, 0
+    local marked, made, count = {}, {}, 0
     for i = 1, select('#', ...) do
         collect(rule, util, (select(i, ...)), region, age, marked)
     end
     for i, site in ipairs(patches) do
         if marked[i] and visible(site, shift) then
-            count = count + scatter_at(host, site, shift)
+            count = count + scatter_at(host, site, shift, made)
         end
+    end
+    for id, ref in pairs(made) do
+        assert(game.Is_Object_Valid(ref) == true and game.Get_Object_By_ID(id) == ref, 'lost crater')
     end
     return count
 end

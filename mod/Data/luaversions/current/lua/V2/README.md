@@ -30,7 +30,7 @@
 - Two observer destinations. Commission permits one lock per checked town until T+2 or capture. Never use an effect ID supplied by a save.
 
 ## Side effects
-- Craters has no live entry. If invoked, skip occupied patches and request three stock neutral decorations per clear patch, at most four patches on either leaf. Stop on uncertain creation or readback; partial scenery can remain. Never retry or remove. No terrain edits or scripted cover.
+- Craters has no live entry. If invoked, skip occupied patches and request three stock neutral decorations per clear patch, at most four patches on either leaf. Require distinct IDs that still resolve after the last request. Stop on uncertain creation or readback; partial scenery can remain. Never retry or remove. No terrain edits or scripted cover.
 - Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
 - Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
 - The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one V2 key for event eligibility. Calls its original Main once; no stock file or API changes.

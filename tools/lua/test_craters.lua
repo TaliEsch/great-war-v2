@@ -31,6 +31,48 @@ local function july(rule, data, util)
     end
 end
 
+-- German May: east already wounded at Begin. Only later damage counts.
+local function may(rule, data, util, closing)
+    local cfg = util.copy(data)
+    cfg.verdun, cfg.restart, cfg.roster, cfg.limit = true, true, true, 192
+    cfg.region, cfg.route.region, cfg.depth, cfg.controlHP = 19, 19, 2, 317.5
+    cfg.instance, cfg.route.start = data.route.next, data.route.next
+    cfg.homeX, cfg.homeY, cfg.awayX = 4820, -9980, 6740
+    cfg.nextY, cfg.northY, cfg.shift = -9980, 12420, 22400
+    local function packet(side, east)
+        local rows = {}
+        local function add(tag, owner, pose, hp)
+            local flags = hp == 800 and '001' or '011'
+            rows[#rows + 1] = rule.row(
+                #rows + 1,
+                tag,
+                owner,
+                flags,
+                false,
+                pose.x,
+                pose.y,
+                pose.angle or 90,
+                hp,
+                800
+            ) .. '#'
+        end
+        add('H', side, { x = cfg.homeX, y = cfg.homeY }, 800)
+        add('H', 'F2', { x = cfg.awayX, y = cfg.awayY }, 800)
+        add('B03', side, cfg.purchases[1], 800)
+        add('B03', side, cfg.purchases[2], east)
+        return {
+            instance = cfg.instance,
+            age = 17,
+            region = 19,
+            depth = 2,
+            previous = 0,
+            count = #rows,
+            rows = rows,
+        }
+    end
+    return { cfg = cfg, state = { opening = packet('F1', 317.5), report = packet('F2', closing) } }
+end
+
 local function field(leaf, fault)
     local game, server, made, env = {}, {}, {}, {}
     local host = { game = game, server = server }
@@ -47,13 +89,13 @@ local function field(leaf, fault)
         return true
     end
     function server.Get_Current_Defender_Strategic_Region()
-        return fault == 'region' and 19 or 32
+        return fault == 'reverse' and 19 or 32
     end
     function server.Get_Current_Front_Age()
-        return fault == 'same' and 19 or 21
+        return fault == 'reverse' and 18 or fault == 'same' and 19 or 21
     end
     function server.Get_Current_Front_Battle_Count()
-        return fault == 'first' and 0 or 3
+        return fault == 'reverse' and 1 or fault == 'first' and 0 or 3
     end
     function game.Get_Environment_Player()
         return env
@@ -72,7 +114,7 @@ local function field(leaf, fault)
     end
     function server.Create_Object(owner, name, x, y, angle, population)
         assert(owner == env and population == false, 'not neutral')
-        local ref = { name = name, x = x, y = y, angle = angle }
+        local ref = { id = #made + 1, name = name, x = x, y = y, angle = angle }
         made[#made + 1] = ref
         if fault == 'throw' then
             error('unknown')
@@ -83,7 +125,15 @@ local function field(leaf, fault)
         return ref
     end
     function game.Is_Object_Valid(ref)
-        return ref == env or ref == made[#made]
+        return ref == env or (ref == made[ref.id] and not (fault == 'lost' and ref.id == 1 and #made > 1))
+    end
+    function game.Get_Object_ID(ref)
+        return fault == 'reuse' and 1 or ref.id
+    end
+    function game.Get_Object_By_ID(id)
+        if fault ~= 'stale' then
+            return made[id]
+        end
     end
     function game.Get_Object_Owner_Player()
         return env
@@ -133,15 +183,20 @@ return function(confirm, fixture, source)
         )
     end
     confirm(b[7].x == -5391 and b[7].y == 4422)
+    visit(south, 'reverse', 0, may(rule, data, rt.util, 317.5))
+    local june = visit(south, 'reverse', 3, may(rule, data, rt.util, 300))
+    confirm(june[1].x == a[4].x and june[1].y == a[4].y)
     visit(south, 'blocked', 3, hits, other)
-    for _, fault in ipairs({ 'late', 'throw', 'nil', 'class', 'snap' }) do
+    visit(south, 'reuse', -2, hits)
+    visit(south, 'lost', -3, hits)
+    for _, fault in ipairs({ 'late', 'throw', 'nil', 'class', 'snap', 'stale' }) do
         visit(south, fault, -1, hits, other)
     end
     local function reject(leaf, fault, ...)
         local host, made = field(leaf, fault)
         confirm(not craters(host, rule, rt.util)(...) and #made == 0, fault)
     end
-    for _, fault in ipairs({ 'region', 'same', 'first', 'skirmish', 'load' }) do
+    for _, fault in ipairs({ 'reverse', 'same', 'first', 'skirmish', 'load' }) do
         reject(south, fault, hits)
     end
     reject('elsewhere', nil, hits)
