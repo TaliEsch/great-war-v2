@@ -30,6 +30,8 @@ class Replay(unittest.TestCase):
         self.replay = runpy.run_path(str(SCRIPT))["replay"]
         self.env = self.replay.__globals__
         self.image = Image.new("RGB", self.env["SIZE"], "gray")
+        for left, top, right, _ in self.env["CAMPAIGN_TEXT"]:
+            self.image.paste("white", (left, top, right, top + 2))
         self.call = self.env["call"]
         self.commands = Mock(side_effect=self.fake)
         self.env.update(HOST=self.host, EVIDENCE=self.evidence, call=self.commands, time=Mock(), log=Mock())
@@ -81,6 +83,21 @@ class Replay(unittest.TestCase):
         self.assertEqual(main((start + "soldier").split()), 0)
         self.assertEqual([item.args for item in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:]])
         self.assertEqual(self.env["campaign"]("allied", "1916", "trainee"), self.env["ROUTES"]["campaign"][1:])
+
+    def test_movie_and_mist_are_not_the_selection(self):
+        step = self.env["YEARS"]["allied", "1916"]
+        match = self.env["matches"]
+        view = self.image.copy()
+        view.paste("white", self.env["MOVIE"])
+        for left, top, right, bottom in self.env["CAMPAIGN_TEXT"]:
+            view.paste("black", (left, top + 2, right, bottom))
+        self.assertTrue(match(step, self.image, view))
+        for box in self.env["CAMPAIGN_TEXT"]:
+            missing = view.copy()
+            missing.paste("black", box)
+            self.assertFalse(match(step, self.image, missing))
+            self.assertFalse(match(step, missing, self.image))
+            self.assertFalse(match(step, missing, missing))
 
     def test_ai_handoff_requires_exact_run_and_pin(self):
         main = self.env["main"]

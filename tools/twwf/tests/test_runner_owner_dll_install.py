@@ -452,8 +452,10 @@ class OwnerDllInstallTests(unittest.TestCase):
                 ctx.state_file.chmod(0o600)
 
                 # Changed inode on version.dll refuses uninstall without deleting external file
-                (game / "version.dll").unlink()
-                (game / "version.dll").write_bytes(b"REPLACED_EXTERNAL_INODE")
+                # Allocate while the original still exists: unlink + create can reuse its inode.
+                replacement = game / "external.tmp"
+                replacement.write_bytes(b"REPLACED_EXTERNAL_INODE")
+                replacement.replace(game / "version.dll")
                 with self.assertRaisesRegex(RuntimeError, "inode changed externally"):
                     cmd_uninstall(ctx)
                 self.assertTrue(ctx.state_file.exists())
