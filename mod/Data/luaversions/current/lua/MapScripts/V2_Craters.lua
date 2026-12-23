@@ -20,7 +20,10 @@ local function select_sites(runtime, cfg, dest, facts)
         runtime.core.dispatch(runtime, root, event)
         assert(not slot.disabled, 'invalid trench result')
     end
-    return slot.data
+    -- Store and Core validated this single-rule slot on startup and after each event.
+    local marked = slot.data
+    ---@cast marked V2CraterState
+    return marked
 end
 
 local function clear(x, y, radius)
@@ -88,8 +91,8 @@ local function place(runtime, fresh, facts)
     assert(fresh() == true and PGGame.Get_Is_Campaign() == true, 'wrong mode')
     local item = runtime.modules[1]
     assert(#runtime.modules == 1 and item.rule.id == 'craters', 'not a crater runtime')
-    ---@type V2CraterData
     local cfg = item.data
+    ---@cast cfg V2CraterData
     local dest = PGGame.Get_Instance_Name():upper()
     local shift = assert(cfg.offsets[dest], 'wrong leaf')
     local marked = select_sites(runtime, cfg, dest, facts)
