@@ -306,7 +306,9 @@ local function delayed(env, field, log, fault, old)
     local signal, german = field.signals, field.german
     local info = { Player = german, IsSelected = false }
     local reason
-    if fault == 'late release' then
+    if fault == 'dead' then
+        info.Object = old
+    elseif fault == 'late release' then
         info.Object = { expired = true }
     elseif fault == 'live release' then
         info.Object, reason = field.digs.west, 'different live release'
@@ -337,6 +339,7 @@ local function delayed(env, field, log, fault, old)
 end
 local postpone = {
     ['late release'] = true,
+    dead = true,
     ['late click'] = true,
     ['live release'] = true,
     ['bad commander'] = true,
@@ -513,7 +516,7 @@ local function pilot(env, link, field, fault)
                 if fault == 'foreign' then
                     field.french.funds = field.french.funds - 1
                 end
-                w.expired = true
+                w.expired, w.Dead = fault ~= 'dead', fault == 'dead'
                 if not postpone[fault] then
                     field.signals.ObjectUnselected({ Object = w, Player = field.german, IsSelected = false })
                 end
@@ -679,6 +682,7 @@ if order then
         'west',
         'release',
         'late release',
+        'dead',
         'nil release',
         'late click',
         'live release',
