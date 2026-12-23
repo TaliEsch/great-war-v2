@@ -1,6 +1,6 @@
 # V2 XML · campaign and skirmish inputs
 ## Interface
-- `V2_Reverse.xml` + `../Text/V2_Reverse.tsv`: unregistered tactical choice for either nation. Turn/Keep and matching Continue only. No XML charge, reward or campaign binding.
+- `V2_Reverse.xml` + `../Text/V2_Reverse.tsv`: unregistered tactical choice for either nation. F1 turns north, F2 south, matching the two Carry routes. Turn/Keep and matching Continue only. No XML charge, reward or campaign binding.
 - Private [Turn at X](../../../docs/tests/breach.md): only the Breach TEST archive binds `V2_Breach.xml` to the Bezonvaux skirmish stem. Reuse `V2_Parapet.xml` for order and restoration cards with separate callbacks and isolated `../Text/V2_Breach.tsv` captions. No XML reward, campaign or player registration.
 - Private [M3b](../../../docs/tests/old-line.md): derive `V2_Ornes.xml` from the campaign registration in `V2_Advance.xml` for only Allied region 32 depth 3 using `V2_FrontC`. Keep the Bezonvaux registration. No default route or replacements.
 - Private upkeep: `V2_Quartermaster.xml` replaces only the Allied 1916 MapScript with [Upkeep](../../../docs/tests/longwy.md). The TEST archive also binds the Longwy leaf. `V2_Upkeep.xml` supplies one display-only pattern. Assembly copies it for eight names and matches each description to its text key. No choices, rewards, unread queue, regional, tech or strategic AI files. Captions: `../Text/V2_Upkeep.tsv`.

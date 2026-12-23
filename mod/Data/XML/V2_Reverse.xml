@@ -5,39 +5,39 @@
     <StrategicEventComponent>
       <GUIEventStartPaneType>HardChoiceEventPane</GUIEventStartPaneType>
       <GUIEventCompletePaneType>HardChoiceEventCompletionPane</GUIEventCompletePaneType>
+      <CompletionType>PlayerChoice</CompletionType>
+      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <CanBeFailed>False</CanBeFailed>
+      <DisplayFromUnreadQueue>True</DisplayFromUnreadQueue>
+      <TrackWithCompletedEvents>False</TrackWithCompletedEvents>
+      <DurationTurns>0</DurationTurns>
+      <Objectives/>
       <TacticalModeScriptSettings>
         <OnHardChoicePaneChoice01>V2_REVERSE_TURN</OnHardChoicePaneChoice01>
         <OnHardChoicePaneChoice02>V2_REVERSE_KEEP</OnHardChoicePaneChoice02>
         <OnHardChoiceCompletionPaneChoice01Continue>V2_REVERSE_TURN_CONFIRM</OnHardChoiceCompletionPaneChoice01Continue>
         <OnHardChoiceCompletionPaneChoice02Continue>V2_REVERSE_KEEP_CONFIRM</OnHardChoiceCompletionPaneChoice02Continue>
       </TacticalModeScriptSettings>
-      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
-      <CompletionType>PlayerChoice</CompletionType>
-      <CanBeFailed>False</CanBeFailed>
-      <DisplayFromUnreadQueue>True</DisplayFromUnreadQueue>
-      <TrackWithCompletedEvents>False</TrackWithCompletedEvents>
-      <DurationTurns>0</DurationTurns>
-      <Objectives/>
     </StrategicEventComponent>
     <EncyclopediaComponent>
       <ObjectNameTextID>TEXT_V2_REVERSE_TITLE</ObjectNameTextID>
       <ObjectDescriptionTextID>TEXT_V2_REVERSE_DESC</ObjectDescriptionTextID>
       <Faction01StrategicEventInfo>
-        <Choice01TitleTextID>TEXT_V2_REVERSE_PAY</Choice01TitleTextID>
+        <Choice01TitleTextID>TEXT_V2_REVERSE_NORTH</Choice01TitleTextID>
         <Choice01DescriptionTextID>TEXT_V2_REVERSE_FACE</Choice01DescriptionTextID>
         <Choice01ButtonTextID>TEXT_V2_REVERSE_PAY</Choice01ButtonTextID>
         <Choice01ResultTextID>TEXT_V2_REVERSE_CONFIRM</Choice01ResultTextID>
-        <Choice02TitleTextID>TEXT_V2_REVERSE_FREE</Choice02TitleTextID>
+        <Choice02TitleTextID>TEXT_V2_REVERSE_KEEP_SOUTH</Choice02TitleTextID>
         <Choice02DescriptionTextID>TEXT_V2_REVERSE_SAVE</Choice02DescriptionTextID>
         <Choice02ButtonTextID>TEXT_V2_REVERSE_FREE</Choice02ButtonTextID>
         <Choice02ResultTextID>TEXT_V2_REVERSE_LEAVE</Choice02ResultTextID>
       </Faction01StrategicEventInfo>
       <Faction02StrategicEventInfo>
-        <Choice01TitleTextID>TEXT_V2_REVERSE_PAY</Choice01TitleTextID>
+        <Choice01TitleTextID>TEXT_V2_REVERSE_SOUTH</Choice01TitleTextID>
         <Choice01DescriptionTextID>TEXT_V2_REVERSE_FACE</Choice01DescriptionTextID>
         <Choice01ButtonTextID>TEXT_V2_REVERSE_PAY</Choice01ButtonTextID>
         <Choice01ResultTextID>TEXT_V2_REVERSE_CONFIRM</Choice01ResultTextID>
-        <Choice02TitleTextID>TEXT_V2_REVERSE_FREE</Choice02TitleTextID>
+        <Choice02TitleTextID>TEXT_V2_REVERSE_KEEP_NORTH</Choice02TitleTextID>
         <Choice02DescriptionTextID>TEXT_V2_REVERSE_SAVE</Choice02DescriptionTextID>
         <Choice02ButtonTextID>TEXT_V2_REVERSE_FREE</Choice02ButtonTextID>
         <Choice02ResultTextID>TEXT_V2_REVERSE_LEAVE</Choice02ResultTextID>
