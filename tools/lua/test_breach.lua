@@ -1,0 +1,566 @@
+-- Public CI drives the real transaction and menu with a tiny hostile field.
+-- With extracted scripts, also run the generated terrain entry and stock HUD
+-- in the game's own sandbox, without starting the game or simulating a save.
+local host, confirm, fixture = dofile('tools/lua/harness.lua')
+local dir, source = arg[1], arg[2]
+local load, sandbox, restricted = host(source)
+local instance = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916'
+local function noop() end
+local function entry(env)
+    local function base()
+        if source then
+            load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', env)
+            confirm(
+                env.CTrenchPauseTimer
+                    and env.GamePhaseStarted_Handler
+                    and env.ServerTacticalStrategicScriptEvent_Handler
+            )
+        else
+            env.FillTrenchDataByInstance, env.SetObjectiveText = noop, noop
+            env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
+            env.Misc, env.PGServer = {}, {}
+        end
+        env.CTrenchPauseTimer, env.GamePhaseStarted_Handler, env.ServerTacticalStrategicScriptEvent_Handler =
+            noop, noop, noop
+    end
+    env.require = function(key)
+        if key == 'MapScripts.FAR_20x22_MAP_03' then
+            return base()
+        end
+        local path = (dir or 'mod/Data/luaversions/current/lua/') .. key:gsub('%.', '/') .. '.lua'
+        if not dir and key:match('^MapScripts%.V2_TEST') then
+            path = 'tools/lua/' .. key:sub(12) .. '.lua'
+        end
+        return load(path, env)
+    end
+    env.Get_Instance_Name = function()
+        return instance
+    end
+    env.PG_Import, env.print, env.Get_Object_By_Name = sandbox().PG_Import, noop, noop
+    env.Localize, env.Replace_Tokens = tostring, tostring
+    if dir then
+        load(dir .. 'MapScripts/' .. instance .. '.lua', env)
+    else
+        base()
+        env.require('MapScripts.V2_TESTBreach')(instance)
+    end
+end
+local function terrain(s)
+    local env, objects = s.env, s.objects
+    local function side(player, team, command, region, prefix)
+        local hq = objects[team]
+        hq.label, hq.team = command, team
+        for i = 1, 2 do
+            local claim = s.trench(20 + 2 * team + i, 'CAPTURE_POINT_' .. prefix .. '_0' .. i, 0, 0)
+            claim.label, claim.team = claim.name .. '_000', team
+            objects[claim.id] = claim
+        end
+        return {
+            PlayerRef = player,
+            TeamRef = team,
+            FactionRef = player.side,
+            CTrenchMapLoc = region,
+            CTrenchObjRef = hq,
+            CPoints = { CPointsMax = 2, CPointsOwned = 2 },
+        }
+    end
+    objects[1] = s.trench(1, 'HQ', -7660, -9980)
+    objects[2] = s.trench(2, 'HQ', 4820, 12420)
+    for i = 3, 6 do
+        objects[i] = s.trench(i, i < 5 and 'TRENCH_CONNECTOR_01_02' or 'TRENCH_CONNECTOR_01_05', i, 0)
+    end
+    env.MapData = {
+        SideAInfo = side(s.a, 1, 'PLAYER_COMMAND_TRENCH', 'SOUTH', 'ALLIED'),
+        SideBInfo = side(s.b, 2, 'GERMAN_COMMAND_TRNCH', 'NORTH', 'GERMAN'),
+        UsePLayerTenchData = false,
+        ShowInstanceNameTimer = true,
+    }
+    env.Get_Object_By_Name = function(name)
+        for _, obj in pairs(objects) do
+            if obj.label == name then
+                return obj
+            end
+        end
+    end
+    env.Get_Capture_Point_Owning_Team = function(ref)
+        return ref.team
+    end
+    env.Get_Object_Name = function(ref)
+        return ref.label
+    end
+    local api = env.PGGame
+    env.Is_Object_Valid, env.Get_Object_ID = api.Is_Object_Valid, api.Get_Object_ID
+    api.Get_Object_By_Name = env.Get_Object_By_Name
+    api.Get_Object_By_ID = function(id)
+        return objects[id]
+    end
+    api.Collect_Objects_By_Classification = function(set, class)
+        set.objects = {}
+        for _, ref in pairs(objects) do
+            if class == ref.class then
+                table.insert(set.objects, ref)
+            end
+        end
+    end
+end
+local function controls(s)
+    local env, misc = s.env, s.env.Misc
+    env.PG = { IsLoad = s.fault == 'load' }
+    env.Get_Is_Campaign = function()
+        return s.fault == 'campaign'
+    end
+    env.Is_Player_Human = function(ref)
+        return ref == s.a
+    end
+    env.PGGame.Get_Player_Supply = function(ref)
+        return ref.funds
+    end
+    env.PGGame.Get_Player_Currency = function(ref)
+        return ref.currency or ref.funds
+    end
+    env.Register_Global_Signal = function(kind, fn)
+        confirm(kind == 'ObjectHealthChanged')
+        s.loss = fn
+        return {}
+    end
+    local row = 0
+    misc.ListBoxText_Add_Text = function(group)
+        row = row + 1
+        return group .. 'row' .. row
+    end
+    misc.ConvertSectoTimeFormatString = function()
+        return 'timer'
+    end
+    misc.TextControl_Set_Hidden, misc.Control_Begin_Flash, misc.ListBoxText_Set_Hidden = noop, noop, noop
+    misc.ListBoxText_Set_Text = function(_, id, text)
+        confirm(id == 'designerTextListBoxrow2')
+        s.last = text
+    end
+    misc.StartTacticalStrategicGameEvent = function(name)
+        confirm(name == 'V2_TURN_AT_X' and not s.menu)
+        s.menu = name
+    end
+    misc.DialogBox_Display_Popup = function(id, text, fn)
+        confirm(id == 'V2_X_RESTORED' and text == 'TEXT_V2_X_RESTORED' and not s.release)
+        s.release = function(button)
+            fn(id, button or 2)
+        end
+    end
+    misc.GiveTacticalSupply = function(player, amount)
+        s.charges = s.charges + 1
+        confirm(player == s.a and amount == -1)
+        if s.fault ~= 'lost debit' then
+            player.funds = player.funds + amount
+        end
+    end
+    s.answer = function(action)
+        env.ServerTacticalStrategicScriptEvent_Handler({
+            StrategicEvent = s.menu,
+            ScriptString = 'V2_X_' .. action,
+        })
+    end
+    s.phase = function(name)
+        env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. name })
+    end
+    s.wait = function(n)
+        for _ = 1, n do
+            env.CTrenchPauseTimer()
+        end
+    end
+end
+local function joints(s, id)
+    local points = { { point = 0, links = {} }, { point = 1, links = {} } }
+    local function pair(l, p, r, q)
+        if not l or not r then
+            return
+        end
+        if l.id == id then
+            table.insert(points[p + 1].links, { id = r.id, point = q })
+        end
+        if r.id == id then
+            table.insert(points[q + 1].links, { id = l.id, point = p })
+        end
+    end
+    if s.x then
+        local north = s.x.facing < 180
+        pair(s.w, 0, s.x, north and 0 or 1)
+        pair(s.e, 1, s.x, north and 1 or 0)
+    end
+    if s.extra then
+        pair(s.w, 1, { id = 999 }, 1)
+    end
+    return points
+end
+local function bridge(s)
+    local objects = s.objects
+    local link = {}
+    s.env.V2Engine = link
+    link.Log = function(_, text)
+        if text:find('STOP') then
+            s.stop = s.stop or text
+        end
+        if text:find('Breach stopped scan') then
+            s.scans = (s.scans or 0) + 1
+        end
+        if text:find('Breach loss') then
+            s.hit = text
+        end
+        return true
+    end
+    link.Get_Object_Health = function(id)
+        return objects[id].hp, 800
+    end
+    link.Get_Trench_Occupied = function(id)
+        return objects[id].occupied
+    end
+    link.Get_Trench_Links = function(id)
+        return joints(s, id)
+    end
+    link.Set_Object_Health = function(id, n)
+        s.wounds = s.wounds + 1
+        confirm(s.x.id == id and s.x.hp == 800 and not s.x.occupied and n == 401.5)
+        s.x.hp, s.x.Damaged = n, true
+        if s.fault == 'round' and s.sales == 1 then
+            s.x.hp = 401
+        end
+        return true
+    end
+    link.Remove_Structure = function(id)
+        s.sales = s.sales + 1
+        confirm(id == s.x.id and not s.x.occupied and s.x.hp == 401.5)
+        if s.fault == 'no sale' then
+            return nil, 'ERR'
+        end
+        s.x.expired = s.fault ~= 'still live'
+        if s.fault == 'refund' then
+            s.a.funds = s.a.funds + 1
+        end
+        if s.fault == 'shaken' then
+            s.w.hp = 799
+        end
+        objects[id], s.x = nil, nil
+        return true
+    end
+    link.Check_Structure_Placement = function(name, id)
+        confirm(id == s.a.id)
+        if s.fault == 'blocked' and name == 'FIRING_TRENCH_BASIC_03' then
+            return false, 'Blocked', 4
+        end
+        if s.fault == 'bad preview' and s.sales == 2 then
+            return nil, 'ERR'
+        end
+        return true, 'Success', 0
+    end
+end
+local function built(s, turn, name, x, y, angle)
+    local id = 100 + s.creates
+    if s.sales == 1 and s.fault == 'reuse' then
+        id = 101
+    end
+    local ref = s.trench(id, name, x, y)
+    s.objects[id] = ref
+    ref.hp, ref.facing, ref.occupied, ref[s.b] = 800, angle, false, 0
+    if x == 3380 then
+        s.x = ref
+    elseif x == 1460.0234375 then
+        s.w = ref
+    elseif x == 5300.03125 then
+        s.e = ref
+    end
+    if s.creates == 3 then
+        for i = 1, 4 do
+            s.objects[30 + i] = s.trench(30 + i, 'TRENCH_CONNECTOR_01_02', 500 + 1920 * (i - 1), y)
+        end
+    end
+    if turn and s.fault == 'occupied new' then
+        ref.occupied = true
+    end
+    if turn and s.fault == 'drift' then
+        ref.y = y + 0.001
+    end
+    return ref
+end
+local function create(s, player, name, x, y, angle, cost, persist)
+    s.creates = s.creates + 1
+    local turn = name == 'FIRING_TRENCH_BASIC_03'
+    confirm(player == s.a and cost == false and persist == true and y == -9179.9765625)
+    confirm(angle == (turn and 90.022003173828125 or 269.97802734375))
+    if turn and s.fault == 'refuse' then
+        return nil, 'blocked'
+    end
+    if turn and s.fault == 'ambiguous' then
+        return nil
+    end
+    if turn and s.fault == 'raised' then
+        error('uncertain')
+    end
+    return built(s, turn, name, x, y, angle)
+end
+local function start(fault)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    entry(env)
+    local trench, api, _, a, b = fixture.work_fixture(0, 0)
+    a.funds, b.funds = fault == 'poor' and 0 or 80, 70
+    env.PGGame = api
+    local s = {
+        fault = fault,
+        env = env,
+        trench = trench,
+        a = a,
+        b = b,
+        objects = {},
+        sales = 0,
+        creates = 0,
+        wounds = 0,
+        charges = 0,
+    }
+    controls(s)
+    terrain(s)
+    bridge(s)
+    env.PGServer.Request_Create_Structure = function(...)
+        return create(s, ...)
+    end
+    s.phase('PRE_BATTLE_INIT')
+    if dir and fault == 'campaign' then
+        local ok, err = pcall(env.FillTrenchDataByInstance)
+        confirm(not ok and err:find(instance .. ': instance', 1, true))
+        s.stop = err
+        return s
+    end
+    env.FillTrenchDataByInstance()
+    env.MapData.CurrentModeStringCheck = 'SKIRMISH'
+    s.phase('PRE_BATTLE')
+    env.SetObjectiveText()
+    s.wait(10)
+    confirm(not s.menu)
+    s.wait(1)
+    return s
+end
+local function field(fault)
+    local s = start(fault)
+    confirm(s.menu and s.last == 'X quoted / 80', s.stop or fault)
+    confirm(s.x.id == 101 and s.w.id == 102 and s.e.id == 103 and s.wounds == 1)
+    return s
+end
+local function rehearse(fault)
+    local s = field(fault)
+    s.answer('TURN')
+    confirm(s.sales == 0 and s.last == 'X turn / 80')
+    s.answer('TURN_CONFIRM')
+    return s
+end
+local function ready(fault)
+    local s = rehearse(fault)
+    s.wait(9)
+    confirm(not s.release and s.sales == 1 and s.charges == 0 and s.wounds == 2, s.stop)
+    s.wait(1)
+    confirm(s.release and s.last == 'X restored / paid 0 / 80' and s.x.id == 104 and s.x.hp == 401.5, s.stop)
+    s.release()
+    return s
+end
+local function refusals()
+    for _, fault in ipairs({ 'campaign', 'load', 'poor' }) do
+        local s = start(fault)
+        confirm(s.stop and not s.menu and s.creates == 0 and s.sales == 0 and s.charges == 0, fault)
+    end
+    local cases = {
+        keep = function(s)
+            s.answer('KEEP')
+            s.answer('KEEP_CONFIRM')
+            confirm(s.last == 'X kept / paid 0')
+        end,
+        late = function(s)
+            s.answer('TURN')
+            s.phase('BATTLE')
+        end,
+        premature = function(s)
+            s.answer('TURN_CONFIRM')
+        end,
+        mismatch = function(s)
+            s.answer('KEEP')
+        end,
+        replay = function(s)
+            s.answer('TURN')
+            s.answer('TURN')
+        end,
+        currency = function(s)
+            s.answer('TURN')
+            s.a.currency = 79
+        end,
+        enemy = function(s)
+            s.answer('TURN')
+            s.b.funds = 69
+        end,
+        occupied = function(s)
+            s.answer('TURN')
+            s.w.occupied = true
+        end,
+        centre = function(s)
+            s.answer('TURN')
+            s.x.occupied = true
+        end,
+        branch = function(s)
+            s.answer('TURN')
+            s.extra = true
+        end,
+        reentry = function(s)
+            s.answer('TURN')
+            s.env.PGGame.Get_Player_Supply = function(ref)
+                s.answer('TURN_CONFIRM')
+                return ref.funds
+            end
+        end,
+    }
+    for fault, attempt in pairs(cases) do
+        local s = field(fault)
+        attempt(s)
+        s.answer('TURN_CONFIRM')
+        s.wait(15)
+        confirm(not s.release and s.sales == 0 and s.charges == 0 and s.creates == 3 and s.wounds == 1, fault)
+    end
+end
+local function interrupted()
+    local cases = {
+        replay = function(s)
+            s.answer('TURN_CONFIRM')
+        end,
+        begin = function(s)
+            s.phase('PRE_BATTLE_EVENTS')
+        end,
+        purchase = function(s)
+            s.a.funds = 70
+        end,
+        moved = function(s)
+            s.objects[31].x = 501
+        end,
+        replaced = function(s)
+            s.objects[32].id = 99
+        end,
+        occupied = function(s)
+            s.x.occupied = true
+        end,
+        changed = function(s)
+            s.e.hp = 799
+        end,
+        partial = function(s)
+            s.objects[103] = nil
+        end,
+    }
+    for fault, attempt in pairs(cases) do
+        local s = rehearse(fault)
+        s.wait(4)
+        attempt(s)
+        s.wait(6)
+        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == 4, fault)
+    end
+end
+local function failed_rehearsals()
+    for _, fault in ipairs({ 'refund', 'still live', 'no sale', 'round', 'reuse', 'shaken' }) do
+        local s = rehearse(fault)
+        s.wait(10)
+        confirm(s.scans == 1, fault)
+        local requests = (fault == 'round' or fault == 'reuse') and 4 or 3
+        confirm(s.stop and not s.release and s.sales == 1 and s.charges == 0 and s.creates == requests, fault)
+    end
+    for _, fault in ipairs({ 'bad button', 'stale' }) do
+        local s = rehearse(fault)
+        s.wait(10)
+        if fault == 'stale' then
+            s.x.occupied = true
+        else
+            s.release(1)
+        end
+        s.release()
+        confirm(s.stop and s.sales == 1 and s.charges == 0, fault)
+    end
+end
+local function failed_turns()
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = ready(fault)
+        confirm(
+            s.stop and s.sales == 2 and s.creates == (fault == 'blocked' and 5 or 6) and s.charges == 0,
+            fault
+        )
+        confirm(s.wounds == 3 and s.x.hp == 401.5 and s.x.facing == 269.97802734375)
+    end
+end
+local function uncertain_turns()
+    for _, fault in ipairs({ 'bad preview', 'ambiguous', 'raised', 'occupied new', 'drift' }) do
+        local s = ready(fault)
+        confirm(
+            s.stop
+                and s.sales == 2
+                and s.creates == (fault == 'bad preview' and 4 or 5)
+                and s.wounds == 2
+                and s.charges == 0,
+            fault
+        )
+    end
+end
+local function failed_payments()
+    for _, fault in ipairs({ 'lost debit', 'replay' }) do
+        local s = ready(fault)
+        s.release()
+        confirm(s.stop and s.sales == 2 and s.creates == 5 and s.wounds == 3 and s.charges == 1, fault)
+    end
+end
+local function fire()
+    local s = ready('fire')
+    s.wait(9)
+    confirm(s.last == 'X paid 1 / HOLD INPUT / 79', s.stop)
+    s.wait(1)
+    confirm(
+        not s.stop and s.last == 'X north / paid 1 / 79' and s.charges == 1 and s.sales == 2 and s.x.id == 105,
+        s.stop
+    )
+    local api = s.env.PGGame
+    local rifle = { id = 401, name = 'COMPANY_INFANTRY_FRENCH', owner = s.a, class = 'Company' }
+    local victim =
+        { id = 402, name = 'COMPANY_INFANTRY_GERMAN', owner = s.b, class = 'Company', x = 3380, y = -9700 }
+    local soldier = { id = 403, name = 'UNIT_INF_FRENCH_00', owner = s.a, class = 'Infantry' }
+    s.objects[401], s.objects[402], s.objects[403] = rifle, victim, soldier
+    s.x.occupied = true
+    api.Get_Trench_Occupied_By_Company = function()
+        return s.x
+    end
+    api.Get_Companies_Occupying_Trench = function(_, set)
+        set.objects = { rifle }
+    end
+    api.Get_Company_From_Object = function()
+        return rifle
+    end
+    local range = false
+    s.env.PGServer.Is_Target_Within_Company_Firing_Range = function()
+        return range
+    end
+    s.phase('PRE_BATTLE_EVENTS')
+    s.phase('BATTLE')
+    s.wait(2)
+    local event = { Object = victim, Attacker = soldier, OldHealth = 5, NewHealth = 4 }
+    s.loss(event)
+    victim.y = -8000
+    s.loss(event)
+    range = true
+    victim.y = 0 / 0
+    s.loss(event)
+    victim.y = -8000
+    soldier.name = 'PROJECTILE'
+    s.loss(event)
+    soldier.name = 'UNIT_INF_FRENCH_00'
+    s.x.occupied = false
+    s.loss(event)
+    s.x.occupied = true
+    event.NewHealth = 5
+    s.loss(event)
+    confirm(not s.stop and not s.hit, s.stop)
+    event.NewHealth = 4
+    s.loss(event)
+    confirm(s.hit and s.hit:find('tick=2 X=105 rifle=401 source=403 company=402 victim=402', 1, true), s.stop)
+end
+refusals()
+interrupted()
+failed_rehearsals()
+failed_turns()
+uncertain_turns()
+failed_payments()
+fire()

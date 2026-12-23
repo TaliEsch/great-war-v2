@@ -78,6 +78,10 @@ probes=(
     tools/lua/V2_TESTWatch.lua
     tools/lua/V2_TESTRecovery.lua
     tools/lua/V2_TESTVictory.lua
+    tools/lua/V2_TESTBreach.lua
+    tools/lua/V2_TESTPivot.lua
+    tools/lua/V2_TESTRampart.lua
+    tools/lua/V2_TESTVolley.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -475,6 +479,17 @@ for bad in os io debug PGServer V2Engine MapData Set_Player_Currency PGGame.Set_
     forbid 40 "return $bad"
 done
 forbid 40 'Misc.GiveTacticalSupply = nil' W122 incorrect_standard_library_use
+
+accept 53 'return Misc.DialogBox_Display_Popup("id", "text", function() end)'
+accept 54 'return V2Engine.Remove_Structure(12)'
+accept 55 'return V2Engine.Get_Object_Health(12)'
+accept 56 'return PGServer.Is_Target_Within_Company_Firing_Range(nil, nil)'
+for i in 53 55 56; do
+    forbid "$i" 'return V2Engine.Remove_Structure'
+    forbid "$i" 'return Misc.GiveTacticalSupply'
+done
+forbid 54 'return V2Engine.Set_Object_Health'
+reject incorrect_standard_library_use 'return V2Engine.Remove_Structure("12")' check_selene 54 -
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

@@ -157,6 +157,34 @@ files['tools/lua/V2_TESTParapet.lua'] = {
     read_globals = {'require', Misc = {fields = {'StartTacticalStrategicGameEvent'}},
         PGGame = {fields = {'Get_Player_Currency'}}}
 }
+local breach_side = {fields = {'PlayerRef','FactionRef'}}
+files['tools/lua/V2_TESTBreach.lua'] = {
+    globals = {'FillTrenchDataByInstance','SetObjectiveText','CTrenchPauseTimer',
+        'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'require','Get_Instance_Name','Get_Is_Campaign','Is_Player_Human',PG = {fields = {'IsLoad'}},
+        MapData = {fields = {'UsePLayerTenchData','CurrentModeStringCheck',SideAInfo=breach_side,SideBInfo=breach_side}},
+        PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Player_Currency','Get_Player_Supply'}},
+        Phase01_ObjectiveObjects = {fields = {Bonus_02 = objective}}, V2Engine = {fields = {'Log'}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','DialogBox_Display_Popup'}}}
+}
+files['tools/lua/V2_TESTPivot.lua'] = {
+    read_globals = {'require',PGServer = {fields = {'Request_Create_Structure'}},Misc = {fields = {'GiveTacticalSupply'}},
+        PGGame = {fields = {'Get_Object_By_ID','Get_Object_ID','Is_Object_Valid','Is_Object_In_State'}},
+        V2Engine = {fields = {'Remove_Structure','Get_Trench_Occupied'}}}
+}
+files['tools/lua/V2_TESTRampart.lua'] = {
+    read_globals = {'require',V2Engine = {fields = {'Get_Trench_Occupied','Get_Object_Health'}},
+        PGGame = {fields = {'Get_Object_By_ID','Get_Object_ID','Is_Object_Valid','Get_Object_Type_Name',
+            'Get_Object_X','Get_Object_Y'}}}
+}
+files['tools/lua/V2_TESTVolley.lua'] = {
+    read_globals = {'require','Register_Global_Signal',V2Engine = {fields = {'Get_Trench_Occupied'}},
+        PGServer = {fields = {'Is_Target_Within_Company_Firing_Range'}},
+        PGGame = {fields = {'Get_Object_By_ID','Get_Object_ID','Is_Object_Valid','Get_Object_Type_Name',
+            'Get_Object_Classification','Get_Object_Owner_Player','Get_Object_X','Get_Object_Y','Get_Object_Facing',
+            'Get_Player_Supply','Create_ObjectSet','ObjectSet_Values','Get_Company_From_Object',
+            'Get_Trench_Occupied_By_Company','Get_Companies_Occupying_Trench'}}}
+}
 files['tools/lua/V2_TESTDrill.lua'] = {
     globals = {'CTrenchPauseTimer'},
     read_globals = {'Get_Is_Campaign','Get_Is_Human_Attacker','Is_Player_Human','Get_Instance_Name',
@@ -400,7 +428,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end

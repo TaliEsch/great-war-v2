@@ -2472,6 +2472,7 @@ def _test_archive(rev, out, files, name, validate):
         "dig": GROUND_GUIDE,
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
+        "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 
     def check(root):
