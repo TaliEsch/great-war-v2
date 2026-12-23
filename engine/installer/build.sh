@@ -93,6 +93,9 @@ build_windows() {
         /fo "${res_obj}" \
         "${SCRIPT_DIR}/res/installer.rc"
 
+    # Zig 0.17.1 single-step `-O2 -s` emits a PE `.buildid` Debug Directory entry on Windows;
+    # compile objects with `-O2 -g0` and link separately with `-s -fno-sanitize=undefined` so
+    # PE symbol/debug directories stay zeroed without pulling in Zig's default Debug `libubsan`.
     local obj_dir="${BUILD_SCRATCH}/win-objs"
     mkdir -m 700 -p -- "${obj_dir}"
     local win_objs=()
