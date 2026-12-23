@@ -1,22 +1,21 @@
 #!/usr/bin/python3 -I
-"""One foreground-checked action. No free-form keyboard input."""
+"""One hidden-screen foreground-checked action. No free-form keyboard input."""
 
 import runpy
 import sys
 from pathlib import Path
 
 KEY_ARGC = 2
-# Linux input events. Release the digit before Ctrl in the same ydotool request.
 KEYS = {
-    "esc": ("1:1", "1:0"),
-    "enter": ("28:1", "28:0"),
-    "space": ("57:1", "57:0"),
-    "assign-one": ("29:1", "2:1", "2:0", "29:0"),
-    "select-one": ("2:1", "2:0"),
-    # Allow several frames for scrolling instead of a 12 ms tap. Send release in the same request.
-    "pan-west": ("-d", "160", "105:1", "105:0"),
-    "pan-south": ("-d", "160", "108:1", "108:0"),
-    "tree-up": ("-d", "160", "103:1", "103:0"),
+    "esc": ("Escape",),
+    "enter": ("Return",),
+    "space": ("space",),
+    "assign-one": ("ctrl+1",),
+    "select-one": ("1",),
+    # Allow several frames for scrolling instead of a brief tap.
+    "pan-west": ("--delay", "160", "Left"),
+    "pan-south": ("--delay", "160", "Down"),
+    "tree-up": ("--delay", "160", "Up"),
 }
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))

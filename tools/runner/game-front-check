@@ -1,16 +1,21 @@
 #!/usr/bin/python3 -I
-"""Foreground guard and shared, fail-closed desktop probes for sibling commands."""
+"""Foreground guard and shared, fail-closed hidden-screen probes for Copy 1."""
 
 import os
 import re
+import stat
 import subprocess
 import sys
+from pathlib import Path
 
 APP = b"steam_app_2109370"
-SHELL = ("gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell", "--method")
-PROPERTIES = "org.freedesktop.DBus.Properties."
-OVERVIEW = ("org.gnome.Shell", "OverviewActive")
-os.environ["DISPLAY"] = os.environ.get("DISPLAY") or ":0"
+SCREEN_FILE = ".game-session-screen"
+COPY2_ENV = Path("setup/gw-second.env")
+SCREEN_TOKENS = 3
+COPY2_TOKENS = 2
+SCREEN_LIMIT = 128
+SCREEN_MODE = 0o600
+VISIBLE_DISPLAYS = (":0", ":1")
 
 
 class BlockedError(Exception):
@@ -21,54 +26,118 @@ class BlockedError(Exception):
 Blocked = BlockedError
 
 
-def command(*args):
+def _read_regular(path: Path, *, require_private: bool) -> str:
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > SCREEN_LIMIT:
+            raise Blocked("invalid screen state")
+        if require_private and (stat.S_IMODE(info.st_mode) != SCREEN_MODE or info.st_nlink != 1):
+            raise Blocked("invalid screen state")
+        with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
+            if not os.path.samestat(info, os.fstat(stream.fileno())):
+                raise Blocked("invalid screen state")
+            raw = stream.read(SCREEN_LIMIT + 1)
+    except OSError:
+        raise Blocked("hidden screen unavailable") from None
+    if len(raw) != info.st_size:
+        raise Blocked("invalid screen state")
+    try:
+        return raw.decode("ascii")
+    except UnicodeDecodeError:
+        raise Blocked("invalid screen state") from None
+
+
+def _copy2_screen() -> tuple[str | None, str | None]:
+    env_path = Path.home() / COPY2_ENV
+    if not os.path.lexists(env_path):
+        return None, None
+    tokens = _read_regular(env_path, require_private=False).split()
+    if len(tokens) >= COPY2_TOKENS:
+        return tokens[0], tokens[1]
+    return None, None
+
+
+def screen(host: Path | None = None) -> tuple[str, str, str]:
+    """Read Copy 1's mandatory hidden gamescope screen. Never fall back to a visible desktop."""
+    base = Path(sys.argv[0]).parent.resolve(strict=True) if host is None else host
+    tokens = _read_regular(base / SCREEN_FILE, require_private=True).split()
+    if len(tokens) != SCREEN_TOKENS:
+        raise Blocked("invalid screen state")
+    display, wayland, gs_pid = tokens
+    if not re.fullmatch(r":[0-9]+", display) or display in VISIBLE_DISPLAYS:
+        raise Blocked("refused visible screen")
+    if not re.fullmatch(r"gamescope-[0-9]+", wayland):
+        raise Blocked("invalid screen state")
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", gs_pid):
+        raise Blocked("invalid screen state")
+    copy2_disp, copy2_wl = _copy2_screen()
+    if display == copy2_disp or wayland == copy2_wl:
+        raise Blocked("screen overlaps copy 2")
+    return display, wayland, gs_pid
+
+
+def command(*args, display: str | None = None, wayland: str | None = None, timeout: int = 3):
+    env = dict(os.environ)
+    if display is not None:
+        env["DISPLAY"] = display
+    if wayland is not None:
+        env["GAMESCOPE_WAYLAND_DISPLAY"] = wayland
     try:
         return subprocess.run(
-            args, check=True, timeout=3, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+            args,
+            check=True,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         raise Blocked("desktop command failed") from None
 
 
-def overview():
-    reply = command(*SHELL, PROPERTIES + "Get", *OVERVIEW)
-    if reply not in (b"(<true>,)\n", b"(<false>,)\n"):
-        raise Blocked("unknown Activities state")
-    return reply == b"(<true>,)\n"
+def verify_gamescope(display: str, gs_pid: str) -> None:
+    raw = command("xprop", "-root", "GAMESCOPE_PID", display=display)
+    match = re.fullmatch(rb"GAMESCOPE_PID\(CARDINAL\) = ([1-9][0-9]{0,9})\n", raw)
+    if not match or match[1].decode("ascii") != gs_pid:
+        raise Blocked("gamescope mismatch")
 
 
-def active():
-    raw = command("xprop", "-root", "_NET_ACTIVE_WINDOW")
-    match = re.fullmatch(rb"_NET_ACTIVE_WINDOW\(WINDOW\): window id # (0x[0-9a-fA-F]{1,8})\n", raw)
+def active(display: str) -> str:
+    raw = command("xprop", "-root", "GAMESCOPE_FOCUSED_WINDOW", display=display)
+    match = re.fullmatch(rb"GAMESCOPE_FOCUSED_WINDOW\(CARDINAL\) = (\d+)\n", raw)
     if not match:
-        raise Blocked("unknown active window")
-    return hex(int(match[1], 16))
+        raise Blocked("game not active")
+    value = int(match[1])
+    if value <= 0:
+        raise Blocked("game not active")
+    return hex(value)
 
 
-def require_game(window):
-    raw = command("xprop", "-id", window, "WM_CLASS")
+def require_game(window: str, display: str) -> None:
+    raw = command("xprop", "-id", window, "WM_CLASS", display=display)
     pair = re.fullmatch(rb'WM_CLASS\(STRING\) = "([^"\r\n]+)", "([^"\r\n]+)"\n', raw)
     if not pair or APP not in pair.groups():
         raise Blocked("not the game window")
 
 
-def foreground(expected=None):
-    if overview():
-        raise Blocked("Activities overview open")
-    window = active()
-    if window == "0x0" or (expected is not None and window != expected):
+def foreground(expected: str | None = None) -> str:
+    display, _wayland, gs_pid = screen()
+    verify_gamescope(display, gs_pid)
+    window = active(display)
+    if expected is not None and window != expected:
         raise Blocked("game not active")
-    require_game(window)
-    if overview() or active() != window:
+    require_game(window, display)
+    verify_gamescope(display, gs_pid)
+    if active(display) != window:
         raise Blocked("foreground changed")
     return window
 
 
-def send(*args):
-    # Always use the current user's socket; no inherited override or fallback.
-    os.environ["YDOTOOL_SOCKET"] = f"/run/user/{os.getuid()}/.ydotool_socket"
+def send(*args) -> None:
+    display, _wayland, _gs_pid = screen()
     try:
-        command("ydotool", *args)
+        command("xdotool", *args, display=display)
     except Blocked:
         print("Input command failed; outcome unknown, stop and report", file=sys.stderr)
         sys.exit(3)

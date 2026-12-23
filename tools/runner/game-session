@@ -42,17 +42,37 @@ read -r expected < "$D/.game-zip-sha256"
 [[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 3
 client='[C]lient(Launcher)?G64\.exe|[I]nstanceServerG64\.exe'
 session='[r]eaper SteamLaunch AppId=2109370([^0-9]|$)'
-# Keep lookup and every drain signal in this runner's network. A missing
-# reference can look like an empty match to procps. Never fall back globally.
+screen_file=$D/.game-session-screen
+net_file=$D/.game-session-net
+steam_sock=$D/.game-session-steam.sock
+# Keep preflight lookup in this runner's host network, and live/drain lookup in
+# Copy 1's isolated network namespace. Never fall back globally.
 matching_pids() {
     [[ /proc/$$/ns/net -ef /proc/self/ns/net ]] || return 2
     pgrep --ns "$$" --nslist net -u "$UID" -f "$1"
 }
+isolated_net_pid() {
+    local np
+    if [[ ! -e $net_file && ! -L $net_file ]]; then return 1; fi
+    [[ -f $net_file && ! -L $net_file && -O $net_file && $(stat -c %a:%h "$net_file") == 600:1 ]] || return 2
+    read -r np < "$net_file" || return 2
+    [[ $np =~ ^[1-9][0-9]{0,9}$ && -e /proc/$np/ns/net ]] || return 2
+    [[ /proc/$np/ns/net -ef /proc/$$/ns/net ]] && return 2
+    printf '%s\n' "$np"
+}
 active() {
-    local rc=0
-    matching_pids "$1" >/dev/null || rc=$?
+    local np rc=0
+    np=$(isolated_net_pid) || rc=$?
+    if (( rc == 1 )); then return 1; fi
+    if (( rc > 1 )); then echo 'process status unavailable' >&2; return 2; fi
+    pgrep --ns "$np" --nslist net -u "$UID" -f "$1" >/dev/null || rc=$?
     if ((rc>1)); then echo 'process status unavailable' >&2; return 2; fi
     return "$rc"
+}
+signal_isolated() {
+    local sig=$1 pattern=$2 np
+    np=$(isolated_net_pid) || return 0
+    pkill "$sig" --ns "$np" --nslist net -u "$UID" -f "$pattern" || :
 }
 absent() {
     # The process can vanish before postflight. Record numeric IDs only, never arguments.
@@ -67,10 +87,10 @@ absent() {
     return 1
 }
 # One monotonic hot interval across both admissions, restarts and exit observation.
-watch=clear; peak=0; cloud=()
+watch=clear; peak=0
 safe() {
     local out sample value rc=0
-    out=$(timeout -k 1 4 "$D/game-ready" --track "$watch" "${cloud[@]}") || rc=$?
+    out=$(timeout -k 1 4 "$D/game-ready" --track "$watch") || rc=$?
     sample=${out%%$'\n'*}
     printf '%s\n' "$sample" || return 1
     [[ $sample =~ ^Tctl\ [0-9]+\.[0-9]+\ ([1-9][0-9]{0,8})$ ]] || return 1
@@ -131,23 +151,23 @@ proof=$TWWF_GUARD_S.ok
 [[ ! -L $TWWF_GUARD_S ]] || exit 75
 extension=$D/.step0-active
 for state in "$extension" "$flag" "$D/.real-game-mod.json" "$proof" \
+    "$screen_file" "$net_file" "$steam_sock" \
     "$D/.owner-dll-state.json" "$D/.owner-dll-state.json.tmp" "$D/.owner-dll-stage"; do
     [[ ! -e $state && ! -L $state ]] || exit 75
 done
 admit
 trap '' PIPE
-engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=
-# Keep the guard until a late Steam launch or mod restart can no longer race teardown.
+engine_start=; launched=0; staged=0; snapshot=0; safety_failed=0; markers=; isolate=
+# Keep the guard until a late mod restart can no longer race teardown.
 drain() {
     local quiet=$SECONDS stop=$SECONDS force=$safety_failed
-    # A Steam relaunch about a minute after STOP still needs a full quiet interval.
     while (( SECONDS - stop < 180 )); do
-        if active "$client|$session"; then
+        if active "$client"; then
             quiet=$SECONDS
             if (( ! force && SECONDS - stop < 15 )); then
-                pkill -TERM --ns "$$" --nslist net -u "$UID" -f "$client" || :
+                signal_isolated -TERM "$client"
             else
-                pkill -KILL --ns "$$" --nslist net -u "$UID" -f "$client|$session" || :
+                signal_isolated -KILL "$client"
             fi
         elif (( $? != 1 )); then return 1
         elif (( SECONDS - quiet >= 65 )); then return 0
@@ -155,11 +175,27 @@ drain() {
         # Do not wait out a grace period on a failed safety reading.
         if ! safe; then
             force=1
-            pkill -KILL --ns "$$" --nslist net -u "$UID" -f "$client|$session" || :
+            signal_isolated -KILL "$client"
         fi
         sleep 1 || :
     done
     return 1
+}
+teardown_isolation() {
+    local np wait_end=$((SECONDS + 5))
+    if np=$(isolated_net_pid 2>/dev/null); then
+        kill -TERM "$np" 2>/dev/null || :
+    fi
+    if [[ -n $isolate ]] && jobs -pr | grep -Fxq -- "$isolate"; then
+        kill -TERM "$isolate" 2>/dev/null || :
+        while (( SECONDS < wait_end )) && jobs -pr | grep -Fxq -- "$isolate"; do
+            sleep 0.2 || :
+        done
+        if jobs -pr | grep -Fxq -- "$isolate"; then
+            kill -KILL "$isolate" 2>/dev/null || :
+        fi
+    fi
+    rm -f -- "$screen_file" "$net_file" "$steam_sock"
 }
 # The coprocess sees only the four staged inodes. Its pipe descriptors are not inherited
 # by the game. Missing observation is a failed measurement, never a reason to skip cleanup.
@@ -213,6 +249,7 @@ cleanup() {
         echo 'BLOCKED: game closure unconfirmed, retaining guard for recovery'; exit 75
     fi
     if (( launched )); then echo 'guard: client drain confirmed'; fi
+    teardown_isolation
     if [[ -n $markers ]] && jobs -pr | grep -Fxq -- "$markers"; then
         kill "$markers" 2>/dev/null || :
     fi
@@ -261,25 +298,20 @@ start=$SECONDS; end=$((start + minutes*60)); last=0; started=0
 echo "session limit: $minutes min"
 engine_start=$(date -u +%s%N)
 launched=1
-/usr/games/steam -applaunch 2109370 >/dev/null 2>&1 &
+"$D/game-isolate" launch "$D" >/dev/null 2>&1 &
+isolate=$!
 "$D/game-markers" "$$" &
 markers=$!
 while :; do
     check_operator
-    if (( SECONDS-start >= 10 )); then cloud=(--launched "${engine_start:0:10}"); fi
     safe || { safety_failed=1; echo 'game stopped: readiness lost'; exit 75; }
     if active "$client"; then
         if (( ! started )); then
-            # The sync record is emitted by Steam at launch, not at offline client startup.
-            cloud=(--launched "${engine_start:0:10}")
             check_operator
             safe || { safety_failed=1; echo 'game stopped: launch readiness lost'; exit 75; }
-            echo 'guard: fresh offline launch confirmed'
             echo 'game client detected'; started=1
         fi
         last=$SECONDS
-    elif (( $? != 1 )); then exit 75
-    elif active "$session"; then last=$SECONDS
     elif (( $? != 1 )); then exit 75
     elif (( started && SECONDS-last >= 65 )); then break
     fi
@@ -288,6 +320,7 @@ while :; do
     sleep 1
 done
 launched=0
+teardown_isolation
 echo 'game ended: closed'
 if [[ $mode == --capture-fixture ]]; then
     admit

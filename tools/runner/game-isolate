@@ -1,0 +1,342 @@
+#!/usr/bin/python3 -I
+"""Direct isolated launcher for Copy 1: hidden 1280x720 gamescope + private network."""
+
+import contextlib
+import os
+import re
+import runpy
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+STEAM_PORT = 57343
+LINK_WAIT_SECONDS = 5.0
+MIN_ARG_COUNT = 3
+LINK_ARGC = 4
+INNER_MIN_ARGC = 7
+COPY2_TOKENS = 2
+COPY2_LIMIT = 128
+CLIENT_LAUNCHER = "ClientLauncherG64.exe"
+LAUNCH_ARGS = ("DUMP_MINI", "IGNOREASSERTS", "CRASHSERVER=disabled", "DISABLE_CLOUD_SAVES")
+GAMESCOPE_ARGS = (
+    "/usr/games/gamescope",
+    "--backend",
+    "headless",
+    "--prefer-vk-device",
+    "10de:21c4",
+    "-w",
+    "1280",
+    "-h",
+    "720",
+    "-W",
+    "1280",
+    "-H",
+    "720",
+    "-r",
+    "30",
+    "--force-composition",
+    "--",
+)
+SCREEN_FILE = ".game-session-screen"
+NET_FILE = ".game-session-net"
+STEAM_SOCK = ".game-session-steam.sock"
+COPY2_ENV = Path("setup/gw-second.env")
+
+FILES = runpy.run_path(str(Path(__file__).resolve().with_name("guard_files.py")))
+LOGS = runpy.run_path(str(Path(__file__).resolve().with_name("game-logs")))
+require, move = FILES["require"], FILES["move"]
+
+
+def write_private(path: Path, text: str) -> None:
+    """Atomically publish a 0600 regular file, refusing any existing target or link."""
+    require(not os.path.lexists(path))
+    data = text.encode("ascii")
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.tmp.", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        os.write(fd, data)
+        os.fsync(fd)
+        os.close(fd)
+        fd = -1
+        os.chmod(tmp, 0o600)
+        move(tmp, path)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        if os.path.lexists(tmp):
+            tmp.unlink()
+        raise
+
+
+def copy2_screen(home: Path) -> tuple[str | None, str | None]:
+    """Read Copy 2's active screen file if present as a regular non-symlink owned by UID."""
+    env_path = home / COPY2_ENV
+    try:
+        info = env_path.lstat()
+    except FileNotFoundError:
+        return None, None
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > COPY2_LIMIT:
+        raise ValueError("invalid copy 2 screen file")
+    with open(env_path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
+        tokens = stream.read(COPY2_LIMIT + 1).decode("ascii").split()
+    if len(tokens) >= COPY2_TOKENS:
+        return tokens[0], tokens[1]
+    return None, None
+
+
+def resolve_paths(host_dir: Path, home: Path) -> tuple[Path, Path, Path, Path, Path]:
+    """Resolve Copy 1's pinned install dir, Steam root, Proton, compatdata, and launcher."""
+    require(host_dir.is_dir() and not host_dir.is_symlink() and host_dir.resolve(strict=True) == host_dir)
+    with LOGS["directory"](home, host_dir.relative_to(home)) as host_fd:
+        rel_log = LOGS["log_path"](host_fd)
+    log_path = home / rel_log
+    require(log_path.name == "log")
+    install_dir = log_path.parent
+    require(install_dir.is_dir() and not install_dir.is_symlink())
+    launcher = install_dir / CLIENT_LAUNCHER
+    info = launcher.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid())
+    steam_dir = (home / ".steam/debian-installation").resolve(strict=True)
+    proton = steam_dir / "steamapps/common/Proton - Experimental/proton"
+    require(proton.is_file() and not proton.is_symlink())
+    compat_dir = steam_dir / "steamapps/compatdata/2109370"
+    require(compat_dir.is_dir() and not compat_dir.is_symlink())
+    return install_dir, steam_dir, proton, compat_dir, launcher
+
+
+def proton_env(host_dir: Path, install_dir: Path, steam_dir: Path, compat_dir: Path) -> dict[str, str]:
+    """Build Copy 1's Proton launch environment preserving prefix, saves, and loader."""
+    env = dict(os.environ)
+    env["PATH"] = "/usr/bin:/bin:/usr/games"
+    env["WINEDLLOVERRIDES"] = "version=n,b"
+    env["SteamAppId"] = "2109370"
+    env["SteamGameId"] = "2109370"
+    env["STEAM_COMPAT_APP_ID"] = "2109370"
+    env["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = str(steam_dir)
+    env["STEAM_COMPAT_DATA_PATH"] = str(compat_dir)
+    env["STEAM_COMPAT_INSTALL_PATH"] = str(install_dir)
+    env["STEAM_COMPAT_LIBRARY_PATHS"] = str(steam_dir / "steamapps")
+    env["STEAM_COMPAT_MOUNTS"] = (
+        f"{steam_dir}/steamapps/common/Steamworks Shared:{steam_dir}/steamapps/common/Proton - Experimental:"
+    )
+    env["PRESSURE_VESSEL_FILESYSTEMS_RW"] = str(host_dir)
+    return env
+
+
+def pump(src: socket.socket, dst: socket.socket) -> None:
+    with contextlib.suppress(OSError):
+        while chunk := src.recv(65536):
+            dst.sendall(chunk)
+    for sock_obj, how in ((dst, socket.SHUT_WR), (src, socket.SHUT_RD)):
+        with contextlib.suppress(OSError):
+            sock_obj.shutdown(how)
+
+
+def serve_loop(listener: socket.socket, dial) -> None:
+    while True:
+        try:
+            client, _ = listener.accept()
+        except OSError:
+            return
+        try:
+            upstream = dial()
+        except OSError:
+            client.close()
+            continue
+        for left, right in ((client, upstream), (upstream, client)):
+            threading.Thread(target=pump, args=(left, right), daemon=True).start()
+
+
+def run_link_host(sock_path: Path, port: int) -> int:
+    require(not os.path.lexists(sock_path))
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(sock_path))
+    os.chmod(sock_path, 0o600)
+    listener.listen(16)
+
+    def _stop(_sig, _frame):
+        listener.close()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    try:
+        serve_loop(listener, lambda: socket.create_connection(("127.0.0.1", port)))
+    finally:
+        listener.close()
+        if os.path.lexists(sock_path):
+            sock_path.unlink()
+    return 0
+
+
+def run_link_inner(sock_path: Path, port: int, net_file: Path, cmd: list[str]) -> int:
+    write_private(net_file, f"{os.getpid()}\n")
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", port))
+    listener.listen(16)
+
+    def dial_unix():
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(str(sock_path))
+        return s
+
+    threading.Thread(target=serve_loop, args=(listener, dial_unix), daemon=True).start()
+    stop_event = threading.Event()
+
+    def _stop(_sig, _frame):
+        stop_event.set()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
+    # Keep Copy 1's private network namespace alive until game-session ends drain.
+    while not stop_event.is_set():
+        child.poll()
+        stop_event.wait(0.2)
+    listener.close()
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=5)
+    return 0
+
+
+def gamescope_pid(display: str) -> str:
+    env = {"PATH": "/usr/bin:/bin", "DISPLAY": display}
+    out = subprocess.run(
+        ["xprop", "-root", "GAMESCOPE_PID"],
+        check=True,
+        timeout=3,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env=env,
+    ).stdout
+    match = re.fullmatch(rb"GAMESCOPE_PID\(CARDINAL\) = ([1-9][0-9]{0,9})\n", out)
+    require(match is not None)
+    return match[1].decode("ascii")
+
+
+def run_screen_exec(host_dir: Path) -> int:
+    home = Path.home()
+    install_dir, _steam_dir, proton, _compat_dir, launcher = resolve_paths(host_dir, home)
+    display = os.environ.get("DISPLAY", "")
+    wayland = os.environ.get("GAMESCOPE_WAYLAND_DISPLAY", "")
+    require(bool(re.fullmatch(r":[0-9]+", display)) and display not in (":0", ":1"))
+    require(bool(re.fullmatch(r"gamescope-[0-9]+", wayland)))
+    copy2_disp, copy2_wl = copy2_screen(home)
+    require(display != copy2_disp and wayland != copy2_wl)
+    gs_pid = gamescope_pid(display)
+    write_private(host_dir / SCREEN_FILE, f"{display} {wayland} {gs_pid}\n")
+    os.chdir(install_dir)
+    cmd = [
+        "/usr/bin/bwrap",
+        "--dev-bind",
+        "/",
+        "/",
+        "--unshare-net",
+        sys.executable,
+        "-I",
+        str(Path(__file__).resolve()),
+        "link-inner",
+        str(host_dir / STEAM_SOCK),
+        str(STEAM_PORT),
+        str(host_dir / NET_FILE),
+        "--",
+        str(proton),
+        "waitforexitandrun",
+        str(launcher),
+        *LAUNCH_ARGS,
+    ]
+    os.execv("/usr/bin/bwrap", cmd)
+    return 1
+
+
+def wait_socket(sock_path: Path, link_proc: subprocess.Popen) -> None:
+    deadline = time.monotonic() + LINK_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if sock_path.is_socket():
+            return
+        require(link_proc.poll() is None)
+        time.sleep(0.05)
+    raise TimeoutError("steam link socket not ready")
+
+
+def terminate_proc(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+
+
+def run_launch(host_dir: Path) -> int:
+    home = Path.home()
+    install_dir, steam_dir, _proton, compat_dir, _launcher = resolve_paths(host_dir, home)
+    sock_path = host_dir / STEAM_SOCK
+    for stale in (sock_path, host_dir / SCREEN_FILE, host_dir / NET_FILE):
+        require(not os.path.lexists(stale))
+    self_path = str(Path(__file__).resolve())
+    link_proc = subprocess.Popen(
+        [sys.executable, "-I", self_path, "link-host", str(sock_path), str(STEAM_PORT)],
+        stdin=subprocess.DEVNULL,
+    )
+    gs_proc = None
+    stop_event = threading.Event()
+
+    def _stop(_sig, _frame):
+        stop_event.set()
+        if gs_proc is not None and gs_proc.poll() is None:
+            gs_proc.terminate()
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    try:
+        wait_socket(sock_path, link_proc)
+        env = proton_env(host_dir, install_dir, steam_dir, compat_dir)
+        gs_cmd = [*GAMESCOPE_ARGS, sys.executable, "-I", self_path, "screen-exec", str(host_dir)]
+        gs_proc = subprocess.Popen(gs_cmd, stdin=subprocess.DEVNULL, env=env)
+        while gs_proc.poll() is None and not stop_event.is_set():
+            time.sleep(0.2)
+        return gs_proc.returncode if gs_proc.poll() is not None else 0
+    finally:
+        if gs_proc is not None:
+            terminate_proc(gs_proc)
+        terminate_proc(link_proc)
+        if os.path.lexists(sock_path):
+            sock_path.unlink()
+
+
+def main(argv: list[str]) -> int:
+    os.umask(0o077)
+    if len(argv) < MIN_ARG_COUNT:
+        return 2
+    action = argv[1]
+    if action == "launch" and len(argv) == MIN_ARG_COUNT:
+        return run_launch(Path(argv[2]))
+    if action == "screen-exec" and len(argv) == MIN_ARG_COUNT:
+        return run_screen_exec(Path(argv[2]))
+    if action == "link-host" and len(argv) == LINK_ARGC:
+        return run_link_host(Path(argv[2]), int(argv[3]))
+    if action == "link-inner" and len(argv) >= INNER_MIN_ARGC and argv[5] == "--":
+        return run_link_inner(Path(argv[2]), int(argv[3]), Path(argv[4]), argv[6:])
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except (OSError, ValueError, TimeoutError, subprocess.SubprocessError):
+        sys.exit(1)

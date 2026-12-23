@@ -20,9 +20,42 @@ def mark(message):
     print(time.strftime("%H:%M:%S UTC marker:", time.gmtime()), message, flush=True)
 
 
+NET_FILE = ".game-session-net"
+NET_LIMIT = 32
+PRIVATE_MODE = 0o600
+
+
+def isolated_net_pid():
+    """Read Copy 1's isolated network anchor PID. Refuse host net or invalid state."""
+    host = Path(sys.argv[0]).parent.resolve(strict=True)
+    path = host / NET_FILE
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or stat.S_IMODE(info.st_mode) != PRIVATE_MODE
+        or info.st_nlink != 1
+        or info.st_uid != os.getuid()
+        or info.st_size > NET_LIMIT
+    ):
+        raise OSError
+    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as stream:
+        raw = stream.read(NET_LIMIT + 1).decode("ascii").strip()
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", raw):
+        raise OSError
+    self_ns = os.stat(f"/proc/{os.getpid()}/ns/net")
+    target_ns = os.stat(f"/proc/{raw}/ns/net")
+    if os.path.samestat(self_ns, target_ns):
+        raise OSError
+    return raw
+
+
 def client():
-    pid = str(os.getpid())
-    os.stat(f"/proc/{pid}/ns/net")
+    pid = isolated_net_pid()
+    if pid is None:
+        return None
     result = subprocess.run(
         ["pgrep", "--ns", pid, "--nslist", "net", "-u", str(os.getuid()), "-f", r"[C]lientG64\.exe "],
         timeout=3,

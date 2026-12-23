@@ -39,12 +39,7 @@ class Session(unittest.TestCase):
             "game-ready",
             """echo ready >>events
 n=$(grep -c ready events)
-[[ $1 == --track ]] || exit 1
-if (( n <= 3 )); then [[ $# == 2 ]] || exit 1
-else
-    [[ $3 == --launched && $4 =~ ^[0-9]{10}$ ]] || exit 1
-    if [[ ${FAIL:-} == cloud ]]; then touch proof-required; exit 1; fi
-fi
+[[ $# == 2 && $1 == --track ]] || exit 1
 if (( n <= 3 )); then
     if (( n == 1 )); then [[ $2 == clear ]] || exit 1; else [[ $2 == 100 ]] || exit 1; fi
     echo "Tctl 0.000000100 92625"
@@ -62,7 +57,19 @@ fi
             """[[ $1 == "$PWD/play-evidence/P64b" && $2 =~ ^[0-9]{19}$ ]] || exit 2
 echo log-capture; [[ ${FAIL:-} != logs ]]""",
         )
-        self.fake("steam", "echo launch >>events")
+        self.fake(
+            "game-isolate",
+            """[[ $1 == launch && $2 == "$PWD" ]] || exit 2
+echo launch >>events
+printf ':2 gamescope-0 5555\\n' > "$PWD/.game-session-screen"
+chmod 600 "$PWD/.game-session-screen"
+printf '7777\\n' > "$PWD/.game-session-net"
+chmod 600 "$PWD/.game-session-net"
+touch "$PWD/isolated-ns"
+trap 'exit 0' TERM
+sleep 30 &
+wait "$!" || :""",
+        )
         self.fake("game-markers", ":")
         self.fake("real-game-mod", 'echo "$1" >>events; [[ $1 != "${FAIL:-}" ]]')
         self.fake(
@@ -80,9 +87,11 @@ done
 if [[ $1 == snapshot ]]; then touch "$TWWF_GUARD_S.ok"; fi
 [[ $1 != "${FAIL:-}" ]]""",
         )
-        # A second network has a matching client throughout admission and
-        # drain. Only the exact scope can exclude it. Never use real signals.
-        scope = """if [[ $1 != --ns || $2 != "$(cat session-pid)" || $3 != --nslist ||
+        # Preflight probes host net (session-pid); live/drain probes Copy 1's
+        # isolated net anchor (7777). Any other scope means a leaked probe/signal.
+        scope = """expected_ns=$(cat session-pid)
+if [[ -f .game-session-net ]]; then expected_ns=7777; fi
+if [[ $1 != --ns || $2 != "$expected_ns" || $3 != --nslist ||
         $4 != net || $5 != -u || $6 != "$UID" || $7 != -f || $# != 8 ]]; then
   if [[ ${0##*/} == pkill ]]; then touch other-killed; else echo 442; fi
   exit 0
@@ -113,14 +122,12 @@ exit 1""",
         )
         self.fake(
             "pkill",
-            "sig=$1; shift\n"
-            + scope
-            + 'echo "$sig" >>events; if [[ $sig == -KILL && $* == *SteamLaunch* ]]; then touch gone; fi',
+            "sig=$1; shift\n" + scope + 'echo "$sig" >>events; if [[ $sig == -KILL ]]; then touch gone; fi',
         )
         for name in [ENTRY, "game-session"]:
             script = (SOURCE / name).read_text().replace("PATH=/usr/bin:/bin", 'PATH="$PWD:/usr/bin:/bin"')
             script = (
-                script.replace("/usr/games/steam ", '"$D/steam" ')
+                script.replace("/proc/$np/ns/net", "$D/isolated-ns")
                 .replace(" < 65 ", " < 1 ")
                 .replace(" >= 65 ", " >= 1 ")
                 .replace(" - stop < 180 ", " - stop < 5 ")
@@ -163,6 +170,8 @@ exit 1""",
         self.assertEqual(events, ["snapshot", "install", "launch", "capture", "register", "remove", "restore", "check"])
         self.assertIn("restoration confirmed", result.stdout)
         self.assertIn("peak Tctl (mC): 92625", result.stdout)
+        self.assertFalse((self.root / ".game-session-screen").exists())
+        self.assertFalse((self.root / ".game-session-net").exists())
 
         self.assertLess(result.stdout.index("restoration confirmed"), result.stdout.index("log-capture"))
 
@@ -195,29 +204,24 @@ exit 1""",
         self.assertEqual(result.stdout, "REFUSED: archive pin\n")
         self.assertEqual(events, [])
 
-    def test_missing_launch_marker(self):
-        result, events = self.play(FAIL="cloud", DRAIN="lingering")
-        self.assertEqual(result.returncode, 75, result.stderr)
-        self.assertIn("launch readiness lost", result.stdout)
-        self.assertNotIn("game client detected", result.stdout)
-        self.assertIn("-KILL", events)
+    def test_host_net_anchor_refused(self):
+        # If the isolated net anchor points at the host network namespace, fail closed.
+        script = self.root / "game-session"
+        script.write_text(script.read_text().replace("$D/isolated-ns", "/proc/$$/ns/net"))
+        result, events = self.play()
+        self.assertEqual(result.returncode, 75)
+        self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
         self.assertNotIn("capture", events)
-        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+        self.assertNotIn("restore", events)
 
-    def test_missing_launch_before_client(self):
-        # Simulate reaching the deadline on the second iteration, with no client detected.
-        path = self.root / "game-session"
-        path.write_text(
-            path.read_text().replace("    sleep 1\ndone\nlaunched=0", "    start=$((SECONDS - 10))\ndone\nlaunched=0")
-        )
-        self.fake("pgrep", "exit 1")
-        result, events = self.play(FAIL="cloud")
-        self.assertEqual(result.returncode, 75, result.stderr)
-        self.assertIn("game stopped: readiness lost", result.stdout)
-        self.assertTrue((self.root / "proof-required").is_file())
-        self.assertIn("guard: client drain confirmed", result.stdout)
-        self.assertNotIn("capture", events)
-        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+    def test_stale_isolation_markers_block_launch(self):
+        for name in (".game-session-screen", ".game-session-net", ".game-session-steam.sock"):
+            marker = self.root / name
+            marker.touch(mode=0o600)
+            result, events = self.play()
+            self.assertEqual(result.returncode, 75)
+            self.assertEqual(events, [])
+            marker.unlink()
 
     def test_evidence_failure_cannot_skip_cleanup(self):
         result, events = self.play(FAIL="logs")
@@ -605,9 +609,17 @@ wait "$child"
             self.assertIn("BLOCKED: game closure unconfirmed", result.stdout)
             self.assertNotIn("log-capture", result.stdout)
             self.assertTrue((self.root / ".game-run-active").is_file())
+            self.assertTrue((self.root / ".game-session-screen").is_file())
+            self.assertTrue((self.root / ".game-session-net").is_file())
             self.assertNotIn("remove", events)
             self.assertNotIn("restore", events)
-            for marker in [".game-run-active", ".game-session-snapshot.ok", "seen"]:
+            for marker in [
+                ".game-run-active",
+                ".game-session-snapshot.ok",
+                ".game-session-screen",
+                ".game-session-net",
+                "seen",
+            ]:
                 (self.root / marker).unlink()
             self.events.write_text("")
 
