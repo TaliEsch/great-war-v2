@@ -17,10 +17,10 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: fight a full battle at Ornes. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-22 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: return to Bezonvaux and check both reserve routes at Ornes. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
 | What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, first Deep Front milestone, latest P/E results, known debt. | 2026-12-22 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Day 8 closed, pin spent. Operational handoff and launch safeguards. | 2026-12-22 |
+| What is in flight and which ZIPs are pinned? | [Day 9](workers/P131-contract.md), [handoff](HANDOFF.md) | Ordinary daily launch pending, separate from campaign fixtures. | 2026-12-23 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -80,7 +80,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Where are map recipes & editor registry specs? | [maps/README.md](maps/README.md) | `maps/editor.json` contract, calibration, per-field data layout. | 2026-12-18 |
 | How do map format readers/writers & editor tools work? | [tools/maps/README.md](tools/maps/README.md) | Isolated editor launch, `mapio`, `screen`, `SHARED-FOLDERS`, freeze rule. | 2026-12-18 |
 | How do binary TED/CPD/GPD/SOB tools work? | [tools/maps/mapformat/README.md](tools/maps/mapformat/README.md) | Lossless parsers, editors, round-trip checks, `route`/`quartet`/`render`. | 2026-12-18 |
-| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md), [P130](workers/P130-contract.md) after P129 missed the German crossing. | 2026-12-22 |
+| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md), [P130b](workers/P130-contract.md) missed the British arrival. Keep a rear trench free. | 2026-12-23 |
 | How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | [1916 campaign field and depth row](maps/meuse/README.md) separate from [skirmish crossing](docs/tests/route.md). | 2026-12-20 |
 | What are the two standalone skirmish maps (0.6)? | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Belleau & Bellicourt play card; build rules in [docs/DAILY.md](docs/DAILY.md). | 2026-12-18 |
 
