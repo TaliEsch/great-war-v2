@@ -14,6 +14,7 @@ ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
+NATIVE = ("intel", "railheads", "trials", "rain")
 FRONT = "PRIVATE. Deep Front 1916. Allied Relief and Bread for Amiens. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
@@ -131,7 +132,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "15"
+    meta.find("ModInfo/VersionLow").text = "17"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
@@ -145,6 +146,7 @@ def assemble(rev, pair, order, art):
     _allied(rev, files)
     _register(files)
     _captions(rev, files)
+    pkg.add_campaign_rules(rev, files, NATIVE)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
     check_player(files)
@@ -156,6 +158,8 @@ def replay(root, stock=None):
     lua, paths = pilot.replay_inputs(root, stock)
     if stock is None:
         paths.append("")
+    else:
+        pkg.rain_buyer(lua, root, stock)
     for script in ("march", "handover", "front_memory"):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
@@ -165,6 +169,7 @@ def validate(root, pair, stock, validate_pair):
     files = pkg.readback(root)
     check_player(files)
     game_data.check_xml(root, stock)
+    pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     labels = pkg.rows(pair)
     pkg.require(pkg.rows(files)[: len(labels)] == labels)
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="player-") as tmp:
@@ -184,6 +189,9 @@ def build(art, validate_pair):
     rev = pkg.revision(GUIDE)
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
+    pkg.rain_stock(stock)
+    pkg.intel_stock(stock)
+    pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
     pair = pkg.original(pkg.PAIR_PIN)

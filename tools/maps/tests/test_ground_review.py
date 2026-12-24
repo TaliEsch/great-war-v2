@@ -30,6 +30,9 @@ class ReviewTest(unittest.TestCase):
         shape = (838, 745)
         edge = gate._edge([[-14880, -16760], [14880, 16760]], shape)
         self.assertEqual(edge, 14860)
+        self.assertEqual(gate._edge([[-13660, -14880], [13660, 14880]], (745, 683)), 13640)
+        with self.assertRaisesRegex(ValueError, "wrong paper bounds"):
+            gate._edge([[-13660, -14860], [13660, 14860]], (745, 683))
         gaps = [_path(-14860, y, 16800) for y in (1724, 3460)]
         self.assertTrue(gate.roads(gaps, shape, 31, None)["cuts"])
         known = gate.roads(gaps, shape, 31, None, edge)
@@ -134,10 +137,13 @@ class BatchTest(unittest.TestCase):
         self.z = np.arange(745 * 683).reshape(745, 683)
         self.field = SimpleNamespace(shape=self.z.shape, heights={gate.ted.BASE: self.z})
 
-    def inspect(self, **changes):
+    def inspect(self, bounds=None, **changes):
         meta = self.meta | changes
         layout = self.folder / "layout.json"
-        layout.write_text(json.dumps(dict(meta, grid={"playable_rows": 693}, shift_rows=480)))
+        grid = {"playable_rows": 693}
+        if bounds is not None:
+            grid["full_bounds_xy"] = bounds
+        layout.write_text(json.dumps(dict(meta, grid=grid, shift_rows=480)))
         (self.folder / gate.finish.META).write_text(json.dumps(meta))
         with (
             patch.object(gate.finish, "members", return_value={"A.ted": b"x"}),
@@ -145,10 +151,16 @@ class BatchTest(unittest.TestCase):
             patch.object(gate, "surface", return_value=1) as surface,
         ):
             self.assertEqual(gate.inspect(self.folder, layout, ()), 1)
-            surface.assert_called_once_with(b"x", meta, 26, ())
+            if bounds is not None:
+                surface.assert_called_once_with(b"x", meta, 26, (), 13640)
+            else:
+                surface.assert_called_once_with(b"x", meta, 26, ())
 
     def test_inspect(self):
         self.inspect()
+        self.inspect([[-13660, -14880], [13660, 14880]], full_bounds=None)
+        with self.assertRaises(ValueError):
+            self.inspect(full_bounds=[])
         prior = dict(depth=1, seam_row=239, parent_ted_path="prior")
         with self.assertRaisesRegex(ValueError, "wrong predecessor"):
             self.inspect(depth=1, seam_row=239)
