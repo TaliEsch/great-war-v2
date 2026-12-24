@@ -663,6 +663,8 @@ CRATER_CALLS = {
     "PGGame.Get_Object_Facing",
 }
 BREAD_CALLS = {
+    "PGGame.Get_Object_ID",
+    "PGGame.Is_Object_Valid",
     "Is_Player_Human",
     "PGGame.Get_Player_Faction",
     "PGGame.Get_Player_Currency",
