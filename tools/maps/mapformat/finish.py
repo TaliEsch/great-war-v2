@@ -46,9 +46,10 @@ def _limits(parent, meta, span):
     start = min(paint, relief)
     if start < stop:
         require(parent.suffix == ".TED" and parent.name.startswith("FAR_"), "not a stock wall")
-        old = cpd.Passability(parent.with_suffix(".CPD").read_bytes())
-        blocked = old.movement.T & (cpd.MOVEMENT | cpd.OUTSIDE | cpd.BRUSH | cpd.PIT)
-        reserve = old.primary[:, :, cpd.RESERVE_LANE].T
+        shared = parent.stem.removesuffix("_1916") + "_SHARED.CPD"
+        old = cpd.stock_grid((parent.parent / shared).read_bytes(), tuple(reversed(meta["shape"])))
+        blocked = old[:, :, 1].T & (cpd.MOVEMENT | cpd.OUTSIDE | cpd.BRUSH | cpd.PIT)
+        reserve = old[:, :, cpd.RESERVE_LANE].T
         cells = _seen((blocked != 0) | (reserve != 0), meta["attack_direction"] == "north")
         require(
             cells.shape == tuple(meta["shape"])
@@ -73,7 +74,7 @@ def _capture(field, prior, span, forward, limits):
             edits[key] = layer.copy()
             _seen(edits[key], forward)[rim:end] = source
         require(np.array_equal(_seen(edits.get(key, layer), forward)[rim:end], source), f"captured layer changed {key}")
-    return field._build(edits)
+    return field.with_masks({plane: edits[plane, MASK] for plane in ted.PLANES})
 
 
 def _members(source, leaf):
@@ -94,6 +95,7 @@ def _members(source, leaf):
 
 def _join(layout, meta, field, parent):
     require(parent is not None and Path(meta["parent_ted_path"] or "") == parent.resolve(), "wrong predecessor")
+    parent = parent.resolve()
     if parent.name.startswith("FAR_"):
         require(parent.name == layout["previous_map"] + "_1916.TED" and meta["depth"] == 1, "wrong stock parent")
     else:
