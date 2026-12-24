@@ -38,6 +38,7 @@ def _surface(stride, gap=False, *, outside=False):
     grid[2, 1:3, 1] = finish.cpd.MOVEMENT
     if outside:
         grid[2, 6, 1] = finish.cpd.OUTSIDE
+        grid[1, 1, -1] = 8
     if gap:
         grid[2, 1, 1] = 0
     data = pack("<II", 2 if stride == LEGACY_STRIDE else 4, grid.nbytes) + grid.tobytes()
@@ -79,6 +80,11 @@ class FinishTest(unittest.TestCase):
             template = root / "FAR_C_1916.CPD"
             template.write_bytes(_surface(9, gap=True, outside=True))
             self.assertEqual(production.movement_template(style, layout, (12, 4)), template)
+            original = finish.cpd.Passability(template.read_bytes())
+            blank = finish.cpd.Passability(original.blank())
+            np.testing.assert_array_equal(blank.movement, original.movement & finish.cpd.OUTSIDE)
+            self.assertTrue(original.primary[:, :, -1].any())
+            self.assertFalse(blank.primary[:, :, 2:].any())
             self.assertEqual(source.read_bytes(), legacy)
             with self.assertRaisesRegex(ValueError, "unknown shared variant"):
                 finish.shared("FAR_A", {"region": {"stock_variant": "../../../V1"}})

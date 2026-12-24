@@ -237,7 +237,6 @@ def movement_template(style, layout, shape):
     for candidate in sorted(style.parent.glob("*_1916.CPD")):
         template = cpd.Passability(candidate.read_bytes())
         if np.array_equal(template.movement == cpd.OUTSIDE, outside):
-            require(not template.primary[:, :, 4:].any(), "unknown donor context")
             return candidate
     raise ValueError("no stock movement template with the same perimeter")
 
@@ -370,16 +369,23 @@ class Render:
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
         path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
         self.stats["movement_template"] = path.name
-        grid = g.build_shared_cpd(
-            path,
-            self.z.astype("<f4"),
-            self.woods,
-            self.brush,
-            pit,
-            self.reserve,
-            copied_cpd_primary=self.old.primary,
-            **self.old.options,
-        )
+        with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
+            if path.stem != self.family:
+                # A different family is a container, never a source of gameplay
+                # data. Clear even unused contexts before generating the layers.
+                blank = Path(scratch) / "empty.cpd"
+                blank.write_bytes(cpd.Passability(path.read_bytes()).blank())
+                path = blank
+            grid = g.build_shared_cpd(
+                path,
+                self.z.astype("<f4"),
+                self.woods,
+                self.brush,
+                pit,
+                self.reserve,
+                copied_cpd_primary=self.old.primary,
+                **self.old.options,
+            )
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
