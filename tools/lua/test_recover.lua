@@ -105,7 +105,7 @@ local function route(fixture, source, region, option)
         end
         local byID = {}
         for _, work in ipairs(rule.fieldworks(fields, here, env.rt.util)) do
-            assert(not work.occupied)
+            assert(not work.occupied, 'garrison carried into the new battle')
             byID[work.id] = work
         end
         return byID, fields.count
