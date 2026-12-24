@@ -1,6 +1,7 @@
 # Map controls
 
 ## Interface
+- `test_scenery.py` round-trips both UID copies and rejects ambiguous or incomplete component layouts.
 - `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, forks, loose ends and cuts near a knot.
 - `test_ground_review.py` checks authenticated fields, stock ranges, batch failure, road cuts, seam partners, ridge repetition and both orientations.
 - `test_scene.py` checks the strip boundary, splines and prop elevations. `test_finish.py` covers template decals, inherited masks in both directions, stock walls and input hashes. `test_advance.py` checks layer assembly, ownership, control sockets, reserved side approaches and paid layout offers.
