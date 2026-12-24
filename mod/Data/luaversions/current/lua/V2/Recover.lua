@@ -349,6 +349,7 @@ local function checked(env, pair, site, name)
         if not survivors[work.id] then
             omit(env, name, work, 'wreck')
         elseif work.tag:match('^[MTOKLDR]') then
+            assert(env.frontier.origin(first, work), 'unknown emplacement origin')
             omit(env, name, work, 'emplacement lost on capture')
         else
             live[#live + 1] = work

@@ -224,7 +224,7 @@ local function deployed(confirm, fixture, source, region, level)
         confirm(rows[1].side == 'F1' and rows[2].side == 'F2')
         confirm(rows[5].tag == 'A' and rows[6].side == side and not rows[9])
         confirm(rows[13].side ~= side and rows[13].peers[1].key == '13:1>14:0')
-        check_join(confirm, rows, count + 1, side, option) -- no retained MG in this route
+        check_join(confirm, rows, count, side, option)
         confirm(#run.logs == ((option == 'dead' or option == 'bunker') and 11 or 10))
         run.target.age = 16 -- prospective check with age fixed at the second deployment
         assert(project())
@@ -300,6 +300,12 @@ local function unsafe(confirm, fixture, source)
         local rows, why = project()
         confirm(not rows and type(why) == 'string', option)
     end
+    local bunker, mixed = observed(fixture, source, 32, 1, 'bunker')
+    local opening = mixed.second.opening
+    table.remove(opening.rows)
+    opening.count = opening.count - 1
+    local rejected, reason = bunker()
+    confirm(not rejected and reason:find('unknown emplacement origin', 1, true), reason)
     local project, run = observed(fixture, source, 32, 1, 'plain')
     local here, there, current, first, second = run.here, run.there, run.target, run.first, run.second
     local function refused(t, key, value)
