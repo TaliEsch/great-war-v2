@@ -104,7 +104,7 @@ local function seats()
             state = assert(campaign(ctx, box, state))
             confirm(not box.returned and state.book.serial == step)
         end
-        assert(check)()
+        assert(check, 'missing campaign observer')()
         local cold = mailbox()
         local again = observe(cold)
         local saved, _, diagnostic = campaign(ctx, cold, state)
