@@ -249,6 +249,21 @@ class CrossingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             _plan([], [road], {("other", "end"): (510, 6)})
 
+    def test_surveyed_branch_first(self):
+        road = _node(1, road_strip.GRAVEL, [(100, -40, 1, 300), (100, 1800, 3, 300)])
+        main = _layout([(100, -800), (150, -500), (350, 100)])
+        branch = _layout([(100, -800), (-60, -500), (-230, 100)], "branch")
+        reference = _plan([road], [main]).roads[0]["knots_xy"]
+        joined = crossings.plan(
+            _parent([road]),
+            [branch, main],
+            shift_rows=50,
+            seam_row=30,
+            copied_is_south=True,
+            matches=[["branch", "start", 0, [1, [(-10, -660)]]]],
+        )
+        np.testing.assert_array_equal(joined.roads[1]["knots_xy"], reference)
+
     def test_fork(self):
         """Both arms reach the same parent, but the fork still needs human review."""
         nodes = [_node(1, road_strip.GRAVEL, [(100, -40, 1, 300), (100, 1800, 3, 300)])]
