@@ -1020,13 +1020,18 @@ class FinishTest(unittest.TestCase):
                 self.assertIn(price, button)
 
         pane = carts.find("StrategicEventComponent")
-        self.assertEqual(pane.findtext("GUIEventStartPaneType"), "HistoricalReferenceEventPane")
-        self.assertEqual(pane.findtext("CompletionType"), "Auto")
-        self.assertEqual(pane.findtext("DurationTurns"), "0")
-        self.assertEqual(pane.findtext("DisplayFromUnreadQueue"), "False")
-        self.assertEqual(pane.findtext("TrackWithCompletedEvents"), "True")
-        self.assertEqual(pane.findtext("Objectives/Entry/ObjectiveType"), "DisplayOnly")
-        self.assertIsNone(pane.find("GUIEventCompletePaneType"))
+        settings = {
+            "GUIEventStartPaneType": "HistoricalReferenceEventPane",
+            "CompletionType": "Auto",
+            "DurationTurns": "0",
+            "CanBeFailed": "False",
+            "DisplayFromUnreadQueue": "False",
+            "TrackWithCompletedEvents": "True",
+            "Objectives/Entry/ObjectiveType": "DisplayOnly",
+            "GUIEventCompletePaneType": None,
+            "FactionRewardAllFactions": None,
+        }
+        self.assertEqual({key: pane.findtext(key) for key in settings}, settings)
         (replacement,) = stores.find("StrategicEventComponent")
         self.assertEqual((replacement.tag, replacement.attrib), ("FactionRewards", {"overwrite": ""}))
         labels = {row[0]: row[3] for row in rows(files)}
