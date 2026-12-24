@@ -2033,6 +2033,19 @@ class FinishTest(unittest.TestCase):
             game_data.check_xml.assert_called_once()
             game_data.check_lua.assert_called_once()
 
+    def test_march_june_import_only_no_opening_helper(self):
+        with daily_workspace() as (rev, _), patch("tools.maps.mapformat.advance.baked", return_value={}):
+            root = package.WORK / "sealed"
+            files = march.payload(rev, june=True)
+            package.stage(root, files)
+            game_data.check_xml(root, None)
+            scripts = [elem.findtext("LuaMapScriptName") for elem in ET.fromstring(files[march.CAMPAIGN])]
+            self.assertEqual(
+                scripts, [rf"lua\MapScripts\V2_{s}.lua" for s in ("TEST_June", "MarchOrders", "MarchOrders")]
+            )
+            self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.JUNE))
+            march.replay(root)
+
     def test_march_replay_and_exact_player_ports(self):
         with daily_workspace() as (rev, _), patch("tools.maps.mapformat.advance.baked", return_value={}):
             root = package.WORK / "sealed"

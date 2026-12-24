@@ -62,6 +62,27 @@ local function refused(phase, why)
     print(message)
 end
 
+local function deploy(march, env, host, offer)
+    -- Missing transport after suppression still leaves the player entitled
+    -- to a line. Never consider relief on an ordinary unsuppressed visit.
+    if not offer and V2Engine.Get_Native_Recreate_Suppressed() == true then
+        offer = { target = host.locate(), standing = true, relief = true }
+    end
+    if not offer then
+        return
+    end
+    if offer.target.depth == 1 and not host.entry and not offer.standing then
+        refused('landing', 'stop reason=late need=fill got=timer')
+        return
+    end
+    local ok, driver = pcall(march.deploy, env, host, offer)
+    if not ok then
+        pcall(refused, 'landing', driver)
+    else
+        return driver
+    end
+end
+
 local function observe(march, current, entry)
     local link = {
         Log = V2Engine.Log,
@@ -111,22 +132,13 @@ local function observe(march, current, entry)
         end,
     }
     local begin, offer = survey.open(env, host)
-    if march and offer and current() then
-        if offer.target.depth == 1 and not entry and not offer.standing then
-            refused('landing', 'stop reason=late need=fill got=timer')
-            return begin
-        end
+    if march and current() then
         host.guard, host.entry = current, entry
         host.game, host.sides = game, sides
         host.locate = function()
             return survey.locate(env, host)
         end
-        local ok, driver = pcall(march.deploy, env, host, offer)
-        if not ok then
-            pcall(refused, 'landing', driver)
-        else
-            return begin, driver
-        end
+        return begin, deploy(march, env, host, offer)
     end
     return begin
 end
@@ -270,7 +282,19 @@ local function install()
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
             and extension.returning(leaf)
-            and (type(V2Engine.KV_Get('df.origin')) == 'string' or type(V2Engine.KV_Get('df.g')) == 'string')
+    end
+    local function decision(entry)
+        if entry.deferred and driver and not claim then
+            deferred = true
+        elseif not claim then
+            close()
+            pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
+        elseif not driver then
+            pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
+        end
+        if claim then
+            return entry
+        end
     end
     local function early(leaf)
         if filling or claim then
@@ -302,17 +326,7 @@ local function install()
         elseif opened then
             pcall(opened.close)
         end
-        if entry.deferred and driver and not claim then
-            deferred = true
-        elseif not claim then
-            close()
-            pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
-        elseif not driver then
-            pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
-        end
-        if claim then
-            return entry
-        end
+        return decision(entry)
     end
     templates(early)
     local function entered(data)

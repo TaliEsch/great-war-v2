@@ -37,6 +37,7 @@ MODULES = (
     "Mechanics/parapet",
     "Mechanics/reverseData",
 )
+JUNE = ("V2_TEST_June.lua", "V2_TEST_Import.lua")
 SETUP = tuple(f"V2_TEST{part}.lua" for part in ("March", "Deploy", "Victory", "Sweep"))
 # These are the only power-bearing lines in the two opt-in wrappers. No change to the normal paths.
 PORTS = {
@@ -44,8 +45,8 @@ PORTS = {
         b"assert(V2Engine.Set_Native_Recreate(true) == true, 'native reset failed')",
         b"link.recreate = V2Engine.Set_Native_Recreate",
         b"link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')",
-        b"link.clear = V2Engine.Clear_Native_Recreate_Rules",
-        b"assert(V2Engine.Clear_Native_Recreate_Rules() == true, 'standing reset failed')",
+        b"local clear = V2Engine.Clear_Native_Recreate_Rules",
+        b"local reset = V2Engine.Clear_Native_Recreate_Rules",
     ),
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
@@ -86,7 +87,7 @@ def _maps(files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
-def payload(rev):
+def payload(rev, *, june=False):
     """Select the real adapters first. Only then wrap the stock first field for setup."""
     names = {pkg.META, pilot.FIELDS, *(pkg.LUA + "V2/" + name + ".lua" for name in MODULES)}
     targets = {"mod/" + n: n for n in names}
@@ -101,16 +102,22 @@ def payload(rev):
     pkg._observer_flags(files[pilot.CONFIG], enabled=True, receipt=False)
     pkg.bezonvaux(rev, files)
     check_player(files)
-    helpers = pkg.snapshot(rev, ["tools/lua/" + k for k in SETUP])
+    helpers = pkg.snapshot(rev, ["tools/lua/" + k for k in (JUNE if june else SETUP)])
     files.update({SCRIPTS + Path(k).name: data for k, data in helpers.items()})
     pkg.require(files[CAMPAIGN].count(b"V2_MarchOrders.lua") == len(STOCK_SURFACES))
-    files[CAMPAIGN] = files[CAMPAIGN].replace(b"V2_MarchOrders.lua", b"V2_TESTMarch.lua", 1)
+    if june:
+        pkg.require(files[CAMPAIGN].count(b"V2_MarchLaunch.lua") == 1)
+        files[CAMPAIGN] = files[CAMPAIGN].replace(b"V2_MarchLaunch.lua", b"V2_TEST_June.lua")
+    else:
+        files[CAMPAIGN] = files[CAMPAIGN].replace(b"V2_MarchOrders.lua", b"V2_TESTMarch.lua", 1)
     pkg._test_identity(
         files,
         "campaign-march",
-        "Allies, 1916. First tied battle shortened. Choice and payment are yours.",
+        "Load the kept June 1916 checkpoint only. No setup helper."
+        if june
+        else "Allies, 1916. First tied battle shortened. Choice and payment are yours.",
         "BEZONVAUX AND BACK",
-        "ALLIES   /   MAY 1916",
+        "ALLIES   /   JUNE 1916" if june else "ALLIES   /   MAY 1916",
     )
     return files
 
@@ -118,14 +125,19 @@ def payload(rev):
 def replay(root, stock=None):
     """Exercise the extracted campaign and the setup timing independently of the game."""
     lua, paths = pilot.replay_inputs(root, stock)
-    subprocess.run([lua, "tools/lua/march.lua", *paths], cwd=pkg.ROOT, check=True)
+    script = "june" if (root / SCRIPTS / JUNE[0]).is_file() else "march"
+    subprocess.run([lua, f"tools/lua/{script}.lua", *paths], cwd=pkg.ROOT, check=True)
 
 
 def _exercise(root):
     stock = pkg.WORK / "game/ModTools/src"
     game_data.check_xml(root, stock)
     # TEST scripts never receive an exception from the player API checker.
-    code = {k: v for k, v in pkg.readback(root).items() if k.endswith(".lua") and k not in {SCRIPTS + n for n in SETUP}}
+    helpers = JUNE if (root / SCRIPTS / JUNE[0]).is_file() else SETUP
+    files = pkg.readback(root)
+    tests = {name for name in files if name.endswith(".lua") and "V2_TEST" in name}
+    pkg.require(tests == {SCRIPTS + name for name in helpers})
+    code = {k: v for k, v in files.items() if k.endswith(".lua") and k not in tests}
     check_player(code)
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "player"
@@ -134,17 +146,17 @@ def _exercise(root):
     replay(root, stock)
 
 
-def build():
+def build(*, june=False):
     """Create the named TEST archive from one clean commit only."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     pkg.front_stock(pkg.WORK / "game/ModTools/src")
     pkg._campaign_entry(ALLIES)
-    files = payload(rev)
+    files = payload(rev, june=june)
     out = Path(tempfile.mkdtemp(prefix="march-", dir=pkg.WORK))
     return pkg._test_archive(rev, out, files, "campaign-march", _exercise)
 
 
 if __name__ == "__main__":
-    build()
+    build(june=True)

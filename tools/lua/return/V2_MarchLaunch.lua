@@ -7,15 +7,17 @@ function V2_ReturnRoute(phase, link, state, env)
         return 'CAMPAIGN_STRATEGIC_ALLIES_01'
     elseif phase == 'modules' then
         local rules = require('MapScripts.V2_MarchRules')(link)
-        if V2Engine.Clear_Native_Recreate_Rules then
-            link.clear = V2Engine.Clear_Native_Recreate_Rules
+        local clear = V2Engine.Clear_Native_Recreate_Rules
+        if clear then
+            link.clear = clear
             link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')
             rules.resume = rules.standing.resume
         end
         return rules
     elseif phase == 'reset' then
-        if V2Engine.Clear_Native_Recreate_Rules then
-            assert(V2Engine.Clear_Native_Recreate_Rules() == true, 'standing reset failed')
+        local reset = V2Engine.Clear_Native_Recreate_Rules
+        if reset then
+            assert(reset() == true, 'standing reset failed')
         end
         assert(V2Engine.Set_Native_Recreate(true) == true, 'native reset failed')
         return

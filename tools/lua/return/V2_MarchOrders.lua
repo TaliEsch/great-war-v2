@@ -125,7 +125,10 @@ local function deploy(host, offer, env)
     local function attempt()
         return env.deployment.open(true, env, host, offer, 'ALLIED')
     end
-    local driver, why = attempt()
+    local driver, why
+    if not (entry and offer.relief) then
+        driver, why = attempt()
+    end
     if not offer.standing or host.started or not host.guard() then
         return assert(driver, why)
     end
@@ -145,7 +148,10 @@ local function deploy(host, offer, env)
         tick = function()
             if pending then
                 pending = false
-                driver = attempt()
+                driver, why = attempt()
+                if not driver then
+                    assert(env.log('DF relief stopped: ' .. tostring(why):sub(1, 150)), 'lost relief log')
+                end
             elseif driver then
                 driver.tick()
             end
