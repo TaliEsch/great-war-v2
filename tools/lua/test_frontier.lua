@@ -73,8 +73,21 @@ local function setup(fixture, source, region)
     end
     return cross, visit, from, target, rule, dir, other
 end
+local function spurs(confirm, cross, visit)
+    local last = visit.pair.report.rows
+    local original = last[7]
+    for _, tag in ipairs({ 'K', 'L', 'D' }) do
+        last[7] = original:gsub('|M|', '|' .. tag .. '|')
+        confirm(assert(cross()).withdrawn[1].tag == tag)
+    end
+    last[7] = original:gsub('|M|', '|R|')
+    local rejected, why = cross()
+    confirm(not rejected and why:find('unmeasured bunker footprint', 1, true))
+    last[7] = original
+end
 local function crossing(confirm, fixture, source, region)
     local cross, visit, _, _, rule, dir, other = setup(fixture, source, region)
+    spurs(confirm, cross, visit)
     local raw = visit.pair.report.rows[3]
     local outcome = assert(cross())
     confirm(outcome.side == other)

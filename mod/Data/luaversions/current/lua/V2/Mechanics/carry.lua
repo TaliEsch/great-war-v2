@@ -2440,6 +2440,97 @@ local function hold(state, field, facts, util)
     return retained_line(state, field, util, tactical(state, field, facts, util, 0))
 end
 
+-- Centre identifies an old work, not the ID assigned by this battle. A
+-- possible move is a diagnostic only: never adopt an extra as a survivor.
+local function assign(prior, current)
+    local sites, now, old = {}, {}, {}
+    for _, w in ipairs(prior) do
+        sites[centre_key(w.x, w.rawY)] = w.id
+    end
+    local extras = {}
+    for _, w in ipairs(current) do
+        local id = sites[centre_key(w.x, w.rawY)]
+        if id then
+            now[id], old[w.id] = w, id
+        else
+            extras[#extras + 1] = w
+        end
+    end
+    return now, old, extras
+end
+
+local function compare_site(before, after, labels)
+    if before.tag:sub(1, 1) ~= after.tag:sub(1, 1) or before.maximum ~= after.maximum then
+        return 'changed'
+    elseif before.tag ~= after.tag or before.angle ~= after.angle then
+        return 'turned'
+    elseif before.side ~= after.side then
+        return 'side'
+    end
+    local ok, healed = pcall(stock_heal, before, after)
+    if not ok then
+        return 'damage'
+    end
+    -- Ignore links to new works only. Every contact between survivors must
+    -- still have the same endpoints (and no new old-to-old link).
+    if before.connections ~= present(after, labels) then
+        return 'joint'
+    end
+    return healed and 'healed' or 'matched'
+end
+
+local function missing(lines, w, extras)
+    lines[#lines + 1] = 'missing ' .. w.id
+    local alternative
+    for _, extra in ipairs(extras) do
+        if extra.tag == w.tag and extra.side == w.side and extra.angle == w.angle then
+            if alternative then
+                return
+            end
+            alternative = extra.id
+        end
+    end
+    if alternative then
+        lines[#lines + 1] = 'moved? ' .. w.id .. ' ' .. alternative
+    end
+end
+
+-- No inference from count alone. A cold return can include new enemy orders
+-- alongside the restored network. Produce all differences before deciding.
+---@param pair V2CarryState
+---@param field V2CarryData
+---@param live V2CarryReport
+---@param util V2Util
+---@return {expected:integer,matched:integer,healed:integer,notes:string[]}
+function rule.audit(pair, field, live, util)
+    assert(shape(pair) and field.ordinary and live.age >= field.age, 'not a later observation')
+    local line = retained_line(pair, field, util, archive(pair, field, util))
+    local incoming = util.copy(field)
+    incoming.age, incoming.previous = live.age, field.previous + 1
+    local prior = census(line, field, util)
+    local now, labels, extras = assign(prior, census(live, incoming, util))
+    local notes, matched, healed = {}, 0, 0
+    for _, w in ipairs(prior) do
+        local after = now[w.id]
+        if after then
+            local status = compare_site(w, after, labels)
+            notes[#notes + 1] = status .. ' ' .. w.id .. ' ' .. after.id
+            if status == 'healed' then
+                healed = healed + 1
+            end
+            if status == 'matched' or status == 'healed' then
+                matched = matched + 1
+            end
+        else
+            missing(notes, w, extras)
+        end
+    end
+    for _, extra in ipairs(extras) do
+        notes[#notes + 1] = 'extra ' .. extra.id
+    end
+    return { expected = #prior, matched = matched, healed = healed, notes = notes }
+end
+
 -- A native redeployment can be observed without knowing the strategic result.
 -- Do not return a roster or a receipt: there is no authority to rebuild here.
 ---@param pair V2CarryState
@@ -2449,9 +2540,9 @@ end
 ---@return integer matched
 ---@return integer healed
 function rule.observe(pair, field, live, util)
-    assert(shape(pair) and field.ordinary and live.age >= field.age, 'not a later observation')
-    local line = retained_line(pair, field, util, archive(pair, field, util))
-    return rule.repeat_visit(line, live, field, live.age, util)
+    local result = rule.audit(pair, field, live, util)
+    assert(result.matched == result.expected, 'changed survivor')
+    return result.matched, result.healed
 end
 
 -- A failed prediction leaves the native field alone. This rule never

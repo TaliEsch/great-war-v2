@@ -78,6 +78,9 @@ local function refusal(confirm, open)
         exercise(confirm, env, h)
         h.units[4].name = early and old or 'Trench_Unknown'
         assert(h.final, table.concat(h.messages, ';'))()
+        local phase = early and 'end' or 'begin'
+        local header = h.values['df.' .. phase]:match('^[^\n]+')
+        confirm(table.concat(h.messages, ';'):find('Field retained ' .. phase .. ' ' .. header, 1, true))
         for _, key in ipairs({ 'df.begin', 'df.end' }) do
             local packet = assert(h.values[key], table.concat(h.messages, ';'))
             confirm(packet:match(':7:%d+:%d+\n') and not packet:match('\n4|') and not packet:match('0:4:1'))
@@ -141,7 +144,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             env, host = open(r, d, host.values)
             exercise(confirm, env, host)
             confirm(
-                host.messages[11] == 'Field native DF_9_2 matched 8 healed 0',
+                table.concat(host.messages, ';'):find('Field native DF_9_2 matched 8 healed 0', 1, true),
                 table.concat(host.messages, ';')
             )
             host.final()

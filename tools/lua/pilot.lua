@@ -39,11 +39,16 @@ local function ornes(g, previous)
         end
         return health(id)
     end
+    local buildings = { units[3], units[4], units[1], units[2], units[5], units[6] }
+    if previous == 1 then
+        units[7].name, units[7].player = 'Firing_Trench_Basic', blue
+        buildings[7] = units[7]
+    end
     function g.game.Create_ObjectSet()
-        return { units[3], units[4], units[1], units[2], units[5], units[6] }
+        return buildings
     end
     function g.game.Collect_Objects_By_Classification(set, kind)
-        confirm(#set == 6 and kind == 'Building')
+        confirm(#set == 6 + previous and kind == 'Building')
     end
     function g.link.Get_Trench_Occupied(id)
         return id == 2 or id == 6
@@ -101,7 +106,15 @@ local function battle(box, previous)
     load(ctx.dir .. 'MapScripts/V2_FirstField.lua', env)
     exercise(confirm, env, g)
     if previous == 1 then
-        confirm(messages[9] == 'Field native DF_31_3 matched 6 healed 1', table.concat(messages, ';'))
+        local trace = table.concat(messages, ';')
+        confirm(
+            trace:find('Field extra 7', 1, true)
+                and trace:find('Field native DF_31_3 matched 6 healed 1', 1, true),
+            trace
+        )
+    else
+        -- An enemy company entered the named German HQ before the ceasefire.
+        g.units[2].player = g.blue
     end
     assert(g.final, table.concat(messages, ';'))()
     confirm(g.values['df.field'] == '19:2:' .. (17 + previous) .. ':' .. previous)

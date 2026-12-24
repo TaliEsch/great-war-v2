@@ -26,6 +26,10 @@ local companies = {
     TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00 = true,
 }
 
+local function command_type(name)
+    return name == 'TRENCH_HQ_TRIANGLE' or name:match('^STRUCTURE_FACTION%d_HQ_')
+end
+
 local function kind(name, first)
     if first ~= nil then
         local faction = first and '1' or '2'
@@ -36,7 +40,7 @@ local function kind(name, first)
         )
         return 'H'
     end
-    assert(not name:match('^STRUCTURE_FACTION%d_HQ_'), 'extra command')
+    assert(not command_type(name), 'extra command')
     if name == 'TRENCH_SPUR_OBS_BALLOON_CP' or name == 'TRENCH_SPUR_OBS_BALLOON_ALLIES' then
         return 'O'
     end
@@ -136,6 +140,17 @@ local function note(ctx, text)
     assert(ctx.link.Log('INFO', 'Field ' .. ctx.phase .. ' ' .. text) == true, 'missing observation')
 end
 
+local function check_site(ctx, work, id)
+    if ctx.phase then
+        local key = (work.x + 0) .. ',' .. (work.rawY + 0)
+        local other = ctx.sites[key]
+        if other then
+            note(ctx, 'doubled ' .. other .. ' ' .. id)
+        end
+        ctx.sites[key] = id
+    end
+end
+
 local function collect(ctx, ref, id)
     local readable, name = pcall(ctx.game.Get_Object_Type_Name, ref)
     if not readable or type(name) ~= 'string' or #name > 128 or not name:match('^[%w_][%w_ %-]*$') then
@@ -154,14 +169,12 @@ local function collect(ctx, ref, id)
         if ctx.phase then
             note(ctx, 'partial ' .. name .. ' ' .. id .. ' ' .. reason:sub(1, 64))
         end
-        assert(
-            ctx.phase and ctx.commands[id] == nil and not name:match('^STRUCTURE_FACTION%d_HQ_'),
-            'refused work'
-        )
+        assert(ctx.phase and ctx.commands[id] == nil and not command_type(name), 'refused work')
         ctx.out[id] = true
         return
     end
     if work then
+        check_site(ctx, work, id)
         ctx.commands[id] = nil
         assert(#ctx.works < ctx.field.limit, 'too many works')
         ctx.works[#ctx.works + 1] = work
@@ -229,6 +242,7 @@ function roster.read(env, host, field, phase)
     local util = env.rt.util
     local ctx = {
         phase = phase,
+        sites = {},
         guns = 0,
         works = {},
         out = {},

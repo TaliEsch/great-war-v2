@@ -51,7 +51,7 @@ local function compare(env, field, prior, current)
         return env.carry.decode(text, prior.ticket, old, env.rt.util)
     end
     local pair = { opening = decode(prior.first), report = decode(prior.last) }
-    return env.carry.observe(pair, old, current, env.rt.util)
+    return env.carry.audit(pair, old, current, env.rt.util)
 end
 
 local function consume(env, link)
@@ -103,8 +103,15 @@ local function publish(env, field, prior, host, first, staged)
     if host.trim then
         host.trim(pair.opening, field, out)
         host.trim(pair.report, field, prior.out)
-        first = env.carry.encode(pair.opening, prior.ticket, field, env.rt.util)
-        last = env.carry.encode(pair.report, prior.ticket, field, env.rt.util)
+        local function retained(report, previous, phase)
+            local text = env.carry.encode(report, prior.ticket, field, env.rt.util)
+            if text ~= previous then
+                emit(host.link, 'retained ' .. phase .. ' ' .. text:match('^[^\n]+'))
+            end
+            return text
+        end
+        first = retained(pair.opening, first, 'begin')
+        last = retained(pair.report, last, 'end')
     end
     assert(env.carry.valid(pair, field, 0, env.rt.util), 'incomplete pair')
     local link = host.link
@@ -155,8 +162,12 @@ local function start(env, host)
     )
     if prior.name then
         local _, current = packet(env, field, prior, host, 'deployment')
-        local matched, healed = compare(env, field, prior, current)
-        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. matched .. ' healed ' .. healed)
+        local audit = compare(env, field, prior, current)
+        for _, note in ipairs(audit.notes) do
+            emit(host.link, note)
+        end
+        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed)
+        assert(audit.matched == audit.expected, 'changed survivor')
     end
     prior.first, prior.last = nil, nil
     local spent = false

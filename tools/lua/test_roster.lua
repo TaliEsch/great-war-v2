@@ -112,7 +112,7 @@ local function failures(confirm, make, read)
             h.units[4].name = 'Firing_Trench_Basic_06'
         end,
         function(h)
-            h.units[7].name = 'Trench_Reserve_Bunker'
+            h.units[7].name = 'Trench_Reserve_Bunker' -- one socket, not the required two
         end,
         function(h)
             h.units[7].name = 'Trench_Spur_Mine'
@@ -149,6 +149,25 @@ end
 -- Actual Prototype_Test object names, including mobile company wrappers
 -- returned by Building. Unreadable works are not wrecks or whole-field losses.
 local function names(confirm, make, read)
+    for _, name in ipairs({ 'Trench_HQ_Triangle', 'Structure_Faction1_HQ_00_Spawn_Object' }) do
+        local extra = make()
+        extra.units[9].name = name
+        confirm(not pcall(read, extra, 'end') and extra.trace:find('extra command', 1, true))
+    end
+    local duplicate = make()
+    duplicate.units[4].x = duplicate.units[3].x
+    confirm(not pcall(read, duplicate, 'deployment') and duplicate.trace == 'Field deployment doubled 3 4')
+    local orphan = make()
+    local sockets = orphan.link.Get_Trench_Links
+    function orphan.link.Get_Trench_Links(id)
+        local links = sockets(id)
+        if id == 3 then
+            links[1].links[1].id = 93
+        end
+        return links
+    end
+    local ok, why = pcall(read, orphan, 'end')
+    confirm(not ok and why:find('unseen contact', 1, true))
     local h = make()
     h.units[1].name = 'Structure_Faction1_HQ_00_Spawn_Object'
     h.units[2].name = 'Structure_Faction2_HQ_00_Spawn_Object'
