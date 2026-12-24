@@ -93,6 +93,7 @@ local signatures = {
     ['PGServer.Is_Target_Within_Company_Firing_Range'] = 'any any',
     ['PGGame.Get_Company_From_Object'] = 'any',
     ['V2Engine.Get_Trench_Links'] = 'number',
+    ['V2Engine.Get_Native_Recreate_Suppressed'] = '',
     ['V2Engine.Set_Native_Recreate'] = 'bool',
     ['V2Engine.Ping'] = 'string',
     ['V2Engine.Get_Info'] = '',

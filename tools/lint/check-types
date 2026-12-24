@@ -25,6 +25,9 @@ while IFS= read -r -d '' file; do
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
         mod/*/MapScripts/V2_Upkeep.lua) vm=upkeep ;;
+        tools/lua/return/V2_MarchRules.lua) vm=marchrules ;;
+        tools/lua/return/V2_MarchLaunch.lua) vm=marchlaunch ;;
+        tools/lua/return/V2_MarchOrders.lua) vm=marchorders ;;
         tools/lua/return/V2_Return.lua) vm=returning ;;
         tools/lua/return/V2_FirstField.lua) vm=firstfield ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
@@ -231,6 +234,9 @@ check joints joints
 check craters craters
 check bread load bread
 check upkeep load upkeep
+check marchrules marchrules
+check marchlaunch marchlaunch
+check marchorders marchorders
 check firstfield load firstfield
 check commission load commission
 check returning load returning

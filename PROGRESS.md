@@ -54,6 +54,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Latest results · 24 Dec UTC
 
+- [Allied campaign entries](tools/lua/return/README.md), offline. Both Lua hosts exercised the scope request, refused-log reset, field handoff and order lifetime with a deployment double. No live suppression, choice or payment proved.
+
 - [Quiet return](docs/tests/old-line.md#23-dec--p132), offline only. With a simulated save and settlements, the two recorded P132g battles (41 and 8 works) predict all 43 immediate placements and 72 directed contacts, before the German upgrade. Both directions also tested with synthetic turns and broken lines. No new live result.
 
 ## Latest results · 23 Dec UTC

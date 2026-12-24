@@ -89,7 +89,7 @@ local function refusal(confirm, open)
 end
 
 local function test(confirm, fixture, source, load, restricted, visit, roster)
-    local function open(region, depth, old, fault)
+    local function open(region, depth, old, fault, march)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
         local host = visit(fixture, source, region, depth)
@@ -109,6 +109,11 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             m['df.oldEnd'] = old['df.end']:gsub('DF_3_1', 'DF_9_2')
         end
         function env.require(name)
+            if march and name:match('^MapScripts%.V2_') then
+                return load('tools/lua/return/' .. name:sub(12) .. '.lua', env) or true
+            elseif march and name == 'V2.Deployment' then
+                return march
+            end
             if name == 'MapScripts.FAR_20x22_MAP_03' then
                 stock(env, host)
                 if fault then
@@ -121,7 +126,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             end
             return lib(assert(name:match('^V2%.(.+)')):gsub('%.', '/'))
         end
-        load('tools/lua/return/V2_FirstField.lua', env)
+        load('tools/lua/return/' .. (march and 'V2_MarchOrders' or 'V2_FirstField') .. '.lua', env)
         return env, host
     end
     refusal(confirm, open)
@@ -205,6 +210,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         exercise(confirm, env, host)
         confirm(not host.final and host.values.foreign == 'keep')
     end
+    return open
 end
 
 return test, stock, exercise

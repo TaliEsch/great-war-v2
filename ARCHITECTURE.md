@@ -77,6 +77,8 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
+**Private Allied entries.** The [campaign wrappers](tools/lua/return/README.md) extend the German observer without adding engine permissions to it. `V2_MarchLaunch` handles the count-bound request. `V2_MarchOrders` binds the live battlefield only in deployment. A phase change revokes the binding before stock can call back. Pre-cache and result handling are independent. Neither entry is in the daily ZIP.
+
 The [engine bundle and Lua kit](docs/SANITY.md#new-runs) have separate checks. Prepare the engine from its final sources while the kit is built. Bind the run only after sealing. Replay both armies end to end from recorded data, leaving out unsupported works individually, before real play.
 
 **Player deployment, offline only.** [`carry.delivery`](mod/Data/luaversions/current/lua/V2/Mechanics/carry.lua) takes a verified advance and runs the whole-line placement checks. Settlement offers only captured empty east-west firing trenches facing the wrong way (800 maximum HP, A/B ↔ A03/B03 at the two measured headings). Keep oblique works but do not offer them: we have no proof of the reverse footprint and socket order. A confirmed replacement gets a fresh local ID, even when a refused turn restored the old facing for free. Allow a single snap of at most 0.04 per axis at replacement. Begin must find every inherited work at its measured centre, its damage and both ends of each joint under the new IDs. New links and garrisons may appear. This neither sells a work nor authorizes payment. No runtime binding yet, no changes to the sealed tests.

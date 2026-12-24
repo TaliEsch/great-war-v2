@@ -2,6 +2,13 @@
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_ReturnStock = Main
 
+-- Only a separately bound campaign entry overrides this route. No extension
+-- or engine reference is ever retained as data by the strategic VM.
+function V2_ReturnRoute(phase, ...)
+    assert(phase == 'commit' or not (...), 'unexpected argument')
+    return 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+end
+
 -- Named globals have no upvalues. Never retain the bridge, imports or runtime.
 ---@class V2ReturnLink: V2SettlementLink
 ---@field Log fun(level:'INFO',message:string):boolean?,string?
@@ -13,7 +20,8 @@ function V2_ReturnOnce(saved, loading)
     assert(frames.Get_Registered_Funcs()[V2_ReturnFrame] == true, 'callback absent')
     frames.Unregister_Function(V2_ReturnFrame)
     assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
-    assert(PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
+    V2_ReturnRoute('reset')
+    assert(PGGame.Get_Instance_Name() == V2_ReturnRoute('campaign'), 'wrong campaign')
     assert((PG.IsLoad or false) == loading, 'load changed')
     ---@type V2ReturnLink
     local link = {
@@ -67,7 +75,8 @@ function V2_ReturnOnce(saved, loading)
     if note then
         message = message .. ' skipped ' .. note
     end
-    link.Log('INFO', message:sub(1, 512))
+    assert(link.Log('INFO', message:sub(1, 512)) == true, 'missing campaign log')
+    V2_ReturnRoute('commit', link, state)
 end
 
 function V2_ReturnFrame()
@@ -78,6 +87,7 @@ function V2_ReturnFrame()
     V2_ReturnPending, V2_ReturnState = nil, nil
     local ok, why = pcall(V2_ReturnOnce, saved, loading)
     if not ok then
+        pcall(V2_ReturnRoute, 'reset')
         local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
         pcall(print, 'DF campaign frame unavailable: ' .. reason:sub(1, 64))
     end
@@ -104,7 +114,11 @@ function V2_ReturnArm()
 end
 
 function Main()
+    local ready = pcall(V2_ReturnRoute, 'reset')
     V2_ReturnStock()
+    if not ready then
+        pcall(print, 'DF campaign placement unavailable: reset failed')
+    end
     local ok, why = pcall(V2_ReturnArm)
     if not ok then
         V2_ReturnPending, V2_ReturnState = nil, nil

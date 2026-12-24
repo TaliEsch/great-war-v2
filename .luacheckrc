@@ -83,6 +83,24 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
             'StartingTurn','StartStrategicEvent','IntroComplete','StoredPlayerEvents'}}
     }
 }
+-- The private march does not inherit the observer or TEST bridge profiles.
+files['tools/lua/return/V2_MarchRules.lua'] = {read_globals = {'require'}}
+files['tools/lua/return/V2_MarchLaunch.lua'] = {
+    globals = {'V2_ReturnRoute'},
+    read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed'}}}
+}
+files['tools/lua/return/V2_MarchOrders.lua'] = {
+    globals = {'ServerTacticalStrategicScriptEvent_Handler'},
+    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal',
+        Phase01_ObjectiveObjects = {fields = {Bonus_02={fields={'Obj'}}}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','GiveTacticalSupply',
+                          'StartTacticalStrategicGameEvent'}},
+        PGGame = {fields = {'Get_Object_By_ID','Get_Object_Classification','Get_Player_Currency',
+                            'Get_Player_Supply','Collect_Objects_In_Range_Of_Point'}},
+        PGServer = {fields = {'Request_Create_Structure'}},
+        V2Engine = {fields = {'Get_Native_Recreate_Suppressed','Check_Structure_Placement',
+                              'Remove_Structure','Set_Object_Health'}}}
+}
 files['tools/lua/return/V2_FirstField.lua'] = {
     globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance'},
     read_globals = {'print','require',
@@ -110,7 +128,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
 }
 files['tools/lua/return/V2_Return.lua'] = {
     globals = {'Main','V2_ReturnStock','V2_ReturnArm','V2_ReturnPending','V2_ReturnFrame',
-               'V2_ReturnOnce','V2_ReturnState'},
+               'V2_ReturnOnce','V2_ReturnState','V2_ReturnRoute'},
     read_globals = {'print','require','PG_Import', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
                     V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Del',
                                           'Is_Tactical_Return','Consume_Tactical_Return'}}}
