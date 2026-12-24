@@ -43,8 +43,12 @@ SEALED_PIN = r"""    local pin=$D/.game-zip-sha256
 # No argument can select this path. A tester loading the exact kit gets no exception.
 RECEIPT = r"""    "$D/game-fixture" verify "$name" "$zip"
     if [[ $mode == --carryover-load && ( -e $used || -L $used ) ]]; then
-        [[ -n $proof_pair ]] && first_pair=$(load_proof "$used") && [[ $proof_pair == "$first_pair" ]] || exit 3
-    elif [[ -n $proof_pair ]]; then exit 3; fi"""
+        [[ -n $proof_pair ]] && first_pair=$(load_proof "$used") && [[ $proof_pair == "$first_pair" ]] || {
+            echo 'stop reason=load-receipt need=matching got=changed'; exit 3;
+        }
+    elif [[ -n $proof_pair ]]; then
+        echo 'stop reason=load-receipt need=consumed got=missing'; exit 3
+    fi"""
 
 PREFLIGHT = r"""load_proof() {
     local p engine=$D/.step4/pin
@@ -56,9 +60,13 @@ PREFLIGHT = r"""load_proof() {
 used=$D/.game-load-used-${run##*/}
 proof_pair=
 if [[ $mode == --carryover-load ]]; then
-    [[ ! -e $used && ! -L $used ]] || exit 3
+    [[ ! -e $used && ! -L $used ]] || {
+        echo 'stop reason=load-proof need=unused got=spent'; exit 3;
+    }
     if [[ -e $D/.game-load-pin || -L $D/.game-load-pin ]]; then
-        proof_pair=$(load_proof "$D/.game-load-pin") || exit 3
+        proof_pair=$(load_proof "$D/.game-load-pin") || {
+            echo 'stop reason=load-proof need=sealed-pair got=invalid'; exit 3;
+        }
     fi
 fi
 """
@@ -181,13 +189,15 @@ TACTICAL = {LUA + n + '.lua' for n in ('V2/Push', 'MapScripts/V2_FirstField', 'M
 
 def sealed(folder, name):
     with regular(folder, name) as src:
-        require(stat.S_IMODE(os.fstat(src.fileno()).st_mode) == 0o400)
+        require(stat.S_IMODE(os.fstat(src.fileno()).st_mode) == 0o400,
+                'stop reason=load-proof need=0400 got=permissions')
         raw = src.read(4097)
-        require(len(raw) <= 4096)
+        require(len(raw) <= 4096, 'stop reason=load-proof need=bounded got=oversize')
         return raw
 
 
 def members(stack, archive, seal):
+    require(archive.is_relative_to(HOST), 'stop reason=package need=host got=outside')
     match = re.fullmatch(KIT, str(archive.relative_to(HOST)))
     require(match, 'stop reason=package need=March got=unknown')
     with regular(directory(stack, archive.parent, private=True), archive.name) as src:
@@ -196,10 +206,15 @@ def members(stack, archive, seal):
             'stop reason=archive need=pinned got=mismatch')
     with zipfile.ZipFile(BytesIO(raw)) as z:
         files = z.infolist()
-        require(len(files) == 54 and sum(f.file_size for f in files) <= 96 << 20)
-        require(len({f.filename.casefold() for f in files}) == len(files))
-        require(all(f.external_attr == 0o100600 << 16 and f.orig_filename == f.filename for f in files))
-        require(re.fullmatch(match[1].encode() + rb'[a-f0-9]{28}\n', z.read('REVISION.txt')))
+        # tools/twwf/march.py: 51 V2_TEST entries plus INSTALL.md, REVISION.txt and SHA256SUMS.
+        require(len(files) == 54 and sum(f.file_size for f in files) <= 96 << 20,
+                'stop reason=package need=bounded-54 got=wrong-size')
+        require(len({f.filename.casefold() for f in files}) == len(files),
+                'stop reason=package need=unique got=duplicate')
+        require(all(f.external_attr == 0o100600 << 16 and f.orig_filename == f.filename for f in files),
+                'stop reason=package need=regular got=unexpected-entry')
+        require(re.fullmatch(match[1].encode() + rb'[a-f0-9]{28}\n', z.read('REVISION.txt')),
+                'stop reason=revision need=matching got=unexpected')
         return {f.filename: hashlib.sha256(z.read(f)).digest() for f in files}
 
 
@@ -212,7 +227,8 @@ def compatibility(stack, root, run, name, archive, seal):
     require(prior < run and old != seal, 'stop reason=load-order need=earlier got=stale')
     engine = sealed(directory(stack, HOST / '.step4', private=True), 'pin')
     header, _, body = engine.partition(b'\n')
-    require(header == f'{run} {seal}'.encode() and re.fullmatch(rb'([0-9a-f]{64}  [\w./-]+\n){8}', body))
+    require(header == f'{run} {seal}'.encode() and re.fullmatch(rb'([0-9a-f]{64}  [\w./-]+\n){8}', body),
+            'stop reason=engine need=bound-eight got=invalid')
     require(hashlib.sha256(f'{prior} {old}\n'.encode() + body).hexdigest() == proof,
             'stop reason=engine need=unchanged got=mismatch')
     before = members(stack, HOST / path, old)
@@ -290,8 +306,10 @@ def run(stack, mode, name, archive):
         if permit:
             used = '.game-load-used-' + run_id
             publish(root, LOAD, used, verify)
-            require(sealed(root, used) == raw and LOAD not in names(root))
-            require(sealed(directory(stack, HOST / '.step4', private=True), 'pin') == engine)
+            require(sealed(root, used) == raw and LOAD not in names(root),
+                    'stop reason=load-proof need=consumed got=mismatch')
+            require(sealed(directory(stack, HOST / '.step4', private=True), 'pin') == engine,
+                    'stop reason=engine need=unchanged got=changed')
             print(f'load: slot={name} old={binding} new={initial[0]} changed={",".join(delta)}', flush=True)
 
 

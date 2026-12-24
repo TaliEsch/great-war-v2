@@ -268,13 +268,29 @@ esac""",
         engine.chmod(0o400)
         self.assertNotIn("launch", self.run_slot(LOAD, 3))
 
+    def test_bad_ticket(self):
+        ticket, old, new = self.changed_kit()
+        ticket.chmod(0o600)
+        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        self.assertIn("stop reason=load-proof need=sealed-pair got=invalid", self.session.log.read_text())
+        ticket.chmod(0o400)
+        other = ticket.rename(ticket.with_suffix(".other"))
+        ticket.symlink_to(other)
+        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        ticket.unlink()
+        ticket.write_text(other.read_text().replace(old, new))
+        ticket.chmod(0o400)
+        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+
     def test_changed_after_install(self):
-        self.changed_kit()
+        ticket, _, _ = self.changed_kit()
         script = self.session.root / "game-extension"
         script.write_text(script.read_text().replace("echo armed", "rm .step4/pin; echo armed"))
         events = self.run_slot(LOAD, 3)
         self.assertNotIn("launch", events)
         self.assertIn("step-remove", events)
+        self.assertFalse(ticket.exists())
+        self.assertTrue(ticket.with_name(".game-load-used-P64b").is_file())
 
     def test_capture_and_cold_load(self):
         self.extension()
