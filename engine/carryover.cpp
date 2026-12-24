@@ -399,7 +399,8 @@ constexpr bool valid_recreate_req(const RecreateReq& req) {
     if (req.depth == 1UL) {
         return req.count_bound && req.leaf_bound && req.leaf.len > 0U && req.leaf.crc32 != 0U;
     }
-    return !req.leaf_bound && req.depth >= static_cast<DWORD>(maps::kMinSwapDepth) && req.depth <= kMaxScopedDepth;
+    // Keep legacy 4/5-arg one-shot overrides restricted to depth >= 2; depth-1 custom overrides use standing rules.
+    return !req.leaf_bound && req.depth >= 2UL && req.depth <= kMaxScopedDepth;
 }
 
 void log_native_recreate(const RecreateReq& req, bool dry) {

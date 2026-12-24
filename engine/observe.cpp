@@ -548,7 +548,7 @@ const maps::MapEntry* select_swap_entry(const ObserveState& s, const SwapInput& 
         return nullptr;
     }
     if (in.battle->depth < maps::kMinSwapDepth) {
-        reason_out = "depth_lt_2";
+        reason_out = "depth_lt_1";
         return nullptr;
     }
     if (in.battle->faction_key == maps::FactionKey::kAny) {

@@ -120,11 +120,26 @@ constexpr bool maps_check() {
         std::string_view(any->name.data(), any->name_len) != "SYNTH_FALLBACK" || any->marker != 0 || d1 != nullptr) {
         return false;
     }
-    constexpr std::string_view kDepth1 = "schema=1\nregion,depth,faction,instance_name,marker\n20,1,ALLIED,MAP_A,-1\n";
+    constexpr std::string_view kDepth1 = "schema=1\nregion,depth,faction,instance_name,marker\n19,1,GERMAN,MAP_D1,-1\n";
+    if (tgwv2::maps::parse(kDepth1, tbl) != tgwv2::maps::TableErr::kNone || tbl.count != 1U) {
+        return false;
+    }
+    const auto* d1_hit =
+        tgwv2::maps::lookup(tbl, {.region = 19, .depth = 1, .faction = tgwv2::maps::FactionKey::kGerman});
+    const auto* d1_miss =
+        tgwv2::maps::lookup(tbl, {.region = 19, .depth = 1, .faction = tgwv2::maps::FactionKey::kAllied});
+    if (d1_hit == nullptr || std::string_view(d1_hit->name.data(), d1_hit->name_len) != "MAP_D1" ||
+        d1_hit->marker != -1 || d1_miss != nullptr) {
+        return false;
+    }
+    constexpr std::string_view kDepth0 = "schema=1\nregion,depth,faction,instance_name,marker\n20,0,ALLIED,MAP_A,-1\n";
+    constexpr std::string_view kDepth17 =
+        "schema=1\nregion,depth,faction,instance_name,marker\n20,17,ALLIED,MAP_A,-1\n";
     constexpr std::string_view kDup =
         "schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,MAP_A,-1\n20,2,ALLIED,MAP_B,-1\n";
     constexpr std::string_view kEmpty = "schema=1\nregion,depth,faction,instance_name,marker\n";
-    return tgwv2::maps::parse(kDepth1, tbl) == tgwv2::maps::TableErr::kDepth &&
+    return tgwv2::maps::parse(kDepth0, tbl) == tgwv2::maps::TableErr::kDepth &&
+           tgwv2::maps::parse(kDepth17, tbl) == tgwv2::maps::TableErr::kDepth &&
            tgwv2::maps::parse(kDup, tbl) == tgwv2::maps::TableErr::kDuplicate &&
            tgwv2::maps::parse(kEmpty, tbl) == tgwv2::maps::TableErr::kEmpty;
 }
@@ -317,8 +332,9 @@ int handle_write_bridge_spec(std::string_view mode) {
                : 33;
 }
 bool is_step2_armed_mode(std::string_view mode) {
-    return mode == "step2-positive" || mode == "step2-marker-override" || mode == "step2-unknown-region" ||
-           mode == "step2-missing-map" || mode == "step2-strategic-map" || mode == "step2-bad-mgr";
+    return mode == "step2-positive" || mode == "step2-depth1" || mode == "step2-marker-override" ||
+           mode == "step2-unknown-region" || mode == "step2-missing-map" || mode == "step2-strategic-map" ||
+           mode == "step2-bad-mgr";
 }
 struct Step3Baseline {
     unsigned char orig_cg = 0;
