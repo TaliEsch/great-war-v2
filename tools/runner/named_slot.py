@@ -25,8 +25,20 @@ OPTIONS = """  --carryover-capture|--carryover-load)
     [[ $# == 3 && $2 =~ ^P[1-9][0-9]*-[A-Z0-9][A-Z0-9-]{0,31}$ && ${#2} -le 48 ]] || exit 2
     mode=$1; name=$2; shift 2;;
 """
+NORMAL = "[[ $minutes =~ ^([1-9]|[1-3][0-9]|4[0-5])$ ]] || exit 2"
+LIMIT = (
+    r"""if [[ $minutes == 60 ]]; then
+    [[ $mode == --carryover-capture && $name == P218-MARCH &&
+       ${zip##*/} =~ ^V2-TEST-campaign-march-[0-9a-f]{12}\.zip$ ]] || exit 2
+else
+    """
+    + NORMAL
+    + """
+fi"""
+)
 CHECK = """if [[ $mode == --carryover-* ]]; then
     visit=${run##*/}
+    [[ $minutes != 60 || $visit == P218a ]] || exit 2
     [[ ${visit%[a-z]} == "${name%%-*}" ]] || exit 2
 fi
 """
@@ -44,6 +56,7 @@ def session(original):
     """The reviewed session owns launch, readiness, drain, journal and restoration order."""
     require(digest(original) == SESSION)
     code = Path(__file__).with_name("game-session").read_text()
+    code = _replace(code, NORMAL, LIMIT)
     code = _section(code, "  --load-check)", "  --capture-fixture|", OPTIONS)
     code = _section(code, "if [[ $mode == --load-check ]]; then [[", "phase=$run/", CHECK)
     code = _section(code, "extension=$D/.step0-active", ' "$flag" "$D/.real-game-mod.json"', STATES)
@@ -80,8 +93,13 @@ def parent_call(host, run):
         require(len(tail) == 2)
     else:
         require(flag in (b'--capture-fixture', b'--save-fixture'))
-    require(tail == [b''] or (len(tail) == 2 and not tail[1] and re.fullmatch(rb'[1-9]|[1-3][0-9]|4[0-5]',tail[0])))
-    return parent, archive, flag, slot
+    extended = tail == [b'60', b'']
+    if extended:
+        require(run.name == 'P218a' and flag == b'--carryover-capture' and slot == b'P218-MARCH')
+        require(re.fullmatch(rb'V2-TEST-campaign-march-[0-9a-f]{12}\.zip', os.path.basename(archive)))
+    else:
+        require(tail == [b''] or (len(tail) == 2 and not tail[1] and re.fullmatch(rb'[1-9]|[1-3][0-9]|4[0-5]',tail[0])))
+    return parent, archive, flag, slot, extended
 
 """
 
@@ -89,7 +107,7 @@ CALLER = r"""
 def caller(home, run, operation, archive):
     host = home / 'Tali/AI/GreatWar'
     require(Path(__file__) == host / 'game-extension' and not Path(__file__).is_symlink())
-    parent, _, flag, _ = parent_call(host, run)
+    parent, _, flag, _, extended = parent_call(host, run)
     require(flag.startswith(b'--carryover-'))
     if operation != 'remove':
         require(Path(os.readlink(parent / 'fd/1')) == run / 'runner.log')
@@ -98,6 +116,7 @@ def caller(home, run, operation, archive):
         require(stat.S_IMODE(pin.lstat().st_mode) == SEALED and regular(pin,65) == (archive + '\n').encode())
         if operation == 'watch':
             load_bundle(host / '.step4', run, archive, 4, STEP_CONFIG[4][1])
+    return 65 if extended else 50
 
 
 """
@@ -124,14 +143,19 @@ def extension(original):
         code,
         "    # Allow up to a 30-minute",
         "    while True:",
-        "    deadline = time.monotonic() + 50 * 60  # 45 minutes plus setup and drain\n",
+        "    deadline = time.monotonic() + minutes * 60  # includes five minutes for setup and drain\n",
     )
+    code = _replace(code, "def watch(self):", "def watch(self, minutes):")
+    code = _replace(code, "trial.watch()", "trial.watch(minutes)")
+    code = _replace(code, "observe(fd, slots, control)", "observe(fd, slots, control, minutes)")
+    code = _replace(code, "observe(fd, slots, sys.stdin.buffer)", "observe(fd, slots, sys.stdin.buffer, minutes)")
     code = _section(code, "def caller(", "def main():", PARENT + CALLER)
     return _section(
         code,
         "    if step == 4:",
         "    trial = Trial(home, run)",
-        '    require(step == 4 and re.fullmatch(r"[0-9a-f]{64}",archive))\n    caller(home, run, operation, archive)\n',
+        '    require(step == 4 and re.fullmatch(r"[0-9a-f]{64}",archive))\n'
+        "    minutes = caller(home, run, operation, archive)\n",
     ).encode()
 
 
@@ -160,7 +184,7 @@ def caller(mode, name, archive):
     require(Path(__file__) == HOST / 'game-fixture' and not Path(__file__).is_symlink())
     log = Path(os.readlink(Path('/proc') / str(os.getppid()) / 'fd/1'))
     require(log.name == 'runner.log')
-    _, path, flag, slot = parent_call(HOST, log.parent)
+    _, path, flag, slot, _ = parent_call(HOST, log.parent)
     require(os.fsencode(archive) == path and os.fsencode(name) == slot)
     writing = flag in (b'--carryover-capture', b'--capture-fixture')
     require(mode == ('capture' if writing else 'verify'))
