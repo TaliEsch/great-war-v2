@@ -1,0 +1,134 @@
+"""Cells on a surveyed bank, not a general exemption for every road."""
+
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import numpy as np
+
+from tools.maps.mapformat import cpd, ford
+from tools.twwf.tests import registered
+
+from .test_finish import _surface
+
+
+class FordTest(unittest.TestCase):
+    """A real opening on the named curve and nowhere else."""
+
+    def setUp(self):
+        self.fresh = np.ones((41, 51), bool)
+        self.fresh[:6] = False
+        self.fresh[:, 0] = False
+        self.road = dict(id="R03", width_u=120, curve_xy=[[0, -240], [0, 0], [0, 240]])
+        self.crossing = dict(road="R03", xy=[0, 0], width_u=400)
+        self.stream = dict(movement="Pit", width_u=160, pts_xy=[[-1200, 0], [1200, 0]], crossings=[self.crossing])
+
+    def water(self):
+        """Run with the declared new field and just one finished crossing road."""
+        return ford.channels([self.stream], [self.road], self.fresh)
+
+    def test_four_cells_and_gap(self):
+        """A four-cell band has the right width even on an odd-sized field."""
+        pit, gap = self.water()
+        self.assertEqual(int(pit[:, 10].sum()), 4)
+        self.assertFalse(pit[:, 0].any())
+        self.assertFalse(pit[:, 25].any())
+        self.assertTrue(gap[20, 25])
+        self.assertTrue(pit[20, 31])
+        self.assertFalse((pit & gap).any())
+        self.stream["movement"] = "open"
+        self.assertFalse(any(layer.any() for layer in self.water()))
+
+    def test_retained_end(self):
+        """A winding channel must never erase an older slot or reserve ring."""
+        self.stream.update(pts_xy=[[0, -850], [0, 0], [0, 850]])
+        pit, _ = self.water()
+        self.assertFalse(pit[:6].any())
+        self.assertTrue(pit[6, 25])
+
+    def test_stray_crossing(self):
+        """Both the declared river and the actual road must reach the gap."""
+        cases = [
+            ("xy", [120, 0], "missed finished road"),
+            ("xy", [0, 240], "missed water"),
+            ("road", "other", "missing bridge road"),
+            ("width_u", 120, "narrower"),
+        ]
+        for key, value, error in cases:
+            with self.subTest(error=error):
+                self.stream["crossings"] = [{**self.crossing, key: value}]
+                with self.assertRaisesRegex(ValueError, error):
+                    self.water()
+
+    def test_readback(self):
+        """Movement is column-first, with retained bits and bridge checks separate."""
+        base = cpd.Passability(cpd.Passability(_surface(9)).blank())
+        mask = np.zeros_like(base.movement.T, dtype=bool)
+        mask[2, 1] = True
+        places = mask.astype(np.uint8) * cpd.PIT
+        gap = np.zeros_like(mask)
+        gap[3, 1] = True
+        raw = base.ground(places, np.zeros_like(places), np.zeros_like(mask))
+        ford.verify(raw, mask, gap)
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ford.verify(raw, gap, mask)
+        with self.assertRaisesRegex(ValueError, "blocked"):
+            ford.verify(raw, mask, mask)
+
+    def test_same_road_returns(self):
+        other = dict(self.road, curve_xy=[[800, -100], [800, 0], [800, 100]])
+        for visits in ([self.road, other], [other, self.road]):
+            pit, gap = ford.channels([self.stream], visits, self.fresh)
+            self.assertTrue(gap[20, 25] and pit[20, 45])
+        self.crossing["xy"] = [400, 0]
+        with self.assertRaisesRegex(ValueError, "missed finished road"):
+            ford.channels([self.stream], visits, self.fresh)
+
+    def _field(self, south):
+        all_cells = np.ones_like(self.fresh)
+        spec = SimpleNamespace(raw_json=dict(streams=[self.stream]), flags_north=[], flags_south=[], hqs={})
+        render = SimpleNamespace(
+            spec=spec,
+            shape=all_cells.shape,
+            engine=Mock(),
+            old=SimpleNamespace(south=south, count=6),
+            reserve=~all_cells,
+            roads=Mock(plan=None, inputs=[self.road]),
+            woods=all_cells.copy(),
+            open=all_cells.copy(),
+            brush=all_cells.astype(np.uint8),
+        )
+        render.engine.compute_territory_masks.return_value = (all_cells, None, None)
+        render.roads.surface.return_value = ~all_cells
+        return render
+
+    def test_clear_channel_not_rear(self):
+        self.stream["pts_xy"] = [[0, -850], [0, 850]]
+        for south in (True, False):
+            render = self._field(south)
+            render.reserve[8, 25] = True
+            pit, gap = ford.apply(render)
+            oriented = pit if south else pit[::-1]
+            self.assertFalse(oriented[:6].any() or pit[8, 25])
+            self.assertTrue(oriented[6, 25] and gap[20, 25])
+            for mask in (render.woods, render.open, render.brush):
+                np.testing.assert_array_equal(mask, ~(pit | gap))
+
+    def test_keep_crossing_clear(self):
+        render = self._field(True)
+        place = SimpleNamespace(xy=[400, 0])
+        render.spec.flags_south.append(place)
+        with self.assertRaisesRegex(ValueError, "flag"):
+            ford.apply(render)
+        render.spec.flags_south.clear()
+        render.spec.hqs["north"] = place
+        with self.assertRaisesRegex(ValueError, "HQ"):
+            ford.apply(render)
+        render.spec.hqs.clear()
+        render.roads.surface.return_value[20, 35] = True
+        with self.assertRaisesRegex(ValueError, "water blocks a road"):
+            ford.apply(render)
+        self.assertTrue(render.woods.all())
+
+
+load_tests = registered(FordTest)
