@@ -1,0 +1,434 @@
+"""Render a campaign field from the accepted surveys, before editor baking."""
+
+import argparse
+import json
+from hashlib import sha256
+from importlib import import_module
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from tools.maps import mapio
+from tools.twwf.validation import require
+
+from . import cpd, crossings, field_recipe, finish, grading, junctions, scene, scenery, ted, ted_container
+
+# Stock and generated fields use the same water plane if the style has no explicit water.
+DEFAULT_WATER = -10
+SURFACE, OUTSIDE, WATER = 2, 255, 4
+# Ruts are 120 units across, the centre of a gravel road is wider. Keep paint
+# blending off both, measured in 40-unit raster cells by the Round 4 backend.
+GRAVEL_CLEARANCE, TRACK_CLEARANCE = 2.2, 1.8
+
+
+class Overlap:
+    """Align every layer to the same end of the same predecessor, including the skirt."""
+
+    def __init__(self, spec, prior):
+        """Locate the copied strip at the correct end of the new field."""
+        self.prior = prior
+        self.south = spec.attack_direction == "north"
+        self.shift = spec.shift_rows
+        self.count = spec.raster_rows - self.shift - spec.rim_cells if prior else 0
+        self.options = dict(seam_row=self.count, copied_is_south=self.south)
+        self.stock = prior and prior.suffix == ".TED"
+        self.wall = None
+        self.paint = self.count
+        self.primary = self.wood = self.brush = self.z = None
+        if prior:
+            self._load(spec)
+
+    def copy(self, grid, layer, count=None):
+        """Translate rows in world order without flipping a southward attack."""
+        n = self.count if count is None else count
+        require(grid.shape == layer.shape and 0 < n <= self.count, "invalid copied layer")
+        target = grid if self.south else grid[::-1]
+        old = layer if self.south else layer[::-1]
+        target[:n] = old[self.shift : self.shift + n]
+        return grid
+
+    def _load(self, spec):
+        self.field = ted.Terrain(self.prior.read_bytes())
+        require(self.field.shape == (spec.raster_rows, spec.raster_cols), "wrong parent grid")
+        # The dated CPD stores all nine bytes needed by the renderer. The stock
+        # shared grid is checked independently by finish before easing any wall.
+        self.path = (
+            self.prior.with_suffix(".CPD") if self.stock else self.prior.with_name(self.prior.stem + "_SHARED.cpd")
+        )
+        lane = cpd.Passability(self.path.read_bytes()).primary.swapaxes(0, 1)
+        require(lane.shape[:2] == self.field.shape, "wrong parent CPD")
+        aligned = self.copy(np.zeros_like(lane), lane)
+        self.primary = aligned.swapaxes(0, 1).copy()
+        mask = aligned[:, :, 1]
+        self.wood = ((mask & (cpd.MOVEMENT | cpd.BRUSH)) != 0) & ((mask & cpd.OUTSIDE) == 0)
+        self.brush = aligned[:, :, 3].copy()
+        self.z = self.copy(np.zeros(self.field.shape), self.field.heights[ted.BASE]) * ted.STEP
+
+    def palette(self, engine, profile):
+        """Match the style parent to the tint of the occupied strip."""
+        if not self.prior:
+            return profile
+        if self.stock and self.south:
+            self.wall = engine._find_safe_stock_wall_foot_row(self.path, self.shift)
+            require(self.wall is None or 0 < self.wall <= self.count, "invalid wall foot")
+        mat = self.copy(np.full_like(self.field.material, profile.base_slot), self.field.material)
+        tint = self.copy(np.full_like(self.field.bgra, profile.base_bgra), self.field.bgra)
+        return engine.adapt_profile_to_copied_strip(profile, mat, tint, self.count, self.south)
+
+    def quantize(self, z):
+        """Round land to terrain units before restoring the original layers."""
+        samples = np.trunc(z / ted.STEP)
+        require(
+            np.isfinite(samples).all() and samples.min() >= np.iinfo("i2").min and samples.max() <= np.iinfo("i2").max,
+            "height overflow",
+        )
+        planes = {plane: samples.astype("<i2") for plane in ted.PLANES}
+        if self.prior:
+            for key, layer in planes.items():
+                self.copy(layer, self.field.heights[key], self.wall)
+        return planes
+
+    def blend(self, render, material, colour, surfaces):
+        """Join paint only after the height and movement limits are known."""
+        if not self.prior:
+            return
+        self.copy(material, self.field.material)
+        self.copy(colour, self.field.bgra)
+        for plane, layer in surfaces.items():
+            self.copy(layer, self.field.layers[plane, ted.SURFACE])
+        if self.stock:
+            _, self.paint, _ = render.engine.repair_stock_painted_border_frame(
+                mat=material, bgra=colour, copied_cpd_primary=self.primary, prof=render.profile, **self.options
+            )
+        render.engine.blend_paint_seam_on_new_ground(
+            material, colour, **self.options, road_center=render.roads.centre(), woods_blocking=render.woods
+        )
+
+
+class Roads:
+    """Use one set of aligned centre lines for shaping, shadows, clearing and the final TED."""
+
+    def __init__(self, engine, spec, old, fades, links):
+        """Resolve surveyed junctions before deriving curves and masks."""
+        self.engine = engine
+        self.spec = spec
+        self.inputs = engine._prepare_smoothed_roads(spec)
+        seam = None
+        if old.prior:
+            sign = 1 if old.south else -1
+            seam = (sign * grading.CELL * (old.count - spec.raster_rows / 2), sign)
+        junctions.connect(self.inputs, links, seam, self._curve)
+        self.plan = None
+        if old.prior:
+            self.plan = crossings.plan(old.field, self.inputs, shift_rows=old.shift, **old.options, fades=fades)
+            self.inputs = self.plan.roads + self.plan.captured
+            for road in self.inputs:
+                road["curve_xy"] = self._curve(road["knots_xy"])
+        else:
+            require(not fades, "first field has no captured road")
+        self.gravel = self._mask("gravel")
+        self.track = self._mask("track")
+        self.mask = self.gravel | self.track
+
+    def _curve(self, knots):
+        curve = self.engine.rc.eval_catmull_rom(knots, alpha=0.5, step_u=grading.CELL / 2)
+        return curve.points if curve is not None else knots
+
+    def _mask(self, kind):
+        curves = [r["curve_xy"] for r in self.inputs if r["kind"] == kind]
+        return self.engine._rasterize_polylines((self.spec.raster_rows, self.spec.raster_cols), curves)
+
+    def centre(self):
+        """Mark the road centre lines that must survive paint blending."""
+        result = self.mask.copy()
+        for layer, width in ((self.gravel, GRAVEL_CLEARANCE), (self.track, TRACK_CLEARANCE)):
+            if layer.any():
+                result |= self.engine.nd.distance_transform_edt(~layer) <= width
+        return result
+
+    def nodes(self, z, donor):
+        """Place the paired splines on the quantized terrain."""
+        fresh = self.plan.roads if self.plan else self.inputs
+        nodes = self.engine._build_all_splines(self.spec, fresh, z, donor)
+        return self.plan.splines(nodes, lambda x, y: self.engine._bilinear_z(z, x, y)) if self.plan else nodes
+
+    def record(self):
+        """Describe the resolved junctions for review."""
+        return {
+            "rear": [self.spec.rear_south_y, self.spec.rear_north_y],
+            "looks": self.plan.looks if self.plan else [],
+            "sources": self.plan.sources if self.plan else [],
+        }
+
+
+def _inherited(old, height):
+    if not old.prior:
+        return [], 1000
+    sign = 1 if old.south else -1
+    edge = -old.field.shape[0] * grading.CELL / 2
+    boundary = edge + old.count * grading.CELL
+    retained = []
+    last = 0
+    for uid, (x, y, _), item, component in scene._props(old.field):
+        last = max(uid, last)
+        station = sign * y - old.shift * grading.CELL
+        # Stay two cells inside the outer boundary, like the seasonal scatter.
+        if edge + field_recipe.CLEARANCE <= station < boundary:
+            target = station * sign
+            retained.append((uid, scene._move(item, component, (x, target, height(x, target)))))
+    return retained, last
+
+
+def props(old, fresh, height):
+    """Keep unique strip IDs and allocate fresh IDs beyond all predecessor objects."""
+    inherited, last = _inherited(old, height)
+    retained, seen = [], set()
+    for previous, item in inherited:
+        uid = previous
+        # Stock rain effects can repeat IDs; some earlier tree emitters updated
+        # only the header. Reconcile both copies on passive decorations only.
+        if uid in seen:
+            last += 1
+            uid = last
+        retained.append(scenery.with_uid(item, uid))
+        seen.add(uid)
+    retained.extend(scenery.with_uid(tree, idx) for idx, tree in enumerate(fresh, last + 1))
+    return retained
+
+
+def _with_roads(style, nodes):
+    groups = list(style.groups)
+    grid = ted_container.tree(*groups[1])
+    # Terrain 257 holds the ordered spline array in child 9.
+    terrain = 257, scene._child(grid, 257)
+    groups[1] = ted_container.streams(scene._replace(grid, 257, scene._replace(terrain, 9, nodes)[1]))
+    return ted.Terrain(ted_container.encode(groups))
+
+
+def _midline(spec):
+    # Paint takes a fractional raster row per column, not a world ordinate.
+    x, low, high = np.asarray(spec.front_lines).T
+    xs = (np.arange(spec.raster_cols) - (spec.raster_cols - 1) / 2) * grading.CELL
+    return np.interp(xs, x, (low + high) / 2) / grading.CELL + (spec.raster_rows - 1) / 2
+
+
+class Render:
+    """One survey and one qualified predecessor. No global geometry switches."""
+
+    def __init__(self, engine, spec, cfg, prior, approaches):
+        """Load the surveyed layout, style parent and incoming ground."""
+        self.engine, self.spec, self.cfg = engine, spec, cfg
+        self.family, self.kind, self.reason = engine.select_style_parent(spec, cfg)
+        self.params = cfg["archetype_params"][self.kind]
+        self.stock = Path(cfg["stock_dir"])
+        path = self.stock / (self.family + ".TED")
+        self.style = ted.Terrain(path.read_bytes())
+        self.shape = (spec.raster_rows, spec.raster_cols)
+        require(self.shape == self.style.shape, "wrong style dimensions")
+        self.old = Overlap(spec, prior)
+        self.profile = self.old.palette(engine, engine.extract_parent_profile(path))
+        level, _ = engine.ted_utils.get_water_plane(self.style)
+        self.water = DEFAULT_WATER if level is None else float(level)
+        self.roads = Roads(engine, spec, self.old, *approaches)
+        self.reserve = field_recipe.reserve(spec)
+        self.stream = engine._rasterize_polylines(self.shape, [np.asarray(s.pts_xy, dtype=float) for s in spec.streams])
+        self.stats = {}
+
+    def raise_ground(self):
+        """Form the new terrain without grading the occupied strip."""
+        # Static survey hollows are relief and corresponding paint. There is no
+        # scripted damage, shell event or second battlefield at runtime.
+        g = self.engine
+        dem, historic, self.stats["dem_cleaning"] = g.load_survey_dem_and_etatmajor(self.spec, self.cfg)
+        old = self.old
+        self.woods, self.brush, self.open, self.stats["wood_stats"] = g.extract_period_woods_and_open_trees(
+            self.spec,
+            historic,
+            self.roads.mask,
+            self.reserve,
+            styles_cfg=self.cfg,
+            copied_wood_mask=old.wood,
+            copied_brush_ctx=old.brush,
+            **old.options,
+        )
+        raw, self.hollows, self.stats["landform_counts"] = g._place_landforms_and_craters(
+            self.spec,
+            dem,
+            arch_params=self.params,
+            prof=self.profile,
+            woods_blocking=self.woods,
+            road_curves_list=self.roads.inputs,
+            road_mask=self.roads.mask,
+            stream_mask=self.stream,
+            reserve_ring=self.reserve,
+            water_plane=self.water,
+            copied_z=old.z,
+            wall_foot_start=old.wall,
+            **old.options,
+        )
+        graded = grading.grade(raw, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
+        graded = grading.skirts(graded, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
+        sites = [*self.spec.hqs.values(), *self.spec.flags_south, *self.spec.flags_north]
+        self.sites = [tuple(map(round, g._world_to_rc(self.shape, p.xy))) for p in sites]
+        if old.prior:
+            graded = grading.shelter(
+                graded, self.sites, (self.spec.rim_cells, old.count), self.water, copied_is_south=old.south
+            )
+        self.planes = old.quantize(graded)
+        self.z = self.planes[ted.BASE].astype(float) * ted.STEP
+        self.wet = self.z < self.water
+
+    def colours(self):
+        """Paint the land with its actual roads, shell holes and woods."""
+        spec = self.spec
+        play, south, north = self.engine.compute_territory_masks(spec)
+        # Keep the accepted Round 4 variation across attack depths and regions.
+        seed = 1009 * spec.region_id + 67 * spec.depth + 5
+        mat, colour, self.stats["paint_stats"] = self.engine.paint_composed_terrain(
+            shape=self.shape,
+            heights=self.z,
+            prof=self.profile,
+            arch_params=self.params,
+            playable_mask=play,
+            woods_blocking=self.woods,
+            open_trees=self.open,
+            wet_water=self.wet,
+            nml_mask=play & ~(south | north),
+            front_y_mid=_midline(spec),
+            gravel_mask=self.roads.gravel,
+            track_mask=self.roads.track,
+            stream_mask=self.stream,
+            sites_rc=self.sites,
+            placed_craters=self.hollows,
+            seed=seed,
+            **self.old.options,
+        )
+        terrain = np.where(play, SURFACE, OUTSIDE).astype(np.uint8)
+        liquid = np.where(self.wet, WATER, terrain).astype(np.uint8)
+        self.old.blend(self, mat, colour, {ted.BASE: terrain, ted.BASE + 1: liquid})
+        if self.old.prior:
+            protected = self.roads.centre() | self.woods | self.wet
+            grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
+        return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
+
+    def surface(self):
+        """Build the terrain and its scene against the final heights."""
+        g = self.engine
+        donor = ted.Terrain((self.stock / self.cfg["wheel_rut_donor_ted"]).read_bytes())
+        nodes = self.roads.nodes(self.z, donor)
+        new = g._place_seasonal_trees(
+            self.style, self.spec, self.z, self.woods, self.open, self.roads.mask, **self.old.options
+        )
+        decorations = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
+        self.stats.update(
+            n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(decorations)
+        )
+        # All splines were projected onto the quantized field. Do not resample
+        # the bounds or translate paths a second time when writing the TED.
+        return g.btf.rebuild_ted_bytes(
+            _with_roads(self.style, nodes),
+            heights_by_plane=self.planes,
+            new_props_nodes=decorations,
+            z_grid_f32=self.z.astype("<f4"),
+            min_editable_y=-np.inf,
+            **self.colours(),
+        )
+
+    def controls(self, base):
+        """Write movement and control layers from the same terrain."""
+        g = self.engine
+        pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
+        path = self.stock / (self.family + ".CPD")
+        grid = g.build_shared_cpd(
+            path,
+            self.z.astype("<f4"),
+            self.woods,
+            self.brush,
+            pit,
+            self.reserve,
+            copied_cpd_primary=self.old.primary,
+            **self.old.options,
+        )
+        base("_SHARED.cpd").write_bytes(grid)
+        templates = Path(self.cfg["sob_templates_dir"])
+        for suffix, method, extra in (
+            ("_CTRL.sob", g.build_ctrl_sob, ()),
+            ("_SHARED.sob", g.build_shared_sob, (self.wet,)),
+        ):
+            template = min(templates.glob("*" + suffix))
+            base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))
+
+    def export(self, folder):
+        """Write a private candidate, its small map and source record."""
+        spec = self.spec
+        folder.mkdir(mode=0o700)
+
+        def base(suffix):
+            return folder / (spec.leaf + suffix)
+
+        self.raise_ground()
+        data = self.surface()
+        base(".ted").write_bytes(data)
+        self.controls(base)
+        self.stats["minimap"] = self.engine.render_minimap_tga(
+            ted.Terrain(data), self.woods, self.open, self.wet, self.stream, base(".tga"), base("_minimap.png")
+        )
+        rules = Path(self.cfg["rules_master_path"])
+        digest = sha256(rules.read_bytes()).hexdigest()
+        (folder / finish.RULES).write_text(f"{digest}  {rules}\n")
+        hashes = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
+        (folder / finish.HASHES).write_text(hashes)
+        meta = dict(
+            map_id=spec.map_id,
+            leaf=spec.leaf,
+            region=spec.region_name,
+            region_id=spec.region_id,
+            depth=spec.depth,
+            shape=self.shape,
+            attack_direction=spec.attack_direction,
+            style_parent=self.family,
+            landscape_archetype=self.kind,
+            style_rationale=self.reason,
+            water_plane_u=self.water,
+            join_source=("stock " if self.old.stock else "generated ") + self.old.prior.name
+            if self.old.prior
+            else "none",
+            parent_ted_path=str(self.old.prior.resolve()) if self.old.prior else None,
+            seam_row=self.old.count,
+            wall_foot_safe_start=self.old.wall,
+            border_frame_paint_lock_row=self.old.paint,
+            flags_per_side=[len(spec.flags_south), len(spec.flags_north)],
+            rules_sha256=digest,
+            **self.stats,
+        )
+        (folder / finish.META).write_text(json.dumps(meta, indent=2))
+
+
+def build(args):
+    """Write only a new private directory. Keep the original parent in place for review."""
+    out = args.destination
+    mapio.private(out.parent, exact=True)
+    require(out.name not in ("", ".", ".."), "invalid destination")
+    engine = import_module("generate")
+    out.mkdir(mode=0o700)
+    layout, settings, spec, prior, links = field_recipe.prepare(engine, args, out / "input")
+    if args.parent:
+        # Reject a modified or stale parent before inheriting its paths, trees
+        # and passability. Comparing two changed fields would miss that drift.
+        finish.members(args.parent, prior.stem)
+    approaches = field_recipe.fades(args.fades), links
+    render = Render(engine, spec, json.loads(settings.read_bytes()), prior, approaches)
+    with TemporaryDirectory(dir=out) as tmp:
+        raw = Path(tmp) / spec.map_id
+        render.export(raw)
+        finish.finish(raw, layout, render.stock, out / "clean", prior)
+    (out / "roads.json").write_text(json.dumps(render.roads.record(), indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads"):
+        parser.add_argument(option, type=Path)
+    parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
+    build(parser.parse_args())
