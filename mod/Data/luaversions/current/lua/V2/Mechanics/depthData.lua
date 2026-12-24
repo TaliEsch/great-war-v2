@@ -1,5 +1,21 @@
 -- Build 17044257, Strategic_Regions.xml:1526,2802; Regions_1916.xml:213,422.
--- Ground keys, not dated leaves. No substitute for the unauthored third and fourth maps.
+---@class V2DepthSite
+---@field instance string
+---@field homeX integer
+---@field homeY integer
+---@field awayX integer
+---@field awayY integer
+---@field stock? boolean
+
+---@class V2DepthRoute
+---@field source integer
+---@field attacker string
+---@field defender string
+---@field originMaximum integer
+---@field maximum integer
+---@field year integer
+---@field sites table<integer,string>
+
 ---@class V2DepthData: V2RuleData
 ---@field source string
 ---@field dest string
@@ -11,6 +27,8 @@
 ---@field loss string
 ---@field victory string
 ---@field ground string[]
+---@field routes table<integer,V2DepthRoute>
+---@field sites table<string,V2DepthSite>
 
 ---@type V2DepthData
 return {
@@ -25,4 +43,51 @@ return {
     loss = 'TacticalMinorLoss',
     victory = 'TacticalGreatVictory',
     ground = { 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2' },
+    -- Played 1916 leaves only (P109, P132, P135). The suffix names the art, not the attacker.
+    -- The French command stays south on both approaches. Map 02 is a source, never a replacement.
+    sites = {
+        opening = {
+            instance = 'FAR_20X25_MAP_02_000_ALLIED_1916',
+            homeX = 8180,
+            homeY = -12380,
+            awayX = -7660,
+            awayY = 12420,
+            stock = true,
+        },
+        bezonvaux = {
+            instance = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',
+            homeX = -7660,
+            homeY = -9980,
+            awayX = 4820,
+            awayY = 12420,
+        },
+        ornes = {
+            instance = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916',
+            homeX = 4820,
+            homeY = -9980,
+            awayX = 6740,
+            awayY = 12420,
+        },
+    },
+    -- Native destination → one-based depth. Holes are intentional; never reverse a route by arithmetic.
+    routes = {
+        [32] = {
+            source = 19,
+            attacker = 'Faction1_Strategic',
+            defender = 'Faction2_Strategic',
+            originMaximum = 4,
+            maximum = 4,
+            year = 1916,
+            sites = { 'opening', 'bezonvaux', 'ornes' },
+        },
+        [19] = {
+            source = 32,
+            attacker = 'Faction2_Strategic',
+            defender = 'Faction1_Strategic',
+            originMaximum = 4,
+            maximum = 4,
+            year = 1916,
+            sites = { [2] = 'ornes', [3] = 'bezonvaux' },
+        },
+    },
 }
