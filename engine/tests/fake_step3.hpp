@@ -42,6 +42,7 @@ enum class LuaNResults : int {
     kTwo = 2,
     kThree = 3,
     kFive = 5,
+    kSix = 6,
     kMax = 0x10000,
 };
 

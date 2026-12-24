@@ -1272,30 +1272,42 @@ inline std::array<fake_step3::FakeVal, 5> make_count_recreate_args(ScopedArgs a,
     return {{base[0], base[1], base[2], base[3], {.type = bridge::kLuaTNumber, .num_val = count}}};
 }
 
+inline std::array<fake_step3::FakeVal, 6> make_leaf_recreate_args(ScopedArgs a, double count, const char* leaf) {
+    const auto base = make_count_recreate_args(a, count);
+    return {{base[0], base[1], base[2], base[3], base[4], fake_step3::make_str(leaf)}};
+}
+
 struct SuppressedExpect {
     double region = 0.0;
     double depth = 0.0;
     const char* side = "ALLIED";
     double count = 0.0;
     bool count_nil = false;
+    const char* leaf = nullptr;
 };
 
 inline bool expect_suppressed_res(fake_step3::FakeVm& vm, SuppressedExpect want) {
-    if (fake_step3::invoke_prim(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, fake_step3::LuaNResults::kFive) !=
-        bridge::kLuaOk) {
+    const bool want_leaf = want.leaf != nullptr;
+    const auto nres = want_leaf ? fake_step3::LuaNResults::kSix : fake_step3::LuaNResults::kFive;
+    const int n = want_leaf ? 6 : 5;
+    if (fake_step3::invoke_prim(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, nres) != bridge::kLuaOk) {
         return false;
     }
-    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -5);
-    const fake_step3::FakeVal reg = fake_step3::read_slot(&vm, -4);
-    const fake_step3::FakeVal dep = fake_step3::read_slot(&vm, -3);
-    const fake_step3::FakeVal side = fake_step3::read_slot(&vm, -2);
-    const fake_step3::FakeVal cnt = fake_step3::read_slot(&vm, -1);
-    vm.top -= 5;
+    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -n);
+    const fake_step3::FakeVal reg = fake_step3::read_slot(&vm, -(n - 1));
+    const fake_step3::FakeVal dep = fake_step3::read_slot(&vm, -(n - 2));
+    const fake_step3::FakeVal side = fake_step3::read_slot(&vm, -(n - 3));
+    const fake_step3::FakeVal cnt = fake_step3::read_slot(&vm, -(n - 4));
+    const fake_step3::FakeVal leaf = want_leaf ? fake_step3::read_slot(&vm, -1) : fake_step3::FakeVal{};
+    vm.top -= n;
     const bool cnt_ok = want.count_nil ? (cnt.type == bridge::kLuaTNil)
                                        : (cnt.type == bridge::kLuaTNumber && cnt.num_val == want.count);
+    const bool leaf_ok = !want_leaf || (leaf.type == bridge::kLuaTString &&
+                                        std::string_view(leaf.str.data(), leaf.str_len) == want.leaf);
     return ok.type == bridge::kLuaTBoolean && ok.bool_val == 1 && reg.type == bridge::kLuaTNumber &&
            reg.num_val == want.region && dep.type == bridge::kLuaTNumber && dep.num_val == want.depth &&
-           side.type == bridge::kLuaTString && std::string_view(side.str.data(), side.str_len) == want.side && cnt_ok;
+           side.type == bridge::kLuaTString && std::string_view(side.str.data(), side.str_len) == want.side && cnt_ok &&
+           leaf_ok;
 }
 
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
@@ -1307,10 +1319,13 @@ inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
         make_scoped_recreate_args({.allow = false, .region = 19.0, .depth = 2.0, .side = "GERMAN"});
     const auto counted_args =
         make_count_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"}, 0.0);
+    const auto depth1_args = make_leaf_recreate_args({.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
+                                                     0.0, "SYNTH_MAP_LONG_NAME_1916");
     if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", allied_args.data(), 4, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", german_args.data(), 4, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", counted_args.data(), 5, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", depth1_args.data(), 6, "ERR_LOG_ONLY") ||
         !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
         return 66;
     }
@@ -1433,24 +1448,40 @@ inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
                                                       std::numeric_limits<double>::quiet_NaN());
     std::array<fake_step3::FakeVal, 5> bad_cnt_type = bad_neg_cnt;
     bad_cnt_type[4] = fake_step3::make_str("0");
-    const std::array<fake_step3::FakeVal, 6> too_many = {
+    const auto bad_depth1_5 =
+        make_count_recreate_args({.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"}, 0.0);
+    const auto bad_depth2_6 = make_leaf_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"},
+                                                      0.0, "SYNTH_MAP_DEEP_1918");
+    const auto bad_true6 = make_leaf_recreate_args({.allow = true, .region = 32.0, .depth = 1.0, .side = "ALLIED"}, 0.0,
+                                                   "SYNTH_MAP_LONG_NAME_1916");
+    const auto bad_leaf_empty =
+        make_leaf_recreate_args({.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"}, 0.0, "");
+    const auto bad_leaf_chars =
+        make_leaf_recreate_args({.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"}, 0.0, "BAD MAP");
+    std::array<fake_step3::FakeVal, 6> bad_leaf_type = bad_leaf_empty;
+    bad_leaf_type[5] = {.type = bridge::kLuaTNumber, .num_val = 1.0};
+    const std::array<fake_step3::FakeVal, 7> too_many = {
         {
             base[0],
             base[1],
             base[2],
             base[3],
             {.type = bridge::kLuaTNumber, .num_val = 0.0},
+            fake_step3::make_str("SYNTH_SHORT"),
             {.type = bridge::kLuaTNumber, .num_val = 1.0},
         },
     };
     const fake_step3::FakeVal one_arg{.type = bridge::kLuaTNumber, .num_val = 1.0};
     if (!expect_err_prefix(vm, "Set_Native_Recreate", base.data(), 2, "ERR_ARG_COUNT") ||
-        !expect_err_prefix(vm, "Set_Native_Recreate", too_many.data(), 6, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", too_many.data(), 7, "ERR_ARG_COUNT") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 3, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_true.data(), 4, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_true5.data(), 5, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_true6.data(), 6, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 3, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth1_5.data(), 5, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_depth2_6.data(), 6, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 3, "ERR_ARG_VALUE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_region.data(), 4, "ERR_ARG_VALUE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_side_type.data(), 4, "ERR_ARG_TYPE") ||
@@ -1463,6 +1494,9 @@ inline int verify_step4_scoped_args(fake_step3::FakeVm& vm) {
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_frac_cnt.data(), 5, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_hi_cnt.data(), 5, "ERR_ARG_RANGE") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", bad_nan_cnt.data(), 5, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_leaf_type.data(), 6, "ERR_ARG_TYPE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_leaf_empty.data(), 6, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate", bad_leaf_chars.data(), 6, "ERR_ARG_VALUE") ||
         !expect_err_prefix(vm, "Get_Native_Recreate_Suppressed", &one_arg, 1, "ERR_ARG_COUNT")) {
         return 89;
     }
@@ -1724,6 +1758,144 @@ inline int verify_step4_count_bound_nil_and_vm_close(fake_step3::FakeVm& vm) {
     return expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false) ? 0 : 125;
 }
 
+struct Depth1Probe {
+    ScopedArgs scope{};
+    double count = 0.0;
+    const char* leaf = "";
+    std::uint32_t obj_id = 0;
+    std::uint32_t front = 0;
+};
+
+inline bool run_depth1_probe(fake_step3::FakeVm& vm, Depth1Probe p) {
+    const auto args = make_leaf_recreate_args(p.scope, p.count, p.leaf);
+    if (!expect_bool_res(vm, "Set_Native_Recreate", args.data(), 6, true)) {
+        return false;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(p.obj_id, p.front));
+    fake_recreate_front_state(&world4().instance);
+    return true;
+}
+
+inline int verify_step4_depth1_stock_matches(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    int expected_calls = w.recreate_calls;
+    // Allied stock depth=1 (case-insensitive input normalizes to uppercase leaf in confirmation).
+    const Depth1Probe allied_ok = {
+        .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
+        .count = 0.0,
+        .leaf = "synth_map_long_name_1916",
+        .obj_id = 101U,
+        .front = 0U,
+    };
+    if (!run_depth1_probe(vm, allied_ok) || w.recreate_calls != expected_calls ||
+        !expect_suppressed_res(
+            vm, {.region = 32.0, .depth = 1.0, .side = "ALLIED", .count = 0.0, .leaf = "SYNTH_MAP_LONG_NAME_1916"})) {
+        return 126;
+    }
+    // Strategic still rejects Get_Native_Recreate_Suppressed even while depth-1 confirmation is latched.
+    w.settings.strategic_ptr = 1U;
+    if (!expect_err_prefix(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, "ERR_UNAVAILABLE")) {
+        w.settings.strategic_ptr = 0U;
+        return 127;
+    }
+    w.settings.strategic_ptr = 0U;
+    // One-shot auto-reset: next launch + recreate runs stock recreate and clears confirmation.
+    static_cast<void>(fake_step1::call_stage<4>(101U, 0U));
+    fake_recreate_front_state(&w.instance);
+    if (w.recreate_calls != ++expected_calls ||
+        !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
+        return 128;
+    }
+    // German stock depth=1 (deep_obj 303 front 1 -> region 32, depth 1, count 1, leaf SYNTH_SHORT).
+    const Depth1Probe german_ok = {
+        .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "GERMAN"},
+        .count = 1.0,
+        .leaf = "SYNTH_SHORT",
+        .obj_id = 303U,
+        .front = 1U,
+    };
+    if (!run_depth1_probe(vm, german_ok) || w.recreate_calls != expected_calls ||
+        !expect_suppressed_res(vm,
+                               {.region = 32.0, .depth = 1.0, .side = "GERMAN", .count = 1.0, .leaf = "SYNTH_SHORT"})) {
+        return 129;
+    }
+    fake_cache_data(&w.instance);
+    return expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false) ? 0 : 130;
+}
+
+inline int verify_step4_depth1_stock_refusals(fake_step3::FakeVm& vm) {
+    const Step4World& w = world4();
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    int expected_calls = w.recreate_calls;
+    const std::array<Depth1Probe, 4> bad_probes = {
+        {
+            // Wrong leaf name
+            {
+                .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
+                .count = 0.0,
+                .leaf = "SYNTH_SHORT",
+                .obj_id = 101U,
+                .front = 0U,
+            },
+            // Wrong battle_count
+            {
+                .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
+                .count = 1.0,
+                .leaf = "SYNTH_MAP_LONG_NAME_1916",
+                .obj_id = 101U,
+                .front = 0U,
+            },
+            // Wrong side
+            {
+                .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "GERMAN"},
+                .count = 0.0,
+                .leaf = "SYNTH_MAP_LONG_NAME_1916",
+                .obj_id = 101U,
+                .front = 0U,
+            },
+            // Overridden depth=2 launch must never satisfy depth=1 stock-leaf scope
+            {
+                .scope = {.allow = false, .region = 20.0, .depth = 1.0, .side = "ALLIED"},
+                .count = 0.0,
+                .leaf = "SYNTH_MAP_DEEP_1918",
+                .obj_id = 101U,
+                .front = 1U,
+            },
+        },
+    };
+    for (std::size_t i = 0; i < bad_probes.size(); ++i) {
+        if (!run_depth1_probe(vm, bad_probes[i]) || w.recreate_calls != ++expected_calls ||
+            !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
+            return 131 + static_cast<int>(i);
+        }
+    }
+    // Strategic stock instance at depth=1 must fail closed (leaf_valid == false).
+    const Depth1Probe exact_allied = {
+        .scope = {.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
+        .count = 0.0,
+        .leaf = "SYNTH_MAP_LONG_NAME_1916",
+        .obj_id = 101U,
+        .front = 0U,
+    };
+    w1.inst_primary.is_strategic = 1U;
+    const bool strat_ran = run_depth1_probe(vm, exact_allied);
+    w1.inst_primary.is_strategic = 0U;
+    if (!strat_ran || w.recreate_calls != ++expected_calls ||
+        !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
+        return 135;
+    }
+    // Corrupt vtable stock instance at depth=1 must fail closed (leaf_valid == false).
+    const std::uint64_t saved_vt = w1.inst_primary.vtable;
+    w1.inst_primary.vtable = 0U;
+    const bool bad_vt_ran = run_depth1_probe(vm, exact_allied);
+    w1.inst_primary.vtable = saved_vt;
+    if (!bad_vt_ran || w.recreate_calls != ++expected_calls ||
+        !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
+        return 136;
+    }
+    return 0;
+}
+
 inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int m_rc = verify_step4_count_bound_match(vm); m_rc != 0) {
         return m_rc;
@@ -1734,7 +1906,13 @@ inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int r_rc = verify_step4_count_bound_refusals(vm); r_rc != 0) {
         return r_rc;
     }
-    return verify_step4_count_bound_nil_and_vm_close(vm);
+    if (const int n_rc = verify_step4_count_bound_nil_and_vm_close(vm); n_rc != 0) {
+        return n_rc;
+    }
+    if (const int d1m_rc = verify_step4_depth1_stock_matches(vm); d1m_rc != 0) {
+        return d1m_rc;
+    }
+    return verify_step4_depth1_stock_refusals(vm);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
