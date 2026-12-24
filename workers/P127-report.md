@@ -1,0 +1,8 @@
+# P127 · Frontline upkeep · 22 Dec 2026 UTC
+- I started the passive wait on the first foreground reading, before startup focus settled. Its guard stopped the run before the first view. No inputs, captures or retry.
+- Seven scopes agreed with E117; markers and U2 seal checked (51fad65d, 21/21 including 19 mod files). Released 09:11, build 17044257. `heavy:1`, `phase:1`, `runner:4–13`: one resumed, isolated offline 80-minute claim, 09:11:59.
+- `watch:2–5`, `runner:18–32`: client #1 09:12:08, focus yes/no/yes +0/2/6 s. Wait refused 09:12:13.881 during the transition; `phase:2` standalone STOP, acknowledged status 75. Client exited 09:12:16, guarded not normal exit.
+- Warning and Loaded state unseen; no activation or restart. No campaign, prices, Longwy battles, transfer, payments, AI turns, balance or reload evidence.
+- `runner:91–101`: drain confirmed, peak 62.5°C, removed, restored (settings retained). `engine.sha256` 67/67 files and hashes matched, window 09:11:59.827–09:13:20.162. Four upkeep loading records, not proof of manager state. No campaign or tactical instance, AI open or Lua error seen.
+- `LogFile_0:669,673`, `InstanceServerErrorLog_Client0:1442–43`: two APFINFO misses per process. Client/server archive errors 31/30; eight cursor errors `LogFile_0:3769–84`, 63 texture misses `Missing_Textures_0:1–63`. Lobby message IDs at client 331 and `InstanceServerLog_Client0:21909`, not evidence of a join attempt.
+- Hold for E117. For future launches, let the full ten-second startup transition window elapse and verify settled foreground before starting the passive wait. Keep the first-view deadline anchored to the client marker.
