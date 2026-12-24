@@ -2,19 +2,28 @@
 
 from dataclasses import dataclass
 from itertools import pairwise
+from math import dist
 
 import numpy as np
 
-from . import bends, scene, ted_content
+from tools.twwf.validation import require
+
+from . import scene, ted_content
 from .cpd import CELL_SIZE
 
 GRAVEL = "sp_gravelroad_00.tga"
 RUT = "sp_gravelroad_01.tga"
+# TED stores float32 coordinates. At 16,760 units a step is ~0.002.
+# Leave room for subdivision and storing a midpoint between both ends.
+MIN_CHORD = 0.02
 MIN_POINTS = 3  # the new-layer builder skips shorter splines
+TWO_ENDS = 2
 MAX_RATIO = 4  # gravel and wheel-rut adjacent spacing limit in the bend survey
 
 
 def _material(node):
+    # Path material container → slot zero → material record. Child 12
+    # carries instance id 17; 13 maps sampler 22 (diffuse 0) to texture 23.
     for key in (267, 0, 11):
         node = key, scene._child(node, key)
     return node
@@ -52,14 +61,32 @@ def distinct(nodes):
         yield scene._replace(node, 267, scene._replace(outer, 0, updated[1])[1])
 
 
+def _cut(a, b, low, high):
+    # Reversed overlays must interpolate X at exactly the same station.
+    if a[1] > b[1]:
+        return scene.clip((b, a), low, high)[::-1]
+    return scene.clip((a, b), low, high)
+
+
+def _trim(run):
+    # Preserve the intersection, not an indistinguishable neighbour inside
+    # the strip. A tangency with no representable length is not a road.
+    if len(run) > TWO_ENDS and dist(run[0][:2], run[1][:2]) < MIN_CHORD:
+        run.pop(1)
+    if len(run) > TWO_ENDS and dist(run[-1][:2], run[-2][:2]) < MIN_CHORD:
+        run.pop(-2)
+    if len(run) > TWO_ENDS or (run and dist(run[0][:2], run[-1][:2]) >= MIN_CHORD):
+        yield run
+
+
 def sections(points, bounds):
     """Yield all non-zero runs, interpolating every channel and pinning the exact cut Y."""
     low, high = sorted(bounds)
     run = []
     for a, b in pairwise(points):
-        part = scene.clip((a, b), low, high)
+        part = _cut(a, b, low, high)
         if run and not low <= a[1] <= high:
-            yield run
+            yield from _trim(run)
             run = []
         if not part or part[0][:2] == part[1][:2]:
             continue
@@ -67,8 +94,7 @@ def sections(points, bounds):
             point = (q[0], max(low, min(high, p[1])), *q[2:])
             if not run or run[-1] != point:
                 run.append(point)
-    if run:
-        yield run
+    yield from _trim(run)
 
 
 def supported(line):
@@ -76,7 +102,8 @@ def supported(line):
 
     Without this, the uniform Catmull tangent of a tiny last chord can reverse.
     """
-    lengths = np.diff(bends._length(line))
+    lengths = np.array([dist(a[:2], b[:2]) for a, b in pairwise(line)])
+    require(lengths.size and min(lengths) >= MIN_CHORD / 2, "unrepresentable road chord")
     if len(line) >= MIN_POINTS and np.all(
         np.maximum(lengths[1:], lengths[:-1]) <= MAX_RATIO * np.minimum(lengths[1:], lengths[:-1])
     ):
@@ -87,7 +114,9 @@ def supported(line):
         if len(line) < MIN_POINTS or lengths[i] > MAX_RATIO * shortest:
             result.append(tuple((x + y) / 2 for x, y in zip(a, b, strict=True)))
         result.append(b)
-    return supported(result)
+    # The two halves of a single chord already have matching lengths. At the
+    # map rim rounding the midpoint can put one just below the half-chord floor.
+    return result if len(line) == TWO_ENDS else supported(result)
 
 
 @dataclass

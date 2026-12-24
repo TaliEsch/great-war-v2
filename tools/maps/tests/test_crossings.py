@@ -89,6 +89,44 @@ class CrossingTest(unittest.TestCase):
                     self.assertEqual([p[:3] for p in new], [p[:3] for p in rut])
                     self.assertEqual(parent.groups, saved)
 
+    def test_reversed_thirds(self):
+        points = [(12, 50, 1, 250), (0, 1000, 3, 300), (100, 1600, 9, 375)]
+        nodes = [_node(1, road_strip.GRAVEL, points), _node(2, road_strip.RUT, [(*p[:3], 120) for p in points[::-1]])]
+        join = _plan(nodes, [_layout([(34, -800), (80, -600), (90, 500)])])
+        self.assertEqual(len(join.captured), 1)
+        self.assertEqual(join.sources[1]["partner"], 0)
+        gravel, marks, road, rut = map(scene.knots, join.splines(_generated(join), _flat))
+        self.assertEqual(gravel[-1], road[0])
+        self.assertEqual(marks[0], rut[0])
+        self.assertEqual(marks[0][:3], gravel[-1][:3])
+
+    def test_small_cuts_and_fades(self):
+        line = [(6500, -7600), (6500, -6880.0001), (6500, -6400)]
+        for seq in (line, line[::-1]):
+            (run,) = road_strip.sections(seq, (-8000, -6880))
+            self.assertEqual(len(run), 2)
+            self.assertEqual(sorted(run), [(6500, -7600), (6500, -6880)])
+        self.assertFalse(list(road_strip.sections(line[1:], (-8000, -6880))))
+        join = _plan([], [_layout([(200, 300), (200, -400), (200, -780)])], {("lane", "end"): (380.000001, 6)})
+        for node in join.splines(_generated(join), _flat):
+            self.assertEqual([p[1] for p in scene.knots(node)], [300, -400, -780])
+
+    def test_last_station(self):
+        points = [(200, 300), (200, 200), (200, 100)]
+        fade = {("lane", "end"): (200 + road_strip.MIN_CHORD, 6)}
+        join = _plan([], [_layout(points)], fade)
+        np.testing.assert_array_equal(join.roads[0]["knots_xy"], points)
+        line = [(16760.0, 0), (16760.02, 0)]
+        np.testing.assert_allclose(road_strip.supported(line), [line[0], (16760.01, 0), line[1]])
+
+    def test_loose_end(self):
+        lane = _node(1, road_strip.RUT, [(0, 500, 0, 120), (0, 900, 0, 120), (0, 1400, 0, 120)])
+        cross = _node(2, road_strip.RUT, [(-2000, 500, 0, 120), (0, 500, 0, 120), (2000, 500, 0, 120)])
+        exit_lane = _node(3, road_strip.RUT, [(1965, 500, 0, 120), (1800, 900, 0, 120), (1600, 1400, 0, 120)])
+        self.assertTrue(any("single end" in s for s in _plan([lane], []).looks))
+        for nodes in ([lane, cross], [exit_lane]):
+            self.assertFalse(any("single end" in s for s in _plan(nodes, []).looks))
+
     def test_no_redraw(self):
         """The captured track is authoritative even when the layout moved or invented one."""
         track = [(1, 100, 2, 120), (25, 300, 4, 110), (100, 900, 6, 130)]
