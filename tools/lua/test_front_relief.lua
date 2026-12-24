@@ -253,6 +253,27 @@ local function refusals(confirm, fresh)
     end
 end
 
+-- A player trench can be enumerated before the command that lost custody.
+local function outOfOrder(confirm, fresh, env)
+    local t = fresh()
+    t.add('Firing_Trench_Basic_03', t.player, 3500, 1000)
+    local census = env.carry.census
+    env.carry.census = function(...)
+        local works = census(...)
+        table.sort(works, function(a, b)
+            return a.id > b.id
+        end)
+        return works
+    end
+    t.adapter.read = function()
+        return nil, false
+    end
+    local report, why, kept = t.plan()
+    env.carry.census = census
+    confirm(not report and why == 'changed command' and not kept, why)
+    confirm(t.probes == 0 and t.writes == 0)
+end
+
 local function uncertain(confirm, fresh)
     local t = fresh()
     t.adapter.preview = function()
@@ -311,6 +332,7 @@ return function(confirm, fixture, source, make)
     fields(confirm, fresh)
     alternatives(confirm, fresh)
     refusals(confirm, fresh)
+    outOfOrder(confirm, fresh, env)
     uncertain(confirm, fresh)
     env.reliefLine = env.relief
     return fresh, env

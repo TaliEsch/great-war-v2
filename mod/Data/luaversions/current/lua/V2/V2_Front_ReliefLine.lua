@@ -52,12 +52,12 @@ local function anchors(t, works)
     local first, second = t.adapter.commands()
     local ids = { F1 = first, F2 = second }
     local tracked = { [first] = first, [second] = second }
-    local rows = {}
+    local rows, present = {}, false
     for _, w in ipairs(works) do
         local site = t.occupied[w.id]
         assert(site and site.x == w.x and site.y == w.rawY, 'unconfirmed work')
         if w.side == t.army.side and w.tag:match('^[AB]') then
-            return nil
+            present = true
         end
         if w.tag == 'H' then
             assert(w.id == ids[w.side], 'wrong command')
@@ -69,7 +69,9 @@ local function anchors(t, works)
         end
     end
     assert(#rows == 2, 'missing command')
-    return rows
+    if not present then
+        return rows
+    end
 end
 
 local function blocked(t, x, y)

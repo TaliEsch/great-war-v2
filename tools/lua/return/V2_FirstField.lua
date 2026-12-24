@@ -71,7 +71,7 @@ local function landing(march, env, host, offer)
     if not offer then
         return
     end
-    -- 24 Dec 13:35/13:57: standing returns still preview each site after stock, even on a late timer.
+    -- Standing returns still preview each site after stock, even on a late timer.
     if offer.target.depth == 1 and not host.entry and not offer.standing then
         refused('landing', 'stop reason=late need=fill got=timer')
         return
