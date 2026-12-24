@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Tali, 14:49 UTC.** “You don't need to both check the test kit.” One check of a sealed kit before a run: Claude's. Gemini does no separate kit or seal verification. Gemini's engine prebuild and Wine checks, the runner's own checks and the after-run grading by Gemini and Claude stay.
+
 - **24 Dec · Tali via Claude, 13:57 UTC.** “It's not much of a safeguard if it's hurting more than helping.” Any intact kept save with any sealed kit under [the runner](tools/runner/README.md). Log old and new kit and engine hashes. The mod reports readable records. No compatibility permit. Keep current ZIP and engine pins, save integrity, isolation, exclusive runs, time and temperature limits and restoration. Say what harm a new check prevents. If it only costs a few minutes, log instead of refusing.
 
 - **24 Dec · Claude, 13:53–54 UTC.** One short [June check](docs/tests/march.md#p218d--check-the-new-decision-only) before player integration because the decision to restore is changing. No replay of passed parts. Import the two old records in the TEST kit only. Prove it offline, finish sequence checks, then seal. Guard changes and launch need separate clearance. No fresh campaign.
