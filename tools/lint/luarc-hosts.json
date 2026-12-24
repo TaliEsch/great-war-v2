@@ -29,6 +29,12 @@
         "Register_Global_Signal": "V2Register",
         "Unregister_Global_Signal": "fun(handle: V2Handle)"
     },
+    "returning": {
+        "PG_Import": "fun(name: 'Libs.FrameUpdate'): {Get_Registered_Funcs: (fun(): table<function, boolean>), Register_Function: (fun(fn: fun())), Unregister_Function: fun(fn: fun())}",
+        "require": "fun(name: 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01'|'V2.Config'|'V2.Core'|'V2.Util'|'V2.Store'|'V2.Log'|'V2.Settlement'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'): any",
+        "V2Engine": "V2ReturnLink?",
+        "PGGame": "{Get_Instance_Name: fun(): string}"
+    },
     "firstfield": {
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",

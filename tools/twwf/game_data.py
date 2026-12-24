@@ -6,6 +6,7 @@ import graphlib
 import os
 import re
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -961,6 +962,20 @@ def check_lua(mod, stock, manual):
     return len(checked)
 
 
+def check_adapters(mod, folder, stock, manual):
+    """Check private scripts at their destination paths without admitting them to the ordinary mod."""
+    root = mod / package.LUA
+    scripts = {p.relative_to(root).as_posix(): p.read_bytes() for p in files(root, ".lua")}
+    for p in files(folder, ".lua"):
+        path = "MapScripts/" + p.name
+        require(path not in scripts and not p.is_symlink(), f"{p}: invalid private adapter")
+        scripts[path] = p.read_bytes()
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "private"
+        package.stage(target, {package.LUA + k: v for k, v in scripts.items()})
+        return check_lua(target, stock, manual)
+
+
 def main():
     """Check the mod using private inputs unless explicitly running project-only CI."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -977,10 +992,11 @@ def main():
     try:
         refs = check_xml(Path("mod"), stock)
         apis = check_lua(Path("mod"), stock, manual)
+        joined = check_adapters(Path("mod"), Path("tools/lua/return"), stock, manual)
     except (ValueError, OSError, csv.Error) as exc:
         parser.error(str(exc))
     mode = "project contracts only" if args.project_only else "private inputs"
-    print(f"game data ({mode}): {refs} XML references, {apis} Lua API symbols")
+    print(f"game data ({mode}): {refs} XML references, {apis} Lua API symbols, {joined} with pilot")
 
 
 if __name__ == "__main__":

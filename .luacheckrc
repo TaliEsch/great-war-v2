@@ -105,6 +105,13 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
                     PGGame = {fields = {'Get_Campaign_Game_Round','Get_Instance_Name'}},
                     PGServer = {fields = {'Add_Strategic_Region_Effect','Remove_Strategic_Region_Effect'}}}
 }
+files['tools/lua/return/V2_Return.lua'] = {
+    globals = {'Main','V2_ReturnStock','V2_ReturnArm','V2_ReturnPending','V2_ReturnFrame',
+               'V2_ReturnOnce','V2_ReturnState'},
+    read_globals = {'print','require','PG_Import', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
+                    V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Del',
+                                          'Is_Tactical_Return','Consume_Tactical_Return'}}}
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Runtime','V2_Busy','V2_ShowReceipt','V2_DismissReceipt'},
