@@ -221,20 +221,6 @@ local function verify(t)
     guard(t)
 end
 
--- Communication trenches cannot start their own line. A refusal or a lost
--- handle must not orphan a later branch. Never improvise a different order.
-local function remaining(t)
-    if not next(t.missing) then
-        return
-    end
-    local available = t.util.copy(t.ids)
-    for i = t.cursor, #t.plan.order do
-        local work = t.plan.order[i].original
-        assert(not work.tag:match('^C') or t.carry.present(work, available) ~= '', 'orphan ' .. work.id)
-        available[work.id] = work.id
-    end
-end
-
 local function omit(t, key, reason)
     assert(type(reason) == 'string' and reason ~= '', 'ambiguous refusal')
     t.missing[key] = brief(reason)
@@ -327,17 +313,42 @@ local function pending(t)
     return false
 end
 
+-- A refused seed need not strand the entire line (P218b). Keep the planned
+-- order among legal candidates. A communication trench can wait for a real
+-- peer reached from its other end, but never retry an attempted placement.
+local function available(t, queue)
+    for i, site in ipairs(queue) do
+        local work = site.original
+        if not work.tag:match('^C') or t.carry.present(work, t.ids) ~= '' then
+            return i
+        end
+    end
+end
+
+local function burst(t)
+    verify(t)
+    local queue = t.plan.order
+    while #queue > 0 do
+        local i = available(t, queue)
+        if not i then
+            t.phase = 'queue'
+            for _, site in ipairs(queue) do
+                local work = site.original
+                t.label = work.id
+                omit(t, work.id, work.tag .. ' stop reason=anchor need=live_peer got=none')
+            end
+            return
+        end
+        build(t, table.remove(queue, i))
+    end
+end
+
 local function step(t)
     guard(t)
     local tick = t.tick
     t.tick = tick + 1
     if tick == 0 then
-        verify(t)
-        for i, site in ipairs(t.plan.order) do
-            t.cursor = i + 1
-            build(t, site)
-            remaining(t)
-        end
+        burst(t)
         t.phase, t.label = 'notice', nil
         if pending(t) then
             guard(t)
