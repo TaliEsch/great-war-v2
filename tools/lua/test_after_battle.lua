@@ -135,6 +135,18 @@ local function additions(confirm, rule, field, rt, incoming, pair)
     end
 end
 
+local function repaired_upgrade(confirm, rule, field, rt, incoming, pair)
+    local damaged = rt.util.copy(pair)
+    damaged.report.rows[3] = damaged.report.rows[3]:gsub('|A03|', '|B03|')
+    local result = rule.audit(damaged, field, incoming, rt.util)
+    confirm(result.matched == 5 and result.healed == 1 and result.notes[3] == 'upgraded 32 42')
+    for _, invalid in ipairs({ '|011|0|60|40|270|400|', '|000|0|60|40|270|800|' }) do
+        local bad = rt.util.copy(incoming)
+        bad.rows[3] = bad.rows[3]:gsub('|001|0|60|40|270|800|', invalid)
+        confirm(not pcall(rule.observe, damaged, field, bad, rt.util), 'invalid repair during upgrade')
+    end
+end
+
 local function revisit(confirm, rule, field, rt, kept, pair)
     local incoming = rt.util.copy(kept)
     incoming.age, incoming.previous = 30, 8
@@ -169,6 +181,7 @@ local function revisit(confirm, rule, field, rt, kept, pair)
     incoming.rows[3] = wound:gsub('011', '001'):gsub('317%.5', '800')
     n, healed = compare()
     confirm(n == 5 and healed == 1)
+    repaired_upgrade(confirm, rule, field, rt, incoming, pair)
     for _, bad in ipairs({ '400', '0' }) do
         incoming.rows[3] = wound:gsub('317%.5', bad)
         confirm(not pcall(compare))

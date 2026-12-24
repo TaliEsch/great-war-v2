@@ -12,7 +12,7 @@
 - No slot 2, new AI, upkeep or depot work. Revisit costs and lab thresholds together during Better AI. No native switch retry. No deadline or growth alarm.
 
 ## In flight · check for newer messages first
-- W91 `w/W91-choice` #642, `b4bea065`, exact approval carried from `2ac0e66b`. Sale interruptions fixed. Lead must gate the combined tree. Claude released W91 at 06:00 to update `w/W91-push`, rehearse upgraded and extra works, open separately, still disabled. Not a game order.
+- W91 `w/W91-choice` #642, `b4bea065`, exact approval carried from `2ac0e66b`. Do not merge yet: local check stopped at `test_verdun.lua:343` (missing selection change after sale). Reconcile with W91 and gate the combined tree. Claude released W91 at 06:00 to update `w/W91-push`, rehearse upgraded and extra works, open separately, still disabled. Not a game order.
 - Lead owns delegated `w/gemini-copy1-isolation` #619 at `3e8f8fdd` (approved source; still to gate and squash). Gemini to verify regenerated nine offline files independently. No live changes yet. Do not retire Gemini's worktree.
 - Gemini `w/gemini-step4-count-confirm`: offline count-bound launch and positive tactical suppression signal. Wait for reviewed API. Tester1 and Tester2 have no play assigned by this handoff. Gemini alone handles DLLs, installation and pins. Claude checks independently. Lead never plays or grades.
 - Lead `lead/adjacent` at `7f0940f4` local only: next deployment confirms a one-step push. Merge master into it before review, keep new overview wording, replay after integration. No permission from this receipt. No campaign preflight wired.

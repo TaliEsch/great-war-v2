@@ -174,6 +174,9 @@ return function(confirm, fixture, source, session, settlement, advance)
             local restore = route(fixture, source, region, option)
             local rows, why = restore()
             confirm(not rows and type(why) == 'string')
+            if option == 'nearWreck' then
+                confirm(why:find('shifted since deployment', 1, true), why)
+            end
         end
     end
     for _, option in ipairs({ 'superseded', 'reversed' }) do
