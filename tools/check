@@ -104,26 +104,30 @@ player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if p
 PY
 fi
 if want tools; then
-    # One process per test module, four at a time (the same file pattern as discovery, so a new module is picked up
-    # without being listed anywhere). The total is then compared with one full discovery, so no test can be missed.
-    mapfile -t modules < <(find tools/twwf/tests -name 'test*.py' -printf '%f\n' | sort)
+    # One process per test module, four at a time, slowest kinds first. The twwf modules use the same file pattern as
+    # discovery, so a new module is picked up without being listed. Their total is then compared with one full
+    # discovery, so no test can be missed.
+    mapfile -t modules < <(find tools/twwf/tests -maxdepth 1 -type f -name 'test*.py' -printf '%f\n' | sort)
     ((${#modules[@]}))
+    engine=(tools/engine/test_*.py)
     logs="$out/tools-tests"
     mkdir -m 700 "$logs"
-    run_module() {
-        "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t . -p "$1" >"$logs/$1.log" 2>&1 || echo "$1" >"$logs/$1.failed"
-    }
-    export -f run_module
-    export v logs
-    printf '%s\0' "${modules[@]}" | xargs -0 -n 1 -P 4 bash -c 'run_module "$1"' _ &
-    "$v/bin/python3" -B -m unittest tools/engine/test_*.py >"$logs/engine.log" 2>&1 || echo engine >"$logs/engine.failed"
-    wait
+    # $1 = logs, $2 = python, $3 = kind (twwf|engine), $4 = module file
+    printf '%s\0' "${engine[@]/#/engine:}" "${modules[@]/#/twwf:}" |
+        xargs -0 -n 1 -P 4 bash -c '
+            kind=${3%%:*} file=${3#*:} name=${3//[:\/]/_}
+            if [[ $kind == engine ]]; then args=("$file"); else args=(discover -s tools/twwf/tests -t . -p "$file"); fi
+            "$2" -B -m unittest "${args[@]}" >"$1/$name.log" 2>&1 || echo "$name" >"$1/$name.failed"
+        ' _ "$logs" "$v/bin/python3" || { echo 'The test runner pool failed' >&2; exit 1; }
     cat "$logs"/*.log
     ! compgen -G "$logs/*.failed" >/dev/null || { echo "Failed test parts: $(cat "$logs"/*.failed | tr '\n' ' ')" >&2; exit 1; }
-    ran=$(cat "$logs"/test*.log | sed -n 's/^Ran \([0-9]*\) test.*/\1/p' | awk '{n+=$1} END{print n+0}')
+    ran=$(cat "$logs"/twwf_*.log | sed -n 's/^Ran \([0-9]*\) test.*/\1/p' | awk '{n+=$1} END{print n+0}')
     found=$("$v/bin/python3" -B -c 'import unittest; print(unittest.defaultTestLoader.discover("tools/twwf/tests", top_level_dir=".").countTestCases())')
     (( ran == found )) || { echo "Test modules ran $ran tests but discovery finds $found" >&2; exit 1; }
-    echo "tools tests: $ran in ${#modules[@]} modules"
+    ranengine=$(cat "$logs"/engine_*.log | sed -n 's/^Ran \([0-9]*\) test.*/\1/p' | awk '{n+=$1} END{print n+0}')
+    foundengine=$("$v/bin/python3" -B -c 'import sys, unittest; print(unittest.defaultTestLoader.loadTestsFromNames([n[:-3].replace("/", ".") for n in sys.argv[1:]]).countTestCases())' "${engine[@]}")
+    (( ranengine == foundengine )) || { echo "Engine tests ran $ranengine but loading finds $foundengine" >&2; exit 1; }
+    echo "tools tests: $ran in ${#modules[@]} modules, engine $ranengine in ${#engine[@]} files"
 fi
 want maps || exit 0
 # The old packages are namespace packages. Discovery from tools/ does not descend into them.
