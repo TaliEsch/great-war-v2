@@ -20,7 +20,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: hold, advance, pay to turn a captured trench and see it again. Maps and commander follow together. | 2026-12-24 |
 | What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, five Deep Front milestones, latest P/E results, known debt. | 2026-12-23 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
+| What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | [Day 9](docs/tests/E121c.md) saw June, not July. P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -47,7 +47,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Rail logistics · why were Reserve/Siege/Sidings cut? | [docs/tests/reserve.md](docs/tests/reserve.md) | Cut: [Reserve Trains](docs/tests/reserve.md) (E76/E79), [Siege Trains](docs/tests/siege.md) (E90), [Ration Sidings](docs/tests/sidings.md) (E91). | 2026-12-19 |
 | Home Front · who pays for bread? | [docs/tests/bread.md](docs/tests/bread.md) | [Both payments verified](docs/tests/E104.md), May 1916. Separate [Australian ballot](docs/designs/crises.md) still deferred. | 2026-12-21 |
 | Supply orders & depots · what passed / was cut? | [docs/designs/preparation.md](docs/designs/preparation.md) | P5 verified 1000G order; 0.7/0.10/0.11 depots cut; Verdun prep offline. | 2026-12-17 |
-| Frontline upkeep · how to check both payments? | [U2 contract](docs/tests/longwy.md) | [U1](docs/tests/quartermaster.md) had duplicate notices. [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click) showed a price, but no attack or payment. | 2026-12-22 |
+| Frontline upkeep · how to check both payments? | [U2 contract](docs/tests/longwy.md) | [U1](docs/tests/quartermaster.md) had duplicate notices. [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click) showed a price, but [no attack or payment](docs/tests/E117c.md). | 2026-12-24 |
 | Research labs · why did XML-only ×4 scaling fail? | [docs/research/scale-parity.md](docs/research/scale-parity.md) | Cut: `TGWStrategicAI` literal `< 5` RP threshold breaks parity at ×4. | 2026-12-16 |
 | Tech Supply fee · why was prepayment cut? | [docs/research/unlock-payment.md](docs/research/unlock-payment.md) | Cut: no atomic pre-unlock gate for RP + Supply across both buyers. | 2026-12-16 |
 
@@ -84,7 +84,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Where are map recipes & editor registry specs? | [maps/README.md](maps/README.md) | `maps/editor.json` contract, calibration, per-field data layout. | 2026-12-18 |
 | How do map format readers/writers & editor tools work? | [tools/maps/README.md](tools/maps/README.md) | Isolated editor launch, `mapio`, `screen`, `SHARED-FOLDERS`, freeze rule. | 2026-12-18 |
 | How do binary TED/CPD/GPD/SOB tools work? | [tools/maps/mapformat/README.md](tools/maps/mapformat/README.md) | Lossless parsers, editors, round-trip checks, `route`/`quartet`/`render`. | 2026-12-18 |
-| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md#p130c--23-dec-result): both armies reinforced in P130c. Campaign: [P132](docs/tests/old-line.md#23-dec--p132) and [P135](docs/tests/verdun.md#23-dec--result). | 2026-12-23 |
+| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md#p130c--23-dec-result): [both armies reinforced](workers/E120c-report.md) in P130c. [First attempt](docs/tests/E119.md) lacked a new regular German company. Campaign: [P132](docs/tests/old-line.md#23-dec--p132) and [P135](docs/tests/verdun.md#23-dec--result). | 2026-12-23 |
 | How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | [1916 campaign field and depth row](maps/meuse/README.md) separate from [skirmish crossing](docs/tests/route.md). | 2026-12-20 |
 | What are the two standalone skirmish maps (0.6)? | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Belleau & Bellicourt play card; build rules in [docs/DAILY.md](docs/DAILY.md). | 2026-12-18 |
 

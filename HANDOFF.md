@@ -10,7 +10,7 @@
 - Tester1 on hidden copy 1, Tester2 on copy 2. Gemini alone handles the engine and pins. Gemini and Claude grade independently. Lead owns the playable package and never plays or grades. Keep loads quiet and separate. No extra warm-up.
 - P218a private seal `e7fdd285af2a`, SHA-256 `ba8929dced09fe9cfa15890b3e651466a46d0a9911afdbf7798da45a63f6221b`. No DLL in the ZIP. The engine has independent custody. On the extracted Lua, P109o rows went through the paid and free paths directly, across an unrelated battle and across a simulated fresh VM. No real save load from this rehearsal.
 - Only a separately cleared resume may use the latest compatible checkpoint. Do not convert an earlier pilot save. No second mechanic. After Deep Front: maps (not before 26 Dec) and the enemy commander together, then other campaign work, then the full play-through. No growth deadline.
-- Idle reports only, branches `w/<id>`: P127 → E117 (upkeep), P129 → E119 and P130 → E120 (Ornes), P131 → E121 (Day 9). Master merged through the morning integration. Gate, squash, then remove via `~/setup/twwf-remove-worker.sh ID`. No replay. E116 retired. W72 `w/W72` and W83 `w/W83` stopped, preserve both.
+- Upkeep, Ornes and Day 9 reports are indexed in [ATLAS](ATLAS.md). No repeats. W72 `w/W72` and W83 `w/W83` stopped, preserve both.
 
 ## Gotchas
 - P216b loaded the named manual save explicitly, not Continue. IDs changed. Compare both ends. Real command names are faction HQ spawn objects. Communication trenches can read 600/600 and 000. Ignore gun companies. A later upgrade is not a missing trench.
