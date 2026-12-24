@@ -274,7 +274,7 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     return status, result, t
 end
 
-local function refusals(confirm, fixture, source, setup, region)
+local function orphans(confirm, fixture, source, setup, region)
     for _, fault in ipairs({ 'orphan', 'orphanRead' }) do
         local phase, receipt, t = attempt(confirm, fixture, source, setup, region, fault)
         confirm(phase == 'partial' and receipt.missing[3] and not receipt.ids[3])
@@ -286,10 +286,18 @@ local function refusals(confirm, fixture, source, setup, region)
             confirm(receipt.ids[12] == 85 and t.hits == 1 and t.creates == 2 and not t.rows[83])
         end
     end
+end
+
+local function detour(confirm, fixture, source, setup, region)
     local state, result, host = attempt(confirm, fixture, source, setup, region, 'detour')
     confirm(state == 'partial' and result.missing[3] == 'Object Collision' and host.checks == 3)
     confirm(result.ids[12] == 85 and result.ids[4] == 83 and host.hits == 2 and host.creates == 2)
     confirm(host.rows[83]:find('212|600#0:85:1', 1, true) and host.rows[85]:find('799.25|800#1:83:0', 1, true))
+end
+
+local function refusals(confirm, fixture, source, setup, region)
+    orphans(confirm, fixture, source, setup, region)
+    detour(confirm, fixture, source, setup, region)
     for _, fault in ipairs({ 'blocked', 'refused' }) do
         local phase, partial, test = attempt(confirm, fixture, source, setup, region, fault)
         confirm(phase == 'partial' and not partial.ids[4] and partial.missing[4] and test.checks == 3)
