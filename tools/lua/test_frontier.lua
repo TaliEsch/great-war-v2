@@ -20,9 +20,10 @@ local function setup(fixture, source, region)
         local function trench(id, tag, owner, y, links)
             local hit = late and id == 3
             local fired = late and id == 9
-            local hp = hit and 318.5 or fired and 0 or 800
-            local flags = hit and '011' or fired and '100' or '001'
-            return rule.row(id, tag, owner, flags, hit, id * 1100 - 8000, dir * y, 270, hp, 800)
+            local maximum = tag == 'C' and 600 or 800
+            local hp = hit and 318.5 or fired and 0 or maximum
+            local flags = hit and '011' or fired and '100' or tag == 'C' and '000' or '001'
+            return rule.row(id, tag, owner, flags, hit, id * 1100 - 8000, dir * y, 270, hp, maximum)
                 .. '#'
                 .. (links or '')
         end

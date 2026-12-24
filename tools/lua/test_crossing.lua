@@ -99,7 +99,10 @@ local function backState(confirm, e, transport, crossing, region, depth)
     box.values['df.skipped'] = wire .. ','
     local bad, why = frame(e, box.api, first, true, true)
     confirm(bad and not why and not bad.landing and bad.prior and next(bad.older))
-    confirm(not crossing.request(true, e, box.api, bad, 'ALLIED'))
+    local _, _, earlier = e.settlement.offer(e, box.api, bad)
+    confirm(earlier and not earlier.missing)
+    local clean = assert(frame(e, transport.mailbox().api, bad, true))
+    confirm(clean.prior and next(clean.older) and not clean.landing)
     box = transport.mailbox()
     box.values['df.in'] = first.ticket
     transport.deliver(e, box, region, 18, 1, 4, depth + 1)
@@ -230,13 +233,38 @@ local function sent(confirm, request, calls, region, player)
     return wire
 end
 
-return function(confirm, fixture, source, transport, start, push, visit)
+local function recapture(confirm, env, lib, crossing, run, box)
+    env.recover, env.push = lib('Recover'), lib('Push')
+    local _, receipt = engine(box)
+    local offer = {
+        field = run.there,
+        pair = run.second,
+        target = run.target,
+        earlier = { field = run.here, pair = run.first },
+    }
+    receipt[1], receipt[2], receipt[3], receipt[4] = true, 32, 1, 'ALLIED'
+    receipt[5], receipt[6] = 4, run.target.instance
+    local function arrive()
+        return crossing.arrive(true, env, box.api, offer, 'ALLIED')
+    end
+    local no, why = arrive()
+    confirm(not no and why:match('unverified landing'))
+    offer.earlier.missing = {}
+    local landing = assert(arrive())
+    confirm(landing.guard() and landing.report.count == 8 and landing.report.age == 18)
+    receipt[6] = nil
+    confirm(not landing.guard() and not arrive())
+end
+
+return function(confirm, fixture, source, transport, start, push, visit, observed)
     local env, _, book = start(fixture, source)
     local _, _, _, lib = fixture.mechanic('carry', source)
     env.book, env.settlement, env.frontier = book, lib('Settlement'), lib('Frontier')
     local crossing = lib('Crossing')
     earlierVisit(confirm, env, transport, crossing, fixture, source, visit, 32, 1)
     earlierVisit(confirm, env, transport, crossing, fixture, source, visit, 19, 2)
+    local _, run = observed(fixture, source, 32, 1, 'plain')
+    recapture(confirm, env, lib, crossing, run, transport.mailbox())
     for _, region in ipairs({ 32, 19 }) do
         local player = region == 32 and 'ALLIED' or 'GERMAN'
         local _, old, field = push(fixture, source, region)
