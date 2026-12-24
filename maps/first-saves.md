@@ -15,7 +15,10 @@ plus dry GPD `c0421e36dc06311a74b93c9b97fa23705e57ac33129e7882fc0b83f0406d59ec`.
 Use independent files, `_SRC_SHARED` for the three sidecars. Check the
 manifest and record before hashes. Never open the game or a real prefix.
 
-The recipes match the recorded Metz Save As clicks and title checks. Run
+The recipes reuse the clicks and title checks of the private Metz pilot,
+`map-save-steps-kept/metza/save.steps` (SHA-256
+`bde22d20c4e4a5464d3f7b776f25cd4ced52e5f4cf1f299dad5e1dd84e71bcbc`).
+Substitute the registered map name only. Run
 `tools/maps/studio/launch TAG NAME/save`. Never edit or save the TED. Check
 titles and images with `mapio.readback`, inspect the readback frames and check
 `mapio.temperatures`. Stop on any unexpected file, change to an input or
@@ -63,7 +66,8 @@ outside cells, and labelling four-connected components. This does not
 show that a particular unit can path there or that a trench will fit.
 
 On 13–18, the only overlaps with those excluded cells are on 15 and 17:
-2,843 at Vionville and 661 on Côte 305 on each mesh. All are copied edge
+2,843 at Vionville (`metzb`) and 661 on Côte 305 (`thionvilled`) on each
+mesh. All are copied edge
 reserve cells (lane 2). The parent has Brush and Movement together there.
 The new field keeps Brush but does not block movement. No Pit or outside
 cell is involved. Keep those counts in the report. Do not extend that
