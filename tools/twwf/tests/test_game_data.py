@@ -320,6 +320,11 @@ Known_Timer()
             data.check_lua(self.mod, self.stock, self.manual)
         stock.write_text("function CTrenchPauseTimer() end")
         self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        path.write_text(load + "function FillTrenchDataByInstance() end")
+        with self.assertRaisesRegex(ValueError, "FillTrenchDataByInstance"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text("function FillTrenchDataByInstance() end")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
         # Project the real entry as well; its shared Lua rules are local imports.
         folder = self.mod.parent / "field"
         folder.mkdir()

@@ -812,7 +812,7 @@ def imports(mod, scripts, rows, stock):
         ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
         if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer"}
+            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:

@@ -1,7 +1,9 @@
 -- Public controls, then optional real campaign map + AI imports. No native objects or purchases.
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local source, layouts = arg[1], arg[2]
+local pilot = arg[4] == 'return'
 local verdun = arg[3] == 'verdun'
+confirm(not pilot or verdun and layouts and source, 'missing pilot sources')
 local third = arg[3] == 'ornes' or verdun
 local network = arg[3] == 'network' or third
 local deeper = arg[3] == 'second' or network
@@ -156,7 +158,7 @@ local function engine(g, host, id, count, attacker)
     function game.Replace_Tokens(_, args)
         return table.concat(args, ':')
     end
-    server.Get_Current_Defender_Strategic_Region = constant(32)
+    server.Get_Current_Defender_Strategic_Region = constant(pilot and 19 or 32)
     server.Get_Current_Front_Battle_Count, server.Get_Current_Front_Age = constant(count), constant(17 + count)
     for key, value in pairs(game) do
         g[key] = value
@@ -352,11 +354,21 @@ local function front(window, cpu, attacker, count, fault)
             rows[row] = text
         end
     end
+    local modules = {}
     function g.require(name)
+        if pilot and name:match('^V2%.') then
+            local file = layouts .. name:gsub('%.', '/') .. '.lua'
+            modules[name] = modules[name] or load(file, g)
+            return modules[name]
+        end
         confirm(name == 'MapScripts.FAR_20x22_MAP_03')
         return load(source .. 'lua/MapScripts/FAR_20x22_MAP_03.lua', g)
     end
-    load('mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua', g)(windows[window])
+    if pilot then
+        load(layouts .. 'MapScripts/V2_FirstField.lua', g)
+    else
+        load('mod/Data/luaversions/current/lua/MapScripts/V2_Front.lua', g)(windows[window])
+    end
     importing = false
     return g, refs, registered, pending, rows, id
 end
@@ -366,7 +378,9 @@ local function observe(g, refs, cpu, window, pending)
     function g.SpawnPlayerAssetsCount()
         error('unexpected player or tutorial prebuild')
     end
-    load(path, g)(window)
+    if not pilot then
+        load(path, g)(window)
+    end
     local fill, early, payload = g.FillTrenchDataByInstance, false, nil
     function g.FillTrenchDataByInstance(...)
         confirm(select('#', ...) == 0 and not early and not map.CurrentModeStringCheck)
@@ -402,7 +416,13 @@ end
 
 local function replay(window, cpu, attacker, count, fault)
     local g, refs, registered, pending, rows, id = front(window, cpu, attacker, count, fault)
+    if pilot then
+        g.PGServer.Get_Instance_Random_Template_Value = constant(2)
+    end
     local payload = observe(g, refs, cpu, window, pending)
+    if pilot then
+        confirm(payload == expected(window, cpu == 1 and 'SOUTH' or 'NORTH'), tostring(payload))
+    end
     local map = g.MapData
     check_binding(map, window, id)
     if fault == 'flat' then
@@ -420,6 +440,12 @@ local function replay(window, cpu, attacker, count, fault)
         return
     end
     receive(g, pending, cpu, payload, window)
+    if pilot then
+        for _, text in pairs(rows) do
+            confirm(not text:find('InstanceInfo', 1, true), text)
+        end
+        return
+    end
     g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     confirm(map.CampaignPrePlaceTrenches == (count == 0) and (count > 0 or map.CampaignMapAge == 27))
     confirm(pending.CTrenchPauseTimer.callback == g.CTrenchPauseTimer)
@@ -463,6 +489,16 @@ local function campaigns()
     return { 'VALE', 'RIDGE' }
 end
 local tested = campaigns()
+if pilot then
+    for _, window in ipairs(tested) do
+        for seat = 1, 2 do
+            replay(window, seat, true, 0)
+            replay(window, seat, true, 1)
+        end
+    end
+    print('Both player fields: real stock Start and AI LoadTrenchData, north and south')
+    return
+end
 for _, window in ipairs(tested) do
     for cpu = 1, 2 do
         for count = 0, 1 do

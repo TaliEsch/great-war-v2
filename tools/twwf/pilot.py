@@ -100,6 +100,7 @@ def replay(root, stock=None):
     paths = [str(root / pkg.LUA) + "/"]
     if stock is not None:
         paths.append(str(stock / "lua") + "/")
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "verdun", "return"], check=True, cwd=pkg.ROOT)
     subprocess.run([lua, "tools/lua/pilot.lua", *paths], check=True, cwd=pkg.ROOT)
 
 

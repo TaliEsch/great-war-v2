@@ -1991,6 +1991,35 @@ class FinishTest(unittest.TestCase):
         self.assertIn(b"require('MapScripts.V2_TESTVictory')", third[scripts + "V2_FrontA.lua"])
         self.assertIn(b"require('MapScripts.V2_TESTLinks'),'setup')", third[scripts + "V2_FrontA.lua"])
 
+    def test_pilot_seals_the_replayed_tree_and_guide(self):
+        with (
+            daily_workspace() as (rev, version),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch.object(package, "front_stock"),
+            patch.object(package, "_campaign_entry"),
+            patch.object(pilot.os, "umask"),
+            patch.object(game_data, "check_xml"),
+            patch.object(game_data, "check_lua"),
+            patch.object(pilot, "replay") as replay,
+        ):
+            name, digest = pilot.build()
+            version.assert_called_once_with("docs/tests/first-return.md")
+            archive = package.WORK / name
+            self.assertEqual(archive.name, f"V2-return-{rev[:12]}.zip")
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            root = archive.parent / "V2_Return"
+            replay.assert_called_once_with(root, package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as z:
+                members = {k: z.read(k) for k in z.namelist()}
+                self.assertEqual(len(members), len(z.namelist()))
+            sums = members.pop("SHA256SUMS")
+            self.assertEqual(
+                sums, "".join(f"{package.digest(data)}  {key}\n" for key, data in sorted(members.items())).encode()
+            )
+            self.assertEqual(members.pop("REVISION.txt"), (rev + "\n").encode())
+            self.assertEqual(members.pop("INSTALL.md"), Path(pilot.GUIDE).read_bytes())
+            self.assertEqual(members, {"V2_Return/" + key: value for key, value in package.readback(root).items()})
+
     def test_pilot_replays_both_extracted_entries_without_any_test_binding(self):
         with (
             daily_workspace() as (rev, _),
