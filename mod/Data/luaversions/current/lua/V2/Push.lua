@@ -16,8 +16,14 @@ local function guard(t)
     assert(t.host.guard(t.util.copy(t.target), t.plan.side) == true and not t.closed, 'lost custody')
 end
 
+local function brief(reason)
+    -- Leave room in the receipt for phase, source label and live ID.
+    local text = type(reason) == 'string' and reason or 'unreadable'
+    return text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+end
+
 local function log(t, text)
-    assert(t.host.log('Push ' .. text) == true, 'missing receipt')
+    assert(t.host.log('Push ' .. t.phase .. ' ' .. text) == true, 'missing receipt')
 end
 
 local function balances(t)
@@ -37,28 +43,13 @@ local function free(t, write, ...)
     local x, y = balances(t)
     assert(a == x and b == y, 'supply changed')
     guard(t)
-    assert(ok, 'uncertain write')
+    assert(ok, 'uncertain write: ' .. brief(result))
     return result, reason, untouched
 end
 
--- Carry.ends already validated both numbered ends. Keep only the subgraph
--- induced by our live IDs. A player's spur or new neighbour is not ours.
-local function owned(row, byID)
-    local body, ends = row:match('^([^#]+)#([%d:,]*)$')
-    assert(body and ends, 'missing ends')
-    if ends == '' then
-        return row
-    end
-    local keep, last = {}, ''
-    for edge in (ends .. ','):gmatch('([^,]*),') do
-        local id = assert(tonumber(edge:match('^[01]:([1-9]%d*):[01]$')), 'bad joint')
-        assert(edge > last, 'unsorted ends')
-        last = edge
-        if byID[id] then
-            keep[#keep + 1] = edge
-        end
-    end
-    return body .. '#' .. table.concat(keep, ',')
+-- Keep only contacts between tracked objects, never a player's new spur.
+local function owned(t, work)
+    return work.line:match('^.-#') .. t.carry.present(work, t.live)
 end
 
 -- As in P109n, allow one native grid snap, never a second rounding.
@@ -89,21 +80,51 @@ local function anchor(t, live)
     log(t, 'native HQ ' .. key .. ' ' .. old.hp .. ' -> ' .. live.id .. ' ' .. live.hp)
 end
 
-local function direct(t, id)
-    local row, held = t.host.read(id)
-    if held == false then
-        return nil
-    end
-    assert(held == true and row and row:match('^(%d+)|') == tostring(id), 'unknown handle')
-    return row
+local function release(t, key, reason)
+    local id = t.ids[key]
+    assert(id and key ~= t.plan.sites.command, 'lost command')
+    t.ids[key], t.byID[id], t.live[id], t.missing[key] = nil, nil, nil, reason
+    log(t, 'left ' .. key .. ' ' .. id .. ' ' .. reason)
 end
 
--- A scoped packet for Carry's canonical pose, centre and reciprocal graph
--- checks. Never pass this subset to History as a field observation.
+local function inspect(t, id)
+    local row, held = t.host.read(id)
+    if held == false then
+        return nil, 'replaced'
+    end
+    assert(held == true, 'unknown binding')
+    return t.carry.read_work(row, t.target, t.util)
+end
+
+-- An unreadable work leaves live tracking only. Never mark it destroyed,
+-- touch it again, or substitute a neighbour. Neither command is optional.
+local function direct(t, id)
+    local ok, work, reason = pcall(inspect, t, id)
+    if ok and work then
+        assert(work.id == id, 'conflicting ID ' .. id)
+        return work
+    end
+    assert(id ~= t.home and id ~= t.away, 'missing command ' .. id)
+    release(t, t.byID[id], reason or ('unreadable: ' .. brief(work)))
+end
+
+-- Drop retired IDs before filtering contacts on the surviving neighbours.
+local function readings(t)
+    local home, away = t.host.commands()
+    assert(home == t.home and away == t.away, 'changed anchors')
+    local live = {}
+    for id in pairs(t.byID) do
+        live[id] = direct(t, id)
+    end
+    return live
+end
+
+-- A scoped packet for Carry's centre and reciprocal graph checks. Never
+-- pass this subset to History as a field observation.
 local function prefix(t)
     local rows = {}
-    for id in pairs(t.byID) do
-        rows[#rows + 1] = owned(assert(direct(t, id), 'missing handle'), t.byID)
+    for _, work in pairs(readings(t)) do
+        rows[#rows + 1] = owned(t, work)
     end
     local f = t.target
     return t.carry.census({
@@ -127,27 +148,40 @@ local function expected(t, key, occupied)
         hp, flags = old.hp, old.flags
     end
     local row = t.carry.row(
-        first.id, old.tag, t.plan.side, flags, occupied, first.x, first.rawY, old.angle, hp, old.maximum
+        first.id,
+        old.tag,
+        t.plan.side,
+        flags,
+        occupied,
+        first.x,
+        first.rawY,
+        old.angle,
+        hp,
+        old.maximum
     )
     return row .. '#' .. t.carry.present(old, t.ids)
 end
 
--- Staffing is allowed throughout. Only the empty, full-health preimage is
--- eligible for a wound; neither the native HQ nor its occupants are ours.
-local function staffed(row)
-    return row:match('^%d+|%w+|F[12]|%d%d%d|1|') ~= nil
-end
-
-local function command(t, id, row)
+local function command(t, work, row)
+    local id = work.id
     local first = t.other
     if id == first.id then
         local body = t.carry.row(
-            id, 'H', first.side, first.flags, staffed(row), first.x, first.rawY, first.angle, first.hp, first.maximum
+            id,
+            'H',
+            first.side,
+            first.flags,
+            work.occupied,
+            first.x,
+            first.rawY,
+            first.angle,
+            first.hp,
+            first.maximum
         )
         assert(row == body .. '#', 'other command')
     else
         local key = t.plan.sites.command
-        assert(row == expected(t, key, staffed(row)), 'changed command')
+        assert(row == expected(t, key, work.occupied), 'changed command')
     end
 end
 
@@ -157,7 +191,7 @@ local function verify(t)
     for _, work in ipairs(prefix(t)) do
         local key = t.byID[work.id]
         if work.id == t.other.id or key == t.plan.sites.command then
-            command(t, work.id, work.line)
+            command(t, work, work.line)
         else
             if not t.fixed[key] then
                 local site = t.sites[key]
@@ -170,13 +204,12 @@ local function verify(t)
     guard(t)
 end
 
-local function omit(t, key, reason)
-    assert(type(reason) == 'string' and reason ~= '', 'ambiguous refusal')
-    log(t, 'omitted ' .. key .. ' ' .. reason)
-    t.missing[key] = reason
-    verify(t)
-    -- Communication trenches cannot start their own line. Never improvise
-    -- a new order around a missing anchor or queue an orphan.
+-- Communication trenches cannot start their own line. A refusal or a lost
+-- handle must not orphan a later branch. Never improvise a different order.
+local function remaining(t)
+    if not next(t.missing) then
+        return
+    end
     local available = t.util.copy(t.ids)
     for i = t.cursor, #t.plan.order do
         local work = t.plan.order[i].original
@@ -185,59 +218,52 @@ local function omit(t, key, reason)
     end
 end
 
+local function omit(t, key, reason)
+    assert(type(reason) == 'string' and reason ~= '', 'ambiguous refusal')
+    t.missing[key] = brief(reason)
+    log(t, 'omitted ' .. key .. ' ' .. t.missing[key])
+    verify(t)
+end
+
 local function build(t, site)
+    guard(t)
     local w, side = site.original, t.plan.side
+    t.phase, t.label = 'preview', w.id
     local ok, why = t.host.preview(side, w.tag, w.x, site.y, w.angle)
     guard(t)
     if ok == false then
         return omit(t, w.id, why)
     end
-    assert(ok == true and why == nil, 'unknown legality')
+    assert(ok == true and why == nil, 'unknown legality: ' .. brief(why))
+    t.phase = 'create'
     local id, reason, untouched = free(t, t.host.create, side, w.tag, w.x, site.y, w.angle)
     if id == false and untouched == true then
         return omit(t, w.id, reason)
     end
     -- SetupPGGlobals reserves 32767 even within the signed handle range.
-    assert(t.util.integer(id, 1, 2147483647) and id ~= 32767, 'uncertain placement')
+    assert(t.util.integer(id, 1, 2147483647) and id ~= 32767, 'uncertain placement: ' .. brief(reason))
     assert(reason == nil and untouched == nil, 'conflicting receipt')
-    assert(not t.byID[id], 'reused ID')
+    assert(not t.used[id], 'reused ID')
+    t.used[id], t.live[id] = true, id
     t.ids[w.id], t.byID[id] = id, w.id
     verify(t)
+    if not t.ids[w.id] then
+        return
+    end
     log(t, 'placed ' .. w.id .. ' ' .. t.fixed[w.id].line)
     if w.hp < w.maximum then
         t.damage[#t.damage + 1] = w
     end
 end
 
-local function release(t, key, reason)
-    local id = t.ids[key]
-    assert(key ~= t.plan.sites.command, 'lost command')
-    t.ids[key], t.byID[id], t.missing[key] = nil, nil, reason
-    log(t, 'left ' .. key .. ' ' .. id .. ' ' .. reason)
-end
-
--- Drop retired IDs first so a replacement is not also attributed to its
--- surviving neighbours. A new outboard joint never licenses editing that peer.
 local function audit(t)
-    local home, away = t.host.commands()
-    assert(home == t.home and away == t.away, 'changed anchors')
-    local rows = {}
-    for id, key in pairs(t.byID) do
-        local row = direct(t, id)
-        if row then
-            rows[id] = row
-        else
-            assert(id ~= t.other.id, 'missing command')
-            release(t, key, 'replaced')
-        end
-    end
+    t.phase, t.label = 'audit', nil
     local changed = {}
-    for id, row in pairs(rows) do
-        local key = t.byID[id]
-        local live = owned(row, t.byID)
+    for id, work in pairs(readings(t)) do
+        local key, row = t.byID[id], owned(t, work)
         if id == t.other.id or key == t.plan.sites.command then
-            command(t, id, live)
-        elseif live ~= expected(t, key, staffed(live)) then
+            command(t, work, row)
+        elseif row ~= expected(t, key, work.occupied) then
             changed[key] = true
         end
     end
@@ -253,15 +279,19 @@ local function restore(t, work)
     if not id then
         return
     end
-    local row = direct(t, id)
-    if not row or owned(row, t.byID) ~= expected(t, key, false) then
+    t.phase, t.label = 'damage', key
+    local before = direct(t, id)
+    if not before then
+        return
+    end
+    if owned(t, before) ~= expected(t, key, false) then
         return release(t, key, 'changed or staffed')
     end
-    local ok, reason = free(t, t.host.wound, id, work.hp, row)
-    assert(ok == true and reason == nil, 'health refused')
+    local ok, reason = free(t, t.host.wound, id, work.hp, before.line)
+    assert(ok == true and reason == nil, 'health refused: ' .. brief(reason))
     t.restored[key] = true
-    local after = assert(direct(t, id), 'lost wound')
-    assert(owned(after, t.byID) == expected(t, key, false), 'damage mismatch')
+    local after = direct(t, id)
+    assert(not after or owned(t, after) == expected(t, key, false), 'damage mismatch')
 end
 
 local function receipt(t)
@@ -274,14 +304,14 @@ local function step(t)
     local tick = t.tick
     t.tick = tick + 1
     if tick == 0 then
-        local home, away = t.host.commands()
-        assert(home == t.home and away == t.away, 'changed anchors')
         verify(t)
         for i, site in ipairs(t.plan.order) do
             t.cursor = i + 1
             build(t, site)
+            remaining(t)
         end
         if #t.damage > 0 then
+            guard(t)
             assert(t.host.notice('Restoring trench damage...') == true, 'missing notice')
         end
         guard(t)
@@ -306,6 +336,8 @@ end
 
 local function start(env, host, field, visit, target)
     local plan = assert(env.frontier.cross(env.carry, field, visit, target, env.util))
+    -- An empty crossing gives no reason to suppress stock placement.
+    assert(#plan.order > 0, 'empty crossing')
     for _, site in ipairs(plan.order) do
         assert(type(host.preview) == 'function' and type(host.create) == 'function', 'no placement')
         if site.original.hp < site.original.maximum then
@@ -326,6 +358,7 @@ local function start(env, host, field, visit, target)
         missing = {},
         damage = {},
         tick = 0,
+        phase = 'landing',
     }
     guard(t)
     for _, site in ipairs(plan.sites.works) do
@@ -333,6 +366,8 @@ local function start(env, host, field, visit, target)
     end
     t.home, t.away = host.commands()
     t.byID[t.home], t.byID[t.away] = true, true
+    t.used = t.util.copy(t.byID)
+    t.live = { [t.home] = t.home, [t.away] = t.away }
     assert(#plan.order + 2 <= target.limit, 'over capacity')
     for _, work in ipairs(prefix(t)) do
         assert(work.id == (work.side == 'F1' and t.home or t.away), 'wrong anchor')
@@ -351,7 +386,7 @@ local function start(env, host, field, visit, target)
         if not ok or t.closed then
             t.closed = true
             local reason = ok and 'interrupted' or tostring(status)
-            pcall(log, t, 'stopped ' .. reason)
+            pcall(log, t, 'stopped ' .. tostring(t.label or '-') .. ' ' .. brief(reason))
             return 'stopped', reason
         end
         t.closed = t.tick > 11
@@ -374,6 +409,9 @@ function push.open(enabled, env, host, field, visit, target)
     if ok then
         return result
     end
+    pcall(function()
+        host.log('Push landing refused: ' .. brief(result))
+    end)
     return nil, tostring(result)
 end
 return push

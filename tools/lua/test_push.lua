@@ -20,11 +20,27 @@ local function addWork(rule, visit, dir)
     end
 end
 
+-- The AI improved its line in place; the old label no longer exists.
+local function upgrade(visit)
+    local rows = visit.pair.report.rows
+    rows[3] = rows[3]:gsub('^3|B|', '88|A|')
+    -- Include the actual B03 -> A03 orientation from P216, but in the
+    -- crossing strip. In that battle the upgraded site was left behind.
+    local first = visit.pair.opening.rows
+    first[12] = first[12]:gsub('^12|A03|', '77|B03|')
+    for i = 4, 5 do
+        rows[i] = rows[i]:gsub(':3:', ':88:')
+    end
+end
+
 local function fake(rule, target, side, fault)
     local rows, log = {}, {}
     local t = { creates = 0, checks = 0, hits = 0, funds = 1100, log = log, open = true, rows = rows }
     rows[51] = rule.row(51, 'H', 'F1', '001', false, target.homeX, target.homeY, 90, 2000, 2000) .. '#'
     rows[52] = rule.row(52, 'H', 'F2', '001', false, target.awayX, target.awayY, 90, 2000, 2000) .. '#'
+    local enemy = side == 'F1' and 'F2' or 'F1'
+    rows[91] = rule.row(91, 'B03', enemy, '001', false, 3300, 140, 90, 800, 800) .. '#'
+    t.otherWork = rows[91]
     local host = {}
     function host.guard(field, arm)
         local valid = arm == side and field.instance == target.instance and field.region == target.region
@@ -47,6 +63,22 @@ local function fake(rule, target, side, fault)
         return true
     end
     function host.read(id)
+        if id == 91 then
+            t.looked = true
+            error('read enemy')
+        end
+        if fault == 'unseen' and id == 83 then
+            error('no contacts')
+        end
+        if fault == 'badRow' and id == 85 then
+            return rows[id] .. '0:6:2', true
+        end
+        if fault == 'unbound' and id == 81 then
+            return rows[51], true
+        end
+        if fault == 'orphanRead' and id == 81 then
+            return nil, true
+        end
         assert(id ~= 89 and id ~= 90, 'read player work')
         if t.unknown == id then
             return rows[id], nil
@@ -70,7 +102,7 @@ local function fake(rule, target, side, fault)
     function host.create(arm, tag, x, y, angle)
         assert(t.request == table.concat({ arm, tag, x, y, angle }, ':'), 'not previewed')
         t.creates = t.creates + 1
-        local id = ({ B = 81, C = 83, A03 = 85 })[tag]
+        local id = ({ B = 81, A = 81, C = 83, A03 = 85 })[tag]
         assert(id and not rows[id], 'unexpected creation')
         if fault == 'refused' and tag == 'C' then
             return false, 'collision', true
@@ -127,6 +159,8 @@ local function orders(t, fault)
         t.open = false
     elseif fault == 'unknownID' then
         t.unknown = 81
+    elseif fault == 'missingHQ' then
+        t.unknown = 52
     elseif fault == 'replaced' then
         t.replaced = 81
     elseif fault == 'sold' then
@@ -187,6 +221,10 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     local _, visit, field, target, rule, dir, side = setup(fixture, source, region)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     addWork(rule, visit, dir)
+    if fault == 'upgrade' then
+        upgrade(visit)
+    end
+    local original = table.concat(visit.pair.report.rows, ';')
     local t, host = fake(rule, target, side, fault)
     local env = { carry = rule, frontier = lib('Frontier'), util = rt.util }
     local push = lib('Push')
@@ -197,9 +235,38 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     local notice = host.notice
     host.notice = nil
     confirm(not push.open(true, env, host, field, visit, target) and t.creates == 0)
+    confirm(#t.log == 2 and t.log[2]:find('Push landing refused: no damage path', 1, true))
+    t.log[1], t.log[2] = nil, nil
     host.notice = notice
     t.tick = assert(push.open(true, env, host, field, visit, target))
-    return exercise(confirm, t, fault)
+    local status, result = exercise(confirm, t, fault)
+    confirm(original == table.concat(visit.pair.report.rows, ';'), 'edited battle evidence')
+    confirm(not t.looked and t.rows[91] == t.otherWork, 'enemy work')
+    return status, result, t
+end
+
+local function refusals(confirm, fixture, source, setup, region)
+    for _, fault in ipairs({ 'blocked', 'refused' }) do
+        local phase, partial, test = attempt(confirm, fixture, source, setup, region, fault)
+        confirm(phase == 'partial' and not partial.ids[4] and partial.missing[4] and test.checks == 3)
+        confirm(test.hits == 2 and partial.ids[12] == 85 and test.rows[81]:sub(-1) == '#')
+        local expected = fault == 'blocked' and 'preview omitted 4 Not Snapped' or 'create omitted 4 collision'
+        confirm(test.log[3]:find(expected, 1, true))
+    end
+end
+
+-- Moving the only linked pair south of the shared strip leaves no order.
+local function empty(confirm, fixture, source, setup)
+    local _, visit, field, target, rule, _, side = setup(fixture, source, 32)
+    for _, roster in ipairs({ visit.pair.opening, visit.pair.report }) do
+        roster.rows[3] = roster.rows[3]:gsub('9100', '5300')
+        roster.rows[4] = roster.rows[4]:gsub('9400', '5600')
+    end
+    local _, _, rt, lib = fixture.mechanic('carry', source)
+    local t, host = fake(rule, target, side)
+    local env = { carry = rule, frontier = lib('Frontier'), util = rt.util }
+    local tick, why = lib('Push').open(true, env, host, field, visit, target)
+    confirm(not tick and why:find('empty crossing') and t.creates == 0 and t.checks == 0)
 end
 
 local function crossings(confirm, fixture, source, setup)
@@ -208,12 +275,12 @@ local function crossings(confirm, fixture, source, setup)
         confirm(status == 'complete' and t.samples == 12 and t.hits == 3 and t.creates == 3, tostring(receipt))
         confirm(receipt.ids[3] == 81 and receipt.ids[4] == 83 and receipt.ids[12] == 85)
         confirm(t.rows[81]:find('318.5|800#0:83:1', 1, true) and t.rows[83]:find('212|600#1:81:0', 1, true))
-        for _, fault in ipairs({ 'blocked', 'refused' }) do
-            local phase, partial, test = attempt(confirm, fixture, source, setup, region, fault)
-            confirm(phase == 'partial' and not partial.ids[4] and partial.missing[4] and test.checks == 3)
-            confirm(test.hits == 2 and partial.ids[12] == 85 and test.rows[81]:sub(-1) == '#')
-            confirm(test.log[3]:match('omitted 4'))
-        end
+        local state, current, advanced = attempt(confirm, fixture, source, setup, region, 'upgrade')
+        confirm(state == 'complete' and current.ids[88] == 81 and not current.ids[3])
+        confirm(advanced.rows[81]:match('^81|A|') and advanced.rows[81]:find('318.5|800#0:83:1', 1, true))
+        confirm(advanced.rows[83]:find('212|600#1:81:0', 1, true))
+        confirm(current.ids[12] == 85 and not current.ids[77] and advanced.rows[85]:match('^85|A03|'))
+        refusals(confirm, fixture, source, setup, region)
     end
 end
 
@@ -234,13 +301,25 @@ local function players(confirm, fixture, source, setup)
 end
 
 return function(confirm, fixture, source, setup)
+    empty(confirm, fixture, source, setup)
     crossings(confirm, fixture, source, setup)
     players(confirm, fixture, source, setup)
+    for fault, key in pairs({ unseen = 4, badRow = 12, unknownID = 3 }) do
+        local status, receipt, trial = attempt(confirm, fixture, source, setup, 19, fault)
+        confirm(status == 'partial' and not receipt.ids[key] and trial.hits == 2, fault)
+        confirm(receipt.missing[key]:find('unreadable') and trial.creates == 3, fault)
+        for _, label in ipairs({ 3, 4, 12 }) do
+            confirm((receipt.ids[label] ~= nil) == (label ~= key), fault)
+        end
+        confirm(table.concat(trial.log, ';'):find('left ' .. key .. ' ', 1, true))
+    end
     for fault, n in pairs({
         lost = 3,
         begin = 3,
         silent = 3,
-        unknownID = 3,
+        unbound = 1,
+        orphanRead = 1,
+        missingHQ = 3,
         anchor = 3,
         fee = 3,
         orphan = 0,
