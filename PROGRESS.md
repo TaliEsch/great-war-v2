@@ -1,6 +1,6 @@
 # V2 feature ledger · 24 December 2026 · day 10
 
-**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
+**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
 24 Dec · **[P219c](docs/tests/amiens.md#24-dec--p219c).** Gemini passed Stores. May reloaded without charging twice. June returned 100 Gold, no Supply. Guard restored. Both routes covered. No promotion.
 
@@ -8,7 +8,7 @@
 
 24 Dec · **[P219](docs/tests/amiens.md#24-dec--p219).** Both graders passed the carts’ June return (+50 Supply) and failed Stores: a mission interrupted the offer. No second June, reload or research hint. No promotion.
 
-24 Dec · **[P218e](docs/tests/march.md#24-dec--p218e).** Claude and Gemini passed the standing decision. The dated rule selected the 1918 field, not a count request. All 133 works placed, paid facing and upgrade intact. No ledger promotion.
+24 Dec · **Deep Front verified (E218).** [P216](docs/tests/first-return.md#24-dec--p216) kept the player’s linked trenches after a restart. In [P218e](docs/tests/march.md#24-dec--p218e) the dated rule selected the 1918 field, not the battle count. All 133 works returned, paid facing and upgrade intact. [#708](https://github.com/TaliEsch/great-war-v2/pull/708) enabled Deep Front for both 1916 campaigns in the normal build. The improved ground was checked offline only.
 
 24 Dec · **[P218d](docs/tests/march.md#24-dec--p218d).** Claude and Gemini passed the return and HUD. All 133 placed, enemy upgrade recognised. The saved campaign functions still selected by count. No evidence for standing rules. Stock restored.
 
@@ -46,9 +46,9 @@
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
 
-No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#active-rules). AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
+No new full mechanic in the 48 hours after the 21 Dec result. [Informational only](OWNER-DECISIONS.md#active-rules). AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
 
-**[Deep Front milestones](OWNER-DECISIONS.md#active-rules): 5/5 under [SANITY §4](docs/SANITY.md).** [P109n](docs/tests/landing.md#p109n--22-dec-result) passed the network move in battle (Gemini, independently confirmed by Claude, 22 Dec 19:18 UTC). [P109k](docs/tests/landing.md#p109k--22-dec-result) corroborates the move, not a second pass. [P130c](docs/tests/flank.md#p130c--23-dec-result) passed both reinforcements in one Ornes skirmish (E120c, confirmed separately by Claude, 23 Dec 02:54 UTC). [P132b/g](docs/tests/old-line.md#23-dec--p132) passed the full return through Ornes after a restart (Gemini, independently confirmed by Claude, 23 Dec 12:22 UTC). [P135a/d](docs/tests/verdun.md#23-dec--result) passed the German push after a restart (Gemini, independently confirmed by Claude, 23 Dec 15:36–37 UTC). [M5](docs/tests/about-face.md#23-dec--result) passed by owner decision at 17:32 UTC: paid turn in P202b, manned Begin in P201c skirmish only. No change to the seven mechanics.
+**[Deep Front milestones](OWNER-DECISIONS.md#active-rules): 5/5 under [SANITY §4](docs/SANITY.md).** [P109n](docs/tests/landing.md#p109n--22-dec-result) passed the network move in battle (Gemini, independently confirmed by Claude, 22 Dec 19:18 UTC). [P109k](docs/tests/landing.md#p109k--22-dec-result) corroborates the move, not a second pass. [P130c](docs/tests/flank.md#p130c--23-dec-result) passed both reinforcements in one Ornes skirmish (E120c, confirmed separately by Claude, 23 Dec 02:54 UTC). [P132b/g](docs/tests/old-line.md#23-dec--p132) passed the full return through Ornes after a restart (Gemini, independently confirmed by Claude, 23 Dec 12:22 UTC). [P135a/d](docs/tests/verdun.md#23-dec--result) passed the German push after a restart (Gemini, independently confirmed by Claude, 23 Dec 15:36–37 UTC). [M5](docs/tests/about-face.md#23-dec--result) passed by owner decision at 17:32 UTC: paid turn in P202b, manned Begin in P201c skirmish only. The milestones alone did not change the count of seven.
 
 **24 Dec · [Player choice](docs/tests/holdline.md#24-dec--p211b).** P210a stopped before payment, P212a after the work healed. In P211b the heal occurred at Begin, not at manning. Gemini verified the correction through live tick 60 and close. The French took HQ. No save or July check. No new mechanic credit.
 
@@ -128,7 +128,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 | Feature | Idea / priority | Built | In-game verified | In daily 0.13 |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned work. [P216](docs/tests/first-return.md#24-dec--p216) proved joined digs returned. [P218](docs/tests/march.md) kept the paid facing on recapture after a restart. | No, not as a whole | No |
+| Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned work. [P216](docs/tests/first-return.md#24-dec--p216) proved joined digs returned. [P218](docs/tests/march.md) kept the paid facing on recapture after a restart. | Yes, [E218](docs/tests/march.md#24-dec--p218e) | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in [0.15](docs/FRONT.md), [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), [both June returns](docs/tests/amiens.md) | No |
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in 0.16; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
