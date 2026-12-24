@@ -243,7 +243,7 @@ exit 1""",
     def test_replaced_sibling_net_anchor_not_signaled(self):
         # Spawn a real disposable sibling outside game-session; replacing .game-session-net
         # with it must fail closed without ever signaling the sibling or restoring saves.
-        sibling = subprocess.Popen(["sleep", "30"])
+        sibling = subprocess.Popen(["sleep", "600"])
         try:
             st = Path(f"/proc/{sibling.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
             ns_file = self.root / "isolated-ns"
