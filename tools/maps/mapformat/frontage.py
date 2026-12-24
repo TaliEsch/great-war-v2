@@ -6,7 +6,8 @@ from . import hamlet, scenery
 from .cpd import CELL_SIZE
 
 # Keep at least the layout's blocking-wood clearance around each playable site,
-# in addition to each building's own footprint and the four-cell tree buffer.
+# plus the footprint. FRONT leaves a setback for digging along the line.
+# BUFFER pads occupied cells (including the inherited end), not protected sites.
 COMMAND, OBJECTIVE, APPROACH = 1960, 960, 840
 FRONT, BUFFER = 260, 4
 

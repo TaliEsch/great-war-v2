@@ -155,6 +155,71 @@ class ProductionTest(unittest.TestCase):
             frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
         )
 
+    def test_settlement_masks(self):
+        shape = (241, 31)
+        empty = np.zeros(shape, bool)
+        spec = SimpleNamespace(
+            hqs={},
+            flags_south=[],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[],
+            front_lines=[(-1000, -10, 10), (1000, -10, 10)],
+        )
+        roads = SimpleNamespace(mask=empty.copy(), plan=None, inputs=[dict(width_u=80, curve_xy="lane")])
+        roads.mask[175, 5] = True
+        engine = Mock()
+        engine.compute_territory_masks.return_value = (~empty, None, None)
+        engine._rasterize_polylines.return_value = roads.mask
+        cols = np.arange(shape[1])[None, :]
+        engine.nd.distance_transform_edt.return_value = np.abs(cols - 5)
+
+        def expand(grid, size, mode, cval):
+            self.assertEqual((size, mode, cval), (9, "constant", 1))
+            windows = np.lib.stride_tricks.sliding_window_view(
+                np.pad(grid, size // 2, constant_values=cval), (size, size)
+            )
+            return windows.any(axis=(-2, -1))
+
+        engine.nd.maximum_filter.side_effect = expand
+        render = SimpleNamespace(
+            engine=engine,
+            shape=shape,
+            spec=spec,
+            roads=roads,
+            old=SimpleNamespace(south=True, count=10),
+            woods=empty.copy(),
+            open=empty,
+            wet=empty,
+            stream=empty,
+            reserve=empty,
+        )
+        render.woods[150, 15] = True
+        for south in (True, False):
+            render.old.south = south
+            if not south:
+                roads.plan = SimpleNamespace(roads=[dict(width_u=240, curve_xy="avenue")])
+            blocked, lanes = frontage.masks(render)
+            side = blocked if south else blocked[::-1]
+            self.assertTrue(side[:64].all())
+            self.assertFalse(side[64, 15] or side[-20, 15])
+            self.assertTrue(blocked[146:155, 11:20].all())
+            self.assertFalse(blocked[145, 15])
+            engine._rasterize_polylines.assert_called_with(shape, ["lane" if south else "avenue"])
+            self.assertTrue(lanes[175, 7])
+            self.assertEqual(lanes[175, 9], not south)
+            self.assertFalse(lanes[175, 10])
+
+    def test_two_rounds_after_inherited_effects(self):
+        render = SimpleNamespace(z=None, stats={})
+        nodes = [_item(55, 55), _item(60, 60)]
+        donor = Mock()
+        donor.place.return_value = [*nodes[1:], _item(61, 61)], []
+        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
+            objects = frontage.settle(render, nodes, 1, ([4, 5], ()))
+        self.assertEqual(list(map(scenery.uid, objects)), [55, 60, 61])
+        donor.place.assert_called_once_with(donor.stock.return_value, nodes[1:], [4, 5, 4, 5], None, ())
+
     def test_settlement_after_tree_free_strip(self):
         render = SimpleNamespace(z=None, stats={})
         nodes = [_item(55, 55)]
