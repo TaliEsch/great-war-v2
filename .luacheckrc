@@ -52,7 +52,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua'] = {
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
     globals = {'Main','V2_BreadStock','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
                'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen',
-               'V2_BreadTry','V2_BreadOrder','V2_BreadSending','V2_BreadUpdate','V2_BreadReport','V2_BreadDeliver'},
+               'V2_BreadBriefing','V2_BreadWait','V2_BreadTry','V2_BreadOrder','V2_BreadSending','V2_BreadUpdate','V2_BreadReport','V2_BreadDeliver'},
     read_globals = {'Create_Timer','Start_Timer','Is_Player_Human','Register_Global_Signal',
         'Unregister_Global_Signal',PG = {fields = {'IsLoad'}},
         PGServer = {fields = {'Server_Register_Strategic_Event_Popped_Up',
@@ -62,6 +62,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
                             'Get_Player_Strategic_Currency','Is_Object_Valid','Get_Object_ID'}},
         TGWStrategicEventManager = {fields = {'PlayerID','PlayerFaction','PlayerTurnActive','TutorialActive',
             'StartingTurn','EventTurnTracker','IntroComplete','StoredPlayerEvents',
+            'StrategicEventsList','ActivePrimaryMission','ActiveObjectiveEvents',
             CampaignInstances = {fields = {'CAMPAIGN_STRATEGIC_ALLIES_01'}}}}
     }
 }
