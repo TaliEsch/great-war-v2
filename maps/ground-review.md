@@ -54,3 +54,15 @@ openchamber-heavy run banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.
 ```
 
 Keep the Round 4 report **as well**. It samples road contrast north of the join and always compares colour at row 247. For southward advances run its composition probe again, reflecting both the rasters and the road splines in memory. This is not a mirrored game asset. The additional check compares the two rows astride the actual join (239 on the short fields), using the same limits: a mean RGB step of at most 14 and a change of at most 20 percentage points in the share of white tint in the two 56-row bands. Check dry ground for pond paint from the first new row, not eight rows later. Preserve the original field, CPD and all full-field results. Resolve any conflicting report before proceeding.
+
+### Crater steps beside a captured stock edge
+
+Keep the Round 4 report. An advance clips the old field, so the rear-edge
+filter reflects at a new row. For a direct stock advance also run
+`python3 -B -m tools.maps.mapformat.crater_rows STOCK FIELD` in the same
+environment. The 2.8 limit covers all steps except verified copies. Both
+samples, 16 rows apart, need the entire 34-row filter halo on each side
+(20 smoothing, 2 minimum, 12 density), clipped at the playable edge. Check
+all columns. Compare with the same crop of the authenticated 1916 source,
+not with the maximum on the uncut map. A changed height, a mixed window
+or an unknown source cannot claim the stock exception. Retain both values.
