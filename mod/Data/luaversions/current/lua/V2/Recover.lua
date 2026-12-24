@@ -259,7 +259,8 @@ local function assemble(env, frontier, here, there, original, target, plan, work
     end
     local owner = dir == 1 and 'F2' or 'F1'
     for _, work in ipairs(live) do
-        -- Same stock bunker and gun variants as Frontier.split on the outward crossing.
+        -- Only the legacy quiet-return control can reach this refusal. The
+        -- observed path has already logged and removed all captured posts.
         assert(not work.tag:match('^R'), 'unmeasured bunker footprint')
         if ids[work.id] then
             local old = assert(old_site(plan, work), 'unknown crossing')

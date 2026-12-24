@@ -191,6 +191,13 @@ local function observed(fixture, source, region, level, option)
     local report = next_field(rule, there, side, dir, option == 'preTurn' and 'turned' or option)
     opening.rows[3] = opening.rows[3]:gsub('317%.5', '318.5')
     local second = { opening = opening, report = report }
+    if option == 'bunker' then
+        for _, census in pairs(second) do
+            local rows = census.rows
+            rows[6] = rows[6] .. ',1:71:0'
+            rows[#rows] = rows[#rows] .. '0:62:1'
+        end
+    end
     local function project(missing)
         local packet, why = recover.back(env, here, visit.pair, there, second, target, missing)
         if not packet then
@@ -198,7 +205,7 @@ local function observed(fixture, source, region, level, option)
         end
         local rows = {}
         for _, work in ipairs(rule.fieldworks(packet, target, env.rt.util)) do
-            assert(not work.occupied and not work.tag:match('^[MTOKLDR]'))
+            assert(not work.occupied and not work.tag:match('^[MTOKLDR]'), 'retained crew or emplacement')
             rows[work.id] = work
         end
         return rows, packet.count
@@ -224,6 +231,7 @@ local function deployed(confirm, fixture, source, region, level)
         confirm(rows[1].side == 'F1' and rows[2].side == 'F2')
         confirm(rows[5].tag == 'A' and rows[6].side == side and not rows[9])
         confirm(rows[13].side ~= side and rows[13].peers[1].key == '13:1>14:0')
+        confirm(rows[14].connections == '0:13:1') -- no B bunker joint
         check_join(confirm, rows, count, side, option)
         confirm(#run.logs == ((option == 'dead' or option == 'bunker') and 11 or 10))
         run.target.age = 16 -- prospective check with age fixed at the second deployment
@@ -303,6 +311,7 @@ local function unsafe(confirm, fixture, source)
     local bunker, mixed = observed(fixture, source, 32, 1, 'bunker')
     local opening = mixed.second.opening
     table.remove(opening.rows)
+    opening.rows[6] = opening.rows[6]:gsub(',1:71:0', '')
     opening.count = opening.count - 1
     local rejected, reason = bunker()
     confirm(not rejected and reason:find('unknown emplacement origin', 1, true), reason)
