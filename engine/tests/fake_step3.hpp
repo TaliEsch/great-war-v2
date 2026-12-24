@@ -41,6 +41,7 @@ enum class LuaNResults : int {
     kOne = 1,
     kTwo = 2,
     kThree = 3,
+    kFive = 5,
     kMax = 0x10000,
 };
 
@@ -510,15 +511,15 @@ inline int finish_pcall_results(FakeVm* vm, const SavedPrefix& saved, int ret_n,
         push_val(vm, err_val);
         return 2;
     }
-    std::array<FakeVal, 4> rets{};
+    std::array<FakeVal, 8> rets{};
     const int base = vm->top - ret_n;
-    for (int i = 0; i < ret_n && i < 4; ++i) {
+    for (int i = 0; i < ret_n && i < 8; ++i) {
         const auto src_idx = static_cast<std::size_t>(base) + static_cast<std::size_t>(i);
         rets[static_cast<std::size_t>(i)] = vm->stack[src_idx];
     }
     restore_stack_prefix(vm, saved);
     const int want = static_cast<int>(nresults);
-    for (int i = 0; i < want; ++i) {
+    for (int i = 0; i < want && i < 8; ++i) {
         push_val(vm, i < ret_n ? rets[static_cast<std::size_t>(i)] : FakeVal{});
     }
     return kLuaOk;
