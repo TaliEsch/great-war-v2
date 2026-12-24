@@ -36,7 +36,7 @@ local function capacity(confirm, book, env, transport)
     end
     local restored = book.open(env, saved)
     confirm(saved.serial == 5 and maximum <= 16384 and bytes(restored.save()) == size)
-    print('Deep Front: five full fields, plain bytes ' .. size .. ', largest ' .. maximum)
+    confirm(size <= 60 * 1024 and maximum < 12 * 1024)
     saved.fields['32:2'].rows[4] = string.rep('x', 254)
     local partial = book.open(env, saved)
     confirm(partial.visit(32, 2).report.count == 191 and partial.visit(19, 2).report.count == 192)
