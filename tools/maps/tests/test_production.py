@@ -112,6 +112,7 @@ class ProductionTest(unittest.TestCase):
             spec.region_id = 91
             with self.assertRaisesRegex(ValueError, "wrong survey"):
                 field_recipe.valley(cfg, spec, root / "wrong", root)
+
     def test_legacy_names_and_repeated_effect_ids(self):
         tree = _item(1, 777, "oak", (0, 160, 0))
         effect = _item(1, 1, "rain", (40, 160, 0))
