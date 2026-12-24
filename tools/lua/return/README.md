@@ -14,6 +14,13 @@
 
 - The private `V2_Return.xml` changes only the German campaign MapScript. No change to ordinary registration.
 
+- Only the [Allied march](../../../docs/tests/march.md) installs `V2_MarchLaunch` instead. `V2_ReturnRoute` clears stale scopes before startup and again on the safe frame. Request only after verified commitment. Cancel on error.
+- `V2_MarchOrders` wraps `V2_FirstField`, including the stock opening. Install before stock registers its callback. Always forward the stock answer once with its return values.
+- `V2_MarchRules(link)` builds a fresh rule table and runtime without binding engine functions in the save. A ticket or a successful request is not a placement receipt.
+- The TEST camera guide copies only IDs and coordinates after the real Turn opens. Log in Allied HQ distance order with both minimap projections. Missing notes never disable an order. No camera movement or selection.
+- The optional entry returns a read-only check: did this Battle arm pre-cache? No records, handles or result changes are exposed.
+- `front.lua` exercises [test_march](../test_march.lua): both entries, gameplay ports, failed logging and reentrant phase loss. Deployment itself is a double here.
+
 ## Invariants
 - Neither the ordinary source payload nor an ordinary ZIP may name the bridge.
 - Each script gets its own sandbox contract. No generic engine alias or fallback.
@@ -24,5 +31,6 @@
 ## Side effects
 - Only a separately sealed private build may register these entries.
 - The campaign callback consumes its own receipt and mailbox keys once.
-- A rejected load must not stage an earlier field. No orders or star edits.
+- A rejected load must not stage an earlier field. No star edits. The German observer has no orders.
+- Only the private Allied entry has preview, placement, exact health, sale and one-Supply ports. Stop permission before stock changes phase, including nested signals. Closing the order host must not close the survey.
 - Offline replays cannot prove save compatibility, field identity or a hold.

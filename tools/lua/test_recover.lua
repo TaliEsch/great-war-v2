@@ -23,17 +23,18 @@ end
 local function next_field(rule, map, side, dir, option)
     local rows = {}
     local function trench(id, kind, owner, x, y, angle, ends, hp)
+        local maximum = kind == 'H' and 2000 or kind == 'C' and 600 or 800
         rows[#rows + 1] = rule.row(
             id,
             kind,
             owner,
-            hp == 0 and '100' or hp and '011' or '001',
+            hp == 0 and '100' or hp and '011' or kind == 'C' and '000' or '001',
             false,
             x,
             y,
             angle,
-            hp or (kind == 'H' and 2000 or 800),
-            kind == 'H' and 2000 or 800
+            hp or maximum,
+            maximum
         ) .. '#' .. (ends or '')
     end
     trench(68, 'H', 'F1', map.homeX, map.homeY, 90)
@@ -175,7 +176,8 @@ local function observed(fixture, source, region, level, option)
         rows[2] = rule.row(2, 'H', 'F2', '001', false, here.awayX, here.awayY, 90, 2000, 2000) .. '#'
         -- Both MG posts, mortar and bunker disappear, including their socket records.
         rows[3], rows[7] = rows[3] .. ',1:7:0', rows[7] .. '0:3:1'
-        rows[5] = rows[5] .. ',1:12:0'
+        -- Keep 5 within the combined length of two long trenches from 3.
+        rows[5] = rows[5]:gsub('|%-2500|', '|-5800|') .. ',1:12:0'
         rows[12] = rule.row(12, 'R', side, '001', false, 4400, dir * 6900, 270, 800, 800) .. '#0:5:1'
         report.count = #rows
     end
@@ -422,4 +424,5 @@ return function(confirm, fixture, source, session, settlement, advance)
         local rows, why = restore()
         confirm(not rows and why:find('superseded return', 1, true))
     end
+    return observed
 end

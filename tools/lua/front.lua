@@ -120,22 +120,38 @@ if dir == repository then
     dofile('tools/lua/test_carry.lua')(confirm, fixture, source)
     dofile('tools/lua/test_after_battle.lua')(confirm, fixture, source)
     local transport = dofile('tools/lua/test_settlement.lua')(confirm, fixture, source)
-    dofile('tools/lua/test_return.lua')(confirm, host_fixture, source, repository, transport)
+    local control, campaign = dofile('tools/lua/test_return.lua')
+    control(confirm, host_fixture, source, repository, transport)
     local crossing, push = dofile('tools/lua/test_frontier.lua')
     crossing(confirm, fixture, source)
     dofile('tools/lua/test_push.lua')(confirm, fixture, source, push)
-    dofile('tools/lua/test_recover.lua')(confirm, fixture, source, start, facts, push)
+    local observed = dofile('tools/lua/test_recover.lua')(confirm, fixture, source, start, facts, push)
     dofile('tools/lua/test_arrival.lua')(confirm, fixture, source, start, facts, push)
     local visit = dofile('tools/lua/test_survey.lua')(confirm, fixture, source)
     local roster = dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_crossing.lua')(confirm, fixture, source, transport, start, push, visit, observed)
     dofile('tools/lua/test_march_setup.lua')(load, function()
         return restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })
     end, confirm)
     dofile('tools/lua/test_landing_host.lua')(confirm, fixture, source, roster)
-    dofile('tools/lua/test_first_field.lua')(confirm, fixture, source, load, restricted, visit, roster)
+    local fieldTest, _, exercise = dofile('tools/lua/test_first_field.lua')
+    local marchPlayer = fieldTest(confirm, fixture, source, load, restricted, visit, roster)
+    dofile('tools/lua/test_march.lua')(
+        confirm,
+        host_fixture,
+        source,
+        repository,
+        transport,
+        marchPlayer,
+        campaign,
+        exercise,
+        push,
+        fixture
+    )
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
     local player = dofile('tools/lua/test_player_turn.lua')(confirm, fixture, source)
-    dofile('tools/lua/test_orders.lua')(confirm, fixture, source, player)
+    local offers = dofile('tools/lua/test_orders.lua')(confirm, fixture, source, player)
+    dofile('tools/lua/test_deployment.lua')(confirm, fixture, source, offers)
     dofile('tools/lua/test_turn.lua')(confirm, host_fixture, source, fixture)
 end

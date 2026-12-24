@@ -7,14 +7,17 @@ local function sides()
     return a, b
 end
 
-local function location(env)
+local function location(env, march)
     assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not attacking')
     local name, region = Get_Instance_Name():upper(), PGServer.Get_Current_Defender_Strategic_Region()
     local data = env.depthData
     assert(data.routes[region], 'unknown region')
     local level
-    -- Only these two private leaves are bound. Never fall back to stock depth one.
-    for i = 2, 3 do
+    -- The optional Allied kit also observes the actual stock opening field.
+    if march then
+        assert(region == 32, 'not the Allied front')
+    end
+    for i = march and 1 or 2, 3 do
         local field = env.depth.field(data, region, i)
         if field and field.instance == name then
             assert(not level, 'ambiguous field')
@@ -51,7 +54,7 @@ local function refused(phase, why)
     print(message)
 end
 
-local function observe()
+local function observe(march, current)
     local env = {
         rt = { config = require('V2.Config'), util = require('V2.Util') },
         depth = require('V2.Mechanics.depth'),
@@ -85,10 +88,11 @@ local function observe()
         Collect_Objects_By_Classification = PGGame.Collect_Objects_By_Classification,
     }
     local roster = require('V2.Roster')
-    return require('V2.Survey').open(env, {
+    local survey = require('V2.Survey')
+    local host = {
         link = link,
         field = function()
-            return location(env)
+            return location(env, march)
         end,
         trim = function(report, field, out)
             roster.trim(env, report, field, out)
@@ -96,7 +100,22 @@ local function observe()
         census = function(field, phase)
             return roster.read(env, { game = game, sides = sides, link = link }, field, phase)
         end,
-    })
+    }
+    local begin, offer = survey.open(env, host)
+    if march and offer and current() then
+        host.guard = current
+        host.game, host.sides = game, sides
+        host.locate = function()
+            return survey.locate(env, host)
+        end
+        local ok, driver = pcall(march, env, host, offer)
+        if not ok then
+            pcall(refused, 'landing', driver)
+        else
+            return begin, driver
+        end
+    end
+    return begin
 end
 
 -- Stock InstanceInfo cannot look up a custom leaf. Set only its map names;
@@ -133,8 +152,17 @@ local function install()
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',
         'missing callback'
     )
-    local state, ticks, begin = 'fresh', nil, nil
+    local extension, driver, changing, epoch = nil, nil, false, 0
+    local function close()
+        if driver then
+            local old = driver
+            driver = nil
+            pcall(old.close)
+        end
+    end
+    local state, ticks, begin, armed = 'fresh', nil, nil, false
     local function entered(data)
+        changing = false
         local name = data.PhaseName
         if state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_INIT' then
             return
@@ -147,7 +175,7 @@ local function install()
             local active, start = state == 'deploy' or state == 'events', begin
             state, begin = 'closed', nil
             if active and start and name == 'GAME_PHASE_TACTICAL_BATTLE' then
-                start()
+                armed = start() == true
             end
         end
     end
@@ -159,10 +187,23 @@ local function install()
         end
     end
     local function tick()
-        if state == 'deploy' and ticks and ticks < 10 then
+        if changing then
+            return
+        elseif state == 'deploy' and driver then
+            driver.tick()
+        elseif state == 'deploy' and ticks and ticks < 10 then
             ticks = ticks + 1
             if ticks == 10 then
-                begin = observe()
+                local stamp = epoch
+                local function current()
+                    return stamp == epoch and not changing and state == 'deploy'
+                end
+                local sample, opened = observe(extension, current)
+                if current() then
+                    begin, driver = sample, opened
+                elseif opened then
+                    pcall(opened.close)
+                end
             end
         end
     end
@@ -171,12 +212,21 @@ local function install()
             local ok, why = pcall(callback, data)
             if not ok then
                 state, begin = 'closed', nil
+                close()
                 pcall(refused, 'observer', why)
             end
         end
         return ...
     end
     function GamePhaseStarted_Handler(data, ...)
+        -- The incoming signal closes permission before stock can reenter.
+        armed = false
+        epoch = epoch + 1
+        if changing then
+            state, begin = 'closed', nil
+        end
+        changing = true
+        close()
         return after(entered, data, phase(data, ...))
     end
     function SetObjectiveText(...)
@@ -185,8 +235,17 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
+    return function(march)
+        assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
+        extension = march
+        return function()
+            return armed and not changing
+        end
+    end
 end
 local installed, reason = pcall(install)
 if not installed then
     pcall(refused, 'startup', reason)
+else
+    return reason
 end

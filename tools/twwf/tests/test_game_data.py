@@ -346,6 +346,36 @@ Known_Timer()
             with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "Probe.lua:"):
                 self.lua(probe)
 
+    def test_march_roles_cannot_loan_each_other_native_writes(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        for role, field in [("Launch", "Set_Native_Recreate"), ("Orders", "Remove_Structure")]:
+            path = folder / f"V2_March{role}.lua"
+            path.write_text(f"return V2Engine.{field}, V2Engine.Get_Native_Recreate_Suppressed")
+            self.assertEqual(data.check_lua(self.mod, None, None), 2)
+            path.unlink()
+            for name in ("FirstField", "Return", "MarchRules", "MarchOrders" if role == "Launch" else "MarchLaunch"):
+                probe = folder / f"V2_{name}.lua"
+                probe.write_text(f"return V2Engine.{field}")
+                with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, field):
+                    data.check_lua(self.mod, None, None)
+                probe.unlink()
+        observer, orders = folder / "V2_FirstField.lua", folder / "V2_MarchOrders.lua"
+        observer.write_text("require('MapScripts.FAR_20x22_MAP_03')")
+        answer = "function ServerTacticalStrategicScriptEvent_Handler(data) end"
+        orders.write_text(answer)
+        with self.assertRaisesRegex(ValueError, "ServerTacticalStrategic"):
+            data.check_lua(self.mod, None, None)
+        orders.write_text("require('MapScripts.V2_FirstField')\n" + answer)
+        self.assertEqual(data.check_lua(self.mod, None, None), 0)
+        stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("local " + answer)
+        with self.assertRaisesRegex(ValueError, "ServerTacticalStrategic"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text(answer)
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+
     def test_return_bridge_is_named_and_local_to_the_entry(self):
         path = self.script.parent / "MapScripts/V2_Return.lua"
         path.parent.mkdir()

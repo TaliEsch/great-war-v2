@@ -28,6 +28,28 @@ local function interrupt(env, active, fault)
     end
 end
 
+local function start(env, active, context, box, fault)
+    if fault == 'stale' then
+        active[env.V2_ReturnFrame] = true
+    end
+    if context.march then
+        env.V2Engine = box.api
+    end
+    env.Main()
+end
+
+local function instance(ctx, fault)
+    return fault == 'wrong' and 'other' or ctx.march and 'CAMPAIGN_STRATEGIC_ALLIES_01' or german
+end
+
+local function registered(confirm, active, env, saved, fault)
+    if fault == 'disabled' or fault == 'stale' or fault == 'drop' then
+        confirm(not next(active) and env.V2_ReturnPending == nil)
+    else
+        confirm(active[env.V2_ReturnFrame] and env.V2_ReturnPending == (saved ~= nil))
+    end
+end
+
 local function campaign(context, box, saved, fault)
     local load, sandbox, restricted = context.host(context.source)
     local bindings = sandbox()
@@ -44,6 +66,9 @@ local function campaign(context, box, saved, fault)
         diagnostic = message
     end
     local function startup(requireName)
+        if context.march and requireName:match('^MapScripts%.V2_') then
+            return load(context.march .. requireName:sub(12) .. '.lua', env) or true
+        end
         if requireName == stock then
             env.PG_Import = bindings.PG_Import
             local function called()
@@ -85,24 +110,17 @@ local function campaign(context, box, saved, fault)
     end
     env.PGGame = {
         Get_Instance_Name = function()
-            return fault == 'wrong' and 'other' or german
+            return instance(context, fault)
         end,
     }
-    if fault == 'stale' then
-        active[env.V2_ReturnFrame] = true
-    end
-    env.Main()
+    start(env, active, context, box, fault)
     confirm(calls == 1 and priorCalls == box.calls)
-    if fault == 'disabled' or fault == 'stale' or fault == 'drop' then
-        confirm(not next(active) and env.V2_ReturnPending == nil)
-    else
-        confirm(active[env.V2_ReturnFrame] and env.V2_ReturnPending == (saved ~= nil))
-    end
+    registered(confirm, active, env, saved, fault)
     interrupt(env, active, fault)
     box.api.Log = function(level, line)
         confirm(level == 'INFO' and #line <= 512 and not next(active) and env.V2_ReturnPending == nil)
         messages[#messages + 1] = line
-        return true
+        return not (fault == 'log' and #messages == 2)
     end
     if fault ~= 'missing' then
         env.V2Engine = box.api
@@ -112,8 +130,9 @@ local function campaign(context, box, saved, fault)
     env.V2_ReturnFrame()
     confirm(count == box.calls and state == env.V2_ReturnState and env.V2_ReturnPending == nil)
     confirm(fault == 'stuck' or not next(active))
-    confirm(#messages <= 1)
-    return state, messages[1], diagnostic
+    -- Each omitted work can add a reason before the final request.
+    confirm(#messages <= (context.march and 194 or 1))
+    return state, messages[1], diagnostic, #messages > 1 and messages[#messages] or nil
 end
 
 -- An unseen first battle is not evidence but cannot end the campaign.

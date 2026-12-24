@@ -819,6 +819,15 @@ def imports(mod, scripts, rows, stock):
             path = stock / "lua/lua" / Path(*name.split(".")).with_suffix(".lua")
             require(path.is_file(), f"{loc}: unresolved require {name}")
             callbacks.update((source, k) for _, _, k in facts([path], "map") if k in offered)
+    # A single private wrapper extends the real observer, not a second stock import.
+    folder = mod / package.LUA / "MapScripts"
+    orders, observer = str(folder / "V2_MarchOrders.lua"), str(folder / "V2_FirstField.lua")
+    signal = "ServerTacticalStrategicScriptEvent_Handler"
+    if (observer, signal) in callbacks and any(
+        kind == "import" and name == "MapScripts.V2_FirstField" and loc.rsplit(":", 1)[0] == orders
+        for loc, kind, name in rows
+    ):
+        callbacks.add((orders, signal))
     return callbacks
 
 
@@ -871,6 +880,14 @@ def _observer_calls(mod, stock, rows):
     campaign = str(folder / "V2_Return.lua")
     allowed = {campaign: {"V2Engine." + field for field in RETURN_LINK}}
     allowed[str(folder / "V2_FirstField.lua")] = {"V2Engine." + name for name in FIELD_LINK}
+    receipt = "V2Engine.Get_Native_Recreate_Suppressed"
+    allowed[str(folder / "V2_MarchLaunch.lua")] = {receipt, "V2Engine.Set_Native_Recreate"}
+    allowed[str(folder / "V2_MarchOrders.lua")] = {
+        receipt,
+        "V2Engine.Check_Structure_Placement",
+        "V2Engine.Remove_Structure",
+        "V2Engine.Set_Object_Health",
+    }
     frames = set()
     for loc, kind, name in rows:
         if kind == "library":
@@ -905,6 +922,17 @@ def check_lua(mod, stock, manual):
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
         local_calls[str(mod / package.LUA / "MapScripts/V2_FirstField.lua")] = calls | FIELD_CALLS
+        local_calls[str(mod / package.LUA / "MapScripts/V2_MarchOrders.lua")] = calls | {
+            "PGGame.Get_Object_By_ID",
+            "PGGame.Get_Object_Classification",
+            "PGGame.Get_Player_Currency",
+            "PGGame.Get_Player_Supply",
+            "PGGame.Collect_Objects_In_Range_Of_Point",
+            "PGServer.Request_Create_Structure",
+            "Is_Player_Human",
+            "Misc.StartTacticalStrategicGameEvent",
+            "Misc.GiveTacticalSupply",
+        }
         local_calls[str(craters)] = calls | CRATER_CALLS
         local_calls[upkeep] = calls | {
             "PGGame.Get_Player_Faction",

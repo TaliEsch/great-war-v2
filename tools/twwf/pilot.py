@@ -96,12 +96,19 @@ def _exercise(root):
 
 def replay(root, stock=None):
     """Run the extracted entries together with a cold, empty mailbox on reload."""
+    lua, paths = replay_inputs(root, stock)
+    if stock is not None:
+        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "verdun", "return"], check=True, cwd=pkg.ROOT)
+    subprocess.run([lua, "tools/lua/pilot.lua", *paths], check=True, cwd=pkg.ROOT)
+
+
+def replay_inputs(root, stock):
+    """Use the checked host and the extracted tree, never the working Lua files."""
     lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     paths = [str(root / pkg.LUA) + "/"]
     if stock is not None:
         paths.append(str(stock / "lua") + "/")
-        subprocess.run([lua, "tools/lua/ground.lua", paths[1], paths[0], "verdun", "return"], check=True, cwd=pkg.ROOT)
-    subprocess.run([lua, "tools/lua/pilot.lua", *paths], check=True, cwd=pkg.ROOT)
+    return lua, paths
 
 
 def build():

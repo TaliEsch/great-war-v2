@@ -13,6 +13,8 @@
 ---@field stamps fun(state:V2RuleState,ticket:string,data:V2RuleData,util:V2Util):string,string
 ---@field decode fun(text:string,ticket:string,data:V2RuleData,util:V2Util):table
 ---@field encode fun(report:table,ticket:string,data:V2RuleData,util:V2Util):string
+---@field gaps fun(ticket:string,origin:string,target:string,missing:table,util:V2Util):string,integer
+---@field omissions fun(text:string,ticket:string,origin:string,target:string,util:V2Util):table
 
 ---@class V2SettlementEnv
 ---@field rt {config:V2Config,core:V2Core,store:V2Store,util:V2Util,log:V2Log}
@@ -22,8 +24,9 @@
 ---@field carryData V2RuleData
 
 local settlement = {}
-local inputs = { 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd' }
-local outputs = { 'df.field', 'df.begin', 'df.end' }
+local inputs =
+    { 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd', 'df.origin', 'df.before', 'df.after', 'df.gaps' }
+local outputs = { 'df.field', 'df.begin', 'df.end', 'df.skipped' }
 
 local function read(link, key)
     local value, err = link.KV_Get(key)
@@ -38,7 +41,7 @@ local function empty(link, keys)
 end
 
 local function clear(link)
-    -- Revoke the commit key first; try all seven even after an error. No
+    -- Revoke the commit key first; try every key even after an error. No
     -- global clear: another observer may own the rest of the RAM slots.
     local function remove(key)
         local deleted, reason = link.KV_Del(key)
@@ -147,6 +150,23 @@ local function capacity(routes)
     return total
 end
 
+local function archive(env, saved, watching, ignored, serial, prior)
+    local older, count = {}, saved.prior ~= nil and 1 or 0
+    local limit = capacity(env.depthData.routes)
+    for key, raw in pairs(saved.older) do
+        count = count + 1
+        assert(count <= limit and count < serial and (not prior or site(prior) ~= key), 'unexpected archive')
+        local ok, item = pcall(verify, env, saved.ticket, raw, key)
+        if ok then
+            older[key] = item
+        else
+            assert(watching, 'invalid archive')
+            ignored('older field', item)
+        end
+    end
+    return older
+end
+
 local function reopen(env, saved, watching, ignored)
     local serial = ticketSerial(saved.ticket, env.rt.util)
     assert(env.rt.util.integer(serial, 1, env.rt.config.max_round), 'invalid serial')
@@ -166,22 +186,9 @@ local function reopen(env, saved, watching, ignored)
         size(saved, n)
         return serial, prior, {}
     end
-    size(saved, n + 1)
+    size(saved, n + (saved.landing ~= nil and 2 or 1))
     assert(saved.version == 2 and type(saved.older) == 'table', 'unknown envelope')
-    local older, count = {}, saved.prior ~= nil and 1 or 0
-    local limit = capacity(env.depthData.routes)
-    for key, raw in pairs(saved.older) do
-        count = count + 1
-        assert(count <= limit and count < serial and (not prior or site(prior) ~= key), 'unexpected archive')
-        local ok, item = pcall(verify, env, saved.ticket, raw, key)
-        if ok then
-            older[key] = item
-        else
-            assert(watching, 'invalid archive')
-            ignored('older field', item)
-        end
-    end
-    return serial, prior, older
+    return serial, prior, archive(env, saved, watching, ignored, serial, prior)
 end
 
 local function receive(env, link, ticket)
@@ -205,15 +212,67 @@ end
 
 -- Use one wire representation for both the outgoing offer and the check
 -- that it came back untouched. Re-encode against the *saved* ticket first.
-local function request(env, ticket, prior, link, visit)
+local function request(env, ticket, prior, link, visit, offset)
     local rt, data = battle(env, prior.field)
     local raw = pair(prior.root)
-    visit(link, 'df.prior', prior.field)
-    visit(link, 'df.oldBegin', env.carry.encode(raw.opening, ticket, data, rt.util))
-    visit(link, 'df.oldEnd', env.carry.encode(raw.report, ticket, data, rt.util))
+    offset = offset or 1
+    visit(link, inputs[offset + 1], prior.field)
+    visit(link, inputs[offset + 2], env.carry.encode(raw.opening, ticket, data, rt.util))
+    visit(link, inputs[offset + 3], env.carry.encode(raw.report, ticket, data, rt.util))
 end
 
-local function publish(env, link, state)
+-- Only the immediately preceding, adjacent field can be offered alongside
+-- this visit. Shared art, a quiet turn or a bare slot cannot establish that.
+local function origin(env, prior, older)
+    local _, last = battle(env, prior.field)
+    local key = last.region .. ':' .. (last.depth - 1)
+    local item = older[key]
+    if item then
+        local _, before = battle(env, item.field)
+        if before.previous + 1 == last.previous and before.age <= last.age then
+            return item, key
+        end
+    end
+end
+
+-- Keep the optional landing receipt apart from both records. An interrupted
+-- placement or a damaged receipt must not erase either field's report.
+local function proof(env, saved, prior, older)
+    local item = env.rt.util.copy(saved.landing)
+    size(item, 2)
+    local source = assert(origin(env, prior, older), 'lost origin')
+    local _, stamp = env.carry.gaps(saved.ticket, source.field, prior.field, item.ids, env.rt.util)
+    assert(stamp == item.stamp, 'changed omissions')
+    return item.ids
+end
+
+local function completed(env, link, ticket, previous, prior, older)
+    local text = read(link, 'df.skipped')
+    if text then
+        assert(previous and prior and origin(env, prior, older) == previous, 'unrelated landing')
+        return env.carry.omissions(text, ticket, previous.field, prior.field, env.rt.util)
+    end
+end
+
+local function handoff(env, ticket, prior, older, link, visit, missing)
+    request(env, ticket, prior, link, visit)
+    local earlier = origin(env, prior, older)
+    if earlier then
+        request(env, ticket, earlier, link, visit, 4)
+        if missing then
+            local text, stamp = env.carry.gaps(ticket, earlier.field, prior.field, missing, env.rt.util)
+            visit(link, 'df.gaps', text)
+            return { ids = missing, stamp = stamp }
+        end
+        assert(read(link, 'df.gaps') == nil, 'unexpected landing')
+    else
+        for i = 5, #inputs do
+            assert(read(link, inputs[i]) == nil, 'unexpected earlier field')
+        end
+    end
+end
+
+local function publish(env, link, state, missing)
     local ticket, prior = state.ticket, state.prior
     local function sign(item)
         local rt, data = battle(env, item.field)
@@ -224,13 +283,46 @@ local function publish(env, link, state)
     end
     if prior then
         sign(prior)
-        request(env, ticket, prior, link, put)
+        state.landing = handoff(env, ticket, prior, state.older, link, put, missing)
     end
     put(link, 'df.in', ticket) -- Commit last; tactical drains the inputs even on a mismatch.
     return state
 end
 
-local function returnedPair(env, link, ticket, prior, watching, ignored)
+local function exact(env, link, ticket, prior, older, missing)
+    handoff(env, ticket, prior, older, link, function(box, key, expected)
+        assert(read(box, key) == expected, 'changed request')
+    end, missing)
+end
+
+-- The campaign may consider only the nomination it has actually published.
+-- Rebuild under the committed ticket; saved older pairs are never fallbacks.
+---@param env V2SettlementEnv
+---@param link V2SettlementLink
+---@param state table
+---@return table,table,table?
+function settlement.offer(env, link, state)
+    local util, ticket = env.rt.util, state.ticket
+    local serial = ticketSerial(ticket, util)
+    assert(util.integer(serial, 2, env.rt.config.max_round), 'missing prior visit')
+    assert(issue(link, serial, util) == ticket and read(link, 'df.in') == ticket, 'wrong campaign ticket')
+    empty(link, outputs)
+    local prior = verify(env, ticket, (assert(state.prior, 'no paired visit')))
+    local missing = state.landing and proof(env, state, prior, state.older)
+    exact(env, link, ticket, prior, state.older, missing)
+    local _, field = battle(env, prior.field)
+    local raw, key = origin(env, prior, state.older)
+    local earlier
+    if raw then
+        assert(serial >= 3, 'missing previous visit')
+        local item = verify(env, ticket, raw, key)
+        local _, siteField = battle(env, item.field)
+        earlier = { field = siteField, pair = pair(item.root), missing = missing }
+    end
+    return field, pair(prior.root), earlier
+end
+
+local function returnedPair(env, link, ticket, prior, older, watching, ignored, missing)
     local pending = read(link, 'df.in')
     if pending == nil then
         if watching then
@@ -255,9 +347,7 @@ local function returnedPair(env, link, ticket, prior, watching, ignored)
         end
         return nil, 'unobserved'
     end
-    request(env, ticket, prior, link, function(box, key, expected)
-        assert(read(box, key) == expected, 'changed request')
-    end)
+    exact(env, link, ticket, prior, older, missing)
     return prior, 'unanswered'
 end
 
@@ -279,16 +369,30 @@ local function frame(env, link, saved, loading, watching, ignored)
     local returned = returnedOnce(link)
     local phase = 'fresh'
     local serial, prior, older = 0, nil, {}
+    local missing
+    local function check(ok, value)
+        if ok then
+            return value
+        end
+        assert(watching, 'invalid landing receipt')
+        ignored('landing receipt', value)
+    end
     if loading == true then
         serial, prior, older = reopen(env, saved, watching, ignored)
+        if saved.landing ~= nil then
+            missing = check(pcall(proof, env, saved, prior, older))
+        end
         if returned then
             local previous = prior
-            prior, phase = returnedPair(env, link, saved.ticket, prior, watching, ignored)
+            prior, phase = returnedPair(env, link, saved.ticket, prior, older, watching, ignored, missing)
             if previous and previous ~= prior then
                 older[site(previous)] = previous
             end
             if prior then
                 older[site(prior)] = nil
+            end
+            if phase ~= 'unanswered' then
+                missing = check(pcall(completed, env, link, saved.ticket, previous, prior, older))
             end
         else
             phase = 'load'
@@ -304,7 +408,8 @@ local function frame(env, link, saved, loading, watching, ignored)
     local state = publish(
         env,
         link,
-        { version = 2, ticket = issue(link, serial + 1, env.rt.util), prior = prior, older = older }
+        { version = 2, ticket = issue(link, serial + 1, env.rt.util), prior = prior, older = older },
+        missing
     )
     return state, phase
 end
