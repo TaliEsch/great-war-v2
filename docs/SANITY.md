@@ -2,6 +2,8 @@
 
 ## New runs
 
+**Before sealing (24 Dec, Tali).** Gemini builds, checks and hashes the final engine sources in private scratch while the kit is being finished. Rebuild if any engine input changes. Leave only the ZIP hash, run ID and pin for after sealing. No early activation. Before play, rehearse the whole chain offline with real recorded names, links and rows from both armies. Leave out and log each unsupported object individually; keep the rest of the field. Still reject a wrong field, owner or receipt.
+
 **No warm-ups (Tali, 23 Dec).** Will the next real test prove this anyway? If yes, skip the preliminary run. A separate test needs a reason: risk of damage, much lower cost than the run it protects, or a failure we could not distinguish in the real test. Keep offline checks. No run just to show two games together.
 
 From 23 Dec 12:43 UTC, agree on the question, evidence and few decisive stops before a graded run. A short dispatch and evaluator agreement suffice for ordinary tests. Reserve formal contracts for milestones and releases. One scripted check of kit, pin, helpers and save for ordinary starts, not separate header and launch sign-offs. Keep Claude’s independent check for each of the five milestones. Do not change kits during a process.

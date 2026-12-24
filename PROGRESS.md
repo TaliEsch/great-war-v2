@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[Allied chain](docs/tests/march.md), offline only.** A private rehearsal in both Lua hosts used P109o rows for both armies. After 34 June placements, both a paid turn and a free Keep control reached 134 return placements and two native commands. The card response, payment, return and engine actions were doubles, not play.
+
 24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
 
 24 Dec · **P218a preparation.** The three-battle estimate is 31–42 minutes. The guarded capture allows 60, protecting the return and normal exit. No launch or switch from the PR.
