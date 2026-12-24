@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import re
 import struct
 import zlib
@@ -34,13 +35,14 @@ def stock_end(data):
     tag, flags, crc, offset, size, *extra = header
     require((tag, flags, offset) == (ch.MAGIC, SOB_MODE, 8) and not any(extra), "unsupported stock scene")
     require(size + ch.HEADER.size == len(data) and crc == zlib.crc32(data[12:28], zlib.crc32(stored)), "scene CRC")
+    require(len(raw) >= ch.PAIR.size, "short scene header")
     key, first = ch.PAIR.unpack_from(raw)
     at = ch.PAIR.size + first
     require(key == 0 and at + ch.PAIR.size + BOUNDS.size <= len(raw), "scene header")
     require(ch.PAIR.unpack_from(raw, at) == (2, BOUNDS.size), "unknown stock bounds")
     a, n, x, y, z, b, m, east, north, height = BOUNDS.unpack_from(raw, at + ch.PAIR.size)
     require((a, n, b, m, z, height) == (145, 12, 146, 12, 0, 0), "invalid stock vectors")
-    require(x == -east < 0 and y == -north < 0 and north.is_integer(), "invalid play rectangle")
+    require(math.isfinite(east) and x == -east < 0 and y == -north < 0 and north.is_integer(), "invalid play rectangle")
     return int(north)
 
 
@@ -50,12 +52,13 @@ def copied(layout, height, shift, rim):
     settings = layout.get("shift", {})
     if "previous_playable_max_y" not in settings:
         return regular
-    require(layout["previous_map"].startswith("FAR_") and layout["depth"] == 1, "not a stock edge")
+    require(layout["previous_map"].startswith("FAR_") and integer(layout["depth"], 1, 1), "not a stock edge")
     maximum = integer(settings["previous_playable_max_y"], 1, height * cpd.CELL_SIZE // 2)
-    cells = (maximum + cpd.CELL_SIZE - 1) // cpd.CELL_SIZE
-    stop = max(regular, (height + 1) // 2 + cells - shift)
+    end = (height * (cpd.CELL_SIZE // 2) + maximum + cpd.CELL_SIZE - 1) // cpd.CELL_SIZE
+    stop = max(regular, end - shift)
+    sign = 1 if layout.get("attack_direction", "north") == "north" else -1
     require(
-        settings["copy_rows"] == stop and settings["captured_seam_y"] == (stop - height / 2) * cpd.CELL_SIZE,
+        settings["copy_rows"] == stop and settings["captured_seam_y"] == sign * (stop - height / 2) * cpd.CELL_SIZE,
         "wrong stock edge",
     )
     return stop
@@ -83,7 +86,9 @@ def seen(grid, forward):
 def shared(family, layout):
     """Match the campaign variant rather than another battlefield with the same TED."""
     region = layout.get("region")
-    variant = region.get("stock_variant", "") if isinstance(region, dict) else ""
+    variant = (
+        region.get("stock_variant", "") if isinstance(region, dict) and region.get("stock_map_family") == family else ""
+    )
     require(re.fullmatch(r"(?:V[1-9][0-9]*)?", variant), "unknown shared variant")
     return "_".join(part for part in (family, variant, "SHARED") if part)
 
@@ -150,7 +155,9 @@ def join(layout, meta, field, parent):
     require(parent is not None and Path(meta["parent_ted_path"] or "") == parent.resolve(), "wrong predecessor")
     parent = parent.resolve()
     if parent.name.startswith("FAR_"):
-        require(parent.name == layout["previous_map"] + "_1916.TED" and meta["depth"] == 1, "wrong stock parent")
+        require(
+            parent.name == layout["previous_map"] + "_1916.TED" and integer(meta["depth"], 1, 1), "wrong stock parent"
+        )
         end = layout.get("shift", {}).get("previous_playable_max_y")
         if end is not None:
             scene_file = parent.parent / (shared(layout["previous_map"], layout) + ".SOB")
