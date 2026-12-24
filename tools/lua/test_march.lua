@@ -75,7 +75,7 @@ local function signals(env, h)
             assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
             assert(
                 flag
-                    or (h.heading == 'Attacking Ornes' and h.text == 'Orders')
+                    or (h.heading == (h.expected or 'Attacking Ornes') and h.text == 'Orders')
                     or (not h.heading and h.text == 'Checked'),
                 'order shown before its heading'
             )
@@ -225,6 +225,58 @@ local function checkSeed(confirm, seen, unclaimed, fault, trace)
     if fault == 'gun' then
         confirm(trace:find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true))
     end
+end
+
+-- A German human can defend an Allied advance and vice versa. The role is
+-- a stock fact, not a property of the leaf or the campaign the human chose.
+local function roles(confirm, open, exercise, region, defending, fault)
+    local function bind(env, h)
+        signals(env, h)
+        local a, b = h.sides()
+        if defending then
+            env.MapData.SideAInfo.PlayerRef, env.MapData.SideBInfo.PlayerRef = b, a
+            function env.Is_Player_Human(p)
+                return p == b
+            end
+        end
+        function env.Get_Is_Human_Attacker()
+            if fault ~= 'missing' then
+                return not defending
+            end
+        end
+        h.expected = (defending and 'Defending ' or 'Attacking ') .. (region == 32 and 'Bezonvaux' or 'Ornes')
+        h.values['df.g'] = 'index'
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return true, region, 2, region == 32 and 'ALLIED' or 'GERMAN'
+        end
+    end
+    local calls, active, scope = 0, nil, nil
+    local function deploy(_, _, h, offer, seat)
+        local human = h.sides()
+        local allied = (region == 32) ~= defending
+        assert(offer.standing and seat == (allied and 'ALLIED' or 'GERMAN'), 'wrong role')
+        assert(h.human(human) and h.guard() and h.notice('Orders'), 'wrong command')
+        calls, active = calls + 1, h.guard
+        h.started = true -- As after an accepted placement: no relief retry.
+        local role = scope.Get_Is_Human_Attacker
+        scope.Get_Is_Human_Attacker = function()
+            return defending
+        end
+        assert(not active(), 'changed attack direction')
+        scope.Get_Is_Human_Attacker = role
+        return { close = function() end, tick = error }
+    end
+    local env, h = open(region, 2, nil, bind, { open = deploy })
+    scope = env
+    exercise(confirm, env, h)
+    local log = table.concat(h.messages, ';')
+    if fault then
+        confirm(not h.final and calls == 0 and log:find('unknown role', 1, true), log)
+        return
+    end
+    confirm(calls == 1 and h.heading == h.expected and not active() and h.visible == false, log)
+    assert(h.final, log)()
+    confirm(h.values['df.field'] == region .. ':2:18:1', log)
 end
 
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
@@ -389,6 +441,11 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         local saved, line, reason, orderLine, modules = campaign(ctx, box, nil, fault)
         confirm(modules == 'DF modules ' .. expected and not saved and not line and reason and not orderLine)
         confirm(not box.values['df.in'])
+    end
+    for _, region in ipairs({ 32, 19 }) do
+        roles(confirm, open, exercise, region, true)
+        roles(confirm, open, exercise, region, false)
+        roles(confirm, open, exercise, region, false, 'missing')
     end
     local _, visit, field = push(fixture, source, 32)
     local values = request(confirm, ctx, transport, visit, field)

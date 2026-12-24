@@ -1,10 +1,11 @@
--- Tactical entry for the private Allied player kit. No choice, damage or result is scripted.
+-- Tactical entry for the mapped 1916 campaigns. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
 -- Stock hides the group in campaign. Its heading has no InstanceInfo
 -- translation for our two custom maps. Keep the native title elsewhere.
-local function notices(sites, instance)
+local function notices(sites, instance, attacking)
+    local role = attacking and 'Attacking ' or 'Defending '
     local titles =
-        { [sites.bezonvaux.instance] = 'Attacking Bezonvaux', [sites.ornes.instance] = 'Attacking Ornes' }
+        { [sites.bezonvaux.instance] = role .. 'Bezonvaux', [sites.ornes.instance] = role .. 'Ornes' }
     local title = titles[instance]
     local shown = false
     local function hide()
@@ -92,7 +93,7 @@ local function withMap(turn, log, field)
     end
     return { open = open }
 end
-local function deploy(host, offer, env)
+local function deploy(host, offer, env, seat)
     ports(host)
     local entry = host.entry
     local place = host.place
@@ -123,7 +124,7 @@ local function deploy(host, offer, env)
     env.orderRuntime = env.rt
     env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
     local function attempt()
-        return env.deployment.open(true, env, host, offer, 'ALLIED')
+        return env.deployment.open(true, env, host, offer, seat)
     end
     local driver, why
     if not offer.relief then
@@ -219,14 +220,23 @@ local function install()
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
+        local attacker, defender, attacking = host.role()
+        local seats = { Faction1 = 'ALLIED', Faction2 = 'GERMAN' }
+        local seat =
+            assert(seats[host.game.Get_Player_Faction(attacking and attacker or defender)], 'unknown player')
+        assert(attacking or offer.standing, 'legacy attack only')
         host.guard = function()
-            return active and current()
+            if not active or not current() then
+                return false
+            end
+            local a, b, now = host.role()
+            return a == attacker and b == defender and now == attacking
         end
         assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
         local hide
-        host.notice, hide = notices(env.depthData.sites, offer.target.instance)
-        local ok, result = pcall(deploy, host, offer, env)
+        host.notice, hide = notices(env.depthData.sites, offer.target.instance, attacking)
+        local ok, result = pcall(deploy, host, offer, env, seat)
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.
             active = false
