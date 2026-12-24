@@ -14,7 +14,7 @@ ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
-FRONT = "PRIVATE. Deep Front: 1916, either army. Allied HQ Relief and Bread for Amiens. Belleau and Bellicourt skirmishes. New games only."
+FRONT = "PRIVATE. Deep Front 1916. Allied Relief and Bread for Amiens. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
@@ -92,6 +92,7 @@ def _allied(rev, files):
     names = [BREAD, entry, hooks, *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua"))]
     pkg.require(files.keys() & set(names) == {hooks})
     blobs = pkg.snapshot(rev, ["mod/" + name for name in names])
+
     # Bread needs briefing() from today's Hooks. Preserve the played tactical listener.
     def battle(script):
         return script.split(b"function hooks.battle(", 1)[1].split(b"\nend\n", 1)[0]

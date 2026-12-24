@@ -262,7 +262,9 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
-            self.assertEqual(files[package.LUA + "V2/Hooks.lua"], (Path("mod") / package.LUA / "V2/Hooks.lua").read_bytes())
+            self.assertEqual(
+                files[package.LUA + "V2/Hooks.lua"], (Path("mod") / package.LUA / "V2/Hooks.lua").read_bytes()
+            )
             for key in package.RELIEF_SCRIPTS - player_front.FRESH - {package.LUA + "V2/Hooks.lua"}:
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
