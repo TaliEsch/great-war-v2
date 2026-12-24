@@ -146,14 +146,14 @@ def replay(root, stock=None):
             subprocess.run([*command, tmp + "/"], cwd=pkg.ROOT, check=True)
 
 
-def _player_code(files):
+def _player_code(files, rev="HEAD"):
     # TEST scripts never receive an exception from the player API checker.
     helpers = JUNE if SCRIPTS + JUNE[0] in files else SETUP
     if helpers == JUNE:
         files = files.copy()
         source = "mod/" + SETTLEMENT
-        expected = pkg.snapshot("HEAD", [FRAME, source])
-        pkg.require(files[SETTLEMENT] == expected[FRAME] and files.get(READER) == expected[source])
+        expected = pkg.snapshot(rev, [FRAME, source])
+        pkg.require(files.get(SETTLEMENT) == expected[FRAME] and files.get(READER) == expected[source])
         files[SETTLEMENT] = files.pop(READER)
     tests = {name for name in files if name.endswith(".lua") and "V2_TEST" in name}
     pkg.require(tests == {SCRIPTS + name for name in helpers})
