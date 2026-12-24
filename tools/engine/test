@@ -319,7 +319,7 @@ check_step4_case() (
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: s2 spec"
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$bmode" >>spec-output 2>&1 || fail "$name: s3 spec"
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$cmode" >>spec-output 2>&1 || fail "$name: s4 spec"
-        printf 'schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
+        printf 'schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n19,2,GERMAN,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
     }
     case $name in
         step4-no-spec)
@@ -330,27 +330,27 @@ check_step4_case() (
         step4-logonly-mismatch)
             write_s4_base step3-write-spec step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse table=1 table_err=none entries=1 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse table=1 table_err=none entries=2 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
         step4-bad-helper)
             write_s4_base step3-write-spec step4-write-spec-bad-helper
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=2 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
         step4-bad-hook)
             write_s4_base step3-write-spec step4-write-spec-bad-hook
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=2 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
         step4-bad-bridge-api)
             write_s4_base step3-write-spec-bad-api step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=2 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
         step4-positive)
             write_s4_base step3-write-spec step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=2 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
         step4-writes)
             write_s4_base step3-write-spec-writes step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=2 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
     esac
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
     shopt -s nullglob dotglob
@@ -364,7 +364,10 @@ check_step4_case() (
     if [[ $name == step4-positive ]]; then
         grep -q 'event=swap .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: swap"
         grep -q 'event=df_native_recreate dry_run=1 allow=0$' "${files[0]}" || fail "$name: recreate dry_run"
-        grep -q 'event=df_native_recreate dry_run=1 allow=0 target_region=20 target_depth=2$' "${files[0]}" || fail "$name: scoped recreate dry_run"
+        grep -q 'event=df_native_recreate dry_run=1 allow=0 target_region=20 target_depth=2 target_faction=ALLIED$' "${files[0]}" || fail "$name: scoped recreate allied dry_run"
+        grep -q 'event=df_native_recreate dry_run=1 allow=0 target_region=19 target_depth=2 target_faction=GERMAN$' "${files[0]}" || fail "$name: scoped recreate german dry_run"
+        grep -q 'event=df_native_recreate dry_run=1 allow=0 target_region=20 target_depth=2 target_faction=ALLIED target_count=0$' "${files[0]}" || fail "$name: count-bound recreate dry_run"
+        grep -q 'event=df_native_recreate dry_run=1 allow=0 target_region=32 target_depth=1 target_faction=ALLIED target_count=0 target_leaf=SYNTH_MAP_LONG_NAME_1916$' "${files[0]}" || fail "$name: depth1 leaf recreate dry_run"
         grep -q 'event=df_set_health dry_run=1 obj_id=10 ' "${files[0]}" || fail "$name: hp dry_run"
         grep -q 'event=df_remove dry_run=1 obj_id=10$' "${files[0]}" || fail "$name: remove dry_run"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
@@ -372,9 +375,22 @@ check_step4_case() (
     elif [[ $name == step4-writes ]]; then
         grep -q 'event=swap .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: swap"
         grep -q 'event=df_recreate suppressed=1$' "${files[0]}" || fail "$name: recreate suppressed"
-        grep -q 'event=df_recreate suppressed=1 target_region=20 target_depth=2 actual_region=20 actual_depth=2 actual_faction=ALLIED actual_override=1$' "${files[0]}" || fail "$name: scoped recreate suppressed"
-        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=32 target_depth=2 actual_valid=1 actual_region=20 actual_depth=2 actual_faction=ALLIED actual_override=1$' "${files[0]}" || fail "$name: scoped recreate mismatch"
-        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=20 target_depth=2 actual_valid=0 actual_region=0 actual_depth=0 actual_faction=UNKNOWN actual_override=0$' "${files[0]}" || fail "$name: scoped recreate stale"
+        grep -q 'event=df_recreate suppressed=1 target_region=20 target_depth=2 target_faction=ALLIED actual_region=20 actual_depth=2 actual_faction=ALLIED actual_override=1$' "${files[0]}" || fail "$name: scoped recreate allied suppressed"
+        grep -q 'event=df_recreate suppressed=1 target_region=19 target_depth=2 target_faction=GERMAN actual_region=19 actual_depth=2 actual_faction=GERMAN actual_override=1$' "${files[0]}" || fail "$name: scoped recreate german suppressed"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=20 target_depth=2 target_faction=GERMAN actual_valid=1 actual_region=20 actual_depth=2 actual_faction=ALLIED actual_override=1$' "${files[0]}" || fail "$name: scoped recreate wrong side german"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=19 target_depth=2 target_faction=ALLIED actual_valid=1 actual_region=19 actual_depth=2 actual_faction=GERMAN actual_override=1$' "${files[0]}" || fail "$name: scoped recreate wrong side allied"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=32 target_depth=2 target_faction=ALLIED actual_valid=1 actual_region=20 actual_depth=2 actual_faction=ALLIED actual_override=1$' "${files[0]}" || fail "$name: scoped recreate mismatch"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=20 target_depth=2 target_faction=ALLIED actual_valid=0 actual_region=0 actual_depth=0 actual_faction=UNKNOWN actual_override=0$' "${files[0]}" || fail "$name: scoped recreate stale"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=20 target_depth=2 target_faction=GERMAN actual_valid=1 actual_region=20 actual_depth=2 actual_faction=GERMAN actual_override=0$' "${files[0]}" || fail "$name: scoped recreate german no override"
+        grep -q 'event=df_recreate suppressed=1 target_region=20 target_depth=2 target_faction=ALLIED target_count=0 actual_region=20 actual_depth=2 actual_faction=ALLIED actual_count=0 actual_override=1$' "${files[0]}" || fail "$name: count-bound recreate allied suppressed"
+        grep -q 'event=df_recreate suppressed=1 target_region=19 target_depth=2 target_faction=GERMAN target_count=3 actual_region=19 actual_depth=2 actual_faction=GERMAN actual_count=3 actual_override=1$' "${files[0]}" || fail "$name: count-bound recreate german suppressed"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=19 target_depth=2 target_faction=GERMAN target_count=2 actual_valid=1 actual_region=19 actual_depth=2 actual_faction=GERMAN actual_count=3 actual_override=1$' "${files[0]}" || fail "$name: count-bound recreate mismatch"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=19 target_depth=2 target_faction=GERMAN target_count=0 actual_valid=1 actual_region=19 actual_depth=2 actual_faction=GERMAN actual_count=-1 actual_override=1$' "${files[0]}" || fail "$name: count-bound recreate negative"
+        grep -q 'event=df_recreate suppressed=1 target_region=32 target_depth=1 target_faction=ALLIED target_count=0 target_leaf=SYNTH_MAP_LONG_NAME_1916 actual_region=32 actual_depth=1 actual_faction=ALLIED actual_count=0 actual_override=0 actual_leaf=SYNTH_MAP_LONG_NAME_1916$' "${files[0]}" || fail "$name: depth1 allied leaf suppressed"
+        grep -q 'event=df_recreate suppressed=1 target_region=32 target_depth=1 target_faction=GERMAN target_count=1 target_leaf=SYNTH_SHORT actual_region=32 actual_depth=1 actual_faction=GERMAN actual_count=1 actual_override=0 actual_leaf=SYNTH_SHORT$' "${files[0]}" || fail "$name: depth1 german leaf suppressed"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=32 target_depth=1 target_faction=ALLIED target_count=0 target_leaf=SYNTH_SHORT actual_valid=1 actual_region=32 actual_depth=1 actual_faction=ALLIED actual_count=0 actual_override=0 actual_leaf_valid=1 actual_leaf=SYNTH_MAP_LONG_NAME_1916$' "${files[0]}" || fail "$name: depth1 leaf mismatch"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=32 target_depth=1 target_faction=ALLIED target_count=0 target_leaf=SYNTH_MAP_LONG_NAME_1916 actual_valid=1 actual_region=32 actual_depth=1 actual_faction=ALLIED actual_count=0 actual_override=0 actual_leaf_valid=0 actual_leaf=SYNTH_MAP_LONG_NAME_1916$' "${files[0]}" || fail "$name: depth1 strategic leaf refused"
+        grep -q 'event=df_recreate suppressed=0 reason=scope_mismatch target_region=32 target_depth=1 target_faction=ALLIED target_count=0 target_leaf=SYNTH_MAP_LONG_NAME_1916 actual_valid=1 actual_region=32 actual_depth=1 actual_faction=ALLIED actual_count=0 actual_override=0 actual_leaf_valid=0 actual_leaf=INVALID$' "${files[0]}" || fail "$name: depth1 invalid leaf refused"
         grep -q 'event=df_set_health dry_run=0 obj_id=10 cur=800\.0 target=400\.0 dmg=400\.0$' "${files[0]}" || fail "$name: hp set"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
         grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"

@@ -1,5 +1,5 @@
 -- Standalone, no game process. Keep fixture functions separate from shipped code.
-local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local host_fixture, confirm, fixture = dofile('tools/lua/harness.lua')
 local source = 'work/game/ModTools/src/lua/'
 local maps = source .. 'lua/MapScripts/'
 local mod = confirm(V2_SCRIPTS)
@@ -338,6 +338,10 @@ local function run(human, empty, cambrai, paired)
                 take('b', human)
                 take('home', enemy)
                 assert(row:match('Regain home'))
+            elseif mode == 'setup' then
+                local before = callbacks
+                fixture.setup_end(g.ServerTacticalStrategicScriptEvent_Handler)
+                confirm(callbacks == before + 1)
             elseif mode == 'early' then
                 event('HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue')
             elseif mode == 'short' then
@@ -352,6 +356,7 @@ local function run(human, empty, cambrai, paired)
                 recover = 'home line intact',
                 trade = 'loss offset',
                 displaced = 'no home',
+                setup = 'unassessed',
                 early = 'unassessed',
                 short = 'too few',
             }
@@ -404,7 +409,7 @@ end
 for human = 0, 1 do
     run(human, true)
     run(human, true, true)
-    for _, mode in ipairs({ 'recover', 'trade', 'displaced', 'early', 'short' }) do
+    for _, mode in ipairs({ 'recover', 'trade', 'displaced', 'early', 'setup', 'short' }) do
         run(human, false, true)(mode)
     end
     for _, mode in ipairs({

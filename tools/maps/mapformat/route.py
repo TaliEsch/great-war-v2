@@ -20,6 +20,7 @@ POINT_SIZE = 2
 RUN_SIZE = 3
 CARD = "Data/XML/V2_Crossing.xml"
 WORDS = "Data/Text/V2_Crossing.tsv"
+COMPANIES = "tools/lua/V2_TESTCompanies.lua"
 VISITOR = "tools/lua/V2_TESTArrival.lua"
 READER = "tools/lua/V2_TESTRoute.lua"
 TEMPLATE = "tools/maps/studio/V2_BELLICOURT_00.lua"
@@ -224,7 +225,7 @@ def script(data, args, card, words, lanes):
     require(source.count(deploy.WAIST.encode()) == references, "unexpected field references")
     entry = source.replace(deploy.WAIST.encode(), stem.encode())
     if lanes:
-        lanes += ", require('MapScripts.V2_TESTArrival')"
+        lanes += ", require('MapScripts.V2_TESTArrival'), require('MapScripts.V2_TESTCompanies')"
     hook = f"\nrequire('MapScripts.V2_TESTRoute')('{stem}', 'COMPANY_INFANTRY_BRITISH', {', '.join(args[1:])}{lanes})\n"
     labels = package.fallback_labels(data["mod/" + words])
     require(labels.keys() == {"TEXT_" + stem, "TEXT_" + stem + "_DESC"}, "field text IDs")
@@ -235,6 +236,7 @@ def script(data, args, card, words, lanes):
         SCRIPTS + Path(READER).name: data[READER],
     }
     if lanes:
+        blobs[SCRIPTS + Path(COMPANIES).name] = data[COMPANIES]
         blobs[SCRIPTS + Path(VISITOR).name] = data[VISITOR]
     return registration(stem, data["mod/" + card], card) | blobs
 
