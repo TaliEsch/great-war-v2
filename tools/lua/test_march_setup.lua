@@ -134,13 +134,23 @@ return function(load, factory, confirm)
             confirm(
                 h.events == 1 and h.when == 61 and h.choice == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue'
             )
-            if mode ~= 'throws' then
+            confirm(#h.lines == 2)
+            if mode == 'throws' then
+                confirm(h.lines[2] == 'March setup refused battle handler refused')
+            else
                 confirm(
                     h.lines[2] == 'March setup accept tick=60 points=3/3 sweep=' .. tostring(mode == 'live')
                 )
             end
         else
-            confirm(h.events == 0 and #h.lines > 0, mode)
+            confirm(h.events == 0, mode)
+            local begin = mode == 'unarmed' or mode == 'reload' or mode == 'return'
+            if mode == 'expired' then
+                confirm(#h.lines == 1 and h.lines[1] == 'March setup armed May points=3/3')
+            else
+                local phase = (begin or mode == 'muted') and 'begin' or 'battle'
+                confirm(#h.lines == (begin and 1 or 2) and h.lines[#h.lines]:match('^March setup refused ' .. phase .. ' %a'), mode)
+            end
         end
     end
 end
