@@ -176,6 +176,7 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTFinish'] = true,
             ['MapScripts.V2_TESTCommand'] = true,
             ['MapScripts.V2_TESTOffer'] = true,
+            ['MapScripts.V2_TESTVictory'] = true,
         }
         local settlement = false
         local helper = expiry and 'MapScripts.V2_TESTOffset' or 'MapScripts.V2_TESTSalvage'
@@ -200,6 +201,10 @@ local function host_fixture(source)
             ['MapScripts.V2_TESTWork'] = true,
             ['MapScripts.V2_TESTLanding'] = entry == 'B',
             ['MapScripts.V2_TESTLine'] = entry == 'B',
+            ['MapScripts.V2_TESTBreach'] = entry == 'B',
+            ['MapScripts.V2_TESTPivot'] = entry == 'B',
+            ['MapScripts.V2_TESTRampart'] = entry == 'B',
+            ['MapScripts.V2_TESTCompanies'] = entry == 'B',
             ['MapScripts.V2_TESTBeach'] = entry == 'B',
             ['MapScripts.V2_TESTEntrench'] = entry == 'B',
             ['MapScripts.V2_TESTLinks'] = true,
@@ -443,6 +448,34 @@ local function work_fixture(x, y)
     return trench, api, map, one, two
 end
 
+-- The old wound, an isolated new firing trench and works by both sides.
+local function return_field(rule, field)
+    local opening =
+        { instance = field.instance, region = 32, depth = 2, previous = 1, age = 18, rows = {}, count = 6 }
+    local function add(id, kind, owner, x, y, hp, links)
+        local wounded = hp == 401.5
+        opening.rows[id] = rule.row(
+            id,
+            kind,
+            owner,
+            wounded and '011' or '001',
+            false,
+            x,
+            y,
+            90,
+            hp,
+            wounded and 800 or hp
+        ) .. '#' .. links
+    end
+    add(1, 'H', 'F1', -7660, -9980, 2000, '0:3:1')
+    add(2, 'H', 'F2', 4820, 12420, 2000, '')
+    add(3, 'C01', 'F1', -5000, -9180, 600, '0:4:1,1:1:0')
+    add(4, 'B', 'F1', 3380, -9180, 401.5, '1:3:0')
+    add(5, 'B03', 'F1', 120, -8440, 800, '')
+    add(6, 'A', 'F2', 1780, 5120, 1100, '')
+    return opening
+end
+
 local function settlement(env, load)
     env.require = function(key)
         if key == 'MapScripts.V2_TESTSettlement' then
@@ -453,6 +486,32 @@ local function settlement(env, load)
     end
 end
 
+-- Drive a real TEST accept through an already wrapped function. Only the
+-- prerequisites are doubles here; crossings checks the stock receiver.
+local function setup_end(handler)
+    local function side()
+        return { CPoints = { CPointsOwned = 3, CPointsMax = 6 } }
+    end
+    local first, second = side(), side()
+    local load, sandbox = host_fixture()
+    local env = sandbox()
+    env.ServerTacticalStrategicScriptEvent_Handler = handler
+    env.MapData = { Override_Victory = true, Override_Victory_Value = 3 }
+    env.Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = 1800 } }
+    local victory = load('tools/lua/V2_TESTVictory.lua', env)
+    local accept = victory(function()
+        return first, second
+    end)
+    accept()
+end
+
 return host_fixture,
     confirm,
-    { settlement = settlement, work_fixture = work_fixture, mechanic = mechanic, expect_stop = expect_stop }
+    {
+        setup_end = setup_end,
+        return_field = return_field,
+        settlement = settlement,
+        work_fixture = work_fixture,
+        mechanic = mechanic,
+        expect_stop = expect_stop,
+    }

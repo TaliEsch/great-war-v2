@@ -148,15 +148,33 @@ struct SetHealthReq {
 struct RecreateReq {
     bool allow = true;
     bool scoped = false;
+    bool count_bound = false;
+    bool leaf_bound = false;
+    maps::FactionKey faction = maps::FactionKey::kAny;
     DWORD region = 0;
     DWORD depth = 0;
+    DWORD battle_count = 0;
+    maps::LeafName leaf{};
 };
 struct TacticalLaunchInfo {
     bool valid = false;
     bool overridden = false;
+    bool leaf_valid = false;
     maps::FactionKey faction = maps::FactionKey::kAny;
     std::int32_t region = 0;
     std::int32_t depth = 0;
+    std::int32_t battle_count = -1;
+    maps::LeafName leaf{};
+};
+struct SuppressedRecreateInfo {
+    bool suppressed = false;
+    bool has_count = false;
+    bool has_leaf = false;
+    maps::FactionKey faction = maps::FactionKey::kAny;
+    DWORD region = 0;
+    DWORD depth = 0;
+    DWORD battle_count = 0;
+    maps::LeafName leaf{};
 };
 inline constexpr std::size_t kMaxTrenchPoints = 8U;
 inline constexpr std::size_t kMaxPointLinks = 8U;
@@ -204,6 +222,7 @@ struct CarryoverOps {
     DWORD abi = 0;
     DWORD size = 0;
     CarryErr (*set_native_recreate)(RecreateReq req) = nullptr;
+    CarryErr (*get_native_recreate_suppressed)(SuppressedRecreateInfo* out) = nullptr;
     CarryErr (*get_object_health)(DWORD obj_id, HealthSample* out) = nullptr;
     CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;
     CarryErr (*get_trench_links)(DWORD obj_id, TrenchLinksResult* out) = nullptr;

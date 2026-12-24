@@ -25,7 +25,10 @@ while IFS= read -r -d '' file; do
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
         mod/*/MapScripts/V2_Upkeep.lua) vm=upkeep ;;
+        tools/lua/return/V2_Return.lua) vm=returning ;;
+        tools/lua/return/V2_FirstField.lua) vm=firstfield ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
+        mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTSettlement.lua) vm=settlement ;;
@@ -33,6 +36,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTSwitch.lua) vm=switch ;;
         tools/lua/V2_TESTOffset.lua) vm=offset ;;
         tools/lua/V2_TESTSalvage.lua) vm=salvage ;;
+        tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
         tools/lua/V2_TESTFinish.lua) vm=finish ;;
@@ -42,7 +46,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTCompanies.lua) vm=companies ;;
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
-        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua) vm=pure ;;
+        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -50,6 +54,11 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTAdvance.lua) vm=advance ;;
         tools/lua/V2_TESTSweep.lua) vm=sweep ;;
         tools/lua/V2_TESTDrill.lua) vm=drill ;;
+        tools/lua/V2_TESTBreach.lua) vm=breach ;;
+        tools/lua/V2_TESTPivot.lua) vm=pivot ;;
+        tools/lua/V2_TESTRampart.lua) vm=rampart ;;
+        tools/lua/V2_TESTOccupation.lua) vm=occupation ;;
+        tools/lua/V2_TESTVolley.lua) vm=volley ;;
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTEntrench.lua) vm=entrench ;;
         tools/lua/V2_TESTBeach.lua) vm=beach ;;
@@ -63,6 +72,9 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTEmpty.lua) vm=empty ;;
         tools/lua/V2_TESTPaint.lua) vm=paint ;;
         tools/lua/V2_TESTCarry.lua) vm=carry ;;
+        tools/lua/V2_TESTCentral.lua) vm=central ;;
+        tools/lua/V2_TESTPurchase.lua) vm=purchase ;;
+        tools/lua/V2_TESTWatch.lua) vm=watch ;;
         tools/lua/V2_TESTReturn.lua) vm=report ;;
         tools/lua/V2_TESTToken.lua) vm=token ;;
         tools/lua/V2_TESTClaims.lua) vm=claims ;;
@@ -76,7 +88,7 @@ while IFS= read -r -d '' file; do
         tools/lint/types-map.lua|tools/lint/types-probe.lua) vm=types ;;
         tools/lua/retired/*.lua) vm=retired ;;
         tools/maps/historical/bellicourt_start/bind.lua) vm=pure ;;
-        mod/*|tools/lua/V2_TEST*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
+        mod/*|tools/lua/V2_TEST*|tools/lua/return/*|tools/lint/types*) echo "Assign a Lua VM: $file" >&2; exit 2 ;;
         *) vm=offline ;;
     esac
     # Only the additional export diagnostics use this scope.
@@ -112,9 +124,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -201,6 +213,7 @@ return nil
 LUA
 check handover map load front objectives rows timer handover
 check command map command
+check victory victory
 check offer map offer
 check finish map load front finish
 check state map state rows
@@ -215,12 +228,20 @@ check wallet map wallet rows
 check survey survey
 check sites
 check joints joints
+check craters craters
 check bread load bread
 check upkeep load upkeep
+check firstfield load firstfield
 check commission load commission
+check returning load returning
 check token load token
 check advance advance
 check sweep sweep
+check breach map objectives load breach
+check pivot pivot
+check rampart rampart
+check volley volley
+check occupation occupation
 check parapet parapet
 check drill map objectives load front drill
 check entrench objectives entrench
@@ -235,6 +256,9 @@ check revisit load revisit
 check empty front empty
 check paint paint
 check carry carry
+check central central
+check purchase purchase
+check watch watch
 check report load report
 mkdir "$tmp/coordinate"
 cat > "$tmp/coordinate/coordinate.lua" <<'LUA'

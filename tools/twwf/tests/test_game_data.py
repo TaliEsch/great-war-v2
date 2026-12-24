@@ -287,6 +287,129 @@ Known_Timer()
         source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
         self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
 
+    def test_private_projection_is_checked_without_loans_to_player_packages(self):
+        folder = self.mod.parent / "return"
+        folder.mkdir()
+        entry = folder / "V2_Return.lua"
+        self.script.write_text("return true")
+        entry.write_text("return V2Engine.Get_Info")
+        self.assertEqual(data.check_adapters(self.mod, folder, None, None), 1)
+        self.assertEqual(data.check_lua(self.mod, None, None), 0)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({str(entry): entry.read_bytes()})
+        entry.write_text("return V2Engine.Set_Object_Health")
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_adapters(self.mod, folder, None, None)
+        path = self.script.parent / "MapScripts" / entry.name
+        path.parent.mkdir()
+        path.write_text("return true")
+        with self.assertRaisesRegex(ValueError, "invalid private adapter"):
+            data.check_adapters(self.mod, folder, None, None)
+
+    def test_first_field_uses_only_its_stock_timer_and_read_bridge(self):
+        path = self.script.parent / "MapScripts/V2_FirstField.lua"
+        path.parent.mkdir()
+        load = 'require("MapScripts.FAR_20x22_MAP_03")\n'
+        timer = "function CTrenchPauseTimer() return V2Engine.Get_Trench_Links end"
+        path.write_text(load + timer)
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("local function CTrenchPauseTimer() end")
+        with self.assertRaisesRegex(ValueError, "CTrenchPauseTimer"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text("function CTrenchPauseTimer() end")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        path.write_text(load + "function FillTrenchDataByInstance() end")
+        with self.assertRaisesRegex(ValueError, "FillTrenchDataByInstance"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text("function FillTrenchDataByInstance() end")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        # Project the real entry as well; its shared Lua rules are local imports.
+        folder = self.mod.parent / "field"
+        folder.mkdir()
+        (folder / path.name).write_bytes((package.ROOT / "tools/lua/return" / path.name).read_bytes())
+        self.assertGreaterEqual(data.check_adapters(package.ROOT / "mod", folder, None, None), len(data.FIELD_LINK))
+        for probe in (
+            timer,
+            "return V2Engine.Consume_Tactical_Return",
+            "return V2Engine.Set_Object_Health",
+            "V2Engine.Get_Object_Health = nil",
+            'local f=PG_Import("Libs.FrameUpdate")',
+            "return PGServer.Create_Object",
+        ):
+            path.write_text(probe)
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "V2_FirstField.lua:"):
+                data.check_lua(self.mod, None, None)
+        path.unlink()
+        for probe in (load + timer, "return V2Engine.Get_Trench_Links", "return PGGame.Get_Object_X"):
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "Probe.lua:"):
+                self.lua(probe)
+
+    def test_return_bridge_is_named_and_local_to_the_entry(self):
+        path = self.script.parent / "MapScripts/V2_Return.lua"
+        path.parent.mkdir()
+        load = 'local f = PG_Import("Libs.FrameUpdate")\n'
+        call = "f.Register_Function(nil); return {Log=V2Engine.Log}"
+        path.write_text(load + call)
+        self.assertEqual(data.check_lua(self.mod, None, None), 2)
+        lib = self.pglua / "Libs/FrameUpdate.lua"
+        with self.assertRaisesRegex(ValueError, "missing frame library"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        lib.write_text('local lib = {Register_Function=function() end, {"Register_Function"}}; return lib')
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 2)
+        path.write_text(load + "f.Unregister_Function(nil)")
+        with self.assertRaisesRegex(ValueError, "Unregister_Function"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        for probe in (
+            "local e=V2Engine; return e.KV_Get",
+            "return V2Engine.KV_Clear",
+            "return V2Engine[next({})]",
+            "V2Engine.Log=nil",
+            "return PG_Import",
+            'local g=PG_Import; g("Libs.FrameUpdate")',
+            'PG_Import("Libs.PGClient")',
+            "PG_Import(tostring(1))",
+            'PG_Import("Libs.FrameUpdate", 3)',
+            load + "FrameUpdate.Register_Function(nil)",
+            'return PG_Import("Libs.FrameUpdate")',
+            'local function helper(v) return v end; helper(PG_Import("Libs.FrameUpdate"))',
+            'local t={PG_Import("Libs.FrameUpdate")}',
+            'V2_F=PG_Import("Libs.FrameUpdate"); V2_F.Remove_All()',
+            'local a=PG_Import("Libs.FrameUpdate"); return a',
+            'PG_Import("Libs.FrameUpdate").Remove_All()',
+            load + "f.Remove_All()",
+            load + "f.Register_Function=nil",
+            load + "f[next({})]()",
+        ):
+            path.write_text(probe)
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "V2_Return.lua:"):
+                data.check_lua(self.mod, None, None)
+        path.unlink()
+        for source in (load, "return V2Engine.KV_Get"):
+            with self.assertRaisesRegex(ValueError, "Probe.lua:"):
+                self.lua(source)
+
+    def test_craters_require_exact_decoration_meshes_and_scoped_api(self):
+        path = self.script.parent / "V2/Mechanics/cratersData.lua"
+        path.parent.mkdir(parents=True)
+        meshes = ["pr_ob_craterMesh_02", "pr_ob_craterMesh_04", "pr_ob_craterMesh_06"]
+        source = "return {" + ",".join("{mesh='" + name + "'}" for name in meshes) + "}"
+        path.write_text(source)
+        props = self.stock / "xml/Objects/Props/Props_Test.xml"
+        props.parent.mkdir(parents=True)
+        body = "".join(f'<ObjectTypeClass Name="{name}" Classification="Decoration"/>' for name in meshes)
+        props.write_text("<ObjectTypeList>" + body + "</ObjectTypeList>")
+        self.check_reader_scope("Craters", "return PGServer.Create_Object", "return PGServer.Kill_Object")
+        for wrong in ("'Firing_Trench_Basic'", "'pr_ob_craterMesh_06'", "dynamic"):
+            path.write_text(source.replace("'pr_ob_craterMesh_04'", wrong))
+            with self.assertRaisesRegex(ValueError, "invalid crater decoration"):
+                data.check_lua(self.mod, None, None)
+        path.write_text(source)
+        props.write_text("<ObjectTypeList>" + body.replace("Decoration", "Building", 1) + "</ObjectTypeList>")
+        with self.assertRaisesRegex(ValueError, "missing crater decoration"):
+            data.check_lua(self.mod, self.stock, self.manual)
+
     def check_reader_scope(self, name, source, forbidden):
         self.script.write_text(source)
         with self.assertRaisesRegex(ValueError, "undocumented Lua"):

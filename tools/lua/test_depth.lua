@@ -1,3 +1,171 @@
+local function routes(confirm, rule, cfg, rt)
+    local function reject(invalid)
+        rt.modules[1].data = invalid
+        confirm(not pcall(rt.store.start, rt, 0))
+        local site, reason = rule.field(invalid, 19, 2)
+        confirm(not site and reason)
+    end
+    for key in pairs(cfg.routes[19]) do
+        local invalid = rt.util.copy(cfg)
+        invalid.routes[19][key] = nil
+        reject(invalid)
+    end
+    for key, bad in pairs({
+        maximum = 6,
+        originMaximum = 1.5,
+        year = '1916',
+        source = 19,
+        attacker = cfg.routes[19].defender,
+        defender = '',
+        sites = { [2] = 'absent' },
+    }) do
+        local invalid = rt.util.copy(cfg)
+        invalid.routes[19][key] = bad
+        reject(invalid)
+    end
+    for _, bad in ipairs({ '0', false, math.huge, 0 / 0 }) do
+        local invalid = rt.util.copy(cfg)
+        invalid.sites.ornes.homeX = bad
+        reject(invalid)
+    end
+    rt.modules[1].data = cfg
+end
+
+local function player(confirm, rule, cfg, rt)
+    local french, german = 'Faction1_Strategic', 'Faction2_Strategic'
+    local function reading(region, stars)
+        local north = region == 32
+        return {
+            source = north and 19 or 32,
+            dest = region,
+            attacker = north and french or german,
+            defender = north and german or french,
+            origin = north and 3 or 4,
+            originMaximum = 4,
+            stars = stars,
+            maximum = 4,
+        }
+    end
+    local function request(region, stars, result, settled)
+        local history = { confirmed = true, continuous = true, year = 1916, before = reading(region, stars) }
+        if settled then
+            history.settled = reading(region, settled)
+        end
+        return { kind = 'depth_progress', result = result or 'order', round = 0, payload = history }
+    end
+    local function check(event, depth, holder)
+        local root = rt.store.start(rt, 0)
+        rt.core.dispatch(rt, root, event)
+        confirm(not next(root.active) and not root.slots.depth.disabled)
+        local loaded = rt.store.start(rt, 0, root, true)
+        local value = loaded.slots.depth.data.progress
+        confirm(value and value.depth == depth and value.holder == holder)
+        if depth or holder then
+            confirm(value.region == event.payload.before.dest and not value.reason)
+        else
+            confirm(not value.region and type(value.reason) == 'string' and value.reason ~= '')
+        end
+        return loaded
+    end
+    local function field(region, depth, leaf, x, y, u, v)
+        local site = assert(rule.field(cfg, region, depth))
+        confirm(site.region == region and site.maximum == 4 and site.depth == depth and site.instance == leaf)
+        confirm(site.defender == (region == 32 and german or french))
+        confirm(site.homeX == x and site.homeY == y and site.awayX == u and site.awayY == v)
+        site.homeX = 0
+        confirm(rule.field(cfg, region, depth).homeX == x)
+    end
+    field(32, 1, 'FAR_20X25_MAP_02_000_ALLIED_1916', 8180, -12380, -7660, 12420)
+    local function approach(region, pusher, defender, bezonvaux, ornes)
+        field(region, bezonvaux, 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', -7660, -9980, 4820, 12420)
+        field(region, ornes, 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916', 4820, -9980, 6740, 12420)
+        -- P132g north and P135 south: one missing star at attack, two after the push.
+        check(request(region, 4))
+        check(request(region, 3), 2)
+        check(request(region, 3, 'battle', 2), 2, pusher)
+        check(request(region, 2), 3)
+        check(request(region, 2, 'battle', 2), 3, defender) -- HQ loss is not a campaign push.
+        check(request(region, 2), 3)
+        check(request(region, 2, 'quiet', 3), 2, defender)
+        check(request(region, 1, 'quiet', 2), 3, defender)
+        check(request(region, 2, 'quiet', 2))
+        local flip = request(region, 2, 'quiet', 3)
+        flip.payload.settled.defender = pusher
+        check(flip)
+        check(request(region, 3), 2)
+        check(request(region, 3, 'auto', 3), 2, defender)
+        check(request(region, 3, 'auto', 2), 2, pusher)
+        check(request(region, 1)) -- No fourth map. A confirmed final capture ends the approach.
+        for _, mode in ipairs({ 'battle', 'auto' }) do
+            local captured = request(region, 1, mode, 4)
+            captured.payload.settled.defender = pusher
+            check(captured, nil, pusher)
+            captured.payload.before.stars = 2
+            check(captured)
+        end
+    end
+    approach(32, french, german, 2, 3)
+    approach(19, german, french, 3, 2)
+    check(request(32, 3, 'quiet', 4), 1, german)
+    check(request(19, 3, 'quiet', 4))
+    check(request(32, 4, 'battle', 3), 1, french)
+    check(request(19, 4, 'battle', 3))
+    check(request(19, 2, 'battle', 3))
+    check(request(32, 4, 'auto', 2))
+    check(request(32, 2, 'quiet', 4))
+    check(request(32, 2, 'unknown', 2))
+    check(request(19, 3, 'auto'))
+    check(request(19, 2, 'order', 2))
+    local moved = request(19, 3, 'battle', 2)
+    moved.payload.settled.origin = 3
+    check(moved)
+    local recovered = request(32, 2, 'quiet', 3)
+    recovered.payload.settled.origin = 4
+    check(recovered, 2, german)
+    local absent = rt.util.copy(cfg)
+    absent.sites.ornes.homeY = nil
+    confirm(not rule.field(absent, 19, 2))
+    for _, bad in ipairs({ 0, 5, 2.5, '3', false }) do
+        check(request(32, bad))
+        local site, reason = rule.field(cfg, 19, bad)
+        confirm(not site and reason)
+    end
+    for _, frame in ipairs({ 'before', 'settled' }) do
+        for key in pairs(reading(32, 3)) do
+            local missing = request(32, 3, 'battle', 2)
+            missing.payload[frame][key] = nil
+            check(missing)
+        end
+    end
+    absent.routes[32].defender = nil
+    confirm(not rule.field(absent, 32, 2))
+    local event = request(32, 3)
+    local swapped = rt.util.copy(event)
+    swapped.payload.before.attacker, swapped.payload.before.defender = german, french
+    check(swapped)
+    for key, bad in pairs({ source = 85, dest = 19, defender = french, attacker = german, maximum = 5 }) do
+        local wrong = rt.util.copy(event)
+        wrong.payload.before[key] = bad
+        check(wrong)
+    end
+    for key, bad in pairs({ year = 1917, continuous = false, confirmed = false, before = false }) do
+        local wrong = rt.util.copy(event)
+        wrong.payload[key] = bad
+        local closed = check(wrong)
+        rt.core.dispatch(rt, closed, event)
+        confirm(closed.slots.depth.data.progress.reason)
+    end
+    local recoveredRoot = check(recovered, 2, german)
+    for key, value in pairs({ holder = 'unknown', extra = true }) do
+        local tampered = rt.util.copy(recoveredRoot)
+        tampered.slots.depth.data.progress[key] = value
+        confirm(not pcall(rt.store.start, rt, 0, tampered, true))
+    end
+    local saved = check(event, 2)
+    saved.slots.depth.data.progress.depth = 1
+    confirm(not pcall(rt.store.start, rt, 0, saved, true))
+end
+
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
 return function(confirm, fixture, source, export)
     local rule, cfg, rt = fixture.mechanic('depth', source)
@@ -109,6 +277,8 @@ return function(confirm, fixture, source, export)
     early.payload.grade = 'TacticalGreatVictory'
     check(early)
     confirm(cases == 80)
+    player(confirm, rule, cfg, rt)
+    routes(confirm, rule, cfg, rt)
     local pending = rt.store.start(rt, 0)
     confirm(not next(pending.slots.depth.data))
     pending.slots.depth.data.extra = 'unexpected'

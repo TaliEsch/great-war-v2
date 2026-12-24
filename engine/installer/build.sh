@@ -69,6 +69,8 @@ SOURCES=(
 COMMON_CXXFLAGS=(
     -std=c++20
     -O2
+    -g0
+    "-ffile-prefix-map=${REPO_ROOT}=."
     -Wall
     -Wextra
     -Wpedantic
@@ -91,10 +93,28 @@ build_windows() {
         /fo "${res_obj}" \
         "${SCRIPT_DIR}/res/installer.rc"
 
+    # Zig 0.17.1 single-step `-O2 -s` emits a PE `.buildid` Debug Directory entry on Windows;
+    # compile objects with `-O2 -g0` and link separately with `-s -fno-sanitize=undefined` so
+    # PE symbol/debug directories stay zeroed without pulling in Zig's default Debug `libubsan`.
+    local obj_dir="${BUILD_SCRATCH}/win-objs"
+    mkdir -m 700 -p -- "${obj_dir}"
+    local win_objs=()
+    local src obj
+    for src in "${SOURCES[@]}"; do
+        obj="${obj_dir}/$(basename "${src}" .cpp).o"
+        "${ZIG[@]}" c++ \
+            -target x86_64-windows-gnu \
+            "${COMMON_CXXFLAGS[@]}" \
+            -c "${src}" \
+            -o "${obj}"
+        win_objs+=("${obj}")
+    done
+
     "${ZIG[@]}" c++ \
         -target x86_64-windows-gnu \
-        "${COMMON_CXXFLAGS[@]}" \
-        "${SOURCES[@]}" \
+        -s \
+        -fno-sanitize=undefined \
+        "${win_objs[@]}" \
         "${res_obj}" \
         -ladvapi32 \
         -o "${OUT_DIR}/TGWV2-Setup.exe"
@@ -107,6 +127,7 @@ build_linux() {
     "${ZIG[@]}" c++ \
         -target x86_64-linux-gnu \
         "${COMMON_CXXFLAGS[@]}" \
+        -s \
         "${SOURCES[@]}" \
         -o "${OUT_DIR}/tgwv2-setup-linux"
 

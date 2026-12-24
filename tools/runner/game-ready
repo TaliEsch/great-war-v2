@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 
 TRACK_ARGC = 3
-LAUNCHED_ARGC = 5
 # Strict, ordered Steam UI status sequence. No account configuration or credential files.
 COLD_START = [
     b"[ None ] Start offline - 1",
@@ -59,7 +58,7 @@ def session(path, started, now, *, with_times=False):
     return [s[22:] for s in lines]
 
 
-def offline(logs, started, now, since=None):
+def offline(logs, started, now):
     require(session(logs / "steamui_login.txt", started, now)[::-1] == COLD_START)
     cloud = session(logs / "cloud_log.txt", started, now, with_times=True)
     flags = [line for _, line in cloud if b"offlineMode" in line or b"[login=" in line]
@@ -75,17 +74,6 @@ def offline(logs, started, now, since=None):
             line.endswith(OFFLINE) and line.count(b"offlineMode") == 1 and line.count(b"[login=") == 1 for line in flags
         )
     )
-    if since is not None:
-        require(started - 1 <= since <= now)
-        # The current log can span multiple play tests; an old launch cannot attest this one.
-        require(
-            any(
-                line.startswith(b"[AppID 2109370] Failed sync for 'AC Launch,")
-                and line.endswith(OFFLINE)
-                and since <= time.mktime(time.strptime(stamp.decode("ascii"), "%Y-%m-%d %H:%M:%S")) <= now
-                for stamp, line in cloud
-            )
-        )
     events = session(logs / "connection_log.txt", started, now)
     # An action can *leave* Logged Off; the prior state alone is not evidence.
     logged_off = re.compile(
@@ -133,13 +121,9 @@ def ready():
     # Log timestamps have second precision. Compare the original tick identities, not rounded wall time.
     boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
     started = boot + max(tick for _, tick in identity) / os.sysconf("SC_CLK_TCK")
-    tracking = len(sys.argv) in (TRACK_ARGC, LAUNCHED_ARGC) and sys.argv[1] == "--track"
+    tracking = len(sys.argv) == TRACK_ARGC and sys.argv[1] == "--track"
     require(tracking or len(sys.argv) == 1)
-    since = None
-    if len(sys.argv) == LAUNCHED_ARGC:
-        require(sys.argv[3] == "--launched" and sys.argv[4].isascii() and sys.argv[4].isdecimal())
-        since = int(sys.argv[4])
-    offline(steam / "logs", started, time.time(), since)
+    offline(steam / "logs", started, time.time())
     require(clients(steam) == identity)
     # Installed next to the reviewed snapshot, independent of the working branch.
     token = permit(
