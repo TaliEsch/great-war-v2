@@ -1,6 +1,63 @@
 -- Isolate each candidate opening. Real host calls are never made here.
 return function(trial, confirm, path)
     local intro, grant = 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT'
+    local stops = {
+        opening = 'start need=Allied-1916 got=other',
+        year = 'start need=campaign-date got=mismatch',
+        month = 'start need=campaign-date got=mismatch',
+        ['bad id'] = 'start need=valid-id got=invalid',
+        registration = 'start need=close got=refused',
+        subscription = 'start need=subscriptions got=refused',
+        side = 'shown need=human-Allied got=other',
+        ['off turn'] = 'shown need=player-turn got=inactive',
+        next = 'shown need=player-turn got=inactive',
+        ['grant first'] = 'shown need=ordered-opening got=mismatch',
+        extra = 'shown need=ordered-opening got=mismatch',
+        ['timer failed'] = 'closed need=timer got=missing',
+        queued = 'ready need=empty-queue got=backlog',
+        intro = 'ready need=intro got=missing',
+        changed = 'ready need=Allied-1916 got=other',
+        timer = 'ready need=ordered-opening got=mismatch',
+        gold = 'ready need=ordered-opening got=mismatch',
+        supply = 'ready need=ordered-opening got=mismatch',
+        restart = 'restart need=settled-load got=interrupted',
+        refusal = 'ready need=choice-start got=unconfirmed',
+        ['choice error'] = 'ready need=choice-start got=exception',
+        ['no params'] = 'report need=signal-kind got=invalid',
+        ['wrong signal'] = 'report need=signal-kind got=invalid',
+        ['early report'] = 'report need=request got=early',
+        failed = 'report need=May-success got=other',
+        expired = 'report need=May-success got=other',
+        missing = 'report need=settled-choice got=none',
+        ['not bread'] = 'report need=settled-choice got=none',
+        ['wrong player'] = 'report need=bound-seat got=mismatch',
+        ['missing player'] = 'report need=player got=missing',
+        ['wrong month'] = 'report need=campaign-date got=mismatch',
+        start = 'report need=matching-success got=invalid',
+        context = 'report need=matching-success got=invalid',
+        ['no index'] = 'report need=matching-success got=invalid',
+        ['bad index'] = 'report need=matching-success got=invalid',
+        conflict = 'report need=matching-success got=invalid',
+        skip = 'report need=June got=wrong-round',
+        ['bad round'] = 'report need=June got=wrong-round',
+        late = 'deliver need=current-order got=stale',
+        ['seat changed'] = 'deliver need=bound-seat got=mismatch',
+        ['enemy turn'] = 'deliver need=player-turn got=inactive',
+        backlog = 'deliver need=due-and-clear got=blocked',
+        throw = 'deliver need=callback got=exception',
+        decline = 'deliver need=receipt-start got=unconfirmed',
+        ['before payment'] = 'restore need=settled-choice got=incomplete',
+        ['old save'] = 'restore need=current-state got=incompatible',
+        ['bad save'] = 'restore need=current-state got=incompatible',
+        ['other seat'] = 'restore need=bound-seat got=mismatch',
+    }
+    local function check_stop(host, fault)
+        local expected = stops[fault]
+        confirm(#host.stops == (expected and 1 or 0), fault .. ' stops: ' .. table.concat(host.stops, ';'))
+        if expected then
+            confirm(host.stops[1] == 'V2 bread stop reason=' .. expected, fault .. ': ' .. host.stops[1])
+        end
+    end
     local function invalid(e)
         local r, data = e.V2_BreadRuntime()
         local valid = r.modules[1].rule.valid
@@ -28,6 +85,13 @@ return function(trial, confirm, path)
         round = 'ServerStrategicGameRoundAdvanced',
     }
     local function signals(e, host)
+        local record = e.print
+        e.print = function(line)
+            if type(line) == 'string' and line:match('^V2 bread stop') then
+                host.stops[#host.stops + 1] = line
+            end
+            record(line)
+        end
         local stock = e.Register_Global_Signal
         e.Register_Global_Signal = function(name, handler, params)
             if handler ~= e.V2_BreadReport then
@@ -46,8 +110,13 @@ return function(trial, confirm, path)
             host.signals[name] = nil
         end
     end
+    local function emit(host, kind, payload)
+        local sub = host.signals[names[kind]]
+        sub.handler(payload, sub.params)
+    end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
+        host.stops = {}
         local requests, timers = 0, 0
         local shown, closed, fire
         local function setup(e)
@@ -105,10 +174,15 @@ return function(trial, confirm, path)
                 if host.early then
                     host.early()
                 end
+                if fault == 'choice error' then
+                    error('private host detail')
+                end
                 return fault ~= 'refusal'
             end
             e.Create_Timer = function()
-                return 23
+                if fault ~= 'timer failed' then
+                    return 23
+                end
             end
             e.Start_Timer = function(handle, repeating, seconds, f)
                 confirm(handle == 23 and repeating == false and seconds == 2)
@@ -130,6 +204,7 @@ return function(trial, confirm, path)
         })
         if excluded[fault] then
             confirm(not shown and not closed)
+            check_stop(host, fault)
             return e
         end
         if fault == 'subscription' then
@@ -158,6 +233,14 @@ return function(trial, confirm, path)
                 shown(grant)
             end
             shown(intro)
+            if host.signals[names.round] then
+                local pending = e.V2_BreadPending
+                emit(host, 'round', { Round = 18 })
+                confirm(e.V2_BreadPending == pending)
+            end
+            if fault == 'early report' then
+                emit(host, 'round', { Round = 19 })
+            end
             closed(intro)
             shown(grant)
             closed(grant)
@@ -179,10 +262,13 @@ return function(trial, confirm, path)
         shown(grant)
         closed(grant)
         local function check_offer()
-            local offered = fault == 'ok' or fault == 'refusal'
+            local offered = fault == 'ok' or fault == 'refusal' or fault == 'choice error'
             confirm(requests == (offered and 1 or 0) and timers <= 1 and not e.V2_BreadPending, fault)
+            check_stop(host, fault)
             if offered then
-                confirm(marks[#marks] == (fault == 'ok' and 'V2 bread requested' or 'V2 bread not confirmed'))
+                local expected = fault == 'ok' and 'V2 bread requested'
+                    or 'V2 bread stop reason=' .. stops[fault]
+                confirm(marks[#marks] == expected)
             end
         end
         check_offer()
@@ -203,6 +289,9 @@ return function(trial, confirm, path)
         'off turn',
         'next',
         'timer',
+        'timer failed',
+        'early report',
+        'choice error',
         'grant first',
         'extra',
         'restart',
@@ -211,10 +300,6 @@ return function(trial, confirm, path)
         'subscription',
     }) do
         run(fault)
-    end
-    local function emit(host, kind, payload)
-        local sub = host.signals[names[kind]]
-        sub.handler(payload, sub.params)
     end
     -- Recreate the strategic VM. The doubles restore only data, stock fields,
     -- existing global subscriptions and the queued timer, never old closures.
@@ -261,6 +346,11 @@ return function(trial, confirm, path)
         }
     end
     local function pay(host, e, report, fault)
+        if fault == 'no params' then
+            e.V2_BreadReport(report, nil)
+        elseif fault == 'wrong signal' then
+            e.V2_BreadReport(report, { kind = 'deliver' })
+        end
         if fault == 'missing' then
             return
         end
@@ -360,6 +450,17 @@ return function(trial, confirm, path)
         end
         return e
     end
+    local function settled(e, host, choice)
+        local saved = e.V2_BreadOrder
+        emit(host, 'round', { Round = 18 })
+        confirm(saved == e.V2_BreadOrder and saved.slots.bread.data.choice == choice)
+        local runtime = e.V2_BreadRuntime()
+        for _, kind in ipairs({ 'shown', 'closed', 'ready', 'bind' }) do
+            local root = runtime.util.copy(saved)
+            runtime.core.dispatch(runtime, root, { kind = kind, round = 18, seat = 72 })
+            confirm(root.slots.bread.disabled, kind)
+        end
+    end
     local function replay(choice, fault, expected)
         local host = { round = 18, seat = 71, registered = 0, signals = {}, timers = 0, calls = {} }
         local report = completion(choice)
@@ -376,9 +477,13 @@ return function(trial, confirm, path)
         -- No balance sampling after the opening quote.
         e.PGGame.Get_Player_Currency, e.PGGame.Get_Player_Strategic_Currency = error, error
         pay(host, e, report, fault)
+        if expected then
+            settled(e, host, choice)
+        end
         emit(host, 'failed', { EventObjectType = grant })
         e = revisit(host, e, fault, report)
         june(host, e, fault)
+        check_stop(host, fault)
         confirm(#host.calls == (expected and 1 or 0) and host.calls[1] == expected, fault)
         if expected then
             confirm(host.timers == 1 and host.consumed, fault)
@@ -399,6 +504,8 @@ return function(trial, confirm, path)
     end
     for _, fault in ipairs({
         'missing',
+        'no params',
+        'wrong signal',
         'failed',
         'expired',
         'refusal',
@@ -428,6 +535,9 @@ return function(trial, confirm, path)
         local e = run('bad id', host)
         confirm(host.idReads == 1 and host.registered == 0 and not e.V2_BreadPending)
         local r, data = e.V2_BreadRuntime()
+        local root = r.store.start(r, 18)
+        r.core.dispatch(r, root, { kind = 'bind', round = 18, seat = id })
+        confirm(root.slots.bread.disabled)
         confirm(not r.modules[1].rule.valid({ seat = id, phase = 6, choice = 0 }, data, 18, r.util))
     end
     for _, choice in ipairs({ -1, 0.5, 2, '1', false }) do
