@@ -24,7 +24,7 @@ MAX_ANCESTOR_HOPS = 16
 LOCK_NAMES = ("game.lock", "editor-slot-1.lock", "editor-slot-2.lock")
 SESSION_MARKERS = (".game-run-active", ".game-session-snapshot.ok")
 CLIENT_LAUNCHER = "ClientLauncherG64.exe"
-# P218a: the game’s local-save override bypasses the guarded save directory.
+# P218a: the local-save override bypasses the guarded save directory.
 # Match P216a. Offline admission and network isolation are separate, mandatory gates.
 LAUNCH_ARGS = ("DUMP_MINI", "IGNOREASSERTS", "CRASHSERVER=disabled")
 # Host NVIDIA GTX 1660 SUPER Vulkan PCI ID for headless gamescope (matches ~/bin/gw-second).
