@@ -11,7 +11,7 @@ local function setup(fixture, source)
         history = lib('Mechanics/history'),
         historyData = lib('Mechanics/historyData'),
     }
-    local history = lib('History')
+    local history = lib('FieldLedger')
     local function open(saved, campaign)
         return history.open(env, campaign or 'front', saved, saved ~= nil)
     end

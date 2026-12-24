@@ -134,6 +134,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             if march and name:match('^MapScripts%.V2_') then
                 return load('tools/lua/return/' .. name:sub(12) .. '.lua', env) or true
             elseif march and name == 'V2.Deployment' then
+                march.module = 'Deployment'
                 return march
             end
             if name == 'MapScripts.FAR_20x22_MAP_03' then

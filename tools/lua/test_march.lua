@@ -13,7 +13,8 @@ local function initial(confirm, ctx, transport, visit, field, mode)
         return true
     end
     box.api.Get_Native_Recreate_Suppressed = error
-    local first = assert(ctx.campaign(ctx, box), 'missing first frame')
+    local first, _, _, _, modules = ctx.campaign(ctx, box)
+    confirm(first and modules == 'DF modules 25/25 ok', modules)
     confirm(not first.prior and #calls == 2 and calls[1][1] and calls[2][1])
     local function wire(packet)
         return transport.env.carry.encode(packet, first.ticket, field, transport.env.rt.util)
@@ -203,6 +204,20 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         march = base,
         entry = base .. 'V2_MarchLaunch.lua',
     }
+    for fault, expected in pairs({
+        alias = '24/25 wrong history',
+        failed = '24/25 wrong parapet',
+        ['modules log'] = '25/25 ok',
+    }) do
+        local box = transport.mailbox()
+        box.api.Set_Native_Recreate = function(allow)
+            confirm(allow == true)
+            return true
+        end
+        local saved, line, reason, orderLine, modules = campaign(ctx, box, nil, fault)
+        confirm(modules == 'DF modules ' .. expected and not saved and not line and reason and not orderLine)
+        confirm(not box.values['df.in'])
+    end
     local _, visit, field = push(fixture, source, 32)
     local values = request(confirm, ctx, transport, visit, field)
     request(confirm, ctx, transport, visit, field, 'reset')
@@ -211,6 +226,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     confirm(env.FillTrenchDataByInstance() == 'fallback')
     exercise(confirm, env, h)
     assert(h.final, table.concat(h.messages, ';'))()
+    confirm(h.messages[1] == 'DF modules 25/25 ok', h.messages[1])
     confirm(h.values['df.field'] == '32:1:18:1' and not next(h.signals))
     order(confirm, open, values)
     order(confirm, open, values, 'nested')

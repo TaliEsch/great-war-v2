@@ -2,9 +2,11 @@
 require('MapScripts.V2_Return')
 
 -- No upvalues. The observer cancels again on any error, including a lost log.
-function V2_ReturnRoute(phase, link, state)
+function V2_ReturnRoute(phase, link, state, env)
     if phase == 'campaign' then
         return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+    elseif phase == 'modules' then
+        return require('MapScripts.V2_MarchRules')(link)
     elseif phase == 'reset' then
         assert(V2Engine.Set_Native_Recreate(true) == true, 'native reset failed')
         return
@@ -13,7 +15,6 @@ function V2_ReturnRoute(phase, link, state)
     if not state.prior then
         return
     end
-    local env = require('MapScripts.V2_MarchRules')(link)
     link.recreate = V2Engine.Set_Native_Recreate
     link.suppressed = V2Engine.Get_Native_Recreate_Suppressed
     local aim, why = env.crossing.request(true, env, link, state, 'ALLIED')

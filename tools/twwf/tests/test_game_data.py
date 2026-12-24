@@ -202,6 +202,15 @@ return lib
         self.script.write_text(source)
         return data.check_lua(self.mod, self.stock, self.manual)
 
+    def test_folded_module_names_are_unique_even_across_folders(self):
+        alternate = self.script.parent / "Mechanics/probe.LUA"
+        alternate.parent.mkdir()
+        alternate.write_text("return {id='probe'}")
+        with self.assertRaisesRegex(ValueError, "ambiguous Lua filename"):
+            self.lua("return {}")
+        alternate.rename(alternate.with_name("probeData.lua"))
+        self.lua("return {}")
+
     def test_lexical_scope_exports_imports_and_manual(self):
         (self.script.parent / "Local.lua").write_text("return {}")
         count = self.lua("""--[=[ PGServer.NotThere() ]=]

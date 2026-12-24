@@ -36,14 +36,14 @@
         "PGGame": "{Get_Instance_Name: fun(): string}"
     },
     "marchrules": {
-        "require": "fun(name: 'V2.Config'|'V2.Core'|'V2.Crossing'|'V2.Frontier'|'V2.History'|'V2.Log'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'|'V2.Mechanics.history'|'V2.Mechanics.historyData'|'V2.Push'|'V2.Recover'|'V2.Settlement'|'V2.Store'|'V2.Util'): any"
+        "require": "fun(name: 'V2.Config'|'V2.Core'|'V2.Crossing'|'V2.Deployment'|'V2.FieldLedger'|'V2.Frontier'|'V2.Landing'|'V2.Log'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'|'V2.Mechanics.history'|'V2.Mechanics.historyData'|'V2.Mechanics.parapet'|'V2.Mechanics.reverseData'|'V2.Push'|'V2.Recover'|'V2.Roster'|'V2.Settlement'|'V2.Store'|'V2.Survey'|'V2.Turn'|'V2.TurnOrders'|'V2.Util'): any"
     },
     "marchlaunch": {
         "require": "fun(name: 'MapScripts.V2_MarchRules'|'MapScripts.V2_Return'): any",
         "V2Engine": "{Set_Native_Recreate: (fun(allow: true): boolean?, string?), Get_Native_Recreate_Suppressed: (fun(): boolean?, integer|string?, integer?, string?, integer?, string?)}"
     },
     "marchorders": {
-        "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'|'V2.Deployment'|'V2.Landing'|'V2.Mechanics.parapet'|'V2.Mechanics.reverseData'|'V2.Orders'|'V2.Roster'|'V2.Turn'): any",
+        "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'): any",
         "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected', fn: function): userdata?",
         "Is_Player_Human": "fun(ref: userdata): boolean",
         "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
