@@ -51,7 +51,7 @@ local function fake(rule, target, side, fault)
         return t.funds, t.enemy or 700
     end
     function host.notice(message)
-        assert(#message <= 38 and not t.notified)
+        assert(#message <= 38 and not t.notified, 'duplicate or oversized notice')
         t.notified = message
         return fault ~= 'silent'
     end
@@ -141,7 +141,7 @@ local function fake(rule, target, side, fault)
         end
         local full = id == 83 and 600 or 800
         local old = rows[id]
-        assert(old:find('|' .. full .. '|' .. full .. '#', 1, true))
+        assert(old:find('|' .. full .. '|' .. full .. '#', 1, true), 'not full')
         assert(not old:match('^%d+|%w+|F[12]|%d%d%d|1|'), 'staffed wound')
         if fault ~= 'heal' then
             rows[id] = old:gsub('|00', '|01', 1):gsub('|' .. full .. '|', '|' .. hp .. '|')
