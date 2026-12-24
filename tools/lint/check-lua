@@ -503,7 +503,8 @@ forbid 59 'V2Engine.KV_Set = nil' W122 incorrect_standard_library_use
 for bad in os io PGServer V2Engine.KV_Clear V2Engine.Set_Native_Recreate V2Engine.Set_Object_Health; do
     forbid 59 "return $bad"
 done
-accept 60 'MapData.TrenchDataNorth = "north"; return FillTrenchDataByInstance'
+accept 60 'MapData.TrenchDataNorth = "north"'
+accept 60 'return FillTrenchDataByInstance'
 forbid 60 'MapData.CampaignMapAge = 1'
 accept 60 'return MapData.SideAInfo.PlayerRef, V2Engine.Get_Trench_Links(1), PGGame.Get_Object_ID({})'
 reject incorrect_standard_library_use 'return V2Engine.Get_Object_Health()' check_selene 60 -
