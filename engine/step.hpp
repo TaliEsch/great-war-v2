@@ -110,9 +110,10 @@ struct HookInstallResult {
     void* trampoline = nullptr;
     HookErr error = HookErr::kSkipped;
 };
-inline constexpr std::size_t kKvMaxEntries = 16U;
+inline constexpr std::size_t kKvMaxEntries = 320U;
 inline constexpr std::size_t kKvMaxKeyBytes = 64U;
 inline constexpr std::size_t kKvMaxValBytes = 16384U;
+inline constexpr std::size_t kMaxRecreateRules = 512U;
 struct KvView {
     const char* data = nullptr;
     DWORD length = 0;
@@ -144,6 +145,13 @@ struct HealthSample {
 struct SetHealthReq {
     DWORD obj_id = 0;
     float target_hp = 0.0F;
+};
+struct RecreateRule {
+    bool leaf_bound = false;
+    maps::FactionKey faction = maps::FactionKey::kAny;
+    DWORD region = 0;
+    DWORD depth = 0;
+    maps::LeafName leaf{};
 };
 struct RecreateReq {
     bool allow = true;
@@ -216,12 +224,16 @@ enum class CarryErr : std::uint8_t {
     kTruncated = 8,
     kIncomplete = 9,
     kBadType = 10,
+    kDuplicate = 11,
+    kFull = 12,
 };
 using BeforeCacheNotifyFn = void (*)();
 struct CarryoverOps {
     DWORD abi = 0;
     DWORD size = 0;
     CarryErr (*set_native_recreate)(RecreateReq req) = nullptr;
+    CarryErr (*clear_native_recreate_rules)() = nullptr;
+    CarryErr (*set_native_recreate_rule)(RecreateRule rule) = nullptr;
     CarryErr (*get_native_recreate_suppressed)(SuppressedRecreateInfo* out) = nullptr;
     CarryErr (*get_object_health)(DWORD obj_id, HealthSample* out) = nullptr;
     CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;

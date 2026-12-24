@@ -85,9 +85,9 @@ struct FakeVm {
     int sandbox_tid = -1;
     int blacklisted_count = 0;
     int orig_setup_calls = 0;
-    std::array<FakeTable, 64> tables{};
+    std::array<FakeTable, 128> tables{};
     int table_count = 0;
-    std::array<FakeClosure, 48> closures{};
+    std::array<FakeClosure, 160> closures{};
     int closure_count = 0;
 };
 
@@ -924,14 +924,14 @@ inline bool expect_kv_set_ok(FakeVm& vm, std::string_view key, const FakeVal& va
 }
 
 inline bool check_kv_saturation_and_clear(FakeVm& vm) {
-    for (int i = 0; i < 16; ++i) {
+    for (std::size_t i = 0; i < kKvMaxEntries; ++i) {
         std::array<char, 16> name{};
-        const int n = _snprintf(name.data(), name.size(), "slot.%d", i);
+        const int n = _snprintf(name.data(), name.size(), "slot.%lu", static_cast<unsigned long>(i));
         if (!expect_kv_set_ok(vm, {name.data(), static_cast<std::size_t>(n)}, make_str("v"))) {
             return false;
         }
     }
-    // Overwriting an existing key succeeds; adding a 17th key fails closed.
+    // Overwriting an existing key succeeds; adding key kKvMaxEntries+1 fails closed.
     if (!expect_kv_set_ok(vm, "slot.0", make_str("v2")) || !expect_kv_set_err(vm, "slot.overflow", "x")) {
         return false;
     }

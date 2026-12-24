@@ -120,6 +120,24 @@ const char* leaf_cstr(const maps::LeafName& leaf) {
     return leaf.len > 0U ? leaf.text.data() : "UNKNOWN";
 }
 
+const char* rule_mode_cstr(const RecreateRule& rule) {
+    return rule.leaf_bound ? leaf_cstr(rule.leaf) : "OVERRIDE";
+}
+
+SuppressedRecreateInfo make_suppressed_from_rule(const RecreateRule& rule, const TacticalLaunchInfo& launch) {
+    const bool has_count = launch.battle_count >= 0 && std::cmp_less_equal(launch.battle_count, kMaxScopedBattleCount);
+    return {
+        .suppressed = true,
+        .has_count = has_count,
+        .has_leaf = rule.leaf_bound && rule.leaf.len > 0U,
+        .faction = rule.faction,
+        .region = rule.region,
+        .depth = rule.depth,
+        .battle_count = has_count ? static_cast<DWORD>(launch.battle_count) : 0UL,
+        .leaf = rule.leaf_bound ? rule.leaf : maps::LeafName{},
+    };
+}
+
 SuppressedRecreateInfo make_suppressed_recreate(const RecreateReq& req, const TacticalLaunchInfo& launch) {
     const bool has_count = launch.battle_count >= 0 && std::cmp_less_equal(launch.battle_count, kMaxScopedBattleCount);
     return {
@@ -178,6 +196,8 @@ struct CarryoverState {
     std::atomic<bool> armed{false};
     SRWLOCK state_lock = SRWLOCK_INIT;
     RecreateReq recreate_req{};
+    std::array<RecreateRule, kMaxRecreateRules> recreate_rules{};
+    std::size_t recreate_rule_count = 0U;
     TacticalLaunchInfo last_launch{};
     SuppressedRecreateInfo last_suppressed{};
     std::atomic<bool> battle_cached{false};
@@ -427,6 +447,83 @@ CarryErr op_set_native_recreate(RecreateReq req) {
     const SrwExclusiveGuard guard(st.state_lock);
     st.recreate_req = req;
     return CarryErr::kOk;
+}
+
+constexpr bool valid_recreate_rule(const RecreateRule& rule) {
+    const bool valid_faction = rule.faction == maps::FactionKey::kAllied || rule.faction == maps::FactionKey::kGerman;
+    const bool valid_region = rule.region >= 1UL && rule.region <= kMaxScopedRegion;
+    const bool valid_depth = rule.depth >= 1UL && rule.depth <= kMaxScopedDepth;
+    const bool valid_leaf = !rule.leaf_bound || (rule.leaf.len > 0U && rule.leaf.crc32 != 0U);
+    return valid_faction && valid_region && valid_depth && valid_leaf;
+}
+
+bool same_recreate_rule(const RecreateRule& a, const RecreateRule& b) {
+    if (a.region != b.region || a.depth != b.depth || a.faction != b.faction || a.leaf_bound != b.leaf_bound) {
+        return false;
+    }
+    return !a.leaf_bound || maps::same_leaf_name(a.leaf, b.leaf);
+}
+
+CarryErr op_clear_native_recreate_rules() {
+    CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    std::size_t cleared = 0U;
+    {
+        const SrwExclusiveGuard guard(st.state_lock);
+        cleared = st.recreate_rule_count;
+        if (!dry) {
+            st.recreate_rule_count = 0U;
+        }
+    }
+    std::array<char, 128> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_recreate_rules_clear dry_run=%d cleared=%lu", dry ? 1 : 0,
+                            static_cast<unsigned long>(cleared));
+    if (n > 0 && std::cmp_less(n, msg.size())) {
+        emit_event({msg.data(), static_cast<std::size_t>(n)});
+    }
+    return dry ? CarryErr::kLogOnly : CarryErr::kOk;
+}
+
+CarryErr insert_recreate_rule(CarryoverState& st, const RecreateRule& rule, bool dry) {
+    const SrwExclusiveGuard guard(st.state_lock);
+    for (std::size_t i = 0; i < st.recreate_rule_count; ++i) {
+        if (same_recreate_rule(st.recreate_rules[i], rule)) {
+            return CarryErr::kDuplicate;
+        }
+    }
+    if (st.recreate_rule_count >= kMaxRecreateRules) {
+        return CarryErr::kFull;
+    }
+    if (!dry) {
+        st.recreate_rules[st.recreate_rule_count] = rule;
+        ++st.recreate_rule_count;
+    }
+    return dry ? CarryErr::kLogOnly : CarryErr::kOk;
+}
+
+CarryErr op_set_native_recreate_rule(RecreateRule rule) {
+    CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    if (!valid_recreate_rule(rule)) {
+        return CarryErr::kBadRange;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    const CarryErr err = insert_recreate_rule(st, rule, dry);
+    if (err == CarryErr::kOk || err == CarryErr::kLogOnly) {
+        std::array<char, 256> msg{};
+        const int n = _snprintf(
+            msg.data(), msg.size(), "event=df_recreate_rule_set dry_run=%d region=%lu depth=%lu faction=%s mode=%s",
+            dry ? 1 : 0, rule.region, rule.depth, launch_faction_name(rule.faction), rule_mode_cstr(rule));
+        if (n > 0 && std::cmp_less(n, msg.size())) {
+            emit_event({msg.data(), static_cast<std::size_t>(n)});
+        }
+    }
+    return err;
 }
 
 CarryErr op_get_native_recreate_suppressed(SuppressedRecreateInfo* out) {
@@ -1295,26 +1392,36 @@ bool op_consume_tactical_return() {
 
 void op_on_all_vms_closed() {
     CarryoverState& st = carryover_state();
-    // Always clear any latched suppression confirmation when all VMs close so quitting to the
-    // main menu cannot leak into a subsequent skirmish. Recreate_Front_Persistent_State runs
-    // after the Strategic->Tactical VM-count-zero gap, so clearing here never drops an active battle.
+    // Preserve armed requests, standing rules, and KV across the Strategic->Tactical VM-count-zero gap
+    // (where last_launch.valid is true) and Tactical->Strategic return (where battle_cached is true).
+    // Wipe everything on quit-to-main-menu or unconsumed tactical return so nothing can leak across sessions.
     const bool cleared_return = st.tactical_return.exchange(false, std::memory_order_acq_rel);
+    const bool cached = st.battle_cached.load(std::memory_order_acquire);
+    bool wipe_session = cleared_return;
+    bool had_rules = false;
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.last_suppressed = {};
-        if (cleared_return) {
+        if (!st.last_launch.valid && !cached) {
+            wipe_session = true;
+        }
+        if (wipe_session) {
             st.recreate_req = {.allow = true};
             st.last_launch = {};
+            had_rules = st.recreate_rule_count > 0U;
+            st.recreate_rule_count = 0U;
         }
     }
-    // Do NOT clear recreate_req/last_launch unconditionally here: Strategic->Tactical
-    // briefly drops live VM count to 0 right between stage=launch and Recreate_Front_Persistent_State.
-    if (cleared_return) {
+    if (wipe_session) {
         st.battle_cached.store(false, std::memory_order_release);
         if (st.host.kv_clear != nullptr) {
             st.host.kv_clear();
         }
-        emit_event("event=df_vm_empty cleared_tactical_return=1");
+        if (cleared_return) {
+            emit_event("event=df_vm_empty cleared_tactical_return=1");
+        } else if (had_rules) {
+            emit_event("event=df_vm_empty cleared_rules=1");
+        }
     }
 }
 
@@ -1357,11 +1464,24 @@ void log_scoped_recreate_mismatch(const RecreateReq& req, const TacticalLaunchIn
     emit_fmt_event(msg.data(), n, msg.size());
 }
 
+struct MatchLogHead {
+    const char* target_fac = "UNKNOWN";
+    const char* actual_fac = "UNKNOWN";
+    int sup_i = 0;
+    const char* dry_str = "";
+};
+
+MatchLogHead make_match_log_head(maps::FactionKey target, maps::FactionKey actual, bool dry) {
+    return {
+        .target_fac = launch_faction_name(target),
+        .actual_fac = launch_faction_name(actual),
+        .sup_i = dry ? 0 : 1,
+        .dry_str = dry ? " dry_run=1" : "",
+    };
+}
+
 void log_scoped_recreate_match(const RecreateReq& req, const TacticalLaunchInfo& launch, bool dry) {
-    const char* target_fac = launch_faction_name(req.faction);
-    const char* actual_fac = launch_faction_name(launch.faction);
-    const int sup_i = dry ? 0 : 1;
-    const char* dry_str = dry ? " dry_run=1" : "";
+    const MatchLogHead h = make_match_log_head(req.faction, launch.faction, dry);
     std::array<char, 576> msg{};
     int n = 0;
     if (req.leaf_bound) {
@@ -1369,23 +1489,23 @@ void log_scoped_recreate_match(const RecreateReq& req, const TacticalLaunchInfo&
                       "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu target_faction=%s "
                       "target_count=%lu target_leaf=%s actual_region=%ld actual_depth=%ld actual_faction=%s "
                       "actual_count=%ld actual_override=0 actual_leaf=%s",
-                      sup_i, dry_str, req.region, req.depth, target_fac, req.battle_count, leaf_cstr(req.leaf),
-                      static_cast<long>(launch.region), static_cast<long>(launch.depth), actual_fac,
+                      h.sup_i, h.dry_str, req.region, req.depth, h.target_fac, req.battle_count, leaf_cstr(req.leaf),
+                      static_cast<long>(launch.region), static_cast<long>(launch.depth), h.actual_fac,
                       static_cast<long>(launch.battle_count), leaf_cstr(launch.leaf));
     } else if (req.count_bound) {
         n = _snprintf(msg.data(), msg.size(),
                       "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu target_faction=%s "
                       "target_count=%lu actual_region=%ld actual_depth=%ld actual_faction=%s actual_count=%ld "
                       "actual_override=1",
-                      sup_i, dry_str, req.region, req.depth, target_fac, req.battle_count,
-                      static_cast<long>(launch.region), static_cast<long>(launch.depth), actual_fac,
+                      h.sup_i, h.dry_str, req.region, req.depth, h.target_fac, req.battle_count,
+                      static_cast<long>(launch.region), static_cast<long>(launch.depth), h.actual_fac,
                       static_cast<long>(launch.battle_count));
     } else {
         n = _snprintf(msg.data(), msg.size(),
                       "event=df_recreate suppressed=%d%s target_region=%lu target_depth=%lu target_faction=%s "
                       "actual_region=%ld actual_depth=%ld actual_faction=%s actual_override=1",
-                      sup_i, dry_str, req.region, req.depth, target_fac, static_cast<long>(launch.region),
-                      static_cast<long>(launch.depth), actual_fac);
+                      h.sup_i, h.dry_str, req.region, req.depth, h.target_fac, static_cast<long>(launch.region),
+                      static_cast<long>(launch.depth), h.actual_fac);
     }
     emit_fmt_event(msg.data(), n, msg.size());
 }
@@ -1408,9 +1528,90 @@ bool handle_scoped_recreate(const CarryoverState& st, const RecreateReq& req, co
     return !dry;
 }
 
+bool rule_matches_launch(const RecreateRule& rule, const TacticalLaunchInfo& launch) {
+    if (!launch.valid || launch.faction != rule.faction || !std::cmp_equal(launch.region, rule.region) ||
+        !std::cmp_equal(launch.depth, rule.depth)) {
+        return false;
+    }
+    if (rule.leaf_bound) {
+        return !launch.overridden && launch.leaf_valid && maps::same_leaf_name(launch.leaf, rule.leaf);
+    }
+    return launch.overridden;
+}
+
+void log_rule_recreate_match(const RecreateRule& rule, const TacticalLaunchInfo& launch, bool dry) {
+    const MatchLogHead h = make_match_log_head(rule.faction, launch.faction, dry);
+    std::array<char, 576> msg{};
+    int n = 0;
+    if (rule.leaf_bound) {
+        n = _snprintf(msg.data(), msg.size(),
+                      "event=df_recreate suppressed=%d%s source=rule target_region=%lu target_depth=%lu "
+                      "target_faction=%s target_mode=%s actual_region=%ld actual_depth=%ld actual_faction=%s "
+                      "actual_count=%ld actual_override=0 actual_leaf=%s",
+                      h.sup_i, h.dry_str, rule.region, rule.depth, h.target_fac, rule_mode_cstr(rule),
+                      static_cast<long>(launch.region), static_cast<long>(launch.depth), h.actual_fac,
+                      static_cast<long>(launch.battle_count), leaf_cstr(launch.leaf));
+    } else {
+        n = _snprintf(msg.data(), msg.size(),
+                      "event=df_recreate suppressed=%d%s source=rule target_region=%lu target_depth=%lu "
+                      "target_faction=%s target_mode=%s actual_region=%ld actual_depth=%ld actual_faction=%s "
+                      "actual_count=%ld actual_override=1",
+                      h.sup_i, h.dry_str, rule.region, rule.depth, h.target_fac, rule_mode_cstr(rule),
+                      static_cast<long>(launch.region), static_cast<long>(launch.depth), h.actual_fac,
+                      static_cast<long>(launch.battle_count));
+    }
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
+void log_rule_recreate_miss(std::size_t rule_count, const TacticalLaunchInfo& launch) {
+    std::array<char, 512> msg{};
+    const int n = _snprintf(
+        msg.data(), msg.size(),
+        "event=df_recreate suppressed=0 source=rule reason=no_matching_rule rules=%lu actual_valid=%d "
+        "actual_region=%ld actual_depth=%ld actual_faction=%s actual_count=%ld actual_override=%d "
+        "actual_leaf_valid=%d actual_leaf=%s",
+        static_cast<unsigned long>(rule_count), launch.valid ? 1 : 0, static_cast<long>(launch.region),
+        static_cast<long>(launch.depth), launch_faction_name(launch.faction), static_cast<long>(launch.battle_count),
+        launch.overridden ? 1 : 0, launch.leaf_valid ? 1 : 0, leaf_cstr(launch.leaf));
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
+bool handle_standing_rules(CarryoverState& st, const TacticalLaunchInfo& launch) {
+    std::size_t count = 0U;
+    bool found = false;
+    RecreateRule matched{};
+    {
+        const SrwSharedGuard guard(st.state_lock);
+        count = st.recreate_rule_count;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (rule_matches_launch(st.recreate_rules[i], launch)) {
+                matched = st.recreate_rules[i];
+                found = true;
+                break;
+            }
+        }
+    }
+    if (count == 0U) {
+        return false;
+    }
+    if (!found) {
+        log_rule_recreate_miss(count, launch);
+        return false;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    log_rule_recreate_match(matched, launch, dry);
+    if (dry) {
+        return false;
+    }
+    const SrwExclusiveGuard guard(st.state_lock);
+    st.last_suppressed = make_suppressed_from_rule(matched, launch);
+    return true;
+}
+
 void __fastcall detour_recreate_state(void* self) {
     CarryoverState& st = carryover_state();
-    // Always consume pending request, launch record, and any prior suppression confirmation.
+    // Always consume pending one-shot request, launch record, and any prior suppression confirmation.
+    // Standing rules (st.recreate_rules) are intentionally NOT consumed on launch.
     RecreateReq req{};
     TacticalLaunchInfo launch{};
     {
@@ -1434,6 +1635,8 @@ void __fastcall detour_recreate_state(void* self) {
         } else {
             emit_event("event=df_recreate suppressed=0 dry_run=1");
         }
+    } else if (handle_standing_rules(st, launch)) {
+        return;
     }
     if (st.orig_recreate != nullptr) {
         auto* orig = reinterpret_cast<RecreateStateFn>(st.orig_recreate);
@@ -1487,6 +1690,7 @@ void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
         st.last_suppressed = {};
         if (!is_return) {
             st.recreate_req = {.allow = true};
+            st.recreate_rule_count = 0U;
             st.last_launch = {};
         }
     }
@@ -1614,6 +1818,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.recreate_req = {.allow = true};
+        st.recreate_rule_count = 0U;
         st.last_launch = {};
         st.last_suppressed = {};
     }
@@ -1629,6 +1834,8 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         .abi = kAbi,
         .size = sizeof(CarryoverOps),
         .set_native_recreate = &op_set_native_recreate,
+        .clear_native_recreate_rules = &op_clear_native_recreate_rules,
+        .set_native_recreate_rule = &op_set_native_recreate_rule,
         .get_native_recreate_suppressed = &op_get_native_recreate_suppressed,
         .get_object_health = &op_get_object_health,
         .get_trench_occupied = &op_get_trench_occupied,
@@ -1648,6 +1855,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
 
 void record_tactical_launch(TacticalLaunchInfo info) {
     CarryoverState& st = carryover_state();
+    st.battle_cached.store(false, std::memory_order_release);
     const SrwExclusiveGuard guard(st.state_lock);
     st.last_suppressed = {};
     st.last_launch = info;

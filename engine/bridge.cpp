@@ -64,6 +64,8 @@ enum class PrimId : std::uint8_t {
     kGetTrenchLinks = 17,
     kCheckStructurePlacement = 18,
     kGetNativeRecreateSuppressed = 19,
+    kClearNativeRecreateRules = 20,
+    kSetNativeRecreateRule = 21,
 };
 
 struct PrimEntry {
@@ -84,9 +86,11 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 11> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 13> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
+        {.name = "Clear_Native_Recreate_Rules", .id = PrimId::kClearNativeRecreateRules},
+        {.name = "Set_Native_Recreate_Rule", .id = PrimId::kSetNativeRecreateRule},
         {.name = "Get_Native_Recreate_Suppressed", .id = PrimId::kGetNativeRecreateSuppressed},
         {.name = "Get_Object_Health", .id = PrimId::kGetObjectHealth},
         {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
@@ -562,6 +566,10 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
         return push_err(api, state, "ERR_INCOMPLETE: trench neighbour missing reciprocal point");
     case CarryErr::kBadType:
         return push_err(api, state, "ERR_BAD_TYPE: unknown structure type");
+    case CarryErr::kDuplicate:
+        return push_err(api, state, "ERR_DUPLICATE: duplicate recreate rule");
+    case CarryErr::kFull:
+        return push_err(api, state, "ERR_RULES_FULL: recreate rule table full");
     case CarryErr::kUnavailable:
     case CarryErr::kOk:
     default:
@@ -719,6 +727,82 @@ int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
         return 2;
     }
     const CarryErr err = st.host.ext->set_native_recreate(req);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_clear_native_recreate_rules(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->clear_native_recreate_rules == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 0) {
+        return push_err(api, state, "ERR_ARG_COUNT: Clear_Native_Recreate_Rules takes no arguments");
+    }
+    const CarryErr err = st.host.ext->clear_native_recreate_rules();
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+bool parse_rule_leaf(const LuaApi& api, LuaState* state, RecreateRule& rule) {
+    if (api.gettop(state) < 4 || api.type(state, 4) == bridge::kLuaTNil) {
+        rule.leaf_bound = false;
+        rule.leaf = {};
+        return true;
+    }
+    if (api.type(state, 4) != kLuaTString) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate_Rule arg #4 (leaf_or_nil) must be string or nil");
+        return false;
+    }
+    std::string_view raw;
+    if (!read_string_arg(api, state, {.idx = 4, .max_len = maps::kMaxMapNameLen}, raw) ||
+        !maps::copy_leaf_name(raw, rule.leaf)) {
+        push_err(api, state,
+                 "ERR_ARG_VALUE: Set_Native_Recreate_Rule arg #4 (leaf_or_nil) must be valid instance name");
+        return false;
+    }
+    rule.leaf_bound = true;
+    return true;
+}
+
+bool parse_rule_side(const LuaApi& api, LuaState* state, maps::FactionKey& faction) {
+    if (api.type(state, 3) != kLuaTString) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate_Rule arg #3 (side) must be string");
+        return false;
+    }
+    std::string_view side;
+    if (!read_string_arg(api, state, {.idx = 3, .max_len = 16U}, side) || !parse_scoped_faction(side, faction)) {
+        push_err(api, state, "ERR_ARG_VALUE: Set_Native_Recreate_Rule arg #3 (side) must be ALLIED or GERMAN");
+        return false;
+    }
+    return true;
+}
+
+int handle_set_native_recreate_rule(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->set_native_recreate_rule == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    const int top = api.gettop(state);
+    if (top != 3 && top != 4) {
+        return push_err(api, state,
+                        "ERR_ARG_COUNT: Set_Native_Recreate_Rule expects (region, depth, side[, leaf_or_nil])");
+    }
+    RecreateRule rule{};
+    if (!read_pos_int_arg(api, state, 1, rule.region) || !read_pos_int_arg(api, state, 2, rule.depth)) {
+        return push_err(api, state,
+                        "ERR_ARG_VALUE: Set_Native_Recreate_Rule expects positive integer region and depth");
+    }
+    if (!parse_rule_side(api, state, rule.faction) || !parse_rule_leaf(api, state, rule)) {
+        return 2;
+    }
+    const CarryErr err = st.host.ext->set_native_recreate_rule(rule);
     if (err != CarryErr::kOk) {
         return push_carry_err(api, state, err);
     }
@@ -1031,6 +1115,10 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_kv_clear(*st, state);
     case PrimId::kSetNativeRecreate:
         return handle_set_native_recreate(*st, state);
+    case PrimId::kClearNativeRecreateRules:
+        return handle_clear_native_recreate_rules(*st, state);
+    case PrimId::kSetNativeRecreateRule:
+        return handle_set_native_recreate_rule(*st, state);
     case PrimId::kGetNativeRecreateSuppressed:
         return handle_get_native_recreate_suppressed(*st, state);
     case PrimId::kGetObjectHealth:
