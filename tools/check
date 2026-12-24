@@ -112,7 +112,7 @@ if want tools; then
     engine=(tools/engine/test_*.py)
     logs="$out/tools-tests"
     mkdir -m 700 "$logs"
-    # $1 = logs, $2 = python, $3 = kind (twwf|engine), $4 = module file
+    # $1 = logs, $2 = python, $3 = kind:file (kind is twwf or engine)
     printf '%s\0' "${engine[@]/#/engine:}" "${modules[@]/#/twwf:}" |
         xargs -0 -n 1 -P 4 bash -c '
             kind=${3%%:*} file=${3#*:} name=${3//[:\/]/_}

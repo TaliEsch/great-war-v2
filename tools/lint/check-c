@@ -128,12 +128,12 @@ check_file() {
 mkdir "$scratch/reports"
 for i in "${!first[@]}"; do
     while (($(jobs -rp | wc -l) >= 4)); do wait -n || true; done
-    (check_file "${first[i]}" >"$scratch/reports/$i.out" 2>&1 || touch "$scratch/reports/$i.failed") &
+    (check_file "${first[i]}" >"$scratch/reports/$i.out" 2>&1 && touch "$scratch/reports/$i.ok") &   # only a finished, passing worker writes .ok
 done
 wait
 for i in "${!first[@]}"; do
     cat "$scratch/reports/$i.out"
-    [[ ! -e $scratch/reports/$i.failed ]] || status=1
+    [[ -e $scratch/reports/$i.ok ]] || { echo "No passing result for ${first[i]} (failed or the worker was killed)" >&2; status=1; }
 done
 printf 'C/C++: %d first-party, %d vendored files; controls OK\n' "${#first[@]}" "${#vendored[@]}"
 exit "$status"
