@@ -62,10 +62,11 @@ local function setup(fixture, source, region)
     facts.before = { dest = region, defender = from.defender, attacker = facts.holder, stars = 3, maximum = 4 }
     facts.settled = rt.util.copy(facts.before)
     facts.settled.stars = 2
-    local visit =
-        { pair = { opening = roster(false), report = roster(true) }, battle = facts, latest = rt.util.copy(
-            facts
-        ) }
+    local visit = {
+        pair = { opening = roster(false), report = roster(true) },
+        battle = facts,
+        latest = rt.util.copy(facts),
+    }
     local frontier = lib('Frontier')
     local function cross()
         return frontier.cross(rule, from, visit, target, rt.util)
