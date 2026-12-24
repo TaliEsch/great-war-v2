@@ -279,7 +279,7 @@ local function cards(confirm, lib, make)
         }
         s.signals = {}
         s.link.Log = function(level, message)
-            assert(level == 'INFO')
+            assert(level == 'INFO', 'order log severity')
             s.signals[#s.signals + 1] = message
             return true
         end

@@ -67,7 +67,7 @@ local function signals(env, h)
             if row == 'designerTextListBoxrow1' then
                 h.heading = text
             else
-                assert(row == 'designerTextListBoxrow2')
+                assert(row == 'designerTextListBoxrow2', 'wrong order row')
                 h.text = text
             end
         end,
@@ -76,7 +76,8 @@ local function signals(env, h)
             assert(
                 flag
                     or (h.heading == 'Attacking Ornes' and h.text == 'Orders')
-                    or (not h.heading and h.text == 'Checked')
+                    or (not h.heading and h.text == 'Checked'),
+                'order shown before its heading'
             )
             h.visible = not flag
         end,
