@@ -22,6 +22,10 @@ BLUE, CONTRAST, POND = 85, 18, 4
 MAX_CHANGE, MAX_UNTINTED = 14, 20
 COMPOSITION = "dd9d78be0d5c7aaeb074117fbe3b16a1d888bda6783af47662a459cedf5a7047"
 
+COLOUR = "f521f99c174b317e40ac559027a287a33f249b509357575abf66e6bb946af8a2"
+CALIBRATION = "ac17dbca41fe353dfd41347715470bface13119bcd7f785651d8688c9b0e6c6c"
+SETTINGS = "color_model_calibration.json"
+
 
 @dataclass(frozen=True)
 class PaintView:
@@ -85,7 +89,7 @@ def check(folder, layout, probes, composition):
     if row:
         rim, _, _ = finish.span(json.loads(layout.read_bytes()), meta, field.shape[0])
         colour = composition.cm
-        cal = json.loads((composition.R4_SRC / "color_model_calibration.json").read_bytes())
+        cal = json.loads((composition.R4_SRC / SETTINGS).read_bytes())
         painted, _ = colour.terrain_finished_rgb(field, cal, colour.load_tex_stats(), with_hillshade=False)
         report["bank"] = transition(painted, field.bgra[:, :, :3], rim, row)
     report["failed"] = bool(
@@ -102,6 +106,8 @@ def main():
     probes = ground_review._probes()
     probe = import_module("check_ground_composition")
     require(sha256(Path(probe.__file__).read_bytes()).hexdigest() == COMPOSITION, "composition probe changed")
+    require(sha256(Path(probe.cm.__file__).read_bytes()).hexdigest() == COLOUR, "colour probe changed")
+    require(sha256((probe.R4_SRC / SETTINGS).read_bytes()).hexdigest() == CALIBRATION, "calibration changed")
     failed = False
     for root in args.fields:
         report = check(root / "clean", root / "input" / (root.name + ".json"), probes, probe)

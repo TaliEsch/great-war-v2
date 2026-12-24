@@ -17,6 +17,8 @@ For production, test the actual join and rim. Read the field from the attacker's
 
 A nonzero exit stops the batch. Read every field line even on success. Explain sharp turns against the period sheet, unpaired mouths, free ends (including side exits) and low detail. Road coordinates use the actual map axes. Aligned interior cuts and mismatched widths fail. A numerical pass does not settle a LOOK or replace the other [layout checks](../docs/designs/map-layout.md#checklist-before-the-map-editor).
 
+A gravel road and its wheel marks count as one road when checking tips. A tip needs a nearby knot **and** contact between the two painted widths. Review every free end against the original survey. A side exit stops 20 units inside the declared paper extent. Some layouts measure between the outer cell centres, others between the outer edges. Neither convention excuses an interior gap.
+
 ## Control, 24 December
 
 Before changing generation, run `review` and `_windows` on the unchanged private Round 4 candidate heights and paths with the recorded direction and seam. These are old visual controls, not production inputs. All four passed the numerical checks. Retain these visual questions:
