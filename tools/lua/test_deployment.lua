@@ -75,6 +75,7 @@ local function orders(s, h, receipt)
     assert(s.step == 12 and receipt.side ~= 'both' and h.guard(false) and not h.guard(true), 'receipt or lock')
     s.available = true
     return {
+        available = true,
         select = function(player, id)
             assert(player == 10 and id == 30, 'wrong choice')
             h.show('card')
@@ -148,6 +149,7 @@ end
 
 local function choose(confirm, s, ctrl, fault)
     confirm(s.available and not s.tick and s.landed)
+    confirm(s.hud == (s.partial and 'Gaps - select empty captured trench' or 'Select an empty captured trench'))
     ctrl.selection({ Player = s.player, IsSelected = false }, false)
     ctrl.selection({ Player = s.player, Object = { expired = true }, IsSelected = false }, false)
     ctrl.tick()
@@ -160,6 +162,7 @@ local function choose(confirm, s, ctrl, fault)
     ctrl.selection({ Player = s.player, Object = s.work, IsSelected = true }, true)
     if fault == 'stale' then
         confirm(s.closed and not s.shown and s.last:match('expired'))
+        confirm(s.hud == 'Line check stopped - orders closed')
         return
     end
     confirm(s.shown)
@@ -233,6 +236,7 @@ local function cards(confirm, lib, make)
             end,
         }
         s.notice = function(message)
+            assert(#message <= 38, message)
             s.hud = message
             return true
         end
@@ -248,7 +252,35 @@ local function cards(confirm, lib, make)
             close = driver.close,
         }
     end
+    local none = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids = { [80] = 1, [95] = 55 }
+        return deploy(state, env, field, bound, receipt)
+    end)
+    none.select()
+    confirm(none.hud == 'No captured trench ready to turn' and none.offers == 0 and none.sales == 0, none.hud)
+    confirm(table.concat(none.notes):match('no eligible captured trench'))
+    none.actions.close()
     local s = make(false, 'deploy', deploy)
+    local occupied = s.link.Get_Trench_Occupied
+    s.link.Get_Trench_Occupied = function()
+        return nil
+    end
+    s.select()
+    confirm(s.hud == 'Trench not verified - no charge' and s.offers == 0 and s.sales == 0, s.hud)
+    confirm(table.concat(s.notes):match('declined quote 31 unknown garrison'))
+    s.link.Get_Trench_Occupied = occupied
+    s.funds = 0
+    s.select()
+    confirm(s.hud == 'Need 1 Supply to turn this trench' and s.offers == 0, s.hud)
+    s.funds, s.manned = 2, true
+    s.select()
+    confirm(s.hud == 'Empty this trench before turning it' and s.sales == 0 and s.offers == 0, s.hud)
+    local messages = table.concat(s.notes, '|')
+    confirm(
+        messages:match('declined quote 31 occupied trench')
+            and messages:match('declined quote 31 insufficient supply')
+    )
+    s.manned = false
     s.select()
     s.choose('KEEP')
     s.choose('KEEP_CONFIRM')

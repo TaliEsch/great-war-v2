@@ -19,7 +19,7 @@ local function stop(t, why)
         dispose(t)
         local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
         pcall(note, t, 'stopped ' .. reason:sub(-470))
-        pcall(t.host.notice, 'Line check stopped - see orders')
+        pcall(t.host.notice, 'Line check stopped - orders closed')
     end
 end
 local function identity(t, ref)
@@ -55,6 +55,10 @@ local function selected(t, data, active)
         t.orders.unselect(who, id)
     end
 end
+local prompts = {
+    ['insufficient supply'] = 'Need 1 Supply to turn this trench',
+    ['occupied trench'] = 'Empty this trench before turning it',
+}
 local function orderHost(t)
     local host, game = t.host, t.host.game
     local function guard(locked)
@@ -87,6 +91,11 @@ local function orderHost(t)
         guard = guard,
         sell = sell,
         show = show,
+        unavailable = function(why)
+            if guard(false) and not t.locked then
+                host.notice(prompts[why] or 'Trench not verified - no charge')
+            end
+        end,
         released = function(kept)
             assert(t.locked and not t.retired, 'wrong card release')
             t.locked = false
@@ -117,7 +126,13 @@ local function release(t, status, receipt)
     t.audited = nil
     local host = orderHost(t)
     t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, receipt))
-    t.host.notice('Select an empty captured trench')
+    if not t.orders.available then
+        t.host.notice('No captured trench ready to turn')
+    elseif status == 'partial' then
+        t.host.notice('Gaps - select empty captured trench')
+    else
+        t.host.notice('Select an empty captured trench')
+    end
 end
 local function tick(t)
     if t.step then
