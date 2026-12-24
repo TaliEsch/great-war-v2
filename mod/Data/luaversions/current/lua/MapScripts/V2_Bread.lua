@@ -46,6 +46,9 @@ function V2_BreadTry(stage, callback, ...)
     if ok then
         return
     end
+    if not V2_BreadPending then
+        V2_BreadBriefing = nil
+    end
     local detail
     if type(err) == 'string' then
         err = string.sub(err, -64)
@@ -265,7 +268,7 @@ function V2_BreadReport(report, params)
     end
     local kind = type(params) == 'table' and params.kind
     if kind ~= 'round' and kind ~= 'success' and kind ~= 'failed' and kind ~= 'expired' then
-        V2_BreadOrder, V2_BreadPending = nil, nil
+        V2_BreadOrder, V2_BreadPending, V2_BreadBriefing = nil, nil, nil
         print('V2 bread stop reason=report need=signal-kind got=invalid')
         return
     end
@@ -279,11 +282,11 @@ function V2_BreadReport(report, params)
             return
         end
     end
-    V2_BreadOrder, V2_BreadPending = nil, nil
+    local waiting = V2_BreadBriefing
+    V2_BreadOrder, V2_BreadPending, V2_BreadBriefing = nil, nil, nil
     if saved then
         V2_BreadTry('report', V2_BreadUpdate, saved, kind, report)
-    elseif V2_BreadBriefing and kind == 'round' then
-        V2_BreadBriefing = nil
+    elseif waiting and kind == 'round' then
         print('V2 bread stop reason=report need=May-choice got=turn-ended')
     else
         print('V2 bread stop reason=report need=request got=early')

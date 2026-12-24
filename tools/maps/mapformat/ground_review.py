@@ -4,7 +4,7 @@ import argparse
 import json
 from hashlib import sha256
 from importlib import import_module
-from itertools import combinations
+from itertools import combinations, pairwise
 from math import atan2, degrees, dist, pi
 from pathlib import Path
 
@@ -63,7 +63,36 @@ def _turns(points):
             yield here, round(turn)
 
 
+def _centres(paths):
+    # A wheel track painted over a gravel road is not a junction. Use the
+    # wider layer for the tip but keep every original index for the seam review.
+    centre = {}
+    for i, path in enumerate(paths):
+        xy = tuple((p[0], p[1]) for p in path)
+        key = min(xy, xy[::-1])
+        if key not in centre or max(p[3] for p in path) > max(p[3] for p in paths[centre[key]]):
+            centre[key] = i
+    return {i: paths[i] for i in centre.values()}
+
+
+def _open_tip(lines, index, tip):
+    # Preserve the original 300-unit proximity check. Also report smaller
+    # distances when neither painted half-width can reach the other road.
+    for k, path in lines.items():
+        if k == index or not any(dist(tip[:2], p[:2]) <= CLOSE_ROAD for p in path):
+            continue
+        for a, b in pairwise(path):
+            x, y = b[0] - a[0], b[1] - a[1]
+            dot = (tip[0] - a[0]) * x + (tip[1] - a[1]) * y
+            t = min(1, max(0, dot / (x * x + y * y))) if x or y else 0
+            reach = (tip[3] + a[3] + t * (b[3] - a[3])) / 2
+            if dist(tip[:2], (a[0] + t * x, a[1] + t * y)) <= reach:
+                return False
+    return True
+
+
 def _road_ends(paths, inside, join):
+    lines = _centres(paths)
     ends, mouths = [], []
     for i, path in enumerate(paths):
         for e, rest in ((path[0], path), (path[-1], reversed(path))):
@@ -74,14 +103,12 @@ def _road_ends(paths, inside, join):
                 # until its own side is known; a line along the seam is neither.
                 side = next((np.sign(p[1] - join).item() for p in rest if p[1] != join), 0)
                 mouths.append((i, round(e[0]), round(e[3]), side))
-            if join is None or e[1] > join:
-                near = any(dist(e[:2], p[:2]) <= CLOSE_ROAD for k, other in enumerate(paths) if k != i for p in other)
-                if not near:
-                    ends.append((i, round(e[0]), round(e[1])))
+            if (join is None or e[1] > join) and i in lines and _open_tip(lines, i, e):
+                ends.append((i, round(e[0]), round(e[1])))
     return ends, mouths
 
 
-def roads(paths, shape, rim, join):
+def roads(paths, shape, rim, join, side=None):
     """Return LOOKs including side exits. Do not turn an unexplained cluster into an automatic pass."""
     h, w = shape
 
@@ -113,12 +140,13 @@ def roads(paths, shape, rim, join):
     ]
     # A road that runs out at the last grid vertex is not cut off in the
     # middle of the country. Keep the coordinates on the visual review list.
-    interior = [e for e in ends if abs(e[1]) < w * 20 - 20]
+    edge = (w - 1) * CELL / 2 if side is None else side
+    interior = [e for e in ends if abs(e[1]) < edge]
     cuts = [(a, b) for a, b in combinations(interior, 2) if abs(a[2] - b[2]) < CELL or abs(a[1] - b[1]) < CELL]
     return {"turns": turns, "ends": ends, "mouths": mouths, "widths": odd, "cuts": cuts, "unpaired": alone}
 
 
-def review(field, rim, seam, direction):
+def review(field, rim, seam, direction, side=None):
     """Review oriented heights; report roads in actual field coordinates even on southward advances."""
     require(
         direction in ("north", "south") and rim > 0 and (not seam or rim < seam < field.shape[0] // 2),
@@ -128,7 +156,7 @@ def review(field, rim, seam, direction):
     z = field.heights[ted.BASE][::sign].astype(float) * ted.STEP
     paths = [[(x, sign * y, h, width) for x, y, h, width in scene.knots(n)] for n in scene.splines(field)]
     join = (seam * 2 - len(z)) * 20 if seam else None
-    report = roads(paths, z.shape, rim, join)
+    report = roads(paths, z.shape, rim, join, side)
     if sign < 0:
         report["cuts"] = [[(i, x, -y) for i, x, y in pair] for pair in report["cuts"]]
         for key in ("turns", "ends"):
@@ -220,14 +248,29 @@ def inspect(folder, layout, probes):
         )
         rim, extra = divmod(height - playable, 2)
         require(not extra, "unequal end margins")
+    bounds = spec.get("full_bounds")
+    if bounds is None:
+        bounds = spec.get("grid", {}).get("full_bounds_xy")
+    if bounds is not None:
+        return surface(data, meta, rim, probes, _edge(bounds, field.shape))
     return surface(data, meta, rim, probes)
 
 
-def surface(data, meta, rim, probes):
+def _edge(bounds, shape):
+    # Surveys can run from cell edge to edge or centre to centre. The spline
+    # author stops half a cell inside that declared extent in *both* cases.
+    (west, south), (east, north) = bounds
+    h, w = shape
+    require(east == -west and north == -south, "asymmetric paper bounds")
+    require(2 * east in ((w - 1) * CELL, w * CELL) and 2 * north in ((h - 1) * CELL, h * CELL), "wrong paper bounds")
+    return east - CELL / 2
+
+
+def surface(data, meta, rim, probes, side=None):
     """Measure one surface, including older visual controls without a current recipe stamp."""
     field = ted.Terrain(data)
     direction, row = meta["attack_direction"], meta["seam_row"]
-    report = review(field, rim, row, direction)
+    report = review(field, rim, row, direction, side)
     z = field.heights[ted.BASE].astype(float) * ted.STEP
     windows = _windows(finish.seen(z, direction == "north"), rim, row, probes)
     report["failed"] |= any(c["status"] != "PASS" for checks in windows.values() for c in checks)

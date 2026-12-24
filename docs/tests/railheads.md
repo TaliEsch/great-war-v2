@@ -1,5 +1,7 @@
 # Volunteer railheads · one corps, two routes
 
+[Player archive 0.16](../FRONT.md) uses the same XML with the other campaign rules. [E92](E92.md) verified the inland British arrival and one move, not a German arrival. The isolated kit below is the historical check.
+
 Lead decision: try [rail logistics](../designs/campaign-v2.md) by changing **where reinforcements arrive**, not movement range or supply arithmetic. A corps delivered inland can reinforce one of two sectors this month instead of starting at the coast. Cut if the native grant ignores the railhead. No credit for a renamed corps, a new tooltip or a spawn without the dispatch choice.
 
 - Private General **V2_TEST railheads**, RAILHEADS. `python3 -B -m tools.finish --TEST railheads` checks the 1 RP cost, both pairs and original stations, registers [one XML](../../mod/Data/XML/V2_Railheads.xml) with its [description](../../mod/Data/Text/V2_Railheads.tsv) and seals the usual identity. No Lua, campaign override, new units in the starting army, extra grant or altered movement. All campaigns using Volunteers see the change while loaded. Not for a player build.

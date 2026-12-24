@@ -26,6 +26,33 @@ class ReviewTest(unittest.TestCase):
         paths = [_path(0, 3150, 19000), _path(5, 4700, 19000)]
         self.assertTrue(gate.roads(paths, (838, 683), 31, -6880)["cuts"])
 
+    def test_layout_side_extent(self):
+        shape = (838, 745)
+        edge = gate._edge([[-14880, -16760], [14880, 16760]], shape)
+        self.assertEqual(edge, 14860)
+        self.assertEqual(gate._edge([[-13660, -14880], [13660, 14880]], (745, 683)), 13640)
+        with self.assertRaisesRegex(ValueError, "wrong paper bounds"):
+            gate._edge([[-13660, -14860], [13660, 14860]], (745, 683))
+        gaps = [_path(-14860, y, 16800) for y in (1724, 3460)]
+        self.assertTrue(gate.roads(gaps, shape, 31, None)["cuts"])
+        known = gate.roads(gaps, shape, 31, None, edge)
+        self.assertEqual(len(known["ends"]), 2)
+        self.assertFalse(known["cuts"])
+        gaps = [_path(-14859, y, 16800) for y in (1724, 3460)]
+        self.assertTrue(gate.roads(gaps, shape, 31, None, edge)["cuts"])
+        with self.assertRaisesRegex(ValueError, "bounds"):
+            gate._edge([[-14500, -16760], [14500, 16760]], shape)
+
+    def test_wheel_marks_are_not_another_road(self):
+        for gap in (243, 350):
+            arm = _path(0, gap, 20000, 240)
+            rut = _path(0, gap, 20000, 150)
+            trunk = [(-16000, 0, 0, 240), (0, 0, 0, 240), (16000, 0, 0, 240)]
+            result = gate.roads([rut[::-1], trunk, arm], (745, 683), 26, None)
+            self.assertEqual(result["ends"], [(2, 0, gap)])
+            self.assertFalse(result["cuts"])
+        self.assertFalse(gate.roads([trunk, _path(0, 0, 20000)], (745, 683), 26, None)["ends"])
+
     def test_mouth(self):
         paths = [_path(10, -20000, -5360), _path(30, -5280, 20000, 360), _path(1300, -5280, 20000)]
         result = gate.roads(paths, (745, 683), 26, -5340)
@@ -110,10 +137,13 @@ class BatchTest(unittest.TestCase):
         self.z = np.arange(745 * 683).reshape(745, 683)
         self.field = SimpleNamespace(shape=self.z.shape, heights={gate.ted.BASE: self.z})
 
-    def inspect(self, **changes):
+    def inspect(self, bounds=None, **changes):
         meta = self.meta | changes
         layout = self.folder / "layout.json"
-        layout.write_text(json.dumps(dict(meta, grid={"playable_rows": 693}, shift_rows=480)))
+        grid = {"playable_rows": 693}
+        if bounds is not None:
+            grid["full_bounds_xy"] = bounds
+        layout.write_text(json.dumps(dict(meta, grid=grid, shift_rows=480)))
         (self.folder / gate.finish.META).write_text(json.dumps(meta))
         with (
             patch.object(gate.finish, "members", return_value={"A.ted": b"x"}),
@@ -121,10 +151,16 @@ class BatchTest(unittest.TestCase):
             patch.object(gate, "surface", return_value=1) as surface,
         ):
             self.assertEqual(gate.inspect(self.folder, layout, ()), 1)
-            surface.assert_called_once_with(b"x", meta, 26, ())
+            if bounds is not None:
+                surface.assert_called_once_with(b"x", meta, 26, (), 13640)
+            else:
+                surface.assert_called_once_with(b"x", meta, 26, ())
 
     def test_inspect(self):
         self.inspect()
+        self.inspect([[-13660, -14880], [13660, 14880]], full_bounds=None)
+        with self.assertRaises(ValueError):
+            self.inspect(full_bounds=[])
         prior = dict(depth=1, seam_row=239, parent_ted_path="prior")
         with self.assertRaisesRegex(ValueError, "wrong predecessor"):
             self.inspect(depth=1, seam_row=239)

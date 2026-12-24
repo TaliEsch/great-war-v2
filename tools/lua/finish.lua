@@ -1,6 +1,14 @@
 -- Replay one private completion request; never run the game or infer a result.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
 local dir, source, selected, tier = arg[1], arg[2], arg[3], tonumber(arg[4])
+if selected == 'rain' then
+    local file = assert(io.open(source .. 'lua/AI/TGWStrategicAI.lua', 'rb'))
+    local code = file:read('*a')
+    file:close()
+    return dofile('tools/lua/rain.lua')(code, function(snippet, env)
+        return setfenv(assert(loadstring(snippet)), env)()
+    end)
+end
 local function ground_id(variant)
     if not arg[5] then
         return nil
