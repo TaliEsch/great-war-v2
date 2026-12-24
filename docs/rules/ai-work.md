@@ -1,5 +1,5 @@
 when: before you touch AI, upkeep, supply, research costs or enemy behaviour
-paths: mod/**/AI/**, docs/designs/ai*.md, OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2
+paths: AI/**, docs/designs/ai*.md
 
 - AI is parked until last ([19 Dec](../../OWNER-DECISIONS.md#19-dec--campaign-first)). When resumed, prove passive entry in play before further AI work. Report failure before redesign.
 - Revisit upkeep, labs and unlock costs with matching AI thresholds during Better AI.
