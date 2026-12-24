@@ -160,7 +160,7 @@ Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished his
 
 ### Home Front
 
-**Home Front · [one Allied choice verified](docs/tests/E104.md).** After the May 1916 reports, [hire carts](docs/tests/E103.md) for 400 Gold or send 200 national Supply. Both branches kept the missions and charged the displayed price once on Continue. Neither tested a reload. No other Home Front card is active.
+**Home Front · [one Allied choice verified](docs/tests/E104.md).** After the May 1916 reports, [hire carts](docs/tests/E103.md) for 400 Gold or send 200 national Supply. Both branches kept the missions and charged the displayed price once on Continue. [P219](docs/tests/amiens.md#24-dec--p219) verified the June cart return. A mission interrupted Stores. Check only that branch, June reload and the research hints next. No other Home Front card is active.
 
 ## Queue · not authorized to start
 
