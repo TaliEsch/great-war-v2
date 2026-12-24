@@ -1,0 +1,30 @@
+{
+  "add": [
+    {
+      "id": "M08",
+      "name": "Plateau track west of Étrépilly",
+      "width": 120,
+      "kind": "track",
+      "points": [[-4440, -6880], [-3830, -5660], [-3566, -5051]]
+    },
+    {
+      "id": "M09",
+      "name": "Tree-lined lane from Chambry to Barcy",
+      "width": 240,
+      "kind": "gravel",
+      "points": [
+        [-13640, 12800],
+        [-9719, 13381],
+        [-5000, 13200],
+        [-1400, 13000],
+        [4200, 12000],
+        [7600, 11600],
+        [9300, 11700]
+      ]
+    }
+  ],
+  "meet": [
+    ["M08", "end", "M04a_Plateau_115_NW"],
+    ["M09", "end", "M05_D97_Varreddes_Barcy"]
+  ]
+}

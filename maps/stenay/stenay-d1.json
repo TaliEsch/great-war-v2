@@ -1,0 +1,56 @@
+{
+  "schema_version":"1.0", "map_id":"stenay-d1", "leaf":"V2_STENAY_D1_CHASSOGNE_1916",
+  "region":{"slug":"stenay","name":"Stenay","region_id":33,"owner_at_start":"German","attacker":"Allied","defender":"German","attack_bearing_deg":345,"stock_map_family":"FAR_22X25_MAP_01"},
+  "depth":1, "label":"Chassogne – Rémé", "previous_map":"FAR_22X25_MAP_01",
+  "grid":{"raster_rows":838,"raster_cols":745,"playable_rows":776,"playable_cols":683,"cell_size_u":40,"metres_per_cell":4,"playable_bounds_xy":[[-13660,-15520],[13660,15520]],"full_bounds_xy":[[-14900,-16760],[14900,16760]],"origin_en_epsg2154":[854742.005,6920472.75],"corridor_y_center":16000},
+  "shift":{"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":-6880},
+  "strips":{"back_margin_u":1040,"back_margin_cells":26,"side_edge_cells":28,"side_edge_u":1120,"west_trench_gap_u":80,"east_trench_gap_u":40},
+  "hqs":{
+    "S":{"xy":[2420,-9180],"reason":"Inherited intact from the locked field; the accepted 6340 rear distance keeps the east tracks in play."},
+    "N":{"xy":[-8620,12420],"reason":"The west lane screens a shallow fold below the saddle, clear of the open crest east of Rémé."}
+  },
+  "flags":{
+    "attacker":{
+      "A":{"xy":[-8140,-4260],"reason":"Own the shoulder between the two western supply tracks before they reach the farm turning."},
+      "B":{"xy":[8520,-5880],"reason":"The eastern spur covers the long way round the head of the ravine."}
+    },
+    "defender":{
+      "X":{"xy":[-8980,6640],"reason":"The north approach to Chassogne commands the ridge road and the western lip of the hollow."},
+      "Y":{"xy":[3360,8680],"reason":"Stop the eastern climb on the shoulder above the diagonal road before it meets the saddle track."}
+    }
+  },
+  "sector_splits":{"attacker_x":200,"defender_x":-2800},
+  "entrances":{
+    "attacker":[
+      {"id":"ALLIED_BACK_W","edge":"south","xy":[-8760,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"south","xy":[6320,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_W","edge":"west","xy":[-13100,-3840],"has_map_spawn_zone":true},
+      {"id":"ALLIED_E","edge":"east","xy":[13100,-4720],"has_map_spawn_zone":true}
+    ],
+    "defender":[
+      {"id":"GERMAN_BACK_W","edge":"north","xy":[-9440,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"north","xy":[5120,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_W","edge":"west","xy":[-13100,5120],"has_map_spawn_zone":true},
+      {"id":"GERMAN_E","edge":"east","xy":[13100,6120],"has_map_spawn_zone":true}
+    ]
+  },
+  "front_lines":[[-13660,-2640,3120],[-10800,-2880,2880],[-8400,-2520,3200],[-5360,-3160,2600],[-3480,-3480,2360],[-520,-2760,3000],[1160,-2520,3280],[4320,-3080,2720],[6400,-3200,2520],[8560,-2640,3160],[10960,-2920,2880],[13660,-3080,2720]],
+  "woods_and_water":{"real_1820_1866_wood_pct":5.6},
+  "roads":[
+    {"id":"R01","name":"Aincreville – Villers by Chassogne","class":"secondary","surface":"gravel","width_u":260,"source":"IGN État-Major 1820–66, north road through the Chassogne turn","fade_start":true,"fade_reason":"No matching road on the stock side of the seam; the two stock feeders join further up.",
+     "pts_xy":[[-6200,-6880],[-6680,-4880],[-6960,-3240],[-7160,-1520],[-7280,1200],[-7400,2440],[-7440,5920],[-7520,9120],[-7520,11400],[-7400,13480],[-7040,15520],[-6840,16760]]},
+    {"id":"R02","name":"Villers road above Rémé","class":"secondary","surface":"gravel","width_u":240,"source":"IGN État-Major 1820–66, oblique road through spot heights 294 and 324","fade_start":false,
+     "pts_xy":[[14900,-6440],[12720,-4880],[10800,-3160],[9280,-1240],[7520,1280],[5920,2840],[4120,4320],[2480,6040],[1520,7440],[960,8600],[-480,11360],[-2080,14000],[-2840,15520],[-3460,16760]]},
+    {"id":"R03","name":"Saddle traverse","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, dashed arm west of spot 324",
+     "pts_xy":[[-14900,15760],[-11800,15800],[-9520,14600],[-7400,13480],[-4720,12160],[-3160,11680],[-1520,10320],[960,8600]]},
+    {"id":"R04","name":"Chassogne yard","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, Ferme de Chassogne entrance","fade_end":true,"fade_reason":"Farm drive ends inside the marked courtyard.","pts_xy":[[-7400,2440],[-8320,2360],[-9440,2160]]},
+    {"id":"R05","name":"Hollow lane","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, rising lane to the road at 294","fade_start":true,"fade_reason":"No stock lane at this crossing of the captured edge.","pts_xy":[[-1280,-6880],[-920,-5120],[-480,-2560],[0,-320],[760,1160],[1560,2760],[2040,4120],[2480,6040]]},
+    {"id":"R06","name":"East fork below 294","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, southern arm below the 294 fork","fade_end":true,"fade_reason":"The stock map has no eastern track under this spur.","pts_xy":[[5920,2840],[6680,1080],[7640,-1120],[8400,-2960],[9920,-5160],[11520,-6880]]},
+    {"id":"W1","name":"West feeder","class":"track","surface":"dirt","width_u":150,"source":"1916 handover to the État-Major Chassogne road","fade_start":true,"fade_reason":"Continues the captured west rut at the seam.","pts_xy":[[-10786.943,-6880],[-10731.1,-6622.7],[-10520,-5920],[-10120,-5100],[-9480,-4340],[-8680,-3840],[-7840,-3500],[-6960,-3240]]},
+    {"id":"W2","name":"West paired rut","class":"track","surface":"dirt","width_u":150,"source":"1916 handover to W1","fade_start":true,"fade_reason":"Second captured rut rejoins the first.","pts_xy":[[-10828.086,-6880],[-10731.1,-6622.7]]},
+    {"id":"W3","name":"West hollow feeder","class":"track","surface":"dirt","width_u":120,"source":"1916 handover to the État-Major Chassogne road","fade_start":true,"fade_reason":"Continues the narrow western rut.","pts_xy":[[-8781.121,-6880],[-8860.4,-6080],[-8840,-5400],[-8680,-4640],[-8680,-3840],[-8440,-3060],[-7920,-2320],[-7160,-1520]]},
+    {"id":"E1","name":"East feeder","class":"track","surface":"dirt","width_u":150,"source":"1916 handover to the État-Major hollow lane","fade_start":true,"fade_reason":"Continues the inner eastern rut.","pts_xy":[[3534.992,-6880],[3319.55,-6080],[3000,-5240],[2480,-4320],[1680,-3680],[720,-3200],[-480,-2560]]},
+    {"id":"E2","name":"East paired feeder","class":"track","surface":"dirt","width_u":150,"source":"1916 handover to E1","fade_start":true,"fade_reason":"Continues the outer rut to the hollow feeder.","pts_xy":[[4088.832,-6880],[4046.1,-6770],[3770,-6080],[3430,-5570],[3000,-5240]]},
+    {"id":"E3","name":"East paired rut","class":"track","surface":"dirt","width_u":150,"source":"1916 handover to E2","fade_start":true,"fade_reason":"Two captured ruts meet immediately beyond the seam.","pts_xy":[[4083.362,-6880],[4046.1,-6770]]}
+  ]
+}
