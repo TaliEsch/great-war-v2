@@ -134,6 +134,10 @@ end
 local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
+    if t.relief then
+        t.host.notice(status == 'complete' and 'Reserve trenches built' or 'Reserve line incomplete')
+        return
+    end
     local orders = transferred(t, receipt)
     if t.back and not orders then
         t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
@@ -285,7 +289,13 @@ local function prepare(t, offer, player)
     }
     t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
     if offer.relief then
-        pass.report = assert(e.reliefLine.plan(true, e, h, t.target, player, t.adapter))
+        local report, why, kept = e.reliefLine.plan(true, e, h, t.target, player, t.adapter)
+        if kept then
+            note(t, 'stock line kept')
+            h.notice('Existing trenches kept')
+            return callbacks(t)
+        end
+        pass.report, t.relief = assert(report, why), true
     end
     local rules = { carry = e.carry, frontier = e.frontier, util = e.rt.util }
     if t.back then

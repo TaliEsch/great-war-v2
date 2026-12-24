@@ -1,6 +1,26 @@
 -- Exercise the two private wrappers, not an engine or a selector simulation.
+local function enableStanding(box)
+    function box.api.Clear_Native_Recreate_Rules()
+        box.rules = {}
+        return true
+    end
+    function box.api.Set_Native_Recreate_Rule(region, depth, side, leaf)
+        assert(region == 32 and depth == 3 and side == 'ALLIED' and not leaf, 'wrong destination')
+        box.rules[#box.rules + 1] = depth
+        return true
+    end
+    function box.api.Set_Native_Recreate(allow)
+        assert(allow == true, 'legacy request')
+        return true
+    end
+    return box
+end
+
 local function initial(confirm, ctx, transport, visit, field, mode)
     local box = transport.mailbox()
+    if mode == 'standing' then
+        enableStanding(box)
+    end
     local calls, resets = {}, 0
     function box.api.Set_Native_Recreate(allow, ...)
         if allow then
@@ -47,6 +67,35 @@ local function request(confirm, ctx, transport, visit, field, mode)
         confirm(not issue and #calls == 6)
     end
     return box.values
+end
+
+local function reload(confirm, ctx, transport, saved)
+    local cold = enableStanding(transport.mailbox())
+    local loaded, phase, issue = ctx.campaign(ctx, cold, saved)
+    confirm(not issue and phase:match('^DF campaign load '), issue or phase)
+    confirm(loaded.version == 3 and loaded.ticket ~= saved.ticket and #cold.rules == 1)
+    confirm(cold.values['df.in'] == loaded.ticket and cold.values['df.g.32.2']:find(loaded.ticket, 1, true))
+    for _, fault in ipairs({ 'stale', 'drop', 'lost', 'wrong', 'failed' }) do
+        local broken = enableStanding(transport.mailbox())
+        local kept, _, problem = ctx.campaign(ctx, broken, loaded, fault)
+        confirm(problem and kept == loaded and not broken.values['df.in'] and not next(broken.rules), fault)
+    end
+    local short = enableStanding(transport.mailbox())
+    short.drop = 'df.g'
+    local newer, _, problem = ctx.campaign(ctx, short, loaded)
+    confirm(problem and newer.version == 3 and newer.ticket ~= loaded.ticket and newer.book.fields['32:2'])
+    confirm(not next(short.rules) and not short.values['df.in'])
+end
+local function standing(confirm, ctx, transport, visit, field)
+    local box, calls, first = initial(confirm, ctx, transport, visit, field, 'standing')
+    confirm(first.version == 3 and not next(first.book.fields) and not next(box.rules))
+    local saved, _, why, _, _, trace = ctx.campaign(ctx, box, first)
+    local log = table.concat(trace, ';')
+    confirm(not why and log:find('DF campaign return ', 1, true) and not box.returned, why or log)
+    confirm(saved.version == 3 and saved.book.fields['32:2'].count == 6, log)
+    confirm(log:find('Ground omit 9 B wreck', 1, true) and log:find('Ground omit 7 M emplacement', 1, true))
+    confirm(#calls == 4 and #box.rules == 1 and box.values['df.g.32.2'])
+    reload(confirm, ctx, transport, saved)
 end
 
 local function signals(env, h)
@@ -455,7 +504,45 @@ local function ladder(confirm, open, fault, expected)
     )
 end
 
+-- A missed early fill still permits one standing attempt. Neither a changed
+-- offer nor a failed fallback lookup may cost the next closing report.
+local function lateOffer(confirm, open, exercise, lost)
+    local attempted = 0
+    local function bind(env, h)
+        signals(env, h)
+        local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+        h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
+        if lost then
+            local count = 0
+            env.Get_Instance_Name = function()
+                count = count + 1
+                assert(count ~= 2, 'lost lookup')
+                return leaf
+            end
+        else
+            h.values['df.g'] = 'index'
+        end
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return true, 32, 1, 'ALLIED', nil, leaf
+        end
+    end
+    local function attempt(_, _, host, offer)
+        assert(not host.entry and offer.standing and not offer.relief, 'unexpected timer offer')
+        attempted = attempted + 1
+        offer.target.region = 19
+        error('changed offer')
+    end
+    local env, h = open(32, 1, nil, bind, { open = attempt })
+    exercise(confirm, env, h)
+    local trace = table.concat(h.messages, ';')
+    assert(h.final, trace)()
+    confirm(attempted == (lost and 0 or 1) and h.values['df.field'] == '32:1:20:2', trace)
+    confirm(trace:find(lost and 'lost lookup' or 'changed offer', 1, true), trace)
+end
+
 return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
+    lateOffer(confirm, open, exercise, false)
+    lateOffer(confirm, open, exercise, true)
     ladder(confirm, open, 'unreadable', 'record,stock,relief')
     ladder(confirm, open, 'missing', 'stock,relief')
     ladder(confirm, open, 'hold', 'stock')
@@ -494,6 +581,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         roles(confirm, open, exercise, region, false, 'missing')
     end
     local _, visit, field = push(fixture, source, 32)
+    standing(confirm, ctx, transport, visit, field)
     local values = request(confirm, ctx, transport, visit, field)
     request(confirm, ctx, transport, visit, field, 'reset')
     request(confirm, ctx, transport, visit, field, 'log')
