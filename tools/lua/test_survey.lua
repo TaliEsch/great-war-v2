@@ -126,6 +126,29 @@ local function upgraded(confirm, host)
     end
 end
 
+local function different(confirm, fixture, source, make)
+    for _, target in ipairs({ { 19, 2 }, { 32, 3 } }) do
+        local original = make()
+        return_to(confirm, original)
+        local function nextVisit()
+            local host = fixture_for(fixture, source, target[1], target[2])
+            for key, value in pairs(original.values) do
+                host.values[key] = value
+            end
+            return host
+        end
+        local host = nextVisit()
+        local begin = assert(host.open())
+        confirm(host.reads == 0 and host.messages[2] == 'Field not compared 32:2:18:1 different field')
+        confirm(begin())
+        host.final()
+        confirm(host.values['df.field'] == table.concat(target, ':') .. ':18:1' and host.reads == 2)
+        host = nextVisit()
+        host.values['df.oldBegin'] = host.values['df.oldBegin'] .. ' '
+        confirm(not host.open() and not host.final and host.reads == 0)
+    end
+end
+
 local function refusals(confirm, make)
     for _, ticket in ipairs({ 'DF_1_10001', 'DF_4294967296_1', 'DF_0_1', 'DF_9_0002' }) do
         local host = make()
@@ -241,6 +264,7 @@ return function(confirm, fixture, source)
     same.facts.age = 18
     confirm(same.open() and same.reads == 3, 'same month, next battle')
     upgraded(confirm, fixture_for(fixture, source, 19, 2))
+    different(confirm, fixture, source, make)
     refusals(confirm, make)
     failed_writes(confirm, make)
     return fixture_for
