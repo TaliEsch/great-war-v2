@@ -88,12 +88,14 @@ class CopseTest(unittest.TestCase):
             other = np.roll(raw, 1, axis=1)
             with (
                 patch("sys.argv", argv),
-                patch.object(copse, "period", return_value=(raw, "sample")),
+                patch.object(copse, "period", return_value=(raw.astype(np.uint8) * 255, "sample")),
                 patch.object(copse, "import_module"),
                 patch.object(copse, "select", return_value=(raw, other)),
-                redirect_stdout(StringIO()),
+                redirect_stdout(StringIO()) as output,
             ):
                 copse.main()
+            for line in output.getvalue().splitlines():
+                self.assertEqual(line.split()[-3], line.split()[-2])
             previous = {}
             for i in range(3):
                 with np.load(target / f"village-d{i + 1}.npz") as archive:
@@ -116,7 +118,7 @@ class CopseTest(unittest.TestCase):
         nd = SimpleNamespace(
             gaussian_filter=lambda a, _: a,
             label=label,
-            find_objects=lambda _: [(slice(None), slice(None))],
+            find_objects=lambda _: [],
             distance_transform_edt=lambda x: x,
         )
         raw = np.ones((1958, 683), bool)
@@ -128,6 +130,14 @@ class CopseTest(unittest.TestCase):
             self.assertLessEqual(copse.window(keep, start).mean(), 0.115)
             self.assertLessEqual(copse.window(keep, start, 250).mean(), 0.22)
         self.assertFalse(keep[:31].any() or keep[-31:].any())
+        # A continuous stand would mask both caps. Exercise midfield alone
+        # with a strip small enough to stay below each depth's allowance.
+        for start in (0, 560, 1120):
+            strip = np.zeros_like(raw)
+            copse.window(strip, start, 250)[:, :200] = True
+            middle, _ = copse.select(strip, nd)
+            self.assertEqual(middle.sum(), int(621 * 250 * 0.22))
+        nd.find_objects = lambda _: [(slice(None), slice(None))]
         keep, _ = copse.select(raw, nd)
         self.assertEqual(keep.sum(), copse.STAND)
         empty, fringe = copse.select(raw & False, nd)
