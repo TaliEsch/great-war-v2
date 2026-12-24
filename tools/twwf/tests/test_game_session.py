@@ -14,6 +14,11 @@ SOURCE = Path(__file__).resolve().parents[2] / "runner"
 ENTRY = "real-game-run"
 
 
+# The fake game-isolate runs in the background and publishes its anchor late. The sample on
+# which the fake pgrep first shows the client waits for it, so the numbering of samples holds.
+ANCHOR_WAIT = "if (( n == 3 )); then for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done; fi"
+
+
 class Session(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -39,6 +44,9 @@ class Session(unittest.TestCase):
             "game-ready",
             """echo ready >>events
 n=$(grep -c ready events)
+"""
+            + ANCHOR_WAIT
+            + """
 [[ $# == 2 && $1 == --track ]] || exit 1
 if (( n <= 3 )); then
     if (( n == 1 )); then [[ $2 == clear ]] || exit 1; else [[ $2 == 100 ]] || exit 1; fi
@@ -105,14 +113,9 @@ fi
         self.fake(
             "pgrep",
             scope
-            + """if [[ $(grep -c ready events) -ge 4 || -f cancelled ]]; then
-  case ${DRAIN:-} in
-    error) exit 2;;
-    stuck) exit 0;;
-    lingering) [[ -f gone ]] && exit 1; exit 0;;
-  esac
-fi
-if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
+            + """# The client shows up once, at the first sample taken after the readiness count
+# reaches 3 and the isolated anchor is published; a slow anchor must not skip it.
+if [[ $(grep -c ready events) -ge 3 && ! -f seen && -f .game-session-net ]]; then
   touch seen
   case ${REQUEST:-} in
     stop) echo '11:39:42.105 248971.31 STOP unchanged notice' >>play-evidence/P64b/phase.log
@@ -124,6 +127,13 @@ if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
     hijack_net) cp sibling-net .game-session-net && chmod 600 .game-session-net;;
   esac
   exit 0
+fi
+if [[ $(grep -c ready events) -ge 4 || -f cancelled ]]; then
+  case ${DRAIN:-} in
+    error) exit 2;;
+    stuck) exit 0;;
+    lingering) [[ -f gone ]] && exit 1; exit 0;;
+  esac
 fi
 exit 1""",
         )
@@ -518,6 +528,9 @@ wait "$child"
         )
 
     def fake_stuck_isolate(self, child_pid_file, *, with_net=False):
+        if not with_net:
+            ready_script = self.root / "game-ready"
+            ready_script.write_text(ready_script.read_text().replace(ANCHOR_WAIT, ""))
         net_setup = (
             'ns = pathlib.Path("isolated-ns"); ns.touch()\n'
             'anchor = subprocess.Popen(["sleep", "30"])\n'
@@ -582,6 +595,17 @@ pub(".game-session-screen", ":2 gamescope-0 5555\\n")
         self.assertTrue((self.root / ".game-session-net").is_file())
         self.assertTrue(child_pid_file.is_file())
         self.assertFalse(Path(f"/proc/{int(child_pid_file.read_text())}").exists())
+
+    def test_late_anchor_is_found_on_the_next_sample(self):
+        # The anchor appears after sample 3. The client is missed there and shown on sample 4.
+        ready_script = self.root / "game-ready"
+        ready_script.write_text(ready_script.read_text().replace(ANCHOR_WAIT, ""))
+        isolate = self.root / "game-isolate"
+        isolate.write_text(isolate.read_text().replace("ns_ino=", "sleep 0.5\nns_ino=", 1))
+        result, _ = self.play()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("game client detected", result.stdout)
+        self.assertIn("restoration confirmed", result.stdout)
 
     def test_unconfirmed_exit(self):
         for reason in ["error", "stuck"]:
