@@ -73,7 +73,7 @@ local function follows(a, b)
     if a.before.dest ~= b.before.dest then
         return true
     end
-    if a.before.instance and (type(a.settled.age) ~= 'number' or b.age < a.settled.age) then
+    if a.before.instance ~= nil and not (type(a.settled.age) == 'number' and b.age >= a.settled.age) then
         return false
     end
     local n, m = bound(a), b.previous or b.lower

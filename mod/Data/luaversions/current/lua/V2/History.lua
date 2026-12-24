@@ -270,12 +270,13 @@ local function advance(env, ledger, seq, field, pair, current)
         field.ordinary == true and current.ordinary == true and field.region == current.region,
         'other front'
     )
+    local before = view(env, field)
     local facts = {
         result = 'battle',
         confirmed = true,
         continuous = true,
         year = env.depthData.routes[field.region].year,
-        before = view(env, field),
+        before = before,
         settled = view(env, current),
     }
     assert(ledger.record(seq, field.age, field.previous, facts, pair))

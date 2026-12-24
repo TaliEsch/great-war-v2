@@ -5,6 +5,10 @@ return function(confirm, fixture, source, start, facts, push)
     local frontier = lib('Frontier')
     for _, region in ipairs({ 19, 32 }) do
         local _, visit, here, there, rule = push(fixture, source, region)
+        here.region, there.region = 8, 8
+        local invalid, why = history.advance(env, open(), 1, here, visit.pair, there)
+        confirm(not invalid and why:find('unsupported approach', 1, true))
+        here.region, there.region = region, region
         local h = assert(open())
         local seen = assert(history.advance(env, h, 1, here, visit.pair, there))
         local before = seen.battle.before
