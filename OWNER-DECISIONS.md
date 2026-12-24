@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Tali via Claude, 08:27 UTC.** [Save time before a campaign run](docs/SANITY.md#new-runs): Gemini prepares and verifies settled engine files before the ZIP seal, lead rehearses the whole chain offline with real recorded data, and one unsupported work is logged and left out, not grounds to discard the field.
+
 - **24 Dec · Claude, 07:47–48 UTC.** On capture leave out gun, mortar, anti-air, balloon and reserve bunker positions, log each and prune their joints without losing the surrounding trenches. Record known skipped works; never revive them. Refuse unexplained landing gaps.
 - **24 Dec · Tali via Claude, 07:08–11 UTC.** One side in play per player rule. Use real names and rows from both armies offline. No mirrored runs, no second shelled maps and no scripted crater creation. [P216](docs/tests/first-return.md#24-dec--p216) settled hold, save and reload. One Allied game for push, the card and recapture, graded separately in the same log. Rehearse the whole chain offline. Use compatible kept saves, never convert or overwrite. Take one named checkpoint after the second battle. No restart in the chain. After a stop, resume the newest compatible save only when cleared.
 - End fights for setup only, after checking the opening and allowing real fighting. One separate result-only TEST helper, disclosed in the grade, never in player code. No changes to works, history, money or orders. Observe damage and a third month incidentally. Switch on in the ordinary build only after the player checks pass. One unscripted campaign **after all mechanics**, not a Deep Front gate. This supersedes earlier plans below.
