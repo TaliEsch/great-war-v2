@@ -119,12 +119,15 @@ end
 ---@return V2DepthField?
 ---@return string?
 function rule.field(cfg, region, depth)
-    local route = type(cfg.routes) == 'table' and cfg.routes[region]
+    if type(cfg.routes) ~= 'table' or type(cfg.sites) ~= 'table' then
+        return nil, 'missing routes'
+    end
+    local route = cfg.routes[region]
     if not approach(route, region) or not level(depth, route.maximum) then
         return nil, 'unsupported approach'
     end
     local name = route.sites[depth]
-    local site = type(cfg.sites) == 'table' and cfg.sites[name]
+    local site = cfg.sites[name]
     if type(name) ~= 'string' or not anchored(site) then
         return nil, 'unmapped depth'
     end
