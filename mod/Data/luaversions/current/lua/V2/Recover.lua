@@ -1,5 +1,12 @@
 -- For A → B → A: reconcile two proven tactical pairs and the later quiet
 -- recovery. Produce a census, not build orders. Nothing here touches the map.
+---@class V2RecoverCarry: V2HistoryCarry
+---@field fieldworks fun(report:table,field:V2RuleData,util:V2Util):table[]
+---@field row fun(i:integer,t:string,s:string,f:string,o:boolean,x:number,y:number,a:number,h:number,m:number):string
+---@field holdover fun(pair:table,field:V2RuleData,battle:table,util:V2Util):table?,string?
+
+---@class V2RecoverEnv: V2HistoryEnv
+---@field carry V2RecoverCarry
 local recover = {}
 
 local function field(env, region, depth, when)
@@ -7,11 +14,32 @@ local function field(env, region, depth, when)
     return env.carry.battle(env.carryData, map, when.age, when.previous, env.rt.util)
 end
 
+-- Auto-resolve can reverse a second recovery without advancing the
+-- tactical counter. Check the whole region, including terminal capture.
+local function uninterrupted(history, target, seq)
+    local function prior(depth)
+        local entry, reason = history.read(target.region, depth)
+        if entry then
+            assert(entry.latest.seq < seq, 'superseded return')
+        else
+            assert(reason == 'no settlement', 'unreadable history')
+        end
+    end
+    prior(nil)
+    for depth = 1, target.maximum do
+        if depth ~= target.depth and depth ~= target.depth + 1 then
+            prior(depth)
+        end
+    end
+end
+
 local function journey(env, history, target)
     local region, depth = target.region, target.depth
     local earlier = assert(history.read(region, depth))
     local deeper = assert(history.read(region, depth + 1))
     local push, hold, quiet = earlier.battle, deeper.battle, earlier.latest
+    assert(push and hold, 'missing battle')
+    uninterrupted(history, target, push.seq)
     assert(push.seq < hold.seq and hold.seq < quiet.seq and hold.seq == deeper.latest.seq, 'other settlement')
     assert(hold.age <= quiet.age and quiet.age <= target.age and quiet.lower == target.previous, 'stale return')
     local here = field(env, region, depth, push)
@@ -39,6 +67,7 @@ local function facing(old, new)
     if old.tag:sub(2) == new.tag:sub(2) and old.angle == new.angle then
         return false
     end
+    -- Stock’s 269.978° and 90.022° are 0.044° shy of an exact half turn.
     local suffix = { [''] = '03', ['03'] = '' }
     assert(
         suffix[old.tag:sub(2)] == new.tag:sub(2) and math.abs(math.abs(old.angle - new.angle) - 180) < 0.06,
@@ -92,7 +121,7 @@ local function match(plan, start, live)
         local old = old_site(plan, work)
         if old then
             local opened = assert(used[old.id], 'duplicated site')
-            facing(opened, work)
+            assert(not facing(opened, work), 'turn after deployment')
             used[old.id] = nil
             ids[work.id] = old.id
             flipped[old.id] = facing(old, work)
@@ -172,10 +201,11 @@ local function assemble(env, frontier, here, there, first, target, plan, live, s
     end
     local owner = dir == 1 and 'F2' or 'F1'
     for _, work in ipairs(live) do
+        assert(not work.tag:match('^R'), 'unmeasured bunker footprint')
         if ids[work.id] then
             local old = assert(old_site(plan, work), 'unknown crossing')
             add(old.id, work, owner, old.x, old.rawY)
-        elseif not work.tag:match('^[MTO]') and frontier.shared(work, there, -dir) then
+        elseif not work.tag:match('^[MTOKLD]') and frontier.shared(work, there, -dir) then
             assert(work.tag ~= 'H' and frontier.origin(start, work) == plan.side, 'unknown return owner')
             repeat
                 fresh = fresh + 1
@@ -200,18 +230,18 @@ local function reconcile(env, frontier, history, current)
         end
     end
     local here, first, there, nextVisit = journey(env, history, target)
-    local plan = frontier.retrace(carry, here, first, there, util)
+    local plan = assert(frontier.retrace(carry, here, first, there, util))
     local held = assert(carry.holdover(nextVisit.pair, there, nextVisit.battle, util))
     local start = carry.fieldworks(nextVisit.pair.opening, there, util)
     local live = carry.fieldworks(held, there, util)
     return assemble(env, frontier, here, there, first, target, plan, live, start)
 end
 
----@param env V2HistoryEnv
+---@param env V2RecoverEnv
 ---@param frontier table
 ---@param history V2HistorySession
----@param current V2CarryData
----@return V2CarryReport?, string?
+---@param current V2RuleData
+---@return table?, string?
 function recover.line(env, frontier, history, current)
     local ok, result = pcall(reconcile, env, frontier, history, current)
     if not ok then

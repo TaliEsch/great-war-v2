@@ -23,6 +23,10 @@ local function extent(work)
     return 666, 879
 end
 
+---@param work table
+---@param field table
+---@param direction integer
+---@return boolean
 local function shared(work, field, direction)
     local distance = direction * work.rawY
     if distance <= field.shift + field.clearY then
@@ -60,6 +64,9 @@ end
 
 -- A replacement can have a fresh local ID. Only a proved opening site gives
 -- its origin. Never infer the old owner from the soldiers present at closing.
+---@param first table[]
+---@param work table
+---@return string?
 local function origin(first, work)
     for _, old in ipairs(first) do
         if old.x == work.x and old.rawY == work.rawY then
@@ -152,11 +159,23 @@ function frontier.cross(carry, field, visit, target, util)
 end
 
 -- Reconstruct only the earlier cut, never issue a stale forward order.
+---@param carry table
+---@param field table
+---@param visit table
+---@param target table
+---@param util V2Util
+---@return table?,string?
 function frontier.retrace(carry, field, visit, target, util)
-    local quiet = visit.latest
-    assert(quiet.result == 'quiet' and quiet.continuous and quiet.confirmed, 'unproven return')
-    assert(quiet.seq > visit.battle.seq and quiet.holder == field.defender, 'not retaken')
-    return split(carry, field, visit, target, util)
+    local ok, result = pcall(function()
+        local quiet = visit.latest
+        assert(quiet.result == 'quiet' and quiet.continuous and quiet.confirmed, 'unproven return')
+        assert(quiet.seq > visit.battle.seq and quiet.holder == field.defender, 'not retaken')
+        return split(carry, field, visit, target, util)
+    end)
+    if not ok then
+        return nil, tostring(result)
+    end
+    return result
 end
 frontier.origin = origin
 frontier.shared = shared
