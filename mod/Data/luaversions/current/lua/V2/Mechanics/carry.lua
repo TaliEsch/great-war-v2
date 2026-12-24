@@ -2397,8 +2397,7 @@ function rule.departure(state, field, facts, target, util)
     return tactical(state, field, facts, util, 1)
 end
 
-local function hold(state, field, facts, util)
-    local works, ids = tactical(state, field, facts, util, 0)
+local function retained_line(state, field, util, works, ids)
     local result = util.copy(state.report)
     local rows = {}
     for _, work in ipairs(works) do
@@ -2422,6 +2421,24 @@ local function hold(state, field, facts, util)
     result.rows, result.count = rows, #rows
     census(result, field, util)
     return result
+end
+
+local function hold(state, field, facts, util)
+    return retained_line(state, field, util, tactical(state, field, facts, util, 0))
+end
+
+-- A native redeployment can be observed without knowing the strategic result.
+-- Do not return a roster or a receipt: there is no authority to rebuild here.
+---@param pair V2CarryState
+---@param field V2CarryData
+---@param live V2CarryReport
+---@param util V2Util
+---@return integer matched
+---@return integer healed
+function rule.observe(pair, field, live, util)
+    assert(shape(pair) and field.ordinary and live.age > field.age, 'not a later observation')
+    local line = retained_line(pair, field, util, archive(pair, field, util))
+    return rule.repeat_visit(line, live, field, live.age, util)
 end
 
 -- A failed prediction leaves the native field alone. This rule never
