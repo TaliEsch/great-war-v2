@@ -2,11 +2,13 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[P218a](docs/tests/march.md), June.** Claude saw the Great Victory at Thionville (4 → 3) and the right June field but no captured line. Claude confirmed the native loader returned `History.lua` for `Mechanics/history.lua`. Push failed; card and return untested. The campaign recovered to 4/4. August loaded the 1918 stock surface at age 20, count 2. The run closed cleanly but retained no named save.
+
 24 Dec · **[Allied chain](docs/tests/march.md), offline.** Sealed `e7fdd285af2a`. Both Lua hosts before sealing and the extracted kit used P109o rows. After 34 June placements, both a paid turn and free Keep reached 134 return placements and two native commands. Repeated across an unrelated visit and simulated cold load. Card, payment, return and engine actions were doubles, not play.
 
 24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
 
-24 Dec · **P218a preparation.** The three-battle estimate is 31–42 minutes. Aim for 40. The 60-minute capture is the fallback until the 120-minute runner lands. No launch or switch from the PR.
+24 Dec · **P218a preparation.** The three-battle estimate is 31–42 minutes. Aim for 40. The guarded limit is now 120 minutes. No launch or switch from the PR.
 
 24 Dec · **P217a, Day 10.** Gemini and Claude passed hidden copy 1, `v2-day10` at `864f5cc4`, no DLL. Allied Trainee reached controllable June after one End Turn. Clean exit, settings retained. Replay declined the menu without clicking (8.92 over 8). Manual guarded input, no replay credit. No mechanic promoted.
 

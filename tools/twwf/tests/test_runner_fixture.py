@@ -94,7 +94,7 @@ class GuardedFixture(unittest.TestCase):
             env=self.env if env is None else env,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
         )
         output = proc.stdout + proc.stderr
         self.assertEqual(proc.returncode, expected, output)

@@ -62,6 +62,23 @@ local function rejected(confirm, request, box, state, calls)
     box.fail = nil
 end
 
+local function wrongModules(confirm, env, request, arrive, calls)
+    local function blocked(expected)
+        local before = #calls
+        local aim, issue = request(true)
+        confirm(not aim and issue:find(expected, 1, true) and #calls == before + 2)
+        confirm(calls[before + 1][1] == true and calls[before + 2][1] == true)
+        local actual, why = arrive(true)
+        confirm(not actual and why:find(expected, 1, true))
+    end
+    local rule, book = env.history, env.book
+    env.history = book
+    blocked('wrong history rule')
+    env.history, env.book = rule, { open = error }
+    blocked('wrong field ledger')
+    env.book = book
+end
+
 local function receiptChecks(confirm, arrive, receipt, offer)
     confirm(not arrive(false) and not arrive(true))
     receipt[1] = true
@@ -292,6 +309,7 @@ return function(confirm, fixture, source, transport, start, push, visit, observe
             receipt[i] = wire[i]
         end
         offer.earlier = { missing = {} } -- an earlier leaf is not a veto on a forward receipt
+        wrongModules(confirm, env, request, arrive, calls)
         receiptChecks(confirm, arrive, receipt, offer)
         omissions(confirm, env, receipt, box, arrive)
         confirm(begin() and not begin())

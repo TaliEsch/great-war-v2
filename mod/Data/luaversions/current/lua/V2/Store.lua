@@ -62,6 +62,7 @@ function store.start(runtime, round, saved, loading)
         local known = {}
         for _, item in ipairs(runtime.modules) do
             local m = item.rule
+            assert(type(m.id) == 'string' and m.id ~= '', 'missing rule id')
             assert(not known[m.id], 'duplicate module')
             known[m.id] = item
             if not loading then

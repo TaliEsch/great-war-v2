@@ -311,7 +311,7 @@ return function(confirm, fixture, source, player)
     local rule, _, order = fixture.mechanic('parapet', source)
     order.modules = { { rule = rule, data = lib('Mechanics/reverseData') } }
     order.config.enabled = true
-    local orders, depth, routes = lib('Orders'), lib('Mechanics/depth'), lib('Mechanics/depthData')
+    local orders, depth, routes = lib('TurnOrders'), lib('Mechanics/depth'), lib('Mechanics/depthData')
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true

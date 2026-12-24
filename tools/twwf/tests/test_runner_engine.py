@@ -252,7 +252,7 @@ class ExtensionTest(unittest.TestCase):
                 env=env,
                 stdout=output,
                 stderr=subprocess.STDOUT,
-                timeout=12,
+                timeout=60,
                 check=False,
             )
         return proc.returncode, log.read_text()

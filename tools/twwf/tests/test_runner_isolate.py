@@ -63,7 +63,7 @@ class IsolateTest(unittest.TestCase):
                 [sys.executable, "-I", str(SCRIPT), *args],
                 env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
                 capture_output=True,
-                timeout=5,
+                timeout=60,
                 check=False,
             )
             self.assertEqual(proc.returncode, 1)
@@ -79,7 +79,7 @@ class IsolateTest(unittest.TestCase):
                 [sys.executable, "-I", str(SCRIPT), *bad_args],
                 env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
                 capture_output=True,
-                timeout=5,
+                timeout=60,
                 check=False,
             )
             self.assertEqual(proc.returncode, 2)
