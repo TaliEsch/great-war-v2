@@ -387,7 +387,9 @@ end
 -- be visible. Never open a second one behind it.
 local function decline(t, reason)
     if not t.declined or t.order and t.order.selling then
-        error(reason)
+        -- Preserve the original call site. A second location crowds the reason
+        -- out of the strict observer’s bounded stop receipt.
+        error(reason, 0)
     end
     if not t.closed then
         t.order = nil
