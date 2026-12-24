@@ -56,7 +56,9 @@ local function anchors(t, works)
     for _, w in ipairs(works) do
         local site = t.occupied[w.id]
         assert(site and site.x == w.x and site.y == w.rawY, 'unconfirmed work')
-        assert(w.side ~= t.army.side or not w.tag:match('^[AB]'), 'player line present')
+        if w.side == t.army.side and w.tag:match('^[AB]') then
+            return nil
+        end
         if w.tag == 'H' then
             assert(w.id == ids[w.side], 'wrong command')
             local row, held = t.adapter.read(w.id)
@@ -114,6 +116,11 @@ local function plan(t, player)
     log(t, f.instance .. ' count=' .. f.previous .. ' after stock ' .. player)
     local report, works = snapshot(t)
     local rows = anchors(t, works)
+    if not rows then
+        guard(t)
+        log(t, 'player line present')
+        return nil
+    end
     -- Two detached Basics, starting at the P132b grid columns, away from
     -- Map 02 fort groups. Try the other rank only on a definite veto.
     flank(t, rows, -3820, t.army.rear, t.army.front)
@@ -134,7 +141,7 @@ end
 ---@param target table # Confirmed ordinary campaign field.
 ---@param player string # ALLIED or GERMAN, independent of attack/defence.
 ---@param adapter V2PushHost # Both leases on this deployment.
----@return table?,string? # Push.back input for immediate use only, or nil and reason.
+---@return table?,string?,boolean? # Push.back input or reason. True only for a verified existing line.
 function relief.plan(enabled, env, host, target, player, adapter)
     if enabled ~= true then
         return nil, 'disabled'
@@ -142,6 +149,9 @@ function relief.plan(enabled, env, host, target, player, adapter)
     local t = { env = env, host = host, field = target, adapter = adapter, occupied = {} }
     local ok, result = pcall(plan, t, player)
     if ok then
+        if not result then
+            return nil, 'player line present', true
+        end
         return result
     end
     local reason = tostring(result):gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 120)

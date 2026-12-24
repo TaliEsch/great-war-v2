@@ -244,9 +244,11 @@ local function refusals(confirm, fresh)
     }) do
         local t = fresh()
         change(t)
-        local report, why = t.plan()
+        local report, why, kept = t.plan()
         confirm(not report and why and t.probes == 0 and t.writes == 0)
-        local stop = 'DF relief stop reason=relief need=valid got=' .. why .. '\n'
+        confirm((kept == true) == (why == 'player line present'))
+        local stop = kept and 'DF relief player line present\n'
+            or 'DF relief stop reason=relief need=valid got=' .. why .. '\n'
         confirm(t.log:sub(-#stop) == stop)
     end
 end
@@ -310,4 +312,6 @@ return function(confirm, fixture, source, make)
     alternatives(confirm, fresh)
     refusals(confirm, fresh)
     uncertain(confirm, fresh)
+    env.reliefLine = env.relief
+    return fresh, env
 end
