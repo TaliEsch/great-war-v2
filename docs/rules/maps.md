@@ -7,6 +7,6 @@ paths: maps/**, tools/maps/**, docs/designs/map-layout.md
 - Bezonvaux to Ornes moves 560 rows (three steps). The same [map layout](../designs/map-layout.md) applies to every Depth 1+ map. Never slice a captured work. Offline first, lead review before any bake.
 - Only the next playable slice counts as Deep Front map work; prefer written heights plus one recorded editor Save As, not smoothing research.
 - Captured barbed wire does not carry to the next depth. No scripted crater creation in any build, and no second shelled map versions (24 Dec).
-- G5–G7 proved generation. Tali reassigned production to the lead and workers on 24 Dec. Generate from the accepted recipe now. No hand repairs. Claude checks batches by eye. No game test per map until the final pass.
+- Keep the proving-maps gate. Claude accepted the G5–G7 visual checks for production (24 Dec, 17:15 UTC), not as player crossings. Tali reassigned production to the lead and workers on 24 Dec. Generate from the accepted recipe now. No hand repairs. Claude checks batches by eye. No game test per map until the final pass.
 
 Read: [map layout](../designs/map-layout.md), [maps tools](../../tools/maps/README.md), [Ornes ruling](../../OWNER-DECISIONS.md).
