@@ -497,13 +497,14 @@ local function interrupted(t, confirm)
     end
     local s = setup(t, false, nil, true)
     local scan = s.census
-    s.census = function() end
+    s.census = function()
+        if s.refusals == 1 then
+            error('no\nsurvey ' .. ('!'):rep(100))
+        end
+    end
     s.select()
     confirm(s.refusals == 1 and s.offers == 0 and s.stops == 0)
     confirm(s.phase == 'quote' and s.declinedID == 31 and s.why == 'short survey')
-    s.census = function()
-        error('no\nsurvey ' .. ('!'):rep(100))
-    end
     s.select()
     confirm(s.why == 'no survey ' .. ('!'):rep(70) and s.refusals == 2)
     s.census = scan
