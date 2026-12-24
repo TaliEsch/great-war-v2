@@ -1696,8 +1696,7 @@ local function held_site(work, field)
     return centre_key(work.x, work.rawY)
 end
 
-local function stock_heal(previous, live)
-    assert(live and same_design(previous, live) and previous.side == live.side, 'changed site')
+local function health_change(previous, live)
     assert(not dead(previous) and not dead(live), 'unsupported ruin')
     if previous.hp == live.hp then
         condition(previous, live, previous, false)
@@ -1705,6 +1704,11 @@ local function stock_heal(previous, live)
     end
     condition(previous, live, previous, true)
     return true
+end
+
+local function stock_heal(previous, live)
+    assert(live and same_design(previous, live) and previous.side == live.side, 'changed site')
+    return health_change(previous, live)
 end
 
 -- Caller must first prove continuity, settled stars and both campaign ages.
@@ -2471,14 +2475,16 @@ local function assign(prior, current)
 end
 
 local function compare_site(before, after, labels)
-    if before.tag:sub(1, 1) ~= after.tag:sub(1, 1) or before.maximum ~= after.maximum then
+    local old, new = before.tag:sub(1, 1), after.tag:sub(1, 1)
+    local upgrade = old == 'B' and new == 'A' and before.maximum == 800
+    if (old ~= new and not upgrade) or before.maximum ~= after.maximum then
         return 'changed'
-    elseif before.tag ~= after.tag or before.angle ~= after.angle then
+    elseif before.tag:sub(2) ~= after.tag:sub(2) or before.angle ~= after.angle then
         return 'turned'
     elseif before.side ~= after.side then
         return 'side'
     end
-    local ok, healed = pcall(stock_heal, before, after)
+    local ok, healed = pcall(health_change, before, after)
     if not ok then
         return 'damage'
     end
@@ -2487,7 +2493,7 @@ local function compare_site(before, after, labels)
     if before.connections ~= present(after, labels) then
         return 'joint'
     end
-    return healed and 'healed' or 'matched'
+    return upgrade and 'upgraded' or healed and 'healed' or 'matched', healed
 end
 
 local function missing(lines, w, extras)
@@ -2524,12 +2530,12 @@ function rule.audit(pair, field, live, util)
     for _, w in ipairs(prior) do
         local after = now[w.id]
         if after then
-            local status = compare_site(w, after, labels)
+            local status, full = compare_site(w, after, labels)
             notes[#notes + 1] = status .. ' ' .. w.id .. ' ' .. after.id
-            if status == 'healed' then
+            if full then
                 healed = healed + 1
             end
-            if status == 'matched' or status == 'healed' then
+            if status == 'matched' or status == 'healed' or status == 'upgraded' then
                 matched = matched + 1
             end
         else
