@@ -11,15 +11,51 @@ return function(trial, confirm, path)
             { request = data.card },
             { phase = 4, request = data.card },
             { phase = 5, request = 'OTHER' },
+            { phase = 6, choice = 2 },
+            { phase = 6, choice = 1, request = data.card },
+            { phase = 5, choice = 0 },
+            { phase = 7, choice = 1 },
         }) do
+            bad.seat = 71
             confirm(not valid(bad, data, 18, r.util))
         end
     end
-    local function run(fault)
+    local excluded = { load = true, opening = true, year = true, month = true, ['bad id'] = true }
+    local names = {
+        success = 'ServerStrategicEventCompletedSuccess',
+        failed = 'ServerStrategicEventCompletedFailed',
+        expired = 'ServerStrategicEventCompletedExpired',
+        round = 'ServerStrategicGameRoundAdvanced',
+    }
+    local function signals(e, host)
+        local stock = e.Register_Global_Signal
+        e.Register_Global_Signal = function(name, handler, params)
+            if handler ~= e.V2_BreadReport then
+                return stock(name, handler, params)
+            end
+            host.registered = host.registered + 1
+            confirm(names[params.kind] == name and not host.signals[name] and not e.PG.IsLoad)
+            if host.fault == 'subscription' and params.kind == 'expired' then
+                return nil
+            end
+            host.signals[name] = { handler = handler, params = params }
+            return name
+        end
+        e.Unregister_Global_Signal = function(name)
+            confirm(host.signals[name])
+            host.signals[name] = nil
+        end
+    end
+    local function run(fault, host)
+        host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
         local requests, timers = 0, 0
         local shown, closed, fire
         local function setup(e)
             local game, server = e.PG_Import('Libs.PGGame'), e.PG_Import('Libs.PGServer')
+            signals(e, host)
+            game.Get_Campaign_Game_Round = function()
+                return host.round
+            end
             game.Get_Instance_Name = function()
                 if fault == 'opening' or fault == 'changed' and fire then
                     return 'CAMPAIGN_STRATEGIC_ALLIES_02'
@@ -30,7 +66,15 @@ return function(trial, confirm, path)
                 return fault == 'year' and 1917 or 1916
             end
             game.Get_Campaign_Date_Month = function()
-                return fault == 'month' and 6 or 5
+                return fault == 'month' and 6 or host.round - 13
+            end
+            game.Is_Object_Valid = function(who)
+                return who == 1 and not host.missing
+            end
+            game.Get_Object_ID = function(who)
+                confirm(who == 1)
+                host.idReads = (host.idReads or 0) + 1
+                return host.seat
             end
             game.Get_Player_Faction = e.Get_Player_Faction
             game.Get_Player_Strategic_Currency = function(who)
@@ -50,11 +94,17 @@ return function(trial, confirm, path)
                 return fault ~= 'registration'
             end
             server.Start_Strategic_Event = function(name)
+                if host.receive then
+                    return host.receive(e, name)
+                end
                 confirm(name == 'EVENT_V2_AMIENS_BREAD' and not e.V2_BreadPending)
                 requests = requests + 1
                 shown(name)
                 closed(name)
                 fire()
+                if host.early then
+                    host.early()
+                end
                 return fault ~= 'refusal'
             end
             e.Create_Timer = function()
@@ -62,19 +112,28 @@ return function(trial, confirm, path)
             end
             e.Start_Timer = function(handle, repeating, seconds, f)
                 confirm(handle == 23 and repeating == false and seconds == 2)
+                if f == e.V2_BreadDeliver then
+                    host.timers = host.timers + 1
+                    host.fire = f
+                    return
+                end
                 timers = timers + 1
                 fire = f
             end
         end
+        host.setup = setup
         local e, marks = trial({
             bread = setup,
             probe = path .. 'MapScripts/V2_Bread.lua',
             round = 18,
             reload = fault == 'load',
         })
-        if fault == 'load' or fault == 'opening' then
+        if excluded[fault] then
             confirm(not shown and not closed)
-            return
+            return e
+        end
+        if fault == 'subscription' then
+            confirm(host.registered == 3 and not next(host.signals))
         end
         invalid(e)
         local function deliver()
@@ -119,11 +178,15 @@ return function(trial, confirm, path)
         closed(intro)
         shown(grant)
         closed(grant)
-        local offered = fault == 'ok' or fault == 'refusal'
-        confirm(requests == (offered and 1 or 0) and timers <= 1 and not e.V2_BreadPending, fault)
-        if offered then
-            confirm(marks[#marks] == (fault == 'ok' and 'V2 bread requested' or 'V2 bread not confirmed'))
+        local function check_offer()
+            local offered = fault == 'ok' or fault == 'refusal'
+            confirm(requests == (offered and 1 or 0) and timers <= 1 and not e.V2_BreadPending, fault)
+            if offered then
+                confirm(marks[#marks] == (fault == 'ok' and 'V2 bread requested' or 'V2 bread not confirmed'))
+            end
         end
+        check_offer()
+        return e
     end
     for _, fault in ipairs({
         'ok',
@@ -145,7 +208,229 @@ return function(trial, confirm, path)
         'restart',
         'load',
         'registration',
+        'subscription',
     }) do
         run(fault)
+    end
+    local function emit(host, kind, payload)
+        local sub = host.signals[names[kind]]
+        sub.handler(payload, sub.params)
+    end
+    -- Recreate the strategic VM. The doubles restore only data, stock fields,
+    -- existing global subscriptions and the queued timer, never old closures.
+    local function reload(host, before)
+        local copy = before.V2_BreadRuntime().util.copy
+        local saved = before.V2_BreadOrder
+        local function restore(e)
+            host.setup(e)
+            e.V2_BreadSeen, e.V2_BreadOrder = true, saved and copy(saved)
+            local require_module = e.require
+            e.require = function(key)
+                local module = require_module(key)
+                if key == 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01' then
+                    local m = e.TGWStrategicEventManager
+                    m.IntroComplete, m.StartingTurn, m.EventTurnTracker = true, 18, host.round
+                    m.PlayerTurnActive = before.TGWStrategicEventManager.PlayerTurnActive
+                    m.TutorialActive, m.StoredPlayerEvents = false, {}
+                end
+                return module
+            end
+        end
+        local e = trial({
+            bread = restore,
+            probe = path .. 'MapScripts/V2_Bread.lua',
+            round = host.round,
+            reload = true,
+        })
+        confirm(host.registered == 4 and not e.V2_BreadPending)
+        for _, sub in pairs(host.signals) do
+            sub.handler = e.V2_BreadReport
+            sub.params = copy(sub.params)
+        end
+        if host.fire then
+            host.fire = e.V2_BreadDeliver
+        end
+        return e
+    end
+    local function completion(choice)
+        return {
+            EventObjectType = 'EVENT_V2_AMIENS_BREAD',
+            StartingTurn = 18,
+            CompletionContext = 'Success',
+            PlayerChoiceIndex = choice,
+        }
+    end
+    local function pay(host, e, report, fault)
+        if fault == 'missing' then
+            return
+        end
+        if fault == 'failed' or fault == 'expired' then
+            emit(host, fault, report)
+        elseif fault == 'not bread' then
+            report.EventObjectType = grant
+        elseif fault == 'start' then
+            report.StartingTurn = 17
+        elseif fault == 'context' then
+            report.CompletionContext = 'Failed'
+        elseif fault == 'no index' then
+            report.PlayerChoiceIndex = nil
+        elseif fault == 'wrong player' then
+            host.seat = 72
+        elseif fault == 'missing player' then
+            host.missing = true
+        elseif fault == 'wrong month' then
+            e.PGGame.Get_Campaign_Date_Month = function()
+                return 6
+            end
+        end
+        local reads = host.idReads
+        emit(host, 'success', report)
+        if host.missing then
+            confirm(reads == host.idReads)
+        end
+        host.missing, host.seat = false, 71
+        if fault == 'conflict' then
+            emit(host, 'success', completion(1))
+        end
+    end
+    local function receipt(host, fault)
+        return function(e, name)
+            host.calls[#host.calls + 1] = name
+            host.consumed = not e.V2_BreadOrder and not e.V2_BreadPending
+            if #host.calls == 1 then
+                emit(host, 'success', completion(1))
+                emit(host, 'round', { Round = 19 })
+                host.fire()
+            end
+            if fault == 'throw' then
+                error('lost native reply')
+            end
+            return fault ~= 'decline'
+        end
+    end
+    local function june(host, e, fault)
+        host.receive = receipt(host, fault)
+        local m = e.TGWStrategicEventManager
+        m.PlayerTurnActive = false
+        host.round = fault == 'skip' and 20 or 19
+        local turn = { Round = fault == 'bad round' and 20 or host.round }
+        if fault == 'stock first' then
+            m.EventTurnTracker, m.PlayerTurnActive = 19, true
+        end
+        emit(host, 'round', turn)
+        m.EventTurnTracker, m.PlayerTurnActive = host.round, true
+        emit(host, 'round', turn)
+        if fault == 'after timer' then
+            e = reload(host, e)
+        elseif fault == 'late' then
+            host.round = 20
+        elseif fault == 'seat changed' then
+            host.seat = 72
+        elseif fault == 'enemy turn' then
+            m.PlayerTurnActive = false
+        elseif fault == 'backlog' then
+            m.StoredPlayerEvents[1] = 'OTHER'
+        end
+        if host.fire then
+            host.fire()
+            host.fire()
+        end
+        confirm(not e.V2_BreadOrder and host.timers <= 1, fault)
+        if fault == 'after delivery' then
+            e = reload(host, e)
+            emit(host, 'round', turn)
+            e.V2_BreadDeliver()
+        end
+    end
+    local function revisit(host, e, fault, report)
+        if fault == 'old save' then
+            e.V2_BreadOrder.slots.bread.version = 1
+        elseif fault == 'bad save' then
+            e.V2_BreadOrder.slots.bread.data.choice = 2
+        elseif fault == 'other seat' then
+            host.seat = 73
+        end
+        if fault == 'fight' or fault == 'old save' or fault == 'bad save' or fault == 'other seat' then
+            e = reload(host, e)
+            host.seat = 71
+        end
+        if fault == 'fight' then
+            e = reload(host, e)
+            emit(host, 'success', report)
+        end
+        return e
+    end
+    local function replay(choice, fault, expected)
+        local host = { round = 18, seat = 71, registered = 0, signals = {}, timers = 0, calls = {} }
+        local report = completion(choice)
+        if fault == 'refusal' or fault == 'sync' then
+            host.early = function()
+                emit(host, 'success', report)
+            end
+        end
+        local e = run(fault == 'refusal' and fault or 'ok', host)
+        confirm(host.registered == 4)
+        if fault == 'before payment' then
+            e = reload(host, e)
+        end
+        -- No balance sampling after the opening quote.
+        e.PGGame.Get_Player_Currency, e.PGGame.Get_Player_Strategic_Currency = error, error
+        pay(host, e, report, fault)
+        emit(host, 'failed', { EventObjectType = grant })
+        e = revisit(host, e, fault, report)
+        june(host, e, fault)
+        confirm(#host.calls == (expected and 1 or 0) and host.calls[1] == expected, fault)
+        if expected then
+            confirm(host.timers == 1 and host.consumed, fault)
+        end
+    end
+    for choice, card in pairs({ [0] = 'EVENT_V2_AMIENS_CARTS', [1] = 'EVENT_V2_AMIENS_STORES' }) do
+        for _, fault in ipairs({
+            'stock first',
+            'fight',
+            'sync',
+            'after timer',
+            'after delivery',
+            'throw',
+            'decline',
+        }) do
+            replay(choice, fault, card)
+        end
+    end
+    for _, fault in ipairs({
+        'missing',
+        'failed',
+        'expired',
+        'refusal',
+        'not bread',
+        'start',
+        'context',
+        'no index',
+        'wrong player',
+        'missing player',
+        'wrong month',
+        'conflict',
+        'skip',
+        'bad round',
+        'late',
+        'seat changed',
+        'enemy turn',
+        'backlog',
+        'before payment',
+        'other seat',
+        'old save',
+        'bad save',
+    }) do
+        replay(0, fault)
+    end
+    for _, id in ipairs({ 0, 32767, 2147483648, 1.5, '71', false }) do
+        local host = { round = 18, seat = id, registered = 0, signals = {} }
+        local e = run('bad id', host)
+        confirm(host.idReads == 1 and host.registered == 0 and not e.V2_BreadPending)
+        local r, data = e.V2_BreadRuntime()
+        confirm(not r.modules[1].rule.valid({ seat = id, phase = 6, choice = 0 }, data, 18, r.util))
+    end
+    for _, choice in ipairs({ -1, 0.5, 2, '1', false }) do
+        replay(choice, 'bad index')
     end
 end

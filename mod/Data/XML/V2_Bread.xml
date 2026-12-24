@@ -52,4 +52,54 @@
       </Faction01StrategicEventInfo>
     </EncyclopediaComponent>
   </ObjectTypeClass>
+  <ObjectTypeClass Name="EVENT_V2_AMIENS_CARTS" Classification="StrategicEvent">
+    <StrategicEventComponent>
+      <GUIEventStartPaneType>HistoricalReferenceEventPane</GUIEventStartPaneType>
+      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <CompletionType>Auto</CompletionType>
+      <CanBeFailed>False</CanBeFailed>
+      <DisplayFromUnreadQueue>False</DisplayFromUnreadQueue>
+      <TrackWithCompletedEvents>True</TrackWithCompletedEvents>
+      <DurationTurns>0</DurationTurns>
+      <Objectives><Entry><ObjectiveType>DisplayOnly</ObjectiveType></Entry></Objectives>
+      <FactionRewards>
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>Supply</CurrencyType>
+              <Amount>50</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+      </FactionRewards>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_BREAD_RETURN</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_BREAD_CARGO</ObjectDescriptionTextID>
+      <Faction01StrategicEventInfo/>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <!-- Same receipt pane, but replace the entire list: never pay both returns. -->
+  <ObjectTypeClass Name="EVENT_V2_AMIENS_STORES" Classification="StrategicEvent" Variant="EVENT_V2_AMIENS_CARTS">
+    <StrategicEventComponent>
+      <FactionRewards overwrite="">
+        <Entry>
+          <Faction>Faction1_Strategic</Faction>
+          <Rewards>
+            <Entry>
+              <RewardType>Currency</RewardType>
+              <CurrencyType>Resources</CurrencyType>
+              <Amount>100</Amount>
+            </Entry>
+          </Rewards>
+        </Entry>
+      </FactionRewards>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_BREAD_FUND</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_BREAD_GIFT</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
 </ObjectTypeList>
