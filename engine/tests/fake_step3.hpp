@@ -926,7 +926,7 @@ inline bool expect_kv_set_ok(FakeVm& vm, std::string_view key, const FakeVal& va
 inline bool check_kv_saturation_and_clear(FakeVm& vm) {
     for (std::size_t i = 0; i < kKvMaxEntries; ++i) {
         std::array<char, 16> name{};
-        const int n = _snprintf(name.data(), name.size(), "slot.%zu", i);
+        const int n = _snprintf(name.data(), name.size(), "slot.%lu", static_cast<unsigned long>(i));
         if (!expect_kv_set_ok(vm, {name.data(), static_cast<std::size_t>(n)}, make_str("v"))) {
             return false;
         }

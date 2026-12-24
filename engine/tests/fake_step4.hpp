@@ -1308,22 +1308,23 @@ struct SuppressedExpect {
 
 inline bool expect_suppressed_res(fake_step3::FakeVm& vm, SuppressedExpect want) {
     const bool want_leaf = want.leaf != nullptr;
-    const auto nres = want_leaf ? fake_step3::LuaNResults::kSix : fake_step3::LuaNResults::kFive;
-    const int n = want_leaf ? 6 : 5;
-    if (fake_step3::invoke_prim(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, nres) != bridge::kLuaOk) {
+    constexpr int kResCount = 6;
+    if (fake_step3::invoke_prim(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, fake_step3::LuaNResults::kSix) !=
+        bridge::kLuaOk) {
         return false;
     }
-    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -n);
-    const fake_step3::FakeVal reg = fake_step3::read_slot(&vm, -(n - 1));
-    const fake_step3::FakeVal dep = fake_step3::read_slot(&vm, -(n - 2));
-    const fake_step3::FakeVal side = fake_step3::read_slot(&vm, -(n - 3));
-    const fake_step3::FakeVal cnt = fake_step3::read_slot(&vm, -(n - 4));
-    const fake_step3::FakeVal leaf = want_leaf ? fake_step3::read_slot(&vm, -1) : fake_step3::FakeVal{};
-    vm.top -= n;
+    const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -kResCount);
+    const fake_step3::FakeVal reg = fake_step3::read_slot(&vm, -(kResCount - 1));
+    const fake_step3::FakeVal dep = fake_step3::read_slot(&vm, -(kResCount - 2));
+    const fake_step3::FakeVal side = fake_step3::read_slot(&vm, -(kResCount - 3));
+    const fake_step3::FakeVal cnt = fake_step3::read_slot(&vm, -(kResCount - 4));
+    const fake_step3::FakeVal leaf = fake_step3::read_slot(&vm, -1);
+    vm.top -= kResCount;
     const bool cnt_ok = want.count_nil ? (cnt.type == bridge::kLuaTNil)
                                        : (cnt.type == bridge::kLuaTNumber && cnt.num_val == want.count);
-    const bool leaf_ok = !want_leaf || (leaf.type == bridge::kLuaTString &&
-                                        std::string_view(leaf.str.data(), leaf.str_len) == want.leaf);
+    const bool leaf_ok =
+        want_leaf ? (leaf.type == bridge::kLuaTString && std::string_view(leaf.str.data(), leaf.str_len) == want.leaf)
+                  : (leaf.type == bridge::kLuaTNil);
     return ok.type == bridge::kLuaTBoolean && ok.bool_val == 1 && reg.type == bridge::kLuaTNumber &&
            reg.num_val == want.region && dep.type == bridge::kLuaTNumber && dep.num_val == want.depth &&
            side.type == bridge::kLuaTString && std::string_view(side.str.data(), side.str_len) == want.side && cnt_ok &&
@@ -2099,13 +2100,62 @@ inline int verify_step4_standing_deep_and_d1(fake_step3::FakeVm& vm) {
     return custom_d1_ok ? 0 : 146;
 }
 
+inline int verify_step4_standing_precedence_and_cap(fake_step3::FakeVm& vm) {
+    int expected_calls = world4().recreate_calls;
+    // 1) One-shot Set_Native_Recreate(false, ...) takes precedence over standing rules (even when mismatching),
+    // and standing rules resume on the next launch once the one-shot is consumed.
+    const auto miss_oneshot =
+        make_count_recreate_args({.allow = false, .region = 32.0, .depth = 2.0, .side = "ALLIED"}, 0.0);
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
+        !expect_bool_res(vm, "Set_Native_Recreate", miss_oneshot.data(), 5, true) ||
+        !launch_rule_unsuppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls) ||
+        !launch_rule_suppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls,
+                                {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0})) {
+        return 150;
+    }
+    // 2) Capacity saturation: 512 distinct rules fill the table; rule #513 fails closed with ERR_RULES_FULL.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true)) {
+        return 151;
+    }
+    for (std::size_t i = 0; i < kMaxRecreateRules; ++i) {
+        const std::size_t reg_idx = 1U + (i >> 4U);
+        const std::size_t dep_idx = 1U + (i & 15U);
+        if (!set_rule_ok(
+                vm, {.region = static_cast<double>(reg_idx), .depth = static_cast<double>(dep_idx), .side = "ALLIED"},
+                3)) {
+            return 152;
+        }
+    }
+    const auto overflow_rule = make_rule_args({.region = 33.0, .depth = 1.0, .side = "ALLIED"});
+    if (!expect_err_prefix(vm, "Set_Native_Recreate_Rule", overflow_rule.data(), 3, "ERR_RULES_FULL") ||
+        !expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true)) {
+        return 153;
+    }
+    return 0;
+}
+
 inline int verify_step4_standing_wipes(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     int expected_calls = w.recreate_calls;
-    // Quit-to-main-menu (all VMs closed outside battle launch/return) wipes standing rules and KV.
+    // 1) Tactical->Strategic VM closure (battle_cached == true) preserves standing rules and KV.
     if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
         !set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
-        !fake_step3::expect_kv_set_ok(vm, "df.standing", fake_step3::make_str("keep"))) {
+        !fake_step3::expect_kv_set_ok(vm, "df.ret_keep", fake_step3::make_str("alive"))) {
+        return 154;
+    }
+    w.tactical_region_id = 32U;
+    fake_cache_data(&w.instance);
+    cycle_vm1_sandbox();
+    if (!call_load_tactical_return(&w.obj_mgr) || !expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, true) ||
+        !expect_bool_res(vm, "Consume_Tactical_Return", nullptr, 0, true) ||
+        !expect_kv_value(vm, {.key = "df.ret_keep", .expected = "alive", .want_nil = false}) ||
+        !launch_rule_suppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls,
+                                {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0})) {
+        return 155;
+    }
+    // 2) Quit-to-main-menu (all VMs closed outside battle launch/return) wipes standing rules and KV.
+    if (!fake_step3::expect_kv_set_ok(vm, "df.standing", fake_step3::make_str("keep"))) {
         return 147;
     }
     cycle_vm1_sandbox();
@@ -2113,7 +2163,7 @@ inline int verify_step4_standing_wipes(fake_step3::FakeVm& vm) {
         !launch_rule_unsuppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls)) {
         return 148;
     }
-    // Manual save load wipes standing rules and KV.
+    // 3) Manual save load wipes standing rules and KV.
     if (!set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
         !fake_step3::expect_kv_set_ok(vm, "df.standing2", fake_step3::make_str("keep")) ||
         !call_load_manual(&w.obj_mgr) ||
@@ -2151,6 +2201,9 @@ inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     }
     if (const int rd_rc = verify_step4_standing_deep_and_d1(vm); rd_rc != 0) {
         return rd_rc;
+    }
+    if (const int rp_rc = verify_step4_standing_precedence_and_cap(vm); rp_rc != 0) {
+        return rp_rc;
     }
     return verify_step4_standing_wipes(vm);
 }

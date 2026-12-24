@@ -479,8 +479,8 @@ CarryErr op_clear_native_recreate_rules() {
         }
     }
     std::array<char, 128> msg{};
-    const int n =
-        _snprintf(msg.data(), msg.size(), "event=df_recreate_rules_clear dry_run=%d cleared=%zu", dry ? 1 : 0, cleared);
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_recreate_rules_clear dry_run=%d cleared=%lu", dry ? 1 : 0,
+                            static_cast<unsigned long>(cleared));
     if (n > 0 && std::cmp_less(n, msg.size())) {
         emit_event({msg.data(), static_cast<std::size_t>(n)});
     }
@@ -1565,14 +1565,14 @@ void log_rule_recreate_match(const RecreateRule& rule, const TacticalLaunchInfo&
 
 void log_rule_recreate_miss(std::size_t rule_count, const TacticalLaunchInfo& launch) {
     std::array<char, 512> msg{};
-    const int n =
-        _snprintf(msg.data(), msg.size(),
-                  "event=df_recreate suppressed=0 source=rule reason=no_matching_rule rules=%zu actual_valid=%d "
-                  "actual_region=%ld actual_depth=%ld actual_faction=%s actual_count=%ld actual_override=%d "
-                  "actual_leaf_valid=%d actual_leaf=%s",
-                  rule_count, launch.valid ? 1 : 0, static_cast<long>(launch.region), static_cast<long>(launch.depth),
-                  launch_faction_name(launch.faction), static_cast<long>(launch.battle_count),
-                  launch.overridden ? 1 : 0, launch.leaf_valid ? 1 : 0, leaf_cstr(launch.leaf));
+    const int n = _snprintf(
+        msg.data(), msg.size(),
+        "event=df_recreate suppressed=0 source=rule reason=no_matching_rule rules=%lu actual_valid=%d "
+        "actual_region=%ld actual_depth=%ld actual_faction=%s actual_count=%ld actual_override=%d "
+        "actual_leaf_valid=%d actual_leaf=%s",
+        static_cast<unsigned long>(rule_count), launch.valid ? 1 : 0, static_cast<long>(launch.region),
+        static_cast<long>(launch.depth), launch_faction_name(launch.faction), static_cast<long>(launch.battle_count),
+        launch.overridden ? 1 : 0, launch.leaf_valid ? 1 : 0, leaf_cstr(launch.leaf));
     emit_fmt_event(msg.data(), n, msg.size());
 }
 
