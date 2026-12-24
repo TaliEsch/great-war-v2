@@ -518,7 +518,8 @@ for bad in os io PGServer V2Engine.KV_Clear V2Engine.Set_Native_Recreate V2Engin
     forbid 59 "return $bad"
 done
 accept 60 'MapData.TrenchDataNorth = "north"'
-accept 60 'return FillTrenchDataByInstance'
+accept 60 'return FillTrenchDataByInstance, SpawnPlayerAssetsCount'
+forbid 63 'return SpawnPlayerAssetsCount'
 forbid 60 'MapData.CampaignMapAge = 1' W142
 accept 60 'return MapData.SideAInfo.PlayerRef, V2Engine.Get_Trench_Links(1), PGGame.Get_Object_ID({})'
 reject incorrect_standard_library_use 'return V2Engine.Get_Object_Health()' check_selene 60 -

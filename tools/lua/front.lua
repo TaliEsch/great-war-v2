@@ -129,7 +129,8 @@ if dir == repository then
     dofile('tools/lua/test_arrival.lua')(confirm, fixture, source, start, facts, push)
     local visit = dofile('tools/lua/test_survey.lua')(confirm, fixture, source)
     local roster = dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
-    dofile('tools/lua/test_crossing.lua')(confirm, fixture, source, transport, start, push, visit, observed)
+    local returning =
+        dofile('tools/lua/test_crossing.lua')(confirm, fixture, source, transport, start, push, visit, observed)
     dofile('tools/lua/test_march_setup.lua')(load, function()
         return restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })
     end, confirm)
@@ -146,7 +147,8 @@ if dir == repository then
         campaign,
         exercise,
         push,
-        fixture
+        fixture,
+        returning
     )
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
