@@ -144,6 +144,7 @@ class Crossing(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
             patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(package, "stock_scripts", return_value=[Path("Stock.lua")]),
             patch.object(route.deploy, "reference", return_value=960),
             patch.object(route, "art", return_value={}),
             patch.object(route, "_anchor", return_value=({"B": self.spec["flag"]}, None, None, [])),
@@ -183,6 +184,7 @@ class Crossing(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
             patch.object(package, "WORK", Path(tmp).resolve()),
+            patch.object(package, "stock_scripts", return_value=[Path("Stock.lua")]),
             patch.object(advance, "baked", return_value={}) as baked,
             patch.object(route, "replay") as replay,
         ):

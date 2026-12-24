@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import package
-from .validation import require
+from .validation import require, unique_leaves
 
 # Namespaces, not one bag of strings. The CI boundary lists only dependencies
 # already named by the project; private runs derive their evidence independently.
@@ -371,6 +371,10 @@ def links(path, node):
 
 def check_xml(mod, stock):
     """Resolve forward references, reject collisions and cycles, and count links."""
+    data = sorted(p for p in mod.rglob("*") if p.suffix.lower() != ".md" and p.is_file())
+    extensions = {p.suffix.lower() for p in data}
+    base = (p for p in stock.rglob("*") if p.suffix.lower() in extensions and p.is_file()) if stock else ()
+    unique_leaves(data, base, "data")
     names = stock_symbols(stock) | text_ids(mod)
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
@@ -904,19 +908,11 @@ def _observer_calls(mod, stock, rows):
     return allowed
 
 
-def unique_scripts(scripts):
-    """Reject ambiguous native lookups even with distinct Lua import paths."""
-    leaves = {}
-    for script in scripts:
-        other = leaves.setdefault(script.name.casefold(), script)
-        require(other == script, f"{script}: ambiguous Lua filename, also {other}")
-
-
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
     scripts = files(mod, ".lua")
-    unique_scripts(scripts)
+    unique_leaves(scripts, files(stock / "lua", ".lua", required=False) if stock else (), "Lua")
     rows = facts(scripts, "mod")
     callbacks = imports(mod, scripts, rows, stock)
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")

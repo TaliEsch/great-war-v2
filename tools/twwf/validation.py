@@ -27,6 +27,14 @@ def label(x):
     return x
 
 
+def unique_leaves(project, stock, kind):
+    """Native mods resolve by filename. Stock can repeat names internally."""
+    leaves = {p.name.casefold(): p for p in stock}
+    for path in project:
+        other = leaves.setdefault(path.name.casefold(), path)
+        require(other == path, f"{path}: ambiguous {kind} filename, also {other}")
+
+
 def unique(items):
     """Build a dictionary without silently overwriting duplicate keys."""
     result = {}
