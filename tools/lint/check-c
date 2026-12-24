@@ -51,7 +51,7 @@ compile_ok() {
     is_header "$1" && return 0
     is_c "$1" && std=c17
     "$py" -IB -m ziglang "$(zig_cc "$1")" -target "$(zig_target "$1")" -std=$std -I engine "${warn[@]}" \
-        -c -o "$scratch/syntax.o" "$1"
+        -c -o "$scratch/syntax.$BASHPID.o" "$1"
 }
 tidy_ok() {
     local target lang=(-x c++ -std=c++20) ext=cpp plan flags
@@ -113,12 +113,27 @@ for dir in engine/third_party/*/; do
     done
 done
 
-# 3. First-party code: every stage, every file, one report.
-for path in "${first[@]}"; do
-    suppression_free "$path" >/dev/null || { echo "Suppression comment or pragma: $path" >&2; status=1; }
-    format_ok "$path" || { echo "Not clang-formatted (run tools/lint/quality format): $path" >&2; status=1; }
-    compile_ok "$path" || status=1
-    if ! is_header "$path"; then tidy_ok "$path" || status=1; fi
+# 3. First-party code: every stage, every file, one report. Files are independent, so four run at a time;
+# each writes its own report and the reports are printed in file order afterwards.
+plan_for x86_64-windows-gnu cc c >/dev/null
+plan_for x86_64-linux-gnu cc c >/dev/null
+check_file() {
+    local path=$1 rc=0
+    suppression_free "$path" >/dev/null || { echo "Suppression comment or pragma: $path" >&2; rc=1; }
+    format_ok "$path" || { echo "Not clang-formatted (run tools/lint/quality format): $path" >&2; rc=1; }
+    compile_ok "$path" || rc=1
+    if ! is_header "$path"; then tidy_ok "$path" || rc=1; fi
+    return "$rc"
+}
+mkdir "$scratch/reports"
+for i in "${!first[@]}"; do
+    while (($(jobs -rp | wc -l) >= 4)); do wait -n || true; done
+    (check_file "${first[i]}" >"$scratch/reports/$i.out" 2>&1 && touch "$scratch/reports/$i.ok") &   # only a finished, passing worker writes .ok
+done
+wait
+for i in "${!first[@]}"; do
+    cat "$scratch/reports/$i.out"
+    [[ -e $scratch/reports/$i.ok ]] || { echo "No passing result for ${first[i]} (failed or the worker was killed)" >&2; status=1; }
 done
 printf 'C/C++: %d first-party, %d vendored files; controls OK\n' "${#first[@]}" "${#vendored[@]}"
 exit "$status"
