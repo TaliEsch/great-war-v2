@@ -213,7 +213,8 @@ end
 function rule.step(state, event, cfg)
     if event.kind == 'history_start' then
         assert(not next(state), 'already initialized')
-        return { campaign = assert(cfg.campaign), seq = 0, size = 0, entries = {} }, {}
+        assert(cfg.campaign, 'missing campaign')
+        return { campaign = cfg.campaign, seq = 0, size = 0, entries = {} }, {}
     end
     local item, old = event.item, state.entries[event.key]
     assert(item.seq == state.seq + 1, 'settlement gap')
