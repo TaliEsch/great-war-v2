@@ -1,7 +1,7 @@
 # Péronne · three Somme advances
 
 ## Interface
-Use the [shared field recipe](../production.md#surveyed-french-valleys) with `slug=peronne`. Run its `copse` step once across D1–3. Use the same `field` helper, `f`, `masks` and fresh private `batch` for each call. `dN-roads.json` gives branch, end and target; `dN-places.json` gives anchors for the separate scenery pass. Only D1 uses tapers (road, end, length, tip width).
+Use the [shared field recipe](../production.md#surveyed-french-valleys) with `slug=peronne`. Run its `copse` step once across D1–3. Use the same `field` helper, `f`, `masks` and fresh private `batch` for each call. `dN-roads.json` gives branch, end and target; `dN-places.json` gives anchors for the separate scenery pass. The D1 taper list `approaches.json` is empty.
 
 ```bash
 p="$PWD/maps/peronne"
@@ -22,15 +22,15 @@ Stock `FAR_20X25_MAP_01`: SHARED and dated SOB bounds ±12,440 × ±15,736; CPD 
 2. No repeated ridge detected on the joined profiles. No cut detected D1/D2; D3 raw relief contains three A1/LGV cut-and-fill runs, up to 4.74 m deep. The common cleanup treated 49,929 cells there.
 3. Retain the western spur and Hardécourt fork, the wooded valley below Maurepas and the eastern ride above Combles. New land ranges about 88–146, 72–150 and 90–147 m respectively.
 4. All drawn bends below 50°. `shift.trail_joins` records the shifted stock ends, last chord vectors and inherited widths. Extend the two unpaired tips along those chords to the seam. The null overlay is provenance for stock gravel 169 only, not a rendering option. The inherited and new XYZ match at X −5,615.49 (R06) and 3,306.94 (R14), Y −6,640. On new ground R06 has standard gravel (500 easing to 400) plus a 150 rut. Trail 123 → R14 eases from 150 to 120. Follow five D1 mouths into D2 and six D2 mouths into D3.
-5. R11 lies outside play at X 12,680; R12 at −1,800 has no matching parent. Taper those two only. Stock 89 ends outside play in the southwest skirt. All other reviewed free ends are rim exits.
-6. Keep both ends of the R03 orchard loop and both R20 streets (D3 R20 and R31); all 51 declared branch tips touch their target road widths after smoothing.
+5. R11 stays outside play and leaves the east rim at (13,640, −3,160). The period valley fork falls on ground replaced by stock. Bring R12 west after R15 to join R06 south of flag A, near (−5,773, −6,183), without changing the captured road. Stock 89 ends outside play in the southwest skirt. All other reviewed free ends are rim exits.
+6. Keep both ends of the R03 orchard loop and both R20 streets (D3 R20 and R31); all 52 declared branch tips fall within their target road widths after smoothing, including both ends of R12.
 7. New/captured detail: 16.0/13.2, 15.2/14.1 and 16.2/13.4. Painted detail and seasonal appearance require production review.
 8. Run the layout checker on joined movement, not the source woodland mask. Test every arrival to every site and two midfield approaches per site (11 cells for armour and five for infantry, exits ≥1,280 apart). Recheck on the saved mesh.
 9. Enumerate predecessor firing and communication sites and the HQ. Keep works whole or leave them whole at the back strip. The paper check does not prove saved links or damage.
 10. Road overlays inspected against all three projected sheets. Independent picture review still required.
 
 ### Offline measurements · [ground review](../ground-review.md)
-Layout-only rebuild with stock-edge support (`b83ccc34`, before scenery): seam rows 253 / 247 / 247; TED SHA-256 prefixes `edc259a88b0c`, `c1ee04517bb2`, `c90c5d07a972`.
+Measurements below predate the D1 road correction. Layout-only rebuild with stock-edge support (`b83ccc34`, before scenery): seam rows 253 / 247 / 247; TED SHA-256 prefixes `edc259a88b0c`, `c1ee04517bb2`, `c90c5d07a972`.
 All six HQs and 14 flags match their control markers and declared regions; all 24 arrival magnets sit on reserve in friendly territory. All 20 objectives have both approaches and are reachable from all eight entrances on their respective fields. The movement check uses joined CPDs, not saved paths. Period and blocking shares are whole / middle band in percent; blocking includes brush. Middle-band canopy / canopy with floor: 13.60 / 17.08%, 13.10 / 16.83%, 8.52 / 11.26%. Largest blocking stands in depth order: 8.90, 13.92 and 11.06 ha. Approach examples give tank / foot X at midfield.
 
 | Field | Period woods | Blocking kept | Canopy / with floor (whole) | Build ratio | Front gap | Approach example | Works fit / left |
