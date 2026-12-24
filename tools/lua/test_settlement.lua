@@ -238,7 +238,7 @@ local function revisit(confirm, env, survey, box, state, count)
     if count == 1 then
         confirm(begin and last == 'Field native ' .. state.ticket .. ' matched 4 healed 0', last)
     else
-        confirm(not begin and last == 'Field skipped deployment')
+        confirm(not begin and last == 'Field skipped deployment: unrelated visit', last)
     end
 end
 

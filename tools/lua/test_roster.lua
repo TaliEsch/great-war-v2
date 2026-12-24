@@ -140,6 +140,54 @@ local function failures(confirm, make, read)
     end
 end
 
+-- Actual Prototype_Test object names, including mobile company wrappers
+-- returned by Building. Unreadable works are not wrecks or whole-field losses.
+local function names(confirm, make, read)
+    local h = make()
+    h.units[1].name = 'Structure_Faction1_HQ_00_Spawn_Object'
+    h.units[2].name = 'Structure_Faction2_HQ_00_Spawn_Object'
+    h.units[5].name = 'Trench_Reserve_Bunker_02'
+    for _, army in ipairs({ 'German', 'Allies' }) do
+        h.units[6].name = 'Trench_Spur_MG_Concrete_' .. army .. '_02'
+        h.units[7].name = 'Trench_Spur_Mortar_Concrete_' .. army
+        local a = read(h)
+        confirm(a[5].tag == 'R02' and a[6].tag == 'K02' and a[7].tag == 'L')
+        h.units[7].name = 'Trench_Spur_AntiAir_' .. army .. '_05'
+        confirm(read(h)[7].tag == 'D05')
+    end
+    h.units[1].name = h.units[2].name
+    confirm(
+        not pcall(read, h, 'begin')
+            and h.trace:find('STRUCTURE_FACTION2_HQ_00_SPAWN_OBJECT 1 unidentified command', 1, true)
+    )
+    for _, gun in ipairs({
+        'ARTILLERY_COMPANY_GERMAN_00',
+        'ARTILLERY_COMPANY_BRITISH_00',
+        'ARTILLERY_COMPANY_FRENCH_75_00',
+        'LIGHT_FIELD_GUN_COMPANY_GERMAN_00',
+    }) do
+        h = make()
+        h.units[4].name = 'TRENCH_' .. gun
+        local works = read(h, 'end')
+        confirm(#works == 7 and works[3].connections == '' and h.trace == 'Field end companies outside 1')
+    end
+    h = make()
+    local health = h.link.Get_Object_Health
+    function h.link.Get_Object_Health(id)
+        if id ~= 4 then
+            return health(id)
+        end
+    end
+    local works = read(h, 'deployment')
+    confirm(
+        #works == 7
+            and works[3].connections == ''
+            and h.trace:find('partial FIRING_TRENCH_ADVANCED 4 unknown measurement', 1, true)
+    )
+    h.units[3].id = 32767
+    confirm(not pcall(read, h, 'begin'))
+end
+
 local function test(confirm, fixture, source)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local roster = lib('Roster')
@@ -149,10 +197,15 @@ local function test(confirm, fixture, source)
     local function make(reverse, field_map)
         local host = boards(field_map or map, reverse)
         bindings(host)
+        function host.link.Log(level, line)
+            confirm(level == 'INFO' and #line <= 512)
+            host.trace = line
+            return true
+        end
         return host
     end
-    local function read(host)
-        local report = roster.read(env, host, field)
+    local function read(host, phase)
+        local report = roster.read(env, host, field, phase)
         return rule.fieldworks(report, field, rt.util)
     end
     for _, reverse in ipairs({ false, true }) do
@@ -165,6 +218,7 @@ local function test(confirm, fixture, source)
         confirm(first[4].occupied and first[4].hp == 317.5 and first[4].flags == '011')
         confirm(first[6].tag == 'M04' and first[7].tag == 'T' and first[8].tag == 'O')
     end
+    names(confirm, make, read)
     failures(confirm, make, read)
     return make
 end

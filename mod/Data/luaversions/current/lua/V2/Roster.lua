@@ -5,16 +5,38 @@ local classes = {
     FIRING_TRENCH_BASIC = 'B',
     FIRING_TRENCH_ADVANCED = 'A',
     COMMUNICATION_TRENCH_TRIANGLE_TEST = 'C',
+    TRENCH_RESERVE_BUNKER = 'R',
+    TRENCH_SPUR_MG_CONCRETE_GERMAN = 'K',
+    TRENCH_SPUR_MG_CONCRETE_ALLIES = 'K',
+    TRENCH_SPUR_MORTAR_CONCRETE_GERMAN = 'L',
+    TRENCH_SPUR_MORTAR_CONCRETE_ALLIES = 'L',
+    TRENCH_SPUR_ANTIAIR_GERMAN = 'D',
+    TRENCH_SPUR_ANTIAIR_ALLIES = 'D',
     TRENCH_SPUR_MG_GERMAN = 'M',
     TRENCH_SPUR_MG_VICKERS = 'M',
     TRENCH_SPUR_MORTAR_GERMAN = 'T',
     TRENCH_SPUR_MORTAR_STOKES = 'T',
 }
-local function kind(name, command)
-    if command then
-        assert(name == 'TRENCH_HQ_TRIANGLE', 'unidentified command')
+-- These stock company wrappers are classified as Building in 17044257,
+-- but the men and their guns never belong to the ground record.
+local companies = {
+    TRENCH_ARTILLERY_COMPANY_GERMAN_00 = true,
+    TRENCH_ARTILLERY_COMPANY_BRITISH_00 = true,
+    TRENCH_ARTILLERY_COMPANY_FRENCH_75_00 = true,
+    TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00 = true,
+}
+
+local function kind(name, first)
+    if first ~= nil then
+        local faction = first and '1' or '2'
+        assert(
+            name == 'TRENCH_HQ_TRIANGLE'
+                or name:match('^STRUCTURE_FACTION' .. faction .. '_HQ_0[0-5]_SPAWN_OBJECT$'),
+            'unidentified command'
+        )
         return 'H'
     end
+    assert(not name:match('^STRUCTURE_FACTION%d_HQ_'), 'extra command')
     if name == 'TRENCH_SPUR_OBS_BALLOON_CP' or name == 'TRENCH_SPUR_OBS_BALLOON_ALLIES' then
         return 'O'
     end
@@ -25,8 +47,6 @@ local function kind(name, command)
     if name:match('^TRENCH_CONNECTOR_') then
         return nil
     end
-    -- Reserve bunkers have real connectors but no measured row kind. Never
-    -- silently drop their endpoints or count a partial line as a native match.
     assert(
         not (name:match('^TRENCH_') or name:match('^FIRING_TRENCH') or name:match('^COMMUNICATION_TRENCH')),
         'unknown trench'
@@ -81,7 +101,6 @@ local function row(ctx, ref, id, tag)
                 and math.floor(y + 0.5) == (first and field.homeY or field.awayY),
             'wrong command'
         )
-        ctx.commands[id] = nil
     end
     local hp, maximum = link.Get_Object_Health(id)
     local value = rule.row(
@@ -105,25 +124,85 @@ local function row(ctx, ref, id, tag)
     return value .. rule.ends(id, links, ctx.util, tag)
 end
 
+local function inspect(ctx, ref, id, name)
+    assert(name ~= 'UNKNOWN_TYPE', 'bad type')
+    local tag = kind(name, ctx.commands[id])
+    if tag then
+        return ctx.rule.read_work(row(ctx, ref, id, tag), ctx.field, ctx.util)
+    end
+end
+
+local function note(ctx, text)
+    assert(ctx.link.Log('INFO', 'Field ' .. ctx.phase .. ' ' .. text) == true, 'missing observation')
+end
+
+local function collect(ctx, ref, id)
+    local readable, name = pcall(ctx.game.Get_Object_Type_Name, ref)
+    if not readable or type(name) ~= 'string' or #name > 128 or not name:match('^[%w_][%w_ %-]*$') then
+        name = 'UNKNOWN_TYPE'
+    else
+        name = name:upper()
+    end
+    if companies[name] and ctx.commands[id] == nil then
+        ctx.guns = ctx.guns + 1
+        ctx.out[id] = true
+        return
+    end
+    local ok, work = pcall(inspect, ctx, ref, id, name)
+    if not ok then
+        local reason = type(work) == 'string' and work:match('([%a][%a ]*)$') or 'read failed'
+        if ctx.phase then
+            note(ctx, 'partial ' .. name .. ' ' .. id .. ' ' .. reason:sub(1, 64))
+        end
+        assert(
+            ctx.phase and ctx.commands[id] == nil and not name:match('^STRUCTURE_FACTION%d_HQ_'),
+            'refused work'
+        )
+        ctx.out[id] = true
+        return
+    end
+    if work then
+        ctx.commands[id] = nil
+        assert(#ctx.works < ctx.field.limit, 'too many works')
+        ctx.works[#ctx.works + 1] = work
+    end
+end
+
 local function buildings(ctx)
     local game = ctx.game
     local set = assert(game.Create_ObjectSet(), 'no set')
     assert(game.Collect_Objects_By_Classification(set, 'Building') == nil, 'no buildings')
-    local seen, rows, n = {}, {}, 0
+    local seen, n = {}, 0
     for ref in game.ObjectSet_Values(set) do
         n = n + 1
         local id = identity(game, ref, ctx.util)
         assert(n <= 512 and not seen[id], 'ambiguous census')
         seen[id] = true
-        local name = game.Get_Object_Type_Name(ref):upper()
-        assert(#name <= 128 and name:match('^[%w_][%w_ %-]*$'), 'bad type')
-        local tag = kind(name, ctx.commands[id] ~= nil)
-        if tag then
-            assert(#rows < ctx.field.limit, 'too many works')
-            rows[#rows + 1] = row(ctx, ref, id, tag)
-        end
+        collect(ctx, ref, id)
     end
     assert(not next(ctx.commands), 'commands omitted')
+    if ctx.phase and ctx.guns > 0 then
+        note(ctx, 'companies outside ' .. ctx.guns)
+    end
+end
+
+-- Prune only known exclusions. An orphan or an asymmetric contact between
+-- included rows must still fail the full graph check, never silently vanish.
+local function retained(rule, works, out)
+    local ids, rows = {}, {}
+    for _, work in ipairs(works) do
+        if not out[work.id] then
+            ids[work.id] = work.id
+        end
+    end
+    for _, work in ipairs(works) do
+        if ids[work.id] then
+            for _, endpt in ipairs(work.peers) do
+                assert(ids[endpt.peer] or out[endpt.peer], 'unseen contact')
+            end
+            rows[#rows + 1] = work.line:match('^.-#') .. rule.present(work, ids)
+        end
+    end
     return rows
 end
 
@@ -143,10 +222,16 @@ end
 ---@param env table
 ---@param host table
 ---@param field V2RosterField
+---@param phase? string
 ---@return {instance:string, region:integer, depth:integer, age:integer, previous:integer, count:integer, rows:string[]}
-function roster.read(env, host, field)
+---@return table
+function roster.read(env, host, field, phase)
     local util = env.rt.util
-    local rows = buildings({
+    local ctx = {
+        phase = phase,
+        guns = 0,
+        works = {},
+        out = {},
         game = host.game,
         players = owners(host, util),
         commands = command(host.game, util),
@@ -154,7 +239,9 @@ function roster.read(env, host, field)
         util = util,
         rule = env.carry,
         link = host.link,
-    })
+    }
+    buildings(ctx)
+    local rows = retained(ctx.rule, ctx.works, ctx.out)
     return {
         instance = field.instance,
         region = field.region,
@@ -163,6 +250,21 @@ function roster.read(env, host, field)
         previous = field.previous,
         count = #rows,
         rows = rows,
-    }
+    },
+        ctx.out
 end
+-- Both halves must use the same exclusion list, even for a failure first
+-- observed at ceasefire. An absent work without a positive refusal stays fatal.
+---@param env table
+---@param report table
+---@param field table
+---@param out table
+function roster.trim(env, report, field, out)
+    if next(out) then
+        local works = env.carry.fieldworks(report, field, env.rt.util)
+        report.rows = retained(env.carry, works, out)
+        report.count = #report.rows
+    end
+end
+
 return roster

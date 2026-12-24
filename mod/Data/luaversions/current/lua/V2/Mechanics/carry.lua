@@ -86,11 +86,12 @@ end
 ---@field rawY number
 ---@field angle number
 
-local function known(id, tag, roster, util)
+local function known(id, tag, cfg, util)
     return util.integer(id, 1, 2 ^ 31 - 1)
         and id ~= 32767
         and (#tag == 1 or tag:match('^.0[1-5]$'))
-        and (roster or tag:match('^[AB]'))
+        and (cfg.roster or tag:match('^[AB]'))
+        and (cfg.ordinary or not tag:match('^[KLDR]'))
         and (tag:sub(1, 1) ~= 'O' or tag == 'O')
 end
 
@@ -116,11 +117,11 @@ local function check(row, cfg, util)
         end
     end
     local key, tag, side, flags, occupied, u, v, face, left, full = body:match(
-        '^(%d+)|([ABCHMTO]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
+        '^(%d+)|([ABCHMTOKLDR]%d*)|(F[12])|([01][01][01])|([01])|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)$'
     )
     local id = tonumber(key) or 0
     -- 32767 is the invalid object handle. No object IDs survive as live references.
-    if not known(id, tag, cfg.roster, util) then
+    if not known(id, tag, cfg, util) then
         return nil
     end
     local x, y, angle = tonumber(u) or math.huge, tonumber(v) or math.huge, tonumber(face) or math.huge
@@ -173,7 +174,7 @@ local function point_count(tag)
     if tag == 'O' then
         return 0
     end
-    return tag:match('^[MT]') and 1 or 2
+    return tag:match('^[MTKLD]') and 1 or 2
 end
 
 local function read_edges(work, graph, util)
@@ -782,6 +783,18 @@ function rule.ends(id, rows, util, tag)
     end
     table.sort(edges)
     return '#' .. table.concat(edges, ',')
+end
+
+-- Only the player reader can discard an individually refused work. Never
+-- turn a missing closing object into a death or relax packet validation.
+---@param line string
+---@param field V2CarryData
+---@param util V2Util
+---@return V2CarryWork
+function rule.read_work(line, field, util)
+    local work = assert(check(line, field, util), 'bad measurements')
+    read_edges(work, {}, util)
+    return work
 end
 
 -- During a rebuild inspect only the centre, then the centre and west.
