@@ -63,6 +63,7 @@ enum class PrimId : std::uint8_t {
     kConsumeTacticalReturn = 16,
     kGetTrenchLinks = 17,
     kCheckStructurePlacement = 18,
+    kGetNativeRecreateSuppressed = 19,
 };
 
 struct PrimEntry {
@@ -83,9 +84,10 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 10> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 11> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
+        {.name = "Get_Native_Recreate_Suppressed", .id = PrimId::kGetNativeRecreateSuppressed},
         {.name = "Get_Object_Health", .id = PrimId::kGetObjectHealth},
         {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
         {.name = "Get_Trench_Links", .id = PrimId::kGetTrenchLinks},
@@ -567,12 +569,18 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
     }
 }
 
-bool read_pos_int_arg(const LuaApi& api, LuaState* state, int idx, DWORD& out_val) {
-    if (api.gettop(state) < idx || api.type(state, idx) != kLuaTNumber) {
+struct IntArgSpec {
+    int idx = 1;
+    DWORD min_val = 1UL;
+    DWORD max_val = 2147483647UL;
+};
+
+bool read_int_arg(const LuaApi& api, LuaState* state, IntArgSpec spec, DWORD& out_val) {
+    if (api.gettop(state) < spec.idx || api.type(state, spec.idx) != kLuaTNumber) {
         return false;
     }
-    const LuaNumber raw = api.tonumber(state, idx);
-    if (raw < 1.0 || raw > 2147483647.0 || !(raw == raw)) {
+    const LuaNumber raw = api.tonumber(state, spec.idx);
+    if (raw < static_cast<LuaNumber>(spec.min_val) || raw > static_cast<LuaNumber>(spec.max_val) || !(raw == raw)) {
         return false;
     }
     const auto val = static_cast<DWORD>(raw);
@@ -583,8 +591,111 @@ bool read_pos_int_arg(const LuaApi& api, LuaState* state, int idx, DWORD& out_va
     return true;
 }
 
+bool read_pos_int_arg(const LuaApi& api, LuaState* state, int idx, DWORD& out_val) {
+    return read_int_arg(api, state, {.idx = idx, .min_val = 1UL, .max_val = 2147483647UL}, out_val);
+}
+
 bool read_obj_id_arg(const LuaApi& api, LuaState* state, DWORD& out_id) {
     return read_pos_int_arg(api, state, 1, out_id);
+}
+
+const char* faction_key_name(maps::FactionKey f) {
+    switch (f) {
+    case maps::FactionKey::kAllied:
+        return "ALLIED";
+    case maps::FactionKey::kGerman:
+        return "GERMAN";
+    case maps::FactionKey::kAny:
+    default:
+        return nullptr;
+    }
+}
+
+bool parse_scoped_faction(std::string_view tok, maps::FactionKey& out) {
+    if (tok == "ALLIED") {
+        out = maps::FactionKey::kAllied;
+        return true;
+    }
+    if (tok == "GERMAN") {
+        out = maps::FactionKey::kGerman;
+        return true;
+    }
+    return false;
+}
+
+bool parse_scope_side(const LuaApi& api, LuaState* state, maps::FactionKey& faction) {
+    if (api.type(state, 4) != kLuaTString) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate scope arg #4 (side) must be string");
+        return false;
+    }
+    std::string_view side;
+    if (!read_string_arg(api, state, {.idx = 4, .max_len = 16U}, side) || !parse_scoped_faction(side, faction)) {
+        push_err(api, state, "ERR_ARG_VALUE: Set_Native_Recreate scope arg #4 (side) must be ALLIED or GERMAN");
+        return false;
+    }
+    return true;
+}
+
+bool parse_scope_count(const LuaApi& api, LuaState* state, DWORD& battle_count) {
+    if (api.type(state, 5) != kLuaTNumber) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate scope arg #5 (battle_count) must be integer");
+        return false;
+    }
+    if (!read_int_arg(api, state, {.idx = 5, .min_val = 0UL, .max_val = 65535UL}, battle_count)) {
+        push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate scope arg #5 (battle_count) must be integer 0..65535");
+        return false;
+    }
+    return true;
+}
+
+bool parse_scope_leaf(const LuaApi& api, LuaState* state, maps::LeafName& leaf) {
+    if (api.type(state, 6) != kLuaTString) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate scope arg #6 (stock_leaf_name) must be string");
+        return false;
+    }
+    std::string_view raw;
+    if (!read_string_arg(api, state, {.idx = 6, .max_len = maps::kMaxMapNameLen}, raw) ||
+        !maps::copy_leaf_name(raw, leaf)) {
+        push_err(api, state,
+                 "ERR_ARG_VALUE: Set_Native_Recreate scope arg #6 (stock_leaf_name) must be valid instance name");
+        return false;
+    }
+    return true;
+}
+
+bool parse_recreate_scope(const LuaApi& api, LuaState* state, int top, bool allow, RecreateReq& req) {
+    if (allow) {
+        push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
+        return false;
+    }
+    DWORD region = 0;
+    DWORD depth = 0;
+    if (!read_pos_int_arg(api, state, 2, region) || !read_pos_int_arg(api, state, 3, depth)) {
+        push_err(api, state, "ERR_ARG_VALUE: Set_Native_Recreate scope expects positive integer region and depth");
+        return false;
+    }
+    // Legacy 3-argument calls stay strictly Allied-only (never wildcard) until Lua callers migrate to arg #4.
+    maps::FactionKey faction = maps::FactionKey::kAllied;
+    if (top >= 4 && !parse_scope_side(api, state, faction)) {
+        return false;
+    }
+    DWORD battle_count = 0;
+    if (top >= 5 && !parse_scope_count(api, state, battle_count)) {
+        return false;
+    }
+    maps::LeafName leaf{};
+    if (top == 6 && !parse_scope_leaf(api, state, leaf)) {
+        return false;
+    }
+    req.scoped = true;
+    req.count_bound = top >= 5;
+    req.leaf_bound = top == 6;
+    req.faction = faction;
+    req.region = region;
+    req.depth = depth;
+    req.battle_count = battle_count;
+    req.leaf = leaf;
+    return true;
 }
 
 int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
@@ -593,27 +704,19 @@ int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
         return push_carry_err(api, state, CarryErr::kUnavailable);
     }
     const int top = api.gettop(state);
-    if (top != 1 && top != 3) {
-        return push_err(api, state, "ERR_ARG_COUNT: Set_Native_Recreate expects (allow) or (false, region, depth)");
+    if (top != 1 && top != 3 && top != 4 && top != 5 && top != 6) {
+        return push_err(api, state,
+                        "ERR_ARG_COUNT: Set_Native_Recreate expects (allow), "
+                        "(false, region, depth[, side[, battle_count]]), or "
+                        "(false, region, 1, side, battle_count, stock_leaf_name)");
     }
     if (api.type(state, 1) != kLuaTBoolean) {
         return push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate expects boolean");
     }
     const bool allow = api.toboolean(state, 1) != 0;
     RecreateReq req{.allow = allow};
-    if (top == 3) {
-        if (allow) {
-            return push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
-        }
-        DWORD region = 0;
-        DWORD depth = 0;
-        if (!read_pos_int_arg(api, state, 2, region) || !read_pos_int_arg(api, state, 3, depth)) {
-            return push_err(api, state,
-                            "ERR_ARG_VALUE: Set_Native_Recreate scope expects positive integer region and depth");
-        }
-        req.scoped = true;
-        req.region = region;
-        req.depth = depth;
+    if (top >= 3 && !parse_recreate_scope(api, state, top, allow, req)) {
+        return 2;
     }
     const CarryErr err = st.host.ext->set_native_recreate(req);
     if (err != CarryErr::kOk) {
@@ -621,6 +724,43 @@ int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
     }
     api.pushboolean(state, 1);
     return 1;
+}
+
+int handle_get_native_recreate_suppressed(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->get_native_recreate_suppressed == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 0) {
+        return push_err(api, state, "ERR_ARG_COUNT: Get_Native_Recreate_Suppressed takes no arguments");
+    }
+    SuppressedRecreateInfo info{};
+    const CarryErr err = st.host.ext->get_native_recreate_suppressed(&info);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    if (!info.suppressed) {
+        api.pushboolean(state, 0);
+        return 1;
+    }
+    const char* side = faction_key_name(info.faction);
+    if (side == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    api.pushboolean(state, 1);
+    api.pushnumber(state, static_cast<LuaNumber>(info.region));
+    api.pushnumber(state, static_cast<LuaNumber>(info.depth));
+    api.pushlstring(state, side, std::strlen(side));
+    if (info.has_count) {
+        api.pushnumber(state, static_cast<LuaNumber>(info.battle_count));
+    } else {
+        api.pushnil(state);
+    }
+    if (info.has_leaf && info.leaf.len > 0U) {
+        api.pushlstring(state, info.leaf.text.data(), info.leaf.len);
+        return 6;
+    }
+    return 5;
 }
 
 int handle_get_object_health(const BridgeState& st, LuaState* state) {
@@ -891,6 +1031,8 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_kv_clear(*st, state);
     case PrimId::kSetNativeRecreate:
         return handle_set_native_recreate(*st, state);
+    case PrimId::kGetNativeRecreateSuppressed:
+        return handle_get_native_recreate_suppressed(*st, state);
     case PrimId::kGetObjectHealth:
         return handle_get_object_health(*st, state);
     case PrimId::kGetTrenchOccupied:

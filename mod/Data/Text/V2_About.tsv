@@ -1,0 +1,8 @@
+TEXT_V2_ABOUT_TITLE	A German trench in French hands
+TEXT_V2_ABOUT_DESC	The damaged trench at X faces south, towards our lines. Should the engineers turn it to cover the northern approach? The flanking trenches will stay as they are.
+TEXT_V2_ABOUT_NORTH	Rebuild the parapet facing north. The trench will still be damaged. If the engineers fail, we may lose it. Pay only on success.
+TEXT_V2_ABOUT_PAY	Turn north: 1 Supply
+TEXT_V2_ABOUT_CONFIRM	Continue to spend 1 Supply on the turn. The trench may be lost. Hold all orders until the engineers report X north.
+TEXT_V2_ABOUT_SOUTH	Keep the trench facing south and the Supply for another order.
+TEXT_V2_ABOUT_FREE	Leave it: free
+TEXT_V2_ABOUT_LEAVE	Continue to leave the line untouched. No charge.

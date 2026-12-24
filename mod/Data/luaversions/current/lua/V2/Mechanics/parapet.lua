@@ -11,13 +11,23 @@ local phases = { quoted = true, turn = true, keep = true, ordered = true, kept =
 
 ---@param data ParapetData
 local function configuration(data)
-    return data.price == 1
+    if data.price ~= 1 or data.north ~= 90.022003173828125 then
+        return false
+    end
+    -- A matching Continue from the other card must never confirm this one.
+    if data.card == 'V2_REVERSE_PARAPET' then
+        return data.south == 269.97802734375
+            and data.turn == 'V2_REVERSE_TURN'
+            and data.leave == 'V2_REVERSE_KEEP'
+            and data.confirmTurn == 'V2_REVERSE_TURN_CONFIRM'
+            and data.confirmLeave == 'V2_REVERSE_KEEP_CONFIRM'
+    end
+    return data.south == nil
         and data.card == 'V2_TURN_AT_X'
         and data.turn == 'V2_X_TURN'
         and data.leave == 'V2_X_KEEP'
         and data.confirmTurn == 'V2_X_TURN_CONFIRM'
         and data.confirmLeave == 'V2_X_KEEP_CONFIRM'
-        and data.north == 90.022003173828125
 end
 
 ---@param state ParapetState
