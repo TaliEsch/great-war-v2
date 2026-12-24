@@ -130,7 +130,7 @@ end
 -- Raw rows only. Survey must still validate the complete packet and graph.
 ---@param env table
 ---@param host table
----@param field {instance:string, region:integer, depth:integer, age:integer, previous:integer, limit:integer}
+---@param field {instance:string, region:integer, depth:integer, age:integer, previous:integer, limit:integer, homeX:integer, homeY:integer, awayX:integer, awayY:integer}
 ---@return {instance:string, region:integer, depth:integer, age:integer, previous:integer, count:integer, rows:string[]}
 function roster.read(env, host, field)
     local util = env.rt.util
