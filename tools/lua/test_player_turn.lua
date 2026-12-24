@@ -297,9 +297,15 @@ end
 local function paid(t, confirm)
     local s = release(t, confirm)
     s.choose('TURN_CONFIRM')
+    s.select(30)
     s.wait(9)
+    s.actions.answer('V2_TURN_AT_X', 'V2_REVERSE_TURN_CONFIRM')
     confirm(s.sales == 1 and not s.list[79] and s.left == 30 and s.bills == 0)
-    s.wait(3)
+    s.wait(2) -- The first two settlement reads are short; the order still owns its card.
+    s.select(2398)
+    s.actions.answer('V2_TURN_AT_X', 'V2_REVERSE_TURN')
+    s.wait(1)
+    confirm(s.offers == 1 and s.sales == 1)
     local east = s.census()[2398]
     confirm(east.hp == 317.5 and east.tag == 'B' and east.side == 'F2' and east.connections == '')
     confirm(s.bills == 1 and s.funds == 1124 and s.accepted == 1)
