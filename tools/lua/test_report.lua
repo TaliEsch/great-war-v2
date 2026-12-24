@@ -67,7 +67,7 @@ local function mailbox(confirm, fault)
     end
 end
 
-local function imports(confirm, env, root, path, load, damaged, source)
+local function imports(confirm, env, root, path, load, damaged, source, factory)
     local function configure(module, key)
         if env.V2Engine.roster and key == 'V2.Mechanics.carryData' then
             if source then
@@ -113,7 +113,7 @@ local function imports(confirm, env, root, path, load, damaged, source)
         elseif key == 'MapScripts.V2_TESTSettlement' then
             return load(root .. 'V2_TESTSettlement.lua', env)
         end
-        confirm(key:match('^V2%.[%a%.]+$'))
+        confirm(factory.settlement_module(key))
         local module = load(path .. key:gsub('%.', '/') .. '.lua', env)
         configure(module, key)
         return module
@@ -303,7 +303,7 @@ local function battle(confirm, path, source, link, failure, host_fixture, factor
     env.Get_Instance_Name = function()
         return failure == 'metz' and 'OTHER' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
-    local wound = imports(confirm, env, root, path, load, damaged, source)
+    local wound = imports(confirm, env, root, path, load, damaged, source, factory)
     if wound then
         link.attach(first)
     end
@@ -446,7 +446,7 @@ local function hold_field(context, link, later, fault)
         return 'FAR_20X25_MAP_02_000_ALLIED_1916'
     end
     env.SetObjectiveText, env.GamePhaseStarted_Handler, env.CTrenchPauseTimer = stock, stock, stock
-    local wound = imports(confirm, env, root, context.path, load, true, context.source)
+    local wound = imports(confirm, env, root, context.path, load, true, context.source, context.factory)
     local function script(name)
         return load(root .. 'V2_TEST' .. name .. '.lua', env)
     end
@@ -770,7 +770,7 @@ local function query(context, link, log, fault)
         end
         return true, 'Success', 0
     end
-    imports(confirm, env, root, context.path, load, false, context.source)
+    imports(confirm, env, root, context.path, load, false, context.source, context.factory)
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end
@@ -1350,7 +1350,7 @@ local function rebuild(context, link, log, fault)
     local load, sandbox, restricted = context.host(context.source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local finish, tick, close = works(context, env, link, fault)
-    local wound = imports(confirm, env, root, context.path, load, true, context.source)
+    local wound = imports(confirm, env, root, context.path, load, true, context.source, context.factory)
     refusals(confirm, env, link, wound)
     local function pass(...)
         return ...
@@ -1523,7 +1523,7 @@ end
 
 local function crossing(context, link, log, settle, boot, saved, requests, fault)
     local confirm = context.confirm
-    local rule, cfg, rt = context.factory.mechanic('carry', context.source)
+    local rule, cfg, rt = context.factory.mechanic('carry', context.source, 'drills')
     local util = rt.util
     cfg.limit, cfg.roster, cfg.controlHP, cfg.recovery = 192, true, 401.5, true
     cfg.shift, cfg.nextY, cfg.northY = cfg.advance, cfg.awayY - cfg.advance, 12420

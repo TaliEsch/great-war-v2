@@ -42,7 +42,7 @@ local function vm(link)
         if key:match('^MapScripts%.V2_TEST%a+$') then
             return load(folder .. key:sub(12) .. '.lua', env) or true
         end
-        confirm(key:match('^V2%.[%a%.]+$'), key)
+        confirm(factory.settlement_module(key), key)
         local data = load(path .. key:gsub('%.', '/') .. '.lua', env)
         if key == 'V2.Mechanics.carryData' then
             configure(data)
