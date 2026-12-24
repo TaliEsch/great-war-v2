@@ -15,7 +15,7 @@ from importlib import import_module
 from io import BytesIO, StringIO
 from pathlib import Path
 
-from .validation import label, unique, unique_leaves
+from .validation import label, unique
 
 PRIVATE_MODE = 0o700
 FIELD_FILES = 18
@@ -103,22 +103,9 @@ def archive_check(files, out, basename, validate):
     return _seal(files, out, basename, validate, "V2")
 
 
-def stock_scripts():
-    """Build 17044257: pin the 522 distinct stock Lua names, not file contents."""
-    folder = WORK / "game/ModTools/src/lua"
-    paths = sorted(p for p in folder.rglob("*") if p.suffix.casefold() == ".lua" and p.is_file())
-    names = sorted({p.name.casefold() for p in paths})
-    if digest("\n".join(names).encode()) != "2cd4df2e1c9684c42df73d6ea1b3963abbf45d76f917509460fb41e7047eb9e5":
-        raise ValueError(f"{folder}: missing or changed stock Lua name list")
-    return paths
-
-
 def _seal(files, out, basename, validate, root):
     """Check a single extracted ZIP before releasing its final filename."""
     safe_names([basename, *files])
-    scripts = [Path(name) for name in files if name.casefold().endswith(".lua")]
-    if scripts:
-        unique_leaves(scripts, stock_scripts(), "Lua")
     require(Path(basename).name == basename and basename.endswith(".zip"))
     require(WORK in out.parents and out.resolve() == out and out.is_dir() and not any(out.iterdir()))
     # Extract only our exact, verified entries. Execute the extracted scripts, not mod/.

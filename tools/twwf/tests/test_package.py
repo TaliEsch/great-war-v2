@@ -90,7 +90,6 @@ def daily_workspace():
         tempfile.TemporaryDirectory(dir=package.ROOT) as tmp,
         patch.object(package, "WORK", Path(tmp).resolve()),
         patch.object(package, "revision", return_value=rev) as version,
-        patch.object(package, "stock_scripts", return_value=[Path("Stock.lua")]),
     ):
         yield rev, version
 
@@ -624,9 +623,6 @@ class FrontTest(DailyPair):
 
 
 class FinishTest(unittest.TestCase):
-    def setUp(self):
-        self.enterContext(patch.object(package, "stock_scripts", return_value=[Path("Stock.lua")]))
-
     def test_rain_blocks_only_new_airfields(self):
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):
             out = package.WORK / "seal"
@@ -2556,20 +2552,6 @@ class ScratchArchive(unittest.TestCase):
 
 
 class ArchiveTest(ScratchArchive):
-    def test_no_native_alias_before_writing_any_kit(self):
-        out = self.work / "new"
-        out.mkdir()
-        for root in ("V2", "V2_TEST"):
-            scripts = {root + "/Data/Alpha.lua": b""}
-            with self.assertRaisesRegex(ValueError, "stock Lua name list"):
-                package._seal(scripts, out, "a.zip", self.fail, root)
-            with patch.object(package, "stock_scripts", return_value=[Path("stock/Sample.lua")]):
-                for extra in ("Mechanics/aLPHa.LUA", "Sample.Lua"):
-                    scripts2 = {**scripts, root + "/Data/" + extra: b""}
-                    with self.assertRaisesRegex(ValueError, "ambiguous Lua filename"):
-                        package._seal(scripts2, out, "a.zip", self.fail, root)
-                    self.assertEqual(list(out.iterdir()), [])
-
     def test_stem_and_round_trip(self):
         out = self.work / "new"
         out.mkdir()

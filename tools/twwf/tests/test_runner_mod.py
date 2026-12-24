@@ -132,7 +132,6 @@ main(sys.argv[2:])"""
                 self.assertFalse(list(self.mods.iterdir()))
 
     def test_finish_archive_round_trip(self):
-        self.enterContext(patch.object(package, "stock_scripts", return_value=[Path("Stock.lua")]))
         # Exercise the actual packager at HEAD, not the synthetic layout above.
         rev = package.git("rev-parse", "HEAD").decode("ascii").strip()
         with tempfile.TemporaryDirectory(dir=package.ROOT) as tmp, patch.object(package, "WORK", Path(tmp).resolve()):

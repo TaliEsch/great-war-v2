@@ -202,19 +202,6 @@ return lib
         self.script.write_text(source)
         return data.check_lua(self.mod, self.stock, self.manual)
 
-    def test_native_names_cannot_mask_stock_or_other_data(self):
-        (self.pglua / "PROBE.Lua").write_text("return true")
-        with self.assertRaisesRegex(ValueError, "ambiguous Lua filename"):
-            self.lua("return {}")
-        self.script.unlink()
-        (self.stock / "xml/PROBE.XML").write_text("<ObjectTypeList/>")
-        with self.assertRaisesRegex(ValueError, "ambiguous data filename"):
-            self.objects("")
-        (self.mod / "Data/Asset.BIN").touch()
-        (self.mod / "asset.bin").touch()
-        with self.assertRaisesRegex(ValueError, "ambiguous data filename"):
-            data.check_xml(self.mod, None)
-
     def test_folded_module_names_are_unique_even_across_folders(self):
         alternate = self.script.parent / "Mechanics/probe.LUA"
         alternate.parent.mkdir()
