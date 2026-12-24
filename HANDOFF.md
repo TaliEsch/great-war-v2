@@ -17,3 +17,6 @@
 - No front motion from a date, missing report or guessed source. Check the actual count on that front and the exact landing. Leave stock on uncertainty. Omit and explain an unsupported work rather than dropping the whole record.
 - Read `../RUNNER-SAFETY.md` before changes. Separate preflight per launch, windows and ≤60 s log, startup freeze and thermal stops, custody through cleanup. No manual install, profile, saves, Steam or Workshop. Existing settings and save listing carry over.
 - Use the heavy scheduler. Same-repo `../pr-open --why` and guarded `../pr-merge` only. One integrated full local check before submission. Inspect shared interfaces. Exact-tip review and green CI even on notes. Reopen after fixes. No private logs or game assets in git.
+
+## Operational pins
+Day 10 and the separate march seal are identified above. Never reuse a spent pin. Historical hashes: `git show ec9db51:HANDOFF.md` (crossing, Skirmish 0.6 and Relief 0.12), `git show e95aa98:HANDOFF.md` (depot 0.10 and 0.11). The trial build is archived, not a launch candidate.
