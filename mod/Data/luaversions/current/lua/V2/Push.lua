@@ -451,7 +451,7 @@ end
 
 ---@param env table
 ---@param target table
----@param report V2CarryReport
+---@param report table # Projected ordinary Carry packet on target.
 ---@return integer?,string?
 function push.check(env, target, report)
     local ok, plan = pcall(recovery, env, target, report)
@@ -562,7 +562,7 @@ end
 ---@param env table # Same as Push.open. No deployment authority in a packet.
 ---@param host V2PushHost
 ---@param target table
----@param report V2CarryReport
+---@param report table # Projected ordinary Carry packet on target.
 ---@return function?,string?
 function push.back(enabled, env, host, target, report)
     return launch(enabled, host, env, target, recovery, report)
