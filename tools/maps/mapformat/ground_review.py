@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.twwf.validation import require
+from tools.twwf.validation import integer, require
 
 from . import finish, scene, ted
 
@@ -66,11 +66,14 @@ def _turns(points):
 def _road_ends(paths, inside, join):
     ends, mouths = [], []
     for i, path in enumerate(paths):
-        for e in (path[0], path[-1]):
+        for e, rest in ((path[0], path), (path[-1], reversed(path))):
             if not inside(e):
                 continue
             if join is not None and abs(e[1] - join) < MOUTH_BAND:
-                mouths.append((i, round(e[0]), round(e[3])))
+                # An exact clip can end directly on the seam. Follow it inwards
+                # until its own side is known; a line along the seam is neither.
+                side = next((np.sign(p[1] - join).item() for p in rest if p[1] != join), 0)
+                mouths.append((i, round(e[0]), round(e[3]), side))
             if join is None or e[1] > join:
                 near = any(dist(e[:2], p[:2]) <= CLOSE_ROAD for k, other in enumerate(paths) if k != i for p in other)
                 if not near:
@@ -92,14 +95,21 @@ def roads(paths, shape, rim, join):
         if inside(p) and (join is None or p[1] > join)
     ]
     ends, mouths = _road_ends(paths, inside, join)
-    pairs = [
-        (a, b) for a, b in combinations(mouths, 2) if min(a[2], b[2]) >= ROAD_WIDTH and abs(a[1] - b[1]) < SAME_EXIT
-    ]
-    odd = [(a, b) for a, b in pairs if abs(a[2] - b[2]) > 0.05 * max(a[2], b[2])]
-    alone = [
-        a
+    opposite = [
+        (a, b)
         for a in mouths
-        if a[2] >= ROAD_WIDTH and not any(a[0] != b[0] and abs(a[1] - b[1]) < SAME_EXIT for b in mouths)
+        if a[2] >= ROAD_WIDTH
+        for b in mouths
+        if a[0] != b[0] and a[3] * b[3] < 0 and abs(a[1] - b[1]) < SAME_EXIT
+    ]
+    paired = {a for a, b in opposite if b[2] >= ROAD_WIDTH}
+    alone = [a[:3] for a in mouths if a[2] >= ROAD_WIDTH and a not in paired]
+    # Ignore a rut overlay only if there really is a main road on the other side.
+    odd = [
+        (a[:3], b[:3])
+        for a, b in opposite
+        if (a[0] < b[0] and b[2] >= ROAD_WIDTH and abs(a[2] - b[2]) > 0.05 * max(a[2], b[2]))
+        or (a not in paired and b[2] < ROAD_WIDTH)
     ]
     # A road that runs out at the last grid vertex is not cut off in the
     # middle of the country. Keep the coordinates on the visual review list.
@@ -116,7 +126,7 @@ def review(field, rim, seam, direction):
     )
     sign = 1 if direction == "north" else -1
     z = field.heights[ted.BASE][::sign].astype(float) * ted.STEP
-    paths = [[(x, sign * y, h, width) for x, y, h, width in scene.knots(n)] for n in scene._paths(field)[1]]
+    paths = [[(x, sign * y, h, width) for x, y, h, width in scene.knots(n)] for n in scene.splines(field)]
     join = (seam * 2 - len(z)) * 20 if seam else None
     report = roads(paths, z.shape, rim, join)
     if sign < 0:
@@ -124,6 +134,7 @@ def review(field, rim, seam, direction):
         for key in ("turns", "ends"):
             report[key] = [(*row[:-1], -row[-1]) for row in report[key]]
     report["ridge"] = list(_ridges(z, rim, join)) if seam else []
+    # Keep the original 520u run-in, 280u run-out and 2,400u flanks out of the roughness sample.
     report["detail"] = _detail(z[(seam or rim) + 13 : -rim - 7, 60:-60])
     report["old"] = _detail(z[rim:seam, 60:-60]) if seam else None
     report["failed"] = bool(report["cuts"] or report["widths"] or any(r["failed"] for r in report["ridge"]))
@@ -152,12 +163,13 @@ def _windows(z, rim, row, probes):
     checks = {"whole": terrain.evaluate_metrics(terrain.measure_window(z[rim:-rim, rim:-rim]))}
     if row:
         checks["new"] = terrain.evaluate_metrics(terrain.measure_window(z[row:-rim, rim:-rim]))
-        # The old private CLI assumed 20x25. Use this raster's actual rim.
-        prior, join.RIM = join.RIM, rim
-        try:
-            checks["join"] = join.evaluate_metrics(join.measure_join_and_rims(z, row))
-        finally:
-            join.RIM = prior
+        # Its fixed 31-cell probe has no rim argument. Reflect the outermost
+        # cells just as its Gaussian filter does, so the playable rectangle,
+        # the seam and every real skirt cell stay in the measurement window.
+        pad = REFERENCE_RIM - rim
+        require(0 <= pad <= rim and join.RIM == REFERENCE_RIM, "unsupported probe rim")
+        aligned = np.pad(z, pad, mode="symmetric") if pad else z
+        checks["join"] = join.evaluate_metrics(join.measure_join_and_rims(aligned, row + pad))
     return checks
 
 
@@ -189,20 +201,25 @@ def inspect(folder, layout, probes):
     meta = json.loads((folder / finish.META).read_bytes())
     spec = json.loads(layout.read_bytes())
     require(all(meta[k] == spec[k] for k in ("map_id", "leaf", "depth")), "wrong field")
-    files = finish._members(folder, meta["leaf"])
+    files = finish.members(folder, meta["leaf"])
     data = files[meta["leaf"] + ".ted"]
     field = ted.Terrain(data)
     require(list(field.shape) == meta["shape"], "wrong field dimensions")
     direction = meta["attack_direction"]
     require(direction == spec.get("attack_direction", "north"), "wrong direction")
     row = meta["seam_row"]
-    if meta["depth"]:
-        rim, _, _ = finish._span(spec, meta, field.shape[0])
-        parent = Path(meta["parent_ted_path"])
-        require(finish._join(spec, meta, field, parent) == data, "captured masks changed")
+    if integer(meta["depth"]):
+        rim, _, _ = finish.span(spec, meta, field.shape[0])
+        parent = Path(meta["parent_ted_path"]) if meta["parent_ted_path"] else None
+        require(finish.join(spec, meta, field, parent) == data, "captured masks changed")
     else:
         require(not row and meta["parent_ted_path"] is None, "unexpected predecessor")
-        rim = {838: 31, 745: 26}[field.shape[0]]
+        height = field.shape[0]
+        playable = integer(
+            spec.get("grid", {}).get("playable_rows", height - 2 * spec.get("rim_cells", 0)), 1, height - 2
+        )
+        rim, extra = divmod(height - playable, 2)
+        require(not extra, "unequal end margins")
     return surface(data, meta, rim, probes)
 
 
@@ -212,7 +229,7 @@ def surface(data, meta, rim, probes):
     direction, row = meta["attack_direction"], meta["seam_row"]
     report = review(field, rim, row, direction)
     z = field.heights[ted.BASE].astype(float) * ted.STEP
-    windows = _windows(finish._seen(z, direction == "north"), rim, row, probes)
+    windows = _windows(finish.seen(z, direction == "north"), rim, row, probes)
     report["failed"] |= any(c["status"] != "PASS" for checks in windows.values() for c in checks)
     report.update(metrics=windows, field=meta["map_id"], sha256=sha256(data).hexdigest())
     return report

@@ -9,6 +9,8 @@ openchamber-heavy run inspect-ground -- "$s/.venv/bin/python" -B -m tools.maps.m
   ../gq-ground-detail/input/stock "$batch/layout" "$batch"/clean/* > "$batch/review.jsonl"
 ```
 
+The probe takes its rim from a fixed 31-cell grid. For a 26-cell rim, reflect the five outermost cells beyond each edge (the same reflection used by the probe’s Gaussian bands). The original skirt stays in the sample, the seam moves from row 239 to 244 and the playable area stays unchanged. Test main-road partners across the seam only, not against their own fork or tyre tracks.
+
 The first line gives the measured range and the Round 4 limits for each quantity. Stock fields have no real join. Use the original probes' control window (31 cells in, artificial join at row 247 on all 13 sheets). This is not the production window. For example, local slope variability in the control is 0.558–0.910; the permitted range is 0.54–1.50. The steep fraction is 15.46–33.39%, limits 14.5–38%. The old 0.5% cap on steep east-west steps rejected even the accepted maps.
 
 For production, test the actual join and rim. Read the field from the attacker's end. Check 12 quantities on the entire playable field and again on new land. At the join check eight more, including changes in fine detail and straight edges. Keep the old crosswise ridge test: rows 1,200 units apart should not repeat the same relief above 3 RMS at correlation 0.5 or higher. Verify captured layers again against the predecessor. A first field has no copied ground.

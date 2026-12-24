@@ -1,6 +1,9 @@
 """Visual exceptions survive the stock-calibrated numerical gate."""
 
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -31,6 +34,19 @@ class ReviewTest(unittest.TestCase):
         paths.append([(-600, 3000, 0, 200), (-600, 3500, 0, 200), (0, 3500, 0, 200)])
         self.assertEqual(gate.roads(paths, (745, 683), 26, None)["turns"], [(3, 90, -600, 3500)])
 
+    def test_partners(self):
+        seam = -5340
+        stem = _path(0, -20000, -5340)
+        for tip in (_path(0, -20000, -5340), _path(0, -5340, 20000, 150), _path(0, -5340, 20000, 299)):
+            review = gate.roads([stem, tip], (745, 683), 26, -5340)
+            self.assertIn((0, 0, 320), review["unpaired"])
+            self.assertEqual(bool(review["widths"]), tip[0][1] == seam)
+        paths = [stem, _path(0, -5340, 20000, 320), _path(0, -5340, 20000, 150)]
+        review = gate.roads(paths, (745, 683), 26, -5340)
+        self.assertFalse(review["widths"] or review["unpaired"])
+        loop = stem[::-1] + _path(0, 1000, -5340)
+        self.assertEqual(len(gate.roads([loop], (745, 683), 26, -5340)["unpaired"]), 2)
+
     def test_ridge(self):
         flat = np.zeros((838, 180))
         self.assertFalse(any(r["failed"] for r in gate._ridges(flat, 31, -6880)))
@@ -42,25 +58,32 @@ class ReviewTest(unittest.TestCase):
         z = np.zeros((745, 180))
         field = SimpleNamespace(shape=z.shape, heights={gate.ted.BASE: z})
         paths = [_path(0, -2550, -19000), _path(5, -3950, -19000)]
+        paths.append([(1000, -2100, 0, 200), (1000, -3000, 0, 200), (2000, -3000, 0, 200)])
         with (
-            patch.object(gate.scene, "_paths", return_value=(None, paths)),
+            patch.object(gate.scene, "splines", return_value=paths),
             patch.object(gate.scene, "knots", side_effect=lambda path: path),
         ):
             result = gate.review(field, 26, 239, "south")
         self.assertTrue(result["failed"])
         self.assertTrue(result["look"])
+        self.assertIn((2, 90, 1000, -3000), result["turns"])
+        self.assertIn((2, 1000, -2100), result["ends"])
         self.assertEqual(result["cuts"], [[(0, 0, -2550), (1, 5, -3950)]])
 
     def test_playable(self):
         def probe(z, row):
-            self.assertEqual(join.RIM, 26)
+            self.assertEqual(join.RIM, 31)
+            self.assertEqual(z.shape, (755, 693))
+            self.assertEqual(z[row, 8], 123)
+            self.assertEqual(z[0, 5], 12)
             return row
 
         z = np.zeros((745, 683))
+        z[239, 3], z[4, 0] = 123, 12
         join = SimpleNamespace(RIM=31, evaluate_metrics=lambda n: n, measure_join_and_rims=Mock(side_effect=probe))
         terrain = SimpleNamespace(measure_window=lambda a: a.shape, evaluate_metrics=tuple)
         self.assertEqual(
-            gate._windows(z, 26, 239, (terrain, join)), {"whole": (693, 631), "new": (480, 631), "join": 239}
+            gate._windows(z, 26, 239, (terrain, join)), {"whole": (693, 631), "new": (480, 631), "join": 244}
         )
         self.assertEqual(join.RIM, 31)
         join.measure_join_and_rims.side_effect = ValueError("join")
@@ -70,4 +93,84 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(gate._windows(z, 26, 0, (terrain, join)), {"whole": (693, 631)})
 
 
-load_tests = registered(ReviewTest)
+class BatchTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.meta = dict(
+            map_id="V2_A",
+            leaf="A",
+            depth=0,
+            shape=[745, 683],
+            attack_direction="south",
+            seam_row=0,
+            parent_ted_path=None,
+        )
+        self.z = np.arange(745 * 683).reshape(745, 683)
+        self.field = SimpleNamespace(shape=self.z.shape, heights={gate.ted.BASE: self.z})
+
+    def inspect(self, **changes):
+        meta = self.meta | changes
+        layout = self.folder / "layout.json"
+        layout.write_text(json.dumps(dict(meta, grid={"playable_rows": 693}, shift_rows=480)))
+        (self.folder / gate.finish.META).write_text(json.dumps(meta))
+        with (
+            patch.object(gate.finish, "members", return_value={"A.ted": b"x"}),
+            patch.object(gate.ted, "Terrain", return_value=self.field),
+            patch.object(gate, "surface", return_value=1) as surface,
+        ):
+            self.assertEqual(gate.inspect(self.folder, layout, ()), 1)
+            surface.assert_called_once_with(b"x", meta, 26, ())
+
+    def test_inspect(self):
+        self.inspect()
+        prior = dict(depth=1, seam_row=239, parent_ted_path="prior")
+        with self.assertRaisesRegex(ValueError, "wrong predecessor"):
+            self.inspect(depth=1, seam_row=239)
+        with patch.object(gate.finish, "join", return_value=b"x") as verify:
+            self.inspect(**prior)
+            self.assertEqual(verify.call_args.args[-1], Path("prior"))
+            verify.return_value = b"wrong"
+            with self.assertRaisesRegex(ValueError, "masks changed"):
+                self.inspect(**prior)
+        with self.assertRaisesRegex(ValueError, "integer"):
+            self.inspect(depth=True)
+
+    def test_reversed_failure(self):
+        with (
+            patch.object(gate.ted, "Terrain", return_value=self.field),
+            patch.object(gate, "review", return_value={"failed": False}),
+            patch.object(gate, "_windows", return_value={"whole": [{"status": "FAIL"}]}) as windows,
+        ):
+            self.assertTrue(gate.surface(b"x", self.meta, 26, ())["failed"])
+            np.testing.assert_array_equal(windows.call_args.args[0], self.z[::-1] * gate.ted.STEP)
+
+    def test_calibration(self):
+        with self.assertRaisesRegex(ValueError, "13 stock"):
+            gate.calibration(self.folder, ())
+        for n in range(13):
+            (self.folder / f"FAR_{n}_1916.TED").touch()
+        metrics = [dict(metric=str(n), status="PASS", min=0, max=40, value=n) for n in range(20)]
+        with (
+            patch.object(gate.ted, "Terrain", return_value=self.field),
+            patch.object(gate, "_windows", return_value={"whole": metrics[:12], "join": metrics[12:]}),
+        ):
+            self.assertEqual(gate.calibration(self.folder, ())["14"]["stock"], [14, 14])
+            metrics[14]["status"] = "FAIL"
+            with self.assertRaisesRegex(ValueError, "failed 14"):
+                gate.calibration(self.folder, ())
+
+    def test_batch(self):
+        with (
+            patch("sys.argv", ["review", "stock", "layout", "field1", "field2"]),
+            patch.object(gate, "_probes"),
+            patch.object(gate, "calibration", return_value={}),
+            patch.object(gate, "inspect", side_effect=[{"failed": True}, {"failed": False}]) as inspect,
+            patch("builtins.print"),
+        ):
+            self.assertEqual(gate.main(), 1)
+            self.assertEqual(inspect.call_count, 2)
+
+
+load_tests = registered(ReviewTest, BatchTest)
