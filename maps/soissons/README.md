@@ -23,8 +23,8 @@ Paper estimates below use the continuous period mask, common road and site clear
 2. Relief: exclude the modern N2 cuts. Review the two D2 valley detections against the sheet before treating them as quarries; check seam slopes after grading.
 3. Period: © IGN Carte de l’État-major 1820–1866 and RGE ALTI, Géoplateforme WMS, EPSG:2154, 22 Dec 2026, Licence Ouverte 2.0. Use each grid’s origin, bearing and corridor offset at 10 units/m. Modern cross-check: © OpenStreetMap contributors, ODbL, same date.
 4. Roads: no input bend reaches 50°. Match surface, tangent and width at 2/5/6 mouths. D2 R21 and D3 R43 are independent side exits.
-5. Ends: D1 R01/R02/R03/R16/R18 fade where stock offers no mate; R11 serves the meadow-edge farm. Other ends join or exit.
-6. Junctions: keep both mill forks, the ridge diagonal through the crest junction and the Jouy garden return.
+5. Ends: on D1 the valley road R02 bends into the high road R01. R18 reaches the Pargny road R03 at the low fork. Its eastern arm R49 turns back through the dry gap between woods rather than entering captured land. R11 still serves the meadow-edge farm.
+6. Junctions: R16 meets the cross lane R48 below Chavignon’s gardens. R48 runs from the fourth knot of R05 to the side exit. Recheck that anchor after stock alignment, which happens after branch fitting. Keep both mill forks, the ridge diagonal and the Jouy garden return.
 7. Wear: common production pass only; inspect beside captured ground.
 8. Movement: paper tests cover every entrance and separate foot/armour routes. Recheck both 1040-wide R03 gaps at (−11600,1810) and (−11280,2480), the dry R13 approach and the eight arrival lanes on the saved mesh. No other breaks in either channel.
 9. Works: paper lattice checks leave back-strip works whole on the previous map. Retest firing, communication and HQ footprints on final movement; no wire or emplacements.

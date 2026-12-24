@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+24 Dec · **[First fourteen fields](maps/first-saves.md), offline.** Saved navigation on four Verdun fields, three each for Meaux, Château-Thierry and Metz, and one for Thionville. Replaced three after the road review. No player build change, arrival or crossing.
+
 24 Dec · **[P219c](docs/tests/amiens.md#24-dec--p219c).** Gemini passed Stores. May reloaded without charging twice. June returned 100 Gold, no Supply. Guard restored. Both routes covered. No promotion.
 
 24 Dec · **[P219b](docs/tests/amiens.md#24-dec--p219b).** Both graders passed the repaired opening, Stores debit and Agent Housing wording. May stalled after auto-resolve. No June. Guard restored.
