@@ -18,6 +18,8 @@
   [Cambrai relief](cambrai/README.md) combines with the [Bourlon baseline](bourlon/README.md)
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.
 
+- [Played land](played-land.md): campaign input pins and trench checks for the detailed Bezonvaux and Ornes layers.
+
 ## Invariants
 - Default calibration is 27320 × 33520 (not the 29800 × 33520 Bezonvaux world). [screen.py](../tools/maps/screen.py) uses calibrated panel crops,
   camera, palette and stroke controls; the display is 1600 × 1050 or 1600 × 1600 (`tall` first).
