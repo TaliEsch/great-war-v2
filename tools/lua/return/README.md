@@ -8,7 +8,7 @@
 - Use `V2.Settlement` for mailbox transfer and the saved record.
 
 - `V2_FirstField.lua` loads the stock map. Read both armies after ten timer callbacks. Each refusal identifies the phase. Omit unreadable works symmetrically, never a command. Count gun companies outside the line.
-- Select the packaged north and south templates for Ornes and Bezonvaux. Other names call the original lookup.
+- Select the packaged north and south templates for non-stock sites in `depthData`. Other names call the original lookup.
 - Stock still selects the side, orders the AI and decides whether to pre-place.
 - Read both sides again at Begin and before caching. No sale, placement or terrain edits.
 

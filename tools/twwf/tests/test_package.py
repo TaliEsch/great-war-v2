@@ -1,5 +1,7 @@
 import codecs
+import os
 import re
+import subprocess
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -243,7 +245,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "14")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "15")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -262,7 +264,19 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
-            for key in package.RELIEF_SCRIPTS - player_front.FRESH:
+            (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
+            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml"])
+            self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
+            captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
+            self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            hooks = package.LUA + "V2/Hooks.lua"
+            corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
+            with self.assertRaises(ValueError):
+                player_front._allied(rev, {hooks: corrupt})
+            self.assertEqual(
+                files[package.LUA + "V2/Hooks.lua"], (Path("mod") / package.LUA / "V2/Hooks.lua").read_bytes()
+            )
+            for key in package.RELIEF_SCRIPTS - player_front.FRESH - {package.LUA + "V2/Hooks.lua"}:
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
@@ -271,13 +285,13 @@ class CombinedTrialTest(DailyPair):
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
             for name, script in (
-                (march.ALLIES, "Launch"),
-                (pilot.GERMAN, "Launch"),
-                (march.HOME, "Orders"),
-                (march.LATE, "Orders"),
+                (march.ALLIES, "Bread"),
+                (pilot.GERMAN, "MarchLaunch"),
+                (march.HOME, "MarchOrders"),
+                (march.LATE, "MarchOrders"),
             ):
                 entry = seats.find(f"Instance[@Name='{name}']")
-                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_March{script}.lua")
+                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
@@ -606,6 +620,32 @@ class DepotStockTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"<ObjectTypeList>{node}</ObjectTypeList>")
         return path
+
+    def test_buyer_replay(self):
+        # Synthetic only: the sealed private check binds the shipped code by hash.
+        buyer = self.src / "lua/AI/TGWStrategicAI.lua"
+        buyer.parent.mkdir(parents=True)
+        stub = """BuildingPriorities = {}
+Gold_BuildUpgradedStructureMinimum = 1
+function TGWStrategicAI:Build(region)
+    local offer = PGAI.AIUtilStrategic_Get_Buildable_Structure_List(region)[0]
+    local current = PGAI.AIUtilStrategic_Get_Region_Structures(region)[0]
+    PGAI.AIUtilStrategic_Get_Buildable_Structure_List_Count(region)
+    PGAI.AIUtilStrategic_Get_Region_Structures_Count(region)
+    if not offer or self.StrategicGoldBalance < offer.BuildCost then return false end
+    if current and current.Name == offer.Name then return false end
+    PGAI.AIUtilStrategic_Build_Object(offer.Name, region)
+    self:UpdateCurrency()
+    return true
+end"""
+        lua = Path(os.environ.get("TWWF_CHECK_ENV", package.WORK / "checks")) / "usr/bin/lua5.1"
+        command = [lua, "tools/lua/finish.lua", self.src, str(self.src) + "/", "rain"]
+        buyer.write_text(stub)
+        subprocess.run(command, check=True, cwd=package.ROOT)
+        buyer.write_text(stub.replace("self:UpdateCurrency()", ""))
+        result = subprocess.run(command, check=False, cwd=package.ROOT, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"purchase counts", result.stderr)
 
     def test_same_landing_strip(self):
         data = self.tech.read_text().replace("Storage_And_Preservation", "Air_Support_System")
