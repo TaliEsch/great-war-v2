@@ -31,6 +31,15 @@ local state = assert(env.settlement.frame(env, old.api, nil, false))
 local function fight(vmid, level)
     old.vm = vmid
     deliver(env, old, 32, 16 + level, level - 1, 8, level)
+    local map = assert(env.depth.field(env.depthData, 32, level, 16 + level, level - 1))
+    local field = env.carry.battle(env.carryData, map, 16 + level, level - 1, env.util)
+    for _, key in ipairs({ 'df.begin', 'df.end' }) do
+        local packet = env.carry.decode(old.values[key], state.ticket, field, env.util)
+        for i = 3, #packet.rows do
+            packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|')
+        end
+        old.values[key] = env.carry.encode(packet, state.ticket, field, env.util)
+    end
     if level == 2 then
         old.values['df.skipped'] =
             env.carry.gaps(state.ticket, state.prior.field, old.values['df.field'], {}, env.util)

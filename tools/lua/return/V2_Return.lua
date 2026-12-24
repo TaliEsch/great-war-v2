@@ -96,7 +96,7 @@ function V2_ReturnFrame()
     V2_ReturnPending, V2_ReturnState = nil, nil
     local ok, why = pcall(V2_ReturnOnce, saved, loading)
     if not ok then
-        if saved and saved.version == 3 and V2_ReturnState == nil then
+        if type(saved) == 'table' and saved.version == 3 and V2_ReturnState == nil then
             V2_ReturnState = saved
         end
         pcall(V2_ReturnRoute, 'reset')

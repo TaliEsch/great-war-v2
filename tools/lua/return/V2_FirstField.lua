@@ -65,7 +65,7 @@ end
 local function deploy(march, env, host, offer)
     -- Missing transport after suppression still leaves the player entitled
     -- to a line. Never consider relief on an ordinary unsuppressed visit.
-    if not offer and V2Engine.Get_Native_Recreate_Suppressed() == true then
+    if not offer and march.suppressed and march.suppressed() == true then
         offer = { target = host.locate(), standing = true, relief = true }
     end
     if not offer then
@@ -406,10 +406,10 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march, rules, returning)
+    return function(march, rules, returning, suppressed)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
-        extension = { deploy = march, rules = rules, returning = returning }
+        extension = { deploy = march, rules = rules, returning = returning, suppressed = suppressed }
         return function()
             return armed and not changing
         end

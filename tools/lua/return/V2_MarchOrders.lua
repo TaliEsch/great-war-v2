@@ -242,7 +242,7 @@ local function install()
                 hide()
             end,
         }
-    end, require('MapScripts.V2_MarchRules'), returning)
+    end, require('MapScripts.V2_MarchRules'), returning, V2Engine.Get_Native_Recreate_Suppressed)
 end
 local ok, why = pcall(install)
 if not ok then
