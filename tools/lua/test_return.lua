@@ -144,7 +144,7 @@ local function campaign(context, box, saved, fault)
     confirm(fault == 'stuck' or not next(active))
     -- Each omitted work can add a reason before the final request.
     confirm(#messages <= (context.march and 194 or 1))
-    return state, messages[1], diagnostic, #messages > 1 and messages[#messages] or nil, modules
+    return state, messages[1], diagnostic, #messages > 1 and messages[#messages] or nil, modules, messages
 end
 
 -- An unseen first battle is not evidence but cannot end the campaign.
