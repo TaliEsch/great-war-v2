@@ -33,7 +33,7 @@ inline constexpr std::size_t kMaxMapsBytes = 65536U;
 inline constexpr std::size_t kMaxMapNameLen = 128U;
 inline constexpr std::int32_t kMinRegionId = 1;
 inline constexpr std::int32_t kMaxRegionId = 999;
-inline constexpr std::int32_t kMinSwapDepth = 2;
+inline constexpr std::int32_t kMinSwapDepth = 1;
 inline constexpr std::int32_t kMaxSwapDepth = 16;
 
 struct LeafName {

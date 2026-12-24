@@ -178,9 +178,9 @@ check_step2_case() (
             timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: write spec"
             line1='step=2 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none table=0 table_err=open entries=0 mode=swap hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
-        step2-bad-table-depth1)
+        step2-bad-table-depth0)
             timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: write spec"
-            write_maps '32,1,ALLIED,SYNTH_MAP_DEEP_1918,-1'
+            write_maps '32,0,ALLIED,SYNTH_MAP_DEEP_1918,-1'
             line1='step=2 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none table=0 table_err=depth entries=0 mode=swap hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
         step2-bad-find-prologue)
@@ -188,10 +188,11 @@ check_step2_case() (
             write_maps '20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1'
             line1='step=2 trigger=attach marker=1 path=1 match=1 pin_err=0'
             line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=1 mode=swap hooks=0 hook_err=find_fn_prologue armed=0 shutdown=1' ;;
-        step2-positive|step2-marker-override|step2-unknown-region|step2-missing-map|step2-strategic-map|step2-bad-mgr)
+        step2-positive|step2-depth1|step2-marker-override|step2-unknown-region|step2-missing-map|step2-strategic-map|step2-bad-mgr)
             timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: write spec"
             case $name in
                 step2-positive|step2-bad-mgr) write_maps '20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1' ;;
+                step2-depth1) write_maps '32,1,ALLIED,SYNTH_MAP_DEEP_1918,-1' ;;
                 step2-marker-override) write_maps '20,2,ALLIED,SYNTH_MAP_DEEP_1918,1' ;;
                 step2-unknown-region) write_maps '99,2,ALLIED,SYNTH_MAP_DEEP_1918,-1' ;;
                 step2-missing-map) write_maps '20,2,ALLIED,NO_SUCH_MAP_9999,-1' ;;
@@ -217,15 +218,20 @@ check_step2_case() (
         total_lines=$(wc -l < "${files[0]}")
         [[ $total_lines == $((2 + expect_swaps)) ]] || fail "$name: expected $((2 + expect_swaps)) lines, got $total_lines"
         if [[ $name == step2-positive ]]; then
-            grep -q 'event=swap seq=1 stage=preview .* region=32 .* depth=1 .* chosen_map=SYNTH_MAP_LONG_NAME_1916 .* override=0 reason=depth_lt_2$' "${files[0]}" || fail "$name: seq 1"
+            grep -q 'event=swap seq=1 stage=preview .* region=32 .* depth=1 .* chosen_map=SYNTH_MAP_LONG_NAME_1916 .* override=0 reason=no_entry$' "${files[0]}" || fail "$name: seq 1"
             grep -q 'event=swap seq=2 stage=bind .* region=20 .* depth=2 .* stock_marker=0 final_marker=0 .* chosen_map=SYNTH_MAP_DEEP_1918 .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: seq 2"
             grep -q 'event=swap seq=3 stage=reverse .* reverse=1 .* override=0 reason=reverse_passthrough$' "${files[0]}" || fail "$name: seq 3"
             grep -q 'event=swap seq=4 stage=launch .* region=20 .* depth=2 .* stock_marker=0 final_marker=0 .* chosen_map=SYNTH_MAP_DEEP_1918 .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: seq 4"
+        elif [[ $name == step2-depth1 ]]; then
+            grep -q 'event=swap seq=1 stage=preview .* region=32 .* depth=1 .* stock_marker=0 final_marker=0 .* chosen_map=SYNTH_MAP_DEEP_1918 .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: seq 1"
+            grep -q 'event=swap seq=2 stage=bind .* region=20 .* depth=2 .* chosen_map=SYNTH_MAP_LONG_NAME_1916 .* override=0 reason=no_entry$' "${files[0]}" || fail "$name: seq 2"
+            grep -q 'event=swap seq=3 stage=reverse .* reverse=1 .* override=0 reason=reverse_passthrough$' "${files[0]}" || fail "$name: seq 3"
+            grep -q 'event=swap seq=4 stage=launch .* region=20 .* depth=2 .* chosen_map=SYNTH_MAP_LONG_NAME_1916 .* override=0 reason=no_entry$' "${files[0]}" || fail "$name: seq 4"
         fi
     fi
     echo "Step 2 synthetic: $name"
 )
-for scenario in step2-other step2-bad-pin step2-no-table step2-bad-table-depth1 step2-bad-find-prologue step2-positive step2-marker-override step2-unknown-region step2-missing-map step2-strategic-map step2-bad-mgr; do
+for scenario in step2-other step2-bad-pin step2-no-table step2-bad-table-depth0 step2-bad-find-prologue step2-positive step2-depth1 step2-marker-override step2-unknown-region step2-missing-map step2-strategic-map step2-bad-mgr; do
     check_step2_case "$scenario"
 done
 check_step3_case() (
@@ -319,7 +325,7 @@ check_step4_case() (
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" step2-write-spec >spec-output 2>&1 || fail "$name: s2 spec"
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$bmode" >>spec-output 2>&1 || fail "$name: s3 spec"
         timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$cmode" >>spec-output 2>&1 || fail "$name: s4 spec"
-        printf 'schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n19,2,GERMAN,SYNTH_MAP_DEEP_1918,-1\n32,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n32,3,ALLIED,SYNTH_MAP_DEEP_1918,-1\n32,4,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
+        printf 'schema=1\nregion,depth,faction,instance_name,marker\n20,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n19,1,GERMAN,SYNTH_MAP_DEEP_1918,-1\n19,2,GERMAN,SYNTH_MAP_DEEP_1918,-1\n32,2,ALLIED,SYNTH_MAP_DEEP_1918,-1\n32,3,ALLIED,SYNTH_MAP_DEEP_1918,-1\n32,4,ALLIED,SYNTH_MAP_DEEP_1918,-1\n' > tgwv2_modules/step2.maps
     }
     case $name in
         step4-no-spec)
@@ -330,27 +336,27 @@ check_step4_case() (
         step4-logonly-mismatch)
             write_s4_base step3-write-spec step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse table=1 table_err=none entries=5 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=0 module_abi=0 spec=0 spec_err=parse table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1' ;;
         step4-bad-helper)
             write_s4_base step3-write-spec step4-write-spec-bad-helper
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=5 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
         step4-bad-hook)
             write_s4_base step3-write-spec step4-write-spec-bad-hook
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=5 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
         step4-bad-bridge-api)
             write_s4_base step3-write-spec-bad-api step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=5 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=0 hook_err=api_prologue armed=0 shutdown=1' ;;
         step4-positive)
             write_s4_base step3-write-spec step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=5 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
         step4-writes)
             write_s4_base step3-write-spec-writes step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=5 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
     esac
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
     shopt -s nullglob dotglob
@@ -403,6 +409,8 @@ check_step4_case() (
         grep -q 'event=df_recreate suppressed=1 source=rule target_region=19 target_depth=2 target_faction=GERMAN target_mode=OVERRIDE actual_region=19 actual_depth=2 actual_faction=GERMAN actual_count=0 actual_override=1$' "${files[0]}" || fail "$name: standing rule region 19 german suppressed"
         grep -q 'event=df_recreate suppressed=1 source=rule target_region=32 target_depth=4 target_faction=ALLIED target_mode=OVERRIDE actual_region=32 actual_depth=4 actual_faction=ALLIED actual_count=5 actual_override=1$' "${files[0]}" || fail "$name: standing rule d4 suppressed"
         grep -q 'event=df_recreate suppressed=1 source=rule target_region=32 target_depth=1 target_faction=ALLIED target_mode=SYNTH_MAP_DEEP_1918 actual_region=32 actual_depth=1 actual_faction=ALLIED actual_count=9 actual_override=0 actual_leaf=SYNTH_MAP_DEEP_1918$' "${files[0]}" || fail "$name: standing rule custom d1 leaf suppressed"
+        grep -q 'event=swap .* region=19 faction=GERMAN cur_stars=4 max_stars=4 depth=1 .* chosen_map=SYNTH_MAP_DEEP_1918 .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: depth1 german override swap"
+        grep -q 'event=df_recreate suppressed=1 source=rule target_region=19 target_depth=1 target_faction=GERMAN target_mode=OVERRIDE actual_region=19 actual_depth=1 actual_faction=GERMAN actual_count=2 actual_override=1$' "${files[0]}" || fail "$name: standing rule overridden d1 german suppressed"
         grep -q 'event=df_vm_empty cleared_rules=1$' "${files[0]}" || fail "$name: standing rules vm empty clear"
         grep -q 'event=df_set_health dry_run=0 obj_id=10 cur=800\.0 target=400\.0 dmg=400\.0$' "${files[0]}" || fail "$name: hp set"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
