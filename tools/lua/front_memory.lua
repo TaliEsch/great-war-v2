@@ -1,6 +1,10 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
-local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', (arg[2] or ''):match('.+')
+local home = arg[3] == 'front'
+local function campaign_script(file)
+    return home and (file == 'MapScripts/V2_MarchLaunch.lua' or file == 'MapScripts/V2_Return.lua' or file == 'MapScripts/V2_MarchRules.lua')
+end
 local load, sandbox, restricted, engine = host_fixture(source)
 local ornes = arg[3] == 'ornes' or arg[3] == 'about'
 local second = ({
@@ -34,6 +38,7 @@ if source then
         local file = assert(name:match('^lua/(.+)$'))
         confirm(
             file == stock
+                or campaign_script(file)
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
                 or (arg[3] == 'recovery' or ornes) and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
@@ -436,7 +441,7 @@ local function trial(options)
         then
             return load('tools/lua/' .. file:sub(12), e)
         end
-        assert(key:match('^V2%.'))
+        assert(campaign_script(file) or key:match('^V2%.'))
         return load(path .. file, e)
     end
     local function carry_options(key, value)
@@ -487,7 +492,7 @@ local function trial(options)
         local value = read_module(key)
         carry_options(key, value)
         if key == 'V2.Config' then
-            confirm(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
+            confirm(value.effects == false and value.enabled == (home or arg[3] == 'observer' or arg[3] == 'receipt'))
             confirm(value.receipt == (arg[3] == 'receipt'))
             value.receipt = options.receipt == true
             value.enabled = not options.off
@@ -657,6 +662,10 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function campaign_test()
+    if home then
+        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        return true
+    end
     if not source or arg[3] == 'upkeep' then
         dofile('tools/lua/test_upkeep.lua')(trial, confirm, source)
         if source then

@@ -262,7 +262,8 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
-            for key in package.RELIEF_SCRIPTS - player_front.FRESH:
+            self.assertEqual(files[package.LUA + "V2/Hooks.lua"], (Path("mod") / package.LUA / "V2/Hooks.lua").read_bytes())
+            for key in package.RELIEF_SCRIPTS - player_front.FRESH - {package.LUA + "V2/Hooks.lua"}:
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
@@ -271,13 +272,13 @@ class CombinedTrialTest(DailyPair):
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
             for name, script in (
-                (march.ALLIES, "Launch"),
-                (pilot.GERMAN, "Launch"),
-                (march.HOME, "Orders"),
-                (march.LATE, "Orders"),
+                (march.ALLIES, "Bread"),
+                (pilot.GERMAN, "MarchLaunch"),
+                (march.HOME, "MarchOrders"),
+                (march.LATE, "MarchOrders"),
             ):
                 entry = seats.find(f"Instance[@Name='{name}']")
-                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_March{script}.lua")
+                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
