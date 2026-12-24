@@ -117,6 +117,7 @@ if dir == repository then
     dofile('tools/lua/test_craters.lua')(confirm, fixture, source, load, restricted, repository)
     dofile('tools/lua/test_carry.lua')(confirm, fixture, source)
     dofile('tools/lua/test_after_battle.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_settlement.lua')(confirm, fixture, source)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
     dofile('tools/lua/test_player_turn.lua')(confirm, fixture, source)
