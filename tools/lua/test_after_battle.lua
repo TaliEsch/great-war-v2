@@ -41,10 +41,13 @@ local function scene(fixture, source, north, depth)
         stars = 5 - map.depth,
         maximum = 4,
     }
-    local facts =
-        { result = 'battle', confirmed = true, continuous = true, before = before, settled = rt.util.copy(
-            before
-        ) }
+    local facts = {
+        result = 'battle',
+        confirmed = true,
+        continuous = true,
+        before = before,
+        settled = rt.util.copy(before),
+    }
     return rule, field, rt, command, packet, facts
 end
 
@@ -111,6 +114,11 @@ local function revisit(confirm, rule, field, rt, kept)
     end
     local n, healed = compare()
     confirm(n == 5 and healed == 0)
+    incoming.age = field.age
+    confirm(rule.repeat_visit(kept, incoming, field, field.age, rt.util) == 5)
+    incoming.age = field.age - 1
+    confirm(not pcall(rule.repeat_visit, kept, incoming, field, incoming.age, rt.util))
+    incoming.age = 30
     local wound = incoming.rows[3]
     incoming.rows[3] = wound:gsub('011', '001'):gsub('317%.5', '800')
     n, healed = compare()
@@ -159,6 +167,13 @@ local function losses(confirm, fixture, source)
         confirm(not rule.valid(bad, field, 0, rt.util))
         confirm(not rule.holdover(bad, field, facts, rt.util))
     end
+    local extra = rt.util.copy(pair)
+    extra.ready = true
+    reject(extra)
+    local trial = rt.util.copy(field)
+    trial.turning = true
+    confirm(not rule.valid(pair, trial, 0, rt.util))
+    confirm(not rule.holdover(pair, trial, facts, rt.util))
     local revived = rt.util.copy(pair)
     revived.opening.rows[3] = revived.opening.rows[3]:gsub('001', '110'):gsub('800|800', '0|800')
     reject(revived)

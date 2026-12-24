@@ -423,11 +423,26 @@ end
 
 -- Player fields come from the matched campaign order. No TEST kit opens
 -- this path. Keep each one-shot pair local to its battle, not its month.
+local function trial(cfg)
+    return cfg.held
+        or cfg.restart
+        or cfg.connected
+        or cfg.recovery
+        or cfg.ornes
+        or cfg.verdun
+        or cfg.occupation
+        or cfg.turning
+        or cfg.remember
+end
+
 local function campaign(cfg, util)
     if cfg.ordinary == nil then
         return setting(cfg)
     end
     return cfg.ordinary == true
+        and not trial(cfg)
+        and cfg.advance == 22400
+        and cfg.shift == cfg.advance
         and cfg.roster == true
         and cfg.limit == 192
         and cfg.width == 13660
@@ -485,10 +500,7 @@ end
 ---@param util V2Util
 ---@return V2CarryData
 function rule.battle(defaults, map, age, previous, util)
-    assert(
-        not defaults.roster and not defaults.held and not defaults.restart and not defaults.connected,
-        'trial field'
-    )
+    assert(not defaults.roster and not defaults.ordinary and not trial(defaults), 'trial field')
     local field = util.copy(defaults)
     field.ordinary, field.roster, field.limit = true, true, 192
     field.instance, field.region, field.depth, field.maximum = map.instance, map.region, map.depth, map.maximum
@@ -1673,9 +1685,11 @@ end
 ---@return integer matched
 ---@return integer healed
 function rule.repeat_visit(closing, opening, field, age, util)
-    assert(field.roster and util.integer(age, field.age + 1, 9999), 'not a later visit')
+    local earliest = field.ordinary and field.age or field.age + 1
+    assert(field.roster and util.integer(age, earliest, field.ordinary and 999 or 9999), 'not a later visit')
     local incoming = util.copy(field)
     incoming.previous, incoming.age = field.previous + 1, age
+    assert(not field.ordinary or configured(incoming, util), 'out of campaign range')
     local prior = rule.fieldworks(closing, field, util)
     local current = rule.fieldworks(opening, incoming, util)
     assert(#prior == #current, 'changed roster')
@@ -2285,6 +2299,15 @@ function rule.settled_hold(first, last, field, util)
     end
 end
 
+local function shape(state)
+    for name in pairs(state) do
+        if name ~= 'opening' and name ~= 'report' then
+            return false
+        end
+    end
+    return true
+end
+
 -- The campaign decides who holds a region. A company in an enemy HQ at
 -- ceasefire changes the raw census, not the home side of that anchor.
 local function archive(state, field, util)
@@ -2331,6 +2354,7 @@ local function settled_side(reading, field)
 end
 
 local function hold(state, field, facts, util)
+    assert(shape(state), 'unexpected records')
     assert(field.ordinary == true and facts.continuous == true, 'missing history')
     assert(facts.result == 'battle' and facts.confirmed == true, 'unconfirmed tactical battle')
     settled_side(facts.before, field)
@@ -2386,10 +2410,8 @@ local function occupied_hold(state, cfg, util)
 end
 
 local function valid_pair(state, cfg, util)
-    for name in pairs(state) do
-        if name ~= 'opening' and name ~= 'report' then
-            return false
-        end
+    if not shape(state) then
+        return false
     end
     if cfg.ordinary then
         return (pcall(archive, state, cfg, util))
