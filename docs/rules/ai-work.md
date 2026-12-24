@@ -1,5 +1,5 @@
 when: before you touch AI, upkeep, supply, research costs or enemy behaviour
-paths: AI/**, docs/designs/ai*.md
+paths: docs/research/ai-*.md, docs/tests/ai-*.md, docs/designs/upkeep.md, docs/designs/research.md, docs/designs/simulator.md, tools/sim/**
 
 - The enemy commander starts after Deep Front, side by side with the maps (24 Dec); parked until then. When resumed, prove passive entry in play before further AI work. Report failure before redesign.
 - Revisit upkeep, labs and unlock costs with matching AI thresholds during Better AI.
