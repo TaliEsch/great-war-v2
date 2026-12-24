@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Monthiers",
+    "xy": [3368.2, -3208.3],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, control 3: village crossroads (J_MONTH_4WAY)."
+  },
+  {
+    "name": "Moulin de Brise",
+    "xy": [10550.1, 580.9],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, mill beside R03b; Belleau survey way 458898605, first footprint vertex."
+  },
+  {
+    "name": "Givry",
+    "xy": [-2831.1, 11215.5],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, control 6: Chemin des Brusses crossroads (J_GIVRY)."
+  },
+  {
+    "name": "Ferme des Brusses",
+    "xy": [-8720.4, 10467.3],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, Les Brusses Fme; d1 R06 farm bend beside Belleau survey courtyard 209679700."
+  }
+]
