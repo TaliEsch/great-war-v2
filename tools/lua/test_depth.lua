@@ -29,9 +29,17 @@ local function routes(confirm, rule, cfg, rt)
         reject(invalid)
     end
     local invalid = rt.util.copy(cfg)
+    for _, bad in ipairs({ false, '', ' ', string.rep('a', 29) }) do
+        invalid.sites.ornes.title = bad
+        reject(invalid)
+    end
+    invalid = rt.util.copy(cfg)
     invalid.sites.ornes.late = cfg.sites.opening.late
     reject(invalid)
     local bad = rt.util.copy(cfg)
+    bad.sites.opening.title = 'Keep stock'
+    confirm(not rule.field(bad, 32, 1))
+    bad.sites.opening.title = nil
     bad.sites.opening.late = nil
     confirm(not rule.field(bad, 32, 1))
     bad.sites.opening.late = bad.sites.opening.instance
