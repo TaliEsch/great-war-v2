@@ -1,0 +1,600 @@
+{
+  "schema_version": "1.0",
+  "region": {
+    "slug": "peronne",
+    "name": "Péronne",
+    "region_id": 40,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 85,
+    "stock_map_family": "FAR_20X25_MAP_01"
+  },
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "origin_en_epsg2154": [684570.44, 6988853.348],
+    "vertical_scale": 0.16,
+    "corridor_y_center": 60800
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "map_id": "peronne-d3",
+  "depth": 3,
+  "previous_map": "peronne-d2",
+  "label": "Combles – ferme du Priez",
+  "leaf": "V2_PERONNE_D3_COMBLES_1916",
+  "battle_summary": "The Combles streets open onto a high bare crest. The line divides there: take the farm road or screen infantry along the eastern ride while armour climbs through the centre.",
+  "hqs": {
+    "S": {
+      "xy": [7700, -9980],
+      "fixed_from_previous_N": [7700, 12420],
+      "reason": "The Maurepas road post now feeds both the open crest and the east ride."
+    },
+    "N": {
+      "xy": [-7660, 12420],
+      "reason": "The village lane descends into shelter on the far side of the western shoulder, away from the exposed farm ridge."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7640, -4280],
+        "reason": "Controls the western approach to the crowded Combles junctions."
+      },
+      "B": {
+        "xy": [0, -3560],
+        "reason": "The shoulder below the crest covers the central exit from Combles."
+      },
+      "C": {
+        "xy": [7360, -5120],
+        "reason": "Holds the clearing south of the east ride between two wooded slopes."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5520, 6360],
+        "reason": "Guards the high road on the shoulder overlooking the Combles hollow."
+      },
+      "Y": {
+        "xy": [720, 10760],
+        "reason": "Covers the last fork below the Priez farm and its eastern lane."
+      },
+      "Z": {
+        "xy": [5440, 7640],
+        "reason": "The rise above the eastern wood controls the approach along the flank of the farm."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2760, 3000],
+    [-9800, -2960, 2840],
+    [-7520, -2800, 2960],
+    [-5400, -3160, 2600],
+    [-3960, -3520, 2240],
+    [-1880, -3040, 2760],
+    [200, -2360, 3360],
+    [1960, -2200, 3520],
+    [4680, -2400, 3360],
+    [7520, -2640, 3160],
+    [10200, -3040, 2760],
+    [12440, -2840, 2880]
+  ],
+  "sector_splits": {
+    "attacker_x": [-3320, 4160],
+    "defender_x": [-2400, 3040]
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct": 13.44,
+    "real_1820_1866_wood_mid_pct": 15.06,
+    "wood_trim_note": "Keep the cover east of Combles broken at the ride and the eastern wood beside the farm approach. Leave the bare crest open."
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "copy_rows": 247,
+    "captured_seam_y": -6880,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "ALLIED_BACK_W",
+        "edge": "south",
+        "xy": [-6400, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_BACK_E",
+        "edge": "south",
+        "xy": [9120, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, -3840],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_E",
+        "edge": "east",
+        "xy": [11760, -4240],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "GERMAN_BACK_W",
+        "edge": "north",
+        "xy": [-9320, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_BACK_E",
+        "edge": "north",
+        "xy": [5080, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, 4760],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_E",
+        "edge": "east",
+        "xy": [11760, 5520],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R19",
+      "regional_id": "R19",
+      "name": "Combles west approach",
+      "width_u": 220,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-11694.596946948, -6880],
+        [-11420.1852728, -6440],
+        [-11240, -5920],
+        [-11080, -5200],
+        [-10640, -4320],
+        [-10120, -3560],
+        [-9440, -2720],
+        [-8680, -2400],
+        [-8120, -2320],
+        [-7120, -2040],
+        [-6800, -1440],
+        [-6360, -120],
+        [-5800, 1080],
+        [-4760, 2520],
+        [-3840, 3480],
+        [-2960, 3960],
+        [-1960, 4480],
+        [-560, 5240],
+        [600, 5680],
+        [1960, 5920],
+        [2880, 6240],
+        [3920, 6480],
+        [5000, 6640],
+        [6040, 6800],
+        [7600, 7360],
+        [8480, 7760],
+        [9160, 7880],
+        [10520, 7560],
+        [12200, 7000],
+        [13660, 6400]
+      ]
+    },
+    {
+      "id": "R20",
+      "regional_id": "R20",
+      "name": "Combles south gate",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-9307.742203239, -6880],
+        [-9622.89846952, -6520],
+        [-9680, -5960],
+        [-9640, -5200],
+        [-9200, -4600],
+        [-8560, -4040],
+        [-8040, -3480],
+        [-7920, -2800],
+        [-8120, -2320],
+        [-8320, -1680],
+        [-8080, -1000],
+        [-7560, -320],
+        [-7120, -120],
+        [-6360, -120],
+        [-5680, -120],
+        [-4960, 80],
+        [-4440, 680],
+        [-3880, 1160],
+        [-3240, 1480]
+      ]
+    },
+    {
+      "id": "R21",
+      "regional_id": "R21",
+      "name": "Combles eastern hollow",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-2816.705686035, -6880],
+        [-3100.68349208, -6480],
+        [-3200, -5720],
+        [-3200, -4400],
+        [-3280, -2920],
+        [-3200, -2160],
+        [-3400, -1600],
+        [-3840, -1080],
+        [-4160, -280],
+        [-4440, 680],
+        [-4760, 1200],
+        [-5440, 1440],
+        [-6160, 1480],
+        [-7360, 1480],
+        [-8200, 1800],
+        [-9520, 2360],
+        [-11000, 3120],
+        [-12480, 3800],
+        [-13660, 4360]
+      ]
+    },
+    {
+      "id": "R22",
+      "regional_id": "R22",
+      "name": "crest road",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [5781.597625193, -6880],
+        [5511.58871008, -6360],
+        [5080, -5640],
+        [4400, -4640],
+        [3400, -3560],
+        [2320, -2640],
+        [1000, -1320],
+        [-120, -160],
+        [-1080, 1040],
+        [-2160, 2600],
+        [-2960, 3960],
+        [-3760, 4760],
+        [-4320, 5840],
+        [-4760, 7040],
+        [-5080, 8280],
+        [-5440, 9560],
+        [-5880, 10600],
+        [-6520, 11360],
+        [-7920, 12560],
+        [-8560, 13040],
+        [-9280, 14000],
+        [-9640, 14440],
+        [-10000, 15000],
+        [-11000, 15840],
+        [-11920, 16760]
+      ]
+    },
+    {
+      "id": "R32",
+      "regional_id": "R32",
+      "name": "Combles orchard lane",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-9079.38506677, -6880],
+        [-8673.15441704, -6480],
+        [-8160, -6320],
+        [-7040, -6240],
+        [-5600, -5960],
+        [-5160, -5880],
+        [-3960, -5640]
+      ]
+    },
+    {
+      "id": "R33",
+      "regional_id": "R33",
+      "name": "Priez fork",
+      "width_u": 230,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-3760, 4760],
+        [-2960, 5720],
+        [-2200, 6880],
+        [-1440, 8440],
+        [-760, 9160],
+        [80, 9960],
+        [960, 11120],
+        [1600, 12280],
+        [1920, 13320],
+        [2080, 14720],
+        [2320, 15440],
+        [2800, 16760]
+      ]
+    },
+    {
+      "id": "R34",
+      "regional_id": "R34",
+      "name": "Priez descent",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [960, 11120],
+        [1360, 10440],
+        [1480, 9320],
+        [1720, 8600],
+        [2400, 7760],
+        [3400, 7000],
+        [3920, 6480],
+        [4640, 5880],
+        [5440, 5280],
+        [6400, 4560],
+        [7280, 3840],
+        [8200, 2960],
+        [9320, 2160],
+        [10440, 1640],
+        [11640, 880],
+        [12960, 800],
+        [13660, 960]
+      ]
+    },
+    {
+      "id": "R35",
+      "regional_id": "R35",
+      "name": "east ride",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-3200, -2160],
+        [-2680, -1840],
+        [-2000, -1720],
+        [-1120, -1440],
+        [-120, -1360],
+        [1000, -1320],
+        [2280, -920],
+        [3560, -560],
+        [4720, -200],
+        [5840, 240],
+        [6600, 600],
+        [7760, 800],
+        [8760, 840],
+        [9520, 680],
+        [10720, 200],
+        [11720, 80],
+        [12720, -80],
+        [13660, -400]
+      ]
+    },
+    {
+      "id": "R36",
+      "regional_id": "R36",
+      "name": "village outlet",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-7360, 1480],
+        [-7880, 3080],
+        [-8240, 4560],
+        [-8360, 6120],
+        [-8200, 7840],
+        [-8080, 9200],
+        [-8080, 10520],
+        [-8280, 11880],
+        [-8560, 13040]
+      ]
+    },
+    {
+      "id": "R37",
+      "regional_id": "R37",
+      "name": "hamlet crossing",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 12680],
+        [-12120, 13240],
+        [-10800, 13880],
+        [-9640, 14440],
+        [-8200, 15000],
+        [-6960, 15560],
+        [-5360, 16160],
+        [-4120, 16760]
+      ]
+    },
+    {
+      "id": "R38",
+      "regional_id": "R38",
+      "name": "Combles lanes",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 2200],
+        [-12160, 1840],
+        [-10800, 1560],
+        [-9640, 1240],
+        [-8560, 1080],
+        [-7360, 1480]
+      ]
+    },
+    {
+      "id": "R39",
+      "regional_id": "R39",
+      "name": "west hollow",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, -2080],
+        [-12920, -2040],
+        [-11960, -2400],
+        [-11120, -2920],
+        [-10120, -3560],
+        [-9640, -4040],
+        [-9200, -4600],
+        [-8440, -4800],
+        [-7560, -5000],
+        [-6560, -5200],
+        [-5600, -5040],
+        [-4800, -4760]
+      ]
+    },
+    {
+      "id": "R40",
+      "regional_id": "R40",
+      "name": "Combles through road",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-7120, -2040],
+        [-6400, -2480],
+        [-5480, -3680],
+        [-4800, -4760],
+        [-3960, -5640],
+        [-3100.68349208, -6480]
+      ]
+    },
+    {
+      "id": "R41",
+      "regional_id": "R41",
+      "name": "market street",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-7920, -2800],
+        [-7440, -3320],
+        [-6880, -3680],
+        [-6440, -3640],
+        [-6000, -3440],
+        [-5480, -3680]
+      ]
+    },
+    {
+      "id": "R42",
+      "regional_id": "R42",
+      "name": "church lane",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-7360, 1480],
+        [-7160, 1000],
+        [-7320, 400],
+        [-7560, -320],
+        [-7440, -1000],
+        [-6800, -1440],
+        [-6360, -1560],
+        [-6000, -1440],
+        [-5560, -1040],
+        [-4960, 80]
+      ]
+    },
+    {
+      "id": "R43",
+      "regional_id": "R43",
+      "name": "north street",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-5800, 1080],
+        [-4680, 600],
+        [-3880, 40],
+        [-3560, -120],
+        [-3320, -120],
+        [-3120, 40],
+        [-3080, 320],
+        [-3240, 840],
+        [-3240, 1480],
+        [-3840, 2080],
+        [-4760, 2520]
+      ]
+    },
+    {
+      "id": "R44",
+      "regional_id": "R44",
+      "name": "farm approach",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [1920, 13320],
+        [1400, 13600],
+        [840, 13800],
+        [560, 13720],
+        [360, 13480],
+        [280, 13080],
+        [560, 12400],
+        [960, 11800],
+        [960, 11120]
+      ]
+    },
+    {
+      "id": "R45",
+      "regional_id": "R45",
+      "name": "pasture way",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 6480],
+        [-12240, 6280],
+        [-10640, 6200],
+        [-9440, 6120],
+        [-8360, 6120],
+        [-6800, 6000],
+        [-5360, 5800],
+        [-4320, 5840]
+      ]
+    },
+    {
+      "id": "R31",
+      "regional_id": "R31",
+      "name": "eastern street of Combles",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-5669.322562499, -6880],
+        [-5417.36533324, -6400],
+        [-5160, -5880]
+      ]
+    }
+  ]
+}
