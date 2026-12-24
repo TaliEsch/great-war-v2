@@ -38,20 +38,20 @@ local function locate(env, host)
     return env.carry.battle(env.carryData, map, facts.age, facts.previous, env.rt.util)
 end
 
-local function compare(env, field, prior, current)
+-- Validate the offer even on a different field. A sound but unrelated
+-- pair never proves a match, and must not prevent that field reporting.
+local function nomination(env, prior)
     local a, b, c, d = prior.name:match('^(%d+):(%d+):(%d+):(%d+)$')
-    local old = env.rt.util.copy(field)
-    old.age, old.previous = tonumber(c), tonumber(d)
-    assert(
-        tonumber(a) == field.region and tonumber(b) == field.depth and address(old) == prior.name,
-        'wrong prior'
-    )
-    assert(field.previous == old.previous + 1 and field.age >= old.age, 'unrelated visit')
+    local map = assert(env.depth.field(env.depthData, tonumber(a), tonumber(b)), 'wrong prior')
+    local util = env.rt.util
+    local old = env.carry.battle(env.carryData, map, tonumber(c), tonumber(d), util)
+    assert(address(old) == prior.name, 'wrong prior')
     local function decode(text)
-        return env.carry.decode(text, prior.ticket, old, env.rt.util)
+        return env.carry.decode(text, prior.ticket, old, util)
     end
     local pair = { opening = decode(prior.first), report = decode(prior.last) }
-    return env.carry.audit(pair, old, current, env.rt.util)
+    assert(env.carry.valid(pair, old, 0, util), 'invalid nomination')
+    return pair, old
 end
 
 local function consume(env, link)
@@ -152,6 +152,22 @@ local function arm(env, field, prior, host)
     ready = true
 end
 
+local function compare(env, field, prior, host)
+    local pair, old = nomination(env, prior)
+    if old.region ~= field.region or old.depth ~= field.depth then
+        emit(host.link, 'not compared ' .. prior.name .. ' different field')
+    else
+        assert(field.previous == old.previous + 1 and field.age >= old.age, 'unrelated visit')
+        local _, current = packet(env, field, prior, host, 'deployment')
+        local audit = env.carry.audit(pair, old, current, env.rt.util)
+        for _, note in ipairs(audit.notes) do
+            emit(host.link, note)
+        end
+        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed)
+        assert(audit.matched == audit.expected, 'changed survivor')
+    end
+end
+
 local function start(env, host)
     assert(env.rt.config.effects == false and env.rt.config.receipt == false, 'observer only')
     local prior = consume(env, host.link)
@@ -161,13 +177,7 @@ local function start(env, host)
         'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. field.defender
     )
     if prior.name then
-        local _, current = packet(env, field, prior, host, 'deployment')
-        local audit = compare(env, field, prior, current)
-        for _, note in ipairs(audit.notes) do
-            emit(host.link, note)
-        end
-        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed)
-        assert(audit.matched == audit.expected, 'changed survivor')
+        compare(env, field, prior, host)
     end
     prior.first, prior.last = nil, nil
     local spent = false

@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · The [offline campaign observer](ARCHITECTURE.md#deep-front) retained five fields through a simulated reload. A missing report retired its offer without erasing other fields. No game save test of the archive yet.
+
 24 Dec · **[First player return, P216a/b](docs/tests/first-return.md#24-dec--p216) passed.** Gemini and Claude confirmed both player digs at Ornes after a hold, manual save, full restart and June return. The joined pair, two HQs and one enemy work matched. The other enemy work was upgraded in deployment. The pilot stopped recording there. The fix matches all six offline. No damage, third month, paid turn or player push shown. No promotion.
 
 24 Dec · [P215a](docs/tests/first-return.md#24-dec--first-player-attempt) held and saved without recording a line. No June attempt. P216 began again after the command type fix.

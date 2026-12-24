@@ -50,9 +50,9 @@ function V2_ReturnOnce(saved, loading)
         },
         carryData = require('V2.Mechanics.carryData'),
     }
-    local state, _, phase = require('V2.Settlement').frame(env, link, saved, loading)
+    local state, why, phase, note = require('V2.Settlement').frame(env, link, saved, loading, true)
     if not state or not phase then
-        link.Log('INFO', 'DF campaign unavailable')
+        link.Log('INFO', 'DF campaign unavailable: ' .. (note or why or 'unknown'):sub(1, 480))
         return
     end
     ---@type table?
@@ -62,7 +62,10 @@ function V2_ReturnOnce(saved, loading)
     if prior then
         message = message .. ' ' .. prior.field .. ' ' .. prior.first .. ' ' .. prior.last
     end
-    link.Log('INFO', message)
+    if note then
+        message = message .. ' skipped ' .. note
+    end
+    link.Log('INFO', message:sub(1, 512))
 end
 
 function V2_ReturnFrame()
