@@ -414,6 +414,27 @@ local function check_points(map, refs, registered, fault)
     end
 end
 
+local function phases(g, window, id, count, pending, rows)
+    local map = g.MapData
+    g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    confirm(map.CampaignPrePlaceTrenches == (count == 0) and (count > 0 or map.CampaignMapAge == 27))
+    confirm(pending.CTrenchPauseTimer.callback == g.CTrenchPauseTimer)
+    confirm(#pending.raw == 1 and pending.raw[1] == g.SetObjectiveTimer)
+    g.SetObjectiveTimer.callback()
+    pending.CTrenchPauseTimer.callback()
+    confirm(pending.CTrenchPauseTimerAgain.callback == g.CTrenchPauseTimer and #pending.raw == 1)
+    confirm(
+        rows.designerTextListBoxrow1
+            == 'DF ' .. windows[window] .. '  R32  N' .. count .. '  Age' .. (17 + count)
+    )
+    confirm(rows.designerTextListBoxrow2 == '6:3' and rows.designerTextListBoxrow4 == id)
+    g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    confirm(map.MainTimer.callback == g.MainObjectiveTimerComplete and map.MainTimer.seconds == 1800)
+    confirm(#pending.raw == 3 and pending.raw[2] == map.MainTimer)
+    confirm(pending.raw[3].callback == g.Misc.CreateVisualTimerTracker_Localized)
+    check_binding(map, window, id)
+end
+
 local function replay(window, cpu, attacker, count, fault)
     local g, refs, registered, pending, rows, id = front(window, cpu, attacker, count, fault)
     if pilot then
@@ -446,23 +467,7 @@ local function replay(window, cpu, attacker, count, fault)
         end
         return
     end
-    g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-    confirm(map.CampaignPrePlaceTrenches == (count == 0) and (count > 0 or map.CampaignMapAge == 27))
-    confirm(pending.CTrenchPauseTimer.callback == g.CTrenchPauseTimer)
-    confirm(#pending.raw == 1 and pending.raw[1] == g.SetObjectiveTimer)
-    g.SetObjectiveTimer.callback()
-    pending.CTrenchPauseTimer.callback()
-    confirm(pending.CTrenchPauseTimerAgain.callback == g.CTrenchPauseTimer and #pending.raw == 1)
-    confirm(
-        rows.designerTextListBoxrow1
-            == 'DF ' .. windows[window] .. '  R32  N' .. count .. '  Age' .. (17 + count)
-    )
-    confirm(rows.designerTextListBoxrow2 == '6:3' and rows.designerTextListBoxrow4 == id)
-    g.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    confirm(map.MainTimer.callback == g.MainObjectiveTimerComplete and map.MainTimer.seconds == 1800)
-    confirm(#pending.raw == 3 and pending.raw[2] == map.MainTimer)
-    confirm(pending.raw[3].callback == g.Misc.CreateVisualTimerTracker_Localized)
-    check_binding(map, window, id)
+    phases(g, window, id, count, pending, rows)
 end
 
 -- Without the adapter a fresh instance silently offers the stock default, even on repeat visits.
@@ -488,34 +493,36 @@ local function campaigns()
     end
     return { 'VALE', 'RIDGE' }
 end
-local tested = campaigns()
-if pilot then
+local function scenarios(tested)
+    if pilot then
+        for _, window in ipairs(tested) do
+            for seat = 1, 2 do
+                replay(window, seat, true, 0)
+                replay(window, seat, true, 1)
+            end
+        end
+        print('Both player fields: real stock Start and AI LoadTrenchData, north and south')
+        return
+    end
     for _, window in ipairs(tested) do
-        for seat = 1, 2 do
-            replay(window, seat, true, 0)
-            replay(window, seat, true, 1)
+        for cpu = 1, 2 do
+            for count = 0, 1 do
+                replay(window, cpu, true, count)
+                replay(window, cpu, false, count)
+            end
+            fallback(window, cpu)
+            replay(window, cpu, true, 0, 'late')
+            replay(window, cpu, true, 0, 'flat')
         end
     end
-    print('Both player fields: real stock Start and AI LoadTrenchData, north and south')
-    return
-end
-for _, window in ipairs(tested) do
-    for cpu = 1, 2 do
-        for count = 0, 1 do
-            replay(window, cpu, true, count)
-            replay(window, cpu, false, count)
-        end
-        fallback(window, cpu)
-        replay(window, cpu, true, 0, 'late')
-        replay(window, cpu, true, 0, 'flat')
+
+    -- May and a June return: stock must not seed the south, even when a fresh battle is old enough.
+    if not layouts then
+        replay('ADVANCE', 2, true, 0)
+        replay('ADVANCE', 2, true, 1)
     end
-end
 
--- May and a June return: stock must not seed the south, even when a fresh battle is old enough.
-if not layouts then
-    replay('ADVANCE', 2, true, 0)
-    replay('ADVANCE', 2, true, 1)
+    -- Absolute sign, not relative position: even the northernmost HQ would receive SOUTH here.
+    replay('VALE', 2, true, 0, 'negative')
 end
-
--- Absolute sign, not relative position: even the northernmost HQ would receive SOUTH here.
-replay('VALE', 2, true, 0, 'negative')
+scenarios(campaigns())
