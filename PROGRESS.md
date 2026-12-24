@@ -4,6 +4,8 @@
 
 24 Dec · **[Allied chain](docs/tests/march.md), offline only.** A private rehearsal in both Lua hosts used P109o rows for both armies. After 34 June placements, both a paid turn and a free Keep control reached 134 return placements and two native commands. The card response, payment, return and engine actions were doubles, not play.
 
+24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
+
 24 Dec · **P217a, Day 10.** Gemini and Claude passed hidden copy 1, `v2-day10` at `864f5cc4`, no DLL. Allied Trainee reached controllable June after one End Turn. Clean exit, settings retained. Replay declined the menu without clicking (8.92 over 8). Manual guarded input, no replay credit. No mechanic promoted.
 
 24 Dec · The [offline campaign observer](ARCHITECTURE.md#deep-front) retained five fields through a simulated reload. A missing report retired its offer without erasing other fields. No game save test of the archive yet.
