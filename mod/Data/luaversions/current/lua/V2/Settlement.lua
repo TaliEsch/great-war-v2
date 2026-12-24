@@ -136,6 +136,17 @@ local function refusal(kind, why)
     return kind .. ': ' .. reason:sub(1, 64)
 end
 
+-- One slot per mapped region:depth, including sparse routes that share art.
+local function capacity(routes)
+    local total = 0
+    for _, route in pairs(routes) do
+        for _ in pairs(route.sites) do
+            total = total + 1
+        end
+    end
+    return total
+end
+
 local function reopen(env, saved, watching, ignored)
     local serial = ticketSerial(saved.ticket, env.rt.util)
     assert(env.rt.util.integer(serial, 1, env.rt.config.max_round), 'invalid serial')
@@ -158,13 +169,15 @@ local function reopen(env, saved, watching, ignored)
     size(saved, n + 1)
     assert(saved.version == 2 and type(saved.older) == 'table', 'unknown envelope')
     local older, count = {}, saved.prior ~= nil and 1 or 0
+    local limit = capacity(env.depthData.routes)
     for key, raw in pairs(saved.older) do
         count = count + 1
-        assert(count <= 5 and count < serial and (not prior or site(prior) ~= key), 'unexpected archive')
+        assert(count <= limit and count < serial and (not prior or site(prior) ~= key), 'unexpected archive')
         local ok, item = pcall(verify, env, saved.ticket, raw, key)
         if ok then
             older[key] = item
         else
+            assert(watching, 'invalid archive')
             ignored('older field', item)
         end
     end

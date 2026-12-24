@@ -325,6 +325,21 @@ local function archive(confirm, env, frame)
     local latest = assert(frame(env, cold.api, restored, true))
     confirm(latest.prior.field == '19:2:22:5' and not latest.older['19:2'])
     confirm(latest.older['32:3'].field == '32:3:21:4')
+    for _, entry in ipairs({
+        { key = '19:2', value = latest.prior }, -- duplicate
+        { key = '32:2', value = latest.older['32:2'], ticket = 'DF_31_2' }, -- too few visits
+    }) do
+        local invalid = {
+            version = 2,
+            ticket = entry.ticket or latest.ticket,
+            older = { [entry.key] = entry.value },
+            prior = latest.prior,
+        }
+        confirm(not frame(env, mailbox().api, invalid, true, true))
+    end
+    latest.older['32:4'] = latest.prior -- exceeds the sparse maps, even in tolerant mode
+    confirm(not frame(env, mailbox().api, latest, true, true))
+    latest.older['32:4'] = nil
     local broken = latest.older['19:3']
     broken.root.slots.carry.data.report.rows[1] = string.rep('x', 130)
     local log, notes = env.rt.log, {}
@@ -333,7 +348,8 @@ local function archive(confirm, env, frame)
             notes[#notes + 1] = why
         end,
     }
-    local kept = assert(frame(env, mailbox().api, latest, true))
+    confirm(not frame(env, mailbox().api, latest, true))
+    local kept = assert(frame(env, mailbox().api, latest, true, true))
     env.rt.log = log
     confirm(not kept.older['19:3'] and kept.older['32:1'] and kept.older['32:2'] and kept.older['32:3'])
     confirm(
@@ -369,6 +385,16 @@ local function test(confirm, fixture, source)
     confirm(opening.prior.field == '32:1:25:0')
     local held = cycle(confirm, env, frame, 32, first)
     cycle(confirm, env, frame, 19, first)
+    for _, key in ipairs({ 'df.prior', 'df.oldBegin', 'df.oldEnd' }) do
+        for _, consumed in ipairs({ false, true }) do
+            local dirty = mailbox()
+            dirty.returned, dirty.values[key] = true, 'partial'
+            if not consumed then
+                dirty.values['df.in'] = first.ticket
+            end
+            confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
+        end
+    end
     archive(confirm, env, frame)
     guards(confirm, env, frame, first)
     faults(confirm, env, frame, first, held)
