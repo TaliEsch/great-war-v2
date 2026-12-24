@@ -2,6 +2,7 @@
 # Pre-merge gate. Offline locally; GitHub Actions provisions the pinned check environment. Run under the heavy scheduler. No game or Steam access.
 # Usage: tools/check [PART...]   Without arguments every part runs. CI runs one job per part.
 set -euo pipefail
+echo 'Before merging: docs/rules/merge.md' >&2
 all_parts=(c lint tools maps)
 parts=("$@")
 ((${#parts[@]})) || parts=("${all_parts[@]}")
