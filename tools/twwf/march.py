@@ -13,6 +13,7 @@ GUIDE = "docs/tests/march.md"
 ALLIES = "CAMPAIGN_STRATEGIC_ALLIES_01"
 HOME = "FAR_20X25_MAP_02_000_ALLIED_1916"
 LATE = "FAR_20X25_MAP_02_000_ALLIED_1918"
+STOCK_SURFACES = (HOME, LATE)
 TARGET = b"V2_THIONVILLE_EXT_SLICE2_ALLIED_1916"
 CAMPAIGN = "Data/XML/V2_March.xml"
 SCRIPTS = pkg.LUA + "MapScripts/"
@@ -96,7 +97,7 @@ def payload(rev):
     check_player(files)
     helpers = pkg.snapshot(rev, ["tools/lua/" + k for k in SETUP])
     files.update({SCRIPTS + Path(k).name: data for k, data in helpers.items()})
-    pkg.require(files[CAMPAIGN].count(b"V2_MarchOrders.lua") == 2)
+    pkg.require(files[CAMPAIGN].count(b"V2_MarchOrders.lua") == len(STOCK_SURFACES))
     files[CAMPAIGN] = files[CAMPAIGN].replace(b"V2_MarchOrders.lua", b"V2_TESTMarch.lua", 1)
     pkg._test_identity(
         files,
