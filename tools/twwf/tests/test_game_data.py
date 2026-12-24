@@ -287,6 +287,50 @@ Known_Timer()
         source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
         self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
 
+    def test_return_bridge_is_named_and_local_to_the_entry(self):
+        path = self.script.parent / "MapScripts/V2_Return.lua"
+        path.parent.mkdir()
+        load = 'local f = PG_Import("Libs.FrameUpdate")\n'
+        call = "f.Register_Function(nil); return {Log=V2Engine.Log}"
+        path.write_text(load + call)
+        self.assertEqual(data.check_lua(self.mod, None, None), 2)
+        lib = self.pglua / "Libs/FrameUpdate.lua"
+        with self.assertRaisesRegex(ValueError, "missing frame library"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        lib.write_text('local lib = {Register_Function=function() end, {"Register_Function"}}; return lib')
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 2)
+        path.write_text(load + "f.Unregister_Function(nil)")
+        with self.assertRaisesRegex(ValueError, "Unregister_Function"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        for probe in (
+            "local e=V2Engine; return e.KV_Get",
+            "return V2Engine.KV_Clear",
+            "return V2Engine[next({})]",
+            "V2Engine.Log=nil",
+            "return PG_Import",
+            'local g=PG_Import; g("Libs.FrameUpdate")',
+            'PG_Import("Libs.PGClient")',
+            "PG_Import(tostring(1))",
+            'PG_Import("Libs.FrameUpdate", 3)',
+            load + "FrameUpdate.Register_Function(nil)",
+            'return PG_Import("Libs.FrameUpdate")',
+            'local function helper(v) return v end; helper(PG_Import("Libs.FrameUpdate"))',
+            'local t={PG_Import("Libs.FrameUpdate")}',
+            'V2_F=PG_Import("Libs.FrameUpdate"); V2_F.Remove_All()',
+            'local a=PG_Import("Libs.FrameUpdate"); return a',
+            'PG_Import("Libs.FrameUpdate").Remove_All()',
+            load + "f.Remove_All()",
+            load + "f.Register_Function=nil",
+            load + "f[next({})]()",
+        ):
+            path.write_text(probe)
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "V2_Return.lua:"):
+                data.check_lua(self.mod, None, None)
+        path.unlink()
+        for source in (load, "return V2Engine.KV_Get"):
+            with self.assertRaisesRegex(ValueError, "Probe.lua:"):
+                self.lua(source)
+
     def test_craters_require_exact_decoration_meshes_and_scoped_api(self):
         path = self.script.parent / "V2/Mechanics/cratersData.lua"
         path.parent.mkdir(parents=True)
