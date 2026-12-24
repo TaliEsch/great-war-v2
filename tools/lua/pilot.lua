@@ -4,7 +4,7 @@ local _, campaign = dofile('tools/lua/test_return.lua')
 local _, stock, exercise = dofile('tools/lua/test_first_field.lua')
 local _, boards, bind = dofile('tools/lua/test_roster.lua')
 local _, mailbox = dofile('tools/lua/test_settlement.lua')
-local ctx = { confirm = confirm, dir = assert(arg[1]), source = arg[2], host = host, sealed = true }
+local ctx = { confirm = confirm, dir = assert(arg[1], 'missing extracted Lua root'), source = arg[2], host = host, sealed = true }
 ctx.entry = ctx.dir .. 'MapScripts/V2_Return.lua'
 local function battle(box, previous)
     local load, sandbox, restricted = host(ctx.source)
