@@ -6,5 +6,6 @@
 - Seven intact houses, four barns, 28 wall pieces. Excluded wall fragments without a complete run, offset or ambiguous instances and unclear ground. Kept one two-house row and two singles (house, barn).
 - Exact actor-only Decoration links, not destructible templates. Bounds include centre offset, both scales, all facings and one cell of safety. No donor movement obstruction found under the selected footprints; that does not prove runtime collision behaviour.
 - Reject the entire row on protected ground, road, trunk, edge, prior footprint, lack of frontage or uneven foundations. Bilinear support must stay within five units; no fallback. Retain spacing, facing and all components except IDs and origin.
+- On level synthetic ground, repeat a fork three times on a three-cell road. All four qualified donors reopened with unique paired IDs, original components and the two-house spacing within 0.001 world units.
 - Trial with first-sheet heights, trees and five junctions, synthetic five-cell N–S roads and 19×19 protected junctions: a house and a barn. Reopened all 551 nodes unchanged; retry added none. Not production eligibility.
 - Offline only. Lead owns production masks, captured-strip continuity, visual review, editor and movement evidence. No field approval here.
