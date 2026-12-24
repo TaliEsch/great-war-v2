@@ -86,10 +86,37 @@ end
 local function deploy(host, offer, env)
     ports(host)
     host.notice = notices(env.depthData.sites, offer.target.instance)
+    local entry = host.entry
+    if entry then
+        assert(offer.earlier and offer.target.depth == 1 and offer.field.depth == 2, 'wrong return')
+        entry.place = host.place
+        host.place = function(...)
+            -- A missing handle cannot prove that nothing was built.
+            entry.started = true
+            return entry.place(...)
+        end
+        -- Stock objective setup has not run yet. Do not touch its rows.
+        local notice = host.notice
+        host.notice = function(text)
+            if entry.ready then
+                return notice(text)
+            end
+            return true
+        end
+    end
     env.turn = withMap(env.turn, env.log, offer.target)
     env.orderRuntime = env.rt
     env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
     return assert(env.deployment.open(true, env, host, offer, 'ALLIED'))
+end
+local function returning(leaf)
+    local live, region, depth, side, previous, name = V2Engine.Get_Native_Recreate_Suppressed()
+    return live == true
+        and region == 32
+        and depth == 1
+        and side == 'ALLIED'
+        and name == leaf
+        and previous ~= nil
 end
 local function install()
     if type(bind) ~= 'function' then
@@ -125,16 +152,23 @@ local function install()
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
         driver = deploy(host, offer, env)
         return {
-            tick = driver.tick,
+            tick = function()
+                if host.entry then
+                    host.entry.ready = true
+                end
+                driver.tick()
+            end,
             close = function()
                 active = false
                 local last = driver
                 driver = nil
                 last.close()
-                Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+                if not host.entry or host.entry.ready then
+                    Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+                end
             end,
         }
-    end, require('MapScripts.V2_MarchRules'))
+    end, require('MapScripts.V2_MarchRules'), returning)
 end
 local ok, why = pcall(install)
 if not ok then

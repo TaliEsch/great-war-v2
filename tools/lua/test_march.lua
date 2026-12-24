@@ -73,7 +73,11 @@ local function signals(env, h)
         end,
         ListBoxText_Set_Hidden = function(group, flag)
             assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
-            assert(flag or (h.heading == 'Attacking Ornes' and h.text == 'Orders'))
+            assert(
+                flag
+                    or (h.heading == 'Attacking Ornes' and h.text == 'Orders')
+                    or (not h.heading and h.text == 'Checked')
+            )
             h.visible = not flag
         end,
         GiveTacticalSupply = function(player, delta)
@@ -200,7 +204,100 @@ local function order(confirm, open, values, mode)
     end
 end
 
-return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture)
+-- P218b: the stock fort occupied 517 during fill, before the +10 survey.
+local function fill(confirm, open, values, fault)
+    local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+    local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
+    local seen, ticks, started = {}, 0, 0
+    local function spawn(_, name, amount, saved)
+        assert(amount == -1 and saved, 'unexpected seed')
+        seen[#seen + 1] = name == data and 'stock' or name
+    end
+    local function bind(env, h)
+        signals(env, h)
+        for k, v in pairs(values) do
+            h.values[k] = v
+        end
+        h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return true, 32, 1, 'ALLIED', 2, fault == 'foreign' and 'OTHER' or leaf
+        end
+        h.template = {
+            { ObjectType = 'FIRING_TRENCH_BASIC_03' },
+            { ObjectType = 'TURRET_FORT_CANNON_ALLIES', Position = { X = 1, Y = 2 }, Facing = 3 },
+        }
+        env.PGServer.Request_Create_Structure = function(player, name, x, y, a, b, c)
+            assert(player == h.sides() and x == 1 and y == 2 and a == 3 and not b and c, 'unexpected placement')
+            seen[#seen + 1] = name
+            if fault == 'during' and name == 'line' then
+                error('uncertain handle')
+            end
+            if fault == 'gun' and name ~= 'line' then
+                return nil
+            end
+            return {}
+        end
+        env.SpawnPlayerAssetsCount = spawn
+        env.FillTrenchDataByInstance = function()
+            env.SpawnPlayerAssetsCount(h.sides(), data, -1, true)
+            env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
+            env.SpawnPlayerAssetsCount(h.sides(), 'other', -1, true)
+            if fault == 'stock' then
+                error('stock error')
+            end
+        end
+    end
+    local function deploy(_, _, host)
+        started = started + 1
+        if fault == 'before' then
+            error('no placement')
+        end
+        assert(host.guard() and host.notice('wait'), 'no custody')
+        host.place(host.sides(), 'line', 1, 2, 3, false, true)
+        return {
+            tick = function()
+                assert(host.guard() and host.notice('Checked'), 'audit custody')
+                ticks = ticks + 1
+            end,
+            close = function() end,
+        }
+    end
+    local env, h = open(32, 1, nil, bind, { open = deploy })
+    local ok = pcall(env.FillTrenchDataByInstance)
+    confirm(ok == (fault ~= 'stock') and env.SpawnPlayerAssetsCount == spawn and not h.text)
+    local unclaimed = fault == 'before' or fault == 'foreign'
+    if not unclaimed then
+        env.FillTrenchDataByInstance()
+    end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    for _ = 1, 12 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(
+        table.concat(seen, ',')
+            == (
+                unclaimed and 'stock,TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH,other'
+                or 'line,TURRET_FORT_CANNON_ALLIES,other'
+            ),
+        table.concat(h.messages, ';')
+    )
+    if fault == 'gun' then
+        confirm(
+            table
+                .concat(h.messages, ';')
+                :find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true)
+        )
+    end
+    confirm(started == (fault == 'foreign' and 0 or 1))
+    confirm(ticks == ((unclaimed or fault == 'during') and 0 or 12))
+    confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))
+end
+
+return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
+    for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock', 'gun' }) do
+        fill(confirm, open, returning, fault)
+    end
     local base = 'tools/lua/return/'
     local ctx = {
         campaign = campaign,

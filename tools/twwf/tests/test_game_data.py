@@ -355,6 +355,25 @@ Known_Timer()
             with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "Probe.lua:"):
                 self.lua(probe)
 
+    def test_only_first_field_can_read_verified_forts(self):
+        path = self.script.parent / "MapScripts/V2_FirstField.lua"
+        path.parent.mkdir()
+        name = "TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01"
+        load = f'return require("{name}")'
+        with self.assertRaisesRegex(ValueError, "unexpected fort"):
+            self.lua(load)
+        self.script.write_text("return true")
+        path.write_text(load)
+        with self.assertRaisesRegex(ValueError, "unresolved require"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        fort = self.stock / "lua/lua" / Path(*name.split(".")).with_suffix(".lua")
+        fort.parent.mkdir(parents=True)
+        fort.write_text("return {}")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        path.write_text(load.replace("A_01", "D_01"))
+        with self.assertRaisesRegex(ValueError, "unresolved require"):
+            data.check_lua(self.mod, None, None)
+
     def test_march_roles_cannot_loan_each_other_native_writes(self):
         folder = self.script.parent / "MapScripts"
         folder.mkdir()

@@ -157,6 +157,9 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             m['df.oldEnd'] = old['df.end']:gsub('DF_3_1', 'DF_9_2')
         end
         function env.require(name)
+            if host.template and name:match('^TrenchTemplates%.') then
+                return host.template
+            end
             if march and name:match('^MapScripts%.V2_') then
                 return load('tools/lua/return/' .. name:sub(12) .. '.lua', env) or true
             elseif march and name == 'V2.Deployment' then
