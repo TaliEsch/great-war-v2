@@ -134,6 +134,7 @@ if dir == repository then
     dofile('tools/lua/test_first_field.lua')(confirm, fixture, source, load, restricted, visit, roster)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
-    dofile('tools/lua/test_player_turn.lua')(confirm, fixture, source)
+    local player = dofile('tools/lua/test_player_turn.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_orders.lua')(confirm, fixture, source, player)
     dofile('tools/lua/test_turn.lua')(confirm, host_fixture, source, fixture)
 end
