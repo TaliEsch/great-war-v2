@@ -6,10 +6,11 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy as np
 
-from tools.maps.mapformat import field_recipe, finish, production, scene, scenery, ted, ted_container
+from tools.maps.mapformat import field_recipe, finish, frontage, production, scene, scenery, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_scene import _field, _road
@@ -126,6 +127,49 @@ class ProductionTest(unittest.TestCase):
         self.assertEqual(list(scene._props(_field([], objects, 0)))[1][1], (40, -120, 4))
         self.assertEqual(next(scene._props(old.field))[2], tree)
 
+    def test_street_signs_are_not_trees(self):
+        tree = _item(1, 1, "P_TREE_ROW_04")
+        roadside = [_item(2, 2, "P_ROADSIGNS_STREET_01"), _item(3, 3, "P_SMALLBUSH_01")]
+        source = _field([], [tree, *roadside], 0)
+        trees = production.tree_source(source)
+        self.assertEqual([node for _, _, node, _ in scene._props(trees)], [tree])
+        self.assertEqual(len(list(scene._props(source))), 3)
+        with self.assertRaisesRegex(ValueError, "no seasonal tree donors"):
+            production.tree_source(_field([], roadside, 0))
+
+    def test_plots_keep_clear_of_either_army(self):
+        def site(x, y):
+            return SimpleNamespace(xy=(x, y))
+
+        spec = SimpleNamespace(
+            hqs={"N": site(0, 10000)},
+            flags_south=[site(10000, -8000)],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[site(-10000, 8000)],
+            front_lines=[(-10000, -700, 600), (10000, -700, 600)],
+        )
+        x = np.array([-10000, 0, 10000])[None, :]
+        y = np.array([-8000, -900, 0, 700, 8000, 9500])[:, None]
+        np.testing.assert_array_equal(
+            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
+        )
+
+    def test_settlement_after_tree_free_strip(self):
+        render = SimpleNamespace(z=None, stats={})
+        nodes = [_item(55, 55)]
+        fresh = [_item(1, 1)]
+        reports = [dict(placed=[dict(uid=1)])]
+        donor = Mock()
+        donor.place.return_value = fresh, reports
+        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
+            objects = frontage.settle(render, nodes, 0, ([1], ()))
+        self.assertEqual(list(map(scenery.uid, objects)), [55, 56])
+        self.assertEqual(render.stats["settlements"][0]["placed"][0]["uid"], 56)
+        self.assertEqual(donor.place.call_args.args[1], [])
+        self.assertEqual(fresh, [_item(1, 1)])
+        self.assertIs(frontage.settle(render, nodes, 0, None), nodes)
+
     def test_home_and_reserve(self):
         def site(y):
             return SimpleNamespace(xy=[0, y])
@@ -172,6 +216,18 @@ class ProductionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 production.build(SimpleNamespace(destination=link / "new"))
             self.assertFalse((link / "new").exists())
+
+    def test_wartime_woods(self):
+        original = {"woods": {"real_period_wood_pct": 11}}
+        field_recipe.period_share(original)
+        self.assertEqual(original["woods"]["real_period_wood_pct"], 11)
+        for percent in (17.41, 22):
+            woods = {"real_1916_wood_pct_seam_corrected": percent}
+            field_recipe.period_share({"woods": woods})
+            self.assertEqual(woods["real_period_wood_pct"], percent)
+        for wrong in (False, -1, 101, float("nan"), "?"):
+            with self.assertRaises(ValueError):
+                field_recipe.period_share({"woods": {"real_1916_wood_pct_seam_corrected": wrong}})
 
     def test_period_grid(self):
         with tempfile.TemporaryDirectory() as tmp:

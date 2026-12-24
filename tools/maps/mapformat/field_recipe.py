@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.maps import mapio
-from tools.twwf.validation import integer, require, unique
+from tools.twwf.validation import integer, number, require, unique
 
 from . import finish, grading, junctions, route
 
@@ -214,10 +214,19 @@ def _approaches(raw, cfg, path, work):
     return links
 
 
+def period_share(raw):
+    """Use the wartime survey when the layout gives a seam-corrected area."""
+    woods = raw.get("woods", {})
+    if "real_1916_wood_pct_seam_corrected" in woods:
+        value = woods["real_1916_wood_pct_seam_corrected"]
+        woods["real_period_wood_pct"] = number(value, 0, 100)
+
+
 def prepare(engine, args, work):
     """Return the normalized layout and survey settings in a new field directory."""
     src, facts, parent, masks = args.layout, args.facts, args.parent, args.masks
     raw = json.loads(src.read_bytes())
+    period_share(raw)
     name = raw["map_id"]
     require(re.fullmatch(r"[A-Za-z0-9_-]+", name) and src.stem == name, "field identity")
     cfg = json.loads((engine.WORK / "region_styles.json").read_bytes())

@@ -10,9 +10,10 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from tools.maps import mapio
-from tools.twwf.validation import require
+from tools.twwf.validation import require, unique
 
-from . import cpd, crossings, field_recipe, finish, ford, grading, junctions, scene, scenery, ted, ted_container
+from . import cpd, crossings, field_recipe, finish, ford, frontage, grading, junctions, scene, scenery, ted, ted_container
+from .ted_content import _name, fields
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
 DEFAULT_WATER = -10
@@ -221,6 +222,19 @@ def props(old, fresh, height):
     return retained
 
 
+def tree_source(style):
+    """Give the scatterer real seasonal trees, never road signs matching sTREEt."""
+    groups = list(style.groups)
+    trees = [
+        node
+        for _, _, node, _ in scene._props(style)
+        if _name(fields(scene._child(node, scenery.HEADER))[3]).startswith("P_TREE_")
+    ]
+    require(trees, "no seasonal tree donors")
+    groups[2] = ted_container.streams((ted_container.tree(*groups[2])[0], trees))
+    return ted.Terrain(ted_container.encode(groups))
+
+
 def _with_roads(style, nodes):
     groups = list(style.groups)
     grid = ted_container.tree(*groups[1])
@@ -274,6 +288,7 @@ class Render:
         self.reserve = field_recipe.reserve(spec)
         self.stream = engine._rasterize_polylines(self.shape, [np.asarray(s.pts_xy, dtype=float) for s in spec.streams])
         self.stats = {}
+        self.places = None
 
     def raise_ground(self):
         """Form the new terrain without grading the occupied strip."""
@@ -363,22 +378,28 @@ class Render:
         donor = ted.Terrain((self.stock / self.cfg["wheel_rut_donor_ted"]).read_bytes())
         nodes = self.roads.nodes(self.z, donor)
         new = g._place_seasonal_trees(
-            self.style, self.spec, self.z, self.woods, self.open, self.roads.mask, **self.old.options
+            tree_source(self.style), self.spec, self.z, self.woods, self.open, self.roads.mask, **self.old.options
         )
-        decorations = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
+        objects = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
+        objects = frontage.settle(self, objects, len(new), self.places)
         self.stats.update(
-            n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(decorations)
+            n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(objects)
         )
         # All splines were projected onto the quantized field. Do not resample
         # the bounds or translate paths a second time when writing the TED.
-        return g.btf.rebuild_ted_bytes(
+        data = g.btf.rebuild_ted_bytes(
             _with_roads(self.style, nodes),
             heights_by_plane=self.planes,
-            new_props_nodes=decorations,
+            new_props_nodes=objects,
             z_grid_f32=self.z.astype("<f4"),
             min_editable_y=-np.inf,
             **self.colours(),
         )
+
+        placed = [item for _, _, item, _ in scene._props(ted.Terrain(data))]
+        unique((scenery.uid(item), item) for item in placed)
+        require(placed == objects, "scenery changed during write")
+        return data
 
     def controls(self, base):
         """Write movement and control layers from the same terrain."""
@@ -474,6 +495,9 @@ def build(args):
         finish.members(args.parent, prior.stem)
     approaches = field_recipe.fades(args.fades), links
     render = Render(engine, spec, json.loads(settings.read_bytes()), prior, approaches)
+    if args.places:
+        anchors, *sources = args.places
+        render.places = json.loads(anchors.read_bytes()), sources
     with TemporaryDirectory(dir=out) as tmp:
         raw = Path(tmp) / spec.map_id
         render.export(raw)
@@ -487,4 +511,5 @@ if __name__ == "__main__":
         parser.add_argument(option, type=Path)
     parser.add_argument("--geodata", type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
+    parser.add_argument("--places", nargs=4, type=Path, metavar=("ANCHORS", "STOCK", "PROPS", "BOUNDS"))
     build(parser.parse_args())
