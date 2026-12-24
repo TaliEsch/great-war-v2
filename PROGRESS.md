@@ -1,5 +1,7 @@
 # V2 feature ledger · 24 December 2026 · day 10
 
+24 Dec · **[Player return](docs/tests/first-return.md), offline.** Replayed both six-work snapshots from P211b and compared a synthetic native return. Neither fresh deployment nor the campaign save path has been proved in play. G5: Verdun and Meaux seen, not walked. Red stream rubble on Meaux needs checking.
+
 24 Dec · **G4 stopped on Bezonvaux.** The first scenery position was still missing after ten ticks. The client crashed around batch creation. Neither Verdun D0 nor Meaux D1 had loaded. Leave crater creation off in **all** builds pending investigation. No further timer trial.
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
@@ -147,6 +149,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #633, medium. The single-sector pilot drops the saved comparison on any tactical return without a verified pair, even on an unmapped field. An untouched request can also mean a broken battle reader. Do not reuse earlier works until an independent receipt distinguishes an unmapped return; the game continues on stock rules.
 
 - #624, low. June verifies shell marks nine ticks after creation, July ten. Keep the independently approved P211 seal for the hold, for which marks are optional. Count completed ticks only on the next change and assert the boundary in both deployments. Cover missing, stale and mismatched companies and invalid HP directly in `test_player_turn.lua` too; the manning scenario already stops on lost or hurt rifles.
 
