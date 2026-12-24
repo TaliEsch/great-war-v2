@@ -444,24 +444,17 @@ function settlement.frame(env, link, saved, loading, watching)
     return nil, 'unverified handoff', nil, table.concat(notes, '; ')
 end
 
--- Multi-field campaigns send only a launch ticket on the old channel. A
--- missing, unrelated or damaged return must not erase previous battlefields.
----@param env V2SettlementEnv
----@param link V2SettlementLink
----@param ticket string?
----@param loading boolean
----@return string,table?,table?,string
-function settlement.collect(env, link, ticket, loading)
+local function collect(env, link, ticket, loading)
     local cfg, util = env.rt.config, env.rt.util
     assert(cfg.enabled == true and cfg.effects == false and cfg.receipt == false, 'observer only')
-    local returned = returnedOnce(link)
+    assert(type(loading) == 'boolean', 'invalid phase')
     local serial, phase = 0, loading and 'load' or 'fresh'
     local field, works
-    if ticket then
+    if ticket ~= nil then
         serial = ticketSerial(ticket, util)
         assert(loading and util.integer(serial, 1, cfg.max_round - 1), 'invalid serial')
     end
-    if returned then
+    if returnedOnce(link) then
         assert(ticket, 'missing return ticket')
         local ok, record = pcall(receive, env, link, ticket)
         if ok then
@@ -476,6 +469,22 @@ function settlement.collect(env, link, ticket, loading)
     end
     clear(link)
     return issue(link, serial + 1, util), field, works, phase
+end
+
+-- Multi-field campaigns send only a launch ticket on the old channel. A
+-- missing, unrelated or damaged return must not erase previous battlefields.
+---@param env V2SettlementEnv
+---@param link V2SettlementLink
+---@param ticket string?
+---@param loading boolean
+---@return string,table?,table?,string
+function settlement.collect(env, link, ticket, loading)
+    local ok, nextTicket, field, works, phase = pcall(collect, env, link, ticket, loading)
+    if not ok then
+        pcall(clear, link)
+        error(nextTicket)
+    end
+    return nextTicket, field, works, phase
 end
 
 return settlement

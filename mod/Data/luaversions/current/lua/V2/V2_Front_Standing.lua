@@ -46,8 +46,11 @@ local function publish(env, link, session, ticket)
     put(link, 'df.in', ticket)
 end
 
-local function firstAdvance(env, session, region, depth)
-    local from = session.visit(region, depth - 1)
+-- A known empty or unbuildable archive must not suppress the stock field.
+-- This preflight never replaces the live placement and relief decisions.
+local function possible(env, session, region, depth)
+    local here = session.visit(region, depth)
+    local from = here or session.visit(region, depth - 1)
     if not from then
         return false
     end
@@ -55,8 +58,12 @@ local function firstAdvance(env, session, region, depth)
     local map = env.depth.field(env.depthData, region, depth, field.age, field.previous)
     if map then
         local target = env.carry.battle(env.carryData, map, field.age, field.previous, env.rt.util)
-        local plan = env.ground.plan(env, session, target)
-        return plan and plan.count > 0
+        local plan, why = env.ground.plan(env, session, target)
+        if plan and plan.count > 0 then
+            return true
+        end
+        local reason = tostring(why or 'no surviving line'):sub(1, 150)
+        env.log('DF stock ' .. region .. ':' .. depth .. ' ' .. reason)
     end
     return false
 end
@@ -79,24 +86,18 @@ end
 local function arm(env, link, state)
     accepted(link.clear())
     local session = env.ground.open(env, state.book)
-    publish(env, link, session, state.ticket)
     for region, route in pairs(env.depthData.routes) do
         local last = session.latest(region)
         if last then
             env.log('DF native hold ' .. region .. ':' .. last)
             for depth in pairs(route.sites) do
-                if
-                    depth ~= last
-                    and (
-                        session.visit(region, depth)
-                        or depth == last + 1 and firstAdvance(env, session, region, depth)
-                    )
-                then
+                if depth ~= last and possible(env, session, region, depth) then
                     request(env, link, region, depth, route)
                 end
             end
         end
     end
+    publish(env, link, session, state.ticket)
 end
 
 -- Save the returned plain data BEFORE attempting to arm native rules. A
@@ -109,16 +110,20 @@ end
 function standing.resume(env, link, saved, loading)
     assert(type(loading) == 'boolean' and (loading or saved == nil), 'unexpected load')
     local book, prior
-    if saved then
-        assert(saved.version == 3 and saved.book and saved.ticket, 'unknown ground history')
+    if saved ~= nil then
+        assert(
+            type(saved) == 'table' and saved.version == 3 and saved.book and saved.ticket,
+            'unknown ground history'
+        )
         book, prior = saved.book, saved.ticket
     end
     local session = env.ground.open(env, book)
     local ticket, field, pair, phase = env.settlement.collect(env, link, prior, loading)
     if field then
-        local ok = pcall(session.record, field, pair)
+        local ok, why = pcall(session.record, field, pair)
         if not ok then
             phase = 'invalid closing line'
+            env.log('DF ' .. phase .. ': ' .. tostring(why):sub(1, 150))
         end
     end
     return { version = 3, ticket = ticket, book = session.save() }, phase
@@ -132,6 +137,8 @@ function standing.arm(env, link, state)
     local ok, why = pcall(arm, env, link, state)
     if not ok then
         accepted(link.clear())
+        link.KV_Del('df.in')
+        assert(not get(link, 'df.in'), 'stale ticket')
         error(why)
     end
 end
@@ -173,7 +180,8 @@ function standing.plan(env, link, ticket, field)
     local index = order(env, link, ticket)
     local region, latest, last = field.region, 0, nil
     local session = {}
-    for depth in pairs(env.depthData.routes[region].sites) do
+    local route = assert(env.depthData.routes[region], 'unknown region')
+    for depth in pairs(route.sites) do
         local slot = index[key(region, depth)]
         if slot and slot.serial > latest then
             latest, last = slot.serial, depth

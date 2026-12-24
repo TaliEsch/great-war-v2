@@ -35,12 +35,69 @@ local function returnTrip(confirm, env, transport, standing)
     confirm(not cold.rules['32:1:ALLIED:override'])
 end
 
-return function(confirm, env, transport, lib, north, south)
+local function refusals(confirm, env, transport, standing, north)
+    local box = bridge(transport)
+    local collect = env.settlement.collect
+    box.returned, box.values['df.in'], box.values['df.end'] = true, 'bad', 'stale'
+    confirm(not pcall(collect, env, box.api, 'bad', true))
+    confirm(box.returned and box.calls == 0 and not next(box.values))
+    confirm(not pcall(collect, env, box.api, 'DF_1_1', 1) and box.returned)
+    box.returned, box.values['df.begin'] = false, 'stale'
+    confirm(not pcall(collect, env, box.api, 'DF_1_1', true) and not next(box.values))
+    confirm(not pcall(standing.resume, env, box.api, 'bad', true))
+    local session = env.ground.open(env)
+    local function commands(field, report)
+        local empty = env.rt.util.copy(report)
+        empty.count, empty.rows = 2, { report.rows[1]:match('^.-#'), report.rows[2]:match('^.-#') }
+        session.record(field, { opening = empty, report = empty })
+    end
+    commands(north.here, north.first.report)
+    commands(north.there, north.second.report)
+    standing.arm(env, box.api, { ticket = 'DF_1_3', book = session.save() })
+    confirm(not next(box.rules) and box.values['df.in'] == 'DF_1_3')
+end
+
+local function deeper(confirm, env, transport, standing, north, deep)
+    local session = env.ground.open(env)
+    local function back(field)
+        local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
+        local box = bridge(transport)
+        local cold = standing.resume(env, box.api, state, true)
+        standing.arm(env, box.api, cold)
+        if field.depth ~= 1 then
+            confirm(box.rules['32:' .. field.depth .. ':ALLIED:override'])
+        end
+        return standing.plan(env, box.api, cold.ticket, field)
+    end
+    session.record(north.here, north.first)
+    session.record(deep.here, deep.first)
+    session.record(north.here, north.first)
+    -- Auto-resolved D2: the last tactical close was D1, D3 still inherits D2.
+    confirm(not back(deep.there).returning)
+    session.record(deep.there, deep.second)
+    local both = back(deep.here)
+    local sides = {}
+    for _, side in pairs(both.captured) do
+        sides[side] = true
+    end
+    confirm(both.returning and sides.F1 and sides.F2)
+    session = env.ground.open(env)
+    session.record(north.here, north.first)
+    session.record(deep.here, deep.first)
+    session.record(deep.there, deep.second)
+    local two = back(deep.here)
+    session.record(deep.here, { opening = two.report, report = two.report })
+    confirm(back(north.here).returning)
+end
+
+return function(confirm, env, transport, lib, north, south, deep)
     local standing = lib('V2_Front_Standing')
     env.rt.config.enabled = true
     env.settlement = lib('Settlement')
     env.ground = lib('V2_Front_GroundBook')
     returnTrip(confirm, env, transport, standing)
+    refusals(confirm, env, transport, standing, north)
+    deeper(confirm, env, transport, standing, north, deep)
     local box = bridge(transport)
     local session = env.ground.open(env)
     session.record(north.here, north.first)
@@ -70,5 +127,6 @@ return function(confirm, env, transport, lib, north, south)
     box = bridge(transport)
     box.fail = true
     confirm(not pcall(standing.arm, env, box.api, cold) and not next(box.rules))
+    confirm(not box.values['df.in'] and not box.values['df.g'])
     confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
 end

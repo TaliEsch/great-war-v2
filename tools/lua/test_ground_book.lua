@@ -84,6 +84,25 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     confirm(again.returning and again.count > 0)
 end
 
+local function newPose(confirm, env, book, run)
+    local session = book.open(env)
+    session.record(run.here, run.first)
+    local changed = env.rt.util.copy(run.second)
+    for _, report in ipairs({ changed.opening, changed.report }) do
+        report.rows[3] = report.rows[3]:gsub('|B03|', '|B02|'):gsub('|90|', '|31|')
+    end
+    session.record(run.there, changed)
+    local back = assert(book.plan(env, session, run.target))
+    local found = false
+    for _, work in ipairs(env.carry.census(back.report, run.target, env.rt.util)) do
+        confirm(work.id ~= 3 and (work.id ~= 5 or work.connections == ''))
+        if work.tag == 'B02' then
+            found = back.captured[work.id] == work.side
+        end
+    end
+    confirm(found)
+end
+
 local function checkDirections(confirm, fixture, source, observed, env, book)
     for _, mode in ipairs({ 'preTurn', 'dead', 'upgrade' }) do
         projection(confirm, fixture, source, observed, env, book, 32, 1, mode)
@@ -133,13 +152,14 @@ return function(confirm, fixture, source, observed, transport, rules)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
-    rules(confirm, env, transport, lib, north, south)
+    local _, deep = observed(fixture, source, 32, 2, 'upgrade')
+    rules(confirm, env, transport, lib, north, south, deep)
+    newPose(confirm, env, book, north)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
     session.record(south.here, south.first)
     session.record(north.there, north.second)
     session.record(south.there, south.second)
-    local _, deep = observed(fixture, source, 32, 2, 'upgrade')
     session.record(deep.there, deep.second)
     local saved = session.save()
     confirm(saved.serial == 5 and session.latest(19) == 3 and session.latest(32) == 3)
