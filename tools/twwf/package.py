@@ -2580,14 +2580,14 @@ def add_campaign_rules(rev, files, kits):
     additions = {}
     for xml, captions in paths:
         leaf = Path(xml).name
-        require(leaf.casefold() not in taken, "duplicate campaign record")
+        require(leaf.casefold() not in taken)
         taken.add(leaf.casefold())
         ET.SubElement(group, "Entry").text = leaf
         additions[xml] = source["mod/" + xml]
         labels = rows({CSV: english_table(fallback_labels(source[captions]))})
         require(table[0] == labels[0])
         table.extend(labels[1:])
-    require(len({row[0].casefold() for row in table[1:]}) == len(table) - 1, "duplicate campaign caption")
+    require(len({row[0].casefold() for row in table[1:]}) == len(table) - 1)
     files.update({**additions, CONFIG: xml_bytes(config), CSV: encode_rows(table)})
 
 
