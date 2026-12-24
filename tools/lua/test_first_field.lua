@@ -140,8 +140,12 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault, march)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
-        local host = visit(fixture, source, region, depth)
-        local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), region, depth)
+        local data = lib('Mechanics/depthData')
+        if march and march.configure then
+            march.configure(data)
+        end
+        local host = visit(fixture, source, region, depth, data)
+        local map = lib('Mechanics/depth').field(data, region, depth)
         local h = roster(region == 19, map)
         host.game, host.sides, host.calls, host.units = h.game, h.sides, 0, h.units
         for k, v in pairs(h.link) do
@@ -172,6 +176,9 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
                     fault(env, host)
                 end
                 return
+            end
+            if name == 'V2.Mechanics.depthData' then
+                return data
             end
             if name == 'V2.Config' then
                 return host.rt.config

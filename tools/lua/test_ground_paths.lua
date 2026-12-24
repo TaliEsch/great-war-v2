@@ -78,6 +78,7 @@ return function(fixture, source, drive)
     data.routes[19].sites[1] = 'approach'
     data.sites.approach = {
         instance = 'SYNTHETIC_APPROACH',
+        title = 'Approach',
         homeX = 6740,
         homeY = -9980,
         awayX = 3000,

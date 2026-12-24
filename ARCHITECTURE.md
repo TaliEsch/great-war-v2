@@ -78,6 +78,8 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
+**One battlefield per region and depth.** `lua5.1 tools/lua/front.lua --player-maps` exports the engine’s `step2.maps` from the same routes used for deployment. A custom first field uses depth 1. Each override is one `ANY` row: switching attacker or campaign start cannot pick another field. Unknown faction is rejected before lookup. Stock variants stay native: `late` is the same terrain family in older dress. Route `year` limits which history the observer understands, not map selection. `--depth-table` remains the old one-row C3 probe. Neither export installs anything.
+
 **[Parallel work](OWNER-DECISIONS.md#active-rules).** Campaign choices and map production proceed together. The lead supplies campaign hooks and owns the maps. Gemini owns the engine and implements the commander after the resets. The final campaign tests the combination.
 
 **[Player build 0.14](docs/FRONT.md).** `python3 -B -m tools.daily --integrated` seals both 1916 campaigns, [improved land](maps/played-land.md), Relief and both skirmishes. [Assembly](tools/twwf/player_front.py) first verifies the 0.13 components. Replace the campaign binding, not the Relief order. Handover calls stock itself on the opening map. If the name is not ready, its eligibility check at objective setup still owns that decision. Otherwise import stock directly. Never call both. Campaign history needs standing rules. Missing bridge: keep stock startup, never request by count.
