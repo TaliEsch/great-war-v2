@@ -14,7 +14,7 @@
 6. [Tools](#developer-tools-by-subject) are grouped by subject. Maps are recipes and data, not new field Python.
 7. [Packaging](#build-and-play-boundary) separates daily/player and TEST. Keep the exact [former candidate](docs/TRIAL.md) for reference.
 8. The [guard](#runner-ownership-and-migration) alone stages private runs, captures logs, removes the kit and restores saves. Tester1 plays copy 1. Tester2 plays only copy 2. Gemini and Claude grade independently; Gemini handles DLLs and pins.
-9. [Checks](#check-environment) compare both trees; exact-tip review and CI precede squash, never replace play evidence.
+9. The author runs [one full local check](#check-environment) before submission; exact-tip review and CI precede squash, never replace play evidence.
 10. Update both overviews as decisions change. Start with [active rules](OWNER-DECISIONS.md#active-rules); use the rest as reference.
 
 ## What exists now

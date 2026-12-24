@@ -69,7 +69,7 @@
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); 22 Dec trial build **cancelled** (owner 20 Dec). At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
 - [P plays, independent evaluator alone grades and promotes](#evening-16-dec-2026--evidence-and-recovery). Agree before launch. [Guarded](#evening-16-dec-2026--lead-owns-runner-and-testing) offline single-player, one game or editor. Restore saves; remove mod. No manual profile/install access, Steam changes, secrets, spending, publishing or TEST in player builds.
 - [Abort](#17-dec--short-loading-spikes) on Tctl ≥95°C, ≥92°C continuously for 10 seconds or missing, ambiguous or invalid readings. No CPU changes. [STOP closes now](#18-dec--close-immediately-on-stop). [Fix premeasurement stops](#17-dec--fix-and-relaunch) and relaunch safely the same day. [Reflect](AGENTS.md) after 20 stalled actions or 8 coding failures.
-- [Protected master](#16-dec-2040--public-source-protected-master). Same-repo PR even for notes. [Plain reason](#evening-16-dec-2026--explain-why), both trees checked, exact-tip review and CI green, squash only.
+- [Protected master](#16-dec-2040--public-source-protected-master). Same-repo PR even for notes. [Plain reason](#evening-16-dec-2026--explain-why), one full local check by the author, exact-tip review and CI green, squash only.
 
 ## Reference
 
