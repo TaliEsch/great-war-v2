@@ -178,6 +178,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Known debt
 
+- #677, low. Keep the approved launcher bytes. At the next runner change, replace the run IDs in the comment with the omitted argument name: `DISABLE_CLOUD_SAVES` sent P218a outside the guarded directory. Network isolation and offline admission remain mandatory.
+
 - #633, medium. The single-sector pilot drops the saved comparison on any tactical return without a verified pair, even on an unmapped field. An untouched request can also mean a broken battle reader. Do not reuse earlier works until an independent receipt distinguishes an unmapped return; the game continues on stock rules.
 
 - #624, low. June verifies shell marks nine ticks after creation, July ten. Keep the independently approved P211 seal for the hold, for which marks are optional. Count completed ticks only on the next change and assert the boundary in both deployments. Cover missing, stale and mismatched companies and invalid HP directly in `test_player_turn.lua` too; the manning scenario already stops on lost or hurt rifles.
