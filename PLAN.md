@@ -8,6 +8,8 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · persistent ground and a measurable campaign choice
 
+**Before the [combined Allied run](docs/tests/march.md):** prepare the engine separately before the seal and rehearse the complete chain with recorded data, including per-work omissions. See [new runs](docs/SANITY.md#new-runs). Neither task authorizes activation.
+
 **24 Dec · Deep Front for players.** The mechanism is proven. The player version is being built. Estimates are lead working time from now, not a release promise. Allow extra days if the engine cannot select or rebuild the field safely. At most one game run per step. No test kit for every rule.
 
 1. **Save both sides’ works.** [P216a/b](docs/tests/first-return.md#24-dec--p216) proved a German player can dig at Ornes, hold, save, close the game and find the same joined pair after loading in June. The engine rebuilt the line. The observer did not place it. A French deployment upgrade stopped further recording in that kit. The corrected comparison and continued recording are tested offline only. The offline archive now keeps up to five fields and can resume recording after a lost report. Test it on the next real campaign chain, not another drill. This settles the hold. Check both armies offline, not another live hold.
