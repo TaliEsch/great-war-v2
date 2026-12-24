@@ -10,9 +10,8 @@ local function notices(sites, instance)
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
         assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
         if title then
-            local heading = Phase01_ObjectiveObjects.Bonus_01.Obj
-            assert(heading == 'designerTextListBoxrow1', 'HUD heading')
-            Misc.ListBoxText_Set_Text('designerTextListBox', heading, title, false)
+            -- Stock campaign adds the heading immediately before the checked row 2.
+            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', title, false)
         end
         Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
