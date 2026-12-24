@@ -149,7 +149,11 @@ return function(load, factory, confirm)
                 confirm(#h.lines == 1 and h.lines[1] == 'March setup armed May points=3/3')
             else
                 local phase = (begin or mode == 'muted') and 'begin' or 'battle'
-                confirm(#h.lines == (begin and 1 or 2) and h.lines[#h.lines]:match('^March setup refused ' .. phase .. ' %a'), mode)
+                confirm(
+                    #h.lines == (begin and 1 or 2)
+                        and h.lines[#h.lines]:match('^March setup refused ' .. phase .. ' %a'),
+                    mode
+                )
             end
         end
     end
