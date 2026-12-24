@@ -31,7 +31,7 @@ class Overlap:
         self.prior = prior
         self.south = spec.attack_direction == "north"
         self.shift = spec.shift_rows
-        self.count = spec.raster_rows - self.shift - spec.rim_cells if prior else 0
+        self.count = finish.copied(spec.raw_json, spec.raster_rows, self.shift, spec.rim_cells) if prior else 0
         self.options = dict(seam_row=self.count, copied_is_south=self.south)
         self.stock = prior and prior.suffix == ".TED"
         self.wall = None
@@ -52,12 +52,17 @@ class Overlap:
     def _load(self, spec):
         self.field = ted.Terrain(self.prior.read_bytes())
         require(self.field.shape == (spec.raster_rows, spec.raster_cols), "wrong parent grid")
-        # The dated CPD stores all nine bytes needed by the renderer. The stock
-        # shared grid is checked independently by finish before easing any wall.
-        self.path = (
-            self.prior.with_suffix(".CPD") if self.stock else self.prior.with_name(self.prior.stem + "_SHARED.cpd")
-        )
-        lane = cpd.Passability(self.path.read_bytes()).primary.swapaxes(0, 1)
+        self.path = self.prior.with_name(self.prior.stem + "_SHARED.cpd")
+        if self.stock:
+            self.path = self.prior.with_suffix(".CPD")
+            family = self.prior.stem.removesuffix("_1916")
+            leaf = finish.shared(family, spec.raw_json)
+            if not self.path.exists() or leaf != family + "_SHARED":
+                self.path = self.prior.with_name(leaf + ".CPD")
+        # Only movement and context come from an old 5-byte grid. Never
+        # convert those records or use them as the new field's template.
+        data = self.path.read_bytes()
+        lane = cpd.stock_grid(data, self.field.shape[::-1]).swapaxes(0, 1)
         require(lane.shape[:2] == self.field.shape, "wrong parent CPD")
         aligned = self.copy(np.zeros_like(lane), lane)
         self.primary = aligned.swapaxes(0, 1).copy()
@@ -70,7 +75,7 @@ class Overlap:
         """Match the style parent to the tint of the occupied strip."""
         if not self.prior:
             return profile
-        if self.stock and self.south:
+        if self.stock and self.south and self.primary.shape[-1] == cpd.PRIMARY:
             self.wall = engine._find_safe_stock_wall_foot_row(self.path, self.shift)
             require(self.wall is None or 0 < self.wall <= self.count, "invalid wall foot")
         mat = self.copy(np.full_like(self.field.material, profile.base_slot), self.field.material)
@@ -121,13 +126,21 @@ class Roads:
             seam = (sign * grading.CELL * (old.count - spec.raster_rows / 2), sign)
         junctions.connect(self.inputs, links, seam, self._curve)
         self.plan = None
+        trails = spec.raw_json.get("shift", {}).get("trail_joins", ())
         if old.prior:
-            self.plan = crossings.plan(old.field, self.inputs, shift_rows=old.shift, **old.options, fades=fades)
+            self.plan = crossings.plan(
+                old.field,
+                self.inputs,
+                shift_rows=old.shift,
+                **old.options,
+                fades=fades,
+                trails=trails,
+            )
             self.inputs = self.plan.roads + self.plan.captured
             for road in self.inputs:
                 road["curve_xy"] = self._curve(road["knots_xy"])
         else:
-            require(not fades, "first field has no captured road")
+            require(not fades and not trails, "first field has no captured road")
         self.gravel = self._mask("gravel")
         self.track = self._mask("track")
         self.mask = self.gravel | self.track
@@ -225,6 +238,23 @@ def _midline(spec):
     x, low, high = np.asarray(spec.front_lines).T
     xs = (np.arange(spec.raster_cols) - (spec.raster_cols - 1) / 2) * grading.CELL
     return np.interp(xs, x, (low + high) / 2) / grading.CELL + (spec.raster_rows - 1) / 2
+
+
+def movement_template(style, layout, shape):
+    """When the dated grid is absent require a stock donor with exactly the same outside bits."""
+    dated = style.with_suffix(".CPD")
+    family = style.stem.removesuffix("_1916")
+    leaf = finish.shared(family, layout)
+    if dated.is_file() and leaf == family + "_SHARED":
+        return dated
+    source = style.with_name(leaf + ".CPD")
+    shared = cpd.stock_grid(source.read_bytes(), shape[::-1])
+    outside = (shared[:, :, 1] & cpd.OUTSIDE) != 0
+    for candidate in sorted(style.parent.glob("*_1916.CPD")):
+        template = cpd.Passability(candidate.read_bytes())
+        if np.array_equal((template.movement & cpd.OUTSIDE) != 0, outside):
+            return candidate
+    raise ValueError("no stock movement template with the same perimeter")
 
 
 class Render:
@@ -360,17 +390,26 @@ class Render:
         """Write movement and control layers from the same terrain."""
         g = self.engine
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
-        path = self.stock / (self.family + ".CPD")
-        grid = g.build_shared_cpd(
-            path,
-            self.z.astype("<f4"),
-            self.woods,
-            self.brush,
-            pit,
-            self.reserve,
-            copied_cpd_primary=self.old.primary,
-            **self.old.options,
-        )
+        path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
+        self.stats["movement_template"] = path.name
+        with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
+            family = self.family.removesuffix("_1916")
+            if path.stem != self.family or finish.shared(family, self.spec.raw_json) != family + "_SHARED":
+                # A different family is a container, never a source of gameplay
+                # data. Clear even unused contexts before generating the layers.
+                blank = Path(scratch) / "empty.cpd"
+                blank.write_bytes(cpd.Passability(path.read_bytes()).blank())
+                path = blank
+            grid = g.build_shared_cpd(
+                path,
+                self.z.astype("<f4"),
+                self.woods,
+                self.brush,
+                pit,
+                self.reserve,
+                copied_cpd_primary=self.old.primary,
+                **self.old.options,
+            )
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
