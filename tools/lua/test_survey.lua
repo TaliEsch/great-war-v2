@@ -60,7 +60,7 @@ local function fixture_for(fixture, source, region, depth)
         }
         return {
             region = region,
-            instance = map.instance,
+            instance = field.instance,
             depth = depth,
             age = field.age,
             previous = field.previous,
@@ -88,6 +88,9 @@ local function return_to(confirm, host)
         m['df.' .. key], m[k] = m[k]:gsub('DF_3_1', m['df.in']), nil
     end
     f.age, f.previous = 20, 2
+    if f.depth == 1 then
+        f.instance = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+    end
     host.final = nil
 end
 

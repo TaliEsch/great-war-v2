@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
-24 Dec · **[P218a](docs/tests/march.md), June.** Claude saw the Great Victory at Thionville (4 → 3) and the right June field but no captured line. Deployment stopped while opening the ledger. Substituting the similarly named module reproduces the error offline. Native filename lookup remains unproven. No card grade from this visit.
+24 Dec · **[P218a](docs/tests/march.md), June.** Claude saw the Great Victory at Thionville (4 → 3) and the right June field but no captured line. Claude confirmed the native loader returned `History.lua` for `Mechanics/history.lua`. Push failed; card and return untested. The campaign recovered to 4/4. August loaded the 1918 stock surface at age 20, count 2. The run closed cleanly but retained no named save.
 
 24 Dec · **[Allied chain](docs/tests/march.md), offline only.** A private rehearsal in both Lua hosts used P109o rows for both armies. After 34 June placements, both a paid turn and a free Keep control reached 134 return placements and two native commands. The card response, payment, return and engine actions were doubles, not play.
 
@@ -54,7 +54,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. Manned use of the turned trench and whole-field save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218a reserved. Require final checks and separate launch clearance. No growth deadline.
+**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218b pending. Require final checks and separate launch clearance. No growth deadline.
 
 ## Latest results · 24 Dec UTC
 

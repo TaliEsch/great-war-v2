@@ -1,4 +1,5 @@
 -- Unbound German 1916 observer. Keep stock startup, including its load branch.
+assert(V2_ReturnRoute == nil, 'campaign route already installed')
 require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_ReturnStock = Main
 

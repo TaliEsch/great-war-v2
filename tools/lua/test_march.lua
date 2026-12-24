@@ -222,6 +222,20 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     local values = request(confirm, ctx, transport, visit, field)
     request(confirm, ctx, transport, visit, field, 'reset')
     request(confirm, ctx, transport, visit, field, 'log')
+    for _, late in ipairs({ true, false }) do
+        local env, h = open(32, 1, nil, signals, { open = error })
+        h.facts.age, h.facts.previous = 20, 2
+        if late then
+            h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+        end
+        exercise(confirm, env, h)
+        if late then
+            assert(h.final, table.concat(h.messages, ';'))()
+            confirm(h.values['df.field'] == '32:1:20:2')
+        else
+            confirm(not h.final and not h.values['df.field'])
+        end
+    end
     local env, h = open(32, 1, nil, signals, { open = error })
     confirm(env.FillTrenchDataByInstance() == 'fallback')
     exercise(confirm, env, h)

@@ -46,7 +46,7 @@ local function facts(e, region, result, stars, after)
 end
 
 local function packet(e, region, stars, age, previous, count)
-    local site = assert(e.depth.field(e.depthData, region, 5 - stars))
+    local site = assert(e.depth.field(e.depthData, region, 5 - stars, age, previous))
     local rows = {
         e.carry.row(13, 'H', 'F1', '001', false, site.homeX, site.homeY, 90, 2000, 2000) .. '#',
         e.carry.row(14, 'H', 'F2', '001', false, site.awayX, site.awayY, 90, 2000, 2000) .. '#',
