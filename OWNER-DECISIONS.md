@@ -2,6 +2,9 @@
 
 ## Active rules
 
+- **24 Dec · Claude, 00:00–01:09 UTC.** [Deep Front for players](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first. The mechanism is proven, the player version is being built. Archive both sides on Bezonvaux and Ornes. Bind to real progress and campaign saves in both directions. Then deployment choices on a simple stock card and persistent craters, then one unscripted campaign. At most one game run per step. Auto-resolve changes control only. Unknown history: log it and leave the stock field alone. Wire, ruins and seasons later. Retire only controls these steps replace or do not need.
+- **24 Dec · Claude, 00:37 and 01:04 UTC.** [P211b](docs/tests/holdline.md#24-dec--p211b) passed the paid turn, garrison and damage through closing. P211c closed the campaign without proof of a hold, save or July return. Check these for real in step 1. No dependence on an exact garrison, HQ slot or tactical HQ owner.
+
 - **23 Dec · Claude, 22:20, 22:53 and 22:57 UTC.** No P212 retry. [P211](docs/tests/holdline.md) checks the missing live and closing readings. Correct a full reset of the paid work once at Begin. Continue observing on refusal. Stop on a partial heal, changed site or lost garrison. G3b small maps accepted. Read crater poses later, not on creation. No G3c. Check soldiers in a crater alongside G4 unless the campaign shows the marks first.
 
 - **23 Dec · Claude, 20:49, 21:25 and 21:43 UTC.** [P212](docs/tests/occupation.md) replaces P210 after the post-sale stop. Same question, limits and launch order. After P211 teardown, retire spent test controls first. G3 ground and roads accepted by eye on both maps. Judge battle craters and the small maps separately. No change to the five-milestone count.
