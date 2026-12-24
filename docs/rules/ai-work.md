@@ -1,7 +1,7 @@
 when: before you touch AI, upkeep, supply, research costs or enemy behaviour
 paths: AI/**, docs/designs/ai*.md
 
-- AI is parked until last ([19 Dec](../../OWNER-DECISIONS.md#19-dec--campaign-first)). When resumed, prove passive entry in play before further AI work. Report failure before redesign.
+- The enemy commander starts after Deep Front, side by side with the maps (24 Dec); parked until then. When resumed, prove passive entry in play before further AI work. Report failure before redesign.
 - Revisit upkeep, labs and unlock costs with matching AI thresholds during Better AI.
 - Enemy trench siting, including reserve lines on carried ground and whether the AI may choose its own spots, is parked until the AI work resumes.
 - Extra AI Supply and free AI vision become player toggles, default off ([21 Dec](../../OWNER-DECISIONS.md#21-dec--better-ai-in-slot-2)).

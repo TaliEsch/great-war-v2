@@ -1,5 +1,5 @@
 when: before you start, hand over, rotate or dispatch a lead or worker session
-paths: workers/**, HANDOFF.md, ../twwf-start-worker.sh
+paths: workers/**, HANDOFF.md, /home/tali/setup/twwf-start-worker.sh
 
 - The lead dispatches `workers/ID.md` via `/home/tali/setup/twwf-start-worker.sh ID`; at most 10 busy, unlimited total, at least 6 GB free, one game. After merge `/home/tali/setup/twwf-remove-worker.sh ID`.
 - Never write through `work` symlinks. Use the heavy scheduler for builds, checks, sims and runs.
