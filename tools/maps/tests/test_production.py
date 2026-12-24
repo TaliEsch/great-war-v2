@@ -70,6 +70,7 @@ class ProductionTest(unittest.TestCase):
             patch = mask.copy()
             patch[:, 4] = True
             final = Mock(mask=mask)
+            final.surface.return_value = patch
             final.centre.return_value = mask
             final.tie_area.return_value = patch
 
@@ -79,7 +80,8 @@ class ProductionTest(unittest.TestCase):
                     bgra=np.full((*mask.shape, 4), value, dtype=np.uint8),
                 )
 
-            render = Mock(old=old, roads=final, stats={}, woods=~patch, wet=~patch, channel=~patch)
+            render = Mock(old=old, roads=final, stats={}, open=~patch, woods=~patch, wet=~patch, channel=~patch)
+            render.formation.surface.return_value = np.zeros_like(mask)
             render.profile.road_soil_slot = 3
             render.profile.road_soil_bgra = 4
             render._bed.side_effect = [bed(1), bed(2)]
@@ -89,6 +91,11 @@ class ProductionTest(unittest.TestCase):
             np.testing.assert_array_equal(material[:, 4], 2)
             self.assertEqual(material[:, 3].tolist(), [2, 2, 3, 3] + [2] * 8)
             np.testing.assert_array_equal(finish.seen(record["bgra"], south)[2:4, 3], 4)
+            render.open[0, 4] = True  # shoulder only, not the centreline
+            render._bed.side_effect = [bed(1)]
+            with self.assertRaisesRegex(ValueError, "blocked approach"):
+                production.Render.colours(render)
+            render.open[0, 4] = False
             render.woods[0, 3] = True
             render._bed.side_effect = [bed(1)]
             with self.assertRaisesRegex(ValueError, "blocked approach"):
