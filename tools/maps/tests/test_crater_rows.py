@@ -80,6 +80,10 @@ class WindowTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crop"):
             cr._report(heights, heights, (26, 26, 100), nd)
 
+        short = heights[: 52 + cr.STRIDE]
+        with self.assertRaisesRegex(ValueError, "crop"):
+            cr._report(short, short, (26, 32, 10), nd)
+
     def test_field(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "ridge"
@@ -110,7 +114,13 @@ class WindowTest(unittest.TestCase):
                     self.assertEqual(span, (26, 110, 104))
                     np.testing.assert_array_equal(current, self.heights[::step])
                     np.testing.assert_array_equal(stock, self.stock[::step])
-                for changes in (dict(depth=2), dict(previous_map=None), dict(map_id="other"), dict(previous_map="x")):
+                for changes in (
+                    dict(depth=True),
+                    dict(depth=2),
+                    dict(previous_map=None),
+                    dict(map_id="other"),
+                    dict(previous_map="x"),
+                ):
                     with self.assertRaises(ValueError):
                         read(**changes)
                 join.return_value = b"changed"
