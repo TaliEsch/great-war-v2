@@ -1328,12 +1328,15 @@ bool op_consume_tactical_return() {
 
 void op_on_all_vms_closed() {
     CarryoverState& st = carryover_state();
+    // Always clear any latched suppression confirmation when all VMs close so quitting to the
+    // main menu cannot leak into a subsequent skirmish. Recreate_Front_Persistent_State runs
+    // after the Strategic->Tactical VM-count-zero gap, so clearing here never drops an active battle.
+    st.last_suppressed.store(0ULL, std::memory_order_release);
     // Do NOT clear recreate_req/last_launch unconditionally here: Strategic->Tactical
     // briefly drops live VM count to 0 right between stage=launch and Recreate_Front_Persistent_State.
     if (st.tactical_return.exchange(false, std::memory_order_acq_rel)) {
         st.recreate_req.store(kRecreateAllowBit, std::memory_order_release);
         st.last_launch.store(0ULL, std::memory_order_release);
-        st.last_suppressed.store(0ULL, std::memory_order_release);
         st.battle_cached.store(false, std::memory_order_release);
         if (st.host.kv_clear != nullptr) {
             st.host.kv_clear();
@@ -1439,7 +1442,6 @@ void __fastcall detour_recreate_state(void* self) {
 void __fastcall detour_cache_data(void* self) {
     CarryoverState& st = carryover_state();
     if (st.armed.load(std::memory_order_acquire) && is_tactical_instance(st)) {
-        st.last_suppressed.store(0ULL, std::memory_order_release);
         std::uint32_t region_id = kNoTacticalRegion;
         if (read_tactical_region_id(st, region_id) && region_id != kNoTacticalRegion) {
             st.battle_cached.store(true, std::memory_order_release);
@@ -1451,6 +1453,8 @@ void __fastcall detour_cache_data(void* self) {
                 notify();
             }
         }
+        // Clear after the battle-end callback so closing-census Lua can still observe the current battle's state.
+        st.last_suppressed.store(0ULL, std::memory_order_release);
     }
     if (st.orig_cache_data != nullptr) {
         auto* orig = reinterpret_cast<CacheDataFn>(st.orig_cache_data);

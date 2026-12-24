@@ -234,6 +234,7 @@ struct Step4World {
     int cache_data_calls = 0;
     int load_save_calls = 0;
     int before_cache_cb_calls = 0;
+    bool before_cache_saw_suppressed = false;
     int damage_ctor_calls = 0;
     int damage_dtor_calls = 0;
     int engine_alloc_balance = 0;
@@ -949,8 +950,15 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
 }
 
 inline int fake_before_cache_lua_cb(bridge::LuaState* state) {
-    world4().before_cache_cb_calls += 1;
+    Step4World& w = world4();
+    w.before_cache_cb_calls += 1;
     auto* vm = fake_step3::as_vm(state);
+    if (fake_step3::invoke_prim(*vm, "Get_Native_Recreate_Suppressed", nullptr, 0, fake_step3::LuaNResults::kOne) ==
+        bridge::kLuaOk) {
+        const fake_step3::FakeVal sup = fake_step3::read_slot(vm, -1);
+        vm->top -= 1;
+        w.before_cache_saw_suppressed = sup.type == bridge::kLuaTBoolean && sup.bool_val == 1;
+    }
     std::array<fake_step3::FakeVal, 2> args = {
         fake_step3::make_str("df_battle_out"),
         fake_step3::make_str("handoff=X1;hp=400"),
@@ -1269,6 +1277,7 @@ struct SuppressedExpect {
     double depth = 0.0;
     const char* side = "ALLIED";
     double count = 0.0;
+    bool count_nil = false;
 };
 
 inline bool expect_suppressed_res(fake_step3::FakeVm& vm, SuppressedExpect want) {
@@ -1282,10 +1291,11 @@ inline bool expect_suppressed_res(fake_step3::FakeVm& vm, SuppressedExpect want)
     const fake_step3::FakeVal side = fake_step3::read_slot(&vm, -2);
     const fake_step3::FakeVal cnt = fake_step3::read_slot(&vm, -1);
     vm.top -= 5;
+    const bool cnt_ok = want.count_nil ? (cnt.type == bridge::kLuaTNil)
+                                       : (cnt.type == bridge::kLuaTNumber && cnt.num_val == want.count);
     return ok.type == bridge::kLuaTBoolean && ok.bool_val == 1 && reg.type == bridge::kLuaTNumber &&
            reg.num_val == want.region && dep.type == bridge::kLuaTNumber && dep.num_val == want.depth &&
-           side.type == bridge::kLuaTString && std::string_view(side.str.data(), side.str_len) == want.side &&
-           cnt.type == bridge::kLuaTNumber && cnt.num_val == want.count;
+           side.type == bridge::kLuaTString && std::string_view(side.str.data(), side.str_len) == want.side && cnt_ok;
 }
 
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
@@ -1376,8 +1386,18 @@ inline int verify_step4_tactical_return(fake_step3::FakeVm& vm) {
         return 78;
     }
     w.settings.strategic_ptr = 0U;
+    // Arm & suppress once before Cache_Data so the battle-end callback observes true, then Cache_Data clears it.
+    const auto a0 = make_count_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"}, 0.0);
+    if (!expect_bool_res(vm, "Set_Native_Recreate", a0.data(), 5, true)) {
+        return 79;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(101U, 1U));
+    fake_recreate_front_state(&w.instance);
+    w.before_cache_saw_suppressed = false;
     fake_cache_data(&w.instance);
-    if (w.before_cache_cb_calls != 1 || !call_load_tactical_return(&w.obj_mgr)) {
+    if (w.before_cache_cb_calls != 1 || !w.before_cache_saw_suppressed ||
+        !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false) ||
+        !call_load_tactical_return(&w.obj_mgr)) {
         return 79;
     }
     if (!expect_bool_res(vm, "Is_Tactical_Return", nullptr, 0, true) ||
@@ -1680,6 +1700,30 @@ inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
     return verify_step4_scoped_mismatches(vm, base_calls + 1);
 }
 
+inline int verify_step4_count_bound_nil_and_vm_close(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    const int expected_calls = w.recreate_calls;
+    const std::int32_t saved_cnt = w1.def_counts[0];
+    w1.def_counts[0] = -1;
+    const auto g4 = make_scoped_recreate_args({.allow = false, .region = 19.0, .depth = 2.0, .side = "GERMAN"});
+    const bool armed = expect_bool_res(vm, "Set_Native_Recreate", g4.data(), 4, true);
+    if (armed) {
+        static_cast<void>(fake_step1::call_stage<4>(202U, 0U));
+        fake_recreate_front_state(&w.instance);
+    }
+    w1.def_counts[0] = saved_cnt;
+    if (!armed || w.recreate_calls != expected_calls ||
+        !expect_suppressed_res(vm, {.region = 19.0, .depth = 2.0, .side = "GERMAN", .count_nil = true})) {
+        return 124;
+    }
+    // Closing all Lua VMs without Cache_Data or Load_Save (e.g. quit to main menu) must clear confirmation.
+    fake_step3::FakeVm& vm1 = fake_step3::world().vm1;
+    fake_step3::fake_lua_close(fake_step3::as_lua(&vm1));
+    fake_step3::fake_call_global_function(&fake_step3::world().managed1, "PG_Initialize_Sandbox", nullptr);
+    return expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false) ? 0 : 125;
+}
+
 inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int m_rc = verify_step4_count_bound_match(vm); m_rc != 0) {
         return m_rc;
@@ -1687,7 +1731,10 @@ inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int g_rc = verify_step4_count_bound_german(vm); g_rc != 0) {
         return g_rc;
     }
-    return verify_step4_count_bound_refusals(vm);
+    if (const int r_rc = verify_step4_count_bound_refusals(vm); r_rc != 0) {
+        return r_rc;
+    }
+    return verify_step4_count_bound_nil_and_vm_close(vm);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
