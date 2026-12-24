@@ -39,7 +39,7 @@ def _surface(stride, gap=False, *, outside=False):
     grid[1, 1:3, 2] = finish.cpd.RESERVE
     grid[2, 1:3, 1] = finish.cpd.MOVEMENT
     if outside:
-        grid[2, 6, 1] = finish.cpd.OUTSIDE | (finish.cpd.BRUSH if stride == 9 else 0)
+        grid[2, 6, 1] = finish.cpd.OUTSIDE | (finish.cpd.BRUSH if stride == finish.cpd.PRIMARY else 0)
         grid[1, 1, -1] = 8
     if gap:
         grid[2, 1, 1] = 0
@@ -179,6 +179,8 @@ class FinishTest(unittest.TestCase):
             spec=spec,
             old=old,
             wet=mask,
+            gap=mask,
+            channel=mask,
             reserve=mask,
             roads=SimpleNamespace(mask=mask),
             woods=mask,
