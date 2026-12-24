@@ -94,17 +94,17 @@ local function chronological(r, seen)
     return true
 end
 
+local function snapshots(r, util)
+    return type(r.before) == 'table'
+        and type(r.settled) == 'table'
+        and count(r.before) == 8
+        and count(r.settled) == 8
+        and util.integer(r.before.dest, 1, 999)
+end
+
 -- Depth replays the two complete native frames on load; this binds their place in the index.
 local function receipt(r, state, seen, util)
-    if type(r) ~= 'table' or type(r.before) ~= 'table' or type(r.settled) ~= 'table' then
-        return false
-    end
-    if
-        count(r) ~= 11
-        or count(r.before) ~= 8
-        or count(r.settled) ~= 8
-        or not util.integer(r.before.dest, 1, 999)
-    then
+    if type(r) ~= 'table' or count(r) ~= 11 or not snapshots(r, util) then
         return false
     end
     if
