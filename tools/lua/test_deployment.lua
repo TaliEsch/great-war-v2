@@ -252,6 +252,66 @@ local function interruptions(confirm, make, deploy)
 end
 
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
+-- The mixed receipt also names the other command and one of our own rear
+-- works. Neither belongs in the captured strip the card may operate on.
+local function mixed(make, lib, confirm, reverse)
+    local seat, army = reverse and 'GERMAN' or 'ALLIED', reverse and 'F2' or 'F1'
+    local function deploy(s, env, field, bound, receipt)
+        env.depthData, env.orders = lib('Mechanics/depthData'), lib('TurnOrders')
+        local allowed = bound.guard
+        bound.guard = function(target, owner)
+            return allowed(target, owner == 'both' and army or owner)
+        end
+        env.landing = {
+            bind = function()
+                return bound
+            end,
+        }
+        env.standing = {
+            plan = function()
+                local labels = { [80] = army, [91] = army, [99] = reverse and 'F1' or 'F2' }
+                return { report = {}, count = 3, captured = labels }
+            end,
+        }
+        receipt.side, receipt.ids[99] = 'both', reverse and 1 or 2
+        env.push = {
+            back = function()
+                return function()
+                    return 'complete', receipt
+                end
+            end,
+        }
+        s.link.Log = function()
+            return true
+        end
+        s.notice = function(text)
+            s.hud = text
+            return true
+        end
+        local wrong = true
+        s.link.suppressed = function()
+            return true, field.region, field.depth, seat, nil, wrong and 'FOREIGN' or nil
+        end
+        local offer = { standing = true, target = field }
+        local open = lib('Deployment').open
+        confirm(not open(true, env, s, offer, seat))
+        wrong = false
+        local driver = assert(open(true, env, s, offer, seat))
+        return {
+            select = function(_, id)
+                driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
+            end,
+            close = driver.close,
+        }
+    end
+    local s = make(reverse, 'deploy', deploy)
+    s.select(30)
+    confirm(s.offers == 0 and s.sales == 0)
+    s.select(31)
+    confirm(s.offers == 1 and s.sales == 0)
+    s.actions.close()
+end
+
 local function cards(confirm, lib, make)
     local function deploy(s, env, field, bound, receipt)
         local function yes()
@@ -350,6 +410,8 @@ return function(confirm, fixture, source, make)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
     cards(confirm, lib, make)
+    mixed(make, lib, confirm, false)
+    mixed(make, lib, confirm, true)
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)

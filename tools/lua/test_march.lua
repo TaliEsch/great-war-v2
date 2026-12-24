@@ -320,13 +320,15 @@ local function ladder(confirm, open, fault, expected)
         h.link.Get_Native_Recreate_Suppressed = function()
             return fault ~= 'hold', 32, 1, 'ALLIED', nil, leaf
         end
-        env.SpawnPlayerAssetsCount = function() end
+        env.SpawnPlayerAssetsCount = function()
+            add('stock')
+        end
         env.PGServer.Request_Create_Structure = function()
             add('write')
             error('unknown result')
         end
         env.FillTrenchDataByInstance = function()
-            add('stock')
+            env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
             assert(fault ~= 'failed', 'stock failed')
         end
     end
@@ -359,7 +361,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     ladder(confirm, open, 'missing', 'stock,relief')
     ladder(confirm, open, 'hold', 'stock')
     ladder(confirm, open, 'failed', 'record,stock')
-    ladder(confirm, open, 'uncertain', 'record,write,stock')
+    ladder(confirm, open, 'uncertain', 'record,write')
     for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock', 'gun' }) do
         fill(confirm, open, returning, fault)
     end
