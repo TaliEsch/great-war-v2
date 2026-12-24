@@ -1170,3 +1170,65 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 * [Campaign plan, feasibility and dates](../../docs/designs/campaign-v2.md) and [promise audit](../../docs/research/front-memory.md). All eight commissioned. Front memory first; battles inside a campaign are part of this scope. The ordinary skirmishes remain fast checks, **not** automatic campaign entries. W24–32 queued at most three at once, W26 direct authored-layer attempt then improved screenshot automation, never owner painting. No deadline promise for full physical replay, new rail/XP subsystems, AI tuning or campaign verification. No real campaign play permitted.
 * W18/W20 joined on exact inputs: 572,354 samples, mean/max error 0.545275/0.990997 levels, maximum object offset 0.014706 and 272 deployment samples at most 1.32042 world units from re-export. No forest claim. Private no-game display control `display.XST0VXwF` rendered two cube frames; no confirmed button receipt. No new Steam contact or game launch. Keep the offline Steam/auth stop in force.
+
+
+# Moved from PROGRESS.md · 24 Dec 2026
+
+## Latest results · 23 Dec UTC
+
+- 12:22 · [M3b · P132b/g](docs/tests/old-line.md#23-dec--p132) · July Ornes → quiet August → September Bezonvaux. All 43 works before orders, including both July French digs now German and wounds at 317.5 and 401.5. One German upgrade after arrival reconciled. Clock recovered naturally after 38 seconds. Claude passed it separately despite the shorter watch. P132a unlisted, P132d no star, neither counts.
+
+- 08:08 · [M3a · P109o/u](docs/tests/recovery.md#23-dec--return-result) · Gemini, independently confirmed by Claude. German Thionville 2/4 → 3/4 after a quiet July. Full restart, all 41 June works returned in August without charge. Both command owners, paid Basic, linked wound and later German upgrade accounted for. **Clock not proved** on either visit. No Ornes battle or milestone. P109r/s froze before input. P109t stopped at preview on expired operator progress. Separate ruling before P109u, no pooling. Both complete processes exited normally. Game, ZIP pin and guards restored.
+- 04:01 · [P131c](workers/P131-contract.md) passed the campaign checks and reached June. Verdun and Metz 3/4 at both openings. STOP at the second June defence. E121c: no July evidence. Exit 75, 69.875°C, 68/68 and restoration. P131b stopped earlier on startup frame 2, 66.5°C, 68/68 and restoration. No more Day 9 tests.
+- 02:54 · [P130c/E120c](docs/tests/flank.md#p130c--23-dec-result), `ac3764960244`. British #2789 reached its trench at full strength and fought. Bavarian #2874 crossed from the east. Natural German win. M2, not a new mechanic. Normal exit, 68.75°C, 68/68 files and restoration.
+- [P131b preparation](workers/P131-contract.md) · The corrected check accepted all five P131 frames, P19 and P127c. It refused Central, an already selected 1916 and both difficulty swaps. Rehearsed the handoff after two confirmed clicks and a refusal on the third. Offline only.
+- 01:31 · [P131](workers/P131-contract.md) opened Allied campaign selection. The next replay view did not match. STOP before choosing the year. No star readings. Exit 75, peak 66.75°C, 67/67 files, removal and restoration. One repeat authorized after fixing the screen check.
+- 00:44 · General 0.13 staged. **[Day 9](workers/P131-contract.md).** `v2-day9` at `1b3865028597`. Watch June and July in an ordinary Allied 1916 campaign. Record attacks, encirclement and stars in Verdun and Metz. Neither town can establish a return to Thionville.
+
+- 00:44 · [P130b/E120b](workers/P130-contract.md), `ac3764960244`. A fresh German company crossed. The British reserve was lost before arrival at B. The first view missed its departure strip too. Natural rout, 140:3,040. No M2. Normal exit, peak 69.75°C, 67/67 files, removal and restoration.
+
+## 22 Dec UTC
+
+- 23:38 · [P130](workers/P130-contract.md) stopped in setup. The helper rejected a repeated frame name before input. No battle. Number all frames and rehearse with the real names before another start.
+- 19:18 · [P109n](docs/tests/landing.md#p109n--22-dec-result): M1 passed with the documented camera timing deviation. The reserve paid out, 34 works kept 29 joints and the wound. Clock stopped at 29:01. Clean exit, 76.5°C peak, crash uploads disabled, stock and temporary scripts restored.
+- 18:39 · [P109k](docs/tests/landing.md#p109k--22-dec-result): Claude kept A. The battle report matched 35 works and 34 joints, but the watchdog closed the game before three views and normal exit. No M1.
+- 17:05 · [P109h](docs/tests/landing.md#p109k--withdrawal) failed before placement (Gemini and Claude). One edge mortar stopped the move. Normal exit, 79.625°C peak, crash uploads disabled, stock restored. Tali: retreat destroys every defender emplacement. P109k checks only the command, firing and communication trenches, with all their surviving joints. No M1 yet.
+
+- 15:39 · [P109h](docs/tests/landing.md#p109h--the-move) sealed at `ff7b4a5f`, 47 mod files. French reserve +375 accepted in rehearsal, +374 and zero rejected. [Checked views](docs/tests/fast-return.md#deep-front-checkpoints) use P109g and P108t. No new play result.
+- 15:07 · [Editor readback](maps/bezonvaux/salient.md#editor-readback): one isolated Save As, heights and passability identical, eight entries, 13 movement meshes. [Whole-line test](docs/tests/landing.md#p109h--the-move) checks the wound, French cost and contacts through 60 battle seconds. Offline only: compare the French balance before and after the 375 reserve is released.
+- 14:33 · [Bezonvaux](maps/bezonvaux/salient.md) draft 1: 13 inherited planes exact, 4 v 4 arrivals, marked ground 11.15%, two clear approaches per site offline. No editor or game result.
+- 13:54 · [P109g](docs/tests/landing.md): Gemini and Claude verified 44 separate positive answers on the old field, 146 works returned after one deferred frame and no mutations. Method only. P109f automatic Frame 2 STOP before any input, then g clean exit, 79°C peak, disabled crash uploads confirmed and hosts restored. The offline 560-row check matches 45 works and 50 joints using a simulated receiving field, not a live move.
+- 13:15 · [First network](docs/tests/landing.md#whole-line-acceptance-fixed-before-play): the first two May samples compared offline against synthetic landings, 44/45 and 46/52 sites/joints. No engine reads or placement. The #565 seal is a separate, read-only site test on the older field.
+- 12:41 · [P109e](docs/tests/landing.md#return-to-campaign): Gemini recorded 147 returned works, 46 selected including command, 52 joints. Server crash on May return after staging. Automatic launcher report, STOP 75, 76.5°C, 67/67, stock restored. No June or site query. Safety hold lifted 12:59. Post-load frame change offline only.
+- 11:57 · [P109d](docs/tests/landing.md): Gemini and Claude confirmed the fixed setup armed. The client froze at Frame 2 before any measurement. STOP, 75, peak 63.25°C, restored, 67/67. Hold P109e for guarded startup and input rehearsal.
+- 11:19 · [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click): E117c confirmed one correct May forecast and dismissal. No broad Metz arrow, no right-click, transfer, payment or reload. Normal exit, peak 69.375°C, restored, 67/67. Close U2.
+- 11:04 · [P109c](docs/tests/landing.md): Gemini reports the private Step 4 configuration failed its startup check. No reading. Normal exit, peak 74.625°C, restored. Correct and check independently before another booking.
+- 09:43 · [P127b](workers/P127-contract.md#p127b--settle-focus-before-waiting): E117b confirmed the single quote. Longwy click previewed Metz. No Engage. STOP, 70.5°C, restored, 67/67.
+- 09:13 · [P127](workers/P127-contract.md): E117 failed startup before the first view. STOP on a focus transition. No input. Wait for settled focus on the next start.
+
+- 08:30 · [U2](docs/tests/longwy.md) offline: stock report dispatch and wallet wrappers against doubles, Longwy 128/136 vs Metz 120/120, both visits with TEST offer. No engine payment or single-display proof.
+- 07:55 · [P126b](workers/P126-contract.md#p126b--second-layer-only) reached June. German bank 1,880 before attack, Allied HUD 1,780 after defence. E116b failed: double notices, unlabelled exit balance 1,680, missing attribution and diagnostics. Normal closure, peak 69.25°C, 67/67. No U1 repeat.
+- 07:08 · [P126](workers/P126-contract.md) showed the May quote. E116: failed dismissal. One server send, two client displays, one OK response, quote remained. STOP acknowledged, drained, removed and restored, 69.125°C peak, 67/67. Neither bill tested. P126b authorized on identical bytes only.
+- 05:59 · [U1](docs/tests/quartermaster.md): identified native starting wallets, attack banks, June census and exit balance. Offline replay covers the environment-owned map objects seen in P122h. 06:20 · Fresh opening approved for U1 only. Cancel unpaid charges on every reload. No seal or payment evidence.
+- 05:29 · [P125](workers/P125-contract.md) launched Day 8. One German Infantry deployed at Bellicourt and reached live play. E115 confirmed placement and cancellation. Far road unclear, no move ordered, crossing unknown. Glare and a held HUD clock remain. Normal exit, peak 69.25°C, removed and restored, 67/67.
+- 04:47 · [P109b](docs/tests/roster.md#p109b--which-sector-contains-each-trench): Gemini reports 146 works and 152 contacts through settlement. One real cut, both ends German 02. No placement. Normal exit, peak 76.25°C, stock and pin restored.
+- 04:04 · P124b: three new German infantry companies, no order-to-arrival evidence. Late French pushes, no Heavy barrage. Minor Loss. Spy report closed, forced defence auto completed, round advanced and June controllable. Normal exit, 76°C peak, removed and restored, 67/67. E114 confirms the month change only: one bad structure category assertion and 119,679 lost log events.
+- 03:18 · [P124](workers/P124-contract.md#p124b-start) stopped on Campaign Select. Five label mismatches on the AI kit. No year click or campaign evidence. STOP acknowledged, 68.5°C peak, drained, removed and restored, 67/67. Retain the kit and check the star count separately.
+
+- 02:41 · [P122h](docs/tests/commission.md#p122h--22-december) dismissed the report and resolved a forced defence. No round advance in 246.255 seconds. STOP acknowledged, 72.75°C peak, drained, removed and restored, 67 files matched. No June. End N1.
+- 01:56 · [P122g](workers/P122-contract.md) reached Loaded after activation. Only 42:54 remained, not 43:00. No campaign or orders. Normal exit, peak 69°C, removed, restored, 67 files matched. P122h kept this kit.
+- 01:28 · [P109a](docs/tests/roster.md): Gemini reports a May push, 147 works and 157 reciprocal joints retained. One link crosses the cut. No placement. Peak 77.875°C, normal exit, stock and prior pin restored. Claude confirmed the network control.
+- 00:58 · [P122f](workers/P122-contract.md) paid 400 once. No forced defence. STOP at +244.573 s with Noyon’s spy report still open. Acknowledged, 72°C, drain, withdrawal, restoration and 67 files confirmed. Not evidence of a hang or a month change.
+- 00:09 · `v2-day8` on `3ca4df8e` privately staged. All 43 hashes verified. Same 41 mod files as Day 7.
+- 00:06 · [P122e](workers/P122-contract.md) measured the second N1 package. Both sites 400. One purchase at Amiens, 6,000→5,600, named lock and zero pipeline. Uncertain enemy turn after defensive auto. Operator stop acknowledged, peak 74.875°C, drain and restoration, 67 files matched. No June or July. No further N1 kit. Original test clock 21 Dec 14:42:12 UTC, price tested by 23:07.
+
+[21 Dec](docs/archive/PROGRESS-archive.md#21-dec-utc) · Home Front verified. The line retained damage on deployment. The free drill proved a choice but no paid reversal.
+
+[20 Dec](docs/archive/PROGRESS-archive.md#20-dec-utc) · Field Trials and Volunteer railheads verified. Stock map substitution and short-row save confirmed. Cut tactical switching.
+
+[19 Dec](docs/archive/PROGRESS-archive.md#19-dec-utc) · German Air Field I and Allied Second Section verified. No second rail move. Captured X did not prove retention. Cut both settlement offsets and About Face. Better AI parked until last.
+
+[18 Dec](docs/archive/PROGRESS-archive.md#18-dec-utc) · HQ Relief and both skirmishes passed on the trial build. Fixed extension cut. Returned works retained position even on a different dated map. No confirmed translation or transfer.
+
+[17 Dec and earlier](docs/archive/PROGRESS-archive.md#17-dec-utc) · Both depot delays cut. A paid trench survived a hold. A push did not select a different dated map in June.
+
