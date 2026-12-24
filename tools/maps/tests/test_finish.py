@@ -179,6 +179,8 @@ class FinishTest(unittest.TestCase):
             spec=spec,
             old=old,
             wet=mask,
+            gap=mask,
+            channel=mask,
             reserve=mask,
             roads=SimpleNamespace(mask=mask),
             woods=mask,
