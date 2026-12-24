@@ -60,7 +60,7 @@ local function placement(t)
         assert(name == t.name and id == t.player.id and angle == t.angle, 'wrong seat or pose')
         assert(t.german == (y > 0) and math.abs(x) < 5000, 'wrong flank')
         if t.refuse and t.refuse(x, y, t.probes) then
-            return false, 'No space', 1
+            return false, 'No\nspace', 1
         end
         return true, 'Success', 0
     end
@@ -146,7 +146,7 @@ local function alternatives(confirm, fresh)
     end
     land(confirm, t, 2)
     confirm(t.probes == 5 and t.log:find('blocked %-3820,%-9980 building 3'))
-    confirm(t.log:find('blocked 980,-8380 No space', 1, true))
+    confirm(t.log:find('DF relief blocked 980,-8380 No space\n', 1, true))
     t = fresh()
     t.add('Firing_Trench_Basic', t.other, 2500, -8380).occupied = true
     t.add('Supply Dump', t.other, 980, -9980)
@@ -245,7 +245,9 @@ local function refusals(confirm, fresh)
         local t = fresh()
         change(t)
         local report, why = t.plan()
-        confirm(not report and why and t.log:find('stop', 1, true) and t.probes == 0 and t.writes == 0)
+        confirm(not report and why and t.probes == 0 and t.writes == 0)
+        local stop = 'DF relief stop reason=relief need=valid got=' .. why .. '\n'
+        confirm(t.log:sub(-#stop) == stop)
     end
 end
 

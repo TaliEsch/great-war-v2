@@ -80,7 +80,7 @@ local function blocked(t, x, y)
     end
     local ok, why = t.adapter.preview(t.army.side, t.army.tag, x, y, t.angle)
     if ok == false and type(why) == 'string' and why ~= '' then
-        return why:sub(1, 80)
+        return why:gsub('%c', ' '):sub(1, 80)
     end
     assert(ok == true and why == nil, 'uncertain preview')
 end
@@ -145,7 +145,7 @@ function relief.plan(enabled, env, host, target, player, adapter)
         return result
     end
     local reason = tostring(result):gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 120)
-    pcall(log, t, 'stop ' .. reason)
+    pcall(log, t, 'stop reason=relief need=valid got=' .. reason)
     return nil, reason
 end
 
