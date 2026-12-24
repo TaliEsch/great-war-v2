@@ -15,3 +15,11 @@ The evaluator needs May Begin and final censuses, the save/load record, campaign
 **P215a failed.** The German player reached Ornes, dug the connected pair, held and saved. The campaign had no trench record. Gemini and Claude stopped before June. The first read ended before a Begin header. The stock HQ spawn names failed the old type check. An offline replay of the two firing trenches followed by the command spawns reproduced the same stop after 17 bridge calls. This supports the diagnosis, not the order of live objects.
 
 Repeat May in a fresh slot. Both commands are mandatory. Count artillery and field-gun companies separately, never as persistent works. Report any partial reading by phase, type, ID and reason. Compare the retained works and numbered contacts. A partial match is not proof of a full line.
+
+## 24 Dec · P216
+
+**First return passed (Gemini and Claude, 06:00–06:01 UTC).** Private German 1916 pilot, `ca6895bc`. In May the player dug a Basic and joined a communication trench by the German bunker. Cease Fire left Verdun at 3/4. Both six-work reports reached campaign and the same two checksums returned after a full exit and explicit manual load. June brought the player back to Ornes. Before any order, both works were visible beside the same bunker and trees, at their original centres and angles, linked both ways (2392/2395 → 78/81). Both commands and Advanced 76 also matched. Supply 1,125 untouched. No scripted win or placement.
+
+The pilot itself matched **five of six**, then stopped recording. The stock log shows a Basic 03 created with the returning line and another Advanced 03 created with the French troops 5.36 seconds later. The June reading shows Advanced 88 where Basic 77 stood. The graders accepted a deployment upgrade, not a lost site. No evidence of its price. Evidence: P216a picture 09 and P216b picture 10, loader logs 416/420, June EventsLog lines 1441–54.
+
+The corrected observer reports the upgrade and matches six in an offline replay. A separate regression follows the upgraded label through Begin and closing. Neither proves a third month. Both player digs were undamaged. No damage or repair evidence, paid turn, Allied return, advance or recapture from this pair.

@@ -18,6 +18,7 @@
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
 ## Invariants
+- Recovery allows one snap when identifying the original landing. From Begin to closing require the exact same centre even after an upgrade. Never inherit from a replacement beside a wreck.
 - Only new HP loss on the same firing trench counts. The caller supplies matched readings from settled battles, excluding scripted damage. Each loss selects at most one nearby patch (<2500 units); the same holes are 22400 Y apart on the two fields.
 - Match a single paid German regular to its still untouched deployment handle and both roster records. No focus, assignment or combat. Only fresh May 1916 campaign defence on the selected leaf; enforce German ownership of both points and guarded HQ. Sample visible spotted infantry and armour only. Exclude manual attack rows by handle; missing anchors or stale purchases decline just this allocation.
 - Only the strategic VM uses `V2_State`. Never infer shared globals or use a profile as storage.
