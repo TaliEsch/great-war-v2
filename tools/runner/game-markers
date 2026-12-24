@@ -12,6 +12,9 @@ from pathlib import Path
 
 MARKER_ARGC = 2
 MAX_PID_DIGITS = 10
+NET_FILE = ".game-session-net"
+NET_TOKENS = 3
+NET_LIMIT = 64
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
 
@@ -20,9 +23,33 @@ def mark(message):
     print(time.strftime("%H:%M:%S UTC marker:", time.gmtime()), message, flush=True)
 
 
+def isolated_net_pid():
+    """Read Copy 1's isolated network anchor via shared guard helper. Refuse host net or drift."""
+    path = Path(sys.argv[0]).parent.resolve(strict=True) / NET_FILE
+    if not os.path.lexists(path):
+        return None
+    text = guard["read_private_text"](path, NET_LIMIT, require_mode=guard["SCREEN_MODE"])
+    tokens = text.split()
+    if len(tokens) != NET_TOKENS or not all(re.fullmatch(r"[1-9][0-9]{0,19}", t) for t in tokens):
+        raise OSError
+    pid, expected_start, expected_ino = tokens
+    raw_stat = Path(f"/proc/{pid}/stat").read_text()
+    fields = raw_stat.rsplit(")", 1)[1].split()
+    if fields[19] != expected_start:
+        raise OSError
+    self_ns = os.stat(f"/proc/{os.getpid()}/ns/net")
+    target_ns = os.stat(f"/proc/{pid}/ns/net")
+    if os.path.samestat(self_ns, target_ns) or str(target_ns.st_ino) != expected_ino:
+        raise OSError
+    return pid
+
+
 def client():
+    pid = isolated_net_pid()
+    if pid is None:
+        return None
     result = subprocess.run(
-        ["pgrep", "-f", r"[C]lientG64\.exe "],
+        ["pgrep", "--ns", pid, "--nslist", "net", "-u", str(os.getuid()), "-f", r"[C]lientG64\.exe "],
         timeout=3,
         check=False,
         stdin=subprocess.DEVNULL,
@@ -179,5 +206,5 @@ if __name__ == "__main__":
         sys.exit("usage: game-markers PARENT_PID")
     try:
         markers(int(sys.argv[1]))
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError, guard["Blocked"]):
         sys.exit("client markers unavailable")

@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""One bounded recovery. Never send input, even if Shell refuses the request."""
+"""One bounded hidden-screen recovery. Never send keys or clicks."""
 
 import re
 import runpy
@@ -12,10 +12,10 @@ Blocked = g["Blocked"]
 command = g["command"]
 
 
-def game_window():
+def game_window(display):
     # Retain the host's game-title filter, but never trust a title as identity.
     candidates = set()
-    for line in command("xwininfo", "-root", "-tree").splitlines():
+    for line in command("xwininfo", "-root", "-tree", display=display).splitlines():
         match = re.fullmatch(
             rb'\s*(0x[0-9a-fA-F]{1,8}) "[^"]*The Great War[^"]*": '
             rb'\("([^"]+)" "([^"]+)"\)\s+.*',
@@ -29,25 +29,22 @@ def game_window():
     if len(candidates) != 1:
         raise Blocked("ambiguous game window")
     target = candidates.pop()
-    g["require_game"](target)
+    g["require_game"](target, display)
     return target
 
 
 def recover():
-    target = game_window()
-    if g["overview"]():
-        result = command(*g["SHELL"], g["PROPERTIES"] + "Set", *g["OVERVIEW"], "<false>")
-        if result != b"()\n":
-            raise Blocked("overview close refused")
-        time.sleep(1)
-        if g["overview"]():
-            raise Blocked("overview still open")
-        print("overview closed")
-    if g["active"]() != target:
-        if g["overview"]():
-            raise Blocked("overview reopened")
-        g["require_game"](target)
-        command("xdotool", "windowactivate", "--sync", target)
+    display, _wayland, gs_pid = g["screen"]()
+    g["verify_gamescope"](display, gs_pid)
+    target = game_window(display)
+    current = None
+    try:
+        current = g["active"](display)
+    except Blocked:
+        current = None
+    if current != target:
+        g["require_game"](target, display)
+        command("xdotool", "windowactivate", "--sync", target, display=display)
         time.sleep(1)
     g["foreground"](target)
     print("game in front")

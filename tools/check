@@ -103,7 +103,10 @@ from tools.twwf.package import player_only
 player_only({str(path):path.read_bytes() for path in Path('mod').rglob('*') if path.is_file()})
 PY
 fi
-if want tools; then "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .; fi
+if want tools; then
+    "$v/bin/python3" -B -m unittest discover -s tools/twwf/tests -t .
+    "$v/bin/python3" -B -m unittest tools/engine/test_*.py
+fi
 want maps || exit 0
 # The old packages are namespace packages. Discovery from tools/ does not descend into them.
 # Portable fixtures use the grid radius alone. Independently verify it against private stock here.
@@ -131,6 +134,9 @@ file:close()
 assert(loadfile(root .. 'test_probe.lua'))(text)
 LUA
 "$v/usr/bin/lua5.1" tools/lua/front_memory.lua
+"$v/usr/bin/lua5.1" tools/lua/test_verdun.lua
+"$v/usr/bin/lua5.1" tools/lua/test_verdun.lua occupation
+"$v/usr/bin/lua5.1" tools/lua/test_verdun.lua holdline
 "$v/usr/bin/lua5.1" tools/lua/crises.lua
 "$v/usr/bin/lua5.1" tools/lua/preparation.lua
 "$v/usr/bin/lua5.1" tools/lua/orders.lua
@@ -138,6 +144,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/handover.lua
 "$v/usr/bin/lua5.1" tools/lua/front.lua
 "$v/usr/bin/lua5.1" tools/lua/test_drill.lua
+"$v/usr/bin/lua5.1" tools/lua/test_breach.lua
 "$v/usr/bin/lua5.1" tools/lua/test_switch.lua
 "$v/usr/bin/lua5.1" tools/lua/finish.lua
 "$v/usr/bin/lua5.1" tools/lua/test_state.lua

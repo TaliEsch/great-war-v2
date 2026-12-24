@@ -166,6 +166,12 @@ local function install_hold(winner, scale, command)
 end
 
 return function(winner, scale, command)
+    if winner == 'return' and scale == 11 then
+        return function()
+            assert(MapData.CurrentModeStringCheck == 'CAMPAIGN', 'not campaign')
+            return MapData.SideAInfo, MapData.SideBInfo
+        end
+    end
     local stock, selected = install_hold(winner, scale, command)
     winner = selected
     local clock = winner == 'clock' and (scale == 11 or scale == 40)
