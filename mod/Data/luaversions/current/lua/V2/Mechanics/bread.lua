@@ -3,6 +3,7 @@
 ---@field seat? integer
 ---@field choice? integer
 ---@class BreadEvent: V2Event
+---@field seat? integer
 ---@field context? string
 ---@field start? integer
 ---@field opening? string
@@ -25,7 +26,7 @@
 local bread = {
     id = 'bread',
     version = 2,
-    events = { success = true, round = true, shown = true, closed = true, ready = true },
+    events = { bind = true, success = true, round = true, shown = true, closed = true, ready = true },
 }
 
 local function valid_phase(state, data, round, util)
@@ -58,6 +59,7 @@ function bread.valid(state, data, round, util)
     if next(state) == nil then
         return round == data.round
     end
+    -- SetupPGGlobals reserves 32767 as the invalid object ID.
     if not util.integer(state.seat, 1, 2147483647) or state.seat == 32767 then
         return false
     end
@@ -94,9 +96,14 @@ end
 ---@param cfg BreadData
 ---@return BreadOrder, V2RegionIntent[]
 function bread.step(state, event, cfg)
+    if event.kind == 'bind' then
+        assert(next(state) == nil and event.seat ~= nil, 'invalid seat binding')
+        return { seat = event.seat }, {}
+    end
     if event.kind == 'success' or event.kind == 'round' then
         return settle(state, event, cfg)
     end
+    assert(state.choice == nil, 'already settled')
     local n = state.phase or 0
     if
         n < 4
