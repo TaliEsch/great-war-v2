@@ -28,6 +28,19 @@ local function routes(confirm, rule, cfg, rt)
         invalid.sites.ornes.homeX = bad
         reject(invalid)
     end
+    local invalid = rt.util.copy(cfg)
+    invalid.sites.ornes.late = cfg.sites.opening.late
+    reject(invalid)
+    local bad = rt.util.copy(cfg)
+    bad.sites.opening.late = nil
+    confirm(not rule.field(bad, 32, 1))
+    bad.sites.opening.late = bad.sites.opening.instance
+    confirm(not rule.field(bad, 32, 1))
+    bad.sites.opening.late = cfg.sites.opening.late
+    bad.sites.opening.stock = false
+    confirm(not rule.field(bad, 32, 1))
+    confirm(not rule.field(cfg, 32, 1, 17))
+    confirm(not rule.field(cfg, 32, 1, nil, 2))
     rt.modules[1].data = cfg
 end
 
