@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[P218c](docs/tests/march.md#24-dec--p218c).** Gemini and Claude passed the return after the June reload. Paid facing preserved. The HUD counted a German upgrade as a gap. No rerun, promotion or change to the daily build.
+
 24 Dec · **[P218b](docs/tests/march.md#24-dec--p218b).** Gemini and Claude passed the advance (34/34) and paid turn (one Supply, two joins). Guard kept June. The return failed: stock fort trenches got there first. Offline in the revised order: 133 sites plus seven guns. Each single refusal left 132 sites; the pair left 131. No player switch or ledger promotion.
 
 24 Dec · **[P218a](docs/tests/march.md#24-dec--p218a).** Gemini and Claude accepted the campaign route and June field change. No captured trenches: two scripts shared a name. Card and rebuilt return untested. Exit 6, no checkpoint.
@@ -53,14 +55,14 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Active slots
 
-1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. Manned use of the turned trench and whole-field save isolation still need campaign proof. Keep all of Fort C on the earlier map.
+1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218c: retest the return from June only. Require final checks and separate launch clearance. No growth deadline.
+**Next: Deep Front for players.** Correct the upgrade notice. Preserve every field through arbitrary intervening battles. Check all sequences through six battles offline with both destinations, then [integrate the player build](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice). No separate second-win run or growth deadline.
 
 ## Latest results · 24 Dec UTC
 
-- [Allied campaign entries](tools/lua/return/README.md), offline. Both Lua hosts exercised the scope request, refused-log reset, field handoff and order lifetime with a deployment double. No live suppression, choice or payment proved.
+- [Allied campaign entries](tools/lua/return/README.md), offline. Both Lua hosts exercised the scope request, refused-log reset, field handoff and order lifetime with a deployment double. The later P218 entries above supersede this rehearsal.
 
 - [Quiet return](docs/tests/old-line.md#23-dec--p132), offline only. With a simulated save and settlements, the two recorded P132g battles (41 and 8 works) predict all 43 immediate placements and 72 directed contacts, before the German upgrade. Both directions also tested with synthetic turns and broken lines. No new live result.
 
@@ -89,6 +91,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Daily and scope
 
+**0.13 `v2-day10`** · `864f5cc4`. Same 41 General files as Day 9. P217a reached June on isolated copy 1. No TEST, DLL or Deep Front.
+
 **0.13 `v2-day9`** · `1b3865028597` tagged locally and staged. All 43 hashes checked. Same 41 mod files as Day 8. [P131c](workers/P131-contract.md) reached June, not July. No recovery result.
 
 **0.13 `v2-day8`** · `3ca4df8e6484` tagged, staged and launched. 43/43 hashes, General 0.13 unchanged. No TEST or new campaign mechanic.
@@ -100,11 +104,11 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 **0.13 `v2-day4.2`** · `5df3420caf6b` [combined candidate](docs/TRIAL.md), staged with `python3 -B -m tools.daily --integrated --install`. Last Relief package. Former trial candidate, no TEST. Trial cancelled.
 **0.12 `v2-day4.1`** · `d5b5b3fb42e2` [Relief in place](docs/RELIEF.md). Staged from clean master using `python3 -B -m tools.daily --install --relief`. Separate campaign archive: nine Lua files, sole 1916 script binding, no age override, new map, economy edits or TEST commands. Not the 22 Dec trial.
 
-**0.6 `v2-day4`** · `8c306755d04e`, [two private skirmishes](docs/DAILY.md). Staged from clean master with `python3 -B -m tools.daily --install`. Of 31 mod files, only the two entry scripts differ from Day 2; both match exactly after StyLua. No campaign changes. [Archive pin](HANDOFF.md#operational-pins).
+**0.6 `v2-day4`** · `8c306755d04e`, [two private skirmishes](docs/DAILY.md). Staged from clean master with `python3 -B -m tools.daily --install`. Of 31 mod files, only the two entry scripts differ from Day 2; both match exactly after StyLua. No campaign changes.
 
-**0.11 `v2-day3.2`** · `0f25430a01ff`, staged from master with `python3 -B -m tools.daily --install`. [Sealed site build](HANDOFF.md#operational-pins) loaded alone after one restart. Only site XML, registration, labels and art changed from 0.10. Retired.
+**0.11 `v2-day3.2`** · `0f25430a01ff`, staged from master with `python3 -B -m tools.daily --install`. Sealed site build loaded alone after one restart. Only site XML, registration, labels and art changed from 0.10. Retired.
 
-**0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. Loaded alone after one restart in P38. Retired. No TEST. [Archive pin](HANDOFF.md#operational-pins). Not for the trial.
+**0.10 `v2-day3.1`** · `6cd774048a44`: private daily sealed and staged 22:06 UTC with `python3 -B -m tools.daily --install`. The Depot I name and timing request changed from P7; both skirmish scripts match Day 3. Loaded alone after one restart in P38. Retired. No TEST. Not for the trial.
 
 **Earlier 0.9 `v2-day3`** · `21097e9d14b0`: [staged offline](docs/archive/PROGRESS-archive.md#17-dec-0455-utc--day-3-offline-rehearsal-only), played once in [P16](docs/tests/E6.md), Belleau only. Initially disabled; enabled alone, restarted and Loaded. Normal exit, removal and restoration confirmed. The sealed ZIP's instructions predate this clarification; they do not authorize play.
 
@@ -112,7 +116,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 | Feature | Idea / priority | Built | In-game verified | In daily 0.13 |
 |---|---|---|---|---|
-| Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned work. [P216](docs/tests/first-return.md#24-dec--p216) proved the player’s own joined digs returned, not a paid facing after a restart. | No, not as a whole | No |
+| Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned work. [P216](docs/tests/first-return.md#24-dec--p216) proved joined digs returned. [P218](docs/tests/march.md) kept the paid facing on recapture after a restart. | No, not as a whole | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
 | Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in TEST, [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), not delayed consequences | No |
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
@@ -135,6 +139,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #681, low. The late-anchor test checks eventual detection, not the exact sample number. A slow test host can see the delayed anchor on its third sample. Do not reintroduce a timing race for this assertion. Check sample order if the harness gets an explicit synchronisation point.
 
 - #677, low. Keep the approved launcher bytes. At the next runner change, replace the run IDs in the comment with the omitted argument name: `DISABLE_CLOUD_SAVES` sent P218a outside the guarded directory. Network isolation and offline admission remain mandatory.
 
