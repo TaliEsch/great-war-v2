@@ -73,6 +73,9 @@ local function follows(a, b)
     if a.before.dest ~= b.before.dest then
         return true
     end
+    if a.before.instance and (type(a.settled.age) ~= 'number' or b.age < a.settled.age) then
+        return false
+    end
     local n, m = bound(a), b.previous or b.lower
     if a.seq + 1 == b.seq and (a.settled.stars ~= b.before.stars or n and n ~= m) then
         return false
@@ -100,6 +103,7 @@ local function snapshots(r, util)
         and count(r.before) == 8
         and count(r.settled) == 8
         and util.integer(r.before.dest, 1, 999)
+        and (r.before.instance == nil or (r.before.previous == r.previous and r.before.age == r.age))
 end
 
 -- Depth replays the two complete native frames on load; this binds their place in the index.

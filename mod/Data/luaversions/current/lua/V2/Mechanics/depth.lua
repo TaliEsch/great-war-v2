@@ -41,12 +41,15 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_p
 ---@field reason? string
 
 ---@class V2DepthSnapshot
----@field source integer
+---@field instance? string
+---@field previous? integer
+---@field age? integer
+---@field source? integer
 ---@field dest integer
 ---@field attacker string
 ---@field defender string
----@field origin integer
----@field originMaximum integer
+---@field origin? integer
+---@field originMaximum? integer
 ---@field stars integer
 ---@field maximum integer
 
@@ -203,6 +206,59 @@ local function settled(mode, before, after, cfg)
     return { region = before.dest, depth = depth, holder = holder }
 end
 
+---@param value table
+---@return integer
+local function size(value)
+    local count = 0
+    for _ in pairs(value) do
+        count = count + 1
+    end
+    return count
+end
+
+-- Two visited leaves, not strategic source readings. Bind the later
+-- counter and both region-specific map names. Never turn this weaker
+-- evidence into an order, a quiet month, a hold or an ownership flip.
+local function observed(snapshot, route, cfg)
+    if not (type(snapshot) == 'table' and size(snapshot) == 8 and level(snapshot.stars, route.maximum)) then
+        return false
+    end
+    local depth = route.maximum - snapshot.stars + 1
+    local field = rule.field(cfg, snapshot.dest, depth)
+    return field
+        and field.instance == snapshot.instance
+        and snapshot.maximum == route.maximum
+        and snapshot.defender == route.defender
+        and snapshot.attacker == route.attacker
+        and level(snapshot.age, 999)
+        and finite(snapshot.previous)
+        and snapshot.previous == math.floor(snapshot.previous)
+        and level(snapshot.previous + 1, 10000)
+end
+
+local function leaves(before, after)
+    return before.instance ~= nil or type(after) == 'table' and after.instance ~= nil
+end
+
+local function movement(facts, route, cfg, result)
+    if result ~= 'battle' or facts.year ~= route.year then
+        return { reason = 'not a tactical pair' }
+    end
+    local a, b = facts.before, facts.settled
+    if
+        observed(a, route, cfg)
+        and observed(b, route, cfg)
+        and a.dest == b.dest
+        and b.previous == a.previous + 1
+        and b.age >= a.age
+        and a.stars == b.stars + 1
+        and a.instance ~= b.instance
+    then
+        return { region = a.dest, depth = route.maximum - a.stars + 1, holder = route.attacker }
+    end
+    return { reason = 'unconfirmed next leaf' }
+end
+
 -- The caller binds one confirmed native reading (or pair) to this exact order, including
 -- after reload. Neither a score nor a previous lookup supplies missing progress.
 ---@param event V2DepthRequest
@@ -215,6 +271,9 @@ local function progress(event, cfg)
     end
     local before = facts.before
     local route = type(before) == 'table' and cfg.routes[before.dest]
+    if route and leaves(before, facts.settled) then
+        return movement(facts, route, cfg, event.result)
+    end
     if
         not route
         or facts.year ~= route.year
@@ -238,16 +297,6 @@ local function progress(event, cfg)
         return { reason = 'stock opening' }
     end
     return { region = before.dest, depth = depth }
-end
-
----@param value table
----@return integer
-local function size(value)
-    local count = 0
-    for _ in pairs(value) do
-        count = count + 1
-    end
-    return count
 end
 
 ---@param value V2DepthProgress

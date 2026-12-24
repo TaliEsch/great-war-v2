@@ -8,7 +8,7 @@
 
 24 Dec · [Return to Ornes](docs/tests/first-return.md): joined both private entries offline. In the extracted replay the new campaign VM recovered the May pair and the next deployment matched eight synthetic works. Not an engine save or a played hold.
 
-24 Dec · **[Player return](docs/tests/first-return.md), offline.** Replayed both six-work snapshots from P211b and compared a synthetic native return. Neither fresh deployment nor the campaign save path has been proved in play. G5: Verdun and Meaux seen, not walked. Red stream rubble on Meaux needs checking.
+24 Dec · **[Player return](docs/tests/first-return.md), offline.** Replayed both six-work snapshots from P211b and compared a synthetic native return. Neither fresh deployment nor the campaign save path has been proved in play. G5: Verdun and Meaux seen, not walked. Red stream rubble on Meaux needs checking. Offline, both approaches now test a one-step push against the next actual field, including a cold copy and a skipped battle. No push is active in the player kit.
 
 24 Dec · **G4 stopped on Bezonvaux.** The first scenery position was still missing after ten ticks. The client crashed around batch creation. Neither Verdun D0 nor Meaux D1 had loaded. Leave crater creation off in **all** builds pending investigation. No further timer trial.
 
