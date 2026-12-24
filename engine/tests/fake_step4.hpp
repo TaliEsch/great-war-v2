@@ -1272,6 +1272,26 @@ inline std::array<fake_step3::FakeVal, 5> make_count_recreate_args(ScopedArgs a,
     return {{base[0], base[1], base[2], base[3], {.type = bridge::kLuaTNumber, .num_val = count}}};
 }
 
+struct RuleArgs {
+    double region = 32.0;
+    double depth = 1.0;
+    const char* side = "ALLIED";
+    const char* leaf = nullptr;
+};
+
+inline std::array<fake_step3::FakeVal, 4> make_rule_args(RuleArgs r) {
+    const fake_step3::FakeVal leaf_val =
+        r.leaf != nullptr ? fake_step3::make_str(r.leaf) : fake_step3::FakeVal{.type = bridge::kLuaTNil};
+    return {
+        {
+            {.type = bridge::kLuaTNumber, .num_val = r.region},
+            {.type = bridge::kLuaTNumber, .num_val = r.depth},
+            fake_step3::make_str(r.side),
+            leaf_val,
+        },
+    };
+}
+
 inline std::array<fake_step3::FakeVal, 6> make_leaf_recreate_args(ScopedArgs a, double count, const char* leaf) {
     const auto base = make_count_recreate_args(a, count);
     return {{base[0], base[1], base[2], base[3], base[4], fake_step3::make_str(leaf)}};
@@ -1321,11 +1341,19 @@ inline int verify_step4_log_only(fake_step3::FakeVm& vm) {
         make_count_recreate_args({.allow = false, .region = 20.0, .depth = 2.0, .side = "ALLIED"}, 0.0);
     const auto depth1_args = make_leaf_recreate_args({.allow = false, .region = 32.0, .depth = 1.0, .side = "ALLIED"},
                                                      0.0, "SYNTH_MAP_LONG_NAME_1916");
+    const auto rule_leaf =
+        make_rule_args({.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "SYNTH_MAP_LONG_NAME_1916"});
+    const auto rule_ovr = make_rule_args({.region = 32.0, .depth = 2.0, .side = "ALLIED"});
+    const auto rule_d1_ovr = make_rule_args({.region = 32.0, .depth = 1.0, .side = "ALLIED"});
     if (!expect_err_prefix(vm, "Set_Native_Recreate", &f_val, 1, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", allied_args.data(), 4, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", german_args.data(), 4, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", counted_args.data(), 5, "ERR_LOG_ONLY") ||
         !expect_err_prefix(vm, "Set_Native_Recreate", depth1_args.data(), 6, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", rule_leaf.data(), 4, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", rule_ovr.data(), 3, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", rule_d1_ovr.data(), 4, "ERR_LOG_ONLY") ||
+        !expect_err_prefix(vm, "Clear_Native_Recreate_Rules", nullptr, 0, "ERR_LOG_ONLY") ||
         !expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false)) {
         return 66;
     }
@@ -1734,6 +1762,12 @@ inline int verify_step4_scoped_recreate(fake_step3::FakeVm& vm) {
     return verify_step4_scoped_mismatches(vm, base_calls + 1);
 }
 
+inline void cycle_vm1_sandbox() {
+    fake_step3::FakeVm& vm1 = fake_step3::world().vm1;
+    fake_step3::fake_lua_close(fake_step3::as_lua(&vm1));
+    fake_step3::fake_call_global_function(&fake_step3::world().managed1, "PG_Initialize_Sandbox", nullptr);
+}
+
 inline int verify_step4_count_bound_nil_and_vm_close(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     fake_step1::FakeWorld& w1 = fake_step1::globals().world;
@@ -1752,9 +1786,7 @@ inline int verify_step4_count_bound_nil_and_vm_close(fake_step3::FakeVm& vm) {
         return 124;
     }
     // Closing all Lua VMs without Cache_Data or Load_Save (e.g. quit to main menu) must clear confirmation.
-    fake_step3::FakeVm& vm1 = fake_step3::world().vm1;
-    fake_step3::fake_lua_close(fake_step3::as_lua(&vm1));
-    fake_step3::fake_call_global_function(&fake_step3::world().managed1, "PG_Initialize_Sandbox", nullptr);
+    cycle_vm1_sandbox();
     return expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false) ? 0 : 125;
 }
 
@@ -1896,6 +1928,202 @@ inline int verify_step4_depth1_stock_refusals(fake_step3::FakeVm& vm) {
     return 0;
 }
 
+struct RuleLaunch {
+    std::int32_t cur_stars = 4;
+    std::int32_t max_stars = 4;
+    std::int32_t count = 0;
+    std::uint32_t obj_id = 101U;
+    std::uint32_t front = 0U;
+    bool close_vm_before_recreate = false;
+};
+
+inline void run_rule_launch(RuleLaunch t) {
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    const std::int32_t saved_stars = w1.def_comp.cur_stars;
+    const std::int32_t saved_max = w1.def_comp.max_stars;
+    const std::int32_t saved_att0 = w1.att_counts[0];
+    const std::int32_t saved_deep1 = w1.deep_counts[1];
+    if (t.obj_id == 101U && t.front == 0U) {
+        w1.def_comp.cur_stars = t.cur_stars;
+        w1.def_comp.max_stars = t.max_stars;
+        w1.att_counts[0] = t.count;
+    } else if (t.obj_id == 303U && t.front == 1U) {
+        w1.def_comp.cur_stars = t.cur_stars;
+        w1.def_comp.max_stars = t.max_stars;
+        w1.deep_counts[1] = t.count;
+    }
+    static_cast<void>(fake_step1::call_stage<4>(t.obj_id, t.front));
+    if (t.close_vm_before_recreate) {
+        cycle_vm1_sandbox();
+    }
+    fake_recreate_front_state(&world4().instance);
+    w1.def_comp.cur_stars = saved_stars;
+    w1.def_comp.max_stars = saved_max;
+    w1.att_counts[0] = saved_att0;
+    w1.deep_counts[1] = saved_deep1;
+}
+
+inline bool set_rule_ok(fake_step3::FakeVm& vm, RuleArgs r, int nargs = 4) {
+    const auto args = make_rule_args(r);
+    return expect_bool_res(vm, "Set_Native_Recreate_Rule", args.data(), nargs, true);
+}
+
+inline bool launch_rule_suppressed(fake_step3::FakeVm& vm, RuleLaunch launch, int expected_calls,
+                                   SuppressedExpect want) {
+    run_rule_launch(launch);
+    return world4().recreate_calls == expected_calls && expect_suppressed_res(vm, want);
+}
+
+inline bool launch_rule_unsuppressed(fake_step3::FakeVm& vm, RuleLaunch launch, int& expected_calls) {
+    run_rule_launch(launch);
+    ++expected_calls;
+    return world4().recreate_calls == expected_calls &&
+           expect_bool_res(vm, "Get_Native_Recreate_Suppressed", nullptr, 0, false);
+}
+
+inline int verify_step4_standing_rule_args(fake_step3::FakeVm& vm) {
+    const fake_step3::FakeVal one_arg{.type = bridge::kLuaTNumber, .num_val = 1.0};
+    const auto base = make_rule_args({.region = 32.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_reg0 = make_rule_args({.region = 0.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_reg_hi = make_rule_args({.region = 32767.0, .depth = 2.0, .side = "ALLIED"});
+    const auto bad_dep0 = make_rule_args({.region = 32.0, .depth = 0.0, .side = "ALLIED"});
+    const auto bad_dep_hi = make_rule_args({.region = 32.0, .depth = 17.0, .side = "ALLIED"});
+    const auto bad_side = make_rule_args({.region = 32.0, .depth = 2.0, .side = "ANY"});
+    const auto bad_leaf_empty = make_rule_args({.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = ""});
+    const auto bad_leaf_chars = make_rule_args({.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "BAD MAP"});
+    std::array<fake_step3::FakeVal, 4> bad_side_type = base;
+    bad_side_type[2] = {.type = bridge::kLuaTNumber, .num_val = 1.0};
+    std::array<fake_step3::FakeVal, 4> bad_leaf_type = base;
+    bad_leaf_type[3] = {.type = bridge::kLuaTNumber, .num_val = 1.0};
+    const std::array<fake_step3::FakeVal, 5> too_many = {{base[0], base[1], base[2], base[3], one_arg}};
+    if (!expect_err_prefix(vm, "Clear_Native_Recreate_Rules", &one_arg, 1, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", base.data(), 2, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", too_many.data(), 5, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_reg0.data(), 3, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_reg_hi.data(), 3, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_dep0.data(), 3, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_dep_hi.data(), 3, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_side_type.data(), 3, "ERR_ARG_TYPE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_side.data(), 3, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_leaf_type.data(), 4, "ERR_ARG_TYPE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_leaf_empty.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", bad_leaf_chars.data(), 4, "ERR_ARG_VALUE")) {
+        return 137;
+    }
+    return 0;
+}
+
+inline int verify_step4_standing_multi_and_dated(fake_step3::FakeVm& vm) {
+    int expected_calls = world4().recreate_calls;
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "SYNTH_MAP_LONG_NAME_1916"}) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "SYNTH_SHORT"}) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 3.0, .side = "ALLIED"}, 3) ||
+        !set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
+        !set_rule_ok(vm, {.region = 19.0, .depth = 2.0, .side = "GERMAN"}, 3)) {
+        return 138;
+    }
+    // Duplicates rejected (case-insensitive leaf duplicate and override duplicate).
+    const auto dup_leaf =
+        make_rule_args({.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "synth_map_long_name_1916"});
+    const auto dup_ovr = make_rule_args({.region = 32.0, .depth = 3.0, .side = "ALLIED"});
+    if (!expect_err_prefix(vm, "Set_Native_Recreate_Rule", dup_leaf.data(), 4, "ERR_DUPLICATE") ||
+        !expect_err_prefix(vm, "Set_Native_Recreate_Rule", dup_ovr.data(), 4, "ERR_DUPLICATE")) {
+        return 139;
+    }
+    // Region 20 suppresses without consuming rules; Region 32 leaf 1 and leaf 2 both match and retain actual leaf.
+    if (!launch_rule_suppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls,
+                                {.region = 20.0, .depth = 2.0, .side = "ALLIED", .count = 0.0}) ||
+        !launch_rule_suppressed(
+            vm, {.cur_stars = 4, .count = 0, .obj_id = 101U, .front = 0U}, expected_calls,
+            {.region = 32.0, .depth = 1.0, .side = "ALLIED", .count = 0.0, .leaf = "SYNTH_MAP_LONG_NAME_1916"})) {
+        return 140;
+    }
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    const fake_step1::FakeInstance saved_primary = w1.inst_primary;
+    w1.inst_primary = w1.inst_alt;
+    const bool leaf2_ok =
+        launch_rule_suppressed(vm, {.cur_stars = 4, .count = 2, .obj_id = 101U, .front = 0U}, expected_calls,
+                               {.region = 32.0, .depth = 1.0, .side = "ALLIED", .count = 2.0, .leaf = "SYNTH_SHORT"});
+    w1.inst_primary = saved_primary;
+    if (!leaf2_ok) {
+        return 141;
+    }
+    // D2 tie stays native (not in rules); D3 suppresses even with unreadable battle_count=-1; Region 19 still armed.
+    if (!launch_rule_unsuppressed(vm, {.cur_stars = 3, .count = 2, .obj_id = 101U, .front = 0U}, expected_calls) ||
+        !launch_rule_suppressed(vm, {.cur_stars = 2, .count = -1, .obj_id = 101U, .front = 0U}, expected_calls,
+                                {.region = 32.0, .depth = 3.0, .side = "ALLIED", .count_nil = true}) ||
+        !launch_rule_suppressed(vm, {.obj_id = 202U, .front = 0U}, expected_calls,
+                                {.region = 19.0, .depth = 2.0, .side = "GERMAN", .count = 0.0})) {
+        return 142;
+    }
+    return 0;
+}
+
+inline int verify_step4_standing_deep_and_d1(fake_step3::FakeVm& vm) {
+    int expected_calls = world4().recreate_calls;
+    // D3 -> {D2, D4}: D3 tie unsuppressed, D2 and D4 both suppress; Strategic->Tactical VM close preserves rules.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 4.0, .side = "ALLIED"}, 3) ||
+        !launch_rule_unsuppressed(vm, {.cur_stars = 2, .count = 3, .obj_id = 101U, .front = 0U}, expected_calls) ||
+        !launch_rule_suppressed(
+            vm, {.cur_stars = 3, .count = 4, .obj_id = 101U, .front = 0U, .close_vm_before_recreate = true},
+            expected_calls, {.region = 32.0, .depth = 2.0, .side = "ALLIED", .count = 4.0}) ||
+        !launch_rule_suppressed(vm, {.cur_stars = 1, .count = 5, .obj_id = 101U, .front = 0U}, expected_calls,
+                                {.region = 32.0, .depth = 4.0, .side = "ALLIED", .count = 5.0})) {
+        return 143;
+    }
+    // Deepest depth (D4 -> D3 only): D4 tie unsuppressed, D3 retreat suppresses.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 3.0, .side = "ALLIED"}, 3) ||
+        !launch_rule_unsuppressed(vm, {.cur_stars = 1, .count = 6, .obj_id = 101U, .front = 0U}, expected_calls) ||
+        !launch_rule_suppressed(vm, {.cur_stars = 2, .count = 7, .obj_id = 101U, .front = 0U}, expected_calls,
+                                {.region = 32.0, .depth = 3.0, .side = "ALLIED", .count = 7.0})) {
+        return 144;
+    }
+    // D1 override rule rejects non-overridden D1; custom XML D1 leaf matches and retains custom leaf.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 1.0, .side = "ALLIED"}, 4) ||
+        !launch_rule_unsuppressed(vm, {.cur_stars = 4, .count = 8, .obj_id = 101U, .front = 0U}, expected_calls) ||
+        !set_rule_ok(vm, {.region = 32.0, .depth = 1.0, .side = "ALLIED", .leaf = "SYNTH_MAP_DEEP_1918"})) {
+        return 145;
+    }
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    const fake_step1::FakeInstance saved_primary = w1.inst_primary;
+    w1.inst_primary = w1.inst_deep;
+    const bool custom_d1_ok = launch_rule_suppressed(
+        vm, {.cur_stars = 4, .count = 9, .obj_id = 101U, .front = 0U}, expected_calls,
+        {.region = 32.0, .depth = 1.0, .side = "ALLIED", .count = 9.0, .leaf = "SYNTH_MAP_DEEP_1918"});
+    w1.inst_primary = saved_primary;
+    return custom_d1_ok ? 0 : 146;
+}
+
+inline int verify_step4_standing_wipes(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    int expected_calls = w.recreate_calls;
+    // Quit-to-main-menu (all VMs closed outside battle launch/return) wipes standing rules and KV.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
+        !fake_step3::expect_kv_set_ok(vm, "df.standing", fake_step3::make_str("keep"))) {
+        return 147;
+    }
+    cycle_vm1_sandbox();
+    if (!expect_kv_value(vm, {.key = "df.standing", .expected = "", .want_nil = true}) ||
+        !launch_rule_unsuppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls)) {
+        return 148;
+    }
+    // Manual save load wipes standing rules and KV.
+    if (!set_rule_ok(vm, {.region = 20.0, .depth = 2.0, .side = "ALLIED"}, 3) ||
+        !fake_step3::expect_kv_set_ok(vm, "df.standing2", fake_step3::make_str("keep")) ||
+        !call_load_manual(&w.obj_mgr) ||
+        !expect_kv_value(vm, {.key = "df.standing2", .expected = "", .want_nil = true}) ||
+        !launch_rule_unsuppressed(vm, {.obj_id = 101U, .front = 1U}, expected_calls)) {
+        return 149;
+    }
+    return 0;
+}
+
 inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int m_rc = verify_step4_count_bound_match(vm); m_rc != 0) {
         return m_rc;
@@ -1912,7 +2140,19 @@ inline int verify_step4_count_bound(fake_step3::FakeVm& vm) {
     if (const int d1m_rc = verify_step4_depth1_stock_matches(vm); d1m_rc != 0) {
         return d1m_rc;
     }
-    return verify_step4_depth1_stock_refusals(vm);
+    if (const int d1r_rc = verify_step4_depth1_stock_refusals(vm); d1r_rc != 0) {
+        return d1r_rc;
+    }
+    if (const int ra_rc = verify_step4_standing_rule_args(vm); ra_rc != 0) {
+        return ra_rc;
+    }
+    if (const int rm_rc = verify_step4_standing_multi_and_dated(vm); rm_rc != 0) {
+        return rm_rc;
+    }
+    if (const int rd_rc = verify_step4_standing_deep_and_d1(vm); rd_rc != 0) {
+        return rd_rc;
+    }
+    return verify_step4_standing_wipes(vm);
 }
 
 inline int verify_step4_mutations_and_return(fake_step3::FakeVm& vm) {
