@@ -73,7 +73,7 @@ local function campaign(context, box, saved, fault)
         imports[key] = imports[key] or startup(key)
         return imports[key]
     end
-    load(context.dir .. 'MapScripts/V2_Return.lua', env)
+    load(context.entry, env)
     function env.PG_Import(name)
         confirm(calls == 1 and name == 'Libs.FrameUpdate')
         return callbacks(active, fault)
@@ -112,7 +112,8 @@ local function campaign(context, box, saved, fault)
 end
 
 return function(confirm, host, source, dir, transport)
-    local context = { confirm = confirm, host = host, source = source, dir = dir }
+    local context =
+        { confirm = confirm, host = host, source = source, dir = dir, entry = 'tools/lua/return/V2_Return.lua' }
     local box = transport.mailbox()
     for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck', 'lost', 'changed' }) do
         confirm(not campaign(context, box, nil, fault), fault)
