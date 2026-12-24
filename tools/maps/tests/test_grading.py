@@ -92,7 +92,6 @@ class GradeTest(unittest.TestCase):
             profile=profile,
             style=style,
             spec=SimpleNamespace(depth=2, rim_cells=14),
-            roads=SimpleNamespace(surface=lambda: stripe(1)),
             channel=stripe(2),
             woods=stripe(3),
             wet=stripe(4),
@@ -103,7 +102,7 @@ class GradeTest(unittest.TestCase):
         tint[-100:, :, :3] = 255
         tint[-102, 8, 0] = 170
         previous = tint.copy()
-        meadow(render, tiles, tint, ~stripe(0))
+        meadow(render, tiles, tint, ~stripe(0), stripe(1))
         np.testing.assert_array_equal(tint[-100:], previous[-100:])
         np.testing.assert_array_equal(tint[:, :6], previous[:, :6])
         np.testing.assert_array_equal(tint[-102, 8], previous[-102, 8])

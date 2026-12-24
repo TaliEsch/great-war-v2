@@ -26,6 +26,7 @@ class _Mouth:
     side: int
     rut_width: float | None
     users: list = field(default_factory=list)
+    aligned: bool = False
 
     @property
     def tip(self):
@@ -95,10 +96,11 @@ def _align(line, mouth):
             break
         t = (s - lengths[1]) / (reach - lengths[1]) if i else 0
         delta = shift * (1 + 2 * t) * (1 - t) ** 2
-        if len(mouth.users) == 1:
+        if not mouth.aligned:
             delta += s * slope * (1 - t) ** 2
         line[i] = tuple(line[i] + delta)
     line[0] = tuple(tip)
+    mouth.aligned = True
 
 
 def _fade(line, distance):
