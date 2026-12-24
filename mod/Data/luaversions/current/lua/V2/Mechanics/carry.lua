@@ -468,6 +468,13 @@ local function configured(cfg, util)
         and shared(cfg, util)
 end
 
+---@param field table
+---@param util V2Util
+---@return boolean
+function rule.ordinary(field, util)
+    return type(field) == 'table' and field.ordinary == true and configured(field, util)
+end
+
 ---@param cfg V2CarryData
 ---@param util V2Util
 ---@return V2CarryData
@@ -2380,6 +2387,18 @@ local function archive(state, field, util)
     end
     assert(not next(centres), 'unaccounted work')
     return last, survivors, first
+end
+
+-- Read the two checked censuses without assuming anyone won. No destination,
+-- settlement, authority to place or state change follows from this read.
+---@param state V2CarryState
+---@param field V2CarryData
+---@param util V2Util
+---@return V2CarryWork[],table<integer,integer>,V2CarryWork[]
+function rule.survivors(state, field, util)
+    assert(field.ordinary == true and configured(field, util), 'invalid source field')
+    assert(shape(state), 'unexpected records')
+    return archive(state, field, util)
 end
 
 local function settled_side(reading, field, loss)

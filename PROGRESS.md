@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
+
 24 Dec · **P217a, Day 10.** Gemini and Claude passed hidden copy 1, `v2-day10` at `864f5cc4`, no DLL. Allied Trainee reached controllable June after one End Turn. Clean exit, settings retained. Replay declined the menu without clicking (8.92 over 8). Manual guarded input, no replay credit. No mechanic promoted.
 
 24 Dec · The [offline campaign observer](ARCHITECTURE.md#deep-front) retained five fields through a simulated reload. A missing report retired its offer without erasing other fields. No game save test of the archive yet.

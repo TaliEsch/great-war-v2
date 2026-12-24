@@ -81,8 +81,8 @@ local function spurs(confirm, cross, visit)
         confirm(assert(cross()).withdrawn[1].tag == tag)
     end
     last[7] = original:gsub('|M|', '|R|')
-    local rejected, why = cross()
-    confirm(not rejected and why:find('unmeasured bunker footprint', 1, true))
+    local bunker = assert(cross())
+    confirm(bunker.withdrawn[1].tag == 'R' and not bunker.selected[7] and #bunker.order == 2)
     last[7] = original
 end
 local function crossing(confirm, fixture, source, region)
@@ -92,10 +92,10 @@ local function crossing(confirm, fixture, source, region)
     local outcome = assert(cross())
     confirm(outcome.side == other)
     confirm(outcome.sites.command == (dir == 1 and 2 or 1))
-    confirm(#outcome.sites.works == 3 and #outcome.order == 2 and #outcome.left == 4)
+    confirm(#outcome.sites.works == 3 and #outcome.order == 2 and #outcome.left == 3)
     confirm(#outcome.sites.inside == 1 and #outcome.sites.outside == 1)
-    confirm(#outcome.withdrawn == 3 and #outcome.wrecks == 1 and outcome.wrecks[1].id == 9)
-    confirm(outcome.left[2].id == 5 and outcome.left[3].id == 6 and outcome.left[4].id == 8)
+    confirm(#outcome.withdrawn == 4 and #outcome.wrecks == 1 and outcome.wrecks[1].id == 9)
+    confirm(outcome.left[2].id == 5 and outcome.left[3].id == 6 and outcome.withdrawn[2].id == 8)
     local seed, branch = outcome.order[1], outcome.order[2]
     confirm(seed.original.id == 3 and seed.final.hp == 318.5 and seed.y == dir * (9100 - 22400))
     confirm(branch.original.id == 4 and branch.y == dir * (9400 - 22400))
@@ -176,9 +176,77 @@ local function replacement(confirm, fixture, source)
         confirm(not cross(), 'invalid ticket accepted')
     end
 end
+local function exclusions(confirm, frontier, env, from, visit, target, check)
+    local carry, rt, pair = env.carry, env.rt, visit.pair
+    -- Both with and without named deployments, bunkers and both armies' gun posts
+    -- withdraw. Neither the forecast nor the actual cut loses the line.
+    for _, census in ipairs({ pair.opening, pair.report }) do
+        census.rows[4] = census.rows[4]:gsub('#1:3:0', '#0:10:0,1:3:0')
+        census.rows[10] = census.rows[10]:gsub('|O|', '|R|') .. '0:4:0'
+    end
+    local prior = assert(frontier.cross(carry, from, visit, target, rt.util))
+    confirm(#prior.order == assert(check()).count and #prior.withdrawn == 4 and prior.withdrawn[3].tag == 'R')
+    visit.battle.before.instance, visit.battle.settled.instance = from.instance, target.instance
+    visit.battle.before.age, visit.battle.before.previous = from.age, from.previous
+    visit.battle.settled.age, visit.battle.settled.previous = target.age, target.previous
+    local actual = assert(frontier.cross(carry, from, visit, target, rt.util))
+    confirm(#actual.order == 2 and #actual.withdrawn == 4 and actual.withdrawn[3].tag == 'R')
+    confirm(#actual.sites.inside == 1 and #actual.sites.outside == 1)
+    local known = table.remove(pair.opening.rows, 8)
+    pair.opening.count = pair.opening.count - 1
+    local missing, why = frontier.cross(carry, from, visit, target, rt.util)
+    confirm(not missing and why:find('unknown emplacement origin') and not check(), why or 'unverified post')
+    table.insert(pair.opening.rows, 8, known)
+    pair.opening.count = pair.opening.count + 1
+end
+local function forecast(confirm, fixture, source, region)
+    local _, visit, from, target, carry = setup(fixture, source, region)
+    local _, data, rt, lib = fixture.mechanic('carry', source)
+    local env = {
+        rt = rt,
+        carry = carry,
+        carryData = data,
+        depth = lib('Mechanics/depth'),
+        depthData = lib('Mechanics/depthData'),
+    }
+    local frontier = lib('Frontier')
+    local pair = visit.pair
+    local function check()
+        return frontier.forecast(env, from, pair)
+    end
+    exclusions(confirm, frontier, env, from, visit, target, check)
+    visit.latest, visit.battle = nil, nil -- no assumed campaign settlement
+    local offer = assert(check())
+    confirm(offer.region == region and offer.depth == target.depth and offer.previous == from.previous + 1)
+    confirm(offer.side == (region == 32 and 'ALLIED' or 'GERMAN'))
+    confirm(offer.count == 2 and not offer.order and not offer.sites)
+    local function reject(t, k, v)
+        local old = t[k]
+        t[k] = v
+        local result, reason = check()
+        confirm(result == nil and type(reason) == 'string' and reason ~= '')
+        t[k] = old
+    end
+    reject(from, 'ordinary', false)
+    reject(from, 'instance', target.instance)
+    reject(from, 'defender', 'unknown')
+    reject(from, 'previous', 9999)
+    reject(pair, 'extra', true)
+    reject(pair.report.rows, 3, 'lost')
+    reject(env.depthData.routes[region].sites, 3, nil)
+    for _, census in ipairs({ pair.opening, pair.report }) do
+        census.rows = { census.rows[1], census.rows[2] }
+        census.count = 2
+    end
+    confirm(carry.valid(pair, from, 0, rt.util))
+    local result, reason = check()
+    confirm(not result and reason:find('no viable crossing', 1, true))
+end
+
 return function(confirm, fixture, source)
     for _, region in ipairs({ 32, 19 }) do
         crossing(confirm, fixture, source, region)
+        forecast(confirm, fixture, source, region)
     end
     errors(confirm, fixture, source)
     replacement(confirm, fixture, source)

@@ -131,6 +131,7 @@ if dir == repository then
     dofile('tools/lua/test_march_setup.lua')(load, function()
         return restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })
     end, confirm)
+    dofile('tools/lua/test_landing_host.lua')(confirm, fixture, source, roster)
     dofile('tools/lua/test_first_field.lua')(confirm, fixture, source, load, restricted, visit, roster)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
