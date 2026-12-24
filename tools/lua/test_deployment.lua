@@ -209,6 +209,36 @@ local function scenario(confirm, rt, lib, back, fault)
     choose(confirm, s, ctrl, fault)
 end
 
+local function interruptions(confirm, make, deploy)
+    local interrupted = make(false, 'deploy', deploy)
+    interrupted.select()
+    interrupted.buy()
+    interrupted.wait(10)
+    confirm(interrupted.hud == 'Checking trench - wait to deploy' and interrupted.bills == 0, interrupted.hud)
+    local before = #interrupted.signals
+    interrupted.actions.close()
+    interrupted.actions.close()
+    interrupted.wait(30)
+    confirm(interrupted.bills == 0 and interrupted.sales == 1 and #interrupted.signals == before + 1)
+    confirm(interrupted.signals[before + 1]:match('stop reason=phase need=settlement got=closed id=31'))
+    local silent = make(false, 'deploy', deploy)
+    silent.select()
+    silent.failPending = true
+    silent.buy()
+    silent.wait(12)
+    confirm(silent.missed and silent.sales == 1 and silent.bills == 1)
+    confirm(silent.hud == 'Trench turned - 1 Supply', silent.hud)
+    silent.actions.close()
+    local none = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids = { [80] = 1, [95] = 55 }
+        return deploy(state, env, field, bound, receipt)
+    end)
+    none.select()
+    confirm(none.hud == 'No captured trench ready to turn' and none.offers == 0 and none.sales == 0, none.hud)
+    confirm(table.concat(none.notes):match('no eligible captured trench'))
+    none.actions.close()
+end
+
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 local function cards(confirm, lib, make)
     local function deploy(s, env, field, bound, receipt)
@@ -261,33 +291,7 @@ local function cards(confirm, lib, make)
             close = driver.close,
         }
     end
-    local interrupted = make(false, 'deploy', deploy)
-    interrupted.select()
-    interrupted.buy()
-    interrupted.wait(10)
-    confirm(interrupted.hud == 'Checking trench - wait to deploy' and interrupted.bills == 0, interrupted.hud)
-    local before = #interrupted.signals
-    interrupted.actions.close()
-    interrupted.actions.close()
-    interrupted.wait(30)
-    confirm(interrupted.bills == 0 and interrupted.sales == 1 and #interrupted.signals == before + 1)
-    confirm(interrupted.signals[before + 1]:match('stop reason=phase need=settlement got=closed id=31'))
-    local silent = make(false, 'deploy', deploy)
-    silent.select()
-    silent.failPending = true
-    silent.buy()
-    silent.wait(12)
-    confirm(silent.missed and silent.sales == 1 and silent.bills == 1)
-    confirm(silent.hud == 'Trench turned - 1 Supply', silent.hud)
-    silent.actions.close()
-    local none = make(false, 'deploy', function(state, env, field, bound, receipt)
-        receipt.ids = { [80] = 1, [95] = 55 }
-        return deploy(state, env, field, bound, receipt)
-    end)
-    none.select()
-    confirm(none.hud == 'No captured trench ready to turn' and none.offers == 0 and none.sales == 0, none.hud)
-    confirm(table.concat(none.notes):match('no eligible captured trench'))
-    none.actions.close()
+    interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
     local occupied = s.link.Get_Trench_Occupied
     s.link.Get_Trench_Occupied = function()
