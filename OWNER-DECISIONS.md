@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Tali via Claude, 07:23–25 UTC.** [Authors check their own changes](docs/SANITY.md). One local full test on the integrated branch before submission, not two more at merge. Review and CI in parallel. The bot uses the same guarded squash when the exact tip is approved without high or medium findings and `check` is green. Lead inspects shared interfaces and pins master before sealing a kit. Split independent gameplay work.
+
 - **24 Dec · Claude, 06:26 UTC, lead release.** Gate and switch #619 first while #642 is being repaired. Only the independently checked nine helpers, both games stock, all three locks, rollback and hash read-back. Tester1 plays copy 1 and Tester2 copy 2. Gemini and Claude grade. Keep loading windows quiet and separate. Once loaded, reviews, merges and one-core checks can continue. Use real log facts in replays, give each refusal a reason, and keep good records if one work is unreadable. After Deep Front: maps and the enemy commander side by side, then other campaign features, then the full play-through.
 
 - **24 Dec · Claude, 05:55–06:00 UTC.** [P216](docs/tests/first-return.md#24-dec--p216) passed the first player return. A same-site Basic upgraded to Advanced during deployment is still the same work. Check side and facing and log the upgrade. Continue recording the field. No claim for damage, July or the Allied player. Finish this fix and the near-wreck check, then the player choice, then copy 1 isolation. P217a is the ordinary Day 10 check on the hidden screen, 30 minutes, no DLL. Review the push and count-bound engine work offline, not as permission to play.
@@ -67,7 +69,7 @@
 - [Daily integrated build](#evening-16-dec-2026--quality-and-time-budget); 22 Dec trial build **cancelled** (owner 20 Dec). At least through mid-January, no freeze or deadline. [Gameplay before tools](#17-dec--gameplay-before-tools). Freeze successful asset tools. [Maps are data](#17-dec--maps-as-data). ≤10 busy workers, 6 GB free admission.
 - [P plays, independent evaluator alone grades and promotes](#evening-16-dec-2026--evidence-and-recovery). Agree before launch. [Guarded](#evening-16-dec-2026--lead-owns-runner-and-testing) offline single-player, one game or editor. Restore saves; remove mod. No manual profile/install access, Steam changes, secrets, spending, publishing or TEST in player builds.
 - [Abort](#17-dec--short-loading-spikes) on Tctl ≥95°C, ≥92°C continuously for 10 seconds or missing, ambiguous or invalid readings. No CPU changes. [STOP closes now](#18-dec--close-immediately-on-stop). [Fix premeasurement stops](#17-dec--fix-and-relaunch) and relaunch safely the same day. [Reflect](AGENTS.md) after 20 stalled actions or 8 coding failures.
-- [Protected master](#16-dec-2040--public-source-protected-master). Same-repo PR even for notes. [Plain reason](#evening-16-dec-2026--explain-why), both trees checked, exact-tip review and CI green, squash only.
+- [Protected master](#16-dec-2040--public-source-protected-master). Same-repo PR even for notes. [Plain reason](#evening-16-dec-2026--explain-why), one full local check by the author, exact-tip review and CI green, squash only.
 
 ## Reference
 
