@@ -224,7 +224,7 @@ local function standing(t, offer, player)
     local function custody()
         local a, b = t.host.sides()
         local game = t.host.game
-        if a ~= human or b ~= other or not game.Is_Object_Valid(a) or not game.Is_Object_Valid(b) then
+        if a ~= human or b ~= other or game.Is_Object_Valid(a) ~= true or game.Is_Object_Valid(b) ~= true then
             return false
         end
         return t.host.human(a) == true

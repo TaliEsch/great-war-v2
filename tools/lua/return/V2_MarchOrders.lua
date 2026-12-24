@@ -48,51 +48,6 @@ local function ports(host)
     host.show = Misc.StartTacticalStrategicGameEvent
     host.debit = debit
 end
--- TEST camera notes only. Distance is from the checked Allied HQ. Use the
--- current work's own position, not an assumed grid or an old object ID.
-local function mapPoint(field, x, y)
-    local u, v = (1 + x / field.width) / 2, (1 - y / field.height) / 2
-    assert(u >= 0 and u <= 1 and v >= 0 and v <= 1, 'outside map')
-    return string.format(
-        '%.4f,%.4f @%d,%d',
-        u,
-        v,
-        1081 + math.floor(176 * u + 0.5),
-        29 + math.floor(200 * v + 0.5)
-    )
-end
-local function hints(log, field, works)
-    local list = {}
-    for id, w in pairs(works) do
-        local dx, dy = w.x - field.homeX, w.rawY - field.homeY
-        list[#list + 1] = { id = id, distance = dx * dx + dy * dy, x = w.x, y = w.rawY }
-    end
-    table.sort(list, function(a, b)
-        return a.distance < b.distance or a.distance == b.distance and a.id < b.id
-    end)
-    if #list == 0 then
-        log('March map none eligible')
-    end
-    for i, w in ipairs(list) do
-        local here = mapPoint(field, w.x, w.y)
-        local back = mapPoint(field, w.x, w.y + field.shift)
-        local rank = i == 1 and 'pick' or tostring(i)
-        assert(
-            log('March map ' .. rank .. ' id=' .. w.id .. ' here=' .. here .. ' back=' .. back) == true,
-            'missing hint'
-        )
-    end
-end
-local function withMap(turn, log, field)
-    local function open(enabled, host, seat, ...)
-        local driver = turn.open(enabled, host, seat, ...)
-        if driver and seat.side == 'F1' and not pcall(hints, log, field, seat.works) then
-            pcall(log, 'March map unavailable: invalid coordinates or missing log')
-        end
-        return driver
-    end
-    return { open = open }
-end
 local function deploy(host, offer, env, seat)
     ports(host)
     local entry = host.entry
@@ -120,7 +75,6 @@ local function deploy(host, offer, env, seat)
             return true
         end
     end
-    env.turn = withMap(env.turn, env.log, offer.target)
     env.orderRuntime = env.rt
     env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
     local function attempt()
