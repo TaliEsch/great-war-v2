@@ -140,7 +140,7 @@ local function refusals(confirm, make)
             h.facts.previous = 3
         end,
         function(h)
-            h.facts.age = 18
+            h.facts.age = 17
         end,
         function(h)
             h.values['df.in'] = 'DF_3_02'
@@ -172,6 +172,14 @@ local function failed_writes(confirm, make)
         confirm(next(m) == 'foreign' and not next(m, 'foreign'))
     end
     local host = make()
+    confirm(host.open()())
+    function host.link.KV_Set(key, value)
+        host.values[key] = value:sub(1, -2)
+        return true
+    end
+    host.final()
+    confirm(not host.values['df.begin'] and host.values.foreign == 'keep', 'truncated write')
+    host = make()
     host.rt.config.effects = true
     confirm(not host.open() and host.values['df.in'])
     host.rt.config.effects = false
@@ -205,6 +213,10 @@ return function(confirm, fixture, source)
     local function make()
         return fixture_for(fixture, source, 32, 2)
     end
+    local same = make()
+    return_to(confirm, same)
+    same.facts.age = 18
+    confirm(same.open() and same.reads == 3, 'same month, next battle')
     refusals(confirm, make)
     failed_writes(confirm, make)
 end

@@ -25,6 +25,8 @@ local function kind(name, command)
     if name:match('^TRENCH_CONNECTOR_') then
         return nil
     end
+    -- Reserve bunkers have real connectors but no measured row kind. Never
+    -- silently drop their endpoints or count a partial line as a native match.
     assert(
         not (name:match('^TRENCH_') or name:match('^FIRING_TRENCH') or name:match('^COMMUNICATION_TRENCH')),
         'unknown trench'

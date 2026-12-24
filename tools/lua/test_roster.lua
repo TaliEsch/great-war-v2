@@ -106,6 +106,9 @@ local function failures(confirm, make, read)
             h.units[4].name = 'Firing_Trench_Basic_06'
         end,
         function(h)
+            h.units[7].name = 'Trench_Reserve_Bunker'
+        end,
+        function(h)
             h.units[7].name = 'Trench_Spur_Mine'
         end,
         function(h)

@@ -2436,7 +2436,7 @@ end
 ---@return integer matched
 ---@return integer healed
 function rule.observe(pair, field, live, util)
-    assert(shape(pair) and field.ordinary and live.age > field.age, 'not a later observation')
+    assert(shape(pair) and field.ordinary and live.age >= field.age, 'not a later observation')
     local line = retained_line(pair, field, util, archive(pair, field, util))
     return rule.repeat_visit(line, live, field, live.age, util)
 end

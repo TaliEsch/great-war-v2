@@ -18,7 +18,7 @@ end
 
 local function send(link, key, value, staged)
     assert(get(link, key) == nil, 'duplicate output')
-    staged[key] = value
+    staged[key] = true
     assert(link.KV_Set(key, value) == true and get(link, key) == value, 'short write')
 end
 
@@ -46,7 +46,7 @@ local function compare(env, field, prior, current)
         tonumber(a) == field.region and tonumber(b) == field.depth and address(old) == prior.name,
         'wrong prior'
     )
-    assert(field.previous == old.previous + 1 and field.age > old.age, 'unrelated visit')
+    assert(field.previous == old.previous + 1 and field.age >= old.age, 'unrelated visit')
     local function decode(text)
         return env.carry.decode(text, prior.ticket, old, env.rt.util)
     end
@@ -115,9 +115,9 @@ local function arm(env, field, prior, host)
         spent = true
         local staged = {}
         if not ready or not pcall(publish, env, field, prior, host, first, staged) then
-            for key, value in pairs(staged) do
+            for key in pairs(staged) do
                 local ok, read = pcall(get, link, key)
-                if ok and read == value then
+                if ok and read ~= nil then
                     pcall(link.KV_Del, key)
                 end
             end
