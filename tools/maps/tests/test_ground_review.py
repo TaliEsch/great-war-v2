@@ -26,6 +26,30 @@ class ReviewTest(unittest.TestCase):
         paths = [_path(0, 3150, 19000), _path(5, 4700, 19000)]
         self.assertTrue(gate.roads(paths, (838, 683), 31, -6880)["cuts"])
 
+    def test_layout_side_extent(self):
+        shape = (838, 745)
+        edge = gate._edge([[-14880, -16760], [14880, 16760]], shape)
+        self.assertEqual(edge, 14860)
+        gaps = [_path(-14860, y, 16800) for y in (1724, 3460)]
+        self.assertTrue(gate.roads(gaps, shape, 31, None)["cuts"])
+        known = gate.roads(gaps, shape, 31, None, edge)
+        self.assertEqual(len(known["ends"]), 2)
+        self.assertFalse(known["cuts"])
+        gaps = [_path(-14859, y, 16800) for y in (1724, 3460)]
+        self.assertTrue(gate.roads(gaps, shape, 31, None, edge)["cuts"])
+        with self.assertRaisesRegex(ValueError, "bounds"):
+            gate._edge([[-14500, -16760], [14500, 16760]], shape)
+
+    def test_wheel_marks_are_not_another_road(self):
+        for gap in (243, 350):
+            arm = _path(0, gap, 20000, 240)
+            rut = _path(0, gap, 20000, 150)
+            trunk = [(-16000, 0, 0, 240), (0, 0, 0, 240), (16000, 0, 0, 240)]
+            result = gate.roads([rut[::-1], trunk, arm], (745, 683), 26, None)
+            self.assertEqual(result["ends"], [(2, 0, gap)])
+            self.assertFalse(result["cuts"])
+        self.assertFalse(gate.roads([trunk, _path(0, 0, 20000)], (745, 683), 26, None)["ends"])
+
     def test_mouth(self):
         paths = [_path(10, -20000, -5360), _path(30, -5280, 20000, 360), _path(1300, -5280, 20000)]
         result = gate.roads(paths, (745, 683), 26, -5340)
