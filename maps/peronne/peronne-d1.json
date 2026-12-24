@@ -421,13 +421,9 @@
         [13080, 2240],
         [12840, 1320],
         [13160, 80],
-        [13560, -1360],
-        [13640, -3160],
-        [13080, -5480],
-        [12680, -6640]
-      ],
-      "fade_end": true,
-      "fade_reason": "No matching way on the captured stock ground; taper on the new side only."
+        [13360, -1360],
+        [13660, -3160]
+      ]
     },
     {
       "id": "R12",
@@ -446,11 +442,13 @@
         [1080, -1720],
         [-80, -3080],
         [-480, -3640],
-        [-1360, -5360],
-        [-1800, -6640]
-      ],
-      "fade_end": true,
-      "fade_reason": "No matching way on the captured stock ground; taper on the new side only."
+        [-1040, -4720],
+        [-1520, -5360],
+        [-2240, -5760],
+        [-3200, -5920],
+        [-4520, -6080],
+        [-5810, -6200]
+      ]
     },
     {
       "id": "R13",
