@@ -1,11 +1,8 @@
 -- Execute the sealed campaign and the same setup edge cases as the suite.
-if arg[2] == '' then
-    arg[2] = nil
-end
 local host, confirm = dofile('tools/lua/harness.lua')
 local _, campaign, context = dofile('tools/lua/test_return.lua')
 local _, mailbox, deliver = dofile('tools/lua/test_settlement.lua')
-local ctx = context(host, confirm, arg[1], arg[2], 'V2_MarchLaunch.lua')
+local ctx = context(host, confirm, arg[1], (arg[2] or ''):match('.+'), 'V2_MarchLaunch.lua')
 local dir, source, scripts = ctx.dir, ctx.source, ctx.march
 local box, resets = mailbox(), 0
 local function reset(allow, ...)
@@ -107,7 +104,7 @@ local function seats()
             state = assert(campaign(ctx, box, state))
             confirm(not box.returned and state.book.serial == step)
         end
-        check()
+        assert(check)()
         local cold = mailbox()
         local again = observe(cold)
         local saved, _, diagnostic = campaign(ctx, cold, state)

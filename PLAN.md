@@ -20,7 +20,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 6. **Fit the improved land.** Use the [checked Bezonvaux and Ornes layers](maps/played-land.md) from `gq-land-fix`. Both field layouts and 52 recorded works fit offline. This does not prove placement or AI routes in the game.
 7. **Normal build.** `tools.daily --integrated` binds both seats on attack and defence, HQ Relief and both skirmishes. Check the extracted ZIP offline. This does not install it or count as play. Include no scripted results, TEST helpers, scripted craters, extra seasonal maps or DLLs in the mod ZIP. Keep engine delivery separately reviewed. No weakened player-package checks. Wire, ruins and seasons wait.
 
-**After Deep Front:** split `carry.lua` along its gameplay boundaries and support a custom first field. Then maps (not before 26 Dec) and the enemy commander together, then other campaign work, then one unscripted full play-through. Slot 2 stays closed until then.
+**After Deep Front:** start the enemy commander alongside the `carry.lua` split and support for a custom first field. First prove campaign entry without changing enemy decisions. When depth 1 opens, prove two or three maps from existing layouts before the reset: a new Verdun first field and a river or hill field elsewhere. Only full map generation waits for 26 Dec, 22:22 UTC. Other campaign work follows, then one unscripted full play-through.
 
 **Landing check.** Check actual region, depth, side and map before building. Log the count; it is not a gate. Check both native commands and each returned work directly. A candidate cut is not a result. After a blocked site, try another part of the line. Never move the site or place a communication trench without a live neighbour.
 

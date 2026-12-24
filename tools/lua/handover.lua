@@ -1,9 +1,6 @@
 -- Exercise the same entry in CI, the private sandbox or an extracted bundle.
-if arg[2] == '' then
-    arg[2] = nil
-end
 local host, check, helpers = dofile('tools/lua/harness.lua')
-local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', (arg[2] or ''):match('.+')
 local combined = arg[3] == 'front'
 local read, sandbox, restricted, engine = host(source)
 local list, pre, live = 'designerTextListBox', 'GAME_PHASE_TACTICAL_PRE_BATTLE', 'GAME_PHASE_TACTICAL_BATTLE'
