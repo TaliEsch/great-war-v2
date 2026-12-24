@@ -7,6 +7,9 @@
 - Check the instance, load status and registration before taking the ticket.
 - Use `V2.Settlement` for mailbox transfer and the saved record.
 
+- `V2_FirstField.lua` loads the stock map. Read the complete deployment after ten timer callbacks.
+- Read both sides again at Begin and before caching. No sale, placement or terrain edits.
+
 ## Invariants
 - Neither the ordinary source payload nor an ordinary ZIP may name the bridge.
 - Each script gets its own sandbox contract. No generic engine alias or fallback.

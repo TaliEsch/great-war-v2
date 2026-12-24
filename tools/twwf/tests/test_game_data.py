@@ -306,6 +306,41 @@ Known_Timer()
         with self.assertRaisesRegex(ValueError, "invalid private adapter"):
             data.check_adapters(self.mod, folder, None, None)
 
+    def test_first_field_uses_only_its_stock_timer_and_read_bridge(self):
+        path = self.script.parent / "MapScripts/V2_FirstField.lua"
+        path.parent.mkdir()
+        load = 'require("MapScripts.FAR_20x22_MAP_03")\n'
+        timer = "function CTrenchPauseTimer() return V2Engine.Get_Trench_Links end"
+        path.write_text(load + timer)
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("local function CTrenchPauseTimer() end")
+        with self.assertRaisesRegex(ValueError, "CTrenchPauseTimer"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text("function CTrenchPauseTimer() end")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        # Project the real entry as well; its shared Lua rules are local imports.
+        folder = self.mod.parent / "field"
+        folder.mkdir()
+        (folder / path.name).write_bytes((package.ROOT / "tools/lua/return" / path.name).read_bytes())
+        self.assertGreaterEqual(data.check_adapters(package.ROOT / "mod", folder, None, None), len(data.FIELD_LINK))
+        for probe in (
+            timer,
+            "return V2Engine.Consume_Tactical_Return",
+            "return V2Engine.Set_Object_Health",
+            "V2Engine.Get_Object_Health = nil",
+            'local f=PG_Import("Libs.FrameUpdate")',
+            "return PGServer.Create_Object",
+        ):
+            path.write_text(probe)
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "V2_FirstField.lua:"):
+                data.check_lua(self.mod, None, None)
+        path.unlink()
+        for probe in (load + timer, "return V2Engine.Get_Trench_Links", "return PGGame.Get_Object_X"):
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "Probe.lua:"):
+                self.lua(probe)
+
     def test_return_bridge_is_named_and_local_to_the_entry(self):
         path = self.script.parent / "MapScripts/V2_Return.lua"
         path.parent.mkdir()
