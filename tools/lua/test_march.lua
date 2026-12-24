@@ -198,7 +198,8 @@ local function fill(confirm, open, values, fault)
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
     local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
     local seen, ticks, started = {}, 0, 0
-    local function spawn(_, name)
+    local function spawn(_, name, amount, saved)
+        assert(amount == -1 and saved, 'unexpected seed')
         seen[#seen + 1] = name == data and 'stock' or 'other'
     end
     local function bind(env, h)
@@ -215,7 +216,7 @@ local function fill(confirm, open, values, fault)
             { ObjectType = 'TURRET_FORT_CANNON_ALLIES', Position = { X = 1, Y = 2 }, Facing = 3 },
         }
         env.PGServer.Request_Create_Structure = function(player, name, x, y, a, b, c)
-            assert(player == h.sides() and x == 1 and y == 2 and a == 3 and not b and c)
+            assert(player == h.sides() and x == 1 and y == 2 and a == 3 and not b and c, 'unexpected placement')
             seen[#seen + 1] = name
             if fault == 'during' and name == 'line' then
                 error('uncertain handle')
@@ -236,11 +237,11 @@ local function fill(confirm, open, values, fault)
         if fault == 'before' then
             error('no placement')
         end
-        assert(host.guard() and host.notice('wait'))
+        assert(host.guard() and host.notice('wait'), 'no custody')
         host.place(host.sides(), 'line', 1, 2, 3, false, true)
         return {
             tick = function()
-                assert(host.guard())
+                assert(host.guard(), 'audit custody')
                 ticks = ticks + 1
             end,
             close = function() end,
