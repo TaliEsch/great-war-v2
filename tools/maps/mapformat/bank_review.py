@@ -31,6 +31,7 @@ class PaintView:
     data: bytes
 
     def read_bytes(self):
+        """Return a bank-oriented terrain for the original measurement functions."""
         return self.data
 
 
@@ -94,6 +95,7 @@ def check(folder, layout, probes, composition):
 
 
 def main():
+    """Report each checked field and fail the batch if any bank is out of bounds."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fields", nargs="+", type=Path)
     args = parser.parse_args()
