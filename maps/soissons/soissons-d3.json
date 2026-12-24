@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "map_id": "soissons-d3",
+  "leaf": "V2_SOISSONS_D3_AIZY_JOUY_1916",
+  "region": {
+    "slug": "soissons", "name": "Soissons", "region_id": 23, "owner_at_start": "Allied",
+    "attacker": "German", "defender": "Allied", "attack_bearing_deg": 195,
+    "stock_map_family": "FAR_20X25_MAP_03", "stock_variant": "V1"
+  },
+  "depth": 3,
+  "label": "Aizy – Jouy",
+  "previous_map": "soissons-d2",
+  "battle_summary": "The crest route and the Jouy stream reach different fights: armour can race the long turn on the plateau, while the houses in the hollow protect the infantry approach to Aizy.",
+  "grid": {
+    "raster_rows": 838, "raster_cols": 745, "playable_rows": 776, "playable_cols": 683,
+    "cell_size_u": 40, "metres_per_cell": 4, "vertical_scale": 0.16,
+    "playable_bounds_xy": [[-13660,-15520],[13660,15520]], "full_bounds_xy": [[-14900,-16760],[14900,16760]],
+    "corridor_y_center": 60800, "origin_en_epsg2154": [739358.683,6932205.601]
+  },
+  "shift": {"rows": 560, "units": 22400, "overlap_playable_rows": 216, "overlap_units": 8640, "captured_seam_y": -6880},
+  "strips": {"back_margin_u": 1040, "back_margin_cells": 26, "side_edge_cells": 28, "side_edge_u": 1120, "west_trench_gap_u": 80, "east_trench_gap_u": 40},
+  "hqs": {
+    "S": {"xy": [-5740,-9980], "fixed_from_previous_N": [-5740,12420], "reason": "Captured farm reverse slope, commanding the way back to the crest fork."},
+    "N": {"xy": [-9100,13220], "reason": "Behind the 185 m roll above the ridge-road bend, close to the field lane but well above the water meadows."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy": [-10360,-6040], "reason": "Dry lip beside the farm return, guarding the open way onto the long plateau."},
+      "B": {"xy": [1240,-3720], "reason": "Spur on the Aizy side of the fork, covering the descent between the two ravines."},
+      "C": {"xy": [8120,-6000], "reason": "Outer bank overlooking the stream entering Jouy, protecting the village approach from the flank."}
+    },
+    "defender": {
+      "X": {"xy": [-9600,7960], "reason": "High-road dogleg above the return track, where the plateau approach turns towards the headquarters."},
+      "Y": {"xy": [-1280,5680], "reason": "Wooded shoulder beyond the last Aizy fields; deny the cart track up to the plateau."},
+      "Z": {"xy": [9240,8880], "reason": "Head of the side valley below the farm, controlling a covered bypass of Aizy."}
+    }
+  },
+  "front_lines": [[-13660,-2760,2920],[-11000,-3080,2720],[-8240,-3320,2560],[-5720,-2920,2960],[-3520,-2480,3320],[-1200,-2320,3400],[1280,-2520,3160],[3080,-2920,2840],[5040,-3440,2360],[7000,-3480,2400],[9080,-2920,2960],[11560,-2520,3280],[13660,-2360,3320]],
+  "sector_splits": {"attacker_x": [-4400,4520], "defender_x": [-5520,3760]},
+  "entrances": {
+    "attacker": [
+      {"id":"GERMAN_BACK_W","edge":"south","xy":[-6440,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"south","xy":[5560,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_W","edge":"west","xy":[-13100,-4160],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_E","edge":"east","xy":[13100,-3440],"has_map_spawn_zone":true}
+    ],
+    "defender": [
+      {"id":"ALLIED_BACK_W","edge":"north","xy":[-7160,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"north","xy":[8480,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_W","edge":"west","xy":[-13100,4680],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_E","edge":"east","xy":[13100,5480],"has_map_spawn_zone":true}
+    ]
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct":13.32, "real_1820_1866_wood_mid_pct":14.92,
+    "priority":"Hold the wood above Aizy and the eastern ravine margins for infantry. Leave the valley road and plateau open to armour. The two narrow brooks at the village are not river barriers."
+  },
+  "roads": [
+    {"id":"R03","name":"Upper Aizy descent","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, continuation of old Pargny route above Aizy",
+     "pts_xy":[[994.146,-6880],[1345.366,-6280],[1700,-5200],[1920,-3520],[2160,-1880],[2400,-720],[2600,440],[2920,1080]],"seam_start":"R03"},
+    {"id":"R27","name":"Ridge farm lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, long straight lane past height 192",
+     "pts_xy":[[-11678.519,-6880],[-11834.074,-6280],[-11960,-4800],[-12160,-2840],[-11560,-800],[-10720,1640],[-9840,3360],[-9480,5040],[-9320,6360]],"seam_start":"R27"},
+    {"id":"R46","name":"Plateau lane above the return","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane west of the high road bend",
+     "pts_xy":[[-8840,7920],[-7960,9920],[-7440,11440],[-7240,13800],[-6920,15680],[-6640,16760]]},
+    {"id":"R29","name":"Lane round the Jouy gardens","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, right-bank hollow and garden edge",
+     "pts_xy":[[8531.429,-6880],[8874.286,-6280],[8880,-5680],[8480,-4960],[7760,-4240],[7160,-3560],[6800,-2440],[6960,-1520]],"seam_start":"R29"},
+    {"id":"R31","name":"farm return","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, hayfield fork near height 192",
+     "pts_xy":[[-9260,-6880],[-9560,-6280],[-10400,-5200],[-11480,-4000],[-12160,-2840]],"seam_start":"R31"},
+    {"id":"R32","name":"Jouy road to Aizy","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red road at Jouy crossing and Aizy village street",
+     "pts_xy":[[4648.205,-6880],[5263.59,-6280],[5560,-5360],[5520,-3520],[5520,-2000],[5120,-1240],[4360,-440],[3600,360],[2920,1080],[2400,1520],[1760,1640]],"seam_start":"R32"},
+    {"id":"R34","name":"Ridge farm to Aizy lower fork","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, farm approach on the lip of the hollow",
+     "pts_xy":[[-5593.171,-6880],[-5402.927,-6280],[-4760,-5480],[-3640,-4560],[-2600,-3480],[-1040,-2520],[560,-1680],[1480,-640],[2040,480],[2400,1520]],"seam_start":"R34"},
+    {"id":"R36","name":"Jouy through street","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, street and red fork to the western fields",
+     "pts_xy":[[5520,-2000],[6240,-1920],[6960,-1520],[7480,-680],[8040,0],[9240,160],[10560,240],[11720,800],[12880,2240],[13960,3600],[14900,4040]]},
+    {"id":"R37","name":"Jouy lower road","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane below the Jouy houses",
+     "pts_xy":[[7160,-3560],[8200,-3680],[9440,-4160],[11080,-4560],[12920,-4760],[14900,-4960]]},
+    {"id":"R38","name":"Jouy to the upper farm","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, farm track round the western wood",
+     "pts_xy":[[8040,0],[7800,1600],[7440,3080],[7400,4560],[7920,5600],[9120,6560],[10720,7200],[11800,8760],[11680,10240]]},
+    {"id":"R39","name":"Upper farm road","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, road through the farm above the ravine",
+     "pts_xy":[[14900,6000],[13720,7560],[12440,9280],[11680,10240],[10440,12280],[9840,13880],[9040,15440],[8280,16760]]},
+    {"id":"R40","name":"Aizy valley lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, meadow-edge lane out of Aizy past the mill",
+     "pts_xy":[[2920,1080],[3320,1760],[3720,2280],[3920,2920],[3560,4200],[3320,5680],[3440,7400],[4000,9680],[4320,11800],[4400,14120],[4120,16760]]},
+    {"id":"R41","name":"Aizy cart road to the plateau","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, track through the fields below the wood",
+     "pts_xy":[[3720,2280],[2120,3160],[520,3760],[-1600,4000],[-3640,4280],[-5560,5000],[-7840,5760],[-9320,6360],[-10240,7600],[-10960,9560],[-11520,12000],[-12000,14040],[-13160,16760]]},
+    {"id":"R42","name":"High road bend","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red plateau road with a marked dogleg",
+     "pts_xy":[[-14900,1360],[-13480,3040],[-12120,5040],[-11560,5680],[-11000,5840],[-10480,5720],[-10080,5580],[-9680,5720],[-9320,6360],[-8840,7920],[-7360,9480],[-5600,11240],[-3680,13000],[-1960,14680],[-1080,15800],[-440,16760]]},
+    {"id":"R43","name":"Traverse above height 192","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, oblique return from the marked height",
+     "pts_xy":[[-14900,-5600],[-13520,-4440],[-12160,-2840]]},
+    {"id":"R44","name":"Plateau farm approach","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, straight field way towards the farm beyond the crest",
+     "pts_xy":[[-14900,8520],[-13360,10320],[-11520,12000],[-10480,13520],[-9200,14480],[-7960,15320],[-6920,15680]]},
+    {"id":"R45","name":"Hollow above Aizy","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, fork below the last village buildings",
+     "pts_xy":[[1760,1640],[1680,2440],[2120,3160]]}
+  ],
+  "streams": [
+    {"name":"Jouy brook","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[12240,-6880],[9600,-5840],[7720,-4800],[6560,-4040],[6160,-2760],[6040,-1440],[5600,-480],[4840,440],[3880,1440],[3720,2320],[3160,4200],[2960,6240],[3240,8720],[3920,12000],[3720,14480],[3640,16760]]},
+    {"name":"Aizy side brook","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[-7400,-2480],[-5600,-1840],[-3720,-1320],[-2080,-200],[40,1240],[1760,2160],[3720,2320]]}
+  ]
+}

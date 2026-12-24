@@ -1,0 +1,35 @@
+# Soissons · from the Ailette to Aizy
+
+## Interface
+
+`soissons-dN.json` is the layout for each depth and every look. `dN-places.json` locates settlement centres, not building footprints. `dN-roads.json` ties branch ends to trunks after smoothing. Coordinates are game units: +Y is the German advance at 195°, +X points 285°. Map north is not geographic north.
+
+- D1: hold the two Pargny crossings or turn the valley on the dry Chavignon road. The Allied HQ is behind Pargny, not on the exposed ridge.
+- D2: follow the captured climbs to the Chemin des Dames. Cross the open farm shoulder or use the wooded lip above Jouy.
+- D3: the long plateau bend offers room for armour; the two villages cover the low approach. Their small brooks stay open.
+
+## Invariants
+
+Soissons 23 starts Allied. Use `FAR_20X25_MAP_03` V1 Linked, German control for this attack; the reverse control exchanges flags, not sites. The SOB bounds govern, not the extra CPD row. Shift 560 rows, retain 216 playable plus 31 skirt rows. Road data begins at y = −6880; always copy the actual predecessor below it. R04/R05 are separate 185-wide wheel tracks, not two gravel lanes. Never extend the new channels onto stock land.
+
+Paper estimates below use the continuous period mask, common road and site clearances, inherited movement and a clear deployment ring (1040 back, 1120 sides, trench gaps 80/40). Figures precede final grading and rendering; retest after clipping. In depth order:
+
+- Real woodland 18.49/15.55/13.32%; regional blocking selection 9.94/9.67/11.50%; paper blocking after clearances 6.09/3.47/5.69%, or 6.08/4.21/9.23% in the middle. Largest paper stand 21.3 ha. Do not count blue meadows as woods.
+- HQ spans 28,291/22,482/23,442; front gaps 5600–5920/5680–5880/5680–5920. Build ratios about 1.083/1.019/1.073. The ungraded survey favours the defender by 50.5/19.1/−7.9 m in mean elevation. Each new HQ has intervening ground on 49 sampled rays from the opposing front (500-unit spacing, 2 m sight height). Recheck after grading.
+
+## Before the editor
+
+1. Capture: fixed HQ and shifted road mouths checked; compare every emitted layer to its predecessor.
+2. Relief: exclude the modern N2 cuts. Review the two D2 valley detections against the sheet before treating them as quarries; check seam slopes after grading.
+3. Period: © IGN Carte de l’État-major 1820–1866 and RGE ALTI, Géoplateforme WMS, EPSG:2154, 22 Dec 2026, Licence Ouverte 2.0. Use each grid’s origin, bearing and corridor offset at 10 units/m. Modern cross-check: © OpenStreetMap contributors, ODbL, same date.
+4. Roads: no input bend reaches 50°. Match surface, tangent and width at 2/5/6 mouths. D2 R21 and D3 R43 are independent side exits.
+5. Ends: D1 R01/R02/R03/R16/R18 fade where stock offers no mate; R11 serves the meadow-edge farm. Other ends join or exit.
+6. Junctions: keep both mill forks, the ridge diagonal through the crest junction and the Jouy garden return.
+7. Wear: common production pass only; inspect beside captured ground.
+8. Movement: paper tests cover every entrance and separate foot/armour routes. Recheck both 1040-wide R03 gaps at (−11600,1810) and (−11280,2480), the dry R13 approach and the eight arrival lanes on the saved mesh. No other breaks in either channel.
+9. Works: paper lattice checks leave back-strip works whole on the previous map. Retest firing, communication and HQ footprints on final movement; no wire or emplacements.
+10. Overlay: inspected all three on the rotated IGN sheet. Keep the overlays and overview sheets with private evidence for independent review.
+
+## Side effects
+
+Data only. No game assets, save edits, generated meshes or claim of play verification.
