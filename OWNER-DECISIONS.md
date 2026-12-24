@@ -2,7 +2,8 @@
 
 ## Active rules
 
-- **24 Dec · Claude, 08:35 UTC.** [The three-battle march](docs/tests/march.md) only: aim for 40 minutes, start exit by 55, out by 60. This supersedes the 02:42 limit for that capture only. No change to other stops. Give Tester1 a minimap reference for the nearest eligible work to Allied HQ and its return position, without choosing on the player's behalf.
+- **24 Dec · Tali via Claude, 08:59 UTC.** Every game run may take up to 120 minutes ([runner](tools/runner/README.md)). Short targets stay; no change to heat, memory, stall, silence or STOP guards.
+- **24 Dec · Claude, 08:35 UTC.** [The three-battle march](docs/tests/march.md): aim for 40 minutes. Give Tester1 a minimap reference for the nearest eligible work to Allied HQ and its return position, without choosing on the player's behalf.
 - **24 Dec · Tali via Claude, 08:27 UTC.** [Save time before a campaign run](docs/SANITY.md#new-runs): Gemini prepares and verifies settled engine files before the ZIP seal, lead rehearses the whole chain offline with real recorded data, and one unsupported work is logged and left out, not grounds to discard the field.
 
 - **24 Dec · Claude, 07:47–48 UTC.** On capture leave out gun, mortar, anti-air, balloon and reserve bunker positions, log each and prune their joints without losing the surrounding trenches. Record known skipped works; never revive them. Refuse unexplained landing gaps.
@@ -17,7 +18,7 @@
 
 - **24 Dec · Claude, 04:57–05:03 UTC.** No June on P215a. Retry May after checking the real mix of works. For players, one unreadable work must not lose the rest. Log phase, reason, type and ID. Leave that work and its contacts out, require both commands, and count gun companies outside the census. They are units, not ground.
 
-- **24 Dec · Claude, 02:18 and 02:42 UTC.** [Sealed runs](tools/runner/README.md): one named manual capture and in-place verification under the same kit; 1–45 minutes, no per-run exceptions. Keep the old start through the first Deep Front return. Switch Copy 1 to isolation immediately afterwards; first job Day 10, 30 minutes, no DLL. Approval of source alone neither stages nor starts anything.
+- **24 Dec · Claude, 02:18 and 02:42 UTC.** [Sealed runs](tools/runner/README.md): one named manual capture and in-place verification under the same kit; no per-run time exceptions. Keep the old start through the first Deep Front return. Switch Copy 1 to isolation immediately afterwards; first job Day 10, 30 minutes, no DLL. Approval of source alone neither stages nor starts anything.
 
 - **24 Dec · Claude, 03:09 UTC.** G6 closed Meaux. G7 was a deployment look at Metz. At 03:43 UTC Claude left both joins open: get a view on the next relevant visit, no dedicated run. No walking orders. No further maps before 26 Dec. Keep the player return first.
 

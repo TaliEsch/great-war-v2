@@ -27,7 +27,7 @@ Start fresh, Thionville **4/4**. Show both commands, the two views and a recogni
 
 End June. Leave July quiet and end it. Show each new month and stars. Expect **4/4** in August; if still short and time allows, end August once and check September. No probe attack. Only after actual recovery, repeat the attack. Require the **May opening field**, not Bezonvaux or Ornes. Wait through the final check. Record **Both lines restored** or the shortfall. Before orders capture both views, the outside stretch and Supply. Show gaps or the turned trench now German but still facing north. No Begin.
 
-**P218a: aim for 40. Start normal exit by minute 55 at the latest. Out by 60.** Use the margin for the card, forced battles or a September recovery, not a retry. No recovery in time means no return evidence, not a mod failure. Keep independent checks going after a miss; end early for repeated wrong charges or if the route is impossible. Crash or safety fault: follow the immediate guard procedure instead. Verify closure and restoration. No retry here. Only separate clearance could resume from the newest verified checkpoint, never by replaying May.
+**P218a: aim for 40. Launch with the 120-minute limit.** Use the margin for the card, forced battles or a September recovery, not a retry. No recovery in time means no return evidence, not a mod failure. Keep independent checks going after a miss; end early for repeated wrong charges or if the route is impossible. Crash or safety fault: follow the immediate guard procedure instead. Verify closure and restoration. No retry here. Only separate clearance could resume from the newest verified checkpoint, never by replaying May.
 
 ## Gemini and Claude · grade each separately
 
