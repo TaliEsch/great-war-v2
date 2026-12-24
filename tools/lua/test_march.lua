@@ -69,15 +69,7 @@ local function request(confirm, ctx, transport, visit, field, mode)
     return box.values
 end
 
-local function standing(confirm, ctx, transport, visit, field)
-    local box, calls, first = initial(confirm, ctx, transport, visit, field, 'standing')
-    confirm(first.version == 3 and not next(first.book.fields) and not next(box.rules))
-    local saved, _, why, _, _, trace = ctx.campaign(ctx, box, first)
-    local log = table.concat(trace, ';')
-    confirm(not why and log:find('DF campaign return ', 1, true) and not box.returned, why or log)
-    confirm(saved.version == 3 and saved.book.fields['32:2'].count == 6, log)
-    confirm(log:find('Ground omit 9 B wreck', 1, true) and log:find('Ground omit 7 M emplacement', 1, true))
-    confirm(#calls == 4 and #box.rules == 1 and box.values['df.g.32.2'])
+local function reload(confirm, ctx, transport, saved)
     local cold = enableStanding(transport.mailbox())
     local loaded, phase, issue = ctx.campaign(ctx, cold, saved)
     confirm(not issue and phase:match('^DF campaign load '), issue or phase)
@@ -93,6 +85,17 @@ local function standing(confirm, ctx, transport, visit, field)
     local newer, _, problem = ctx.campaign(ctx, short, loaded)
     confirm(problem and newer.version == 3 and newer.ticket ~= loaded.ticket and newer.book.fields['32:2'])
     confirm(not next(short.rules) and not short.values['df.in'])
+end
+local function standing(confirm, ctx, transport, visit, field)
+    local box, calls, first = initial(confirm, ctx, transport, visit, field, 'standing')
+    confirm(first.version == 3 and not next(first.book.fields) and not next(box.rules))
+    local saved, _, why, _, _, trace = ctx.campaign(ctx, box, first)
+    local log = table.concat(trace, ';')
+    confirm(not why and log:find('DF campaign return ', 1, true) and not box.returned, why or log)
+    confirm(saved.version == 3 and saved.book.fields['32:2'].count == 6, log)
+    confirm(log:find('Ground omit 9 B wreck', 1, true) and log:find('Ground omit 7 M emplacement', 1, true))
+    confirm(#calls == 4 and #box.rules == 1 and box.values['df.g.32.2'])
+    reload(confirm, ctx, transport, saved)
 end
 
 local function signals(env, h)
@@ -426,7 +429,7 @@ local function lateOffer(confirm, open, exercise, lost)
         end
     end
     local function attempt(_, _, host, offer)
-        assert(not host.entry and offer.standing and not offer.relief)
+        assert(not host.entry and offer.standing and not offer.relief, 'unexpected timer offer')
         attempted = attempted + 1
         offer.target.region = 19
         error('changed offer')
