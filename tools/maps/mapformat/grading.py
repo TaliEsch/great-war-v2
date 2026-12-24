@@ -130,7 +130,7 @@ def fringe(material, protected, join, *, copied_is_south):
     np.copyto(band, source, where=carry & np.logical_and.accumulate(free, axis=0)[1:])
 
 
-def meadow(render, material, colour, playable):
+def meadow(render, material, colour, playable, pavement):
     """Lay down intact swathes of the style parent's pasture, not coloured noise."""
     profile, old = render.profile, render.old
     if not profile.is_untinted_vc:
@@ -139,7 +139,7 @@ def meadow(render, material, colour, playable):
     # meadow for the fresh rear, never its painted border or its roads.
     step = 1 if old.south else -1
     tiles, tint = material[::step], colour[::step]
-    free = playable & ~(render.woods | render.wet | render.stream | render.channel | render.roads.surface())
+    free = playable & ~(render.woods | render.wet | render.stream | render.channel | pavement)
     grass = [profile.base_slot, *profile.alt_grass_slots]
     pasture = free[::step] & np.isin(tiles, grass)
     rows, cols = np.indices(material.shape)

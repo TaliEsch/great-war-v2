@@ -35,6 +35,7 @@ SURFACE, OUTSIDE, WATER = 2, 255, 4
 # Ruts are 120 units across, the centre of a gravel road is wider. Keep paint
 # blending off both, measured in 40-unit raster cells by the Round 4 backend.
 GRAVEL_CLEARANCE, TRACK_CLEARANCE = 2.2, 1.8
+# In cells: soil out to each rut shoulder, then the 11-cell blended ground margin.
 GRAVEL_APRON, TRACK_APRON, VERGE = 4.2, 2.8, 11
 
 
@@ -448,7 +449,7 @@ class Render:
             protected = centre | self.woods | self.wet | self.channel
             grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
         if self.cfg.get("corridor"):
-            grading.meadow(self, mat, colour, play)
+            grading.meadow(self, mat, colour, play, roads.surface())
         return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
 
     def colours(self):
@@ -457,7 +458,8 @@ class Render:
         if self.formation is self.roads:
             return original
         patch = self.roads.tie_area(self.formation)
-        require(not (patch & self.roads.mask & (self.wet | self.woods | self.channel)).any(), "blocked approach")
+        added = self.roads.surface() & ~self.formation.surface()
+        require(not (added & (self.wet | self.woods | self.open | self.channel)).any(), "blocked approach")
         final = self._bed(self.roads)
         for key in ("material", "bgra"):
             original[key][patch] = final[key][patch]

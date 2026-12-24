@@ -114,7 +114,6 @@ class GradeTest(unittest.TestCase):
             profile=profile,
             style=style,
             spec=SimpleNamespace(depth=2, rim_cells=14),
-            roads=SimpleNamespace(surface=lambda: stripe(1)),
             channel=stripe(2),
             stream=stripe(13),
             woods=stripe(3),
@@ -129,11 +128,11 @@ class GradeTest(unittest.TestCase):
         tint[0, 8, 0] = 120
         previous = tint.copy()
         profile.is_untinted_vc = False
-        meadow(render, tiles, tint, ~stripe(0))
+        meadow(render, tiles, tint, ~stripe(0), stripe(1))
         np.testing.assert_array_equal(tint, previous)
         np.testing.assert_array_equal(tiles[:, 7:], 1)
         profile.is_untinted_vc = True
-        meadow(render, tiles, tint, ~stripe(0))
+        meadow(render, tiles, tint, ~stripe(0), stripe(1))
         np.testing.assert_array_equal(tint[-100:], previous[-100:])
         np.testing.assert_array_equal(tint[:, :6], previous[:, :6])
         np.testing.assert_array_equal(tint[-102, 8], previous[-102, 8])
@@ -152,7 +151,7 @@ class GradeTest(unittest.TestCase):
         render.old.count = 0
         fresh = np.ones_like(tiles)
         colour = previous[::-1].copy()
-        meadow(render, fresh, colour, ~stripe(0))
+        meadow(render, fresh, colour, ~stripe(0), stripe(1))
         np.testing.assert_array_equal(colour[:100], previous[::-1][:100])
         np.testing.assert_array_equal(colour[-30:-1, 7:13], 170)
         np.testing.assert_array_equal(fresh[-60:, 7:13], 2)
