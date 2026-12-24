@@ -184,7 +184,7 @@ class Occupation(Sandbox):
     def test_fresh(self):
         for suffix in "abc":
             self.refused("P212" + suffix, *Turn.fresh)
-        self.assertFalse(self.data.store.exists())
+        self.assertFalse((self.root / "play-evidence/fixtures").exists())
 
     def test_no_fixture(self):
         for run in ("P212d", "P210a", "P210c", "P202d", "P212"):
