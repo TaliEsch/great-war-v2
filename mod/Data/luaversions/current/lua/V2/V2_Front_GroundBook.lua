@@ -258,7 +258,7 @@ local function plan(env, session, field)
     local here = session.visit(region, depth)
     local prior = session.latest(region)
     assert(depth ~= prior, 'native hold')
-    assert(here or prior == depth - 1, 'no previous battlefield')
+    assert(here or session.visit(region, depth - 1), 'no previous battlefield')
     local report, captured = base(env, target, here), {}
     -- Only a newer neighbour can supersede this field's shared strip.
     -- Two newer neighbours replace disjoint ends, never the central ground.
