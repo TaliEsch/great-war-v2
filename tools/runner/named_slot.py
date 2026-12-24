@@ -21,11 +21,14 @@ def _section(code, start, end, new):
 
 
 # No historical step selectors in this session. The public control remains separate.
-OPTIONS = """  --carryover-capture|--carryover-load)
+OPTIONS = """  --carryover-load)
+    [[ $# == 3 && $2 =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,47}$ ]] || exit 2
+    mode=$1; name=$2; shift 2;;
+  --carryover-capture)
     [[ $# == 3 && $2 =~ ^P[1-9][0-9]*-[A-Z0-9][A-Z0-9-]{0,31}$ && ${#2} -le 48 ]] || exit 2
     mode=$1; name=$2; shift 2;;
 """
-CHECK = """if [[ $mode == --carryover-* ]]; then
+CHECK = """if [[ $mode == --carryover-capture ]]; then
     visit=${run##*/}
     [[ ${visit%[a-z]} == "${name%%-*}" ]] || exit 2
 fi
@@ -40,42 +43,18 @@ SEALED_PIN = r"""    local pin=$D/.game-zip-sha256
 """
 
 
-# No argument can select this path. A tester loading the exact kit gets no exception.
-RECEIPT = r"""    "$D/game-fixture" verify "$name" "$zip"
-    if [[ $mode == --carryover-load && ( -e $used || -L $used ) ]]; then
-        [[ -n $proof_pair ]] && first_pair=$(load_proof "$used") && [[ $proof_pair == "$first_pair" ]] || {
-            echo 'stop reason=load-receipt need=matching got=changed'; exit 3;
-        }
-    elif [[ -n $proof_pair ]]; then
-        echo 'stop reason=load-receipt need=consumed got=missing'; exit 3
-    fi"""
-
-PREFLIGHT = r"""load_proof() {
-    local p engine=$D/.step4/pin
-    for p in "$1" "$engine"; do
-        [[ -f $p && ! -L $p && -O $p && $(stat -c %a:%h "$p") == 400:1 ]] || return 1
-    done
-    sha256sum <"$1" && sha256sum <"$engine"
+# Keep the current run pinned through the gap between engine inspection and launch.
+PREFLIGHT = r"""current_pin() {
+    local p=$D/.step4/pin
+    [[ -f $p && ! -L $p && -O $p && $(stat -c %a:%h "$p") == 400:1 ]] && sha256sum <"$p"
 }
-used=$D/.game-load-used-${run##*/}
-proof_pair=
 if [[ $mode == --carryover-load ]]; then
-    [[ ! -e $used && ! -L $used ]] || {
-        echo 'stop reason=load-proof need=unused got=spent'; exit 3;
-    }
-    if [[ -e $D/.game-load-pin || -L $D/.game-load-pin ]]; then
-        proof_pair=$(load_proof "$D/.game-load-pin") || {
-            echo 'stop reason=load-proof need=sealed-pair got=invalid'; exit 3;
-        }
-    fi
+    engine_pin=$(current_pin) || exit 3
 fi
 """
 
-READBACK = r"""if [[ -n $proof_pair ]]; then
-    [[ ! -e $D/.game-load-pin && ! -L $D/.game-load-pin ]] &&
-        final_pair=$(load_proof "$used") && [[ $proof_pair == "$final_pair" ]] || {
-        echo 'stop reason=changed-load-proof need=unchanged got=mismatch'; exit 3;
-    }
+READBACK = r"""if [[ $mode == --carryover-load ]]; then
+    final_pin=$(current_pin) && [[ $engine_pin == "$final_pin" ]] || exit 3
 fi
 """
 
@@ -96,7 +75,9 @@ def session(original):
     code = _replace(code, "$mode == --save-fixture", "$mode == --save-fixture || $mode == --carryover-load")
     code = _replace(code, "$mode == --capture-fixture", "$mode == --capture-fixture || $mode == --carryover-capture")
     code = _replace(code, "if [[ $mode == --save-fixture ||", PREFLIGHT + "if [[ $mode == --save-fixture ||")
-    code = _replace(code, '    "$D/game-fixture" verify "$name" "$zip" >/dev/null', RECEIPT)
+    code = _replace(
+        code, '    "$D/game-fixture" verify "$name" "$zip" >/dev/null', '    "$D/game-fixture" verify "$name" "$zip"'
+    )
     code = _replace(
         code, 'check_operator\necho "offline admission;', READBACK + 'check_operator\necho "offline admission;'
     )
@@ -119,9 +100,10 @@ def parent_call(host, run):
     require(args[1:3] == [os.fsencode(host / 'game-session'), b'--mod'] and args[3].startswith(b'/'))
     archive, flag, slot, *tail = args[3:]
     require(re.fullmatch(rb'[A-Za-z0-9][A-Za-z0-9-]{0,47}', slot))
-    if flag in (b'--carryover-capture', b'--carryover-load'):
+    if flag == b'--carryover-capture':
         require(re.fullmatch(rb'P[1-9][0-9]*-[A-Z0-9][A-Z0-9-]{0,31}', slot))
         require(re.fullmatch(slot.split(b'-')[0] + rb'[a-z]?', os.fsencode(run.name)))
+    if flag in (b'--carryover-capture', b'--carryover-load'):
         require(len(tail) == 2)
     else:
         require(flag in (b'--capture-fixture', b'--save-fixture'))
@@ -180,65 +162,26 @@ def extension(original):
     ).encode()
 
 
-COMPATIBLE = r"""
-LOAD = '.game-load-pin'
-KIT = r'twwf-extended/work/march-[a-z0-9_]{8}/V2-TEST-campaign-march-([0-9a-f]{12})\.zip'
-LUA = 'V2_TEST/Data/luaversions/current/lua/'
-TACTICAL = {LUA + n + '.lua' for n in ('V2/Push', 'MapScripts/V2_FirstField', 'MapScripts/V2_MarchOrders')}
+IDENTITY = r"""
+def engine_hash(stack, run, seal):
+    with regular(directory(stack, HOST / '.step4', private=True), 'pin') as src:
+        require(stat.S_IMODE(os.fstat(src.fileno()).st_mode) == 0o400)
+        header, _, body = src.read(4097).partition(b'\n')
+        require(header == f'{run} {seal}'.encode() and len(body) <= 4096)
+        require(re.fullmatch(rb'([0-9a-f]{64}  [\w./-]+\n){8}', body), 'invalid current engine pin')
+        return hashlib.sha256(body).hexdigest()
 
 
-def sealed(folder, name):
-    with regular(folder, name) as src:
-        require(stat.S_IMODE(os.fstat(src.fileno()).st_mode) == 0o400,
-                'stop reason=load-proof need=0400 got=permissions')
-        raw = src.read(4097)
-        require(len(raw) <= 4096, 'stop reason=load-proof need=bounded got=oversize')
-        return raw
-
-
-def members(stack, archive, seal):
-    require(archive.is_relative_to(HOST), 'stop reason=package need=host got=outside')
-    match = re.fullmatch(KIT, str(archive.relative_to(HOST)))
-    require(match, 'stop reason=package need=March got=unknown')
-    with regular(directory(stack, archive.parent, private=True), archive.name) as src:
-        raw = src.read((96 << 20) + 1)
-    require(len(raw) <= 96 << 20 and hashlib.sha256(raw).hexdigest() == seal,
-            'stop reason=archive need=pinned got=mismatch')
-    with zipfile.ZipFile(BytesIO(raw)) as z:
-        files = z.infolist()
-        # tools/twwf/march.py: 51 V2_TEST entries plus INSTALL.md, REVISION.txt and SHA256SUMS.
-        require(len(files) == 54 and sum(f.file_size for f in files) <= 96 << 20,
-                'stop reason=package need=bounded-54 got=wrong-size')
-        require(len({f.filename.casefold() for f in files}) == len(files),
-                'stop reason=package need=unique got=duplicate')
-        require(all(f.external_attr == 0o100600 << 16 and f.orig_filename == f.filename for f in files),
-                'stop reason=package need=regular got=unexpected-entry')
-        require(re.fullmatch(match[1].encode() + rb'[a-f0-9]{28}\n', z.read('REVISION.txt')),
-                'stop reason=revision need=matching got=unexpected')
-        return {f.filename: hashlib.sha256(z.read(f)).digest() for f in files}
-
-
-def compatibility(stack, root, run, name, archive, seal):
-    raw = sealed(root, LOAD)
-    pattern = f'{run} {name} {seal} ({name.split("-")[0]}[a-z]?) ({SHA}) ({SHA}) ({KIT})\n'
-    match = re.fullmatch(pattern, raw.decode('ascii'))
-    require(match, 'stop reason=load-pin need=current got=invalid')
-    prior, old, proof, path = match.group(1, 2, 3, 4)
-    require(prior < run and old != seal, 'stop reason=load-order need=earlier got=stale')
-    engine = sealed(directory(stack, HOST / '.step4', private=True), 'pin')
-    header, _, body = engine.partition(b'\n')
-    require(header == f'{run} {seal}'.encode() and re.fullmatch(rb'([0-9a-f]{64}  [\w./-]+\n){8}', body),
-            'stop reason=engine need=bound-eight got=invalid')
-    require(hashlib.sha256(f'{prior} {old}\n'.encode() + body).hexdigest() == proof,
-            'stop reason=engine need=unchanged got=mismatch')
-    before = members(stack, HOST / path, old)
-    after = members(stack, archive, seal)
-    require(before.keys() == after.keys() and TACTICAL <= before.keys(),
-            'stop reason=layout need=same-files got=mismatch')
-    delta = sorted(n for n in after if before[n] != after[n])
-    require(set(delta) <= TACTICAL | {'REVISION.txt', 'INSTALL.md', 'SHA256SUMS'},
-            'stop reason=compatibility need=tactical-only got=mismatch')
-    return raw, engine, old, delta
+def previous_kit(stack, store, name, seal, engine):
+    with regular(directory(stack, name, store, private=True), 'meta.txt', private=True) as src:
+        raw = src.read(MAX_META_BYTES + 1)
+    old = re.search(rb'^test_zip_sha256=([0-9a-f]{64})$', raw, re.M)
+    prior = re.search(rb'^engine_sha256=([0-9a-f]{64})$', raw, re.M)
+    require(old, 'missing kit')
+    kit = old[1].decode()
+    before = prior[1].decode() if prior else 'unavailable'
+    print(f'load: slot={name} old={kit} new={seal} old_engine={before} new_engine={engine}', flush=True)
+    return kit
 
 
 """
@@ -285,12 +228,10 @@ def run(stack, mode, name, archive):
     store = directory(stack, HOST / 'play-evidence/fixtures', private=True)
     user, before = steam / PROFILE, HOST / '.game-session-snapshot'
 
-    root = directory(stack, HOST)
-    permit = None
+    engine = engine_hash(stack, run_id, initial[0]) if flag.startswith(b'--carryover-') else None
     binding = initial[0]
-    if flag == b'--carryover-load' and LOAD in names(root):
-        permit = compatibility(stack, root, run_id, name, archive, binding)
-        raw, engine, binding, delta = permit
+    if flag == b'--carryover-load':
+        binding = previous_kit(stack, store, name, binding, engine)
 
     def verify():
         require(caller(mode, name, archive) == (flag, run_id))
@@ -300,17 +241,9 @@ def run(stack, mode, name, archive):
     context = Snapshot(previous, ('17044257', binding), verify)
     if mode == 'capture':
         require(name.casefold() not in names(store))
-        capture(stack, store, name, saves(stack, directory(stack, user)), context)
+        capture(stack, store, name, saves(stack, directory(stack, user)), context, engine)
     else:
         verify_kept(stack, store, name, (user, before), context)
-        if permit:
-            used = '.game-load-used-' + run_id
-            publish(root, LOAD, used, verify)
-            require(sealed(root, used) == raw and LOAD not in names(root),
-                    'stop reason=load-proof need=consumed got=mismatch')
-            require(sealed(directory(stack, HOST / '.step4', private=True), 'pin') == engine,
-                    'stop reason=engine need=unchanged got=changed')
-            print(f'load: slot={name} old={binding} new={initial[0]} changed={",".join(delta)}', flush=True)
 
 
 """
@@ -340,6 +273,14 @@ def fixture(original):
     code = _section(code, "# finish_archive", "class RefusalError", "\n")
     code = _section(code, "def binding(", "def saves(", "")
     code = _section(code, "def import_save(", "def listed(", "")
+    code = _replace(code, "folder, snapshot: Snapshot):", "folder, snapshot: Snapshot, engine):")
+    code = _replace(
+        code,
+        '        write_file(cleanup, staged, "meta.txt"',
+        '        if engine:\n            meta += f"engine_sha256={engine}\\n"\n'
+        '        write_file(cleanup, staged, "meta.txt"',
+    )
+    code = _replace(code, r'save_sha256=({SHA})\n",', r'save_sha256=({SHA})\n(?:engine_sha256={SHA}\n)?",')
     code = _replace(code, '"kept-saves.txt")', '"kept-saves.txt", private=True)')
     code = _replace(
         code,
@@ -351,5 +292,5 @@ def fixture(original):
     require(code.count("not st.st_mode & 0o022") == checks)
     code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
     paths = "".join(f"{key} = Path({str(path)!r})\n" for key, path in _roots(original.decode()).items())
-    code = _section(code, "def run(", "if __name__ ==", paths + PARENT + COMPATIBLE + ATTEST)
+    code = _section(code, "def run(", "if __name__ ==", paths + PARENT + IDENTITY + ATTEST)
     return _replace(code, '"import", "capture"', '"capture"').encode()
