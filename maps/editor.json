@@ -125,7 +125,21 @@
     "meuse": "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916",
     "bezonvaux": "V2_THIONVILLE_EXT_SLICE2",
     "elevation": "V2_ELEVATION_VALE",
-    "sample": "V2_FORMAT"
+    "sample": "V2_FORMAT",
+    "chateauthierryb": "V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916",
+    "chateauthierryc": "V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916",
+    "chateauthierryd": "V2_CHATEAU_THIERRY_D3_BOIS_DE_BELLEAU_LUCY_1916",
+    "meauxa": "V2_MEAUX_D0_TROCY_EN_MULTIEN_1916",
+    "meauxb": "V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916",
+    "meauxc": "V2_MEAUX_D2_BARCY_CHAMBRY_1916",
+    "metzb": "V2_METZ_D1_VIONVILLE_FLAVIGNY_1916",
+    "metzc": "V2_METZ_D2_REZONVILLE_1916",
+    "metzd": "V2_METZ_D3_REZONVILLE_GRAVELOTTE_1916",
+    "thionvilled": "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916",
+    "verduna": "V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916",
+    "verdunb": "V2_VERDUN_D1_BOIS_DES_CAURES_1916",
+    "verdunc": "V2_VERDUN_D2_BEAUMONT_1916",
+    "verdund": "V2_VERDUN_D3_LOUVEMONT_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -497,6 +511,62 @@
     "bourlon/tint": {
       "mode": "author",
       "sha256": "e0e07fb361a9856d4b9ed41634354b1bffa141e6a7ffa5c826e82d5645bd4015"
+    },
+    "chateauthierryb/save": {
+      "mode": "crossing",
+      "sha256": "7022887b80e3be97e6cb1e68f165654247ce4f62bccb60af99c15334ba869315"
+    },
+    "chateauthierryc/save": {
+      "mode": "crossing",
+      "sha256": "b83b5ff730e066d109b28dcca99b5367ef4354842ef4e1c1f7f8cdb6372b2eae"
+    },
+    "chateauthierryd/save": {
+      "mode": "crossing",
+      "sha256": "3d259aa8538dd601c025b9842a1935ac0fa6931d95d847448ab1848ea3f97b12"
+    },
+    "meauxa/save": {
+      "mode": "crossing",
+      "sha256": "6754450fce8187970649019aa68df59785d87593a60e5e657154e4dcccd4446b"
+    },
+    "meauxb/save": {
+      "mode": "crossing",
+      "sha256": "2b2eb298761ec9563c3f3c35d4161bf4726d875f2d529e8e67d9681d829ef0f7"
+    },
+    "meauxc/save": {
+      "mode": "crossing",
+      "sha256": "dad03c6bc082abac3db626f48abd50c547708489b9b222075df2294bcd3a9a9b"
+    },
+    "metzb/save": {
+      "mode": "crossing",
+      "sha256": "bde22d20c4e4a5464d3f7b776f25cd4ced52e5f4cf1f299dad5e1dd84e71bcbc"
+    },
+    "metzc/save": {
+      "mode": "crossing",
+      "sha256": "8898da1e07bd088970a563155a0eb30793bfaab4dd5adfb7b637924578e429bf"
+    },
+    "metzd/save": {
+      "mode": "crossing",
+      "sha256": "e0a8ed45098c5547d40ac4e60ab76caa6f015ce229b66cc9325b0cdb1c25b1f6"
+    },
+    "thionvilled/save": {
+      "mode": "crossing",
+      "sha256": "3930acdf413c674c188078d21244b444162ba97721b95747000d5c23b531c0ca"
+    },
+    "verduna/save": {
+      "mode": "crossing",
+      "sha256": "4044794d68b79c4d5d6f40d51216c72d8c650d6408dc84b617fb02c389ac0193"
+    },
+    "verdunb/save": {
+      "mode": "crossing",
+      "sha256": "a8a37d9c39bb715dc1042b9ebe5923fce59b6d820ee49457e7007f9f767c0e33"
+    },
+    "verdunc/save": {
+      "mode": "crossing",
+      "sha256": "79b8176f6fbc124bdc86a89b19a66078422ca0b347f20d612739cf1b19d557c7"
+    },
+    "verdund/save": {
+      "mode": "crossing",
+      "sha256": "45463fa8ddd55f49b30281c99dec562fb504119e2ee049ff1b6ca4591da12340"
     }
   }
 }
