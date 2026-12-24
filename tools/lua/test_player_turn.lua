@@ -6,6 +6,26 @@ local function points(first, other, there)
     end
     return rows
 end
+local function digs(s, list, p, trench)
+    if s.free then
+        s.from, s.to = 'FIRING_TRENCH_BASIC_03', 'FIRING_TRENCH_BASIC'
+        list[31].name, list[30].name = s.from, s.from
+        list[31].x, list[31].y = 980, 14020
+        list[30].x, list[30].y = -3820, 12420
+        list[32] = trench(32, 'TRENCH_CONNECTOR_01', 20, 14020)
+        list[33] = trench(33, 'TRENCH_CONNECTOR_01_03', 1940, 14020)
+    end
+    if s.replay then
+        list[31].x = 980.02734375
+        list[p.id], p.id, list[53] = nil, 53, p
+        s.seat.player = p.id
+        list[31].hp, list[31].id = 317.5, 79
+        list[79], list[31] = list[31], nil
+        s.funds = 1125
+    end
+    local east = list[s.replay and 79 or 31]
+    s.east = east.x
+end
 local function field(s, fixture, reverse)
     local trench, g, _, one, two = fixture.work_fixture(0, 0)
     local p = reverse and two or one
@@ -30,15 +50,7 @@ local function field(s, fixture, reverse)
     list[32] = trench(32, 'TRENCH_CONNECTOR_02C_02', -860, 800)
     list[33] = trench(33, 'TRENCH_CONNECTOR_01_02', 1060, 800)
     list[34] = trench(34, 'TRENCH_CONNECTOR_01_05', -2780, 800)
-    if s.free then
-        s.from, s.to = 'FIRING_TRENCH_BASIC_03', 'FIRING_TRENCH_BASIC'
-        list[31].name, list[30].name = s.from, s.from
-        list[31].x, list[31].y = 980, 14020
-        list[30].x, list[30].y = -3820, 12420
-        list[32] = trench(32, 'TRENCH_CONNECTOR_01', 20, 14020)
-        list[33] = trench(33, 'TRENCH_CONNECTOR_01_03', 1940, 14020)
-    end
-    s.east, s.row = list[31].x, list[31].y
+    digs(s, list, p, trench)
     g.Collect_Objects_In_Range_Of_Point = function(set, x)
         set.objects = { list[x > s.east and 33 or x < -2000 and 34 or 32] }
     end
@@ -101,7 +113,8 @@ local function network(s)
             .. w.connections
         return w
     end
-    s.left, s.right = 30, 31
+    s.work = work
+    s.left, s.right = 30, s.replay and 79 or 31
     s.census = function()
         if s.sales > s.accepted then
             s.scans = s.scans + 1
@@ -132,6 +145,7 @@ local function writes(s, confirm)
     end
     s.sell = function(id)
         confirm(id == s.right or id == s.left)
+        s.retired = list[id]
         list[id].expired = true
         list[id] = nil
         if id == s.right then
@@ -158,7 +172,7 @@ local function writes(s, confirm)
         return true, 'Success', 0
     end
     s.place = function(player, name, x, y, angle)
-        confirm(player == s.player and y == s.row)
+        confirm(player == s.player and y == s.retired.y)
         s.requests = s.requests + 1
         if s.fault == 'refuse' and name == s.to then
             return nil, 'declined'
@@ -167,7 +181,7 @@ local function writes(s, confirm)
             return nil
         end
         confirm((name == s.to and angle == s.newAngle) or (name == s.from and angle == s.oldAngle))
-        local id = 40 + s.requests
+        local id = (s.replay and 2397 or 40) + s.requests
         local ref = s.trench(id, name, x, y)
         ref.y = y - (s.fault == 'offset' and 0.05 or 0.0234375)
         ref.facing, ref.owner, ref.hp = angle, player, 800
@@ -184,7 +198,7 @@ local function writes(s, confirm)
     end
     s.wound = function(id, hp)
         s.wounds = s.wounds + 1
-        confirm(list[id].hp == 800 and hp == 401.5)
+        confirm(list[id].hp == 800 and hp == s.retired.hp)
         list[id].hp, list[id].Damaged = hp, true
         return true
     end
@@ -196,7 +210,7 @@ local function writes(s, confirm)
         end
     end
 end
-local function setup(t, reverse, fault)
+local function setup(t, reverse, fault, ordinary)
     local s = {
         carry = t.carry,
         util = t.util,
@@ -212,7 +226,8 @@ local function setup(t, reverse, fault)
         bills = 0,
         scans = 0,
         fault = fault,
-        free = fault == 'unlinked',
+        free = fault == 'unlinked' or fault == 'release',
+        replay = fault == 'release',
     }
     field(s, t.fixture, reverse)
     network(s)
@@ -231,10 +246,17 @@ local function setup(t, reverse, fault)
         s.card = card
     end
     s.changed = function(id, w, turned)
-        t.confirm((id == 30 or id == 31) and (w.id == s.left or w.id == s.right))
-        t.confirm(w.rawY == s.row - 0.0234375)
+        t.confirm(id == s.retired.id and s.retired.expired)
+        t.confirm(w.id == s.left or w.id == s.right)
+        t.confirm(w.rawY == s.retired.y - 0.0234375)
         s.accepted, s.turned = s.accepted + 1, turned
         return true
+    end
+    if ordinary then
+        s.refusals = 0
+        s.declined = function()
+            s.refusals = s.refusals + 1
+        end
     end
     local actions = t.turn.open(true, s, s.seat, s.carry, t.rt)
     s.actions = actions
@@ -256,8 +278,34 @@ local function setup(t, reverse, fault)
     end
     return s
 end
-local function orders(t, reverse)
-    local s = setup(t, reverse)
+-- P211a: a second map click released East without either card answer.
+-- Replay it before trying P211b's one confirmed turn and delayed payment.
+local function release(t, confirm)
+    local s = setup(t, true, 'release', true)
+    s.actions.select(53, 79)
+    s.actions.unselect(53, 79)
+    confirm(s.offers == 1 and s.stops == 0 and s.sales == 0 and s.funds == 1125, 'lost East on release')
+    s.select(30)
+    s.choose('TURN_CONFIRM')
+    s.actions.answer('V2_TURN_AT_X', 'V2_REVERSE_TURN')
+    s.choose('TURN')
+    s.actions.unselect(53, 79)
+    s.choose('KEEP_CONFIRM')
+    confirm(s.offers == 1 and s.stops == 0 and s.sales == 0 and s.bills == 0)
+    return s
+end
+local function paid(t, confirm)
+    local s = release(t, confirm)
+    s.choose('TURN_CONFIRM')
+    s.wait(9)
+    confirm(s.sales == 1 and not s.list[79] and s.left == 30 and s.bills == 0)
+    s.wait(3)
+    local east = s.census()[2398]
+    confirm(east.hp == 317.5 and east.tag == 'B' and east.side == 'F2' and east.connections == '')
+    confirm(s.bills == 1 and s.funds == 1124 and s.accepted == 1)
+    confirm(s.stops == 0 and s.refusals == 0)
+end
+local function keep(t, s)
     s.select(99)
     s.actions.select(333, 31)
     s.manned = true
@@ -267,7 +315,12 @@ local function orders(t, reverse)
     s.select()
     s.choose('KEEP')
     s.choose('KEEP_CONFIRM')
+    s.choose('TURN_CONFIRM')
     t.confirm(s.sales == 0 and s.offers == 1 and s.card == 'V2_REVERSE_PARAPET')
+end
+local function orders(t, reverse, ordinary)
+    local s = setup(t, reverse, nil, ordinary)
+    keep(t, s)
     s.select()
     s.buy()
     s.wait(9)
@@ -279,13 +332,56 @@ local function orders(t, reverse)
     t.confirm(s.accepted == 1 and s.turned and s.bills == 1 and s.funds == 1)
     s.clock = 0
     s.select(30)
+    if ordinary then
+        s.choose('TURN_CONFIRM')
+        t.confirm(s.sales == 1 and s.bills == 1)
+    end
     s.buy()
     s.wait(12)
     s.select(31)
     s.select(s.right)
-    t.confirm(
-        s.offers == 3 and s.sales == 2 and s.wounds == 1 and s.bills == 2 and s.accepted == 2 and s.stops == 0
-    )
+    t.confirm(s.offers == 3 and s.sales == 2 and s.wounds == 1)
+    t.confirm(s.bills == 2 and s.accepted == 2 and s.stops == 0)
+end
+-- No site or purchase-count assumptions: six isolated captures in one deployment.
+local function several(t, confirm)
+    local s = setup(t, true, 'unlinked', true)
+    local sites, scan = {}, s.census
+    s.census = function()
+        if scan() then
+            local result = {}
+            for _, id in pairs(sites) do
+                local live = s.list[id] and id or s.right
+                result[live] = s.work(live)
+            end
+            return result
+        end
+    end
+    s.game.Collect_Objects_In_Range_Of_Point = function(set, x, y)
+        local id = 2 * math.floor(y + 0.5) + (x > s.east and 1 or 0)
+        s.list[id] = s.list[id] or s.trench(id, 'TRENCH_CONNECTOR_01', x, y)
+        set.objects = { s.list[id] }
+    end
+    local wounds = { 0.5, 751.125, 800, 80, 444.5, 131.25 }
+    s.funds = #wounds
+    for i, hp in ipairs(wounds) do
+        local id, y = 300 + i, 1800 * i
+        local ref = s.trench(id, s.from, s.east, y)
+        ref.owner, ref.facing, ref.hp, ref.Damaged = s.player, s.oldAngle, hp, hp < 800
+        sites[y], s.list[id] = id, ref
+    end
+    for _, id in pairs(sites) do
+        s.seat.works[id] = s.work(id)
+    end
+    for i, hp in ipairs(wounds) do
+        s.clock, s.right = 0, 300 + i
+        s.select(s.right)
+        s.buy()
+        s.wait(12)
+        confirm(s.accepted == i and s.bills == i and s.list[s.right].hp == hp, s.reason or tostring(i))
+        sites[1800 * i] = s.right
+    end
+    confirm(s.stops == 0 and s.funds == 0 and s.wounds == 5)
 end
 local function restoration(t, confirm)
     for _, fault in ipairs({ 'blocked', 'refuse' }) do
@@ -295,6 +391,139 @@ local function restoration(t, confirm)
         s.wait(30)
         confirm(s.sales == 1 and s.wounds == 1 and s.accepted == 1 and s.turned == false and s.bills == 0)
         confirm(s.requests == (fault == 'refuse' and 2 or 1) and s.list[s.right].name == s.from)
+    end
+end
+-- Only a fully observed free replacement can take another order. Neither
+-- the old ID nor an old Continue can apply to the restored work.
+local function restore(t, confirm)
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = setup(t, false, fault, true)
+        s.select()
+        s.buy()
+        s.wait(12)
+        local restored = s.right
+        confirm(restored ~= 31 and s.refusals == 1 and s.turned == false and s.bills == 0)
+        s.select(31)
+        confirm(s.offers == 1 and s.list[restored].hp == 401.5)
+        s.fault, s.clock = nil, 0
+        s.select(restored)
+        s.choose('TURN_CONFIRM')
+        confirm(s.offers == 2 and s.sales == 1)
+        s.buy()
+        s.wait(12)
+        confirm(s.accepted == 2 and s.turned and s.stops == 0)
+        confirm(s.bills == 1 and s.refusals == 1 and s.right ~= restored)
+    end
+end
+local function invalid(s, reason)
+    local ref = s.list[31]
+    if reason == 'funds' then
+        s.funds = 3 -- still affordable, but not the quoted wallet
+    elseif reason == 'manned' then
+        s.manned = true
+    elseif reason == 'owner' then
+        ref.owner = s.list[30]
+    elseif reason == 'reused' then
+        local copy = {}
+        for k, v in pairs(ref) do
+            copy[k] = v
+        end
+        s.list[31] = copy
+    elseif reason == 'lost' then
+        ref.expired = true
+    elseif reason == 'hp' then
+        ref.hp = 399.25
+    elseif reason == 'joint' then
+        s.list[32].x = -859.875
+    elseif reason == 'custody' then
+        s.seat.works[31] = nil
+    elseif reason == 'guard' then
+        s.guard = function()
+            return false
+        end
+    else
+        s.census = function() end
+    end
+end
+local function expired(t, confirm)
+    local reasons = { 'funds', 'manned', 'owner', 'reused', 'lost', 'hp', 'joint', 'custody', 'guard', 'short' }
+    for _, reason in ipairs(reasons) do
+        local s = setup(t, true, nil, true)
+        s.select()
+        s.choose('TURN')
+        local ref, work, census, guard = s.list[31], s.seat.works[31], s.census, s.guard
+        invalid(s, reason)
+        s.choose('TURN_CONFIRM')
+        s.buy()
+        confirm(s.refusals == 1 and s.stops == 0 and s.sales == 0 and s.bills == 0, reason)
+        s.list[31], s.seat.works[31], s.census, s.guard = ref, work, census, guard
+        ref.owner, ref.expired, ref.hp, s.list[32].x, s.manned = s.player, false, 401.5, -860, false
+        s.select()
+        s.buy()
+        s.wait(12)
+        confirm(s.offers == 2 and s.sales == 1 and s.bills == 1 and s.stops == 0, reason)
+    end
+end
+local function interrupted(t, confirm)
+    for _, choice in ipairs({ 'KEEP', 'TURN', false }) do
+        local s = setup(t, true, nil, true)
+        s.select()
+        if choice then
+            s.choose(choice)
+        end
+        s.actions.close()
+        s.choose('TURN_CONFIRM')
+        s.choose('KEEP_CONFIRM')
+        s.select(30)
+        s.buy()
+        s.wait(12)
+        confirm(s.offers == 1 and s.stops == 0 and s.sales == 0 and s.bills == 0)
+    end
+    local s = setup(t, false, nil, true)
+    local scan = s.census
+    s.census = function() end
+    s.select()
+    confirm(s.refusals == 1 and s.offers == 0 and s.stops == 0)
+    s.census = scan
+    s.select()
+    confirm(s.offers == 1 and s.sales == 0)
+end
+local function uncertain(t, confirm)
+    for _, fault in ipairs({
+        'unclear',
+        'blocked',
+        'debit',
+        'short',
+        'nested',
+        'close',
+        'revived',
+        'custody',
+        'recycled',
+    }) do
+        local s = setup(t, false, fault, true)
+        if fault == 'blocked' then
+            s.place = function()
+                return nil, 'restoration refused'
+            end
+        elseif fault == 'custody' then
+            s.changed = function()
+                return false
+            end
+        end
+        s.select()
+        s.buy()
+        if fault == 'close' then
+            s.actions.close()
+        elseif fault == 'revived' then
+            s.retired.expired = false
+        elseif fault == 'recycled' then
+            s.list[31] = { id = 31, Dead = true }
+        end
+        s.wait(31)
+        s.select(30)
+        s.buy()
+        confirm(s.stops == 1 and s.refusals == 0 and s.offers == 1 and s.sales == 1, fault)
+        confirm(s.bills == ((fault == 'debit' or fault == 'custody') and 1 or 0), fault)
     end
 end
 local function faults(t, confirm)
@@ -469,11 +698,19 @@ return function(confirm, fixture, source)
         turn = lib('Turn'),
     }
     confirm(not t.turn.open(false) and not t.turn.open(nil))
+    paid(t, confirm)
     bundles(t, rule, player, lib('Mechanics/parapetData'))
     veto(t, player)
     orders(t, false)
     orders(t, true)
+    orders(t, false, true)
+    orders(t, true, true)
+    several(t, confirm)
     restoration(t, confirm)
+    restore(t, confirm)
+    expired(t, confirm)
+    interrupted(t, confirm)
+    uncertain(t, confirm)
     faults(t, confirm)
     cancels(t, confirm)
     unlinked(t, confirm)
