@@ -223,6 +223,17 @@ signal_isolate_group() {
     fi
     kill "$sig" "$isolate" 2>/dev/null || :
 }
+# A group kill is always a failed shutdown. Give the kernel and orphan
+# reaper a bounded interval to finish, never treating absence as success.
+force_isolate_stop() {
+    local wait_end
+    isolation_failed=1
+    signal_isolate_group -KILL
+    wait_end=$((SECONDS + 3))
+    while (( SECONDS < wait_end )) && isolate_group_alive; do
+        sleep 0.2 || :
+    done
+}
 # Keep the guard until a late mod restart or pending launch can no longer race teardown.
 drain() {
     local quiet=$SECONDS stop=$SECONDS force=$safety_failed rc=0 isolate_term=
@@ -245,7 +256,7 @@ drain() {
                 isolate_term=$SECONDS
             elif (( SECONDS - isolate_term >= 25 )); then
                 # Graceful 20 s game-isolate shutdown missed; kill whole process group and fail closed.
-                signal_isolate_group -KILL
+                force_isolate_stop
                 return 1
             fi
         elif (( SECONDS - quiet >= 65 )); then return 0
@@ -265,7 +276,7 @@ drain() {
     return 1
 }
 teardown_isolation() {
-    local wait_end sigkilled=0
+    local wait_end
     if (( isolation_failed )); then return 1; fi
     stop_markers
     isolate_pgrp_observed || :
@@ -294,14 +305,9 @@ teardown_isolation() {
             sleep 0.2 || :
         done
         if isolate_group_alive; then
-            sigkilled=1
-            signal_isolate_group -KILL
-            wait_end=$((SECONDS + 3))
-            while (( SECONDS < wait_end )) && isolate_group_alive; do
-                sleep 0.2 || :
-            done
+            force_isolate_stop
+            return 1
         fi
-        if isolate_group_alive || (( sigkilled )); then isolation_failed=1; return 1; fi
     fi
     if (( isolated )); then
         rm -f -- "$screen_file" "$net_file" "$steam_sock"
