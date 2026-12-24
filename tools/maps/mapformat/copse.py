@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,10 +31,24 @@ def window(patch, offset, height=HEIGHT - 2 * RIM):
     return patch[i : i + height, RIM:-RIM]
 
 
+def _thin(patch, candidates, score, limit):
+    # Resolve an exact tie by raster position. A threshold alone could keep
+    # the entire stand for a flat, uniformly coloured grove.
+    indexes = np.flatnonzero(candidates)
+    if indexes.size > limit:
+        remove = indexes[np.argsort(score.flat[indexes], kind="stable")[:-limit]]
+        patch.flat[remove] = False
+
+
 def select(raw, nd):
-    """Use one threshold on the whole chain; favour the flanks and the heart of a wood."""
+    """Score one corridor and thin it in place by depth, midfield and stand."""
     rows, cols = raw.shape
     require(rows == HEIGHT + (DEPTHS - 1) * SHIFT and cols in WIDTHS, "staff map extent")
+    # The non-playable collar cannot connect stands or spend their area
+    # allowance. Internal overlaps are playable on the neighbouring depth.
+    raw = np.asarray(raw, dtype=bool).copy()
+    raw[:RIM] = raw[-RIM:] = False
+    raw[:, :RIM] = raw[:, -RIM:] = False
     flank = np.abs(np.linspace(-1, 1, cols))
     # Mid-sized, irregular clearings in continuous forest. The same survey
     # pixels always score identically, regardless of the direction of play.
@@ -44,18 +59,13 @@ def select(raw, nd):
         for extent, cap in ((HEIGHT - 2 * RIM, 0.115), (2 * MID, 0.22)):
             view = window(keep, i * SHIFT, extent)
             limit = int(view.size * cap)
-            if int(view.sum()) > limit:
-                quality = window(score, i * SHIFT, extent)
-                cutoff = np.partition(quality[view], -limit)[-limit]
-                view &= quality >= cutoff
+            _thin(view, view, window(score, i * SHIFT, extent), limit)
     # Leave oversized stands as open canopy at their weaker edges. Label in
     # corridor space: a stand straddling two maps gets only one allowance.
     labels, _ = nd.label(keep)
     for index, area in enumerate(nd.find_objects(labels), 1):
         stand = labels[area] == index
-        if stand.sum() > STAND:
-            points = score[area]
-            keep[area] &= ~stand | (points >= np.partition(points[stand], -STAND)[-STAND])
+        _thin(keep[area], stand, score[area], STAND)
     edge = raw & ~keep & (nd.distance_transform_edt(~keep) <= FRINGE) if keep.any() else keep.copy()
     return keep, edge
 
@@ -65,6 +75,7 @@ def corridor(records):
     require(len(records) == DEPTHS, "incomplete corridor")
     region = records[0]["region"]
     key = region["slug"]
+    require(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key), "unsafe survey slug")
     first = records[0]["calibration_and_footprint"]
     center = first["playable_footprint"]["corridor_y_center"]
     width = first["raster_shape_rows_cols"][1]
@@ -121,7 +132,8 @@ def main():
     cli.add_argument("output", type=Path)
     cli.add_argument("surveys", nargs=DEPTHS, type=Path)
     args = cli.parse_args()
-    mapio.private(args.output.parent)
+    mapio.private(args.output.parent, exact=True)
+    require(args.output.name not in ("", ".", ".."), "invalid output")
     records = [json.loads(path.read_bytes(), object_pairs_hook=unique) for path in args.surveys]
     spec = corridor(records)
     with TemporaryDirectory(dir=args.output.parent) as work:
