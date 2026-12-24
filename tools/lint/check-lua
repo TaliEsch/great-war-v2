@@ -83,6 +83,7 @@ probes=(
     tools/lua/V2_TESTRampart.lua
     tools/lua/V2_TESTVolley.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua
+    tools/lua/V2_TESTOccupation.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -494,6 +495,12 @@ done
 forbid 54 'return V2Engine.Set_Object_Health'
 reject incorrect_standard_library_use 'return V2Engine.Remove_Structure("12")' check_selene 54 -
 
+accept 58 'Register_Global_Signal("ObjectSelected", function() end)'
+accept 58 'return PGGame.Get_Companies_Occupying_Trench, PGGame.Get_Trench_Occupied_By_Company'
+for bad in os io debug V2Engine PGServer Misc.GiveTacticalSupply PGGame.Get_Company_From_Object Phase01_ObjectiveObjects.Bonus_01; do
+    forbid 58 "return $bad"
+done
+forbid 58 'PGGame.Get_Object_ID = nil' W122 incorrect_standard_library_use
 accept 57 'return PGServer.Create_Object(nil,"pr_ob_craterMesh_04",1,2,31,false)'
 reject incorrect_standard_library_use 'return PGServer.Create_Object(nil,"n",1,2,3)' check_selene 57 -
 for i in {0..56}; do forbid "$i" 'return PGServer.Create_Object'; done

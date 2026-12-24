@@ -191,6 +191,71 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
     last.rows[3] = original
 end
 
+-- Roster order and all IDs can change at once. Socket identity cannot.
+local function revisit(confirm, rule, field, util, report)
+    local current = util.copy(report)
+    current.age, current.previous = 20, report.previous + 1
+    for i, line in ipairs(report.rows) do
+        local function swap(id)
+            return '1' .. id
+        end
+        current.rows[1 + report.count - i] = line:gsub('^%d+', swap):gsub(':(%d+):', function(id)
+            return ':' .. swap(id) .. ':'
+        end)
+    end
+    local function compare(packet)
+        return rule.repeat_visit(report, packet, field, 20, util)
+    end
+    local next_field = util.copy(field)
+    next_field.age, next_field.previous = current.age, current.previous
+    local count, healed = compare(current)
+    confirm(count == report.count and healed == 0 and not pcall(compare, report))
+    local function reject(transform)
+        local altered = util.copy(current)
+        transform(altered)
+        confirm(not pcall(compare, altered))
+    end
+    reject(function(p)
+        p.depth = p.depth + 1
+    end)
+    reject(function(p)
+        p.previous = 9
+    end)
+    reject(function(p)
+        p.rows[p.count] = p.rows[1]
+    end)
+    if report.count == 4 then
+        reject(function(p)
+            table.remove(p.rows, 1)
+            p.count = 3
+            confirm(#rule.fieldworks(p, next_field, util) == 3)
+        end)
+        reject(function(p)
+            p.rows[5] = rule.row(819, 'B', 'F2', '001', false, 12000, 14200, 90, 800, 800) .. '#'
+            p.count = 5
+            confirm(#rule.fieldworks(p, next_field, util) == 5)
+        end)
+        local original = current.rows[1]
+        current.rows[1] = original:gsub('011', '001', 1):gsub('317.5|800#', '800|800#')
+        count, healed = compare(current)
+        confirm(count == 4 and healed == 1)
+        for _, change in ipairs({ { 'F2', 'F1' }, { '|B|', '|A|' }, { '800|800', '725|800' } }) do
+            reject(function(p)
+                p.rows[1] = p.rows[1]:gsub(change[1], change[2])
+            end)
+        end
+        reject(function(p)
+            p.rows[1] = p.rows[1]:gsub('|[^|]+|800|800#', '|0|800|800#')
+        end)
+    else
+        reject(function(p)
+            p.rows[6] = p.rows[6]:gsub('0:1123:1', '0:1123:0')
+            p.rows[5] = p.rows[5]:gsub('1:1120:0', '0:1120:0')
+            confirm(#rule.fieldworks(p, next_field, util) == 9)
+        end)
+    end
+end
+
 -- Two reversals meet at a branch. A new work joins after the second
 -- settlement. The reverse of an already reversed edge must also change.
 local function adjacent(confirm, rule, util, cfg, run, network)
@@ -215,7 +280,7 @@ local function adjacent(confirm, rule, util, cfg, run, network)
                 rows[5] = rows[5]:gsub('1:120:0', '0:120:0')
             end
             rows[1] = rule.row(63, 'H', 'F2', '001', false, cfg.northX, cfg.northY, 90, 2000, 2000) .. '#'
-            local ok, captured = pcall(seat.begin, {
+            local packet = {
                 region = cfg.region,
                 depth = 2,
                 age = cfg.route.june,
@@ -223,11 +288,13 @@ local function adjacent(confirm, rule, util, cfg, run, network)
                 previous = 1,
                 count = 9,
                 rows = rows,
-            })
+            }
+            local ok, captured = pcall(seat.begin, packet)
             if broken then
                 confirm(not ok and tostring(captured):find('lost contact', 1, true))
             else
                 assert(ok, captured)
+                revisit(confirm, rule, rule.receiving(cfg, util), util, packet)
                 confirm(#captured[120].peers == 3 and #captured[123].peers == 2 and not captured[80])
             end
         end)
@@ -1028,6 +1095,15 @@ local function shared_cases(confirm, rule, graph, util, packet)
 end
 
 -- Here the campaign depth falls but the count of battles still increases.
+local function receiving_checks(confirm, rule, cfg, util, report, seat)
+    local field = rule.receiving(cfg, util)
+    confirm(field ~= cfg and field.previous == 1 and cfg.previous == 0 and field.depth == 1 and cfg.depth == 2)
+    confirm(#rule.fieldworks(report, field, util) == 4 and not pcall(rule.fieldworks, report, cfg, util))
+    local stale = util.copy(report)
+    stale.previous = 0
+    confirm(not pcall(rule.fieldworks, stale, field, util) and not pcall(seat.survey, stale))
+    return stale
+end
 local function reverse_delivery(confirm, rule, util, source)
     local cfg = util.copy(source)
     cfg.verdun, cfg.restart, cfg.controlHP = true, true, 317.5
@@ -1079,12 +1155,7 @@ local function reverse_delivery(confirm, rule, util, source)
     local _, _, _, seat = visit('settled', rows)
     confirm(seat.player == 12 and seat.side == 'F2' and seat.heading == 'south' and not seat.works[17])
     rows[2] = row(20, 'H', 'F1', cfg.nextX, cfg.nextY)
-    for i = 1, 2 do
-        local w = seat.works[i + 17]
-        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
-        confirm(seat.changed(w.id, { id = i + 20, line = rows[i + 2] }, true))
-    end
-    local measured = seat.begin({
+    local report = {
         region = 19,
         instance = cfg.route.finish,
         depth = 1,
@@ -1092,7 +1163,22 @@ local function reverse_delivery(confirm, rule, util, source)
         previous = 1,
         count = 4,
         rows = rows,
-    })
+    }
+    local stale = receiving_checks(confirm, rule, cfg, util, report, seat)
+    for i = 1, 2 do
+        local w = seat.works[i + 17]
+        local before = util.copy(report)
+        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
+        local proposed = { id = i + 20, line = rows[i + 2] }
+        confirm(not pcall(seat.survey, stale, w.id, proposed, true))
+        confirm(seat.survey(report, w.id, proposed, true)[proposed.id].hp == w.hp)
+        -- No debit receipt yet: the original deployment must still validate.
+        confirm(seat.survey(before)[w.id] and not pcall(seat.survey, report))
+        confirm(seat.changed(w.id, proposed, true) and seat.survey(report)[proposed.id])
+    end
+    local measured = seat.begin(report)
+    confirm(not pcall(seat.survey, report))
+    revisit(confirm, rule, rule.receiving(cfg, util), util, report)
     confirm(measured[21].hp == 800 and measured[22].hp == 317.5 and measured[22].tag == 'B')
 end
 

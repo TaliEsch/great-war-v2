@@ -4,10 +4,7 @@ local function log(text)
     assert(V2Engine.Log('INFO', 'Breach ' .. text) == true, 'missing receipt')
 end
 local function show(text)
-    local group, row = 'designerTextListBox', Phase01_ObjectiveObjects.Bonus_02.Obj
-    assert(row == group .. 'row2' and #text <= 38, 'HUD')
-    Misc.ListBoxText_Set_Text(group, row, text, false)
-    Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+    pivot.message(Misc, Phase01_ObjectiveObjects.Bonus_02.Obj, text)
 end
 local function stop(t, err)
     if t.stopped then

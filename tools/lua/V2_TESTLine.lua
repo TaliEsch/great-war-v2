@@ -180,18 +180,43 @@ local function check_clock(link, phase, visit)
     end
 end
 
+local function repairs(t, keys)
+    local targets, plan = {}, {}
+    for _, site in ipairs(t.moves) do
+        if site.final.hp < site.final.maximum then
+            assert(site.original.tag:sub(1, 1) == 'B' and site.final.maximum == 800, 'unexpected damage')
+            targets[site.original.id] = site.final.hp
+        end
+    end
+    for id, old in pairs(keys) do
+        if targets[old] then
+            plan[id] = targets[old]
+            targets[old] = nil
+        end
+    end
+    assert(not next(targets) and (t.visit == 3 or next(plan)), 'no wound')
+    return plan
+end
+
 local function receiver(link, read, wound, links, t, ask)
-    local before, _, _, age = beach.balances(t.again, t.visit, t.cfg.verdun)
+    local before, human, _, age = beach.balances(t.again, t.visit, t.cfg.verdun)
     local home = t.cfg.nextX .. ',' .. t.cfg.nextY
     local north = t.cfg.northX .. ',' .. t.cfg.northY
     local baseline = t.grid(link, read, 'empty', home, north)
     local rule = t.runtime.modules[1].rule
     local review
-    local inspect = rule.muster(t.sites, t.cfg, t.runtime.util, function(old, new)
+    local inspect, seat
+    local function changed(old, new)
         local mark = t.cfg.verdun and 'M4 changed ' or 'M3 changed '
         assert(link.Log('INFO', mark .. old .. ' ' .. new) == true, 'lost change')
         review = true
-    end)
+    end
+    if t.order then
+        assert(t.cfg.occupation and t.cfg.verdun and PGGame.Is_Object_Valid(human), 'wrong receiving side')
+        inspect = rule.delivery(t.sites, t.cfg, t.runtime.util, PGGame.Get_Object_ID(human))
+    else
+        inspect = rule.muster(t.sites, t.cfg, t.runtime.util, changed)
+    end
     local describe = reader(link, t.runtime, links)
     local keys = {}
     log(link, 'initial supply=' .. before)
@@ -228,28 +253,16 @@ local function receiver(link, read, wound, links, t, ask)
         local after = beach.balances(t.again, t.visit, t.cfg.verdun)
         log(link, phase .. ' supply=' .. after)
         funds(phase, after)
-        local n, changed, max = inspect(phase, rows, extra)
+        local n, count, max, delivered = inspect(phase, rows, extra)
+        seat = delivered
         if phase == 'settled' or phase == 'battle' then
-            log(link, string.format('line %d joints=%d changed=%d max=%.17g', n, #t.sites.inside, changed, max))
+            log(link, string.format('line %d joints=%d changed=%d max=%.17g', n, #t.sites.inside, count, max))
         end
         log(link, phase .. (review and ' review' or ' exact'))
     end
     t.link, t.before = link, before
     assemble(t, ask, read, keys, inspect, describe)
-    local targets, plan = {}, {}
-    for _, site in ipairs(t.moves) do
-        if site.final.hp < site.final.maximum then
-            assert(site.original.tag:sub(1, 1) == 'B' and site.final.maximum == 800, 'unexpected damage')
-            targets[site.original.id] = site.final.hp
-        end
-    end
-    for id, old in pairs(keys) do
-        if targets[old] then
-            plan[id] = targets[old]
-            targets[old] = nil
-        end
-    end
-    assert(not next(targets) and (t.visit == 3 or next(plan)), 'no wound')
+    local plan = repairs(t, keys)
     local journey
     if t.turn then
         assert(t.cfg.turning and t.visit == t.cfg.depth and t.visit <= 2, 'wrong deployment')
@@ -269,19 +282,24 @@ local function receiver(link, read, wound, links, t, ask)
         end
         journey = require('MapScripts.V2_TESTRecovery')(t, read, links, baseline, keys)
     end
+    local function begin(phase)
+        if t.cfg.verdun then
+            verify(phase)
+        elseif t.again then
+            scan(phase)
+        end
+        if journey then
+            journey(phase)
+        end
+    end
     return function(phase)
-        if t.turn and (phase == 'begin' or phase == 'battle') then
+        if t.order and phase == 'settled' then
+            verify(phase)
+            journey = t.order.setup(t, read, links, baseline, assert(seat, 'no custody'), ask, plan)
+        elseif (t.turn or t.order) and (phase == 'begin' or phase == 'battle') then
             return journey(phase)
         elseif phase == 'begin' then
-            if t.cfg.verdun then
-                verify(phase)
-            elseif t.again then
-                scan(phase)
-            end
-            if journey then
-                journey(phase)
-            end
-            return
+            return begin(phase)
         elseif phase == 'restore' then
             verify('ready')
             for id, hp in pairs(plan) do
@@ -348,13 +366,21 @@ return function(read, packet, ask, grid, may)
         if may == true then
             return first_field(link, observe, wound, links, ask, grid)
         end
+        if type(may) == 'table' then
+            local ticket, err = link.KV_Get('hold.ticket')
+            assert(not err, 'unreadable hold')
+            if ticket then
+                return may.revisit(link, observe, links, ticket)
+            end
+        end
         local t = packet(link, function(runtime, cfg, sites, moves, ticket)
             return {
                 runtime = runtime,
                 cfg = cfg,
                 sites = sites,
                 moves = moves,
-                turn = may,
+                turn = type(may) == 'function' and may,
+                order = type(may) == 'table' and may,
                 grid = grid,
                 ticket = ticket,
                 again = cfg.depth == 2 and not cfg.verdun,

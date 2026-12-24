@@ -7,6 +7,7 @@
 ---@field confirmTurn string
 ---@field confirmLeave string
 ---@field north number
+---@field south? number # Player orders only.
 
 ---@type ParapetData
 return {

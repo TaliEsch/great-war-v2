@@ -60,7 +60,28 @@ function V2_TESTReceive(link, onward)
         end
     end
     local returned, packet = V2_TESTReadReturn(link)
+    local function occupation()
+        if cfg.remember and slot.data.report then
+            assert(cfg.occupation and cfg.verdun and not saved.july, 'wrong archive')
+            V2_TESTSave = settlement.resume(link, nil, receipt, runtime, root, saved, returned, packet)
+            return true
+        end
+        if cfg.occupation then
+            assert(cfg.verdun and returned == true, 'occupation needs a tactical return')
+            if slot.data.report then
+                -- The second field has no onward ticket. Never interpret a missing
+                -- packet as an invitation to play the first one again.
+                assert(not packet and link.KV_Clear() == true, 'unexpected second packet')
+                assert(link.Log('INFO', 'Occupation returned') == true, 'lost close')
+                return true
+            end
+        end
+        return false
+    end
     local function resumed()
+        if occupation() then
+            return true
+        end
         if cfg.verdun and returned == false then
             for _, key in ipairs({
                 'c2.in',
@@ -216,6 +237,15 @@ function V2_TESTReceive(link, onward)
         end
     end
     local function restart(original)
+        if cfg.occupation then
+            assert(returned == true and cfg.verdun, 'no live crossing')
+            if cfg.remember then
+                assert(#ticket <= 30, 'long ticket')
+                V2_TESTSave.before, V2_TESTSave.after = rule.stamps(slot.data, ticket, cfg, runtime.util)
+            end
+            settlement.verdun(link, runtime, ticket, original, text)
+            return true
+        end
         local before, after = rule.stamps(slot.data, ticket, cfg, runtime.util)
         receipt(returned and 'C6 original' or 'C6 reload', original, slot.data.opening.rows)
         if returned then

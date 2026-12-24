@@ -126,6 +126,25 @@ local function prepare(t, ask, grid)
     t.west, t.east = t.sites[1].id, t.sites[3].id
 end
 return {
+    -- Keep the message endpoint in the caller's sandbox.
+    message = function(hud, row, text)
+        local group = 'designerTextListBox'
+        assert(row == group .. 'row2' and #text <= 38, 'HUD')
+        hud.ListBoxText_Set_Text(group, row, text, false)
+        hud.ListBoxText_Set_Hidden('designerTextGroup', false)
+    end,
+    -- Only the private occupation kit calls these. The shared order owns
+    -- the gates, the receipt and the single spend; this VM pins the writes.
+    sell = function(id)
+        return V2Engine.Remove_Structure(id)
+    end,
+    place = function(a, name, x, y, angle)
+        return PGServer.Request_Create_Structure(a, name, x, y, angle, false, true)
+    end,
+    debit = function(a, price)
+        assert(price == 1, 'unexpected price')
+        Misc.GiveTacticalSupply(a, -1)
+    end,
     watch = watch,
     prepare = prepare,
     damage = damage,

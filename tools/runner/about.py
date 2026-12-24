@@ -1,4 +1,4 @@
-"""P202 offline migration. One pinned July manual, read only. No transfers or saves."""
+"""Offline P202 and P212 review pairs. P202 can verify July. P212 never uses a manual."""
 
 import inspect
 import re
@@ -36,39 +36,72 @@ def _line(script, prefix, replacement):
     return old._replace(script, line, replacement)
 
 
+OCCUPATION = "V2-TEST-occupation-1b91a082685d.zip"
+OCCUPATION_SEAL = "d8270d4a1a36a435d94a15e4a022079744b7d3fd83145eaef5eaa92d3098b96c"
+OCCUPATION_SERIES = "P212[a-c]"
+FRESH = """[[ $expected == @seal@ ]] || exit 2
+[[ ${run##*/} =~ ^@series@$ && $mode == --carryover-test && $minutes == 90 ]] || exit 2
+"""
+NO_LOAD = """
+def watch_seconds(step, run, argv):
+    require(step == 4 and re.fullmatch('@series@', run.name))
+    require(len(argv) == 7 and argv[2] == b'--mod' and argv[3].split(b'/')[-1] == b'@archive@')
+    require(argv[4:] == [b'--carryover-test', b'90', b''])
+    return (int(argv[5]) + 20) * 60
+
+"""
+
+
+def occupation(session, extension):
+    """Fresh German campaign only. No fixture operations or changes to game-fixture."""
+    return _guards(session, extension, (OCCUPATION, OCCUPATION_SEAL, OCCUPATION_SERIES, FRESH, NO_LOAD))
+
+
 def guards(session, extension):
     """The older ZIP is the receipt identity only. Never authorize it for play."""
+    return _guards(session, extension, (ARCHIVE, SEAL, "P202[a-f]", BIND, WINDOW))
+
+
+def _guards(session, extension, policy):
+    archive, seal, series, binding, deadline = policy
     require((digest(session), digest(extension)) == (listed.SESSION, old.EXTENSION))
-    require(re.fullmatch("[a-f0-9]{64}", SEAL) and re.fullmatch(r"V2-TEST-about-[a-f0-9]{12}\.zip", ARCHIVE))
+    require(series in ("P202[a-f]", OCCUPATION_SERIES))
+    label = "about" if series == "P202[a-f]" else "occupation"
+    require(re.fullmatch("[a-f0-9]{64}", seal) and re.fullmatch(rf"V2-TEST-{label}-[a-f0-9]{{12}}\.zip", archive))
     raw, watch = old._pair(session.decode(), extension.decode())
     script = old._replace(raw.decode(), "unset TWWF_GUARD_U ", listed.CLEAR + "unset TWWF_GUARD_U ")
     script = _line(
         script,
         "    [[ $# == 2 && ( $2 == 15 || $2 == 20 || $2 == 30 )",
-        "    [[ $# == 2 && $2 == 90 && ${zip##*/} == " + ARCHIVE + " ]] || exit 2",
+        "    [[ $# == 2 && $2 == 90 && ${zip##*/} == " + archive + " ]] || exit 2",
     )
-    script = _line(
-        script,
-        "    [[ $# == 3 && $2 =~ ^P10[89]-",
-        "    [[ $# == 3 && $1 == --carryover-load && $2 == P132-M3B && $3 == 90 && ${zip##*/} == "
-        + ARCHIVE
-        + " ]] || exit 2",
-    )
-    script = old._replace(script, "^P10[89][a-z]?$", "^P202[a-f]$")
-    script = _line(script, "    [[ -z $name || ${name%%-*}", "    [[ -z $name || $name == P132-M3B ]] || exit 2")
+    load = "    exit 2"
+    if series == "P202[a-f]":
+        load = (
+            "    [[ $# == 3 && $1 == --carryover-load && $2 == P132-M3B && $3 == 90"
+            f" && ${{zip##*/}} == {archive} ]] || exit 2"
+        )
+    script = _line(script, "    [[ $# == 3 && $2 =~ ^P10[89]-", load)
+    script = old._replace(script, "^P10[89][a-z]?$", f"^{series}$")
+    names = "-z $name || $name == P132-M3B" if series == "P202[a-f]" else "-z $name"
+    script = _line(script, "    [[ -z $name || ${name%%-*}", f"    [[ {names} ]] || exit 2")
     script = old._replace(
         script, "if [[ $minutes == 45 ]]; then", "if [[ $minutes == 90 ]]; then :; elif [[ $minutes == 45 ]]; then"
     )
-    script = old._replace(script, "phase=$run/phase.log", BIND.replace("@seal@", SEAL) + "phase=$run/phase.log")
-    script = _line(script, "if [[ $mode == --save-fixture ||", listed.VERIFY)
+    script = old._replace(
+        script,
+        "phase=$run/phase.log",
+        binding.replace("@seal@", seal).replace("@series@", series) + "phase=$run/phase.log",
+    )
+    script = _line(script, "if [[ $mode == --save-fixture ||", listed.VERIFY if series == "P202[a-f]" else "")
     code = old._recovery_watch(watch.decode())
     code = _line(
         code,
         '            require(re.fullmatch(rb"[0-9a-f]{64}\\n", pin_bytes)',
-        f'            require(pin_bytes == b"{SEAL}\\n")',
+        f'            require(pin_bytes == b"{seal}\\n")',
     )
-    code = old._replace(code, '"P109[o-w]"', '"P202[a-f]"')
-    code = old._replace(code, old.WINDOW, WINDOW.replace("@archive@", ARCHIVE))
+    code = old._replace(code, '"P109[o-w]"', f'"{series}"')
+    code = old._replace(code, old.WINDOW, deadline.replace("@archive@", archive).replace("@series@", series))
     return script.encode(), code.encode()
 
 

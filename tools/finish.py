@@ -42,6 +42,8 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
+        "holdline": (pkg.HOLDLINE_GUIDE, pkg.holdline_archive, "test_verdun"),
+        "occupation": (pkg.OCCUPATION_GUIDE, pkg.occupation_archive, "test_verdun"),
         "verdun": (pkg.VERDUN_GUIDE, pkg.verdun_archive, "test_verdun"),
         "about": ("docs/tests/about-face.md", partial(pkg.advance_archive, mode="about"), "test_breach"),
         "ornes": (pkg.ORNES_GUIDE, partial(pkg.advance_archive, mode="ornes"), "front_memory"),
@@ -96,6 +98,8 @@ def build(*, winner, scale):
         "c6",
         "c4",
         "c3",
+        "holdline",
+        "occupation",
         "verdun",
         "about",
         "ornes",
@@ -146,6 +150,8 @@ def _replay(root, reader, winner, scale, lua):
         "carry",
         "c1",
         "c3",
+        "holdline",
+        "occupation",
         "about",
         "ornes",
         "recovery",
@@ -180,10 +186,26 @@ def _replay(root, reader, winner, scale, lua):
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
     if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2"}:
         game_data.check_xml(root, src)
-    if winner in {"about", "verdun", "ornes", "recovery", "network", "landing", "c3", "c4", "c6", "c5", "deepfront"}:
+    if winner in {
+        "about",
+        "holdline",
+        "occupation",
+        "verdun",
+        "ornes",
+        "recovery",
+        "network",
+        "landing",
+        "c3",
+        "c4",
+        "c6",
+        "c5",
+        "deepfront",
+    }:
         game_data.check_xml(root, src)
         field = (
-            "ornes"
+            "verdun"
+            if winner in {"occupation", "holdline"}
+            else "ornes"
             if winner == "about"
             else winner
             if winner in {"verdun", "ornes"}
@@ -231,6 +253,8 @@ if __name__ == "__main__":
             "upkeep",
             "c1",
             "c3",
+            "holdline",
+            "occupation",
             "verdun",
             "about",
             "ornes",

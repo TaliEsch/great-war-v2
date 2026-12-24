@@ -55,6 +55,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTBreach.lua) vm=breach ;;
         tools/lua/V2_TESTPivot.lua) vm=pivot ;;
         tools/lua/V2_TESTRampart.lua) vm=rampart ;;
+        tools/lua/V2_TESTOccupation.lua) vm=occupation ;;
         tools/lua/V2_TESTVolley.lua) vm=volley ;;
         tools/lua/V2_TESTParapet.lua) vm=parapet ;;
         tools/lua/V2_TESTEntrench.lua) vm=entrench ;;
@@ -236,6 +237,7 @@ check breach map objectives load breach
 check pivot pivot
 check rampart rampart
 check volley volley
+check occupation occupation
 check parapet parapet
 check drill map objectives load front drill
 check entrench objectives entrench
