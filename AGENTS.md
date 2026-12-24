@@ -1,6 +1,6 @@
 # Great War V2 · public source, private play-tests
 
-Owner decisions bind ([active rules](OWNER-DECISIONS.md#active-rules): read the part that fits your task, not all of it).
+Owner decisions bind: before you decide on a topic, search it in [OWNER-DECISIONS](OWNER-DECISIONS.md#active-rules) and read what matches, not all of it. Before building or testing: would it happen in the war, and would a player notice?
 
 ## Start here
 - **Lead, at a start:** `HANDOFF.md`, the top ledger line and Active slots of `PROGRESS.md`, `git log --oneline -20`, then the task in hand.
@@ -17,4 +17,3 @@ Owner decisions bind ([active rules](OWNER-DECISIONS.md#active-rules): read the 
 - Two active mechanics; tooling separate. Only start a tooling worker to unblock a named `mod/` change or specific failed play-test (speed and reliability count). At most one general tooling worker. Every `tools/` PR’s `--why` must name the `mod/` mechanic or failed P-run it unblocks. Idle slots beat speculative tooling; lead continues gameplay and testing. Freeze tools once their asset loads and plays; reopen only for a player-visible defect found in play.
 - No suppressions, deleted tests or baselines. Config PRs require `lint-config` in title and may only tighten. Group related tools under `tools/<subject>/`, not flat or in a catch-all package. New fields are data and recipes, never new field Python. Conventional Commits. For stock Lua questions, consult the private read-only `../gemini-lua-kb-study/work/kb/INDEX.md` and `work/tools/kb.py search TERM` in that study. Confirm against build 17044257; code references are not play evidence.
 - Never two game files with the same name, ignoring capitals and folder ([names](docs/NAMING.md)).
-- Owner decisions bind.

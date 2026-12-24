@@ -1,6 +1,6 @@
 # Worker essentials · 17 Dec 2026
 
-Follow [AGENTS](../AGENTS.md), [SANITY](../docs/SANITY.md) and your assigned brief only. No worker dispatch by workers. No writing through shared `work`; use private 0700 scratch with umask 077. Commit every 60–90 minutes or sooner. Report ≤15 lines including evidence, gaps and next action. No self-certification.
+Follow the Hard limits in [AGENTS](../AGENTS.md), your assigned brief and the [task cards](../docs/rules) it names; nothing else needs reading first. No worker dispatch by workers. No writing through shared `work`; use private 0700 scratch with umask 077. Commit every 60–90 minutes or sooner. Report ≤15 lines including evidence, gaps and next action. No self-certification.
 
 Public source: keep private materials out of commits and PRs. All work including reports goes on `w/<ID>` via `../pr-open` with `--why`. Never push directly, merge a fork or change master.
 

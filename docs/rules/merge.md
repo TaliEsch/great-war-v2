@@ -1,7 +1,6 @@
 when: before you open, fix, review or merge a pull request, or push anything toward master
 paths: .github/**, tools/check, tools/lint/**, REVIEW.md
 
-Copied from AGENTS.md.
 - Only `../pr-open <branch> "type(scope): summary" --why "…"` and guarded `../pr-merge <branch>` (normally automatic) may touch GitHub. No direct push, `gh` or manual master merge.
 - Give the owner 1–3 plain-English sentences on the problem or goal, not the implementation; same reason first in the squash.
 - Fix findings and immediately `../pr-open <branch> --why "…"` again, even for older briefs. High must be fixed; fix quick low/medium or record PR and reason under Known debt.
