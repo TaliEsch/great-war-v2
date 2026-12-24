@@ -68,7 +68,8 @@ local function campaign(context, box, saved, fault)
     end
     local function startup(requireName)
         if context.march and requireName:match('^MapScripts%.V2_') then
-            return load(context.march .. requireName:sub(12) .. '.lua', env) or true
+            local dir = requireName == 'MapScripts.V2_Return' and context.savedScripts or context.march
+            return load(dir .. requireName:sub(12) .. '.lua', env) or true
         end
         if requireName == stock then
             env.PG_Import = bindings.PG_Import
@@ -110,7 +111,7 @@ local function campaign(context, box, saved, fault)
         end
         return startup(key)
     end
-    load(context.entry, env)
+    load(context.savedScripts and context.savedScripts .. 'V2_MarchLaunch.lua' or context.entry, env)
     function env.PG_Import(name)
         confirm(calls == 1 and name == 'Libs.FrameUpdate')
         return callbacks(active, fault)
@@ -127,7 +128,7 @@ local function campaign(context, box, saved, fault)
     box.api.Log = function(level, line)
         confirm(level == 'INFO' and #line <= 512 and not next(active) and env.V2_ReturnPending == nil)
         if line:match('^DF modules ') then
-            confirm(context.march and not modules)
+            confirm(context.march and (not modules or context.savedScripts and modules == line))
             modules = line
             return fault ~= 'modules log'
         end

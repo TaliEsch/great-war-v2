@@ -2,6 +2,12 @@
 
 When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
+## P218e · saved callback only
+
+The June save restores the earlier campaign functions. They still import `V2.Settlement` from the kit. Only in this TEST, that name leads to `V2_TEST_June_Frame`, with the unchanged reader beside it. The seal replays the extracted files with both campaign scripts from `56ec757d` outside the archive. No save editing.
+
+**Before ending June**, check the live loader. Require `DF TEST imported May 32:1 June 32:2`, `df.g` written, `DF native hold 32:2` and both `DF rule 32:1 ALLIED` dates (1916 and 1918). No `DF request` count line or 32:2 rule. Exit normally at once on any mismatch. The saved observer and the adapter each check 28 modules. If correct, finish only the return below. No second start.
+
 ## P218d · check the new decision only
 
 - Offline first: every path, fallback faults and the old June envelope. Require an intact kept save, final kit and engine pins and the usual final check. No authority here.

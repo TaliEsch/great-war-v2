@@ -35,6 +35,10 @@
         "V2Engine": "V2ReturnLink?",
         "PGGame": "{Get_Instance_Name: fun(): string}"
     },
+    "juneframe": {
+        "require": "fun(name: 'V2.V2_TEST_June_Settlement'|'MapScripts.V2_MarchRules'|'MapScripts.V2_TEST_Import'): any",
+        "V2Engine": "{Clear_Native_Recreate_Rules: (fun(): boolean?, string?)?, Set_Native_Recreate_Rule: (fun(region: integer, depth: integer, side: string, leaf?: string): boolean?, string?)?}"
+    },
     "june": {
         "require": "fun(name: 'MapScripts.V2_MarchLaunch'|'MapScripts.V2_TEST_Import'): any",
         "V2_ReturnRoute": "fun(phase: string, ...: any): any"
