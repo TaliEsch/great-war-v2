@@ -206,8 +206,19 @@ local function compare(env, field, prior, host)
         for _, note in ipairs(audit.notes) do
             emit(host.link, note)
         end
-        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed)
-        assert(audit.matched == audit.expected, 'changed survivor')
+        -- A valid deployment can disprove the old line. No offer here: Begin
+        -- and close must earn their own pair without filling in any old rows.
+        if audit.matched ~= audit.expected then
+            emit(
+                host.link,
+                'hold incomplete ' .. prior.ticket .. ' matched ' .. audit.matched .. '/' .. audit.expected
+            )
+        else
+            emit(
+                host.link,
+                'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed
+            )
+        end
     end
 end
 

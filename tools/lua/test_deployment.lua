@@ -149,6 +149,7 @@ end
 
 local function choose(confirm, s, ctrl, fault)
     confirm(s.available and not s.tick and s.landed)
+    confirm(s.hud == (s.partial and 'Gaps - select empty captured trench' or 'Select an empty captured trench'))
     ctrl.selection({ Player = s.player, IsSelected = false }, false)
     ctrl.selection({ Player = s.player, Object = { expired = true }, IsSelected = false }, false)
     ctrl.tick()
@@ -161,6 +162,7 @@ local function choose(confirm, s, ctrl, fault)
     ctrl.selection({ Player = s.player, Object = s.work, IsSelected = true }, true)
     if fault == 'stale' then
         confirm(s.closed and not s.shown and s.last:match('expired'))
+        confirm(s.hud == 'Line check stopped - orders closed')
         return
     end
     confirm(s.shown)
@@ -204,7 +206,6 @@ local function scenario(confirm, rt, lib, back, fault)
         confirm(not s.available and s.hud:match('restored'))
         return
     end
-    confirm(s.hud == (s.partial and 'Gaps - select empty captured trench' or 'Select an empty captured trench'))
     choose(confirm, s, ctrl, fault)
 end
 
