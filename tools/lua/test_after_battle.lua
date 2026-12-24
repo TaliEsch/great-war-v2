@@ -117,7 +117,34 @@ local function additions(confirm, rule, field, rt, incoming, pair)
     reasons(5, '|B02|', '|B05|', 'turned 40 43')
     reasons(5, '|F2|', '|F1|', 'side 40 43')
     reasons(4, '|000|', '|001|', 'damage 17 41')
-    reasons(5, '|B02|', '|A02|', 'changed 40 43')
+    reasons(3, '|A03|', '|B03|', 'changed 32 42') -- downgrades are not improvements
+    reasons(5, '|B02|', '|A05|', 'turned 40 43')
+    local improved = rt.util.copy(more)
+    improved.rows[5] = improved.rows[5]:gsub('|B02|', '|A02|')
+    local result = rule.audit(pair, field, improved, rt.util)
+    confirm(result.matched == result.expected and result.healed == 0 and result.notes[5] == 'upgraded 40 43')
+    for _, ruleChange in ipairs({
+        { '|90|', '|91|' },
+        { '|F2|', '|F1|' },
+        { '|800|800#', '|800|900#' },
+        { '|800|800#', '|700|800#' },
+    }) do
+        local bad = rt.util.copy(improved)
+        bad.rows[5] = bad.rows[5]:gsub(ruleChange[1], ruleChange[2])
+        confirm(not pcall(rule.observe, pair, field, bad, rt.util), 'invalid upgrade')
+    end
+end
+
+local function repaired_upgrade(confirm, rule, field, rt, incoming, pair)
+    local damaged = rt.util.copy(pair)
+    damaged.report.rows[3] = damaged.report.rows[3]:gsub('|A03|', '|B03|')
+    local result = rule.audit(damaged, field, incoming, rt.util)
+    confirm(result.matched == 5 and result.healed == 1 and result.notes[3] == 'upgraded 32 42')
+    for _, invalid in ipairs({ '|011|0|60|40|270|400|', '|000|0|60|40|270|800|' }) do
+        local bad = rt.util.copy(incoming)
+        bad.rows[3] = bad.rows[3]:gsub('|001|0|60|40|270|800|', invalid)
+        confirm(not pcall(rule.observe, damaged, field, bad, rt.util), 'invalid repair during upgrade')
+    end
 end
 
 local function revisit(confirm, rule, field, rt, kept, pair)
@@ -154,6 +181,7 @@ local function revisit(confirm, rule, field, rt, kept, pair)
     incoming.rows[3] = wound:gsub('011', '001'):gsub('317%.5', '800')
     n, healed = compare()
     confirm(n == 5 and healed == 1)
+    repaired_upgrade(confirm, rule, field, rt, incoming, pair)
     for _, bad in ipairs({ '400', '0' }) do
         incoming.rows[3] = wound:gsub('317%.5', bad)
         confirm(not pcall(compare))
