@@ -45,6 +45,12 @@ local function command_pair(api)
         end
     end
 end
+-- Do not admit arbitrary paths with underscores to settlement replays.
+local function settlement_module(key)
+    return key == 'V2.Mechanics.V2_Carry_Advance'
+        or key == 'V2.Mechanics.V2_Carry_Return'
+        or key:match('^V2%.[%a%.]+$')
+end
 local function host_fixture(source)
     local function load(path, env)
         return setfenv(assert(loadfile(path)), env)()
@@ -218,7 +224,7 @@ local function host_fixture(source)
                 settlement = true
                 return true
             end
-            if settlement and (settlement_helpers[key] or key:match('^V2%.[%a%.]+$')) then
+            if settlement and (settlement_helpers[key] or settlement_module(key)) then
                 return true
             end
             return not ground and (key == 'MapScripts.V2_TESTState' or observer(key))
@@ -350,7 +356,7 @@ local function host_fixture(source)
     return load, sandbox, restricted, host, field
 end
 
-local function mechanic(name, source)
+local function mechanic(name, source, mode)
     local load, sandbox, restricted = host_fixture(source)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     env.print = function() end
@@ -359,6 +365,12 @@ local function mechanic(name, source)
     end
     local path = 'Mechanics/' .. name
     local rule, defaults = lib(path), lib(path .. 'Data')
+    if mode then
+        confirm(name == 'carry' and mode == 'drills')
+        local bare = rule
+        rule = bare.with_drills(lib('Mechanics/V2_Carry_Advance'), lib('Mechanics/V2_Carry_Return'))
+        confirm(rule ~= bare and not bare.witness and not bare.recover)
+    end
     local rt = {
         core = lib('Core'),
         store = lib('Store'),
@@ -481,7 +493,7 @@ local function settlement(env, load)
         if key == 'MapScripts.V2_TESTSettlement' then
             return load('tools/lua/V2_TESTSettlement.lua', env)
         end
-        confirm(key:match('^V2%.[%a%.]+$'))
+        confirm(settlement_module(key))
         return load('mod/Data/luaversions/current/lua/' .. key:gsub('%.', '/') .. '.lua', env)
     end
 end
@@ -511,6 +523,7 @@ return host_fixture,
         setup_end = setup_end,
         return_field = return_field,
         settlement = settlement,
+        settlement_module = settlement_module,
         work_fixture = work_fixture,
         mechanic = mechanic,
         expect_stop = expect_stop,
