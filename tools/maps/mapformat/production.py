@@ -430,5 +430,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads"):
         parser.add_argument(option, type=Path)
+    parser.add_argument("--geodata", type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
     build(parser.parse_args())

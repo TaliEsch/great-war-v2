@@ -34,3 +34,19 @@ Count the end margin in rows. A side margin can be half a cell narrower: using t
 Shape and paint from the same paths. On new land ease the transition from the captured ground, leaving quieter flats between hills. Remove repeated artificial furrows without altering the waterline. Big shell holes are fixed relief and matching paint, **never** a Lua action. Keep the old grid's true orientation and every occupied layer. Preserve tree IDs on the captured strip. `clean/` contains the finished layers, stamp, hashes and generation record. Verify `sha256sum -c SHA256SUMS.txt` there.
 
 This is **not a bake**. Reject partial outputs. Before editor review check the [ten layout rules](../docs/designs/map-layout.md#checklist-before-the-map-editor), calibrated ground and joins, the full Round 4 gameplay and visual checks, each road question, seasonal trees and all looks. Claude checks the overlay. Check the saved movement mesh after baking. No manual repairs.
+
+### Surveyed French valleys
+
+Use `--geodata` with the absolute survey index directory instead of relying on the first seven stock-corridor aliases. Check the manifest, CRS, hashes, size and bounds for the DEM, staff sheet and roads before generating any field. For a region with a stock opening and three advances, use the read-only studies from the same checkout:
+
+```bash
+f=$(realpath ../gq-land-survey-2/work)
+export PYTHONPATH="$PWD:$s:$f/src"
+masks="$batch/$slug-woods"
+openchamber-heavy run paper-woods -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.copse \
+    "$f/geodata" "$masks" "$f/survey/$slug"-d{1,2,3}.json
+# For example, with the helper above and a sourced paper layout:
+field "$layouts/$slug-d1.json" "$slug-d1" --geodata "$f/geodata"
+```
+
+Choose woods on one continuous historical image before slicing at 560-row intervals. Check the overlay for false positives such as text, slopes and built-up areas. Dense woods favour the sides. Only classified forest may become open fringe. The renderer still protects routes and sites, caps each field and takes captured woodland from the previous battlefield. No archive carries the source rasters.
