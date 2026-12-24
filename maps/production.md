@@ -34,3 +34,33 @@ Count the end margin in rows. A side margin can be half a cell narrower: using t
 Shape and paint from the same paths. On new land ease the transition from the captured ground, leaving quieter flats between hills. Remove repeated artificial furrows without altering the waterline. Big shell holes are fixed relief and matching paint, **never** a Lua action. Keep the old grid's true orientation and every occupied layer. Preserve tree IDs on the captured strip. `clean/` contains the finished layers, stamp, hashes and generation record. Verify `sha256sum -c SHA256SUMS.txt` there.
 
 This is **not a bake**. Reject partial outputs. Before editor review check the [ten layout rules](../docs/designs/map-layout.md#checklist-before-the-map-editor), calibrated ground and joins, the full Round 4 gameplay and visual checks, each road question, seasonal trees and all looks. Claude checks the overlay. Check the saved movement mesh after baking. No manual repairs.
+
+### Farms and road landmarks
+
+Pass `--places maps/verdun/d0-places.json "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML"` to the `production` command, using the private stock terrain folder and ModTools `src`. Places are paper junctions (`name`, `xy`, `source`), never forced placements. Only actual tree names qualify for scattering: a street sign isn't a tree.
+
+The renderer protects the former battlefield, both trench lines, full road widths, exits, claims, commands, woods and streams. It tries a second group beside each surveyed road after the first pass, never raising or flattening ground. Check `settlements` in the generated metadata for skipped groups, coordinates, object IDs and why sites were rejected. A skip is not evidence that the village is recognisable; check landmarks on the field.
+
+### Surveyed French valleys
+
+Use `--geodata` with the absolute survey index directory instead of relying on the first seven stock-corridor aliases. Check the manifest, CRS, hashes, size and bounds for the DEM, staff sheet and roads before generating any field. For a region with a stock opening and three advances, use the read-only studies from the same checkout:
+
+```bash
+f=$(realpath ../gq-land-survey-2/work)
+export PYTHONPATH="$PWD:$s:$f/src"
+masks="$batch/$slug-woods"
+openchamber-heavy run paper-woods -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.copse \
+    "$f/geodata" "$masks" "$f/survey/$slug"-d{1,2,3}.json
+# For example, with the helper above and a sourced paper layout:
+field "$layouts/$slug-d1.json" "$slug-d1" --geodata "$f/geodata"
+```
+
+Choose woods on one continuous historical image before slicing at 560-row intervals. Check the overlay for false positives such as text, slopes and built-up areas. Dense woods favour the sides. Only classified forest may become open fringe. The renderer still protects routes and sites, caps each field and takes captured woodland from the previous battlefield. No archive carries the source rasters.
+
+### Stock rear edges and short trails
+
+The first slide across an unusually deep stock field keeps the last partial cell. Put the measured `previous_playable_max_y`, `copy_rows` and `captured_seam_y` in `shift`. Check the bound against the shared SOB, not the next field's template. A 15736-unit rear with 838 rows and a 560-row slide gives 253 rows, not 247. The survey after that uses its own normal edge.
+
+A track ending just inside this strip can continue along its final chord. For each such `shift.trail_joins` entry give the receiving road `id`, translated `end_xy`, last outward `delta_xy`, `width_u` and `surface` (default `track`). Require an exact, unpaired end, at most two chord lengths, and only that named continuation. Do not move its old knots. Sample the new contact's height after grading.
+
+When a stock region uses a different shared grid, declare its `region.stock_variant` (such as `V1`). The five-byte shared file supplies movement and context, not a template for writing. Without a dated template, match a nine-byte stock container by its **whole outside mask**, clear its interior records and replace the elevation before applying the surveyed and retained surfaces. The recorded `movement_template` identifies this donor. No stock file is modified.

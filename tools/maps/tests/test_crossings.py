@@ -49,6 +49,42 @@ def _plan(nodes, roads, fades=()):
 class CrossingTest(unittest.TestCase):
     """Visit both edges with both knot orders; use real TED point and width fields."""
 
+    def test_short_trail(self):
+        """An inner stock dead end can reach its own lane but not jump to another."""
+        node = _node(1, road_strip.RUT, [(0, 100, 4, 130), (10, 800, 6, 130), (20, 1000, 8, 130)])
+        trail = dict(end_xy=[20, -1000], delta_xy=[10, 200], width_u=130, id="lane")
+        lane = _layout([(30, -800), (50, -400), (70, 0)], kind="track")
+
+        def match(**extra):
+            return crossings.plan(
+                _parent([node]), [lane], shift_rows=50, seam_row=30, copied_is_south=True, trails=[trail | extra]
+            )
+
+        plan = match()
+        old, new = map(scene.knots, plan.splines(_generated(plan), _flat))
+        self.assertEqual(old[-2], (20, -1000, 8, 130))
+        self.assertEqual(old[-1], (30, -800, 19, 130))
+        self.assertEqual(old[-1], new[0])
+        for bad in (dict(id=""), dict(id="lost"), dict(end_xy=[20, -999]), dict(width_u=120), dict(delta_xy=[11, 200])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                match(**bad)
+
+    def test_repeated_trail(self):
+        track = [(0, 1000, 7, 130), (0, 800, 8, 130), (0, -400, 2, 130), (700, -400, 5, 130), (700, 1600, 6, 130)]
+        trail = dict(end_xy=[0, -1000], delta_xy=[0, 200], width_u=130, id="lane")
+        lane = _layout([(0, -800), (0, -400), (0, 0)], kind="track")
+        plan = crossings.plan(
+            _parent([_node(1, road_strip.RUT, track)]),
+            [lane],
+            shift_rows=50,
+            seam_row=30,
+            copied_is_south=True,
+            trails=[trail],
+        )
+        first, second, _ = map(scene.knots, plan.splines(_generated(plan), _flat))
+        self.assertEqual(first[0][2], 19)
+        self.assertLess(second[0][2], 7)
+
     def test_both_directions(self):
         """Verify row edges, variable widths, reversed partners and identical endpoint bytes."""
         for rows, shift, seam in [(745, 480, 239), (838, 560, 247)]:

@@ -2,7 +2,10 @@
 
 import argparse
 import json
+import math
 import re
+import struct
+import zlib
 from hashlib import sha256
 from pathlib import Path
 
@@ -10,7 +13,7 @@ import numpy as np
 
 from tools.twwf.validation import integer, require
 
-from . import cpd, scene, ted
+from . import ch, cpd, scene, ted
 
 # The template retains tag 821 on each plane even where the generator imported
 # the predecessor's heights and ground. No other layer may need repairing.
@@ -18,6 +21,47 @@ MASK = 821
 META = "generation_meta.json"
 HASHES = "SHA256SUMS.txt"
 RULES = "RULES-USED.txt"
+
+
+# Packed single-stream scene: chunk 0 is the version and cell scales;
+# chunk 2 contains lower and upper Vector3 values (microtags 145 and 146).
+BOUNDS = struct.Struct("<BB3fBB3f")
+SOB_MODE = 0xFFFFFF01
+
+
+def stock_end(data):
+    """Read the actual upper Y of the shared stock scene, not its generic template."""
+    header, stored, raw = ch.first_part(data)
+    tag, flags, crc, offset, size, *extra = header
+    require((tag, flags, offset) == (ch.MAGIC, SOB_MODE, 8) and not any(extra), "unsupported stock scene")
+    require(size + ch.HEADER.size == len(data) and crc == zlib.crc32(data[12:28], zlib.crc32(stored)), "scene CRC")
+    require(len(raw) >= ch.PAIR.size, "short scene header")
+    key, first = ch.PAIR.unpack_from(raw)
+    at = ch.PAIR.size + first
+    require(key == 0 and at + ch.PAIR.size + BOUNDS.size <= len(raw), "scene header")
+    require(ch.PAIR.unpack_from(raw, at) == (2, BOUNDS.size), "unknown stock bounds")
+    a, n, x, y, z, b, m, east, north, height = BOUNDS.unpack_from(raw, at + ch.PAIR.size)
+    require((a, n, b, m, z, height) == (145, 12, 146, 12, 0, 0), "invalid stock vectors")
+    require(math.isfinite(east) and x == -east < 0 and y == -north < 0 and north.is_integer(), "invalid play rectangle")
+    return int(north)
+
+
+def copied(layout, height, shift, rim):
+    """A deeper stock rear may include cells touched only by the end of the playable area."""
+    regular = height - rim - shift
+    settings = layout.get("shift", {})
+    if "previous_playable_max_y" not in settings:
+        return regular
+    require(layout["previous_map"].startswith("FAR_") and integer(layout["depth"], 1, 1), "not a stock edge")
+    maximum = integer(settings["previous_playable_max_y"], 1, height * cpd.CELL_SIZE // 2)
+    end = (height * (cpd.CELL_SIZE // 2) + maximum + cpd.CELL_SIZE - 1) // cpd.CELL_SIZE
+    stop = max(regular, end - shift)
+    sign = 1 if layout.get("attack_direction", "north") == "north" else -1
+    require(
+        settings["copy_rows"] == stop and settings["captured_seam_y"] == sign * (stop - height / 2) * cpd.CELL_SIZE,
+        "wrong stock edge",
+    )
+    return stop
 
 
 def span(layout, meta, height):
@@ -29,7 +73,7 @@ def span(layout, meta, height):
     playable = integer(grid.get("playable_rows", height - 2 * layout.get("rim_cells", 0)), 1, height - 2)
     rim = (height - playable) // 2
     shift = integer(layout.get("shift_rows", layout.get("shift", {}).get("rows")), 1, playable - 1)
-    stop = height - rim - shift
+    stop = copied(layout, height, shift, rim)
     require(height == playable + 2 * rim and meta["seam_row"] == stop, "missing or wrong overlap")
     return rim, stop, shift
 
@@ -39,7 +83,17 @@ def seen(grid, forward):
     return grid if forward else grid[::-1]
 
 
-def _limits(parent, meta, span):
+def shared(family, layout):
+    """Match the campaign variant rather than another battlefield with the same TED."""
+    region = layout.get("region")
+    variant = (
+        region.get("stock_variant", "") if isinstance(region, dict) and region.get("stock_map_family") == family else ""
+    )
+    require(re.fullmatch(r"(?:V[1-9][0-9]*)?", variant), "unknown shared variant")
+    return "_".join(part for part in (family, variant, "SHARED") if part)
+
+
+def _limits(parent, meta, span, layout=None):
     rim, stop, shift = span
     paint = integer(meta["border_frame_paint_lock_row"], rim + 1, stop)
     relief = integer(meta["wall_foot_safe_start"] if meta["wall_foot_safe_start"] is not None else stop, rim + 1, stop)
@@ -48,8 +102,8 @@ def _limits(parent, meta, span):
     start = min(paint, relief)
     if start < stop:
         require(parent.suffix == ".TED" and parent.name.startswith("FAR_"), "not a stock wall")
-        shared = parent.stem.removesuffix("_1916") + "_SHARED.CPD"
-        old = cpd.stock_grid((parent.parent / shared).read_bytes(), tuple(reversed(meta["shape"])))
+        leaf = shared(parent.stem.removesuffix("_1916"), layout or {}) + ".CPD"
+        old = cpd.stock_grid((parent.parent / leaf).read_bytes(), tuple(reversed(meta["shape"])))
         blocked = old[:, :, 1].T & (cpd.MOVEMENT | cpd.OUTSIDE | cpd.BRUSH | cpd.PIT)
         reserve = old[:, :, cpd.RESERVE_LANE].T
         cells = seen((blocked != 0) | (reserve != 0), meta["attack_direction"] == "north")
@@ -101,7 +155,13 @@ def join(layout, meta, field, parent):
     require(parent is not None and Path(meta["parent_ted_path"] or "") == parent.resolve(), "wrong predecessor")
     parent = parent.resolve()
     if parent.name.startswith("FAR_"):
-        require(parent.name == layout["previous_map"] + "_1916.TED" and meta["depth"] == 1, "wrong stock parent")
+        require(
+            parent.name == layout["previous_map"] + "_1916.TED" and integer(meta["depth"], 1, 1), "wrong stock parent"
+        )
+        end = layout.get("shift", {}).get("previous_playable_max_y")
+        if end is not None:
+            scene_file = parent.parent / (shared(layout["previous_map"], layout) + ".SOB")
+            require(end == stock_end(scene_file.read_bytes()), "stock rear mismatch")
     else:
         old = json.loads((parent.parent / META).read_bytes())
         require(
@@ -113,7 +173,9 @@ def join(layout, meta, field, parent):
         )
     prior = ted.Terrain(parent.read_bytes())
     geometry = span(layout, meta, field.shape[0])
-    return _capture(field, prior, geometry, meta["attack_direction"] == "north", _limits(parent, meta, geometry))
+    return _capture(
+        field, prior, geometry, meta["attack_direction"] == "north", _limits(parent, meta, geometry, layout)
+    )
 
 
 def finish(source, layout_path, stock, destination, parent):
