@@ -1316,6 +1316,16 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.add_intel("HEAD", base | {CSV: intel[CSV]})
 
+            labels = rows(intel)
+            labels[1][0] = labels[1][0].lower()
+            for conflict in (
+                {"data/Xml/v2_INTEL.Xml": b""},
+                {package.CONFIG: paired[package.CONFIG].replace(b"V2_Intel.xml", b"v2_intel.xml")},
+                {CSV: package.encode_rows(labels[:2])},
+            ):
+                with self.assertRaises(ValueError):
+                    package.add_intel("HEAD", base | conflict)
+
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
         key = "Data/XML/V2_Intel.xml"

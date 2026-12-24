@@ -2571,11 +2571,14 @@ def add_intel(rev, files):
     source = snapshot(rev, ["mod/" + tech, labels])
     config = ET.fromstring(files[CONFIG])
     (group,) = config.findall("ModConfig/AdditionalGameObjectXMLFiles")
-    require(tech not in files and Path(tech).name not in (e.text for e in group))
+    leaf = Path(tech).name.casefold()
+    require(leaf not in (Path(key).name.casefold() for key in files))
+    require(leaf not in (entry.text.strip().casefold() for entry in group))
     ET.SubElement(group, "Entry").text = Path(tech).name
     table = rows(files)
     text = fallback_labels(source[labels])
-    require(text.keys().isdisjoint(row[0] for row in table[1:]))
+    ids = {key.casefold() for key in text}
+    require(len(ids) == len(text) and ids.isdisjoint(row[0].casefold() for row in table[1:]))
     table.extend([key, "", "", *([label] * len(LANGUAGES))] for key, label in text.items())
     files.update({tech: source["mod/" + tech], CONFIG: xml_bytes(config), CSV: encode_rows(table)})
 
