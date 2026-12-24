@@ -12,7 +12,7 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import require
 
-from . import cpd, crossings, field_recipe, finish, grading, junctions, scene, ted, ted_container
+from . import cpd, crossings, field_recipe, finish, grading, junctions, scene, scenery, ted, ted_container
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
 DEFAULT_WATER = -10
@@ -162,10 +162,9 @@ class Roads:
         }
 
 
-def props(old, fresh, height):
-    """Carry the actual occupied strip and allocate new tree IDs beyond its last object."""
+def _inherited(old, height):
     if not old.prior:
-        return fresh
+        return [], 1000
     sign = 1 if old.south else -1
     edge = -old.field.shape[0] * grading.CELL / 2
     boundary = edge + old.count * grading.CELL
@@ -177,11 +176,24 @@ def props(old, fresh, height):
         # Stay two cells inside the outer boundary, like the seasonal scatter.
         if edge + field_recipe.CLEARANCE <= station < boundary:
             target = station * sign
-            retained.append(scene._move(item, component, (x, target, height(x, target))))
-    for uid, tree in enumerate(fresh, last + 1):
-        # Tag 126 is the TED object header; field 30 is the scene-wide UID.
-        header = scene._field(scene._child(tree, 126), 30, scene.UINT.pack(uid))
-        retained.append(scene._replace(tree, 126, header))
+            retained.append((uid, scene._move(item, component, (x, target, height(x, target)))))
+    return retained, last
+
+
+def props(old, fresh, height):
+    """Keep unique strip IDs and allocate fresh IDs beyond all predecessor objects."""
+    inherited, last = _inherited(old, height)
+    retained, seen = [], set()
+    for previous, item in inherited:
+        uid = previous
+        # Stock rain effects can repeat IDs; some earlier tree emitters updated
+        # only the header. Reconcile both copies on passive decorations only.
+        if uid in seen:
+            last += 1
+            uid = last
+        retained.append(scenery.with_uid(item, uid))
+        seen.add(uid)
+    retained.extend(scenery.with_uid(tree, idx) for idx, tree in enumerate(fresh, last + 1))
     return retained
 
 
@@ -308,16 +320,16 @@ class Render:
         new = g._place_seasonal_trees(
             self.style, self.spec, self.z, self.woods, self.open, self.roads.mask, **self.old.options
         )
-        scenery = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
+        decorations = props(self.old, new, lambda x, y: g._bilinear_z(self.z, x, y))
         self.stats.update(
-            n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(scenery)
+            n_roads_input=len(self.spec.roads), n_splines_written=len(nodes), n_props_written=len(decorations)
         )
         # All splines were projected onto the quantized field. Do not resample
         # the bounds or translate paths a second time when writing the TED.
         return g.btf.rebuild_ted_bytes(
             _with_roads(self.style, nodes),
             heights_by_plane=self.planes,
-            new_props_nodes=scenery,
+            new_props_nodes=decorations,
             z_grid_f32=self.z.astype("<f4"),
             min_editable_y=-np.inf,
             **self.colours(),
