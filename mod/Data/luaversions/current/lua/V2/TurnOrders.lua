@@ -1,6 +1,6 @@
 -- One forward landing, after the final Push audit. Turn owns the card,
 -- replacement and payment. No entry point or state survives deployment.
-local orders = {}
+local orders = { module = 'TurnOrders' }
 local armies = {
     F1 = { faction = 'Faction1', enemy = 'Faction2', heading = 'north' },
     F2 = { faction = 'Faction2', enemy = 'Faction1', heading = 'south' },

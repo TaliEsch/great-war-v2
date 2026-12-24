@@ -53,7 +53,20 @@ local function back(env, field, pair, earlier, current)
     return aim, report
 end
 
+local function verified(env)
+    local rule, book = env.history, env.book
+    assert(
+        type(rule) == 'table' and rule.id == 'history' and type(rule.step) == 'function',
+        'wrong history rule'
+    )
+    assert(
+        type(book) == 'table' and type(book.open) == 'function' and type(book.advance) == 'function',
+        'wrong field ledger'
+    )
+end
+
 local function scope(env, field, pair, earlier, player, current)
+    verified(env)
     local aim, report
     -- There is one native scope. Prefer a verified return at nomination;
     -- missing proof never grants a return or blocks a separate forward offer.

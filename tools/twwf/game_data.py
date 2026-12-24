@@ -904,10 +904,19 @@ def _observer_calls(mod, stock, rows):
     return allowed
 
 
+def unique_scripts(scripts):
+    """Reject ambiguous native lookups even with distinct Lua import paths."""
+    leaves = {}
+    for script in scripts:
+        other = leaves.setdefault(script.name.casefold(), script)
+        require(other == script, f"{script}: ambiguous Lua filename, also {other}")
+
+
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
     scripts = files(mod, ".lua")
+    unique_scripts(scripts)
     rows = facts(scripts, "mod")
     callbacks = imports(mod, scripts, rows, stock)
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")

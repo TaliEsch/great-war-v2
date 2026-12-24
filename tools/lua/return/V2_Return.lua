@@ -6,7 +6,7 @@ V2_ReturnStock = Main
 -- Only a separately bound campaign entry overrides this route. No extension
 -- or engine reference is ever retained as data by the strategic VM.
 function V2_ReturnRoute(phase, ...)
-    assert(phase == 'commit' or not (...), 'unexpected argument')
+    assert(phase == 'commit' or phase == 'modules' or not (...), 'unexpected argument')
     return 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
 end
 
@@ -34,6 +34,7 @@ function V2_ReturnOnce(saved, loading)
         KV_Set = V2Engine.KV_Set,
         KV_Del = V2Engine.KV_Del,
     }
+    local modules = V2_ReturnRoute('modules', link)
     local carry = require('V2.Mechanics.carry')
     ---@type V2SettlementEnv
     local env = {
@@ -77,7 +78,7 @@ function V2_ReturnOnce(saved, loading)
         message = message .. ' skipped ' .. note
     end
     assert(link.Log('INFO', message:sub(1, 512)) == true, 'missing campaign log')
-    V2_ReturnRoute('commit', link, state)
+    V2_ReturnRoute('commit', link, state, modules)
 end
 
 function V2_ReturnFrame()

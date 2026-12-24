@@ -1,6 +1,6 @@
 -- Deployment-only adapter for Push. Caller binds this closure to one arrival
 -- and releases it on phase change. No engine handles enter a campaign save.
-local landing = {}
+local landing = { module = 'Landing' }
 local names =
     { A = 'FIRING_TRENCH_ADVANCED', B = 'FIRING_TRENCH_BASIC', C = 'COMMUNICATION_TRENCH_TRIANGLE_TEST' }
 local function typename(tag)

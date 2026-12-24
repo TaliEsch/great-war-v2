@@ -16,7 +16,7 @@
 
 - Only the [Allied march](../../../docs/tests/march.md) installs `V2_MarchLaunch` instead. `V2_ReturnRoute` clears stale scopes before startup and again on the safe frame. Request only after verified commitment. Cancel on error.
 - `V2_MarchOrders` wraps `V2_FirstField`, including the stock opening. Install before stock registers its callback. Always forward the stock answer once with its return values.
-- `V2_MarchRules(link)` builds a fresh rule table and runtime without binding engine functions in the save. A ticket or a successful request is not a placement receipt.
+- `V2_MarchRules(link)` builds a fresh rule table and runtime without binding engine functions in the save. Each campaign frame and each opening survey checks all 25 pure modules, then logs the count or names before any new request or deployment. A ticket is not a placement receipt.
 - The TEST camera guide copies only IDs and coordinates after the real Turn opens. Log in Allied HQ distance order with both minimap projections. Missing notes never disable an order. No camera movement or selection.
 - The optional entry returns a read-only check: did this Battle arm pre-cache? No records, handles or result changes are exposed.
 - `front.lua` exercises [test_march](../test_march.lua): both entries, gameplay ports, failed logging and reentrant phase loss. Deployment itself is a double here.
