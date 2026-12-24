@@ -1,10 +1,8 @@
--- Offline integration: local run = dofile('tools/lua/history_paths.lua')
--- local totals = run(step)
--- step(saved, turn) -> newSave, observed. saved is nil on the first turn;
+-- local totals = dofile('tools/lua/history_paths.lua')(step)
+-- step(saved, event) -> newSave, snapshot. saved is nil on the first turn;
 -- treat it as immutable (the other branches load that same manual save).
--- turn = {region=32 or 19, depth=1..3, seq=1..6, result='win'|'tie'|'loss',
---         auto=boolean, marker=integer or nil for auto}.
--- Win advances one depth, loss retreats one, tie holds; clamp at D1/D3.
--- Fight on turn.depth, encoding marker in the closing record. Save, manually
--- reload and return observed = {depth=nextDepth, [1]=marker1, [2]=..., [3]=...}
--- from the reloaded history. Absent fields are nil. Never pass expected data.
+-- event = {region=32 or 19, depth=1..3, side='F1'|'F2' (attacking side),
+--          role='attacker'|'defender' (human), auto=boolean, marker=integer or nil for auto}.
+-- Save and manually reload. Return snapshot[region] = {last=lastTacticalDepth,
+-- [1]=marker1, [2]=marker2, [3]=marker3} read back for BOTH regions. Missing
+-- entries are nil. Driver owns movement; no battle count or native callbacks.
