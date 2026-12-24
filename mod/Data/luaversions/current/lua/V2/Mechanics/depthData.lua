@@ -5,6 +5,7 @@
 ---@field homeY integer
 ---@field awayX integer
 ---@field awayY integer
+---@field title? string # Custom deployment heading. Stock supplies its own.
 ---@field stock? boolean
 ---@field late? string
 
@@ -57,6 +58,7 @@ return {
             late = 'FAR_20X25_MAP_02_000_ALLIED_1918',
         },
         bezonvaux = {
+            title = 'Bezonvaux',
             instance = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',
             homeX = -7660,
             homeY = -9980,
@@ -64,6 +66,7 @@ return {
             awayY = 12420,
         },
         ornes = {
+            title = 'Ornes',
             instance = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916',
             homeX = 4820,
             homeY = -9980,
