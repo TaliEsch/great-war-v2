@@ -78,6 +78,7 @@ def _meet(branch, side, trunk, seam):
             # must finish its turn earlier; never bend a captured chord.
             require(captured[0] > 1, f"{branch['id']}: junction moves captured road")
             reach = min(reach, s[captured[0] - 1])
+    require(reach > 0, "no approach before captured chord")
     t = np.minimum(1, s / reach)
     shifted = line + ((1 - t) ** 2 * (1 + 2 * t))[:, None] * delta
     if seam:

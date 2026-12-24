@@ -131,7 +131,7 @@ def _survey(cfg, spec, dest):
     if "dem" not in manifest:
         # The first survey labelled the same Lambert 93 grid by its IGN provider.
         manifest["dem"] = manifest["ign_dem"]
-    folder = dest / "input" / name
+    folder = dest / "survey" / name
     folder.mkdir(mode=0o700, parents=True)
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
     for item in ("ign_rge_alti_raw.tif", "ign_etatmajor_1820_1866.png"):
