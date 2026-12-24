@@ -1,5 +1,7 @@
 """Exercise the generated session under three real locks in disposable homes only."""
 
+import os
+import runpy
 import unittest
 from unittest.mock import patch
 
@@ -12,7 +14,85 @@ LOAD = "--carryover-load"
 SLOT = "P64-LINE"
 
 
+# Minimal pre-migration layout. No engine, loader, installer or native code.
+TEMPLATE = b"""import os, re, stat
+from pathlib import Path as RealPath
+def Path(value):
+    return RealPath(__file__).parent / "proc" if value == "/proc" else RealPath(value)
+from unittest.mock import Mock
+from tools.runner.guard_files import require
+SEALED = 0o400
+STEP_CONFIG = {
+    0: (".step0", ()),
+    4: (".step4", ("observer",)),
+}
+def choose(name):
+    if re.fullmatch("P104",name): return 0
+PRIVATE = 0o600
+# Use the unmodified Day 6
+MAX_PATH = 250
+def check(step, archive, bundle):
+    require(archive == DAILY)
+    private(bundle)
+def clock():
+    # Allow up to a 30-minute run
+    while True: return deadline
+def caller(home,run): pass
+def main():
+    if step == 4: pass
+    trial = Trial(home, run)
+regular = Mock()
+load_bundle = Mock()
+"""
+
+
 class NamedSlot(unittest.TestCase):
+    def test_extension_render(self):
+        s = self.session
+        with patch.object(named_slot, "EXTENSION", digest(TEMPLATE)):
+            code = named_slot.extension(TEMPLATE)
+        target = s.root / "game-extension"
+        target.write_bytes(code)
+        spec = runpy.run_path(str(target))
+        self.assertEqual(spec["choose"]("P64b"), 4)
+        check = spec["caller"]
+        regular, watch = spec["regular"], spec["load_bundle"]
+        seal = self.pin.read_text().strip()
+        regular.side_effect = lambda path, _size: b"" if path.name == ".game-run-active" else self.pin.read_bytes()
+        proc = s.root / "proc" / str(os.getppid())
+        proc.mkdir(parents=True)
+        (proc / "exe").symlink_to("/usr/bin/bash")
+
+        def args(flag=CAPTURE, slot=SLOT):
+            values = ["bash", s.root / "game-session", "--mod", s.zip, flag, slot, "45", ""]
+            (proc / "cmdline").write_bytes(b"\0".join(map(os.fsencode, values)))
+
+        log = proc / "fd/1"
+        log.parent.mkdir()
+        log.symlink_to(s.run_dir / "runner.log")
+        args()
+        check(s.home, s.run_dir, "install", seal)
+        watch.assert_not_called()
+        args(LOAD)
+        check(s.home, s.run_dir, "watch", seal)
+        watch.assert_called_once_with(s.root / ".step4", s.run_dir, seal, 4, ("observer",))
+        for flag, slot in (("--capture-fixture", SLOT), (LOAD, "P640-BAD")):
+            args(flag, slot)
+            with self.assertRaises(ValueError):
+                check(s.home, s.run_dir, "install", seal)
+        args()
+        self.pin.chmod(0o600)
+        with self.assertRaises(ValueError):
+            check(s.home, s.run_dir, "install", seal)
+        self.pin.unlink()
+        log.unlink()
+        check(s.home, s.run_dir, "remove", seal)
+
+    def test_repeated_anchor(self):
+        ambiguous = TEMPLATE + b"    if step == 4: pass\n"
+        with patch.object(named_slot, "EXTENSION", digest(ambiguous)), self.assertRaises(ValueError):
+            named_slot.extension(ambiguous)
+
     def test_unknown_source(self):
         for render in (named_slot.session, named_slot.extension, named_slot.fixture):
             with self.assertRaises(ValueError):
@@ -67,7 +147,7 @@ esac""",
         )
 
     def run_slot(self, mode, rc=0, **settings):
-        result, events = self.session.invoke([mode, SLOT, "45"], **settings)
+        result, events = self.session.invoke([mode, SLOT] + (["45"] if mode in (CAPTURE, LOAD) else []), **settings)
         self.assertEqual(result.returncode, rc, result.stdout + result.stderr + str(events))
         self.assertIn("restore", events)
         self.session.events.write_text("")
@@ -135,6 +215,9 @@ esac""",
     def test_binding(self):
         for args in (
             [CAPTURE, SLOT],
+            ["--capture-fixture", "../bad"],
+            ["--save-fixture", "-bad"],
+            [CAPTURE, "P" + "6" * 15 + "-" + "A" * 32, "45"],
             [LOAD, SLOT, "46"],
             [LOAD, "P65-LINE", "15"],
             [CAPTURE, "P64-../", "43"],

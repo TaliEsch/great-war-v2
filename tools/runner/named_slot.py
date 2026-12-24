@@ -15,6 +15,7 @@ def _replace(code, old, new):
 
 
 def _section(code, start, end, new):
+    require(code.count(start) == 1)
     left = code.index(start)
     return code[:left] + new + code[code.index(end, left) :]
 
@@ -44,7 +45,7 @@ def session(original):
     require(digest(original) == SESSION)
     code = Path(__file__).with_name("game-session").read_text()
     code = _section(code, "  --load-check)", "  --capture-fixture|", OPTIONS)
-    code = _section(code, "if [[ $mode == --load-check", "phase=$run/", CHECK)
+    code = _section(code, "if [[ $mode == --load-check ]]; then [[", "phase=$run/", CHECK)
     code = _section(code, "extension=$D/.step0-active", ' "$flag" "$D/.real-game-mod.json"', STATES)
     code = _replace(
         code,
@@ -222,6 +223,8 @@ def fixture(original):
         "    require(save.endswith",
     )
     # Host and Steam parents can be group writable. Private files, fixtures and seals cannot.
+    checks = 2  # directory and regular
+    require(code.count("not st.st_mode & 0o022") == checks)
     code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
     paths = "".join(f"{key} = Path({str(path)!r})\n" for key, path in _roots(original.decode()).items())
     code = _section(code, "def run(", "if __name__ ==", paths + PARENT + ATTEST)
