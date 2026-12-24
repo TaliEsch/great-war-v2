@@ -1,5 +1,7 @@
 # V2 feature ledger · 24 December 2026 · day 10
 
+**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
+
 24 Dec · G6: Claude accepted the Meaux stream, edges and roads. The German AI crossed the map and took HQ. That is not a player movement test. Metz still needs its own views.
 
 24 Dec · **[Player return](docs/tests/first-return.md), offline.** Replayed both six-work snapshots from P211b and compared a synthetic native return. Neither fresh deployment nor the campaign save path has been proved in play. G5: Verdun and Meaux seen, not walked. Red stream rubble on Meaux needs checking.
@@ -7,8 +9,6 @@
 24 Dec · **G4 stopped on Bezonvaux.** The first scenery position was still missing after ten ticks. The client crashed around batch creation. Neither Verdun D0 nor Meaux D1 had loaded. Leave crater creation off in **all** builds pending investigation. No further timer trial.
 
 > **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
-
-**Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
 No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#active-rules). AI (started 18 Dec 08:57:53 UTC, last action P124b) and upkeep (22 Dec 04:38:21 UTC, P127c) closed without promotion. Keep testing new ideas in the game early.
 
