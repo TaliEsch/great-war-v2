@@ -248,8 +248,10 @@ def inspect(folder, layout, probes):
         )
         rim, extra = divmod(height - playable, 2)
         require(not extra, "unequal end margins")
-    bounds = spec.get("full_bounds", spec.get("grid", {}).get("full_bounds_xy"))
-    if bounds:
+    bounds = spec.get("full_bounds")
+    if bounds is None:
+        bounds = spec.get("grid", {}).get("full_bounds_xy")
+    if bounds is not None:
         return surface(data, meta, rim, probes, _edge(bounds, field.shape))
     return surface(data, meta, rim, probes)
 
@@ -260,7 +262,7 @@ def _edge(bounds, shape):
     (west, south), (east, north) = bounds
     h, w = shape
     require(east == -west and north == -south, "asymmetric paper bounds")
-    require(2 * east in ((w - 1) * CELL, w * CELL) and 2 * north == h * CELL, "wrong paper bounds")
+    require(2 * east in ((w - 1) * CELL, w * CELL) and 2 * north in ((h - 1) * CELL, h * CELL), "wrong paper bounds")
     return east - CELL / 2
 
 
