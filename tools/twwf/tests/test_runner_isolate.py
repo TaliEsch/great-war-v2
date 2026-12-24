@@ -251,7 +251,20 @@ class IsolateTest(unittest.TestCase):
         self.assertIn("waitforexitandrun", spawned["cmd"])
         self.assertIn(str(self.install / "ClientLauncherG64.exe"), spawned["cmd"])
         self.assertIn("CRASHSERVER=disabled", spawned["cmd"])
-        self.assertIn("DISABLE_CLOUD_SAVES", spawned["cmd"])
+        # P216a captured a manual save through the profile guard with these flags.
+        # P218a added a game-local override; the resulting saves bypassed capture.
+        self.assertNotIn("DISABLE_CLOUD_SAVES", spawned["cmd"])
+        self.assertEqual(
+            spawned["cmd"][4:],
+            [
+                str(self.steam / "steamapps/common/Proton - Experimental/proton"),
+                "waitforexitandrun",
+                str(self.install / "ClientLauncherG64.exe"),
+                "DUMP_MINI",
+                "IGNOREASSERTS",
+                "CRASHSERVER=disabled",
+            ],
+        )
 
     def _start_echo_server(self):
         echo_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
