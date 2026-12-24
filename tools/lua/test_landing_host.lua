@@ -88,7 +88,8 @@ local function denied(confirm, fresh)
     confirm(not a.guard(field, side))
     h.units[7], h.units[1].id = h.units[1], 7
     confirm(not pcall(a.commands))
-    confirm(not a.read(7))
+    local row, known = a.read(7)
+    confirm(row == nil and known == nil)
     for _, bad in ipairs({ 'nil', 'error', 32767, 1 }) do
         local adapter, host, _, unit = fresh()
         host.place = function()

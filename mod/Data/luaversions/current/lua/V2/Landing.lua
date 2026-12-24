@@ -144,6 +144,9 @@ local function open(env, host, target, side)
         return host.wound(id, hp)
     end
     local function read(id)
+        if not refs[id] then
+            return nil, nil
+        end
         local w = work(id)
         if not w then
             return nil, false

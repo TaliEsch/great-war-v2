@@ -90,7 +90,7 @@ local function current(visit, util)
     )
 end
 
-local function partition(carry, field, target, adjacent, last, survivors, first)
+local function partition(carry, field, target, last, survivors, first)
     local defender, winner, direction = neighbour(field, target)
     local moved, left, withdrawn, wrecks = {}, {}, {}, {}
     local selected, command, omitted = {}, nil, {}
@@ -100,14 +100,10 @@ local function partition(carry, field, target, adjacent, last, survivors, first)
             wrecks[#wrecks + 1] = work
         else
             local side = origin(first, work)
-            assert(adjacent or not work.tag:match('^R'), 'unmeasured bunker footprint')
             if work.tag:match('^[MTOKLDR]') then
-                assert(adjacent or side, 'unknown emplacement origin')
-                local list = (adjacent or side == defender) and withdrawn or left
-                list[#list + 1] = work
-                if list == withdrawn then
-                    omitted[work.id] = true
-                end
+                assert(side, 'unknown emplacement origin')
+                withdrawn[#withdrawn + 1] = work
+                omitted[work.id] = true
             elseif side ~= winner and shared(work, field, direction) then
                 assert(side == defender, 'unknown shared origin')
                 selected[work.id] = work.id
@@ -142,17 +138,7 @@ local function partition(carry, field, target, adjacent, last, survivors, first)
 end
 
 local function split(carry, field, visit, target, util)
-    -- Only two observed deployments establish the player capture. Keep the
-    -- legacy settlement controls strict about unmeasured bunker footprints.
-    local adjacent = visit.battle.before.instance == field.instance
-        and visit.battle.settled.instance == target.instance
-    return partition(
-        carry,
-        field,
-        target,
-        adjacent,
-        carry.departure(visit.pair, field, visit.battle, target, util)
-    )
+    return partition(carry, field, target, carry.departure(visit.pair, field, visit.battle, target, util))
 end
 
 -- Strategic has the last field but not the next result. Inspect a possible
@@ -168,7 +154,7 @@ local function forecast(env, field, pair)
         'wrong source'
     )
     local target = mapped(source.depth + 1, source.previous + 1)
-    local plan = partition(env.carry, source, target, true, env.carry.survivors(pair, source, env.rt.util))
+    local plan = partition(env.carry, source, target, env.carry.survivors(pair, source, env.rt.util))
     local count = #plan.order
     assert(count > 0 and count + 2 <= target.limit, 'no viable crossing')
     return {

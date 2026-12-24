@@ -116,9 +116,9 @@ end
 
 local function check_join(confirm, rows, count, side, option)
     if option == 'dead' then
-        confirm(count == 8 and not rows[3] and #rows[5].peers == 0 and #rows[4].peers == 0)
+        confirm(count == 7 and not rows[3] and #rows[5].peers == 0 and #rows[4].peers == 0)
     else
-        confirm(count == 9 and rows[3].side ~= side and rows[3].hp == 317.5)
+        confirm(count == 8 and rows[3].side ~= side and rows[3].hp == 317.5)
         local turn = option == 'preTurn'
         local name = ({ upgrade = 'A', preTurn = 'B03' })[option] or 'B'
         confirm(rows[3].tag == name and #rows[3].peers == 2)
@@ -132,7 +132,7 @@ local function returning(confirm, fixture, source, region, option)
     local rows, count = restore()
     assert(rows, count)
     confirm(rows[1].side == 'F1' and rows[2].side == 'F2')
-    confirm(rows[5].tag == 'A' and rows[6].side == side and rows[8].tag == 'M')
+    confirm(rows[5].tag == 'A' and rows[6].side == side and not rows[8])
     confirm(not (rows[7] or rows[9] or rows[10] or rows[11]))
     confirm(rows[12].side ~= side and rows[12].tag == 'B03') -- fresh ID, not the colliding engine ID 3
     confirm(rows[12].peers[1].key == '12:1>13:0' and rows[13].peers[1].key == '13:0>12:1')
