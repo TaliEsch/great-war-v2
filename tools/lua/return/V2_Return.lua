@@ -50,9 +50,9 @@ function V2_ReturnOnce(saved, loading)
         },
         carryData = require('V2.Mechanics.carryData'),
     }
-    local state, _, phase = require('V2.Settlement').frame(env, link, saved, loading)
+    local state, why, phase, note = require('V2.Settlement').frame(env, link, saved, loading, true)
     if not state or not phase then
-        link.Log('INFO', 'DF campaign unavailable')
+        link.Log('INFO', 'DF campaign unavailable: ' .. (note or why or 'unknown'):sub(1, 480))
         return
     end
     ---@type table?
@@ -62,7 +62,10 @@ function V2_ReturnOnce(saved, loading)
     if prior then
         message = message .. ' ' .. prior.field .. ' ' .. prior.first .. ' ' .. prior.last
     end
-    link.Log('INFO', message)
+    if note then
+        message = message .. ' skipped ' .. note
+    end
+    link.Log('INFO', message:sub(1, 512))
 end
 
 function V2_ReturnFrame()
@@ -71,8 +74,10 @@ function V2_ReturnFrame()
         return
     end
     V2_ReturnPending, V2_ReturnState = nil, nil
-    if not pcall(V2_ReturnOnce, saved, loading) then
-        print('DF campaign frame unavailable')
+    local ok, why = pcall(V2_ReturnOnce, saved, loading)
+    if not ok then
+        local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
+        pcall(print, 'DF campaign frame unavailable: ' .. reason:sub(1, 64))
     end
 end
 
@@ -98,8 +103,10 @@ end
 
 function Main()
     V2_ReturnStock()
-    if not pcall(V2_ReturnArm) then
+    local ok, why = pcall(V2_ReturnArm)
+    if not ok then
         V2_ReturnPending, V2_ReturnState = nil, nil
-        print('DF campaign observer unavailable')
+        local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
+        pcall(print, 'DF campaign startup unavailable: ' .. reason:sub(1, 64))
     end
 end

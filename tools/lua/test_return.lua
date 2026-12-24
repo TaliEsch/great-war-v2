@@ -39,7 +39,10 @@ local function campaign(context, box, saved, fault)
         env.PG.IsLoad = nil
     end
     env.V2_ReturnState = saved
-    env.print = function() end
+    local diagnostic
+    env.print = function(message)
+        diagnostic = message
+    end
     local function startup(requireName)
         if requireName == stock then
             env.PG_Import = bindings.PG_Import
@@ -110,19 +113,60 @@ local function campaign(context, box, saved, fault)
     confirm(count == box.calls and state == env.V2_ReturnState and env.V2_ReturnPending == nil)
     confirm(fault == 'stuck' or not next(active))
     confirm(#messages <= 1)
-    return state, messages[1]
+    return state, messages[1], diagnostic
+end
+
+-- An unseen first battle is not evidence but cannot end the campaign.
+-- A lost report retires its offer. Even a cold load must not reoffer it.
+local function missed(confirm, context, transport)
+    local box = transport.mailbox()
+    local first = assert(campaign(context, box))
+    box.returned = true
+    local waiting, message = campaign(context, box, first)
+    confirm(message == 'DF campaign unobserved DF_31_2' and not waiting.prior)
+    transport.deliver(transport.env, box, 32, 17, 0, 3, 1)
+    local seen = assert(campaign(context, box, waiting))
+    transport.deliver(transport.env, box, 32, 18, 1, 3, 2)
+    box.values['df.end'] = nil
+    local gap, note = campaign(context, box, seen)
+    confirm(
+        note == 'DF campaign gap DF_31_4 skipped lost report: missing or partial packet'
+            and not gap.prior
+            and gap.older['32:1']
+    )
+    confirm(not box.values['df.prior'] and not box.values['df.field'])
+    local cold = transport.mailbox()
+    local loaded = assert(campaign(context, cold, gap))
+    confirm(not loaded.prior and not cold.values['df.prior'] and loaded.older['32:1'])
+    transport.deliver(transport.env, cold, 19, 20, 0, 4)
+    local nextVisit = assert(campaign(context, cold, loaded))
+    confirm(nextVisit.prior.field == '19:2:20:0' and nextVisit.older['32:1'])
+    local damaged = { version = 2, ticket = nextVisit.ticket, prior = false, older = nextVisit.older }
+    local rescued, detail = campaign(context, transport.mailbox(), damaged)
+    confirm(detail == 'DF campaign load DF_31_7 skipped latest field: invalid pair')
+    confirm(not rescued.prior and rescued.older['32:1'])
+    nextVisit.prior.last = 'damaged'
+    local kept = assert(campaign(context, transport.mailbox(), nextVisit))
+    confirm(not kept.prior and kept.older['32:1'])
 end
 
 local function test(confirm, host, source, dir, transport)
     local context =
         { confirm = confirm, host = host, source = source, dir = dir, entry = 'tools/lua/return/V2_Return.lua' }
+    missed(confirm, context, transport)
     local box = transport.mailbox()
     for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck', 'lost', 'changed' }) do
-        confirm(not campaign(context, box, nil, fault), fault)
+        local result, _, diagnostic = campaign(context, box, nil, fault)
+        confirm(not result, fault)
+        if fault ~= 'disabled' then
+            confirm(diagnostic, fault)
+            confirm(diagnostic:match('^DF campaign %a+ unavailable: [%a ]+$'), fault)
+        end
         confirm(box.calls == 0 and not next(box.values))
     end
     local first, log = campaign(context, box, nil, 'omitted')
-    confirm(log == 'DF campaign fresh DF_31_1' and first.ticket == box.values['df.in'])
+    confirm(log == 'DF campaign fresh DF_31_1')
+    confirm(first.ticket == box.values['df.in'])
     transport.deliver(transport.env, box, 19, 28, 0, 4)
     box.vm = 32
     local returned, receipt = campaign(context, box, first)
@@ -140,11 +184,19 @@ local function test(confirm, host, source, dir, transport)
     confirm(note == annotated('unanswered', unanswered) and not cold.returned)
     confirm(unanswered.ticket ~= restored.ticket and unanswered.prior.field == restored.prior.field)
     local rejected, warning = campaign(context, cold, returned)
-    confirm(not rejected and warning == 'DF campaign unavailable' and not next(cold.values))
+    confirm(
+        not rejected
+            and warning == 'DF campaign unavailable: campaign handoff: stale handoff'
+            and not next(cold.values)
+    )
     local unmapped = transport.mailbox()
     unmapped.returned, unmapped.values['df.in'] = true, restored.ticket
     rejected, warning = campaign(context, unmapped, restored)
-    confirm(not rejected and warning == 'DF campaign unavailable' and not next(unmapped.values))
+    confirm(
+        not rejected
+            and warning == 'DF campaign unavailable: campaign handoff: changed request'
+            and not next(unmapped.values)
+    )
     confirm(not campaign(context, cold, restored, 'disabled') and not next(cold.values))
 end
 

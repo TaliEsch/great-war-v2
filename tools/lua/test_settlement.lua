@@ -303,6 +303,62 @@ local function partial(confirm, env, frame, held)
     end)
 end
 
+-- All five mapped fields, including a shared physical leaf under two
+-- destinations. Exercise real Store and Carry bounds, not just tiny works.
+local function archive(confirm, env, frame)
+    local box = mailbox()
+    local state = assert(frame(env, box.api, { version = 1, ticket = 'DF_31_1' }, true))
+    for i, target in ipairs({ { 32, 1 }, { 32, 2 }, { 19, 2 }, { 19, 3 }, { 32, 3 } }) do
+        deliver(env, box, target[1], 16 + i, i - 1, 192, target[2])
+        state = assert(frame(env, box.api, state, true))
+        confirm(state.version == 2 and not state.older[target[1] .. ':' .. target[2]])
+    end
+    local cold = mailbox()
+    local restored = assert(frame(env, cold.api, state, true))
+    confirm(cold.values['df.prior'] == '32:3:21:4')
+    for _, key in ipairs({ '32:1', '32:2', '19:2', '19:3' }) do
+        local item = restored.older[key]
+        confirm(item.root ~= state.older[key].root and item.first ~= state.older[key].first)
+        confirm(item.root.slots.carry.data.report.count == 192)
+    end
+    deliver(env, cold, 19, 22, 5, 3, 2)
+    local latest = assert(frame(env, cold.api, restored, true))
+    confirm(latest.prior.field == '19:2:22:5' and not latest.older['19:2'])
+    confirm(latest.older['32:3'].field == '32:3:21:4')
+    for _, entry in ipairs({
+        { key = '19:2', value = latest.prior }, -- duplicate
+        { key = '32:2', value = latest.older['32:2'], ticket = 'DF_31_2' }, -- too few visits
+    }) do
+        local invalid = {
+            version = 2,
+            ticket = entry.ticket or latest.ticket,
+            older = { [entry.key] = entry.value },
+            prior = latest.prior,
+        }
+        confirm(not frame(env, mailbox().api, invalid, true, true))
+    end
+    latest.older['32:4'] = latest.prior -- exceeds the sparse maps, even in tolerant mode
+    confirm(not frame(env, mailbox().api, latest, true, true))
+    latest.older['32:4'] = nil
+    local broken = latest.older['19:3']
+    broken.root.slots.carry.data.report.rows[1] = string.rep('x', 130)
+    local log, notes = env.rt.log, {}
+    env.rt.log = {
+        ignored = function(_, why)
+            notes[#notes + 1] = why
+        end,
+    }
+    confirm(not frame(env, mailbox().api, latest, true))
+    local kept = assert(frame(env, mailbox().api, latest, true, true))
+    env.rt.log = log
+    confirm(not kept.older['19:3'] and kept.older['32:1'] and kept.older['32:2'] and kept.older['32:3'])
+    confirm(
+        kept.prior.field == latest.prior.field
+            and notes[#notes]:find('older field: unsafe save string', 1, true)
+    )
+    confirm(assert(frame(env, mailbox().api, restored, true)).older['19:3'])
+end
+
 local function test(confirm, fixture, source)
     local carry, defaults, rt, lib = fixture.mechanic('carry', source)
     local frame = lib('Settlement').frame
@@ -329,6 +385,17 @@ local function test(confirm, fixture, source)
     confirm(opening.prior.field == '32:1:25:0')
     local held = cycle(confirm, env, frame, 32, first)
     cycle(confirm, env, frame, 19, first)
+    for _, key in ipairs({ 'df.prior', 'df.oldBegin', 'df.oldEnd' }) do
+        for _, consumed in ipairs({ false, true }) do
+            local dirty = mailbox()
+            dirty.returned, dirty.values[key] = true, 'partial'
+            if not consumed then
+                dirty.values['df.in'] = first.ticket
+            end
+            confirm(not frame(env, dirty.api, first, true, true) and not next(dirty.values))
+        end
+    end
+    archive(confirm, env, frame)
     guards(confirm, env, frame, first)
     faults(confirm, env, frame, first, held)
     unanswered(confirm, env, frame, lib('Survey'))
