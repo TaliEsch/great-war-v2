@@ -26,6 +26,7 @@ class Overlap:
     """Align every layer to the same end of the same predecessor, including the skirt."""
 
     def __init__(self, spec, prior):
+        """Locate the copied strip at the correct end of the new field."""
         self.prior = prior
         self.south = spec.attack_direction == "north"
         self.shift = spec.shift_rows
@@ -65,6 +66,7 @@ class Overlap:
         self.z = self.copy(np.zeros(self.field.shape), self.field.heights[ted.BASE]) * ted.STEP
 
     def palette(self, engine, profile):
+        """Match the style parent to the tint of the occupied strip."""
         if not self.prior:
             return profile
         if self.stock and self.south:
@@ -75,6 +77,7 @@ class Overlap:
         return engine.adapt_profile_to_copied_strip(profile, mat, tint, self.count, self.south)
 
     def quantize(self, z):
+        """Round land to terrain units before restoring the original layers."""
         samples = np.trunc(z / ted.STEP)
         require(
             np.isfinite(samples).all() and samples.min() >= np.iinfo("i2").min and samples.max() <= np.iinfo("i2").max,
@@ -87,6 +90,7 @@ class Overlap:
         return planes
 
     def blend(self, render, material, colour, surfaces):
+        """Join paint only after the height and movement limits are known."""
         if not self.prior:
             return
         self.copy(material, self.field.material)
@@ -106,6 +110,7 @@ class Roads:
     """Use one set of aligned centre lines for shaping, shadows, clearing and the final TED."""
 
     def __init__(self, engine, spec, old, fades, links):
+        """Resolve surveyed junctions before deriving curves and masks."""
         self.engine = engine
         self.spec = spec
         self.inputs = engine._prepare_smoothed_roads(spec)
@@ -135,6 +140,7 @@ class Roads:
         return self.engine._rasterize_polylines((self.spec.raster_rows, self.spec.raster_cols), curves)
 
     def centre(self):
+        """Mark the road centre lines that must survive paint blending."""
         result = self.mask.copy()
         for layer, width in ((self.gravel, GRAVEL_CLEARANCE), (self.track, TRACK_CLEARANCE)):
             if layer.any():
@@ -142,11 +148,13 @@ class Roads:
         return result
 
     def nodes(self, z, donor):
+        """Place the paired splines on the quantized terrain."""
         fresh = self.plan.roads if self.plan else self.inputs
         nodes = self.engine._build_all_splines(self.spec, fresh, z, donor)
         return self.plan.splines(nodes, lambda x, y: self.engine._bilinear_z(z, x, y)) if self.plan else nodes
 
     def record(self):
+        """Describe the resolved junctions for review."""
         return {
             "rear": [self.spec.rear_south_y, self.spec.rear_north_y],
             "looks": self.plan.looks if self.plan else [],
@@ -197,6 +205,7 @@ class Render:
     """One survey and one qualified predecessor. No global geometry switches."""
 
     def __init__(self, engine, spec, cfg, prior, approaches):
+        """Load the surveyed layout, style parent and incoming ground."""
         self.engine, self.spec, self.cfg = engine, spec, cfg
         self.family, self.kind, self.reason = engine.select_style_parent(spec, cfg)
         self.params = cfg["archetype_params"][self.kind]
@@ -215,6 +224,7 @@ class Render:
         self.stats = {}
 
     def raise_ground(self):
+        """Form the new terrain without grading the occupied strip."""
         # Static survey hollows are relief and corresponding paint. There is no
         # scripted damage, shell event or second battlefield at runtime.
         g = self.engine
@@ -258,6 +268,7 @@ class Render:
         self.wet = self.z < self.water
 
     def colours(self):
+        """Paint the land with its actual roads, shell holes and woods."""
         spec = self.spec
         play, south, north = self.engine.compute_territory_masks(spec)
         # Keep the accepted Round 4 variation across attack depths and regions.
@@ -290,6 +301,7 @@ class Render:
         return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
 
     def surface(self):
+        """Build the terrain and its scene against the final heights."""
         g = self.engine
         donor = ted.Terrain((self.stock / self.cfg["wheel_rut_donor_ted"]).read_bytes())
         nodes = self.roads.nodes(self.z, donor)
@@ -312,6 +324,7 @@ class Render:
         )
 
     def controls(self, base):
+        """Write movement and control layers from the same terrain."""
         g = self.engine
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
         path = self.stock / (self.family + ".CPD")
@@ -335,6 +348,7 @@ class Render:
             base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))
 
     def export(self, folder):
+        """Write a private candidate, its small map and source record."""
         spec = self.spec
         folder.mkdir(mode=0o700)
 
