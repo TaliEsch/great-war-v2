@@ -908,6 +908,10 @@ def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
     scripts = files(mod, ".lua")
+    leaves = {}
+    for script in scripts:
+        other = leaves.setdefault(script.name.casefold(), script)
+        require(other == script, f"{script}: ambiguous Lua filename, also {other}")
     rows = facts(scripts, "mod")
     callbacks = imports(mod, scripts, rows, stock)
     handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")

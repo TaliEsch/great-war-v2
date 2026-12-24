@@ -19,7 +19,8 @@ box.api.Set_Native_Recreate = function(allow, ...)
     resets = resets + 1
     return true
 end
-local first = assert(campaign(ctx, box))
+local first, _, _, _, modules = campaign(ctx, box)
+confirm(first and modules == 'DF modules 25/25 ok', modules)
 confirm(resets == 2 and not first.prior and first.ticket == box.values['df.in'])
 local load, sandbox, restricted = host(source)
 local function extracted(name, env)

@@ -72,18 +72,12 @@ local function withMap(turn, log, field)
     end
     return { open = open }
 end
-local function deploy(host, offer)
+local function deploy(host, offer, env)
     ports(host)
-    local env = require('MapScripts.V2_MarchRules')(host.link)
-    env.roster = require('V2.Roster')
-    env.landing = require('V2.Landing')
-    env.orders = require('V2.Orders')
-    env.turn = withMap(require('V2.Turn'), env.log, offer.target)
+    env.turn = withMap(env.turn, env.log, offer.target)
     env.orderRuntime = env.rt
-    env.orderRuntime.modules = {
-        { rule = require('V2.Mechanics.parapet'), data = require('V2.Mechanics.reverseData') },
-    }
-    return assert(require('V2.Deployment').open(true, env, host, offer, 'ALLIED'))
+    env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
+    return assert(env.deployment.open(true, env, host, offer, 'ALLIED'))
 end
 local function install()
     if type(bind) ~= 'function' then
@@ -108,7 +102,7 @@ local function install()
             driver.selection(data, false)
         end
     end
-    return bind(function(_, host, offer)
+    return bind(function(env, host, offer)
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
@@ -117,7 +111,7 @@ local function install()
         end
         assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
-        driver = deploy(host, offer)
+        driver = deploy(host, offer, env)
         return {
             tick = driver.tick,
             close = function()
@@ -127,7 +121,7 @@ local function install()
                 last.close()
             end,
         }
-    end)
+    end, require('MapScripts.V2_MarchRules'))
 end
 local ok, why = pcall(install)
 if not ok then

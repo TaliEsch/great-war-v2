@@ -55,7 +55,7 @@ local function refused(phase, why)
 end
 
 local function observe(march, current)
-    local env = {
+    local env = march and march.rules({ Log = V2Engine.Log }) or {
         rt = { config = require('V2.Config'), util = require('V2.Util') },
         depth = require('V2.Mechanics.depth'),
         depthData = require('V2.Mechanics.depthData'),
@@ -87,8 +87,8 @@ local function observe(march, current)
         ObjectSet_Values = PGGame.ObjectSet_Values,
         Collect_Objects_By_Classification = PGGame.Collect_Objects_By_Classification,
     }
-    local roster = require('V2.Roster')
-    local survey = require('V2.Survey')
+    local roster = env.roster or require('V2.Roster')
+    local survey = env.survey or require('V2.Survey')
     local host = {
         link = link,
         field = function()
@@ -108,7 +108,7 @@ local function observe(march, current)
         host.locate = function()
             return survey.locate(env, host)
         end
-        local ok, driver = pcall(march, env, host, offer)
+        local ok, driver = pcall(march.deploy, env, host, offer)
         if not ok then
             pcall(refused, 'landing', driver)
         else
@@ -235,9 +235,10 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march)
+    return function(march, rules)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
-        extension = march
+        assert(type(rules) == 'function', 'missing module check')
+        extension = { deploy = march, rules = rules }
         return function()
             return armed and not changing
         end

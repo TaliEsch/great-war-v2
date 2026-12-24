@@ -54,7 +54,8 @@ local function campaign(context, box, saved, fault)
     local load, sandbox, restricted = context.host(context.source)
     local bindings = sandbox()
     local env = restricted and restricted:new():get_sandbox_env() or bindings
-    local active, messages, imports, calls = {}, {}, {}, 0
+    local active, messages, calls = {}, {}, 0
+    local modules
     local confirm, priorCalls = context.confirm, box.calls
     env.PG = { IsLoad = saved ~= nil }
     if fault == 'omitted' then
@@ -99,9 +100,15 @@ local function campaign(context, box, saved, fault)
         end
         return lib
     end
+    -- Stock caches text by path, not a chunk's returned table. Model a
+    -- native read substituting the wrong file, or a failed chunk's string.
     function env.require(key)
-        imports[key] = imports[key] or startup(key)
-        return imports[key]
+        if fault == 'alias' and key == 'V2.Mechanics.history' then
+            return startup('V2.FieldLedger')
+        elseif fault == 'failed' and key == 'V2.Mechanics.parapet' then
+            return 'chunk failed'
+        end
+        return startup(key)
     end
     load(context.entry, env)
     function env.PG_Import(name)
@@ -119,6 +126,11 @@ local function campaign(context, box, saved, fault)
     interrupt(env, active, fault)
     box.api.Log = function(level, line)
         confirm(level == 'INFO' and #line <= 512 and not next(active) and env.V2_ReturnPending == nil)
+        if line:match('^DF modules ') then
+            confirm(context.march and not modules)
+            modules = line
+            return fault ~= 'modules log'
+        end
         messages[#messages + 1] = line
         return not (fault == 'log' and #messages == 2)
     end
@@ -132,7 +144,7 @@ local function campaign(context, box, saved, fault)
     confirm(fault == 'stuck' or not next(active))
     -- Each omitted work can add a reason before the final request.
     confirm(#messages <= (context.march and 194 or 1))
-    return state, messages[1], diagnostic, #messages > 1 and messages[#messages] or nil
+    return state, messages[1], diagnostic, #messages > 1 and messages[#messages] or nil, modules
 end
 
 -- An unseen first battle is not evidence but cannot end the campaign.

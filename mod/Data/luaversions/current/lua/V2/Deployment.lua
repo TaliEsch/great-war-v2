@@ -1,6 +1,6 @@
 -- One live tactical deployment, never saved. The opening census at Begin is
 -- independent of placement, so one failed landing cannot cancel the survey.
-local deployment = {}
+local deployment = { module = 'Deployment' }
 local players = { ALLIED = 'F1', GERMAN = 'F2' }
 local function note(t, text)
     assert(t.link.Log('INFO', 'DF deployment ' .. text:sub(1, 490)) == true, 'lost deployment log')
@@ -18,7 +18,7 @@ local function stop(t, why)
     if not t.closed then
         dispose(t)
         local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
-        pcall(note, t, 'stopped ' .. reason:sub(1, 120))
+        pcall(note, t, 'stopped ' .. reason:sub(-470))
         pcall(t.host.notice, 'Line check stopped - see orders')
     end
 end
