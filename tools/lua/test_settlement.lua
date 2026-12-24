@@ -101,6 +101,28 @@ local function cycle(confirm, env, frame, region, initial)
     return saved
 end
 
+local function guards(confirm, env, frame, first)
+    local cfg = env.rt.config
+    local function reject(box, saved, loading)
+        local result, reason, phase = frame(env, box.api, saved, loading)
+        confirm(not result and reason == 'unverified handoff' and not phase and not next(box.values))
+    end
+    reject(mailbox(), first, false)
+    local box = mailbox()
+    box.returned = true
+    reject(box, nil, false)
+    confirm(not box.returned)
+    for _, key in ipairs({ 'effects', 'receipt' }) do
+        cfg[key] = true
+        reject(mailbox(), nil, false)
+        cfg[key] = false
+    end
+    reject(mailbox(), { version = 1, ticket = 'DF_31_' .. cfg.max_round }, true)
+    -- No independent receipt distinguishes unmapped ground from a broken reader.
+    box.returned, box.values['df.in'] = true, first.ticket
+    reject(box, first, true)
+end
+
 local function faults(confirm, env, frame, first, held)
     local function refuse(box, saved)
         confirm(not frame(env, box.api, saved, true))
@@ -195,12 +217,17 @@ return function(confirm, fixture, source)
     box.values.other = 'unrelated'
     confirm(not frame(env, box.api, nil, false) and box.calls == 0 and not next(box.reads))
     rt.config.enabled = true
-    local first = assert(frame(env, box.api, nil, false))
+    local first, _, fresh = frame(env, box.api, nil, false)
+    confirm(first and fresh == 'fresh')
     confirm(first.ticket == 'DF_31_1' and not box.values['df.end'] and box.values.other == 'unrelated')
     deliver(env, box, 32, 25, 0, 3, 1)
-    local opening = assert(frame(env, box.api, first, true))
+    local opening, _, received = frame(env, box.api, first, true)
+    confirm(opening and received == 'return')
+    local loaded, _, resumed = frame(env, mailbox().api, opening, true)
+    confirm(loaded and resumed == 'load')
     confirm(opening.prior.field == '32:1:25:0')
     local held = cycle(confirm, env, frame, 32, first)
     cycle(confirm, env, frame, 19, first)
+    guards(confirm, env, frame, first)
     faults(confirm, env, frame, first, held)
 end

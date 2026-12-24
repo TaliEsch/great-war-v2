@@ -8,12 +8,18 @@
 ---@field KV_Set fun(key:string, value:string):boolean?,string?
 ---@field KV_Del fun(key:string):boolean?,string?
 
----@class V2SettlementCarry: V2HistoryCarry
+---@class V2SettlementCarry: V2Rule
+---@field battle fun(data:V2RuleData,map:table,age:integer,previous:integer,util:V2Util):V2RuleData
+---@field stamps fun(state:V2RuleState,ticket:string,data:V2RuleData,util:V2Util):string,string
 ---@field decode fun(text:string,ticket:string,data:V2RuleData,util:V2Util):table
 ---@field encode fun(report:table,ticket:string,data:V2RuleData,util:V2Util):string
 
----@class V2SettlementEnv: V2HistoryEnv
+---@class V2SettlementEnv
+---@field rt {config:V2Config,core:V2Core,store:V2Store,util:V2Util,log:V2Log}
+---@field depth {field:fun(data:V2RuleData,region:integer,depth:integer):table?,string?}
+---@field depthData V2RuleData
 ---@field carry V2SettlementCarry
+---@field carryData V2RuleData
 
 local settlement = {}
 local inputs = { 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd' }
@@ -186,7 +192,9 @@ local function frame(env, link, saved, loading)
     end
     clear(link)
     assert(serial < cfg.max_round, 'handoff limit')
-    return publish(env, link, { version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior })
+    local state =
+        publish(env, link, { version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior })
+    return state, returned and 'return' or loading and 'load' or 'fresh'
 end
 
 -- Entry runs stock first. On the one safe frame take and nil the saved global
@@ -197,13 +205,14 @@ end
 ---@param loading boolean
 ---@return table?
 ---@return string?
+---@return 'fresh'|'load'|'return'|nil
 function settlement.frame(env, link, saved, loading)
     if env.rt.config.enabled ~= true then
         return nil, 'disabled'
     end
-    local ok, result = pcall(frame, env, link, saved, loading)
+    local ok, result, phase = pcall(frame, env, link, saved, loading)
     if ok then
-        return result
+        return result, nil, phase
     end
     pcall(clear, link)
     pcall(env.rt.log.ignored, env.rt.config, 'campaign handoff', 0)
