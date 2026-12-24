@@ -105,6 +105,10 @@ local function errors(confirm, fixture, source)
     refused(visit.battle.settled, 'stars', 3, 'wrong settlement')
     refused(visit.battle, 'previous', 1, 'wrong receipt')
     refused(visit.battle, 'holder', from.defender, 'superseded push')
+    visit.latest.holder = from.defender
+    refused(visit.battle, 'holder', from.defender, 'uncertain capture')
+    visit.latest.holder = visit.battle.holder
+    refused(from, 'depth', from.maximum, 'last star')
     refused(visit.battle, 'result', 'auto', 'unconfirmed tactical')
     refused(target, 'region', 19, 'wrong region')
     refused(target, 'depth', 4, 'wrong depth')
@@ -126,10 +130,43 @@ local function errors(confirm, fixture, source)
     b.rows[b.count] = '12|A|F2|001|0|2050|8900|270|800|800#'
     local plan, why = cross()
     confirm(not plan and why:find('unknown shared origin'), why)
+    b.rows[b.count] = b.rows[b.count]:gsub('|A|', '|M|')
+    plan, why = cross()
+    confirm(not plan and why:find('unknown emplacement origin'), why)
+end
+
+local function replacement(confirm, fixture, source)
+    local cross, visit = setup(fixture, source, 32)
+    local a, b = visit.pair.opening.rows, visit.pair.report.rows
+    local function rotate(row, tag, angle)
+        return row:gsub('|[BC]%d*|', '|' .. tag .. '|'):gsub('|270|', '|' .. angle .. '|')
+    end
+    local old, c = a[3], a[4]
+    -- Upgrade on the opening footprint with a new ID and unchanged neighbours.
+    b[3] = b[3]:gsub('^3|', '12|')
+    for i = 4, 5 do
+        b[i] = b[i]:gsub(':3:', ':12:')
+    end
+    local trench, joint = b[3], b[4]
+    for suffix, angle in pairs({ ['01'] = 329, ['02'] = 31, ['04'] = 149, ['05'] = 211 }) do
+        a[3], a[4] = rotate(old, 'B' .. suffix, angle), rotate(c, 'C' .. suffix, angle)
+        b[3], b[4] = rotate(trench, 'B' .. suffix, angle), rotate(joint, 'C' .. suffix, angle)
+        local plan = assert(cross())
+        confirm(plan.selected[12] == 12 and not plan.selected[3] and #plan.sites.inside == 1)
+    end
+    b[3] = rotate(trench, 'B02', 270)
+    local plan, why = cross()
+    confirm(not plan and why:find('unknown footprint'), why)
+    b[3] = rotate(trench, 'B02', 31)
+    for _, ticket in ipairs({ '', false, 'bad! ', string.rep('X', 33) }) do
+        visit.latest.ticket, visit.battle.ticket = ticket, ticket
+        confirm(not cross(), 'invalid ticket accepted')
+    end
 end
 return function(confirm, fixture, source)
     for _, region in ipairs({ 32, 19 }) do
         crossing(confirm, fixture, source, region)
     end
     errors(confirm, fixture, source)
+    replacement(confirm, fixture, source)
 end

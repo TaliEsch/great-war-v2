@@ -68,17 +68,23 @@ local function origin(first, work)
     end
 end
 
-local function split(carry, field, visit, target, util)
+local function current(visit, util)
     local latest = assert(visit.latest, 'missing settlement')
     assert(
         util.integer(latest.seq, 1, 2147483647)
             and latest.seq == visit.battle.seq
             and latest.result == 'battle'
-            and latest.ticket ~= nil
+            and type(latest.ticket) == 'string'
+            and #latest.ticket <= 32
+            and latest.ticket:match('^[%w_]+$')
             and latest.ticket == visit.battle.ticket
             and latest.holder == visit.battle.holder,
         'superseded push'
     )
+end
+
+local function split(carry, field, visit, target, util)
+    current(visit, util)
     local last, survivors, first = carry.departure(visit.pair, field, visit.battle, target, util)
     local defender, winner, direction = neighbour(field, target)
     local moved, left, withdrawn, wrecks = {}, {}, {}, {}
