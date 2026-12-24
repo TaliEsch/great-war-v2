@@ -142,6 +142,13 @@ class Passability:
         records[x0:x1, y0:y1, lane] = value
         return self._primary(records)
 
+    def blank(self):
+        """Create a new empty map on this perimeter, with no donor obstacles or site flags."""
+        records = self.primary.copy()
+        records[:, :, 1] &= OUTSIDE
+        records[:, :, 2:] = 0
+        return self._primary(records)
+
     def ground(self, movement, brush, ring):
         """Apply south-first movement, context and MapSpawnZone masks to a dry movement layer."""
         require(

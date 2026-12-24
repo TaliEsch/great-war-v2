@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.twwf.validation import require
+from tools.twwf.validation import integer, require
 
 from . import command_grade, finish, ted
 
@@ -31,7 +31,10 @@ def _steps(heights, rim, nd):
 def _report(heights, stock, span, nd):
     rim, stop, shift = span
     require(heights.shape == stock.shape, "wrong stock shape")
-    require(0 < rim < stop <= len(heights) - rim and 2 * rim < heights.shape[1], "bad playable crop")
+    require(
+        0 < rim < stop <= len(heights) - rim and 2 * rim < heights.shape[1] and 2 * rim + STRIDE < len(heights),
+        "bad playable crop",
+    )
     require(shift > 0 and stop + shift <= len(stock), "stock extent")
     # Pad the unseen end to keep both filters the same shape. No eligible
     # footprint touches padding, even where the parent has a shorter rim.
@@ -67,7 +70,9 @@ def check(stock, root, nd):
     spec = json.loads((root / "input" / (root.name + ".json")).read_bytes())
     require(all(meta[k] == spec[k] for k in ("map_id", "leaf", "depth")), "wrong field")
     require(root.name == spec["map_id"], "wrong field directory")
-    require(spec["depth"] == 1 and isinstance(spec.get("previous_map"), str), "not a stock advance")
+    integer(spec["depth"], 1, 1)
+    integer(meta["depth"], 1, 1)
+    require(isinstance(spec.get("previous_map"), str), "not a stock advance")
     name = meta["leaf"] + ".ted"
     data = finish.members(folder, meta["leaf"])[name]
     field = ted.Terrain(data)
