@@ -468,6 +468,13 @@ local function configured(cfg, util)
         and shared(cfg, util)
 end
 
+---@param field table
+---@param util V2Util
+---@return boolean
+function rule.ordinary(field, util)
+    return type(field) == 'table' and field.ordinary == true and configured(field, util)
+end
+
 ---@param cfg V2CarryData
 ---@param util V2Util
 ---@return V2CarryData

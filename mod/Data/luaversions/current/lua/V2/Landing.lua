@@ -9,7 +9,8 @@ local function typename(tag)
 end
 
 local function matching(a, b)
-    return a.ordinary == true
+    return type(a) == 'table'
+        and a.ordinary == true
         and a.instance == b.instance
         and a.region == b.region
         and a.depth == b.depth
@@ -24,8 +25,8 @@ local function custody(env, host, target)
         assert(not refs[id] or refs[id] == ref, 'reused handle')
         refs[id] = ref
     end
-    local function commands()
-        local read, a, b, players = env.roster.direct(env, host, target, bind)
+    local function commands(check)
+        local read, a, b, players = env.roster.direct(env, host, target, check)
         for ref, side in pairs(players) do
             local id = game.Get_Object_ID(ref)
             assert(not seats[side] or (seats[side] == ref and ids[side] == id), 'changed player')
@@ -33,7 +34,7 @@ local function custody(env, host, target)
         end
         return a, b, read
     end
-    local first, second, read = commands()
+    local first, second, read = commands(bind)
     local function work(id)
         local ref = refs[id]
         if ref and game.Is_Object_Valid(ref) == true and game.Get_Object_By_ID(id) == ref then
@@ -43,7 +44,9 @@ local function custody(env, host, target)
         end
     end
     local function anchors()
-        local a, b = commands()
+        local a, b = commands(function(id, ref)
+            assert(refs[id] == ref, 'changed commands')
+        end)
         assert(a == first and b == second, 'changed commands')
         return a, b
     end
@@ -71,6 +74,8 @@ local function fit(check, seat, name, x, y, angle)
 end
 
 local function open(env, host, target, side)
+    assert(env.carry.ordinary(target, env.rt.util), 'invalid field')
+    assert(type(host.notice) == 'function', 'missing notice')
     local game, link = host.game, host.link
     local seats, refs, work, commands = custody(env, host, target)
     local function guard(field, owner)
@@ -128,6 +133,7 @@ local function open(env, host, target, side)
                 and w.line == before
                 and w.tag ~= 'H'
                 and w.side == owner
+                and w.flags:sub(1, 2) == '00'
                 and not w.occupied
                 and w.hp == w.maximum
                 and hp > 0

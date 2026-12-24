@@ -41,15 +41,19 @@ local function setup(confirm, fixture, source, make, reverse, both)
     function host.guard()
         return not host.closed
     end
+    function host.notice()
+        error('unexpected notice')
+    end
     local landing = lib('Landing')
     confirm(not landing.bind(false, env, {}, field, side))
     local adapter = assert(landing.bind(true, env, host, field, both and 'both' or side))
-    return adapter, host, field, unit, side
+    return adapter, host, field, unit, side, env, landing
 end
 
 local function happy(confirm, a, h, f, u, side)
     local b, c = a.commands()
     confirm(b == 1 and c == 2)
+    confirm(a.read(1):match('^1|H|F1|') and a.read(2):match('^2|H|F2|'))
     confirm(a.guard(f, side))
     confirm(not a.guard(f, 'invalid'))
     local blue, red = a.balances()
@@ -70,7 +74,71 @@ local function happy(confirm, a, h, f, u, side)
     confirm(not pcall(a.commands))
 end
 
+local function denied(confirm, fresh)
+    local a, h, field, u, side, env, landing = fresh()
+    confirm(not landing.bind(true, env, h, field, 'other'))
+    confirm(not landing.bind(true, env, h, { ordinary = true }, side))
+    env.rt.config.enabled = false
+    confirm(not landing.bind(true, env, h, field, side))
+    env.rt.config.enabled = true
+    confirm(not a.guard(nil, side) and not pcall(a.preview, 'F2', 'B03', u.x, 0, 90))
+    h.locate = function()
+        return nil
+    end
+    confirm(not a.guard(field, side))
+    h.units[7], h.units[1].id = h.units[1], 7
+    confirm(not pcall(a.commands))
+    confirm(not a.read(7))
+    for _, bad in ipairs({ 'nil', 'error', 32767, 1 }) do
+        local adapter, host, _, unit = fresh()
+        host.place = function()
+            if bad == 'nil' then
+                return nil
+            end
+            if bad == 'error' then
+                return unit, 'blocked'
+            end
+            unit.id = bad
+            return unit, ''
+        end
+        confirm(adapter.preview('F1', 'B03', unit.x, 0, 90))
+        confirm(not pcall(adapter.create, 'F1', 'B03', unit.x, 0, 90))
+    end
+end
+
+local function patients(confirm, fresh)
+    for _, change in ipairs({ 'occupied', 'flag', 'damage', 'owner', 'limits' }) do
+        local a, h, _, u, side = fresh()
+        confirm(not pcall(a.wound, 3, 401.5, ''))
+        confirm(a.preview(side, 'B03', u.x, 0, 90) and a.create(side, 'B03', u.x, 0, 90) == 3)
+        if change == 'occupied' then
+            h.link.Get_Trench_Occupied = function()
+                return true
+            end
+        elseif change == 'flag' then
+            h.game.Is_Object_In_State = function(_, state)
+                return state ~= 'Dead'
+            end
+        elseif change == 'damage' then
+            h.link.Get_Object_Health = function()
+                return 700, 800
+            end
+        elseif change == 'owner' then
+            u.player = h.units[2].player
+        end
+        local line = assert(a.read(3))
+        for _, hp in ipairs(change == 'limits' and { 0, -1, 800, 801 } or { 401.5 }) do
+            confirm(not pcall(a.wound, 3, hp, line) and not h.wounded)
+        end
+    end
+end
+
 return function(confirm, fixture, source, make)
+    local function fresh()
+        return setup(confirm, fixture, source, make, false)
+    end
+    denied(confirm, fresh)
+    patients(confirm, fresh)
     for _, reverse in ipairs({ false, true }) do
         happy(confirm, setup(confirm, fixture, source, make, reverse))
         local a, h, field, unit, side = setup(confirm, fixture, source, make, reverse, true)

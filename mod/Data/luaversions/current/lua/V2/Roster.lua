@@ -82,11 +82,11 @@ local function command(game, util, bind)
     local second = game.Get_Object_By_Name('GERMAN_COMMAND_TRNCH')
     local a = identity(game, first, util)
     local b = identity(game, second, util)
+    assert(a ~= b, 'one command')
     if bind then
         bind(a, first)
         bind(b, second)
     end
-    assert(a ~= b, 'one command')
     return { [a] = true, [b] = false }, a, b
 end
 
