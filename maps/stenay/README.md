@@ -29,4 +29,4 @@ Run the layout checker with the continuous region mask trimmed around sites and 
 7. Wear: D3 new-land local slope variation 0.539 against minimum 0.540 remains a rendering hold. No hand edits.
 8. Access: all arrivals reach every HQ and flag by foot and tank, with 1,600 clear inward. Each site has separate 11-cell and 5-cell approaches at midfield. Saved mesh and play untested.
 9. Carry envelope: 976/918/949 trench candidates fit; 181/169/173 stay behind whole. No conflicts, HQ spans fit. No emplacement or wire carry; return restoration untested.
-10. Reviewed road overlays against the staff sheet and the three ground overviews. The D1 stock pad also needs calibration review; see [worker report](../../workers/W107-report.md).
+10. Reviewed road overlays against the staff sheet and the three ground overviews. For the legacy D1 result and separate stock HQ check see [worker report](../../workers/W107-report.md).
