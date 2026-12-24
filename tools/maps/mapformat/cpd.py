@@ -16,6 +16,7 @@ OUTSIDE = 8
 RESERVE = 2
 RESERVE_LANE = 2
 CELL_SIZE = 40
+LEGACY_TAG = 2
 PRIMARY = 9
 SECONDARY = 5
 
@@ -37,10 +38,22 @@ def inherited(data, shape):
     """Read the legacy five-byte stock grid for movement and context only; never repack it."""
     raw = ch.decode(data, ch.PACKED)
     require(raw[: META.size] == _metadata(*shape), "inherited CPD metadata")
-    primary, offset = _section(raw, META.size, 2, (*shape, 5))
+    primary, offset = _section(raw, META.size, LEGACY_TAG, (*shape, 5))
     _, end = _section(raw, offset, 3, (*shape, SECONDARY))
     require(end == len(raw), "extra inherited CPD data")
     return primary
+
+
+def stock_grid(data, shape):
+    """Read a shared stock CPD in either known primary format, without converting it."""
+    raw = ch.decode(data, ch.PACKED)
+    require(len(raw) >= META.size + ch.PAIR.size, "short CPD section")
+    tag, _ = ch.PAIR.unpack_from(raw, META.size)
+    if tag == LEGACY_TAG:
+        return inherited(data, shape)
+    grid = Passability(data).primary
+    require(grid.shape[:2] == shape, "stock CPD dimensions")
+    return grid
 
 
 class Passability:
