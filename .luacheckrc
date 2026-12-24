@@ -83,6 +83,21 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
             'StartingTurn','StartStrategicEvent','IntroComplete','StoredPlayerEvents'}}
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_FirstField.lua'] = {
+    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer'},
+    read_globals = {
+        'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',PG = {fields = {'IsLoad'}},
+        MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}},
+        PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Object_By_Name',
+                            'Is_Object_In_State','Get_Object_Owner_Player','Get_Object_X','Get_Object_Y',
+                            'Get_Object_Facing','Get_Object_Type_Name','Create_ObjectSet','ObjectSet_Values',
+                            'Collect_Objects_By_Classification'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical','Get_Object_Health',
+                              'Get_Trench_Links','Get_Trench_Occupied'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Busy','V2_Construction'},

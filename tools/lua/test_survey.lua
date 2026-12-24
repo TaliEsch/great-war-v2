@@ -219,4 +219,5 @@ return function(confirm, fixture, source)
     confirm(same.open() and same.reads == 3, 'same month, next battle')
     refusals(confirm, make)
     failed_writes(confirm, make)
+    return fixture_for
 end
