@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Belleau Station",
+    "xy": [3091.1, -4857.2],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, station crossing on the Monthiers road (J_BEL_STA)."
+  },
+  {
+    "name": "Torcy-en-Valois",
+    "xy": [10773.7, -1673.5],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, village at Rue du Parc (J_TORCY_V), not the separate D9 junction."
+  },
+  {
+    "name": "Belleau",
+    "xy": [-160.9, 966.8],
+    "source": "Château-Thierry Plan Directeur, 29 July 1918, control 7: village at D9 and D1390 (J_BEL_D9)."
+  }
+]
