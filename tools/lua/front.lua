@@ -124,6 +124,7 @@ if dir == repository then
     local crossing, push = dofile('tools/lua/test_frontier.lua')
     crossing(confirm, fixture, source)
     dofile('tools/lua/test_recover.lua')(confirm, fixture, source, start, facts, push)
+    dofile('tools/lua/test_arrival.lua')(confirm, fixture, source, start, facts, push)
     local visit = dofile('tools/lua/test_survey.lua')(confirm, fixture, source)
     local roster = dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
     dofile('tools/lua/test_landing_host.lua')(confirm, fixture, source, roster)
