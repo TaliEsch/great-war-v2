@@ -137,6 +137,21 @@ local function revisit(confirm, rule, field, rt, kept)
     confirm(not pcall(compare))
 end
 
+local function boundaries(confirm, fixture, source)
+    local rule, field, rt, hq, p = scene(fixture, source, true, 2)
+    local first = p(hq(true, false), hq(false, false))
+    local more = rt.util.copy(first)
+    more.age, more.previous = 24, 8
+    for _, bounds in ipairs({ { 0, 7 }, { 23, -1 }, { 23, 9999 } }) do
+        field.age, field.previous = bounds[1], bounds[2]
+        first.age, first.previous, more.previous = field.age, field.previous, field.previous + 1
+        confirm(not pcall(rule.repeat_visit, first, more, field, more.age, rt.util), 'source bounds')
+    end
+    local _, defaults = fixture.mechanic('carry', source)
+    defaults.controlHP = 401.5
+    confirm(not pcall(rule.battle, defaults, field, 24, 8, rt.util), 'wound kit')
+end
+
 local function losses(confirm, fixture, source)
     local rule, field, rt, hq, p, facts = scene(fixture, source, true, 2)
     -- Detached trial predicates must not be necessary on either depth.
@@ -199,5 +214,6 @@ end
 return function(confirm, fixture, source)
     commands(confirm, fixture, source, true)
     commands(confirm, fixture, source, false)
+    boundaries(confirm, fixture, source)
     losses(confirm, fixture, source)
 end

@@ -424,7 +424,8 @@ end
 -- Player fields come from the matched campaign order. No TEST kit opens
 -- this path. Keep each one-shot pair local to its battle, not its month.
 local function trial(cfg)
-    return cfg.held
+    return cfg.controlHP ~= 800
+        or cfg.held
         or cfg.restart
         or cfg.connected
         or cfg.recovery
@@ -1685,6 +1686,7 @@ end
 ---@return integer matched
 ---@return integer healed
 function rule.repeat_visit(closing, opening, field, age, util)
+    assert(not field.ordinary or configured(field, util), 'invalid source field')
     local earliest = field.ordinary and field.age or field.age + 1
     assert(field.roster and util.integer(age, earliest, field.ordinary and 999 or 9999), 'not a later visit')
     local incoming = util.copy(field)
