@@ -287,6 +287,25 @@ Known_Timer()
         source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
         self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
 
+    def test_private_projection_is_checked_without_loans_to_player_packages(self):
+        folder = self.mod.parent / "return"
+        folder.mkdir()
+        entry = folder / "V2_Return.lua"
+        self.script.write_text("return true")
+        entry.write_text("return V2Engine.Get_Info")
+        self.assertEqual(data.check_adapters(self.mod, folder, None, None), 1)
+        self.assertEqual(data.check_lua(self.mod, None, None), 0)
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only({str(entry): entry.read_bytes()})
+        entry.write_text("return V2Engine.Set_Object_Health")
+        with self.assertRaisesRegex(ValueError, "undocumented Lua"):
+            data.check_adapters(self.mod, folder, None, None)
+        path = self.script.parent / "MapScripts" / entry.name
+        path.parent.mkdir()
+        path.write_text("return true")
+        with self.assertRaisesRegex(ValueError, "invalid private adapter"):
+            data.check_adapters(self.mod, folder, None, None)
+
     def test_return_bridge_is_named_and_local_to_the_entry(self):
         path = self.script.parent / "MapScripts/V2_Return.lua"
         path.parent.mkdir()

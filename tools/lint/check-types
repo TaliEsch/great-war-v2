@@ -25,6 +25,7 @@ while IFS= read -r -d '' file; do
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
         mod/*/MapScripts/V2_Upkeep.lua) vm=upkeep ;;
+        tools/lua/return/V2_Return.lua) vm=returning ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
         mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
@@ -122,9 +123,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -230,6 +231,7 @@ check craters craters
 check bread load bread
 check upkeep load upkeep
 check commission load commission
+check returning load returning
 check token load token
 check advance advance
 check sweep sweep
