@@ -1,6 +1,6 @@
 # Metz · advance from Vionville to Gravelotte
 
-**Interim, not for Save As.** Region 20 starts German. Allies attack up the field (+Y, bearing 060°). Nancy and Bar-le-Duc name `FAR_20X25_MAP_06`, not Verdun's MAP_02. Use `FAR_20X25_MAP_06_1916` for d0 and style. Hold the captured HQ while the attack swings from the Flavigny valley to Rezonville's junction and then the wooded Mance crossing.
+**Roll 3 · hold before Save As.** Region 20 starts German. Allies attack up the field (+Y, bearing 060°). Nancy and Bar-le-Duc name `FAR_20X25_MAP_06`, not Verdun's MAP_02. Use `FAR_20X25_MAP_06_1916` for d0 and style. Hold the captured HQ while the attack swings from the Flavigny valley to Rezonville's junction and then the wooded Mance crossing.
 
 | Accepted layout (SHA-256 prefix) | Leaf | South → north HQ (x,y) | Flags per side |
 |---|---|---|---|
@@ -10,17 +10,25 @@
 
 ## Recipe
 
-Use the [batch commands](../meaux/README.md#batch-commands) with the Metz layouts, smoothed Metz roads and stored corridor masks **including metz-d3.npz**, in order d1–3. For d1 omit `--parent-dir` but finish against stock d0. For d2 and d3 pass the preceding finished directory and its exact TED. Round 4, rules `6ed259b86bf2`, shared finish `c1d22392`. The fallback d3 failed crater row step (3.1 > 2.8); below, d3 uses the full-mask rerun and its own d2 parent.
+Use the private trial's [batch commands and checks](../meaux/README.md#batch-commands) with `L` set to the accepted Metz layouts. Use the corresponding smoothed roads and stored masks, including the full `metz-d3.npz` corridor export. D1 selects the dated stock predecessor from the layout. Use only the production recipe's explicit fade file.
+
+```bash
+field metz-d1 --fades maps/metz/approaches.json
+field metz-d2 --parent "$batch/metz-d1/clean"
+field metz-d3 --parent "$batch/metz-d2/clean"
+```
 
 ## Before the editor · d1 / d2 / d3
 
-1. **Capture.** 838×683, shift −560 rows (−22400 units): `[591:807]` → `[31:247]`, seam y=−6880. All 13 layers exact d2/3. Legacy d1 fails at stock wall: border paint from row 225, relief from 230 through 246 on non-buildable ground. Retained props by type and shifted XY: 66 / 33 / 0. All 6 HQs and 14 flags in the right SHARED regions.
-2. **Join.** Round 4 accepts all three; legacy steep belts 10.36 / 10.71 / 9.94% fail. Full-mask d3 also trips ridge test at y=8000–10000 (RMS 14.21, rows 624/654 correlation 0.589); unresolved.
-3. **Period.** IGN État-major: D 903 leads through the villages; open farms give way to the Jurée and Ognons woods. Keep tank gaps across the ravine.
-4. **Continuity.** No flagged sharp turns. Gravel x at parent y=15520 → child y=−6880 (width): d1 none; d2 −8699.5→−8699.5 (400), 6632.1→6632.1 (240); d3 −3751.7→−3751.7 (400). Paired 150 ruts and all three 120 tracks continue. Duplicate gravel splines on captured land: d2 indices 0/6, 2/8; d3 0/10, 2/12, 4/14 plus track 7/17.
-5. **Ends.** d1 path 21 and d3 19/20/23 leave at outer cell centres x=±13640; the two west exits trigger legacy straight-cut failure. **Open:** d1 R06 starts abruptly at (10450,−6860); stock has no mouth. The layout specifies a 510-unit taper to 6, but TED paths 22/23 start at 240/150.
-6. **Junctions.** Rezonville's main arms are present; d3 eastern woodland fork and transverse paths appear incomplete on the overlay. Review before save.
-7. **Wear.** New/captured roughness 14.6/13.4, 14.6/11.9, 14.6/13.8. Round 4 finds 69 / 108 / 65 visible craters. One 1916 look; retain seasonal trees and rain/summer/winter settings.
-8. **Movement.** Period wood → measured blocking %: 5.31→2.32 / 7.79→0.59 / 18.90→5.43. Largest stand 12.98 ha; no road overlap, Pit or blocking water. All entrances reach all sites by infantry and tank. **Open:** d1 changes 3338 stock Dense cells in the actual reserve and leaves 135 Dense cells in the nominal arrival strip. Recheck after ring correction.
-9. **Works.** Whole firing/communication works fitting out of candidates: 4367/4967 (includes stock templates), 4466/5492, 4652/5681. Others stay behind whole. Captured HQs fit, zero conflicts; no wire or emplacements transferred.
-10. **Overlay.** Inspected TED roads against the period sheet at each depth. The full-mask d3 overlay is identical to the first. Regenerate minimaps with terrain or road changes. No saved mesh, final picture or play claim.
+TED SHA-256 prefixes: `c1bc1ba7ef6e` / `0a8da61ad310` / `25494ab75cf2`. HQ ground heights south→north: 0→36 / 36→11 / 11→10 units. Front gaps 5720–5800 / 5800–5840 / 5800–5880. Buildable ratios 1.028 / 1.010 / 1.022.
+
+1. **Capture.** 838×683, shift −560 rows (−22400 units): `[591:807]` → `[31:247]`. All 13 layers exact d2/3. Legacy d1 fails at stock wall: non-buildable paint from row 225 and relief from 230 through 246. Retained prop IDs with shifted XY: 89 / 38 / 0 including skirt, 66 / 33 / 0 inside playable Y. All six HQs and 14 flags in correct SHARED regions.
+2. **Join.** No oriented ridge or bank failure (d3 y=8000–10000 correlation 0.009). Legacy steep belts still fail at 9.18 / 7.59 / 8.79% against 0.5%.
+3. **Period.** IGN 5 m relief and État-major 1820–66: D 903 links the villages; open farms give way to the Jurée and Ognons woods. Leave tank passages across the ravine.
+4. **Continuity.** No flagged new turn ≥50°. Parent y=15520→child −6880, exact XYZ and widths: d2 R01/R06 at x=−8699.52/6632.07 (400/240); d3 R01 at −3751.67 (400). All with 150 ruts. R07 at −3497.73, R10/R11 at 1754.70/−7981.88 are 120 tracks. All 14 / 9 / 12 inherited layers match stock or preceding clips.
+5. **Ends.** No d1 stock mouth. R06 paths 25/26 taper from 6/6 at (10450,−6860) to 240/150 at (10395,−6353), 510 units. D1 path 24 and d3 paths 15/16/19 exit at x=±13640; legacy flags the two west exits as a straight cut. Stock 5 and bend 51 are in the rear skirt. Stock 62 ends at (6456,−13308) in play, open but inherited verbatim, not a seam cut.
+6. **Junctions.** Rezonville's main arms present. **Open:** ignoring coincident wheel marks, d1 Vionville connector R04b ends 321/364 units from R04/R03, d3 R13 starts 403 from R12. R10b comes within 121 of R10. The period woodland ride from R12 across R10 and R14S to the east rim is missing.
+7. **Wear.** New/captured detail 14.7/13.4, 15.0/13.1, 14.4/13.8. Visible painted craters 66 / 96 / 89; d3 crater row step 2.05 against 2.8 maximum.
+8. **Access.** Period wood→blocking %: 5.31→2.32 / 7.79→0.57 / 18.90→5.40. Tight/broad maxima 6.79/8.08% overall, 13.69/16.06% middle; largest stand 12.86 ha. No dense road overlap, Pit or blocking water. D1 removes 3473 Dense bits only on the arrival reserve, retaining Brush on 3269. All 24 magnets on reserve; infantry and tank grid routes to every site.
+9. **Works.** Whole firing/communication works fitting out of candidates: 4367/4967 (includes 131 stock examples), 4466/5492, 4652/5681. Inherited HQs fit; no conflicts. Leave others behind whole; no wire or emplacements carried.
+10. **Overlay.** Compared each TED road sheet with the period map. Tree types match the stock donor. Minimap headers checked; redraw after changes. Still owed: independent overlay and picture review including the Metz join, rain/summer/winter settings on reopen, saved mesh and play.

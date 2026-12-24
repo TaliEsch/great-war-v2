@@ -1,5 +1,5 @@
-# W100 · interim, held before PR
+# W100 · six pre-editor fields, roll 3
 
-[Metz](../maps/metz/README.md) and [Meaux](../maps/meaux/README.md): six private candidates, five joins. All seven active gravel crossings, their wheel ruts and five tracks continue at unchanged widths. Several inherited routes are drawn twice. Metz d1 loses its intended taper; Meaux d0 and d2 put Allied_03 in Home. Period arms need review.
+[Meaux](../maps/meaux/README.md) and [Metz](../maps/metz/README.md) record the trial inputs, checks and outstanding routes. The 30 flags and 12 HQs now land in the correct regions. All 19 road, rut and track continuations match. The only new free approach tapers where stock provides no road.
 
-Full-mask Metz d3 clears Round 4 but trips the legacy ridge check away from the join. Meaux d2 misses the landform floor. Await shared road, region, ring and ground updates; repeat paired checks and overlays before submission. No editor, game or PR.
+**Hold.** Wheel marks hid gaps at Vionville and on the Giranau road. Sent the lead three missing routes from the period sheets: west of Étrépilly, Chambry–Barcy and the Metz woodland ride. Recheck corrected outputs, legacy failures and overlays before submission. No editor, movement mesh, independent picture or play credit.
