@@ -141,6 +141,9 @@ exit 1""",
         fixture = [mode, "DF-1916-05-19-32"] if mode else []
         if minutes is not None:
             fixture.append(minutes)
+        return self.invoke(fixture, entry=entry, **settings)
+
+    def invoke(self, fixture, *, entry=ENTRY, **settings):
         with self.log.open("w") as stream:
             result = subprocess.run(
                 [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
