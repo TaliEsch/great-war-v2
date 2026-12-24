@@ -1298,6 +1298,27 @@ class FinishTest(unittest.TestCase):
                 with self.subTest(component=component), self.assertRaises(ValueError):
                     package.turn_stock(Path(tmp))
 
+    def test_amiens_uses_the_same_orders_and_research(self):
+        intel = self.campaign_rule("intel")
+        name = "CAMPAIGN_STRATEGIC_ALLIES_01"
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):
+            base = package._allied_files("HEAD", "bread", "Bakers")
+            out = package.WORK / "pair"
+            out.mkdir()
+            package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            paired = package.readback(out / package.TEST_ROOT)
+            exclude = {META, package.ART, package.CONFIG, CSV}
+            expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}
+            self.assertEqual({k: v for k, v in paired.items() if k not in exclude}, expected)
+            self.assertEqual(rows(paired), [*rows(base), *rows(intel)[1:]])
+            links = ET.fromstring(paired[package.CONFIG]).findall(".//Entry")
+            self.assertEqual([node.text for node in links], ["V2_Bread.xml", "V2_Intel.xml", "V2_Bakers.xml"])
+            self.assertEqual(ET.fromstring(paired[META]).findtext("ModInfo/Name"), "V2_TEST amiens")
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", paired)
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", base | {CSV: intel[CSV]})
+
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
         key = "Data/XML/V2_Intel.xml"

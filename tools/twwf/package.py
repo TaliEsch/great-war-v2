@@ -984,6 +984,7 @@ ROSTER_GUIDE = "docs/tests/roster.md"
 CARRY_GUIDE = "docs/tests/carry.md"
 COMMISSION_GUIDE = "docs/tests/commission.md"
 UPKEEP_GUIDE = "docs/tests/longwy.md"
+AMIENS_GUIDE = "docs/tests/amiens.md"
 BREAD_GUIDE = "docs/tests/bread.md"
 TOKEN_GUIDE = "docs/tests/token.md"
 TOKEN_PIN = (
@@ -2563,6 +2564,32 @@ def upkeep_archive(rev, out, validate):
     return _test_archive(rev, out, files, "upkeep", validate)
 
 
+def add_intel(rev, files):
+    """Register Agent Housing once, preserving every event and translated text row."""
+    tech = "Data/XML/V2_Intel.xml"
+    labels = "mod/Data/Text/V2_Intel.tsv"
+    source = snapshot(rev, ["mod/" + tech, labels])
+    config = ET.fromstring(files[CONFIG])
+    (group,) = config.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    require(tech not in files and Path(tech).name not in (e.text for e in group))
+    ET.SubElement(group, "Entry").text = Path(tech).name
+    table = rows(files)
+    text = fallback_labels(source[labels])
+    require(text.keys().isdisjoint(row[0] for row in table[1:]))
+    table.extend([key, "", "", *([label] * len(LANGUAGES))] for key, label in text.items())
+    files.update({tech: source["mod/" + tech], CONFIG: xml_bytes(config), CSV: encode_rows(table)})
+
+
+def amiens_archive(rev, out, validate):
+    """Check both new June receipts and the matching research hint in one launch, without engine support."""
+    files = _allied_files(rev, "bread", "Bakers")
+    add_intel(rev, files)
+    _test_identity(
+        files, "amiens", "Follow the May choice into June. Inspect Agent Housing.", "AMIENS", "ALLIED    /    1916"
+    )
+    return _test_archive(rev, out, files, "amiens", validate)
+
+
 def bread_archive(rev, out, validate):
     """One stock campaign script binding and one native event, with no reward code in Lua."""
     files = _allied_files(rev, "bread", "Bakers")
@@ -2645,6 +2672,7 @@ def _test_archive(rev, out, files, name, validate):
         "drill": DRILL_GUIDE,
         "upkeep": UPKEEP_GUIDE,
         "bread": BREAD_GUIDE,
+        "amiens": AMIENS_GUIDE,
         "commission": COMMISSION_GUIDE,
         "token": TOKEN_GUIDE,
         "c1": REVISIT_GUIDE,
