@@ -2,6 +2,7 @@
   "extend": [
     {
       "id": "R06",
+      "side": "start",
       "surface": "gravel",
       "end_xy": [
         9566.357421875,

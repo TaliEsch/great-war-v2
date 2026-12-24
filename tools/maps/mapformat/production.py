@@ -128,7 +128,7 @@ class Overlap:
 
 
 class Roads:
-    """Use one set of aligned centre lines for shaping, shadows, clearing and the final TED."""
+    """Align road centres for terrain shaping, then resolve surveyed junctions for the final TED."""
 
     def __init__(self, engine, spec, old, fades, links):
         """Resolve surveyed junctions before deriving curves and masks."""
@@ -178,8 +178,12 @@ class Roads:
         extend = instructions.get("extend", [])
         matches = instructions.get("match", [])
         replaced = {(name, side) for name, side, _, _ in matches}
-        extended = {r["id"] for r in extend}
-        fades = {k: v for k, v in self.fades.items() if k not in replaced and k[0] not in extended}
+        for r in extend:
+            require(r.get("side") in crossings.ENDS, "missing extension side")
+            key = (r["id"], r["side"])
+            require(key not in replaced, "duplicate final tie")
+            replaced.add(key)
+        fades = {k: v for k, v in self.fades.items() if k not in replaced}
         final = copy(self)
         final.plan = crossings.plan(
             old.field,
