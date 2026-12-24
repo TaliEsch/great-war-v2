@@ -53,6 +53,7 @@
         "V2Engine": "{Get_Native_Recreate_Suppressed: (fun(): boolean?, integer|string?, integer?, string?, integer?, string?), Check_Structure_Placement: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?), Remove_Structure: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"
     },
     "firstfield": {
+        "SpawnPlayerAssetsCount": "fun(player: userdata, name: string, amount: integer, saved: boolean)",
         "FillTrenchDataByInstance": "fun()",
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",
@@ -62,7 +63,7 @@
         "MapData": "{SideAInfo: {PlayerRef: userdata}, SideBInfo: {PlayerRef: userdata}, InstanceName: string, TrenchDataNorth: string, TrenchDataSouth: string, TrenchDataNorthPlayer?: string, TrenchDataSouthPlayer?: string, UsePLayerTenchData: boolean}",
         "PGGame": "{Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Get_Object_By_Name: (fun(name: string): userdata?), Collect_Objects_By_Classification: (fun(set: userdata, kind: string): nil), Is_Object_In_State: (fun(ref: userdata, state: string): boolean?), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?), Get_Object_Facing: (fun(ref: userdata): number?), Get_Player_Faction: (fun(ref: userdata): string?)}",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), KV_Set: (fun(key: 'df.begin'|'df.end'|'df.field', value: string): boolean?, string?), Get_Object_Health: (fun(id: integer): number?, number|string), Get_Trench_Occupied: (fun(id: integer): boolean?, string?), Get_Trench_Links: (fun(id: integer): table[]?, string?), On_Before_Cache_Tactical: (fun(callback: function): boolean?, string?)}?",
-        "require": "fun(name: 'MapScripts.FAR_20x22_MAP_03'|'V2.Config'|'V2.Util'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'|'V2.Survey'|'V2.Roster'): any"
+        "require": "fun(name: 'MapScripts.FAR_20x22_MAP_03'|'V2.Config'|'V2.Util'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'|'V2.Survey'|'V2.Roster'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_02'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_01'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_02'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_01'|'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_02'|'TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_01'|'TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02'): any"
     },
     "campaign": {
         "PGGame": "{Get_Campaign_Game_Round: (fun(): integer), Get_Instance_Name: fun(): string}",

@@ -2,7 +2,7 @@
 
 ## Active rules
 
-- **24 Dec · Claude, 11:40–50 UTC.** [P218b](docs/tests/march.md#24-dec--p218b) kept June. A later March kit may load it only with separate clearance and a single-use approval binding the old proof, same build, campaign, format, identity and engine. Print both hashes and differences. On a verified return place the saved line before stock filling. No double placement or revived losses. Keep stock fort guns. Leave the first visit and a refusal before the first write unchanged. Rehearse all single refusals and the pair.
+- **24 Dec · Claude, 11:40–50 UTC.** [P218b](docs/tests/march.md#24-dec--p218b) kept June. A later March kit may load it only with separate clearance and a single-use approval binding the old proof, same build, campaign, format, identity and engine. Print both hashes and differences. **Superseded by 24 Dec 12:18:** use a fresh campaign if the guard is not ready at seal. P218c must load June. On a verified return place the saved line before stock filling. No double placement or revived losses. Keep stock fort guns. Leave the first visit and a refusal before the first write unchanged. Rehearse all single refusals and the pair.
 
 - **24 Dec · Tali via Claude, 10:45 UTC.** [Retest only missing parts](docs/tests/march.md). The June map change, clearing and campaign route passed P218a. Log them normally. Repeat May once because P218a kept no usable save. Keep `P218-B-MARCH` under the guard after the June battle. Require separate clearance to use a compatible checkpoint.
 - When a ruling changes, mark the old one `Superseded by <date>` instead of deleting it, and the same day search the repo for its old number or wording.
