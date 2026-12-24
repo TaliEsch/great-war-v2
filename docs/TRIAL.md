@@ -22,6 +22,6 @@ Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00.
 
 ## Internal access only
 
-Lead: `python3 -B -m tools.daily --integrated --install` on clean master under a heavy claim. This checks a new uninitialized private prefix. Do not launch there. Check the exact tag, revision, ZIP digest and all 43 hashes (`INSTALL.md`, `REVISION.txt` and 41 files under `V2/`). No TEST controls or economic changes.
+Lead: `python3 -B -m tools.daily --trial --install` on clean master under a heavy claim. This checks a new uninitialized private prefix. Do not launch there. Check the exact tag, revision, ZIP digest and all 43 hashes (`INSTALL.md`, `REVISION.txt` and 41 files under `V2/`). No TEST controls or economic changes.
 
 This guide is not launch permission. Only a dispatched P worker after evaluator agreement, evidence preflight and explicit lead release may use `../real-game-run --mod <sealed.zip> 30`. Require **The Great War V2**, General **0.13**, alone Loaded. Follow the assigned activation and guard rules. Stop on a mismatch, unexpected prompt, Steam authentication or script error. Never touch another mod, Steam settings or profile files. Confirm normal exit, removal and restoration separately.

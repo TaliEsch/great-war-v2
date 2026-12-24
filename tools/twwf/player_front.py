@@ -1,0 +1,163 @@
+"""Private single-player assembly: both campaign seats, HQ Relief and the two skirmishes."""
+
+import os
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from tools.twwf import game_data, march, pilot
+from tools.twwf import package as pkg
+
+GUIDE = "docs/FRONT.md"
+ORNES = "Data/XML/V2_Ornes.xml"
+CARD = "Data/XML/V2_Reverse.xml"
+TEXT = "mod/Data/Text/V2_Reverse.tsv"
+FRONT = "PRIVATE. Deep Front: 1916, either army. Allied HQ Relief. Belleau and Bellicourt skirmishes. New games only."
+FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
+# Only these four reviewed adapters can talk to the engine. Pin the final bytes,
+# not just API names: a second use or a changed condition needs review too.
+ADAPTERS = {
+    "V2_FirstField": "ac4c4b64353f555b03c28404bdb5abf77feb551e0b25e4430aee9a99aa009b0a",
+    "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
+    "V2_MarchOrders": "42dbc17ffb1145204f312693c191846133f2cd0e68615146dc9ff5c0d8e7302e",
+    "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
+}
+
+
+def _entries(files):
+    # On the opening map Handover itself imports stock. restricted_require does
+    # not memoise modules. If the name isn't ready, leave the decision to
+    # Handover: it checks the actual instance again at objective setup.
+    path = march.SCRIPTS + "V2_FirstField.lua"
+    stock = b"require('MapScripts.FAR_20x22_MAP_03')"
+    pkg.require(files[path].count(stock) == 1)
+    files[path] = files[path].replace(
+        stock,
+        b"""local ok, leaf = pcall(Get_Instance_Name)
+if not ok or type(leaf) ~= 'string' or leaf:upper() == 'FAR_20X25_MAP_02_000_ALLIED_1916' then
+    require('MapScripts.V2_Handover')
+else
+    require('MapScripts.FAR_20x22_MAP_03')
+end""",
+    )
+    # Only the private rehearsal accepts an old bridge. Refuse a count request
+    # here even on load; the original campaign Main still runs exactly once.
+    path = march.SCRIPTS + "V2_MarchLaunch.lua"
+    for name in (b"clear", b"reset"):
+        guard = b"if " + name + b" then"
+        pkg.require(files[path].count(guard) == 1)
+        files[path] = files[path].replace(guard, b"assert(" + name + b", 'standing rules required')\n        do")
+
+
+def _register(files):
+    march._maps(files)
+    entries = ET.fromstring(files[march.CAMPAIGN])
+    seat = ET.SubElement(entries, "Instance", Name=pilot.GERMAN, Modify="")
+    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchLaunch.lua"
+    files[march.CAMPAIGN] = pkg.xml_bytes(entries)
+    files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
+    links = ET.fromstring(files[pkg.CONFIG])
+    for path in (ORNES, pkg.FIELDS):
+        ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(path).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
+def _captions(rev, files):
+    labels = pkg.rows(files)
+    del files[pkg.CSV]
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT])
+    pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
+    card = pkg.rows(files)
+    pkg.require(card[0] == labels[0])
+    combined = labels + card[1:]
+    pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
+    files[pkg.CSV] = pkg.encode_rows(combined)
+
+
+def check_player(files):
+    """Keep the ordinary no-engine ban on every other file, including the skirmishes."""
+    rest = files.copy()
+    for key, pin in ADAPTERS.items():
+        pkg.require(pkg.digest(rest.pop(march.SCRIPTS + key + ".lua")) == pin)
+    pkg.player_only(rest)
+    # The authenticated Relief listener observes a stock Continue choice. It
+    # does not send any choice. Require its exact passive comparison once.
+    hooks = pkg.LUA + "V2/Hooks.lua"
+    choice = b"or script == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue'"
+    pkg.require(files[hooks].count(choice) == 1)
+    march.check_player(files | {hooks: files[hooks].replace(choice, b"")})
+    pkg.reject_shortcuts(rest, b"remove_structure", b"clear_native_recreate_rules", b"camera")
+    pkg._observer_flags(files[pilot.CONFIG], enabled=True, receipt=False)
+    pkg.require(len({key.casefold() for key in files}) == len(files))
+    pkg.require(not any(key.lower().endswith((".dll", ".exe")) for key in files))
+    game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
+
+
+def assemble(rev, pair, order, art):
+    """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
+    files = pkg.combine(pair, order, art)
+    pkg.verify_trial(files, pair, order, art)
+    del files[pkg.RELIEF_XML]
+    meta = ET.fromstring(files[pkg.META])
+    meta.find("ModInfo/VersionLow").text = "14"
+    meta.find("ModInfo/Description").text = FRONT
+    files[pkg.META] = pkg.xml_bytes(meta)
+    names = {pilot.FIELDS, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
+    targets = {"mod/" + name: name for name in names}
+    targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in march.ENTRIES})
+    pkg.require(files.keys() & set(targets.values()) == FRESH)
+    files.update({targets[k]: data for k, data in pkg.snapshot(rev, targets).items()})
+    pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)
+    files[pilot.CONFIG] = files[pilot.CONFIG].replace(b"enabled = false,", b"enabled = true,")
+    _entries(files)
+    _register(files)
+    _captions(rev, files)
+    for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
+        pkg._southern_field(rev, files, spec)
+    check_player(files)
+    return files
+
+
+def replay(root, stock=None):
+    """Run the combined campaign and Relief adapters directly from the extraction."""
+    lua, paths = pilot.replay_inputs(root, stock)
+    if stock is None:
+        paths.append("")
+    for script in ("march", "handover"):
+        subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
+
+
+def validate(root, pair, stock, validate_pair):
+    """Check the actual combined registrations, then replay each unmodified skirmish."""
+    files = pkg.readback(root)
+    check_player(files)
+    game_data.check_xml(root, stock)
+    labels = pkg.rows(pair)
+    pkg.require(pkg.rows(files)[: len(labels)] == labels)
+    with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="player-") as tmp:
+        campaign = Path(tmp) / "campaign"
+        pkg.stage(campaign, {k: v for k, v in files.items() if k.endswith(".lua") and k not in pair})
+        game_data.check_lua(campaign, stock, pkg.WORK / "web/manual.txt")
+        fields = Path(tmp) / "V2"
+        pkg.stage(fields, {k: v if k in {pkg.CONFIG, pkg.META, pkg.CSV} else files[k] for k, v in pair.items()})
+        validate_pair(fields)
+    replay(root, stock)
+
+
+def build(art, validate_pair):
+    """One clean revision and one checked extraction. No installer or launch path."""
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev = pkg.revision(GUIDE)
+    stock = pkg.WORK / "game/ModTools/src"
+    pkg.front_stock(stock)
+    for seat in (pilot.GERMAN, march.ALLIES):
+        pkg._campaign_entry(seat)
+    pair = pkg.original(pkg.PAIR_PIN)
+    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art)
+    bundle = pkg._manifest(pkg.payload(files), rev, GUIDE)
+    out = Path(tempfile.mkdtemp(prefix="integrated-", dir=pkg.WORK))
+    return pkg._seal(
+        bundle, out, f"V2-integrated-{rev[:12]}.zip", lambda root: validate(root, pair, stock, validate_pair), "V2"
+    )
