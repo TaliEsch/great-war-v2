@@ -35,7 +35,7 @@
 - `sob.Objects(path, bytes)` uses `tools.maps.editor.parse_sob`; `serialize()` rebuilds vectors and Raw text
   preserving unknown spans and formatting. Read-only uint64 `cells[row,column]` uses `slots` for bit indices. `regions(cells)` only clears declared bits. No build permission inferred. [Thionville](../thionville/territory.py).
 ## Side effects
-- `finish` creates a new 0700 directory and writes the layers, metadata and hashes. `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
+- `bank_review` checks pond paint, road contrast and vertex colour at the real [join](../../../maps/ground-review.md). `finish` creates a new 0700 directory and writes the layers, metadata and hashes. `render` accepts any existing private physical 0700 directory. Creates new 0600 files only; discard partial output on failure.
 - `edge.files(rev, src, dig=False)` authenticates [Ground](../../../maps/thionville/ground.json), validates regions, windows and digests; uses the pilot layout and readback adapters pending W83 and joins their private controls. The May gate uses only the pilot leaf, never Longwy. Use `dig=True` for the stock-age player control. `edge.replay(lua, root, src, dig=False)` checks the extracted scripts, never installs.
 - `calibrate` temporarily stages an authenticated independent W20 checkpoint. Offline edits emit a new 0600 layer in fresh scratch under `/tmp/opencode`, or `--output` an absent absolute file in a private physical 0700 subdirectory there.
 - `carriage.files(game)` returns the private [Layers](../../../docs/tests/layers.md) kit. `check(root)` verifies the extracted set, including SHARED navigation. Keep outputs private; no CLI launches, installs or packaging.

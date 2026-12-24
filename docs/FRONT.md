@@ -1,4 +1,4 @@
-# The Great War V2 0.14 · Deep Front
+# The Great War V2 0.15 · Deep Front and Bread for Amiens
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -11,6 +11,15 @@ Fight a battle yourself. A win that moves the front can bring your army to Bezon
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
 The campaign feature needs the separately guarded engine. It is not included in the ZIP. The following opening order and skirmishes do not depend on it.
+
+## Campaign · Bread for Amiens
+
+Start a new **Allied 1916 campaign**. When flour runs short in May, choose which reserve the army can spare.
+
+- **Hire local carts.** Pay 400 Gold now. In June, the returning carts bring 50 national Supply.
+- **Open army stores.** Give up 200 national Supply now. In June, the people of Amiens repay the army 100 Gold.
+
+Look for a June report after the town receives the flour. Closing a choice without a successful order earns nothing. The Central Powers do not get this decision.
 
 ## Campaign · can you spare a reserve?
 
