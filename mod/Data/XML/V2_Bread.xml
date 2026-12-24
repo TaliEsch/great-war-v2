@@ -55,7 +55,7 @@
   <ObjectTypeClass Name="EVENT_V2_AMIENS_CARTS" Classification="StrategicEvent">
     <StrategicEventComponent>
       <GUIEventStartPaneType>HistoricalReferenceEventPane</GUIEventStartPaneType>
-      <GUIImageName>ui_event_hist_26.tga</GUIImageName>
+      <GUIImageName>IWM_Q_035791.jpg</GUIImageName>
       <CompletionType>Auto</CompletionType>
       <CanBeFailed>False</CanBeFailed>
       <DisplayFromUnreadQueue>False</DisplayFromUnreadQueue>
