@@ -1,0 +1,166 @@
+local function boards(map, reverse)
+    local blue, red = { id = 31, side = 'Faction1' }, { id = 33, side = 'Faction2' }
+    local units = {}
+    local function site(name, player, x, y)
+        local i = #units + 1
+        units[i] = { id = i, player = player, name = name, x = x or i * 960, y = y or 0, alive = true }
+    end
+    site('Trench_HQ_Triangle', blue, map.homeX, map.homeY)
+    site('Trench_HQ_Triangle', red, map.awayX, map.awayY)
+    site('Firing_Trench_Basic_03', blue)
+    site('Firing_Trench_Advanced', red)
+    site('Communication_Trench_Triangle_Test', red)
+    site('Trench_Spur_MG_Vickers_04', blue)
+    site('Trench_Spur_Mortar_German', red)
+    site('Trench_Spur_Obs_Balloon_Allies', blue)
+    site('Trench_Connector_01', red)
+    site('Supply Dump', red)
+    local function sides()
+        if reverse then
+            return red, blue
+        end
+        return blue, red
+    end
+    return { units = units, sides = sides, blue = blue, link = {}, game = {} }
+end
+
+local function bindings(host)
+    local g, units, link = host.game, host.units, host.link
+    function g.Get_Object_By_Name(name)
+        return units[({ PLAYER_COMMAND_TRENCH = 1, GERMAN_COMMAND_TRNCH = 2 })[name]]
+    end
+    function g.Is_Object_Valid(ref)
+        return ref.alive ~= false
+    end
+    function g.Get_Object_ID(ref)
+        return ref.id
+    end
+    function g.Get_Player_Faction(ref)
+        return ref.side
+    end
+    function g.Get_Object_Type_Name(ref)
+        return ref.name
+    end
+    function g.Get_Object_Owner_Player(ref)
+        return ref.player
+    end
+    function g.Get_Object_X(ref)
+        return ref.x
+    end
+    function g.Get_Object_Y(ref)
+        return ref.y
+    end
+    function g.Get_Object_Facing()
+        return 90
+    end
+    function g.Is_Object_In_State(ref, key)
+        return key == 'CanGarrison' or key == 'Damaged' and ref.id == 4
+    end
+    function g.Create_ObjectSet()
+        return units
+    end
+    function g.Collect_Objects_By_Classification(set, name)
+        assert(set == units and name == 'Building')
+    end
+    function g.ObjectSet_Values(set)
+        local i = 0
+        return function()
+            i = i + 1
+            return set[i]
+        end
+    end
+    function link.Get_Trench_Occupied(id)
+        return id == 2 or id == 4
+    end
+    function link.Get_Object_Health(id)
+        return id == 4 and 317.5 or 800, 800
+    end
+    function link.Get_Trench_Links(id)
+        assert(id < 8, 'not a trench')
+        local result = { { point = 0, links = {} } }
+        if id < 6 then
+            result[2] = { point = 1, links = {} }
+        end
+        if id == 3 then
+            result[1].links[1] = { point = 1, id = 4 }
+        end
+        if id == 4 then
+            result[2].links[1] = { point = 0, id = 3 }
+        end
+        return result
+    end
+end
+
+local function failures(confirm, make, read)
+    for _, bad in ipairs({
+        function(h)
+            h.units[2].name = 'Trench_Connector_02'
+        end,
+        function(h)
+            h.units[2].x = 0
+        end,
+        function(h)
+            h.units[1].alive = false
+        end,
+        function(h)
+            h.units[4].name = 'Firing_Trench_Basic_06'
+        end,
+        function(h)
+            h.units[7].name = 'Trench_Spur_Mine'
+        end,
+        function(h)
+            h.units[5].name = 'Communication_Trench_Triangle'
+        end,
+        function(h)
+            h.units[1].player = { id = h.blue.id }
+        end,
+        function(h)
+            h.units[6].id = 3
+        end,
+        function(h)
+            h.units[4].id = 32767
+        end,
+        function(h)
+            h.link.Get_Trench_Links = function()
+                return {}, 'ERR'
+            end
+        end,
+        function(h)
+            h.game.Is_Object_In_State = function()
+                return 1
+            end
+        end,
+    }) do
+        local host = make()
+        bad(host)
+        confirm(not pcall(read, host))
+    end
+end
+
+return function(confirm, fixture, source)
+    local rule, base, rt, lib = fixture.mechanic('carry', source)
+    local roster = lib('Roster')
+    local env = { carry = rule, rt = rt }
+    local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), 19, 2)
+    local field = rule.battle(base, map, 18, 0, rt.util)
+    local function make(reverse)
+        local host = boards(map, reverse)
+        bindings(host)
+        return host
+    end
+    local function read(host)
+        local report = roster.read(env, host, field)
+        return rule.fieldworks(report, field, rt.util)
+    end
+    for _, reverse in ipairs({ false, true }) do
+        local host = make(reverse)
+        local first = read(host)
+        host.units[2].player = host.blue
+        local closing = read(host)
+        confirm(#first == 8 and first[2].side == 'F2' and closing[2].side == 'F1' and closing[2].occupied)
+        confirm(first[3].tag == 'B03' and first[3].connections == '0:4:1' and first[4].connections == '1:3:0')
+        confirm(first[4].occupied and first[4].hp == 317.5 and first[4].flags == '011')
+        confirm(first[6].tag == 'M04' and first[7].tag == 'T' and first[8].tag == 'O')
+    end
+    failures(confirm, make, read)
+end
