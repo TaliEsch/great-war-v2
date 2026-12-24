@@ -1,6 +1,5 @@
 #include "pe_fingerprint.h"
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdio>
@@ -25,7 +24,6 @@ constexpr std::size_t kDebugDirIndex = 6U;
 constexpr uint32_t kDebugTypeCodeview = 2U;
 
 struct PeSection {
-    uint32_t virtual_size = 0;
     uint32_t virtual_address = 0;
     uint32_t raw_size = 0;
     uint32_t raw_ptr = 0;
@@ -75,12 +73,27 @@ bool parse_u64_auto(const std::string& text, uint64_t& out) {
     return true;
 }
 
-bool rva_to_file_offset(const std::vector<PeSection>& sections, uint32_t rva, uint64_t& out_off) {
+struct RvaRange {
+    uint32_t rva = 0;
+    uint32_t length = 0;
+    uint64_t file_size = 0;
+};
+
+bool rva_range_to_file_offset(const std::vector<PeSection>& sections, const RvaRange& range, uint64_t& out_off) {
+    if (range.length == 0U) {
+        return false;
+    }
+    const uint64_t rva64 = range.rva;
+    const uint64_t len64 = range.length;
     for (const auto& sec : sections) {
-        const uint32_t span = std::max(sec.virtual_size, sec.raw_size);
-        if (rva >= sec.virtual_address && rva < sec.virtual_address + span) {
-            out_off = static_cast<uint64_t>(sec.raw_ptr) + (rva - sec.virtual_address);
-            return true;
+        const uint64_t va = sec.virtual_address;
+        const uint64_t raw_size = sec.raw_size;
+        if (rva64 >= va && (rva64 - va) < raw_size && len64 <= raw_size - (rva64 - va)) {
+            const uint64_t off = static_cast<uint64_t>(sec.raw_ptr) + (rva64 - va);
+            if (off <= range.file_size && len64 <= range.file_size - off) {
+                out_off = off;
+                return true;
+            }
         }
     }
     return false;
@@ -143,7 +156,9 @@ void read_codeview_pdb(std::ifstream& file, const std::vector<uint8_t>& opt, con
     const uint32_t dbg_rva = read_u32(opt.data() + dir_off);
     const uint32_t dbg_size = read_u32(opt.data() + dir_off + 4U);
     uint64_t dbg_file_off = 0;
-    if (dbg_rva == 0 || dbg_size < 28U || dbg_size > 4096U || !rva_to_file_offset(sections, dbg_rva, dbg_file_off)) {
+    const RvaRange dbg_range{.rva = dbg_rva, .length = dbg_size, .file_size = fp.file_size};
+    if (dbg_rva == 0 || dbg_size < 28U || dbg_size > 4096U ||
+        !rva_range_to_file_offset(sections, dbg_range, dbg_file_off)) {
         return;
     }
 
@@ -170,7 +185,6 @@ bool parse_sections(std::ifstream& file, uint64_t sec_table_off, uint16_t num_se
     for (uint16_t i = 0; i < num_sections; ++i) {
         const uint8_t* entry = sec_bytes.data() + (static_cast<std::size_t>(i) * 40U);
         PeSection sec;
-        sec.virtual_size = read_u32(entry + 8);
         sec.virtual_address = read_u32(entry + 12);
         sec.raw_size = read_u32(entry + 16);
         sec.raw_ptr = read_u32(entry + 20);

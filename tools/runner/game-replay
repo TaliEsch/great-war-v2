@@ -93,9 +93,15 @@ ARMY = (((32, 177, 370, 355), 6),)
 # Check side, scenario, difficulty label and third star separately. The panel alone
 # matched Soldier and Trainee despite the different difficulty settings.
 DIFFICULTY_TEXT = (1005, 563, 1066, 584)
+MIN_LETTER_LUMA = 145
+FACTION_TEXT = (946, 131, 1119, 149)
+SCENARIO_TEXT = (946, 150, 1120, 161)
+CAMPAIGN_TEXT = (FACTION_TEXT, SCENARIO_TEXT, DIFFICULTY_TEXT)
+# The movie plays independently of the faction and start date above it.
+MOVIE = (935, 169, 1130, 319)
 DIFFICULTY = (
-    ((946, 131, 1119, 149), 6),
-    ((954, 159, 1140, 366), 30),
+    (FACTION_TEXT, 6),
+    (SCENARIO_TEXT, 6),
     ((935, 480, 1125, 560), 6),
     (DIFFICULTY_TEXT, 7),
     ((1102, 535, 1120, 551), 10),
@@ -265,6 +271,8 @@ def recorded(name):
 def matches(step, reference, current):
     delta = ImageChops.difference(reference, current)
     regions = list(step.regions)
+    if any(box == FACTION_TEXT for box, _ in regions):
+        delta.paste("black", MOVIE)
     if step.frame is not None:
         regions.append((None, step.frame))
     if step.action[0] == "game-click":
@@ -273,7 +281,14 @@ def matches(step, reference, current):
         box = (max(0, x - 50), max(0, y - 16), min(SIZE[0], x + 50), min(SIZE[1], y + 16))
         regions.append((box, step.target))
     for box, limit in regions:
-        means = ImageStat.Stat(delta.crop(box) if box else delta).mean
+        mask = None
+        if box in CAMPAIGN_TEXT:
+            # Union: extra and missing letters both count. Ignore mist behind the text.
+            labels = (im.crop(box).convert("L") for im in (reference, current))
+            mask = ImageChops.lighter(*labels).point(lambda value: 255 if value >= MIN_LETTER_LUMA else 0)
+            if not mask.getbbox():
+                return False
+        means = ImageStat.Stat(delta.crop(box) if box else delta, mask).mean
         if sum(means) > limit * len(means):
             return False
     return True

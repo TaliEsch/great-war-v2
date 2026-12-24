@@ -33,7 +33,7 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
-3. **Every main road has a dated source** from before or during the war. Try wartime army maps first, then the staff map. A road found only on today's map is left out. If a region has no old map, say so on the picture sheet.
+3. **One period map is enough** (Tali, 23 Dec). Keep the main roads, villages and big woods recognisable, without metre limits or rework for small differences. Play wins over history. Keep natural shapes, exact joins, stock field and attack side.
 4. **Natural roads.** Each turn of 50 degrees or more is shown on a period map or rounded. Surface, line and width carry on across the join.
 5. **No road stops dead** in open ground or on a shared straight line. It joins another road, leaves the map or has a stated reason, such as a farm track.
 6. **Whole junctions.** Where a kept road passes a period crossroads or fork, include every arm that the period map shows.
@@ -43,6 +43,20 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 10. **Overlay sheet.** Lay the new roads over the period map and look at it before the save. This found the missing arms on Ornes; numbers alone did not.
 
 A fault found on one map is checked on all the others, and becomes a new line here.
+
+## Match the base game's land and look (Tali, 23 Dec)
+
+Tali: "Stock match is our goal." The first in-play look at Bezonvaux and Ornes failed on colour, road kinks and even, featureless ground, although every average matched. **Build these in from the start.** A map that fails one goes back to its generator, never to hand repair. They apply to every new field, Depth 0 included. Copied ground is never touched.
+
+1. **Regions.** One fixed first battlefield per region, never shared by two regions. Regions with the most depth levels choose from the stock fields first. We make new ones when those run out. Prove the holder, the attack side and any battlefield the stock files name before drawing.
+2. **Ground colours.** Mostly calm olive grass in close tones, with few, quiet fields. Judge the finished colour, meaning texture, material brightness and vertex tint together, never material numbers. Bright orange or yellow stays below 0.4% of the ground. Shelled grass has no crop colour.
+3. **Edges.** Wrap fields in dark soil; stock lets about 3% of field edges touch grass. No hard-blend material. Fade tints over 4 to 8 cells, never in steps from field to field.
+4. **Roads.** Paint grass and dark soil under them, not bright gravel or clay. Carry the stock wheel-rut overlay, colour and width across every join and out to the map rim. No kinks: long, even curves no tighter than stock uses for that road type.
+5. **Landforms.** Stock land has banks, terraces, sunken lanes, mounds, gullies, quarry holes, large craters and shell belts, with quiet flat ground between. Place them by rule: cover on the approaches, something near each flag, room for trenches. Even dimpling everywhere fails. On 13 stock maps 16 to 33% of the ground is steeper than 0.15 and heights vary by 25 to 54 units over 100 to 800 m.
+6. **Woods** have ragged natural edges and clearings. No blobs or polygons.
+7. **Look at it.** Beside stock maps at the same scale: hill shading without paint, finished colours, and the game's camera angle. Ask whether a player would take it for a base game map. Averages alone never pass.
+
+Each point needs a script that passes stock maps and fails the rejected version, run on every map before its Save As. Add any new fault and its check here before the next map is made.
 
 ## Stock limits for HQs and flags
 
@@ -75,8 +89,17 @@ Stock maps mark **0 to 17%** of the playing area as something other than clear g
 - **Large real woods → Dense Forest.** No trenches or tanks inside, and infantry hide there. Paint Brush first, a different context value per wood, then trim the Brush edge so tanks beside it do not hide.
 - **Rivers, ponds, quarries, large pits → Pit.** Nobody crosses, but everyone can see and shoot over it. Leave real bridges and fords open.
 - **Avoid** Steep, Cliff and Impassable inside the playing area. The manual warns that Steep and Impassable cause pathing trouble.
-- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. At least 200 units from a flag and 800 from an HQ. Every flag and HQ keeps at least two separate ways in at midfield, one open to tanks. The first stretch from the site can be shared. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
+- **Limits:** 0 to 17% of the playing area, up to 28% in the middle band. Water stays at least 200 units from a flag and 800 from an HQ; blocking woods 900 and 1,900. Every flag and HQ keeps at least two separate ways in at midfield, one open to tanks. The first stretch from the site can be shared. None on an entrance zone or captured work. Count buildable ground after subtracting it, and keep point 5's balance.
 - Use blocked ground to create choices: a covered infantry approach, a tank gap, a river that splits the front. Say what each patch is for.
+- **Woods never exceed the stock maps** (Tali, 23 December). Measured on the 13 stock campaign layouts, as shares of the playing area:
+
+  | Woods | Whole map | Within 5,000 units of the centre line |
+  |---|---|---|
+  | Blocking (Dense Forest and Brush) | 13.5% | 25% |
+  | All, open trees included, tree canopy only | 22% | 30% |
+  | All, with forest floor | 31% | 35% |
+
+  No single blocking wood above about 27 hectares. Where the real land has more, keep woods that cover an approach or split a flank, then the heart of named woods, then edges. Open the middle first, as real clearings, not an even thinning. Choose the woods once for the whole region, before cutting it into maps, so every join still matches. Note the real and the kept share on the picture sheet. Bezonvaux and Ornes come into line in the ground detail pass.
 - On captured ground copy the earlier map's woods and water exactly. Do not move sites to make a wooded variant.
 
 ## Seasons and war years

@@ -1,5 +1,5 @@
 -- Exercise the same entry in CI, the private sandbox or an extracted bundle.
-local host, check = dofile('tools/lua/harness.lua')
+local host, check, helpers = dofile('tools/lua/harness.lua')
 local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local read, sandbox, restricted, engine = host(source)
 local list, pre, live = 'designerTextListBox', 'GAME_PHASE_TACTICAL_PRE_BATTLE', 'GAME_PHASE_TACTICAL_BATTLE'
@@ -158,7 +158,9 @@ end
 local function callbacks(f, env, setup)
     local seen = 0
     local function forward(data, last)
-        check(last == 23)
+        check(
+            last == 23 or (last == nil and data.ScriptString == 'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue')
+        )
         seen = seen + 1
         return data, nil, last
     end
@@ -197,7 +199,11 @@ local function callbacks(f, env, setup)
         invoke(env.SetObjectiveText, 7)
     end
     function f.end_battle(script)
-        if script then
+        if script == 'setup' then
+            local before = seen
+            helpers.setup_end(env.ServerTacticalStrategicScriptEvent_Handler)
+            check(seen == before + 1)
+        elseif script then
             invoke(env.ServerTacticalStrategicScriptEvent_Handler, { ScriptString = script })
         else
             invoke(env.MainObjectiveTimerComplete, 13)
@@ -526,6 +532,7 @@ local function boundaries()
         check(f.starts == 0)
     end
     for _, ending in ipairs({
+        'setup',
         'HARDCHOICE_AI_SURRENDER_00_Choice_02_Continue',
         'HARDCHOICE_AI_CEASE_FIRE_00_Choice_02_Continue',
         'SKIRMISH_MISSION_RESOLVE_Continue',

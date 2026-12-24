@@ -17,10 +17,10 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: fight a full battle at Ornes. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-22 |
-| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, first Deep Front milestone, latest P/E results, known debt. | 2026-12-22 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: keep a chosen facing on returning to Bezonvaux. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
+| What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, five Deep Front milestones, latest P/E results, known debt. | 2026-12-23 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [HANDOFF.md](HANDOFF.md) | Day 8 closed, pin spent. Operational handoff and launch safeguards. | 2026-12-22 |
+| What is in flight and which ZIPs are pinned? | [Day 9](workers/P131-contract.md), [handoff](HANDOFF.md) | P131c stopped in June. [P212a](docs/tests/occupation.md) partial, [P211](docs/tests/holdline.md) next, no slot open. | 2026-12-23 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -63,6 +63,8 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [E108](docs/tests/E108.md) found no usable readings. [E110](docs/tests/E110.md) closed point queries. Use the [network roster](docs/tests/roster.md). | 2026-12-22 |
 | Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic. [Damage](docs/tests/damage.md) held at deployment. [Two links](docs/tests/line.md), not the entire line. [Field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-22 |
 | Can a captured line fit the next field? | [First network](docs/tests/landing.md) | Keep Fort C on the old field. P109n kept 34 works and 29 joints through Begin. | 2026-12-22 |
+| Can the whole line return after Ornes? | [P132](docs/tests/old-line.md#23-dec--p132) | A restart, one quiet month and 43 returning works. [P135](docs/tests/verdun.md#23-dec--result) checked the German push. | 2026-12-23 |
+| Who chose the trench, and did its facing last? | [Player choice](docs/tests/occupation.md), [hold and restart](docs/tests/holdline.md) | [P202b](docs/tests/about-face.md#23-dec--result) paid for a fixed target. P212a proved selection and manning but not damage at Begin or a return. | 2026-12-23 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
 | When does Thionville advance to the next map? | [First return](ARCHITECTURE.md#deep-front) | Offline rule: require the right front, manual result and settled 4→3 still visible at the next order. | 2026-12-20 |
 | How do we check the loader without changing a battle? | [Step 0 contract](workers/P104-contract.md) | [Offline build](ARCHITECTURE.md#developer-tools-by-subject), [server receipt](workers/W90.md), guard and withdrawal. [E94](docs/tests/E94.md): no receipts. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon): 2/2, loading only. | 2026-12-20 |
@@ -80,7 +82,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Where are map recipes & editor registry specs? | [maps/README.md](maps/README.md) | `maps/editor.json` contract, calibration, per-field data layout. | 2026-12-18 |
 | How do map format readers/writers & editor tools work? | [tools/maps/README.md](tools/maps/README.md) | Isolated editor launch, `mapio`, `screen`, `SHARED-FOLDERS`, freeze rule. | 2026-12-18 |
 | How do binary TED/CPD/GPD/SOB tools work? | [tools/maps/mapformat/README.md](tools/maps/mapformat/README.md) | Lossless parsers, editors, round-trip checks, `route`/`quartet`/`render`. | 2026-12-18 |
-| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md), [P129](workers/P129-contract.md). | 2026-12-22 |
+| What is Thionville Depth 2? | [Ornes](maps/ornes/README.md) | 216 rows from Bezonvaux, a high western ridge and ponds on the shorter eastern route. [Ornes skirmish](docs/tests/flank.md#p130c--23-dec-result): both armies reinforced in P130c. Campaign: [P132](docs/tests/old-line.md#23-dec--p132) and [P135](docs/tests/verdun.md#23-dec--result). | 2026-12-23 |
 | How is the Thionville Slice 2 (Bezonvaux) map built? | [maps/bezonvaux/README.md](maps/bezonvaux/README.md) | [1916 campaign field and depth row](maps/meuse/README.md) separate from [skirmish crossing](docs/tests/route.md). | 2026-12-20 |
 | What are the two standalone skirmish maps (0.6)? | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Belleau & Bellicourt play card; build rules in [docs/DAILY.md](docs/DAILY.md). | 2026-12-18 |
 

@@ -1,0 +1,210 @@
+-- The stock table is a double; the observer, roster reader and survey are real.
+local function stock(env, host)
+    local a, b = host.sides()
+    env.MapData = { SideAInfo = { PlayerRef = a }, SideBInfo = { PlayerRef = b } }
+    env.PG = {}
+    env.PGGame, env.PGServer, env.V2Engine = host.game, {}, host.link
+    local facts = host.facts
+    function env.Get_Is_Campaign()
+        return true
+    end
+    function env.Get_Is_Human_Attacker()
+        return true
+    end
+    function env.Get_Instance_Name()
+        return facts.instance:lower()
+    end
+    function env.Is_Player_Human(p)
+        return p == a
+    end
+    function env.PGServer.Get_Current_Defender_Strategic_Region()
+        return facts.region
+    end
+    function env.PGServer.Get_Current_Front_Age()
+        return facts.age
+    end
+    function env.PGServer.Get_Current_Front_Battle_Count()
+        return facts.previous
+    end
+    local function callback(...)
+        host.calls = host.calls + 1
+        return 'stock', nil, ...
+    end
+    env.FillTrenchDataByInstance = function()
+        return 'fallback'
+    end
+    env.GamePhaseStarted_Handler, env.CTrenchPauseTimer, env.SetObjectiveText = callback, callback, callback
+end
+
+local function exercise(confirm, env, host, early, signal)
+    local function phase(name)
+        local data = { PhaseName = 'GAME_PHASE_TACTICAL_' .. name }
+        local a, b, c, d = env.GamePhaseStarted_Handler(data, 'arg')
+        confirm(a == 'stock' and b == nil and c == data and d == 'arg')
+    end
+    phase('PRE_BATTLE_INIT')
+    phase('PRE_BATTLE')
+    local _, _, arg = env.SetObjectiveText('once')
+    confirm(arg == 'once')
+    if signal == 'duplicate' then
+        env.SetObjectiveText('again')
+    end
+    for i = 1, 9 do
+        local name, none, number = env.CTrenchPauseTimer(i)
+        confirm(name == 'stock' and none == nil and number == i)
+    end
+    confirm(host.values['df.in'] and not host.final)
+    if early then
+        phase('PRE_BATTLE_EVENTS')
+    end
+    env.CTrenchPauseTimer()
+    confirm(not host.final)
+    if not early and signal ~= 'direct' then
+        phase('PRE_BATTLE_EVENTS')
+    end
+    phase('BATTLE')
+    phase('BATTLE')
+    local count = signal == 'direct' and 15 or signal == 'duplicate' and 17 or 16
+    confirm(host.calls == count and not host.values['df.field'])
+end
+
+local function refusal(confirm, open)
+    for _, early in ipairs({ true, false }) do
+        local env, h = open(19, 2)
+        local old = h.units[4].name
+        if early then
+            h.units[4].name = 'Trench_Unknown'
+        end
+        exercise(confirm, env, h)
+        h.units[4].name = early and old or 'Trench_Unknown'
+        assert(h.final, table.concat(h.messages, ';'))()
+        local phase = early and 'end' or 'begin'
+        local header = h.values['df.' .. phase]:match('^[^\n]+')
+        confirm(table.concat(h.messages, ';'):find('Field retained ' .. phase .. ' ' .. header, 1, true))
+        for _, key in ipairs({ 'df.begin', 'df.end' }) do
+            local packet = assert(h.values[key], table.concat(h.messages, ';'))
+            confirm(packet:match(':7:%d+:%d+\n') and not packet:match('\n4|') and not packet:match('0:4:1'))
+        end
+    end
+end
+
+local function test(confirm, fixture, source, load, restricted, visit, roster)
+    local function open(region, depth, old, fault)
+        local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
+        local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+        local host = visit(fixture, source, region, depth)
+        local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), region, depth)
+        local h = roster(region == 19, map)
+        host.game, host.sides, host.calls, host.units = h.game, h.sides, 0, h.units
+        for k, v in pairs(h.link) do
+            if k ~= 'Log' then
+                host.link[k] = v
+            end
+        end
+        if old then
+            local m = host.values
+            host.facts.previous, host.facts.age = 2, 19
+            m['df.in'], m['df.prior'] = 'DF_9_2', old['df.field']
+            m['df.oldBegin'] = old['df.begin']:gsub('DF_3_1', 'DF_9_2')
+            m['df.oldEnd'] = old['df.end']:gsub('DF_3_1', 'DF_9_2')
+        end
+        function env.require(name)
+            if name == 'MapScripts.FAR_20x22_MAP_03' then
+                stock(env, host)
+                if fault then
+                    fault(env, host)
+                end
+                return
+            end
+            if name == 'V2.Config' then
+                return host.rt.config
+            end
+            return lib(assert(name:match('^V2%.(.+)')):gsub('%.', '/'))
+        end
+        load('tools/lua/return/V2_FirstField.lua', env)
+        return env, host
+    end
+    refusal(confirm, open)
+    for _, r in ipairs({ 19, 32 }) do
+        for d = 2, 3 do
+            local env, host = open(r, d)
+            env.MapData.TrenchDataNorthPlayer, env.MapData.TrenchDataSouthPlayer = 'old', 'old'
+            env.FillTrenchDataByInstance()
+            local leaf = host.facts.instance
+            local prefix = 'TrenchTemplates.' .. leaf:upper() .. '_TMP_'
+            confirm(env.MapData.InstanceName == leaf:lower() and env.MapData.UsePLayerTenchData == false)
+            confirm(
+                env.MapData.TrenchDataNorth == prefix .. 'NORTH_000'
+                    and env.MapData.TrenchDataSouth == prefix .. 'SOUTH_000'
+            )
+            confirm(not env.MapData.TrenchDataNorthPlayer and not env.MapData.TrenchDataSouthPlayer)
+            exercise(confirm, env, host)
+            assert(host.final, table.concat(host.messages, ';'))()
+            confirm(host.values['df.field'] == r .. ':' .. d .. ':18:1')
+            env, host = open(r, d, host.values)
+            exercise(confirm, env, host)
+            confirm(
+                table.concat(host.messages, ';'):find('Field native DF_9_2 matched 8 healed 0', 1, true),
+                table.concat(host.messages, ';')
+            )
+            host.final()
+            confirm(host.values['df.field'] == r .. ':' .. d .. ':19:2')
+        end
+    end
+    local env, host = open(19, 2)
+    exercise(confirm, env, host, true)
+    confirm(not host.final and host.values['df.in'])
+    env, host = open(19, 2)
+    exercise(confirm, env, host, false, 'direct')
+    confirm(host.final and not host.values['df.in'])
+    env, host = open(19, 2)
+    exercise(confirm, env, host, false, 'duplicate')
+    confirm(host.messages[1] == 'DF tactical observer unavailable: unexpected objective')
+    confirm(not host.final and host.values['df.in'])
+    env, host = open(32, 2, nil, function(_, h)
+        h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1916'
+    end)
+    confirm(env.FillTrenchDataByInstance() == 'fallback' and not env.MapData.InstanceName)
+    exercise(confirm, env, host)
+    confirm(
+        not host.final
+            and not host.values['df.in']
+            and host.messages[1] == 'Field skipped deployment: unknown ground'
+    )
+    for _, fault in ipairs({
+        function(_, h)
+            h.rt.config.enabled = false
+        end,
+        function(e)
+            e.V2Engine = nil
+        end,
+        function(e)
+            e.PG.IsLoad = true
+        end,
+        function(e)
+            e.Get_Is_Campaign = error
+        end,
+        function(e)
+            e.Get_Is_Human_Attacker = function()
+                return false
+            end
+        end,
+        function(_, h)
+            h.facts.region = 5
+        end,
+        function(_, h)
+            h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1916'
+        end,
+        function(e)
+            e.Is_Player_Human = function()
+                return true
+            end
+        end,
+    }) do
+        env, host = open(19, 2, nil, fault)
+        exercise(confirm, env, host)
+        confirm(not host.final and host.values.foreign == 'keep')
+    end
+end
+
+return test, stock, exercise

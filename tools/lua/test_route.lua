@@ -43,7 +43,8 @@ local function synthetic(env, phase, lanes)
         north,
         radius,
         lanes,
-        lanes and load('tools/lua/V2_TESTArrival.lua', env)
+        lanes and load('tools/lua/V2_TESTArrival.lua', env),
+        lanes and load('tools/lua/V2_TESTCompanies.lua', env)
     )
     return function(n)
         return value['designerTextListBoxrow' .. (n or 1)]
@@ -209,7 +210,15 @@ local function inject(fault, registry, fresh, ai, nextAI)
         nextAI.y = 14000
     end
 end
-local function arrivals(fault)
+local function arrival_fault(fault, fresh)
+    if fault == 'interior' then
+        fresh.x = 10500
+    end
+    if fault == 'outside' then
+        fresh.x = 13661
+    end
+end
+local function scenario()
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local row, after
     local human, ai = {}, {}
@@ -238,22 +247,58 @@ local function arrivals(fault)
     env.Is_Player_Human = function(p)
         return p == human
     end
+    return env, row, human, ai, function()
+        return after
+    end
+end
+local function companies(api, lists)
+    api.Create_ObjectSet = function()
+        return {}
+    end
+    api.Collect_Objects_By_Classification = function(set, class)
+        confirm(class == 'Company')
+        for _, refs in pairs(lists) do
+            for _, ref in ipairs(refs) do
+                table.insert(set, ref)
+            end
+        end
+    end
+    api.ObjectSet_Values = function(set)
+        local i = 0
+        return function()
+            i = i + 1
+            return set[i]
+        end
+    end
+end
+local function arrivals(fault, visitor, code)
+    local regular = 'COMPANY_INFANTRY_GERMAN'
+    local prefix = 'G' .. (code or 'Reg') .. ' '
+
+    local env, row, human, ai, started = scenario()
     local api, registry, lists = env.PGGame, {}, { [human] = {}, [ai] = {} }
-    local function add(p, id, x, y)
-        local ref = { id = id, p = p, x = x, y = y, hp = 225 }
+    companies(api, lists)
+    local function add(p, id, x, y, kind)
+        local ref = { id = id, p = p, x = x, y = y, hp = 225, kind = kind or (p == human and unit or regular) }
         registry[id] = ref
         table.insert(lists[p], ref)
         return ref
     end
     env.Misc.SearchAllPlayerList = function(p, k)
-        confirm(after and (p == human and k == unit or p == ai and k == 'COMPANY_INFANTRY_GERMAN'))
-        return lists[p]
+        confirm(started() and p == human and k == unit)
+        local matches = {}
+        for _, ref in ipairs(lists[p]) do
+            if ref.kind == k then
+                table.insert(matches, ref)
+            end
+        end
+        return matches[1] and matches or nil
     end
     api.Get_Object_Owner_Player = function(o)
         return o.p
     end
     api.Get_Object_Type_Name = function(o)
-        return o.p == human and unit or 'COMPANY_INFANTRY_GERMAN'
+        return o.kind
     end
     api.Get_Company_Health = function(o)
         return o.hp
@@ -281,7 +326,8 @@ local function arrivals(fault)
     local function expect(k, want)
         confirm(row(k) == want, 'row ' .. k .. ' ' .. tostring(row(k)) .. ' expected ' .. want)
     end
-    local prior = add(ai, 19, 9600, 15000)
+    add(ai, 17, 9600, 15000, 'OLD_UNKNOWN')
+    local prior = add(ai, 19, 9600, 15000, visitor)
     add(human, 2, 8960, -15000)
     if not dir then
         env.MapData.SideBInfo.FactionRef = 'Faction1'
@@ -294,15 +340,13 @@ local function arrivals(fault)
     env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     expect(1, 'B1 no new regular')
     prior.y = 13000
-    local wrong = add(ai, 20, -2300, 300)
+    -- A walk to the entry from inside does not make a fresh reinforcement.
+    local wrong = add(ai, 20, 9600, 13700, visitor)
     local other = add(ai, 22, -5760, 15000)
+    local aircraft = add(ai, 23, -5760, 15000, 'COMPANY_AIRCRAFT_GERMAN')
+    local early = add(ai, 31, -5760, 15000, visitor)
     local fresh = add(human, 30, 13100, -3840)
-    if fault == 'interior' then
-        fresh.x = 10500
-    end
-    if fault == 'outside' then
-        fresh.x = 13661
-    end
+    arrival_fault(fault, fresh)
     tick(1)
     if fault == 'interior' or fault == 'outside' then
         expect(1, 'Route lost')
@@ -311,10 +355,13 @@ local function arrivals(fault)
     expect(1, 'B2 #30 13100,-3840 225')
     wrong.x, wrong.y = 9600, 15000
     other.alive = false
+    add(ai, 77, 9600, 15000, 'COMPANY_AIRCRAFT_GERMAN')
+    early.y = fault == 'early' and 14000 or 14900
+    aircraft.y = 12000
     local fallen = add(ai, 27, 9600, 15000)
     fallen.hp = 0
     add(ai, 28, 9600, 15000).alive = false
-    local nextAI = add(ai, 29, 9600, 15000)
+    local nextAI = add(ai, 29, 9600, 15000, visitor)
     tick(1)
     fallen.hp = 225
     wrong.y = 12000
@@ -325,9 +372,23 @@ local function arrivals(fault)
         expect(1, 'Route lost')
         return
     end
-    if fault == 'ok' or fault == 'same' then
+    if fault ~= 'dead' then
         expect(1, 'B4 #30 12100,-3840 225')
-    else
+        tick(27)
+        expect(2, 'G no confirmed crossing yet')
+        tick(1)
+        expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
+    end
+    if fault == 'early' then
+        -- A completed enemy crossing needs no further company scans.
+        api.Create_ObjectSet = nil
+        tick(1)
+        expect(2, prefix .. '2 #31 -5760,15000')
+        tick(4)
+        expect(2, prefix .. '3 #31 -5760,14000')
+        return
+    end
+    if fault == 'dead' then
         expect(1, 'B lost #30')
         tick(1)
         expect(1, 'B lost #30')
@@ -352,16 +413,19 @@ local function arrivals(fault)
         return
     end
     fallen.y = 12000
-    tick(29)
-    expect(2, 'G no confirmed crossing yet')
+    tick(1)
+    expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
     nextAI.alive = false
     tick(1)
     if fault == 'same' then
+        tick(17)
+        expect(2, 'G unknown COMPANY_AIRCRAFT_GERMAN')
+        tick(1)
         expect(2, 'G no confirmed crossing yet')
     else
-        expect(2, 'G3 #29 9600,15000')
+        expect(2, prefix .. '3 #29 9600,15000')
         tick(4)
-        expect(2, 'G4 #29 9600,14000')
+        expect(2, prefix .. '4 #29 9600,14000')
     end
     if fault == 'ok' then
         expect(1, 'B38 #30 12100,-3840 225')
@@ -371,7 +435,7 @@ local function arrivals(fault)
         stale.x = 9000
         tick(2)
         expect(1, 'B lost #30')
-        expect(2, 'G3 #29 9600,15000')
+        expect(2, prefix .. '3 #29 9600,15000')
         -- A death beyond the strip but short of the trench can still be retried.
         add(human, 51, 13100, -3840)
         tick(2)
@@ -383,5 +447,26 @@ end
 if not dir or radius == 0 then
     for _, fault in ipairs({ 'ok', 'dead', 'interior', 'outside', 'foreign', 'reuse', 'same' }) do
         arrivals(fault)
+    end
+    -- Fresh German arrivals seen in P129, and the other classes available in the game.
+    arrivals('early', 'COMPANY_TANK_GERMAN_LIGHT_C', 'LC')
+    local units = {
+        Pio = 'INFANTRY_PIONEER',
+        Jgr = 'INFANTRY_JAEGER_ELITE',
+        Bav = 'INFANTRY_BAVARIAN',
+        LC = 'TANK_GERMAN_LIGHT_C',
+        Flk = 'TANK_GERMAN_FLAKPANZERA7V',
+        Grn = 'INFANTRY_GERMAN_GRENADIER',
+        Elt = 'INFANTRY_GERMAN_ELITE',
+        Stm = 'INFANTRY_GERMAN_STORMTROOPER',
+        Con = 'INFANTRY_GERMAN_CONSCRIPT',
+        A7V = 'TANK_GERMAN_STURMPANZERWAGENA7V',
+        LMG = 'TANK_GERMAN_LIGHT_MG',
+        M1 = 'TANK_GERMAN_M1',
+        M4 = 'TANK_GERMAN_M4',
+        M4F = 'TANK_GERMAN_M4_F',
+    }
+    for code, name in pairs(units) do
+        arrivals('ok', 'COMPANY_' .. name, code)
     end
 end
