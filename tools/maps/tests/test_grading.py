@@ -111,7 +111,8 @@ class GradeTest(unittest.TestCase):
         self.assertTrue((tiles[:90, :5] == 1).all())
         self.assertTrue((tiles[:, 6] == 1).all())
         np.testing.assert_array_equal(tiles[:90, 7:], 2)
-        np.testing.assert_array_equal(tint[:90, 7:], 170)
+        np.testing.assert_array_equal(tint[:60, 7:], 170)
+        np.testing.assert_array_equal(tint[100:120, 7:], 240)
         self.assertTrue((tiles[-190:, 7:] == 1).all())
 
     def test_long_cut(self):

@@ -151,7 +151,7 @@ def meadow(render, material, colour, playable):
     tiles[use] = donor[use]
     # Save the source lighting for the far meadows. Leave the existing
     # shadows alone across the fought-over ground.
-    light = use & (rows > start + len(rows) // 5)
+    light = use & (rows > start + len(rows) * 5 // 16)
     tint[light] = style.bgra[:, ::side][source[light], cols[light]]
     if old.count:
         # Where meadow meets meadow, fade the actual old vertex colour into
