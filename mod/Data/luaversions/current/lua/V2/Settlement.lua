@@ -150,39 +150,67 @@ local function receive(env, link, ticket)
     return { field = field, root = root }
 end
 
+-- Use one wire representation for both the outgoing offer and the check
+-- that it came back untouched. Re-encode against the *saved* ticket first.
+local function request(env, ticket, prior, link, visit)
+    local rt, data = battle(env, prior.field)
+    local raw = pair(prior.root)
+    visit(link, 'df.prior', prior.field)
+    visit(link, 'df.oldBegin', env.carry.encode(raw.opening, ticket, data, rt.util))
+    visit(link, 'df.oldEnd', env.carry.encode(raw.report, ticket, data, rt.util))
+end
+
 local function publish(env, link, state)
     local ticket, prior = state.ticket, state.prior
     if prior then
         local rt, data = battle(env, prior.field)
-        local raw = pair(prior.root)
-        prior.first, prior.last = env.carry.stamps(raw, ticket, data, rt.util)
-        put(link, 'df.prior', prior.field)
-        put(link, 'df.oldBegin', env.carry.encode(raw.opening, ticket, data, rt.util))
-        put(link, 'df.oldEnd', env.carry.encode(raw.report, ticket, data, rt.util))
+        prior.first, prior.last = env.carry.stamps(pair(prior.root), ticket, data, rt.util)
+        request(env, ticket, prior, link, put)
     end
     local copy = env.rt.util.copy(state)
     put(link, 'df.in', ticket) -- Commit last; tactical drains the inputs even on a mismatch.
     return copy
 end
 
+local function returnedPair(env, link, ticket, prior)
+    local pending = read(link, 'df.in')
+    if pending == nil then
+        return receive(env, link, ticket), 'return'
+    end
+    -- This could also be a missed covered battle. Preserve only a nomination:
+    -- Survey still requires the same field, native count +1 and a live match.
+    assert(prior and pending == ticket, 'unexpected request')
+    empty(link, outputs)
+    request(env, ticket, prior, link, function(box, key, expected)
+        assert(read(box, key) == expected, 'changed request')
+    end)
+    return prior, 'unanswered'
+end
+
+local function returnedOnce(link)
+    local returned, reason = link.Is_Tactical_Return()
+    assert(reason == nil and type(returned) == 'boolean', 'unknown return')
+    if returned then
+        local consumed, err = link.Consume_Tactical_Return()
+        assert(consumed == true and err == nil, 'unconfirmed return')
+        local pending, why = link.Is_Tactical_Return()
+        assert(pending == false and why == nil, 'ambiguous return')
+    end
+    return returned
+end
+
 local function frame(env, link, saved, loading)
     local cfg = env.rt.config
     assert(cfg.effects == false and cfg.receipt == false, 'observer only')
-    local returned = link.Is_Tactical_Return()
-    if returned == true then
-        assert(
-            link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false,
-            'ambiguous return'
-        )
-    else
-        assert(returned == false, 'unknown return')
-    end
+    local returned = returnedOnce(link)
+    local phase = 'fresh'
     local serial, prior = 0, nil
     if loading == true then
         serial, prior = reopen(env, saved)
         if returned then
-            prior = receive(env, link, saved.ticket)
+            prior, phase = returnedPair(env, link, saved.ticket, prior)
         else
+            phase = 'load'
             -- Expect a clean manual load. Refuse any residual request or echo.
             empty(link, inputs)
             empty(link, outputs)
@@ -194,7 +222,7 @@ local function frame(env, link, saved, loading)
     assert(serial < cfg.max_round, 'handoff limit')
     local state =
         publish(env, link, { version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior })
-    return state, returned and 'return' or loading and 'load' or 'fresh'
+    return state, phase
 end
 
 -- Entry runs stock first. On the one safe frame take and nil the saved global
@@ -205,7 +233,7 @@ end
 ---@param loading boolean
 ---@return table?
 ---@return string?
----@return 'fresh'|'load'|'return'|nil
+---@return 'fresh'|'load'|'return'|'unanswered'|nil
 function settlement.frame(env, link, saved, loading)
     if env.rt.config.enabled ~= true then
         return nil, 'disabled'
