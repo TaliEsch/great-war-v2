@@ -893,7 +893,12 @@ def _observer_calls(mod, stock, rows):
     allowed = {campaign: {"V2Engine." + field for field in RETURN_LINK}}
     allowed[str(folder / "V2_FirstField.lua")] = {"V2Engine." + name for name in FIELD_LINK}
     receipt = "V2Engine.Get_Native_Recreate_Suppressed"
-    allowed[str(folder / "V2_MarchLaunch.lua")] = {receipt, "V2Engine.Set_Native_Recreate"}
+    allowed[str(folder / "V2_MarchLaunch.lua")] = {
+        receipt,
+        "V2Engine.Set_Native_Recreate",
+        "V2Engine.Set_Native_Recreate_Rule",
+        "V2Engine.Clear_Native_Recreate_Rules",
+    }
     allowed[str(folder / "V2_MarchOrders.lua")] = {
         receipt,
         "V2Engine.Check_Structure_Placement",

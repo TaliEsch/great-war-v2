@@ -236,6 +236,8 @@ local function start(env, host)
     local candidate
     if prior.name then
         candidate = compare(env, field, prior, host)
+    elseif env.standing and get(host.link, 'df.g') then
+        candidate = { ticket = prior.ticket, target = field, standing = true }
     end
     prior.first, prior.last, prior.earlier = nil, nil, nil
     local spent = false

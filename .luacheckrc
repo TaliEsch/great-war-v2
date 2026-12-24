@@ -87,7 +87,8 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
 files['tools/lua/return/V2_MarchRules.lua'] = {read_globals = {'require'}}
 files['tools/lua/return/V2_MarchLaunch.lua'] = {
     globals = {'V2_ReturnRoute'},
-    read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed'}}}
+    read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed',
+        'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules'}}}
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler'},
@@ -520,3 +521,7 @@ replay('relief', {bit = {fields = {'band'}}})
 replay('replay', {'V2_SCRIPTS', 'SOLO_FIELD', 'PAIRED_TRACES', jit = {fields = {'version'}}})
 replay('switch_fields', {'FIELD_STEM', 'V2_SCRIPTS'})
 replay('wood_duty', {'FIELD_STEM', 'V2_SCRIPTS'})
+
+files['tools/lua/V2_TEST_June.lua'] = {
+    globals = {'V2_TEST_OriginalRoute','V2_ReturnRoute'}, read_globals = {'require'}
+}

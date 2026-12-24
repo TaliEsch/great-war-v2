@@ -35,6 +35,13 @@ function V2_ReturnOnce(saved, loading)
         KV_Del = V2Engine.KV_Del,
     }
     local modules = V2_ReturnRoute('modules', link)
+    if type(modules) == 'table' and modules.resume then
+        local record, event = modules.resume(modules, link, saved, loading)
+        V2_ReturnState = record
+        assert(link.Log('INFO', 'DF campaign ' .. event .. ' ' .. record.ticket) == true, 'lost phase')
+        modules.standing.arm(modules, link, record)
+        return
+    end
     local carry = require('V2.Mechanics.carry')
     ---@type V2SettlementEnv
     local env = {
@@ -89,6 +96,9 @@ function V2_ReturnFrame()
     V2_ReturnPending, V2_ReturnState = nil, nil
     local ok, why = pcall(V2_ReturnOnce, saved, loading)
     if not ok then
+        if saved and saved.version == 3 and V2_ReturnState == nil then
+            V2_ReturnState = saved
+        end
         pcall(V2_ReturnRoute, 'reset')
         local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
         pcall(print, 'DF campaign frame unavailable: ' .. reason:sub(1, 64))
@@ -123,7 +133,10 @@ function Main()
     end
     local ok, why = pcall(V2_ReturnArm)
     if not ok then
-        V2_ReturnPending, V2_ReturnState = nil, nil
+        V2_ReturnPending = nil
+        if type(V2_ReturnState) ~= 'table' or V2_ReturnState.version ~= 3 then
+            V2_ReturnState = nil
+        end
         local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
         pcall(print, 'DF campaign startup unavailable: ' .. reason:sub(1, 64))
     end

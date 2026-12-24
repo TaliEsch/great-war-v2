@@ -14,7 +14,7 @@ local function initial(confirm, ctx, transport, visit, field, mode)
     end
     box.api.Get_Native_Recreate_Suppressed = error
     local first, _, _, _, modules = ctx.campaign(ctx, box)
-    confirm(first and modules == 'DF modules 25/25 ok', modules)
+    confirm(first and modules == 'DF modules 28/28 ok', modules)
     confirm(not first.prior and #calls == 2 and calls[1][1] and calls[2][1])
     local function wire(packet)
         return transport.env.carry.encode(packet, first.ticket, field, transport.env.rt.util)
@@ -318,9 +318,9 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         entry = base .. 'V2_MarchLaunch.lua',
     }
     for fault, expected in pairs({
-        alias = '24/25 wrong history',
-        failed = '24/25 wrong parapet',
-        ['modules log'] = '25/25 ok',
+        alias = '27/28 wrong history',
+        failed = '27/28 wrong parapet',
+        ['modules log'] = '28/28 ok',
     }) do
         local box = transport.mailbox()
         box.api.Set_Native_Recreate = function(allow)
@@ -353,7 +353,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     confirm(env.FillTrenchDataByInstance() == 'fallback')
     exercise(confirm, env, h)
     assert(h.final, table.concat(h.messages, ';'))()
-    confirm(h.messages[1] == 'DF modules 25/25 ok', h.messages[1])
+    confirm(h.messages[1] == 'DF modules 28/28 ok', h.messages[1])
     confirm(h.values['df.field'] == '32:1:18:1' and not next(h.signals))
     order(confirm, open, values, 1)
     order(confirm, open, values, 1, 'nested')

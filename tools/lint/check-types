@@ -39,6 +39,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTSwitch.lua) vm=switch ;;
         tools/lua/V2_TESTOffset.lua) vm=offset ;;
         tools/lua/V2_TESTSalvage.lua) vm=salvage ;;
+        tools/lua/V2_TEST_June.lua) vm=june ;;
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;

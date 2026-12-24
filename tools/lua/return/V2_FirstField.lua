@@ -112,7 +112,7 @@ local function observe(march, current, entry)
     }
     local begin, offer = survey.open(env, host)
     if march and offer and current() then
-        if offer.target.depth == 1 and not entry then
+        if offer.target.depth == 1 and not entry and not offer.standing then
             refused('landing', 'stop reason=late need=fill got=timer')
             return begin
         end
@@ -264,13 +264,13 @@ local function install()
         end
     end
     local state, ticks, begin, armed = 'fresh', nil, nil, false
-    local filled, filling, taken, claim = false, false, false, nil
+    local filled, filling, taken, claim, deferred = false, false, false, nil, nil
     local function candidate(leaf)
         return extension
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
             and extension.returning(leaf)
-            and type(V2Engine.KV_Get('df.origin')) == 'string'
+            and (type(V2Engine.KV_Get('df.origin')) == 'string' or type(V2Engine.KV_Get('df.g')) == 'string')
     end
     local function early(leaf)
         if filling or claim then
@@ -302,7 +302,9 @@ local function install()
         elseif opened then
             pcall(opened.close)
         end
-        if not claim then
+        if entry.deferred and driver and not claim then
+            deferred = true
+        elseif not claim then
             close()
             pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
         elseif not driver then
@@ -379,7 +381,7 @@ local function install()
             state, begin = 'closed', nil
         end
         changing = true
-        if not (claim and state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
+        if not ((claim or deferred) and state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
             close()
         end
         return after(entered, data, phase(data, ...))

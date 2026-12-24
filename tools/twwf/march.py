@@ -20,6 +20,9 @@ SCRIPTS = pkg.LUA + "MapScripts/"
 ENTRIES = (*pilot.ENTRIES, "V2_MarchLaunch", "V2_MarchOrders", "V2_MarchRules")
 MODULES = (
     *pilot.MODULES,
+    "V2_Front_GroundBook",
+    "V2_Front_Standing",
+    "V2_Front_ReliefLine",
     "Crossing",
     "Deployment",
     "FieldLedger",
@@ -40,6 +43,9 @@ PORTS = {
     "V2_MarchLaunch": (
         b"assert(V2Engine.Set_Native_Recreate(true) == true, 'native reset failed')",
         b"link.recreate = V2Engine.Set_Native_Recreate",
+        b"link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')",
+        b"link.clear = V2Engine.Clear_Native_Recreate_Rules",
+        b"assert(V2Engine.Clear_Native_Recreate_Rules() == true, 'standing reset failed')",
     ),
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
@@ -61,7 +67,7 @@ def check_player(files):
             pkg.require(body.count(line) == 1)
             body.remove(line)
         scan[path] = b"\n".join(body)
-    pkg.reject_shortcuts(scan, b"remove_structure", b"hardchoice_ai_surrender")
+    pkg.reject_shortcuts(scan, b"clear_native_recreate_rules", b"remove_structure", b"hardchoice_ai_surrender")
 
 
 def _maps(files):

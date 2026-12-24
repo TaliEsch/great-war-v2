@@ -20,7 +20,7 @@ box.api.Set_Native_Recreate = function(allow, ...)
     return true
 end
 local first, _, _, _, modules = campaign(ctx, box)
-confirm(first and modules == 'DF modules 25/25 ok', modules)
+confirm(first and modules == 'DF modules 28/28 ok', modules)
 confirm(resets == 2 and not first.prior and first.ticket == box.values['df.in'])
 local load, sandbox, restricted = host(source)
 -- Exercise the real stock text cache and restricted_require when stock is
@@ -30,7 +30,7 @@ local function native(loader)
     local names, inputs = {}, {}
     api.PG_Print = function() end
     api.PG_User_String = function(name)
-        confirm(name == 'MapScripts.V2_MarchRules' or name:match('^V2%.[%a%.]+$'))
+        confirm(name == 'MapScripts.V2_MarchRules' or name:match('^V2%.[%w_%.]+$'))
         local path = dir .. name:gsub('%.', '/') .. '.lua'
         local key = name:match('([^.]+)$'):lower()
         confirm(not names[key] or names[key] == path, 'ambiguous Lua filename ' .. key)

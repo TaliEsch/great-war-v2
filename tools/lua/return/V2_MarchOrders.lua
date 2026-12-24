@@ -95,14 +95,21 @@ end
 local function deploy(host, offer, env)
     ports(host)
     local entry = host.entry
-    if entry then
-        assert(offer.earlier and offer.target.depth == 1 and offer.field.depth == 2, 'wrong return')
-        entry.place = host.place
-        host.place = function(...)
-            -- A missing handle cannot prove that nothing was built.
+    local place = host.place
+    host.place = function(...)
+        -- A missing handle cannot prove that nothing was built.
+        host.started = true
+        if entry then
             entry.started = true
-            return entry.place(...)
         end
+        return place(...)
+    end
+    if entry then
+        assert(
+            offer.target.depth == 1 and (offer.standing or offer.earlier and offer.field.depth == 2),
+            'wrong return'
+        )
+        entry.place = place
         -- Stock objective setup has not run yet. Do not touch its rows.
         local notice = host.notice
         host.notice = function(text)
@@ -115,16 +122,55 @@ local function deploy(host, offer, env)
     env.turn = withMap(env.turn, env.log, offer.target)
     env.orderRuntime = env.rt
     env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
-    return assert(env.deployment.open(true, env, host, offer, 'ALLIED'))
+    local function attempt()
+        return env.deployment.open(true, env, host, offer, 'ALLIED')
+    end
+    local driver, why = attempt()
+    if not offer.standing or host.started or not host.guard() then
+        return assert(driver, why)
+    end
+    if driver then
+        driver.close()
+    end
+    assert(env.log('DF stock fill before relief') == true, 'lost fallback log')
+    offer.relief = true
+    -- The early stock hook has not seeded the fort yet. One check after
+    -- pre-battle starts, never retry an uncertain or partial placement.
+    if not entry then
+        return assert(attempt())
+    end
+    entry.deferred = true
+    local pending = true
+    return {
+        tick = function()
+            if pending then
+                pending = false
+                driver = attempt()
+            elseif driver then
+                driver.tick()
+            end
+        end,
+        answer = function(data)
+            if driver then
+                driver.answer(data)
+            end
+        end,
+        selection = function(...)
+            if driver then
+                driver.selection(...)
+            end
+        end,
+        close = function()
+            pending = false
+            if driver then
+                driver.close()
+            end
+        end,
+    }
 end
 local function returning(leaf)
-    local live, region, depth, side, previous, name = V2Engine.Get_Native_Recreate_Suppressed()
-    return live == true
-        and region == 32
-        and depth == 1
-        and side == 'ALLIED'
-        and name == leaf
-        and previous ~= nil
+    local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
+    return live == true and region == 32 and depth == 1 and side == 'ALLIED' and name == leaf
 end
 local function install()
     if type(bind) ~= 'function' then
@@ -150,6 +196,13 @@ local function install()
         end
     end
     return bind(function(env, host, offer)
+        if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+            assert(
+                env.log('DF native field ' .. offer.target.region .. ':' .. offer.target.depth) == true,
+                'lost log'
+            )
+            return
+        end
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
