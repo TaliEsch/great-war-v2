@@ -190,7 +190,8 @@ EXTERNAL = {
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
-    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
+    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01",
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
@@ -811,7 +812,7 @@ def imports(mod, scripts, rows, stock):
         ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
         if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer"}
+            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:

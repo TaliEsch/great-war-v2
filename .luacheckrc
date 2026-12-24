@@ -84,10 +84,13 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
     }
 }
 files['tools/lua/return/V2_FirstField.lua'] = {
-    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer'},
+    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance'},
     read_globals = {'print','require',
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',PG = {fields = {'IsLoad'}},
-        MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
+        MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}},
+            InstanceName={read_only=false}, UsePLayerTenchData={read_only=false},
+            TrenchDataNorth={read_only=false}, TrenchDataSouth={read_only=false},
+            TrenchDataNorthPlayer={read_only=false}, TrenchDataSouthPlayer={read_only=false}}},
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
                               'Get_Current_Front_Battle_Count'}},
         PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Object_By_Name',
@@ -473,7 +476,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
-    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
+    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
     'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}

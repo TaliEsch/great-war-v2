@@ -66,9 +66,15 @@ def digest(data):
 
 def player_only(files):
     """Reject TEST entry names, bindings and completion primitives on every normal path."""
+    reject_shortcuts(files, b"v2engine")
+
+
+def reject_shortcuts(files, *extra):
+    """Block test scripts and powers, even in the private observer with its named engine reads."""
     forbidden = (
+        *extra,
         b"v2_test",
-        b"v2engine",
+        b"set_native_recreate",
         b"force_team_win",
         b"force_team_loss",
         b"client_set_victory_scale",
@@ -2021,8 +2027,14 @@ def occupation_archive(rev, out, validate):
 
 def verdun_archive(rev, out, validate, *, trial="verdun"):
     """Require two independently pinned, playable fields with French AI offers."""
-    field = import_module("tools.maps.mapformat.advance")
     files = {"occupation": occupation_files, "holdline": holdline_files, "verdun": verdun_files}[trial](rev)
+    southern_layers(rev, files)
+    return _test_archive(rev, out, files, trial, validate)
+
+
+def southern_layers(rev, files):
+    """Attach the same pinned Ornes and Bezonvaux layers to a private kit."""
+    field = import_module("tools.maps.mapformat.advance")
     for name, room, pins, plan in (
         ("ornes", "flank", "battle", "advance"),
         ("bezonvaux", "network", "network", "salient"),
@@ -2034,7 +2046,6 @@ def verdun_archive(rev, out, validate, *, trial="verdun"):
         )
         require(files.keys().isdisjoint(layers))
         files.update(layers)
-    return _test_archive(rev, out, files, trial, validate)
 
 
 def _about(rev, files):

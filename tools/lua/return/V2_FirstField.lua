@@ -1,4 +1,4 @@
--- Private player observer. Keep stock seeding, timers, commands and settlement.
+-- Private player observer. Stock chooses the side; these two maps supply the layouts.
 require('MapScripts.FAR_20x22_MAP_03')
 
 local function sides()
@@ -83,12 +83,35 @@ local function observe()
     })
 end
 
+-- Stock InstanceInfo cannot look up a custom leaf. Set only its map names;
+-- Start still picks north/south by command position and calls LoadTrenchData.
+local function templates()
+    local sites = require('V2.Mechanics.depthData').sites
+    local stock = FillTrenchDataByInstance
+    assert(type(stock) == 'function', 'missing map lookup')
+    function FillTrenchDataByInstance()
+        local id = Get_Instance_Name()
+        local leaf = type(id) == 'string' and id:upper()
+        if leaf ~= sites.bezonvaux.instance and leaf ~= sites.ornes.instance then
+            return stock()
+        end
+        local prefix = 'TrenchTemplates.' .. leaf .. '_TMP_'
+        MapData.InstanceName = id
+        MapData.TrenchDataNorth = prefix .. 'NORTH_000'
+        MapData.TrenchDataSouth = prefix .. 'SOUTH_000'
+        MapData.UsePLayerTenchData = false
+        MapData.TrenchDataNorthPlayer = nil
+        MapData.TrenchDataSouthPlayer = nil
+    end
+end
+
 -- Objective setup and one-second timer are scheduled by the stock pre-battle
 -- handler. A repeated or reordered signal must not take a later sample.
 local function install()
     if require('V2.Config').enabled ~= true then
         return
     end
+    templates()
     local phase, setup, timer = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
     assert(
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',

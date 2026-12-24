@@ -30,6 +30,9 @@ local function stock(env, host)
         host.calls = host.calls + 1
         return 'stock', nil, ...
     end
+    env.FillTrenchDataByInstance = function()
+        return 'fallback'
+    end
     env.GamePhaseStarted_Handler, env.CTrenchPauseTimer, env.SetObjectiveText = callback, callback, callback
 end
 
@@ -65,7 +68,7 @@ local function exercise(confirm, env, host, early, signal)
     confirm(host.calls == count and not host.values['df.field'])
 end
 
-return function(confirm, fixture, source, load, restricted, visit, roster)
+local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -102,6 +105,16 @@ return function(confirm, fixture, source, load, restricted, visit, roster)
     for _, r in ipairs({ 19, 32 }) do
         for d = 2, 3 do
             local env, host = open(r, d)
+            env.MapData.TrenchDataNorthPlayer, env.MapData.TrenchDataSouthPlayer = 'old', 'old'
+            env.FillTrenchDataByInstance()
+            local leaf = host.facts.instance
+            local prefix = 'TrenchTemplates.' .. leaf:upper() .. '_TMP_'
+            confirm(env.MapData.InstanceName == leaf:lower() and env.MapData.UsePLayerTenchData == false)
+            confirm(
+                env.MapData.TrenchDataNorth == prefix .. 'NORTH_000'
+                    and env.MapData.TrenchDataSouth == prefix .. 'SOUTH_000'
+            )
+            confirm(not env.MapData.TrenchDataNorthPlayer and not env.MapData.TrenchDataSouthPlayer)
             exercise(confirm, env, host)
             assert(host.final, table.concat(host.messages, ';'))()
             confirm(host.values['df.field'] == r .. ':' .. d .. ':18:1')
@@ -127,6 +140,7 @@ return function(confirm, fixture, source, load, restricted, visit, roster)
     env, host = open(32, 2, nil, function(_, h)
         h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1916'
     end)
+    confirm(env.FillTrenchDataByInstance() == 'fallback' and not env.MapData.InstanceName)
     exercise(confirm, env, host)
     confirm(not host.final and not host.values['df.in'] and host.messages[1] == 'Field skipped deployment')
     for _, fault in ipairs({
@@ -164,3 +178,5 @@ return function(confirm, fixture, source, load, restricted, visit, roster)
         confirm(not host.final and host.values.foreign == 'keep')
     end
 end
+
+return test, stock, exercise
