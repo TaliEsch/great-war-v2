@@ -1,9 +1,10 @@
--- One decision per pending Verdun order. No callback, transition or terrain write.
+-- One decision per confirmed request. No callback, transition or terrain write.
 ---@class V2DepthRule: V2Rule
-local rule = { id = 'depth', version = 1, events = { depth_order = true } }
+local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_progress = true } }
 
 ---@class V2DepthState: V2RuleState
 ---@field ground? string|false
+---@field progress? V2DepthProgress
 
 ---@class V2DepthReading
 ---@field source string
@@ -23,8 +24,50 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true } }
 ---@field grade? string
 
 ---@class V2DepthEvent: V2Event
+---@field kind 'depth_order'
 ---@field result string
 ---@field payload V2DepthFacts
+
+---@class V2DepthField: V2DepthSite
+---@field defender string
+---@field region integer
+---@field depth integer
+---@field maximum integer
+
+---@class V2DepthProgress
+---@field region? integer
+---@field depth? integer
+---@field holder? string
+---@field reason? string
+
+---@class V2DepthSnapshot
+---@field source integer
+---@field dest integer
+---@field attacker string
+---@field defender string
+---@field origin integer
+---@field originMaximum integer
+---@field stars integer
+---@field maximum integer
+
+---@class V2DepthHistory
+---@field confirmed boolean
+---@field continuous boolean
+---@field year integer
+---@field before V2DepthSnapshot
+---@field settled? V2DepthSnapshot
+
+---@class V2DepthRequest: V2Event
+---@field kind 'depth_progress'
+---@field result string
+---@field payload V2DepthHistory
+
+---@param value integer
+---@param maximum integer
+---@return boolean
+local function level(value, maximum)
+    return type(value) == 'number' and value >= 1 and value <= maximum and value == math.floor(value)
+end
 
 ---@param a string
 ---@param b string
@@ -33,13 +76,236 @@ local function distinct(a, b)
     return type(a) == 'string' and a ~= '' and type(b) == 'string' and b ~= '' and a ~= b
 end
 
+---@param n number
+---@return boolean
+local function finite(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
+---@param site V2DepthSite
+---@return boolean
+local function anchored(site)
+    return type(site) == 'table'
+        and type(site.instance) == 'string'
+        and site.instance ~= ''
+        and (site.stock == nil or type(site.stock) == 'boolean')
+        and finite(site.homeX)
+        and finite(site.homeY)
+        and finite(site.awayX)
+        and finite(site.awayY)
+end
+
+---@param route V2DepthRoute
+---@param region integer
+---@return boolean
+local function approach(route, region)
+    -- Carry's numeric region IDs and the game's 1–5 star levels. Sparse deployments are valid.
+    return type(route) == 'table'
+        and level(region, 999)
+        and level(route.source, 999)
+        and route.source ~= region
+        and level(route.originMaximum, 5)
+        and level(route.maximum, 5)
+        and level(route.year, 9999)
+        and distinct(route.attacker, route.defender)
+        and type(route.sites) == 'table'
+        and next(route.sites) ~= nil
+end
+
+-- Identity, not permission to select a replacement. Includes the opening stock field.
+---@param cfg V2DepthData
+---@param region integer
+---@param depth integer
+---@return V2DepthField?
+---@return string?
+function rule.field(cfg, region, depth)
+    if type(cfg.routes) ~= 'table' or type(cfg.sites) ~= 'table' then
+        return nil, 'missing routes'
+    end
+    local route = cfg.routes[region]
+    if not approach(route, region) or not level(depth, route.maximum) then
+        return nil, 'unsupported approach'
+    end
+    local name = route.sites[depth]
+    local site = cfg.sites[name]
+    if type(name) ~= 'string' or not anchored(site) then
+        return nil, 'unmapped depth'
+    end
+    return {
+        instance = site.instance,
+        defender = route.defender,
+        region = region,
+        depth = depth,
+        maximum = route.maximum,
+        homeX = site.homeX,
+        homeY = site.homeY,
+        awayX = site.awayX,
+        awayY = site.awayY,
+    }
+end
+
+---@param snapshot V2DepthSnapshot
+---@param route V2DepthRoute
+---@return boolean
+local function known(snapshot, route)
+    return snapshot.source == route.source
+        and snapshot.attacker == route.attacker
+        and snapshot.originMaximum == route.originMaximum
+        and snapshot.maximum == route.maximum
+        and level(snapshot.origin, route.originMaximum)
+        and level(snapshot.stars, route.maximum)
+end
+
+-- One lost star cedes the disputed layer, one recovered star takes that same layer back.
+-- No reading here asks for damage, new works or an archive, including auto-resolve.
+---@param mode string
+---@param before V2DepthSnapshot
+---@param after V2DepthSnapshot
+---@return integer?
+---@return string?
+local function layer(mode, before, after)
+    local depth = before.maximum - before.stars + 1
+    if after.defender ~= before.defender then
+        return nil
+    elseif mode == 'quiet' and after.stars == before.stars + 1 then
+        return depth - 1, before.defender
+    elseif mode == 'battle' or mode == 'auto' then
+        if after.stars == before.stars then
+            return depth, before.defender
+        elseif after.stars == before.stars - 1 then
+            return depth, before.attacker
+        end
+    end
+    return nil
+end
+
+---@param mode string
+---@param before V2DepthSnapshot
+---@param after V2DepthSnapshot?
+---@param cfg V2DepthData
+---@return V2DepthProgress
+local function settled(mode, before, after, cfg)
+    local route = cfg.routes[before.dest]
+    if type(after) ~= 'table' or after.dest ~= before.dest or not known(after, route) then
+        return { reason = 'unconfirmed settlement' }
+    end
+    if mode ~= 'quiet' and after.origin ~= before.origin then
+        return { reason = 'source changed during battle' }
+    end
+    -- Only a confirmed holder change on the last star ends the approach. Never ask for another map.
+    if (mode == 'battle' or mode == 'auto') and after.defender == before.attacker and before.stars == 1 then
+        return { region = before.dest, holder = before.attacker }
+    end
+    local depth, holder = layer(mode, before, after)
+    if not depth or not rule.field(cfg, before.dest, depth) then
+        return { reason = 'unsupported transition' }
+    end
+    return { region = before.dest, depth = depth, holder = holder }
+end
+
+-- The caller binds one confirmed native reading (or pair) to this exact order, including
+-- after reload. Neither a score nor a previous lookup supplies missing progress.
+---@param event V2DepthRequest
+---@param cfg V2DepthData
+---@return V2DepthProgress
+local function progress(event, cfg)
+    local facts = event.payload
+    if type(facts) ~= 'table' or facts.confirmed ~= true or facts.continuous ~= true then
+        return { reason = 'history gap' }
+    end
+    local before = facts.before
+    local route = type(before) == 'table' and cfg.routes[before.dest]
+    if
+        not route
+        or facts.year ~= route.year
+        or before.defender ~= route.defender
+        or not known(before, route)
+    then
+        return { reason = 'unconfirmed approach' }
+    end
+    if event.result ~= 'order' then
+        return settled(event.result, before, facts.settled, cfg)
+    end
+    if facts.settled ~= nil then
+        return { reason = 'already settled' }
+    end
+    local depth = before.maximum - before.stars + 1
+    local field, reason = rule.field(cfg, before.dest, depth)
+    if not field then
+        return { reason = reason }
+    end
+    if cfg.sites[route.sites[depth]].stock then
+        return { reason = 'stock opening' }
+    end
+    return { region = before.dest, depth = depth }
+end
+
+---@param value table
+---@return integer
+local function size(value)
+    local count = 0
+    for _ in pairs(value) do
+        count = count + 1
+    end
+    return count
+end
+
+---@param value V2DepthProgress
+---@param cfg V2DepthData
+---@return boolean
+local function valid_progress(value, cfg)
+    if type(value) ~= 'table' then
+        return false
+    end
+    local count = size(value)
+    if value.reason ~= nil then
+        return count == 1 and type(value.reason) == 'string' and value.reason ~= ''
+    end
+    local route = cfg.routes[value.region]
+    if not route then
+        return false
+    elseif value.depth == nil then
+        return count == 2 and value.holder == route.attacker
+    elseif not rule.field(cfg, value.region, value.depth) then
+        return false
+    elseif value.holder == nil then
+        return count == 2 and not cfg.sites[route.sites[value.depth]].stock
+    end
+    return count == 3 and (value.holder == route.attacker or value.holder == route.defender)
+end
+
+---@param cfg V2DepthData
+---@return boolean
+local function mapped(cfg)
+    if type(cfg.routes) ~= 'table' or not next(cfg.routes) or type(cfg.sites) ~= 'table' then
+        return false
+    end
+    for name, site in pairs(cfg.sites) do
+        if type(name) ~= 'string' or name == '' or not anchored(site) then
+            return false
+        end
+    end
+    for region, route in pairs(cfg.routes) do
+        if not approach(route, region) then
+            return false
+        end
+        for depth, name in pairs(route.sites) do
+            if not level(depth, route.maximum) or not cfg.sites[name] then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 -- Missing configuration and missing readings must never compare equal.
 ---@param cfg V2DepthData
 ---@param util V2Util
 ---@return boolean
 local function configured(cfg, util)
     -- Build 17044257: 1–5 levels on owned regions. A target needs at least two for a return.
-    return type(cfg.ground) == 'table'
+    return mapped(cfg)
+        and type(cfg.ground) == 'table'
         and distinct(cfg.ground[1], cfg.ground[2])
         and distinct(cfg.source, cfg.dest)
         and distinct(cfg.attacker, cfg.defender)
@@ -59,6 +325,9 @@ function rule.valid(state, cfg, round, util)
         return false
     end
     local key = next(state)
+    if key == 'progress' then
+        return next(state, key) == nil and valid_progress(state.progress, cfg)
+    end
     return key == nil
         or key == 'ground'
             and next(state, key) == nil
@@ -124,12 +393,16 @@ local function decide(event, cfg)
 end
 
 ---@param state V2DepthState
----@param event V2DepthEvent
+---@param event V2DepthEvent|V2DepthRequest
 ---@param cfg V2DepthData
 ---@return V2DepthState
 ---@return V2RegionIntent[]
 function rule.step(state, event, cfg)
-    if state.ground == nil and event.kind == 'depth_order' then
+    if next(state) then
+        return state, {}
+    elseif event.kind == 'depth_progress' then
+        state.progress = progress(event, cfg)
+    elseif event.kind == 'depth_order' then
         -- A gap closes this order. A late snapshot must not turn it into an advance.
         state.ground = decide(event, cfg) or false
     end
