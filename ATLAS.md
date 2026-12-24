@@ -17,10 +17,10 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 
 | Question an agent would ask | Canonical file | Summary | Updated |
 |---|---|---|---|
-| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: keep a chosen facing on returning to Bezonvaux. [Upkeep](docs/tests/longwy.md) cut. AI sample ended. | 2026-12-23 |
+| What are the priorities, active slots & cuts? | [PLAN.md](PLAN.md) | Deep Front: hold, advance, pay to turn a captured trench and see it again. Maps and commander follow together. | 2026-12-24 |
 | What is verified, what failed, what is next? | [PROGRESS.md](PROGRESS.md) | 7 verified mechanics, five Deep Front milestones, latest P/E results, known debt. | 2026-12-23 |
 | Which mechanics are officially verified? | [features.json](features.json) | Machine-readable ledger (7 verified: E47, E74, E83, E89, E92, E104, P5). | 2026-12-21 |
-| What is in flight and which ZIPs are pinned? | [Day 9](workers/P131-contract.md), [handoff](HANDOFF.md) | P131c stopped in June. [P212a](docs/tests/occupation.md) partial, [P211](docs/tests/holdline.md) next, no slot open. | 2026-12-23 |
+| What is in flight and which ZIPs are pinned? | [Handoff](HANDOFF.md), [Allied march](docs/tests/march.md) | P217a completed the Day 10 check. P211 and P216 closed. A handoff is not permission to launch. | 2026-12-24 |
 | Was a trial scheduled? | [20 Dec ruling](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) | Cancelled. [General 0.13](docs/TRIAL.md) and [play card](docs/OWNER-TRIAL.md) archived. [Day 7](docs/tests/E105.md) reached deployment only. | 2026-12-21 |
 
 ## 3 · Architecture & V2 runtime
@@ -63,6 +63,8 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 | Which trenches connect to X before the advance? | [Direct connections](docs/tests/joints.md) | [E108](docs/tests/E108.md) found no usable readings. [E110](docs/tests/E110.md) closed point queries. Use the [network roster](docs/tests/roster.md). | 2026-12-22 |
 | Can a survivor cross onto new ground? | [C3](docs/tests/advance.md) | One captured Basic. [Damage](docs/tests/damage.md) held at deployment. [Two links](docs/tests/line.md), not the entire line. [Field pins](maps/meuse/field.json) and [editor results](maps/meuse/README.md#editor-result--20-dec). | 2026-12-22 |
 | Can a captured line fit the next field? | [First network](docs/tests/landing.md) | Keep Fort C on the old field. P109n kept 34 works and 29 joints through Begin. | 2026-12-22 |
+| What did a player dig and recover? | [P216](docs/tests/first-return.md#24-dec--p216) | German joined pair survived a cold load. Stock recreation on a hold, not a script placing trenches. | 2026-12-24 |
+| Where is the combined three-battle route? | [P218](docs/tests/march.md) | Allied push, paid choice, earlier field after recovery. Grade the three outcomes separately. | 2026-12-24 |
 | Can the whole line return after Ornes? | [P132](docs/tests/old-line.md#23-dec--p132) | A restart, one quiet month and 43 returning works. [P135](docs/tests/verdun.md#23-dec--result) checked the German push. | 2026-12-23 |
 | Who chose the trench, and did its facing last? | [Player choice](docs/tests/occupation.md), [hold and restart](docs/tests/holdline.md) | [P202b](docs/tests/about-face.md#23-dec--result) paid for a fixed target. P212a proved selection and manning but not damage at Begin or a return. | 2026-12-23 |
 | What goes in a battle report? | [First firing-trench census](docs/tests/carry.md) | C2 `--TEST carry`, single field and full restart; do not confuse the census with placement or a list of eligible defenders. | 2026-12-20 |
