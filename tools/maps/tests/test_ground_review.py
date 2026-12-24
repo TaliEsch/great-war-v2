@@ -61,6 +61,26 @@ class ReviewTest(unittest.TestCase):
         paths.append([(-600, 3000, 0, 200), (-600, 3500, 0, 200), (0, 3500, 0, 200)])
         self.assertEqual(gate.roads(paths, (745, 683), 26, None)["turns"], [(3, 90, -600, 3500)])
 
+    def test_no_taper_into_empty_ground(self):
+        for sign in (1, -1):
+            z = np.zeros((838, 683))
+            field = SimpleNamespace(shape=z.shape, heights={gate.ted.BASE: z})
+            for y in (-6880, -6860, -6840):
+                new = [(10450, sign * y, 0, 6), (10400, sign * -6240, 0, 240), (10230, sign * 19000, 0, 240)]
+                paths = [_path(9500, sign * -19000, sign * -8040), new]
+                with (
+                    patch.object(gate.scene, "splines", return_value=paths),
+                    patch.object(gate.scene, "knots", side_effect=lambda path: path),
+                ):
+                    result = gate.review(field, 31, 247, "north" if sign > 0 else "south")
+                self.assertEqual(result["gaps"], [(1, 10450, sign * y)])
+                self.assertTrue(result["failed"])
+        for x, connected in ((10450, True), (13640, False)):
+            paths = [_path(x, -6880, 19000, 150)]
+            if connected:
+                paths.append(_path(x, -6880, -19000, 150))
+            self.assertFalse(gate.roads(paths, (838, 683), 31, -6880)["gaps"])
+
     def test_partners(self):
         seam = -5340
         stem = _path(0, -20000, -5340)

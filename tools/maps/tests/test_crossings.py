@@ -60,7 +60,9 @@ class CrossingTest(unittest.TestCase):
                 _parent([node]), [lane], shift_rows=50, seam_row=30, copied_is_south=True, trails=[trail | extra]
             )
 
-        plan = match()
+        plan = match(side="start")
+        with self.assertRaisesRegex(ValueError, "own trail"):
+            match(side="end")
         old, new = map(scene.knots, plan.splines(_generated(plan), _flat))
         self.assertEqual(old[-2], (20, -1000, 8, 130))
         self.assertEqual(old[-1], (30, -800, 19, 130))
@@ -188,6 +190,38 @@ class CrossingTest(unittest.TestCase):
         self.assertEqual(old[-1], new[0])
         self.assertLessEqual(abs(new[1][3] - 150), 150 * scene.MAX_WIDTH_STEP)
         self.assertGreater(new[-1][3], 120)
+
+    def test_surveyed_mouth(self):
+        lane = _layout([(400, -800), (400, -520), (420, -250), (450, 90)], kind="track")
+        plain = [(0, -100, 2, 130), (0, 1600, 4, 130)]
+        twice = [*plain, (700, 1600, 5, 130), (700, -100, 6, 130)]
+
+        def join(points, *matches):
+            node = _node(1, road_strip.RUT, points)
+            return crossings.plan(
+                _parent([node]), [lane], shift_rows=50, seam_row=30, copied_is_south=True, matches=matches
+            )
+
+        match = ["lane", "start", 0, None]
+        for visit in (match, [*match[:3], [1, [(180, -690)]]]):
+            plan = join(plain, visit)
+            old, road = map(scene.knots, plan.splines(_generated(plan), _flat))
+            self.assertEqual(old[-1], road[0])
+            self.assertEqual(road[-1][:2], (450, 90))
+            if visit[-1]:
+                self.assertEqual(road[1][:2], (180, -690))
+            with self.assertRaisesRegex(ValueError, "wrong surveyed mouth"):
+                join(twice, visit)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            join(plain, match, match)
+        with self.assertRaisesRegex(ValueError, "missing surveyed"):
+            join(plain, ["lane", "end", 0, None])
+        with self.assertRaisesRegex(ValueError, "leaves new ground"):
+            join(plain, [*match[:3], [1, [(180, -900)]]])
+        self.assertEqual(lane["knots_xy"][0].tolist(), [400, -800])
+        lane = _layout([(400, -800), (420, -200), (530, -900), (940, -200)], kind="track")
+        with self.assertRaisesRegex(ValueError, "ambiguous surveyed visit"):
+            join(plain, match)
 
     def test_multiple_visits(self):
         """An exit and return must not draw a bridge along the cut."""

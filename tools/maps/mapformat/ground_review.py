@@ -98,12 +98,13 @@ def _road_ends(paths, inside, join):
         for e, rest in ((path[0], path), (path[-1], reversed(path))):
             if not inside(e):
                 continue
+            side = 0
             if join is not None and abs(e[1] - join) < MOUTH_BAND:
                 # An exact clip can end directly on the seam. Follow it inwards
                 # until its own side is known; a line along the seam is neither.
                 side = next((np.sign(p[1] - join).item() for p in rest if p[1] != join), 0)
                 mouths.append((i, round(e[0]), round(e[3]), side))
-            if (join is None or e[1] > join) and i in lines and _open_tip(lines, i, e):
+            if (join is None or e[1] > join or (e[1] == join and side > 0)) and i in lines and _open_tip(lines, i, e):
                 ends.append((i, round(e[0]), round(e[1])))
     return ends, mouths
 
@@ -143,7 +144,10 @@ def roads(paths, shape, rim, join, side=None):
     edge = (w - 1) * CELL / 2 if side is None else side
     interior = [e for e in ends if abs(e[1]) < edge]
     cuts = [(a, b) for a, b in combinations(interior, 2) if abs(a[2] - b[2]) < CELL or abs(a[1] - b[1]) < CELL]
-    return {"turns": turns, "ends": ends, "mouths": mouths, "widths": odd, "cuts": cuts, "unpaired": alone}
+    # An approach tapering to a point on the first new cell is still a
+    # severed road. It can escape both the broad-mouth and paired-cut tests.
+    gaps = [e for e in interior if join is not None and abs(e[2] - join) <= CELL]
+    return dict(turns=turns, ends=ends, mouths=mouths, widths=odd, cuts=cuts, unpaired=alone, gaps=gaps)
 
 
 def review(field, rim, seam, direction, side=None):
@@ -159,13 +163,15 @@ def review(field, rim, seam, direction, side=None):
     report = roads(paths, z.shape, rim, join, side)
     if sign < 0:
         report["cuts"] = [[(i, x, -y) for i, x, y in pair] for pair in report["cuts"]]
-        for key in ("turns", "ends"):
+        for key in ("turns", "ends", "gaps"):
             report[key] = [(*row[:-1], -row[-1]) for row in report[key]]
     report["ridge"] = list(_ridges(z, rim, join)) if seam else []
     # Keep the original 520u run-in, 280u run-out and 2,400u flanks out of the roughness sample.
     report["detail"] = _detail(z[(seam or rim) + 13 : -rim - 7, 60:-60])
     report["old"] = _detail(z[rim:seam, 60:-60]) if seam else None
-    report["failed"] = bool(report["cuts"] or report["widths"] or any(r["failed"] for r in report["ridge"]))
+    report["failed"] = bool(
+        report["gaps"] or report["cuts"] or report["widths"] or any(r["failed"] for r in report["ridge"])
+    )
     report["look"] = bool(report["turns"] or report["ends"] or report["unpaired"] or report["detail"] < DETAIL_LOOK)
     return report
 

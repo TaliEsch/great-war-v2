@@ -26,6 +26,74 @@ def _end(north, *, shift=7):
 
 
 class ProductionTest(unittest.TestCase):
+    def test_tie_keeps_opposite_fade(self):
+        old = _end(True)
+        old.field = Mock()
+        base = production.Roads.__new__(production.Roads)
+        base.spec = SimpleNamespace(raw_json={})
+        base.survey = []
+        base.fades = {("street", "start"): (160, 6), ("street", "end"): (300, 9)}
+        base.plan = SimpleNamespace(sources=[{}])
+        reach = dict(id="street", side="start")
+        with patch.object(production.crossings, "plan") as create, patch.object(production.Roads, "_beds"):
+            create.return_value = SimpleNamespace(sources=[{}], roads=[], captured=[])
+            final = base.tie(old, {"extend": [reach]})
+            self.assertIsNot(final, base)
+            self.assertEqual(create.call_args.kwargs["fades"], {("street", "end"): (300, 9)})
+            self.assertEqual(len(base.fades), 2)
+            for bad in ({}, {"extend": [dict(id="street")]}, {"extend": [reach, reach]}, {"other": [reach]}):
+                with self.assertRaises(ValueError):
+                    base.tie(old, bad)
+            create.return_value.sources = []
+            with self.assertRaisesRegex(ValueError, "road count"):
+                base.tie(old, {"extend": [reach]})
+
+    def test_paint_follows_both_vacated_and_new_gravel(self):
+        before, after = np.eye(4, dtype=bool), np.eye(4, dtype=bool)
+        before[0, 1] = True
+        after[3, 2] = True
+        fields = Mock(gravel=after, track=before)
+        transform = fields.engine.nd.distance_transform_edt
+        transform.return_value = np.array([0.0, production.VERGE, production.VERGE + 1])
+        mask = production.Roads.tie_area(fields, SimpleNamespace(gravel=before, track=after))
+        np.testing.assert_array_equal(transform.call_args.args[0], before == after)
+        np.testing.assert_array_equal(mask, [True, True, False])
+        with self.assertRaisesRegex(ValueError, "unchanged"):
+            production.Roads.tie_area(fields, fields)
+
+    def test_replace_only_local_bed_and_stock_border(self):
+        for south in (True, False):
+            old = _end(south)
+            old.stock, old.paint = True, 2
+            mask = np.zeros((12, 9), dtype=bool)
+            mask[:, 3] = True
+            patch = mask.copy()
+            patch[:, 4] = True
+            final = Mock(mask=mask)
+            final.centre.return_value = mask
+            final.tie_area.return_value = patch
+
+            def bed(value, mask=mask):
+                return dict(
+                    material=np.full_like(mask, value, dtype=np.uint8),
+                    bgra=np.full((*mask.shape, 4), value, dtype=np.uint8),
+                )
+
+            render = Mock(old=old, roads=final, stats={}, woods=~patch, wet=~patch, channel=~patch)
+            render.profile.road_soil_slot = 3
+            render.profile.road_soil_bgra = 4
+            render._bed.side_effect = [bed(1), bed(2)]
+            record = production.Render.colours(render)
+            material = finish.seen(record["material"], south)
+            np.testing.assert_array_equal(material[:, (0, 5)], 1)
+            np.testing.assert_array_equal(material[:, 4], 2)
+            self.assertEqual(material[:, 3].tolist(), [2, 2, 3, 3] + [2] * 8)
+            np.testing.assert_array_equal(finish.seen(record["bgra"], south)[2:4, 3], 4)
+            render.woods[0, 3] = True
+            render._bed.side_effect = [bed(1)]
+            with self.assertRaisesRegex(ValueError, "blocked approach"):
+                production.Render.colours(render)
+
     def test_older_smoothed_sheet_does_not_undo_a_new_approach(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
