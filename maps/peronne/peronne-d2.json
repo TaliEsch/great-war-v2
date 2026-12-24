@@ -1,0 +1,520 @@
+{
+  "schema_version": "1.0",
+  "region": {
+    "slug": "peronne",
+    "name": "Péronne",
+    "region_id": 40,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 85,
+    "stock_map_family": "FAR_20X25_MAP_01"
+  },
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "origin_en_epsg2154": [684570.44, 6988853.348],
+    "vertical_scale": 0.16,
+    "corridor_y_center": 38400
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "map_id": "peronne-d2",
+  "depth": 2,
+  "previous_map": "peronne-d1",
+  "label": "Maurepas",
+  "leaf": "V2_PERONNE_D2_MAUREPAS_1916",
+  "battle_summary": "A deep winding valley separates the western woods from the high road through Maurepas. Hold the low fork or take the longer climb to surround it.",
+  "hqs": {
+    "S": {
+      "xy": [-2380, -10780],
+      "fixed_from_previous_N": [-2380, 11620],
+      "reason": "The post below the western heights now supplies the advance down the wooded slope."
+    },
+    "N": {
+      "xy": [7700, 12420],
+      "reason": "The Maurepas road runs just below the ridge, screened from the hollow by the higher western shoulder."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5600, -4880],
+        "reason": "The last open shoulder above the wood road covers the descent to its fork."
+      },
+      "B": {
+        "xy": [8120, -4320],
+        "reason": "An eastern spur covers the foot of the climb into Maurepas."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8320, 11080],
+        "reason": "A clearing behind the western wood commands the ridge route around the valley."
+      },
+      "Y": {
+        "xy": [7520, 6080],
+        "reason": "Guards the open hillside on the approach to Maurepas above the hollow lane."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3040, 2720],
+    [-10160, -3440, 2320],
+    [-8240, -3680, 2120],
+    [-6120, -3320, 2480],
+    [-3280, -2880, 2840],
+    [-1280, -2360, 3320],
+    [840, -2440, 3240],
+    [2860, -2880, 2880],
+    [4880, -3480, 2320],
+    [6880, -3160, 2640],
+    [9120, -2600, 3120],
+    [12440, -2960, 2800]
+  ],
+  "rear_defender_y": 11760,
+  "sector_splits": {
+    "attacker_x": 1160,
+    "defender_x": -400
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct": 28.45,
+    "real_1820_1866_wood_mid_pct": 46.85,
+    "wood_trim_note": "Break the western mass around the ridge and fork. Keep cover below the clearing and at the bend in the valley; leave the eastern climb open."
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "copy_rows": 247,
+    "captured_seam_y": -6880,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "ALLIED_BACK_W",
+        "edge": "south",
+        "xy": [-7400, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_BACK_E",
+        "edge": "south",
+        "xy": [4720, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, -4400],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_E",
+        "edge": "east",
+        "xy": [11760, -4040],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "GERMAN_BACK_W",
+        "edge": "north",
+        "xy": [-4040, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_BACK_E",
+        "edge": "north",
+        "xy": [9000, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, 4840],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_E",
+        "edge": "east",
+        "xy": [11760, 4760],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "regional_id": "R01",
+      "name": "western heights",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [3490.364257452, -6880],
+        [3908.13728, -6640],
+        [4280, -6160],
+        [4760, -5760],
+        [5240, -5680],
+        [6320, -5680],
+        [7280, -5800],
+        [9000, -6320],
+        [10400, -6560],
+        [11360, -6280],
+        [12640, -5800],
+        [13660, -5440]
+      ]
+    },
+    {
+      "id": "R02",
+      "regional_id": "R02",
+      "name": "north-west lane",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-11157.955075991, -6880],
+        [-11879.2242, -6640],
+        [-12720, -6360],
+        [-13660, -6000]
+      ]
+    },
+    {
+      "id": "R03",
+      "regional_id": "R03",
+      "name": "orchard track",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-4377.223742967, -6880],
+        [-3486.04456, -6680],
+        [-2360, -6440],
+        [-1160, -6200],
+        [-440, -6240],
+        [160, -6650.4],
+        [645.730343431, -6880]
+      ]
+    },
+    {
+      "id": "R17",
+      "regional_id": "R17",
+      "name": "high fork",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [1827.192314014, -6880],
+        [1985.74552, -6480],
+        [2320, -5800],
+        [2680, -5360]
+      ]
+    },
+    {
+      "id": "R18",
+      "regional_id": "R18",
+      "name": "hill road",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, -1880],
+        [-11880, -2200],
+        [-9880, -2600],
+        [-8000, -3000],
+        [-6280, -3160],
+        [-4800, -3080],
+        [-3880, -3160],
+        [-2560, -3800],
+        [-1480, -4520],
+        [-240, -5040],
+        [880, -5280],
+        [1960, -5360],
+        [2680, -5360],
+        [3760, -5560],
+        [4760, -5760]
+      ]
+    },
+    {
+      "id": "R19",
+      "regional_id": "R19",
+      "name": "Combles western lane",
+      "width_u": 220,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 12360],
+        [-13200, 13440],
+        [-12520, 14320],
+        [-11760, 15400],
+        [-10960, 16760]
+      ]
+    },
+    {
+      "id": "R20",
+      "regional_id": "R20",
+      "name": "Combles south street",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-9760, 16760],
+        [-9600, 15880],
+        [-9240, 15360],
+        [-8520, 14920],
+        [-7800, 14680],
+        [-6600, 14840],
+        [-6000, 15000],
+        [-5600, 15560],
+        [-5360, 16280],
+        [-4920, 16760]
+      ]
+    },
+    {
+      "id": "R21",
+      "regional_id": "R21",
+      "name": "Combles valley road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-3160, 16760],
+        [-3080, 15840],
+        [-2680, 15320],
+        [-2120, 14640],
+        [-1960, 14000],
+        [-1960, 11200],
+        [-1800, 9840],
+        [-1360, 8440],
+        [-680, 7120],
+        [200, 6240],
+        [1000, 5680],
+        [1760, 5320],
+        [2720, 4800],
+        [3480, 3560],
+        [4280, 1760],
+        [5000, 640],
+        [5600, -40],
+        [5680, -1120],
+        [5760, -2360],
+        [5800, -3800],
+        [6080, -4880],
+        [6320, -5680]
+      ]
+    },
+    {
+      "id": "R22",
+      "regional_id": "R22",
+      "name": "Maurepas high road",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [5160, 16760],
+        [5840, 15400],
+        [6320, 14520],
+        [7080, 12400],
+        [7520, 11280],
+        [8360, 10040],
+        [9480, 8640],
+        [10560, 7400],
+        [11440, 6440],
+        [12360, 5640],
+        [13660, 4600]
+      ]
+    },
+    {
+      "id": "R23",
+      "regional_id": "R23",
+      "name": "woodland descent",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 9360],
+        [-11520, 9200],
+        [-9960, 9320],
+        [-7920, 9080],
+        [-6400, 8920],
+        [-5600, 8840],
+        [-5200, 8520],
+        [-4760, 7760],
+        [-4320, 6000],
+        [-4080, 4720],
+        [-3520, 3800],
+        [-2560, 2800],
+        [-1560, 1440],
+        [-680, 120],
+        [-80, -1160],
+        [80, -2000],
+        [-120, -2800],
+        [-680, -3240],
+        [-1440, -3480],
+        [-2560, -3800]
+      ]
+    },
+    {
+      "id": "R24",
+      "regional_id": "R24",
+      "name": "valley fork",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-120, -2800],
+        [520, -2200],
+        [1640, -1560],
+        [2640, -1080],
+        [3520, -720],
+        [4720, -320],
+        [5600, -40],
+        [6400, -80],
+        [7360, 320],
+        [8000, 320],
+        [8640, 0],
+        [9960, -920],
+        [10840, -1280],
+        [12360, -1560],
+        [13000, -2000],
+        [13660, -2960]
+      ]
+    },
+    {
+      "id": "R25",
+      "regional_id": "R25",
+      "name": "Maurepas approach",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [5600, -40],
+        [6440, 480],
+        [7120, 1400],
+        [8280, 2160],
+        [9280, 3280],
+        [10280, 4800],
+        [11080, 5880],
+        [11440, 6440],
+        [12240, 7160],
+        [13000, 7880],
+        [13660, 8400]
+      ]
+    },
+    {
+      "id": "R26",
+      "regional_id": "R26",
+      "name": "village hollow",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [2720, 4800],
+        [4040, 5240],
+        [5200, 5240],
+        [6400, 4720],
+        [7240, 4600],
+        [8160, 4040],
+        [9280, 3280],
+        [10680, 2760],
+        [11920, 2400],
+        [13660, 1640]
+      ]
+    },
+    {
+      "id": "R27",
+      "regional_id": "R27",
+      "name": "upper fork",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [7080, 12400],
+        [8280, 12040],
+        [9480, 11280],
+        [10760, 10520],
+        [11840, 10080],
+        [12680, 9720],
+        [13660, 9360]
+      ]
+    },
+    {
+      "id": "R28",
+      "regional_id": "R28",
+      "name": "garden lane",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [11840, 10080],
+        [11320, 9160],
+        [10560, 8400],
+        [9800, 8040],
+        [9600, 7760],
+        [9640, 7440],
+        [9840, 7080],
+        [10760, 6520],
+        [11080, 5880],
+        [11880, 4840],
+        [12840, 3760],
+        [13660, 3000]
+      ]
+    },
+    {
+      "id": "R30",
+      "regional_id": "R30",
+      "name": "hollow edge",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [2720, 4800],
+        [2840, 5720],
+        [3160, 6720],
+        [3040, 7480],
+        [2520, 8360],
+        [1760, 9360],
+        [1400, 9640],
+        [840, 9800],
+        [160, 9680],
+        [-720, 9640],
+        [-1800, 9840]
+      ]
+    },
+    {
+      "id": "R32",
+      "regional_id": "R32",
+      "name": "Combles field lane",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-9240, 15360],
+        [-8800, 15800],
+        [-7120, 16080],
+        [-5360, 16280],
+        [-3160, 16760]
+      ]
+    }
+  ]
+}

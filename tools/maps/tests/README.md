@@ -1,9 +1,10 @@
 # Map controls
 ## Interface
+- `test_defence.py` checks numbered starts in both army orientations, footprint and prop clearance, impossible assignments, invalid layers and paired Lua offers on synthetic fields.
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.
 - `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, invalid input refusal and batch exit status.
 - `test_crater_rows` includes one changed height at each extreme of a reflected window and a one-row straddle.
-- `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, rear zones and farm exclusions. `test_grading.py` covers protected surfaces and mirrored advances.
+- `test_ford.py` checks the dry crossing and wet banks after encoding. `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, rear zones and farm exclusions. `test_grading.py` covers protected surfaces, mirrored advances, meadow lighting and the edge of a wood.
 - `test_hamlet.py` checks synthetic visual links and scale, both movement grids, whole-row transfer, bilinear height, protected margins, repeat placement, trunks and foundation support.
 - `test_scenery.py` round-trips both UID copies and rejects ambiguous or incomplete component layouts.
 - `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, forks, loose ends and cuts near a knot.

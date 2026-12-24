@@ -50,7 +50,9 @@ Replayed the recorded P109o Allied line and P135a German line with the new field
 
 ## 24 Dec · P218e
 
-**Claude and Gemini: pass.** Tester1 returned from `P218-B-MARCH` (`03_june_loaded`, `04_june_map`), without a fresh start. `step4-420.log:12–26,39–53`: two 28/28 checks, both May and June imported, native hold at 32:2, two dated rules at 32:1, `df.g` published, ticket `DF_2_4`. No count request. August recovery (`12_aug_map`, `13_aug_preview`): line 66 matches the **1918** stock leaf by rule, Allied 32:1, `actual_override=0`. Two previous battles were logged, not required.
+**Claude: pass at 2026-12-24T16:47:00Z. Gemini: independent pass at 16:51 UTC.** E218 checked both grades against this record without replaying or regrading the return. [#708](https://github.com/TaliEsch/great-war-v2/pull/708) met the [completion rule](../../OWNER-DECISIONS.md#active-rules) by bringing Deep Front to both 1916 campaigns in the normal build. The extracted archive was checked offline.
+
+Tester1 returned from `P218-B-MARCH` (`03_june_loaded`, `04_june_map`), without a fresh start. `step4-420.log:12–26,39–53`: two 28/28 checks, both May and June imported, native hold at 32:2, two dated rules at 32:1, `df.g` published, ticket `DF_2_4`. No count request. August recovery (`12_aug_map`, `13_aug_preview`): line 66 matches the **1918** stock leaf by rule, Allied 32:1, `actual_override=0`. Two previous battles were logged, not required.
 
 Lines 68–71,141,210–213: 133 works, May 742 returned as German 641 at 90.022°, 800/800. The audit recognised the AI upgrade from 653 to 791. `15_aug_wide`, `15b_aug_north_hq`, `15c_aug_paid_742`: **Both lines restored**. No Begin or new save. Exit 0 after 18m08s, including 88s at startup. Gemini confirmed stock and the resting pin. This used two imported closing records, not a save written by the new book. No claim about a second victory, the other front or play on the improved land.
 

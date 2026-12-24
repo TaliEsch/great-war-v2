@@ -12,6 +12,7 @@ SAMPLE, GAP = 30, 2
 # Leave the copied strip, the outer wall and the first dry bank untouched.
 RAMP, SHORE = 16, 2
 PAD_SLOPE = 0.07
+NEUTRAL = 222
 
 
 def _blur(z, rows, cols):
@@ -125,8 +126,63 @@ def fringe(material, protected, join, *, copied_is_south):
     np.copyto(band, source, where=carry & np.logical_and.accumulate(free, axis=0)[1:])
 
 
-def grade(heights, rim, join, plane, *, copied_is_south):
+def meadow(render, material, colour, playable):
+    """Lay down intact swathes of the style parent's pasture, not coloured noise."""
+    profile, old = render.profile, render.old
+    if not profile.is_untinted_vc:
+        return
+    # Work away from the previous battle. Sample the centre of the stock
+    # meadow for the fresh rear, never its painted border or its roads.
+    step = 1 if old.south else -1
+    tiles, tint = material[::step], colour[::step]
+    free = playable & ~(render.woods | render.wet | render.channel | render.roads.surface())
+    grass = [profile.base_slot, *profile.alt_grass_slots]
+    pasture = free[::step] & np.isin(tiles, grass)
+    rows, cols = np.indices(material.shape)
+    side = -1 if render.spec.depth % 2 else 1
+    first = max(old.count, render.spec.rim_cells)
+    origin = max(first + 64, len(rows) // 3)
+    source = np.maximum(rows - origin + render.spec.rim_cells, 0)
+    style = render.style
+    donor = style.material[:, ::side][source, cols]
+    # Bring the turf in on a broken edge, away from the captured bank.
+    start = origin + 32 + 21 * np.sin(cols / 31) + 8 * np.sin(cols / 13)
+    use = pasture & (rows > start) & np.isin(donor, grass)
+    tiles[use] = donor[use]
+    # Save the source lighting for the far meadows. Leave the existing
+    # shadows alone across the fought-over ground.
+    light = use & (rows > start + len(rows) * 5 // 16)
+    tint[light] = style.bgra[:, ::side][source[light], cols[light]]
+    if old.count:
+        # Where meadow meets meadow, fade the actual old vertex colour into
+        # the adjacent near-neutral grass without recolouring any marks.
+        edge = old.count
+        span = min(96, edge, len(rows) - edge)
+        old_rows, new_rows = slice(edge - span, edge), slice(edge, edge + span)
+        near, far = tint[old_rows][::-1, :, :3], tint[new_rows, :, :3]
+        same = pasture[old_rows][::-1] & pasture[new_rows]
+        neutral = same & (near.min(axis=2) >= NEUTRAL) & (far.min(axis=2) >= NEUTRAL)
+        # Do not cast a second shadow from the captured treeline.
+        neutral &= near.min(axis=2) > far.min(axis=2)
+        gain = _unit((span - np.arange(span)) / (span / 2))[:, None, None]
+        mix = np.rint(near * gain + far * (1 - gain)).astype(far.dtype)
+        far[neutral] = mix[neutral]
+
+
+def scallop(shape, rim, join, *, copied_is_south):
+    """Leave small glades where the edge of an army's deployment lane cuts a forest."""
+    rows, cols = np.indices(shape)
+    # Deployment reserves are straight. Vary the woodland from one spur to
+    # the next on the inland side, without ever growing outside the survey.
+    waves = 6 * np.sin(rows / 9 + 2 * (cols > shape[1] // 2)) + 4 * np.sin(rows / 4)
+    flank = np.minimum(cols, shape[1] - 1 - cols)
+    fresh = rows if copied_is_south else rows[::-1]
+    return (fresh >= join) & (flank < rim + 56 + waves)
+
+
+def grade(heights, span, plane, *, copied_is_south, corridor=False):
     """Return world heights. The first field has no join and keeps the survey as generated."""
+    rim, join = span
     z = np.asarray(heights, dtype=float)
     require(z.ndim == RASTER_DIMENSIONS and np.isfinite(z).all() and np.isfinite(plane), "invalid relief")
     if not join:
@@ -138,7 +194,7 @@ def grade(heights, rim, join, plane, *, copied_is_south):
     level = _interior(z, rim, join, plane)
     # Reduce texture on flats, retain it on steep ground beyond the join.
     hills = _blur(np.hypot(*np.gradient(z, CELL)), 6, 6)
-    factor = np.clip((hills - 0.118) * 5.2, -0.42, 0.24)
+    factor = np.clip((hills - 0.118) * (6.3 if corridor else 5.2), -0.42, 0.24)
     field = z + level * factor * (z - _blur(z, 5, 5)) * _unit((rows - 34) / 36)
     _blend_detail(field, rim, join, _unit((72 - rows) / 42) * level)
     # Suppress the long straight cuts made by dragging a road profile uphill.

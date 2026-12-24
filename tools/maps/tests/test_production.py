@@ -166,10 +166,12 @@ class ProductionTest(unittest.TestCase):
             entrances_north=[],
             front_lines=[(-1000, -10, 10), (1000, -10, 10)],
         )
-        roads = SimpleNamespace(mask=empty.copy(), plan=None, inputs=[dict(width_u=80, curve_xy="lane")])
+        roads = production.Roads.__new__(production.Roads)
+        roads.mask, roads.plan, roads.inputs = empty.copy(), None, [dict(width_u=80, curve_xy="lane")]
         roads.mask[175, 5] = True
         engine = Mock()
         engine.compute_territory_masks.return_value = (~empty, None, None)
+        roads.engine = engine
         engine._rasterize_polylines.return_value = roads.mask
         cols = np.arange(shape[1])[None, :]
         engine.nd.distance_transform_edt.return_value = np.abs(cols - 5)
@@ -192,9 +194,12 @@ class ProductionTest(unittest.TestCase):
             open=empty,
             wet=empty,
             stream=empty,
+            channel=empty.copy(),
+            gap=empty.copy(),
             reserve=empty,
         )
         render.woods[150, 15] = True
+        render.channel[90, 10] = render.gap[90, 20] = True
         for south in (True, False):
             render.old.south = south
             if not south:
@@ -205,6 +210,8 @@ class ProductionTest(unittest.TestCase):
             self.assertFalse(side[64, 15] or side[-20, 15])
             self.assertTrue(blocked[146:155, 11:20].all())
             self.assertFalse(blocked[145, 15])
+            self.assertTrue(blocked[94, 10] and blocked[94, 20])
+            self.assertFalse(blocked[95, 10] or blocked[95, 20])
             engine._rasterize_polylines.assert_called_with(shape, ["lane" if south else "avenue"])
             self.assertTrue(lanes[175, 7])
             self.assertEqual(lanes[175, 9], not south)
