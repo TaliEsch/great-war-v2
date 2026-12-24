@@ -1,5 +1,7 @@
 # Field Trials · private campaign test
 
+[Player archive 0.16](../FRONT.md) uses the same XML with the other campaign rules. [E89](E89.md) verified the French reward after defeat, not the combined event pool. The isolated kit below is the historical check.
+
 **Ordinary guarded campaign, not a field switch.** Sealing the kit does not authorize deployment, pinning or launch. Require a fresh lead release. Monitor safety markers even during load quiet.
 
 **Can the army learn even when it loses?** Commit two regular infantry companies, settle the battle, then spend the point from their reports. On the Allied side they must be French. On the Central side they must be German. Elites and conscripts don't qualify. Look for the optional **Field Trials** mission and its counter before committing. This replaces the opening kill mission, not the main campaign. It pays once when you acknowledge the completed report, not per unit, order or victory.
