@@ -215,15 +215,19 @@ class LedgerTest(unittest.TestCase):
         self.source.write_text(json.dumps(self.data, sort_keys=True))
         result = self.cli()
         self.assertIn("verified in-game: 2**", result)
-        self.assertIn("Growth due **2026-12-19T01:02:03Z**", result)
-        self.assertIn("Growth: open; Deep Front test: OVERDUE", result)
+        self.assertIn("48 h after that result: **2026-12-19T01:02:03Z**", result)
+        self.assertNotIn("flags stalls", result)
+        self.assertNotIn("Growth", result)
+        self.assertIn("Deep Front test: OVERDUE", result)
 
     def test_retraction_and_zero_count(self):
         self.rows["supply_order_size"] = BLANK.copy()
         ledger.check_changes(self.base, self.data, "w/E1")
         line, status = ledger.report(self.validate(), {}, ledger.utc(AT))
         self.assertIn("verified in-game: 0**", line)
-        self.assertEqual(status, "Growth: OVERDUE")
+        self.assertIn("No verified evidence.", line)
+        self.assertNotIn("48 h", line)
+        self.assertEqual(status, "")
         del self.rows["supply_order_size"]
         self.assertRaises(ValueError, ledger.check_changes, self.base, self.data, "w/E1")
 
@@ -231,20 +235,22 @@ class LedgerTest(unittest.TestCase):
         self.assertRaises(SystemExit, self.cli, "--check")
         before = self.progress.read_bytes()
         result = self.cli("--write")
-        self.assertIn("Growth due **2026-12-18T12:46:48Z**", result)
+        self.assertIn("48 h after that result: **2026-12-18T12:46:48Z**", result)
         self.assertIn("Deep Front test due **2026-12-18T08:12:00Z**", result)
-        self.assertIn("Growth: DUE; Deep Front test: OVERDUE", result)
+        self.assertNotIn("Growth", result)
+        self.assertIn("Deep Front test: OVERDUE", result)
         self.assertEqual(
             self.progress.read_bytes(),
             before.replace(b"**Mechanics verified in-game: 9**", result.splitlines()[0].encode()),
         )
         for stamp, status in [
-            ("08:11:59", "open; Deep Front test: open"),
-            ("08:12:00", "open; Deep Front test: DUE"),
-            ("12:46:47", "open; Deep Front test: OVERDUE"),
-            ("12:46:49", "OVERDUE; Deep Front test: OVERDUE"),
+            ("08:11:59", "open"),
+            ("08:12:00", "DUE"),
+            ("12:46:47", "OVERDUE"),
+            ("12:46:49", "OVERDUE"),
         ]:
-            self.assertIn("Growth: " + status, self.cli("--check", at=f"2026-12-18T{stamp}Z"))
+            report = self.cli("--check", at=f"2026-12-18T{stamp}Z")
+            self.assertEqual(report.splitlines(), [result.splitlines()[0], "Deep Front test: " + status])
         for arg in ["--branch=w/E21", "--base=HEAD"]:
             self.assertRaises(SystemExit, self.cli, arg)
         for raw in [before * 2, b"no marker", b"\n" * 11 + before]:

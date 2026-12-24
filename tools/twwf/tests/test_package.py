@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, package
+from tools.twwf import game_data, package, pilot
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -1980,6 +1980,249 @@ class FinishTest(unittest.TestCase):
             self.assertEqual((out / "INSTALL.md").read_bytes(), package.git("show", rev + ":docs/tests/landing.md"))
             self.assertEqual(package.readback(received[0]), package.landing_files(rev))
 
+    def assert_setup_win(self, third, replay, entry, request, added):
+        with ZipFile(package.WORK / added) as archive:
+            self.assertEqual(archive.read("INSTALL.md"), Path("docs/tests/setup-win.md").read_bytes())
+        scripts = package.LUA + "MapScripts/"
+        self.assertEqual(
+            third.keys() - replay.keys(), {entry, "Data/XML/V2_Ornes.xml", request, scripts + "V2_TESTVictory.lua"}
+        )
+        self.assertEqual(replay.keys() - third.keys(), {scripts + "V2_TESTOffer.lua"})
+        self.assertIn(b"require('MapScripts.V2_TESTVictory')", third[scripts + "V2_FrontA.lua"])
+        self.assertIn(b"require('MapScripts.V2_TESTLinks'),'setup')", third[scripts + "V2_FrontA.lua"])
+
+    def test_pilot_seals_the_replayed_tree_and_guide(self):
+        with (
+            daily_workspace() as (rev, version),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch.object(package, "front_stock"),
+            patch.object(package, "_campaign_entry"),
+            patch.object(pilot.os, "umask"),
+            patch.object(game_data, "check_xml"),
+            patch.object(game_data, "check_lua"),
+            patch.object(pilot, "replay") as replay,
+        ):
+            name, digest = pilot.build()
+            version.assert_called_once_with("docs/tests/first-return.md")
+            archive = package.WORK / name
+            self.assertEqual(archive.name, f"V2-return-{rev[:12]}.zip")
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            root = archive.parent / "V2_Return"
+            replay.assert_called_once_with(root, package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as z:
+                members = {k: z.read(k) for k in z.namelist()}
+                self.assertEqual(len(members), len(z.namelist()))
+            sums = members.pop("SHA256SUMS")
+            self.assertEqual(
+                sums, "".join(f"{package.digest(data)}  {key}\n" for key, data in sorted(members.items())).encode()
+            )
+            self.assertEqual(members.pop("REVISION.txt"), (rev + "\n").encode())
+            self.assertEqual(members.pop("INSTALL.md"), Path(pilot.GUIDE).read_bytes())
+            self.assertEqual(members, {"V2_Return/" + key: value for key, value in package.readback(root).items()})
+
+    def test_pilot_replays_both_extracted_entries_without_any_test_binding(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            files = pilot.payload(rev)
+            self.assertEqual([c.args[0].name for c in bake.call_args_list], ["flank", "network"])
+            root = package.WORK / "private"
+            package.stage(root, files)
+            game_data.check_xml(root, None)
+            game_data.check_lua(root, None, None)
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2 | Return to Ornes")
+            self.assertNotIn(package.FRONT_AGE, files)
+            self.assertEqual({Path(n).stem for n in files if "/MapScripts/" in n}, set(pilot.ENTRIES))
+            self.assertNotIn(b"V2_Front", files[pilot.FIELDS])
+            for leaf in ("V2_Advance", "V2_Ornes"):
+                self.assertIn(b"V2_FirstField.lua", files["Data/XML/" + leaf + ".xml"])
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            for command in (b"V2_TESTFoo", b"Force_Team_Win", b"Set_Native_Recreate"):
+                with self.assertRaisesRegex(ValueError, "TEST content"):
+                    package.reject_shortcuts({"pilot.lua": command})
+            pilot.replay(root)
+
+    def test_verdun_uses_german_campaign_and_only_two_southern_fields(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_campaign_entry", side_effect=lambda name: name),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.verdun_archive(rev, out, received.append)
+            self.assertEqual(name.name, f"V2-TEST-verdun-{rev[:12]}.zip")
+            self.assertEqual([call.args[0].name for call in bake.call_args_list], ["flank", "network"])
+            for call in bake.call_args_list:
+                self.assertEqual(set(call.kwargs["south"]), {"A", "B"})
+            files = package.readback(received[0])
+        folder = package.LUA + "MapScripts/"
+        self.assertNotIn(folder + "V2_FrontA.lua", files)
+        self.assertNotIn(package.FRONT_LEAVES, files)
+        self.assertNotIn(Path(package.FRONT_LEAVES).name.encode(), files[package.CONFIG])
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST verdun")
+        instance = ET.fromstring(files["Data/XML/V2_TESTAdvance.xml"]).find("Instance")
+        self.assertEqual(instance.get("Name"), "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01")
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        self.assertEqual(data.count(b"region = 19,"), 2)
+        self.assertIn(b"verdun = true,", data)
+        self.assertIn(b"controlHP = 317.5,", data)
+        self.assertIn(b"require('MapScripts.V2_TESTLine'),true)", files[folder + "V2_FrontC.lua"])
+        self.assertIn(b"Set_Native_Recreate(false, 19, 3, 'GERMAN')", files[folder + "V2_TESTCrossing.lua"])
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
+    def test_occupation_seals_the_reverse_order_on_the_receiving_field_only(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_campaign_entry", side_effect=lambda name: name),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+            out = package.WORK / "OCCUPATION"
+            out.mkdir()
+            received = []
+            archive, _ = package.occupation_archive(rev, out, received.append)
+            self.assertEqual(archive.name, f"V2-TEST-occupation-{rev[:12]}.zip")
+            files = package.readback(received[0])
+            control = package.verdun_files(rev)
+            held = package.WORK / "JULY"
+            held.mkdir()
+            saved, _ = package.holdline_archive(rev, held, received.append)
+            self.assertEqual(saved.name, f"V2-TEST-holdline-{rev[:12]}.zip")
+            hold = package.readback(received[1])
+        folder = package.LUA + "MapScripts/"
+        core = package.LUA + "V2/"
+        data = core + "Mechanics/"
+        card = "Data/XML/V2_Reverse.xml"
+        extras = {folder + f"V2_TEST{key}.lua" for key in ("Occupation", "Companies", "Pivot", "Rampart")}
+        extras.update({folder + "V2_Craters.lua", core + "Turn.lua", card, CSV})
+        extras.update(data + key + ".lua" for key in ("parapet", "parapetData", "craters", "cratersData"))
+        self.assertEqual(files.keys(), control.keys() | extras)
+        original = "mod/" + data + "reverseData.lua"
+        self.assertEqual(files[data + "parapetData.lua"], package.snapshot(rev, [original])[original])
+        key = data + "carryData.lua"
+        self.assertIn(b"verdun = true, occupation = true,", files[key])
+        self.assertEqual(files.keys(), hold.keys())
+        self.assertEqual({k for k in files if files[k] != hold[k]}, {key, META, package.ART})
+        self.assertEqual(hold[key], files[key].replace(b"occupation = true,", b"occupation = true, remember = true,"))
+        self.assertEqual(ET.fromstring(hold[META]).findtext("ModInfo/Name"), "V2_TEST holdline")
+        self.assertEqual(files[folder + "V2_FrontC.lua"], control[folder + "V2_FrontC.lua"])
+        entry = files[folder + "V2_FrontB.lua"]
+        self.assertLess(entry.index(b"V2_TESTOccupation"), entry.index(b"V2_TESTLanding"))
+        self.assertTrue(entry.endswith(b"V2_TESTLine'),order)\norder.bind()\n"))
+        self.assertEqual(ET.fromstring(files[card])[0].get("Name"), "V2_REVERSE_PARAPET")
+        self.assertIn(b"V2_Reverse.xml", files[package.CONFIG])
+        labels = {row[0]: row[3] for row in rows(files)[1:]}
+        self.assertEqual(labels["TEXT_V2_REVERSE_ENEMY"], "Face the enemy: 1 Supply")
+        self.assertEqual(labels["TEXT_V2_REVERSE_OURS"], "Keep facing our lines: free")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(files)
+
+    def test_network_is_bound_to_the_baked_field_and_never_grants_supply(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            out = package.WORK / "TEST"
+            out.mkdir()
+            received = []
+            name, _ = package.advance_archive(rev, out, received.append, mode="network")
+            bake.assert_called_once_with(
+                package.WORK / "network",
+                package.git("show", rev + ":maps/bezonvaux/network.json"),
+                package.git("show", rev + ":maps/bezonvaux/salient.json"),
+                package.WORK / "game/ModTools/src",
+            )
+            self.assertEqual(name.name, f"V2-TEST-c3-{rev[:12]}.zip")
+            files = package.readback(received[0])
+            control = package.landing_files(rev)
+            folder = package.WORK / "REVISIT"
+            folder.mkdir()
+            archive, _ = package.advance_archive(rev, folder, received.append, mode="recovery")
+            self.assertEqual(archive.name, f"V2-TEST-recovery-{rev[:12]}.zip")
+            replay = package.landing_files(rev, network=True, recovery=True)
+            self.assertEqual(package.readback(received[-1]), replay)
+            self.assertEqual(
+                replay.keys() - files.keys(),
+                {package.LUA + f"MapScripts/V2_TEST{part}.lua" for part in ("Recovery", "Watch")},
+            )
+            self.assertIn(b"recovery = true,", replay[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertEqual(ET.fromstring(replay[META]).findtext("ModInfo/Name"), "V2_TEST recovery")
+            july = package.WORK / "ORNES"
+            july.mkdir()
+            added, _ = package.advance_archive(rev, july, received.append, mode="ornes")
+            self.assertEqual(added.name, f"V2-TEST-ornes-{rev[:12]}.zip")
+            bake.assert_called_with(
+                package.WORK / "flank",
+                package.git("show", rev + ":maps/ornes/battle.json"),
+                package.git("show", rev + ":maps/ornes/advance.json"),
+                package.WORK / "game/ModTools/src",
+            )
+            third = package.readback(received[-1])
+            self.assertEqual(third[META], replay[META])
+            entry = package.LUA + "MapScripts/V2_FrontC.lua"
+            request = package.LUA + "MapScripts/V2_TESTCrossing.lua"
+            self.assert_setup_win(third, replay, entry, request, added)
+            self.assertIn(b"Set_Native_Recreate(false, 32, 3)", third[request])
+            instance = ET.fromstring(third["Data/XML/V2_Ornes.xml"]).find("Instance")
+            self.assertEqual(instance.get("Name"), "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
+            self.assertEqual(instance.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_FrontC.lua")
+            self.assertIn(b"('ORNES')", third[entry])
+            self.assertIn(b"V2_TESTLine", third[entry])
+            self.assertIn(b"ornes = true,", third[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertIn(b"ornes = false,", replay[package.LUA + "V2/Mechanics/carryData.lua"])
+            self.assertEqual(third[package.CONFIG].count(b">V2_Ornes.xml<"), 1)
+        folder = package.LUA + "MapScripts/"
+        self.assertEqual(
+            files.keys() - control.keys(),
+            {folder + f"V2_TEST{part}.lua" for part in ("Wound", "Place", "Line", "Deploy")},
+        )
+        self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST network")
+        data = files[package.LUA + "V2/Mechanics/carryData.lua"]
+        for item in (b"roster = true", b"controlHP = 401.5", b"shift = 22400", b"nextY = -9980", b"northY = 12420"):
+            self.assertIn(item, data)
+        self.assertIn(b"require('MapScripts.V2_TESTWound')", files[folder + "V2_FrontA.lua"])
+        self.assertIn(b"require('MapScripts.V2_TESTLine')", files[folder + "V2_FrontB.lua"])
+        self.assertFalse(any(b"GiveTacticalSupply" in data for data in files.values()))
+        self.assertEqual([k for k, v in files.items() if b"Set_Object_Health" in v], [folder + "V2_TESTWound.lua"])
+        self.assertEqual([k for k, v in files.items() if b"Get_Trench_Links" in v], [folder + "V2_TESTLinks.lua"])
+
+    def test_about_preserves_the_ornes_save_identity_and_only_turns_on_bezonvaux(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+        ):
+
+            def kit(mode):
+                out = package.WORK / mode.upper()
+                out.mkdir()
+                received = []
+                archive, _ = package.advance_archive(rev, out, received.append, mode=mode)
+                self.assertEqual(archive.name, f"V2-TEST-{mode}-{rev[:12]}.zip")
+                return package.readback(received[0])
+
+            control, turn = kit("ornes"), kit("about")
+            self.assertEqual(turn[META], control[META])
+            folder = package.LUA + "MapScripts/"
+            for side in "AC":
+                entry = folder + f"V2_Front{side}.lua"
+                self.assertEqual(turn[entry], control[entry])
+            b = turn[folder + "V2_FrontB.lua"]
+            self.assertLess(b.index(b"V2_TESTBreach"), b.index(b"V2_TESTLine"))
+            self.assertIn(b"V2_TESTLine'),order)", b)
+            self.assertTrue(b.rstrip().endswith(b"bind()"))
+            data = package.LUA + "V2/Mechanics/carryData.lua"
+            self.assertEqual(turn[data].replace(b" turning = true,", b""), control[data])
+            self.assertIn(b"turning = true,", turn[data])
+            self.assertIn("TEXT_V2_ABOUT_", turn[CSV].decode("utf-16"))
+            with self.assertRaises(ValueError):
+                package._about(rev, turn)
+
     def test_landing_read_only(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.landing_files("HEAD")
@@ -2182,6 +2425,8 @@ class FinishTest(unittest.TestCase):
             ("ordinary.lua", Path(package.TEST_STATE).read_bytes()),
             ("ordinary.lua", Path(package.TEST_WALLET).read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTRoute.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTArrival.lua").read_bytes()),
+            ("ordinary.lua", Path("tools/lua/V2_TESTCompanies.lua").read_bytes()),
             ("ordinary.lua", Path("tools/lua/V2_TESTApproach.lua").read_bytes()),
             ("ordinary.lua", Path(package.TEST_COMMAND).read_bytes()),
             ("ordinary.lua", Path(package.TEST_OFFER).read_bytes()),

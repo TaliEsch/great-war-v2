@@ -10,6 +10,9 @@ from . import ch, identity
 
 META = struct.Struct("<9IfIf")
 MOVEMENT = 4
+BRUSH = 32
+PIT = 64
+OUTSIDE = 8
 RESERVE = 2
 RESERVE_LANE = 2
 CELL_SIZE = 40
@@ -28,6 +31,16 @@ def _section(raw, offset, tag, shape):
     require(ch.PAIR.unpack_from(raw, offset) == (tag, size), "unexpected CPD section")
     start = offset + ch.PAIR.size
     return np.frombuffer(raw, "u1", size, start).reshape(shape), start + size
+
+
+def inherited(data, shape):
+    """Read the legacy five-byte stock grid for movement and context only; never repack it."""
+    raw = ch.decode(data, ch.PACKED)
+    require(raw[: META.size] == _metadata(*shape), "inherited CPD metadata")
+    primary, offset = _section(raw, META.size, 2, (*shape, 5))
+    _, end = _section(raw, offset, 3, (*shape, SECONDARY))
+    require(end == len(raw), "extra inherited CPD data")
+    return primary
 
 
 class Passability:
@@ -114,6 +127,32 @@ class Passability:
             require(not self.primary[x0:x1, y0:y1, lane].any(), "expected clear reserve lane")
         records = self.primary.copy()
         records[x0:x1, y0:y1, lane] = value
+        return self._primary(records)
+
+    def ground(self, movement, brush, ring):
+        """Apply south-first movement, context and MapSpawnZone masks to a dry movement layer."""
+        require(
+            all(isinstance(a, np.ndarray) and a.shape == self.movement.T.shape for a in (movement, brush, ring)),
+            "ground size",
+        )
+        require(movement.dtype == brush.dtype == np.uint8 and ring.dtype == bool, "ground type")
+        require(
+            not self.primary[:, :, 2:4].any() and np.isin(self.movement, [0, OUTSIDE]).all(), "expected clear ground"
+        )
+        require(not ((self.movement.T != 0) & (ring | (movement != 0))).any(), "ground outside boundary")
+        require(
+            not (movement[ring] & (MOVEMENT | PIT)).any()
+            and np.isin(movement, [0, MOVEMENT, BRUSH, BRUSH | MOVEMENT, PIT]).all(),
+            "invalid ground",
+        )
+        require(np.array_equal((movement & BRUSH) != 0, brush != 0), "brush context mismatch")
+        records = self.primary.copy()
+        records[:, :, 1] |= movement.T
+        records[:, :, RESERVE_LANE] = ring.T * RESERVE
+        records[:, :, 3] = brush.T
+        return self._primary(records)
+
+    def _primary(self, records):
         changed = self._build(records, self.secondary)
         check = Passability(changed)
         require(

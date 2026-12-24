@@ -191,6 +191,820 @@ local function claim_packet(confirm, rule, graph, util, first, last, paint)
     last.rows[3] = original
 end
 
+-- Roster order and all IDs can change at once. Socket identity cannot.
+local function revisit(confirm, rule, field, util, report)
+    local current = util.copy(report)
+    current.age, current.previous = 20, report.previous + 1
+    for i, line in ipairs(report.rows) do
+        local function swap(id)
+            return '1' .. id
+        end
+        current.rows[1 + report.count - i] = line:gsub('^%d+', swap):gsub(':(%d+):', function(id)
+            return ':' .. swap(id) .. ':'
+        end)
+    end
+    local function compare(packet)
+        return rule.repeat_visit(report, packet, field, 20, util)
+    end
+    local next_field = util.copy(field)
+    next_field.age, next_field.previous = current.age, current.previous
+    local count, healed = compare(current)
+    confirm(count == report.count and healed == 0 and not pcall(compare, report))
+    local function reject(transform)
+        local altered = util.copy(current)
+        transform(altered)
+        confirm(not pcall(compare, altered))
+    end
+    reject(function(p)
+        p.depth = p.depth + 1
+    end)
+    reject(function(p)
+        p.previous = 9
+    end)
+    reject(function(p)
+        p.rows[p.count] = p.rows[1]
+    end)
+    if report.count == 4 then
+        reject(function(p)
+            table.remove(p.rows, 1)
+            p.count = 3
+            confirm(#rule.fieldworks(p, next_field, util) == 3)
+        end)
+        reject(function(p)
+            p.rows[5] = rule.row(819, 'B', 'F2', '001', false, 12000, 14200, 90, 800, 800) .. '#'
+            p.count = 5
+            confirm(#rule.fieldworks(p, next_field, util) == 5)
+        end)
+        local original = current.rows[1]
+        current.rows[1] = original:gsub('011', '001', 1):gsub('317.5|800#', '800|800#')
+        count, healed = compare(current)
+        confirm(count == 4 and healed == 1)
+        for _, change in ipairs({ { 'F2', 'F1' }, { '|B|', '|A|' }, { '800|800', '725|800' } }) do
+            reject(function(p)
+                p.rows[1] = p.rows[1]:gsub(change[1], change[2])
+            end)
+        end
+        reject(function(p)
+            p.rows[1] = p.rows[1]:gsub('|[^|]+|800|800#', '|0|800|800#')
+        end)
+    else
+        reject(function(p)
+            p.rows[6] = p.rows[6]:gsub('0:1123:1', '0:1123:0')
+            p.rows[5] = p.rows[5]:gsub('1:1120:0', '0:1120:0')
+            confirm(#rule.fieldworks(p, next_field, util) == 9)
+        end)
+    end
+end
+
+-- Two reversals meet at a branch. A new work joins after the second
+-- settlement. The reverse of an already reversed edge must also change.
+local function adjacent(confirm, rule, util, cfg, run, network)
+    local a, b = network.works[3].original, network.works[4].original
+    local old, angle, second = a.tag, a.angle, b.angle
+    a.tag, a.angle, b.angle = 'A', cfg.chain.south, cfg.chain.south
+    local function test(broken)
+        run(nil, nil, nil, function(seat, rows)
+            local function turn(key, id, new, tag, links)
+                local w = seat.works[id]
+                local line = rule.row(new, tag, 'F1', '001', false, w.x, w.rawY, cfg.chain.north, 800, 800)
+                rows[key] = line .. '#' .. links
+                confirm(seat.changed(id, { id = new, line = rows[key] }, true))
+            end
+            turn(4, 920, 120, 'A03', '0:23:0,0:71:0')
+            turn(5, 23, 123, 'B03', '1:120:0,1:71:0')
+            rows[3] = rows[3]:gsub('#.*', '#0:120:0,0:123:1,1:6:0')
+            rows[4] = rows[4]:gsub('0:23:0', '0:123:1') .. ',1:80:0'
+            rows[9] = rule.row(80, 'C', 'F1', '001', false, -7160, -10020, 90, 800, 800) .. '#0:120:1'
+            if broken then
+                rows[4] = rows[4]:gsub('0:123:1', '0:123:0')
+                rows[5] = rows[5]:gsub('1:120:0', '0:120:0')
+            end
+            rows[1] = rule.row(63, 'H', 'F2', '001', false, cfg.northX, cfg.northY, 90, 2000, 2000) .. '#'
+            local packet = {
+                region = cfg.region,
+                depth = 2,
+                age = cfg.route.june,
+                instance = cfg.route.finish,
+                previous = 1,
+                count = 9,
+                rows = rows,
+            }
+            local ok, captured = pcall(seat.begin, packet)
+            if broken then
+                confirm(not ok and tostring(captured):find('lost contact', 1, true))
+            else
+                assert(ok, captured)
+                revisit(confirm, rule, rule.receiving(cfg, util), util, packet)
+                confirm(#captured[120].peers == 3 and #captured[123].peers == 2 and not captured[80])
+            end
+        end)
+    end
+    test(false)
+    test(true)
+    a.tag, a.angle, b.angle = old, angle, second
+    local field = util.copy(cfg)
+    field.recovery = true
+    confirm(not pcall(rule.delivery, network, rule.second(field, util), util, 23))
+    for _, player in ipairs({ 0, 32767, -1, 2.5 }) do
+        confirm(not pcall(rule.delivery, network, cfg, util, player))
+    end
+end
+
+-- Receipts are observations after the turner's independent verification.
+-- A lost connection can still be reciprocal if *both* ends vanished.
+local function transfer_cases(confirm, rule, util, cfg, run)
+    local data = util.copy(cfg)
+    data.recovery = true
+    local field = rule.second(data, util)
+    local function observe(seat)
+        confirm(seat.player == 23 and seat.side == 'F1' and seat.heading == 'north')
+        confirm(not seat.works[6] and not seat.works[44] and not seat.works[46])
+        confirm(not seat.works[920] and not seat.works[23])
+        local w = seat.works[45]
+        confirm(w.tag == 'B' and w.hp == 401.5 and w.peers[1].peer == 44)
+        return w
+    end
+    local function replace(w, fault)
+        local id = fault == 'reuse' and 46 or 56
+        local tag = fault == 'tier' and 'A03' or 'B03'
+        local hp = fault == 'heal' and 800 or 401.5
+        local north =
+            rule.row(id, tag, 'F1', '011', false, w.x + 0.03125, w.rawY - 0.03125, cfg.chain.north, hp, 800)
+        local turn = fault ~= 'restore'
+        local line = turn and north .. '#1:44:0' or w.line:gsub('^45|', '56|')
+        local measured = { id = id, line = line }
+        return measured, turn
+    end
+    local function refusal(reason, edit)
+        run(nil, nil, nil, function(seat)
+            local w = observe(seat)
+            local measured = replace(w)
+            local ok, why = pcall(seat.changed, 45, edit(measured, w), true)
+            confirm(not ok and tostring(why):find(reason, 1, true), tostring(why))
+            confirm(not pcall(seat.begin, {}))
+        end)
+    end
+    refusal('bad receipt', function()
+        return nil
+    end)
+    refusal('wrong custodian', function(m)
+        m.line = m.line:gsub('F1', 'F2')
+        return m
+    end)
+    refusal('wrong custodian', function(m)
+        m.line = m.line:gsub('|011|0|', '|011|1|')
+        return m
+    end)
+    refusal('not reversed', function(m)
+        m.line = m.line:gsub('|90%.022[^|]*|', '|90|')
+        return m
+    end)
+    refusal('moved work', function(m, w)
+        m.line = rule.row(56, 'B03', 'F1', '011', false, w.x, w.rawY + 0.05, cfg.chain.north, 401.5, 800)
+            .. '#1:44:0'
+        return m
+    end)
+    run(nil, nil, nil, function(seat)
+        local measured = replace(observe(seat))
+        local ok, why = pcall(seat.changed, 45, measured, false)
+        confirm(not ok and tostring(why):find('failed restoration', 1, true))
+    end)
+    local function start(rows, line, turn, fault)
+        local report = {
+            region = field.region,
+            depth = 2,
+            instance = field.instance,
+            age = field.age,
+            previous = 1,
+            rows = rows,
+            count = 8,
+        }
+        rows[1] = rule.row(63, 'H', 'F2', '001', false, field.awayX, field.awayY, 90, 2000, 2000) .. '#'
+        rows[7] = line:gsub('|011|0|', '|011|1|')
+        rows[6] = rows[6]:gsub('0:45:0', turn and '0:56:1' or '0:56:0')
+        if fault == 'resnap' then
+            rows[7] = rows[7]:gsub('3380%.03125', '3380')
+        elseif fault == 'break' then
+            rows[6], rows[7] = rows[6]:gsub('#.*', '#'), rows[7]:gsub('#.*', '#')
+        elseif fault == 'drift' then
+            rows[8] = rows[8]:gsub('5300', '5301')
+        elseif fault == 'retired' then
+            report.count = 9
+            rows[9] = rule.row(45, 'B', 'F1', '001', false, 9000, -8000, 90, 800, 800) .. '#'
+        elseif fault == 'foreign' then
+            report.region = 19
+        elseif fault == 'command' then
+            rows[1] = rows[1]:gsub('F2', 'F1')
+        end
+        return report
+    end
+    local function bind(seat, report, fault)
+        local valid, captured = pcall(seat.begin, report)
+        if not fault or fault == 'restore' then
+            assert(valid, captured)
+            confirm(captured[56].occupied and not captured[45] and captured[56].hp == 401.5)
+            confirm(captured[56].tag == (fault == 'restore' and 'B' or 'B03'))
+        else
+            confirm(not valid)
+        end
+        confirm(not pcall(seat.begin, report) and not pcall(seat.changed, 46, {}, true))
+    end
+    local function check(fault)
+        run(nil, nil, nil, function(seat, rows)
+            local w = observe(seat)
+            local measured, turn = replace(w, fault)
+            -- The UI receives private copies, not the authoritative pose.
+            w.hp = 800
+            local ok = pcall(seat.changed, fault == 'comms' and 44 or 45, measured, turn)
+            if fault == 'comms' or fault == 'reuse' or fault == 'tier' or fault == 'heal' then
+                confirm(not ok and not pcall(seat.changed, 45, measured, turn))
+                return
+            end
+            confirm(ok)
+            if fault == 'again' then
+                confirm(not pcall(seat.changed, 45, measured, turn))
+                return
+            end
+            bind(seat, start(rows, measured.line, turn, fault), fault)
+        end)
+    end
+    check()
+    for _, fault in ipairs({
+        'comms',
+        'reuse',
+        'tier',
+        'heal',
+        'again',
+        'restore',
+        'break',
+        'drift',
+        'retired',
+        'resnap',
+        'command',
+        'foreign',
+    }) do
+        check(fault)
+    end
+end
+
+-- No game geometry here. Exercise disconnected lines, a branch, an
+-- isolated trench, a free end and a different closing order/ownership.
+local function muster_cases(confirm, rule, cfg, util, network, moves)
+    -- IDs change, including relative order. The new HQ takes an old trench's
+    -- number. At a fork the canonical contact string also changes order.
+    local ids = { [2] = 6, [3] = 71, [4] = 920, [5] = 23, [6] = 44, [7] = 45, [8] = 46 }
+    local invalid = util.copy(cfg)
+    invalid.roster = false
+    confirm(not pcall(rule.muster, network, invalid, util))
+    local orphan = util.copy(network)
+    orphan.command = 999
+    confirm(not pcall(rule.muster, orphan, cfg, util))
+    local function run(fault, message, origin, receive)
+        local may = origin or -7660
+        network.works[1].original.x = may
+        local visit = receive and rule.delivery(network, cfg, util, 23) or rule.muster(network, cfg, util)
+        local rows, last = {}, nil
+        local function feed(phase, k)
+            last = phase
+            if fault then
+                fault(rows, phase, k)
+            end
+            return visit(phase, rows)
+        end
+        local function read()
+            for i, key in ipairs({ 2, 3, 4, 5, 7, 6, 8 }) do
+                local site = network.works[key - 1]
+                local w = site.original
+                local dx = key == 2 and -0.03125 or 0
+                local dy = key == 7 and 0.0078125 or 0
+                rows[key] = rule.row(
+                    ids[key],
+                    w.tag,
+                    'F1',
+                    w.flags,
+                    false,
+                    w.x + dx,
+                    site.y + dy,
+                    w.angle,
+                    w.hp,
+                    w.maximum
+                ) .. '#'
+                if i == 2 then
+                    rows[2], rows[3] = rows[2] .. '0:71:1', rows[3] .. '1:6:0'
+                elseif i == 3 then
+                    rows[3], rows[4] = rows[3]:gsub('#', '#0:920:1,'), rows[4] .. '1:71:0'
+                elseif i == 4 then
+                    rows[3], rows[4] = rows[3]:gsub('#', '#0:23:0,'), rows[4]:gsub('#', '#1:23:0,')
+                    rows[5] = rows[5] .. '0:71:0,0:920:1'
+                elseif i == 6 then
+                    rows[6], rows[7] = rows[6] .. '0:45:0', rows[7] .. '0:44:0'
+                end
+                local old, x, y = feed('build', key)
+                confirm(old == key and x == dx and y == dy)
+            end
+            feed('pristine')
+            feed('ready')
+            rows[7] = rows[7]:gsub('|001|', '|011|'):gsub('|800|800#', '|401.5|800#')
+            feed('immediate')
+            local count, changed, largest, seat = feed('settled')
+            confirm(count == 7 and changed == 2 and largest == 0.03125)
+            if receive then
+                receive(seat, rows)
+                return
+            end
+            local a, b, c = feed('battle')
+            confirm(a == count)
+            confirm(b == changed)
+            confirm(c == largest)
+        end
+        local ok, why = pcall(read)
+        if message then
+            confirm(not ok and tostring(why):find(message, 1, true), message .. ': ' .. tostring(why))
+        else
+            assert(ok, why)
+        end
+        confirm(not pcall(visit, last, rows), 'repeated check')
+        confirm(moves[4].y == -9180 and network.works[1].original.x == may)
+    end
+    local saved = network.works[6].original
+    local angle = saved.angle
+    saved.angle = cfg.chain.south
+    transfer_cases(confirm, rule, util, cfg, run)
+    saved.angle = angle
+    adjacent(confirm, rule, util, cfg, run, network)
+    -- Only misses the file centre, then only misses the captured centre.
+    run(nil, 'missed file HQ', -7660.0234375)
+    run(function(rows)
+        rows[2] = rows[2]:gsub('7660.0546875', '7659.9765625')
+    end, 'missed site', -7660.0234375)
+    run()
+    local function reject(phase, key, pattern, replacement, message)
+        run(function(rows, at, k)
+            if phase == (k or at) then
+                rows[key] = rows[key]:gsub(pattern, replacement)
+            end
+        end, message)
+    end
+    reject(2, 2, '7660.03125', '7660.046875', 'missed file HQ')
+    reject(3, 2, '7660.03125', '7660', 'drift')
+    reject(3, 3, 'C01', 'C02', 'changed design')
+    reject(4, 4, '%-90|', '-89|', 'changed design')
+    reject(5, 4, '1:23:0,', '', 'changed joint')
+    reject(5, 3, '0:23:0', '0:23:1', 'changed joint')
+    reject(7, 7, '#', '#0:44:0', 'changed joint')
+    reject(6, 6, '^44|', '45|', 'duplicate handle')
+    reject(8, 8, 'F1', 'F2', 'wrong garrison')
+    reject('pristine', 4, '|001|0|', '|001|1|', 'wrong garrison')
+    reject('ready', 8, '^46|', '47|', 'drift')
+    reject('immediate', 7, '011', '001', 'wrong damage')
+    reject('settled', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 7, '401.5', '800', 'wrong damage')
+    reject('battle', 3, '0:23:0,', '', 'changed joint')
+    reject('battle', 2, '7660.03125', '7660', 'drift')
+    reject(7, 7, '9179.9921875', '9180.0625', 'missed site')
+    run(function(rows, _, k)
+        if k == 7 then
+            rows[4] = nil
+        end
+    end, 'wrong count')
+    local visit = rule.muster(network, cfg, util)
+    confirm(not pcall(visit, 'ready', {}))
+    confirm(not pcall(visit, 'build', {}))
+end
+
+local function march_config(confirm, rule, graph, util)
+    local cfg = util.copy(graph)
+    cfg.controlHP = 401.5
+    confirm(not rule.valid({}, cfg, 0, util))
+    cfg.shift, cfg.nextY = cfg.advance, cfg.awayY - cfg.advance
+    confirm(rule.valid({}, cfg, 0, util))
+    for _, key in ipairs({ 'connected', 'restart', 'held' }) do
+        cfg[key] = true
+        confirm(not rule.valid({}, cfg, 0, util))
+        cfg[key] = false
+    end
+    return cfg
+end
+
+local function fallback_cases(confirm, rule, cfg, util, first, paint, add, plan)
+    local saved = util.copy(first.rows)
+    local savedMasks = util.copy(paint.masks)
+    add(8, 'B', 1460, cfg.siteY, '', 32)
+    add(10, 'B', 5300, cfg.siteY, '', 32)
+    for _, id in ipairs({ 7, 8, 10 }) do
+        confirm(rule.original(first, cfg, util).id == id)
+        local _, fallback = plan(nil, nil, id)
+        local selected
+        for _, move in ipairs(assert(fallback, 'no fallback')) do
+            if move.final.hp == 401.5 then
+                selected = move.original.id
+            end
+        end
+        confirm(selected == id)
+        first.rows[id] = first.rows[id]:gsub('|001|0|', '|001|1|')
+    end
+    confirm(not pcall(rule.original, first, cfg, util))
+    first.rows, paint.masks = saved, savedMasks
+end
+
+local function socket_cases(confirm, rule, cfg, first, packet, add, plan)
+    -- Emplacements disappear regardless of orientation and reserve contact.
+    for _, sign in ipairs({ 1, -1 }) do
+        for _, kind in ipairs({ 'M05', 'T05', 'O' }) do
+            local free = kind == 'O'
+            local id, reach, tail = 6, 350, '#0:7:0'
+            if free then
+                id, reach, tail = 8, 700, '#'
+            end
+            local function position(gap, angle)
+                first.rows[id] = rule.row(
+                    id,
+                    kind,
+                    'F2',
+                    '001',
+                    false,
+                    sign * (cfg.clearX - gap),
+                    9540,
+                    angle,
+                    800,
+                    800
+                ) .. tail
+            end
+            local face = free and 90 or 90 - sign * 90
+            position(reach + 1, face)
+            confirm(#assert(plan(), 'no plan').works == 5)
+            position(reach, face)
+            local subset, _, old, omitted = plan()
+            assert(subset and old and omitted, 'missing exclusions')
+            confirm(#subset.works == 5)
+            confirm(#old == 1)
+            confirm(omitted[id] == 'captured')
+            position(reach, free and 0 or 180 - face)
+            confirm(#assert(plan(), 'no plan').works == 5)
+            first.rows[id] = packet.rows[id]
+            add(6, 'M05', -6200, 9540, '0:7:0', 32)
+        end
+    end
+end
+
+local function withdrawal_cases(confirm, cfg, add, plan)
+    -- Guns can touch each other or share a trench end. Neither counts.
+    add(6, 'M05', -12450, 9540, '0:7:0,0:8:0', 32)
+    add(8, 'T', -12010, 9540, '0:6:0', 32)
+    confirm(#assert(plan(), 'spur pair').works == 5)
+    add(8, 'T', -12010, 9540, '0:6:0,0:7:0', 32)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0,0:8:0', 32)
+    local shared, _, _, left = plan()
+    assert(shared and left, 'missing shared end')
+    confirm(left[6] and left[8] and #shared.works == 5 and #shared.inside == 4)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    add(6, 'T05', -5200, 6000, '0:7:0', 64)
+    local _, _, old, back = plan()
+    assert(back and old, 'no back exclusion')
+    confirm(back[6] == 'back' and #old == 1)
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 7960, '', 32)
+    local _, _, _, balloon = plan()
+    assert(balloon, 'no balloon')
+    confirm(balloon[8] == 'captured')
+    add(8, 'O', -5300, 9540, '', 32)
+end
+
+local function withdrawals(confirm, plan)
+    local reduced, _, back, gone = plan()
+    assert(reduced and back and gone, 'no withdrawal')
+    confirm(#reduced.works == 5 and #reduced.inside == 4 and #back == 1)
+    confirm(gone[6] == 'captured' and gone[8] == 'captured' and not gone[7])
+end
+
+local function survivors(confirm, rule, cfg, util, add, plan)
+    withdrawals(confirm, plan)
+    add(6, 'C', -6200, 9540, '0:7:0', 32)
+    add(8, 'A', -5300, 9540, '', 32)
+    local network, moves, prior = plan()
+    assert(network and moves and prior, 'missing construction plan')
+    muster_cases(confirm, rule, cfg, util, network, moves)
+    confirm(network.command == 2 and #moves == 6 and #network.inside == 5)
+    for index, id in ipairs({ 3, 4, 5, 7, 6, 8 }) do
+        confirm(moves[index].original.id == id)
+    end
+    confirm(moves[4].final.hp == 401.5 and moves[4].y == -9180)
+    confirm(#prior == 1 and prior[1].side == 'F1' and prior[1].hp == 110 and prior[1].rawY == 6020)
+end
+
+-- May and June can have the very same local IDs. Only their actual packet
+-- headers and configuration distinguish a June save from the first one.
+local function detachment(confirm, rule, field, util)
+    local cfg = util.copy(field)
+    cfg.ornes, cfg.turning = true, true
+    local function sample(id, x, y, staffed)
+        local turned = id ~= 2
+        local function row(n, u, v, joints)
+            local centre = n == id
+            local role = centre and turned and 'B03' or 'B'
+            local angle = role == 'B' and cfg.chain.south or cfg.chain.north
+            return rule.row(
+                n,
+                role,
+                'F1',
+                centre and '011' or '001',
+                centre and staffed or false,
+                u,
+                v,
+                angle,
+                centre and 401.5 or 800,
+                800
+            ) .. '#' .. joints
+        end
+        return {
+            row(1, 1460.0234375, -9179.9765625, '0:' .. id .. (turned and ':0' or ':1')),
+            row(id, x, y, turned and '0:1:0,1:3:1' or '0:3:1,1:1:0'),
+            row(3, 5300.03125, -9180.03125, '1:' .. id .. (turned and ':1' or ':0')),
+            rule.row(4, 'H', 'F1', '001', false, -7660, -9980, 90, 2000, 2000) .. '#',
+        }
+    end
+    local original = sample(2, 3380.03125, -9180.0078125)
+    local function offer()
+        local line, check = rule.detachment(original, cfg, util)
+        confirm(line[2].id == 2)
+        check('offer', original, 2)
+        check('order', original, 2)
+        return check
+    end
+    local function ready()
+        local check = offer()
+        local paid = sample(5, 3380.0625, -9179.9765625)
+        local pending = util.copy(paid)
+        for i = 1, 3 do
+            pending[i] = pending[i]:gsub('#.*$', '#')
+        end
+        local bad = offer()
+        bad('paid', pending, 5)
+        confirm(not pcall(bad, 'settled', pending, 5))
+        check('paid', pending, 5)
+        check('settled', paid, 5)
+        return check
+    end
+    local check, manned = ready(), sample(5, 3380.0625, -9179.9765625, true)
+    check('begin', manned, 5)
+    check('battle', manned, 5)
+    confirm(not pcall(check, 'battle', manned, 5))
+    manned[4] = nil
+    local ok, why = pcall(ready(), 'begin', manned, 5)
+    confirm(not ok and why:find('line changed'))
+    local moved = sample(5, 3380.078125, -9180)
+    for i = 1, 3 do
+        moved[i] = moved[i]:gsub('#.*$', '#')
+    end
+    local refused, reason = pcall(offer(), 'paid', moved, 5)
+    confirm(not refused and reason:find('bad turn'))
+    confirm(not pcall(offer(), 'paid', sample(2, 3380, -9180), 2))
+    confirm(pcall(rule.detachment, sample(2, 3380, -9180.046875), cfg, util))
+    confirm(not pcall(rule.detachment, sample(2, 3380, -9180.109375), cfg, util))
+    original[5] = original[2]:gsub('^2|', '7|')
+    confirm(not pcall(rule.detachment, original, cfg, util))
+end
+
+local function recovery(confirm, rule, cfg, util, build)
+    local first = util.copy(cfg)
+    first.northY = 12420
+    first.recovery = true
+    local field = rule.second(first, util)
+    detachment(confirm, rule, field, util)
+    confirm(first.depth == 1 and not pcall(rule.second, field, util))
+    local opening = build(rule, field)
+    local deployment = util.copy(opening)
+    table.remove(deployment.rows, 5)
+    deployment.count = 5
+    confirm(not pcall(rule.dug, deployment, opening, field, util))
+    opening.rows[1] = opening.rows[1]:gsub('|001|0|', '|001|1|')
+    confirm(rule.dug(deployment, opening, field, util).id == 5)
+    opening.rows[1] = deployment.rows[1]
+    local wire = rule.encode(opening, 'R32_2', field, util)
+    confirm(not pcall(rule.decode, wire, 'R32_2', first, util))
+    local final = rule.decode(wire, 'R32_2', field, util)
+    final.rows[2] = final.rows[2]:gsub('F2', 'F1')
+    local state = { opening = opening, report = final }
+    local function valid()
+        return rule.valid(state, field, 0, util)
+    end
+    confirm(valid() and not rule.valid(state, first, 0, util))
+    local plan, orders = rule.recover(opening, final, field, util)
+    confirm(plan.hostile == 2 and plan.command == 1 and #orders == 4 and #plan.inside == 2)
+    local function reject(index, pattern, replacement)
+        local saved = final.rows[index]
+        final.rows[index] = saved:gsub(pattern, replacement)
+        confirm(not valid(), pattern .. ' -> ' .. replacement)
+        final.rows[index] = saved
+    end
+    reject(4, '401%.5', '800')
+    reject(6, 'F2', 'F1')
+    reject(3, 'C01', 'C02')
+    reject(5, '8440', '8439')
+    reject(5, '|90|', '|270|')
+    reject(2, '4820', '4819')
+    reject(2, 'F1', 'F2')
+    local function both(index, pattern, replacement)
+        local saved = opening.rows[index]
+        opening.rows[index] = saved:gsub(pattern, replacement)
+        reject(index, pattern, replacement)
+        opening.rows[index] = saved
+    end
+    both(3, '%-9180', '6880')
+    both(5, 'B03', 'B02')
+    both(5, '8440', '6800')
+    both(4, '401%.5', '400')
+    both(4, '9180', '6800')
+    both(6, '1100|1100', '1010|1100')
+    local linked = util.copy(state)
+    for _, item in ipairs({ linked.opening, linked.report }) do
+        item.count = 7
+        item.rows[7] = rule.row(7, 'B03', 'F1', '001', false, 4000, -9140, 90, 800, 800) .. '#0:4:1'
+        item.rows[4] = item.rows[4] .. ',1:7:0'
+    end
+    confirm(rule.valid(linked, field, 0, util), 'linked captured variant')
+    local edited = util.copy(final)
+    edited.rows[6] = rule.row(9, 'B', 'F2', '001', false, 2000, 5000, 90, 800, 800) .. '#1:2:0'
+    edited.rows[2] = edited.rows[2] .. '0:9:1'
+    local changes = {}
+    local revised, built = rule.recover(opening, edited, field, util, function(a, b)
+        changes[a] = b
+    end)
+    confirm(changes[opening.rows[6]] == '-' and changes['-'] == edited.rows[6])
+    confirm(changes[opening.rows[2]] == edited.rows[2] and #revised.inside == 3 and #built == 4)
+    confirm(revised.works[6].original.id == 9 and revised.works[2].original.side == 'F2')
+    edited.rows[2] = final.rows[2]
+    confirm(not pcall(rule.recover, opening, edited, field, util))
+    local function read(fault, step, note)
+        local visit = rule.muster(plan, field, util, note)
+        local rows = {}
+        for i, key in ipairs({ 1, 2, 3, 4, 5, 6 }) do
+            rows[key] = opening.rows[key]:gsub('401%.5', '800'):gsub('|011|', '|001|')
+            if i == 1 then
+                rows[key] = rows[key]:gsub('#.*', '#')
+            end
+            if i == 3 then
+                rows[1] = opening.rows[1]
+                rows[3] = rows[3]:gsub('0:4:1,', '')
+            end
+            if i == 4 then
+                rows[3] = opening.rows[3]
+            end
+            confirm(visit('build', rows) == key)
+        end
+        for _, phase in ipairs({ 'pristine', 'ready', 'immediate', 'settled', 'battle' }) do
+            if phase == 'immediate' then
+                rows[4] = opening.rows[4]
+            end
+            if phase == 'battle' then
+                rows[5] = rows[5]:gsub('|001|0|', '|001|1|')
+            end
+            if phase == step then
+                fault(rows)
+            end
+            local n = visit(phase, rows, { [100] = true })
+            if phase == 'battle' then
+                confirm(n == (rows[6] and 6 or 5))
+            end
+        end
+    end
+    read()
+    local count = 0
+    local function note(old, new)
+        confirm(old == opening.rows[6] and (new == '-' or new:find('|A01|', 1, true)))
+        count = count + 1
+    end
+    local function remove(t)
+        t[6] = nil
+    end
+    confirm(not pcall(read, remove, 'pristine', note))
+    read(remove, 'settled', note)
+    read(function(t)
+        t[6] = t[6]:gsub('|A|', '|A01|')
+    end, 'battle', note)
+    confirm(count == 3)
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:2:0'
+    end, 'ready', note))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:101:0'
+    end, 'ready', note))
+    confirm(not pcall(read, function(t)
+        t[5] = nil
+    end, 'ready', note))
+    local function order(t)
+        t[2] = t[2] .. '0:100:1'
+        t[6] = t[6]:gsub('|001|0|', '|001|1|')
+    end
+    read(order, 'ready')
+    confirm(not pcall(read, order, 'pristine'))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:2:0'
+    end, 'ready'))
+    confirm(not pcall(read, function(t)
+        t[6] = t[6] .. '0:101:0'
+    end, 'ready'))
+    confirm(not pcall(read, function(t)
+        t[5] = t[5] .. '0:100:0'
+    end, 'battle'))
+    confirm(not pcall(read, function(t)
+        t[2] = final.rows[2]
+    end, 'battle'))
+    confirm(not pcall(read, function(t)
+        t[6] = nil
+    end, 'settled'))
+    confirm(not pcall(read, function(t)
+        t[4] = opening.rows[4]
+    end, 'pristine'))
+    confirm(not pcall(read, function(t)
+        t[5] = t[5]:gsub('|001|0|', '|001|1|')
+    end, 'ready'))
+end
+
+local function march_cases(confirm, rule, graph, util, packet, paint)
+    local cfg = march_config(confirm, rule, graph, util)
+    local first = util.copy(packet)
+    local function add(id, tag, x, y, links, mask)
+        first.rows[id] = rule.row(id, tag, 'F2', '001', false, x, y, -90, 800, 800) .. '#' .. links
+        paint.masks[id] = mask
+    end
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(7, 'B', cfg.siteX, cfg.siteY, '0:6:0', 32)
+    add(9, 'A', 1900, 6020, '', 64)
+    local function plan(change, fault, witness)
+        local last = util.copy(first)
+        local control = witness or 7
+        last.rows[2] = last.rows[2]:gsub('F2', 'F1')
+        last.rows[control] = last.rows[control]:gsub('|001|', '|011|'):gsub('800|800', '401.5|800')
+        last.rows[9] = last.rows[9]:gsub('F2', 'F1'):gsub('800|800', '110|800')
+        if change then
+            change(last.rows)
+        end
+        last.rows[2], last.rows[9] = last.rows[9], last.rows[2]
+        local text = rule.pack_claims(first, last, paint, 'R32_5', cfg, util)
+        if fault then
+            local ok, message = pcall(rule.march, text, first, last, 'R32_5', cfg, util)
+            confirm(not ok and tostring(message):find(fault, 1, true), fault)
+            return
+        end
+        return rule.march(text, first, last, 'R32_5', cfg, util)
+    end
+    survivors(confirm, rule, cfg, util, add, plan)
+    local function reject(key, pattern, replacement)
+        local saved = first.rows[key]
+        first.rows[key] = saved:gsub(pattern, replacement)
+        confirm(not pcall(plan), replacement)
+        first.rows[key] = saved
+    end
+    reject(8, '9540', '15260') -- level firing trench touches the far edge
+    reject(9, '6020', '7921') -- ineligible sector contains a possible survivor
+    reject(4, '7660', '11540') -- firing trench touches side margin
+    reject(8, '|A|', '|C|') -- no foundation
+    reject(7, '|0|', '|1|') -- X occupied
+    reject(7, '3380', '3378')
+    reject(4, '800|800', '799|800')
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    fallback_cases(confirm, rule, cfg, util, first, paint, add, plan)
+    socket_cases(confirm, rule, cfg, first, packet, add, plan)
+    -- Closing-only mutations must pass the packet encoder first.
+    plan(function(rows)
+        rows[2] = first.rows[2]
+    end, 'command not captured')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '110'):gsub('800|800', '0|800')
+    end, 'work 4: unsupported work')
+    plan(function(rows)
+        rows[4] = rows[4]:gsub('001', '011'):gsub('800|800', '700|800')
+    end, 'extra wound')
+    withdrawal_cases(confirm, cfg, add, plan)
+    -- Even with a reciprocal link to #6, a spur is not a foundation.
+    add(6, 'M05', -6200, 9540, '0:7:0,0:8:0', 32)
+    add(8, 'C', -5300, 9540, '0:6:0', 32)
+    plan(nil, 'unanchored branch')
+    add(6, 'M05', -6200, 9540, '0:7:0', 32)
+    add(8, 'O', -5300, 9540, '', 32)
+    for _, band in ipairs({ { 4, 9060, 260 }, { 3, 10500, 480 }, { 8, 9540, 1000 } }) do
+        local key, y, reach = band[1], band[2], band[3]
+        if key == 8 then
+            add(8, 'A', -5300, y, '', 32)
+            first.rows[key] = first.rows[key]:gsub('%-90', '45')
+        end
+        local original = first.rows[key]
+        for _, direction in ipairs({ 1, -1 }) do
+            local edge = direction == 1 and cfg.clearY + cfg.shift + reach or cfg.height - reach
+            first.rows[key] = original:gsub(tostring(y), tostring(edge))
+            plan(nil, 'work on boundary')
+            first.rows[key] = original:gsub(tostring(y), tostring(edge + direction))
+            plan()
+        end
+        first.rows[key] = original
+    end
+    cfg.shift, cfg.nextY = graph.shift, graph.nextY
+    confirm(not pcall(plan))
+end
+
 local function rear_cases(confirm, rule, graph, util, packet, after)
     local labels = { [0] = 'Road' }
     for i, name in ipairs({ 'Allied_Home', 'Allied_01', 'Allied_02', 'German_Home', 'German_01', 'German_02' }) do
@@ -205,6 +1019,7 @@ local function rear_cases(confirm, rule, graph, util, packet, after)
     local function rear()
         return rule.rear(packet, after, paint, graph, util)
     end
+    march_cases(confirm, rule, graph, util, packet, util.copy(paint))
     claim_packet(confirm, rule, graph, util, packet, after, paint)
     local candidate = rear()
     confirm(
@@ -279,9 +1094,98 @@ local function shared_cases(confirm, rule, graph, util, packet)
     confirm(not pcall(rule.strip, first, after, graph, util), 'live balloon ruin')
 end
 
+-- Here the campaign depth falls but the count of battles still increases.
+local function receiving_checks(confirm, rule, cfg, util, report, seat)
+    local field = rule.receiving(cfg, util)
+    confirm(field ~= cfg and field.previous == 1 and cfg.previous == 0 and field.depth == 1 and cfg.depth == 2)
+    confirm(#rule.fieldworks(report, field, util) == 4 and not pcall(rule.fieldworks, report, cfg, util))
+    local stale = util.copy(report)
+    stale.previous = 0
+    confirm(not pcall(rule.fieldworks, stale, field, util) and not pcall(seat.survey, stale))
+    return stale
+end
+local function reverse_delivery(confirm, rule, util, source)
+    local cfg = util.copy(source)
+    cfg.verdun, cfg.restart, cfg.controlHP = true, true, 317.5
+    cfg.region, cfg.route.region, cfg.depth = 19, 19, 2
+    cfg.instance, cfg.route.start = cfg.route.next, cfg.route.next
+    cfg.homeX, cfg.homeY, cfg.awayX = 4820, -9980, 6740
+    cfg.nextY, cfg.northY, cfg.shift = -9980, 12420, cfg.advance
+    local function row(id, tag, side, x, y, hp, angle)
+        local full = tag == 'H' and 2000 or 800
+        return rule.row(
+            id,
+            tag,
+            side,
+            hp and hp < full and '011' or '001',
+            false,
+            x,
+            y,
+            angle or cfg.chain.north,
+            hp or full,
+            full
+        ) .. '#'
+    end
+    local packet = {
+        region = 19,
+        instance = cfg.instance,
+        depth = 2,
+        age = 17,
+        previous = 0,
+        count = 4,
+        rows = { row(1, 'H', 'F1', cfg.homeX, cfg.homeY), row(2, 'H', 'F2', cfg.awayX, cfg.awayY) },
+    }
+    for i, p in ipairs(cfg.purchases) do
+        packet.rows[i + 2] = row(i + 2, 'B03', 'F1', p.x, p.y, i == 2 and 317.5 or 800)
+    end
+    local final = util.copy(packet)
+    final.rows[1] = final.rows[1]:gsub('F1', 'F2')
+    local ground = rule.southward(packet, final, cfg, util)
+    local visit = rule.delivery(ground, cfg, util, 12)
+    local rows = { [1] = row(17, 'H', 'F2', cfg.northX, cfg.northY) }
+    visit('build', rows)
+    for i, p in ipairs(cfg.purchases) do
+        rows[i + 2] = row(i + 17, 'B03', 'F2', p.x, p.y + cfg.shift)
+        visit('build', rows)
+    end
+    visit('pristine', rows)
+    visit('ready', rows)
+    rows[4] = rows[4]:gsub('001', '011', 1):gsub('800|800#', '317.5|800#')
+    visit('immediate', rows)
+    local _, _, _, seat = visit('settled', rows)
+    confirm(seat.player == 12 and seat.side == 'F2' and seat.heading == 'south' and not seat.works[17])
+    rows[2] = row(20, 'H', 'F1', cfg.nextX, cfg.nextY)
+    local report = {
+        region = 19,
+        instance = cfg.route.finish,
+        depth = 1,
+        age = 18,
+        previous = 1,
+        count = 4,
+        rows = rows,
+    }
+    local stale = receiving_checks(confirm, rule, cfg, util, report, seat)
+    for i = 1, 2 do
+        local w = seat.works[i + 17]
+        local before = util.copy(report)
+        rows[i + 2] = row(i + 20, 'B', 'F2', w.x, w.rawY, w.hp, cfg.chain.south)
+        local proposed = { id = i + 20, line = rows[i + 2] }
+        confirm(not pcall(seat.survey, stale, w.id, proposed, true))
+        confirm(seat.survey(report, w.id, proposed, true)[proposed.id].hp == w.hp)
+        -- No debit receipt yet: the original deployment must still validate.
+        confirm(seat.survey(before)[w.id] and not pcall(seat.survey, report))
+        confirm(seat.changed(w.id, proposed, true) and seat.survey(report)[proposed.id])
+    end
+    local measured = seat.begin(report)
+    confirm(not pcall(seat.survey, report))
+    revisit(confirm, rule, rule.receiving(cfg, util), util, report)
+    confirm(measured[21].hp == 800 and measured[22].hp == 317.5 and measured[22].tag == 'B')
+end
+
 local function roster_cases(confirm, rule, cfg, util, sample)
     local graph = util.copy(cfg)
     graph.roster, graph.limit = true, 192
+    reverse_delivery(confirm, rule, util, graph)
     local packet = util.copy(sample)
     local function add(id, tag, side, x, y, links)
         packet.rows[id] = rule.row(id, tag, side, '001', false, x, y, -90, 800, 800) .. '#' .. links
@@ -308,6 +1212,8 @@ local function roster_cases(confirm, rule, cfg, util, sample)
         awayY = -1,
         nextX = -graph.width,
         nextY = 0,
+        northX = graph.width,
+        northY = 0,
     }) do
         local invalid = util.copy(graph)
         invalid[key] = value
@@ -396,6 +1302,13 @@ end
 
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
+    local roster = rt.util.copy(cfg)
+    roster.roster = true
+    for _, tag in ipairs({ 'K', 'L', 'D', 'R', 'M' }) do
+        local row = rule.row(7, tag, 'F1', '000', false, 0, 0, 90, 600, 600) .. '#'
+        local ok = pcall(rule.read_work, row, roster, rt.util)
+        confirm(ok == (tag == 'M'))
+    end
     rt.config.enabled = true
     rt.modules = { { rule = rule, data = cfg } }
     local function restore(root)
@@ -562,6 +1475,9 @@ return function(confirm, fixture, source)
     config()
     held_cases(confirm, rule, cfg, rt.util, report)
     roster_cases(confirm, rule, cfg, rt.util, report)
+    local graph = rt.util.copy(cfg)
+    graph.roster, graph.limit = true, 192
+    recovery(confirm, rule, march_config(confirm, rule, graph, rt.util), rt.util, fixture.return_field)
     local function witness()
         local function packet(facing)
             local t = copy(report)

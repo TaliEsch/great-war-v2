@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import json
 import os
 import re
 import stat
@@ -18,6 +19,7 @@ from .validation import label, unique
 
 PRIVATE_MODE = 0o700
 FIELD_FILES = 18
+CAMPAIGN_LEAF_REFERENCES = 6  # Instance plus five asset names.
 ALTERNATE_COUNT = 2
 MIN_TEXT_ROWS = 2
 TEXT_COLUMNS = 23
@@ -64,9 +66,15 @@ def digest(data):
 
 def player_only(files):
     """Reject TEST entry names, bindings and completion primitives on every normal path."""
+    reject_shortcuts(files, b"v2engine")
+
+
+def reject_shortcuts(files, *extra):
+    """Block test scripts and powers, even in the private observer with its named engine reads."""
     forbidden = (
+        *extra,
         b"v2_test",
-        b"v2engine",
+        b"set_native_recreate",
         b"force_team_win",
         b"force_team_loss",
         b"client_set_victory_scale",
@@ -961,6 +969,11 @@ WALLET_GUIDE = "docs/tests/wallet.md"
 TEST_GUIDE = "docs/tests/fast-return.md"
 REVISIT_GUIDE = "docs/tests/revisit.md"
 LANDING_GUIDE = "docs/tests/landing.md"
+HOLDLINE_GUIDE = "docs/tests/holdline.md"
+OCCUPATION_GUIDE = "docs/tests/occupation.md"
+VERDUN_GUIDE = "docs/tests/verdun.md"
+ORNES_GUIDE = "docs/tests/setup-win.md"
+RECOVERY_GUIDE = "docs/tests/recovery.md"
 ADVANCE_GUIDE = "docs/tests/advance.md"
 DAMAGE_GUIDE = "docs/tests/damage.md"
 ENTRENCH_GUIDE = "docs/tests/entrench.md"
@@ -987,6 +1000,7 @@ TEST_ROOT = "V2_TEST"
 
 
 ROUTE_GUIDE = "docs/tests/route.md"
+FLANK_GUIDE = "docs/tests/flank.md"
 DUTY_GUIDE = "docs/tests/duty.md"
 SILENT_GUIDE = "docs/tests/silent.md"
 APPROACH_GUIDE = "docs/tests/approach.md"
@@ -1348,8 +1362,11 @@ def _native_age(rev, *, save_state=False):
 
 
 def _allied_instance():
+    return _campaign_entry("CAMPAIGN_STRATEGIC_ALLIES_01")
+
+
+def _campaign_entry(name):
     """Pin the stock campaign entry and starting year before either replay."""
-    name = "CAMPAIGN_STRATEGIC_ALLIES_01"
     stock = ET.parse(WORK / "game/ModTools/src/xml/Instances.xml")
     (instance,) = stock.findall(f"Instance[@Name='{name}']")
     require(instance.findtext("LuaMapScriptName").strip() == r"lua\MapScripts\FAR_STRATEGIC_EVENTS_FACTION_01.lua")
@@ -1493,19 +1510,33 @@ def _settlement(files, rev, name, helper="Work"):
     files.update({path.removeprefix("mod/"): data for path, data in blobs.items()})
 
 
-def drill_archive(rev, out, validate):
-    """One ordinary first-field quote. No saved works, debit, commander edits or shortcuts."""
-    files = _native_age(rev)
-    _settlement(files, rev, "parapet", "Drill")
+def _quote(files, rev, text, prefix):
     card = "Data/XML/V2_Parapet.xml"
-    text = "mod/Data/Text/V2_Drill.tsv"
     inputs = snapshot(rev, ["mod/" + card, text])
-    files[card] = inputs["mod/" + card]
-    files[CSV] = english_table(fallback_labels(inputs[text]))
+    bind_quote(files, card, inputs["mod/" + card].replace(b"TEXT_V2_X_", prefix), fallback_labels(inputs[text]))
+
+
+def bind_quote(files, card, event, labels, extra=()):
+    """Exactly one tactical card and all of its captions, plus any lobby labels."""
+    require(CSV not in files and card not in files)
+    root = ET.fromstring(event)
+    name = "V2_REVERSE_PARAPET" if card == "Data/XML/V2_Reverse.xml" else "V2_TURN_AT_X"
+    require(len(root) == 1 and root[0].get("Name") == name)
+    expected = {node.text for node in root.iter() if node.text and node.text.startswith("TEXT_")}
+    require(labels.keys() == expected.union(extra))
+    files[card] = event
+    files[CSV] = english_table(labels)
     links = ET.fromstring(files[CONFIG])
     group = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
     ET.SubElement(group, "Entry").text = Path(card).name
     files[CONFIG] = xml_bytes(links)
+
+
+def drill_archive(rev, out, validate):
+    """One ordinary first-field quote. No saved works, debit, commander edits or shortcuts."""
+    files = _native_age(rev)
+    _settlement(files, rev, "parapet", "Drill")
+    _quote(files, rev, "mod/Data/Text/V2_Drill.tsv", b"TEXT_V2_X_")
     files[LUA + "MapScripts/V2_FrontA.lua"] += (
         b"require('MapScripts.V2_TESTDrill')(require('MapScripts.V2_TESTParapet'))\n"
     )
@@ -1688,8 +1719,9 @@ def _two_battles(rev, receiver):
     return files
 
 
-def landing_files(rev):
-    """Earn the same advance; check individual sites without requesting a structure."""
+def landing_files(rev, *, network=False, recovery=False):
+    """Check sites, carry the earned line, or also test a return to that field."""
+    require(not recovery or network)
     files = _two_battles(rev, "Landing")
     _roster_readers(rev, files)
     folder = LUA + "MapScripts/"
@@ -1698,10 +1730,52 @@ def landing_files(rev):
     a = folder + "V2_FrontA.lua"
     observer = b"require('MapScripts.V2_TESTWork'))"
     require(files[a].count(observer) == 1)
+    wound = b"require('MapScripts.V2_TESTWound')" if network else b"nil"
     files[a] = files[a].replace(
-        observer, observer[:-1] + b",require('MapScripts.V2_TESTSweep'),nil,require('MapScripts.V2_TESTLinks'))"
+        observer,
+        observer[:-1] + b",require('MapScripts.V2_TESTSweep')," + wound + b",require('MapScripts.V2_TESTLinks'))",
     )
-    files[folder + "V2_FrontB.lua"] += b"require('MapScripts.V2_TESTLanding')(require('MapScripts.V2_TESTWork'))\n"
+    build = b",require('MapScripts.V2_TESTLine')" if network else b""
+    files[folder + "V2_FrontB.lua"] += (
+        b"require('MapScripts.V2_TESTLanding')(require('MapScripts.V2_TESTWork')" + build + b")\n"
+    )
+    if network:
+        _wound(files, rev, restart=False)
+        readers = ["Place", "Line"]
+        if recovery:
+            readers.extend(("Recovery", "Watch"))
+        for role in readers:
+            name = f"V2_TEST{role}.lua"
+            path = "tools/lua/" + name
+            files[folder + name] = snapshot(rev, [path])[path]
+        data = LUA + "V2/Mechanics/carryData.lua"
+        for old, new in (
+            (b"shift = 20800,", b"shift = 22400,"),
+            (b"nextY = -8380,", b"nextY = -9980,"),
+            (b"northY = 10820,", b"northY = 12420,"),
+        ):
+            require(files[data].count(old) == 1)
+            files[data] = files[data].replace(old, new)
+        if recovery:
+            flag = b"recovery = false,"
+            require(files[data].count(flag) == 1)
+            files[data] = files[data].replace(flag, b"recovery = true,")
+            _test_identity(
+                files,
+                "recovery",
+                "Allied 1916. Dig in June. Return to the same trench after recovery.",
+                "RETURN   /   TO THE LINE",
+                "THIONVILLE    /    THREE BATTLES",
+            )
+            return files
+        _test_identity(
+            files,
+            "network",
+            "Allied 1916. Keep the captured line and check it under fire.",
+            "HOLD   /   THE LINE",
+            "THIONVILLE    /    TWO BATTLES",
+        )
+        return files
     _test_identity(
         files,
         "landing",
@@ -1793,19 +1867,236 @@ def entrench_files(rev):
     return files
 
 
+def _ornes(rev, files):
+    """Same manager identity as June. Extend the network probe by one instance."""
+    folder = LUA + "MapScripts/"
+    data = LUA + "V2/Mechanics/carryData.lua"
+    victory = "tools/lua/V2_TESTVictory.lua"
+    files[folder + Path(victory).name] = snapshot(rev, [victory])[victory]
+    del files[folder + "V2_TESTOffer.lua"]
+    a = folder + "V2_FrontA.lua"
+    for old, new in (
+        (b"require('MapScripts.V2_TESTOffer')", b"require('MapScripts.V2_TESTVictory')"),
+        (b"require('MapScripts.V2_TESTLinks'))", b"require('MapScripts.V2_TESTLinks'),'setup')"),
+    ):
+        require(files[a].count(old) == 1)
+        files[a] = files[a].replace(old, new)
+    flag = b"ornes = false,"
+    require(files[data].count(flag) == 1)
+    files[data] = files[data].replace(flag, b"ornes = true,")
+    config = ET.fromstring(files[CONFIG])
+    ET.SubElement(config.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = "V2_Ornes.xml"
+    files[CONFIG] = xml_bytes(config)
+    entry = folder + "V2_FrontC.lua"
+    request = "tools/lua/V2_TESTCrossing.lua"
+    parts = snapshot(rev, ["mod/" + entry, request, "maps/ornes/advance.json"])
+    files[entry] = parts["mod/" + entry]
+    files[folder + Path(request).name] = parts[request]
+    # Ornes has one name and one set of art, never two registrations in one kit.
+    card = files["Data/XML/V2_Advance.xml"]
+    old = b"V2_THIONVILLE_EXT_SLICE2_ALLIED_1916"
+    leaf = json.loads(parts["maps/ornes/advance.json"])["leaf"].encode("ascii")
+    require(card.count(old) == CAMPAIGN_LEAF_REFERENCES and card.count(b"V2_FrontB.lua") == 1)
+    files["Data/XML/V2_Ornes.xml"] = card.replace(old, leaf).replace(b"V2_FrontB.lua", b"V2_FrontC.lua")
+    _, sep, observer = files[folder + "V2_FrontB.lua"].partition(b"require('MapScripts.V2_TESTGround')('ADVANCE')\n")
+    require(sep and b"V2_TESTLine" in observer)
+    files[entry] += sep.replace(b"ADVANCE", b"ORNES") + observer
+
+
+def _verdun_route(files):
+    """Invert only the sealed R19 route. No active mode in the daily build."""
+    key = LUA + "V2/Mechanics/carryData.lua"
+    for old, new, count in (
+        (b"FAR_20X25_MAP_02_000_ALLIED_1916", b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916", 2),
+        (b"region = 32,", b"region = 19,", 2),
+        (b"depth = 1,", b"depth = 2,", 1),
+        (b"homeX = 8180,", b"homeX = 4820,", 1),
+        (b"homeY = -12380,", b"homeY = -9980,", 1),
+        (b"awayX = -7660,", b"awayX = 6740,", 1),
+        (b"controlHP = 401.5,", b"controlHP = 317.5,", 1),
+        (b"restart = false,", b"restart = true,", 1),
+        (b"recovery = true,", b"recovery = false,", 1),
+        (b"ornes = true,", b"ornes = false,", 1),
+        (b"verdun = false,", b"verdun = true,", 1),
+    ):
+        require(files[key].count(old) == count)
+        files[key] = files[key].replace(old, new)
+
+
+def verdun_files(rev):
+    """German 1916: Ornes is the first field, Bezonvaux the receiver."""
+    files = landing_files(rev, network=True, recovery=True)
+    _ornes(rev, files)
+    _verdun_route(files)
+    folder = LUA + "MapScripts/"
+    for name in ("V2_FrontA", "V2_TESTPaint", "V2_TESTClaims"):
+        del files[folder + name + ".lua"]
+    extra = snapshot(rev, ["tools/lua/V2_TESTPurchase.lua", "tools/lua/V2_TESTCentral.lua"])
+    files.update({folder + Path(k).name: data for k, data in extra.items()})
+    start = folder + "V2_FrontC.lua"
+    require(files[start].endswith(b"require('MapScripts.V2_TESTLine'))\n"))
+    files[start] = files[start][:-2] + b",true)\n"
+    del files[FRONT_LEAVES]
+    config = ET.fromstring(files[CONFIG])
+    entries = config.find("ModConfig/AdditionalInstancesXMLFiles")
+    require(entries[0].text == Path(FRONT_LEAVES).name)
+    entries.remove(entries[0])
+    files[CONFIG] = xml_bytes(config)
+    script = "Data/XML/V2_TESTAdvance.xml"
+    instances = ET.fromstring(files[script])
+    (entry,) = instances.findall("Instance")
+    require(entry.get("Name") == "CAMPAIGN_STRATEGIC_ALLIES_01")
+    entry.set("Name", _campaign_entry("CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01"))
+    files[script] = xml_bytes(instances)
+    _test_identity(
+        files,
+        "verdun",
+        "German 1916. Attack Verdun in May. Save, reload and attack in June.",
+        "VERDUN   /   SOUTH",
+        "ORNES    /    BEZONVAUX",
+    )
+    return files
+
+
+def occupation_files(rev):
+    """One live May return. Offer a human order on the earned June ground only."""
+    files = verdun_files(rev)
+    folder = LUA + "MapScripts/"
+    core = LUA + "V2/"
+    roles = ("Occupation", "Companies", "Pivot", "Rampart")
+    scripts = [f"tools/lua/V2_TEST{role}.lua" for role in roles]
+    files.update({folder + Path(k).name: data for k, data in snapshot(rev, scripts).items()})
+    names = ("Turn", "Mechanics/reverseData", "Mechanics/parapet", "Mechanics/craters", "Mechanics/cratersData")
+    modules = ["mod/" + core + name + ".lua" for name in names]
+    modules.append("mod/" + folder + "V2_Craters.lua")
+    for path, data in snapshot(rev, modules).items():
+        files[path[4:].replace("/reverseData.lua", "/parapetData.lua")] = data
+    card, captions = "Data/XML/V2_Reverse.xml", "mod/Data/Text/V2_Reverse.tsv"
+    inputs = snapshot(rev, ["mod/" + card, captions])
+    bind_quote(files, card, inputs["mod/" + card], fallback_labels(inputs[captions]))
+    key = core + "Mechanics/carryData.lua"
+    flag = b"verdun = true,"
+    require(files[key].count(flag) == 1)
+    files[key] = files[key].replace(flag, flag + b" occupation = true,")
+    entry = folder + "V2_FrontB.lua"
+    start, sep, args = files[entry].partition(b"require('MapScripts.V2_TESTLanding')")
+    require(sep and args.endswith(b"V2_TESTLine'))\n"))
+    files[entry] = (
+        start
+        + b"local order = require('MapScripts.V2_TESTOccupation')()\n"
+        + sep
+        + args[:-2]
+        + b",order)\norder.bind()\n"
+    )
+    _test_identity(
+        files,
+        "occupation",
+        "German 1916. Attack Verdun in May and June without saving.",
+        "TURN THE LINE",
+        "ORNES    /    BEZONVAUX",
+    )
+    return files
+
+
+def holdline_files(rev):
+    """Keep the exact crossing but archive the player's held deployment too."""
+    files = occupation_files(rev)
+    key = LUA + "V2/Mechanics/carryData.lua"
+    flag = b"occupation = true,"
+    require(files[key].count(flag) == 1)
+    files[key] = files[key].replace(flag, flag + b" remember = true,")
+    _test_identity(
+        files,
+        "holdline",
+        "German 1916. Save after June. Return in July without orders.",
+        "HOLD THE LINE",
+        "BEZONVAUX    /    JULY",
+    )
+    return files
+
+
+def holdline_archive(rev, out, validate):
+    """One archive for a crossing and a subsequent native hold."""
+    return verdun_archive(rev, out, validate, trial="holdline")
+
+
+def occupation_archive(rev, out, validate):
+    """Seal the same two fields with the human order on the receiving one."""
+    return verdun_archive(rev, out, validate, trial="occupation")
+
+
+def verdun_archive(rev, out, validate, *, trial="verdun"):
+    """Require two independently pinned, playable fields with French AI offers."""
+    files = {"occupation": occupation_files, "holdline": holdline_files, "verdun": verdun_files}[trial](rev)
+    southern_layers(rev, files)
+    return _test_archive(rev, out, files, trial, validate)
+
+
+def southern_layers(rev, files):
+    """Attach the same pinned Ornes and Bezonvaux layers to a private kit."""
+    field = import_module("tools.maps.mapformat.advance")
+    for name, room, pins, plan in (
+        ("ornes", "flank", "battle", "advance"),
+        ("bezonvaux", "network", "network", "salient"),
+    ):
+        assets, layout, south = (f"maps/{name}/{key}.json" for key in (pins, plan, "south"))
+        docs = snapshot(rev, [assets, layout, south])
+        layers = field.baked(
+            WORK / room, docs[assets], docs[layout], WORK / "game/ModTools/src", south=json.loads(docs[south])
+        )
+        require(files.keys().isdisjoint(layers))
+        files.update(layers)
+
+
+def _about(rev, files):
+    """Bind the consent and turnover exclusively at the Bezonvaux receiver."""
+    _settlement(files, rev, "parapet", "Breach")
+    _quote(files, rev, "mod/Data/Text/V2_About.tsv", b"TEXT_V2_ABOUT_")
+    folder = LUA + "MapScripts/"
+    scripts = [f"tools/lua/V2_TEST{role}.lua" for role in ("Companies", "Pivot", "Rampart", "Volley")]
+    files.update({folder + Path(k).name: data for k, data in snapshot(rev, scripts).items()})
+    data = LUA + "V2/Mechanics/carryData.lua"
+    flag = b"ornes = true,"
+    require(files[data].count(flag) == 1)
+    files[data] = files[data].replace(flag, flag + b" turning = true,")
+    key = folder + "V2_FrontB.lua"
+    landing = b"require('MapScripts.V2_TESTLanding')"
+    entry, sep, args = files[key].partition(landing)
+    require(sep and args.endswith(b"V2_TESTLine'))\n"))
+    files[key] = (
+        entry
+        + b"local order, bind = require('MapScripts.V2_TESTBreach')('V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',true)\n"
+        + landing
+        + args[:-2]
+        + b",order)\nbind()\n"
+    )
+
+
 def advance_archive(rev, out, validate, *, mode="c3"):
     """Seal only the pinned editor export, never unbaked preview or skirmish navigation."""
     field = import_module("tools.maps.mapformat.advance")
     assets, layout = "maps/meuse/field.json", "maps/bezonvaux/advance.json"
+    room = WORK / "advance"
+    if mode in {"network", "recovery", "ornes", "about"}:
+        assets, layout, room = "maps/bezonvaux/network.json", "maps/bezonvaux/salient.json", WORK / "network"
     docs = snapshot(rev, [assets, layout])
-    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing"})
+    require(mode in {"c3", "c4", "c5", "c6", "deepfront", "landing", "network", "recovery", "ornes", "about"})
     if mode == "deepfront":
         files = entrench_files(rev)
-    elif mode == "landing":
-        files = landing_files(rev)
+    elif mode in {"landing", "network", "recovery", "ornes", "about"}:
+        files = landing_files(rev, network=mode != "landing", recovery=mode in {"recovery", "ornes", "about"})
     else:
         files = advance_files(rev, damage=mode != "c3", restart=mode == "c6", connected=mode == "c5")
-    layers = field.baked(WORK / "advance", docs[assets], docs[layout], WORK / "game/ModTools/src")
+    layers = field.baked(room, docs[assets], docs[layout], WORK / "game/ModTools/src")
+    if mode in {"ornes", "about"}:
+        _ornes(rev, files)
+        if mode == "about":
+            _about(rev, files)
+        pins, plan = "maps/ornes/battle.json", "maps/ornes/advance.json"
+        third = snapshot(rev, [pins, plan])
+        more = field.baked(WORK / "flank", third[pins], third[plan], WORK / "game/ModTools/src")
+        require(layers.keys().isdisjoint(more))
+        layers.update(more)
     require(files.keys().isdisjoint(layers))
     return _test_archive(rev, out, files | layers, mode, validate)
 
@@ -1946,21 +2237,37 @@ def wallet_archive(rev, out, validate):
     return _test_archive(rev, out, files, "wallet", validate)
 
 
-def route_archive(rev, out, lua, *, march=False):
-    """Seal a private skirmish route with one tracked infantry company."""
+def route_archive(rev, out, lua, *, march=False, flank=False):
+    """Seal a private skirmish route or observe reserves on a six-layer campaign map."""
     kit = import_module("tools.maps.mapformat.route")
     src = WORK / "game/ModTools/src"
-    files, args = kit.assemble(rev, WORK / "route", src)
-    name = "march" if march else "route"
-    if march:
-        _silent_opponent(files)
+    require(not (march and flank))
+    if flank:
+        advance = import_module("tools.maps.mapformat.advance")
+        files, args = advance.battle(
+            rev,
+            WORK / "flank",
+            src,
+            base="maps/ornes/",
+            registration=("Data/XML/V2_Flank.xml", "Data/Text/V2_Flank.tsv"),
+        )
+        name, title, description = (
+            "flank",
+            "DEPTH 2   /   ORNES",
+            "Send a British company around the ponds. Skirmish only.",
+        )
+    else:
+        files, args = kit.assemble(rev, WORK / "route", src)
+        name, title, description = "route", "INFANTRY   /   CROSSING", "Track one British company in a skirmish."
+        if march:
+            _silent_opponent(files)
+            name, title = "march", "INFANTRY   /   MARCH"
+            description = "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
     _test_identity(
         files,
         name,
-        "Empty opponent. Bezonvaux skirmish only. Never play a campaign."
-        if march
-        else "Track one British company in a skirmish.",
-        "INFANTRY   /   MARCH" if march else "INFANTRY   /   CROSSING",
+        description,
+        title,
         "THIONVILLE    /    SKIRMISH ONLY",
     )
 
@@ -2335,6 +2642,13 @@ def _test_archive(rev, out, files, name, validate):
         "c1": REVISIT_GUIDE,
         "c3": ADVANCE_GUIDE,
         "landing": LANDING_GUIDE,
+        "network": LANDING_GUIDE,
+        "holdline": HOLDLINE_GUIDE,
+        "occupation": OCCUPATION_GUIDE,
+        "verdun": VERDUN_GUIDE,
+        "ornes": ORNES_GUIDE,
+        "about": "docs/tests/about-face.md",
+        "recovery": RECOVERY_GUIDE,
         "c4": DAMAGE_GUIDE,
         "deepfront": ENTRENCH_GUIDE,
         "c5": LINE_GUIDE,
@@ -2348,6 +2662,7 @@ def _test_archive(rev, out, files, name, validate):
         "offset": OFFSET_GUIDE,
         "sweep": OFFSET_GUIDE,
         "march": ROUTE_GUIDE,
+        "flank": FLANK_GUIDE,
         "approach": APPROACH_GUIDE,
         "ai": MEASURE_GUIDE,
         "entry": ENTRY_GUIDE,
@@ -2358,6 +2673,7 @@ def _test_archive(rev, out, files, name, validate):
         "dig": GROUND_GUIDE,
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
+        "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 
     def check(root):
@@ -2367,5 +2683,5 @@ def _test_archive(rev, out, files, name, validate):
 
     data = _manifest({TEST_ROOT + "/" + k: v for k, v in files.items()}, rev, guide)
     # Landing is the non-building control in the two-battle C3 family.
-    family = "c3" if name == "landing" else name
+    family = "c3" if name in {"landing", "network"} else name
     return _seal(data, out, f"V2-TEST-{family}-{rev[:12]}.zip", check, TEST_ROOT)

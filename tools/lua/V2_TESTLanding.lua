@@ -14,22 +14,79 @@ local function log(link, text)
     assert(link.Log('INFO', 'C3 grid ' .. text) == true, 'missing grid receipt')
 end
 
-local function packet(link)
+local function validate(ticket, again, reverse)
+    local pattern = reverse and '^R19_[1-9]%d*$' or '^R32_[1-9]%d*$'
+    assert(#ticket <= 32 and (again and not reverse or ticket:match(pattern)), 'invalid ticket')
+end
+
+local function packet(link, restore)
     local function take(key)
         local text = link.KV_Get(key)
         assert(link.KV_Del(key) == true and type(text) == 'string', 'missing packet')
         return text
     end
     local ticket = take('c3.ticket')
-    assert(#ticket <= 32 and ticket:match('^R32_[1-9]%d*$'), 'invalid ticket')
+    local again = ticket:match('^R32_[1-9]%d*_B$')
     local runtime, _, cfg = require('MapScripts.V2_TESTSettlement').start(require, 'carry')
+    validate(ticket, again, cfg.verdun)
     local rule, util = runtime.modules[1].rule, runtime.util
+    if again then
+        assert(restore and cfg.recovery and not link.KV_Get('c3.paint'), 'unexpected revisit')
+        cfg = rule.second(cfg, util)
+    end
     local first = rule.decode(take('c3.first'), ticket, cfg, util)
     local last = rule.decode(take('c3.last'), ticket, cfg, util)
-    return rule.landing(take('c3.paint'), first, last, ticket, cfg, util)
+    if again then
+        local sites, moves
+        if cfg.ornes then
+            local june = { opening = first, report = last }
+            local third = rule.third(cfg, util)
+            if link.KV_Get('m3.open') then
+                local label = ticket:gsub('_B$', '_C')
+                local july = {
+                    opening = rule.decode(take('m3.open'), label, third, util),
+                    report = rule.decode(take('m3.close'), label, third, util),
+                }
+                sites, moves = rule.retreat(june, july, cfg, util)
+                for _, work in ipairs(rule.census(july.report, third, util)) do
+                    if work.tag == 'H' and work.side == 'F1' and work.hp ~= work.maximum then
+                        log(link, 'command damage not replayed ' .. work.line)
+                    end
+                end
+            else
+                assert(not link.KV_Get('m3.close'), 'incomplete July')
+                sites, moves = rule.advance(june, cfg, util)
+                cfg = third
+            end
+        else
+            sites, moves = rule.recover(first, last, cfg, util)
+        end
+        return restore(runtime, cfg, sites, moves, ticket)
+    end
+    if cfg.verdun then
+        assert(restore and not link.KV_Get('c3.paint'), 'invalid push')
+        local sites, moves = rule.southward(first, last, cfg, util)
+        return restore(runtime, cfg, sites, moves, ticket)
+    end
+    local paint = take('c3.paint')
+    if restore then
+        assert(cfg.controlHP == 401.5, 'not a rebuild')
+        local sites, moves = rule.march(paint, first, last, ticket, cfg, util)
+        return restore(runtime, cfg, sites, moves, ticket)
+    end
+    assert(cfg.controlHP == 800, 'wrong survey')
+    return rule.landing(paint, first, last, ticket, cfg, util)
 end
 
-local function grid(link, read, phase)
+local function fixture(name)
+    return name == 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT'
+        or name:match('^CAPTURE_POINT_ALLIED_0[12]$')
+        or name:match('^CAPTURE_POINT_GERMAN_0[12]$')
+        or name:match('^INVISIBLE_FACTORY_OBJECT_')
+        or name:match('^INVISIBLE_TACTICAL_MODIFIER_OBJECT_')
+end
+
+local function grid(link, read, phase, home, north)
     local hqs, count, objects, sockets = {}, {}, {}, 0
     local function visit(id, name, x, y, command)
         if command then
@@ -38,6 +95,8 @@ local function grid(link, read, phase)
             count[name] = (count[name] or 0) + 1
             if name:match('^TRENCH_CONNECTOR_') then
                 sockets = sockets + 1
+            elseif home then
+                assert(fixture(name), 'unknown structure')
             end
         end
         local row = string.format('%d %s %.17g %.17g %s', id, name, x, y, command or '-')
@@ -45,7 +104,7 @@ local function grid(link, read, phase)
         objects[id] = row
     end
     assert(read(-20000, 20000, true, visit) == 'none', 'incomplete or occupied')
-    assert(hqs.P == '-7660,-8380' and hqs.G == '4820,10820', 'wrong field')
+    assert(hqs.P == (home or '-7660,-8380') and hqs.G == (north or '4820,10820'), 'wrong field')
     beach.empty(link, sockets, count, log, phase)
     return objects
 end
@@ -69,7 +128,7 @@ local function check(link, id, site)
             and ok == (why == 'Success'),
         'invalid result'
     )
-    return ok
+    return ok, name, why, code
 end
 
 local function ask(link, id, sites)
@@ -109,7 +168,10 @@ local function measure(link, read)
     log(link, 'unchanged pass=' .. passed .. ' blocked=' .. refused)
 end
 
-return function(read)
+return function(read, recovery, may)
+    if recovery then
+        return recovery(read, packet, check, grid, may)
+    end
     local fill, attempted = FillTrenchDataByInstance, false
     function FillTrenchDataByInstance()
         fill()

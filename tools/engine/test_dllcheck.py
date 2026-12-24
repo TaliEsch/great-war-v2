@@ -1,0 +1,415 @@
+"""Offline synthetic fixture unit tests for tools/engine/dllcheck.py (Steps 0-4)."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.engine import dllcheck
+
+REV40 = "cfce8b7456bc8ca9340f6ad7b8f91e66326d979b"
+UTC0 = "2026-12-22T12:00:00Z"
+UTC1 = "2026-12-22T12:01:00Z"
+UTC2 = "2026-12-22T12:02:00Z"
+UTC3 = "2026-12-22T12:03:00Z"
+
+
+def _write_common_engine_logs(
+    ev_dir: Path,
+    *,
+    include_save: bool = True,
+    incomplete_save: bool = False,
+    server_crash: bool = False,
+    include_tactical_battle: bool = False,
+) -> None:
+    logs = ev_dir / "log"
+    logs.mkdir(parents=True, exist_ok=True)
+    (ev_dir / "runner.log").write_text(
+        f"{UTC0} start\n{UTC3} exit status=0\n",
+        encoding="utf-8",
+    )
+    client_lines = [
+        "[0x0001] 12-22-2026 12:00:05,000|Game started",
+        "[0x0001] 12-22-2026 12:00:10,000|Main Menu Ready",
+    ]
+    if include_tactical_battle:
+        client_lines.extend(
+            [
+                "[0x0001] 12-22-2026 12:00:15,000|LaunchGameManagerClass::Begin_Switch_Instance - "
+                "InstanceName: FAR_STRATEGIC_CAMPAIGN_1916, SwitchInstanceState:1",
+                "[0x0001] 12-22-2026 12:00:16,000|::: Loading map 'FAR_STRATEGIC_CAMPAIGN_1916.TED' :::",
+                "[0x0001] 12-22-2026 12:00:17,000|BattleLoadDialogClass::Load_Battle -- Done!",
+                "[0x0001] 12-22-2026 12:00:17,500|BattleLoadDialogClass::Deactivate -- LoadServiceState: 8",
+                "[0x0001] 12-22-2026 12:01:00,500|LaunchGameManagerClass::Begin_Switch_Instance - "
+                "InstanceName: V2_MAP, SwitchInstanceState:1",
+                "[0x0001] 12-22-2026 12:01:01,000|::: Loading map 'V2_MAP.TED' :::",
+                "[0x0001] 12-22-2026 12:01:02,000|BattleLoadDialogClass::Load_Battle -- Done!",
+                "[0x0001] 12-22-2026 12:01:02,500|BattleLoadDialogClass::Deactivate -- LoadServiceState: 8",
+                "[0x0001] 12-22-2026 12:01:50,500|LaunchGameManagerClass::Begin_Switch_Instance - "
+                "InstanceName: FAR_STRATEGIC_CAMPAIGN_1916, SwitchInstanceState:1",
+                "[0x0001] 12-22-2026 12:01:51,000|::: Loading map 'FAR_STRATEGIC_CAMPAIGN_1916.TED' :::",
+                "[0x0001] 12-22-2026 12:01:52,000|BattleLoadDialogClass::Load_Battle -- Done!",
+                "[0x0001] 12-22-2026 12:01:52,500|BattleLoadDialogClass::Deactivate -- LoadServiceState: 8",
+            ]
+        )
+    if include_save:
+        client_lines.append(
+            "[0x0001] 12-22-2026 12:01:05,000|BaseMessage::write -- MessageID: IPCMsgID::IPC_SAVE_INSTANCE_MESSAGE"
+        )
+        if not incomplete_save:
+            client_lines.append(
+                "[0x0001] 12-22-2026 12:01:07,000|IPCMsgID::Dispatch -- Msg: IPCMsgID::IPC_INSTANCE_SAVED_MESSAGE"
+            )
+    client_lines.append("[0x0001] 12-22-2026 12:02:50,000|Main_Loop -- Falling out of Main_Loop")
+    (logs / "LogFile_0.txt").write_text("\n".join(client_lines) + "\n", encoding="utf-8")
+
+    server_lines = [
+        "[0x0002] 12-22-2026 12:00:04,000|Begin instance of FAR_STRATEGIC_CAMPAIGN_1916 with ID 1 using port 16000",
+    ]
+    if include_tactical_battle:
+        server_lines.extend(
+            [
+                "[0x0002] 12-22-2026 12:01:00,000|RegionManagerClass::Set_Current_Tactical_Region -- "
+                "IsPlayerAttacking: 1, Region: STRATEGIC_REGION_32, Front: 0, Instance: V2_MAP, MarkerIndex: 0",
+                "[0x0002] 12-22-2026 12:01:01,000|Begin instance of V2_MAP with ID 2 using port 16000",
+                "[0x0002] 12-22-2026 12:01:01,500|Added player HUMAN to PlayerList. ID = 1",
+                "[0x0002] 12-22-2026 12:01:02,000|Added player AIPLAYER to PlayerList. ID = 2",
+                "[0x0002] 12-22-2026 12:01:02,500|FaradayCampaignPersistenceManagerClass::"
+                "On_Player_Created_Or_Loaded -- Inst: V2_MAP, Player: HUMAN, Faction: 11, "
+                "NewCampaign: 0, ResumingStrategicFromTactical: 0, In_Region: 1",
+                "[0x0002] 12-22-2026 12:01:03,000|FaradayCampaignPersistenceManagerClass::"
+                "On_Player_Created_Or_Loaded -- Inst: V2_MAP, Player: AIPLAYER, Faction: 12, "
+                "NewCampaign: 0, ResumingStrategicFromTactical: 0, In_Region: 1",
+                "[0x0002] 12-22-2026 12:01:04,000|Setting faction 11 pre battle available supply to 1125, "
+                "global supply 1900, region 1500, corps 0, reserve 375",
+                "[0x0002] 12-22-2026 12:01:04,001|Setting faction 12 pre battle available supply to 1050, "
+                "global supply 2000, region 1425, corps 0, reserve 375",
+                "[0x0002] 12-22-2026 12:01:05,000|Beginning game phase: GAME_PHASE_TACTICAL_BATTLE",
+                "[0x0002] 12-22-2026 12:01:45,000|FaradayCampaignPersistenceManagerClass::Cache_Data -- "
+                "Inst: V2_MAP, WasReset: 0, In_Region: 1",
+                "[0x0002] 12-22-2026 12:01:46,000|NetworkEventBase::Send -- Event: "
+                "SERVER_TO_CLIENT_STRATEGIC_REGION_COMBAT_FINISHED",
+                "[0x0002] 12-22-2026 12:01:47,000|Post tactical - taken id 32, attacking id 32, "
+                "player id 1, enemy id 2",
+                "[0x0002] 12-22-2026 12:01:50,000|Begin instance of FAR_STRATEGIC_CAMPAIGN_1916 "
+                "with ID 3 using port 16000",
+                "[0x0002] 12-22-2026 12:01:51,000|TURN TRACKER - LOAD GAME ROUND, game round 18",
+                "[0x0002] 12-22-2026 12:01:51,500|FaradayCampaignPersistenceManagerClass::"
+                "On_Player_Created_Or_Loaded -- Inst: FAR_STRATEGIC_CAMPAIGN_1916, Player: HUMAN, Faction: 11, "
+                "NewCampaign: 0, ResumingStrategicFromTactical: 1, In_Region: 1",
+                "[0x0002] 12-22-2026 12:01:51,600|FaradayCampaignPersistenceManagerClass::"
+                "On_Player_Created_Or_Loaded -- Inst: FAR_STRATEGIC_CAMPAIGN_1916, Player: AIPLAYER, Faction: 12, "
+                "NewCampaign: 0, ResumingStrategicFromTactical: 1, In_Region: 1",
+            ]
+        )
+    server_lines.append("[0x0002] 12-22-2026 12:02:51,000|Server shutdown complete")
+    (logs / "InstanceLog_16000.txt").write_text("\n".join(server_lines) + "\n", encoding="utf-8")
+    (logs / "InstanceErrorLog_16000.txt").write_text("", encoding="utf-8")
+    (logs / "CrashLog.txt").write_text(
+        "[0x0002] 12-22-2026 12:01:30,000|Crash|EIP: 0x00001234\n" if server_crash else "",
+        encoding="utf-8",
+    )
+    launcher_lines = [
+        "[0x0003] 12-22-2026 12:00:01,000|DebugProcess: InstanceServerG64.exe[1a4] Create Process: 1, processID: 420",
+        "[0x0003] 12-22-2026 12:00:02,000|DebugProcess: InstanceServerG64.exe[1a4] "
+        "DebugProcessLauncherClass::Update_Version_From_Process -- Version: 1.0",
+    ]
+    if server_crash:
+        launcher_lines.append(
+            "[0x0003] 12-22-2026 12:01:30,000|DebugProcess: InstanceServerG64.exe[1a4] EXCEPTION_ACCESS_VIOLATION"
+        )
+        launcher_lines.append(
+            "[0x0003] 12-22-2026 12:01:31,000|DebugProcess: InstanceServerG64.exe[1a4] has exited with code 1"
+        )
+    else:
+        launcher_lines.append(
+            "[0x0003] 12-22-2026 12:02:52,000|DebugProcess: ClientG64.exe[1a5] has exited with code 0 (0x0)"
+        )
+        launcher_lines.append(
+            "[0x0003] 12-22-2026 12:02:52,500|DebugProcess: InstanceServerG64.exe[1a4] Terminating Process."
+        )
+        launcher_lines.append(
+            "[0x0003] 12-22-2026 12:02:53,000|DebugProcess: InstanceServerG64.exe[1a4] has exited with code 0 (0x0)"
+        )
+        launcher_lines.append("[0x0003] 12-22-2026 12:02:54,000|ClientLauncher -- Exiting")
+    (logs / "ClientLauncher_0.txt").write_text("\n".join(launcher_lines) + "\n", encoding="utf-8")
+
+
+def _step0_log(*, host_abi: int = 1, module: int = 1, module_abi: int = 1) -> str:
+    return (
+        f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+        f"step=0 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
+        f"host=1 host_abi={host_abi} module={module} module_abi={module_abi} hooks=0 shutdown=1\n"
+    )
+
+
+def _step1_log() -> str:
+    return (
+        f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+        f"step=1 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
+        f"host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=observe hooks=1 hook_err=none "
+        f"armed=1 shutdown=0\n"
+        f"utc={UTC1} event=observe seq=1 stage=launch caller_rva=0x1000 reverse=0 obj_id=10 front=0 "
+        f"read=ok rida=32 region=32 faction=ALLIED cur_stars=4 max_stars=4 depth=1 "
+        f"front_age=17 battle_count=0 marker=0 stock_map=V2_MAP stock_crc=0x12345678 "
+        f"inst_valid=1 override=0\n"
+    )
+
+
+def _step2_log(*, depth: int = 2, override: int = 1) -> str:
+    return (
+        f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+        f"step=2 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
+        f"host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
+        f"entries=1 mode=swap hooks=1 hook_err=none armed=1 shutdown=0\n"
+        f"utc={UTC1} event=swap seq=1 stage=launch caller_rva=0x1000 reverse=0 obj_id=10 front=0 "
+        f"read=ok rida=32 region=32 faction=ALLIED cur_stars={5 - depth} max_stars=4 depth={depth} "
+        f"front_age=17 battle_count=1 stock_marker=0 final_marker=0 stock_map=STOCK_MAP "
+        f"stock_crc=0x12345678 inst_valid=1 chosen_map=V2_MAP chosen_crc=0x87654321 "
+        f"override={override} reason=override_applied\n"
+    )
+
+
+def _step3_log(*, blacklist: int = 1, extra_lines: list[str] | None = None) -> str:
+    lines = [
+        f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+        f"step=3 trigger=attach marker=1 path=1 match=1 pin_err=0",
+        "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=bridge log_only=0 "
+        "hooks=2 hook_err=none armed=1 shutdown=0",
+        f"utc={UTC1} event=bridge_attach vm=1 blacklist={blacklist}",
+        f"utc={UTC1} event=bridge_log vm=1 level=INFO msg=hello from lua",
+    ]
+    if extra_lines:
+        lines.extend(extra_lines)
+    return "\n".join(lines) + "\n"
+
+
+def _step4_log(
+    *,
+    armed: int = 1,
+    hook_err: str = "none",
+    swap_spec: tuple[int, int, int] = (2, 1, 0),
+    extra_lines: list[str] | None = None,
+) -> str:
+    swap_depth, swap_override, swap_reverse = swap_spec
+    hooks = 6 if armed else 0
+    lines = [
+        f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+        f"step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
+        f"host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
+        f"entries=1 mode=carryover log_only=0 hooks={hooks} hook_err={hook_err} armed={armed} "
+        f"shutdown={0 if armed else 1}",
+    ]
+    if armed:
+        lines.extend(
+            [
+                f"utc={UTC1} event=bridge_attach vm=1 blacklist=1",
+                f"utc={UTC1} event=swap seq=1 stage=launch caller_rva=0x1000 reverse={swap_reverse} obj_id=10 front=0 "
+                f"read=ok rida=32 region=32 faction=ALLIED cur_stars={5 - swap_depth} max_stars=4 "
+                f"depth={swap_depth} front_age=17 battle_count=1 stock_marker=0 final_marker=0 "
+                f"stock_map=STOCK_MAP stock_crc=0x12345678 inst_valid=1 chosen_map=V2_MAP "
+                f"chosen_crc=0x87654321 override={swap_override} reason=override_applied",
+                f"utc={UTC2} event=df_load_save kind=tactical_return kv_cleared=0",
+            ]
+        )
+    if extra_lines:
+        lines.extend(extra_lines)
+    return "\n".join(lines) + "\n"
+
+
+class DllCheckTests(unittest.TestCase):
+    """Verify dllcheck grading across Steps 0-4 pass, fail, and inconclusive fixtures."""
+
+    def _grade(self, ev_dir: Path, step: int, expected_log_only: int | None = None) -> dllcheck.CheckReport:
+        cfg = dllcheck.CheckConfig(step=step, expected_log_only=expected_log_only)
+        return dllcheck.check_evidence_dir(ev_dir, cfg)
+
+    def test_step0_and_step1_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ev0 = Path(tmp) / "P104"
+            _write_common_engine_logs(ev0, include_save=False)
+            (ev0 / "loader").mkdir(parents=True)
+            (ev0 / "loader" / "step0-420.log").write_text(_step0_log(), encoding="utf-8")
+            self.assertEqual(self._grade(ev0, step=0).verdict, "PASS")
+
+            # Real probe.cpp host ABI mismatch logs host=1 host_abi=0 module=0 module_abi=0
+            ev0_host_abi = Path(tmp) / "P104hostabi"
+            _write_common_engine_logs(ev0_host_abi, include_save=False)
+            (ev0_host_abi / "loader").mkdir(parents=True)
+            (ev0_host_abi / "loader" / "step0-420.log").write_text(
+                _step0_log(host_abi=0, module=0, module_abi=0), encoding="utf-8"
+            )
+            rep_host_abi = self._grade(ev0_host_abi, step=0)
+            self.assertEqual(rep_host_abi.verdict, "FAIL")
+            self.assertEqual(rep_host_abi.code, "ABI_MISMATCH")
+
+            # Module ABI mismatch logs host=1 host_abi=1 module=1 module_abi=0
+            ev0_mod_abi = Path(tmp) / "P104modabi"
+            _write_common_engine_logs(ev0_mod_abi, include_save=False)
+            (ev0_mod_abi / "loader").mkdir(parents=True)
+            (ev0_mod_abi / "loader" / "step0-420.log").write_text(
+                _step0_log(host_abi=1, module=1, module_abi=0), encoding="utf-8"
+            )
+            rep_mod_abi = self._grade(ev0_mod_abi, step=0)
+            self.assertEqual(rep_mod_abi.verdict, "FAIL")
+            self.assertEqual(rep_mod_abi.code, "ABI_MISMATCH")
+
+            ev1 = Path(tmp) / "P105"
+            _write_common_engine_logs(ev1, include_save=False, include_tactical_battle=True)
+            (ev1 / "loader").mkdir(parents=True)
+            (ev1 / "loader" / "step1-420.log").write_text(_step1_log(), encoding="utf-8")
+            self.assertEqual(self._grade(ev1, step=1).verdict, "PASS")
+
+    def test_step2_pass_and_depth_lt_2_override_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_dir = Path(tmp) / "P106ok"
+            _write_common_engine_logs(ok_dir, include_save=False, include_tactical_battle=True)
+            (ok_dir / "loader").mkdir(parents=True)
+            (ok_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=2, override=1), encoding="utf-8")
+            self.assertEqual(self._grade(ok_dir, step=2).verdict, "PASS")
+
+            bad_dir = Path(tmp) / "P106bad"
+            _write_common_engine_logs(bad_dir, include_save=False, include_tactical_battle=True)
+            (bad_dir / "loader").mkdir(parents=True)
+            (bad_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=1, override=1), encoding="utf-8")
+            bad = self._grade(bad_dir, step=2)
+            self.assertEqual(bad.verdict, "FAIL")
+            self.assertEqual(bad.code, "DEPTH_LT_2_OVERRIDDEN")
+
+    def test_step3_pass_and_bridge_pcall_err_fails_hygiene(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_dir = Path(tmp) / "P107ok"
+            _write_common_engine_logs(ok_dir)
+            (ok_dir / "loader").mkdir(parents=True)
+            (ok_dir / "loader" / "step3-420.log").write_text(_step3_log(), encoding="utf-8")
+            self.assertEqual(self._grade(ok_dir, step=3, expected_log_only=0).verdict, "PASS")
+
+            err_dir = Path(tmp) / "P107err"
+            _write_common_engine_logs(err_dir)
+            (err_dir / "loader").mkdir(parents=True)
+            pcall_line = f"utc={UTC2} event=bridge_pcall_err vm=1 err=attempt to call nil value"
+            (err_dir / "loader" / "step3-420.log").write_text(_step3_log(extra_lines=[pcall_line]), encoding="utf-8")
+            rep = self._grade(err_dir, step=3, expected_log_only=0)
+            self.assertEqual(rep.verdict, "FAIL")
+            self.assertEqual(rep.code, "HYGIENE_ERROR")
+
+            save_dir = Path(tmp) / "P107save"
+            _write_common_engine_logs(save_dir, incomplete_save=True)
+            (save_dir / "loader").mkdir(parents=True)
+            (save_dir / "loader" / "step3-420.log").write_text(_step3_log(), encoding="utf-8")
+            rep_save = self._grade(save_dir, step=3, expected_log_only=0)
+            self.assertEqual(rep_save.verdict, "FAIL")
+            self.assertEqual(rep_save.code, "SAVE_INCOMPLETE")
+
+    def test_step4_pass_error_events_and_illegal_swap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_dir = Path(tmp) / "P109ok"
+            _write_common_engine_logs(ok_dir)
+            (ok_dir / "loader").mkdir(parents=True)
+            (ok_dir / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            self.assertEqual(self._grade(ok_dir, step=4, expected_log_only=0).verdict, "PASS")
+
+            for tag, line in (
+                ("links", f"utc={UTC2} event=df_links_err obj_id=74 stage=peer_vtable err=9 pt=0 peer=30"),
+                ("place", f"utc={UTC2} event=df_place_err owner_id=9 stage=type_lookup err=10"),
+            ):
+                err_dir = Path(tmp) / f"P109_{tag}"
+                _write_common_engine_logs(err_dir)
+                (err_dir / "loader").mkdir(parents=True)
+                log_path = err_dir / "loader" / "step4-420.log"
+                log_path.write_text(_step4_log(extra_lines=[line]), encoding="utf-8")
+                if tag == "links":
+                    parsed = dllcheck.parse_loader_file(log_path, "loader/step4-420.log")
+                    self.assertEqual(parsed.error_events[0].fields.get("err"), "9")
+                    self.assertEqual(parsed.error_events[0].fields.get("pt"), "0")
+                    self.assertEqual(parsed.error_events[0].fields.get("peer"), "30")
+                rep = self._grade(err_dir, step=4, expected_log_only=0)
+                self.assertEqual(rep.verdict, "FAIL", f"{tag} should fail C5 hygiene")
+                self.assertEqual(rep.code, "HYGIENE_ERROR")
+
+            bad_swap = Path(tmp) / "P109_badswap"
+            _write_common_engine_logs(bad_swap)
+            (bad_swap / "loader").mkdir(parents=True)
+            (bad_swap / "loader" / "step4-420.log").write_text(
+                _step4_log(swap_spec=(1, 1, 0)),
+                encoding="utf-8",
+            )
+            rep_swap = self._grade(bad_swap, step=4, expected_log_only=0)
+            self.assertEqual(rep_swap.verdict, "FAIL")
+            self.assertEqual(rep_swap.code, "DEPTH_LT_2_OVERRIDDEN")
+
+            bad_rev = Path(tmp) / "P109_badrev"
+            _write_common_engine_logs(bad_rev)
+            (bad_rev / "loader").mkdir(parents=True)
+            (bad_rev / "loader" / "step4-420.log").write_text(
+                _step4_log(swap_spec=(2, 1, 1)),
+                encoding="utf-8",
+            )
+            rep_rev = self._grade(bad_rev, step=4, expected_log_only=0)
+            self.assertEqual(rep_rev.verdict, "FAIL")
+            self.assertEqual(rep_rev.code, "REVERSE_CALL_OVERRIDDEN")
+
+    def test_step4_unarmed_and_table_load_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            not_armed = Path(tmp) / "P109_unarmed"
+            _write_common_engine_logs(not_armed)
+            (not_armed / "loader").mkdir(parents=True)
+            (not_armed / "loader" / "step4-420.log").write_text(
+                _step4_log(armed=0, hook_err="api_prologue"),
+                encoding="utf-8",
+            )
+            rep_unarmed = self._grade(not_armed, step=4, expected_log_only=0)
+            self.assertEqual(rep_unarmed.verdict, "FAIL")
+            self.assertEqual(rep_unarmed.code, "CARRYOVER_NOT_ARMED")
+
+            # Step 4 map-table load failure (table=0 table_err=open, module=0) reports table_open
+            bad_table = Path(tmp) / "P109_badtable"
+            _write_common_engine_logs(bad_table)
+            (bad_table / "loader").mkdir(parents=True)
+            bad_table_log = (
+                f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
+                f"step=4 trigger=attach marker=1 path=1 match=1 pin_err=0\n"
+                f"host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none table=0 table_err=open "
+                f"entries=0 mode=carryover log_only=0 hooks=0 hook_err=skipped armed=0 shutdown=1\n"
+            )
+            (bad_table / "loader" / "step4-420.log").write_text(bad_table_log, encoding="utf-8")
+            parsed_tbl = dllcheck.parse_loader_file(bad_table / "loader" / "step4-420.log", "loader/step4-420.log")
+            self.assertEqual(parsed_tbl.module_refusals[0].fields.get("reason"), "table_open")
+            rep_tbl = self._grade(bad_table, step=4, expected_log_only=0)
+            self.assertEqual(rep_tbl.verdict, "FAIL")
+            self.assertEqual(rep_tbl.code, "MODULE_REFUSED")
+            self.assertEqual(next(c.reason_code for c in rep_tbl.criteria if c.code == "C2"), "MAP_TABLE_FAILED")
+
+    def test_step4_crash_and_inconclusive_missing_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            crash_dir = Path(tmp) / "P109crash"
+            _write_common_engine_logs(crash_dir, server_crash=True)
+            (crash_dir / "loader").mkdir(parents=True)
+            (crash_dir / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            rep_crash = self._grade(crash_dir, step=4, expected_log_only=0)
+            self.assertEqual(rep_crash.verdict, "FAIL")
+            self.assertEqual(rep_crash.code, "CRASH")
+
+            empty_dir = Path(tmp) / "P109empty"
+            empty_dir.mkdir(parents=True)
+            (empty_dir / "loader").mkdir()
+            (empty_dir / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            rep_empty = self._grade(empty_dir, step=4, expected_log_only=0)
+            self.assertEqual(rep_empty.verdict, "INCONCLUSIVE")
+
+            srv_only = Path(tmp) / "P109srvonly"
+            (srv_only / "log").mkdir(parents=True)
+            (srv_only / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x0002] 12-22-2026 12:00:04,000|Begin instance of FAR_STRATEGIC_CAMPAIGN_1916 with ID 1\n",
+                encoding="utf-8",
+            )
+            (srv_only / "loader").mkdir()
+            (srv_only / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            rep_srv = self._grade(srv_only, step=4, expected_log_only=0)
+            self.assertEqual(rep_srv.verdict, "INCONCLUSIVE")
+            self.assertEqual(rep_srv.code, "MISSING_ENGINE_LOGS")
+
+
+if __name__ == "__main__":
+    unittest.main()

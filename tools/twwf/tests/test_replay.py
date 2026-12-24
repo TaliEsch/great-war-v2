@@ -30,6 +30,8 @@ class Replay(unittest.TestCase):
         self.replay = runpy.run_path(str(SCRIPT))["replay"]
         self.env = self.replay.__globals__
         self.image = Image.new("RGB", self.env["SIZE"], "gray")
+        for left, top, right, _ in self.env["CAMPAIGN_TEXT"]:
+            self.image.paste("white", (left, top, right, top + 2))
         self.call = self.env["call"]
         self.commands = Mock(side_effect=self.fake)
         self.env.update(HOST=self.host, EVIDENCE=self.evidence, call=self.commands, time=Mock(), log=Mock())
@@ -81,6 +83,21 @@ class Replay(unittest.TestCase):
         self.assertEqual(main((start + "soldier").split()), 0)
         self.assertEqual([item.args for item in self.inputs()], [s.action for s in self.env["ROUTES"]["soldier"][1:]])
         self.assertEqual(self.env["campaign"]("allied", "1916", "trainee"), self.env["ROUTES"]["campaign"][1:])
+
+    def test_movie_and_mist_are_not_the_selection(self):
+        step = self.env["YEARS"]["allied", "1916"]
+        match = self.env["matches"]
+        view = self.image.copy()
+        view.paste("white", self.env["MOVIE"])
+        for left, top, right, bottom in self.env["CAMPAIGN_TEXT"]:
+            view.paste("black", (left, top + 2, right, bottom))
+        self.assertTrue(match(step, self.image, view))
+        for box in self.env["CAMPAIGN_TEXT"]:
+            missing = view.copy()
+            missing.paste("black", box)
+            self.assertFalse(match(step, self.image, missing))
+            self.assertFalse(match(step, missing, self.image))
+            self.assertFalse(match(step, missing, missing))
 
     def test_ai_handoff_requires_exact_run_and_pin(self):
         main = self.env["main"]
@@ -211,7 +228,7 @@ class Replay(unittest.TestCase):
             [
                 call("game-click", "1098", "369"),
                 call("game-click", "964", "429"),
-                call("game-click", "1098", "369", "right"),
+                call("game-click", "1114", "364", "right"),
             ],
         )
         self.assertTrue((self.run_dir / "auto-front-end.png").is_file())
@@ -243,6 +260,40 @@ class Replay(unittest.TestCase):
                 call("game-click", "641", "364", "right"),
             ],
         )
+
+    def test_target_name_on_arrival_and_again_before_fighting(self):
+        def wrong_town(tool, *args):
+            if tool == "game-shot" and args[0].stem.endswith("-end"):
+                self.image.paste("white", (683, 493, 753, 516))
+            self.fake(tool, *args)
+
+        self.commands.side_effect = wrong_town
+        for route, confirmation in (("front", "may-fight"), ("return", "june-fight")):
+            self.image.paste("gray", (683, 493, 753, 516))
+            self.commands.reset_mock()
+            self.assertEqual(self.replay("P99b", route), 1)
+            self.assertEqual(self.replay("P99b", confirmation), 1)
+            self.assertEqual(len(self.inputs()), 3)
+
+    def test_loading_quote_is_random_but_continue_is_not(self):
+        self.image.paste("white", (0, 0, 1280, 600))
+        self.assertEqual(self.replay("P99b", "may-ready"), 0)
+        self.image.paste("white", (1007, 644, 1073, 695))
+        self.assertEqual(self.replay("P99b", "may-load-map"), 1)
+        self.assertEqual(self.inputs(), [call("game-click", "1126", "672")])
+
+    def test_alternate_does_not_skip_date_guard(self):
+        (step,) = self.env["ROUTES"]["may-end"]
+        path = self.evidence / (step.reference + ".png")
+        Image.new("RGB", self.env["SIZE"], "white").save(path)
+        self.env["DIGESTS"][step.reference] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.image.paste("white", (1180, 697, 1240, 713))
+        self.assertEqual(self.replay("P99b", "may-end"), 1)
+        self.assertFalse(self.inputs())
+        self.clear_attempts("may-end")
+        self.image.paste("gray", (1180, 697, 1240, 713))
+        self.assertEqual(self.replay("P99b", "may-end"), 0)
+        self.assertEqual(self.inputs(), [call("game-click", "1202", "650")])
 
     def test_return_checks_date_and_prior_preview(self):
         for box in [(1180, 697, 1240, 713), (522, 337, 581, 421)]:
@@ -282,6 +333,55 @@ class Replay(unittest.TestCase):
             self.commands.reset_mock()
             self.assertEqual(self.replay("P99b", route), 1)
             self.assertEqual(len(self.inputs()), len(self.env["ROUTES"][route]) - 1)
+
+    def test_route_targets_and_witnesses_fit(self):
+        width, height = self.env["SIZE"]
+        for name, steps in self.env["ROUTES"].items():
+            for step in steps:
+                self.assertIn(step.reference, self.env["DIGESTS"], name)
+                if step.alternate:
+                    self.assertIn(step.alternate, self.env["DIGESTS"], name)
+                if step.frame is None:
+                    self.assertIn(name, ("may-ready", "may-load-map"))
+                if step.reference.startswith(("P109g/", "P108t/")):
+                    self.assertEqual(len(steps), 1, name)
+                if step.action[0] == "game-click":
+                    x, y = map(int, step.action[1:3])
+                    self.assertTrue(0 <= x < width and 0 <= y < height, name)
+                for (x0, y0, x1, y1), _ in step.regions:
+                    self.assertTrue(0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height, name)
+
+    def test_no_offscreen_padding_or_wrong_month(self):
+        for route, box in (("may-units", (0, 654, 70, 686)), ("may-end", (1180, 697, 1240, 713))):
+            (step,) = self.env["ROUTES"][route]
+            changed = self.image.copy()
+            changed.paste((136, 136, 136), box)
+            self.assertFalse(self.env["matches"](step, self.image, changed), route)
+
+    def test_line_views_are_single_clicks_with_phase_checks(self):
+        for prefix, y in (("may", -144), ("line", 0), ("battle", 0)):
+            for name, x, h in (
+                ("fork", 1112, 206),
+                ("joint", 1192, 211),
+                ("ridge", 1127, 196),
+                ("x", 1191, 188),
+                ("west", 1178, 188),
+                ("east", 1203, 188),
+            ):
+                route = f"{prefix}-{name}"
+                (step,) = self.env["ROUTES"][route]
+                self.assertEqual(step.action, ("game-click", str(x), str(y + h)))
+                for box, _ in step.regions:
+                    altered = self.image.copy()
+                    altered.paste("white", box)
+                    self.assertFalse(self.env["matches"](step, self.image, altered))
+        self.assertEqual(self.replay("P99b", "line-fork"), 0)
+        self.assertEqual([c.args for c in self.inputs()], [("game-click", "1112", "206")])
+
+    def test_no_company_at_may_witness(self):
+        self.image.paste("black", (709, 234, 751, 273))
+        self.assertEqual(self.replay("P99b", "may-begin"), 1)
+        self.assertFalse(self.inputs())
 
     def test_mid_route(self):
         def change(tool, *args):
@@ -370,6 +470,11 @@ class Replay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.replay("P99b", "front")
             moved.replace(path)
+        first, second, *_ = self.env["ROUTES"]["front"]
+        (alt,) = self.env["ROUTES"]["may-end"]
+        (self.evidence / (alt.alternate + ".png")).unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.replay("P99b", "front", (first, second._replace(alternate=alt.alternate)))
         (self.evidence / "P19/R02d.png").unlink()
         with self.assertRaises(FileNotFoundError):
             self.replay("P99b", "campaign")

@@ -1,0 +1,1189 @@
+#!/usr/bin/python3 -I
+"""Read-only spec verifier for Deep Front Step 2-4 DLL staging.
+
+Verifies hook/helper/API prologues, code/RTTI/call-target derived data RVAs and
+struct offsets, headers, and optional staging pins across step2.spec,
+bridge.spec, and carryover.spec against the SHA-256 pinned build 17044257
+server binary.
+
+Any data RVA or struct offset that is only bounds-checked rather than derived
+from code or RTTI is explicitly reported under unproven_bounds_only instead of
+being rolled into a code-verified count. Output emits only PASS/FAIL, key
+names, counts, and SHA-256 digests (zero raw bytes, RVAs, or offsets).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import re
+import stat
+import struct
+from dataclasses import dataclass, field
+from pathlib import Path
+
+EXPECTED_BUILD = "17044257"
+EXPECTED_SERVER_SHA256 = "7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60"
+DEFAULT_SPEC_DIR = Path(__file__).resolve().parents[2] / "engine" / "specs"
+
+IMAGE_SCN_MEM_EXECUTE = 0x20000000
+PE_MAGIC_PE32PLUS = 0x20B
+PE_HEADER_MIN_BYTES = 0x100
+PE_LFANEW_OFFSET = 0x3C
+PE_SIGNATURE_SIZE = 24
+PE_SECTION_HEADER_SIZE = 40
+PE_IMAGE_SIZE_OFFSET = 56
+PE_IMAGE_BASE_OFFSET = 24
+
+MIN_HOOK_PROLOGUE_BYTES = 16
+MIN_API_PROLOGUE_BYTES = 8
+MAX_PROLOGUE_BYTES = 32
+MIN_PATCH_LEN = 5
+MAX_PATCH_LEN = 8
+MAX_STEP2_BYTES = 2048
+MAX_BRIDGE_BYTES = 4096
+MAX_CARRYOVER_BYTES = 6144
+MAX_OFFSET_BOUND = 0x10000
+MAX_BRIDGE_OFFSET = 0x1000
+MAX_VSLOT_OFFSET = 0x400
+PTR_ALIGN = 8
+WORD_ALIGN = 4
+MIN_PLACE_ENT_SET = 0x38
+MIN_PLACE_ENT_SET_SPAN = 0x60
+PLACE_SLOT_COUNT = 4
+PLACE_SLOT_OBJ_OFF = 0x10
+STEP2_REG_MIN = 0x40
+STEP2_REG_MAX = 0x1000
+STEP2_INST_MIN = 0x40
+STEP2_INST_MAX = 0x4000
+STEP2_MGR_MIN = 0x20
+STEP2_MGR_MAX = 0x1000
+STEP2_STRIDE_MIN = 4
+STEP2_STRIDE_MAX = 0x400
+STEP2_MAP_IS_NIL_LIMIT = 0x40
+STEP2_MAP_KV_MAX = 0x3C
+CARRYOVER_ALIGN8_OFFSETS = (
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_dmg_sec_vt",
+    "off_trench_occ_vec",
+    "off_trench_sec_vt",
+    "off_inst_settings",
+    "off_settings_strategic",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_player_get_grid_vslot",
+    "off_go_get_type_vslot",
+    "off_place_ent_set",
+    "off_place_ent_size",
+)
+CARRYOVER_ALIGN4_OFFSETS = (
+    "off_dmg_cur_hp",
+    "off_dmg_max_hp",
+    "off_dmg_ctx_flags",
+    "off_go_id",
+    "off_place_flags",
+)
+CARRYOVER_UPPER_LIMITS: dict[str, int] = {
+    "off_inst_obj_mgr": 0x1000,
+    "off_obj_mgr_find_vslot": 0x400,
+    "off_dmg_cur_hp": 0x400,
+    "off_dmg_max_hp": 0x400,
+    "off_dmg_sec_vt": 0x400,
+    "off_dmg_ctx_flags": 0x60,
+    "off_trench_occ_vec": 0x400,
+    "off_trench_sec_vt": 0x2000,
+    "off_inst_settings": 0x1000,
+    "off_settings_strategic": 0x2000,
+    "off_go_id": 0x200,
+    "off_go_flags": 0x200,
+    "off_go_get_owner_vslot": 0x400,
+    "off_player_get_grid_vslot": 0x400,
+    "off_go_get_type_vslot": 0x400,
+    "off_snap_required": 0x400,
+    "off_place_ent_set": 0x400,
+    "off_place_ent_size": 0x4001,
+    "off_place_flags": 0x10001,
+}
+CALL_REL32_OPCODE = 0xE8
+CALL_REL32_SIZE = 5
+MOV_REG_MEM_OPCODE = 0x8B
+MODRM_RIP_DISP32 = 0x05
+PAIR_LEN = 2
+MIN_VALIDATE_COMP_CALLS = 2
+RTTI_PLAYER_NAME = b"PlayerBaseClass"
+RTTI_OBJECT_NAME = b"ObjectClass"
+VALIDATE_SCAN_BYTES = 0xC00
+ENT_DEFAULT_SCAN_BYTES = 0x80
+ENT_INIT_SCAN_BYTES = 0x80
+PIN_REQUIRED_MODE = 0o400
+SCHEMA_CARRYOVER_V4 = 4
+SCHEMA_CARRYOVER_V5 = 5
+
+STEP2_REQUIRED_KEYS = (
+    "schema",
+    "build",
+    "patch_len",
+    "prologue",
+    "find_inst_prologue",
+    "image_size",
+    "hook_rva",
+    "call_preview_rva",
+    "call_bind_rva",
+    "call_reverse_rva",
+    "call_launch_rva",
+    "call_autoresolve_rva",
+    "obj_mgr_ptr_rva",
+    "obj_mgr_find_slot",
+    "comp_id_ptr_rva",
+    "region_map_rva",
+    "region_vt_rva",
+    "region_vt2_rva",
+    "inst_vt_rva",
+    "inst_base_vt_rva",
+    "off_go_type",
+    "off_go_comps",
+    "off_type_slots",
+    "off_reg_size",
+    "off_reg_type",
+    "off_reg_owner",
+    "off_reg_stars",
+    "off_reg_max_stars",
+    "off_reg_front_ages",
+    "off_reg_battle_counts",
+    "off_reg_vt2",
+    "off_rtype_id",
+    "off_rtype_fronts",
+    "off_front_stride",
+    "off_map_is_nil",
+    "off_map_key",
+    "off_map_val",
+    "off_inst_size",
+    "off_inst_name",
+    "off_inst_crc",
+    "off_inst_strategic",
+    "find_inst_rva",
+    "inst_mgr_rva",
+    "inst_mgr_vt_rva",
+    "off_mgr_size",
+    "off_mgr_head",
+    "off_mgr_count",
+)
+STEP2_CALL_SITE_RVAS = (
+    "call_preview_rva",
+    "call_bind_rva",
+    "call_reverse_rva",
+    "call_launch_rva",
+    "call_autoresolve_rva",
+)
+STEP2_DATA_RVAS = (
+    "obj_mgr_ptr_rva",
+    "comp_id_ptr_rva",
+    "region_map_rva",
+    "region_vt_rva",
+    "region_vt2_rva",
+    "inst_vt_rva",
+    "inst_base_vt_rva",
+    "inst_mgr_rva",
+    "inst_mgr_vt_rva",
+)
+
+BRIDGE_API_NAMES = (
+    "gettop",
+    "settop",
+    "pushvalue",
+    "remove",
+    "checkstack",
+    "type",
+    "toboolean",
+    "tointeger",
+    "tonumber",
+    "tolstring",
+    "pushnil",
+    "pushboolean",
+    "pushinteger",
+    "pushnumber",
+    "pushlstring",
+    "pushstring",
+    "pushcclosure",
+    "pushlightuserdata",
+    "createtable",
+    "getfield",
+    "setfield",
+    "rawgeti",
+    "rawseti",
+    "getmetatable",
+    "setmetatable",
+    "pcall",
+    "next",
+    "objlen",
+)
+BRIDGE_API_KEYS = tuple(f"api_{name}" for name in BRIDGE_API_NAMES)
+BRIDGE_KEYS = (
+    "schema",
+    "build",
+    "image_size",
+    "log_only",
+    "off_managed_script",
+    "off_script_state",
+    "call_global_rva",
+    "call_global_patch_len",
+    "call_global_prologue",
+    "lua_close_rva",
+    "lua_close_patch_len",
+    "lua_close_prologue",
+    *BRIDGE_API_KEYS,
+)
+
+CARRYOVER_HOOK_KEYS = (
+    "recreate_rva",
+    "recreate_patch_len",
+    "recreate_prologue",
+    "cache_data_rva",
+    "cache_data_patch_len",
+    "cache_data_prologue",
+    "load_save_rva",
+    "load_save_patch_len",
+    "load_save_prologue",
+)
+CARRYOVER_V4_HELPERS = (
+    "fn_get_current_instance",
+    "fn_get_comp_by_type_id",
+    "fn_apply_damage",
+    "fn_damage_ctx_ctor",
+    "fn_damage_ctx_dtor",
+    "fn_sell_structure",
+    "fn_get_connector_points",
+    "fn_get_adjacent_edges",
+    "fn_get_object_on_edge",
+    "fn_engine_free",
+)
+CARRYOVER_V5_EXTRA_HELPERS = (
+    "fn_get_object_type",
+    "fn_get_type_comp",
+    "fn_place_ent_default",
+    "fn_place_ent_init",
+    "fn_place_ent_dtor",
+    "fn_find_snap",
+    "fn_validate_place",
+    "fn_engine_alloc",
+    "fn_set_clear",
+)
+CARRYOVER_V4_ADDRS = (
+    "rva_tactical_region_id",
+    "rva_comp_id_damageable",
+    "rva_comp_id_trench",
+    "rva_comp_id_structure",
+    "rva_vt_dmg_primary",
+    "rva_vt_dmg_secondary",
+    "rva_vt_trench_primary",
+    "rva_vt_trench_secondary",
+    "rva_ret_tactical_return",
+)
+CARRYOVER_V5_EXTRA_ADDRS = (
+    "rva_rtti_player",
+    "rva_type_comp_id_struct",
+    "rva_type_comp_id_snap",
+)
+CARRYOVER_V4_OFFSETS = (
+    "off_inst_obj_mgr",
+    "off_obj_mgr_find_vslot",
+    "off_dmg_cur_hp",
+    "off_dmg_max_hp",
+    "off_dmg_sec_vt",
+    "off_dmg_ctx_flags",
+    "off_trench_occ_vec",
+    "off_trench_sec_vt",
+    "off_inst_settings",
+    "off_settings_strategic",
+    "off_go_id",
+    "off_go_flags",
+    "off_go_get_owner_vslot",
+    "off_player_get_grid_vslot",
+)
+CARRYOVER_V5_EXTRA_OFFSETS = (
+    "off_go_get_type_vslot",
+    "off_snap_required",
+    "off_place_ent_set",
+    "off_place_ent_size",
+    "off_place_flags",
+)
+
+STEP4_PIN_ORDER = (
+    "tgwv2_modules/TGWV2Host.dll",
+    "tgwv2_modules/TGWV2_DeepFront.dll",
+    "tgwv2_modules/TGWV2_LuaBridge.dll",
+    "tgwv2_modules/step2.spec",
+    "tgwv2_modules/step2.maps",
+    "tgwv2_modules/bridge.spec",
+    "tgwv2_modules/carryover.spec",
+    "version.dll",
+)
+
+HEX_RE = re.compile(r"^0x[0-9a-f]{1,8}$")
+PROLOGUE_RE = re.compile(r"^[0-9a-f]{16,64}$")
+
+
+@dataclass
+class SpecReport:
+    """Structured per-spec verification report separating proven vs unproven entries."""
+
+    errors: list[str] = field(default_factory=list)
+    prologue_verified: list[str] = field(default_factory=list)
+    code_derived: list[str] = field(default_factory=list)
+    unproven_bounds_only: list[str] = field(default_factory=list)
+    total_keys: int = 0
+    log_only: int | None = None
+
+
+class PEImage:
+    """Minimal read-only PE64 parser for SHA-256 verification and RVA lookup."""
+
+    def __init__(self, path: Path, *, expected_sha256: str | None = EXPECTED_SERVER_SHA256) -> None:
+        raw = path.read_bytes()
+        self.sha256 = hashlib.sha256(raw).hexdigest()
+        if expected_sha256 is not None and self.sha256 != expected_sha256:
+            raise ValueError("server_binary_sha256_mismatch")
+        if len(raw) < PE_HEADER_MIN_BYTES or raw[:2] != b"MZ":
+            raise ValueError("invalid_pe_dos_header")
+        pe_off = struct.unpack_from("<I", raw, PE_LFANEW_OFFSET)[0]
+        if pe_off + PE_SIGNATURE_SIZE > len(raw) or raw[pe_off : pe_off + 4] != b"PE\0\0":
+            raise ValueError("invalid_pe_signature")
+        num_sec = struct.unpack_from("<H", raw, pe_off + 6)[0]
+        opt_sz = struct.unpack_from("<H", raw, pe_off + 20)[0]
+        opt_off = pe_off + PE_SIGNATURE_SIZE
+        if opt_off + opt_sz > len(raw) or struct.unpack_from("<H", raw, opt_off)[0] != PE_MAGIC_PE32PLUS:
+            raise ValueError("invalid_pe64_optional_header")
+        self.image_base = struct.unpack_from("<Q", raw, opt_off + PE_IMAGE_BASE_OFFSET)[0]
+        self.image_size = struct.unpack_from("<I", raw, opt_off + PE_IMAGE_SIZE_OFFSET)[0]
+        self._raw = raw
+        self._sections: list[tuple[int, int, int, int, int]] = []
+        sec_off = opt_off + opt_sz
+        for i in range(num_sec):
+            off = sec_off + i * PE_SECTION_HEADER_SIZE
+            vsize, vaddr, rsize, rptr = struct.unpack_from("<IIII", raw, off + 8)
+            chars = struct.unpack_from("<I", raw, off + 36)[0]
+            self._sections.append((vaddr, max(vsize, rsize), rptr, rsize, chars))
+
+    def read_rva(self, rva: int, length: int, *, require_exec: bool = False) -> bytes | None:
+        """Read bytes at RVA if fully backed by file data (and executable if requested)."""
+        if rva <= 0 or length <= 0 or rva + length > self.image_size:
+            return None
+        for vaddr, _span, rptr, rsize, chars in self._sections:
+            if vaddr <= rva and rva + length <= vaddr + rsize:
+                if require_exec and not (chars & IMAGE_SCN_MEM_EXECUTE):
+                    return None
+                foff = rptr + (rva - vaddr)
+                if foff + length <= len(self._raw):
+                    return self._raw[foff : foff + length]
+        return None
+
+    def rva_in_image(self, rva: int, *, require_exec: bool = False) -> bool:
+        """Return True if RVA lies inside any mapped section (or executable section)."""
+        if rva <= 0 or rva >= self.image_size:
+            return False
+        for vaddr, span, _rptr, _rsize, chars in self._sections:
+            if vaddr <= rva < vaddr + span:
+                return (not require_exec) or bool(chars & IMAGE_SCN_MEM_EXECUTE)
+        return False
+
+    def read_cstr_va(self, va: int, max_len: int = 64) -> bytes | None:
+        """Read a NUL-terminated ASCII string at virtual address va."""
+        if va <= self.image_base:
+            return None
+        raw = self.read_rva(va - self.image_base, max_len, require_exec=False)
+        if raw is None or b"\x00" not in raw:
+            return None
+        return raw.split(b"\x00", 1)[0]
+
+
+def parse_spec_lines(text: str) -> tuple[list[str], dict[str, str], list[str]]:
+    """Parse LF-only key=value spec text without duplicate keys."""
+    errors: list[str] = []
+    order: list[str] = []
+    kv: dict[str, str] = {}
+    if "\r" in text or not text.endswith("\n"):
+        errors.append("non_lf_or_missing_trailing_newline")
+    for idx, line in enumerate(text.splitlines(), 1):
+        if "=" not in line:
+            errors.append(f"line_{idx}_missing_equals")
+            continue
+        k, v = line.split("=", 1)
+        if not k or k in kv:
+            errors.append(f"line_{idx}_bad_or_duplicate_key")
+            continue
+        order.append(k)
+        kv[k] = v
+    return order, kv, errors
+
+
+def parse_hex(val: str) -> int | None:
+    """Parse a 0x-prefixed hexadecimal integer."""
+    return int(val, 16) if HEX_RE.fullmatch(val) else None
+
+
+def parse_dec(val: str) -> int | None:
+    """Parse an unsigned decimal integer."""
+    return int(val, 10) if val.isdigit() else None
+
+
+@dataclass(frozen=True)
+class CarryoverParsed:
+    """Validated hook, helper, address, and offset values parsed from carryover.spec."""
+
+    hooks: dict[str, int]
+    helpers: dict[str, int]
+    addrs: dict[str, int]
+    offsets: dict[str, int]
+
+
+def check_prologue(
+    pe: PEImage,
+    key: str,
+    rva_hex: tuple[str, str],
+    errors: list[str],
+    min_bytes: int = MIN_HOOK_PROLOGUE_BYTES,
+) -> int | None:
+    """Verify exact machine-code prologue bytes at an executable RVA; return RVA on match."""
+    rva_s, hex_s = rva_hex
+    rva = parse_hex(rva_s)
+    if rva is None:
+        errors.append(f"{key}:bad_rva_format")
+        return None
+    if not PROLOGUE_RE.fullmatch(hex_s) or len(hex_s) % 2 != 0:
+        errors.append(f"{key}:bad_prologue_format")
+        return None
+    want = bytes.fromhex(hex_s)
+    if len(want) < min_bytes or len(want) > MAX_PROLOGUE_BYTES:
+        errors.append(f"{key}:prologue_length_out_of_range")
+        return None
+    got = pe.read_rva(rva, len(want), require_exec=True)
+    if got is None:
+        errors.append(f"{key}:rva_not_in_exec_section")
+        return None
+    if got != want:
+        errors.append(f"{key}:prologue_mismatch")
+        return None
+    return rva
+
+
+def check_api_entry(pe: PEImage, key: str, val: str, errors: list[str]) -> int | None:
+    """Verify an <rva>:<hex_prologue> helper/API entry."""
+    if ":" not in val:
+        errors.append(f"{key}:missing_colon")
+        return None
+    rva_s, hex_s = val.split(":", 1)
+    return check_prologue(pe, key, (rva_s, hex_s), errors, MIN_API_PROLOGUE_BYTES)
+
+
+def check_call_return_site(pe: PEImage, ret_rva: int, target_rva: int) -> bool:
+    """Verify bytes immediately preceding ret_rva are an E8 rel32 CALL targeting target_rva."""
+    insn = pe.read_rva(ret_rva - CALL_REL32_SIZE, CALL_REL32_SIZE, require_exec=True)
+    if insn is None or insn[0] != CALL_REL32_OPCODE:
+        return False
+    disp = struct.unpack_from("<i", insn, 1)[0]
+    return ret_rva + disp == target_rva
+
+
+def check_petro_rtti_player(pe: PEImage, rtti_rva: int) -> bool:
+    """Verify Petroglyph RuntimeTypeInfoClass at rtti_rva names PlayerBaseClass -> ObjectClass."""
+    raw = pe.read_rva(rtti_rva, 16, require_exec=False)
+    if raw is None:
+        return False
+    name_va, parent_va = struct.unpack_from("<QQ", raw, 0)
+    if pe.read_cstr_va(name_va) != RTTI_PLAYER_NAME:
+        return False
+    if parent_va <= pe.image_base:
+        return False
+    parent_raw = pe.read_rva(parent_va - pe.image_base, 8, require_exec=False)
+    if parent_raw is None:
+        return False
+    parent_name_va = struct.unpack_from("<Q", parent_raw, 0)[0]
+    return pe.read_cstr_va(parent_name_va) == RTTI_OBJECT_NAME
+
+
+def find_movzx_type_comp_calls(pe: PEImage, fn_rva: int, get_type_comp_rva: int) -> list[tuple[int, int]]:
+    """Find (insn_end_off, target_rva) for `movzx edx, word [rip+disp]; call fn_get_type_comp`."""
+    code = pe.read_rva(fn_rva, VALIDATE_SCAN_BYTES, require_exec=True)
+    if code is None:
+        return []
+    matches: list[tuple[int, int]] = []
+    # Pattern: 0F B7 15 <disp32> E8 <rel32> (12 bytes total).
+    pat_len = 12
+    for off in range(len(code) - pat_len + 1):
+        if code[off : off + 3] != b"\x0f\xb7\x15" or code[off + 7] != CALL_REL32_OPCODE:
+            continue
+        data_disp = struct.unpack_from("<i", code, off + 3)[0]
+        call_disp = struct.unpack_from("<i", code, off + 8)[0]
+        call_target = fn_rva + off + pat_len + call_disp
+        if call_target == get_type_comp_rva:
+            matches.append((off + pat_len, fn_rva + off + 7 + data_disp))
+    return matches
+
+
+def find_rip_qword_loads(pe: PEImage, fn_rva: int) -> set[int]:
+    """Collect RIP-relative targets loaded via `mov reg, [rip+disp32]` (48 8B modrm=05/0D/15/1D/25/2D/35/3D)."""
+    code = pe.read_rva(fn_rva, VALIDATE_SCAN_BYTES, require_exec=True)
+    if code is None:
+        return set()
+    targets: set[int] = set()
+    for off in range(len(code) - 7 + 1):
+        is_rip_mov = (
+            code[off] in (0x48, 0x4C)
+            and code[off + 1] == MOV_REG_MEM_OPCODE
+            and (code[off + 2] & 0xC7) == MODRM_RIP_DISP32
+        )
+        if is_rip_mov:
+            disp = struct.unpack_from("<i", code, off + 3)[0]
+            targets.add(fn_rva + off + 7 + disp)
+    return targets
+
+
+def derive_place_ent_set_offset(pe: PEImage, default_rva: int, init_rva: int) -> int | None:
+    """Derive off_place_ent_set from `add rcx, imm8` in fn_place_ent_default & `lea rcx, [rbx+imm8]` in init."""
+    code_def = pe.read_rva(default_rva, ENT_DEFAULT_SCAN_BYTES, require_exec=True)
+    code_init = pe.read_rva(init_rva, ENT_INIT_SCAN_BYTES, require_exec=True)
+    if code_def is None or code_init is None:
+        return None
+    def_offs: set[int] = set()
+    for i in range(len(code_def) - 5):
+        if code_def[i : i + 3] == b"\x48\x83\xc1" and code_def[i + 4] == CALL_REL32_OPCODE:
+            def_offs.add(code_def[i + 3])
+    init_offs: set[int] = set()
+    for i in range(len(code_init) - 4):
+        if code_init[i : i + 3] == b"\x48\x8d\x4b":
+            init_offs.add(code_init[i + 3])
+    common = def_offs & init_offs
+    return next(iter(common)) if len(common) == 1 else None
+
+
+def derive_validate_place_offsets(
+    pe: PEImage,
+    validate_rva: int,
+    get_type_comp_rva: int,
+) -> dict[str, int]:
+    """Derive schema=5 placement RVAs & offsets directly from fn_validate_place machine code."""
+    derived: dict[str, int] = {}
+    calls = find_movzx_type_comp_calls(pe, validate_rva, get_type_comp_rva)
+    if len(calls) < MIN_VALIDATE_COMP_CALLS:
+        return derived
+    derived["rva_type_comp_id_struct"] = calls[0][1]
+    derived["rva_type_comp_id_snap"] = calls[1][1]
+    code = pe.read_rva(validate_rva, VALIDATE_SCAN_BYTES, require_exec=True)
+    if code is None:
+        return derived
+    # Immediately after the second call (snap type component lookup):
+    #   test rax, rax; je ...; cmp byte ptr [rax + off_snap_required], 0; je ...;
+    #   cmp byte ptr [r14 + off_place_flags], 0
+    window = code[calls[1][0] : calls[1][0] + 32]
+    snap_idx = window.find(b"\x80\x78")
+    if snap_idx >= 0 and snap_idx + 4 <= len(window) and window[snap_idx + 3] == 0:
+        derived["off_snap_required"] = window[snap_idx + 2]
+        flags_idx = window.find(b"\x41\x80\xbe", snap_idx + 4)
+        if flags_idx >= 0 and flags_idx + 8 <= len(window) and window[flags_idx + 7] == 0:
+            flags_off = struct.unpack_from("<I", window, flags_idx + 3)[0]
+            derived["off_place_flags"] = flags_off
+            if flags_off % PLACE_SLOT_COUNT == 0:
+                slot_sz = flags_off // PLACE_SLOT_COUNT
+                # Cross-check slot 1 object pointer: `cmp qword ptr [r14 + slot_sz + 0x10], r13`.
+                slot1_pat = b"\x4d\x39\xae" + struct.pack("<I", slot_sz + PLACE_SLOT_OBJ_OFF)
+                if slot1_pat in code:
+                    derived["off_place_ent_size"] = slot_sz
+    return derived
+
+
+def check_header_common(
+    pe: PEImage,
+    prefix: str,
+    kv: dict[str, str],
+    expected_schema: str,
+    expected_log_only: int | None = None,
+) -> list[str]:
+    """Validate schema, build, image_size, and optional log_only header fields."""
+    errors: list[str] = []
+    if kv["schema"] != expected_schema:
+        errors.append(f"{prefix}:schema_mismatch")
+    if kv["build"] != EXPECTED_BUILD:
+        errors.append(f"{prefix}:build_mismatch")
+    if parse_hex(kv["image_size"]) != pe.image_size:
+        errors.append(f"{prefix}:image_size_mismatch")
+    if "log_only" in kv:
+        lo = parse_dec(kv["log_only"])
+        if lo not in (0, 1):
+            errors.append(f"{prefix}:log_only_invalid")
+        elif expected_log_only is not None and lo != expected_log_only:
+            errors.append(f"{prefix}:log_only_mismatch")
+    return errors
+
+
+def _within_struct(offset: int, field_size: int, struct_size: int) -> bool:
+    return 0 <= offset < struct_size and field_size <= struct_size - offset
+
+
+def _check_step2_struct_bounds(
+    pe: PEImage,
+    kv: dict[str, str],
+    vals: dict[str, int],
+    errors: list[str],
+) -> None:
+    """Mirror engine/spec.hpp valid_offsets and valid_step2_fields verbatim."""
+    reg_sz = vals["off_reg_size"]
+    reg_fields = (
+        ("off_reg_type", 8),
+        ("off_reg_owner", 4),
+        ("off_reg_stars", 4),
+        ("off_reg_max_stars", 4),
+        ("off_reg_front_ages", 24),
+        ("off_reg_battle_counts", 24),
+        ("off_reg_vt2", 8),
+    )
+    if not (STEP2_REG_MIN <= reg_sz <= STEP2_REG_MAX) or not all(
+        _within_struct(vals[k], sz, reg_sz) for k, sz in reg_fields
+    ):
+        errors.append("step2:reg_struct_bounds_invalid")
+
+    inst_sz = vals["off_inst_size"]
+    inst_fields = (("off_inst_name", 32), ("off_inst_crc", 4), ("off_inst_strategic", 8))
+    if not (STEP2_INST_MIN <= inst_sz <= STEP2_INST_MAX) or not all(
+        _within_struct(vals[k], sz, inst_sz) for k, sz in inst_fields
+    ):
+        errors.append("step2:inst_struct_bounds_invalid")
+
+    mgr_sz = vals["off_mgr_size"]
+    inst_mgr_rva = parse_hex(kv["inst_mgr_rva"])
+    mgr_in_img = inst_mgr_rva is not None and mgr_sz <= pe.image_size - inst_mgr_rva
+    if (
+        not (STEP2_MGR_MIN <= mgr_sz <= STEP2_MGR_MAX)
+        or not mgr_in_img
+        or not _within_struct(vals["off_mgr_head"], 8, mgr_sz)
+        or not _within_struct(vals["off_mgr_count"], 8, mgr_sz)
+    ):
+        errors.append("step2:mgr_struct_bounds_invalid")
+
+    map_ok = (
+        STEP2_STRIDE_MIN <= vals["off_front_stride"] <= STEP2_STRIDE_MAX
+        and vals["off_map_is_nil"] < STEP2_MAP_IS_NIL_LIMIT
+        and vals["off_map_key"] <= STEP2_MAP_KV_MAX
+        and vals["off_map_val"] <= STEP2_MAP_KV_MAX
+        and vals["obj_mgr_find_slot"] <= MAX_VSLOT_OFFSET
+        and (vals["obj_mgr_find_slot"] % PTR_ALIGN) == 0
+    )
+    if not map_ok:
+        errors.append("step2:map_or_vslot_bounds_invalid")
+
+
+def _verify_step2_rvas_and_offsets(
+    pe: PEImage,
+    order: list[str],
+    kv: dict[str, str],
+    hook_rva: int | None,
+    rep: SpecReport,
+) -> None:
+    for k in STEP2_CALL_SITE_RVAS:
+        rva = parse_hex(kv[k])
+        if rva is None or not pe.rva_in_image(rva, require_exec=True):
+            rep.errors.append(f"step2.{k}:exec_rva_invalid")
+        elif hook_rva is not None and check_call_return_site(pe, rva, hook_rva):
+            rep.code_derived.append(k)
+        else:
+            rep.errors.append(f"step2.{k}:code_derivation_mismatch")
+    for k in STEP2_DATA_RVAS:
+        rva = parse_hex(kv[k])
+        if rva is None or not pe.rva_in_image(rva, require_exec=False):
+            rep.errors.append(f"step2.{k}:data_rva_invalid")
+        else:
+            rep.unproven_bounds_only.append(k)
+    off_keys = [k for k in order if k.startswith("off_") or k == "obj_mgr_find_slot"]
+    off_vals: dict[str, int] = {}
+    for k in off_keys:
+        v = parse_hex(kv[k])
+        if v is None or v > MAX_OFFSET_BOUND:
+            rep.errors.append(f"step2.{k}:offset_out_of_range")
+        else:
+            off_vals[k] = v
+            rep.unproven_bounds_only.append(k)
+    if len(off_vals) == len(off_keys):
+        _check_step2_struct_bounds(pe, kv, off_vals, rep.errors)
+
+
+def verify_step2_spec(pe: PEImage, text: str) -> SpecReport:
+    """Verify step2.spec prologues, call-return sites, and data/offset bounds."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_STEP2_BYTES:
+        rep.errors.append("step2:file_too_large")
+    if tuple(order) != STEP2_REQUIRED_KEYS:
+        rep.errors.append("step2:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "step2", kv, "2"))
+    patch_len = parse_dec(kv["patch_len"])
+    pro_bytes = len(kv["prologue"]) // 2 if len(kv["prologue"]) % 2 == 0 else 0
+    if patch_len is None or not (MIN_PATCH_LEN <= patch_len <= MAX_PATCH_LEN) or patch_len > pro_bytes:
+        rep.errors.append("step2:patch_len_out_of_range")
+
+    hook_rva = check_prologue(pe, "step2.hook_rva", (kv["hook_rva"], kv["prologue"]), rep.errors)
+    if hook_rva is not None:
+        rep.prologue_verified.append("hook_rva")
+    if check_prologue(pe, "step2.find_inst_rva", (kv["find_inst_rva"], kv["find_inst_prologue"]), rep.errors):
+        rep.prologue_verified.append("find_inst_rva")
+    _verify_step2_rvas_and_offsets(pe, order, kv, hook_rva, rep)
+    return rep
+
+
+def _check_hook_entry(pe: PEImage, prefix: str, kv: dict[str, str], name: str, rep: SpecReport) -> int | None:
+    plen = parse_dec(kv[f"{name}_patch_len"])
+    pro_hex = kv[f"{name}_prologue"]
+    pro_len = len(pro_hex) // 2 if len(pro_hex) % 2 == 0 else 0
+    if plen is None or not (MIN_PATCH_LEN <= plen <= MAX_PATCH_LEN) or plen > pro_len:
+        rep.errors.append(f"{prefix}.{name}:patch_len_out_of_range")
+    rva = check_prologue(pe, f"{prefix}.{name}", (kv[f"{name}_rva"], pro_hex), rep.errors)
+    if rva is not None:
+        rep.prologue_verified.append(f"{name}_rva")
+    return rva
+
+
+def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify bridge.spec hooks, 28 LuaJIT API prologues, and offset bounds."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_BRIDGE_BYTES:
+        rep.errors.append("bridge:file_too_large")
+    if tuple(order) != BRIDGE_KEYS:
+        rep.errors.append("bridge:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "bridge", kv, "3", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+
+    for h in ("call_global", "lua_close"):
+        _check_hook_entry(pe, "bridge", kv, h, rep)
+
+    for k in BRIDGE_API_KEYS:
+        if check_api_entry(pe, f"bridge.{k}", kv[k], rep.errors) is not None:
+            rep.prologue_verified.append(k)
+
+    for k in ("off_managed_script", "off_script_state"):
+        v = parse_hex(kv[k])
+        if v is None or v >= MAX_BRIDGE_OFFSET or (v % PTR_ALIGN != 0):
+            rep.errors.append(f"bridge.{k}:offset_invalid")
+        else:
+            rep.unproven_bounds_only.append(k)
+    return rep
+
+
+def check_carryover_offset_bounds(
+    off_vals: dict[str, int],
+    expected_schema: int,
+    errors: list[str],
+) -> None:
+    """Mirror carryover_spec.hpp aligned_offsets and bounded_offsets verbatim."""
+    for key in CARRYOVER_ALIGN8_OFFSETS:
+        if key in off_vals and (off_vals[key] % PTR_ALIGN) != 0:
+            errors.append(f"carryover.{key}:align8_invalid")
+    for key in CARRYOVER_ALIGN4_OFFSETS:
+        if key in off_vals and (off_vals[key] % WORD_ALIGN) != 0:
+            errors.append(f"carryover.{key}:align4_invalid")
+    for key, upper in CARRYOVER_UPPER_LIMITS.items():
+        if key in off_vals and off_vals[key] >= upper:
+            errors.append(f"carryover.{key}:upper_bound_invalid")
+
+    if off_vals["off_dmg_sec_vt"] == 0 or off_vals["off_trench_sec_vt"] == 0:
+        errors.append("carryover:secondary_vt_offset_zero")
+    if (
+        off_vals["off_dmg_ctx_flags"] < WORD_ALIGN
+        or off_vals["off_go_id"] < PTR_ALIGN
+        or off_vals["off_go_flags"] < PTR_ALIGN
+    ):
+        errors.append("carryover:min_offset_invalid")
+
+    if expected_schema == SCHEMA_CARRYOVER_V5:
+        ent_set = off_vals["off_place_ent_set"]
+        ent_sz = off_vals["off_place_ent_size"]
+        pflags = off_vals["off_place_flags"]
+        if ent_set < MIN_PLACE_ENT_SET or ent_sz < ent_set + MIN_PLACE_ENT_SET_SPAN:
+            errors.append("carryover:place_ent_bounds_invalid")
+        if pflags != ent_sz * PLACE_SLOT_COUNT:
+            errors.append("carryover:place_flags_bounds_invalid")
+
+
+def _check_derived_match(
+    key: str,
+    actual: dict[str, int],
+    expected: int | None,
+    derived_ok: set[str],
+    errors: list[str],
+) -> None:
+    if key not in actual:
+        return
+    if expected == actual[key]:
+        derived_ok.add(key)
+    else:
+        errors.append(f"carryover.{key}:code_derivation_mismatch")
+
+
+def _verify_v5_validate_derived(pe: PEImage, parsed: CarryoverParsed, derived_ok: set[str], errors: list[str]) -> None:
+    val_rva = parsed.helpers.get("fn_validate_place")
+    gtc_rva = parsed.helpers.get("fn_get_type_comp")
+    if val_rva is None or gtc_rva is None:
+        return
+    vp = derive_validate_place_offsets(pe, val_rva, gtc_rva)
+    for k in ("rva_type_comp_id_struct", "rva_type_comp_id_snap"):
+        _check_derived_match(k, parsed.addrs, vp.get(k), derived_ok, errors)
+    for k in ("off_snap_required", "off_place_flags", "off_place_ent_size"):
+        _check_derived_match(k, parsed.offsets, vp.get(k), derived_ok, errors)
+    rip_loads = find_rip_qword_loads(pe, val_rva)
+    for k in ("rva_comp_id_structure", "rva_comp_id_trench"):
+        if k in parsed.addrs:
+            if parsed.addrs[k] in rip_loads:
+                derived_ok.add(k)
+            else:
+                errors.append(f"carryover.{k}:code_derivation_mismatch")
+
+
+def verify_carryover_derived(
+    pe: PEImage,
+    expected_schema: int,
+    parsed: CarryoverParsed,
+    errors: list[str],
+) -> set[str]:
+    """Verify code/RTTI/call-target derivable carryover entries; return names of derived keys."""
+    derived_ok: set[str] = set()
+    ls_rva = parsed.hooks.get("load_save")
+    ret_rva = parsed.addrs.get("rva_ret_tactical_return")
+    if ls_rva is not None and ret_rva is not None:
+        if check_call_return_site(pe, ret_rva, ls_rva):
+            derived_ok.add("rva_ret_tactical_return")
+        else:
+            errors.append("carryover.rva_ret_tactical_return:code_derivation_mismatch")
+
+    if expected_schema != SCHEMA_CARRYOVER_V5:
+        return derived_ok
+
+    if "rva_rtti_player" in parsed.addrs:
+        if check_petro_rtti_player(pe, parsed.addrs["rva_rtti_player"]):
+            derived_ok.add("rva_rtti_player")
+        else:
+            errors.append("carryover.rva_rtti_player:code_derivation_mismatch")
+
+    _verify_v5_validate_derived(pe, parsed, derived_ok, errors)
+    def_rva = parsed.helpers.get("fn_place_ent_default")
+    init_rva = parsed.helpers.get("fn_place_ent_init")
+    if def_rva is not None and init_rva is not None:
+        ent_set = derive_place_ent_set_offset(pe, def_rva, init_rva)
+        _check_derived_match("off_place_ent_set", parsed.offsets, ent_set, derived_ok, errors)
+    return derived_ok
+
+
+def _carryover_schema_sets(expected_schema: int) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+    if expected_schema == SCHEMA_CARRYOVER_V5:
+        return (
+            CARRYOVER_V4_HELPERS + CARRYOVER_V5_EXTRA_HELPERS,
+            CARRYOVER_V4_ADDRS + CARRYOVER_V5_EXTRA_ADDRS,
+            CARRYOVER_V4_OFFSETS + CARRYOVER_V5_EXTRA_OFFSETS,
+        )
+    if expected_schema == SCHEMA_CARRYOVER_V4:
+        return CARRYOVER_V4_HELPERS, CARRYOVER_V4_ADDRS, CARRYOVER_V4_OFFSETS
+    return None
+
+
+def _parse_carryover_entries(
+    pe: PEImage,
+    kv: dict[str, str],
+    sets: tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]],
+    rep: SpecReport,
+) -> CarryoverParsed:
+    helpers, addrs, offsets = sets
+    hook_rvas: dict[str, int] = {}
+    for h in ("recreate", "cache_data", "load_save"):
+        rva = _check_hook_entry(pe, "carryover", kv, h, rep)
+        if rva is not None:
+            hook_rvas[h] = rva
+
+    helper_rvas: dict[str, int] = {}
+    for k in helpers:
+        rva = check_api_entry(pe, f"carryover.{k}", kv[k], rep.errors)
+        if rva is not None:
+            helper_rvas[k] = rva
+            rep.prologue_verified.append(k)
+
+    addr_vals: dict[str, int] = {}
+    for k in addrs:
+        rva = parse_hex(kv[k])
+        if rva is None or not pe.rva_in_image(rva, require_exec=(k == "rva_ret_tactical_return")):
+            rep.errors.append(f"carryover.{k}:rva_invalid")
+        else:
+            addr_vals[k] = rva
+
+    off_vals: dict[str, int] = {}
+    for k in offsets:
+        v = parse_hex(kv[k])
+        if v is None or v > MAX_OFFSET_BOUND:
+            rep.errors.append(f"carryover.{k}:offset_invalid")
+        else:
+            off_vals[k] = v
+    return CarryoverParsed(hooks=hook_rvas, helpers=helper_rvas, addrs=addr_vals, offsets=off_vals)
+
+
+def verify_carryover_spec(
+    pe: PEImage,
+    text: str,
+    expected_schema: int,
+    expected_log_only: int | None,
+) -> SpecReport:
+    """Verify carryover.spec prologues, code/RTTI derivations, and explicit unproven entries."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_CARRYOVER_BYTES:
+        rep.errors.append("carryover:file_too_large")
+    sets = _carryover_schema_sets(expected_schema)
+    if sets is None:
+        rep.errors.append("carryover:unsupported_expected_schema")
+        return rep
+    helpers, addrs, offsets = sets
+    expected_keys = ("schema", "build", "image_size", "log_only", *CARRYOVER_HOOK_KEYS, *helpers, *addrs, *offsets)
+    if tuple(order) != expected_keys:
+        rep.errors.append("carryover:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "carryover", kv, str(expected_schema), expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+
+    parsed = _parse_carryover_entries(pe, kv, sets, rep)
+    if len(parsed.offsets) == len(offsets):
+        check_carryover_offset_bounds(parsed.offsets, expected_schema, rep.errors)
+
+    derived_ok = verify_carryover_derived(pe, expected_schema, parsed, rep.errors)
+    for k in (*addrs, *offsets):
+        if k in derived_ok:
+            rep.code_derived.append(k)
+        elif k in parsed.addrs or k in parsed.offsets:
+            rep.unproven_bounds_only.append(k)
+    return rep
+
+
+def _read_pin_lines(pin_path: Path) -> tuple[list[str] | None, list[str], str]:
+    errors: list[str] = []
+    if not pin_path.is_file() or pin_path.is_symlink():
+        return None, ["pin:missing_or_symlink"], ""
+    if stat.S_IMODE(pin_path.lstat().st_mode) != PIN_REQUIRED_MODE:
+        errors.append("pin:mode_not_0400")
+    try:
+        raw = pin_path.read_bytes()
+    except OSError:
+        return None, [*errors, "pin:read_error"], ""
+    pin_sha = hashlib.sha256(raw).hexdigest()
+    if b"\r" in raw:
+        return None, [*errors, "pin:crlf_forbidden"], pin_sha
+    if not raw.endswith(b"\n"):
+        return None, [*errors, "pin:missing_trailing_newline"], pin_sha
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        return None, [*errors, "pin:non_ascii"], pin_sha
+    return text[:-1].split("\n"), errors, pin_sha
+
+
+def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
+    errors: list[str] = []
+    for line, rel in zip(entry_lines, STEP4_PIN_ORDER, strict=True):
+        parts = line.split("  ", 1)
+        if len(parts) != PAIR_LEN or parts[1] != rel:
+            errors.append(f"pin:{rel}:entry_order_mismatch")
+            continue
+        fp = bundle_dir / rel
+        if not fp.is_file() or fp.is_symlink():
+            errors.append(f"pin:{rel}:missing_file")
+            continue
+        try:
+            digest = hashlib.sha256(fp.read_bytes()).hexdigest()
+        except OSError:
+            errors.append(f"pin:{rel}:read_error")
+            continue
+        if digest != parts[0]:
+            errors.append(f"pin:{rel}:sha256_mismatch")
+    return errors
+
+
+def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: str | None) -> tuple[list[str], str]:
+    """Verify bundle-dir/pin mode 0400, LF-only format, header, exact file order, and SHA-256 digests."""
+    lines, errors, pin_sha = _read_pin_lines(bundle_dir / "pin")
+    if lines is None:
+        return errors, pin_sha
+    if len(lines) != 1 + len(STEP4_PIN_ORDER):
+        errors.append("pin:line_count_mismatch")
+        return errors, pin_sha
+    header = lines[0].split(" ")
+    if len(header) != PAIR_LEN:
+        errors.append("pin:bad_header")
+        return errors, pin_sha
+    run_id, archive_sha = header
+    if expected_run_id is not None and run_id != expected_run_id:
+        errors.append("pin:run_id_mismatch")
+    if expected_archive is not None and archive_sha != expected_archive:
+        errors.append("pin:archive_sha256_mismatch")
+    errors.extend(_verify_pin_entries(bundle_dir, lines[1:]))
+    return errors, pin_sha
+
+
+def _mutate_line(text: str, key: str, mode: str) -> str:
+    out: list[str] = []
+    for raw_line in text.splitlines():
+        if raw_line.startswith(f"{key}="):
+            k, val = raw_line.split("=", 1)
+            if mode == "prologue":
+                rva_s, hx = val.split(":", 1)
+                bad_ch = "0" if hx[-1].lower() != "0" else "1"
+                out.append(f"{k}={rva_s}:{hx[:-1]}{bad_ch}")
+            else:
+                out.append(f"{k}={hex(int(val, 16) + 1)}")
+        else:
+            out.append(raw_line)
+    return "\n".join(out) + "\n"
+
+
+def run_self_test(pe: PEImage, co_text: str, schema: int, expected_log_only: int | None) -> list[str]:
+    """Verify 1-byte mutations fail cleanly on both a prologue entry and a code-derived entry."""
+    errors: list[str] = []
+    pro_key = "fn_place_ent_dtor" if schema == SCHEMA_CARRYOVER_V5 else "fn_engine_free"
+    rep_pro = verify_carryover_spec(pe, _mutate_line(co_text, pro_key, "prologue"), schema, expected_log_only)
+    if not any("prologue_mismatch" in e for e in rep_pro.errors):
+        errors.append("self_test:failed_to_catch_1byte_prologue_mutation")
+
+    der_key = "off_snap_required" if schema == SCHEMA_CARRYOVER_V5 else "rva_ret_tactical_return"
+    rep_der = verify_carryover_spec(pe, _mutate_line(co_text, der_key, "derived"), schema, expected_log_only)
+    if not any("code_derivation_mismatch" in e for e in rep_der.errors):
+        errors.append(f"self_test:failed_to_catch_derived_mutation({der_key})")
+    return errors
+
+
+def _format_summary(label: str, text: str, rep: SpecReport) -> str:
+    sha = hashlib.sha256(text.encode("ascii")).hexdigest()
+    status = "PASS" if not rep.errors else "FAIL"
+    unproven = ",".join(rep.unproven_bounds_only) if rep.unproven_bounds_only else "none"
+    return (
+        f"{label} sha256={sha} status={status} "
+        f"keys={rep.total_keys} prologue_verified={len(rep.prologue_verified)} "
+        f"code_derived={len(rep.code_derived)} "
+        f"unproven_bounds_only={len(rep.unproven_bounds_only)}[{unproven}]"
+    )
+
+
+def resolve_spec_dir(bundle_dir: Path | None, spec_dir: Path | None) -> Path:
+    """Resolve the directory holding step2.spec, bridge.spec, and carryover.spec."""
+    if spec_dir is not None:
+        return spec_dir
+    if bundle_dir is not None:
+        nested = bundle_dir / "tgwv2_modules"
+        return nested if nested.is_dir() else bundle_dir
+    return DEFAULT_SPEC_DIR
+
+
+def _build_arg_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="Read-only Step 4 spec verifier (zero raw bytes emitted).")
+    ap.add_argument("--bundle-dir", type=Path, default=None, help="Staging bundle dir (tgwv2_modules/ and pin)")
+    ap.add_argument("--spec-dir", type=Path, default=None, help="Directory holding step2/bridge/carryover .spec files")
+    ap.add_argument(
+        "--server-bin",
+        type=Path,
+        default=Path(os.environ["TGWV2_SERVER_BIN"]) if "TGWV2_SERVER_BIN" in os.environ else None,
+        help="Pinned build 17044257 server binary (or set TGWV2_SERVER_BIN)",
+    )
+    ap.add_argument("--carryover-spec", type=Path, default=None, help="Optional override path for carryover.spec")
+    ap.add_argument(
+        "--expected-carryover-schema",
+        type=int,
+        choices=(SCHEMA_CARRYOVER_V4, SCHEMA_CARRYOVER_V5),
+        default=SCHEMA_CARRYOVER_V5,
+    )
+    ap.add_argument("--expected-log-only", type=int, choices=(0, 1), default=None)
+    ap.add_argument("--check-pin", action="store_true", help="Also verify bundle-dir/pin hashes and mode 0400")
+    ap.add_argument("--expected-run-id", default=None)
+    ap.add_argument("--expected-archive", default=None)
+    ap.add_argument("--self-test", action="store_true", help="Run negative 1-byte prologue and derived-entry tests")
+    return ap
+
+
+def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
+    if not path.is_file() or path.is_symlink():
+        return None, f"{label}:missing_or_symlink"
+    try:
+        return path.read_bytes().decode("ascii"), None
+    except UnicodeDecodeError:
+        return None, f"{label}:non_ascii"
+    except OSError:
+        return None, f"{label}:read_error"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for read-only spec verification."""
+    args = _build_arg_parser().parse_args(argv)
+
+    if args.server_bin is None or not args.server_bin.is_file():
+        print("VERDICT: FAIL (missing_server_bin)")
+        return 1
+    try:
+        pe = PEImage(args.server_bin, expected_sha256=EXPECTED_SERVER_SHA256)
+    except (OSError, ValueError) as exc:
+        print(f"VERDICT: FAIL ({exc})")
+        return 1
+
+    mods = resolve_spec_dir(args.bundle_dir, args.spec_dir)
+    s2_text, s2_err = _read_spec_ascii("step2.spec", mods / "step2.spec")
+    br_text, br_err = _read_spec_ascii("bridge.spec", mods / "bridge.spec")
+    co_path = args.carryover_spec if args.carryover_spec is not None else (mods / "carryover.spec")
+    co_text, co_err = _read_spec_ascii("carryover.spec", co_path)
+
+    read_errors = [err for err in (s2_err, br_err, co_err) if err is not None]
+    if read_errors or s2_text is None or br_text is None or co_text is None:
+        print(f"VERDICT: FAIL ({'; '.join(read_errors)})")
+        return 1
+
+    r2 = verify_step2_spec(pe, s2_text)
+    rb = verify_bridge_spec(pe, br_text, args.expected_log_only)
+    rc = verify_carryover_spec(pe, co_text, args.expected_carryover_schema, args.expected_log_only)
+
+    all_errors = [*r2.errors, *rb.errors, *rc.errors]
+    if rb.log_only is not None and rc.log_only is not None and rb.log_only != rc.log_only:
+        all_errors.append("spec:bridge_carryover_log_only_mismatch")
+    summaries = [
+        _format_summary("step2.spec", s2_text, r2),
+        _format_summary("bridge.spec", br_text, rb),
+        _format_summary("carryover.spec", co_text, rc),
+    ]
+
+    if args.check_pin:
+        if args.bundle_dir is None:
+            all_errors.append("pin:bundle_dir_required")
+        else:
+            ep, pin_sha = verify_pin(args.bundle_dir, args.expected_run_id, args.expected_archive)
+            all_errors.extend(ep)
+            summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
+
+    if args.self_test:
+        est = run_self_test(pe, co_text, args.expected_carryover_schema, args.expected_log_only)
+        all_errors.extend(est)
+        summaries.append(f"self_test_mutations status={'PASS' if not est else 'FAIL'}")
+
+    print(f"VERDICT: {'PASS' if not all_errors else 'FAIL'}")
+    print(f"build={EXPECTED_BUILD} server_sha256={pe.sha256} (exact_match=1)")
+    for line in summaries:
+        print(f"  {line}")
+    if all_errors:
+        print("FAILURES:")
+        for err in all_errors:
+            print(f"  - {err}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
