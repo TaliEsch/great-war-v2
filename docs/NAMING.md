@@ -1,6 +1,6 @@
 # File and folder naming
 
-Short rules for NEW files. They write down what the repo already does; nothing is renamed now.
+Short rules for NEW files. Existing files keep their names unless two of them clash.
 
 ## What the research says (public pages)
 - BEM `block__element_modifier`: the block name is the namespace, separators show the part. [BEM naming](https://en.bem.info/methodology/naming-convention/)
@@ -12,7 +12,7 @@ Short rules for NEW files. They write down what the repo already does; nothing i
 Adapted, not copied: the game sees ONE flat list of names (BEM's problem), so the area goes into the name.
 
 ## 1. Game files (mod/, test kits, maps, textures)
-- Lua names are unique ignoring capitals AND folder, across the mod, its kits and the base game. The game looks up by name alone: in P218a (24 Dec) a request for `Mechanics/history.lua` was answered from `V2\history.lua` ("Found file ... in alternate location", Mod_Log_16000.txt:14).
+- Lua names are unique ignoring capitals AND folder, across the mod, its kits and the base game. The game looks up by name alone: in P218a (24 Dec) a request for `Mechanics/history.lua` was answered from `V2\history.lua` ("Found file ... in alternate location", Mod_Log_16000.txt:14). Fixed in #672: `History.lua` is now `FieldLedger.lua`, `Orders.lua` is now `TurnOrders.lua`.
 - Only exception: a file that replaces a base game file on purpose, listed by name. Today there is none: no file under `mod/` shares a name with the stock Lua tree. The log lines naming `TGWUtils.lua` show the engine trying three places in turn (`./pglua`, the mod folder, `Data/Scripts`); that is a lookup order, not a replacement.
 - The lead's clash check in the kit build enforces this. This page does not add a second one.
 - Same for map and texture files.
@@ -20,7 +20,7 @@ Adapted, not copied: the game sees ONE flat list of names (BEM's problem), so th
 ## 2. One pattern for new game files
 `V2_<Area>_<Part>[_<Variant>].lua`. CamelCase words, a single underscore between levels, no dots, no other symbols (the engine already loads `V2_MarchRules.lua`, `front_memory.lua`).
 - Area = the mechanic (`Carry`, `History`, `Orders`); Part = its job (`Wire`, `Hold`, `Data`, `Rule`, `Hook`); Variant = side or case (`Allied`, `German`).
-- Examples (old, then new): `Mechanics/history.lua` -> `V2_History_Rule`; `History.lua` -> `V2_History_Hook`; `historyData.lua` -> `V2_History_Data`; `Mechanics/carry.lua` -> `V2_Carry_Wire` (+ `V2_Carry_Hold` if split); `carryData.lua` -> `V2_Carry_Data`; `Survey.lua` -> `V2_Survey_Field`; `MapScripts/V2_FrontA.lua` -> `V2_Front_Allied`; `V2_MarchRules.lua` -> `V2_March_Rules`.
+- Examples (today's name, then what it would be called as a new file): `Mechanics/history.lua` -> `V2_History_Rule`; `FieldLedger.lua` -> `V2_Field_Ledger`; `historyData.lua` -> `V2_History_Data`; `Mechanics/carry.lua` -> `V2_Carry_Wire` (+ `V2_Carry_Hold` if split); `carryData.lua` -> `V2_Carry_Data`; `Survey.lua` -> `V2_Survey_Field`; `MapScripts/V2_FrontA.lua` -> `V2_Front_Allied`; `V2_MarchRules.lua` -> `V2_March_Rules`.
 - Names say what the file does, one job per file. No `new`, `final`, `copy`, `tmp`, `old`, `2`. Never two names that differ only in capitals.
 
 ## 3. Other patterns
@@ -39,15 +39,13 @@ Adapted, not copied: the game sees ONE flat list of names (BEM's problem), so th
 - `twwf-extended` main checkout; `lead-`, `claude-`, `gemini-<topic>` worktrees; `gq-<subject>` studies; `play-evidence/P<n>`; `tester1`, `tester2`; `reviews/`; `master-docs` (timer refreshed, never remove).
 - A worktree goes after its PR is merged and unique files are copied out; the coordinator checks the worktree table. Never follow or delete `work/` from outside.
 
-## 6. Ten old names worth changing later (not now)
-Risks common to all: the kit lists in `tools/twwf/package.py`, `require` strings, and saved games (the sandbox saves its loaded module list, so a renamed module breaks old saves).
-1. `Mechanics/history.lua` vs `History.lua`: the live clash (P218a). Low risk for kits; saves hold the module name.
-2. `Mechanics/orders.lua` vs `Orders`: same pair, same risk.
-3. `Survey.lua` vs `tools/lua/survey.lua`: rename the driver (no save risk).
-4. `tools/lua/block.lua`, `crises.lua`, `offset.lua`, `preparation.lua`, `relief.lua`, `salvage.lua`: drivers only; rename to `test_*`. Check `tools/observer.py` and `tools/finish.py` (they name `front_memory`).
-5. `tools/lua/front_memory.lua` (named in observer.py line 39).
-6. `V2_MarchRules.lua`: named by the map registry and kits.
-7. `MapScripts/V2_FrontA/B/C.lua`: map registry and campaign data name them.
-8. `V2_TESTCarry.lua` and other `V2_TEST<Name>`: about 56 kit names, listed in `package.py`.
-9. `carry.lua` (2,708 lines): rename together with any split.
-10. `V2_BELLEAU.lua`, `V2_CAMBRAI.lua`: capitals only; map xml and game menus read them.
+## 6. Old names worth changing later (not now)
+Only together with other work on the same file. Risks: the kit lists in `tools/twwf/package.py`, `require` strings, and possibly saved games (not tested).
+1. `Survey.lua` vs `tools/lua/survey.lua`: rename the driver (no save risk).
+2. `tools/lua/block.lua`, `crises.lua`, `offset.lua`, `preparation.lua`, `relief.lua`, `salvage.lua`: drivers only; rename to `test_*`. Check `tools/observer.py` and `tools/finish.py` (they name `front_memory`).
+3. `tools/lua/front_memory.lua` (named in observer.py line 39).
+4. `V2_MarchRules.lua`: named by the map registry and kits.
+5. `MapScripts/V2_FrontA/B/C.lua`: map registry and campaign data name them.
+6. `V2_TESTCarry.lua` and other `V2_TEST<Name>`: about 56 kit names, listed in `package.py`.
+7. `carry.lua` (2,708 lines): rename together with any split.
+8. `V2_BELLEAU.lua`, `V2_CAMBRAI.lua`: capitals only; map xml and game menus read them.
