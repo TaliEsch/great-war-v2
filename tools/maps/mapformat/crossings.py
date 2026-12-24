@@ -164,7 +164,7 @@ class _Branch:
             skip, stations = fork
             require(stations and mouth, "missing fork")
             approach = [(number(x, -1e6), number(y, -1e6)) for x, y in stations]
-            line[:integer(skip, 1, len(line) - 2)] = [mouth.tip[:2], *approach]
+            line[: integer(skip, 1, len(line) - 2)] = [mouth.tip[:2], *approach]
         elif mouth:
             _align(line, mouth)
         elif fade:
