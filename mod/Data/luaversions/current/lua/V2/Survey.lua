@@ -126,10 +126,11 @@ local function arm(env, field, prior, host)
         end
         spent = true
         local staged = {}
-        local ok, why = false, 'early callback'
-        if ready then
-            ok, why = pcall(publish, env, field, prior, host, first, staged)
+        if not ready then
+            refusal(link, 'closing', 'early callback')
+            return
         end
+        local ok, why = pcall(publish, env, field, prior, host, first, staged)
         if not ok then
             for key in pairs(staged) do
                 local got, read = pcall(get, link, key)

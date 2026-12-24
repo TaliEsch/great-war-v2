@@ -1380,7 +1380,7 @@ end
 local function condition(work, live, state, pristine)
     local hp, flags = state.hp, state.flags
     if pristine and hp < work.maximum then
-        hp, flags = work.maximum, '001'
+        hp, flags = work.maximum, '00' .. state.flags:sub(3)
     end
     assert(live.hp == hp and live.maximum == work.maximum and live.flags == flags, 'wrong damage')
 end

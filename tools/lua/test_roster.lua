@@ -54,7 +54,7 @@ local function bindings(host)
         return 90
     end
     function g.Is_Object_In_State(ref, key)
-        return key == 'CanGarrison' or key == 'Damaged' and ref.id == 4
+        return key == 'CanGarrison' and (ref.id < 3 or ref.name:find('Firing_Trench', 1, true) == 1) or key == 'Damaged' and ref.id == 4
     end
     function g.Create_ObjectSet()
         return units
@@ -73,6 +73,11 @@ local function bindings(host)
         return id == 2 or id == 4
     end
     function link.Get_Object_Health(id)
+        if id < 3 then
+            return 2000, 2000
+        elseif id == 5 then
+            return 600, 600
+        end
         return id == 4 and 317.5 or 800, 800
     end
     function link.Get_Trench_Links(id)

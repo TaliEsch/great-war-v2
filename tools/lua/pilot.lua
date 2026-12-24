@@ -14,7 +14,7 @@ local ctx = {
 ctx.entry = ctx.dir .. 'MapScripts/V2_Return.lua'
 -- Ornes: both stock spawn objects, two French works and a German player dig
 -- with one numbered joint. Read the two firing trenches before the commands.
-local function ornes(g)
+local function ornes(g, previous)
     local units = g.units
     local red, blue = g.sides()
     units[1].name = 'Structure_Faction1_HQ_00_Spawn_Object'
@@ -22,6 +22,23 @@ local function ornes(g)
     units[3].name, units[3].x, units[3].y = 'Firing_Trench_Advanced_03', -11500, -3580
     units[4].name, units[4].player, units[4].x, units[4].y = 'Firing_Trench_Basic_03', blue, 9140, -5980
     units[6].name, units[6].player = 'Firing_Trench_Basic', red
+    function g.game.Get_Object_Facing(ref)
+        return ref.id >= 5 and 269.97802734375 or 90.02197265625
+    end
+    local status = g.game.Is_Object_In_State
+    function g.game.Is_Object_In_State(ref, key)
+        if ref.id == 5 and previous == 0 then
+            return key == 'Damaged'
+        end
+        return status(ref, key)
+    end
+    local health = g.link.Get_Object_Health
+    function g.link.Get_Object_Health(id)
+        if id == 5 and previous == 0 then
+            return 300, 600
+        end
+        return health(id)
+    end
     function g.game.Create_ObjectSet()
         return { units[3], units[4], units[1], units[2], units[5], units[6] }
     end
@@ -47,7 +64,7 @@ local function battle(box, previous)
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
     local g = boards({ homeX = 4820, homeY = -9980, awayX = 6740, awayY = 12420 }, true)
     bind(g)
-    ornes(g)
+    ornes(g, previous)
     g.calls, g.values = 0, box.values
     g.facts = {
         instance = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916',
@@ -84,7 +101,7 @@ local function battle(box, previous)
     load(ctx.dir .. 'MapScripts/V2_FirstField.lua', env)
     exercise(confirm, env, g)
     if previous == 1 then
-        confirm(messages[9] == 'Field native DF_31_3 matched 6 healed 0', table.concat(messages, ';'))
+        confirm(messages[9] == 'Field native DF_31_3 matched 6 healed 1', table.concat(messages, ';'))
     end
     assert(g.final, table.concat(messages, ';'))()
     confirm(g.values['df.field'] == '19:2:' .. (17 + previous) .. ':' .. previous)
