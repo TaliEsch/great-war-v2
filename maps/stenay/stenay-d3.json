@@ -1,0 +1,56 @@
+{
+  "schema_version":"1.0", "map_id":"stenay-d3", "leaf":"V2_STENAY_D3_TAILLY_1916",
+  "region":{"slug":"stenay","name":"Stenay","region_id":33,"owner_at_start":"German","attacker":"Allied","defender":"German","attack_bearing_deg":345,"stock_map_family":"FAR_22X25_MAP_01"},
+  "depth":3, "label":"Bois de Tailly – Anelle", "previous_map":"stenay-d2",
+  "grid":{"raster_rows":838,"raster_cols":745,"playable_rows":776,"playable_cols":683,"cell_size_u":40,"metres_per_cell":4,"playable_bounds_xy":[[-13660,-15520],[13660,15520]],"full_bounds_xy":[[-14900,-16760],[14900,16760]],"origin_en_epsg2154":[854742.005,6920472.75],"corridor_y_center":60800},
+  "shift":{"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":-6880},
+  "strips":{"back_margin_u":1040,"back_margin_cells":26,"side_edge_cells":28,"side_edge_u":1120,"west_trench_gap_u":80,"east_trench_gap_u":40},
+  "hqs":{
+    "S":{"xy":[6260,-10780],"reason":"Inherited on the shelf above the Fontaine approach; the army can turn either side of the wood."},
+    "N":{"xy":[7220,13220],"reason":"On the dip north of the high ride and behind the east ridge, the staff can reach either branch of the fork."}
+  },
+  "flags":{
+    "attacker":{
+      "A":{"xy":[-7560,-4440],"reason":"The western spur overlooks the narrow lane by Petite Cense before the valley mouth opens."},
+      "B":{"xy":[-680,-5280],"reason":"The knoll at 333 on the old sheet commands both the open south road and the descent into Tailly wood."},
+      "C":{"xy":[7860,-5940],"reason":"The lip above the Fontaine lane covers an eastern detour round the wooded centre."}
+    },
+    "defender":{
+      "X":{"xy":[-8120,5440],"reason":"Guard the farm meadow from the west bank, without sitting in the watercourse."},
+      "Y":{"xy":[-3500,10280],"reason":"The finger of high ground above the 242 turning protects the approach to Le Fourneau."},
+      "Z":{"xy":[7240,6560],"reason":"The north lip of the woodland ride commands the cross-track to the Anelle crossing."}
+    }
+  },
+  "sector_splits":{"attacker_x":[-5000,3200],"defender_x":[-6480,1840]},
+  "entrances":{
+    "attacker":[
+      {"id":"ALLIED_BACK_W","edge":"south","xy":[-7000,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"south","xy":[9640,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_W","edge":"west","xy":[-13100,-4080],"has_map_spawn_zone":true},
+      {"id":"ALLIED_E","edge":"east","xy":[13100,-4760],"has_map_spawn_zone":true}
+    ],
+    "defender":[
+      {"id":"GERMAN_BACK_W","edge":"north","xy":[-8480,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"north","xy":[10240,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_W","edge":"west","xy":[-13100,4400],"has_map_spawn_zone":true},
+      {"id":"GERMAN_E","edge":"east","xy":[13100,5880],"has_map_spawn_zone":true}
+    ]
+  },
+  "front_lines":[[-13660,-2960,2800],[-11000,-3200,2560],[-8360,-3040,2680],[-6560,-2640,3080],[-4000,-2800,2960],[-1840,-3040,2720],[1240,-2760,3000],[3680,-2520,3240],[6800,-2880,2880],[8920,-3240,2480],[11040,-3080,2680],[13660,-2640,3120]],
+  "woods_and_water":{"real_1820_1866_wood_pct":24.95},
+  "streams":[{"name":"L’Anelle","kind":"stream","source":"IGN État-Major 1820–66, blue thread in meadow at Petite Cense and Le Fourneau","pts_xy":[[-11360,-6880],[-10480,-3920],[-10240,-1800],[-9640,-400],[-8800,1200],[-8320,2160],[-8000,3800],[-7080,4880],[-6160,5520],[-5480,6400],[-4400,7160],[-3000,7520],[-1720,8240],[-1080,9320],[-400,10160],[280,11160],[640,12600],[800,14240],[600,15480],[160,16760]]}],
+  "roads":[
+    {"id":"R02","name":"Tailly ascent","class":"secondary","surface":"gravel","width_u":240,"source":"IGN État-Major 1820–66, double line to the wood corner then the eastern fork","fade_start":true,"fade_reason":"Inherits R02 from Villers.",
+     "pts_xy":[[-247.05,-6880],[276.68,-6280],[1240,-5580],[2320,-5120],[3160,-4800],[3920,-4320],[4680,-3200],[5200,-2360],[5760,-1320],[7120,-280],[8440,880],[10320,1800],[12720,2240],[14160,2880],[14900,3640]]},
+    {"id":"R11","name":"Petite Cense approach","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, western bank past Petite Cense to the meadow fork","fade_start":true,"fade_reason":"Inherits the western ridge path R11.",
+     "pts_xy":[[-11380.42,-6880],[-11493.44,-6480],[-11520,-5760],[-11040,-4320],[-10600,-2960],[-10240,-1160],[-10040,320],[-9560,1400],[-8960,2200],[-8160,3320],[-7120,4440],[-5920,5400],[-5120,6160],[-4440,7280]]},
+    {"id":"R15","name":"Fontaine outlet","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, cart lane leaving the east side of Fontaine meadow","fade_start":true,"fade_reason":"Inherits R15 on the east margin.","pts_xy":[[12947.59,-6880],[13244.7,-6380],[13400,-5640],[13880,-5200],[14900,-4920]]},
+    {"id":"R17","name":"Western approach from Fontaine","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, dashed continuation at Fontaine to the wood corner","fade_start":true,"fade_reason":"Inherits R17 and bends into the southern fork.","pts_xy":[[6783.78,-6880],[6361.5,-6480],[6120,-5720],[6080,-4480],[5760,-3480],[5200,-2360]]},
+    {"id":"R18","name":"Petite Cense to Le Fourneau","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, west arm above the meadow and road on the left bank","pts_xy":[[-14900,14200],[-12400,12040],[-11040,10960],[-9000,9920],[-7480,9080],[-6080,8280],[-5180,7600],[-4440,7280],[-3000,7820],[-1840,8520],[-1320,10200],[-840,12360],[-480,14640],[-320,16760]]},
+    {"id":"R19","name":"Track by 242","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, spur west of Le Fourneau to the 285 fork","pts_xy":[[-4440,7280],[-4720,8520],[-5480,9760],[-5560,10560],[-5320,12200],[-5080,14160],[-5400,15520],[-6120,16760]]},
+    {"id":"R20","name":"Wood crossing","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, oblique wood ride between the brook turn and the boundary elbow","pts_xy":[[-4440,7280],[-3680,5840],[-1880,4920],[-160,4040],[640,3120],[2000,2160],[3600,800],[5240,-40]]},
+    {"id":"R21","name":"Eastern ride","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, north fork towards the rides crossing above the Bois de Tailly label","pts_xy":[[5200,-2360],[5240,-40],[6800,1440],[8240,2920],[9680,5120],[10640,6280],[12480,8120],[14160,9840],[14900,10160]]},
+    {"id":"R22","name":"Fourneau cross-track","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, crossing below Le Fourneau and edge of eastern clearing","pts_xy":[[-1840,8520],[120,8920],[1880,9560],[4600,10040],[6520,9160],[8360,8160],[9480,7360],[10640,6280]]},
+    {"id":"R23","name":"Northern fork","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, bend north of the cross-track passing the large clearing","pts_xy":[[4600,10040],[6000,11400],[7720,12160],[9120,12640],[9920,13800],[11280,16760]]}
+  ]
+}
