@@ -1,0 +1,132 @@
+-- The engine double only records exact requests. Exercise the real dispatch,
+-- ordinary closing packet, two unrelated regions and a cold ticket change.
+local function bridge(transport)
+    local box = transport.mailbox()
+    function box.api.clear()
+        box.rules = {}
+        return true
+    end
+    function box.api.rule(id, depth, side, leaf)
+        local name = table.concat({ id, depth, side, leaf or 'override' }, ':')
+        assert(not box.rules[name], 'duplicate rule')
+        box.rules[name] = true
+        return not box.fail
+    end
+    return box
+end
+
+local function returnTrip(confirm, env, transport, standing)
+    local box = bridge(transport)
+    local state, phase = standing.resume(env, box.api, nil, false)
+    standing.arm(env, box.api, state)
+    confirm(phase == 'fresh' and not next(box.rules))
+    transport.deliver(env, box, 32, 17, 2, 192, 1)
+    state, phase = standing.resume(env, box.api, state, true)
+    confirm(phase == 'return' and state.book.fields['32:1'].count == 192)
+    standing.arm(env, box.api, state)
+    box.values['df.in'] = nil
+    box.returned = true
+    state, phase = standing.resume(env, box.api, state, true)
+    confirm(phase:match('no closing record') and state.book.fields['32:1'].count == 192)
+    local cold = bridge(transport)
+    local loaded, why = standing.resume(env, cold.api, state, true)
+    standing.arm(env, cold.api, loaded)
+    confirm(why == 'load' and state.ticket ~= loaded.ticket and cold.values['df.g.32.1'])
+    confirm(not cold.rules['32:1:ALLIED:override'])
+end
+
+local function refusals(confirm, env, transport, standing, north)
+    local box = bridge(transport)
+    local collect = env.settlement.collect
+    box.returned, box.values['df.in'], box.values['df.end'] = true, 'bad', 'stale'
+    confirm(not pcall(collect, env, box.api, 'bad', true))
+    confirm(box.returned and box.calls == 0 and not next(box.values))
+    confirm(not pcall(collect, env, box.api, 'DF_1_1', 1) and box.returned)
+    box.returned, box.values['df.begin'] = false, 'stale'
+    confirm(not pcall(collect, env, box.api, 'DF_1_1', true) and not next(box.values))
+    confirm(not pcall(standing.resume, env, box.api, 'bad', true))
+    local session = env.ground.open(env)
+    local function commands(field, report)
+        local empty = env.rt.util.copy(report)
+        empty.count, empty.rows = 2, { report.rows[1]:match('^.-#'), report.rows[2]:match('^.-#') }
+        session.record(field, { opening = empty, report = empty })
+    end
+    commands(north.here, north.first.report)
+    commands(north.there, north.second.report)
+    standing.arm(env, box.api, { ticket = 'DF_1_3', book = session.save() })
+    confirm(not next(box.rules) and box.values['df.in'] == 'DF_1_3')
+end
+
+local function deeper(confirm, env, transport, standing, north, deep)
+    local session = env.ground.open(env)
+    local function back(field)
+        local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
+        local box = bridge(transport)
+        local cold = standing.resume(env, box.api, state, true)
+        standing.arm(env, box.api, cold)
+        if field.depth ~= 1 then
+            confirm(box.rules['32:' .. field.depth .. ':ALLIED:override'])
+        end
+        return standing.plan(env, box.api, cold.ticket, field)
+    end
+    session.record(north.here, north.first)
+    session.record(deep.here, deep.first)
+    session.record(north.here, north.first)
+    -- Auto-resolved D2: the last tactical close was D1, D3 still inherits D2.
+    confirm(not back(deep.there).returning)
+    session.record(deep.there, deep.second)
+    local both = back(deep.here)
+    local sides = {}
+    for _, side in pairs(both.captured) do
+        sides[side] = true
+    end
+    confirm(both.returning and sides.F1 and sides.F2)
+    session = env.ground.open(env)
+    session.record(north.here, north.first)
+    session.record(deep.here, deep.first)
+    session.record(deep.there, deep.second)
+    local two = back(deep.here)
+    session.record(deep.here, { opening = two.report, report = two.report })
+    confirm(back(north.here).returning)
+end
+
+return function(confirm, env, transport, lib, north, south, deep)
+    local standing = lib('V2_Front_Standing')
+    env.rt.config.enabled = true
+    env.settlement = lib('Settlement')
+    env.ground = lib('V2_Front_GroundBook')
+    returnTrip(confirm, env, transport, standing)
+    refusals(confirm, env, transport, standing, north)
+    deeper(confirm, env, transport, standing, north, deep)
+    local box = bridge(transport)
+    local session = env.ground.open(env)
+    session.record(north.here, north.first)
+    session.record(south.here, south.first)
+    local state = { version = 3, ticket = 'DF_31_2', book = session.save() }
+    standing.arm(env, box.api, state)
+    confirm(box.rules['32:2:ALLIED:override'] and box.rules['19:3:GERMAN:override'])
+    local forward = standing.plan(env, box.api, state.ticket, north.there)
+    confirm(forward.count == 2 and not forward.returning)
+    session.record(north.there, north.second)
+    session.record(south.there, south.second)
+    state.book = session.save()
+    box = bridge(transport)
+    local cold = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, cold)
+    local leaf = '32:1:ALLIED:FAR_20X25_MAP_02_000_ALLIED_'
+    confirm(box.rules[leaf .. '1916'] and box.rules[leaf .. '1918'])
+    confirm(box.rules['19:2:GERMAN:override'] and not box.rules['19:3:GERMAN:override'])
+    confirm(not box.rules['32:2:ALLIED:override'])
+    confirm(standing.plan(env, box.api, cold.ticket, north.target).returning)
+    confirm(standing.plan(env, box.api, cold.ticket, south.target).returning)
+    confirm(not pcall(standing.plan, env, box.api, cold.ticket, north.there))
+    confirm(not pcall(standing.plan, env, box.api, state.ticket, north.target))
+    box.values['df.g.32.1'] = box.values['df.g.19.2']
+    confirm(not pcall(standing.plan, env, box.api, cold.ticket, north.target))
+    confirm(standing.plan(env, box.api, cold.ticket, south.target).returning)
+    box = bridge(transport)
+    box.fail = true
+    confirm(not pcall(standing.arm, env, box.api, cold) and not next(box.rules))
+    confirm(not box.values['df.in'] and not box.values['df.g'])
+    confirm(cold.book.fields['19:2'] and cold.book.fields['32:1'])
+end

@@ -193,4 +193,100 @@ function book.open(env, saved)
     end
     return { record = record, save = save, visit = visit, latest = latest }
 end
+
+-- A support branch with no path to a command or firing trench cannot be
+-- placed. Losing one damaged row must not prevent restoring the other army.
+local function connected(env, field, report, captured)
+    local works = env.carry.census(report, field, env.rt.util)
+    local queue, index, ids, list = {}, {}, {}, {}
+    local function add(work)
+        if not ids[work.id] then
+            ids[work.id] = work.id
+            queue[#queue + 1] = work
+        end
+    end
+    for _, work in ipairs(works) do
+        index[work.id] = work
+        if not work.tag:match('^C') then
+            add(work)
+        end
+    end
+    for _, work in ipairs(queue) do
+        for _, edge in ipairs(work.peers) do
+            local peer = index[edge.peer]
+            assert(work.side == peer.side, 'cross-army joint')
+            add(peer)
+        end
+    end
+    for _, work in ipairs(works) do
+        if ids[work.id] then
+            list[#list + 1] = work
+        else
+            env.log('Ground omit isolated support ' .. work.id)
+            captured[work.id] = nil
+        end
+    end
+    return packet(env, field, list, ids)
+end
+
+-- Both commands are native anchors. Push will check their exact live sites
+-- before writing anything. Nothing here authorizes creating a command.
+local function base(env, target, visit)
+    if visit then
+        local report = visit.report
+        report.instance, report.age, report.previous = target.instance, target.age, target.previous
+        return report
+    end
+    local function command(id, x, y)
+        return env.carry.row(id, 'H', 'F' .. id, '001', false, x, y, 90, 2000, 2000) .. '#'
+    end
+    return {
+        region = target.region,
+        depth = target.depth,
+        instance = target.instance,
+        age = target.age,
+        previous = target.previous,
+        count = 2,
+        rows = { command(1, target.homeX, target.homeY), command(2, target.awayX, target.awayY) },
+    }
+end
+
+local function plan(env, session, field)
+    local region, depth = field.region, field.depth
+    local target = binding(env, region, depth, field.age, field.previous)
+    assert(target.instance == field.instance and field.ordinary, 'wrong landing field')
+    local here = session.visit(region, depth)
+    local prior = session.latest(region)
+    assert(depth ~= prior, 'native hold')
+    assert(here or session.visit(region, depth - 1), 'no previous battlefield')
+    local report, captured = base(env, target, here), {}
+    -- Only a newer neighbour can supersede this field's shared strip.
+    -- Two newer neighbours replace disjoint ends, never the central ground.
+    for _, level in ipairs({ depth - 1, depth + 1 }) do
+        local nextVisit = session.visit(region, level)
+        if nextVisit and (not here or nextVisit.serial > here.serial) then
+            local changed, labels = env.recover.strip(env, target, report, nextVisit)
+            report = changed
+            for id, side in pairs(labels) do
+                captured[id] = side
+            end
+        end
+    end
+    report = connected(env, target, report, captured)
+    local rules = { carry = env.carry, frontier = env.frontier, util = env.rt.util }
+    local count = assert(env.push.check(rules, target, report))
+    return { report = report, captured = captured, count = count, returning = here ~= nil }
+end
+
+---@param env table
+---@param session table
+---@param field table
+---@return table?,string?
+function book.plan(env, session, field)
+    local ok, result = pcall(plan, env, session, field)
+    if ok then
+        return result
+    end
+    return nil, tostring(result)
+end
 return book
