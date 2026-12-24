@@ -28,29 +28,30 @@ local function fake(rule, target, side, fault)
     local host = {}
     function host.guard(field, arm)
         local valid = arm == side and field.instance == target.instance and field.region == target.region
-        return valid and t.open, t.funds, 700
+        return valid and t.open
+    end
+    function host.balances()
+        t.samples = (t.samples or 0) + 1
+        return t.funds, t.enemy or 700
+    end
+    function host.notice(message)
+        assert(#message <= 38 and not t.notified)
+        t.notified = message
+        return fault ~= 'silent'
+    end
+    function host.commands()
+        return 51, t.other or 52
     end
     function host.log(text)
         log[#log + 1] = text
         return true
     end
     function host.read(id)
-        return rows[id]
-    end
-    function host.census()
-        local list = {}
-        for _, line in pairs(rows) do
-            list[#list + 1] = line
+        assert(id ~= 89 and id ~= 90, 'read player work')
+        if t.unknown == id then
+            return rows[id], nil
         end
-        return {
-            instance = target.instance,
-            age = target.age,
-            region = target.region,
-            depth = target.depth,
-            previous = target.previous,
-            count = #list,
-            rows = list,
-        }
+        return rows[id], rows[id] ~= nil and id ~= t.replaced
     end
     function host.preview(arm, tag, x, y, angle)
         t.checks = t.checks + 1
@@ -72,7 +73,7 @@ local function fake(rule, target, side, fault)
         local id = ({ B = 81, C = 83, A03 = 85 })[tag]
         assert(id and not rows[id], 'unexpected creation')
         if fault == 'refused' and tag == 'C' then
-            return false, 'collision'
+            return false, 'collision', true
         end
         if fault == 'ambiguous' then
             return nil, 'unknown'
@@ -99,17 +100,87 @@ local function fake(rule, target, side, fault)
         end
         return id
     end
-    function host.wound(id, hp)
+    function host.wound(id, hp, preimage)
+        assert(preimage == rows[id], 'stale wound')
         t.hits = t.hits + 1
+        assert(id ~= t.replaced and id ~= 89 and id ~= 90, 'wounded player work')
+        if fault == 'fee' then
+            t.enemy = 699
+        end
         local full = id == 83 and 600 or 800
         local old = rows[id]
         assert(old:find('|' .. full .. '|' .. full .. '#', 1, true))
+        assert(not old:match('^%d+|%w+|F[12]|%d%d%d|1|'), 'staffed wound')
         if fault ~= 'heal' then
             rows[id] = old:gsub('|00', '|01', 1):gsub('|' .. full .. '|', '|' .. hp .. '|')
         end
         return true
     end
     return t, host
+end
+
+-- The player owns these actions, not the observer. A release is different
+-- from a failed read even if the old row happens to be byte-for-byte equal.
+local function orders(t, fault)
+    local rows = t.rows
+    if fault == 'lost' then
+        t.open = false
+    elseif fault == 'unknownID' then
+        t.unknown = 81
+    elseif fault == 'replaced' then
+        t.replaced = 81
+    elseif fault == 'sold' then
+        rows[81] = nil
+        rows[83] = rows[83]:gsub('1:81:0', '1:89:0')
+    elseif fault == 'altered' then
+        rows[85] = rows[85]:gsub('800|800', '720|800')
+    elseif fault == 'staffed' then
+        rows[81] = rows[81]:gsub('|001|0|', '|001|1|')
+    elseif fault == 'traffic' then
+        rows[81] = rows[81] .. ',1:89:0'
+        rows[51] = rows[51]:gsub('|001|0|', '|001|1|') .. '0:90:1'
+        rows[89], rows[90] = 'player trench', 'player spur'
+        t.funds, t.enemy = 1095, 695
+    end
+end
+
+local function after(t, fault)
+    if fault == 'drift' then
+        t.rows[81] = t.rows[81]:gsub('4699.97', '4699.98')
+    elseif fault == 'traffic' then
+        t.funds, t.enemy = 1080, 690
+        t.rows[81] = t.rows[81]:gsub('|011|0|', '|011|1|')
+    elseif fault == 'begin' then
+        t.open = false
+    elseif fault == 'lateSale' then
+        t.replaced = 83
+    elseif fault == 'anchor' then
+        t.other = 53
+    end
+end
+
+local function exercise(confirm, t, fault)
+    local status, result = t.tick()
+    if status ~= 'stopped' then
+        confirm(status == 'pending' and t.hits == 0 and t.notified and t.checks == 3)
+        orders(t, fault)
+        status, result = t.tick()
+    end
+    if status == 'ready' then
+        t.ready = result
+        local writes, samples = t.creates + t.hits, t.samples
+        for i = 2, 11 do
+            if i == 11 then
+                after(t, fault)
+            end
+            status, result = t.tick()
+            confirm(t.creates + t.hits == writes and t.samples == samples)
+            confirm(i == 11 or status == 'audit')
+        end
+    end
+    local total = t.creates + t.hits
+    confirm(t.tick() == 'stopped' and t.creates + t.hits == total)
+    return status, result, t
 end
 
 local function attempt(confirm, fixture, source, setup, region, fault)
@@ -123,29 +194,18 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     t.open = false
     confirm(not push.open(true, env, host, field, visit, target))
     t.open = true
+    local notice = host.notice
+    host.notice = nil
+    confirm(not push.open(true, env, host, field, visit, target) and t.creates == 0)
+    host.notice = notice
     t.tick = assert(push.open(true, env, host, field, visit, target))
-    for i = 1, 30 do
-        local before = t.creates + t.hits
-        if i == 2 and fault == 'lost' then
-            t.open = false
-        end
-        if i == 11 and fault == 'drift' then
-            t.rows[81] = t.rows[81]:gsub('4699.97', '4699.98')
-        end
-        local status, result = t.tick()
-        confirm(t.creates + t.hits <= before + 1)
-        if status ~= 'pending' then
-            confirm(t.tick() == 'stopped' and t.creates + t.hits <= before + 1)
-            return status, result, t, i
-        end
-    end
-    error('unbounded push')
+    return exercise(confirm, t, fault)
 end
 
 local function crossings(confirm, fixture, source, setup)
     for _, region in ipairs({ 32, 19 }) do
-        local status, receipt, t, ticks = attempt(confirm, fixture, source, setup, region)
-        confirm(status == 'complete' and ticks == 18 and t.hits == 3 and t.creates == 3, tostring(receipt))
+        local status, receipt, t = attempt(confirm, fixture, source, setup, region)
+        confirm(status == 'complete' and t.samples == 12 and t.hits == 3 and t.creates == 3, tostring(receipt))
         confirm(receipt.ids[3] == 81 and receipt.ids[4] == 83 and receipt.ids[12] == 85)
         confirm(t.rows[81]:find('318.5|800#0:83:1', 1, true) and t.rows[83]:find('212|600#1:81:0', 1, true))
         for _, fault in ipairs({ 'blocked', 'refused' }) do
@@ -157,10 +217,32 @@ local function crossings(confirm, fixture, source, setup)
     end
 end
 
+local function players(confirm, fixture, source, setup)
+    local status, ready, t = attempt(confirm, fixture, source, setup, 19, 'traffic')
+    confirm(status == 'complete' and t.ready.ids[3] == 81 and ready.ids[4] == 83)
+    confirm(t.hits == 3 and t.rows[81]:find('|011|1|', 1, true) and t.funds == 1080)
+    for fault, key in pairs({ sold = 3, replaced = 3, staffed = 3, altered = 12, drift = 3, lateSale = 4 }) do
+        local phase, receipt, test = attempt(confirm, fixture, source, setup, 32, fault)
+        confirm(phase == 'partial' and not receipt.ids[key] and receipt.missing[key], fault)
+        local late = fault == 'drift' or fault == 'lateSale'
+        confirm(test.hits == (late and 3 or 2) and test.creates == 3, fault)
+        confirm((test.ready.ids[key] ~= nil) == late and test.log[#test.log - 1]:find('left ' .. key))
+        for other in pairs(receipt.missing) do
+            confirm(other == key)
+        end
+    end
+end
+
 return function(confirm, fixture, source, setup)
     crossings(confirm, fixture, source, setup)
+    players(confirm, fixture, source, setup)
     for fault, n in pairs({
-        lost = 1,
+        lost = 3,
+        begin = 3,
+        silent = 3,
+        unknownID = 3,
+        anchor = 3,
+        fee = 3,
         orphan = 0,
         broken = 2,
         charge = 1,
@@ -169,7 +251,6 @@ return function(confirm, fixture, source, setup)
         ambiguous = 1,
         unknown = 0,
         nested = 1,
-        drift = 3,
         heal = 3,
         snap = 1,
     }) do
