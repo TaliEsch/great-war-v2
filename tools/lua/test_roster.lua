@@ -54,7 +54,8 @@ local function bindings(host)
         return 90
     end
     function g.Is_Object_In_State(ref, key)
-        return key == 'CanGarrison' and (ref.id < 3 or ref.name:find('Firing_Trench', 1, true) == 1) or key == 'Damaged' and ref.id == 4
+        return key == 'CanGarrison' and (ref.id < 3 or ref.name:find('Firing_Trench', 1, true) == 1)
+            or key == 'Damaged' and ref.id == 4
     end
     function g.Create_ObjectSet()
         return units
