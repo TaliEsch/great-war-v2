@@ -1,0 +1,535 @@
+{
+  "schema_version": "1.0",
+  "region": {
+    "slug": "peronne",
+    "name": "Péronne",
+    "region_id": 40,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 85,
+    "stock_map_family": "FAR_20X25_MAP_01"
+  },
+  "attack_direction": "north",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "origin_en_epsg2154": [684570.44, 6988853.348],
+    "vertical_scale": 0.16,
+    "corridor_y_center": 16000
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "map_id": "peronne-d1",
+  "depth": 1,
+  "previous_map": "FAR_20X25_MAP_01",
+  "label": "Hardécourt-aux-Bois",
+  "leaf": "V2_PERONNE_D1_HARDECOURT_1916",
+  "battle_summary": "The stock trail bends into the wooded hollow. Climb the open western spur or follow the shoulder to Hardécourt and turn the ridge from the village.",
+  "hqs": {
+    "S": {
+      "xy": [5780, -9980],
+      "fixed_from_previous_N": [5780, 12420],
+      "reason": "Captured German HQ, east of the two inherited woods and 5,540 units from the new back edge."
+    },
+    "N": {
+      "xy": [-2380, 11620],
+      "reason": "The western heights road supplies a sheltered post on the reverse slope above the hollow."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5680, -5080],
+        "reason": "Holds the high spur beside the descent to the western crossing."
+      },
+      "B": {
+        "xy": [3200, -4160],
+        "reason": "Controls the climb from the captured trail towards the Hardécourt wood edge."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6400, 7920],
+        "reason": "Ridge lane above the approach to the western crossing, with a commanding view of the spur."
+      },
+      "Y": {
+        "xy": [7280, 6200],
+        "reason": "Guards the hollow below the ridge fork on the approach to Hardécourt."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2760, 3040],
+    [-10000, -2560, 3200],
+    [-8000, -2240, 3480],
+    [-6000, -2360, 3400],
+    [-4160, -2760, 3080],
+    [-1840, -3240, 2560],
+    [200, -3160, 2520],
+    [2680, -2840, 2880],
+    [5240, -2560, 3240],
+    [8080, -2280, 3520],
+    [10240, -2560, 3200],
+    [12440, -2920, 2840]
+  ],
+  "sector_splits": {
+    "attacker_x": -800,
+    "defender_x": 160
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct": 10.76,
+    "real_1820_1866_wood_mid_pct": 13.71,
+    "wood_trim_note": "Retain the stock pair, both lips of the Hardécourt hollow and cover on the far western approach. Keep the trail, saddle and village exits open."
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "copy_rows": 253,
+    "captured_seam_y": -6640,
+    "previous_playable_max_y": 15736,
+    "trail_joins": [
+      {
+        "id": "R06",
+        "width_u": 500,
+        "end_xy": [-5442.09130859375, -7031.1748046875],
+        "delta_xy": [-1158.37255859375, 2613.2099609375],
+        "surface": "gravel",
+        "overlay_width_u": null,
+        "note": "Stock gravel has no paired overlay. The new R06 section starts with the standard gravel and rut pair."
+      },
+      {
+        "id": "R14",
+        "width_u": 150,
+        "end_xy": [3982.13232421875, -6859.6337890625],
+        "delta_xy": [-543.50927734375, 176.7998046875],
+        "note": "Stock dirt track, measured on the last chord before the bend into the hollow."
+      }
+    ]
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "ALLIED_BACK_W",
+        "edge": "south",
+        "xy": [-7920, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_BACK_E",
+        "edge": "south",
+        "xy": [7880, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, -3960],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "ALLIED_FLANK_E",
+        "edge": "east",
+        "xy": [11760, -4080],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "GERMAN_BACK_W",
+        "edge": "north",
+        "xy": [-8520, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_BACK_E",
+        "edge": "north",
+        "xy": [6720, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_W",
+        "edge": "west",
+        "xy": [-11760, 5440],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "GERMAN_FLANK_E",
+        "edge": "east",
+        "xy": [11760, 4560],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "regional_id": "R01",
+      "name": "western heights",
+      "width_u": 270,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 10880],
+        [-12040, 11120],
+        [-10080, 11480],
+        [-7880, 12000],
+        [-5920, 12920],
+        [-4680, 13360],
+        [-3800, 13680],
+        [-3000, 13760],
+        [-2200, 13600],
+        [-960, 13640],
+        [-120, 13960],
+        [880, 14800],
+        [1680, 15160],
+        [2560, 15160],
+        [3320, 15360],
+        [4080, 15960],
+        [4880, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "regional_id": "R02",
+      "name": "north-west lane",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 16040],
+        [-12560, 15720],
+        [-11440, 15640],
+        [-10200, 15160],
+        [-8640, 14280],
+        [-7120, 13400],
+        [-5920, 12920]
+      ]
+    },
+    {
+      "id": "R03",
+      "regional_id": "R03",
+      "name": "orchard track",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 13240],
+        [-12800, 13480],
+        [-11480, 13680],
+        [-10200, 13880],
+        [-8640, 14280],
+        [-7360, 14760],
+        [-5800, 15200],
+        [-4200, 15560],
+        [-2400, 15960],
+        [-1080, 16240],
+        [-440, 16160],
+        [440, 15600],
+        [1680, 15160]
+      ]
+    },
+    {
+      "id": "R04",
+      "regional_id": "R04",
+      "name": "Hardécourt ridge",
+      "width_u": 220,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 10520],
+        [-11960, 10000],
+        [-10640, 9520],
+        [-8160, 8120],
+        [-6880, 7720],
+        [-5960, 7120],
+        [-5200, 6760],
+        [-3680, 6640],
+        [-2240, 6280],
+        [-440, 6080],
+        [1120, 5800],
+        [2080, 5800],
+        [3280, 6040],
+        [4000, 6320],
+        [5080, 7280],
+        [6160, 7920],
+        [6800, 8560],
+        [7480, 9440],
+        [8240, 10480],
+        [8800, 11080],
+        [10320, 12000],
+        [11200, 12640],
+        [12800, 13240],
+        [13660, 13720]
+      ]
+    },
+    {
+      "id": "R05",
+      "regional_id": "R05",
+      "name": "western crossing",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-13660, 14800],
+        [-13160, 14280],
+        [-12800, 13480],
+        [-12440, 12520],
+        [-12040, 11120],
+        [-11960, 10000],
+        [-11840, 8800],
+        [-11560, 7640],
+        [-11000, 6040],
+        [-10400, 3600]
+      ]
+    },
+    {
+      "id": "R06",
+      "regional_id": "R06",
+      "name": "spur descent",
+      "width_u": 500,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866; measured stock approach at the join",
+      "pts_xy": [
+        [-5615.489606525, -6640],
+        [-5828.2632, -6160],
+        [-5920, -5480],
+        [-5840, -4680],
+        [-6000, -3320],
+        [-6520, -1960],
+        [-6880, -200],
+        [-7240, 1000],
+        [-7880, 2040],
+        [-8360, 2600],
+        [-9600, 2920],
+        [-10400, 3600],
+        [-11960, 3600],
+        [-13660, 3200]
+      ]
+    },
+    {
+      "id": "R07",
+      "regional_id": "R07",
+      "name": "Hardécourt saddle",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-10400, 3600],
+        [-7960, 3760],
+        [-6280, 4000],
+        [-4640, 3960],
+        [-3480, 4280],
+        [-2200, 5000],
+        [0, 5640],
+        [1120, 5800],
+        [2160, 5640],
+        [3600, 5000],
+        [5200, 4520],
+        [6360, 4360],
+        [7440, 3960],
+        [8360, 4120],
+        [9040, 4560],
+        [9520, 5120],
+        [9920, 5360],
+        [10520, 5280],
+        [11120, 5000],
+        [12200, 4520],
+        [13660, 3880]
+      ]
+    },
+    {
+      "id": "R08",
+      "regional_id": "R08",
+      "name": "village entry",
+      "width_u": 220,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [6800, 8560],
+        [8000, 7440],
+        [9920, 5360]
+      ]
+    },
+    {
+      "id": "R09",
+      "regional_id": "R09",
+      "name": "village street",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [6800, 8560],
+        [7800, 8000],
+        [8560, 7840],
+        [9600, 8160],
+        [10800, 8640],
+        [11680, 8560],
+        [12480, 7880],
+        [13660, 6800]
+      ]
+    },
+    {
+      "id": "R10",
+      "regional_id": "R10",
+      "name": "Hardécourt wood edge",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [11120, 5000],
+        [10880, 3960],
+        [10360, 3000],
+        [10600, 2200],
+        [10720, 1800],
+        [10600, 1400],
+        [10280, 1040],
+        [9080, 280],
+        [8040, -1000],
+        [6400, -2320],
+        [5120, -2880],
+        [4240, -3560]
+      ]
+    },
+    {
+      "id": "R11",
+      "regional_id": "R11",
+      "name": "eastern rim",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [13660, 2880],
+        [13080, 2240],
+        [12840, 1320],
+        [13160, 80],
+        [13560, -1360],
+        [13640, -3160],
+        [13080, -5480],
+        [12680, -6640]
+      ],
+      "fade_end": true,
+      "fade_reason": "No matching way on the captured stock ground; taper on the new side only."
+    },
+    {
+      "id": "R12",
+      "regional_id": "R12",
+      "name": "valley road",
+      "width_u": 200,
+      "surface": "gravel",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [4000, 6320],
+        [3600, 5000],
+        [2840, 3080],
+        [2160, 1600],
+        [1840, 440],
+        [1720, -640],
+        [1080, -1720],
+        [-80, -3080],
+        [-480, -3640],
+        [-1360, -5360],
+        [-1800, -6640]
+      ],
+      "fade_end": true,
+      "fade_reason": "No matching way on the captured stock ground; taper on the new side only."
+    },
+    {
+      "id": "R13",
+      "regional_id": "R13",
+      "name": "western wood edge",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [1720, -640],
+        [2760, 80],
+        [3760, 680],
+        [4720, 920],
+        [6280, 2160],
+        [6920, 3160],
+        [7440, 3960]
+      ]
+    },
+    {
+      "id": "R14",
+      "regional_id": "R14",
+      "name": "captured approach",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866; measured stock approach at the join",
+      "pts_xy": [
+        [3306.944915587, -6640],
+        [2680, -6436.0612],
+        [2480, -6200],
+        [2520, -5880],
+        [2880, -5360],
+        [3560, -4560],
+        [4240, -3560]
+      ]
+    },
+    {
+      "id": "R15",
+      "regional_id": "R15",
+      "name": "hollow path",
+      "width_u": 150,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [-480, -3640],
+        [400, -3080],
+        [1160, -2640],
+        [2320, -2720],
+        [3600, -2560],
+        [4400, -2840],
+        [5120, -2880]
+      ]
+    },
+    {
+      "id": "R16",
+      "regional_id": "R16",
+      "name": "orchard link",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [9920, 5360],
+        [10520, 6440],
+        [10800, 7440],
+        [10800, 8640]
+      ]
+    },
+    {
+      "id": "R17",
+      "regional_id": "R17",
+      "name": "high fork",
+      "width_u": 160,
+      "surface": "dirt_track",
+      "source": "IGN Carte d’État-Major 1820–1866",
+      "pts_xy": [
+        [1680, 15160],
+        [1840, 15720],
+        [2320, 16320],
+        [2560, 16760]
+      ]
+    }
+  ]
+}
