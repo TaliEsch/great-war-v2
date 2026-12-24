@@ -66,8 +66,8 @@
         "reason": "The shoulder below the crest covers the central exit from Combles."
       },
       "C": {
-        "xy": [7360, -5120],
-        "reason": "Holds the clearing south of the east ride between two wooded slopes."
+        "xy": [6160, -5120],
+        "reason": "Holds the western lip of the clearing south of the east ride, with room for armour beside the infantry approach."
       }
     },
     "defender": {
