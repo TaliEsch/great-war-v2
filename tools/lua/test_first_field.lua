@@ -159,6 +159,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
     confirm(host.final and not host.values['df.in'])
     env, host = open(19, 2)
     exercise(confirm, env, host, false, 'duplicate')
+    confirm(host.messages[1] == 'DF tactical observer unavailable: unexpected objective')
     confirm(not host.final and host.values['df.in'])
     env, host = open(32, 2, nil, function(_, h)
         h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1916'
