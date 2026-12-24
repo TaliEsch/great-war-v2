@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[P218d](docs/tests/march.md#24-dec--p218d).** Claude and Gemini passed the return and HUD. All 133 placed, enemy upgrade recognised. The saved campaign functions still selected by count. No evidence for standing rules. Stock restored.
+
 24 Dec · **[Standing returns](ARCHITECTURE.md#deep-front), offline.** [3,359,160 prefixes](workers/W97-report.md) through six battles, including auto-resolve, alternating regions and swapped roles. Saved the latest closing marker and last active depth across each simulated reload. Replayed the June records: 133 works and two commands. Exercised partial records, stock fill, empty-line relief and the enemy upgrade notice separately. No real load of the new format yet.
 
 24 Dec · **[P218c](docs/tests/march.md#24-dec--p218c).** Gemini and Claude passed the return after the June reload. Paid facing preserved. The HUD counted a German upgrade as a gap. No rerun, promotion or change to the daily build.
@@ -60,7 +62,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front for players.** Check the [new decision from June](docs/tests/march.md#p218d--check-the-new-decision-only) under separate clearance. Then fit the improved Bezonvaux and Ornes terrain offline and [integrate the player build](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice). No separate second-win run or growth deadline.
+**Next: Deep Front for players.** Check the [new decision from June](docs/tests/march.md#p218d--check-the-new-decision-only) under separate clearance. The [improved terrain](maps/played-land.md) fits offline. Include it when we [integrate the player build](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice). No separate second-win run or growth deadline.
 
 ## Latest results · 24 Dec UTC
 

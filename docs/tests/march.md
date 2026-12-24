@@ -28,6 +28,14 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
 
+## 24 Dec · P218d
+
+**The return and HUD passed. The standing decision did not run.** Claude 15:43 and Gemini 15:45 UTC. Tester1 used `P218-B-MARCH` once, `79a73d7ca8ef` (`bf2a84d3…`), engine `f92aeded`. `04` June 3/4 → August 4/4, no new save or Begin. `step4-420.log:12,47,61,63`: both module checks 28/28 but `DF request ALLIED 32 1 2 133` still selected the 1918 field by count. No TEST import, standing rule or `df.g` index. A module count alone cannot prove which code ran.
+
+`16_aug_wide` and `16c_aug_paid_742`: 133/133 placed, the paid trench facing north, **Both lines restored**. Lines 223–226 correctly retire 653 and recognise the upgrade to 791 at the same site (original 601). Exit 0, stock, saves and resting pin restored. An 86-second startup note gap. No grade for fallbacks or the new selection.
+
+`runner.log:1120` names the saved `V2_MarchLaunch`. The strategic VM restored the old observer, not the new June entry. `Mod_Log_16000.txt:4,22` shows its imports of the current rules and `Settlement`. Rehearse both old campaign functions with those new imports. Retest only the missing decision through the actual return.
+
 ## 24 Dec · P218c
 
 **Return passed** (Claude 13:01, Gemini 13:06 UTC). Tester1 loaded the guarded June checkpoint once in `350769f15f97` (`51efe849…`). No May replay, setup victory, new save or Begin. `04` → `15`: quiet July, forced battles elsewhere, August 4/4. `step4-420.log`: both module checks 25/25, `DF_2_4`, request for 133, suppression on the stock 1918 leaf at 32:1, count 2, age 20. Both HQs native, 133/133 trenches placed before the seven fort guns and AI. Of May’s 146 rows, 11 emplacements were excluded. `17b`, `17d`, `17e`: June’s paid Advanced returned as German 641 (May 742), facing north, 800/800. Lines 153–154 connect it to 640 and 642.
