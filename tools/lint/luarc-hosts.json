@@ -236,6 +236,13 @@
         "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
         "Misc": "{ListBoxText_Set_Text: fun(group: string, row: string, text: string, translate: boolean)}"
     },
+    "marchsetup": {
+        "require": "fun(name: 'MapScripts.V2_MarchOrders'|'MapScripts.V2_TESTVictory'|'MapScripts.V2_TESTSweep'|'MapScripts.V2_TESTDeploy'): any",
+        "V2Engine": "{Log: (fun(level: 'INFO', text: string): boolean?)}",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean"
+    },
     "finish": {
         "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
         "Get_Is_Campaign": "fun(): boolean",

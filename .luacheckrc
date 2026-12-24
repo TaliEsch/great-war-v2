@@ -310,6 +310,13 @@ files['tools/lua/V2_TESTCarry.lua'] = {
         V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical',
                               'Get_Object_Health','Get_Trench_Occupied'}}}
 }
+files['tools/lua/V2_TESTMarch.lua'] = {
+    read_globals = {'require', PG = {fields = {'IsLoad'}}, MapData = test_map,
+        'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',
+        V2Engine = {fields = {'Log'}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}}}
+}
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
     read_globals = {PG = {fields = {'IsLoad'}}, MapData = test_map,

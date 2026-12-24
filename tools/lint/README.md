@@ -1,6 +1,7 @@
 # Repository quality tools
 ## Interface
 - The private march replay takes only the sealed tree and an optional stock source path from the host. The shipped Lua files cannot read host arguments.
+- [March setup](../../docs/tests/march.md) (`marchsetup`) reads the front and seats, logs INFO and loads only `V2_MarchOrders`, `V2_TESTDeploy`, `V2_TESTVictory` and `V2_TESTSweep`. No direct surrender, structure, record, point or currency writes.
 - The unbound `V2_Return` campaign VM adds only instance and load reads, the named frame service, observer imports and the Settlement mailbox with INFO logging. Probe that global KV clearing, recreation, health writes and server access remain unavailable. `V2_FirstField` separately combines the stock timer and the six map template fields with eight survey bridge fields, but not frame or order APIs.
 - [Occupation](../../docs/tests/occupation.md) observes ObjectSelected/ObjectUnselected and garrisons, wraps the deployment timer, phase and answers, and opens only `V2_REVERSE_PARAPET`. No sale, creation or Supply writes in this VM. Pivot exports the bounded `sell`, `place`, `debit` and row-two `message` for this TEST only; Breach shares the message helper.
 - Only the unregistered `V2_Craters` bridge can request `Create_Object`. Its six-argument binding limits the type to the three stock decoration meshes and population to false. No such binding for the rule.
