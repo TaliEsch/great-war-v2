@@ -21,6 +21,8 @@ A gravel road and its wheel marks count as one road when checking tips. A tip ne
 
 ## Control, 24 December
 
+A fresh road ending alone on or within one cell of the join fails, even if the end is a taper or a tiny track. Check paired mouths and width changes as well. A genuine exit at a side edge still needs a look.
+
 Before changing generation, run `review` and `_windows` on the unchanged private Round 4 candidate heights and paths with the recorded direction and seam. These are old visual controls, not production inputs. All four passed the numerical checks. Retain these visual questions:
 
 - G5 Verdun d0 `5f3e5b41067b`: east exit (14860, 12114).
