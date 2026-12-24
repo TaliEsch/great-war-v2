@@ -1,0 +1,35 @@
+# The Great War V2 0.14 · Deep Front
+
+Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
+
+## Campaign · the Verdun–Thionville front
+
+Fight a battle yourself. A win that moves the front can bring your army to Bezonvaux or Ornes. Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
+
+- **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. A damaged trench stays damaged when turned.
+- **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
+- **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
+
+The campaign feature needs the separately guarded engine. It is not included in the ZIP. The following opening order and skirmishes do not depend on it.
+
+## Campaign · can you spare a reserve?
+
+Start a **new Allied campaign, 1916, Soldier**. In May, attack Thionville from Verdun and play the battle. The optional Relief order changes neither score nor victory conditions. You can keep the reserve for your advance and let the order expire.
+
+1. Put one regular French infantry company in the roofed command trench under the HQ star. Leave the second slot open. Deploy another in the separate trench immediately north. Guard the approaches to A and B if you can.
+2. Start with **only the original company inside HQ**. Pause, select that company alone and assign group 1 (default **Ctrl+1**). Check for the red 1. Select the reserve, send it into HQ and resume.
+3. Wait for **send 1st out**. Pause. Press **1** to recall the original alone. Check the mark and selection, not the roster order. Send it into the trench the reserve just left. Resume.
+4. Leave the replacement alone in HQ and keep both units fit. Five consecutive one-second checks after the original clears the post complete the change of guard. Finish within 90 game seconds. The deadline doesn't restart when the second company arrives.
+
+Watch the **Relief** line: a fight over a point may stop the battle clock while the order continues. Failure or expiry ends the assignment, not the battle. Unavailable means it couldn't start or be tracked. No retry in that battle. No promise for later battles or a reload.
+
+## Skirmish · find the front
+
+Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00. Accept the optional layout once. Locate your own command flag and trenches before deploying. The minimap can be turned halfway around from the preview. Directions below follow the preview.
+
+- **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. The southern route hasn't been proved passable.
+- **V2 | Setup only: Belleau** — Central north, Allies south. Two points plus a command each. Green paint gives no forest cover.
+
+## Internal access only
+
+Build with `python3 -B -m tools.daily --integrated` from clean master under a heavy claim. Archive only. Check the revision, archive digest and `SHA256SUMS`. This guide grants no installation or launch authority. Keep the 0.13 control separate. Never stack kits.

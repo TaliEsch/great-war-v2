@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, march, package, pilot
+from tools.twwf import game_data, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -209,6 +209,64 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
             replay.assert_called_once_with(archive.parent / "V2")
+
+    def test_player_front_both_seats_and_original_skirmishes(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            files = player_front.assemble(rev, self.pair, self.order, b"front")
+            self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
+            self.assertNotIn(package.RELIEF_XML, files)
+            self.assertEqual(files[FIELDS], self.pair[FIELDS])
+            self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
+            self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
+            for key in package.RELIEF_SCRIPTS - player_front.FRESH:
+                self.assertEqual(files[key], self.order[key])
+            group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
+            self.assertEqual(
+                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_Fields.xml"]
+            )
+            seats = ET.fromstring(files[march.CAMPAIGN])
+            self.assertEqual(len(seats), 4)
+            for name, script in (
+                (march.ALLIES, "Launch"),
+                (pilot.GERMAN, "Launch"),
+                (march.HOME, "Orders"),
+                (march.LATE, "Orders"),
+            ):
+                entry = seats.find(f"Instance[@Name='{name}']")
+                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_March{script}.lua")
+            for path, leaf in (
+                (pilot.FIELDS, march.TARGET),
+                (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
+            ):
+                self.assertEqual(files[path].count(leaf), package.CAMPAIGN_LEAF_REFERENCES)
+                self.assertEqual(files[path].count(b"V2_MarchOrders.lua"), 1)
+            root = package.WORK / "integrated"
+            stage(root, files)
+            game_data.check_lua(root, None, None)
+            player_front.replay(root)
+            with self.assertRaises(ValueError):
+                package.player_only(files)
+            self.reject_player_shortcuts(files)
+
+    def reject_player_shortcuts(self, files):
+        for name in player_front.ADAPTERS:
+            key = march.SCRIPTS + name + ".lua"
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                player_front.check_player(files | {key: files[key] + b" -- altered"})
+        for key, bad in (
+            ("extra.lua", b"V2Engine"),
+            ("bad.xml", b"V2_TEST"),
+            ("bad.dll", b""),
+            ("bad.lua", b"Force_Team_Win"),
+            ("late.lua", b"Move_Camera"),
+            ("x/v2_marchorders.lua", b""),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                player_front.check_player(files | {key: bad})
 
     def test_integrated_uses_played_relief_revision_not_daily_scripts(self):
         files = package.combine(self.pair, self.order, b"tile")

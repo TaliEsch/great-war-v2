@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from tools.maps.selector import selector
-from tools.twwf import game
+from tools.twwf import game, player_front
 from tools.twwf import package as pkg
 
 GUIDE = "docs/DAILY.md"
@@ -88,16 +88,18 @@ def pair():
     return pkg.compose(*sources, tile(), DESCRIPTION, "6"), lambda root: validate(root, sources)
 
 
-def trial_tile():
+def trial_tile(*, front=False):
     """Distinguish the combined manager entry from both standalone kits."""
     image, draw, caption = pkg.manager_frame()
     gold = "#e9bc75"
-    caption(76, 257, 88, "Relief in place", face="Serif")
-    caption(80, 350, 42, "Allies 1916   /   Thionville", gold)
+    caption(76, 257, 88, "Deep Front" if front else "Relief in place", face="Serif")
+    subtitle = "1916   /   Both armies   +   Allied HQ Relief" if front else "Allies 1916   /   Thionville"
+    caption(80, 350, 42, subtitle, gold)
     draw.line((80, 426, 1120, 426), "#456365", 2)
     caption(76, 513, 69, "Belleau + Bellicourt", face="Serif")
     caption(80, 598, 37, "Skirmish   /   No forest cover at Belleau", gold)
-    caption(80, 716, 32, "NEW GAME ONLY     /     SINGLE PLAYER     /     0.13", gold)
+    version = "0.14" if front else "0.13"
+    caption(80, 716, 32, "NEW GAME ONLY     /     SINGLE PLAYER     /     " + version, gold)
     return pkg.manager_jpeg(image)
 
 
@@ -144,8 +146,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--integrated", action="store_true", help="Combine the Day 4 skirmishes and campaign order")
+    selection.add_argument("--integrated", action="store_true", help="Both campaigns, Relief and both skirmishes")
+    selection.add_argument("--trial", action="store_true", help="Rebuild the pre-Deep Front 0.13 control")
     selection.add_argument(
         "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
     )
-    build(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    if args.integrated:
+        if args.install:
+            parser.error("the integrated build is archive-only")
+        player_front.build(trial_tile(front=True), lambda root: validate(root, controls()))
+    else:
+        build(install=args.install, relief=args.relief, integrated=args.trial)

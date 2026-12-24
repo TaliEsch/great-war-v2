@@ -1,4 +1,7 @@
 -- Execute the sealed campaign and the same setup edge cases as the suite.
+if arg[2] == '' then
+    arg[2] = nil
+end
 local host, confirm = dofile('tools/lua/harness.lua')
 local _, campaign, context = dofile('tools/lua/test_return.lua')
 local _, mailbox, deliver = dofile('tools/lua/test_settlement.lua')
@@ -112,6 +115,13 @@ local function seats()
         confirm(cold.values['df.in'] == saved.ticket and cold.values['df.g'])
         again()
     end
+    local old = mailbox()
+    old.api.Set_Native_Recreate = reset
+    local disabled, _, warning = campaign(ctx, old)
+    confirm(
+        not disabled and warning and warning:find('standing rules required') and not next(old.values),
+        warning
+    )
     returned(first)
     ctx.german, box = true, mailbox()
     check = observe(box)

@@ -1,4 +1,7 @@
 -- Exercise the same entry in CI, the private sandbox or an extracted bundle.
+if arg[2] == '' then
+    arg[2] = nil
+end
 local host, check, helpers = dofile('tools/lua/harness.lua')
 local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
 local combined = arg[3] == 'front'
@@ -275,6 +278,9 @@ local function fixture(loading, absent)
     env.PG, env.print = env.PG or engine.PG, noop
     check((env.PG.IsLoad == true) == (loading == true))
     env.Get_Instance_Name = function()
+        if combined and absent and not loaded['MapScripts.FAR_20x22_MAP_03'] then
+            return nil
+        end
         return 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.Get_Is_Campaign = function()
@@ -646,7 +652,7 @@ local function lifecycle()
     f.expect(unavailable, 1)
 end
 if combined then
-    -- Missing bridge: the campaign map and Relief must still start once.
+    -- Missing bridge and late instance name: the map and Relief must still start once.
     begin(true)
 end
 outcomes()
