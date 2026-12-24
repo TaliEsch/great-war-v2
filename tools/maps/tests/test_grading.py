@@ -26,6 +26,16 @@ class GradeTest(unittest.TestCase):
         self.assertFalse(np.array_equal(z, field))
         np.testing.assert_array_equal(z, grade(z, (10, 0), 0, copied_is_south=False))
 
+    def test_corridor_grade(self):
+        y, x = np.indices((300, 140))
+        relief = 400.0 + 3.0 * x + 2 * np.cos(y / 2)
+        field = grade(relief, (12, 95), 0, copied_is_south=True, corridor=True)
+        stock = grade(relief, (12, 95), 0, copied_is_south=True)
+        np.testing.assert_array_equal(field[:98], relief[:98])
+        self.assertLess(np.ptp(field[215:264, 70]), np.ptp(stock[215:264, 70]))
+        north = grade(relief[::-1], (12, 95), 0, copied_is_south=False, corridor=True)
+        np.testing.assert_array_equal(field, north[::-1])
+
     def test_steep_flag(self):
         z = np.broadcast_to(100.0 + 6.0 * np.arange(128), (260, 128)).copy()
         for side, row in ((True, 180), (False, 79)):
@@ -68,12 +78,24 @@ class GradeTest(unittest.TestCase):
 
     def test_woodland_lanes(self):
         for south in [True, False]:
-            edge = scallop((300, 200), 12, 85, copied_is_south=south)
+            reserve = np.zeros((300, 200), dtype=bool)
+            reserve[:, 12:46] = reserve[:, -46:-12] = True
+            edge = scallop(reserve, 85, copied_is_south=south)
             lanes = edge if south else edge[::-1]
             self.assertFalse(lanes[:85].any())
             self.assertFalse(lanes[:, 80:120].any())
             self.assertTrue(lanes[85:, :54].all() and lanes[85:, -54:].all())
             self.assertGreater(np.ptp(lanes[85:, :90].sum(axis=1)), 12)
+
+    def test_asymmetric_sides(self):
+        reserve = np.zeros((300, 240), dtype=bool)
+        reserve[:, 18:72] = reserve[:, -43:-12] = True
+        edge = scallop(reserve, 0, copied_is_south=True)
+        self.assertTrue(edge[:, :84].all())
+        self.assertFalse(edge[:, -80].any())
+        reserve[:, :72] = False
+        with self.assertRaisesRegex(ValueError, "side reserves"):
+            scallop(reserve, 0, copied_is_south=True)
 
     def test_grass_only(self):
         shape = (420, 14)
@@ -94,6 +116,7 @@ class GradeTest(unittest.TestCase):
             spec=SimpleNamespace(depth=2, rim_cells=14),
             roads=SimpleNamespace(surface=lambda: stripe(1)),
             channel=stripe(2),
+            stream=stripe(13),
             woods=stripe(3),
             wet=stripe(4),
         )
@@ -102,7 +125,14 @@ class GradeTest(unittest.TestCase):
         tint = np.full((*shape, 4), 240, dtype=np.uint8)
         tint[-100:, :, :3] = 255
         tint[-102, 8, 0] = 170
+        tint[-99, 11, :3] = 230
+        tint[0, 8, 0] = 120
         previous = tint.copy()
+        profile.is_untinted_vc = False
+        meadow(render, tiles, tint, ~stripe(0))
+        np.testing.assert_array_equal(tint, previous)
+        np.testing.assert_array_equal(tiles[:, 7:], 1)
+        profile.is_untinted_vc = True
         meadow(render, tiles, tint, ~stripe(0))
         np.testing.assert_array_equal(tint[-100:], previous[-100:])
         np.testing.assert_array_equal(tint[:, :6], previous[:, :6])
@@ -110,10 +140,22 @@ class GradeTest(unittest.TestCase):
         self.assertEqual(list(tint[-102, 7]), [255, 255, 255, 240])
         self.assertTrue((tiles[:90, :5] == 1).all())
         self.assertTrue((tiles[:, 6] == 1).all())
-        np.testing.assert_array_equal(tiles[:90, 7:], 2)
-        np.testing.assert_array_equal(tint[:60, 7:], 170)
+        np.testing.assert_array_equal(tint[-102, 11], previous[-102, 11])
+        np.testing.assert_array_equal(tint[0, 8], previous[0, 8])
+        np.testing.assert_array_equal(tint[:, 13], previous[:, 13])
+        np.testing.assert_array_equal(tiles[:, 13], 1)
+        np.testing.assert_array_equal(tiles[:90, 7:13], 2)
+        np.testing.assert_array_equal(tint[1:60, 7:13], 170)
         np.testing.assert_array_equal(tint[100:120, 7:], 240)
         self.assertTrue((tiles[-190:, 7:] == 1).all())
+        render.old.south = True
+        render.old.count = 0
+        fresh = np.ones_like(tiles)
+        colour = previous[::-1].copy()
+        meadow(render, fresh, colour, ~stripe(0))
+        np.testing.assert_array_equal(colour[:100], previous[::-1][:100])
+        np.testing.assert_array_equal(colour[-30:-1, 7:13], 170)
+        np.testing.assert_array_equal(fresh[-60:, 7:13], 2)
 
     def test_long_cut(self):
         heights = np.full((320, 150), 100.0)

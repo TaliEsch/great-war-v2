@@ -323,7 +323,7 @@ class Render:
             **old.options,
         )
         if self.cfg.get("corridor"):
-            edge = grading.scallop(self.shape, self.spec.rim_cells, old.count, copied_is_south=old.south)
+            edge = grading.scallop(self.reserve, old.count, copied_is_south=old.south)
             self.stats["reserved_wood_cells"] = int((self.woods & edge).sum())
             self.woods[edge] = False
             self.brush[edge] = 0

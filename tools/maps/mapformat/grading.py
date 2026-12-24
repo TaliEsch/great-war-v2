@@ -12,7 +12,11 @@ SAMPLE, GAP = 30, 2
 # Leave the copied strip, the outer wall and the first dry bank untouched.
 RAMP, SHORE = 16, 2
 PAD_SLOPE = 0.07
+# Below 87% in any colour channel, regard a turf tint as a scar or shadow.
 NEUTRAL = 222
+# Keep a 48 m glade (12 cells) inside even the widest deployment lane.
+# Allow for two waves of amplitude 6 and 4 cells.
+GLADE, SWELL, RIPPLE = 12, 6, 4
 
 
 def _blur(z, rows, cols):
@@ -135,7 +139,7 @@ def meadow(render, material, colour, playable):
     # meadow for the fresh rear, never its painted border or its roads.
     step = 1 if old.south else -1
     tiles, tint = material[::step], colour[::step]
-    free = playable & ~(render.woods | render.wet | render.channel | render.roads.surface())
+    free = playable & ~(render.woods | render.wet | render.stream | render.channel | render.roads.surface())
     grass = [profile.base_slot, *profile.alt_grass_slots]
     pasture = free[::step] & np.isin(tiles, grass)
     rows, cols = np.indices(material.shape)
@@ -151,7 +155,7 @@ def meadow(render, material, colour, playable):
     tiles[use] = donor[use]
     # Save the source lighting for the far meadows. Leave the existing
     # shadows alone across the fought-over ground.
-    light = use & (rows > start + len(rows) * 5 // 16)
+    light = use & (rows > start + len(rows) * 5 // 16) & (tint[:, :, :3].min(axis=2) >= NEUTRAL)
     tint[light] = style.bgra[:, ::side][source[light], cols[light]]
     if old.count:
         # Where meadow meets meadow, fade the actual old vertex colour into
@@ -169,15 +173,19 @@ def meadow(render, material, colour, playable):
         far[neutral] = mix[neutral]
 
 
-def scallop(shape, rim, join, *, copied_is_south):
-    """Leave small glades where the edge of an army's deployment lane cuts a forest."""
-    rows, cols = np.indices(shape)
-    # Deployment reserves are straight. Vary the woodland from one spur to
-    # the next on the inland side, without ever growing outside the survey.
-    waves = 6 * np.sin(rows / 9 + 2 * (cols > shape[1] // 2)) + 4 * np.sin(rows / 4)
-    flank = np.minimum(cols, shape[1] - 1 - cols)
+def scallop(reserve, join, *, copied_is_south):
+    """Let the forest edge follow the actual two deployment lanes, with glades."""
+    rows, cols = np.indices(reserve.shape)
+    # The middle row crosses both side strips without either rear strip.
+    # Use each inner edge independently, not the north/south terrain rim.
+    centre = reserve.shape[1] // 2
+    strip = reserve[len(rows) // 2]
+    left, right = np.flatnonzero(strip[:centre]), np.flatnonzero(strip[centre:])
+    require(left.size and right.size and not strip[centre], "missing side reserves")
+    clearance = np.minimum(cols - (left[-1] + 1), (centre + right[0] - 1) - cols)
+    waves = SWELL * np.sin(rows / 9 + 2 * (cols > centre)) + RIPPLE * np.sin(rows / 4)
     fresh = rows if copied_is_south else rows[::-1]
-    return (fresh >= join) & (flank < rim + 56 + waves)
+    return (fresh >= join) & (clearance < GLADE + SWELL + RIPPLE + waves)
 
 
 def grade(heights, span, plane, *, copied_is_south, corridor=False):
