@@ -18,6 +18,10 @@ field metz-d2 --parent "$batch/metz-d1/clean"
 field metz-d3 --parent "$batch/metz-d2/clean"
 ```
 
+## Proposed road corrections after roll 3
+
+`d1-roads.json` closes both ends of the Vionville connector. It does not extend stock paths or change the separate R06 fade. `d3-roads.json` ties R10b and R13 into their trunks and follows the clearest État-major woodland ride (R15) from R12 across R10 and R14S to the rim. Do not interpret parcel lines as extra rides. Check the resulting curves and clearances again.
+
 ## Before the editor · d1 / d2 / d3
 
 TED SHA-256 prefixes: `c1bc1ba7ef6e` / `0a8da61ad310` / `25494ab75cf2`. HQ ground heights south→north: 0→36 / 36→11 / 11→10 units. Front gaps 5720–5800 / 5800–5840 / 5800–5880. Buildable ratios 1.028 / 1.010 / 1.022.

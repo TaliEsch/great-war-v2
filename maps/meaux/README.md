@@ -37,6 +37,10 @@ For each `$f` (absolute batch field directory), verify `sha256sum -c SHA256SUMS.
 
 `pair_check` = legacy `map-check.py`; `woods` = `measure_woods.py`. The supplied `report.json` pairs `ground_review.inspect` with Round 4 `check_candidate` using `input/styles.json` explicitly. Both series: rules `6ed259b86bf2`; all applicable Round 4 gates and oriented bank checks clear, **not** all legacy checks. Inspect `scene.knots` in TED order against `roads.json` and parent clips; exclude paired ruts when checking free ends. Overlay the curves on the registered IGN sheet (+Y up). Check CTRL centres against SHARED region bits and shifted works against actual CPD, not paper alone.
 
+## Proposed road corrections after roll 3
+
+The État-major sheet shows both arms of the diagonal across M02b west of Étrépilly. `d1-roads.json` carries M08 to the rim; `d2-roads.json` resumes it at (−4440,−6880), exactly 22400 below the d1 cut, then meets M04a. No projection onto the captured strip. M09 follows the tree-lined lane across M06 to D 97; the existing road continues to the D 38 junction. These are routes, not extra stock scenery. Check the resulting joins and flag access again.
+
 ## Before the editor · d0 / d1 / d2
 
 TED SHA-256 prefixes: `875a23e78ea9` / `2ec2e1d75064` / `02de68df435b`. HQ ground heights south→north: 131→48 / 48→105 / 105→113 units. Front gaps 5760. Buildable ratios 1.006 / 1.011 / 1.075.
