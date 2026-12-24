@@ -133,6 +133,14 @@ class Terrain:
         require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
         return self._build({(p, HEIGHT): z for p, z in donor.heights.items()})
 
+    def with_masks(self, masks):
+        """Replace only complete tag 821 rasters on the four terrain planes."""
+        require(set(masks) == set(PLANES), "missing terrain mask")
+        for plane, mask in masks.items():
+            layer = self.layers[plane, 821]
+            require(mask.shape == layer.shape and mask.dtype == layer.dtype, "invalid terrain mask")
+        return self._build({(plane, 821): mask for plane, mask in masks.items()})
+
     def with_shared_end(self, donor, *, rim, shift, resume):
         """Copy the full northern overlap south; taper the height correction only on new ground."""
         require(isinstance(donor, Terrain) and donor.shape == self.shape, "different TED shapes")
