@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from tools.maps.mapformat import field_recipe, finish, production, scene, ted, ted_container
+from tools.maps.mapformat import field_recipe, finish, production, scene, scenery, ted, ted_container
 from tools.twwf.tests import registered
 
-from .test_scene import _field, _prop, _road
+from .test_scene import _field, _road
+from .test_scenery import _item
 
 
 def _end(north, *, shift=7):
@@ -66,8 +67,11 @@ class ProductionTest(unittest.TestCase):
     def test_road_and_scene(self):
         for north, step in ((True, 1), (False, -1)):
             old = _end(north)
-            old.field = _field([_road("old", 0, 30)], [_prop("oak", 50, 160 * step), _prop("ash", 93, 0)], 0)
-            new = production.props(old, [_prop("fir", 1, 0)], lambda x, y: y / 2)
+            old.field = _field(
+                [_road("old", 0, 30)], [_item(50, 50, "oak", (0, 160 * step, 11)), _item(93, 93, "ash")], 0
+            )
+            new = production.props(old, [_item(1, 88, "fir", (0, 0, 11))], lambda x, y: y / 2)
+            self.assertEqual([scenery.uid(o) for o in new], [50, 94])
             test = _field([], new, 0)
             items = [(uid, y, z) for uid, (_, y, z), _, _ in scene._props(test)]
             self.assertEqual(items, [(50, -120 * step, -60 * step), (94, 0, 11)])
@@ -108,6 +112,19 @@ class ProductionTest(unittest.TestCase):
             spec.region_id = 91
             with self.assertRaisesRegex(ValueError, "wrong survey"):
                 field_recipe.valley(cfg, spec, root / "wrong", root)
+
+    def test_legacy_names_and_repeated_effect_ids(self):
+        tree = _item(1, 777, "oak", (0, 160, 0))
+        effect = _item(1, 1, "rain", (40, 160, 0))
+        old = _end(True)
+        old.field = _field([], [tree, effect, _item(44, 44)], 0)
+        objects = production.props(old, [_item(1, 3)], lambda x, y: 4.0)
+        self.assertEqual(list(map(scenery.uid, objects)), [1, 45, 46])
+        self.assertEqual(
+            list(map(scenery.uid, production.props(SimpleNamespace(prior=None), [tree, effect], None))), [1001, 1002]
+        )
+        self.assertEqual(list(scene._props(_field([], objects, 0)))[1][1], (40, -120, 4))
+        self.assertEqual(next(scene._props(old.field))[2], tree)
 
     def test_home_and_reserve(self):
         def site(y):
