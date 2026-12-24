@@ -11,6 +11,7 @@
 ---@field occupied fun(id:integer):boolean?
 ---@field links fun(id:integer):table?,string?
 ---@field show fun(card:string)
+---@field declined? fun(reason:string,id:integer,phase:string) # Player refusal only; absent on strict controls.
 ---@field sell fun(id:integer):boolean?,string?
 ---@field preview fun(name:string, player:integer, x:number, y:number, angle:number):boolean?,string?,integer?
 ---@field place fun(player:userdata, name:string, x:number, y:number, angle:number):userdata?,string?
@@ -44,6 +45,7 @@ end
 local function guard(t, q)
     local n, ref = wallet(t, true)
     assert(n == q.funds, 'price changed')
+    assert(ref == q.commander, 'changed commander')
     return ref
 end
 local function direct(t, w, ref, fresh)
@@ -167,6 +169,9 @@ local function receipt(t, w)
     assert(w.line == row .. '#' .. w.connections, 'stale receipt')
 end
 local function verify(t, q, field)
+    for id in pairs(field) do
+        assert(not t.retired[id], 'retired ID in use')
+    end
     local w = q.work
     local actual = assert(field[w.id], 'missing work')
     same(w, actual)
@@ -181,13 +186,22 @@ local function verify(t, q, field)
     direct(t, w, t.host.game.Get_Object_By_ID(w.id))
     return actual
 end
-local function vacant(t, q, old)
+local function sold(t, old)
     local g = t.host.game
     local valid = g.Is_Object_Valid(old)
     assert(valid == false or valid == true and g.Is_Object_In_State(old, 'Dead') == true, 'uncertain sale')
+end
+local function vacant(t, q, old)
+    sold(t, old)
     for _, peer in pairs(q.peers) do
         assert(links(t, peer) == expected(q, peer, true), 'still attached')
     end
+end
+local function freshID(t, q, ref)
+    local id = identity(t, ref)
+    assert(not q.before[id] and not t.seat.works[id], 'existing work')
+    assert(not t.retired[id] and not t.receipts[id], 'reused ID')
+    return id
 end
 local function place(t, q, old, tag, angle)
     local h, w = t.host, q.old
@@ -199,16 +213,14 @@ local function place(t, q, old, tag, angle)
     vacant(t, q, old)
     local player = guard(t, q)
     if not ok then
-        return false
+        return false, why
     end
     local ref, reason = h.place(player, name, w.x, w.rawY, angle)
     if ref == nil and type(reason) == 'string' and reason ~= '' then
-        return false
+        return false, reason
     end
     assert(ref and (reason == nil or reason == ''), 'ambiguous request')
-    local id = identity(t, ref)
-    assert(not q.before[id] and not t.used[id], 'reused ID')
-    t.used[id] = true
+    local id = freshID(t, q, ref)
     local new = {
         id = id,
         tag = tag,
@@ -221,7 +233,7 @@ local function place(t, q, old, tag, angle)
         maximum = w.maximum,
         occupied = false,
     }
-    q.work = new
+    q.work, q.replacement = new, ref
     direct(t, new, ref, true)
     if w.hp < w.maximum then
         guard(t, q)
@@ -235,22 +247,35 @@ local function place(t, q, old, tag, angle)
 end
 -- One callback, like Pivot: sell once, place or restore on a definite
 -- refusal. Never retry an uncertain write. Payment is deliberately later.
-local function replace(t, q)
+local function replace(t, q, old)
     local h, w = t.host, q.old
-    local old = h.game.Get_Object_By_ID(w.id)
-    guard(t, q)
-    direct(t, w, old)
-    assert(not t.closed, 'interrupted')
+    t.retired[w.id] = true
+    t.receipts[w.id] = nil
     -- Destruction can synchronously deselect this very ID or notify a few ticks later.
     q.selling = true
     local ok, why = h.sell(w.id)
     assert(ok == true and why == nil, 'sale refused')
     guard(t, q)
-    q.turned = place(t, q, old, q.tag, q.angle)
+    q.turned, q.reason = place(t, q, old, q.tag, q.angle)
     if not q.turned then
         assert(place(t, q, old, w.tag, w.angle), 'restoration refused')
     end
     q.ticks = 0
+end
+local function settled(t, q)
+    local g = t.host.game
+    assert(g.Get_Object_By_ID(q.work.id) == q.replacement, 'replacement reused')
+    local ref = g.Get_Object_By_ID(q.old.id)
+    if ref then
+        assert(ref == q.original or g.Is_Object_Valid(ref) == false, 'retired ID reused')
+    end
+    sold(t, q.original)
+end
+-- Keep phase and original ID separate from the bounded native label.
+local function refused(t, reason, id, phase)
+    local text = type(reason) == 'string' and reason or 'unreadable'
+    text = text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+    t.declined(text ~= '' and text or 'unknown', id, phase)
 end
 local function tick(t)
     local q = t.order
@@ -270,6 +295,9 @@ local function tick(t)
     end
     assert(field and not field[q.old.id], 'incomplete replacement')
     local actual = verify(t, q, field)
+    if t.declined then
+        settled(t, q)
+    end
     local player = guard(t, q)
     if q.turned then
         assert(t.host.occupied(actual.id) == false and not t.closed, 'unsafe payment')
@@ -277,8 +305,16 @@ local function tick(t)
         q.funds = q.funds - t.card.price
         guard(t, q)
     end
-    assert(t.host.changed(q.old.id, actual, q.turned) == true, 'custody')
+    assert(t.host.changed(q.old.id, actual, q.turned) == true and not t.closed, 'custody')
     t.order = nil
+    -- Every accepted ID is reserved. Only a measured restoration can
+    -- return to the candidate list, and only under its new ID.
+    if not q.turned and t.declined then
+        t.receipts[actual.id] = { work = actual, ref = q.replacement }
+        refused(t, q.reason, q.old.id, 'restored')
+    else
+        t.receipts[actual.id] = true
+    end
 end
 local function step(t, q, event, button)
     t.rt.core.dispatch(t.rt, q.root, {
@@ -293,28 +329,45 @@ local function step(t, q, event, button)
     assert(not slot.disabled and slot.data.phase ~= 'closed', 'invalid choice')
     return slot.data.phase
 end
-local function selectWork(t, player, id)
+local function capture(t, id)
+    if t.retired[id] then
+        return
+    end
+    local seen = t.receipts[id]
+    if not seen then
+        return t.seat.works[id]
+    end
+    if type(seen) == 'table' then
+        assert(t.host.game.Get_Object_By_ID(id) == seen.ref, 'restoration reused')
+        return seen.work
+    end
+end
+local function quote(t, player, id)
     if player ~= t.seat.player then
         return
     end
     assert(not t.order, 'selection changed')
-    local w = t.seat.works[id]
-    if not w or t.used[id] or w.side ~= t.seat.side then
+    local w = capture(t, id)
+    if not w or w.side ~= t.seat.side then
         return
     end
     local tag, angle = t.carry.opposite(w, t.seat.heading, t.card)
     if not tag then
         return
     end
-    local n = wallet(t, false)
+    local n, commander = wallet(t, false)
     if n < t.card.price or t.host.occupied(id) ~= false then
         return
     end
+    local ref = t.host.game.Get_Object_By_ID(id)
+    assert(identity(t, ref) == id, 'missing selection')
     local field = assert(t.host.census(), 'short survey')
     local live = assert(field[id], 'missing capture')
     same(w, live)
     assert(id == w.id and (w.flags == '001' or w.flags == '011'), 'capture')
     local q = {
+        original = ref,
+        commander = commander,
         old = live,
         work = live,
         before = field,
@@ -334,20 +387,84 @@ local function selectWork(t, player, id)
     end
     verify(t, q, field)
     assert(step(t, q, t.card.card) == 'quoted' and not t.closed, 'quote')
-    t.order = q
-    t.host.show(t.card.card)
+    return q
+end
+-- Only read failures are recoverable. A card whose display raised may still
+-- be visible. Never open a second one behind it.
+local function decline(t, reason, id, phase)
+    if not t.declined or t.order and t.order.selling then
+        -- Preserve the original call site. A second location crowds the reason
+        -- out of the strict observer’s bounded stop receipt.
+        error(reason, 0)
+    end
+    if not t.closed then
+        t.order = nil
+        refused(t, reason, id, phase)
+    end
+end
+local function selectWork(t, player, id)
+    -- A later map click cannot cancel a pending payment or open another
+    -- card. Nested clicks inside a write still hit bind's busy guard.
+    if t.declined and t.order and t.order.selling then
+        return
+    end
+    local ok, q = pcall(quote, t, player, id)
+    if not ok then
+        decline(t, q, id, 'quote')
+    elseif q then
+        t.order = q
+        t.host.show(t.card.card)
+    end
+end
+local function ready(t, q)
+    local w = q.old
+    local approved = assert(capture(t, w.id), 'no longer captured')
+    same(w, approved)
+    local tag, angle = t.carry.opposite(approved, t.seat.heading, t.card)
+    assert(tag == q.tag and angle == q.angle and w.side == t.seat.side, 'no longer eligible')
+    if t.declined then
+        verify(t, q, assert(t.host.census(), 'short survey'))
+    end
+    local old = t.host.game.Get_Object_By_ID(w.id)
+    assert(old == q.original, 'recycled trench')
+    guard(t, q)
+    direct(t, w, old)
+    assert(not t.closed, 'interrupted')
+    return old
+end
+-- Filter stale pane notifications before dispatch. Only Parapet, not this
+-- filter, can grant the order. A lone Continue belongs to no new quote.
+local function matches(card, phase, event, button)
+    if event ~= card.card then
+        return false
+    end
+    if phase == 'quoted' then
+        return button == card.turn or button == card.leave
+    end
+    return phase == 'turn' and button == card.confirmTurn or phase == 'keep' and button == card.confirmLeave
 end
 local function answer(t, event, button)
     local q = t.order
-    if not q then
+    if not q or t.declined and event ~= t.card.card then
         return
     end
-    assert(not q.ticks and type(button) == 'string' and wallet(t, false) == q.funds, 'stale answer')
-    verify(t, q, assert(t.host.census(), 'short survey'))
+    assert(not q.selling, 'answer during settlement')
+    if t.declined then
+        if not matches(t.card, q.root.slots.parapet.data.phase, event, button) then
+            return
+        end
+    else
+        assert(type(button) == 'string' and wallet(t, false) == q.funds, 'stale answer')
+        verify(t, q, assert(t.host.census(), 'short survey'))
+    end
     local phase = step(t, q, event, button)
     if phase == 'ordered' then
-        t.used[q.old.id] = true
-        replace(t, q)
+        local ok, old = pcall(ready, t, q)
+        if ok then
+            replace(t, q, old)
+        else
+            decline(t, old, q.old.id, 'pre-sale')
+        end
     elseif phase == 'kept' then
         t.order = nil
     end
@@ -357,6 +474,7 @@ local function close(t)
     if t.order and t.order.ticks then
         error('interrupted settlement')
     end
+    t.order, t.receipts = nil, {}
 end
 local function unselect(t, player, id)
     if t.order and player == t.seat.player and id == t.order.old.id then
@@ -376,6 +494,11 @@ local function callbacks(t)
     local function bind(fn)
         return function(...)
             if t.closed then
+                return
+            end
+            -- Stock offers have no close API. Pin one work until the card
+            -- is answered, including when the map click just releases it.
+            if t.declined and t.order and not t.order.selling and (fn == selectWork or fn == unselect) then
                 return
             end
             -- Ignore only the sold work's own deselection, including inside sell().
@@ -416,6 +539,7 @@ local function open(enabled, host, handover, carry, runtime)
     if enabled ~= true then
         return
     end
+    assert(host.declined == nil or type(host.declined) == 'function', 'invalid refusal callback')
     local item = runtime.modules[1]
     assert(#runtime.modules == 1 and item.rule.id == 'parapet', 'not a parapet runtime')
     ---@type table
@@ -428,7 +552,9 @@ local function open(enabled, host, handover, carry, runtime)
         rt = runtime,
         card = card,
         util = runtime.util,
-        used = {},
+        retired = {},
+        receipts = {},
+        declined = host.declined,
     })
 end
 -- Read the identified company itself, not the trench damage component.

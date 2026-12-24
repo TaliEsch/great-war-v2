@@ -2,6 +2,12 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **P217a, Day 10.** Gemini and Claude passed hidden copy 1, `v2-day10` at `864f5cc4`, no DLL. Allied Trainee reached controllable June after one End Turn. Clean exit, settings retained. Replay declined the menu without clicking (8.92 over 8). Manual guarded input, no replay credit. No mechanic promoted.
+
+24 Dec · The [offline campaign observer](ARCHITECTURE.md#deep-front) retained five fields through a simulated reload. A missing report retired its offer without erasing other fields. No game save test of the archive yet.
+
+24 Dec · **Push receipt, offline.** Both approaches checked against two successive field readings, including a cold copy and a skipped battle. No live suppression or player advance.
+
 24 Dec · **[First player return, P216a/b](docs/tests/first-return.md#24-dec--p216) passed.** Gemini and Claude confirmed both player digs at Ornes after a hold, manual save, full restart and June return. The joined pair, two HQs and one enemy work matched. The other enemy work was upgraded in deployment. The pilot stopped recording there. The fix matches all six offline. No damage, third month, paid turn or player push shown. No promotion.
 
 24 Dec · [P215a](docs/tests/first-return.md#24-dec--first-player-attempt) held and saved without recording a line. No June attempt. P216 began again after the command type fix.
