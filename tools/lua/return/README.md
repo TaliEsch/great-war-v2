@@ -12,7 +12,7 @@
 - Stock still selects the side, orders the AI and decides whether to pre-place.
 - Read both sides again at Begin and before caching. No sale, placement or terrain edits.
 
-- The private `V2_Return.xml` changes only the German campaign MapScript. No change to ordinary registration.
+- The private `V2_Return.xml` changes only the German campaign MapScript. The [player build](../../../docs/FRONT.md) uses `V2_March.xml` instead.
 
 - Only the [Allied march](../../../docs/tests/march.md) installs `V2_MarchLaunch` instead. `V2_ReturnRoute` clears stale scopes before startup and again on the safe frame. Request only after verified commitment. Cancel on error.
 - `V2_MarchOrders` wraps `V2_FirstField`, including both ages of the stock field. Require the actual mapped leaf and side. Count is diagnostic on standing requests. The campaign year comes from the strategic binding, not the terrain suffix. Install before stock registers its callback. For custom destinations, name the verified field in row 1 before showing orders in row 2. Leave stock headings alone. Hide a shown group on close or failed opening; leave the independent field recording armed. Always forward the stock answer once with its return values.
@@ -24,15 +24,15 @@
 - `front.lua` exercises [test_march](../test_march.lua): both entries, gameplay ports, failed logging and reentrant phase loss. Deployment itself is a double here.
 
 ## Invariants
-- Neither the ordinary source payload nor an ordinary ZIP may name the bridge.
+- Only four byte-pinned adapters may name the bridge in 0.14. The 0.13 control and the ordinary source payload still forbid it.
 - Each script gets its own sandbox contract. No generic engine alias or fallback.
 - `game_data.check_adapters` checks imports and reads at the final MapScripts paths.
 - Missing or out-of-order steps skip the observation, not the stock callback.
 - Do not hold engine bindings or function closures in the campaign save.
 
 ## Side effects
-- Only a separately sealed private build may register these entries.
+- Only a separately sealed private build may register these entries. In 0.14 the opening field loads stock through HQ Relief, never twice. No TEST scripts.
 - The campaign consumes a return once. `V2_TEST_June` imports the two older pairs on manual June load only. Arm standing rules after saving the new ticket and book. Keep the index and region packets until the next campaign refresh.
-- A rejected load must not stage an earlier field. No star edits. The German observer has no orders.
+- A rejected load must not stage an earlier field. No star edits. The old German observation kit has no orders.
 - Only the private Allied entry has preview, placement, exact health, sale and one-Supply ports. Stop permission before stock changes phase, including nested signals. Closing the order host must not close the survey.
 - Offline replays cannot prove save compatibility, field identity or a hold.
