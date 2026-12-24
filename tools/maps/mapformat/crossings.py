@@ -94,9 +94,9 @@ def _align(line, mouth):
 
 def _fade(line, distance):
     lengths = bends._length(line)
-    require(lengths[-1] >= distance, "fade exceeds road length")
+    require(lengths[-1] + road_strip.MIN_CHORD >= distance, "fade exceeds road length")
     # Insert the exact full-width station without cutting across a bend.
-    if distance not in lengths:
+    if distance < lengths[-1] and min(abs(s - distance) for s in lengths) >= road_strip.MIN_CHORD:
         i = next(i for i, s in enumerate(lengths) if s > distance)
         line.insert(i, bends._station(line, lengths, distance))
 
