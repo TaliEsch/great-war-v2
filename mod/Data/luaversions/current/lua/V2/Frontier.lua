@@ -1,0 +1,152 @@
+-- Pure projection from a confirmed tactical pair. This is a list of requests,
+-- never a placement permit: native fit and the live landing still need proof.
+local frontier = {}
+
+-- 17044257: local half extents 875x250 (fire), 320x240 (communication),
+-- 700x40 (command). Include sockets at 960 or 480. The six stock rotations
+-- give just two absolute projections. Bracket the last unit of grid rounding:
+-- never quietly leave a possible survivor behind, or admit a straddler.
+local headings = { [''] = 270, ['01'] = 329, ['02'] = 31, ['03'] = 90, ['04'] = 149, ['05'] = 211 }
+local function extent(work)
+    local kind = work.tag:sub(1, 1)
+    local degrees = kind == 'H' and 90 or headings[work.tag:sub(2)]
+    assert(math.abs(work.angle - degrees) < 0.06, 'unknown footprint')
+    if degrees == 90 or degrees == 270 then
+        if kind == 'C' then
+            return 480, 240
+        end
+        return 960, kind == 'H' and 40 or 250
+    end
+    if kind == 'C' then
+        return 372, 412
+    end
+    return 666, 879
+end
+
+local function shared(work, field, direction)
+    local distance = direction * work.rawY
+    if distance <= field.shift + field.clearY then
+        return false
+    end
+    local x, y = extent(work)
+    local space = distance - field.shift - field.clearY
+    if space < y - 2 then
+        return false
+    end
+    assert(space > y + 2, 'uncertain back edge')
+    assert(math.abs(work.x) + x + 2 < field.clearX and distance + y + 2 < field.height, 'unsupported landing')
+    return true
+end
+
+local function neighbour(field, target)
+    assert(field.region == target.region and field.defender == target.defender, 'wrong region')
+    assert(target.maximum == field.maximum and target.depth == field.depth + 1, 'wrong depth')
+    assert(target.instance ~= field.instance and target.ordinary, 'wrong destination')
+    assert(target.previous == field.previous + 1 and target.age >= field.age, 'missed battle')
+    assert(
+        field.clearX == 12540
+            and field.clearY == -14480
+            and target.clearX == field.clearX
+            and target.clearY == field.clearY,
+        'wrong strip'
+    )
+    if field.defender == 'Faction2_Strategic' then
+        assert(field.awayX == target.homeX and field.awayY - field.shift == target.homeY, 'wrong home anchor')
+        return 'F2', 'F1', 1
+    end
+    assert(field.homeX == target.awayX and field.homeY + field.shift == target.awayY, 'wrong away anchor')
+    return 'F1', 'F2', -1
+end
+
+-- A replacement can have a fresh local ID. Only a proved opening site gives
+-- its origin. Never infer the old owner from the soldiers present at closing.
+local function origin(first, work)
+    for _, old in ipairs(first) do
+        if old.x == work.x and old.rawY == work.rawY then
+            return old.side
+        end
+    end
+end
+
+local function current(visit, util)
+    local latest = assert(visit.latest, 'missing settlement')
+    assert(
+        util.integer(latest.seq, 1, 2147483647)
+            and latest.seq == visit.battle.seq
+            and latest.result == 'battle'
+            and type(latest.ticket) == 'string'
+            and #latest.ticket <= 32
+            and latest.ticket:match('^[%w_]+$')
+            and latest.ticket == visit.battle.ticket
+            and latest.holder == visit.battle.holder,
+        'superseded push'
+    )
+end
+
+local function split(carry, field, visit, target, util)
+    current(visit, util)
+    local last, survivors, first = carry.departure(visit.pair, field, visit.battle, target, util)
+    local defender, winner, direction = neighbour(field, target)
+    local moved, left, withdrawn, wrecks = {}, {}, {}, {}
+    local selected, command, omitted = {}, nil, {}
+    for _, work in ipairs(last) do
+        if not survivors[work.id] then
+            omitted[work.id] = true
+            wrecks[#wrecks + 1] = work
+        else
+            local side = origin(first, work)
+            if work.tag:match('^[MTO]') then
+                assert(side, 'unknown emplacement origin')
+                local list = side == defender and withdrawn or left
+                list[#list + 1] = work
+                if list == withdrawn then
+                    omitted[work.id] = true
+                end
+            elseif side ~= winner and shared(work, field, direction) then
+                assert(side == defender, 'unknown shared origin')
+                selected[work.id] = work.id
+                if work.tag == 'H' then
+                    command = work.id
+                end
+                assert(
+                    work.rawY - direction * field.shift + direction * field.shift == work.rawY,
+                    'lossy projection'
+                )
+                moved[#moved + 1] = {
+                    original = work,
+                    final = work,
+                    y = work.rawY - direction * field.shift,
+                    destroyed = false,
+                }
+            else
+                left[#left + 1] = work
+            end
+        end
+    end
+    local sites = carry.boundary(moved, selected, assert(command, 'missing captured command'), nil, omitted)
+    return {
+        sites = sites,
+        order = carry.sequence(sites),
+        side = winner,
+        selected = selected,
+        left = left,
+        withdrawn = withdrawn,
+        wrecks = wrecks,
+    }
+end
+
+---@param carry table # Injected carry rule, no state.
+---@param field table # Ordinary source battle.
+---@param visit table
+---@param target table # Ordinary destination battle.
+---@param util V2Util
+---@return table?,string?
+function frontier.cross(carry, field, visit, target, util)
+    local ok, result = pcall(split, carry, field, visit, target, util)
+    if not ok then
+        return nil, tostring(result)
+    end
+    return result
+end
+
+return frontier

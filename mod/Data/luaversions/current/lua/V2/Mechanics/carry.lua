@@ -1006,22 +1006,13 @@ local function translate(work, final, cfg)
     return { original = work, final = final, y = y, destroyed = destroyed }
 end
 
--- Keep the captured command as an anchor, not an order to build a second
--- HQ. Its counterpart on the deeper map still needs a live endpoint check.
-local function ground(works, cfg, omitted)
-    local selected, command, hostile = {}, nil, nil
-    local x, y = arrival(cfg)
-    for _, site in ipairs(works) do
-        local work = site.original
-        selected[work.id] = true
-        if returning(cfg) and work.tag == 'H' and work.side == 'F2' then
-            hostile = work.id
-        elseif work.tag == 'H' then
-            assert(math.floor(work.x + 0.5) == x and math.floor(site.y + 0.5) == y, 'displaced command')
-            command = work.id
-        end
-    end
-    assert(command and (not returning(cfg) or hostile), 'command off strip')
+---@param works V2CarryCrossing[]
+---@param selected table<integer,integer|boolean>
+---@param command integer
+---@param hostile? integer
+---@param omitted? table
+---@return V2SharedGround
+function rule.boundary(works, selected, command, hostile, omitted)
     -- Both directed records have already been checked. Keep one copy per
     -- joint, starting inside C. An outside edge is never a free socket.
     local inside, outside = {}, {}
@@ -1040,6 +1031,25 @@ local function ground(works, cfg, omitted)
     table.sort(inside)
     table.sort(outside)
     return { works = works, inside = inside, outside = outside, command = command, hostile = hostile }
+end
+
+-- Keep the captured command as an anchor, not an order to build a second
+-- HQ. Its counterpart on the deeper map still needs a live endpoint check.
+local function ground(works, cfg, omitted)
+    local selected, command, hostile = {}, nil, nil
+    local x, y = arrival(cfg)
+    for _, site in ipairs(works) do
+        local work = site.original
+        selected[work.id] = true
+        if returning(cfg) and work.tag == 'H' and work.side == 'F2' then
+            hostile = work.id
+        elseif work.tag == 'H' then
+            assert(math.floor(work.x + 0.5) == x and math.floor(site.y + 0.5) == y, 'displaced command')
+            command = work.id
+        end
+    end
+    assert(command and (not returning(cfg) or hostile), 'command off strip')
+    return rule.boundary(works, selected, command, hostile, omitted)
 end
 
 local function paired(opening, report, cfg, util, select_site)
@@ -1247,6 +1257,8 @@ local function priority(work, built)
     end
 end
 
+---@param sites V2SharedGround
+---@return V2CarryCrossing[]
 local function sequence(sites)
     local order, built = {}, { [sites.command] = true }
     local remaining = {}
@@ -1272,6 +1284,7 @@ local function sequence(sites)
     end
     return order
 end
+rule.sequence = sequence
 
 -- M1: retain both exact packets. Derive the earlier field from the pair;
 -- withdrawn emplacements are never in the return list. A sector
@@ -1328,6 +1341,9 @@ end
 
 -- Compare the entire live prefix, including free ends and both directions of
 -- every established connection. May IDs are labels, never placement handles.
+---@param work V2CarryWork
+---@param ids table<integer,integer>
+---@return string
 local function present(work, ids)
     local expected = {}
     for _, edge in ipairs(work.peers) do
@@ -1340,6 +1356,8 @@ local function present(work, ids)
     table.sort(expected)
     return table.concat(expected, ',')
 end
+
+rule.present = present
 
 local function file_command(live, x, y)
     assert(live, 'missing work')
@@ -2344,24 +2362,43 @@ local function archive(state, field, util)
         end
     end
     assert(not next(centres), 'unaccounted work')
-    return last, survivors
+    return last, survivors, first
 end
 
-local function settled_side(reading, field)
+local function settled_side(reading, field, loss)
     assert(reading.dest == field.region and reading.maximum == field.maximum, 'unrelated battle')
-    assert(reading.stars == field.maximum - field.depth + 1, 'not a hold')
+    assert(reading.stars == field.maximum - field.depth + 1 - loss, 'wrong settlement')
     assert(reading.defender == field.defender, 'wrong defender')
     local attacker = field.defender == 'Faction1_Strategic' and 'Faction2_Strategic' or 'Faction1_Strategic'
     assert(reading.attacker == attacker, 'wrong attacker')
 end
 
-local function hold(state, field, facts, util)
+local function tactical(state, field, facts, util, loss)
     assert(shape(state), 'unexpected records')
     assert(field.ordinary == true and facts.continuous == true, 'missing history')
     assert(facts.result == 'battle' and facts.confirmed == true, 'unconfirmed tactical battle')
-    settled_side(facts.before, field)
-    settled_side(facts.settled, field)
-    local works, ids = archive(state, field, util)
+    settled_side(facts.before, field, 0)
+    settled_side(facts.settled, field, loss)
+    return archive(state, field, util)
+end
+
+-- Only a real one-star advance. Auto-resolve never supplies a new trench list.
+---@param state V2CarryState
+---@param field V2CarryData
+---@param facts table
+---@param target V2CarryData
+---@param util V2Util
+---@return V2CarryWork[],table<integer,integer>,V2CarryWork[]
+function rule.departure(state, field, facts, target, util)
+    assert(target.ordinary and configured(target, util), 'invalid destination')
+    assert(facts.age == field.age and facts.previous == field.previous, 'wrong receipt')
+    assert(facts.holder == facts.before.attacker, 'uncertain capture')
+    assert(field.depth < field.maximum, 'last star')
+    return tactical(state, field, facts, util, 1)
+end
+
+local function hold(state, field, facts, util)
+    local works, ids = tactical(state, field, facts, util, 0)
     local result = util.copy(state.report)
     local rows = {}
     for _, work in ipairs(works) do
