@@ -120,7 +120,7 @@ local function camera(confirm, env)
         log
 end
 
-local function order(confirm, open, values, mode)
+local function order(confirm, open, values, opened, mode)
     local count, replies, closed = 0, 0, 0
     local driver, nested = {}, error
     local function fake(enabled, env, h, offer, side)
@@ -140,11 +140,16 @@ local function order(confirm, open, values, mode)
         verify()
         h.link.Log = previous
         assert(h.notice('Orders') and not pcall(h.debit, h.sides(), 2), 'unexpected deployment callback')
+        driver.guard = h.guard
+        if mode == 'refused' then
+            return nil, 'landing refused'
+        elseif mode == 'raised' then
+            error('landing error')
+        end
         h.debit(h.sides(), 1)
         if mode == 'nested' then
             nested({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' })
         end
-        driver.guard = h.guard
         return driver
     end
     function driver.tick()
@@ -182,7 +187,7 @@ local function order(confirm, open, values, mode)
         env.CTrenchPauseTimer()
     end
     confirm(
-        h.text == 'Orders' and h.visible == (mode ~= 'nested') and h.paid == 1,
+        h.text == 'Orders' and h.visible == (mode == nil) and (h.paid or 0) == opened,
         table.concat(h.messages, ';')
     )
     local function respond()
@@ -195,11 +200,14 @@ local function order(confirm, open, values, mode)
     phase('BATTLE')
     respond()
     env.CTrenchPauseTimer()
-    confirm(h.sent == 2 and closed == 1 and not driver.guard() and h.visible == false)
-    if mode == 'nested' then
+    confirm(h.sent == 2 and closed == opened and not driver.guard() and h.visible == false)
+    if mode then
         confirm(replies == 0 and count == 0)
     else
-        confirm(replies == 3 and count == 1 and h.final)
+        confirm(replies == 3 and count == 1)
+    end
+    if mode ~= 'nested' then
+        confirm(h.final)
         h.final()
         confirm(h.values['df.field'] == '32:3:18:3')
     end
@@ -347,6 +355,8 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     assert(h.final, table.concat(h.messages, ';'))()
     confirm(h.messages[1] == 'DF modules 25/25 ok', h.messages[1])
     confirm(h.values['df.field'] == '32:1:18:1' and not next(h.signals))
-    order(confirm, open, values)
-    order(confirm, open, values, 'nested')
+    order(confirm, open, values, 1)
+    order(confirm, open, values, 1, 'nested')
+    order(confirm, open, values, 0, 'refused')
+    order(confirm, open, values, 0, 'raised')
 end

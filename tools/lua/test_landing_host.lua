@@ -134,7 +134,192 @@ local function patients(confirm, fresh)
     end
 end
 
+-- P218c, reduced to two German neighbours and the native commands. Exercise
+-- Deployment through the real Landing and Push rather than injecting an audit.
+local function returnField(fixture, source, make)
+    local carry, base, rt, lib = fixture.mechanic('carry', source)
+    rt.config.enabled = true
+    local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), 32, 1, 20, 2)
+    local f = carry.battle(base, map, 20, 2, rt.util)
+    local h = make(false, map)
+    local units, game = h.units, h.game
+    for i = #units, 3, -1 do
+        units[i] = nil
+    end
+    local _, enemy = h.sides()
+    h.writes, h.scans, h.logs = 0, 0, {}
+    function h.human(player)
+        return h.twoHumans or player == h.blue
+    end
+    function h.guard()
+        return true
+    end
+    function h.locate()
+        return f
+    end
+    function h.link.Log(_, line)
+        h.logs[#h.logs + 1] = line
+        return true
+    end
+    function h.notice(text)
+        h.hud = text
+        return true
+    end
+    function game.Create_ObjectSet()
+        h.scans = h.scans + 1
+        return units
+    end
+    function game.Get_Object_By_ID(id)
+        for _, work in ipairs(units) do
+            if work.id == id then
+                return work
+            end
+        end
+    end
+    function game.Get_Object_Facing(ref)
+        return ref.angle or (ref.id <= 2 and 90 or 270)
+    end
+    function game.Get_Player_Supply()
+        return 200
+    end
+    function h.preview()
+        return true, 'Success', 0
+    end
+    function h.place(player, name, x, y)
+        assert(player == enemy and name == 'FIRING_TRENCH_BASIC', 'wrong landing')
+        h.writes = h.writes + 1
+        local id = x < -4000 and 653 or 654
+        local ref =
+            { id = id, name = 'Firing_Trench_Basic', player = enemy, x = x - 0.011719, y = y + 0.023438 }
+        units[#units + 1] = ref
+        return ref
+    end
+    function h.link.Get_Trench_Links(id)
+        local points = { { point = 0, links = {} }, { point = 1, links = {} } }
+        if id > 2 and units[4] and not h.detached then
+            local a, b = units[3].id, units[4].id
+            if id == a then
+                points[1].links[1] = { point = h.flipped and 0 or 1, id = b }
+            elseif id == b then
+                points[h.flipped and 1 or 2].links[1] = { point = 0, id = a }
+            end
+        end
+        return points
+    end
+    local report = lib('Roster').read({ carry = carry, rt = rt }, h, f)
+    report.rows[3] = carry.row(601, 'B', 'F2', '001', false, -4780, 1220, 270, 800, 800) .. '#0:602:1'
+    report.rows[4] = carry.row(602, 'B', 'F2', '001', false, -2860, 1220, 270, 800, 800) .. '#1:601:0'
+    report.count, h.scans = 4, 0
+    local pass = { target = f, report = report, guard = h.guard }
+    local env = {
+        rt = rt,
+        carry = carry,
+        roster = lib('Roster'),
+        landing = lib('Landing'),
+        frontier = lib('Frontier'),
+        push = lib('Push'),
+        crossing = {
+            arrive = function()
+                return pass
+            end,
+        },
+    }
+    local back = env.push.back
+    function env.push.back(...)
+        local step = assert(back(...))
+        return function()
+            local status, receipt = step()
+            h.receipt = receipt
+            return status, receipt
+        end
+    end
+    return h, lib('Deployment').open(true, env, h, {}, 'ALLIED')
+end
+
+local function change(h, fault)
+    local units = h.units
+    local old = units[3]
+    local new = { id = 791, name = 'Firing_Trench_Advanced', player = old.player, x = old.x, y = old.y }
+    old.alive, units[3] = false, new
+    if fault == 'gap' then
+        units[3], units[4] = units[4], nil
+    elseif fault == 'duplicate' then
+        units[5] = { id = 792, name = new.name, player = old.player, x = old.x, y = old.y }
+    elseif fault == 'human' then
+        h.twoHumans = true
+    elseif fault == 'side' then
+        new.player = h.blue
+    elseif fault == 'basic' then
+        new.name = old.name
+    elseif fault == 'variant' then
+        new.name = new.name .. '_03'
+    elseif fault == 'facing' then
+        new.angle = 270.001
+    elseif fault == 'drift' then
+        new.x = -4780
+    elseif fault == 'hp' then
+        local health = h.link.Get_Object_Health
+        h.link.Get_Object_Health = function(id)
+            if id == 791 then
+                return 799, 800
+            end
+            return health(id)
+        end
+    elseif fault == 'reused' then
+        new.id = 653
+    elseif fault == 'pair' then
+        local peer = units[4]
+        units[4] = { id = 792, name = new.name, player = peer.player, x = peer.x, y = peer.y }
+    end
+    h.detached, h.flipped = fault == 'detached', fault == 'flipped'
+end
+
+local function recovery(confirm, fixture, source, make)
+    for _, fault in ipairs({
+        'upgrade',
+        'pair',
+        'gap',
+        'duplicate',
+        'human',
+        'side',
+        'basic',
+        'variant',
+        'facing',
+        'drift',
+        'hp',
+        'reused',
+        'detached',
+        'flipped',
+    }) do
+        local h, controller = returnField(fixture, source, make)
+        confirm(controller, table.concat(h.logs, ';'))
+        for _ = 1, 10 do
+            controller.tick()
+        end
+        confirm(h.scans == 0 and h.writes == 2 and h.units[3].id == 653)
+        change(h, fault)
+        controller.tick()
+        controller.tick()
+        controller.close()
+        local restored = fault == 'upgrade' or fault == 'pair'
+        local trace = table.concat(h.logs, ';')
+        confirm(
+            h.hud == (restored and 'Both lines restored' or 'Some works could not be restored'),
+            fault .. trace
+        )
+        confirm(
+            h.scans == (fault == 'human' and 0 or 1)
+                and h.writes == 2
+                and h.receipt.side == 'both'
+                and not h.receipt.ids[601]
+        )
+        confirm((h.receipt.missing[601] == nil) == restored, fault)
+        confirm((trace:find('Push audit upgraded 601 653 -> 791', 1, true) ~= nil) == restored, fault)
+    end
+end
+
 return function(confirm, fixture, source, make)
+    recovery(confirm, fixture, source, make)
     local function fresh()
         return setup(confirm, fixture, source, make, false)
     end
