@@ -766,14 +766,22 @@ const void* __fastcall detour_get_instance_data(std::uint32_t region_obj_id, std
         rec.swap = &outcome;
         result_ptr = outcome.ptr;
         if (reverse == 0UL && std::string_view(stage) == "launch") {
-            record_tactical_launch({
+            TacticalLaunchInfo launch{
                 .valid = std::string_view(battle.status) == "ok",
                 .overridden = outcome.overridden != 0UL,
                 .faction = battle.faction_key,
                 .region = battle.region,
                 .depth = battle.depth,
                 .battle_count = battle.battle_count,
-            });
+            };
+            const std::string_view chosen_sv(outcome.chosen_name.data());
+            if (maps::copy_leaf_name(chosen_sv, launch.leaf)) {
+                const bool stock_tactical = outcome.overridden == 0UL && inst.valid != 0UL && !inst.is_strategic &&
+                                            inst.crc != 0U && launch.leaf.crc32 == inst.crc &&
+                                            launch.leaf.crc32 == outcome.chosen_crc;
+                launch.leaf_valid = stock_tactical;
+            }
+            record_tactical_launch(launch);
         }
     }
     emit_event_line(state.host, rec);

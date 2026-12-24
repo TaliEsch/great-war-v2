@@ -36,6 +36,47 @@ inline constexpr std::int32_t kMaxRegionId = 999;
 inline constexpr std::int32_t kMinSwapDepth = 2;
 inline constexpr std::int32_t kMaxSwapDepth = 16;
 
+struct LeafName {
+    std::uint8_t len = 0;
+    std::uint32_t crc32 = 0;
+    std::array<char, kMaxMapNameLen + 1U> text{};
+};
+
+constexpr bool copy_leaf_name(std::string_view tok, LeafName& dst) {
+    dst = {};
+    if (tok.empty() || tok.size() > kMaxMapNameLen) {
+        return false;
+    }
+    for (std::size_t i = 0; i < tok.size(); ++i) {
+        char c = tok[i];
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
+        if (!ok) {
+            dst = {};
+            return false;
+        }
+        dst.text[i] = c;
+    }
+    dst.text[tok.size()] = '\0';
+    dst.len = static_cast<std::uint8_t>(tok.size());
+    dst.crc32 = ieee_crc32_upper({dst.text.data(), tok.size()});
+    return true;
+}
+
+constexpr bool same_leaf_name(const LeafName& lhs, const LeafName& rhs) {
+    if (lhs.len == 0U || lhs.len != rhs.len || lhs.crc32 != rhs.crc32) {
+        return false;
+    }
+    for (std::size_t i = 0; i < lhs.len; ++i) {
+        if (lhs.text[i] != rhs.text[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 enum class FactionKey : std::uint8_t {
     kAny = 0,
     kAllied = 1,
@@ -197,23 +238,18 @@ constexpr bool parse_marker(std::string_view tok, std::int16_t& out) {
 }
 
 constexpr bool copy_upper_name(std::string_view tok, MapEntry& dst) {
-    if (tok.empty() || tok.size() > kMaxMapNameLen) {
+    LeafName leaf{};
+    if (!copy_leaf_name(tok, leaf)) {
         return false;
     }
-    for (std::size_t i = 0; i < tok.size(); ++i) {
-        char c = tok[i];
-        if (c >= 'a' && c <= 'z') {
-            c = static_cast<char>(c - 'a' + 'A');
-        }
-        const bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-        if (!ok) {
+    for (std::size_t i = 0; i < leaf.len; ++i) {
+        if (leaf.text[i] == '-' || leaf.text[i] == '.') {
             return false;
         }
-        dst.name[i] = c;
     }
-    dst.name[tok.size()] = '\0';
-    dst.name_len = static_cast<std::uint8_t>(tok.size());
-    dst.crc32 = ieee_crc32_upper({dst.name.data(), tok.size()});
+    dst.name = leaf.text;
+    dst.name_len = leaf.len;
+    dst.crc32 = leaf.crc32;
     return true;
 }
 

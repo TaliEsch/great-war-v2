@@ -648,6 +648,21 @@ bool parse_scope_count(const LuaApi& api, LuaState* state, DWORD& battle_count) 
     return true;
 }
 
+bool parse_scope_leaf(const LuaApi& api, LuaState* state, maps::LeafName& leaf) {
+    if (api.type(state, 6) != kLuaTString) {
+        push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate scope arg #6 (stock_leaf_name) must be string");
+        return false;
+    }
+    std::string_view raw;
+    if (!read_string_arg(api, state, {.idx = 6, .max_len = maps::kMaxMapNameLen}, raw) ||
+        !maps::copy_leaf_name(raw, leaf)) {
+        push_err(api, state,
+                 "ERR_ARG_VALUE: Set_Native_Recreate scope arg #6 (stock_leaf_name) must be valid instance name");
+        return false;
+    }
+    return true;
+}
+
 bool parse_recreate_scope(const LuaApi& api, LuaState* state, int top, bool allow, RecreateReq& req) {
     if (allow) {
         push_err(api, state, "ERR_ARG_RANGE: Set_Native_Recreate(true) takes no scope arguments");
@@ -665,15 +680,21 @@ bool parse_recreate_scope(const LuaApi& api, LuaState* state, int top, bool allo
         return false;
     }
     DWORD battle_count = 0;
-    if (top == 5 && !parse_scope_count(api, state, battle_count)) {
+    if (top >= 5 && !parse_scope_count(api, state, battle_count)) {
+        return false;
+    }
+    maps::LeafName leaf{};
+    if (top == 6 && !parse_scope_leaf(api, state, leaf)) {
         return false;
     }
     req.scoped = true;
-    req.count_bound = top == 5;
+    req.count_bound = top >= 5;
+    req.leaf_bound = top == 6;
     req.faction = faction;
     req.region = region;
     req.depth = depth;
     req.battle_count = battle_count;
+    req.leaf = leaf;
     return true;
 }
 
@@ -683,10 +704,11 @@ int handle_set_native_recreate(const BridgeState& st, LuaState* state) {
         return push_carry_err(api, state, CarryErr::kUnavailable);
     }
     const int top = api.gettop(state);
-    if (top != 1 && top != 3 && top != 4 && top != 5) {
-        return push_err(
-            api, state,
-            "ERR_ARG_COUNT: Set_Native_Recreate expects (allow) or (false, region, depth[, side[, battle_count]])");
+    if (top != 1 && top != 3 && top != 4 && top != 5 && top != 6) {
+        return push_err(api, state,
+                        "ERR_ARG_COUNT: Set_Native_Recreate expects (allow), "
+                        "(false, region, depth[, side[, battle_count]]), or "
+                        "(false, region, 1, side, battle_count, stock_leaf_name)");
     }
     if (api.type(state, 1) != kLuaTBoolean) {
         return push_err(api, state, "ERR_ARG_TYPE: Set_Native_Recreate expects boolean");
@@ -733,6 +755,10 @@ int handle_get_native_recreate_suppressed(const BridgeState& st, LuaState* state
         api.pushnumber(state, static_cast<LuaNumber>(info.battle_count));
     } else {
         api.pushnil(state);
+    }
+    if (info.has_leaf && info.leaf.len > 0U) {
+        api.pushlstring(state, info.leaf.text.data(), info.leaf.len);
+        return 6;
     }
     return 5;
 }
