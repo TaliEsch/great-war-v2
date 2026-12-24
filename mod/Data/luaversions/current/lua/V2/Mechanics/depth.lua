@@ -24,10 +24,12 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_p
 ---@field grade? string
 
 ---@class V2DepthEvent: V2Event
+---@field kind 'depth_order'
 ---@field result string
 ---@field payload V2DepthFacts
 
 ---@class V2DepthField: V2DepthSite
+---@field defender string
 ---@field region integer
 ---@field depth integer
 ---@field maximum integer
@@ -56,6 +58,7 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_p
 ---@field settled? V2DepthSnapshot
 
 ---@class V2DepthRequest: V2Event
+---@field kind 'depth_progress'
 ---@field result string
 ---@field payload V2DepthHistory
 
@@ -77,6 +80,9 @@ function rule.field(cfg, region, depth)
     if not route or not level(depth, route.maximum) then
         return nil, 'unsupported approach'
     end
+    if type(route.defender) ~= 'string' or route.defender == '' or route.defender == route.attacker then
+        return nil, 'missing defender'
+    end
     local site = cfg.sites[route.sites[depth]]
     if type(site) ~= 'table' or type(site.instance) ~= 'string' or site.instance == '' then
         return nil, 'unmapped depth'
@@ -91,6 +97,7 @@ function rule.field(cfg, region, depth)
     end
     return {
         instance = site.instance,
+        defender = route.defender,
         region = region,
         depth = depth,
         maximum = route.maximum,
@@ -172,7 +179,12 @@ local function progress(event, cfg)
     end
     local before = facts.before
     local route = type(before) == 'table' and cfg.routes[before.dest]
-    if not route or facts.year ~= route.year or before.defender ~= route.defender or not known(before, route) then
+    if
+        not route
+        or facts.year ~= route.year
+        or before.defender ~= route.defender
+        or not known(before, route)
+    then
         return { reason = 'unconfirmed approach' }
     end
     if event.result ~= 'order' then

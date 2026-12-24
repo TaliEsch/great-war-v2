@@ -37,16 +37,15 @@ local function player(confirm, rule, cfg, rt)
     local function field(region, depth, leaf, x, y, u, v)
         local site = assert(rule.field(cfg, region, depth))
         confirm(site.region == region and site.maximum == 4 and site.depth == depth and site.instance == leaf)
+        confirm(site.defender == (region == 32 and german or french))
         confirm(site.homeX == x and site.homeY == y and site.awayX == u and site.awayY == v)
         site.homeX = 0
         confirm(rule.field(cfg, region, depth).homeX == x)
     end
     field(32, 1, 'FAR_20X25_MAP_02_000_ALLIED_1916', 8180, -12380, -7660, 12420)
-    for _, region in ipairs({ 32, 19 }) do
-        local north = region == 32
-        local pusher, defender = north and french or german, north and german or french
-        field(region, north and 2 or 3, 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', -7660, -9980, 4820, 12420)
-        field(region, north and 3 or 2, 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916', 4820, -9980, 6740, 12420)
+    local function approach(region, pusher, defender, bezonvaux, ornes)
+        field(region, bezonvaux, 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', -7660, -9980, 4820, 12420)
+        field(region, ornes, 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916', 4820, -9980, 6740, 12420)
         -- P132g north and P135 south: one missing star at attack, two after the push.
         check(request(region, 4))
         check(request(region, 3), 2)
@@ -67,6 +66,8 @@ local function player(confirm, rule, cfg, rt)
             check(captured)
         end
     end
+    approach(32, french, german, 2, 3)
+    approach(19, german, french, 3, 2)
     check(request(32, 4, 'battle', 3), 1, french)
     check(request(19, 4, 'battle', 3))
     check(request(19, 2, 'battle', 3))
@@ -96,7 +97,12 @@ local function player(confirm, rule, cfg, rt)
             check(missing)
         end
     end
+    absent.routes[32].defender = nil
+    confirm(not rule.field(absent, 32, 2))
     local event = request(32, 3)
+    local swapped = rt.util.copy(event)
+    swapped.payload.before.attacker, swapped.payload.before.defender = german, french
+    check(swapped)
     for key, bad in pairs({ source = 85, dest = 19, defender = french, attacker = german, maximum = 5 }) do
         local wrong = rt.util.copy(event)
         wrong.payload.before[key] = bad
