@@ -211,6 +211,11 @@ end
 
 local function interruptions(confirm, make, deploy)
     local interrupted = make(false, 'deploy', deploy)
+    -- P218b June, vm10: the live bridge accepted this receipt before selection.
+    confirm(
+        interrupted.signals[1] == 'DF deployment complete F1'
+            and interrupted.hud == 'Select an empty captured trench'
+    )
     interrupted.select()
     interrupted.buy()
     interrupted.wait(10)
@@ -266,7 +271,8 @@ local function cards(confirm, lib, make)
             end,
         }
         s.signals = {}
-        s.link.Log = function(_, message)
+        s.link.Log = function(level, message)
+            assert(level == 'INFO')
             s.signals[#s.signals + 1] = message
             return true
         end
