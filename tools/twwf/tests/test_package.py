@@ -1001,7 +1001,7 @@ class FinishTest(unittest.TestCase):
                 [(c.tag, c.findtext("Entry")) for c in config],
                 [("AdditionalGameObjectXMLFiles", "V2_Bread.xml"), ("AdditionalInstancesXMLFiles", "V2_Bakers.xml")],
             )
-            (card,) = ET.fromstring(files["Data/XML/V2_Bread.xml"])
+            card, carts, stores = ET.fromstring(files["Data/XML/V2_Bread.xml"])
             self.assertEqual(card.get("Name"), "EVENT_V2_AMIENS_BREAD")
             component = card.find("StrategicEventComponent")
             self.assertEqual(component.findtext("CompletionType"), "PlayerChoice")
@@ -1018,6 +1018,48 @@ class FinishTest(unittest.TestCase):
                 key = card.findtext(f".//Choice0{i}ButtonTextID")
                 (button,) = [r[3] for r in rows(files) if r[0] == key]
                 self.assertIn(price, button)
+
+        pane = carts.find("StrategicEventComponent")
+        settings = {
+            "GUIEventStartPaneType": "HistoricalReferenceEventPane",
+            "CompletionType": "Auto",
+            "DurationTurns": "0",
+            "CanBeFailed": "False",
+            "DisplayFromUnreadQueue": "False",
+            "TrackWithCompletedEvents": "True",
+            "Objectives/Entry/ObjectiveType": "DisplayOnly",
+            "GUIEventCompletePaneType": None,
+            "FactionRewardAllFactions": None,
+        }
+        self.assertEqual({key: pane.findtext(key) for key in settings}, settings)
+        (replacement,) = stores.find("StrategicEventComponent")
+        self.assertEqual((replacement.tag, replacement.attrib), ("FactionRewards", {"overwrite": ""}))
+        labels = {row[0]: row[3] for row in rows(files)}
+        for i, (receipt, branch, currency, amount, benefit) in enumerate(
+            (
+                (carts, "CARTS", "Supply", "50", "50 national Supply"),
+                (stores, "STORES", "Resources", "100", "100 Gold"),
+            ),
+            1,
+        ):
+            attrs = {"Name": f"EVENT_V2_AMIENS_{branch}", "Classification": "StrategicEvent"}
+            if receipt is stores:
+                attrs["Variant"] = carts.get("Name")
+            self.assertEqual(receipt.attrib, attrs)
+            event, text = receipt
+            (side,) = event.find("FactionRewards")
+            self.assertEqual(side.findtext("Faction"), "Faction1_Strategic")
+            (reward,) = side.find("Rewards")
+            self.assertEqual(event.findall(".//RewardType"), [reward.find("RewardType")])
+            self.assertEqual(
+                [(r.tag, r.text) for r in reward],
+                [("RewardType", "Currency"), ("CurrencyType", currency), ("Amount", amount)],
+            )
+            quote = labels[card.findtext(f".//Choice0{i}DescriptionTextID")]
+            self.assertIn("June", quote)
+            self.assertIn(benefit, quote)
+            self.assertIn(benefit, labels[text.findtext("ObjectDescriptionTextID")])
+            self.assertIn("Amiens", labels[text.findtext("ObjectNameTextID")])
 
     def test_volunteer_railheads(self):
         files = self.campaign_rule("railheads")
@@ -1252,6 +1294,27 @@ class FinishTest(unittest.TestCase):
                 path.write_text(good.replace("<StructureComponent>", f"<{component}/><StructureComponent>"))
                 with self.subTest(component=component), self.assertRaises(ValueError):
                     package.turn_stock(Path(tmp))
+
+    def test_amiens_uses_the_same_orders_and_research(self):
+        intel = self.campaign_rule("intel")
+        name = "CAMPAIGN_STRATEGIC_ALLIES_01"
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):
+            base = package._allied_files("HEAD", "bread", "Bakers")
+            out = package.WORK / "pair"
+            out.mkdir()
+            package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            paired = package.readback(out / package.TEST_ROOT)
+            exclude = {META, package.ART, package.CONFIG, CSV}
+            expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}
+            self.assertEqual({k: v for k, v in paired.items() if k not in exclude}, expected)
+            self.assertEqual(rows(paired), [*rows(base), *rows(intel)[1:]])
+            links = ET.fromstring(paired[package.CONFIG]).findall(".//Entry")
+            self.assertEqual([node.text for node in links], ["V2_Bread.xml", "V2_Intel.xml", "V2_Bakers.xml"])
+            self.assertEqual(ET.fromstring(paired[META]).findtext("ModInfo/Name"), "V2_TEST amiens")
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", paired)
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", base | {CSV: intel[CSV]})
 
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
@@ -1989,6 +2052,8 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
         self.assertIn(folder + "V2_TESTReturn.lua", files)
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        for part in ("Advance", "Return"):
+            self.assertIn(package.LUA + f"V2/Mechanics/V2_Carry_{part}.lua", files)
         self.assertNotIn(folder + "V2_TESTClaims.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")

@@ -15,9 +15,11 @@
     },
     "bread": {
         "require": "fun(name: string): any",
-        "PGGame": "{Get_Instance_Name: (fun(): string), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Player_Faction: (fun(id: userdata): string?), Get_Player_Strategic_Currency: (fun(id: userdata): integer?), Get_Player_Currency: (fun(id: userdata): integer?)}",
-        "PGServer": "{Server_Register_Strategic_Event_Popped_Up: (fun(f: function): userdata?), Server_Register_Strategic_Event_Closed: (fun(f: function): userdata?), Start_Strategic_Event: (fun(card: 'EVENT_V2_AMIENS_BREAD'): boolean?)}",
-        "TGWStrategicEventManager": "{PlayerID: userdata, PlayerFaction: string, PlayerTurnActive: boolean, TutorialActive: boolean, StartingTurn: integer, EventTurnTracker: integer, IntroComplete?: boolean, StoredPlayerEvents: table, CampaignInstances: {CAMPAIGN_STRATEGIC_ALLIES_01: integer}}",
+        "Register_Global_Signal": "V2Register",
+        "Unregister_Global_Signal": "fun(handle: V2Handle)",
+        "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Instance_Name: (fun(): string), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Player_Faction: (fun(id: userdata): string?), Get_Player_Strategic_Currency: (fun(id: userdata): integer?), Get_Player_Currency: (fun(id: userdata): integer?)}",
+        "PGServer": "{Server_Register_Strategic_Event_Popped_Up: (fun(f: function): userdata?), Server_Register_Strategic_Event_Closed: (fun(f: function): userdata?), Start_Strategic_Event: (fun(card: 'EVENT_V2_AMIENS_BREAD'|'EVENT_V2_AMIENS_CARTS'|'EVENT_V2_AMIENS_STORES'): boolean?)}",
+        "TGWStrategicEventManager": "{PlayerID: userdata, PlayerFaction: string, PlayerTurnActive: boolean, TutorialActive: boolean, StartingTurn: integer, EventTurnTracker: integer, IntroComplete?: boolean, StoredPlayerEvents: table, StrategicEventsList: table<string, {eventType: string, active: boolean}>, ActivePrimaryMission?: string, ActiveObjectiveEvents: integer, CampaignInstances: {CAMPAIGN_STRATEGIC_ALLIES_01: integer}}",
         "Is_Player_Human": "fun(player: userdata): boolean",
         "Create_Timer": "fun(): userdata?",
         "Start_Timer": "fun(timer: userdata, repeating: false, seconds: 2, callback: fun())"
