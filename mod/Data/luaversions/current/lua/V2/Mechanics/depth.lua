@@ -29,6 +29,7 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_p
 ---@field payload V2DepthFacts
 
 ---@class V2DepthField: V2DepthSite
+---@field frame? string
 ---@field defender string
 ---@field region integer
 ---@field depth integer
@@ -172,6 +173,7 @@ function rule.field(cfg, region, depth, age, previous)
     end
     return {
         instance = leaf,
+        frame = route.frame,
         defender = route.defender,
         region = region,
         depth = depth,

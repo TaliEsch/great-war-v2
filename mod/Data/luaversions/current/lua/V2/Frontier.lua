@@ -50,19 +50,18 @@ local function adjacent(field, target)
     assert(field.region == target.region and field.defender == target.defender, 'wrong region')
     assert(target.maximum == field.maximum and target.depth == field.depth + 1, 'wrong depth')
     assert(target.instance ~= field.instance and target.ordinary, 'wrong destination')
-    assert(
-        field.clearX == 12540
-            and field.clearY == -14480
-            and target.clearX == field.clearX
-            and target.clearY == field.clearY,
-        'wrong strip'
-    )
+    assert(field.frame == target.frame and field.shift == target.shift, 'wrong strip')
     if field.defender == 'Faction2_Strategic' then
-        assert(field.awayX == target.homeX and field.awayY - field.shift == target.homeY, 'wrong home anchor')
-        return 'F2', 'F1', 1
+        local dir = field.awayY > 0 and 1 or -1
+        assert(
+            field.awayX == target.homeX and field.awayY - dir * field.shift == target.homeY,
+            'wrong home anchor'
+        )
+        return 'F2', 'F1', dir
     end
-    assert(field.homeX == target.awayX and field.homeY + field.shift == target.awayY, 'wrong away anchor')
-    return 'F1', 'F2', -1
+    local dir = field.homeY > 0 and 1 or -1
+    assert(field.homeX == target.awayX and field.homeY - dir * field.shift == target.awayY, 'wrong away anchor')
+    return 'F1', 'F2', dir
 end
 
 -- A replacement can have a fresh local ID. Only a proved opening site gives

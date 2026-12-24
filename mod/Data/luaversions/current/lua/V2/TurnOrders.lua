@@ -2,8 +2,8 @@
 -- replacement and payment. No entry point or state survives deployment.
 local orders = { module = 'TurnOrders' }
 local armies = {
-    F1 = { faction = 'Faction1', enemy = 'Faction2', heading = 'north' },
-    F2 = { faction = 'Faction2', enemy = 'Faction1', heading = 'south' },
+    F1 = { faction = 'Faction1', enemy = 'Faction2' },
+    F2 = { faction = 'Faction2', enemy = 'Faction1' },
 }
 
 local function log(t, message)
@@ -99,7 +99,7 @@ local function candidate(t, id)
     if
         not w.occupied
         and (w.flags == '001' or w.flags == '011')
-        and t.env.carry.opposite(w, t.army.heading, t.card)
+        and t.env.carry.opposite(w, t.heading, t.card)
     then
         return w
     end
@@ -277,6 +277,8 @@ local function prepare(t, receipt)
     t.card = rt.modules[1].data
     t.side = receipt.side
     t.army = assert(armies[t.side], 'not a forward landing')
+    local enemyY = t.side == 'F1' and t.field.awayY or t.field.homeY
+    t.heading = enemyY > 0 and 'north' or 'south'
     -- Only Deployment's filtered mixed receipt can return the defender's own
     -- strip. Ordinary one-sided landings still belong to the attacking army.
     local defender = receipt.recaptured == true and t.army.faction or t.army.enemy
@@ -289,9 +291,9 @@ local function prepare(t, receipt)
     guard(t, false)
     census(t)
     local works = captures(t, receipt)
-    supplies(t, 'ready ' .. t.side .. ' ' .. t.army.heading)
+    supplies(t, 'ready ' .. t.side .. ' ' .. t.heading)
     guard(t, false)
-    local seat = { player = id, side = t.side, heading = t.army.heading, works = works }
+    local seat = { player = id, side = t.side, heading = t.heading, works = works }
     local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
     driver.available = next(works) ~= nil
     if not driver.available then

@@ -1,7 +1,16 @@
 -- Stand-in orders and receipts; only the two public field descriptions supply coordinates.
-local function setup(fixture, source, region)
+local function setup(fixture, source, region, shape)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local depth, data = lib('Mechanics/depth'), lib('Mechanics/depthData')
+    if shape then
+        data = rt.util.copy(data)
+        local route = data.routes[region]
+        route.frame = shape.frame
+        for i, xy in ipairs(shape) do
+            local site = data.sites[route.sites[i + 1]]
+            site.homeX, site.homeY, site.awayX, site.awayY = unpack(xy)
+        end
+    end
     local function field(level)
         local map = assert(depth.field(data, region, level))
         return rule.battle(base, map, 15, level, rt.util)
@@ -9,6 +18,9 @@ local function setup(fixture, source, region)
     local from, target = field(2), field(3)
     local north = region == 32
     local dir, side, other = north and 1 or -1, north and 'F2' or 'F1', north and 'F1' or 'F2'
+    if shape then
+        dir = shape.direction
+    end
     local function roster(late)
         local function command(home, x, y)
             local sm = home and 'F1' or 'F2'
@@ -105,6 +117,54 @@ local function crossing(confirm, fixture, source, region)
             and rule.present(branch.final, outcome.selected) == '1:3:0'
     )
     confirm(raw == visit.pair.report.rows[3] and rule.present(seed.final, { [5] = 5 }) == '1:5:0')
+end
+local function frames(confirm, fixture, source)
+    -- Actual command anchors: Vionville → Rezonville, Étrépilly → Chambry,
+    -- Monthiers → Belleau. The trench network and settlements are stand-ins.
+    local cases = {
+        {
+            frame = 'standard',
+            region = 32,
+            direction = 1,
+            margin = 11080,
+            { -1420, -10780, 5300, 11620 },
+            { 5300, -10780, -6220, 11620 },
+        },
+        {
+            frame = 'standard',
+            region = 19,
+            direction = 1,
+            margin = 11080,
+            { 7220, 11620, -9100, -10780 },
+            { -5740, 12420, 7220, -10780 },
+        },
+        {
+            frame = 'compact',
+            region = 19,
+            direction = 1,
+            margin = 11580,
+            { -6700, 10820, 1460, -9180 },
+            { 6260, 10020, -6700, -8380 },
+        },
+    }
+    for _, shape in ipairs(cases) do
+        local cross, _, from, target, _, _, other = setup(fixture, source, shape.region, shape)
+        local plan = assert(cross())
+        local compact = shape.frame == 'compact'
+        confirm(from.clearX == shape.margin and from.clearY == (compact and -12820 or -14480))
+        confirm(plan.side == other and plan.sites.command == (shape.region == 19 and 1 or 2))
+        confirm(plan.order[1].y == 9100 - (compact and 19200 or 22400))
+        confirm(not not plan.selected[5] == compact)
+        for _, key in ipairs({ 'width', 'height', 'clearX', 'clearY', 'advance', 'shift' }) do
+            target[key] = target[key] + 40
+            confirm(not cross(), 'accepted changed ' .. key)
+            target[key] = target[key] - 40
+        end
+        target.homeY = target.awayY
+        confirm(not cross(), 'accepted two commands on one bank')
+        shape.frame = 'unmeasured'
+        confirm(not pcall(setup, fixture, source, shape.region, shape))
+    end
 end
 local function errors(confirm, fixture, source)
     local cross, visit, from, target = setup(fixture, source, 32)
@@ -249,6 +309,7 @@ return function(confirm, fixture, source)
         crossing(confirm, fixture, source, region)
         forecast(confirm, fixture, source, region)
     end
+    frames(confirm, fixture, source)
     errors(confirm, fixture, source)
     replacement(confirm, fixture, source)
 end,
