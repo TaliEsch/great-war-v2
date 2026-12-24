@@ -8,4 +8,6 @@ return {
     gold = 6000,
     supply = 2000,
     card = 'EVENT_V2_AMIENS_BREAD',
+    carts = 'EVENT_V2_AMIENS_CARTS',
+    stores = 'EVENT_V2_AMIENS_STORES',
 }
