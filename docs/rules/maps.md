@@ -1,0 +1,12 @@
+when: before you create, change, bake or check a map, a layout or map tooling
+paths: maps/**, tools/maps/**, docs/designs/map-layout.md
+
+- All map tooling belongs under `tools/maps/`. New fields are data and recipes, never new field Python. Extend the shared `tools/maps/mapformat/` and fold field scripts into shared operations as touched.
+- One period map suffices. Keep main roads, villages and big woods recognisable, shapes natural, joins exact, and stock field and attack side right. No metre limits or rework for small differences. Play wins over historical precision.
+- Match the base game. Smooth roads and wheel ruts before comparing both fields in play. Turn each look fault into a check for later maps.
+- Bezonvaux to Ornes moves 560 rows (three steps). The same [map layout](../designs/map-layout.md) applies to every Depth 1+ map. Never slice a captured work. Offline first, lead review before any bake.
+- Only the next playable slice counts as Deep Front map work; prefer written heights plus one recorded editor Save As, not smoothing research.
+- Captured barbed wire does not carry to the next depth. No scripted crater creation in any build, and no second shelled map versions (24 Dec).
+- No new maps before the Gemini reset on 26 Dec, 22:22 UTC.
+
+Read: [map layout](../designs/map-layout.md), [maps tools](../../tools/maps/README.md), [Ornes ruling](../../OWNER-DECISIONS.md).
