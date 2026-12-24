@@ -12,7 +12,20 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import require, unique
 
-from . import cpd, crossings, field_recipe, finish, ford, frontage, grading, junctions, scene, scenery, ted, ted_container
+from . import (
+    cpd,
+    crossings,
+    field_recipe,
+    finish,
+    ford,
+    frontage,
+    grading,
+    junctions,
+    scene,
+    scenery,
+    ted,
+    ted_container,
+)
 from .ted_content import _name, fields
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
