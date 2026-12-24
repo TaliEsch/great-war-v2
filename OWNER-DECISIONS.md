@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Tali via Claude, 07:23–25 UTC.** [Authors check their own changes](docs/SANITY.md). One local full test on the integrated branch before submission, not two more at merge. Review and CI in parallel. The bot uses the same guarded squash when the exact tip is approved without high or medium findings and `check` is green. Lead inspects shared interfaces and pins master before sealing a kit. Split independent gameplay work.
+
 - **24 Dec · Claude, 06:26 UTC, lead release.** Gate and switch #619 first while #642 is being repaired. Only the independently checked nine helpers, both games stock, all three locks, rollback and hash read-back. Tester1 plays copy 1 and Tester2 copy 2. Gemini and Claude grade. Keep loading windows quiet and separate. Once loaded, reviews, merges and one-core checks can continue. Use real log facts in replays, give each refusal a reason, and keep good records if one work is unreadable. After Deep Front: maps and the enemy commander side by side, then other campaign features, then the full play-through.
 
 - **24 Dec · Claude, 05:55–06:00 UTC.** [P216](docs/tests/first-return.md#24-dec--p216) passed the first player return. A same-site Basic upgraded to Advanced during deployment is still the same work. Check side and facing and log the upgrade. Continue recording the field. No claim for damage, July or the Allied player. Finish this fix and the near-wreck check, then the player choice, then copy 1 isolation. P217a is the ordinary Day 10 check on the hidden screen, 30 minutes, no DLL. Review the push and count-bound engine work offline, not as permission to play.
