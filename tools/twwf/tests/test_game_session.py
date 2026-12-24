@@ -117,8 +117,11 @@ exit 1""",
             + scope
             + 'echo "$sig" >>events; if [[ $sig == -KILL && $* == *SteamLaunch* ]]; then touch gone; fi',
         )
-        for name in [ENTRY, "game-session"]:
-            script = (SOURCE / name).read_text().replace("PATH=/usr/bin:/bin", 'PATH="$PWD:/usr/bin:/bin"')
+        self.prepare((SOURCE / "game-session").read_text())
+
+    def prepare(self, session):
+        for name, template in [(ENTRY, (SOURCE / ENTRY).read_text()), ("game-session", session)]:
+            script = template.replace("PATH=/usr/bin:/bin", 'PATH="$PWD:/usr/bin:/bin"')
             script = (
                 script.replace("/usr/games/steam ", '"$D/steam" ')
                 .replace(" < 65 ", " < 1 ")
@@ -141,6 +144,9 @@ exit 1""",
         fixture = [mode, "DF-1916-05-19-32"] if mode else []
         if minutes is not None:
             fixture.append(minutes)
+        return self.invoke(fixture, entry=entry, **settings)
+
+    def invoke(self, fixture, *, entry=ENTRY, **settings):
         with self.log.open("w") as stream:
             result = subprocess.run(
                 [entry if entry.startswith("../") else self.root / entry, "--mod", self.zip, *fixture],
@@ -381,15 +387,15 @@ wait "$child"
 
     def _reject_invalid_windows(self):
         for bad in [
-            "34",
-            "35",
+            "34 ",
+            "35 ",
             "035",
-            "36",
-            "39",
-            "40",
+            "36 ",
+            "39 ",
+            "40 ",
             "040",
-            "41",
-            "45",
+            "41 ",
+            "45 ",
             "49",
             "050",
             "50 ",
@@ -473,7 +479,7 @@ wait "$child"
         ):
             self.run_dir = self.run_dir.rename(self.run_dir.with_name(expired))
             self.log = self.run_dir / "runner.log"
-            for duration in ("35", "40", "50", "65", "80"):
+            for duration in ("035", "040", "50", "65", "80"):
                 self.assertEqual(self.play(mode="", minutes=duration)[0].returncode, 2)
         self.run_dir = self.run_dir.rename(self.run_dir.with_name("P130c"))
         self.log = self.run_dir / "runner.log"
@@ -512,21 +518,21 @@ wait "$child"
 
     def test_bounded_return(self):
         for mode in ["--capture-fixture", "--save-fixture", ""]:
-            self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
+            self.assertEqual(self.play(mode=mode, minutes="46")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-salvage-1234567890ab.zip")
-        self.assertEqual(self.play(mode="", minutes="45")[0].returncode, 2)
+        self.assertEqual(self.play(mode="", minutes="46")[0].returncode, 2)
         self.zip = self.zip.rename(self.root / "V2-TEST-salvage-d1bebe5d19f1.zip")
-        self.assertEqual(self.play(mode="", minutes="45")[0].returncode, 2)
+        self.assertEqual(self.play(mode="", minutes="46")[0].returncode, 2)
         for name in ["ground-1234567890ab", "dig-1234567890ab"]:
             self.zip = self.zip.rename(self.root / f"V2-TEST-{name}.zip")
             for mode in ["--capture-fixture", "--save-fixture"]:
-                self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
-            for bad in ["", "0", "31", "044", "45", "45 ", "46", "60"]:
+                self.assertEqual(self.play(mode=mode, minutes="46")[0].returncode, 2)
+            for bad in ["", "0", "031", "044", "045", "45 ", "46", "60"]:
                 self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
             self.assertFalse(self.events.read_text())
-            result, events = self.play(mode="", minutes="30")
+            result, events = self.play(mode="", minutes="45")
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("session limit: 30 min", result.stdout)
+            self.assertIn("session limit: 45 min", result.stdout)
             self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
             self.events.write_text("")
             (self.root / "seen").unlink()

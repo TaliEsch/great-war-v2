@@ -120,6 +120,8 @@ if dir == repository then
     dofile('tools/lua/test_after_battle.lua')(confirm, fixture, source)
     dofile('tools/lua/test_settlement.lua')(confirm, fixture, source)
     dofile('tools/lua/test_frontier.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_survey.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
     dofile('tools/lua/test_player_turn.lua')(confirm, fixture, source)
