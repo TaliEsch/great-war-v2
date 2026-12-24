@@ -65,6 +65,8 @@ field "$layouts/$slug-d1.json" "$slug-d1" --geodata "$f/geodata"
 
 Choose woods on one continuous historical image before slicing at 560-row intervals. Check the overlay for false positives such as text, slopes and built-up areas. Dense woods favour the sides. Only classified forest may become open fringe. The renderer still protects routes and sites, caps each field and takes captured woodland from the previous battlefield. No archive carries the source rasters.
 
+On these corridors the ground beyond the old line receives a stronger grade. Where a reserve lane would cut a straight face into dense wood, vary the inner edge without planting more trees. On the untinted fields, take swathes of grass and the far meadow light from the style parent. Ease the pale turf away from the old bank. Leave roads, woods, water and scars alone. Review the actual join and both rears: neither a ruler-straight treeline nor a flat sky-bright field is acceptable.
+
 ### Stock rear edges and short trails
 
 The first slide across an unusually deep stock field keeps the last partial cell. Put the measured `previous_playable_max_y`, `copy_rows` and `captured_seam_y` in `shift`. Check the bound against the shared SOB, not the next field's template. A 15736-unit rear with 838 rows and a 560-row slide gives 253 rows, not 247. The survey after that uses its own normal edge.
