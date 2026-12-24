@@ -128,7 +128,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "14"
+    meta.find("ModInfo/VersionLow").text = "15"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
