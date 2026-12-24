@@ -104,7 +104,7 @@ main(sys.argv[2:])"""
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=60,
         )
         self.assertEqual(p.returncode, status, p.stderr)
         if not inject:

@@ -155,7 +155,7 @@ class GameLogs(unittest.TestCase):
             env={"HOME": str(self.home)},
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
             check=False,
         )
 

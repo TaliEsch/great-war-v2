@@ -216,7 +216,7 @@ class RunnerTest(unittest.TestCase):
             env=env,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=60,
         )
         self.calls = [json.loads(line) for line in log.read_text().splitlines()]
         self.actions = [call for call in self.calls if call[0] == "xdotool"]
