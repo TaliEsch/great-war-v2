@@ -1,6 +1,7 @@
 # Map controls
 
 ## Interface
+- `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy and rear zones. `test_grading.py` covers protected surfaces and mirrored advances.
 - `test_scene.py` checks the strip boundary, splines and prop elevations. `test_finish.py` covers template decals, inherited masks in both directions, stock walls and input hashes. `test_advance.py` checks layer assembly, ownership, control sockets, reserved side approaches and paid layout offers.
 - `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies, transposed room/ownership lookups, offer gaps and a synthetic TEST-only seal.
 - `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.

@@ -1,0 +1,113 @@
+"""Grade the fresh side of an advance before painting or quantizing the terrain."""
+
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+
+from tools.twwf.validation import require
+
+CELL = 40
+RASTER_DIMENSIONS = 2
+# The ground-detail gate compares two thirty-row samples clear of the join.
+SAMPLE, GAP = 30, 2
+# Leave the copied strip, the outer wall and the first dry bank untouched.
+RAMP, SHORE = 16, 2
+
+
+def _blur(z, rows, cols):
+    # Separable Gaussian with reflected half-cell boundaries, in raster cells.
+    for axis, sigma in enumerate((rows, cols)):
+        if not sigma:
+            continue
+        radius = 4 * sigma
+        weights = np.exp(-0.5 * (np.arange(-radius, radius + 1) / sigma) ** 2)
+        pad = [(0, 0)] * z.ndim
+        pad[axis] = (radius, radius)
+        windows = sliding_window_view(np.pad(z, pad, mode="symmetric"), len(weights), axis=axis)
+        z = np.einsum("...j,j->...", windows, weights / weights.sum())
+    return z
+
+
+def _unit(a):
+    return np.clip(a, 0, 1)
+
+
+def _blend_detail(field, rim, join, blend):
+    # Match the amplitudes of ruts and small folds separately. Do not repeat the
+    # old surface or amplify a quiet patch without bound.
+    fine = field - _blur(field, 2, 2)
+    small = field - fine - _blur(field, 8, 8)
+    border = rim + 4
+    for layer in (fine, small):
+        before = layer[join - SAMPLE - GAP : join - GAP, border:-border].std()
+        after = layer[join + GAP : join + GAP + SAMPLE, border:-border].std()
+        ratio = np.clip(before / max(0.05, after), 0.35, 2.1)
+        field += blend * layer * (ratio - 1)
+
+
+def _break_ridge(field, rim, level):
+    # Detect the same transverse profile carried on for 1,200 units. Trim only
+    # the persistent component: a single ravine or hill should keep its relief.
+    cross = field - _blur(field, 0, 10)
+    width = cross[:, rim + 5 : -rim - 5]
+    profile = width - width.mean(axis=1, keepdims=True)
+    norm = profile / np.maximum(1e-5, np.linalg.norm(profile, axis=1, keepdims=True))
+    repeat = np.sum(norm[SAMPLE:] * norm[:-SAMPLE], axis=1)
+    risk = _unit((repeat - 0.35) / 0.15)
+    # Centre the comparison halfway between samples. Extend to the flanks,
+    # then feather to avoid trading a repeated ridge for a pair of new edges.
+    band = SAMPLE + GAP
+    covered = sliding_window_view(np.pad(risk, SAMPLE // 2 + band), 2 * band + 1).max(axis=1)
+    strength = _blur(covered, 12, 0)
+    return field - level * _blur(cross, 28, 2) * 0.72 * strength[:, None]
+
+
+def _interior(z, rim, join, plane):
+    rows, cols = np.ogrid[: len(z), : z.shape[1]]
+    margin = np.minimum(np.minimum(cols, z.shape[1] - 1 - cols), len(z) - 1 - rows) - rim
+    return _unit(margin / RAMP) * _unit((rows - join - 3) / 8) * _unit((z - plane - SHORE) / 15)
+
+
+def shelter(field, sites, rim, join, plane, *, copied_is_south):
+    """Keep the 7x7 HQ and objective pads below the playable slope on newly graded ground."""
+    step = 1 if copied_is_south else -1
+    level = _interior(field[::step], rim, join, plane)[::step]
+    # A four-cell core covers the pad and the neighbours used for the gradient.
+    # Ease back into the old relief over another eight cells.
+    radius = 12
+    result = field.copy()
+    for row, col in sites:
+        require(radius <= row < len(field) - radius and radius <= col < field.shape[1] - radius, "site outside")
+        tile = np.s_[row - radius : row + radius + 1, col - radius : col + radius + 1]
+        z = result[tile]
+        slope = np.hypot(*np.gradient(z, CELL))[radius - 3 : radius + 4, radius - 3 : radius + 4].mean()
+        if slope > 0.07:
+            i, j = np.ogrid[-radius : radius + 1, -radius : radius + 1]
+            ease = _unit((radius - np.maximum(abs(i), abs(j))) / 8)
+            z += level[tile] * ease * (1 - 0.065 / slope) * (field[row, col] - z)
+    require(np.array_equal(result < plane, field < plane), "levelling moved the water's edge")
+    return result
+
+
+def grade(heights, rim, join, plane, *, copied_is_south):
+    """Return world heights. The first field has no join and keeps the survey as generated."""
+    z = np.asarray(heights, dtype=float)
+    require(z.ndim == RASTER_DIMENSIONS and np.isfinite(z).all() and np.isfinite(plane), "invalid relief")
+    if not join:
+        return z.copy()
+    require(0 < rim < z.shape[1] / 2 - 5 and rim + SAMPLE + GAP <= join <= len(z) - rim - SAMPLE - GAP, "short advance")
+    step = 1 if copied_is_south else -1
+    z = z[::step]
+    rows = np.arange(len(z))[:, None] - join
+    level = _interior(z, rim, join, plane)
+    # Reduce texture on flats, retain it on steep ground beyond the join.
+    hills = _blur(np.hypot(*np.gradient(z, CELL)), 6, 6)
+    factor = np.clip((hills - 0.118) * 5.2, -0.42, 0.24)
+    field = z + level * factor * (z - _blur(z, 5, 5)) * _unit((rows - 34) / 36)
+    _blend_detail(field, rim, join, _unit((72 - rows) / 42) * level)
+    # Suppress the long straight cuts made by dragging a road profile uphill.
+    cut = np.maximum(0.0, _blur(field, 1, 11) - field)
+    weight = _blur(_unit((_blur(cut, 13, 2) - 14) / 12), 2, 2)
+    field += _unit((rows - 60) / 40) * level * weight * cut * 0.65
+    field = _break_ridge(field, rim, np.minimum(level, _interior(field, rim, join, plane)) * _unit((rows - 60) / 40))
+    require(np.array_equal(field < plane, z < plane), "grading moved the water's edge")
+    return field[::step]

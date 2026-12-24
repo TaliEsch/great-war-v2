@@ -1,0 +1,145 @@
+"""Load a paper layout, its survey and its actual predecessor for one production advance."""
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+import numpy as np
+
+from tools.twwf.validation import integer, require, unique
+
+from . import finish, grading
+
+CLEARANCE = 2 * grading.CELL
+
+
+def _previous(layout, parent, stock):
+    name = layout.get("previous_map") or ""
+    depth = integer(layout["depth"])
+    if not depth:
+        require(not name and not parent, "unexpected predecessor")
+        return None
+    if parent:
+        prior = json.loads((parent / finish.META).read_bytes())
+        require(
+            prior["depth"] == depth - 1
+            and prior["region_id"] == (layout if "region_id" in layout else layout["region"])["region_id"]
+            and (not name or name == prior["map_id"]),
+            "wrong predecessor",
+        )
+        layout["previous_map"] = prior["map_id"]
+        leaf = prior["leaf"]
+        require(re.fullmatch(r"V2_[A-Za-z0-9_]+", leaf), "invalid parent name")
+        return parent / (leaf + ".ted")
+    require(depth == 1 and name.startswith("FAR_"), "need the previous finished field")
+    family = layout["region"]["stock_map_family"]
+    require(re.fullmatch(r"FAR_[A-Za-z0-9_]+", family), "invalid family")
+    require(name == family or name.startswith(family + "_"), "wrong stock family")
+    layout["previous_map"] = family
+    return stock / (family + "_1916.TED")
+
+
+def align(spec, grid):
+    """Join rows run along Y. The horizontal border can end on a half-cell."""
+    if grid:
+        playable = integer(grid["playable_rows"], 1, spec.raster_rows - 2)
+        rim, frac = divmod(spec.raster_rows - playable, 2)
+        edge = playable * grading.CELL / 2
+        require(not frac and [p[1] for p in spec.playable_bounds] == [-edge, edge], "inconsistent vertical bounds")
+        spec.rim_cells = rim
+    return spec
+
+
+def reserve(spec):
+    """Use the play rectangle. Its side and end margins need not agree."""
+    h, w = spec.raster_rows, spec.raster_cols
+    y, x = np.array([h, w])[:, None] / 2 + np.asarray(spec.playable_bounds).T[::-1] / grading.CELL
+    bottom, top = map(int, y)
+    left, right = map(int, x)
+    edge, back = spec.side_edge_cells, round(spec.back_margin_u / grading.CELL)
+    require(0 <= bottom < bottom + back < top - back < top <= h, "rear margin")
+    require(0 <= left < left + edge < right - edge < right <= w, "side margin")
+    mask = np.zeros((h, w), dtype=bool)
+    mask[bottom:top, left:right] = True
+    mask[bottom + back : top - back, left + edge : right - edge] = False
+    return mask
+
+
+def lines(spec):
+    """Separate Home from the objectives, never move a captured line."""
+    for side, sign in (("N", 1), ("S", -1)):
+        if spec.depth and (spec.attack_direction == "north") != (side == "N"):
+            continue
+        key = "rear_north_y" if sign == 1 else "rear_south_y"
+        hq = spec.hqs[side].xy[1] * sign
+        flags = spec.flags_north if sign == 1 else spec.flags_south
+        flag = max(f.xy[1] * sign for f in flags)
+        if not flag + CLEARANCE <= getattr(spec, key) * sign <= hq - CLEARANCE:
+            require(hq - flag >= 2 * CLEARANCE, "no room for a home line")
+            setattr(spec, key, (hq + flag) * sign / 2)
+    return spec
+
+
+def _survey(cfg, spec, dest):
+    # Some older sheets use a village rather than the corridor name. Use
+    # the region number in the manifest; never borrow the closest DEM.
+    root = Path(cfg["survey_root"])
+    name = spec.region_slug + "_stock_chain"
+    require(name == Path(name).name, "invalid corridor")
+    if (root / name).is_dir():
+        return
+    (source,) = (
+        p.parent
+        for p in root.glob("*_stock_chain/manifest.json")
+        if json.loads(p.read_bytes())["corridor"]["region_id"] == spec.region_id
+    )
+    folder = dest / "input" / name
+    folder.mkdir(mode=0o700, parents=True)
+    for item in ("ign_rge_alti_raw.tif", "manifest.json", "ign_etatmajor_1820_1866.png"):
+        shutil.copyfile(source / item, folder / item)
+    cfg["survey_root"] = str(folder.parent)
+
+
+def _masks(cfg, spec, engine, extra):
+    for root in (engine.WORK / "data/masks", extra):
+        path = root / (spec.map_id + ".npz")
+        if path.is_file():
+            # A mis-sized woodland layer silently selects a different tree
+            # detector in the survey library. Reject it before rendering.
+            with np.load(path, allow_pickle=False) as layers:
+                for key in ("blocking_wood", "brush_ctx", "open_trees"):
+                    require(layers[key].shape == (spec.raster_rows, spec.raster_cols), "wrong period grid: " + key)
+            cfg["masks_dir"] = str(root)
+            return
+    raise ValueError("missing period masks for " + spec.map_id)
+
+
+def fades(path):
+    """Some old fade booleans mean direct connections. Only use explicit dimensions."""
+    if not path:
+        return {}
+    return unique(((road, side), (length, width)) for road, side, length, width in json.loads(path.read_bytes()))
+
+
+def prepare(engine, args, work):
+    """Return the normalized layout and survey settings in a new field directory."""
+    src, facts, parent, masks = args.layout, args.facts, args.parent, args.masks
+    raw = json.loads(src.read_bytes())
+    name = raw["map_id"]
+    require(re.fullmatch(r"[A-Za-z0-9_-]+", name) and src.stem == name, "field identity")
+    cfg = json.loads((engine.WORK / "region_styles.json").read_bytes())
+    prior = _previous(raw, parent, Path(cfg["stock_dir"]))
+    work.mkdir(mode=0o700)
+    layout = work / src.name
+    layout.write_text(json.dumps(raw, indent=2))
+    spec = engine.load_layout_spec(layout, facts, cfg)
+    lines(align(spec, raw.get("grid")))
+    require(spec.map_id == name and spec.attack_direction in ("north", "south"), "layout mismatch")
+    require(re.fullmatch(r"V2_[A-Za-z0-9_]+", spec.leaf), "invalid output leaf")
+    require(spec.leaf == raw["leaf"] and spec.depth == raw["depth"], "wrong output field")
+    _survey(cfg, spec, work)
+    _masks(cfg, spec, engine, masks)
+    settings = work / "styles.json"
+    settings.write_text(json.dumps(cfg, indent=2))
+    return layout, settings, spec, prior
