@@ -43,6 +43,55 @@ local function capacity(confirm, book, env, transport)
     confirm(partial.save().fields['32:2'].count == 191)
 end
 
+local function checkProjection(confirm, env, plan, run, option)
+    local rows = {}
+    for _, work in ipairs(env.carry.census(plan.report, run.target, env.rt.util)) do
+        rows[work.id] = work
+    end
+    confirm(rows[5].tag == 'A' and rows[6].side == run.side and not plan.captured[5])
+    if option == 'dead' then
+        confirm(not rows[3] and not rows[4] and rows[5].connections == '')
+    else
+        local turned = option == 'preTurn'
+        confirm(rows[3].hp == 317.5 and rows[3].side ~= run.side and plan.captured[3] == rows[3].side)
+        confirm(rows[3].tag == (turned and 'B03' or 'A'))
+        confirm(rows[5].connections == (turned and '0:3:0' or '0:3:1'))
+        confirm(rows[4].connections == (turned and '1:3:1' or '1:3:0'))
+    end
+end
+
+local function projection(confirm, fixture, source, observed, env, book, region, depth, option)
+    local _, run = observed(fixture, source, region, depth, option)
+    local session = book.open(env)
+    session.record(run.here, run.first)
+    local capture = assert(book.plan(env, session, run.there))
+    confirm(not capture.returning and capture.count == 2)
+    confirm(not book.plan(env, session, run.here))
+    session.record(run.there, run.second)
+    local saved = session.save()
+    session = book.open(env, saved)
+    session.record(run.there, run.second)
+    session = book.open(env, session.save())
+    -- Another front can have a lower count, even after two tactical battles.
+    run.target.previous = 0
+    run.target.instance = assert(env.depth.field(env.depthData, region, depth, run.target.age, 0)).instance
+    local plan = assert(book.plan(env, session, run.target))
+    confirm(plan.returning and not book.plan(env, session, run.there))
+    checkProjection(confirm, env, plan, run, option)
+    local pair = { opening = plan.report, report = plan.report }
+    session.record(run.target, pair)
+    local again = assert(book.plan(env, book.open(env, session.save()), run.there))
+    confirm(again.returning and again.count > 0)
+end
+
+local function checkDirections(confirm, fixture, source, observed, env, book)
+    for _, mode in ipairs({ 'preTurn', 'dead', 'upgrade' }) do
+        projection(confirm, fixture, source, observed, env, book, 32, 1, mode)
+        projection(confirm, fixture, source, observed, env, book, 32, 2, mode)
+        projection(confirm, fixture, source, observed, env, book, 19, 2, mode)
+    end
+end
+
 local function refusals(confirm, env, book, run, other)
     for _, bad in ipairs({ false, 1, {}, { version = 1, serial = -1, fields = {} } }) do
         confirm(not pcall(book.open, env, bad))
@@ -62,7 +111,7 @@ local function refusals(confirm, env, book, run, other)
     confirm(not cold.latest(32) and cold.latest(19) == 2)
 end
 
-return function(confirm, fixture, source, observed, transport)
+return function(confirm, fixture, source, observed, transport, rules)
     local carry, base, rt, lib = fixture.mechanic('carry', source)
     local notes = {}
     local env = {
@@ -70,6 +119,8 @@ return function(confirm, fixture, source, observed, transport)
         carryData = base,
         rt = rt,
         frontier = lib('Frontier'),
+        recover = lib('Recover'),
+        push = lib('Push'),
         depth = lib('Mechanics/depth'),
         depthData = lib('Mechanics/depthData'),
         log = function(line)
@@ -78,9 +129,11 @@ return function(confirm, fixture, source, observed, transport)
     }
     local book = lib('V2_Front_GroundBook')
     capacity(confirm, book, env, transport)
+    checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
+    rules(confirm, env, transport, lib, north, south)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
     session.record(south.here, south.first)
