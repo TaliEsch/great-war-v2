@@ -40,12 +40,15 @@ local function check(offer, built, gold, expected)
             refresh = refresh + 1
         end,
     }
-    local env =
-        { PGAI = api, PGGame = {
+    local env = {
+        PGAI = api,
+        PGGame = {
             Char_Ptr_To_LuaString = function(s)
                 return s
             end,
-        }, TGWStrategicAI = buyer }
+        },
+        TGWStrategicAI = buyer,
+    }
     setfenv(assert(loadstring(buy)), env)()
     assert(env.TGWStrategicAI:Build(1) == (expected ~= nil))
     assert(count == 4 and refresh == calls and calls == (expected and 1 or 0))
