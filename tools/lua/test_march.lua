@@ -366,7 +366,7 @@ local function roles(confirm, open, exercise, region, defending, fault)
         confirm(not h.final and calls == 0 and log:find('unknown role', 1, true), log)
         return
     end
-    confirm(calls == 1 and h.heading == h.expected and not assert(active)() and h.visible == false, log)
+    confirm(calls == 1 and h.heading == h.expected and not assert(active, log)() and h.visible == false, log)
     assert(h.final, log)()
     confirm(h.values['df.field'] == region .. ':2:18:1', log)
 end
