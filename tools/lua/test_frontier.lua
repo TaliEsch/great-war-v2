@@ -191,6 +191,18 @@ local function forecast(confirm, fixture, source, region)
     local function check()
         return frontier.forecast(env, from, pair)
     end
+    -- On the player path, a bunker joint and both armies' gun posts
+    -- withdraw. Neither the forecast nor the actual cut loses the line.
+    for _, census in ipairs({ pair.opening, pair.report }) do
+        census.rows[4] = census.rows[4]:gsub('#1:3:0', '#0:10:0,1:3:0')
+        census.rows[10] = census.rows[10]:gsub('|O|', '|R|') .. '0:4:0'
+    end
+    visit.battle.before.instance, visit.battle.settled.instance = from.instance, target.instance
+    visit.battle.before.age, visit.battle.before.previous = from.age, from.previous
+    visit.battle.settled.age, visit.battle.settled.previous = target.age, target.previous
+    local actual = assert(frontier.cross(carry, from, visit, target, rt.util))
+    confirm(#actual.order == 2 and #actual.withdrawn == 4 and actual.withdrawn[3].tag == 'R')
+    confirm(#actual.sites.inside == 1 and #actual.sites.outside == 1)
     visit.latest, visit.battle = nil, nil -- no assumed campaign settlement
     local offer = assert(check())
     confirm(offer.region == region and offer.depth == target.depth and offer.previous == from.previous + 1)
