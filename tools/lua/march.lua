@@ -1,15 +1,38 @@
 -- Execute the sealed campaign and the same setup edge cases as the suite.
 local host, confirm = dofile('tools/lua/harness.lua')
 local _, campaign, context = dofile('tools/lua/test_return.lua')
-local _, mailbox = dofile('tools/lua/test_settlement.lua')
+local _, mailbox, deliver = dofile('tools/lua/test_settlement.lua')
 local ctx = context(host, confirm, arg[1], arg[2], 'V2_MarchLaunch.lua')
 local dir, source, scripts = ctx.dir, ctx.source, ctx.march
 local box, resets = mailbox(), 0
-box.api.Set_Native_Recreate = function(allow, ...)
+local function reset(allow, ...)
     confirm(allow == true and select('#', ...) == 0)
     resets = resets + 1
     return true
 end
+box.api.Set_Native_Recreate = reset
+local player = arg[3] == 'front'
+local function observe(target)
+    local scopes = {}
+    function target.api.Clear_Native_Recreate_Rules()
+        scopes = {}
+        return true
+    end
+    function target.api.Set_Native_Recreate_Rule(region, depth, side, leaf)
+        confirm(region == 32 and side == 'ALLIED' or region == 19 and side == 'GERMAN' and not leaf)
+        local name = leaf or tostring(region)
+        confirm(not scopes[name])
+        scopes[name] = depth
+        return true
+    end
+    target.api.Set_Native_Recreate = reset
+    return function()
+        local prefix = 'FAR_20X25_MAP_02_000_ALLIED_'
+        confirm(scopes[prefix .. '1916'] == 1 and scopes[prefix .. '1918'] == 1)
+        confirm(scopes['19'] == 2)
+    end
+end
+local check = player and observe(box)
 local first, _, _, _, modules = campaign(ctx, box)
 confirm(first and modules == 'DF modules 28/28 ok', modules)
 confirm(resets == 2 and not first.prior and first.ticket == box.values['df.in'])
@@ -49,6 +72,55 @@ local function native(loader)
 end
 if restricted then
     native(restricted)
+end
+local function seats()
+    local vm = restricted and restricted:new():get_sandbox_env() or sandbox()
+    vm.require = function(name)
+        confirm(name:match('^V2%.[%w_%.]+$'))
+        return load(dir .. name:gsub('%.', '/') .. '.lua', vm)
+    end
+    local env = load(scripts .. 'V2_MarchRules.lua', vm)({
+        Log = function()
+            return true
+        end,
+    })
+    local function battle(region, depth)
+        box.vm = box.vm + 1
+        local ticket = box.values['df.in']
+        local field = deliver(env, box, region, 16 + depth, depth - 1, 8, depth)
+        -- North-facing basics use the opposite variant on this line.
+        for _, key in ipairs({ 'df.begin', 'df.end' }) do
+            local packet = env.carry.decode(box.values[key], ticket, field, env.util)
+            for i = 3, #packet.rows do
+                packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|')
+            end
+            box.values[key] = env.carry.encode(packet, ticket, field, env.util)
+        end
+    end
+    local function returned(state)
+        confirm(state.version == 3 and not state.prior and not next(state.book.fields))
+        for step, field in ipairs({ { 32, 1 }, { 19, 2 }, { 32, 2 }, { 19, 3 } }) do
+            battle(field[1], field[2])
+            state = assert(campaign(ctx, box, state))
+            confirm(not box.returned and state.book.serial == step)
+        end
+        check()
+        local cold = mailbox()
+        local again = observe(cold)
+        local saved, _, diagnostic = campaign(ctx, cold, state)
+        confirm(not diagnostic and saved.ticket ~= state.ticket and saved.book.serial == 4, diagnostic)
+        confirm(cold.values['df.in'] == saved.ticket and cold.values['df.g'])
+        again()
+    end
+    returned(first)
+    ctx.german, box = true, mailbox()
+    check = observe(box)
+    returned(assert(campaign(ctx, box)))
+end
+if player then
+    seats()
+    print('Player: stock campaign startup, return and cold load on both sides (offline)')
+    return
 end
 local function extracted(name, env)
     return load(scripts .. assert(name:match('^tools/lua/(V2_TEST%a+%.lua)$')), env)

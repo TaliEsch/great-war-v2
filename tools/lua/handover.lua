@@ -1,6 +1,7 @@
 -- Exercise the same entry in CI, the private sandbox or an extracted bundle.
 local host, check, helpers = dofile('tools/lua/harness.lua')
 local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local combined = arg[3] == 'front'
 local read, sandbox, restricted, engine = host(source)
 local list, pre, live = 'designerTextListBox', 'GAME_PHASE_TACTICAL_PRE_BATTLE', 'GAME_PHASE_TACTICAL_BATTLE'
 local init, events = pre .. '_INIT', pre .. '_EVENTS'
@@ -260,6 +261,9 @@ local function stock(f, env, libs)
         CPoints = { CPointsMax = 3, CPointsOwned = 1 },
     }
     map.SideBInfo = { FactionRef = 'Faction2', TeamRef = 1, PlayerRef = f.objects[2] }
+    if combined then
+        env.CTrenchPauseTimer, env.FillTrenchDataByInstance = noop, noop
+    end
     callbacks(f, env, setup)
 end
 
@@ -281,20 +285,43 @@ local function fixture(loading)
         return ref == f.objects[1]
     end
     clock(f, env)
+    if combined then
+        env.V2Engine = {
+            Get_Native_Recreate_Suppressed = function()
+                return false
+            end,
+        }
+    end
     env.require = function(name)
-        check(not loaded[name])
+        check(not loaded[name] or combined and name == 'V2.Config')
         loaded[name] = true
         if name == 'MapScripts.FAR_20x22_MAP_03' then
             stock(f, env, libs)
             return true
+        end
+        if
+            combined
+            and (
+                name == 'MapScripts.V2_FirstField'
+                or name == 'MapScripts.V2_Handover'
+                or name == 'MapScripts.V2_MarchRules'
+            )
+        then
+            return read(dir .. name:gsub('%.', '/') .. '.lua', env)
         end
         check(name:match('^V2%.'))
         local module = read(dir .. name:gsub('%.', '/') .. '.lua', env)
         f[name] = module
         return module
     end
-    read(dir .. 'MapScripts/V2_Handover.lua', env)
-    check(loaded['V2.Core'] and loaded['V2.Hooks'] and loaded['V2.Store'] and not f['V2.Config'].enabled)
+    if combined then
+        check(type(read(dir .. 'MapScripts/V2_MarchOrders.lua', env)) == 'function')
+        check(loaded['MapScripts.V2_Handover'] and loaded['MapScripts.V2_FirstField'])
+    else
+        read(dir .. 'MapScripts/V2_Handover.lua', env)
+    end
+    check(loaded['MapScripts.FAR_20x22_MAP_03'] and f['V2.Config'].enabled == combined)
+    check(loaded['V2.Core'] and loaded['V2.Hooks'] and loaded['V2.Store'])
     return f
 end
 
