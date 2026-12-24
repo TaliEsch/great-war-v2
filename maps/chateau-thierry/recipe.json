@@ -2,24 +2,16 @@
   "chateau-thierry-d1": {
     "layout_sha256": "2eb93f8e35cb3bf0f483acad1b873e16c3f3106bdb8a40a862ab528a631ce76b",
     "smoothed_sha256": "964f8a3f85f86ca5735a8fa7af1609a34fff06ee0642cf18e1c14888bc0ff2d2",
-    "mask_sha256": "05ff5feb116686435020e74be916b46e895cfb14e91e623620cb25fc91ffa846",
-    "overrides": {
-      "previous_map": "FAR_20X22_MAP_03",
-      "rear_defender_y": 10500
-    }
+    "mask_sha256": "05ff5feb116686435020e74be916b46e895cfb14e91e623620cb25fc91ffa846"
   },
   "chateau-thierry-d2": {
     "layout_sha256": "3a3c95d5b7f117ca3bb0c3e9d68e6b720550cd24707c02648d3bd391cf7bc596",
     "smoothed_sha256": "3e3fc484de240e24f522c217076c0aa68a0feac34b7e9667a1ebcdca9a5cef04",
-    "mask_sha256": "77f4e7ba4af2c60b5a97a5cdd3457ae1f4e022965ffca45e269379a78af81aeb",
-    "overrides": {}
+    "mask_sha256": "77f4e7ba4af2c60b5a97a5cdd3457ae1f4e022965ffca45e269379a78af81aeb"
   },
   "chateau-thierry-d3": {
     "layout_sha256": "45289ab882aca347291dd18a5e015d6184dcd499c00ebc7a50888054722360bd",
     "smoothed_sha256": "030c5e365aa3e4fce9b62af4476c6df7aca41366f652cac96819179d17ec71dc",
-    "mask_sha256": "5daae883ca775dfd2f8ecdd04562f9e90e43af32dcc2b592d04e341cd5e90f43",
-    "overrides": {
-      "rear_defender_y": 9110
-    }
+    "mask_sha256": "5daae883ca775dfd2f8ecdd04562f9e90e43af32dcc2b592d04e341cd5e90f43"
   }
 }
