@@ -93,6 +93,9 @@ local function fake(rule, target, side, fault)
     function host.preview(arm, tag, x, y, angle)
         t.checks = t.checks + 1
         t.request = table.concat({ arm, tag, x, y, angle }, ':')
+        if fault == 'detour' and tag == 'B' then
+            return false, 'Object Collision'
+        end
         if fault == 'orphan' or fault == 'blocked' and tag == 'C' then
             return false, 'Not Snapped'
         end
@@ -124,7 +127,10 @@ local function fake(rule, target, side, fault)
         if fault == 'snap' then
             x = x + 0.05
         end
-        if tag == 'C' then
+        if tag == 'C' and fault == 'detour' then
+            rows[85] = rows[85] .. '1:83:0'
+            rows[id] = rule.row(id, tag, arm, '000', false, x, y, angle, 600, 600) .. '#0:85:1'
+        elseif tag == 'C' then
             if fault ~= 'broken' then
                 rows[81] = rows[81] .. '0:83:1'
             end
@@ -210,8 +216,9 @@ end
 local function exercise(confirm, t, fault)
     local status, result = t.tick()
     if status ~= 'stopped' then
-        confirm(status == 'pending' and t.hits == 0 and t.checks == 3)
-        confirm((t.notified ~= nil) == (fault ~= 'released'))
+        local detached = fault == 'orphan' or fault == 'orphanRead'
+        confirm(status == 'pending' and t.hits == 0 and t.checks == (detached and 2 or 3))
+        confirm((t.notified ~= nil) == (fault ~= 'released' and fault ~= 'orphan'))
         orders(t, fault)
         status, result = t.tick()
     end
@@ -238,6 +245,13 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     addWork(rule, visit, dir)
     if fault == 'upgrade' then
         upgrade(visit)
+    elseif fault == 'detour' then
+        -- P218b: refuse the planned seed. Communication 4 can still
+        -- connect from the far side, but only AFTER 12 has landed.
+        for _, packet in ipairs({ visit.pair.opening, visit.pair.report }) do
+            packet.rows[4] = packet.rows[4]:gsub('#', '#0:12:1,')
+            packet.rows[12] = packet.rows[12] .. '1:4:0'
+        end
     end
     local original = table.concat(visit.pair.report.rows, ';')
     local t, host = fake(rule, target, side, fault)
@@ -260,7 +274,30 @@ local function attempt(confirm, fixture, source, setup, region, fault)
     return status, result, t
 end
 
+local function orphans(confirm, fixture, source, setup, region)
+    for _, fault in ipairs({ 'orphan', 'orphanRead' }) do
+        local phase, receipt, t = attempt(confirm, fixture, source, setup, region, fault)
+        confirm(phase == 'partial' and receipt.missing[3] and not receipt.ids[3])
+        confirm(not receipt.ids[4] and receipt.missing[4]:find('C stop reason=anchor', 1, true))
+        confirm(table.concat(t.log, ';'):find('Push queue omitted 4 C stop reason=anchor', 1, true))
+        if fault == 'orphan' then
+            confirm(receipt.missing[12] and not receipt.ids[12] and t.creates == 0 and t.hits == 0)
+        else
+            confirm(receipt.ids[12] == 85 and t.hits == 1 and t.creates == 2 and not t.rows[83])
+        end
+    end
+end
+
+local function detour(confirm, fixture, source, setup, region)
+    local state, result, host = attempt(confirm, fixture, source, setup, region, 'detour')
+    confirm(state == 'partial' and result.missing[3] == 'Object Collision' and host.checks == 3)
+    confirm(result.ids[12] == 85 and result.ids[4] == 83 and host.hits == 2 and host.creates == 2)
+    confirm(host.rows[83]:find('212|600#0:85:1', 1, true) and host.rows[85]:find('799.25|800#1:83:0', 1, true))
+end
+
 local function refusals(confirm, fixture, source, setup, region)
+    orphans(confirm, fixture, source, setup, region)
+    detour(confirm, fixture, source, setup, region)
     for _, fault in ipairs({ 'blocked', 'refused' }) do
         local phase, partial, test = attempt(confirm, fixture, source, setup, region, fault)
         confirm(phase == 'partial' and not partial.ids[4] and partial.missing[4] and test.checks == 3)
@@ -536,11 +573,9 @@ return function(confirm, fixture, source, setup)
         begin = 3,
         silent = 3,
         unbound = 1,
-        orphanRead = 1,
         missingHQ = 3,
         anchor = 3,
         fee = 3,
-        orphan = 0,
         broken = 2,
         charge = 1,
         release = 0,

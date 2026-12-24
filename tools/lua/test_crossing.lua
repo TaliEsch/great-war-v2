@@ -321,4 +321,5 @@ return function(confirm, fixture, source, transport, start, push, visit, observe
         host.final()
         confirm(host.values['df.field'] == region .. ':3:16:3')
     end
+    return backState(confirm, env, transport, 32, 1).values
 end

@@ -51,8 +51,8 @@ end
 
 local function refused(phase, why)
     local message = 'DF tactical ' .. phase .. ' unavailable: '
-    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
-    message = message .. reason:sub(1, 64)
+    local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'entry failed'
+    message = message .. reason:sub(1, 160)
     local ok, logged = pcall(function()
         return V2Engine.Log('INFO', message)
     end)
@@ -62,7 +62,7 @@ local function refused(phase, why)
     print(message)
 end
 
-local function observe(march, current)
+local function observe(march, current, entry)
     local link = {
         Log = V2Engine.Log,
         KV_Get = V2Engine.KV_Get,
@@ -112,7 +112,11 @@ local function observe(march, current)
     }
     local begin, offer = survey.open(env, host)
     if march and offer and current() then
-        host.guard = current
+        if offer.target.depth == 1 and not entry then
+            refused('landing', 'stop reason=late need=fill got=timer')
+            return begin
+        end
+        host.guard, host.entry = current, entry
         host.game, host.sides = game, sides
         host.locate = function()
             return survey.locate(env, host)
@@ -127,9 +131,93 @@ local function observe(march, current)
     return begin
 end
 
+-- Stock still chooses the owner, fort and variant. These are the only
+-- templates seeded by the five stock fill helpers on build 17044257.
+local forts = {
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_02'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_02')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_01'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_01')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_02'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_B_02')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_01'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_01')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_02'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_C_02')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_01'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_01')
+    end,
+    ['TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02'] = function()
+        return require('TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02')
+    end,
+}
+local lines = {
+    ['TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH'] = true,
+    ['TrenchTemplates.FAR_20x25_MAP_04_NOMANS_SOUTH'] = true,
+    ['TrenchTemplates.FAR_20x25_MAP_05_NOMANS_NORTH'] = true,
+    ['TrenchTemplates.FAR_20x25_MAP_05_NOMANS_NORTH_BUNKERS'] = true,
+    ['TrenchTemplates.FAR_20x25_MAP_05_NOMANS_SOUTH'] = true,
+    ['TrenchTemplates.FAR_20x25_MAP_05_NOMANS_SOUTH_BUNKERS'] = true,
+}
+local guns = {
+    TURRET_FORT_MACHINE_GUN_ALLIES = true,
+    TURRET_FORT_CANNON_ALLIES = true,
+    TURRET_FORT_MACHINE_GUN_GERMAN = true,
+    TURRET_FORT_CANNON_GERMAN = true,
+}
+-- These four non-line types cost zero. Never spend or refund Supply here.
+local function fort(entry, player, name)
+    local count = 0
+    for index, asset in pairs(forts[name]()) do
+        if guns[asset.ObjectType] then
+            local function post()
+                local pos = asset.Position
+                assert(entry.place(player, asset.ObjectType, pos.X, pos.Y, asset.Facing, false, true))
+            end
+            if pcall(post) then
+                count = count + 1
+            else
+                refused(
+                    'fort',
+                    'stop reason=placement need=' .. asset.ObjectType .. ' got=refused row=' .. index
+                )
+            end
+        end
+    end
+    V2Engine.Log('INFO', 'DF fort ' .. name .. ' posts=' .. count)
+end
+local function reserved(stock, entry)
+    local spawn, seen = SpawnPlayerAssetsCount, {}
+    function SpawnPlayerAssetsCount(player, name, amount, saved)
+        if amount ~= -1 or saved ~= true or not (forts[name] or lines[name]) then
+            return spawn(player, name, amount, saved)
+        end
+        if forts[name] and not seen[name] then
+            seen[name] = true
+            if not pcall(fort, entry, player, name) then
+                refused('fort', 'stop reason=template need=posts got=' .. name)
+            end
+        end
+    end
+    local ok, result = pcall(stock)
+    SpawnPlayerAssetsCount = spawn
+    if not ok then
+        error(result)
+    end
+    return result
+end
+
 -- Stock InstanceInfo cannot look up a custom leaf. Set only its map names;
 -- Start still picks north/south by command position and calls LoadTrenchData.
-local function templates()
+local function templates(early)
     local sites = require('V2.Mechanics.depthData').sites
     local stock = FillTrenchDataByInstance
     assert(type(stock) == 'function', 'missing map lookup')
@@ -137,6 +225,13 @@ local function templates()
         local id = Get_Instance_Name()
         local leaf = type(id) == 'string' and id:upper()
         if leaf ~= sites.bezonvaux.instance and leaf ~= sites.ornes.instance then
+            local entry = early(leaf)
+            if entry == false then
+                return
+            end
+            if entry then
+                return reserved(stock, entry)
+            end
             return stock()
         end
         local prefix = 'TrenchTemplates.' .. leaf .. '_TMP_'
@@ -155,7 +250,6 @@ local function install()
     if require('V2.Config').enabled ~= true then
         return
     end
-    templates()
     local phase, setup, timer = GamePhaseStarted_Handler, SetObjectiveText, CTrenchPauseTimer
     assert(
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',
@@ -170,6 +264,55 @@ local function install()
         end
     end
     local state, ticks, begin, armed = 'fresh', nil, nil, false
+    local filled, filling, taken, claim = false, false, false, nil
+    local function candidate(leaf)
+        return extension
+            and extension.returning
+            and type(SpawnPlayerAssetsCount) == 'function'
+            and extension.returning(leaf)
+            and type(V2Engine.KV_Get('df.origin')) == 'string'
+    end
+    local function early(leaf)
+        if filling or claim then
+            pcall(refused, 'return', 'stop reason=repeat need=one-fill got=another')
+            return false
+        end
+        if filled or state ~= 'fresh' or changing then
+            return
+        end
+        filled = true
+        local ok, match = pcall(candidate, leaf)
+        if not ok or not match then
+            return
+        end
+        local entry = {}
+        local function current()
+            return not changing and (state == 'fresh' or state == 'deploy')
+        end
+        filling, taken = true, true
+        local success, sample, opened = pcall(observe, extension, current, entry)
+        filling = false
+        if entry.started then
+            claim = true
+        end
+        if not success then
+            pcall(refused, 'return', sample)
+        elseif current() then
+            begin, driver = sample, opened
+        elseif opened then
+            pcall(opened.close)
+        end
+        if not claim then
+            close()
+            pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
+        elseif not driver then
+            pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
+        end
+        if claim then
+            return entry
+        end
+    end
+    templates(early)
     local function entered(data)
         changing = false
         local name = data.PhaseName
@@ -198,9 +341,9 @@ local function install()
     local function tick()
         if changing then
             return
-        elseif state == 'deploy' and driver then
+        elseif state == 'deploy' and ticks and driver then
             driver.tick()
-        elseif state == 'deploy' and ticks and ticks < 10 then
+        elseif state == 'deploy' and not taken and ticks and ticks < 10 then
             ticks = ticks + 1
             if ticks == 10 then
                 local stamp = epoch
@@ -231,11 +374,17 @@ local function install()
         -- The incoming signal closes permission before stock can reenter.
         armed = false
         epoch = epoch + 1
-        if changing then
+        if
+            changing
+            or filling
+            or (claim and state == 'fresh' and data.PhaseName ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE')
+        then
             state, begin = 'closed', nil
         end
         changing = true
-        close()
+        if not (claim and state == 'fresh' and data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
+            close()
+        end
         return after(entered, data, phase(data, ...))
     end
     function SetObjectiveText(...)
@@ -244,10 +393,10 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march, rules)
+    return function(march, rules, returning)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
-        extension = { deploy = march, rules = rules }
+        extension = { deploy = march, rules = rules, returning = returning }
         return function()
             return armed and not changing
         end

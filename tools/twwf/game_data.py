@@ -736,6 +736,11 @@ MAP_DATA = {
     "Faction2Control",
     "TGWStrategicEventManager",
 }
+FORT_IMPORTS = {
+    f"TrenchTemplates.FAR_20x25_MAP_{family}_0{variant}"
+    for family in ("02_TMP_FORT_A", "02_TMP_FORT_B", "02_TMP_FORT_C", "06_TMP_FORT")
+    for variant in (1, 2)
+}
 MAP_IMPORTS = {
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
     "MapScripts.FAR_20x22_MAP_03": {
@@ -801,6 +806,13 @@ def imports(mod, scripts, rows, stock):
     for loc, kind, name in rows:
         if kind != "import":
             continue
+        if name in FORT_IMPORTS:
+            observer = mod / package.LUA / "MapScripts/V2_FirstField.lua"
+            require(name not in modules and loc.rsplit(":", 1)[0] == str(observer), f"{loc}: unexpected fort {name}")
+            if stock is not None:
+                path = stock / "lua/lua" / Path(*name.split(".")).with_suffix(".lua")
+                require(path.is_file(), f"{loc}: unresolved require {name}")
+            continue
         if name in modules:
             require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
             continue
@@ -812,7 +824,7 @@ def imports(mod, scripts, rows, stock):
         ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
         if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance"}
+            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance", "SpawnPlayerAssetsCount"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:

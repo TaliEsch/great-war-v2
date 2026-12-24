@@ -102,7 +102,7 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
                               'Remove_Structure','Set_Object_Health'}}}
 }
 files['tools/lua/return/V2_FirstField.lua'] = {
-    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance'},
+    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance','SpawnPlayerAssetsCount'},
     read_globals = {'print','require',
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',PG = {fields = {'IsLoad'}},
         MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}},
