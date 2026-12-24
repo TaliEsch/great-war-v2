@@ -38,6 +38,9 @@
 ---@field restart boolean
 ---@field connected boolean
 ---@field roster boolean
+---@field ordinary? boolean Player field, never the scripted checks.
+---@field maximum? integer Native capture levels on that field.
+---@field defender? string Strategic faction from the matched approach.
 ---@field recovery boolean
 ---@field ornes boolean
 ---@field chain {x:number[], y:number, south:number, north:number} Bezonvaux captured line
