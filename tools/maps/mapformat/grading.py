@@ -16,7 +16,9 @@ PAD_SLOPE = 0.07
 NEUTRAL = 222
 # Keep a 48 m glade (12 cells) inside even the widest deployment lane.
 # Allow for two waves of amplitude 6 and 4 cells.
-GLADE, SWELL, RIPPLE = 12, 6, 4
+# Include the width of the widest surveyed lane (34 cells) even on
+# narrower strips, so the scallops reach past straight survey cutoffs.
+LANE, GLADE, SWELL, RIPPLE = 34, 12, 6, 4
 
 
 def _blur(z, rows, cols):
@@ -182,7 +184,9 @@ def scallop(reserve, join, *, copied_is_south):
     strip = reserve[len(rows) // 2]
     left, right = np.flatnonzero(strip[:centre]), np.flatnonzero(strip[centre:])
     require(left.size and right.size and not strip[centre], "missing side reserves")
-    clearance = np.minimum(cols - (left[-1] + 1), (centre + right[0] - 1) - cols)
+    west = max(left[0] + LANE, left[-1] + 1)
+    east = min(right[-1] - LANE, right[0] - 1) + centre
+    clearance = np.minimum(cols - west, east - cols)
     waves = SWELL * np.sin(rows / 9 + 2 * (cols > centre)) + RIPPLE * np.sin(rows / 4)
     fresh = rows if copied_is_south else rows[::-1]
     return (fresh >= join) & (clearance < GLADE + SWELL + RIPPLE + waves)

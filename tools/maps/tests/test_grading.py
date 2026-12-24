@@ -82,6 +82,8 @@ class GradeTest(unittest.TestCase):
             reserve[:, 12:46] = reserve[:, -46:-12] = True
             edge = scallop(reserve, 85, copied_is_south=south)
             lanes = edge if south else edge[::-1]
+            reserve[:, 40:46] = reserve[:, -46:-40] = False
+            np.testing.assert_array_equal(scallop(reserve, 85, copied_is_south=south), edge)
             self.assertFalse(lanes[:85].any())
             self.assertFalse(lanes[:, 80:120].any())
             self.assertTrue(lanes[85:, :54].all() and lanes[85:, -54:].all())
