@@ -1,19 +1,31 @@
 -- Offline composition only. No native handles, launch permission or persistence hooks.
+-- The core sees only the public ports of the injected pure rules.
+---@class V2HistoryDepth: V2Rule
+---@field field fun(data:V2RuleData,region:integer,depth:integer):table?,string?
+
+---@class V2HistoryCarry: V2Rule
+---@field battle fun(data:V2RuleData,map:table,age:integer,previous:integer,util:V2Util):V2RuleData
+---@field stamps fun(state:V2RuleState,ticket:string,data:V2RuleData,util:V2Util):string,string
+
+---@class V2HistoryLedger: V2Rule
+---@field key fun(region:integer,depth?:integer):string
+---@field battle fun(entry:table):table?
+
 ---@class V2HistoryEnv
 ---@field rt V2Runtime
----@field depth V2DepthRule
----@field depthData V2DepthData
----@field carry V2CarryRule
----@field carryData V2CarryData
----@field history V2HistoryRule
----@field historyData V2HistoryData
+---@field depth V2HistoryDepth
+---@field depthData V2RuleData
+---@field carry V2HistoryCarry
+---@field carryData V2RuleData
+---@field history V2HistoryLedger
+---@field historyData V2RuleData
 
 ---@class V2HistorySave
 ---@field index V2Root
 ---@field fields table<string,V2Root>
 
 ---@class V2HistorySession
----@field record fun(seq:integer, age:integer, previous:integer?, facts:table, pair?:V2CarryState):boolean?,string?
+---@field record fun(seq:integer, age:integer, previous:integer?, facts:table, pair?:V2RuleState):boolean?,string?
 ---@field read fun(region:integer, depth?:integer):table?,string?
 ---@field save fun():V2HistorySave?,string?
 
@@ -46,6 +58,7 @@ local function state(rt, root)
     local slot = root.slots[id]
     assert(not slot.disabled, 'rejected ' .. id .. ' record')
     shape(root, 4)
+    shape(root.active, 0)
     shape(slot, 2)
     return slot.data
 end
