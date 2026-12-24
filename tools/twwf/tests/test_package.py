@@ -1326,6 +1326,33 @@ class FinishTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     package.add_intel("HEAD", base | conflict)
 
+    def test_combine_proven_campaign_rules(self):
+        kits = ("intel", "rain", "railheads", "trials")
+        singles = [self.campaign_rule(kit) for kit in kits]
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            files = package._allied_files("HEAD", "bread", "Bakers")
+            before = files.copy()
+            for invalid in (("intel", "rain", "intel"), ("railheads", "reserve")):
+                with self.assertRaises(ValueError):
+                    package.add_campaign_rules("HEAD", files, invalid)
+                self.assertEqual(files, before)
+            package.add_campaign_rules("HEAD", files, kits)
+            table = rows(before)
+            expected = before.copy()
+            names = ["V2_Bread.xml"]
+            for kit, single in zip(kits, singles, strict=True):
+                path = f"Data/XML/V2_{kit.capitalize()}.xml"
+                names.append(Path(path).name)
+                expected[path] = single[path]
+                table.extend(rows(single)[1:])
+            (group,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
+            self.assertEqual([node.text for node in group], names)
+            self.assertEqual(rows(files), table)
+            self.assertEqual(files, expected | {k: files[k] for k in (package.CONFIG, CSV)})
+            folder = package.WORK / "combined"
+            package.stage(folder, files)
+            game_data.check_xml(folder, None)
+
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
         key = "Data/XML/V2_Intel.xml"

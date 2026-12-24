@@ -2566,23 +2566,34 @@ def upkeep_archive(rev, out, validate):
     return _test_archive(rev, out, files, "upkeep", validate)
 
 
-def add_intel(rev, files):
-    """Register Agent Housing once, preserving every event and translated text row."""
-    tech = "Data/XML/V2_Intel.xml"
-    labels = "mod/Data/Text/V2_Intel.tsv"
-    source = snapshot(rev, ["mod/" + tech, labels])
+def add_campaign_rules(rev, files, kits):
+    """Register the tested native records and captions, not the private campaign wrappers."""
+    require(kits and set(kits) <= {"intel", "rain", "railheads", "trials"})
+    names = [f"V2_{kit.capitalize()}" for kit in kits]
+    paths = [(f"Data/XML/{name}.xml", f"mod/Data/Text/{name}.tsv") for name in names]
+    source = snapshot(rev, [path for xml, text in paths for path in ("mod/" + xml, text)])
     config = ET.fromstring(files[CONFIG])
     (group,) = config.findall("ModConfig/AdditionalGameObjectXMLFiles")
-    leaf = Path(tech).name.casefold()
-    require(leaf not in (Path(key).name.casefold() for key in files))
-    require(leaf not in (entry.text.strip().casefold() for entry in group))
-    ET.SubElement(group, "Entry").text = Path(tech).name
+    taken = {Path(key).name.casefold() for key in files}
+    taken.update(entry.text.strip().casefold() for entry in group)
     table = rows(files)
-    text = fallback_labels(source[labels])
-    ids = {key.casefold() for key in text}
-    require(len(ids) == len(text) and ids.isdisjoint(row[0].casefold() for row in table[1:]))
-    table.extend([key, "", "", *([label] * len(LANGUAGES))] for key, label in text.items())
-    files.update({tech: source["mod/" + tech], CONFIG: xml_bytes(config), CSV: encode_rows(table)})
+    additions = {}
+    for xml, captions in paths:
+        leaf = Path(xml).name
+        require(leaf.casefold() not in taken, "duplicate campaign record")
+        taken.add(leaf.casefold())
+        ET.SubElement(group, "Entry").text = leaf
+        additions[xml] = source["mod/" + xml]
+        labels = rows({CSV: english_table(fallback_labels(source[captions]))})
+        require(table[0] == labels[0])
+        table.extend(labels[1:])
+    require(len({row[0].casefold() for row in table[1:]}) == len(table) - 1, "duplicate campaign caption")
+    files.update({**additions, CONFIG: xml_bytes(config), CSV: encode_rows(table)})
+
+
+def add_intel(rev, files):
+    """Register Agent Housing once, preserving every event and translated text row."""
+    add_campaign_rules(rev, files, ("intel",))
 
 
 def amiens_archive(rev, out, validate):
