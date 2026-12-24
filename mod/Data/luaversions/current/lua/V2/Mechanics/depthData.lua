@@ -6,6 +6,7 @@
 ---@field awayX integer
 ---@field awayY integer
 ---@field stock? boolean
+---@field late? string
 
 ---@class V2DepthRoute
 ---@field source integer
@@ -43,7 +44,7 @@ return {
     loss = 'TacticalMinorLoss',
     victory = 'TacticalGreatVictory',
     ground = { 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2' },
-    -- Played 1916 leaves only (P109, P132, P135). The suffix names the art, not the attacker.
+    -- Played 1916 campaign (P109, P132, P135, P218a). The suffix names the art, not the attacker.
     -- The French command stays south on both approaches. Map 02 is a source, never a replacement.
     sites = {
         opening = {
@@ -53,6 +54,7 @@ return {
             awayX = -7660,
             awayY = 12420,
             stock = true,
+            late = 'FAR_20X25_MAP_02_000_ALLIED_1918',
         },
         bezonvaux = {
             instance = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',

@@ -165,7 +165,7 @@ local function observed(fixture, source, region, level, option)
     end
     local _, visit, _, _, rule, dir, side = push(fixture, source, region)
     local function field(depth, age, previous)
-        local map = assert(env.depth.field(env.depthData, region, depth))
+        local map = assert(env.depth.field(env.depthData, region, depth, age, previous))
         return rule.battle(env.carryData, map, age, previous, env.rt.util)
     end
     local here, there, target = field(level, 15, 2), field(level + 1, 16, 3), field(level, 18, 4)

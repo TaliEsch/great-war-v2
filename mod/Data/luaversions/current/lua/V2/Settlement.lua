@@ -18,7 +18,7 @@
 
 ---@class V2SettlementEnv
 ---@field rt {config:V2Config,core:V2Core,store:V2Store,util:V2Util,log:V2Log}
----@field depth {field:fun(data:V2RuleData,region:integer,depth:integer):table?,string?}
+---@field depth {field:fun(data:V2RuleData,region:integer,depth:integer,age?:integer,previous?:integer):table?,string?}
 ---@field depthData V2RuleData
 ---@field carry V2SettlementCarry
 ---@field carryData V2RuleData
@@ -93,7 +93,7 @@ local function battle(env, field)
     local r, d, a, p = field:match('^(%d+):(%d+):(%d+):(%d+)$')
     local region, depth, age, previous = tonumber(r), tonumber(d), tonumber(a), tonumber(p)
     assert(previous and table.concat({ region, depth, age, previous }, ':') == field, 'bad field')
-    local map = assert(env.depth.field(env.depthData, region, depth))
+    local map = assert(env.depth.field(env.depthData, region, depth, age, previous))
     local base = env.rt
     local data = env.carry.battle(env.carryData, map, age, previous, base.util)
     return {

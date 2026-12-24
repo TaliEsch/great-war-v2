@@ -17,7 +17,7 @@
 local recover = {}
 
 local function field(env, region, depth, when)
-    local map = assert(env.depth.field(env.depthData, region, depth))
+    local map = assert(env.depth.field(env.depthData, region, depth, when.age, when.previous))
     return env.carry.battle(env.carryData, map, when.age, when.previous, env.rt.util)
 end
 

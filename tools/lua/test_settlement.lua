@@ -44,7 +44,7 @@ end
 local function deliver(e, box, region, age, previous, limit, depth)
     depth = depth or 2
     local ticket = assert(box.values['df.in'], 'missing campaign ticket')
-    local map = assert(e.depth.field(e.depthData, region, depth))
+    local map = assert(e.depth.field(e.depthData, region, depth, age, previous))
     local carry, util = e.carry, e.rt.util
     local data = carry.battle(e.carryData, map, age, previous, util)
     local function command(id, side, x, y)

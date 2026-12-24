@@ -92,6 +92,7 @@ local function anchored(site)
         and type(site.instance) == 'string'
         and site.instance ~= ''
         and (site.stock == nil or type(site.stock) == 'boolean')
+        and (site.stock and distinct(site.instance, site.late) or not site.stock and site.late == nil)
         and finite(site.homeX)
         and finite(site.homeY)
         and finite(site.awayX)
@@ -115,13 +116,33 @@ local function approach(route, region)
         and next(route.sites) ~= nil
 end
 
+-- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
+-- surface changes with battle age, never the campaign or the saved key.
+local function surface(site, age, previous)
+    if not site.stock or age == nil and previous == nil then
+        return site.instance
+    end
+    if not (level(age, 999) and finite(previous) and level(previous + 1, 10000)) then
+        return nil
+    end
+    local effective = age + 11 * previous
+    if effective > 36 then
+        return site.late
+    elseif effective > 11 then
+        return site.instance
+    end
+    return nil -- No verified early-war surface.
+end
+
 -- Identity, not permission to select a replacement. Includes the opening stock field.
 ---@param cfg V2DepthData
 ---@param region integer
 ---@param depth integer
+---@param age? integer # Omit both numbers for a geographic lookup only.
+---@param previous? integer
 ---@return V2DepthField?
 ---@return string?
-function rule.field(cfg, region, depth)
+function rule.field(cfg, region, depth, age, previous)
     if type(cfg.routes) ~= 'table' or type(cfg.sites) ~= 'table' then
         return nil, 'missing routes'
     end
@@ -134,8 +155,12 @@ function rule.field(cfg, region, depth)
     if type(name) ~= 'string' or not anchored(site) then
         return nil, 'unmapped depth'
     end
+    local leaf = surface(site, age, previous)
+    if not leaf then
+        return nil, 'unsupported battle age'
+    end
     return {
-        instance = site.instance,
+        instance = leaf,
         defender = route.defender,
         region = region,
         depth = depth,
@@ -224,7 +249,7 @@ local function observed(snapshot, route, cfg)
         return false
     end
     local depth = route.maximum - snapshot.stars + 1
-    local field = rule.field(cfg, snapshot.dest, depth)
+    local field = rule.field(cfg, snapshot.dest, depth, snapshot.age, snapshot.previous)
     return field
         and field.instance == snapshot.instance
         and snapshot.maximum == route.maximum
