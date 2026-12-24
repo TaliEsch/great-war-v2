@@ -15,7 +15,6 @@ function V2_ReturnOnce(saved, loading)
     assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
     assert(PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
     assert((PG.IsLoad or false) == loading, 'load changed')
-    assert(V2Engine, 'missing bridge')
     ---@type V2ReturnLink
     local link = {
         Log = V2Engine.Log,
@@ -69,12 +68,6 @@ function V2_ReturnOnce(saved, loading)
     link.Log('INFO', message:sub(1, 512))
 end
 
--- No captured state: the campaign serializer also sees the named callbacks.
-function V2_ReturnFailure(phase, why)
-    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
-    print('DF campaign ' .. phase .. ' unavailable: ' .. reason:sub(1, 64))
-end
-
 function V2_ReturnFrame()
     local loading, saved = V2_ReturnPending, V2_ReturnState
     if loading == nil then
@@ -83,7 +76,8 @@ function V2_ReturnFrame()
     V2_ReturnPending, V2_ReturnState = nil, nil
     local ok, why = pcall(V2_ReturnOnce, saved, loading)
     if not ok then
-        pcall(V2_ReturnFailure, 'frame', why)
+        local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
+        pcall(print, 'DF campaign frame unavailable: ' .. reason:sub(1, 64))
     end
 end
 
@@ -112,6 +106,7 @@ function Main()
     local ok, why = pcall(V2_ReturnArm)
     if not ok then
         V2_ReturnPending, V2_ReturnState = nil, nil
-        pcall(V2_ReturnFailure, 'startup', why)
+        local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
+        pcall(print, 'DF campaign startup unavailable: ' .. reason:sub(1, 64))
     end
 end

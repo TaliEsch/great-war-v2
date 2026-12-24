@@ -159,12 +159,14 @@ local function test(confirm, host, source, dir, transport)
         local result, _, diagnostic = campaign(context, box, nil, fault)
         confirm(not result, fault)
         if fault ~= 'disabled' then
-            confirm(diagnostic and diagnostic:match('^DF campaign %a+ unavailable: [%a ]+$'), fault)
+            confirm(diagnostic, fault)
+            confirm(diagnostic:match('^DF campaign %a+ unavailable: [%a ]+$'), fault)
         end
         confirm(box.calls == 0 and not next(box.values))
     end
     local first, log = campaign(context, box, nil, 'omitted')
-    confirm(log == 'DF campaign fresh DF_31_1' and first.ticket == box.values['df.in'])
+    confirm(log == 'DF campaign fresh DF_31_1')
+    confirm(first.ticket == box.values['df.in'])
     transport.deliver(transport.env, box, 19, 28, 0, 4)
     box.vm = 32
     local returned, receipt = campaign(context, box, first)

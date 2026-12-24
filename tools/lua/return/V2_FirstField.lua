@@ -42,14 +42,16 @@ local function refused(phase, why)
     local message = 'DF tactical ' .. phase .. ' unavailable: '
     local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
     message = message .. reason:sub(1, 64)
-    if V2Engine and V2Engine.Log and V2Engine.Log('INFO', message) == true then
+    local ok, logged = pcall(function()
+        return V2Engine.Log('INFO', message)
+    end)
+    if ok and logged == true then
         return
     end
     print(message)
 end
 
 local function observe()
-    assert(V2Engine, 'missing bridge')
     local env = {
         rt = { config = require('V2.Config'), util = require('V2.Util') },
         depth = require('V2.Mechanics.depth'),
