@@ -157,6 +157,9 @@ local function names(confirm, make, read)
     local duplicate = make()
     duplicate.units[4].x = duplicate.units[3].x
     confirm(not pcall(read, duplicate, 'deployment') and duplicate.trace == 'Field deployment doubled 3 4')
+    local close = make()
+    close.units[4].x = close.units[3].x + 1e-11
+    confirm(#read(close, 'deployment') == 8 and not close.trace)
     local orphan = make()
     local sockets = orphan.link.Get_Trench_Links
     function orphan.link.Get_Trench_Links(id)

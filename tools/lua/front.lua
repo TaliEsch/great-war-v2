@@ -114,13 +114,16 @@ print('Deep Front: two entry tags, contradictory engine reports, unknowns and HU
 -- The standalone campaign rule is not a dependency of either extracted witness.
 if dir == repository then
     dofile('tools/lua/test_depth.lua')(confirm, fixture, source, dofile('tools/lua/depth_table.lua'))
-    dofile('tools/lua/test_history.lua')(confirm, fixture, source)
+    local history, start, facts = dofile('tools/lua/test_history.lua')
+    history(confirm, fixture, source)
     dofile('tools/lua/test_craters.lua')(confirm, fixture, source, load, restricted, repository)
     dofile('tools/lua/test_carry.lua')(confirm, fixture, source)
     dofile('tools/lua/test_after_battle.lua')(confirm, fixture, source)
     local transport = dofile('tools/lua/test_settlement.lua')(confirm, fixture, source)
     dofile('tools/lua/test_return.lua')(confirm, host_fixture, source, repository, transport)
-    dofile('tools/lua/test_frontier.lua')(confirm, fixture, source)
+    local crossing, push = dofile('tools/lua/test_frontier.lua')
+    crossing(confirm, fixture, source)
+    dofile('tools/lua/test_recover.lua')(confirm, fixture, source, start, facts, push)
     local visit = dofile('tools/lua/test_survey.lua')(confirm, fixture, source)
     local roster = dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
     dofile('tools/lua/test_first_field.lua')(confirm, fixture, source, load, restricted, visit, roster)

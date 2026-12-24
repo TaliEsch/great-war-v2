@@ -40,6 +40,10 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 **Next: Deep Front.** Start with the [player archive](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) on both fields. P211c stopped before Begin. The hold, manual save, restart and return need a real campaign. Try May to June without the scripted turn.
 
+## Latest results · 24 Dec UTC
+
+- [Quiet return](docs/tests/old-line.md#23-dec--p132), offline only. With a simulated save and settlements, the two recorded P132g battles (41 and 8 works) predict all 43 immediate placements and 72 directed contacts, before the German upgrade. Both directions also tested with synthetic turns and broken lines. No new live result.
+
 ## Latest results · 23 Dec UTC
 
 - 12:22 · [M3b · P132b/g](docs/tests/old-line.md#23-dec--p132) · July Ornes → quiet August → September Bezonvaux. All 43 works before orders, including both July French digs now German and wounds at 317.5 and 401.5. One German upgrade after arrival reconciled. Clock recovered naturally after 38 seconds. Claude passed it separately despite the shorter watch. P132a unlisted, P132d no star, neither counts.
