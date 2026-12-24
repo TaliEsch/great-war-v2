@@ -2,7 +2,7 @@
 
 Region 33 starts German in both starts. The Allies advance from the SSE at 345° between the approaches from Sainte-Menehould and Verdun. The region lock is `FAR_22X25_MAP_01`, not the survey's provisional Verdun match. Keep one layout at each depth for both sides, all dates and every visit.
 
-- **Chassogne.** Push along the farm ridge or climb the east spur instead of following the hollow. The west wood screens the farm approach; the small hollow stand breaks the view across the middle. Aincreville lies on the stock side: do not rebuild it.
+- **Chassogne.** Push along the farm ridge or climb the east spur instead of following the hollow. The west wood screens the farm approach; the small hollow stand breaks the view across the middle. Aincreville lies on the stock side: do not rebuild it. Its ridge road (R01) turns onto W3 below A; the hollow lane (R05) turns onto E1 south of the paired fork. The east spur (R06) leaves the field below the Villers road. These bends adapt the staff sheet to the captured roads.
 - **Villers-devant-Dun.** Take the village streets and paired ridge tracks, or use the long valley road to outflank them. Leave the meadow open; small stands beyond the village and on the eastern shoulder screen the lateral move.
 - **Bois de Tailly.** Defend three objectives instead of two. Follow the Anelle meadow past Petite Cense or take the eastern ride. Keep the wood between them broken into stands, with the knoll and the transverse ride open. The Étaillon on D1's west margin and the western tributary at the D3 meadow fork are shallow, nonblocking drainage, not barriers. Keep the two probable Anelle crossings open.
 
@@ -24,7 +24,7 @@ Run the layout checker with the continuous region mask trimmed around sites and 
 2. Joins: no ridge or modern cut flagged; IGN scan-line noise is not an earthwork.
 3. Sources: one dated sheet series, same attacking side and locked field throughout.
 4. Turns: no raw turn ≥50°. Continue six stock tracks, then three and four road axes respectively; preserve the gravel partners.
-5. Ends: unmatched Aincreville approaches R01/R05/R06 meet the stock boundary without a corresponding road. R04 ends in the Chassogne yard; other free ends reach the rim.
+5. Ends: the starts of R01 and R05 share the fourth knots of W3 and E1 respectively. Check those junctions after smoothing and seam alignment: the upper ends of both feeders already use `meet` in the opposite direction. R04 ends in the Chassogne yard; other free ends reach the rim.
 6. Forks: keep the farm turn, both village cross streets and meadow branches. Duplicate stock ruts converge on W1 and E2.
 7. Wear: D3 new-land local slope variation 0.539 against minimum 0.540 remains a rendering hold. No hand edits.
 8. Access: all arrivals reach every HQ and flag by foot and tank, with 1,600 clear inward. Each site has separate 11-cell and 5-cell approaches at midfield. Saved mesh and play untested.
