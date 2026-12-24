@@ -374,7 +374,7 @@ The lead owns ordinary runner tools. [Gemini](OWNER-DECISIONS.md#20-dec--owner-r
 
 P7 missed the Depot I quote because its first click bought the structure. `game-click --hover X Y` requests motion only, using the same coordinate and foreground checks as the click path. Preserve the settled tooltip before any separate order. Successful motion is not proof of a price or active XML override.
 
-**[Session limits](tools/runner/README.md).** The ordinary launcher accepts 1–30 minutes (default 15) before startup. A named kit or run ID no longer grants extra time. Ground and Dig previously had 45 minutes to observe two battles and [P130c](workers/P130-contract.md) had 65 to test Ornes. Both exceptions are spent. Do not extend a live session or suspend the separate 225-second operator guard.
+**[Session limits](tools/runner/README.md).** The ordinary launcher accepts 1–45 minutes (default 15) before startup. [Named capture](tools/runner/named_slot.py) renders the private session, Step 4 caller and manual-only fixture together. One sealed archive, a new listed save, then a read-only check on the next run. The unchanging Step 4 rule checks the run, archive and eight-file pin, not a table of historic runs. No authority to install or launch from a merge. A named kit or run ID no longer grants extra time. Ground and Dig previously had 45 minutes to observe two battles and [P130c](workers/P130-contract.md) had 65 to test Ornes. Both exceptions are spent. Do not extend a live session or suspend the separate 225-second operator guard.
 
 ## Build and play boundary
 
