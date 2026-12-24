@@ -225,7 +225,7 @@ local function network(works, util, cfg)
     end
     assert(commands.F1 and commands.F2, 'partial network')
     -- Only the command crossed to Ornes. Two detached digs need no joints.
-    if cfg.depth ~= 3 and not cfg.verdun then
+    if cfg.depth ~= 3 and not cfg.verdun and not cfg.ordinary then
         assert(comms > 0 and firing > 0 and next(graph), 'partial network')
     end
     for edge, reverse in pairs(graph) do
@@ -421,12 +421,45 @@ local function setting(cfg)
     return not cfg.verdun and stage(cfg) and size(cfg) and control(cfg)
 end
 
+-- Player fields come from the matched campaign order. No TEST kit opens
+-- this path. Keep each one-shot pair local to its battle, not its month.
+local function trial(cfg)
+    return cfg.controlHP ~= 800
+        or cfg.held
+        or cfg.restart
+        or cfg.connected
+        or cfg.recovery
+        or cfg.ornes
+        or cfg.verdun
+        or cfg.occupation
+        or cfg.turning
+        or cfg.remember
+end
+
+local function campaign(cfg, util)
+    if cfg.ordinary == nil then
+        return setting(cfg)
+    end
+    return cfg.ordinary == true
+        and not trial(cfg)
+        and cfg.advance == 22400
+        and cfg.shift == cfg.advance
+        and cfg.roster == true
+        and cfg.limit == 192
+        and cfg.width == 13660
+        and cfg.height == 15520
+        and (cfg.defender == 'Faction1_Strategic' or cfg.defender == 'Faction2_Strategic')
+        and util.integer(cfg.maximum, 1, 5)
+        and util.integer(cfg.depth, 1, cfg.maximum)
+        and util.integer(cfg.previous, 0, 9999)
+end
+
 local function configured(cfg, util)
     return type(cfg.instance) == 'string'
         and #cfg.instance <= 64
         and cfg.instance:match('^[A-Z0-9_]+$') ~= nil
         and util.integer(cfg.region, 1, 999)
-        and setting(cfg)
+        and campaign(cfg, util)
         and util.integer(cfg.age, 1, 999)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
@@ -459,6 +492,25 @@ function rule.third(cfg, util)
     data.awayX, data.northX = cfg.route.east, cfg.route.east
     assert(configured(data, util), 'not Ornes')
     return data
+end
+
+---@param defaults V2CarryData
+---@param map table
+---@param age integer
+---@param previous integer
+---@param util V2Util
+---@return V2CarryData
+function rule.battle(defaults, map, age, previous, util)
+    assert(not defaults.roster and not defaults.ordinary and not trial(defaults), 'trial field')
+    local field = util.copy(defaults)
+    field.ordinary, field.roster, field.limit = true, true, 192
+    field.instance, field.region, field.depth, field.maximum = map.instance, map.region, map.depth, map.maximum
+    field.defender, field.shift = map.defender, field.advance
+    field.homeX, field.homeY = map.homeX, map.homeY
+    field.awayX, field.awayY = map.awayX, map.awayY
+    field.age, field.previous = age, previous
+    assert(configured(field, util), 'unknown battlefield')
+    return field
 end
 
 -- Only the temporary transfer may use a long string. Only short header copies may accompany the saved root.
@@ -505,7 +557,9 @@ end
 ---@return string, string
 function rule.stamps(state, ticket, cfg, util)
     assert(
-        (cfg.restart or cfg.roster and cfg.controlHP == 401.5) and state.opening and state.report,
+        (cfg.ordinary or cfg.restart or cfg.roster and cfg.controlHP == 401.5)
+            and state.opening
+            and state.report,
         'missing restart field'
     )
     local function stamp(report)
@@ -1632,9 +1686,12 @@ end
 ---@return integer matched
 ---@return integer healed
 function rule.repeat_visit(closing, opening, field, age, util)
-    assert(field.roster and util.integer(age, field.age + 1, 9999), 'not a later visit')
+    assert(not field.ordinary or configured(field, util), 'invalid source field')
+    local earliest = field.ordinary and field.age or field.age + 1
+    assert(field.roster and util.integer(age, earliest, field.ordinary and 999 or 9999), 'not a later visit')
     local incoming = util.copy(field)
     incoming.previous, incoming.age = field.previous + 1, age
+    assert(not field.ordinary or configured(incoming, util), 'out of campaign range')
     local prior = rule.fieldworks(closing, field, util)
     local current = rule.fieldworks(opening, incoming, util)
     assert(#prior == #current, 'changed roster')
@@ -2244,6 +2301,107 @@ function rule.settled_hold(first, last, field, util)
     end
 end
 
+local function shape(state)
+    for name in pairs(state) do
+        if name ~= 'opening' and name ~= 'report' then
+            return false
+        end
+    end
+    return true
+end
+
+-- The campaign decides who holds a region. A company in an enemy HQ at
+-- ceasefire changes the raw census, not the home side of that anchor.
+local function archive(state, field, util)
+    local first, last = census(state.opening, field, util), census(state.report, field, util)
+    local started, centres, survivors = {}, {}, {}
+    for _, work in ipairs(first) do
+        if work.tag == 'H' then
+            assert(command_site(work, field) == work.side and not dead(work), 'invalid opening command')
+        end
+        started[work.id] = work
+        centres[centre_key(work.x, work.rawY)] = work
+    end
+    for _, work in ipairs(last) do
+        local prior = started[work.id]
+        local point = centre_key(work.x, work.rawY)
+        local old = centres[point]
+        local lost = dead(work)
+        if prior then
+            assert(prior == old, 'moved work')
+        end
+        if work.tag == 'H' or old and old.tag == 'H' then
+            assert(prior and same_design(prior, work) and not lost, 'missing command')
+        end
+        if old then
+            assert(not dead(old) or lost, 'revived wreck')
+            -- An upgrade may have a fresh ID. Its final centre is present;
+            -- never infer a wreck from a gap in either list.
+            centres[point] = nil
+        end
+        if not lost then
+            survivors[work.id] = work.id
+        end
+    end
+    assert(not next(centres), 'unaccounted work')
+    return last, survivors
+end
+
+local function settled_side(reading, field)
+    assert(reading.dest == field.region and reading.maximum == field.maximum, 'unrelated battle')
+    assert(reading.stars == field.maximum - field.depth + 1, 'not a hold')
+    assert(reading.defender == field.defender, 'wrong defender')
+    local attacker = field.defender == 'Faction1_Strategic' and 'Faction2_Strategic' or 'Faction1_Strategic'
+    assert(reading.attacker == attacker, 'wrong attacker')
+end
+
+local function hold(state, field, facts, util)
+    assert(shape(state), 'unexpected records')
+    assert(field.ordinary == true and facts.continuous == true, 'missing history')
+    assert(facts.result == 'battle' and facts.confirmed == true, 'unconfirmed tactical battle')
+    settled_side(facts.before, field)
+    settled_side(facts.settled, field)
+    local works, ids = archive(state, field, util)
+    local result = util.copy(state.report)
+    local rows = {}
+    for _, work in ipairs(works) do
+        if ids[work.id] then
+            local side = work.tag == 'H' and command_site(work, field) or work.side
+            local body = rule.row(
+                work.id,
+                work.tag,
+                side,
+                work.flags,
+                false,
+                work.x,
+                work.rawY,
+                work.angle,
+                work.hp,
+                work.maximum
+            )
+            rows[#rows + 1] = body .. '#' .. present(work, ids)
+        end
+    end
+    result.rows, result.count = rows, #rows
+    census(result, field, util)
+    return result
+end
+
+-- A failed prediction leaves the native field alone. This rule never
+-- constructs a second line, charges for a turn or replays a garrison.
+---@param state V2CarryState
+---@param field V2CarryData
+---@param facts table
+---@param util V2Util
+---@return V2CarryReport?, string?
+function rule.holdover(state, field, facts, util)
+    local ok, report = pcall(hold, state, field, facts, util)
+    if not ok then
+        return nil, tostring(report)
+    end
+    return report
+end
+
 local function occupied_hold(state, cfg, util)
     local first = held_digs(census(state.opening, cfg, util), cfg)
     local last = held_digs(census(state.report, cfg, util), cfg)
@@ -2254,10 +2412,11 @@ local function occupied_hold(state, cfg, util)
 end
 
 local function valid_pair(state, cfg, util)
-    for name in pairs(state) do
-        if name ~= 'opening' and name ~= 'report' then
-            return false
-        end
+    if not shape(state) then
+        return false
+    end
+    if cfg.ordinary then
+        return (pcall(archive, state, cfg, util))
     end
     if returned_field(cfg) then
         return (pcall(occupied_hold, state, cfg, util))

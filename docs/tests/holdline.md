@@ -21,3 +21,11 @@ Does a paid choice last through a real ceasefire, campaign save and restart? One
 Record East health from settlement, on changes, at first manning and at Begin. Only a full reset of that paid work to 800 at Begin permits one attempt to put its measured damage back before combat. Check the whole line first, then again after the attempt, with the same company, strength and balances. If refused and still full, record the failed correction and **continue** to tick 60, closing and the hold. No second try. A partial heal, changed site, lost company or bad census still stops. In July observe only. Do not correct stock healing between battles.
 
 Grade separately: the manned turn including damage, the return, and any marks from battle. If June logs `craters pending`, allow ten completed deployment ticks for the readback before taking pictures. Missing or unconfirmed marks are not grounds for another run.
+
+## 24 Dec · P211b
+
+**Manned turn passed. Hold failed.** Gemini graded the two separately. P211a released East before an answer. No sale. Claude allowed one exception for that missed click. P211b used one click at a time on the same kit. Turning East cost one Supply. Manning did not heal the trench. Begin did: 317.5 → 800. One correction restored 317.5/800 with the same rifle company at full strength. East was still manned, facing south at 317.5 at live tick 60 and close. No battle marks to judge.
+
+The French took German HQ before Cease Fire. That invalidated the hold even though Verdun stayed at 2/4. Nothing cached for July. No manual save or second leg. The runner returned 6 for the absent required save after a normal exit and restoration. Five logging gaps over 60 seconds. Claude allowed one final attempt with more protection at HQ.
+
+**P211c stopped before Begin.** Gemini saw the successful paid turn and initial manning, then the deployment check could not confirm a single occupant after more companies were placed. The record cannot distinguish an extra occupant from a lost reference. The operator quoted the emergency word in the action log, triggering shutdown. No manual save or July leg. Both installations restored. Claude closed P211 as **hold not proven**. The payment, manning and damage result from P211b stands. Check the missing parts on the player code, without a prescribed garrison.
