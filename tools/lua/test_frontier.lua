@@ -1,0 +1,134 @@
+-- Stand-in orders and receipts; only the two public field descriptions supply coordinates.
+local function setup(fixture, source, region)
+    local rule, base, rt, lib = fixture.mechanic('carry', source)
+    local depth, data = lib('Mechanics/depth'), lib('Mechanics/depthData')
+    local function field(level)
+        local map = assert(depth.field(data, region, level))
+        return rule.battle(base, map, 15, level, rt.util)
+    end
+    local from, target = field(2), field(3)
+    local north = region == 32
+    local dir, side, other = north and 1 or -1, north and 'F2' or 'F1', north and 'F1' or 'F2'
+    local function roster(late)
+        local function command(home, x, y)
+            local sm = home and 'F1' or 'F2'
+            if late and sm == side then
+                sm = other
+            end
+            return rule.row(home and 1 or 2, 'H', sm, '001', late, x, y, 90, 2000, 2000) .. '#'
+        end
+        local function trench(id, tag, owner, y, links)
+            local hit = late and id == 3
+            local fired = late and id == 9
+            local hp = hit and 318.5 or fired and 0 or 800
+            local flags = hit and '011' or fired and '100' or '001'
+            return rule.row(id, tag, owner, flags, hit, id * 1100 - 8000, dir * y, 270, hp, 800)
+                .. '#'
+                .. (links or '')
+        end
+        local rows = {
+            command(true, from.homeX, from.homeY),
+            command(false, from.awayX, from.awayY),
+            trench(3, 'B', late and other or side, 9100, '0:4:1,1:5:0'),
+            trench(4, 'C', side, 9400, '1:3:0'),
+            trench(5, 'A', side, 8120, '0:3:1'),
+            trench(6, 'A', other, 9430),
+            trench(7, 'M', side, 10200),
+            trench(8, 'M', other, -10600),
+            trench(9, 'B', side, 8400),
+            trench(10, 'O', side, -9400),
+            trench(11, 'T', side, 5800),
+        }
+        return {
+            instance = from.instance,
+            region = region,
+            depth = from.depth,
+            age = from.age,
+            previous = from.previous,
+            count = #rows,
+            rows = rows,
+        }
+    end
+    local facts = {
+        seq = 4,
+        ticket = 'push4',
+        result = 'battle',
+        confirmed = true,
+        continuous = true,
+        age = 15,
+        previous = 2,
+        holder = north and 'Faction1_Strategic' or 'Faction2_Strategic',
+    }
+    facts.before = { dest = region, defender = from.defender, attacker = facts.holder, stars = 3, maximum = 4 }
+    facts.settled = rt.util.copy(facts.before)
+    facts.settled.stars = 2
+    local visit =
+        { pair = { opening = roster(false), report = roster(true) }, battle = facts, latest = rt.util.copy(
+            facts
+        ) }
+    local frontier = lib('Frontier')
+    local function cross()
+        return frontier.cross(rule, from, visit, target, rt.util)
+    end
+    return cross, visit, from, target, rule, dir, other
+end
+local function crossing(confirm, fixture, source, region)
+    local cross, visit, _, _, rule, dir, other = setup(fixture, source, region)
+    local raw = visit.pair.report.rows[3]
+    local outcome = assert(cross())
+    confirm(outcome.side == other)
+    confirm(outcome.sites.command == (dir == 1 and 2 or 1))
+    confirm(#outcome.sites.works == 3 and #outcome.order == 2 and #outcome.left == 4)
+    confirm(#outcome.sites.inside == 1 and #outcome.sites.outside == 1)
+    confirm(#outcome.withdrawn == 3 and #outcome.wrecks == 1 and outcome.wrecks[1].id == 9)
+    confirm(outcome.left[2].id == 5 and outcome.left[3].id == 6 and outcome.left[4].id == 8)
+    local seed, branch = outcome.order[1], outcome.order[2]
+    confirm(seed.original.id == 3 and seed.final.hp == 318.5 and seed.y == dir * (9100 - 22400))
+    confirm(branch.original.id == 4 and branch.y == dir * (9400 - 22400))
+    confirm(
+        rule.present(seed.final, outcome.selected) == '0:4:1'
+            and rule.present(branch.final, outcome.selected) == '1:3:0'
+    )
+    confirm(raw == visit.pair.report.rows[3] and rule.present(seed.final, { [5] = 5 }) == '1:5:0')
+end
+local function errors(confirm, fixture, source)
+    local cross, visit, from, target = setup(fixture, source, 32)
+    local function refused(t, k, v, reason)
+        local saved = t[k]
+        t[k] = v
+        local plan, why = cross()
+        confirm(not plan and why:find(reason), why or reason)
+        t[k] = saved
+    end
+    refused(visit, 'latest', { result = 'quiet' }, 'superseded push')
+    refused(visit.battle.settled, 'stars', 3, 'wrong settlement')
+    refused(visit.battle, 'previous', 1, 'wrong receipt')
+    refused(visit.battle, 'holder', from.defender, 'superseded push')
+    refused(visit.battle, 'result', 'auto', 'unconfirmed tactical')
+    refused(target, 'region', 19, 'wrong region')
+    refused(target, 'depth', 4, 'wrong depth')
+    refused(target, 'age', 1000, 'invalid destination')
+    refused(target, 'previous', 4, 'missed battle')
+    refused(target, 'homeX', target.homeX + 40, 'wrong home anchor')
+    local a, b = visit.pair.opening, visit.pair.report
+    local function move(y, reason)
+        local r, s = a.rows[3], b.rows[3]
+        a.rows[3], b.rows[3] = r:gsub('9100', y), s:gsub('9100', y)
+        local result, why = cross()
+        confirm(not result and why:find(reason), why or reason)
+        a.rows[3], b.rows[3] = r, s
+    end
+    move('8170', 'uncertain back edge')
+    move('8020', 'unanchored branch')
+    move('15400', 'unsupported landing')
+    b.count = b.count + 1
+    b.rows[b.count] = '12|A|F2|001|0|2050|8900|270|800|800#'
+    local plan, why = cross()
+    confirm(not plan and why:find('unknown shared origin'), why)
+end
+return function(confirm, fixture, source)
+    for _, region in ipairs({ 32, 19 }) do
+        crossing(confirm, fixture, source, region)
+    end
+    errors(confirm, fixture, source)
+end
