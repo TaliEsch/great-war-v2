@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **24 Dec · Tali via Claude, 10:45 UTC.** [Retest only missing parts](docs/tests/march.md). The June map change, clearing and campaign route passed P218a. Log them normally. Repeat May once because P218a kept no usable save. Keep `P218-B-MARCH` under the guard after the June battle. Require separate clearance to use a compatible checkpoint.
 - **24 Dec · Tali via Claude, 08:59 UTC.** Every game run may take up to 120 minutes ([runner](tools/runner/README.md)). Short targets stay; no change to heat, memory, stall, silence or STOP guards.
 - **24 Dec · Claude, 08:35 UTC.** [The three-battle march](docs/tests/march.md): aim for 40 minutes. Give Tester1 a minimap reference for the nearest eligible work to Allied HQ and its return position, without choosing on the player's behalf.
 - **24 Dec · Tali via Claude, 08:27 UTC.** [Save time before a campaign run](docs/SANITY.md#new-runs): Gemini prepares and verifies settled engine files before the ZIP seal, lead rehearses the whole chain offline with real recorded data, and one unsupported work is logged and left out, not grounds to discard the field.
