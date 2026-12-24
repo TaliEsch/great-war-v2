@@ -1,6 +1,7 @@
 -- Exercise the same entry in CI, the private sandbox or an extracted bundle.
 local host, check, helpers = dofile('tools/lua/harness.lua')
-local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local dir, source = arg[1] or 'mod/Data/luaversions/current/lua/', (arg[2] or ''):match('.+')
+local combined = arg[3] == 'front'
 local read, sandbox, restricted, engine = host(source)
 local list, pre, live = 'designerTextListBox', 'GAME_PHASE_TACTICAL_PRE_BATTLE', 'GAME_PHASE_TACTICAL_BATTLE'
 local init, events = pre .. '_INIT', pre .. '_EVENTS'
@@ -260,10 +261,13 @@ local function stock(f, env, libs)
         CPoints = { CPointsMax = 3, CPointsOwned = 1 },
     }
     map.SideBInfo = { FactionRef = 'Faction2', TeamRef = 1, PlayerRef = f.objects[2] }
+    if combined then
+        env.CTrenchPauseTimer, env.FillTrenchDataByInstance = noop, noop
+    end
     callbacks(f, env, setup)
 end
 
-local function fixture(loading)
+local function fixture(loading, absent, late)
     engine.PG = { IsLoad = loading == true }
     local libs, loaded = sandbox(), {}
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -271,7 +275,10 @@ local function fixture(loading)
     env.PG, env.print = env.PG or engine.PG, noop
     check((env.PG.IsLoad == true) == (loading == true))
     env.Get_Instance_Name = function()
-        return 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        if combined and absent and not loaded['MapScripts.FAR_20x22_MAP_03'] then
+            return nil
+        end
+        return late and 'FAR_20x25_MAP_02_000_ALLIED_1918' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.Get_Is_Campaign = function()
         return true
@@ -281,25 +288,54 @@ local function fixture(loading)
         return ref == f.objects[1]
     end
     clock(f, env)
+    if combined and not absent then
+        env.V2Engine = {
+            Get_Native_Recreate_Suppressed = function()
+                return false
+            end,
+        }
+    end
     env.require = function(name)
-        check(not loaded[name])
+        check(not loaded[name] or combined and name == 'V2.Config')
         loaded[name] = true
         if name == 'MapScripts.FAR_20x22_MAP_03' then
             stock(f, env, libs)
             return true
+        end
+        if
+            combined
+            and (
+                name == 'MapScripts.V2_FirstField'
+                or name == 'MapScripts.V2_Handover'
+                or name == 'MapScripts.V2_MarchRules'
+            )
+        then
+            return read(dir .. name:gsub('%.', '/') .. '.lua', env)
         end
         check(name:match('^V2%.'))
         local module = read(dir .. name:gsub('%.', '/') .. '.lua', env)
         f[name] = module
         return module
     end
-    read(dir .. 'MapScripts/V2_Handover.lua', env)
-    check(loaded['V2.Core'] and loaded['V2.Hooks'] and loaded['V2.Store'] and not f['V2.Config'].enabled)
+    if combined then
+        local bound = read(dir .. 'MapScripts/V2_MarchOrders.lua', env)
+        check(absent and bound == nil or not absent and type(bound) == 'function')
+        check(loaded['MapScripts.V2_FirstField'])
+        if late then
+            check(loaded['MapScripts.FAR_20x22_MAP_03'] and not loaded['MapScripts.V2_Handover'])
+            return f
+        end
+        check(loaded['MapScripts.V2_Handover'])
+    else
+        read(dir .. 'MapScripts/V2_Handover.lua', env)
+    end
+    check(loaded['MapScripts.FAR_20x22_MAP_03'] and f['V2.Config'].enabled == combined)
+    check(loaded['V2.Core'] and loaded['V2.Hooks'] and loaded['V2.Store'])
     return f
 end
 
-local function begin()
-    local f = fixture()
+local function begin(absent)
+    local f = fixture(nil, absent)
     f.phase(init)
     f.deploy()
     f.expect('Relief: start with 1 at HQ')
@@ -616,6 +652,11 @@ local function lifecycle()
     f.env.Is_Timer_Active = noop
     f.tick()
     f.expect(unavailable, 1)
+end
+if combined then
+    -- Missing bridge and late instance name: the map and Relief must still start once.
+    begin(true)
+    fixture(false, false, true)
 end
 outcomes()
 faults()
