@@ -1,0 +1,259 @@
+"""Plan a Deep Front road join before painting; emit only after terrain heights are final.
+
+Use .roads for new splines (gravel then rut, or one track) and .captured only
+for masks. Re-evaluate curves from knots_xy in both lists. Pass only new TED
+nodes, in that order, to .splines(nodes, elevation). .sources follows the final
+node order; parent indices refer to the actual previous TED, not a layout.
+"""
+
+from dataclasses import dataclass, field
+from math import dist
+
+import numpy as np
+
+from tools.twwf.validation import integer, number, require, unique
+
+from . import bends, road_strip, scene
+from .cpd import CELL_SIZE
+
+ENDS = {"start": 0, "end": -1}
+
+
+@dataclass
+class _Mouth:
+    copy: road_strip.Copy
+    side: int
+    rut_width: float | None
+    users: list = field(default_factory=list)
+
+    @property
+    def tip(self):
+        return self.copy.points[self.side]
+
+    @property
+    def tangent(self):
+        prev = self.copy.points[1 if self.side == 0 else -2]
+        return (np.array(self.tip[:2]) - prev[:2]) / dist(self.tip[:2], prev[:2])
+
+
+def _mouths(copies, seam):
+    marks = {}
+    for c in copies:
+        if c.surface == road_strip.RUT and c.partner is not None:
+            for p in (c.points[0], c.points[-1]):
+                marks[c.parent, p[:2]] = p[3]
+    return [
+        _Mouth(c, k, marks.get((c.partner, c.points[k][:2])))
+        for c in copies
+        if not c.overlay
+        for k in ENDS.values()
+        if c.points[k][1] == seam
+    ]
+
+
+def _match(mouths, point, road, looks):
+    # A same-class centre must land inside the old road, not merely be nearest.
+    options = [m for m in mouths if m.copy.kind == road["kind"] and dist(point, m.tip[:2]) <= m.tip[3] / 2]
+    if not options:
+        return None
+    chosen = min(options, key=lambda m: dist(point, m.tip[:2]))
+    if len(options) > 1:
+        looks.append(f"{road['id']}: ambiguous parents {[m.copy.parent for m in options]}")
+    chosen.users.append(road["id"])
+    if len(chosen.users) > 1:
+        looks.append(f"parent {chosen.copy.parent}: fork {chosen.users}")
+    return chosen
+
+
+def _align(line, mouth):
+    # Use the incoming chord for the first step, then ease back onto the
+    # survey. Do not send a second fork arm back down the same centreline.
+    tip = np.asarray(mouth.tip[:2])
+    while len(line) > road_strip.MIN_POINTS and dist(tip, line[1]) < dist(line[1], line[2]) / 2:
+        line.pop(1)
+    lengths = bends._length(line)
+    shift = tip - line[0]
+    # Ease from the *first chord*, not just the analytic tangent at t=0:
+    # the editor extrapolates a phantom knot from this chord. Allow up to
+    # 20% more space on the outside of a bend. Leave the far end fixed.
+    direction = (np.asarray(line[1]) - line[0]) / lengths[1]
+    stretch = min(0.2, dist(mouth.tangent, direction))
+    slope = (1 + stretch) * mouth.tangent - direction
+    # Ten nominal knot intervals spread the turn without shifting a distant junction.
+    reach = min(10 * bends.MIN_TANGENT, lengths[-1])
+    for i, s in enumerate(lengths):
+        if s >= reach:
+            break
+        t = (s - lengths[1]) / (reach - lengths[1]) if i else 0
+        delta = shift * (1 + 2 * t) * (1 - t) ** 2
+        if len(mouth.users) == 1:
+            delta += s * slope * (1 - t) ** 2
+        line[i] = tuple(line[i] + delta)
+    line[0] = tuple(tip)
+
+
+def _fade(line, distance):
+    lengths = bends._length(line)
+    require(lengths[-1] >= distance, "fade exceeds road length")
+    # Insert the exact full-width station without cutting across a bend.
+    if distance not in lengths:
+        i = next(i for i, s in enumerate(lengths) if s > distance)
+        line.insert(i, bends._station(line, lengths, distance))
+
+
+@dataclass
+class _End:
+    mouth: _Mouth | None = None
+    fade: tuple | None = None
+
+    def apply(self, points, rut, opposite):
+        lengths = bends._length(points)
+        if self.mouth:
+            width = self.mouth.rut_width if rut else self.mouth.tip[3]
+            points[0] = (*self.mouth.tip[:3], points[0][3])
+            if width is None:
+                return
+            # Even a short approach may not have room to reach nominal width.
+            # Leave headroom for TED single-precision rounding at the step limit.
+            require(width > 0, "nonpositive inherited width")
+            step = width * scene.MAX_WIDTH_STEP * 0.99
+            run = lengths[1] * abs(points[0][3] - width) / step
+            length = max(scene.TAPER, run)
+            if opposite.mouth or opposite.fade:
+                length = min(length, lengths[-1])
+        elif self.fade:
+            length, width = self.fade
+            require(width < points[0][3], "not a narrowing fade")
+        else:
+            return
+        for i, s in enumerate(lengths):
+            if s >= length:
+                break
+            x, y, z, w = points[i]
+            points[i] = (x, y, z, width + (w - width) * s / length)
+
+
+@dataclass
+class _Branch:
+    road: dict
+    points: list
+    ends: dict = field(default_factory=dict)
+
+    def connect(self, side, plan, fades):
+        name = self.road["id"]
+        k = ENDS[side]
+        step = 1 if k == 0 else -1
+        line = self.points[::step]
+        # A layout may terminate at the centre of the first new raster cell.
+        near = abs(line[0][1] - plan._strip.seam) <= CELL_SIZE
+        mouth = _match(plan._mouths, line[0], self.road, plan.looks) if near else None
+        fade = fades.pop((name, side), None) if line[0] == tuple(self.road["knots_xy"][k]) else None
+        require(not (mouth and fade), f"{name}: fade at inherited mouth")
+        if mouth:
+            _align(line, mouth)
+        elif fade:
+            distance, width = fade
+            _fade(line, number(distance, 1))
+            number(width, 1)
+        elif near:
+            plan.looks.append(f"{name} {side}: no inherited mouth at {line[0][0]:.1f}")
+        self.ends[side] = _End(mouth, fade)
+        self.points = line[::step]
+
+    def emit(self, node, elevation, rut):
+        expected = road_strip.RUT if rut or self.road["kind"] == "track" else road_strip.GRAVEL
+        require(road_strip.texture(node) == expected, "wrong new road layer")
+        points = scene.knots(node)
+        xy = np.asarray(self.points, dtype=np.float32)
+        require(np.array_equal(np.asarray(points)[:, :2], xy), "new road order or geometry changed")
+        points = [(x, y, elevation(x, y), w) for x, y, _, w in points]
+        self.ends["start"].apply(points, rut, self.ends["end"])
+        points.reverse()
+        self.ends["end"].apply(points, rut, self.ends["start"])
+        return scene._spline(node, points[::-1])
+
+
+class Plan:
+    """The mask inputs, unresolved LOOKs and ordered provenance of one join."""
+
+    def __init__(self, parent, strip):
+        """Read the real strip once; never use a layout as a surrogate parent."""
+        self._strip = strip
+        self._copies = road_strip.capture(parent, strip)
+        self._mouths = _mouths(self._copies, strip.seam)
+        self._branches = []
+        self.roads = []
+        self.captured = []
+        self.looks = road_strip.loose_ends(self._copies, strip, parent.shape[1] * CELL_SIZE / 2)
+        self.sources = []
+        for c in self._copies:
+            self.sources.append(dict(parent=c.parent, partner=c.partner))
+            if not c.overlay:
+                self.captured.append(dict(parent=c.parent, kind=c.kind, knots_xy=np.array(c.xy)))
+
+    def _add(self, road, fades):
+        points = [tuple(map(float, p)) for p in road["knots_xy"]]
+        require(
+            road["kind"] in ("gravel", "track") and len(points) >= scene.MIN_KNOTS and np.isfinite(points).all(),
+            "invalid road",
+        )
+        for run in road_strip.sections(points, self._strip.old):
+            bank = [c for c in self._copies if c.kind == road["kind"] and not c.overlay]
+            gap = road_strip.deviation(run, bank)
+            if gap > road["width_u"] / 2:
+                self.looks.append(f"{road['id']}: ignored captured redraw up to {gap:.1f} from parent")
+        for run in road_strip.sections(points, self._strip.new):
+            if all(y == self._strip.seam for x, y in run):
+                continue
+            branch = _Branch(road, run)
+            for side in ENDS:
+                branch.connect(side, self, fades)
+            low, high = sorted(self._strip.new)
+            require(all(low <= y <= high for _, y in branch.points), f"{road['id']}: join leaves new ground")
+            branch.points = road_strip.supported(branch.points)
+            self._branches.append(branch)
+            new = dict(road, knots_xy=np.array(branch.points))
+            new.pop("curve_xy", None)
+            self.roads.append(new)
+            joins = {k: e.mouth.copy.parent for k, e in branch.ends.items() if e.mouth}
+            for layer in _layers(road):
+                self.sources.append(dict(layout=road["id"], layer=layer, joins=joins))
+
+    def splines(self, nodes, elevation):
+        """Return copies followed by the new layers. elevation(x,y) supplies final world Z."""
+        output = [scene._spline(c.node, c.points) for c in self._copies]
+        layers = ((b, layer) for b in self._branches for layer in _layers(b.road))
+        output.extend(b.emit(n, elevation, layer == "rut") for n, (b, layer) in zip(nodes, layers, strict=True))
+        return list(road_strip.distinct(output))
+
+
+def _layers(road):
+    return ("gravel", "rut") if road["kind"] == "gravel" else ("track",)
+
+
+def _strip(rows, *, shift_rows, seam_row, copied_is_south):
+    integer(shift_rows, 1, rows - 1)
+    integer(seam_row, 1, rows - shift_rows)
+    require(type(copied_is_south) is bool, "unknown advance direction")
+    scale = CELL_SIZE if copied_is_south else -CELL_SIZE
+    rim = -rows * scale / 2
+    return road_strip.Strip(rim, rim + seam_row * scale, shift_rows * scale)
+
+
+def plan(parent, roads, *, fades=(), **geometry):
+    """Pass shift_rows (positive), seam_row and copied_is_south as keywords.
+
+    Count seam_row from the copied edge, including skirt.
+
+    Explicit fades map (layout id, 'start'|'end') to (length, tip width) in
+    game units. Never infer that a missing road is permission to fade one.
+    """
+    result = Plan(parent, _strip(parent.shape[0], **geometry))
+    pending = dict(fades)
+    for road in unique((road["id"], road) for road in roads).values():
+        result._add(road, pending)
+    require(not pending, f"unknown or captured fade {list(pending)}")
+    for mouth in result._mouths:
+        if not mouth.users:
+            result.looks.append(f"parent {mouth.copy.parent}: no approach at {mouth.tip[0]:.1f}")
+    return result

@@ -2062,6 +2062,8 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
         self.assertIn(folder + "V2_TESTReturn.lua", files)
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        for part in ("Advance", "Return"):
+            self.assertIn(package.LUA + f"V2/Mechanics/V2_Carry_{part}.lua", files)
         self.assertNotIn(folder + "V2_TESTClaims.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")

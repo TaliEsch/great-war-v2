@@ -1505,6 +1505,8 @@ def finish_archive(rev, out, *, winner, scale, validate):
 def _settlement(files, rev, name, helper="Work"):
     scripts = [f"tools/lua/V2_TEST{part}.lua" for part in (name.title(), helper, "Settlement")]
     modules = (*CORE_MODULES, f"Mechanics/{name}", f"Mechanics/{name}Data")
+    if name == "carry":
+        modules += ("Mechanics/V2_Carry_Advance", "Mechanics/V2_Carry_Return")
     blobs = snapshot(rev, [*scripts, *(f"mod/{LUA}V2/{m}.lua" for m in modules)])
     for script in scripts:
         files[LUA + "MapScripts/" + Path(script).name] = blobs.pop(script)

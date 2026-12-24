@@ -62,6 +62,8 @@ local function saved_headers(confirm, rule, cfg, util, data)
     end
     local a, b = pair(data)
     confirm(#a < 128 and #b < 128 and a ~= b)
+    confirm(a == 'C2:R32_2:FAR_20X25_MAP_02_000_ALLIED_1916:32:1:17:0:128:7087:772062025')
+    confirm(b == 'C2:R32_2:FAR_20X25_MAP_02_000_ALLIED_1916:32:1:17:0:128:7089:2045185194')
     local x, y = pair(util.copy(data))
     confirm(x == a and y == b)
     x, y = pair(data, 'R32_5')
@@ -1301,7 +1303,7 @@ local function held_cases(confirm, rule, cfg, util, sample)
 end
 
 return function(confirm, fixture, source)
-    local rule, cfg, rt = fixture.mechanic('carry', source)
+    local rule, cfg, rt = fixture.mechanic('carry', source, 'drills')
     local roster = rt.util.copy(cfg)
     roster.roster = true
     for _, tag in ipairs({ 'K', 'L', 'D', 'R', 'M' }) do
@@ -1340,6 +1342,8 @@ return function(confirm, fixture, source)
     local function receive(text, pending)
         return rule.decode(text, pending, cfg, rt.util)
     end
+    local header = 'C2:R32_17_2:FAR_20X25_MAP_02_000_ALLIED_1916:32:1:17:0:128:7090:166090540'
+    confirm(wire == header .. '\n' .. table.concat(rows, '\n') .. '\n')
     confirm(#wire > 4096 and #wire < 16384 and not pcall(copy, wire))
     confirm(rule.encode(receive(wire, ticket), ticket, cfg, rt.util) == wire)
     confirm(not pcall(receive, wire, 'R32_17_3'))
@@ -1490,7 +1494,10 @@ return function(confirm, fixture, source)
         local opening, closing = packet(-90), packet(-90)
         local site = rule.witness(opening, closing, cfg, rt.util)
         confirm(site.x == 3380 and site.y == -7580.0078125 and site.angle == -90)
-        confirm(valid({ opening = opening, report = closing }))
+        local bare = fixture.mechanic('carry', source)
+        local pair = { opening = opening, report = closing }
+        confirm(valid(pair))
+        confirm(not bare.valid(pair, cfg, 0, rt.util))
         confirm(not valid({ opening = opening }))
         confirm(not valid({ opening = opening, report = closing, stray = true }))
         confirm(not valid({ opening = opening, report = packet(270) }))

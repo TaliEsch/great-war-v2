@@ -189,7 +189,7 @@ local function arrival(confirm, env, fixture, root, path, load, link, fault, imp
         end
         return item, ''
     end
-    local wound = imports(confirm, env, root, path, load, damaged, source)
+    local wound = imports(confirm, env, root, path, load, damaged, source, fixture)
     env.FillTrenchDataByInstance = function()
         error('stock fort')
     end

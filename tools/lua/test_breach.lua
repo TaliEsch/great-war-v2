@@ -435,7 +435,15 @@ local function capture(s, turn, bind)
         cfg.nextY, cfg.northY, cfg.shift, cfg.controlHP = -9980, 12420, 22400, 401.5
     end
     local line = env.require('MapScripts.V2_TESTRampart')
-    local runtime, links = line.runtime, env.require('MapScripts.V2_TESTLinks')
+    local links = env.require('MapScripts.V2_TESTLinks')
+    -- Rampart sees only the bare socket API. The campaign frame comes from Line's settlement.
+    local function fetch(key)
+        if key == 'V2.Mechanics.carryData' then
+            return cfg
+        end
+        return env.require(key)
+    end
+    local runtime = env.require('MapScripts.V2_TESTSettlement').start(fetch, 'carry')
     local rule = runtime.modules[1].rule
     local frame = { runtime = runtime, cfg = rule.second(cfg, runtime.util), again = true, visit = 2 }
     local function describe(id, tag, x, y, angle, side, flags, pending)
