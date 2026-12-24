@@ -109,10 +109,7 @@ def payload(rev):
 
 def replay(root, stock=None):
     """Exercise the extracted campaign and the setup timing independently of the game."""
-    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
-    paths = [str(root / pkg.LUA) + "/"]
-    if stock is not None:
-        paths.append(str(stock / "lua") + "/")
+    lua, paths = pilot.replay_inputs(root, stock)
     subprocess.run([lua, "tools/lua/march.lua", *paths], cwd=pkg.ROOT, check=True)
 
 

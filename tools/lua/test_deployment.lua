@@ -208,7 +208,7 @@ end
 
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 local function cards(confirm, lib, make)
-    local function deploy(s, env, field, adapter, receipt)
+    local function deploy(s, env, field, bound, receipt)
         local function yes()
             return true
         end
@@ -221,7 +221,7 @@ local function cards(confirm, lib, make)
         env.orders = lib('Orders')
         env.landing = {
             bind = function()
-                return adapter
+                return bound
             end,
         }
         env.push = {

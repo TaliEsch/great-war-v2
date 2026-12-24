@@ -87,7 +87,7 @@ end
 
 -- Transport and engine doubles here isolate the receipt contract. The real
 -- recovery and push planners separately reject a merely adjacent pair.
-local function backState(confirm, e, transport, crossing, region, depth)
+local function backState(confirm, e, transport, region, depth)
     local box = transport.mailbox()
     local frame = e.settlement.frame
     local start = assert(frame(e, box.api, nil, false))
@@ -151,7 +151,7 @@ local function live(confirm, crossing, e, box, offer, player, receipt, expected,
 end
 
 local function earlierVisit(confirm, e, transport, crossing, fixture, source, visit, region, depth)
-    local box, state = backState(confirm, e, transport, crossing, region, depth)
+    local box, state = backState(confirm, e, transport, region, depth)
     local calls, receipt = engine(box)
     local player = region == 32 and 'ALLIED' or 'GERMAN'
     local function request()
