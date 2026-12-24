@@ -377,10 +377,10 @@ DEPOT_TECH = "TECH_NODE_Storage_And_Preservation_1"
 WORKS_ID = "STRATEGIC_STRUCTURE_V2_Depot_Site"
 
 
-def _unlocks(extra=None):
+def _unlocks(extra=None, *, base=DEPOT_ID):
     """The entire collection being replaced, before or after adding the site."""
     opening = '<FactionBuildableTypesUnlocked overwrite="">' if extra else "<FactionBuildableTypesUnlocked>"
-    types = (f"<entry>{extra}</entry>" if extra else "") + f"<entry>{DEPOT_ID}</entry>"
+    types = (f"<entry>{extra}</entry>" if extra else "") + f"<entry>{base}</entry>"
     entries = (f"<entry><Faction>{name}</Faction><Types>{types}</Types></entry>" for name in DEPOT_FACTIONS)
     return opening + "".join(entries) + "</FactionBuildableTypesUnlocked>"
 
@@ -391,8 +391,8 @@ def _stock_xml(parent, path, expected):
     require(ET.canonicalize(ET.tostring(node), strip_text=True) == ET.canonicalize(expected))
 
 
-def _depot_lists(xml):
-    """Check both build lists, the common price reduction and the two original unlocks."""
+def _structure_lists(xml):
+    """Check both strategic factions offer the same base structures and upgrades."""
     families = ("Air_Field", "Field_Hospital", "Mechanic_Garage", "Canteen", "SafeHouse", "Supply_Depot")
     structures = [
         f"STRATEGIC_STRUCTURE_{family}_{level:02}"
@@ -409,6 +409,12 @@ def _depot_lists(xml):
             "FactionComponent/BuildableStrategicStructureObjects",
             f"<BuildableStrategicStructureObjects>{entries}</BuildableStrategicStructureObjects>",
         )
+    return structures
+
+
+def _depot_lists(xml):
+    """Check both build lists, the common price reduction and the two original unlocks."""
+    structures = _structure_lists(xml)
     effects = ET.parse(xml / "Effects/Research_Effect_Generators.xml")
     (discount,) = effects.findall("EffectTypeClass[@Name='SourcedMaterials_StrategicStructures_Cost_Reduction_Effect']")
     targets = "".join(f"<Entry>{key}</Entry>" for key in structures)
@@ -2349,6 +2355,55 @@ def reserve_stock(src):
     }.items():
         tag = "StrategicPurchaseCarePackage" + suffix
         _stock_xml(constants, tag, f"<{tag}>{values}</{tag}>")
+
+
+AIR_I = "STRATEGIC_STRUCTURE_Air_Field_01"
+
+
+def rain_stock(src):
+    """A single unlock, price and weather object for both campaign seats."""
+    xml = src / "xml"
+    _structure_lists(xml)
+    base = xml / "Objects/Strategic"
+    tree = ET.parse(base / "Strategic_Tech_Tree_Objects.xml")
+    (tech,) = tree.findall("ObjectTypeClass[@Name='TECH_NODE_Air_Support_System_1']/TechTreeNodeComponent")
+    _stock_xml(tech, "UnlockPointCost", "<UnlockPointCost>1</UnlockPointCost>")
+    _stock_xml(tech, "FactionBuildableTypesUnlocked", _unlocks(base=AIR_I))
+    buildings = ET.parse(xml / "Objects/Strategic_Objects/Strategic_Structure_Objects.xml")
+    (building,) = buildings.findall(f"ObjectTypeClass[@Name='{AIR_I}']")
+    _stock_xml(building, "StrategicStructureComponent/Category", "<Category>Airfield</Category>")
+    _stock_xml(
+        building, "StrategicStructureComponent/UpgradesTo", "<UpgradesTo>STRATEGIC_STRUCTURE_Air_Field_02</UpgradesTo>"
+    )
+    _stock_xml(
+        building,
+        "AttributeDirectoryComponent/DynamicBaseValues/Entry[Key='StrategicPrice']/Value",
+        "<Value><OverrideValue>500</OverrideValue></Value>",
+    )
+    weather = ET.parse(base / "Strategic_Region_Effects.xml")
+    (rain,) = weather.findall(
+        "ObjectTypeClass[@Name='Strategic_Region_Effect_Rainy_Season']/StrategicRegionEffectComponent"
+    )
+    require(rain.find("Limiters") is None)
+    for tag in ("AffectsFactions", "AffectsFactionTypes"):
+        entries = "".join(f"<entry>{k}</entry>" for k in (*DEPOT_FACTIONS, "Faction1", "Faction2"))
+        _stock_xml(rain, tag, f"<{tag}>{entries}</{tag}>")
+
+
+def rain_rule(data):
+    """Weather changes the initial order only, never upgrades or operating fields."""
+    (change,) = ET.fromstring(data)
+    require(
+        change.tag == "ObjectTypeClass"
+        and change.attrib == {"Name": "Strategic_Region_Effect_Rainy_Season", "Modify": ""}
+    )
+    require([node.tag for node in change] == ["EncyclopediaComponent", "StrategicRegionEffectComponent"])
+    _stock_xml(
+        change,
+        "StrategicRegionEffectComponent",
+        "<StrategicRegionEffectComponent><Limiters>"
+        f"<BlocksStructureTypes><entry>{AIR_I}</entry></BlocksStructureTypes></Limiters></StrategicRegionEffectComponent>",
+    )
 
 
 def intel_stock(src):

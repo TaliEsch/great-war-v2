@@ -15,11 +15,13 @@ def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     if winner in pkg.CAMPAIGN_GUIDES:
         pkg.require(scale is None)
         rev = pkg.revision(pkg.CAMPAIGN_GUIDES[winner])
         src = pkg.WORK / "game/ModTools/src"
         stock_check = {
+            "rain": pkg.rain_stock,
             "reserve": pkg.reserve_stock,
             "intel": pkg.intel_stock,
             "turn": pkg.turn_stock,
@@ -30,7 +32,16 @@ def build(*, winner, scale):
         if stock_check:
             stock_check(src)
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-        return pkg.campaign_archive(rev, out, lambda root: game_data.check_xml(root, src), kit=winner)
+
+        def check_campaign(root):
+            game_data.check_xml(root, src)
+            if winner == "rain":
+                pkg.rain_rule((root / "Data/XML/V2_Rain.xml").read_bytes())
+                buyer = "lua/lua/AI/TGWStrategicAI.lua"
+                pkg.require(pkg.digest((src / buyer).read_bytes()) == pkg.ENTRY_SOURCES[buyer])
+                subprocess.run([lua, "tools/lua/rain.lua", src / buyer], cwd=pkg.ROOT, check=True)
+
+        return pkg.campaign_archive(rev, out, check_campaign, kit=winner)
     if winner == "layers":
         pkg.require(scale is None)
         rev = pkg.revision(pkg.LAYERS_GUIDE)
@@ -75,7 +86,6 @@ def build(*, winner, scale):
         "entry": (pkg.ENTRY_GUIDE, pkg.entry_archive, "test_entry"),
     }
     reader = readers.get(winner)
-    lua = Path(os.environ.get("TWWF_CHECK_ENV", pkg.WORK / "checks")) / "usr/bin/lua5.1"
     if winner in ("route", "march", "flank"):
         pkg.require(scale is None)
         rev = pkg.revision(pkg.FLANK_GUIDE if winner == "flank" else pkg.ROUTE_GUIDE)

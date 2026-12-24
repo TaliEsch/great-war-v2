@@ -607,6 +607,35 @@ class DepotStockTest(unittest.TestCase):
         path.write_text(f"<ObjectTypeList>{node}</ObjectTypeList>")
         return path
 
+    def test_same_landing_strip(self):
+        data = self.tech.read_text().replace("Storage_And_Preservation", "Air_Support_System")
+        data = data.replace(package.DEPOT_ID, "STRATEGIC_STRUCTURE_Air_Field_01")
+        self.tech.write_text(
+            data.replace("<TechTreeNodeComponent>", "<TechTreeNodeComponent><UnlockPointCost>1</UnlockPointCost>")
+        )
+        match = self.depot.read_text().replace("Supply_Depot", "Air_Field").replace("SupplyDepot", "Airfield")
+        self.depot.write_text(match.replace(">600<", ">500<"))
+        seats = "<entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry><entry>Faction1</entry><entry>Faction2</entry>"
+        rain = self.stock(
+            "Objects/Strategic/Strategic_Region_Effects",
+            '<ObjectTypeClass Name="Strategic_Region_Effect_Rainy_Season"><StrategicRegionEffectComponent>'
+            f"<AffectsFactions>{seats}</AffectsFactions><AffectsFactionTypes>{seats}</AffectsFactionTypes>"
+            "</StrategicRegionEffectComponent></ObjectTypeClass>",
+        )
+        package.rain_stock(self.src)
+        for target, term in (
+            (self.tech, "Faction1_Strategic"),
+            (self.factions[1], "Air_Field_01"),
+            (self.depot, "500"),
+            (rain, "Faction2_Strategic"),
+        ):
+            original = target.read_text()
+            self.assertIn(term, original)
+            target.write_text(original.replace(term, "other"))
+            with self.assertRaises(ValueError):
+                package.rain_stock(self.src)
+            target.write_text(original)
+
     def test_require_empty_sidings(self):
         tree = ET.parse(self.depot)
         for index, bonus in enumerate((10, 25, 40), 1):
@@ -740,6 +769,11 @@ class FinishTest(unittest.TestCase):
             game_data.check_xml(selected[0], None)
             links = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")
             self.assertEqual([entry.text for entry in links], ["V2_Rain.xml"])
+            package.rain_rule(files[effect])
+            with self.assertRaises(ValueError):
+                package.rain_rule(files[effect].replace(b"Air_Field_01", b"Air_Field_02"))
+            with self.assertRaises(ValueError):
+                package.rain_rule(files[effect].replace(b"<Limiters>", b"<AffectsFactions/><Limiters>"))
             (rain,) = ET.fromstring(files[effect])
             self.assertEqual(rain.attrib, {"Name": "Strategic_Region_Effect_Rainy_Season", "Modify": ""})
             blocked = rain.findall("StrategicRegionEffectComponent/Limiters/BlocksStructureTypes/entry")
