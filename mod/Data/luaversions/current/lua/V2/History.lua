@@ -242,4 +242,59 @@ function history.open(env, campaign, saved, loading)
     return nil, tostring(result)
 end
 
+-- A movement is observed at the next deployment, never on the result screen.
+-- No origin town, inferred win, stock suppression or saved campaign callbacks.
+local function view(env, field)
+    local map = assert(env.depth.field(env.depthData, field.region, field.depth))
+    local route = env.depthData.routes[field.region]
+    assert(
+        field.defender == route.defender and field.instance == map.instance and field.maximum == map.maximum,
+        'wrong leaf'
+    )
+    return {
+        instance = field.instance,
+        dest = field.region,
+        attacker = route.attacker,
+        defender = route.defender,
+        age = field.age,
+        previous = field.previous,
+        stars = map.maximum - field.depth + 1,
+        maximum = map.maximum,
+    }
+end
+
+-- Both fields have passed Survey's role and location checks. The earlier
+-- reports come from the same committed handoff, never caller-selected rows.
+local function advance(env, ledger, seq, field, pair, current)
+    assert(
+        field.ordinary == true and current.ordinary == true and field.region == current.region,
+        'other front'
+    )
+    local before = view(env, field)
+    local facts = {
+        result = 'battle',
+        confirmed = true,
+        continuous = true,
+        year = env.depthData.routes[field.region].year,
+        before = before,
+        settled = view(env, current),
+    }
+    assert(ledger.record(seq, field.age, field.previous, facts, pair))
+    return assert(ledger.read(field.region, field.depth))
+end
+
+---@param env V2HistoryEnv
+---@param ledger V2HistorySession
+---@param seq integer
+---@param field V2RuleData
+---@param pair V2RuleState
+---@param current V2RuleData
+---@return table?,string?
+function history.advance(env, ledger, seq, field, pair, current)
+    local ok, visit = pcall(advance, env, ledger, seq, field, pair, current)
+    if not ok then
+        return nil, tostring(visit)
+    end
+    return visit
+end
 return history

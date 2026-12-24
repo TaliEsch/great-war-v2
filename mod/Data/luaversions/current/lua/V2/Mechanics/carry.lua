@@ -2421,6 +2421,17 @@ end
 function rule.departure(state, field, facts, target, util)
     assert(target.ordinary and configured(target, util), 'invalid destination')
     assert(facts.age == field.age and facts.previous == field.previous, 'wrong receipt')
+    local a, b = facts.before, facts.settled
+    if a.instance ~= nil or b.instance ~= nil then
+        assert(
+            a.instance == field.instance and a.age == field.age and a.previous == field.previous,
+            'unmatched source'
+        )
+        assert(
+            b.instance == target.instance and b.age == target.age and b.previous == target.previous,
+            'unmatched arrival'
+        )
+    end
     assert(facts.holder == facts.before.attacker, 'uncertain capture')
     assert(field.depth < field.maximum, 'last star')
     return tactical(state, field, facts, util, 1)
