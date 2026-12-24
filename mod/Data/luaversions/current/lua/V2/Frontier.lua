@@ -84,7 +84,6 @@ local function current(visit, util)
 end
 
 local function split(carry, field, visit, target, util)
-    current(visit, util)
     local last, survivors, first = carry.departure(visit.pair, field, visit.battle, target, util)
     local defender, winner, direction = neighbour(field, target)
     local moved, left, withdrawn, wrecks = {}, {}, {}, {}
@@ -142,11 +141,23 @@ end
 ---@param util V2Util
 ---@return table?,string?
 function frontier.cross(carry, field, visit, target, util)
-    local ok, result = pcall(split, carry, field, visit, target, util)
+    local ok, result = pcall(function()
+        current(visit, util)
+        return split(carry, field, visit, target, util)
+    end)
     if not ok then
         return nil, tostring(result)
     end
     return result
 end
 
+-- Reconstruct only the earlier cut, never issue a stale forward order.
+function frontier.retrace(carry, field, visit, target, util)
+    local quiet = visit.latest
+    assert(quiet.result == 'quiet' and quiet.continuous and quiet.confirmed, 'unproven return')
+    assert(quiet.seq > visit.battle.seq and quiet.holder == field.defender, 'not retaken')
+    return split(carry, field, visit, target, util)
+end
+frontier.origin = origin
+frontier.shared = shared
 return frontier
