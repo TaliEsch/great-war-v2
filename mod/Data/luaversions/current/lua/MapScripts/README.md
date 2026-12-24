@@ -36,6 +36,5 @@
 - The private observer extends the VM's campaign registry, subscribes on a new enabled game
   and logs reports. Only the opt-in receipt variant supplies `V2_ShowReceipt(source,dest)`
   via `Misc.DialogBox_Display_Popup`; its OK handler does nothing. No effect adapter or external storage. The repository default is disabled.
-- [Preview](../../../../../../tools/package.py) and [observer](../../../../../../tools/twwf/package.py)
-  select separate files. Neither describes the [daily](../../../../../../tools/daily.py) kit contents.
+- [Preview](../../../../../../tools/package.py) and [observer](../../../../../../tools/twwf/package.py) select separate files. Neither describes the [daily](../../../../../../tools/daily.py) kit contents.
 - Offline checks: [skirmish bridge](../../../../../../tools/lua/bridge.lua) and [campaign replay](../../../../../../tools/lua/front_memory.lua). See [observer limits](../../../../../../docs/OBSERVER.md).
