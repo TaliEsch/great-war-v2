@@ -1,10 +1,13 @@
 """Cells on a surveyed bank, not a general exemption for every road."""
 
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 
 from tools.maps.mapformat import cpd, ford
+from tools.twwf.tests import registered
 
 from .test_finish import _surface
 
@@ -71,3 +74,61 @@ class FordTest(unittest.TestCase):
             ford.verify(raw, gap, mask)
         with self.assertRaisesRegex(ValueError, "blocked"):
             ford.verify(raw, mask, mask)
+
+    def test_same_road_returns(self):
+        other = dict(self.road, curve_xy=[[800, -100], [800, 0], [800, 100]])
+        for visits in ([self.road, other], [other, self.road]):
+            pit, gap = ford.channels([self.stream], visits, self.fresh)
+            self.assertTrue(gap[20, 25] and pit[20, 45])
+        self.crossing["xy"] = [400, 0]
+        with self.assertRaisesRegex(ValueError, "missed finished road"):
+            ford.channels([self.stream], visits, self.fresh)
+
+    def _field(self, south):
+        all_cells = np.ones_like(self.fresh)
+        spec = SimpleNamespace(raw_json=dict(streams=[self.stream]), flags_north=[], flags_south=[], hqs={})
+        render = SimpleNamespace(
+            spec=spec,
+            shape=all_cells.shape,
+            engine=Mock(),
+            old=SimpleNamespace(south=south, count=6),
+            reserve=~all_cells,
+            roads=Mock(plan=None, inputs=[self.road]),
+            woods=all_cells.copy(),
+            open=all_cells.copy(),
+            brush=all_cells.astype(np.uint8),
+        )
+        render.engine.compute_territory_masks.return_value = (all_cells, None, None)
+        render.roads.surface.return_value = ~all_cells
+        return render
+
+    def test_clear_channel_not_rear(self):
+        self.stream["pts_xy"] = [[0, -850], [0, 850]]
+        for south in (True, False):
+            render = self._field(south)
+            render.reserve[8, 25] = True
+            pit, gap = ford.apply(render)
+            oriented = pit if south else pit[::-1]
+            self.assertFalse(oriented[:6].any() or pit[8, 25])
+            self.assertTrue(oriented[6, 25] and gap[20, 25])
+            for mask in (render.woods, render.open, render.brush):
+                np.testing.assert_array_equal(mask, ~(pit | gap))
+
+    def test_keep_crossing_clear(self):
+        render = self._field(True)
+        place = SimpleNamespace(xy=[400, 0])
+        render.spec.flags_south.append(place)
+        with self.assertRaisesRegex(ValueError, "flag"):
+            ford.apply(render)
+        render.spec.flags_south.clear()
+        render.spec.hqs["north"] = place
+        with self.assertRaisesRegex(ValueError, "HQ"):
+            ford.apply(render)
+        render.spec.hqs.clear()
+        render.roads.surface.return_value[20, 35] = True
+        with self.assertRaisesRegex(ValueError, "water blocks a road"):
+            ford.apply(render)
+        self.assertTrue(render.woods.all())
+
+
+load_tests = registered(FordTest)

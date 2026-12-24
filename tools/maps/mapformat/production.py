@@ -394,7 +394,7 @@ class Render:
         liquid = np.where(self.wet, WATER, terrain).astype(np.uint8)
         self.old.blend(self, mat, colour, {ted.BASE: terrain, ted.BASE + 1: liquid})
         if self.old.prior:
-            protected = self.roads.centre() | self.woods | self.wet
+            protected = self.roads.centre() | self.woods | self.wet | self.channel
             grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
         if self.cfg.get("corridor"):
             grading.meadow(self, mat, colour, play)
@@ -477,7 +477,13 @@ class Render:
         base(".ted").write_bytes(data)
         self.controls(base)
         self.stats["minimap"] = self.engine.render_minimap_tga(
-            ted.Terrain(data), self.woods, self.open, self.wet, self.stream, base(".tga"), base("_minimap.png")
+            ted.Terrain(data),
+            self.woods,
+            self.open,
+            self.wet,
+            self.stream | self.channel,
+            base(".tga"),
+            base("_minimap.png"),
         )
         rules = Path(self.cfg["rules_master_path"])
         digest = sha256(rules.read_bytes()).hexdigest()

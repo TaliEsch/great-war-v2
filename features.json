@@ -1,7 +1,12 @@
 {
   "pending_tests": {},
   "mechanics": {
-    "deep_front":            {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "deep_front": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/march.md#24-dec--p218e",
+      "utc": "2026-12-24T16:47:00Z",
+      "evaluator": "E218"
+    },
     "battle_variety": {
       "verified_in_game": true,
       "evidence": "docs/tests/E47.md",

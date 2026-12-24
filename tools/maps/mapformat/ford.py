@@ -20,13 +20,15 @@ def _near(axes, xy, radius):
     return np.square(x - a) + np.square(y - b) <= radius**2
 
 
-def _bridge(axes, road, crossing, bed):
+def _bridge(axes, visits, crossing, bed):
     point = crossing["xy"]
     width = crossing["width_u"]
+    road = visits[0]
+    require(all(r["width_u"] == road["width_u"] for r in visits), "inconsistent road width")
     require(width >= road["width_u"] + 2 * cpd.CELL_SIZE, "crossing narrower than the road and shoulders")
     # Catmull samples are at most half a cell apart. A label at a paper
     # control point cannot open a route once the finished road has moved.
-    gap = np.linalg.norm(np.asarray(road["curve_xy"]) - point, axis=1)
+    gap = np.linalg.norm(np.concatenate([r["curve_xy"] for r in visits]) - point, axis=1)
     require(gap.min() <= road["width_u"] / 2, "crossing missed finished road")
     require((bed & _near(axes, point, cpd.CELL_SIZE)).any(), "crossing missed water")
     return _near(axes, point, width / 2)
@@ -55,7 +57,9 @@ def channels(streams, roads, editable):
     axes = _axes(editable.shape)
     pits = np.zeros_like(editable)
     clear = np.zeros_like(editable)
-    routes = {r["id"]: r for r in roads}
+    routes = {}
+    for road in roads:
+        routes.setdefault(road["id"], []).append(road)
     for stream in streams:
         mode = stream.get("movement", "open")
         require(mode in ("open", "Pit"), "unknown stream movement")
@@ -65,9 +69,9 @@ def channels(streams, roads, editable):
         require(bed.any(), "channel missed field")
         opened = np.zeros_like(editable)
         for entry in stream.get("crossings", ()):
-            road = routes.get(entry["road"])
-            require(road is not None, "missing bridge road")
-            opened |= _bridge(axes, road, entry, bed) & editable
+            visits = routes.get(entry["road"])
+            require(visits is not None, "missing bridge road")
+            opened |= _bridge(axes, visits, entry, bed) & editable
         require((bed & ~opened).any(), "crossing removed entire channel")
         pits |= bed & ~opened
         clear |= opened
