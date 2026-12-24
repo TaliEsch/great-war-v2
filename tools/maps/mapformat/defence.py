@@ -183,10 +183,16 @@ def _separate(a, b, size):
 def _assign(choices, size, selected):
     if not choices:
         return selected
+    # Detect an impossible pair before exploring combinations in unrelated sectors.
+    for i, (_, sites) in enumerate(choices):
+        for _, other in choices[i + 1 :]:
+            if not any(_separate(a, b, size) for a in sites for b in other):
+                return None
     region, candidates = choices[0]
     for point in candidates:
-        if all(_separate(point, prior, size) for prior in selected.values()):
-            result = _assign(choices[1:], size, {**selected, region: point})
+        remaining = [(key, [p for p in sites if _separate(point, p, size)]) for key, sites in choices[1:]]
+        if all(sites for _, sites in remaining):
+            result = _assign(remaining, size, {**selected, region: point})
             if result:
                 return result
     return None
