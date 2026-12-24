@@ -17,5 +17,7 @@
 
 `road-thionvilled`. [Six layer hashes](land.json). Mesh 15: 494,845 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009138 units). No bounds correction.
 
+At Côte 305, meshes 15 and 17 each cover 661 Brush cells in the lane 2 reserve. These cells carried both Brush and Movement in the parent. They no longer block movement. [Overlap check](../first-saves.md).
+
 SHARED SOB before Save As: `c13cd97bb9f614629aecbd17e6588a8595c7a79a22e335fed9f0e3f03933c710`.
 Raw saved SHARED SOB: `fb47c8764046d6414af3b0b2b0c95acf26c867f691899907210c03b5333e9ff2`.
