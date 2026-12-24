@@ -7,11 +7,13 @@ local function mailbox()
             return box.returned
         end,
         Consume_Tactical_Return = function()
-            assert(box.returned)
+            assert(box.returned, 'no return to consume')
             box.returned = box.stuck == true
             return true
         end,
-        Get_Info = function() return {vm_id=box.vm} end,
+        Get_Info = function()
+            return { vm_id = box.vm }
+        end,
         KV_Del = function(key)
             if key == box.locked then
                 return nil, 'rejected'
@@ -28,7 +30,7 @@ local function mailbox()
             return box.values[key]
         end,
         KV_Set = function(key, value)
-            assert(#value <= 16384 and not box.values['df.in'])
+            assert(#value <= 16384 and not box.values['df.in'], 'oversized or already committed')
             if key ~= box.drop then
                 box.values[key] = value
             end
@@ -41,22 +43,31 @@ end
 -- The selected tactical adapter drains the entire request before writing.
 local function deliver(e, box, region, age, previous, limit, depth)
     depth = depth or 2
-    local ticket = assert(box.values['df.in'])
+    local ticket = assert(box.values['df.in'], 'missing campaign ticket')
     local map = assert(e.depth.field(e.depthData, region, depth))
     local carry, util = e.carry, e.rt.util
     local data = carry.battle(e.carryData, map, age, previous, util)
     local function command(id, side, x, y)
         return carry.row(id, 'H', side, '001', false, x, y, 90, 2000, 2000) .. '#'
     end
-    local packet = {instance=map.instance,region=region,depth=depth,age=age,previous=previous,count=limit,rows={
-        command(1,'F1',map.homeX,map.homeY),command(2,'F2',map.awayX,map.awayY),
-    }}
-    for id=3,limit do
-        packet.rows[id] = carry.row(id,'B','F1','001',false,id*30,400,90,800,800) .. '#'
+    local packet = {
+        instance = map.instance,
+        region = region,
+        depth = depth,
+        age = age,
+        previous = previous,
+        count = limit,
+        rows = {
+            command(1, 'F1', map.homeX, map.homeY),
+            command(2, 'F2', map.awayX, map.awayY),
+        },
+    }
+    for id = 3, limit do
+        packet.rows[id] = carry.row(id, 'B', 'F1', '001', false, id * 30, 400, 90, 800, 800) .. '#'
     end
     box.returned = true
     box.values = {
-        ['df.field'] = table.concat({region,depth,age,previous}, ':'),
+        ['df.field'] = table.concat({ region, depth, age, previous }, ':'),
         ['df.begin'] = carry.encode(packet, ticket, data, util),
     }
     packet.rows[3] = '3|B|F1|011|0|90|400|90|731.5|800#'
@@ -66,25 +77,25 @@ end
 
 local function cycle(confirm, env, frame, region, initial)
     local box = mailbox()
-    local prior = assert(frame(env,box.api,initial,true)) -- cold manual reload, recycled VM id
+    local prior = assert(frame(env, box.api, initial, true)) -- cold manual reload, recycled VM id
     local ticket = box.values['df.in']
     confirm(ticket == 'DF_31_2' and ticket ~= initial.ticket and prior.prior == nil)
-    local data = deliver(env,box,region,28,0,192)
-    local returned = assert(frame(env,box.api,prior,true))
+    local data = deliver(env, box, region, 28, 0, 192)
+    local returned = assert(frame(env, box.api, prior, true))
     confirm(not box.returned and not box.values['df.begin'])
     confirm(returned.ticket == 'DF_31_3' and box.values['df.prior'] == region .. ':2:28:0')
     local cold = mailbox()
     cold.vm = 47
-    local saved = assert(frame(env,cold.api,returned,true))
+    local saved = assert(frame(env, cold.api, returned, true))
     local nextTicket = cold.values['df.in']
     confirm(nextTicket == 'DF_47_4' and returned.ticket == 'DF_31_3')
-    for key,name in pairs({['df.oldBegin']='opening',['df.oldEnd']='report'}) do
-        local packet = env.carry.decode(cold.values[key],nextTicket,data,env.rt.util)
+    for key, name in pairs({ ['df.oldBegin'] = 'opening', ['df.oldEnd'] = 'report' }) do
+        local packet = env.carry.decode(cold.values[key], nextTicket, data, env.rt.util)
         confirm(packet.count == 192 and packet.rows[3] == returned.prior.root.slots.carry.data[name].rows[3])
-        confirm(not pcall(env.carry.decode,cold.values[key],returned.ticket,data,env.rt.util))
+        confirm(not pcall(env.carry.decode, cold.values[key], returned.ticket, data, env.rt.util))
     end
-    deliver(env,cold,region,29,1,3)
-    local newer = assert(frame(env,cold.api,saved,true))
+    deliver(env, cold, region, 29, 1, 3)
+    local newer = assert(frame(env, cold.api, saved, true))
     confirm(newer.prior.field == region .. ':2:29:1' and newer.prior.root.slots.carry.data.report.count == 3)
     confirm(saved.prior.root.slots.carry.data.report.count == 192)
     return saved
@@ -92,86 +103,104 @@ end
 
 local function faults(confirm, env, frame, first, held)
     local function refuse(box, saved)
-        confirm(not frame(env,box.api,saved,true))
+        confirm(not frame(env, box.api, saved, true))
         confirm(not next(box.values))
     end
-    for _, key in ipairs({'df.in','df.prior','df.oldBegin','df.oldEnd'}) do
+    for _, key in ipairs({ 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd' }) do
         local box = mailbox()
         box.values[key] = 'stale'
-        refuse(box,first)
+        refuse(box, first)
         box.drop = key
-        refuse(box,held)
+        refuse(box, held)
     end
-    for _, key in ipairs({'df.field','df.begin','df.end'}) do
+    for _, key in ipairs({ 'df.field', 'df.begin', 'df.end' }) do
         local box = mailbox()
         box.values['df.in'] = first.ticket
-        deliver(env,box,32,21,2,3)
+        deliver(env, box, 32, 21, 2, 3)
         box.values[key] = nil
-        refuse(box,first)
+        refuse(box, first)
         confirm(box.returned == false)
     end
     local box = mailbox()
     box.values['df.in'] = 'DF_93_2'
-    deliver(env,box,32,21,2,3)
-    refuse(box,first)
-    for _,field in ipairs({'032:2:21:2','19:2:21:2','32:2:21:2:0','32:4:21:2','32:2:21:3'}) do
+    deliver(env, box, 32, 21, 2, 3)
+    refuse(box, first)
+    for _, field in ipairs({ '032:2:21:2', '19:2:21:2', '32:2:21:2:0', '32:4:21:2', '32:2:21:3' }) do
         box.values['df.in'] = first.ticket
-        deliver(env,box,32,21,2,3)
+        deliver(env, box, 32, 21, 2, 3)
         box.values['df.field'] = field
-        refuse(box,first)
+        refuse(box, first)
     end
     box.values['df.in'] = first.ticket
-    deliver(env,box,32,21,2,3)
+    deliver(env, box, 32, 21, 2, 3)
     box.returned = false -- a save and two correct packets never prove a native return
-    refuse(box,first)
+    refuse(box, first)
     box.values['df.in'] = first.ticket
-    deliver(env,box,32,21,2,3)
+    deliver(env, box, 32, 21, 2, 3)
     box.values['df.in'] = first.ticket -- was not consumed
-    refuse(box,first)
-    box.returned,box.stuck = true,true
-    refuse(box,first)
-    box.returned,box.bad = false,'df.prior'
-    refuse(box,first)
+    refuse(box, first)
+    box.returned, box.stuck = true, true
+    refuse(box, first)
+    box.returned, box.bad = false, 'df.prior'
+    refuse(box, first)
     box.bad = nil
-    refuse(box,nil)
+    refuse(box, nil)
     box.vm = 4294967296
-    refuse(box,first)
+    refuse(box, first)
     box.vm = 1
     box.locked = 'df.oldEnd'
-    box.values = {['df.in'] = first.ticket, ['df.oldEnd'] = 'retained', ['df.end'] = 'stale'}
-    confirm(not frame(env,box.api,nil,false))
+    box.values = { ['df.in'] = first.ticket, ['df.oldEnd'] = 'retained', ['df.end'] = 'stale' }
+    confirm(not frame(env, box.api, nil, false))
     confirm(not box.values['df.in'] and not box.values['df.end'] and box.values['df.oldEnd'] == 'retained')
     box.locked = nil
-    refuse(box,first)
-    for _,alter in ipairs({
-        function(s) s.prior.root.slots.carry.data.report.rows[3] = '3|B|F1|011|0|90|400|90|719|800#' end,
-        function(s) s.ticket = first.ticket end,
-        function(s) s.prior.last = s.prior.first end,
-        function(s) s.prior.root.slots.carry.disabled = true end,
-        function(s) s.extra = true end,
-        function(s) s.prior.field = '32:2:28:1' end,
+    refuse(box, first)
+    for _, alter in ipairs({
+        function(s)
+            s.prior.root.slots.carry.data.report.rows[3] = '3|B|F1|011|0|90|400|90|719|800#'
+        end,
+        function(s)
+            s.ticket = first.ticket
+        end,
+        function(s)
+            s.prior.last = s.prior.first
+        end,
+        function(s)
+            s.prior.root.slots.carry.disabled = true
+        end,
+        function(s)
+            s.extra = true
+        end,
+        function(s)
+            s.prior.field = '32:2:28:1'
+        end,
     }) do
         local changed = env.rt.util.copy(held)
         alter(changed)
-        refuse(box,changed)
+        refuse(box, changed)
     end
 end
 
-return function(confirm,fixture,source)
-    local carry,defaults,rt,lib=fixture.mechanic('carry',source)
+return function(confirm, fixture, source)
+    local carry, defaults, rt, lib = fixture.mechanic('carry', source)
     local frame = lib('Settlement').frame
-    local env = {rt=rt,carry=carry,carryData=defaults,depth=lib('Mechanics/depth'),depthData=lib('Mechanics/depthData')}
+    local env = {
+        rt = rt,
+        carry = carry,
+        carryData = defaults,
+        depth = lib('Mechanics/depth'),
+        depthData = lib('Mechanics/depthData'),
+    }
     local box = mailbox()
     box.values['df.end'] = 'old campaign'
     box.values.other = 'unrelated'
-    confirm(not frame(env,box.api,nil,false) and box.calls == 0 and not next(box.reads))
-    rt.config.enabled=true
-    local first = assert(frame(env,box.api,nil,false))
-    confirm(first.ticket == 'DF_31_1' and not box.values['df.end'] and box.values.other=='unrelated')
-    deliver(env,box,32,25,0,3,1)
-    local opening = assert(frame(env,box.api,first,true))
+    confirm(not frame(env, box.api, nil, false) and box.calls == 0 and not next(box.reads))
+    rt.config.enabled = true
+    local first = assert(frame(env, box.api, nil, false))
+    confirm(first.ticket == 'DF_31_1' and not box.values['df.end'] and box.values.other == 'unrelated')
+    deliver(env, box, 32, 25, 0, 3, 1)
+    local opening = assert(frame(env, box.api, first, true))
     confirm(opening.prior.field == '32:1:25:0')
-    local held = cycle(confirm,env,frame,32,first)
-    cycle(confirm,env,frame,19,first)
-    faults(confirm,env,frame,first,held)
+    local held = cycle(confirm, env, frame, 32, first)
+    cycle(confirm, env, frame, 19, first)
+    faults(confirm, env, frame, first, held)
 end

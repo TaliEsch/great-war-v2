@@ -39,9 +39,9 @@ local function clear(link)
         return reason == nil and type(deleted) == 'boolean' and read(link, key) == nil
     end
     local clean = true
-    for _, group in ipairs({inputs, outputs}) do
+    for _, group in ipairs({ inputs, outputs }) do
         for _, key in ipairs(group) do
-            local ok, removed = pcall(remove,key)
+            local ok, removed = pcall(remove, key)
             clean = ok and removed and clean
         end
     end
@@ -83,7 +83,7 @@ local function battle(env, field)
     assert(type(field) == 'string' and #field <= 32, 'missing field')
     local r, d, a, p = field:match('^(%d+):(%d+):(%d+):(%d+)$')
     local region, depth, age, previous = tonumber(r), tonumber(d), tonumber(a), tonumber(p)
-    assert(previous and table.concat({region,depth,age,previous}, ':') == field, 'bad field')
+    assert(previous and table.concat({ region, depth, age, previous }, ':') == field, 'bad field')
     local map = assert(env.depth.field(env.depthData, region, depth))
     local base = env.rt
     local data = env.carry.battle(env.carryData, map, age, previous, base.util)
@@ -94,7 +94,8 @@ local function battle(env, field)
         config = base.config,
         log = base.log,
         modules = { { rule = env.carry, data = data } },
-    }, data
+    },
+        data
 end
 
 local function pair(root)
@@ -133,11 +134,14 @@ local function receive(env, link, ticket)
     end
     local root = rt.store.start(rt, 0)
     rt.core.dispatch(rt, root, {
-        kind = 'carry_return', round = 0, confirmed = true,
-        opening = decode('df.begin'), payload = decode('df.end'),
+        kind = 'carry_return',
+        round = 0,
+        confirmed = true,
+        opening = decode('df.begin'),
+        payload = decode('df.end'),
     })
     pair(root)
-    return {field = field, root = root}
+    return { field = field, root = root }
 end
 
 local function publish(env, link, state)
@@ -160,7 +164,10 @@ local function frame(env, link, saved, loading)
     assert(cfg.effects == false and cfg.receipt == false, 'observer only')
     local returned = link.Is_Tactical_Return()
     if returned == true then
-        assert(link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false, 'ambiguous return')
+        assert(
+            link.Consume_Tactical_Return() == true and link.Is_Tactical_Return() == false,
+            'ambiguous return'
+        )
     else
         assert(returned == false, 'unknown return')
     end
@@ -179,7 +186,7 @@ local function frame(env, link, saved, loading)
     end
     clear(link)
     assert(serial < cfg.max_round, 'handoff limit')
-    return publish(env, link, {version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior})
+    return publish(env, link, { version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior })
 end
 
 -- Entry runs stock first. On the one safe frame take and nil the saved global
