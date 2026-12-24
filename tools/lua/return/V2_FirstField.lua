@@ -62,7 +62,7 @@ local function refused(phase, why)
     print(message)
 end
 
-local function deploy(march, env, host, offer)
+local function landing(march, env, host, offer)
     -- Missing transport after suppression still leaves the player entitled
     -- to a line. Never consider relief on an ordinary unsuppressed visit.
     if not offer and march.suppressed and march.suppressed() == true then
@@ -71,11 +71,16 @@ local function deploy(march, env, host, offer)
     if not offer then
         return
     end
+    -- Standing returns still preview each site after stock, even on a late timer.
     if offer.target.depth == 1 and not host.entry and not offer.standing then
         refused('landing', 'stop reason=late need=fill got=timer')
         return
     end
-    local ok, driver = pcall(march.deploy, env, host, offer)
+    return march.deploy(env, host, offer)
+end
+
+local function deploy(march, env, host, offer)
+    local ok, driver = pcall(landing, march, env, host, offer)
     if not ok then
         pcall(refused, 'landing', driver)
     else

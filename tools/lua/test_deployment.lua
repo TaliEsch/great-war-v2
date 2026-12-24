@@ -406,9 +406,48 @@ local function cards(confirm, lib, make)
     confirm(not table.concat(s.signals):match('need=settlement'))
 end
 
-return function(confirm, fixture, source, make)
+-- Use the real relief census, adapter and Push audit through Deployment.
+local function fallback(confirm, lib, fresh, env, german, mode)
+    local t = fresh(german, 32, 1, 2)
+    local notices = {}
+    function t.host.notice(text)
+        notices[#notices + 1] = text
+        return true
+    end
+    function t.host.link.suppressed()
+        return true, 32, 1, t.army, nil, t.field.instance
+    end
+    if mode == 'stock' then
+        t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
+    elseif mode == 'partial' then
+        t.refuse = function(_, _, probe)
+            return probe == 3
+        end
+    end
+    local offer = { target = t.field, standing = true, relief = true }
+    local driver = assert(lib('Deployment').open(true, env, t.host, offer, t.army))
+    for _ = 1, 11 do
+        driver.tick()
+    end
+    driver.close()
+    if mode == 'stock' then
+        confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
+        confirm(t.log:find('DF deployment stock line kept', 1, true))
+    else
+        local partial = mode == 'partial'
+        confirm(t.writes == (partial and 1 or 2) and t.probes == 4, t.log)
+        confirm(notices[#notices] == (partial and 'Reserve line incomplete' or 'Reserve trenches built'), t.log)
+    end
+    confirm(not t.log:find('stop reason=', 1, true))
+end
+
+return function(confirm, fixture, source, make, fresh, relief)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
+    for _, mode in ipairs({ 'stock', 'partial', 'complete' }) do
+        fallback(confirm, lib, fresh, relief, true, mode)
+        fallback(confirm, lib, fresh, relief, false, mode)
+    end
     cards(confirm, lib, make)
     mixed(make, lib, confirm, false)
     mixed(make, lib, confirm, true)
