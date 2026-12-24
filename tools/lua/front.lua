@@ -2,10 +2,10 @@
 local host_fixture, confirm, fixture = dofile('tools/lua/harness.lua')
 local repository = 'mod/Data/luaversions/current/lua/'
 local dir, source = arg[1] or repository, arg[2]
-if dir == '--depth-table' then
-    confirm(not source and not arg[3], 'no other arguments with --depth-table')
-    local _, cfg = fixture.mechanic('depth')
-    io.write(dofile('tools/lua/depth_table.lua')(cfg))
+if dir == '--depth-table' or dir == '--player-maps' then
+    confirm(not source and not arg[3], 'no other arguments with ' .. dir)
+    local rule, cfg = fixture.mechanic('depth')
+    io.write(dofile('tools/lua/depth_table.lua')(cfg, dir == '--player-maps' and rule))
     return
 end
 local load, _, restricted, _, field = host_fixture(source)

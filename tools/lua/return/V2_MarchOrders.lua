@@ -1,12 +1,14 @@
 -- Tactical entry for the mapped 1916 campaigns. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
--- Stock hides the group in campaign. Its heading has no InstanceInfo
--- translation for our two custom maps. Keep the native title elsewhere.
-local function notices(sites, instance, attacking)
-    local role = attacking and 'Attacking ' or 'Defending '
-    local titles =
-        { [sites.bezonvaux.instance] = role .. 'Bezonvaux', [sites.ornes.instance] = role .. 'Ornes' }
-    local title = titles[instance]
+-- Stock supplies its own campaign heading only for maps in InstanceInfo.
+local function notices(data, field, attacking)
+    local route = data.routes[field.region]
+    local site = data.sites[route.sites[field.depth]]
+    local title
+    if not site.stock then
+        assert(site.instance == field.instance, 'changed field')
+        title = (attacking and 'Attacking ' or 'Defending ') .. site.title
+    end
     local shown = false
     local function hide()
         if shown then
@@ -189,7 +191,7 @@ local function install()
         assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
         local hide
-        host.notice, hide = notices(env.depthData.sites, offer.target.instance, attacking)
+        host.notice, hide = notices(env.depthData, offer.target, attacking)
         local ok, result = pcall(deploy, host, offer, env, seat)
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.

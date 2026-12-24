@@ -1,12 +1,12 @@
 -- No battle result. The same surface has to work from either approach.
-local function fixture_for(fixture, source, region, depth)
+local function fixture_for(fixture, source, region, depth, routes)
     local carry, base, rt, lib = fixture.mechanic('carry', source)
     local env = {
         rt = rt,
         carry = carry,
         carryData = base,
         depth = lib('Mechanics/depth'),
-        depthData = lib('Mechanics/depthData'),
+        depthData = routes or lib('Mechanics/depthData'),
     }
     local survey = lib('Survey')
     local map = assert(env.depth.field(env.depthData, region, depth))
