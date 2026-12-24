@@ -224,6 +224,8 @@ local function adapter(t)
             log(t, 'declined ' .. phase .. ' ' .. id .. ' ' .. why)
             if phase == 'pre-sale' then
                 h.released(false)
+            elseif phase == 'quote' and h.unavailable then
+                h.unavailable(why)
             end
         end,
         kept = function(id)
@@ -287,7 +289,12 @@ local function prepare(t, receipt)
     supplies(t, 'ready ' .. t.side .. ' ' .. t.army.heading)
     guard(t, false)
     local seat = { player = id, side = t.side, heading = t.army.heading, works = works }
-    return assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
+    local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
+    driver.available = next(works) ~= nil
+    if not driver.available then
+        log(t, 'no eligible captured trench')
+    end
+    return driver
 end
 ---@param enabled boolean
 ---@param env table

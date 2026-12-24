@@ -88,6 +88,28 @@ local function refusal(confirm, open)
     end
 end
 
+-- An unreadable former survivor disqualifies the hold, not the next report.
+local function incomplete(confirm, open)
+    local env, h = open(19, 2)
+    exercise(confirm, env, h)
+    h.final()
+    local old = h.values
+    confirm(old['df.end']:match('\n4|'))
+    env, h = open(19, 2, old)
+    h.units[4].name = 'Trench_Unknown'
+    exercise(confirm, env, h)
+    local trace = table.concat(h.messages, ';')
+    confirm(trace:find('Field deployment partial TRENCH_UNKNOWN 4 ', 1, true), trace)
+    confirm(trace:find('Field missing 4', 1, true) and not trace:match('Field native'), trace)
+    confirm(trace:match('Field hold incomplete DF_9_2 matched %d/8'), trace)
+    assert(h.final, trace)()
+    confirm(h.values['df.field'] == '19:2:19:2')
+    for _, key in ipairs({ 'df.begin', 'df.end' }) do
+        local text = h.values[key]
+        confirm(text:match('DF_9_2') and text:match(':7:%d+:%d+\n') and not text:match('\n4|'), text)
+    end
+end
+
 local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault, march)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
@@ -130,6 +152,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         return env, host
     end
     refusal(confirm, open)
+    incomplete(confirm, open)
     for _, r in ipairs({ 19, 32 }) do
         for d = 2, 3 do
             local env, host = open(r, d)
