@@ -130,6 +130,7 @@ if dir == repository then
     local roster = dofile('tools/lua/test_roster.lua')(confirm, fixture, source)
     dofile('tools/lua/test_crossing.lua')(confirm, fixture, source, transport, start, push, visit)
     dofile('tools/lua/test_deployment.lua')(confirm, fixture, source)
+    dofile('tools/lua/test_landing_host.lua')(confirm, fixture, source, roster)
     dofile('tools/lua/test_first_field.lua')(confirm, fixture, source, load, restricted, visit, roster)
     dofile('tools/lua/test_parapet.lua')(confirm, fixture, source)
     dofile('tools/lua/test_entrench.lua')(confirm, fixture, source)
