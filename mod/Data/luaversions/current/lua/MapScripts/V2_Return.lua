@@ -1,0 +1,77 @@
+-- Unbound German 1916 observer. Keep stock startup, including its load branch.
+require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
+V2_ReturnStock = Main
+
+-- Named globals have no upvalues. Never retain the bridge, imports or runtime.
+function V2_ReturnOnce(saved, loading)
+    local frames = PG_Import('Libs.FrameUpdate')
+    frames.Unregister_Function(V2_ReturnFrame)
+    assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
+    assert(PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
+    assert((PG.IsLoad or false) == loading, 'load changed')
+    local link = V2Engine
+    assert(type(link) == 'table', 'missing campaign bridge')
+    local env = {
+        rt = {
+            config = require('V2.Config'),
+            core = require('V2.Core'),
+            store = require('V2.Store'),
+            util = require('V2.Util'),
+            log = require('V2.Log'),
+        },
+        depth = require('V2.Mechanics.depth'),
+        depthData = require('V2.Mechanics.depthData'),
+        carry = require('V2.Mechanics.carry'),
+        carryData = require('V2.Mechanics.carryData'),
+    }
+    local state, _, phase = require('V2.Settlement').frame(env, link, saved, loading)
+    if not state then
+        link.Log('INFO', 'DF campaign unavailable')
+        return
+    end
+    V2_ReturnState = state
+    local message = 'DF campaign ' .. phase .. ' ' .. state.ticket
+    local prior = state.prior
+    if prior then
+        message = message .. ' ' .. prior.field .. ' ' .. prior.first .. ' ' .. prior.last
+    end
+    link.Log('INFO', message)
+end
+
+function V2_ReturnFrame()
+    local loading, saved = V2_ReturnPending, V2_ReturnState
+    if loading == nil then
+        return
+    end
+    V2_ReturnPending, V2_ReturnState = nil, nil
+    if not pcall(V2_ReturnOnce, saved, loading) then
+        print('DF campaign frame unavailable')
+    end
+end
+
+function V2_ReturnArm()
+    if require('V2.Config').enabled ~= true then
+        return
+    end
+    local frames = PG_Import('Libs.FrameUpdate')
+    local registered = frames.Get_Registered_Funcs()
+    -- FrameUpdate serializes registrations. Never resume a half-run handshake.
+    if registered[V2_ReturnFrame] then
+        frames.Unregister_Function(V2_ReturnFrame)
+        error('stale campaign callback')
+    end
+    assert(V2_ReturnPending == nil, 'pending callback')
+    local loading = PG.IsLoad or false -- Sandbox omits false on fresh startup.
+    assert(type(loading) == 'boolean' and (loading or V2_ReturnState == nil), 'invalid startup')
+    frames.Register_Function(V2_ReturnFrame)
+    assert(frames.Get_Registered_Funcs()[V2_ReturnFrame] == true, 'missing campaign frame')
+    V2_ReturnPending = loading
+end
+
+function Main()
+    V2_ReturnStock()
+    if not pcall(V2_ReturnArm) then
+        V2_ReturnPending, V2_ReturnState = nil, nil
+        print('DF campaign observer unavailable')
+    end
+end

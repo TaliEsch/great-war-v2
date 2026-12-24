@@ -203,4 +203,5 @@ return function(confirm, fixture, source)
     local held = cycle(confirm, env, frame, 32, first)
     cycle(confirm, env, frame, 19, first)
     faults(confirm, env, frame, first, held)
+    return { mailbox = mailbox, deliver = deliver, env = env }
 end

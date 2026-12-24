@@ -1,0 +1,126 @@
+-- Campaign entry only. The transport suite owns the tactical packet double.
+local stock = 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01'
+local german = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
+
+local function callbacks(active, fault)
+    return {
+        Get_Registered_Funcs = function()
+            return active
+        end,
+        Register_Function = function(fn)
+            if fault ~= 'drop' then
+                active[fn] = true
+            end
+        end,
+        Unregister_Function = function(fn)
+            if fault ~= 'stuck' then
+                active[fn] = nil
+            end
+        end,
+    }
+end
+
+local function campaign(context, box, saved, fault)
+    local load, sandbox, restricted = context.host(context.source)
+    local bindings = sandbox()
+    local env = restricted and restricted:new():get_sandbox_env() or bindings
+    local active, messages, imports, calls = {}, {}, {}, 0
+    local confirm, priorCalls = context.confirm, box.calls
+    env.PG = { IsLoad = saved ~= nil }
+    if fault == 'omitted' then
+        env.PG.IsLoad = nil
+    end
+    env.V2_ReturnState = saved
+    env.print = function() end
+    local function startup(requireName)
+        if requireName == stock then
+            env.PG_Import = bindings.PG_Import
+            local function called()
+                calls = calls + 1
+            end
+            if context.source then
+                load(context.source .. 'lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua', env)
+                confirm(env.TGWStrategicEventManager.CampaignInstances[german] == 4)
+                env.Main_Common = called
+                env.Main_Load = function()
+                    confirm(env.PG.IsLoad)
+                end
+                env.Main_NoLoad = function()
+                    confirm(not env.PG.IsLoad)
+                end
+            else
+                env.Main = called
+            end
+            return true
+        end
+        confirm(calls == 1 and requireName:match('^V2%.'))
+        local lib = load(context.dir .. requireName:gsub('%.', '/') .. '.lua', env)
+        if requireName == 'V2.Config' then
+            confirm(lib.enabled == false)
+            lib.enabled = fault ~= 'disabled'
+        end
+        return lib
+    end
+    function env.require(key)
+        imports[key] = imports[key] or startup(key)
+        return imports[key]
+    end
+    load(context.dir .. 'MapScripts/V2_Return.lua', env)
+    function env.PG_Import(name)
+        confirm(calls == 1 and name == 'Libs.FrameUpdate')
+        return callbacks(active, fault)
+    end
+    env.PGGame = {
+        Get_Instance_Name = function()
+            return fault == 'wrong' and 'other' or german
+        end,
+    }
+    if fault == 'stale' then
+        active[env.V2_ReturnFrame] = true
+    end
+    env.Main()
+    confirm(calls == 1 and priorCalls == box.calls)
+    if fault == 'disabled' or fault == 'stale' or fault == 'drop' then
+        confirm(not next(active) and env.V2_ReturnPending == nil)
+    else
+        confirm(active[env.V2_ReturnFrame] and env.V2_ReturnPending == (saved ~= nil))
+    end
+    box.api.Log = function(level, line)
+        confirm(level == 'INFO' and #line <= 512)
+        messages[#messages + 1] = line
+        return true
+    end
+    if fault ~= 'missing' then
+        env.V2Engine = box.api
+    end
+    env.V2_ReturnFrame()
+    local state, count = env.V2_ReturnState, box.calls
+    env.V2_ReturnFrame()
+    confirm(count == box.calls and state == env.V2_ReturnState and env.V2_ReturnPending == nil)
+    confirm(fault == 'stuck' or not next(active))
+    return state, messages[1]
+end
+
+return function(confirm, host, source, dir, transport)
+    local context = { confirm = confirm, host = host, source = source, dir = dir }
+    local box = transport.mailbox()
+    for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck' }) do
+        confirm(not campaign(context, box, nil, fault), fault)
+        confirm(box.calls == 0 and not next(box.values))
+    end
+    local first, log = campaign(context, box, nil, 'omitted')
+    confirm(log == 'DF campaign fresh DF_31_1' and first.ticket == box.values['df.in'])
+    transport.deliver(transport.env, box, 19, 28, 0, 4)
+    box.vm = 32
+    local returned, receipt = campaign(context, box, first)
+    local function annotated(phase, state)
+        local p = state.prior
+        return table.concat({ 'DF campaign', phase, state.ticket, p.field, p.first, p.last }, ' ')
+    end
+    confirm(receipt == annotated('return', returned) and not box.returned)
+    local cold = transport.mailbox()
+    local restored, line = campaign(context, cold, returned)
+    confirm(line == annotated('load', restored) and restored.ticket ~= returned.ticket)
+    confirm(cold.values['df.prior'] == '19:2:28:0' and not cold.values['df.field'])
+    confirm(not campaign(context, cold, returned) and not next(cold.values)) -- dirty manual reload
+end
