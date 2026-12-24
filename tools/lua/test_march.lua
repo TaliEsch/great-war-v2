@@ -14,7 +14,7 @@ local function initial(confirm, ctx, transport, visit, field, mode)
     end
     box.api.Get_Native_Recreate_Suppressed = error
     local first, _, _, _, modules = ctx.campaign(ctx, box)
-    confirm(first and modules == 'DF modules 25/25 ok', modules)
+    confirm(first and modules == 'DF modules 28/28 ok', modules)
     confirm(not first.prior and #calls == 2 and calls[1][1] and calls[2][1])
     local function wire(packet)
         return transport.env.carry.encode(packet, first.ticket, field, transport.env.rt.util)
@@ -303,7 +303,66 @@ local function fill(confirm, open, values, fault)
     confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))
 end
 
+-- A live suppression without a readable report must first let stock run.
+-- The timer may inspect the field only once, never after an uncertain write.
+local function ladder(confirm, open, fault, expected)
+    local steps = {}
+    local function add(which)
+        steps[#steps + 1] = which
+    end
+    local function bind(env, h)
+        signals(env, h)
+        local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+        h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
+        if fault ~= 'missing' then
+            h.values['df.g'] = 'index'
+        end
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return fault ~= 'hold', 32, 1, 'ALLIED', nil, leaf
+        end
+        env.SpawnPlayerAssetsCount = function(_, _, amount, saved)
+            confirm(amount == -1 and saved)
+            add('stock')
+        end
+        env.PGServer.Request_Create_Structure = function()
+            add('write')
+            error('unknown result')
+        end
+        env.FillTrenchDataByInstance = function()
+            env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
+            assert(fault ~= 'failed', 'stock failed')
+        end
+    end
+    local function attempt(_, _, host, offer)
+        assert(offer.standing and host.guard(), 'lost standing offer')
+        add(offer.relief and 'relief' or 'record')
+        if fault == 'uncertain' then
+            host.place()
+        end
+        return nil, 'refused'
+    end
+    local env, h = open(32, 1, nil, bind, { open = attempt })
+    confirm(pcall(env.FillTrenchDataByInstance) == (fault ~= 'failed'))
+    if fault ~= 'hold' then
+        env.FillTrenchDataByInstance()
+    end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    for _ = 1, 13 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(
+        table.concat(steps, ',') == expected,
+        table.concat(steps, ',') .. ':' .. table.concat(h.messages, ';')
+    )
+end
+
 return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
+    ladder(confirm, open, 'unreadable', 'record,stock,relief')
+    ladder(confirm, open, 'missing', 'stock,relief')
+    ladder(confirm, open, 'hold', 'stock')
+    ladder(confirm, open, 'failed', 'record,stock')
+    ladder(confirm, open, 'uncertain', 'record,write')
     for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock', 'gun' }) do
         fill(confirm, open, returning, fault)
     end
@@ -318,9 +377,9 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         entry = base .. 'V2_MarchLaunch.lua',
     }
     for fault, expected in pairs({
-        alias = '24/25 wrong history',
-        failed = '24/25 wrong parapet',
-        ['modules log'] = '25/25 ok',
+        alias = '27/28 wrong history',
+        failed = '27/28 wrong parapet',
+        ['modules log'] = '28/28 ok',
     }) do
         local box = transport.mailbox()
         box.api.Set_Native_Recreate = function(allow)
@@ -353,7 +412,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     confirm(env.FillTrenchDataByInstance() == 'fallback')
     exercise(confirm, env, h)
     assert(h.final, table.concat(h.messages, ';'))()
-    confirm(h.messages[1] == 'DF modules 25/25 ok', h.messages[1])
+    confirm(h.messages[1] == 'DF modules 28/28 ok', h.messages[1])
     confirm(h.values['df.field'] == '32:1:18:1' and not next(h.signals))
     order(confirm, open, values, 1)
     order(confirm, open, values, 1, 'nested')

@@ -87,7 +87,8 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
 files['tools/lua/return/V2_MarchRules.lua'] = {read_globals = {'require'}}
 files['tools/lua/return/V2_MarchLaunch.lua'] = {
     globals = {'V2_ReturnRoute'},
-    read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed'}}}
+    read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed',
+        'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules'}}}
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler'},
@@ -501,7 +502,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
-    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
+    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
     'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
@@ -520,3 +521,7 @@ replay('relief', {bit = {fields = {'band'}}})
 replay('replay', {'V2_SCRIPTS', 'SOLO_FIELD', 'PAIRED_TRACES', jit = {fields = {'version'}}})
 replay('switch_fields', {'FIELD_STEM', 'V2_SCRIPTS'})
 replay('wood_duty', {'FIELD_STEM', 'V2_SCRIPTS'})
+
+files['tools/lua/V2_TEST_June.lua'] = {
+    globals = {'V2_TEST_OriginalRoute','V2_ReturnRoute'}, read_globals = {'require'}
+}

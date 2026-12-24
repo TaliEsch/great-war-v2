@@ -34,6 +34,9 @@ return function(link)
             'instance',
             'FAR_20X25_MAP_02_000_ALLIED_1916'
         ),
+        ground = check('GroundBook', require('V2.V2_Front_GroundBook'), 'plan'),
+        standing = check('Standing', require('V2.V2_Front_Standing'), 'resume'),
+        reliefLine = check('ReliefLine', require('V2.V2_Front_ReliefLine'), 'plan'),
         book = check('FieldLedger', require('V2.FieldLedger'), 'advance'),
         frontier = check('Frontier', require('V2.Frontier'), 'cross'),
         recover = check('Recover', require('V2.Recover'), 'line'),

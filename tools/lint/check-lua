@@ -90,6 +90,8 @@ probes=(
     tools/lua/return/V2_MarchLaunch.lua
     tools/lua/return/V2_MarchOrders.lua
     tools/lua/V2_TESTMarch.lua
+    tools/lua/V2_TEST_June.lua
+    tools/lua/V2_TEST_Import.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -119,6 +121,13 @@ forbid() {
 }
 accept 61 "return require('V2.Push')"
 accept 62 'return V2Engine.Set_Native_Recreate(true)'
+accept 62 'return V2Engine.Clear_Native_Recreate_Rules()'
+accept 62 'return V2Engine.Set_Native_Recreate_Rule(32, 2, "ALLIED")'
+reject incorrect_standard_library_use 'V2Engine.Set_Native_Recreate_Rule(32)' check_selene 62 -
+for i in 59 60 61 63 64 65 66; do
+    forbid "$i" 'return V2Engine.Set_Native_Recreate_Rule'
+    forbid "$i" 'return V2Engine.Clear_Native_Recreate_Rules'
+done
 accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
 reject incorrect_standard_library_use 'V2Engine.Get_Native_Recreate_Suppressed(1)' check_selene 63 -
 for i in 59 60 61 63; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done

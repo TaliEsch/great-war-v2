@@ -403,4 +403,4 @@ local function test(confirm, fixture, source)
     return { mailbox = mailbox, deliver = deliver, env = env }
 end
 
-return test, mailbox
+return test, mailbox, deliver

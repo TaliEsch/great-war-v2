@@ -62,6 +62,27 @@ local function refused(phase, why)
     print(message)
 end
 
+local function deploy(march, env, host, offer)
+    -- Missing transport after suppression still leaves the player entitled
+    -- to a line. Never consider relief on an ordinary unsuppressed visit.
+    if not offer and march.suppressed and march.suppressed() == true then
+        offer = { target = host.locate(), standing = true, relief = true }
+    end
+    if not offer then
+        return
+    end
+    if offer.target.depth == 1 and not host.entry and not offer.standing then
+        refused('landing', 'stop reason=late need=fill got=timer')
+        return
+    end
+    local ok, driver = pcall(march.deploy, env, host, offer)
+    if not ok then
+        pcall(refused, 'landing', driver)
+    else
+        return driver
+    end
+end
+
 local function observe(march, current, entry)
     local link = {
         Log = V2Engine.Log,
@@ -111,22 +132,13 @@ local function observe(march, current, entry)
         end,
     }
     local begin, offer = survey.open(env, host)
-    if march and offer and current() then
-        if offer.target.depth == 1 and not entry then
-            refused('landing', 'stop reason=late need=fill got=timer')
-            return begin
-        end
+    if march and current() then
         host.guard, host.entry = current, entry
         host.game, host.sides = game, sides
         host.locate = function()
             return survey.locate(env, host)
         end
-        local ok, driver = pcall(march.deploy, env, host, offer)
-        if not ok then
-            pcall(refused, 'landing', driver)
-        else
-            return begin, driver
-        end
+        return begin, deploy(march, env, host, offer)
     end
     return begin
 end
@@ -229,6 +241,12 @@ local function templates(early)
             if entry == false then
                 return
             end
+            if entry and entry.deferred then
+                -- No relief while stock is still seeding or after it failed.
+                local result = stock()
+                entry.filled = true
+                return result
+            end
             if entry then
                 return reserved(stock, entry)
             end
@@ -264,16 +282,28 @@ local function install()
         end
     end
     local state, ticks, begin, armed = 'fresh', nil, nil, false
-    local filled, filling, taken, claim = false, false, false, nil
+    local filled, filling, taken, claim, deferred = false, false, false, nil, nil
     local function candidate(leaf)
         return extension
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
             and extension.returning(leaf)
-            and type(V2Engine.KV_Get('df.origin')) == 'string'
+    end
+    local function decision(entry)
+        if entry.deferred and driver and not claim then
+            deferred = true
+        elseif not claim then
+            close()
+            pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
+        elseif not driver then
+            pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
+        end
+        if claim or deferred then
+            return entry
+        end
     end
     local function early(leaf)
-        if filling or claim then
+        if filling or claim or deferred then
             pcall(refused, 'return', 'stop reason=repeat need=one-fill got=another')
             return false
         end
@@ -302,15 +332,7 @@ local function install()
         elseif opened then
             pcall(opened.close)
         end
-        if not claim then
-            close()
-            pcall(refused, 'return', 'stop reason=no-write need=landing got=stock')
-        elseif not driver then
-            pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
-        end
-        if claim then
-            return entry
-        end
+        return decision(entry)
     end
     templates(early)
     local function entered(data)
@@ -379,7 +401,7 @@ local function install()
             state, begin = 'closed', nil
         end
         changing = true
-        if not (claim and state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
+        if not ((claim or deferred) and state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
             close()
         end
         return after(entered, data, phase(data, ...))
@@ -390,10 +412,10 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march, rules, returning)
+    return function(march, rules, returning, suppressed)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
-        extension = { deploy = march, rules = rules, returning = returning }
+        extension = { deploy = march, rules = rules, returning = returning, suppressed = suppressed }
         return function()
             return armed and not changing
         end

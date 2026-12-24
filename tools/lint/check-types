@@ -39,6 +39,8 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTSwitch.lua) vm=switch ;;
         tools/lua/V2_TESTOffset.lua) vm=offset ;;
         tools/lua/V2_TESTSalvage.lua) vm=salvage ;;
+        tools/lua/V2_TEST_Import.lua) vm=pure ;;
+        tools/lua/V2_TEST_June.lua) vm=june ;;
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
@@ -238,6 +240,7 @@ check bread load bread
 check upkeep load upkeep
 check marchrules marchrules
 check marchlaunch marchlaunch
+check june june
 check marchorders marchorders
 check firstfield load firstfield
 check commission load commission

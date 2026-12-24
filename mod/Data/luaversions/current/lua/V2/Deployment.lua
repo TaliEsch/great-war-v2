@@ -115,17 +115,37 @@ local function orderHost(t)
         end,
     }
 end
+-- A mixed return contains both armies. Only the player's captured strip
+-- (including that command) can authorize orders, never the recovered rear.
+local function transferred(t, receipt)
+    if not t.captured then
+        return
+    end
+    local ids, missing = {}, {}
+    for label, side in pairs(t.captured) do
+        if side == t.player then
+            ids[label], missing[label] = receipt.ids[label], receipt.missing[label]
+        end
+    end
+    if next(ids) then
+        return { ids = ids, missing = missing, side = t.player }
+    end
+end
 local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
-    if t.back then
+    local orders = transferred(t, receipt)
+    if t.back and not orders then
         t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
         return
     end
-    assert(t.adapter.guard(t.target, t.side) and t.audited(receipt), 'lost landing audit')
+    assert(t.adapter.guard(t.target, t.side), 'lost deployment')
+    if not t.back then
+        assert(t.audited(receipt), 'lost landing audit')
+    end
     t.audited = nil
     local host = orderHost(t)
-    t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, receipt))
+    t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, orders or receipt))
     if not t.orders.available then
         t.host.notice('No captured trench ready to turn')
     elseif status == 'partial' then
@@ -192,11 +212,44 @@ local function callbacks(t)
         close = close,
     }
 end
+local function standing(t, offer, player)
+    local e, field = t.env, offer.target
+    local route = e.depthData.routes[field.region]
+    local site = e.depthData.sites[route.sites[field.depth]]
+    local function guard()
+        local live, region, depth, side, _, leaf = t.link.suppressed()
+        return live == true
+            and region == field.region
+            and depth == field.depth
+            and side == player
+            and leaf == (site.stock and field.instance or nil)
+    end
+    assert(guard(), 'no standing receipt')
+    local pass = { guard = guard, target = field, mixed = true }
+    if not offer.relief then
+        local plan = e.standing.plan(e, t.link, offer.ticket, field)
+        note(
+            t,
+            'history '
+                .. field.region
+                .. ':'
+                .. field.depth
+                .. ' count='
+                .. field.previous
+                .. ' works='
+                .. plan.count
+        )
+        pass.report, t.captured = plan.report, plan.captured
+    end
+    return pass
+end
 local function prepare(t, offer, player)
     local h, e = t.host, t.env
-    local pass = assert(e.crossing.arrive(true, e, t.link, offer, player))
-    t.target, t.back, t.audited = pass.target, pass.report ~= nil, pass.audited
-    t.side = t.back and 'both' or assert(players[player], 'unknown player')
+    t.player = assert(players[player], 'unknown player')
+    local pass = offer.standing and standing(t, offer, player)
+        or assert(e.crossing.arrive(true, e, t.link, offer, player))
+    t.target, t.back, t.audited = pass.target, pass.mixed or pass.report ~= nil, pass.audited
+    t.side = t.back and 'both' or t.player
     local function guard()
         return not t.closed and h.guard() == true and pass.guard() == true
     end
@@ -213,6 +266,9 @@ local function prepare(t, offer, player)
         wound = h.wound,
     }
     t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
+    if offer.relief then
+        pass.report = assert(e.reliefLine.plan(true, e, h, t.target, player, t.adapter))
+    end
     local rules = { carry = e.carry, frontier = e.frontier, util = e.rt.util }
     if t.back then
         t.step = assert(e.push.back(true, rules, t.adapter, t.target, pass.report))
