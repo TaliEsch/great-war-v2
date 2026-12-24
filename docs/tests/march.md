@@ -8,6 +8,8 @@ The June save restores the earlier campaign functions. They still import `V2.Set
 
 **Before ending June**, check the live loader. Require `DF TEST imported May 32:1 June 32:2`, `df.g` written, `DF native hold 32:2` and both `DF rule 32:1 ALLIED` dates (1916 and 1918). No `DF request` count line or 32:2 rule. Exit normally at once on any mismatch. The saved observer and the adapter each check 28 modules. If correct, finish only the return below. No second start.
 
+For this retest only, replace the old count criterion below with `df_recreate suppressed=1 source=rule`. Require `target_mode=FAR_20X25_MAP_02_000_ALLIED_1918`, matching `actual_leaf`, `actual_override=0`, region 32, depth 1 and ALLIED. Record the actual count, not a count request.
+
 ## P218d · check the new decision only
 
 - Offline first: every path, fallback faults and the old June envelope. Require an intact kept save, final kit and engine pins and the usual final check. No authority here.
