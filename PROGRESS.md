@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
-24 Dec · **[Allied chain](docs/tests/march.md), offline only.** A private rehearsal in both Lua hosts used P109o rows for both armies. After 34 June placements, both a paid turn and a free Keep control reached 134 return placements and two native commands. The card response, payment, return and engine actions were doubles, not play.
+24 Dec · **[Allied chain](docs/tests/march.md), offline.** Sealed `e7fdd285af2a`. Both Lua hosts before sealing and the extracted kit used P109o rows. After 34 June placements, both a paid turn and free Keep reached 134 return placements and two native commands. Repeated across an unrelated visit and simulated cold load. Card, payment, return and engine actions were doubles, not play.
 
 24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
 
