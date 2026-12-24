@@ -37,8 +37,9 @@ function settlement.start(fetch, name)
     if name == 'carry' then
         local advance = fetch('V2.Mechanics.V2_Carry_Advance')
         local recovery = fetch('V2.Mechanics.V2_Carry_Return')
-        local item = runtime.modules[1]
-        item.rule = item.rule.with_drills(advance, recovery)
+        ---@type V2CarryRule
+        local carry = runtime.modules[1].rule
+        runtime.modules[1].rule = carry.with_drills(advance, recovery)
     end
     runtime.config = runtime.util.copy(runtime.config)
     assert(runtime.config.effects == false and runtime.config.receipt == false, 'unsafe config')
