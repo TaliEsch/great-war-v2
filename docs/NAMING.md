@@ -1,51 +1,19 @@
-# File and folder naming
+# File and folder names
 
-Short rules for NEW files. Existing files keep their names unless two of them clash.
+Read this only when you create a file or folder. A working rule from Tali (24 Dec), not a gate: no lint or build step enforces it. Existing names stay unless two of them clash.
 
-## What the research says (public pages)
-- BEM `block__element_modifier`: the block name is the namespace, separators show the part. [BEM naming](https://en.bem.info/methodology/naming-convention/)
-- Python: "Modules should have short, all-lowercase names." [PEP 8](https://peps.python.org/pep-0008/#package-and-module-names)
-- C++: lower case, words joined by underscores, specific names (`http_server_logs.h`, not `logs.h`). [Google C++ guide](https://google.github.io/styleguide/cppguide.html)
-- Lua: "Files should be named in all lowercase." [Lua style guide](https://github.com/Olivine-Labs/lua-style-guide)
-- Game assets: `Prefix_BaseName_Variant_Suffix`, folders by feature, not by type. [UE5 style guide](https://github.com/Allar/ue5-style-guide)
-- Folders by feature keep one subject together; by type is simple but scatters it (blog summary). [Package by feature](https://phauer.com/2020/package-by-feature/)
-Adapted, not copied: the game sees ONE flat list of names (BEM's problem), so the area goes into the name.
+The game sees one flat list of names, so the name itself says where a file belongs (the [BEM](https://en.bem.info/methodology/naming-convention/) idea).
 
-## 1. Game files (mod/, test kits, maps, textures)
-- Lua names are unique ignoring capitals AND folder, across the mod, its kits and the base game. The game looks up by name alone: in P218a (24 Dec) a request for `Mechanics/history.lua` was answered from `V2\history.lua` ("Found file ... in alternate location", Mod_Log_16000.txt:14). Fixed in #672: `History.lua` is now `FieldLedger.lua`, `Orders.lua` is now `TurnOrders.lua`.
-- Only exception: a file that replaces a base game file on purpose, listed by name. Today there is none: no file under `mod/` shares a name with the stock Lua tree. The log lines naming `TGWUtils.lua` show the engine trying three places in turn (`./pglua`, the mod folder, `Data/Scripts`); that is a lookup order, not a replacement.
-- The lead's clash check in the kit build enforces this. This page does not add a second one.
-- Same for map and texture files.
+**Game files** (`mod/`, test kits, maps, textures)
+- `V2_<Area>_<Part>[_<Variant>].lua`: area is the mechanic, part its job, variant a side or case. Example: `V2_Carry_Data`, `V2_Front_Allied`. CamelCase words, single underscores, no dots.
+- Never the same name twice, ignoring capitals and folder, across the mod, its kits and the base game. In P218a a request for `Mechanics/history.lua` got `V2/History.lua`. A file that replaces a base game file on purpose is listed here: none today.
+- Test kits `V2_TEST_<Area>_<Subject>.lua`. Drivers that are never packed: `test_<area>_<subject>.lua`.
+- Maps `V2_<REGION>_D<depth>_<PLACES>_<YEAR>`, plus `_ALLIED` or `_GERMAN` only if the map belongs to one side.
 
-## 2. One pattern for new game files
-`V2_<Area>_<Part>[_<Variant>].lua`. CamelCase words, a single underscore between levels, no dots, no other symbols (the engine already loads `V2_MarchRules.lua`, `front_memory.lua`).
-- Area = the mechanic (`Carry`, `History`, `Orders`); Part = its job (`Wire`, `Hold`, `Data`, `Rule`, `Hook`); Variant = side or case (`Allied`, `German`).
-- Examples (today's name, then what it would be called as a new file): `Mechanics/history.lua` -> `V2_History_Rule`; `FieldLedger.lua` -> `V2_Field_Ledger`; `historyData.lua` -> `V2_History_Data`; `Mechanics/carry.lua` -> `V2_Carry_Wire` (+ `V2_Carry_Hold` if split); `carryData.lua` -> `V2_Carry_Data`; `Survey.lua` -> `V2_Survey_Field`; `MapScripts/V2_FrontA.lua` -> `V2_Front_Allied`; `V2_MarchRules.lua` -> `V2_March_Rules`.
-- Names say what the file does, one job per file. No `new`, `final`, `copy`, `tmp`, `old`, `2`. Never two names that differ only in capitals.
+**Everything else**
+- A name says what the file does, one job per file. No `new`, `final`, `copy`, `tmp`, `old`, `2`.
+- Python `lower_case.py`, tests `test_<subject>.py`; shell tools `lower-case`.
+- `docs/tests/<subject>.md`, `docs/designs/<subject>.md`; runs `P<number><letter>`.
+- Branch `<who>/<what-it-does>`, its worktree the same with `-`. Studies `gq-<subject>`.
 
-## 3. Other patterns
-- Test kits packed into a game archive: `V2_TEST_<Area>_<Subject>.lua` (old `V2_TESTCarry`; the packer already builds `V2_TEST_<role>_<name>`). Offline drivers (run with `lua5.1`, never packed): `test_<area>_<subject>.lua`. They must never reuse a mod name (`orders.lua`, `survey.lua`).
-- Python: lower case, underscores; tests `test_<subject>.py`. Shell tools: lower case with hyphens.
-- Maps: `V2_<REGION>_D<depth>_<PLACES>_<YEAR>` (as `V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916`), add `_ALLIED` or `_GERMAN` only if the map is side specific. Folder `maps/<region>/`, lower case.
-- Test documents: `docs/tests/<subject>.md`; designs `docs/designs/<subject>.md`. Run names: `P<number><letter>`, one folder under `play-evidence/`.
-- Branches: `<who>/<what-it-does>` (`claude/limit-tests`); its worktree is the same with `-` for `/`. Studies: `gq-<subject>`, one per question.
-
-## 4. Folders in the repo
-- `mod/` the installed mod only. `engine/` native add-on, specs, installer. `maps/` map sources and `editor.json`. `docs/` rules, designs, tests, archive. `workers/` agent rules.
-- `tools/<subject>/`, one subject per folder (OWNER-DECISIONS, 17 Dec): `lint` (gate parts), `lua` (kits and drivers), `maps` (all map tooling), `runner` (game session scripts), `twwf` (packaging, data, tests), `sim`, `engine` (build and spec checks). `tools/check` is the gate entry.
-- No new top-level folder and no new `tools/<subject>` without the lead. No game files, saves, keys or private data in the repo.
-
-## 5. Outside the repo (next to it)
-- `twwf-extended` main checkout; `lead-`, `claude-`, `gemini-<topic>` worktrees; `gq-<subject>` studies; `play-evidence/P<n>`; `tester1`, `tester2`; `reviews/`; `master-docs` (timer refreshed, never remove).
-- A worktree goes after its PR is merged and unique files are copied out; the coordinator checks the worktree table. Never follow or delete `work/` from outside.
-
-## 6. Old names worth changing later (not now)
-Only together with other work on the same file. Risks: the kit lists in `tools/twwf/package.py`, `require` strings, and possibly saved games (not tested).
-1. `Survey.lua` vs `tools/lua/survey.lua`: rename the driver (no save risk).
-2. `tools/lua/block.lua`, `crises.lua`, `offset.lua`, `preparation.lua`, `relief.lua`, `salvage.lua`: drivers only; rename to `test_*`. Check `tools/observer.py` and `tools/finish.py` (they name `front_memory`).
-3. `tools/lua/front_memory.lua` (named in observer.py line 39).
-4. `V2_MarchRules.lua`: named by the map registry and kits.
-5. `MapScripts/V2_FrontA/B/C.lua`: map registry and campaign data name them.
-6. `V2_TESTCarry.lua` and other `V2_TEST<Name>`: about 56 kit names, listed in `package.py`.
-7. `carry.lua` (2,708 lines): rename together with any split.
-8. `V2_BELLEAU.lua`, `V2_CAMBRAI.lua`: capitals only; map xml and game menus read them.
+**Folders** go by subject, not by file type: `tools/<subject>/`, `maps/<region>/`. A new top-level or `tools/` folder needs the lead. After a merge, copy out unique files, then the worktree may go.
