@@ -408,17 +408,39 @@ local function partition(env, target, report)
     return armies, commands, sites, omitted
 end
 
+-- Reciprocal socket numbers alone cannot prove a joint can reach. Allow
+-- Frontier's two units of rounding at each end. Native fit still decides.
+local function radius(work)
+    return work.tag:sub(1, 1) == 'C' and 480 or 960
+end
+
+local function joints(army, selected)
+    for _, site in ipairs(army) do
+        local a = site.original
+        for _, edge in ipairs(a.peers) do
+            local other = selected[edge.peer]
+            if other and a.id < edge.peer then
+                local b = army[other].original
+                local x, y = a.x - b.x, a.rawY - b.rawY
+                local reach = radius(a) + radius(b) + 4
+                assert(x * x + y * y <= reach * reach, 'unreachable joint ' .. edge.key)
+            end
+        end
+    end
+end
+
 local function recovery(env, target, report)
     local armies, commands, sites, omitted = partition(env, target, report)
     local order = {}
     for _, side in ipairs({ 'F1', 'F2' }) do
         local selected = {}
-        for _, site in ipairs(armies[side]) do
-            selected[site.original.id] = true
+        for index, site in ipairs(armies[side]) do
+            selected[site.original.id] = index
         end
         local root = assert(commands[side], 'missing ' .. side .. ' command')
         local group = env.carry.boundary(armies[side], selected, root, nil, omitted)
         assert(#group.outside == 0, 'cross-army joint')
+        joints(armies[side], selected)
         for _, site in ipairs(env.carry.sequence(group)) do
             order[#order + 1] = site
         end
