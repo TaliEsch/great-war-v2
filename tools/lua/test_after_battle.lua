@@ -99,7 +99,7 @@ local function commands(confirm, fixture, source, north)
     confirm(not rule.holdover(pair, field, facts, rt.util))
 end
 
-local function revisit(confirm, rule, field, rt, kept)
+local function revisit(confirm, rule, field, rt, kept, pair)
     local incoming = rt.util.copy(kept)
     incoming.age, incoming.previous = 30, 8
     local numbers = { [13] = 27, [14] = 36, [17] = 41, [32] = 42, [40] = 43 }
@@ -110,13 +110,22 @@ local function revisit(confirm, rule, field, rt, kept)
         end)
     end
     local function compare()
-        return rule.repeat_visit(kept, incoming, field, 30, rt.util)
+        return rule.observe(pair, field, incoming, rt.util)
     end
     local n, healed = compare()
     confirm(n == 5 and healed == 0)
+    local trial = rt.util.copy(field)
+    trial.ordinary = nil
+    confirm(not pcall(rule.observe, pair, trial, incoming, rt.util), 'test field')
+    confirm(not pcall(rule.observe, { report = pair.report }, field, incoming, rt.util), 'no opening')
+    local sparse = rt.util.copy(incoming)
+    sparse.rows[5], sparse.count = nil, 4
+    confirm(not pcall(rule.observe, pair, field, sparse, rt.util), 'lost intact trench')
     incoming.age = field.age
+    confirm(compare() == 5, 'same month')
     confirm(rule.repeat_visit(kept, incoming, field, field.age, rt.util) == 5)
     incoming.age = field.age - 1
+    confirm(not pcall(compare), 'older')
     confirm(not pcall(rule.repeat_visit, kept, incoming, field, incoming.age, rt.util))
     incoming.age = 30
     local wound = incoming.rows[3]
@@ -180,7 +189,7 @@ local function losses(confirm, fixture, source)
     confirm(kept.rows[3] == '32|A03|F1|011|0|60|40|270|317.5|800#1:17:0')
     confirm(kept.rows[4] == '17|C|F1|001|0|90|80|90|300|300#0:32:1')
     confirm(kept.rows[5] == '40|B02|F2|001|0|960|20|90|800|800#')
-    revisit(confirm, rule, field, rt, kept)
+    revisit(confirm, rule, field, rt, kept, pair)
     local function reject(bad)
         confirm(not rule.valid(bad, field, 0, rt.util))
         confirm(not rule.holdover(bad, field, facts, rt.util))
