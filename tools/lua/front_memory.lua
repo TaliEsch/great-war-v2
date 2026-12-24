@@ -1,6 +1,15 @@
 -- CI: synthetic stock boundary. Private build: extracted V2 + shipped sandbox + stock Main.
 local host_fixture, confirm, support = dofile('tools/lua/harness.lua')
-local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', arg[2]
+local path, source = arg[1] or 'mod/Data/luaversions/current/lua/', (arg[2] or ''):match('.+')
+local home = arg[3] == 'front'
+local function campaign_script(file)
+    return home
+        and (
+            file == 'MapScripts/V2_MarchLaunch.lua'
+            or file == 'MapScripts/V2_Return.lua'
+            or file == 'MapScripts/V2_MarchRules.lua'
+        )
+end
 local load, sandbox, restricted, engine = host_fixture(source)
 local ornes = arg[3] == 'ornes' or arg[3] == 'about'
 local second = ({
@@ -34,6 +43,7 @@ if source then
         local file = assert(name:match('^lua/(.+)$'))
         confirm(
             file == stock
+                or campaign_script(file)
                 or second and file == 'MapScripts/V2_TESTReturn.lua'
                 or (arg[3] == 'recovery' or ornes) and file == 'MapScripts/V2_TESTWatch.lua'
                 or file:match('^V2/[%w_/]+%.lua$')
@@ -204,6 +214,42 @@ local function start_upkeep(options, e, subscriptions)
         }) do
             subscriptions[kind] = { name = signal, handler = e.V2_Signal, params = { kind = kind } }
         end
+    end
+end
+-- Start the complete Allied entry, not a second stock manager. Keep the
+-- bare Bread replay in the isolated package; here the field book must arm too.
+local function home_clock(e)
+    local _, mailbox = dofile('tools/lua/test_settlement.lua')
+    local box, live, resets = mailbox(), {}, 0
+    local frames = e.PG_Import('Libs.FrameUpdate')
+    frames.Register_Function = function(fn)
+        live[fn] = true
+    end
+    frames.Unregister_Function = function(fn)
+        live[fn] = nil
+    end
+    frames.Get_Registered_Funcs = function()
+        return live
+    end
+    local function accept()
+        return true
+    end
+    e.V2Engine = box.api
+    box.api.Clear_Native_Recreate_Rules = accept
+    box.api.Set_Native_Recreate_Rule = accept
+    box.api.Set_Native_Recreate = function(allow)
+        confirm(allow == true)
+        resets = resets + 1
+        return true
+    end
+    box.api.Log = accept
+    e.Main()
+    confirm(e.V2_ReturnFrame and live[e.V2_ReturnFrame] and not box.values['df.in'])
+    e.V2_ReturnFrame()
+    confirm(not live[e.V2_ReturnFrame] and resets >= 2)
+    if e.PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' then
+        confirm(resets == 2)
+        confirm(e.V2_ReturnState and e.V2_ReturnState.ticket == box.values['df.in'])
     end
 end
 -- C2 and C3: replay the stock unpaused dispatch when private sources exist.
@@ -436,7 +482,7 @@ local function trial(options)
         then
             return load('tools/lua/' .. file:sub(12), e)
         end
-        assert(key:match('^V2%.'))
+        assert(campaign_script(file) or key:match('^V2%.'), 'unexpected campaign module')
         return load(path .. file, e)
     end
     local function carry_options(key, value)
@@ -487,7 +533,10 @@ local function trial(options)
         local value = read_module(key)
         carry_options(key, value)
         if key == 'V2.Config' then
-            confirm(value.effects == false and value.enabled == (arg[3] == 'observer' or arg[3] == 'receipt'))
+            confirm(
+                value.effects == false
+                    and value.enabled == (home or arg[3] == 'observer' or arg[3] == 'receipt')
+            )
             confirm(value.receipt == (arg[3] == 'receipt'))
             value.receipt = options.receipt == true
             value.enabled = not options.off
@@ -507,7 +556,11 @@ local function trial(options)
         end
         load(options.probe, e)
         check_probe(e)
-        return_clock(e, options, loaded)()
+        if home then
+            home_clock(e)
+        else
+            return_clock(e, options, loaded)()
+        end
         confirm(stock_calls == 1)
         return e, markers
     end
@@ -657,6 +710,10 @@ local function trial(options)
     return e, send, advance, reload, calls, markers, snapshot
 end
 local function campaign_test()
+    if home then
+        dofile('tools/lua/test_bread.lua')(trial, confirm, path)
+        return true
+    end
     if not source or arg[3] == 'upkeep' then
         dofile('tools/lua/test_upkeep.lua')(trial, confirm, source)
         if source then

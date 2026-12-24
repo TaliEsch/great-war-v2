@@ -34,6 +34,9 @@ class JunctionTest(unittest.TestCase):
             np.testing.assert_array_equal(a["knots_xy"][0], [30, sign * 425])
             np.testing.assert_array_equal(a["knots_xy"][-2:], old[-2:])
             self.assertGreater(sign * a["knots_xy"][1, 1], 290)
+            same = _line("A", [old[0], old[0], old[-1]])
+            with self.assertRaisesRegex(ValueError, "before captured chord"):
+                junctions.connect([same, b], [("A", "start", "B")], (0, sign), np.copy)
 
     def test_trunk_first(self):
         a = _line("A", [(80, 0), (80, 500), (80, 1000)])

@@ -22,3 +22,17 @@ Claude and Gemini passed **Carts**. In `05c–05e`, 6,000 Gold fell to 5,600 and
 One copy-1 launch, same plain TEST recipe. **Stores only** from one fresh Allied 1916 Soldier campaign. When the grant closes, open the first unread objective promptly if available. Do not dismiss Bread instead. Record the timing and the order of notices. Let an open objective finish, then require exactly one offer. Do not restart for a particular random draw or popup order. Capture the terms, choose Stores and Continue. Record the 200 Supply debit and make a fresh May save.
 
 Capture the missing research text in May using `game-click --hover X Y` on each node and wait for each tooltip. No clicks to purchase. Then do only step 4's June receipt, settled save and single manual reload. Use a new row at each save, noting the actual on-screen name, time and balances. No overwrite. No Carts, July or second start. Keep the same evidence, abort and safety rules as above.
+
+## 24 Dec · P219b
+
+Both graders passed the repaired May opening and research text. Belgian Liberation came first. Bread then arrived once. `04c`, `05b` and `MBL_Log_0.txt:272–275` distinguish the promise from the payment: 6,000 Gold held and Supply fell from 2,000 to 1,800. `06c–06d` show the Intelligence Warfare I hint and **Agent Housing** title and tooltip, still two research points. No purchase.
+
+After the forced Châtillon defence, `InstanceLog_16000.txt:68035–37` recorded Continue. The server assessed further attacks through region 62 at 19:37:17, then only ticks and pings were visible. The log also reports dropped messages. No June, no cause established. The lead stopped the session after a gap in operator observations. Exit 75, client drained, guard restored, no May export.
+
+## P219c · Stores after a May reload
+
+Final attempt, same plain ZIP. The guard restored the original saves, so start one fresh Allied Soldier campaign for setup. No research. Choose Stores, then create just **one** new manual slot in settled May. Record its label, time and balances. Use `--capture-fixture P219-C-STORES` for that one slot on clean exit. From the menu load that exact May save once, not Continue. Require unchanged balances and no second debit. End Turn once. Isolate the June receipt **+100 Gold, no Supply** using the title, text and balances on either side of Continue. No June save, July or repeat. Observe every 30–45 seconds. Stop at a repeat stall. An unobserved return stays open for the full campaign.
+
+## 24 Dec · P219c
+
+Gemini passed the reload and June receipt. `04` → `05b`: one May debit, 2,000 → 1,800 Supply. `07c` selects the manual May slot at 19:56:25. `08b` still shows 6,000 Gold, 1,800 Supply and two research points, with no second debit. The defence cost 70 Gold and 100 Supply. June income added 1,200 Gold. After Spies Everywhere, `11`, `11b` and `12` isolate **Amiens repays the army**: 7,130 → 7,230 Gold, 1,700 Supply unchanged. `MBL_Log_0.txt` shows Bread at 19:55:27 and Stores at 19:59:17, each removed after completion. No June save or July. Exit 0, restoration confirmed and the guard verified the single May fixture `P219-C-STORES` against the same P219b kit. This was not a reload after payment.

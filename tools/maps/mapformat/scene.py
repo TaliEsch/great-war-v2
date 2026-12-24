@@ -306,6 +306,16 @@ def _paths(terrain):
     return grid, _child((257, _child(grid, 257)), 9)
 
 
+def reverse_paint(field):
+    """Reflect the rasters and path network together for a north-only colour probe. Not a game file."""
+    mirrored = Terrain(field._build({key: values[::-1] for key, values in field.layers.items()}))
+    grid, roads = _paths(mirrored)
+    paths = [_spline(node, [(x, -y, z, w) for x, y, z, w in knots(node)]) for node in roads]
+    groups = list(mirrored.groups)
+    groups[1] = chunks.streams(_replace(grid, 257, _replace((257, _child(grid, 257)), 9, paths)[1]))
+    return chunks.encode(groups)
+
+
 def advance(old, base, spec, survey=None):
     """Join a surveyed continuation directly or extend an earlier overlap by whole rows."""
     rows = old.shape[0]

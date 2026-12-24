@@ -374,6 +374,38 @@ Known_Timer()
         with self.assertRaisesRegex(ValueError, "unresolved require"):
             data.check_lua(self.mod, None, None)
 
+    def test_config_cannot_replace_a_registration(self):
+        for tag in ("AdditionalGameObjectXMLFiles", "AdditionalInstancesXMLFiles"):
+            root = data.ET.fromstring(f"<ModConfig><{tag}/><{tag}/></ModConfig>")
+            with self.assertRaisesRegex(ValueError, "duplicate registration group"):
+                list(data.references(root, "config"))
+
+    def test_bread_chain_has_one_source_of_main(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        stock = self.stock / "lua/lua/MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("function Main() end")
+        observer, launch, bread = (folder / f"V2_{part}.lua" for part in ("Return", "MarchLaunch", "Bread"))
+        observer.write_text("require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')")
+        launch.write_text("require('MapScripts.V2_Return')")
+        bread.write_text("require('MapScripts.V2_MarchLaunch')\nMain()")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        for path, replacement in (
+            (stock, "local function Main() end"),
+            (launch, ""),
+            (bread, "Main()"),
+            (observer, ""),
+        ):
+            source = path.read_text()
+            path.write_text(replacement)
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Main"):
+                data.check_lua(self.mod, self.stock, self.manual)
+            path.write_text(source)
+        bread.rename(folder / "V2_Similar.lua")
+        with self.assertRaisesRegex(ValueError, "Main"):
+            data.check_lua(self.mod, self.stock, self.manual)
+
     def test_march_roles_cannot_loan_each_other_native_writes(self):
         folder = self.script.parent / "MapScripts"
         folder.mkdir()
