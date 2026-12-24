@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,9 @@ from tools.twwf.validation import integer, number, require, unique
 
 from . import finish, grading, junctions, route
 
+# Survey Two stores all corridors under one index, with different extents
+# for the IGN height grid and the period sheet. Modern OSM is exclusion only.
+SHEETS = dict(dem="ign_rge_alti_raw.tif", hist_map="ign_etatmajor_1820_1866.png", osm="osm_raw.json")
 CLEARANCE = 2 * grading.CELL
 
 
@@ -109,6 +113,36 @@ def lines(spec):
             require(hq - flag >= 2 * CLEARANCE, "no room for a home line")
             setattr(spec, key, (hq + flag) * sign / 2)
     return spec
+
+
+def valley(cfg, spec, dest, geodata):
+    """Stage exactly one verified French corridor from a shared survey index."""
+    root = Path(geodata)
+    key = spec.region_slug
+    require(re.fullmatch(r"[a-z0-9-]+", key) and root.is_absolute() and root.resolve() == root, "bad survey path")
+    manifest = json.loads((root / "manifest.json").read_bytes(), object_pairs_hook=unique)
+    source = manifest["regions"][key]
+    require(source["country"] == "france" and source["crs"] == "EPSG:2154", "need Lambert 93 sheet")
+    require(source["region_id"] == spec.region_id, "wrong survey")
+    folder = dest / "survey" / (key + "_stock_chain")
+    folder.mkdir(mode=0o700, parents=True)
+    sheet = dict(corridor=dict(region_id=spec.region_id))
+    for kind, name in SHEETS.items():
+        record = source[kind]
+        path = root / key / name
+        require(path.resolve() == path and record["file"] == "geodata/" + key + "/" + name, "wrong grid source")
+        data = path.read_bytes()
+        require(sha256(data).hexdigest() == record["sha256"] and len(data) == record["bytes"], "survey hash")
+        (folder / name).write_bytes(data)
+        sheet[kind] = dict(sha256=record["sha256"])
+        if kind != "osm":
+            west, south, east, north = record["en_bbox"]
+            require(west < east and south < north, "inverted grid")
+            sheet[kind]["en_bbox"] = [west, south, east, north]
+    (folder / "manifest.json").write_text(json.dumps(sheet, indent=2))
+    cfg["survey_root"] = str(folder.parent)
+    # Never borrow an older height patch with the same slug.
+    cfg["survey_gaps_root"] = str(folder.parent)
 
 
 def _survey(cfg, spec, dest):
@@ -210,7 +244,10 @@ def prepare(engine, args, work):
     require(spec.map_id == name and spec.attack_direction in ("north", "south"), "layout mismatch")
     require(re.fullmatch(r"V2_[A-Za-z0-9_]+", spec.leaf), "invalid output leaf")
     require(spec.leaf == raw["leaf"] and spec.depth == raw["depth"], "wrong output field")
-    _survey(cfg, spec, work)
+    if args.geodata:
+        valley(cfg, spec, work, args.geodata)
+    else:
+        _survey(cfg, spec, work)
     _masks(cfg, spec, engine, masks)
     settings = work / "styles.json"
     settings.write_text(json.dumps(cfg, indent=2))

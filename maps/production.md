@@ -40,3 +40,19 @@ This is **not a bake**. Reject partial outputs. Before editor review check the [
 Pass `--places maps/verdun/d0-places.json "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML"` to the `production` command, using the private stock terrain folder and ModTools `src`. Places are paper junctions (`name`, `xy`, `source`), never forced placements. Only actual tree names qualify for scattering: a street sign isn't a tree.
 
 The renderer protects the former battlefield, both trench lines, full road widths, exits, claims, commands, woods and streams. It tries a second group beside each surveyed road after the first pass, never raising or flattening ground. Check `settlements` in the generated metadata for skipped groups, coordinates, object IDs and why sites were rejected. A skip is not evidence that the village is recognisable; check landmarks on the field.
+
+### Surveyed French valleys
+
+Use `--geodata` with the absolute survey index directory instead of relying on the first seven stock-corridor aliases. Check the manifest, CRS, hashes, size and bounds for the DEM, staff sheet and roads before generating any field. For a region with a stock opening and three advances, use the read-only studies from the same checkout:
+
+```bash
+f=$(realpath ../gq-land-survey-2/work)
+export PYTHONPATH="$PWD:$s:$f/src"
+masks="$batch/$slug-woods"
+openchamber-heavy run paper-woods -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.copse \
+    "$f/geodata" "$masks" "$f/survey/$slug"-d{1,2,3}.json
+# For example, with the helper above and a sourced paper layout:
+field "$layouts/$slug-d1.json" "$slug-d1" --geodata "$f/geodata"
+```
+
+Choose woods on one continuous historical image before slicing at 560-row intervals. Check the overlay for false positives such as text, slopes and built-up areas. Dense woods favour the sides. Only classified forest may become open fringe. The renderer still protects routes and sites, caps each field and takes captured woodland from the previous battlefield. No archive carries the source rasters.

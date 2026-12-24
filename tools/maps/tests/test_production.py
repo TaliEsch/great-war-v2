@@ -82,6 +82,38 @@ class ProductionTest(unittest.TestCase):
             self.assertEqual(repl.groups[2], old.field.groups[2])
             self.assertEqual(len(ted_container.decode(repl.serialize())), len(test.groups))
 
+    def test_survey_index_keeps_both_extents_and_exclusion_data(self):
+        spec = SimpleNamespace(region_slug="heights", region_id=90)
+        region = dict(country="france", crs="EPSG:2154", region_id=90)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            src = root / spec.region_slug
+            src.mkdir()
+            for i, (kind, name) in enumerate(field_recipe.SHEETS.items()):
+                data = name.encode()
+                (src / name).write_bytes(data)
+                region[kind] = dict(
+                    file="geodata/heights/" + name,
+                    bytes=len(data),
+                    sha256=sha256(data).hexdigest(),
+                    en_bbox=[i, 0, 3, 4],
+                )
+            index = root / "manifest.json"
+            index.write_text(json.dumps(dict(regions=dict(heights=region))))
+            cfg = {}
+            field_recipe.valley(cfg, spec, root / "copy", root)
+            stage = Path(cfg["survey_root"]) / "heights_stock_chain"
+            report = json.loads((stage / "manifest.json").read_bytes())
+            self.assertEqual(report["dem"]["en_bbox"], [0, 0, 3, 4])
+            self.assertEqual(report["hist_map"]["en_bbox"], [1, 0, 3, 4])
+            self.assertEqual((stage / "osm_raw.json").read_bytes(), b"osm_raw.json")
+            (src / "ign_rge_alti_raw.tif").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "survey hash"):
+                field_recipe.valley(cfg, spec, root / "bad", root)
+            spec.region_id = 91
+            with self.assertRaisesRegex(ValueError, "wrong survey"):
+                field_recipe.valley(cfg, spec, root / "wrong", root)
+
     def test_legacy_names_and_repeated_effect_ids(self):
         tree = _item(1, 777, "oak", (0, 160, 0))
         effect = _item(1, 1, "rain", (40, 160, 0))
