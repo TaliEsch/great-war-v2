@@ -228,6 +228,8 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "original", side_effect=pins.__getitem__),
             patch("tools.maps.mapformat.advance.baked", return_value={}),
             patch.object(package, "front_stock"),
+            patch.object(package, "intel_stock") as intel,
+            patch.object(package, "railheads_stock") as rails,
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
             patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
@@ -236,6 +238,8 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
+            for guard in (intel, rails):
+                guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
             archive = package.WORK / path
             self.assertEqual(package.digest(archive.read_bytes()), digest)
@@ -243,7 +247,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "15")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "16")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -263,7 +267,16 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
-            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml"])
+            additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml"]
+            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions])
+            localized = {r[0]: r[3] for r in rows(files)}
+            self.assertEqual(len(localized), len(rows(files)))
+            for leaf in additions:
+                path = "Data/XML/" + leaf
+                self.assertEqual(files[path], (Path("mod") / path).read_bytes())
+                tsv = Path("mod/Data/Text", leaf).with_suffix(".tsv")
+                for key, caption in package.fallback_labels(tsv.read_bytes()).items():
+                    self.assertEqual(localized[key], caption)
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
@@ -1327,6 +1340,43 @@ class FinishTest(unittest.TestCase):
                 package.add_intel("HEAD", paired)
             with self.assertRaises(ValueError):
                 package.add_intel("HEAD", base | {CSV: intel[CSV]})
+
+            labels = rows(intel)
+            labels[1][0] = labels[1][0].lower()
+            for conflict in (
+                {"data/Xml/v2_INTEL.Xml": b""},
+                {package.CONFIG: paired[package.CONFIG].replace(b"V2_Intel.xml", b"v2_intel.xml")},
+                {CSV: package.encode_rows(labels[:2])},
+            ):
+                with self.assertRaises(ValueError):
+                    package.add_intel("HEAD", base | conflict)
+
+    def test_combine_proven_campaign_rules(self):
+        kits = ("intel", "rain", "railheads", "trials")
+        singles = [self.campaign_rule(kit) for kit in kits]
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
+            files = package._allied_files("HEAD", "bread", "Bakers")
+            before = files.copy()
+            for invalid in (("intel", "rain", "intel"), ("railheads", "reserve")):
+                with self.assertRaises(ValueError):
+                    package.add_campaign_rules("HEAD", files, invalid)
+                self.assertEqual(files, before)
+            package.add_campaign_rules("HEAD", files, kits)
+            table = rows(before)
+            expected = before.copy()
+            names = ["V2_Bread.xml"]
+            for kit, single in zip(kits, singles, strict=True):
+                path = f"Data/XML/V2_{kit.capitalize()}.xml"
+                names.append(Path(path).name)
+                expected[path] = single[path]
+                table.extend(rows(single)[1:])
+            (group,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
+            self.assertEqual([node.text for node in group], names)
+            self.assertEqual(rows(files), table)
+            self.assertEqual(files, expected | {k: files[k] for k in (package.CONFIG, CSV)})
+            folder = package.WORK / "combined"
+            package.stage(folder, files)
+            game_data.check_xml(folder, None)
 
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
