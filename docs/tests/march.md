@@ -1,6 +1,6 @@
 # The return to Thionville
 
-When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine, load approval and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
+When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
 ## P218d · check the new decision only
 

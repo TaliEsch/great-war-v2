@@ -169,8 +169,8 @@ case $1 in
 esac""",
         )
 
-    def run_slot(self, mode, rc=0, **settings):
-        result, events = self.session.invoke([mode, SLOT] + (["45"] if mode in (CAPTURE, LOAD) else []), **settings)
+    def run_slot(self, mode, rc=0, slot=SLOT, **settings):
+        result, events = self.session.invoke([mode, slot] + (["45"] if mode in (CAPTURE, LOAD) else []), **settings)
         self.assertEqual(result.returncode, rc, result.stdout + result.stderr + str(events))
         self.assertEqual(events[-2:], ["restore", "check"])
         if "install" in events:
@@ -258,12 +258,25 @@ esac""",
         line = f"old={old} new={new} old_engine=unavailable new_engine={self.second}"
         self.assertIn(line, self.session.log.read_text())
 
+    def test_other_trial(self):
+        self.changed_kit()
+        result = "P1-OTHER"
+        old = self.store / SLOT
+        meta = old / "meta.txt"
+        meta.write_text(meta.read_text().replace(SLOT, result))
+        old.rename(self.store / result)
+        (self.session.root / "kept-saves.txt").write_text(result + "\n")
+        self.guard.write_text(self.guard.read_text().replace(SLOT, result))
+        self.assertIn("launch", self.run_slot(LOAD, slot=result))
+        self.assertIn(f"load: slot={result} ", self.session.log.read_text())
+
     def test_load_only(self):
         self.changed_kit()
         self.assertNotIn("launch", self.run_slot("--save-fixture", 3))
         for path in (self.snapshot, self.saves / "dig.sav", self.store / SLOT / "dig.sav"):
             path.write_bytes(b"wrong")
             self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+            self.assertNotIn("load: slot=", self.session.log.read_text())
             self.assertEqual(path.read_bytes(), b"wrong")
             path.write_bytes(b"field")
         self.assertIn("launch", self.run_slot(LOAD))
@@ -273,12 +286,18 @@ esac""",
         ticket = self.session.root / ".step4/pin"
         ticket.chmod(0o600)
         self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        self.assertIn("stop reason=engine-pin need=private-pin got=unavailable", self.session.log.read_text())
         ticket.chmod(0o400)
         other = ticket.rename(ticket.with_suffix(".other"))
         ticket.symlink_to(other)
         self.assertNotIn("step-install", self.run_slot(LOAD, 3))
         ticket.unlink()
-        for data in (other.read_text().replace(new, old), other.read_text().replace("P64b", "P64a"), "bad"):
+        for data in (
+            other.read_text().replace(new, old),
+            other.read_text().replace("P64b", "P64a"),
+            "bad",
+            other.read_text().replace("engine1", "x" * 4100),
+        ):
             ticket.write_text(data)
             ticket.chmod(0o400)
             self.assertNotIn("step-install", self.run_slot(LOAD, 3))
@@ -290,6 +309,7 @@ esac""",
         script.write_text(script.read_text().replace("echo armed", "rm .step4/pin; echo armed"))
         events = self.run_slot(LOAD, 3)
         self.assertNotIn("launch", events)
+        self.assertIn("stop reason=engine-pin need=unchanged got=changed-or-unavailable", self.session.log.read_text())
         self.assertIn("step-remove", events)
 
     def test_capture_and_cold_load(self):

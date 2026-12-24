@@ -49,12 +49,16 @@ PREFLIGHT = r"""current_pin() {
     [[ -f $p && ! -L $p && -O $p && $(stat -c %a:%h "$p") == 400:1 ]] && sha256sum <"$p"
 }
 if [[ $mode == --carryover-load ]]; then
-    engine_pin=$(current_pin) || exit 3
+    engine_pin=$(current_pin) || {
+        echo 'stop reason=engine-pin need=private-pin got=unavailable'; exit 3;
+    }
 fi
 """
 
 READBACK = r"""if [[ $mode == --carryover-load ]]; then
-    final_pin=$(current_pin) && [[ $engine_pin == "$final_pin" ]] || exit 3
+    final_pin=$(current_pin) && [[ $engine_pin == "$final_pin" ]] || {
+        echo 'stop reason=engine-pin need=unchanged got=changed-or-unavailable'; exit 3;
+    }
 fi
 """
 
@@ -166,22 +170,21 @@ IDENTITY = r"""
 def engine_hash(stack, run, seal):
     with regular(directory(stack, HOST / '.step4', private=True), 'pin') as src:
         require(stat.S_IMODE(os.fstat(src.fileno()).st_mode) == 0o400)
-        header, _, body = src.read(4097).partition(b'\n')
-        require(header == f'{run} {seal}'.encode() and len(body) <= 4096)
+        raw = src.read(4097)
+        require(len(raw) <= 4096, 'invalid current engine pin')
+        header, _, body = raw.partition(b'\n')
+        require(header == f'{run} {seal}'.encode())
         require(re.fullmatch(rb'([0-9a-f]{64}  [\w./-]+\n){8}', body), 'invalid current engine pin')
         return hashlib.sha256(body).hexdigest()
 
 
-def previous_kit(stack, store, name, seal, engine):
-    with regular(directory(stack, name, store, private=True), 'meta.txt', private=True) as src:
-        raw = src.read(MAX_META_BYTES + 1)
+def previous_kit(raw):
     old = re.search(rb'^test_zip_sha256=([0-9a-f]{64})$', raw, re.M)
     prior = re.search(rb'^engine_sha256=([0-9a-f]{64})$', raw, re.M)
     require(old, 'missing kit')
     kit = old[1].decode()
     before = prior[1].decode() if prior else 'unavailable'
-    print(f'load: slot={name} old={kit} new={seal} old_engine={before} new_engine={engine}', flush=True)
-    return kit
+    return kit, before
 
 
 """
@@ -229,9 +232,8 @@ def run(stack, mode, name, archive):
     user, before = steam / PROFILE, HOST / '.game-session-snapshot'
 
     engine = engine_hash(stack, run_id, initial[0]) if flag.startswith(b'--carryover-') else None
-    binding = initial[0]
-    if flag == b'--carryover-load':
-        binding = previous_kit(stack, store, name, binding, engine)
+    seal = initial[0]
+    binding = SHA if flag == b'--carryover-load' else seal
 
     def verify():
         require(caller(mode, name, archive) == (flag, run_id))
@@ -243,7 +245,10 @@ def run(stack, mode, name, archive):
         require(name.casefold() not in names(store))
         capture(stack, store, name, saves(stack, directory(stack, user)), context, engine)
     else:
-        verify_kept(stack, store, name, (user, before), context)
+        raw = verify_kept(stack, store, name, (user, before), context)
+        if flag == b'--carryover-load':
+            kit, prior = previous_kit(raw)
+            print(f'load: slot={name} old={kit} new={seal} old_engine={prior} new_engine={engine}', flush=True)
 
 
 """
@@ -281,6 +286,10 @@ def fixture(original):
         '        write_file(cleanup, staged, "meta.txt"',
     )
     code = _replace(code, r'save_sha256=({SHA})\n",', r'save_sha256=({SHA})\n(?:engine_sha256={SHA}\n)?",')
+    # Log the same bounded bytes that passed schema, slot and snapshot verification.
+    code = _replace(code, "save, expected, hashlib.sha256(raw).hexdigest()", "save, expected, raw")
+    code = _replace(code, "save, expected, _ = metadata(", "save, expected, raw = metadata(")
+    code = _replace(code, "    snapshot.verify()\n", "    snapshot.verify()\n    return raw\n")
     code = _replace(code, '"kept-saves.txt")', '"kept-saves.txt", private=True)')
     code = _replace(
         code,
