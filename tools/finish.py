@@ -56,6 +56,7 @@ def build(*, winner, scale):
         "carry": (pkg.CARRY_GUIDE, pkg.carry_archive, "front_memory"),
         "upkeep": (pkg.UPKEEP_GUIDE, pkg.upkeep_archive, "front_memory"),
         "commission": (pkg.COMMISSION_GUIDE, pkg.commission_archive, "front_memory"),
+        "amiens": (pkg.AMIENS_GUIDE, pkg.amiens_archive, "front_memory"),
         "bread": (pkg.BREAD_GUIDE, pkg.bread_archive, "front_memory"),
         "token": (pkg.TOKEN_GUIDE, pkg.token_archive, "front_memory"),
         "drill": (pkg.DRILL_GUIDE, pkg.drill_archive, "test_drill"),
@@ -91,6 +92,8 @@ def build(*, winner, scale):
         return pkg.ground_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)), lua, dig=winner == "dig")
     rev = pkg.revision(reader[0] if reader else pkg.TEST_GUIDE)
     src = pkg.WORK / "game/ModTools/src"
+    if winner == "amiens":
+        pkg.intel_stock(src)
     if not reader or winner in {
         "deepfront",
         "recreate",
@@ -134,6 +137,8 @@ def _replay(root, reader, winner, scale, lua):
     """Run only the sealed script pair against offline engine doubles."""
     src = pkg.WORK / "game/ModTools/src"
     script = reader[2] if reader else "finish"
+    if winner == "amiens":
+        winner = "bread"  # The second rule has only research XML and text, no Lua entry.
     params = [] if reader else [winner, str(scale)]
     if winner in {
         "recreate",
@@ -248,6 +253,7 @@ if __name__ == "__main__":
             "drill",
             "breach",
             "token",
+            "amiens",
             "bread",
             "commission",
             "upkeep",
