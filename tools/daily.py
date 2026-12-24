@@ -98,7 +98,7 @@ def trial_tile(*, front=False):
     draw.line((80, 426, 1120, 426), "#456365", 2)
     caption(76, 513, 69, "Belleau + Bellicourt", face="Serif")
     caption(80, 598, 37, "Skirmish   /   No forest cover at Belleau", gold)
-    version = "0.16" if front else "0.13"
+    version = "0.17" if front else "0.13"
     caption(80, 716, 32, "NEW GAME ONLY     /     SINGLE PLAYER     /     " + version, gold)
     return pkg.manager_jpeg(image)
 
