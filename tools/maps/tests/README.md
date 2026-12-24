@@ -1,6 +1,6 @@
 # Map controls
-
 ## Interface
+- `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy and rear zones. `test_grading.py` covers protected surfaces and mirrored advances.
 - `test_hamlet.py` checks synthetic visual links and scale, both movement grids, whole-row transfer, bilinear height, protected margins, repeat placement, trunks and foundation support.
 - `test_scenery.py` round-trips both UID copies and rejects ambiguous or incomplete component layouts.
 - `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, forks, loose ends and cuts near a knot.
@@ -24,7 +24,6 @@
 - `test_render.py` checks both graphs, rounding, guide and tint, invalid rasters, unsafe names, links, overwrites and source attestation drift. [Replay](../../../workers/W83-report.md) compares separate public source archives in private scratch. Its separate `exact` mode compares all field survey, projected deployment site and card bytes without exceptions. Field tests cover both class policies, drift, linked scratch and dirty maps.
 - [Contours](test_contours.py) checks synchronous rounding, selective versus uniform smoothing, column limits, aligned troughs and held-out byte classes; the same private inputs as Elevation enable the native pair.
 - Field-specific suites stay with the corresponding studio, historical and field tools.
-
 ## Invariants
 - [Carriage](test_carriage.py) checks the extracted private sample, labels, membership and SHARED pathing pair.
 - [Quartet](test_quartet.py) checks CPD float steps and GPD zero signs; set `TWWF_SKIRMISH_SAMPLE=work/game` for six CTRL variants, two extended SHARED variants, triangle registration and recompression.
@@ -32,7 +31,6 @@
 - Only local runs inspect private samples. A recipe pass or unmodified byte round-trip does not establish movement.
 - Use synthetic fixtures or authenticated private samples. Reject aliases and missing evidence before interpreting masks.
 - Confirm malformed controls fail before applying them. Never launch the editor, game or desktop from a unit test.
-
 ## Side effects
 - Temporary fixtures, fake prefixes and subprocesses only. No user state, real saves or service changes.
 - Keep all private outputs outside the tracked source. No gameplay or verification credit.
