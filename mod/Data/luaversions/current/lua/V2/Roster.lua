@@ -127,10 +127,22 @@ local function buildings(ctx)
     return rows
 end
 
+---@class V2RosterField
+---@field instance string
+---@field region integer
+---@field depth integer
+---@field age integer
+---@field previous integer
+---@field limit integer
+---@field homeX integer
+---@field homeY integer
+---@field awayX integer
+---@field awayY integer
+
 -- Raw rows only. Survey must still validate the complete packet and graph.
 ---@param env table
 ---@param host table
----@param field {instance:string, region:integer, depth:integer, age:integer, previous:integer, limit:integer, homeX:integer, homeY:integer, awayX:integer, awayY:integer}
+---@param field V2RosterField
 ---@return {instance:string, region:integer, depth:integer, age:integer, previous:integer, count:integer, rows:string[]}
 function roster.read(env, host, field)
     local util = env.rt.util
