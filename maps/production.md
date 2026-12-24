@@ -1,0 +1,36 @@
+# From paper layout to a private field
+
+For the first Verdun battlefield and the advances that follow it. Use the accepted Round 4 study read-only. Put a **new** directory per depth under a private, physical 0700 parent. Generate in order. Do not rename the outputs: review opens the actual preceding field at its recorded path. All artwork, masks, diagnostics and intermediate layouts stay private.
+
+```bash
+umask 077
+s=$(realpath ../gq-proof-maps-4/work)
+export PYTHONPATH="$PWD:$s" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+facts=$(realpath ../gq-region-facts/work/region-facts.csv)
+layouts=$(realpath ../gq-layout-verdun-d0/work/layout)
+# Set batch and masks to absolute private paths before running.
+field() {
+    openchamber-heavy run build-ground -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.production \
+        "$1" "$facts" "$masks" "$batch/$2" "${@:3}"
+}
+field "$layouts/verdun-d0.json" verdun-d0
+field "$layouts/verdun-d1.json" verdun-d1 --parent "$batch/verdun-d0/clean"
+```
+
+## Inputs
+
+- Use the accepted layout from `gq-layout-*/work/layout`. For Verdun d2–3 use `verdun-2`. The new d0 study supplies d0–1. `chateau`, `metz` and `meaux-2` supply their respective series. When the previous map is stock, use the layout's declared stock family and the dated 1916 donor; omit `--parent`. Otherwise name the preceding `clean/`, even if the old paper sheet omitted its predecessor. A missing predecessor must never silently start a fresh field.
+- To continue from an editor export, use `--baked "$layers" maps/ornes/next.json` instead of `--parent` for `gq-layout-meaux/work/layout/thionville-d3.json`. `$layers` is the absolute private [improved export](played-land.md). Check the original paper hashes and the replacement's six files. Copy the overlap from the latter, not the paper survey. Recheck roads and command alignment before acceptance.
+- Use the stored Round 4 masks first. For the remaining layouts use the matching survey's private paper-grid export. Keep `blocking_wood` (movement bits 4 or 32), `brush_ctx` (context byte), `open_trees` (boolean), `water_pit` (bit 64) and `source` (survey identifier) in `<map_id>.npz`, south first, no resizing. Use the original tree layer, not the generated artwork. No survey or style changes per field.
+- Add `--roads maps/<region>/dN-roads.json` for a surveyed junction recipe. `add` gives full road records in game units. `trim` replaces a specified count of raw points from one end with an anchor. `meet` names branch, end and trunk. Fit to the smoothed trunk before cutting the overlap, never to a wheel mark. Reject cycles, moves on captured ground and gaps over two knot intervals (600 units). Keep `input/approaches.json` with the review.
+- Only an explicitly measured free end can taper. For Metz d1 add `--fades maps/metz/approaches.json`. A mark on an old layout is **not** authority to fade a missing road. Compare [the mouths and single ends](../workers/W103-report.md) with the period sheet.
+
+## Output and review
+
+`input/` records layout and settings. `roads.json` records the rear lines, seam questions and the source of each rendered road. If a default rear line puts a flag in Home, put it halfway between the rearmost flag and HQ on new land only. Leave at least two cells to each. Stop if there is no room.
+
+Count the end margin in rows. A side margin can be half a cell narrower: using that value on the long axis would cut an extra row off a road at the join.
+
+Shape and paint from the same paths. On new land ease the transition from the captured ground, leaving quieter flats between hills. Remove repeated artificial furrows without altering the waterline. Big shell holes are fixed relief and matching paint, **never** a Lua action. Keep the old grid's true orientation and every occupied layer. Preserve tree IDs on the captured strip. `clean/` contains the finished layers, stamp, hashes and generation record. Verify `sha256sum -c SHA256SUMS.txt` there.
+
+This is **not a bake**. Reject partial outputs. Before editor review check the [ten layout rules](../docs/designs/map-layout.md#checklist-before-the-map-editor), calibrated ground and joins, the full Round 4 gameplay and visual checks, each road question, seasonal trees and all looks. Claude checks the overlay. Check the saved movement mesh after baking. No manual repairs.

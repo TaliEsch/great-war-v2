@@ -1,0 +1,58 @@
+{
+  "schema_version":"1.0", "map_id":"stenay-d2", "leaf":"V2_STENAY_D2_VILLERS_1916",
+  "region":{"slug":"stenay","name":"Stenay","region_id":33,"owner_at_start":"German","attacker":"Allied","defender":"German","attack_bearing_deg":345,"stock_map_family":"FAR_22X25_MAP_01"},
+  "depth":2, "label":"Villers-devant-Dun", "previous_map":"stenay-d1",
+  "grid":{"raster_rows":838,"raster_cols":745,"playable_rows":776,"playable_cols":683,"cell_size_u":40,"metres_per_cell":4,"playable_bounds_xy":[[-13660,-15520],[13660,15520]],"full_bounds_xy":[[-14900,-16760],[14900,16760]],"origin_en_epsg2154":[854742.005,6920472.75],"corridor_y_center":38400},
+  "shift":{"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":-6880},
+  "strips":{"back_margin_u":1040,"back_margin_cells":26,"side_edge_cells":28,"side_edge_u":1120,"west_trench_gap_u":80,"east_trench_gap_u":40},
+  "hqs":{
+    "S":{"xy":[-8620,-9980],"reason":"The captured Chassogne ridge position now feeds the village from the southwest."},
+    "N":{"xy":[6260,11620],"reason":"The shelf below the northern wood gives the staff cover beyond the valley and room to deploy towards the ford."}
+  },
+  "flags":{
+    "attacker":{
+      "A":{"xy":[-5640,-4120],"reason":"Hold the road into the south end of Villers where the saddle road meets the village streets."},
+      "B":{"xy":[8360,-5640],"reason":"Hold the high east spur above the long sunken approach rather than follow the lane into the hollow."}
+    },
+    "defender":{
+      "X":{"xy":[-8000,7360],"reason":"The high fork beyond the village gives early warning of a push up either western track."},
+      "Y":{"xy":[-1520,4880],"reason":"The spur over the head of the meadow watches the east exit of Villers and the cross-country road."}
+    }
+  },
+  "sector_splits":{"attacker_x":1320,"defender_x":-4760},
+  "entrances":{
+    "attacker":[
+      {"id":"ALLIED_BACK_W","edge":"south","xy":[-11120,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"south","xy":[2840,-15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_W","edge":"west","xy":[-13100,-3720],"has_map_spawn_zone":true},
+      {"id":"ALLIED_E","edge":"east","xy":[13100,-4400],"has_map_spawn_zone":true}
+    ],
+    "defender":[
+      {"id":"GERMAN_BACK_W","edge":"north","xy":[-4720,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"north","xy":[7120,15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_W","edge":"west","xy":[-13100,4400],"has_map_spawn_zone":true},
+      {"id":"GERMAN_E","edge":"east","xy":[13100,4080],"has_map_spawn_zone":true}
+    ]
+  },
+  "front_lines":[[-13660,-2480,3240],[-10400,-2760,3000],[-8200,-3040,2680],[-6120,-2760,3000],[-4080,-2480,3280],[-2920,-2640,3120],[-1040,-3080,2680],[1960,-3480,2320],[4160,-3240,2440],[6760,-2840,2920],[9320,-2520,3240],[11080,-2800,2960],[13660,-3080,2680]],
+  "woods_and_water":{"real_1820_1866_wood_pct":5.5},
+  "roads":[
+    {"id":"R01","name":"Grande Rue to the western heights","class":"secondary","surface":"gravel","width_u":260,"source":"IGN État-Major 1820–66, red village street and western road by height 303","fade_start":true,"fade_reason":"Inherits R01 from Chassogne.",
+     "pts_xy":[[-7040,-6880],[-6920,-6200],[-6800,-5200],[-6720,-4160],[-6320,-3320],[-6440,-2440],[-6640,-1600],[-7000,-960],[-7400,-480],[-8200,80],[-10040,1280],[-10920,2400],[-11560,3840],[-12320,6080],[-13200,8000],[-13920,8520],[-14900,8320]]},
+    {"id":"R02","name":"Rémé fork to the north road","class":"secondary","surface":"gravel","width_u":240,"source":"IGN État-Major 1820–66, east side of Villers to height 308","fade_start":true,"fade_reason":"Inherits the uphill R02 approach.",
+     "pts_xy":[[-2840,-6880],[-3320,-5920],[-4000,-4360],[-4640,-3160],[-5120,-2200],[-5280,-1240],[-5360,-280],[-5680,760],[-5720,1640],[-5360,3040],[-4920,4640],[-4440,6080],[-3640,7480],[-3040,8960],[-2680,10880],[-2080,12720],[-1320,14000],[-280,15520],[960,16760]]},
+    {"id":"R03","name":"Saddle road to the south gate","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, lane passing the 323 mark","fade_start":true,"fade_reason":"Inherits R03 then rounds the turn on the watershed.",
+     "pts_xy":[[-11268,-6880],[-11572,-6720],[-11780,-6480],[-11780,-6180],[-11520,-5820],[-10920,-5520],[-10000,-5480],[-8960,-5600],[-8240,-5320],[-7280,-4640],[-6720,-4160]]},
+    {"id":"R07","name":"South street","class":"track","surface":"dirt","width_u":160,"source":"IGN État-Major 1820–66, west to east cross street at Villers","pts_xy":[[-6320,-3320],[-5520,-3000],[-4640,-3160]]},
+    {"id":"R08","name":"Church lane","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, church block in the north half of Villers","pts_xy":[[-7000,-960],[-6120,-640],[-5360,-280]]},
+    {"id":"R09","name":"Western farm lane","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, south of the 303 spur","pts_xy":[[-14900,-3840],[-13040,-3400],[-11680,-3080],[-10320,-2640],[-9480,-2000],[-8640,-920],[-8200,80]]},
+    {"id":"R10","name":"West lane by 303","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, village road out below 303","pts_xy":[[-14900,760],[-12800,840],[-11040,1120],[-10040,1280]]},
+    {"id":"R11","name":"Villers ridge track","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, paired ridge tracks by 283 and 306","pts_xy":[[-7400,-480],[-7160,360],[-7080,1480],[-7640,3600],[-8280,6080],[-8800,8520],[-9120,11000],[-10080,13040],[-11200,15120],[-11440,15520],[-11520,16760]]},
+    {"id":"R12","name":"Inner ridge fork","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, eastern arm of the twin climb to 283","pts_xy":[[-5360,3040],[-6320,5600],[-7040,7520],[-7960,9440],[-9120,11000]]},
+    {"id":"R13","name":"Lower valley road","class":"secondary","surface":"gravel","width_u":240,"source":"IGN État-Major 1820–66, straight exit beneath the village and rising eastern bend","pts_xy":[[-4000,-4360],[-1520,-2720],[1600,-880],[3120,160],[4920,1080],[7240,1560],[9760,1840],[11200,2440],[12800,3480],[13920,4400],[14900,4640]]},
+    {"id":"R14","name":"South spur lane","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, contour lane east of the 318 fork","pts_xy":[[-4000,-4360],[-1960,-4760],[120,-5480],[1560,-5720],[3520,-5200],[5840,-4720],[7040,-4520],[8960,-4840],[11200,-4840],[13200,-4360],[14900,-4320]]},
+    {"id":"R15","name":"Meadow crossing to Fontaine","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, continuation along the meadow past 244 and 254","pts_xy":[[-5360,-280],[-3240,-320],[-1160,-480],[1600,-880],[2840,80],[3960,1400],[5120,3160],[6080,4440],[8440,5920],[10080,7040],[11160,8440],[11240,10320],[11400,12120],[11920,13920],[12960,15520],[13600,16760]]},
+    {"id":"R16","name":"North spur traverse","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, transverse line from the north road to the valley path","pts_xy":[[-4920,4640],[-2920,4640],[-920,5200],[1640,4920],[3760,4920],[5080,4800],[6080,4440]]},
+    {"id":"R17","name":"Fontaine bridleway","class":"track","surface":"dirt","width_u":150,"source":"IGN État-Major 1820–66, branch west of the Fontaine meadow to the saddle","pts_xy":[[11160,8440],[10200,9600],[9800,10960],[9120,12560],[8120,14160],[6800,15520],[5360,16760]]}
+  ]
+}

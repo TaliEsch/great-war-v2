@@ -1,0 +1,231 @@
+"""The campaign has multiple field dimensions and advances in either direction."""
+
+import json
+import tempfile
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+from tools.maps.mapformat import field_recipe, finish, production, scene, scenery, ted, ted_container
+from tools.twwf.tests import registered
+
+from .test_scene import _field, _road
+from .test_scenery import _item
+
+
+def _end(north, *, shift=7):
+    spec = SimpleNamespace(attack_direction="north" if north else "south", shift_rows=shift)
+    old = production.Overlap(spec, None)
+    old.count = 12 - shift - 1
+    old.prior = True
+    return old
+
+
+class ProductionTest(unittest.TestCase):
+    def test_older_smoothed_sheet_does_not_undo_a_new_approach(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work = base / "review"
+            work.mkdir()
+            cfg = {"smoothed_layouts_root": str(base)}
+            a = dict(id="road", points=[[0, 0], [200, 0], [400, 0]])
+            b = dict(id="branch", points=[[0, 10], [0, 20], [0, 30]])
+            c = dict(id="lane", kind="track", width=120, name="Lane", points=[[40, 5], [60, 90], [90, 180]])
+            raw = dict(map_id="test", roads=[a, b])
+            smooth = dict(a, points=[[0, 0], [200, 5], [400, 0]])
+            (base / "test_smoothed.json").write_text(json.dumps({"roads": [smooth, b]}))
+            path = base / "recipe.json"
+            path.write_text(json.dumps(dict(trim=[["branch", "start", 1, [10, 5]]], add=[c])))
+            self.assertFalse(field_recipe._approaches(raw, cfg, path, work))
+            self.assertEqual(raw["roads"][0], smooth)
+            self.assertEqual(raw["roads"][1]["points"][0], [10, 5])
+            self.assertEqual(raw["roads"][2]["id"], "lane")
+            self.assertEqual(cfg["smoothed_layouts_root"], str(work))
+            self.assertEqual((work / "approaches.json").read_bytes(), path.read_bytes())
+
+    def test_opposed_movements(self):
+        for north, step in ((True, 1), (False, -1)):
+            for shift in (6, 7):
+                old = _end(north, shift=shift)
+                old.field = _field([], [], 1)
+                fresh = np.full((12, 4), 21 * ted.STEP)
+                planes = old.quantize(fresh)
+                for tag in ted.PLANES:
+                    expected = old.field.heights[tag][::step][shift:-1]
+                    np.testing.assert_array_equal(planes[tag][::step][: old.count], expected)
+                    np.testing.assert_array_equal(planes[tag][::step][old.count :], 21)
+                old.wall = old.count - 1
+                np.testing.assert_array_equal(old.quantize(fresh)[ted.BASE][::step][old.wall], 21)
+                with self.assertRaisesRegex(ValueError, "height overflow"):
+                    old.quantize(fresh * 1e6)
+                with self.assertRaisesRegex(ValueError, "invalid copied layer"):
+                    old.copy(fresh, fresh.T)
+
+    def test_road_and_scene(self):
+        for north, step in ((True, 1), (False, -1)):
+            old = _end(north)
+            old.field = _field(
+                [_road("old", 0, 30)], [_item(50, 50, "oak", (0, 160 * step, 11)), _item(93, 93, "ash")], 0
+            )
+            new = production.props(old, [_item(1, 88, "fir", (0, 0, 11))], lambda x, y: y / 2)
+            self.assertEqual([scenery.uid(o) for o in new], [50, 94])
+            test = _field([], new, 0)
+            items = [(uid, y, z) for uid, (_, y, z), _, _ in scene._props(test)]
+            self.assertEqual(items, [(50, -120 * step, -60 * step), (94, 0, 11)])
+            path = _road("new", 20, 70)
+            repl = production._with_roads(old.field, [path])
+            self.assertEqual(scene.splines(repl), [path])
+            self.assertEqual(repl.groups[2], old.field.groups[2])
+            self.assertEqual(len(ted_container.decode(repl.serialize())), len(test.groups))
+
+    def test_legacy_names_and_repeated_effect_ids(self):
+        tree = _item(1, 777, "oak", (0, 160, 0))
+        effect = _item(1, 1, "rain", (40, 160, 0))
+        old = _end(True)
+        old.field = _field([], [tree, effect, _item(44, 44)], 0)
+        objects = production.props(old, [_item(1, 3)], lambda x, y: 4.0)
+        self.assertEqual(list(map(scenery.uid, objects)), [1, 45, 46])
+        self.assertEqual(
+            list(map(scenery.uid, production.props(SimpleNamespace(prior=None), [tree, effect], None))), [1001, 1002]
+        )
+        self.assertEqual(list(scene._props(_field([], objects, 0)))[1][1], (40, -120, 4))
+        self.assertEqual(next(scene._props(old.field))[2], tree)
+
+    def test_home_and_reserve(self):
+        def site(y):
+            return SimpleNamespace(xy=[0, y])
+
+        spec = SimpleNamespace(
+            attack_direction="north",
+            depth=1,
+            hqs={"N": site(260), "S": site(-260)},
+            flags_north=[site(30), site(100)],
+            flags_south=[site(-80)],
+            rear_north_y=40,
+            rear_south_y=-120,
+            raster_rows=18,
+            raster_cols=16,
+            playable_bounds=[[-280, -280], [280, 280]],
+            side_edge_cells=1,
+            back_margin_u=80,
+        )
+        field_recipe.lines(spec)
+        self.assertEqual((spec.rear_south_y, spec.rear_north_y), (-120, 180))
+        ring = field_recipe.reserve(spec)
+        self.assertEqual(ring.sum(), 14 * 14 - 12 * 10)
+        self.assertFalse(ring[0].any() or ring[:, -1].any())
+        self.assertTrue(ring[3, 4] and ring[4, 1])
+        spec.attack_direction = "south"
+        spec.hqs["S"] = site(-140)
+        with self.assertRaisesRegex(ValueError, "no room"):
+            field_recipe.lines(spec)
+
+    def test_half_cell_on_side_not_end(self):
+        for height, inner, rim in ((838, 776, 31), (745, 693, 26)):
+            edge = inner * 20
+            spec = SimpleNamespace(raster_rows=height, playable_bounds=((-12440, -edge), (12440, edge)), rim_cells=30)
+            field_recipe.align(spec, {"playable_rows": inner})
+            self.assertEqual(spec.rim_cells, rim)
+            for wrong in (inner + 1, inner - 2):
+                with self.assertRaises(ValueError):
+                    field_recipe.align(spec, {"playable_rows": wrong})
+
+    def test_private_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = Path(tmp) / "link"
+            link.symlink_to(tmp)
+            with self.assertRaises(ValueError):
+                production.build(SimpleNamespace(destination=link / "new"))
+            self.assertFalse((link / "new").exists())
+
+    def test_period_grid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            engine = SimpleNamespace(WORK=root)
+            spec = SimpleNamespace(map_id="test", raster_rows=6, raster_cols=4)
+            cfg = {}
+            with self.assertRaisesRegex(ValueError, "missing period masks"):
+                field_recipe._masks(cfg, spec, engine, root)
+            grid = np.full((6, 4), False)
+            for wrong in (True, False):
+                np.savez(root / "test.npz", blocking_wood=grid, brush_ctx=grid, open_trees=grid.T if wrong else grid)
+                if wrong:
+                    with self.assertRaisesRegex(ValueError, "open_trees"):
+                        field_recipe._masks(cfg, spec, engine, root)
+                else:
+                    field_recipe._masks(cfg, spec, engine, root)
+                    self.assertEqual(cfg["masks_dir"], tmp)
+
+    def test_shipped_bank(self):
+        leaf = "V2_TEST"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "layers"
+            assets.mkdir(mode=0o700)
+            layers = {}
+            for part in (".ted", "_SHARED.cpd", "_CTRL.sob", "_SHARED.sob", ".tga", "_SHARED.gpd"):
+                name = leaf + part
+                (assets / name).write_bytes(part.encode())
+                (assets / name).chmod(0o600)
+                layers[name] = sha256(part.encode()).hexdigest()
+            survey = dict.fromkeys(list(layers)[:4], "0" * 64)
+            region = dict(region_id=32, previous_real_map=leaf, previous_real_map_hashes=survey)
+            layout = dict(region=region, depth=3, previous_map=leaf)
+            recipe = root / "binding.json"
+            recipe.write_text(json.dumps(dict(region_id=32, depth=2, leaf=leaf, survey="old.json", land="new.json")))
+            (root / "old.json").write_text(json.dumps(survey))
+            (root / "new.json").write_text(json.dumps(layers))
+            folder = root / "bank"
+            with self.assertRaisesRegex(ValueError, "predecessor"):
+                field_recipe._baked(layout | {"depth": 2}, (assets, recipe), folder)
+            field_recipe._baked(layout, (assets, recipe), folder)
+            self.assertEqual((folder / (leaf + ".ted")).read_bytes(), b".ted")
+            (assets / (leaf + ".tga")).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "sample drift"):
+                field_recipe._baked(layout, (assets, recipe), root / "other")
+            survey.clear()
+            with self.assertRaisesRegex(ValueError, "stale survey"):
+                field_recipe._baked(layout, (assets, recipe), root / "other")
+
+    def test_surveys_keep_region_and_coordinates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "north_stock_chain"
+            folder.mkdir()
+            manifest = dict(corridor=dict(region_id=12), ign_dem={"projection": "L93"})
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            for member in ("ign_rge_alti_raw.tif", "ign_etatmajor_1820_1866.png"):
+                (folder / member).write_bytes(member.encode())
+            cfg = dict(survey_root=str(root))
+            with self.assertRaisesRegex(ValueError, "wrong survey"):
+                field_recipe._survey(cfg, SimpleNamespace(region_slug="north", region_id=11), root)
+            field_recipe._survey(cfg, SimpleNamespace(region_slug="old", region_id=12), root)
+            relocated = Path(cfg["survey_root"]) / "old_stock_chain"
+            self.assertEqual(json.loads((relocated / "manifest.json").read_bytes())["dem"], manifest["ign_dem"])
+            self.assertNotIn("dem", json.loads((folder / "manifest.json").read_bytes()))
+
+    def test_only_own_predecessor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            layout = dict(depth=1, region={"stock_map_family": "FAR_A"}, previous_map="FAR_A_001")
+            self.assertEqual(field_recipe._previous(layout, None, parent), parent / "FAR_A_1916.TED")
+            self.assertEqual(layout["previous_map"], "FAR_A")
+            layout["previous_map"] = "FAR_AB"
+            with self.assertRaisesRegex(ValueError, "stock family"):
+                field_recipe._previous(layout, None, parent)
+            layout = dict(depth=2, region={"region_id": 1})
+            with self.assertRaisesRegex(ValueError, "previous finished"):
+                field_recipe._previous(layout, None, parent)
+            meta = dict(map_id="a1", leaf="V2_A", depth=1, region_id=1)
+            (parent / finish.META).write_text(json.dumps(meta))
+            self.assertEqual(field_recipe._previous(layout, parent, parent), parent / "V2_A.ted")
+            self.assertEqual(layout["previous_map"], "a1")
+            for changes in ({"depth": 0}, {"previous_map": "b1"}, {"region": {"region_id": 3}}):
+                with self.assertRaisesRegex(ValueError, "predecessor"):
+                    field_recipe._previous(layout | changes, parent, parent)
+
+
+load_tests = registered(ProductionTest)
