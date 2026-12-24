@@ -10,3 +10,15 @@
 ## Evidence for the graders
 
 Keep the time, branch and save name with each screenshot. Match `V2 bread May choice` 0/1 and the server debit to CARTS/STORES respectively. Check for `V2 bread stop`, `V2 bread requested`, the native event and amount, separating the budget change from income, losses and other grants. A request alone does not prove payment. Require legible terms and one matching receipt per order, never both or another after reload. Record the [research wording](intel.md) separately. No claim about a complete crisis, espionage balance or other starts.
+
+## 24 Dec · P219
+
+Claude and Gemini passed **Carts**. In `05c–05e`, 6,000 Gold fell to 5,600 and Supply held at 2,000. After the forced battle and June income, `10c` and `11` isolate **+50 Supply**, 1,900 → 1,950, with 6,726 Gold unchanged. `MBL_Log_0.txt:163,349` names Bread and Carts. The second campaign replaced the first server log. No claim about a printed choice index. The research shots did not show the hints.
+
+**Stores failed before the choice.** `MBL_Log_0.txt:540–549` shows the grant, then The Road to Sedan. `InstanceLog_16000.txt:50289,50299` puts the new popup 1.798 seconds after close. The two-second timer had not fired. The old rule treated this fifth notification as an invalid opening. `15c–15d` show 6,000 Gold, 2,000 Supply and no offer. No second June or reload. Clean exit and restoration. Both graders called this a mod bug.
+
+## P219b · Only the missing branch
+
+One copy-1 launch, same plain TEST recipe. **Stores only** from one fresh Allied 1916 Soldier campaign. When the grant closes, open the first unread objective promptly if available. Do not dismiss Bread instead. Record the timing and the order of notices. Let an open objective finish, then require exactly one offer. Do not restart for a particular random draw or popup order. Capture the terms, choose Stores and Continue. Record the 200 Supply debit and make a fresh May save.
+
+Capture the missing research text in May using `game-click --hover X Y` on each node and wait for each tooltip. No clicks to purchase. Then do only step 4's June receipt, settled save and single manual reload. Use a new row at each save, noting the actual on-screen name, time and balances. No overwrite. No Carts, July or second start. Keep the same evidence, abort and safety rules as above.

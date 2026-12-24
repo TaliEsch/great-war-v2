@@ -12,6 +12,14 @@ return function(trial, confirm, path)
         ['off turn'] = 'shown need=player-turn got=inactive',
         next = 'shown need=player-turn got=inactive',
         ['grant first'] = 'shown need=ordered-opening got=mismatch',
+        ['extra objective'] = 'shown need=ordered-opening got=mismatch',
+        ['still eligible'] = 'shown need=ordered-opening got=mismatch',
+        ['wrong kind'] = 'shown need=ordered-opening got=mismatch',
+        ['other primary'] = 'shown need=ordered-opening got=mismatch',
+        ['other close'] = 'closed need=mission-close got=mismatch',
+        ['May ended'] = 'report need=May-choice got=turn-ended',
+        nested = 'shown need=ordered-opening got=mismatch',
+        ['changed funds'] = 'ready need=ordered-opening got=mismatch',
         extra = 'shown need=ordered-opening got=mismatch',
         ['timer failed'] = 'closed need=timer got=missing',
         queued = 'ready need=empty-queue got=backlog',
@@ -114,6 +122,14 @@ return function(trial, confirm, path)
         local sub = host.signals[names[kind]]
         sub.handler(payload, sub.params)
     end
+    local primary, second = 'EVENT_GUIDED_F1_SEDAN_CHAIN_02', 'EVENT_OBJ_F1_201'
+    local function objective(m)
+        m.ActivePrimaryMission, m.ActiveObjectiveEvents = primary, 1
+        m.StrategicEventsList = {
+            [primary] = { eventType = 'PrimaryMission', active = false },
+            [second] = { eventType = 'SecondaryMission', active = false },
+        }
+    end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
         host.stops = {}
@@ -148,7 +164,7 @@ return function(trial, confirm, path)
             game.Get_Player_Faction = e.Get_Player_Faction
             game.Get_Player_Strategic_Currency = function(who)
                 confirm(who == 1)
-                return fault == 'gold' and 5999 or 6000
+                return (fault == 'gold' or fault == 'changed funds') and 5999 or 6000
             end
             game.Get_Player_Currency = function(who)
                 confirm(who == 1)
@@ -246,6 +262,31 @@ return function(trial, confirm, path)
             closed(grant)
         end
         deliver()
+        if host.missions then
+            local manager = e.TGWStrategicEventManager
+            objective(manager)
+            if fault == 'other primary' then
+                manager.ActivePrimaryMission = 'OTHER'
+            elseif fault == 'extra objective' then
+                manager.ActiveObjectiveEvents = 2
+            elseif fault == 'still eligible' then
+                manager.StrategicEventsList[second].active = true
+            elseif fault == 'wrong kind' then
+                manager.StrategicEventsList[second].eventType = 'Briefing'
+            end
+            if fault == 'May ended' then
+                shown(primary)
+                emit(host, 'round', { Round = 19 })
+                closed(primary)
+            end
+            host.missions(shown, closed, function()
+                local wake = fire
+                fire = nil
+                confirm(wake and requests == 0)
+                wake()
+                confirm(requests == 0)
+            end)
+        end
         if fault == 'extra' then
             shown('OTHER')
         end
@@ -263,7 +304,13 @@ return function(trial, confirm, path)
         closed(grant)
         local function check_offer()
             local offered = fault == 'ok' or fault == 'refusal' or fault == 'choice error'
-            confirm(requests == (offered and 1 or 0) and timers <= 1 and not e.V2_BreadPending, fault)
+            confirm(
+                requests == (offered and 1 or 0) and timers <= (host.expected or 1) and not e.V2_BreadPending,
+                fault
+            )
+            if host.expected then
+                confirm(timers == host.expected and not e.V2_BreadBriefing)
+            end
             check_stop(host, fault)
             if offered then
                 local expected = fault == 'ok' and 'V2 bread requested'
@@ -301,6 +348,45 @@ return function(trial, confirm, path)
     }) do
         run(fault)
     end
+    local function replay_missions(fault, expected, missions)
+        run(
+            fault,
+            { round = 18, seat = 71, registered = 0, signals = {}, expected = expected, missions = missions }
+        )
+    end
+    local function sedan(shown, closed, wake)
+        -- P219 second May: grant closed at 0; Sedan opened at +1.798 s,
+        -- still open at +2 s; Demoralize opened 1.6 s after Sedan closed.
+        shown(primary)
+        wake()
+        closed(primary)
+        shown(second)
+        wake()
+        closed(second)
+    end
+    replay_missions('May ended', 1, function() end)
+    replay_missions('ok', 3, sedan)
+    replay_missions('changed funds', 3, sedan)
+    replay_missions('ok', 1, function(shown, closed)
+        shown(primary)
+        closed(primary)
+    end)
+    replay_missions('other primary', 1, function(shown)
+        shown(primary)
+    end)
+    for _, bad in ipairs({ 'extra objective', 'still eligible', 'wrong kind' }) do
+        replay_missions(bad, 1, function(shown)
+            shown(second)
+        end)
+    end
+    replay_missions('nested', 1, function(shown)
+        shown(primary)
+        shown(second)
+    end)
+    replay_missions('other close', 1, function(shown, closed)
+        shown(primary)
+        closed(second)
+    end)
     -- Recreate the strategic VM. The doubles restore only data, stock fields,
     -- existing global subscriptions and the queued timer, never old closures.
     local function reload(host, before)
@@ -463,6 +549,9 @@ return function(trial, confirm, path)
     end
     local function replay(choice, fault, expected)
         local host = { round = 18, seat = 71, registered = 0, signals = {}, timers = 0, calls = {} }
+        if fault == 'Sedan' then
+            host.missions, host.expected = sedan, 3
+        end
         local report = completion(choice)
         if fault == 'refusal' or fault == 'sync' then
             host.early = function()
@@ -491,6 +580,7 @@ return function(trial, confirm, path)
     end
     for choice, card in pairs({ [0] = 'EVENT_V2_AMIENS_CARTS', [1] = 'EVENT_V2_AMIENS_STORES' }) do
         for _, fault in ipairs({
+            'Sedan',
             'stock first',
             'fight',
             'sync',

@@ -78,12 +78,12 @@ class FinishTest(unittest.TestCase):
     def test_missing_join_or_wrong_shape(self):
         meta = {"attack_direction": "south", "seam_row": 4}
         layout = {"rim_cells": 1, "shift_rows": 7, "attack_direction": "south"}
-        self.assertEqual(finish._span(layout, meta, 12), (1, 4, 7))
+        self.assertEqual(finish.span(layout, meta, 12), (1, 4, 7))
         for bad in ({"seam_row": 0}, {"attack_direction": "north"}, {"seam_row": 5}):
             with self.assertRaises(ValueError):
-                finish._span(layout, meta | bad, 12)
+                finish.span(layout, meta | bad, 12)
         grid = {"grid": {"playable_rows": 693}, "shift": {"rows": 480}}
-        self.assertEqual(finish._span(grid, {"attack_direction": "north", "seam_row": 239}, 745), (26, 239, 480))
+        self.assertEqual(finish.span(grid, {"attack_direction": "north", "seam_row": 239}, 745), (26, 239, 480))
 
     def test_easing_only_on_stock_unbuildable_ground(self):
         meta = dict(border_frame_paint_lock_row=2, wall_foot_safe_start=3, attack_direction="south", shape=[12, 4])
@@ -148,7 +148,7 @@ class FinishTest(unittest.TestCase):
                 finish.finish(source, layout, base, base / "two", prior)
             layout.write_text(json.dumps(second))
             finish.finish(source, layout, base, base / "two", prior)
-            self.assertIn("V2_B.ted", finish._members(base / "two", "V2_B"))
+            self.assertIn("V2_B.ted", finish.members(base / "two", "V2_B"))
 
     def test_new_directory_and_digest(self):
         art = _art(range(48))
@@ -161,7 +161,7 @@ class FinishTest(unittest.TestCase):
             source, layout, data = _candidate(base, meta, art)
             (base / "FAR_A.TED").write_bytes(art)
             finish.finish(source, layout, base, target, None)
-            output = finish._members(target, "V2_A")
+            output = finish.members(target, "V2_A")
             self.assertNotEqual(output.pop("V2_A.ted"), data.pop("V2_A.ted"))
             self.assertEqual(output, data)
             with self.assertRaises(FileExistsError):
