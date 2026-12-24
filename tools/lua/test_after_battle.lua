@@ -145,11 +145,14 @@ local function boundaries(confirm, fixture, source)
     for _, bounds in ipairs({ { 0, 7 }, { 23, -1 }, { 23, 9999 } }) do
         field.age, field.previous = bounds[1], bounds[2]
         first.age, first.previous, more.previous = field.age, field.previous, field.previous + 1
-        confirm(not pcall(rule.repeat_visit, first, more, field, more.age, rt.util), 'source bounds')
+        local expected = bounds[2] == 9999 and 'out of campaign range' or 'invalid source field'
+        local ok, reason = pcall(rule.repeat_visit, first, more, field, more.age, rt.util)
+        confirm(not ok and tostring(reason):find(expected), 'source bounds')
     end
     local _, defaults = fixture.mechanic('carry', source)
     defaults.controlHP = 401.5
-    confirm(not pcall(rule.battle, defaults, field, 24, 8, rt.util), 'wound kit')
+    local clean, problem = pcall(rule.battle, defaults, field, 24, 8, rt.util)
+    confirm(not clean and tostring(problem):find('trial field'), 'wound kit')
 end
 
 local function losses(confirm, fixture, source)
