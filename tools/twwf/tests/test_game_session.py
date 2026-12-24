@@ -38,6 +38,9 @@ class Session(unittest.TestCase):
         self.fake(
             "game-ready",
             """echo ready >>events
+if grep -q launch events && [[ ! -f seen ]]; then
+  for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done
+fi
 n=$(grep -c ready events)
 [[ $# == 2 && $1 == --track ]] || exit 1
 if (( n <= 3 )); then
@@ -64,6 +67,7 @@ echo launch >>events
 (umask 077 && printf ':2 gamescope-0 5555\\n' > "$PWD/.game-session-screen.tmp")
 mv -f "$PWD/.game-session-screen.tmp" "$PWD/.game-session-screen"
 touch "$PWD/isolated-ns"
+sleep 0.25  # a slow anchor must not cost the fake client its one sample
 ns_ino=$(stat -L -c %i "$PWD/isolated-ns")
 sleep 30 &
 anchor=$!
@@ -105,14 +109,9 @@ fi
         self.fake(
             "pgrep",
             scope
-            + """if [[ $(grep -c ready events) -ge 4 || -f cancelled ]]; then
-  case ${DRAIN:-} in
-    error) exit 2;;
-    stuck) exit 0;;
-    lingering) [[ -f gone ]] && exit 1; exit 0;;
-  esac
-fi
-if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
+            + """# The client shows up once, at the first sample taken after the readiness count
+# reaches 3 and the isolated anchor is published; a slow anchor must not skip it.
+if [[ $(grep -c ready events) -ge 3 && ! -f seen && -f .game-session-net ]]; then
   touch seen
   case ${REQUEST:-} in
     stop) echo '11:39:42.105 248971.31 STOP unchanged notice' >>play-evidence/P64b/phase.log
@@ -124,6 +123,13 @@ if [[ $(grep -c ready events) == 3 && ! -f seen ]]; then
     hijack_net) cp sibling-net .game-session-net && chmod 600 .game-session-net;;
   esac
   exit 0
+fi
+if [[ $(grep -c ready events) -ge 4 || -f cancelled ]]; then
+  case ${DRAIN:-} in
+    error) exit 2;;
+    stuck) exit 0;;
+    lingering) [[ -f gone ]] && exit 1; exit 0;;
+  esac
 fi
 exit 1""",
         )
