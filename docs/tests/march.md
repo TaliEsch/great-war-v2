@@ -2,6 +2,14 @@
 
 When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine, load approval and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
+## P218d · check the new decision only
+
+- Offline first: every path, fallback faults and the old June envelope. Require independent criteria, reviewed migration guard, separate single-use clearance and final kit and engine pins. No authority here.
+- Tester1: use the route below from `P218-B-MARCH` once, about 15 minutes. Expect all modules in the new seal, not the old total of 25. No fresh campaign, save, orders on the field or Begin.
+- Require both ZIP and engine identities, approved delta, June 3/4 and the TEST import of May 32:1 then June 32:2. No missing record. Log the standing rule for 32:1 and none for 32:2.
+- After recovery require one actual 32:1 Allied stock 1918 suppression receipt, not a preview or a count match. Show the selected saved line and the +11 audit on screen and in the logs, before exit. No second fill or unexplained gap.
+- Gemini and Claude: cite those decisions and frames and verify normal exit, stock and save restoration. No regrade of earlier play or claim about unexercised fallbacks. Refusal or lost history stops the attempt.
+
 ## Tester1 · aim for 15 minutes
 
 1. **Load once.** `--carryover-load P218-B-MARCH 120`. Record warning, activation, restart and sole loaded kit. Require the guard’s two archive hashes and changed paths. Choose **Load Game**, not Continue. Show the exact manual name and date. Require June 1916 after the ceasefire, German Thionville **3/4**, both battle records from that campaign and `DF modules 25/25 ok`. No save, overwrite or second load. On refusal, missing save or lost history, report which and stop. No manual recovery or new campaign.

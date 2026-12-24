@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Claude, 13:53–54 UTC.** One short [June check](docs/tests/march.md#p218d--check-the-new-decision-only) before player integration because the decision to restore is changing. No replay of passed parts. Import the two old records in the TEST kit only. Prove it offline, finish sequence checks, then seal. Guard changes and launch need separate clearance. No fresh campaign.
+
 - **24 Dec · Tali via Claude, 13:35–36 UTC.** “We can create our own fallbacks if no trenches are produced.” Restore the last closing record for the actual region and depth. Log the battle count; never refuse a return because of it. A repeat at the same depth stays native. On the field use the latest valid record, then its readable parts, then stock fill if no usable record, then our own default line if still empty. Log each step. Keep field, side, placement and custody checks. Auto-resolve changes control, not works. Test alternating approaches and swapped roles too. Offline only.
 
 - **24 Dec · Claude, 13:06 UTC.** After display fixes: “Every battlefield of a front segment keeps its last closing state until it is fought on again, however many battles, ties or other depths lie in between.” Test **every** win/tie/loss sequence through six battles offline, depths 1–3, both sides, save and manual load between battles, plus auto-resolve. Include D1 → D2 → D3 → D2 → D1. If state does not fit, identify the simplest storage that does. **Superseded by 24 Dec 13:35:** Log incomplete evidence and leave stock. No launch planned. Decide after design whether a short check from a save adds evidence.
