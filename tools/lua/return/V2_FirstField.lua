@@ -77,8 +77,11 @@ local function observe()
         field = function()
             return location(env)
         end,
-        census = function(field)
-            return roster.read(env, { game = game, sides = sides, link = link }, field)
+        trim = function(report, field, out)
+            roster.trim(env, report, field, out)
+        end,
+        census = function(field, phase)
+            return roster.read(env, { game = game, sides = sides, link = link }, field, phase)
         end,
     })
 end

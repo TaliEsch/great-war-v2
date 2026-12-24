@@ -99,6 +99,27 @@ local function commands(confirm, fixture, source, north)
     confirm(not rule.holdover(pair, field, facts, rt.util))
 end
 
+local function additions(confirm, rule, field, rt, incoming, pair)
+    local more = rt.util.copy(incoming)
+    more.count = 6
+    more.rows[6] = '71|B|F2|001|0|50|170|270|800|800#1:41:0'
+    more.rows[4] = more.rows[4] .. ',0:71:1'
+    confirm(rule.observe(pair, field, more, rt.util) == 5)
+    local function reasons(i, pattern, replacement, event)
+        local changed = rt.util.copy(more)
+        changed.rows[i] = changed.rows[i]:gsub(pattern, replacement)
+        local a = rule.audit(pair, field, changed, rt.util)
+        local out = table.concat(a.notes, ';')
+        confirm(a.matched < a.expected and out:find(event, 1, true) and out:find('extra 71', 1, true), out)
+        confirm(not pcall(rule.observe, pair, field, changed, rt.util))
+    end
+    reasons(5, '|960|', '|958|', 'moved? 40 43')
+    reasons(5, '|B02|', '|B05|', 'turned 40 43')
+    reasons(5, '|F2|', '|F1|', 'side 40 43')
+    reasons(4, '|000|', '|001|', 'damage 17 41')
+    reasons(5, '|B02|', '|A02|', 'changed 40 43')
+end
+
 local function revisit(confirm, rule, field, rt, kept, pair)
     local incoming = rt.util.copy(kept)
     incoming.age, incoming.previous = 30, 8
@@ -109,6 +130,7 @@ local function revisit(confirm, rule, field, rt, kept, pair)
             return ':' .. numbers[tonumber(n)] .. ':'
         end)
     end
+    additions(confirm, rule, field, rt, incoming, pair)
     local function compare()
         return rule.observe(pair, field, incoming, rt.util)
     end
@@ -172,14 +194,14 @@ local function losses(confirm, fixture, source)
         home,
         away,
         '16|B|F1|001|0|60|40|90|800|800#1:17:0',
-        '17|C|F1|001|1|90|80|90|300|300#0:16:1,1:18:1',
+        '17|C|F1|000|0|90|80|90|600|600#0:16:1,1:18:1',
         '18|B03|F1|001|0|120|60|270|800|800#1:17:1'
     )
     local last = p(
         home,
         hq(false, true),
         '32|A03|F1|011|1|60|40|270|317.5|800#1:17:0',
-        '17|C|F1|001|0|90|80|90|300|300#0:32:1,1:18:1',
+        '17|C|F1|000|0|90|80|90|600|600#0:32:1,1:18:1',
         '18|B03|F1|110|0|120|60|270|0|800#1:17:1',
         '40|B02|F2|001|1|960|20|90|800|800#'
     )
@@ -187,7 +209,7 @@ local function losses(confirm, fixture, source)
     local kept = assert(rule.holdover(pair, field, facts, rt.util))
     confirm(kept.count == 5 and kept.rows[2] == away)
     confirm(kept.rows[3] == '32|A03|F1|011|0|60|40|270|317.5|800#1:17:0')
-    confirm(kept.rows[4] == '17|C|F1|001|0|90|80|90|300|300#0:32:1')
+    confirm(kept.rows[4] == '17|C|F1|000|0|90|80|90|600|600#0:32:1')
     confirm(kept.rows[5] == '40|B02|F2|001|0|960|20|90|800|800#')
     revisit(confirm, rule, field, rt, kept, pair)
     local function reject(bad)

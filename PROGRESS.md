@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · [P215a](docs/tests/first-return.md#24-dec--first-player-attempt): Gemini and Claude rejected the return. Ornes loaded and the player held and saved, but the mod recorded no works. Repeat May on a fresh slot. No grade change.
+
 24 Dec · G6: Claude accepted the Meaux stream, edges and roads. The German AI crossed the map and took HQ. That is not a player movement test. G7: both Metz fields loaded. Claude accepted HQs, middles and the copied southern strip by eye. Neither join line was shown. The second rear corner was not reached before the timer.
 
 24 Dec · [Return to Ornes](docs/tests/first-return.md): joined both private entries offline. In the extracted replay the new campaign VM recovered the May pair and the next deployment matched eight synthetic works. Not an engine save or a played hold.

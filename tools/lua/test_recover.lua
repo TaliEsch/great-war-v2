@@ -47,6 +47,12 @@ local function next_field(rule, map, side, dir, option)
         trench(62, 'C', side, 5180, dir * -9800, 270, '0:3:1')
     end
     trench(63, 'T', side, 6600, dir * -9700, 270)
+    trench(64, 'K', side, 7000, dir * -10300, 270)
+    trench(66, 'D', side, 7800, dir * -11300, 270)
+    trench(67, 'L', side, 8100, dir * -12500, 270)
+    if option == 'bunker' then
+        trench(71, 'R', side, 9900, dir * -12300, 270)
+    end
     local opening = {
         instance = map.instance,
         region = map.region,
@@ -152,6 +158,7 @@ return function(confirm, fixture, source, session, settlement, advance)
             returning(confirm, fixture, source, region, option)
         end
         for _, option in ipairs({
+            'bunker',
             'absent',
             'early',
             'auto',

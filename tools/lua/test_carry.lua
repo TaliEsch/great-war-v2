@@ -1302,6 +1302,13 @@ end
 
 return function(confirm, fixture, source)
     local rule, cfg, rt = fixture.mechanic('carry', source)
+    local roster = rt.util.copy(cfg)
+    roster.roster = true
+    for _, tag in ipairs({ 'K', 'L', 'D', 'R', 'M' }) do
+        local row = rule.row(7, tag, 'F1', '000', false, 0, 0, 90, 600, 600) .. '#'
+        local ok = pcall(rule.read_work, row, roster, rt.util)
+        confirm(ok == (tag == 'M'))
+    end
     rt.config.enabled = true
     rt.modules = { { rule = rule, data = cfg } }
     local function restore(root)

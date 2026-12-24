@@ -51,7 +51,7 @@ local function compare(env, field, prior, current)
         return env.carry.decode(text, prior.ticket, old, env.rt.util)
     end
     local pair = { opening = decode(prior.first), report = decode(prior.last) }
-    return env.carry.observe(pair, old, current, env.rt.util)
+    return env.carry.audit(pair, old, current, env.rt.util)
 end
 
 local function consume(env, link)
@@ -79,22 +79,40 @@ local function emit(link, message)
     assert(link.Log('INFO', 'Field ' .. message) == true, 'missing observation')
 end
 
+local function refusal(link, phase, why)
+    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'read failed'
+    pcall(link.Log, 'INFO', 'Field skipped ' .. phase .. ': ' .. reason:sub(1, 64))
+end
+
 local function packet(env, field, prior, host, phase)
-    local report = host.census(env.rt.util.copy(field))
+    local report, out = host.census(env.rt.util.copy(field), phase)
     local text = env.carry.encode(report, prior.ticket, field, env.rt.util)
     emit(host.link, phase .. ' ' .. text:match('^[^\n]+'))
     for i, row in ipairs(report.rows) do
         emit(host.link, phase .. ' ' .. i .. ' ' .. row)
     end
-    return text, report
+    return text, report, out
 end
 
 local function publish(env, field, prior, host, first, staged)
-    local last = packet(env, field, prior, host, 'end')
+    local last, _, out = packet(env, field, prior, host, 'end')
     local function read(text)
         return env.carry.decode(text, prior.ticket, field, env.rt.util)
     end
     local pair = { opening = read(first), report = read(last) }
+    if host.trim then
+        host.trim(pair.opening, field, out)
+        host.trim(pair.report, field, prior.out)
+        local function retained(report, previous, phase)
+            local text = env.carry.encode(report, prior.ticket, field, env.rt.util)
+            if text ~= previous then
+                emit(host.link, 'retained ' .. phase .. ' ' .. text:match('^[^\n]+'))
+            end
+            return text
+        end
+        first = retained(pair.opening, first, 'begin')
+        last = retained(pair.report, last, 'end')
+    end
     assert(env.carry.valid(pair, field, 0, env.rt.util), 'incomplete pair')
     local link = host.link
     assert(get(link, 'df.in') == nil, 'new visit')
@@ -105,8 +123,9 @@ local function publish(env, field, prior, host, first, staged)
 end
 
 local function arm(env, field, prior, host)
-    local first = packet(env, field, prior, host, 'begin')
+    local first, _, out = packet(env, field, prior, host, 'begin')
     local link = host.link
+    prior.out = out
     local ready, spent = false, false
     local function observe()
         if spent then
@@ -114,14 +133,19 @@ local function arm(env, field, prior, host)
         end
         spent = true
         local staged = {}
-        if not ready or not pcall(publish, env, field, prior, host, first, staged) then
+        if not ready then
+            refusal(link, 'closing', 'early callback')
+            return
+        end
+        local ok, why = pcall(publish, env, field, prior, host, first, staged)
+        if not ok then
             for key in pairs(staged) do
-                local ok, read = pcall(get, link, key)
-                if ok and read ~= nil then
+                local got, read = pcall(get, link, key)
+                if got and read ~= nil then
                     pcall(link.KV_Del, key)
                 end
             end
-            pcall(link.Log, 'INFO', 'Field skipped closing')
+            refusal(link, 'closing', why)
         end
     end
     assert(link.On_Before_Cache_Tactical(observe) == true and not spent, 'no closing observer')
@@ -138,8 +162,12 @@ local function start(env, host)
     )
     if prior.name then
         local _, current = packet(env, field, prior, host, 'deployment')
-        local matched, healed = compare(env, field, prior, current)
-        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. matched .. ' healed ' .. healed)
+        local audit = compare(env, field, prior, current)
+        for _, note in ipairs(audit.notes) do
+            emit(host.link, note)
+        end
+        emit(host.link, 'native ' .. prior.ticket .. ' matched ' .. audit.matched .. ' healed ' .. audit.healed)
+        assert(audit.matched == audit.expected, 'changed survivor')
     end
     prior.first, prior.last = nil, nil
     local spent = false
@@ -148,9 +176,9 @@ local function start(env, host)
             return false
         end
         spent = true
-        local ok = pcall(arm, env, field, prior, host)
+        local ok, why = pcall(arm, env, field, prior, host)
         if not ok then
-            pcall(host.link.Log, 'INFO', 'Field skipped Begin')
+            refusal(host.link, 'Begin', why)
         end
         return ok
     end
@@ -166,7 +194,7 @@ function survey.open(env, host)
     end
     local ok, begin = pcall(start, env, host)
     if not ok then
-        pcall(host.link.Log, 'INFO', 'Field skipped deployment')
+        refusal(host.link, 'deployment', begin)
         return nil
     end
     return begin

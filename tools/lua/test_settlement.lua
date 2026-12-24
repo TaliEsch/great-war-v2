@@ -118,7 +118,7 @@ local function guards(confirm, env, frame, first)
         cfg[key] = false
     end
     reject(mailbox(), { version = 1, ticket = 'DF_31_' .. cfg.max_round }, true)
-    -- No independent receipt distinguishes unmapped ground from a broken reader.
+    -- A bare ticket is not an intact prior. Never infer a field from it.
     box.returned, box.values['df.in'] = true, first.ticket
     reject(box, first, true)
 end
@@ -202,6 +202,107 @@ local function faults(confirm, env, frame, first, held)
     end
 end
 
+-- A missed covered battle can leave exactly the same mailbox as an unrelated
+-- one. Only the *next* live field can disambiguate: exercise the real gate.
+local function revisit(confirm, env, survey, box, state, count)
+    local facts = {
+        region = 19,
+        depth = 2,
+        age = 31,
+        previous = count,
+        fresh = true,
+        campaign = true,
+        confirmed = true,
+        year = 1916,
+        instance = state.prior.root.slots.carry.data.report.instance,
+        attacker = env.depthData.routes[19].attacker,
+        defender = env.depthData.routes[19].defender,
+    }
+    local last
+    box.api.Log = function(_, message)
+        last = message
+        return true
+    end
+    local begin = survey.open(env, {
+        link = box.api,
+        field = function()
+            return facts
+        end,
+        census = function(field)
+            local live = env.rt.util.copy(state.prior.root.slots.carry.data.report)
+            live.previous, live.age = field.previous, field.age
+            return live
+        end,
+    })
+    confirm(not next(box.values))
+    if count == 1 then
+        confirm(begin and last == 'Field native ' .. state.ticket .. ' matched 4 healed 0', last)
+    else
+        confirm(not begin and last == 'Field skipped deployment: unrelated visit', last)
+    end
+end
+
+local function unanswered(confirm, env, frame, survey)
+    local box = mailbox()
+    local first = assert(frame(env, box.api, nil, false))
+    deliver(env, box, 19, 28, 0, 4)
+    local saved = assert(frame(env, box.api, first, true))
+    local held = saved.prior.root.slots.carry.data.report
+    for n = 1, 2 do
+        box.returned, box.vm = true, 31 + n
+        local nextSave, why, phase = frame(env, box.api, saved, true)
+        confirm(nextSave and not why and phase == 'unanswered' and not box.returned)
+        confirm(nextSave.ticket ~= saved.ticket and nextSave.ticket == box.values['df.in'])
+        confirm(nextSave.prior.field == '19:2:28:0' and nextSave.prior.root ~= saved.prior.root)
+        confirm(nextSave.prior.root.slots.carry.data.report.rows[3] == held.rows[3])
+        saved = nextSave
+    end
+    revisit(confirm, env, survey, box, saved, 1)
+    -- Same ungraded record on cold load. Count 2 means we missed a battle
+    -- on this front; identical works alone still must not earn a comparison.
+    local cold = mailbox()
+    local loaded = assert(frame(env, cold.api, saved, true))
+    revisit(confirm, env, survey, cold, loaded, 2)
+end
+
+local function partial(confirm, env, frame, held)
+    local function reject(alter)
+        local box = mailbox()
+        local saved = assert(frame(env, box.api, held, true))
+        box.returned = true
+        alter(box, saved)
+        confirm(not frame(env, box.api, saved, true) and not next(box.values))
+    end
+    for _, key in ipairs({ 'df.in', 'df.prior', 'df.oldBegin', 'df.oldEnd' }) do
+        reject(function(box)
+            box.values[key] = nil
+        end)
+        reject(function(box)
+            box.values[key] = box.values[key] .. ' '
+        end)
+    end
+    for _, key in ipairs({ 'df.field', 'df.begin', 'df.end' }) do
+        reject(function(box)
+            box.values[key] = 'unexpected output'
+        end)
+    end
+    reject(function(box)
+        box.returned = false -- exact inputs alone cannot prove return
+    end)
+    reject(function(box)
+        box.bad = 'df.oldEnd'
+    end)
+    reject(function(box)
+        box.api.Consume_Tactical_Return = function()
+            box.returned = false
+            return true, 'ambiguous'
+        end
+    end)
+    reject(function(_, saved)
+        saved.prior.first = saved.prior.last
+    end)
+end
+
 local function test(confirm, fixture, source)
     local carry, defaults, rt, lib = fixture.mechanic('carry', source)
     local frame = lib('Settlement').frame
@@ -230,6 +331,8 @@ local function test(confirm, fixture, source)
     cycle(confirm, env, frame, 19, first)
     guards(confirm, env, frame, first)
     faults(confirm, env, frame, first, held)
+    unanswered(confirm, env, frame, lib('Survey'))
+    partial(confirm, env, frame, held)
     return { mailbox = mailbox, deliver = deliver, env = env }
 end
 

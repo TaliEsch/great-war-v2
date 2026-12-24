@@ -68,6 +68,26 @@ local function exercise(confirm, env, host, early, signal)
     confirm(host.calls == count and not host.values['df.field'])
 end
 
+local function refusal(confirm, open)
+    for _, early in ipairs({ true, false }) do
+        local env, h = open(19, 2)
+        local old = h.units[4].name
+        if early then
+            h.units[4].name = 'Trench_Unknown'
+        end
+        exercise(confirm, env, h)
+        h.units[4].name = early and old or 'Trench_Unknown'
+        assert(h.final, table.concat(h.messages, ';'))()
+        local phase = early and 'end' or 'begin'
+        local header = h.values['df.' .. phase]:match('^[^\n]+')
+        confirm(table.concat(h.messages, ';'):find('Field retained ' .. phase .. ' ' .. header, 1, true))
+        for _, key in ipairs({ 'df.begin', 'df.end' }) do
+            local packet = assert(h.values[key], table.concat(h.messages, ';'))
+            confirm(packet:match(':7:%d+:%d+\n') and not packet:match('\n4|') and not packet:match('0:4:1'))
+        end
+    end
+end
+
 local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
@@ -75,9 +95,11 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         local host = visit(fixture, source, region, depth)
         local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), region, depth)
         local h = roster(region == 19, map)
-        host.game, host.sides, host.calls = h.game, h.sides, 0
+        host.game, host.sides, host.calls, host.units = h.game, h.sides, 0, h.units
         for k, v in pairs(h.link) do
-            host.link[k] = v
+            if k ~= 'Log' then
+                host.link[k] = v
+            end
         end
         if old then
             local m = host.values
@@ -102,6 +124,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         load('tools/lua/return/V2_FirstField.lua', env)
         return env, host
     end
+    refusal(confirm, open)
     for _, r in ipairs({ 19, 32 }) do
         for d = 2, 3 do
             local env, host = open(r, d)
@@ -121,7 +144,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             env, host = open(r, d, host.values)
             exercise(confirm, env, host)
             confirm(
-                host.messages[11] == 'Field native DF_9_2 matched 8 healed 0',
+                table.concat(host.messages, ';'):find('Field native DF_9_2 matched 8 healed 0', 1, true),
                 table.concat(host.messages, ';')
             )
             host.final()
@@ -142,7 +165,11 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
     end)
     confirm(env.FillTrenchDataByInstance() == 'fallback' and not env.MapData.InstanceName)
     exercise(confirm, env, host)
-    confirm(not host.final and not host.values['df.in'] and host.messages[1] == 'Field skipped deployment')
+    confirm(
+        not host.final
+            and not host.values['df.in']
+            and host.messages[1] == 'Field skipped deployment: unknown ground'
+    )
     for _, fault in ipairs({
         function(_, h)
             h.rt.config.enabled = false

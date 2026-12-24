@@ -101,7 +101,8 @@ local function split(carry, field, visit, target, util)
             wrecks[#wrecks + 1] = work
         else
             local side = origin(first, work)
-            if work.tag:match('^[MTO]') then
+            assert(not work.tag:match('^R'), 'unmeasured bunker footprint')
+            if work.tag:match('^[MTOKLD]') then
                 assert(side, 'unknown emplacement origin')
                 local list = side == defender and withdrawn or left
                 list[#list + 1] = work
