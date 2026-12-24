@@ -7,11 +7,41 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.maps import mapio
 from tools.twwf.validation import integer, require, unique
 
-from . import finish, grading
+from . import finish, grading, route
 
 CLEARANCE = 2 * grading.CELL
+
+
+def _baked(layout, options, folder):
+    """Bind the surveyed leaf to an authenticated editor export, never an old terrain sketch."""
+    assets, recipe = options
+    binding = json.loads(recipe.read_bytes(), object_pairs_hook=unique)
+    region = layout["region"]
+    leaf = binding["leaf"]
+    require(
+        re.fullmatch(r"V2_[A-Z0-9_]+", leaf)
+        and leaf == layout["previous_map"] == region["previous_real_map"]
+        and binding["region_id"] == region["region_id"]
+        and integer(binding["depth"]) + 1 == layout["depth"],
+        "wrong baked predecessor",
+    )
+    # The paper survey and the shipped, repainted variant can differ. Prove
+    # both identities before deriving the entire overlap from the latter.
+    for name in ("survey", "land"):
+        require(re.fullmatch(r"[a-z_]+\.json", binding[name]), "invalid pin file")
+    survey = json.loads(recipe.with_name(binding["survey"]).read_bytes(), object_pairs_hook=unique)
+    pins = json.loads(recipe.with_name(binding["land"]).read_bytes(), object_pairs_hook=unique)
+    parts = (".ted", "_SHARED.cpd", "_CTRL.sob", "_SHARED.sob")
+    require({leaf + s: survey[leaf + s] for s in parts} == region["previous_real_map_hashes"], "stale survey")
+    require(pins.keys() == {leaf + s for s in (*parts, ".tga", "_SHARED.gpd")}, "wrong baked layers")
+    data = route.art(assets, pins)
+    folder.mkdir(mode=0o700)
+    for suffix in (".ted", "_SHARED.cpd"):
+        (folder / (leaf + suffix)).write_bytes(data[mapio.asset(leaf + suffix)])
+    (folder / finish.META).write_text(json.dumps(dict(binding, map_id=leaf)))
 
 
 def _previous(layout, parent, stock):
@@ -87,16 +117,24 @@ def _survey(cfg, spec, dest):
     root = Path(cfg["survey_root"])
     name = spec.region_slug + "_stock_chain"
     require(name == Path(name).name, "invalid corridor")
-    if (root / name).is_dir():
+    source = root / name
+    if not source.is_dir():
+        (source,) = (
+            p.parent
+            for p in root.glob("*_stock_chain/manifest.json")
+            if json.loads(p.read_bytes())["corridor"]["region_id"] == spec.region_id
+        )
+    manifest = json.loads((source / "manifest.json").read_bytes(), object_pairs_hook=unique)
+    require(manifest["corridor"]["region_id"] == spec.region_id, "wrong survey")
+    if name == source.name and "dem" in manifest:
         return
-    (source,) = (
-        p.parent
-        for p in root.glob("*_stock_chain/manifest.json")
-        if json.loads(p.read_bytes())["corridor"]["region_id"] == spec.region_id
-    )
+    if "dem" not in manifest:
+        # The first survey labelled the same Lambert 93 grid by its IGN provider.
+        manifest["dem"] = manifest["ign_dem"]
     folder = dest / "input" / name
     folder.mkdir(mode=0o700, parents=True)
-    for item in ("ign_rge_alti_raw.tif", "manifest.json", "ign_etatmajor_1820_1866.png"):
+    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    for item in ("ign_rge_alti_raw.tif", "ign_etatmajor_1820_1866.png"):
         shutil.copyfile(source / item, folder / item)
     cfg["survey_root"] = str(folder.parent)
 
@@ -129,8 +167,12 @@ def prepare(engine, args, work):
     name = raw["map_id"]
     require(re.fullmatch(r"[A-Za-z0-9_-]+", name) and src.stem == name, "field identity")
     cfg = json.loads((engine.WORK / "region_styles.json").read_bytes())
-    prior = _previous(raw, parent, Path(cfg["stock_dir"]))
     work.mkdir(mode=0o700)
+    if args.baked:
+        require(not parent, "two predecessors")
+        parent = work / "baked"
+        _baked(raw, args.baked, parent)
+    prior = _previous(raw, parent, Path(cfg["stock_dir"]))
     layout = work / src.name
     layout.write_text(json.dumps(raw, indent=2))
     spec = engine.load_layout_spec(layout, facts, cfg)

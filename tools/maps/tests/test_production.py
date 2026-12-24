@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -119,6 +120,54 @@ class ProductionTest(unittest.TestCase):
                 else:
                     field_recipe._masks(cfg, spec, engine, root)
                     self.assertEqual(cfg["masks_dir"], tmp)
+
+    def test_shipped_bank(self):
+        leaf = "V2_TEST"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "layers"
+            assets.mkdir(mode=0o700)
+            layers = {}
+            for part in (".ted", "_SHARED.cpd", "_CTRL.sob", "_SHARED.sob", ".tga", "_SHARED.gpd"):
+                name = leaf + part
+                (assets / name).write_bytes(part.encode())
+                (assets / name).chmod(0o600)
+                layers[name] = sha256(part.encode()).hexdigest()
+            survey = dict.fromkeys(list(layers)[:4], "0" * 64)
+            region = dict(region_id=32, previous_real_map=leaf, previous_real_map_hashes=survey)
+            layout = dict(region=region, depth=3, previous_map=leaf)
+            recipe = root / "binding.json"
+            recipe.write_text(json.dumps(dict(region_id=32, depth=2, leaf=leaf, survey="old.json", land="new.json")))
+            (root / "old.json").write_text(json.dumps(survey))
+            (root / "new.json").write_text(json.dumps(layers))
+            folder = root / "bank"
+            with self.assertRaisesRegex(ValueError, "predecessor"):
+                field_recipe._baked(layout | {"depth": 2}, (assets, recipe), folder)
+            field_recipe._baked(layout, (assets, recipe), folder)
+            self.assertEqual((folder / (leaf + ".ted")).read_bytes(), b".ted")
+            (assets / (leaf + ".tga")).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "sample drift"):
+                field_recipe._baked(layout, (assets, recipe), root / "other")
+            survey.clear()
+            with self.assertRaisesRegex(ValueError, "stale survey"):
+                field_recipe._baked(layout, (assets, recipe), root / "other")
+
+    def test_surveys_keep_region_and_coordinates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "north_stock_chain"
+            folder.mkdir()
+            manifest = dict(corridor=dict(region_id=12), ign_dem={"projection": "L93"})
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            for member in ("ign_rge_alti_raw.tif", "ign_etatmajor_1820_1866.png"):
+                (folder / member).write_bytes(member.encode())
+            cfg = dict(survey_root=str(root))
+            with self.assertRaisesRegex(ValueError, "wrong survey"):
+                field_recipe._survey(cfg, SimpleNamespace(region_slug="north", region_id=11), root)
+            field_recipe._survey(cfg, SimpleNamespace(region_slug="old", region_id=12), root)
+            relocated = Path(cfg["survey_root"]) / "old_stock_chain"
+            self.assertEqual(json.loads((relocated / "manifest.json").read_bytes())["dem"], manifest["ign_dem"])
+            self.assertNotIn("dem", json.loads((folder / "manifest.json").read_bytes()))
 
     def test_only_own_predecessor(self):
         with tempfile.TemporaryDirectory() as tmp:
