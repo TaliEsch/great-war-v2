@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Ville-devant-Chaumont 6-arm village hub (R1 / R9 / R11 / R12)",
+    "xy": [
+      1275.6,
+      -3457.8
+    ],
+    "source": "French Army General Staff, AFGG Tome IV, Carte N 16 (Feb 1916, 8 GCPs, RMSE 10.8 m); IGN Carte d'Etat-Major 1:40,000 (1820-1866, primary north of AFGG sheet)"
+  },
+  {
+    "name": "Chaumont-devant-Damvillers 4-way crossroads (R1 / R10)",
+    "xy": [
+      -3390.9,
+      11172.2
+    ],
+    "source": "IGN Carte d'Etat-Major 1:40,000 (1820-1866, primary north of AFGG sheet)"
+  },
+  {
+    "name": "Flabas valley fork (R12 / R8 Bois des Caures NW road)",
+    "xy": [
+      -11197.0,
+      -7050.2
+    ],
+    "source": "French Army General Staff, AFGG Tome IV, Carte N 16 (Feb 1916, 8 GCPs, RMSE 10.8 m); IGN Carte d'Etat-Major 1:40,000 (1820-1866, primary north of AFGG sheet)"
+  }
+]

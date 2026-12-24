@@ -6,10 +6,11 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy as np
 
-from tools.maps.mapformat import field_recipe, finish, production, scene, scenery, ted, ted_container
+from tools.maps.mapformat import field_recipe, finish, frontage, production, scene, scenery, ted, ted_container
 from tools.twwf.tests import registered
 
 from .test_scene import _field, _road
@@ -81,6 +82,38 @@ class ProductionTest(unittest.TestCase):
             self.assertEqual(repl.groups[2], old.field.groups[2])
             self.assertEqual(len(ted_container.decode(repl.serialize())), len(test.groups))
 
+    def test_survey_index_keeps_both_extents_and_exclusion_data(self):
+        spec = SimpleNamespace(region_slug="heights", region_id=90)
+        region = dict(country="france", crs="EPSG:2154", region_id=90)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            src = root / spec.region_slug
+            src.mkdir()
+            for i, (kind, name) in enumerate(field_recipe.SHEETS.items()):
+                data = name.encode()
+                (src / name).write_bytes(data)
+                region[kind] = dict(
+                    file="geodata/heights/" + name,
+                    bytes=len(data),
+                    sha256=sha256(data).hexdigest(),
+                    en_bbox=[i, 0, 3, 4],
+                )
+            index = root / "manifest.json"
+            index.write_text(json.dumps(dict(regions=dict(heights=region))))
+            cfg = {}
+            field_recipe.valley(cfg, spec, root / "copy", root)
+            stage = Path(cfg["survey_root"]) / "heights_stock_chain"
+            report = json.loads((stage / "manifest.json").read_bytes())
+            self.assertEqual(report["dem"]["en_bbox"], [0, 0, 3, 4])
+            self.assertEqual(report["hist_map"]["en_bbox"], [1, 0, 3, 4])
+            self.assertEqual((stage / "osm_raw.json").read_bytes(), b"osm_raw.json")
+            (src / "ign_rge_alti_raw.tif").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "survey hash"):
+                field_recipe.valley(cfg, spec, root / "bad", root)
+            spec.region_id = 91
+            with self.assertRaisesRegex(ValueError, "wrong survey"):
+                field_recipe.valley(cfg, spec, root / "wrong", root)
+
     def test_legacy_names_and_repeated_effect_ids(self):
         tree = _item(1, 777, "oak", (0, 160, 0))
         effect = _item(1, 1, "rain", (40, 160, 0))
@@ -93,6 +126,114 @@ class ProductionTest(unittest.TestCase):
         )
         self.assertEqual(list(scene._props(_field([], objects, 0)))[1][1], (40, -120, 4))
         self.assertEqual(next(scene._props(old.field))[2], tree)
+
+    def test_street_signs_are_not_trees(self):
+        tree = _item(1, 1, "P_TREE_ROW_04")
+        roadside = [_item(2, 2, "P_ROADSIGNS_STREET_01"), _item(3, 3, "P_SMALLBUSH_01")]
+        source = _field([], [tree, *roadside], 0)
+        trees = production.tree_source(source)
+        self.assertEqual([node for _, _, node, _ in scene._props(trees)], [tree])
+        self.assertEqual(len(list(scene._props(source))), 3)
+        with self.assertRaisesRegex(ValueError, "no seasonal tree donors"):
+            production.tree_source(_field([], roadside, 0))
+
+    def test_plots_keep_clear_of_either_army(self):
+        def site(x, y):
+            return SimpleNamespace(xy=(x, y))
+
+        spec = SimpleNamespace(
+            hqs={"N": site(0, 10000)},
+            flags_south=[site(10000, -8000)],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[site(-10000, 8000)],
+            front_lines=[(-10000, -700, 600), (10000, -700, 600)],
+        )
+        x = np.array([-10000, 0, 10000])[None, :]
+        y = np.array([-8000, -900, 0, 700, 8000, 9500])[:, None]
+        np.testing.assert_array_equal(
+            frontage.protected(spec, x, y), [[0, 0, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 0, 0], [0, 1, 0]]
+        )
+
+    def test_settlement_masks(self):
+        shape = (241, 31)
+        empty = np.zeros(shape, bool)
+        spec = SimpleNamespace(
+            hqs={},
+            flags_south=[],
+            flags_north=[],
+            entrances_south=[],
+            entrances_north=[],
+            front_lines=[(-1000, -10, 10), (1000, -10, 10)],
+        )
+        roads = SimpleNamespace(mask=empty.copy(), plan=None, inputs=[dict(width_u=80, curve_xy="lane")])
+        roads.mask[175, 5] = True
+        engine = Mock()
+        engine.compute_territory_masks.return_value = (~empty, None, None)
+        engine._rasterize_polylines.return_value = roads.mask
+        cols = np.arange(shape[1])[None, :]
+        engine.nd.distance_transform_edt.return_value = np.abs(cols - 5)
+
+        def expand(grid, size, mode, cval):
+            self.assertEqual((size, mode, cval), (9, "constant", 1))
+            windows = np.lib.stride_tricks.sliding_window_view(
+                np.pad(grid, size // 2, constant_values=cval), (size, size)
+            )
+            return windows.any(axis=(-2, -1))
+
+        engine.nd.maximum_filter.side_effect = expand
+        render = SimpleNamespace(
+            engine=engine,
+            shape=shape,
+            spec=spec,
+            roads=roads,
+            old=SimpleNamespace(south=True, count=10),
+            woods=empty.copy(),
+            open=empty,
+            wet=empty,
+            stream=empty,
+            reserve=empty,
+        )
+        render.woods[150, 15] = True
+        for south in (True, False):
+            render.old.south = south
+            if not south:
+                roads.plan = SimpleNamespace(roads=[dict(width_u=240, curve_xy="avenue")])
+            blocked, lanes = frontage.masks(render)
+            side = blocked if south else blocked[::-1]
+            self.assertTrue(side[:64].all())
+            self.assertFalse(side[64, 15] or side[-20, 15])
+            self.assertTrue(blocked[146:155, 11:20].all())
+            self.assertFalse(blocked[145, 15])
+            engine._rasterize_polylines.assert_called_with(shape, ["lane" if south else "avenue"])
+            self.assertTrue(lanes[175, 7])
+            self.assertEqual(lanes[175, 9], not south)
+            self.assertFalse(lanes[175, 10])
+
+    def test_two_rounds_after_inherited_effects(self):
+        render = SimpleNamespace(z=None, stats={})
+        nodes = [_item(55, 55), _item(60, 60)]
+        donor = Mock()
+        donor.place.return_value = [*nodes[1:], _item(61, 61)], []
+        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
+            objects = frontage.settle(render, nodes, 1, ([4, 5], ()))
+        self.assertEqual(list(map(scenery.uid, objects)), [55, 60, 61])
+        donor.place.assert_called_once_with(donor.stock.return_value, nodes[1:], [4, 5, 4, 5], None, ())
+
+    def test_settlement_after_tree_free_strip(self):
+        render = SimpleNamespace(z=None, stats={})
+        nodes = [_item(55, 55)]
+        fresh = [_item(1, 1)]
+        reports = [dict(placed=[dict(uid=1)])]
+        donor = Mock()
+        donor.place.return_value = fresh, reports
+        with patch.object(frontage, "hamlet", donor), patch.object(frontage, "masks", return_value=()):
+            objects = frontage.settle(render, nodes, 0, ([1], ()))
+        self.assertEqual(list(map(scenery.uid, objects)), [55, 56])
+        self.assertEqual(render.stats["settlements"][0]["placed"][0]["uid"], 56)
+        self.assertEqual(donor.place.call_args.args[1], [])
+        self.assertEqual(fresh, [_item(1, 1)])
+        self.assertIs(frontage.settle(render, nodes, 0, None), nodes)
 
     def test_home_and_reserve(self):
         def site(y):
@@ -140,6 +281,18 @@ class ProductionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 production.build(SimpleNamespace(destination=link / "new"))
             self.assertFalse((link / "new").exists())
+
+    def test_wartime_woods(self):
+        original = {"woods": {"real_period_wood_pct": 11}}
+        field_recipe.period_share(original)
+        self.assertEqual(original["woods"]["real_period_wood_pct"], 11)
+        for percent in (17.41, 22):
+            woods = {"real_1916_wood_pct_seam_corrected": percent}
+            field_recipe.period_share({"woods": woods})
+            self.assertEqual(woods["real_period_wood_pct"], percent)
+        for wrong in (False, -1, 101, float("nan"), "?"):
+            with self.assertRaises(ValueError):
+                field_recipe.period_share({"woods": {"real_1916_wood_pct_seam_corrected": wrong}})
 
     def test_period_grid(self):
         with tempfile.TemporaryDirectory() as tmp:
