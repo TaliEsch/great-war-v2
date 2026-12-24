@@ -14,6 +14,8 @@ The June save restores the earlier campaign functions. They still import `V2.Set
 
 **Before ending June**, check the live loader. Require `DF TEST imported May 32:1 June 32:2`, `df.g` written, `DF native hold 32:2` and both `DF rule 32:1 ALLIED` dates (1916 and 1918). No `DF request` count line or 32:2 rule. Exit normally at once on any mismatch. The saved observer and the adapter each check 28 modules. If correct, finish only the return below. No second start.
 
+For this retest only, replace the old count criterion below with `df_recreate suppressed=1 source=rule`. Require `target_mode=FAR_20X25_MAP_02_000_ALLIED_1918`, matching `actual_leaf`, `actual_override=0`, region 32, depth 1 and ALLIED. Record the actual count, not a count request.
+
 ## P218d · check the new decision only
 
 - Offline first: every path, fallback faults and the old June envelope. Require an intact kept save, final kit and engine pins and the usual final check. No authority here.
@@ -39,6 +41,12 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 - Require both native HQs and **133** surviving trench sites. Trace `Push` placements before fort construction and German orders, all seven stock fort turrets once (2/2/3) and no new stock line. Check +1 damage and +11 `background audit` against the field, not just `DF deployment complete both`. Reconcile both balances before AI spending. Separate later enemy digging, upgrades, spending and damage. No duplicate charge, refund or revived loss.
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
+
+## 24 Dec · both armies, offline
+
+Before the first placement, the fresh command post must match the actual north bearing (90.022003173828125°). Rounding it to 90° stopped both advances. The post in the shared strip keeps its recorded bearing. See [both directions](../../tools/lua/test_standing.lua).
+
+Replayed the recorded P109o Allied line and P135a German line with the new field rules. Thionville 1 → 2 → 1: 34 then 134 placements plus the two commands. The 401.5/800 trench came back with the chosen facing, even across an unrelated visit. Verdun 2 → 3: two placements plus both commands. Work 79 kept 317.5/800. Turning it cost one Supply (1545 → 1544); keeping it cost nothing. Both choices also held across simulated reloads. Orders, placements and payment used doubles, not the game.
 
 ## 24 Dec · P218e
 

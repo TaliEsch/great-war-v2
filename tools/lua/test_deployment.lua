@@ -251,10 +251,23 @@ local function interruptions(confirm, make, deploy)
     none.actions.close()
 end
 
+local function controls(s, driver)
+    return {
+        select = function(_, id)
+            driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
+        end,
+        answer = function(event, button)
+            driver.answer({ StrategicEvent = event, ScriptString = button })
+        end,
+        tick = driver.tick,
+        close = driver.close,
+    }
+end
+
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 -- The mixed receipt also names the other command and one of our own rear
 -- works. Neither belongs in the captured strip the card may operate on.
-local function mixed(make, lib, confirm, reverse)
+local function mixed(make, lib, confirm, reverse, defending)
     local seat, army = reverse and 'GERMAN' or 'ALLIED', reverse and 'F2' or 'F1'
     local function deploy(s, env, field, bound, receipt)
         env.depthData, env.orders = lib('Mechanics/depthData'), lib('TurnOrders')
@@ -288,27 +301,36 @@ local function mixed(make, lib, confirm, reverse)
             s.hud = text
             return true
         end
-        local wrong = true
+        local wrong, opposite = true, true
+        local attack = field.region == 32 and 'ALLIED' or 'GERMAN'
         s.link.suppressed = function()
-            return true, field.region, field.depth, seat, nil, wrong and 'FOREIGN' or nil
+            return true,
+                field.region,
+                field.depth,
+                opposite and 'wrong' or attack,
+                nil,
+                wrong and 'FOREIGN' or nil
         end
         local offer = { standing = true, target = field }
         local open = lib('Deployment').open
         confirm(not open(true, env, s, offer, seat))
+        opposite = false
+        confirm(not open(true, env, s, offer, seat))
         wrong = false
+        confirm(not open(true, env, s, offer, reverse and 'ALLIED' or 'GERMAN'))
         local driver = assert(open(true, env, s, offer, seat))
-        return {
-            select = function(_, id)
-                driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
-            end,
-            close = driver.close,
-        }
+        return controls(s, driver)
     end
-    local s = make(reverse, 'deploy', deploy)
+    local s = make(reverse, 'deploy', deploy, defending)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
     s.select(31)
     confirm(s.offers == 1 and s.sales == 0)
+    s.buy()
+    s.wait(11)
+    confirm(s.sales == 1 and s.bills == 0, s.hud)
+    s.wait(1)
+    confirm(s.bills == 1 and s.funds == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
     s.actions.close()
 end
 
@@ -353,16 +375,7 @@ local function cards(confirm, lib, make)
             return true
         end
         local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
-        return {
-            select = function(_, id)
-                driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
-            end,
-            answer = function(event, button)
-                driver.answer({ StrategicEvent = event, ScriptString = button })
-            end,
-            tick = driver.tick,
-            close = driver.close,
-        }
+        return controls(s, driver)
     end
     interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
@@ -415,7 +428,7 @@ local function fallback(confirm, lib, fresh, env, german, mode)
         return true
     end
     function t.host.link.suppressed()
-        return true, 32, 1, t.army, nil, t.field.instance
+        return true, 32, 1, 'ALLIED', nil, t.field.instance
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
@@ -451,6 +464,8 @@ return function(confirm, fixture, source, make, fresh, relief)
     cards(confirm, lib, make)
     mixed(make, lib, confirm, false)
     mixed(make, lib, confirm, true)
+    mixed(make, lib, confirm, false, true)
+    mixed(make, lib, confirm, true, true)
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)

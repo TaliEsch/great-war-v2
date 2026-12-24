@@ -238,7 +238,9 @@ local function base(env, target, visit)
         return report
     end
     local function command(id, x, y)
-        return env.carry.row(id, 'H', 'F' .. id, '001', false, x, y, 90, 2000, 2000) .. '#'
+        -- Both native HQs face quantized north (P218b), not exactly 90 degrees.
+        local north = 90.022003173828125
+        return env.carry.row(id, 'H', 'F' .. id, '001', false, x, y, north, 2000, 2000) .. '#'
     end
     return {
         region = target.region,

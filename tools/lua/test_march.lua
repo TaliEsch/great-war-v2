@@ -124,7 +124,7 @@ local function signals(env, h)
             assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
             assert(
                 flag
-                    or (h.heading == 'Attacking Ornes' and h.text == 'Orders')
+                    or (h.heading == (h.expected or 'Attacking Ornes') and h.text == 'Orders')
                     or (not h.heading and h.text == 'Checked'),
                 'order shown before its heading'
             )
@@ -139,39 +139,35 @@ local function signals(env, h)
         { Bonus_01 = { Obj = 'designerTextListBoxrow1' }, Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
 end
 
-local function camera(confirm, env)
+-- Exercise the old hint inputs through the actual player binding. No
+-- minimap projection, new order handle, or dependence on a camera logger.
+local function unwrapped(confirm, env, h)
     local lines = {}
+    local previous = h.link.Log
+    local on = true
+    h.link.Log = function(_, line)
+        lines[#lines + 1] = line
+        return on
+    end
     local function guide(works)
         local seat = { side = 'F1', works = works }
         local driver = env.turn.open(true, {}, seat, env.carry, env.orderRuntime)
         confirm(driver and type(driver.select) == 'function' and seat.works == works)
+        confirm(#lines == 0, table.concat(lines, ';'))
     end
-    local on = true
-    local function log(line)
-        lines[#lines + 1] = line
-        return on
-    end
-    return function()
-        local a, b = { x = 4820, rawY = -9980 }, { x = 3380, rawY = -9180 }
-        guide({ [13] = b, [12] = a, [11] = a })
-        confirm(lines[1]:match('^March map pick id=11 ') and lines[2]:match('^March map 2 id=12 '))
-        confirm(
-            lines[3]:match('^March map 3 id=13 here=0%.6237,0%.7957 @1191,188 back=0%.6237,0%.0741 @1191,44$'),
-            lines[3]
-        )
-        confirm(a.x == 4820 and b.rawY == -9180 and not b.distance)
-        guide({})
-        confirm(lines[4] == 'March map none eligible')
-        on = false
-        guide({ [9] = b })
-        confirm(lines[6]:match('^March map unavailable:'))
-    end,
-        log
+    local a, b = { x = 4820, rawY = -9980 }, { x = 3380, rawY = -9180 }
+    guide({ [13] = b, [12] = a, [11] = a })
+    confirm(a.x == 4820 and b.rawY == -9180 and not b.distance)
+    guide({})
+    on = false
+    guide({ [9] = b })
+    h.link.Log = previous
 end
 
 local function order(confirm, open, values, opened, mode)
     local count, replies, closed = 0, 0, 0
     local driver, nested = {}, error
+    local turn, openTurn
     local function fake(enabled, env, h, offer, side)
         assert(
             enabled and h.guard() and side == 'ALLIED' and offer.field.depth == 2,
@@ -181,13 +177,8 @@ local function order(confirm, open, values, opened, mode)
             offer.target.depth == 3 and env.orderRuntime.modules[1].data.card == 'V2_REVERSE_PARAPET',
             'unexpected deployment callback'
         )
-        local verify, sink = camera(confirm, env)
-        local previous = h.link.Log
-        h.link.Log = function(_, line)
-            return sink(line)
-        end
-        verify()
-        h.link.Log = previous
+        confirm(turn == env.turn and openTurn == env.turn.open)
+        unwrapped(confirm, env, h)
         assert(h.notice('Orders') and not pcall(h.debit, h.sides(), 2), 'unexpected deployment callback')
         driver.guard = h.guard
         if mode == 'refused' then
@@ -221,6 +212,14 @@ local function order(confirm, open, values, opened, mode)
             return env.GamePhaseStarted_Handler(data)
         end
         signals(env, h)
+        local load = env.require
+        env.require = function(name)
+            local rule = load(name)
+            if name == 'V2.Turn' then
+                turn, openTurn = rule, rule.open
+            end
+            return rule
+        end
         h.facts.previous = 3
         for key, value in pairs(values) do
             h.values[key] = value
@@ -239,6 +238,7 @@ local function order(confirm, open, values, opened, mode)
         h.text == 'Orders' and h.visible == (mode == nil) and (h.paid or 0) == opened,
         table.concat(h.messages, ';')
     )
+    confirm(not table.concat(h.messages, ';'):find('March map', 1, true))
     local function respond()
         h.signals.ObjectSelected('work')
         h.signals.ObjectUnselected('work')
@@ -274,6 +274,55 @@ local function checkSeed(confirm, seen, unclaimed, fault, trace)
     if fault == 'gun' then
         confirm(trace:find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true))
     end
+end
+
+-- A German human can defend an Allied advance and vice versa. The role is
+-- a stock fact, not a property of the leaf or the campaign the human chose.
+local function roles(confirm, open, exercise, region, defending, fault)
+    local attacking = not defending
+    local function bind(env, h)
+        signals(env, h)
+        local a, b = h.sides()
+        if defending then
+            env.MapData.SideAInfo.PlayerRef, env.MapData.SideBInfo.PlayerRef = b, a
+            function env.Is_Player_Human(p)
+                return p == b
+            end
+        end
+        function env.Get_Is_Human_Attacker()
+            if fault ~= 'missing' then
+                return attacking
+            end
+        end
+        h.expected = (defending and 'Defending ' or 'Attacking ') .. (region == 32 and 'Bezonvaux' or 'Ornes')
+        h.values['df.g'] = 'index'
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return true, region, 2, region == 32 and 'ALLIED' or 'GERMAN'
+        end
+    end
+    local calls, active = 0, nil
+    local function deploy(_, _, h, offer, seat)
+        local human = h.sides()
+        local allied = (region == 32) ~= defending
+        assert(offer.standing and seat == (allied and 'ALLIED' or 'GERMAN'), 'wrong role')
+        assert(h.human(human) and h.guard() and h.notice('Orders'), 'wrong command')
+        calls, active = calls + 1, h.guard
+        h.started = true -- As after an accepted placement: no relief retry.
+        attacking = defending
+        assert(not active(), 'changed attack direction')
+        attacking = not defending
+        return { close = function() end, tick = error }
+    end
+    local env, h = open(region, 2, nil, bind, { open = deploy })
+    exercise(confirm, env, h)
+    local log = table.concat(h.messages, ';')
+    if fault then
+        confirm(not h.final and calls == 0 and log:find('unknown role', 1, true), log)
+        return
+    end
+    confirm(calls == 1 and h.heading == h.expected and not assert(active, log)() and h.visible == false, log)
+    assert(h.final, log)()
+    confirm(h.values['df.field'] == region .. ':2:18:1', log)
 end
 
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
@@ -477,8 +526,16 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         confirm(modules == 'DF modules ' .. expected and not saved and not line and reason and not orderLine)
         confirm(not box.values['df.in'])
     end
+    for _, region in ipairs({ 32, 19 }) do
+        roles(confirm, open, exercise, region, true)
+        roles(confirm, open, exercise, region, false)
+        roles(confirm, open, exercise, region, false, 'missing')
+    end
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)
+    ctx.german = true
+    standing(confirm, ctx, transport, visit, field)
+    ctx.german = nil
     local values = request(confirm, ctx, transport, visit, field)
     request(confirm, ctx, transport, visit, field, 'reset')
     request(confirm, ctx, transport, visit, field, 'log')

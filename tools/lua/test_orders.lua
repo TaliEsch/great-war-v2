@@ -315,9 +315,9 @@ return function(confirm, fixture, source, player)
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true
-    local function make(reverse, fault, deploy)
+    local function make(reverse, fault, deploy, defending)
         return player(reverse, fault, function(s)
-            local map = depth.field(routes, reverse and 19 or 32, 2)
+            local map = depth.field(routes, (reverse ~= (defending == true)) and 19 or 32, 2)
             local field = carry.battle(base, map, 18, 0, rt.util)
             board(s, field, reverse)
             local adapter, receipt = landing(s, field, reverse)
