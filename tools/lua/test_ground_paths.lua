@@ -6,7 +6,7 @@ local function field(env, region, depth, previous)
 end
 
 local function fight(env, e)
-    local marker = assert(e.marker)
+    local marker = assert(e.marker, 'tactical marker')
     local site = field(env, e.region, e.depth, e.side == 'F1' and 4 or 0)
     local function roster(last)
         local row = env.carry.row
@@ -69,12 +69,12 @@ local function transitions(env, book)
     end
 end
 
-return function(env, book)
-    local drive = dofile('tools/lua/history_paths.lua')
-    dofile('tools/lua/test_history_paths.lua')(drive)
+return function(fixture, source, drive)
+    local carry, base, rt, lib = fixture.mechanic('carry', source)
+    local depthData = lib('Mechanics/depthData')
     -- Unmapped in the shipping pair. Mirror one extra command overlap only
     -- in this synthetic data so both regions exercise all three depths.
-    local data = env.rt.util.copy(env.depthData)
+    local data = rt.util.copy(depthData)
     data.routes[19].sites[1] = 'approach'
     data.sites.approach = {
         instance = 'SYNTHETIC_APPROACH',
@@ -83,10 +83,16 @@ return function(env, book)
         awayX = 3000,
         awayY = 12420,
     }
-    local changed = {}
-    for k, v in pairs(env) do
-        changed[k] = v
-    end
-    changed.depthData = data
-    drive(transitions(changed, book))
+    local env = {
+        carry = carry,
+        carryData = base,
+        rt = rt,
+        frontier = lib('Frontier'),
+        depth = lib('Mechanics/depth'),
+        depthData = data,
+        log = function(why)
+            error(why)
+        end,
+    }
+    drive(transitions(env, lib('V2_Front_GroundBook')))
 end

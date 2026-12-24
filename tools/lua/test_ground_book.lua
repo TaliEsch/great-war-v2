@@ -78,7 +78,6 @@ return function(confirm, fixture, source, observed, transport)
     }
     local book = lib('V2_Front_GroundBook')
     capacity(confirm, book, env, transport)
-    dofile('tools/lua/test_ground_paths.lua')(env, book)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
