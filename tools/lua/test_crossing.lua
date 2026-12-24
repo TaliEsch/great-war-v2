@@ -167,7 +167,7 @@ local function earlierVisit(confirm, e, transport, crossing, fixture, source, vi
     local allow = false
     e.push = {
         check = function(env, target, report)
-            confirm(env == e and report.age == target.age)
+            confirm(env.util == e.rt.util and env.carry == e.carry and report.age == target.age)
             if allow then
                 return 1
             end
@@ -211,6 +211,13 @@ local function omissions(confirm, env, receipt, box, arrive)
     box.values = {}
     confirm(not pcall(pass.audited, done) and not box.values['df.skipped'])
     done.missing[id] = 'lost'
+    local put = box.api.KV_Set
+    box.api.KV_Set = function(key, value)
+        return put(key, value .. 'x')
+    end
+    pass = assert(arrive(true))
+    confirm(not pcall(pass.audited, done) and not box.values['df.skipped'])
+    box.api.KV_Set = put
     pass = assert(arrive(true))
     confirm(pass.audited(done) and box.values['df.skipped'] and not pcall(pass.audited, done))
 end
@@ -256,6 +263,7 @@ return function(confirm, fixture, source, transport, start, push, visit)
         for i = 2, 5 do
             receipt[i] = wire[i]
         end
+        offer.earlier = { missing = {} } -- an earlier leaf is not a veto on a forward receipt
         receiptChecks(confirm, arrive, receipt, offer)
         omissions(confirm, env, receipt, box, arrive)
         confirm(begin() and not begin())

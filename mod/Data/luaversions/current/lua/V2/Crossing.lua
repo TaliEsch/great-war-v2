@@ -40,7 +40,8 @@ local function back(env, field, pair, earlier, current)
             assert(earlier.missing, 'no landing proof')
         )
     )
-    local count = assert(env.push.check(env, target, report))
+    local rules = { carry = env.carry, frontier = env.frontier, util = env.rt.util }
+    local count = assert(env.push.check(rules, target, report))
     assert(count > 0, 'empty return')
     local aim = { region = target.region, depth = depth, previous = previous, side = side, count = count }
     if depth == 1 then
@@ -52,9 +53,14 @@ end
 
 local function scope(env, field, pair, earlier, player, current)
     local aim, report
-    if earlier then
+    -- There is one native scope. Prefer a verified return at nomination;
+    -- missing proof never grants a return or blocks a separate forward offer.
+    local returning = current and current.depth == field.depth - 1
+    if returning or not current and earlier and earlier.missing then
+        assert(earlier and earlier.missing, 'unverified landing')
         aim, report = back(env, field, pair, earlier, current)
     else
+        assert(not current or current.depth == field.depth + 1, 'unrelated depth')
         aim = assert(env.frontier.forecast(env, field, pair))
     end
     assert(aim.side == player, 'not player attack')
@@ -142,8 +148,15 @@ local function audited(env, link, offer, plan, guard)
             return previous
         end
         assert(checked() == nil and guard(), 'duplicate landing')
-        local ok, why = link.KV_Set('df.skipped', text)
-        assert(ok == true and not why and checked() == text, 'lost landing')
+        local function store()
+            local ok, why = link.KV_Set('df.skipped', text)
+            return ok == true and not why and checked() == text
+        end
+        local ok, complete = pcall(store)
+        if not ok or not complete then
+            pcall(link.KV_Del, 'df.skipped')
+            error('lost landing')
+        end
         return true
     end
 end

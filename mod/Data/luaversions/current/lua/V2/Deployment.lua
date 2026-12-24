@@ -5,9 +5,18 @@ local players = { ALLIED = 'F1', GERMAN = 'F2' }
 local function note(t, text)
     assert(t.link.Log('INFO', 'DF deployment ' .. text:sub(1, 490)) == true, 'lost deployment log')
 end
+local function dispose(t)
+    t.closed = true
+    local orders = t.orders
+    t.step, t.orders, t.adapter, t.retired, t.audited = nil, nil, nil, nil, nil
+    t.locked = false
+    if orders then
+        pcall(orders.close)
+    end
+end
 local function stop(t, why)
     if not t.closed then
-        t.closed = true
+        dispose(t)
         local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
         pcall(note, t, 'stopped ' .. reason:sub(1, 120))
         pcall(t.host.notice, 'Line check stopped - see orders')
@@ -33,11 +42,9 @@ local function selected(t, data, active)
     end
     local who = identity(t, player)
     assert(data.IsSelected == active, 'ambiguous selection')
-    -- Destruction can release a deleted object. Never extract its ID. Accept
-    -- only the retiring reference or an already expired release during sale.
-    if not active and t.retired then
-        local ref = data.Object
-        assert(not ref or ref == t.retired or t.host.game.Is_Object_Valid(ref) == false, 'unexpected release')
+    -- A sale may release several objects synchronously, including live
+    -- neighbours. No deselection changes the pinned order or its payment.
+    if not active and (t.retired or not data.Object or t.host.game.Is_Object_Valid(data.Object) ~= true) then
         return
     end
     local id = identity(t, data.Object)
@@ -80,6 +87,12 @@ local function orderHost(t)
         guard = guard,
         sell = sell,
         show = show,
+        released = function(kept)
+            assert(t.locked and not t.retired, 'wrong card release')
+            t.locked = false
+            local text = kept and 'Facing kept - free' or 'Order declined - no charge'
+            assert(host.notice(text) == true, 'no release notice')
+        end,
         changed = changed,
         preview = host.preview,
         wound = host.wound,
@@ -137,14 +150,10 @@ local function callbacks(t)
         end
     end
     local function close()
-        t.closed = true
         if t.step then
             pcall(note, t, 'left before audit')
         end
-        if t.orders then
-            pcall(t.orders.close)
-        end
-        t.step, t.orders, t.adapter, t.retired, t.audited = nil, nil, nil, nil, nil
+        dispose(t)
     end
     return {
         tick = function()
@@ -179,10 +188,11 @@ local function prepare(t, offer, player)
         wound = h.wound,
     }
     t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
+    local rules = { carry = e.carry, frontier = e.frontier, util = e.rt.util }
     if t.back then
-        t.step = assert(e.push.back(true, e, t.adapter, t.target, pass.report))
+        t.step = assert(e.push.back(true, rules, t.adapter, t.target, pass.report))
     else
-        t.step = assert(e.push.open(true, e, t.adapter, pass.field, pass.visit, t.target))
+        t.step = assert(e.push.open(true, rules, t.adapter, pass.field, pass.visit, t.target))
     end
     assert(h.notice('Rebuilding the line - please wait') == true, 'no deployment notice')
     tick(t)

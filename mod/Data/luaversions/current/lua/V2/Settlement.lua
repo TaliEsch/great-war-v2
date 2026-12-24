@@ -317,7 +317,7 @@ function settlement.offer(env, link, state)
         assert(serial >= 3, 'missing previous visit')
         local item = verify(env, ticket, raw, key)
         local _, siteField = battle(env, item.field)
-        earlier = { field = siteField, pair = pair(item.root), missing = assert(missing, 'unverified landing') }
+        earlier = { field = siteField, pair = pair(item.root), missing = missing }
     end
     return field, pair(prior.root), earlier
 end

@@ -42,6 +42,7 @@ local function fixtureHost(s)
         sell = function(id)
             assert(id == 30, 'wrong sale')
             s.work.expired = true
+            s.controller.selection({ Player = s.player, Object = s.other, IsSelected = false }, false)
             s.controller.selection({ Player = s.player, Object = s.work, IsSelected = false }, false)
             return true
         end,
@@ -147,6 +148,8 @@ end
 
 local function choose(confirm, s, ctrl, fault)
     confirm(s.available and not s.tick and s.landed)
+    ctrl.selection({ Player = s.player, IsSelected = false }, false)
+    ctrl.selection({ Player = s.player, Object = { expired = true }, IsSelected = false }, false)
     ctrl.tick()
     ctrl.selection({ Player = s.other, Object = s.work, IsSelected = true }, true)
     ctrl.answer({ StrategicEvent = 'card', ScriptString = 'ok' })
@@ -156,7 +159,7 @@ local function choose(confirm, s, ctrl, fault)
     end
     ctrl.selection({ Player = s.player, Object = s.work, IsSelected = true }, true)
     if fault == 'stale' then
-        confirm(not s.shown and s.last:match('expired'))
+        confirm(s.closed and not s.shown and s.last:match('expired'))
         return
     end
     confirm(s.shown)
@@ -190,7 +193,9 @@ local function scenario(confirm, rt, lib, back, fault)
     confirm(not s.available)
     ctrl.tick()
     if fault == 'lost' or fault == 'early' then
-        confirm(s.step < 3 and not s.available)
+        local message = s.last
+        ctrl.close()
+        confirm(s.step < 3 and not s.available and message == s.last)
         return
     end
     confirm(s.step == 12)
@@ -201,9 +206,71 @@ local function scenario(confirm, rt, lib, back, fault)
     choose(confirm, s, ctrl, fault)
 end
 
-return function(confirm, fixture, source)
+-- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
+local function cards(confirm, lib, make)
+    local function deploy(s, env, field, adapter, receipt)
+        local function yes()
+            return true
+        end
+        local pass = { target = field, guard = yes, audited = yes }
+        env.crossing = {
+            arrive = function()
+                return pass
+            end,
+        }
+        env.orders = lib('Orders')
+        env.landing = {
+            bind = function()
+                return adapter
+            end,
+        }
+        env.push = {
+            open = function(_, rules)
+                assert(rules.util == env.rt.util, 'wrong push runtime')
+                return function()
+                    return 'complete', receipt
+                end
+            end,
+        }
+        s.notice = function(message)
+            s.hud = message
+            return true
+        end
+        local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
+        return {
+            select = function(_, id)
+                driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
+            end,
+            answer = function(event, button)
+                driver.answer({ StrategicEvent = event, ScriptString = button })
+            end,
+            tick = driver.tick,
+            close = driver.close,
+        }
+    end
+    local s = make(false, 'deploy', deploy)
+    s.select()
+    s.choose('KEEP')
+    s.choose('KEEP_CONFIRM')
+    confirm(s.hud == 'Facing kept - free' and s.sales == 0, s.hud)
+    s.buy()
+    s.select()
+    s.choose('TURN')
+    s.manned = true
+    s.choose('TURN_CONFIRM')
+    confirm(s.hud == 'Order declined - no charge' and s.sales == 0 and s.bills == 0, s.hud)
+    s.manned = false
+    s.select()
+    s.buy()
+    s.wait(12)
+    confirm(s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    s.actions.close()
+end
+
+return function(confirm, fixture, source, make)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
+    cards(confirm, lib, make)
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)
