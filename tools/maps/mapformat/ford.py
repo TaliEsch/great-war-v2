@@ -1,0 +1,111 @@
+"""Surveyed waterways with visible, passable road crossings. South-first CPD masks."""
+
+import numpy as np
+
+from tools.twwf.validation import require
+
+from . import cpd
+
+FLAG_CLEARANCE, HQ_CLEARANCE = 200, 800
+
+
+def _axes(shape):
+    y, x = (cpd.CELL_SIZE * (np.arange(size) - (size - 1) / 2) for size in shape)
+    return x[None, :], y[:, None]
+
+
+def _near(axes, xy, radius):
+    x, y = axes
+    a, b = xy
+    return np.square(x - a) + np.square(y - b) <= radius**2
+
+
+def _bridge(axes, visits, crossing, bed):
+    point = crossing["xy"]
+    width = crossing["width_u"]
+    road = visits[0]
+    require(all(r["width_u"] == road["width_u"] for r in visits), "inconsistent road width")
+    require(width >= road["width_u"] + 2 * cpd.CELL_SIZE, "crossing narrower than the road and shoulders")
+    # Catmull samples are at most half a cell apart. A label at a paper
+    # control point cannot open a route once the finished road has moved.
+    gap = np.linalg.norm(np.concatenate([r["curve_xy"] for r in visits]) - point, axis=1)
+    require(gap.min() <= road["width_u"] / 2, "crossing missed finished road")
+    require((bed & _near(axes, point, cpd.CELL_SIZE)).any(), "crossing missed water")
+    return _near(axes, point, width / 2)
+
+
+def _water(axes, stream):
+    points = np.asarray(stream["pts_xy"], dtype=float)
+    width = stream["width_u"]
+    require(width >= cpd.CELL_SIZE * 2 and len(points) > 1 and np.isfinite(points).all(), "invalid channel")
+    x, y = axes
+    channel = np.zeros((y.size, x.size), bool)
+    for (a, b), (dx, dy) in zip(points[:-1], np.diff(points, axis=0), strict=True):
+        length_sq = dx * dx + dy * dy
+        require(length_sq > 0, "duplicate water knot")
+        t = np.clip(((x - a) * dx + (y - b) * dy) / length_sq, 0, 1)
+        # Half-open at equal distance so cardinal reaches are exactly the
+        # requested number of cells, including even widths on odd grids.
+        east, north = x - a - dx * t, y - b - dy * t
+        d2 = east**2 + north**2
+        channel |= (d2 < (width / 2) ** 2) | ((d2 == (width / 2) ** 2) & ((east < 0) | ((east == 0) & (north < 0))))
+    return channel
+
+
+def channels(streams, roads, editable):
+    """Return blocking water and separate approach masks on new ground only."""
+    axes = _axes(editable.shape)
+    pits = np.zeros_like(editable)
+    clear = np.zeros_like(editable)
+    routes = {}
+    for road in roads:
+        routes.setdefault(road["id"], []).append(road)
+    for stream in streams:
+        mode = stream.get("movement", "open")
+        require(mode in ("open", "Pit"), "unknown stream movement")
+        if mode == "open":
+            continue
+        bed = _water(axes, stream) & editable
+        require(bed.any(), "channel missed field")
+        opened = np.zeros_like(editable)
+        for entry in stream.get("crossings", ()):
+            visits = routes.get(entry["road"])
+            require(visits is not None, "missing bridge road")
+            opened |= _bridge(axes, visits, entry, bed) & editable
+        require((bed & ~opened).any(), "crossing removed entire channel")
+        pits |= bed & ~opened
+        clear |= opened
+    require(not (pits & clear).any(), "water blocks another crossing")
+    return pits, clear
+
+
+def apply(render):
+    """Give the channel priority over new forest, not retained works or deployment."""
+    spec = render.spec
+    playable, _, _ = render.engine.compute_territory_masks(spec)
+    editable = playable & ~render.reserve
+    if render.old.count:
+        view = editable if render.old.south else editable[::-1]
+        view[: render.old.count] = False
+    roads = render.roads.plan.roads if render.roads.plan else render.roads.inputs
+    pit, gap = channels(spec.raw_json.get("streams", ()), roads, editable)
+    if not pit.any():
+        return pit, gap
+    axes = _axes(render.shape)
+    for place in spec.hqs.values():
+        require(not (pit & _near(axes, place.xy, HQ_CLEARANCE)).any(), "water too close to HQ")
+    for flag in [*spec.flags_north, *spec.flags_south]:
+        require(not (pit & _near(axes, flag.xy, FLAG_CLEARANCE)).any(), "water too close to flag")
+    require(not (pit & render.roads.surface()).any(), "water blocks a road; declare its crossing")
+    render.woods[pit | gap] = False
+    render.open[pit | gap] = False
+    render.brush[pit | gap] = 0
+    return pit, gap
+
+
+def verify(data, pit, gap):
+    """Read back what units will see, including the approaches to each bridge."""
+    if pit.any():
+        movement = cpd.Passability(data).movement.T
+        require((movement[pit] == cpd.PIT).all(), "channel missing from movement grid")
+        require((movement[gap] == 0).all(), "blocked crossing approach")

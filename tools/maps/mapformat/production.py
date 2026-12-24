@@ -12,7 +12,20 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import require, unique
 
-from . import cpd, crossings, field_recipe, finish, frontage, grading, junctions, scene, scenery, ted, ted_container
+from . import (
+    cpd,
+    crossings,
+    field_recipe,
+    finish,
+    ford,
+    frontage,
+    grading,
+    junctions,
+    scene,
+    scenery,
+    ted,
+    ted_container,
+)
 from .ted_content import _name, fields
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
@@ -176,12 +189,26 @@ class Roads:
                 result |= self.engine.nd.distance_transform_edt(~layer) <= width
         return result
 
+<<<<<<< HEAD
     def paving(self):
         """Use the new mouths for the painted bed; leave the surveyed earthworks alone."""
         if self.plan is self.finish:
             return self.gravel, self.track
         roads = self.finish.roads + self.finish.captured
         return self._mask("gravel", roads), self._mask("track", roads)
+=======
+    def surface(self):
+        """Clear the full width of a winding road and one cell of shoulder."""
+        result = self.mask.copy()
+        widths = {}
+        for road in self.plan.roads if self.plan else self.inputs:
+            widths.setdefault(road["width_u"], []).append(road["curve_xy"])
+        for width, curves in widths.items():
+            line = self.engine._rasterize_polylines(result.shape, curves)
+            if line.any():
+                result |= self.engine.nd.distance_transform_edt(~line) <= width / (2 * grading.CELL) + 1
+        return result
+>>>>>>> lead/canals
 
     def nodes(self, z, donor):
         """Place the paired splines on the quantized terrain."""
@@ -319,6 +346,8 @@ class Render:
             copied_brush_ctx=old.brush,
             **old.options,
         )
+        self.channel, self.gap = ford.apply(self)
+        self.stats["channel_cells"] = int(self.channel.sum())
         raw, self.hollows, self.stats["landform_counts"] = g._place_landforms_and_craters(
             self.spec,
             dem,
@@ -327,7 +356,7 @@ class Render:
             woods_blocking=self.woods,
             road_curves_list=self.roads.inputs,
             road_mask=self.roads.mask,
-            stream_mask=self.stream,
+            stream_mask=self.stream | self.channel,
             reserve_ring=self.reserve,
             water_plane=self.water,
             copied_z=old.z,
@@ -364,22 +393,34 @@ class Render:
             wet_water=self.wet,
             nml_mask=play & ~(south | north),
             front_y_mid=_midline(spec),
+<<<<<<< HEAD
             gravel_mask=gravel,
             track_mask=track,
             stream_mask=self.stream,
+=======
+            gravel_mask=self.roads.gravel,
+            track_mask=self.roads.track,
+            stream_mask=self.stream | self.channel,
+>>>>>>> lead/canals
             sites_rc=self.sites,
             placed_craters=self.hollows,
             seed=seed,
             **self.old.options,
         )
+<<<<<<< HEAD
         if self.roads.plan is not self.roads.finish:
             self.roads.gravel, self.roads.track = gravel, track
             self.roads.mask = gravel | track
+=======
+        # Keep natural ground water blue only below the water plane. A dry
+        # surveying channel uses the style parent's wet mud across its bed.
+        mat[self.channel & ~self.wet] = self.profile.stream_mud_slot
+>>>>>>> lead/canals
         terrain = np.where(play, SURFACE, OUTSIDE).astype(np.uint8)
         liquid = np.where(self.wet, WATER, terrain).astype(np.uint8)
         self.old.blend(self, mat, colour, {ted.BASE: terrain, ted.BASE + 1: liquid})
         if self.old.prior:
-            protected = self.roads.centre() | self.woods | self.wet
+            protected = self.roads.centre() | self.woods | self.wet | self.channel
             grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
             if self.roads.plan is not self.roads.finish and self.old.stock:
                 stripe = finish.seen(self.roads.centre(), self.old.south)
@@ -422,6 +463,7 @@ class Render:
         """Write movement and control layers from the same terrain."""
         g = self.engine
         pit = self.wet & ~self.reserve & ~g.nd.binary_dilation(self.roads.mask, iterations=2)
+        pit = (pit | self.channel) & ~self.gap
         path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
         self.stats["movement_template"] = path.name
         with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
@@ -442,6 +484,7 @@ class Render:
                 copied_cpd_primary=self.old.primary,
                 **self.old.options,
             )
+        ford.verify(grid, self.channel, self.gap)
         base("_SHARED.cpd").write_bytes(grid)
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
@@ -464,7 +507,13 @@ class Render:
         base(".ted").write_bytes(data)
         self.controls(base)
         self.stats["minimap"] = self.engine.render_minimap_tga(
-            ted.Terrain(data), self.woods, self.open, self.wet, self.stream, base(".tga"), base("_minimap.png")
+            ted.Terrain(data),
+            self.woods,
+            self.open,
+            self.wet,
+            self.stream | self.channel,
+            base(".tga"),
+            base("_minimap.png"),
         )
         rules = Path(self.cfg["rules_master_path"])
         digest = sha256(rules.read_bytes()).hexdigest()

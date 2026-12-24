@@ -64,3 +64,8 @@ The first slide across an unusually deep stock field keeps the last partial cell
 A track ending just inside this strip can continue along its final chord. For each such `shift.trail_joins` entry give the receiving road `id`, translated `end_xy`, last outward `delta_xy`, `width_u` and `surface` (default `track`). Require an exact, unpaired end, at most two chord lengths, and only that named continuation. Do not move its old knots. Sample the new contact's height after grading.
 
 When a stock region uses a different shared grid, declare its `region.stock_variant` (such as `V1`). The five-byte shared file supplies movement and context, not a template for writing. Without a dated template, match a nine-byte stock container by its **whole outside mask**, clear its interior records and replace the elevation before applying the surveyed and retained surfaces. The recorded `movement_template` identifies this donor. No stock file is modified.
+
+
+### Rivers and crossings
+
+`streams[]` marked `movement: "Pit"` have a positive `width_u`, a centreline `pts_xy` and `crossings[]` naming the `road`, `xy` and clear `width_u`. The visible wet bed blocks movement except at a crossing. A paper bridge must reach the finished curve and the actual water. Leave room for both shoulders. Existing trenches, sites and arrivals take precedence. Open brooks are not rivers. Check the exported movement bytes as well as the picture: clear cells across the whole approach and Pit upstream and downstream. Soissons d1 has two crossings of R03.

@@ -70,7 +70,7 @@ class CrossingTest(unittest.TestCase):
                 match(**bad)
 
     def test_repeated_trail(self):
-        track = [(0, 1000, 7, 130), (0, 800, 8, 130), (0, -400, 2, 130), (700, -400, 5, 130), (700, 1600, 6, 130)]
+        track = [(0, 1000, 7, 130), (0, 800, 8, 130), (300, 1600, 2, 130), (700, 1600, 5, 130), (700, -400, 6, 130)]
         trail = dict(end_xy=[0, -1000], delta_xy=[0, 200], width_u=130, id="lane")
         lane = _layout([(0, -800), (0, -400), (0, 0)], kind="track")
         plan = crossings.plan(
@@ -83,6 +83,7 @@ class CrossingTest(unittest.TestCase):
         )
         first, second, _ = map(scene.knots, plan.splines(_generated(plan), _flat))
         self.assertEqual(first[0][2], 19)
+        self.assertEqual(first[0][1], second[0][1])
         self.assertLess(second[0][2], 7)
 
     def test_both_directions(self):
