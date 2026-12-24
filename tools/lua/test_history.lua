@@ -186,6 +186,47 @@ local function blocked(confirm, e, open, manual)
     reject(7, 24, nil, auto)
 end
 
+local function interleaved(confirm, e, open)
+    local s = assert(open())
+    confirm(s.record(1, 25, nil, facts(e, 32, 'auto', 4, 3)))
+    confirm(s.record(2, 25, nil, facts(e, 19, 'auto', 3, 2)))
+    confirm(s.record(3, 25, nil, facts(e, 32, 'auto', 3, 2)))
+    confirm(s.record(4, 25, 3, facts(e, 32, 'battle', 2, 2), packet(e, 32, 2, 25, 3, 3)))
+    confirm(open(s.save()))
+    local function reject(edit)
+        local index = s.save().index.slots.history.data
+        local cfg = e.rt.util.copy(e.historyData)
+        cfg.campaign = 'front'
+        edit(index.entries.R32D1.latest, index.entries.R32D2.latest, index.entries.R32D3.latest)
+        confirm(e.history.valid(index, cfg, 0, e.rt.util) == false)
+    end
+    reject(function(first)
+        first.lower = 3
+    end)
+    reject(function(_, middle)
+        middle.lower = 3
+    end)
+    reject(function(first)
+        first.settled.stars = 4
+    end)
+    reject(function(first)
+        first.before = nil
+    end)
+    reject(function(first)
+        first.settled = 'missing'
+    end)
+    reject(function(first)
+        first.before.dest = false
+    end)
+    local t = assert(open())
+    confirm(t.record(1, 25, 1, facts(e, 32, 'battle', 3, 2), packet(e, 32, 3, 25, 1, 3)))
+    confirm(t.record(2, 25, nil, facts(e, 19, 'auto', 3, 2)))
+    confirm(t.record(3, 25, 2, facts(e, 32, 'battle', 2, 2), packet(e, 32, 2, 25, 2, 3)))
+    local bad = t.save().index.slots.history.data
+    bad.entries.R32D3.latest.previous = 3
+    confirm(not e.history.valid(bad, { campaign = 'front', limit = 8 }, 0, e.rt.util))
+end
+
 return function(confirm, fixture, source)
     local env, open, history = setup(fixture, source)
     confirm(not open(nil, 'unsafe ticket'))
@@ -193,6 +234,7 @@ return function(confirm, fixture, source)
     local manual = advance(confirm, env, open)
     tamper(confirm, open, manual)
     blocked(confirm, env, open, manual)
+    interleaved(confirm, env, open)
     for _, region in ipairs({ 19, 32 }) do
         local s = assert(open(open().save()))
         confirm(not s.read(region, 2))

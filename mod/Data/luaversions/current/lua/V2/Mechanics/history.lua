@@ -96,7 +96,15 @@ end
 
 -- Depth replays the two complete native frames on load; this binds their place in the index.
 local function receipt(r, state, seen, util)
-    if type(r) ~= 'table' or count(r) ~= 11 or count(r.before) ~= 8 or count(r.settled) ~= 8 then
+    if type(r) ~= 'table' or type(r.before) ~= 'table' or type(r.settled) ~= 'table' then
+        return false
+    end
+    if
+        count(r) ~= 11
+        or count(r.before) ~= 8
+        or count(r.settled) ~= 8
+        or not util.integer(r.before.dest, 1, 999)
+    then
         return false
     end
     if
@@ -140,21 +148,44 @@ local function valid_entry(entry, state, seen, util)
         and old.seq < entry.latest.seq
 end
 
--- A superseded receipt can be absent, but each region's newest battle always survives.
+-- A receipt on a different front does not break continuity. A superseded one might.
+local function continuous(prior, r)
+    if prior and prior.settled.stars ~= r.before.stars then
+        return false
+    end
+    local expected = prior and bound(prior) or false
+    if r.result == 'battle' then
+        return not expected or expected == r.previous
+    end
+    return expected == r.lower
+end
+
 local function bounds(seen)
-    local latest, played = {}, {}
-    for seq, r in pairs(seen) do
-        local region = r.before.dest
-        if not latest[region] or seq > latest[region].seq then
-            latest[region] = r
+    local order, latest, played = {}, {}, {}
+    for seq in pairs(seen) do
+        order[#order + 1] = seq
+    end
+    table.sort(order) -- At most two surviving receipts per field, not a scan to the campaign sequence.
+    local gap, last = 0, 0
+    for _, seq in ipairs(order) do
+        if last + 1 < seq then
+            gap = seq - 1
         end
-        if r.result == 'battle' and (not played[region] or seq > played[region].seq) then
+        last = seq
+        local r = seen[seq]
+        local region = r.before.dest
+        local prior = latest[region]
+        if (prior and prior.seq or 0) >= gap and not continuous(prior, r) then
+            return false
+        end
+        latest[region] = r
+        if r.result == 'battle' then
             played[region] = r
         end
     end
     for region, r in pairs(latest) do
-        local last = played[region]
-        if bound(r) ~= (last and bound(last) or false) then
+        local battle = played[region]
+        if bound(r) ~= (battle and bound(battle) or false) then
             return false
         end
     end
