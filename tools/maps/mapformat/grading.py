@@ -11,6 +11,7 @@ RASTER_DIMENSIONS = 2
 SAMPLE, GAP = 30, 2
 # Leave the copied strip, the outer wall and the first dry bank untouched.
 RAMP, SHORE = 16, 2
+PAD_SLOPE = 0.07
 
 
 def _blur(z, rows, cols):
@@ -67,9 +68,10 @@ def _interior(z, rim, join, plane):
     return _unit(margin / RAMP) * _unit((rows - join - 3) / 8) * _unit((z - plane - SHORE) / 15)
 
 
-def shelter(field, sites, rim, join, plane, *, copied_is_south):
+def shelter(field, sites, span, plane, *, copied_is_south):
     """Keep the 7x7 HQ and objective pads below the playable slope on newly graded ground."""
     step = 1 if copied_is_south else -1
+    rim, join = span
     level = _interior(field[::step], rim, join, plane)[::step]
     # A four-cell core covers the pad and the neighbours used for the gradient.
     # Ease back into the old relief over another eight cells.
@@ -80,12 +82,47 @@ def shelter(field, sites, rim, join, plane, *, copied_is_south):
         tile = np.s_[row - radius : row + radius + 1, col - radius : col + radius + 1]
         z = result[tile]
         slope = np.hypot(*np.gradient(z, CELL))[radius - 3 : radius + 4, radius - 3 : radius + 4].mean()
-        if slope > 0.07:
+        if slope > PAD_SLOPE:
             i, j = np.ogrid[-radius : radius + 1, -radius : radius + 1]
             ease = _unit((radius - np.maximum(abs(i), abs(j))) / 8)
             z += level[tile] * ease * (1 - 0.065 / slope) * (field[row, col] - z)
     require(np.array_equal(result < plane, field < plane), "levelling moved the water's edge")
     return result
+
+
+def skirts(field, rim, join, plane, *, copied_is_south):
+    """Round the shelf between the old-style wall and the side of the new play area."""
+    if not join:
+        return field
+    step = 1 if copied_is_south else -1
+    z = field[::step]
+    y, x = np.ogrid[: len(z), : z.shape[1]]
+    side = np.minimum(x, z.shape[1] - 1 - x)
+    # Leave the outer six cells intact. Ease the last eight interior cells,
+    # staying clear of the overlapping strip and either end of the new wall.
+    band = _unit((rim + 8 - side) / 9) * _unit((side - 6) / 9)
+    taper = _unit((y - join) / 18) * _unit((len(z) - y - 8) / 20)
+    soft = _blur(z, 0, 5)
+    dry = _unit((np.minimum(z, soft) - plane - SHORE) / 15)
+    return (z + taper * band * dry * (soft - z))[::step]
+
+
+def fringe(material, protected, join, *, copied_is_south):
+    """Avoid a ruler-straight cut between the parent's last tile and the fresh grass."""
+    step = 1 if copied_is_south else -1
+    tiles = material[::step]
+    width = tiles.shape[1]
+    # Build out the existing fringe by up to three cells, in short irregular
+    # tufts. Never paint across a path, wood or wet bank on either side.
+    span = 8
+    source = tiles[join - 1]
+    band = tiles[join : join + span]
+    free = ~protected[::step][join - 1 : join + span]
+    same = np.logical_and.accumulate((band == source) & free[1:], axis=0)
+    x = np.arange(width)
+    extra = np.rint(1.5 + np.sin(x / 1.7) + 0.5 * np.cos(x / 3.5)).astype(int)
+    carry = np.arange(len(band))[:, None] < (same.sum(axis=0) + extra)
+    np.copyto(band, source, where=carry & np.logical_and.accumulate(free, axis=0)[1:])
 
 
 def grade(heights, rim, join, plane, *, copied_is_south):
@@ -109,5 +146,10 @@ def grade(heights, rim, join, plane, *, copied_is_south):
     weight = _blur(_unit((_blur(cut, 13, 2) - 14) / 12), 2, 2)
     field += _unit((rows - 60) / 40) * level * weight * cut * 0.65
     field = _break_ridge(field, rim, np.minimum(level, _interior(field, rim, join, plane)) * _unit((rows - 60) / 40))
+    # The fresh survey detail comes up all at once past the copied road bed.
+    # Graduate only its fine component over the first 60 rows, leaving the
+    # large folds, the first three rows and the old terrain intact.
+    ramp = _unit(np.minimum((rows - 14) / 19, (57 - rows) / 24))
+    field += ramp * level * (_blur(field, 2, 2) - field) * 0.55
     require(np.array_equal(field < plane, z < plane), "grading moved the water's edge")
     return field[::step]

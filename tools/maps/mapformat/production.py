@@ -239,11 +239,12 @@ class Render:
             **old.options,
         )
         graded = grading.grade(raw, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
+        graded = grading.skirts(graded, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
         sites = [*self.spec.hqs.values(), *self.spec.flags_south, *self.spec.flags_north]
         self.sites = [tuple(map(round, g._world_to_rc(self.shape, p.xy))) for p in sites]
         if old.prior:
             graded = grading.shelter(
-                graded, self.sites, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south
+                graded, self.sites, (self.spec.rim_cells, old.count), self.water, copied_is_south=old.south
             )
         self.planes = old.quantize(graded)
         self.z = self.planes[ted.BASE].astype(float) * ted.STEP
@@ -276,6 +277,9 @@ class Render:
         terrain = np.where(play, SURFACE, OUTSIDE).astype(np.uint8)
         liquid = np.where(self.wet, WATER, terrain).astype(np.uint8)
         self.old.blend(self, mat, colour, {ted.BASE: terrain, ted.BASE + 1: liquid})
+        if self.old.prior:
+            protected = self.roads.centre() | self.woods | self.wet
+            grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
         return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
 
     def surface(self):
