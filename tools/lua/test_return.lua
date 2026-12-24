@@ -64,8 +64,10 @@ local function campaign(context, box, saved, fault)
         confirm(calls == 1 and requireName:match('^V2%.'))
         local lib = load(context.dir .. requireName:gsub('%.', '/') .. '.lua', env)
         if requireName == 'V2.Config' then
-            confirm(lib.enabled == false)
-            lib.enabled = fault ~= 'disabled'
+            confirm(lib.enabled == (context.sealed == true))
+            if not context.sealed then
+                lib.enabled = fault ~= 'disabled'
+            end
         end
         return lib
     end
@@ -111,7 +113,7 @@ local function campaign(context, box, saved, fault)
     return state, messages[1]
 end
 
-return function(confirm, host, source, dir, transport)
+local function test(confirm, host, source, dir, transport)
     local context =
         { confirm = confirm, host = host, source = source, dir = dir, entry = 'tools/lua/return/V2_Return.lua' }
     local box = transport.mailbox()
@@ -145,3 +147,5 @@ return function(confirm, host, source, dir, transport)
     confirm(not rejected and warning == 'DF campaign unavailable' and not next(unmapped.values))
     confirm(not campaign(context, cold, restored, 'disabled') and not next(cold.values))
 end
+
+return test, campaign

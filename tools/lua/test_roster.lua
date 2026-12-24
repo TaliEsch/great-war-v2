@@ -140,14 +140,14 @@ local function failures(confirm, make, read)
     end
 end
 
-return function(confirm, fixture, source)
+local function test(confirm, fixture, source)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local roster = lib('Roster')
     local env = { carry = rule, rt = rt }
     local map = lib('Mechanics/depth').field(lib('Mechanics/depthData'), 19, 2)
     local field = rule.battle(base, map, 18, 0, rt.util)
-    local function make(reverse)
-        local host = boards(map, reverse)
+    local function make(reverse, field_map)
+        local host = boards(field_map or map, reverse)
         bindings(host)
         return host
     end
@@ -166,4 +166,7 @@ return function(confirm, fixture, source)
         confirm(first[6].tag == 'M04' and first[7].tag == 'T' and first[8].tag == 'O')
     end
     failures(confirm, make, read)
+    return make
 end
+
+return test, boards, bindings

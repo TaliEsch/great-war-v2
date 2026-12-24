@@ -303,7 +303,7 @@ local function partial(confirm, env, frame, held)
     end)
 end
 
-return function(confirm, fixture, source)
+local function test(confirm, fixture, source)
     local carry, defaults, rt, lib = fixture.mechanic('carry', source)
     local frame = lib('Settlement').frame
     local env = {
@@ -335,3 +335,5 @@ return function(confirm, fixture, source)
     partial(confirm, env, frame, held)
     return { mailbox = mailbox, deliver = deliver, env = env }
 end
+
+return test, mailbox
