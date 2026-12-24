@@ -176,21 +176,8 @@ local function replacement(confirm, fixture, source)
         confirm(not cross(), 'invalid ticket accepted')
     end
 end
-local function forecast(confirm, fixture, source, region)
-    local _, visit, from, target, carry = setup(fixture, source, region)
-    local _, data, rt, lib = fixture.mechanic('carry', source)
-    local env = {
-        rt = rt,
-        carry = carry,
-        carryData = data,
-        depth = lib('Mechanics/depth'),
-        depthData = lib('Mechanics/depthData'),
-    }
-    local frontier = lib('Frontier')
-    local pair = visit.pair
-    local function check()
-        return frontier.forecast(env, from, pair)
-    end
+local function exclusions(confirm, frontier, env, from, visit, target, check)
+    local carry, rt, pair = env.carry, env.rt, visit.pair
     -- Both with and without named deployments, bunkers and both armies' gun posts
     -- withdraw. Neither the forecast nor the actual cut loses the line.
     for _, census in ipairs({ pair.opening, pair.report }) do
@@ -211,6 +198,23 @@ local function forecast(confirm, fixture, source, region)
     confirm(not missing and why:find('unknown emplacement origin') and not check(), why or 'unverified post')
     table.insert(pair.opening.rows, 8, known)
     pair.opening.count = pair.opening.count + 1
+end
+local function forecast(confirm, fixture, source, region)
+    local _, visit, from, target, carry = setup(fixture, source, region)
+    local _, data, rt, lib = fixture.mechanic('carry', source)
+    local env = {
+        rt = rt,
+        carry = carry,
+        carryData = data,
+        depth = lib('Mechanics/depth'),
+        depthData = lib('Mechanics/depthData'),
+    }
+    local frontier = lib('Frontier')
+    local pair = visit.pair
+    local function check()
+        return frontier.forecast(env, from, pair)
+    end
+    exclusions(confirm, frontier, env, from, visit, target, check)
     visit.latest, visit.battle = nil, nil -- no assumed campaign settlement
     local offer = assert(check())
     confirm(offer.region == region and offer.depth == target.depth and offer.previous == from.previous + 1)
