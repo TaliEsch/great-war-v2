@@ -303,7 +303,63 @@ local function fill(confirm, open, values, fault)
     confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))
 end
 
+-- A live suppression without a readable report must first let stock run.
+-- The timer may inspect the field only once, never after an uncertain write.
+local function ladder(confirm, open, fault, expected)
+    local steps = {}
+    local function add(which)
+        steps[#steps + 1] = which
+    end
+    local function bind(env, h)
+        signals(env, h)
+        local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
+        h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
+        if fault ~= 'missing' then
+            h.values['df.g'] = 'index'
+        end
+        h.link.Get_Native_Recreate_Suppressed = function()
+            return fault ~= 'hold', 32, 1, 'ALLIED', nil, leaf
+        end
+        env.SpawnPlayerAssetsCount = function() end
+        env.PGServer.Request_Create_Structure = function()
+            add('write')
+            error('unknown result')
+        end
+        env.FillTrenchDataByInstance = function()
+            add('stock')
+            assert(fault ~= 'failed', 'stock failed')
+        end
+    end
+    local function attempt(_, _, host, offer)
+        assert(offer.standing and host.guard(), 'lost standing offer')
+        add(offer.relief and 'relief' or 'record')
+        if fault == 'uncertain' then
+            host.place()
+        end
+        return nil, 'refused'
+    end
+    local env, h = open(32, 1, nil, bind, { open = attempt })
+    confirm(pcall(env.FillTrenchDataByInstance) == (fault ~= 'failed'))
+    if fault ~= 'hold' then
+        env.FillTrenchDataByInstance()
+    end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    for _ = 1, 13 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(
+        table.concat(steps, ',') == expected,
+        table.concat(steps, ',') .. ':' .. table.concat(h.messages, ';')
+    )
+end
+
 return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
+    ladder(confirm, open, 'unreadable', 'record,stock,relief')
+    ladder(confirm, open, 'missing', 'stock,relief')
+    ladder(confirm, open, 'hold', 'stock')
+    ladder(confirm, open, 'failed', 'record,stock')
+    ladder(confirm, open, 'uncertain', 'record,write,stock')
     for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock', 'gun' }) do
         fill(confirm, open, returning, fault)
     end

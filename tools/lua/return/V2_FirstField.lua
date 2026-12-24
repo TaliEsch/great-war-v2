@@ -241,6 +241,12 @@ local function templates(early)
             if entry == false then
                 return
             end
+            if entry and entry.deferred then
+                -- No relief while stock is still seeding or after it failed.
+                local result = stock()
+                entry.filled = true
+                return result
+            end
             if entry then
                 return reserved(stock, entry)
             end
@@ -292,12 +298,12 @@ local function install()
         elseif not driver then
             pcall(refused, 'return', 'stop reason=interrupted need=landing got=partial')
         end
-        if claim then
+        if claim or deferred then
             return entry
         end
     end
     local function early(leaf)
-        if filling or claim then
+        if filling or claim or deferred then
             pcall(refused, 'return', 'stop reason=repeat need=one-fill got=another')
             return false
         end

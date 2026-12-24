@@ -126,7 +126,7 @@ local function deploy(host, offer, env)
         return env.deployment.open(true, env, host, offer, 'ALLIED')
     end
     local driver, why
-    if not (entry and offer.relief) then
+    if not offer.relief then
         driver, why = attempt()
     end
     if not offer.standing or host.started or not host.guard() then
@@ -135,7 +135,10 @@ local function deploy(host, offer, env)
     if driver then
         driver.close()
     end
-    assert(env.log('DF stock fill before relief') == true, 'lost fallback log')
+    assert(
+        env.log('DF stock fill before relief: ' .. tostring(why or 'missing plan'):sub(1, 160)) == true,
+        'lost fallback log'
+    )
     offer.relief = true
     -- The early stock hook has not seeded the fort yet. One check after
     -- pre-battle starts, never retry an uncertain or partial placement.
@@ -148,6 +151,10 @@ local function deploy(host, offer, env)
         tick = function()
             if pending then
                 pending = false
+                if not entry.filled then
+                    assert(env.log('DF relief stopped: no completed stock fill') == true, 'lost relief log')
+                    return
+                end
                 driver, why = attempt()
                 if not driver then
                     assert(env.log('DF relief stopped: ' .. tostring(why):sub(1, 150)), 'lost relief log')
