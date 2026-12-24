@@ -11,7 +11,7 @@ from math import dist
 
 import numpy as np
 
-from tools.twwf.validation import integer, number, require, unique
+from tools.twwf.validation import integer, label, number, require, unique
 
 from . import bends, road_strip, scene
 from .cpd import CELL_SIZE
@@ -191,7 +191,7 @@ def _reach(copies, strip, record):
     )
     point = (x + dx * ratio, strip.seam, z, width)
     copy.points.insert(0 if side == 0 else len(copy.points), point)
-    return copy.parent, side
+    return id(copy), side
 
 
 class Plan:
@@ -201,7 +201,7 @@ class Plan:
         """Read the real strip once; never use a layout as a surrogate parent."""
         self._strip = strip
         self._copies = road_strip.capture(parent, strip)
-        self.reached = unique((_reach(self._copies, strip, entry), entry["id"]) for entry in trails)
+        self.reached = unique((_reach(self._copies, strip, entry), label(entry["id"])) for entry in trails)
         self._mouths = _mouths(self._copies, strip.seam)
         self._branches = []
         self.roads = []
@@ -244,7 +244,7 @@ class Plan:
     def splines(self, nodes, elevation):
         """Return copies followed by the new layers. elevation(x,y) supplies final world Z."""
         for mouth in self._mouths:
-            key = mouth.copy.parent, mouth.side
+            key = id(mouth.copy), mouth.side
             if key in self.reached:
                 x, y, _, width = mouth.tip
                 mouth.copy.points[mouth.side] = (x, y, elevation(x, y), width)
@@ -281,8 +281,8 @@ def plan(parent, roads, *, fades=(), trails=(), **geometry):
         result._add(road, pending)
     require(not pending, f"unknown or captured fade {list(pending)}")
     for mouth in result._mouths:
-        target = result.reached.get((mouth.copy.parent, mouth.side))
-        if target:
+        target = result.reached.get((id(mouth.copy), mouth.side))
+        if target is not None:
             require(mouth.users == [target], "extension does not meet its own trail")
         if not mouth.users:
             result.looks.append(f"parent {mouth.copy.parent}: no approach at {mouth.tip[0]:.1f}")

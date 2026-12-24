@@ -139,6 +139,7 @@ class Roads:
             seam = (sign * grading.CELL * (old.count - spec.raster_rows / 2), sign)
         junctions.connect(self.inputs, links, seam, self._curve)
         self.plan = None
+        trails = spec.raw_json.get("shift", {}).get("trail_joins", ())
         if old.prior:
             self.plan = crossings.plan(
                 old.field,
@@ -146,13 +147,13 @@ class Roads:
                 shift_rows=old.shift,
                 **old.options,
                 fades=fades,
-                trails=spec.raw_json.get("shift", {}).get("trail_joins", ()),
+                trails=trails,
             )
             self.inputs = self.plan.roads + self.plan.captured
             for road in self.inputs:
                 road["curve_xy"] = self._curve(road["knots_xy"])
         else:
-            require(not fades, "first field has no captured road")
+            require(not fades and not trails, "first field has no captured road")
         self.gravel = self._mask("gravel")
         self.track = self._mask("track")
         self.mask = self.gravel | self.track
@@ -267,15 +268,16 @@ def _midline(spec):
 def movement_template(style, layout, shape):
     """When the dated grid is absent require a stock donor with exactly the same outside bits."""
     dated = style.with_suffix(".CPD")
-    if dated.is_file():
-        return dated
     family = style.stem.removesuffix("_1916")
-    source = style.with_name(finish.shared(family, layout) + ".CPD")
+    leaf = finish.shared(family, layout)
+    if dated.is_file() and leaf == family + "_SHARED":
+        return dated
+    source = style.with_name(leaf + ".CPD")
     shared = cpd.stock_grid(source.read_bytes(), shape[::-1])
     outside = (shared[:, :, 1] & cpd.OUTSIDE) != 0
     for candidate in sorted(style.parent.glob("*_1916.CPD")):
         template = cpd.Passability(candidate.read_bytes())
-        if np.array_equal(template.movement == cpd.OUTSIDE, outside):
+        if np.array_equal((template.movement & cpd.OUTSIDE) != 0, outside):
             return candidate
     raise ValueError("no stock movement template with the same perimeter")
 
@@ -435,7 +437,8 @@ class Render:
         path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
         self.stats["movement_template"] = path.name
         with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
-            if path.stem != self.family:
+            family = self.family.removesuffix("_1916")
+            if path.stem != self.family or finish.shared(family, self.spec.raw_json) != family + "_SHARED":
                 # A different family is a container, never a source of gameplay
                 # data. Clear even unused contexts before generating the layers.
                 blank = Path(scratch) / "empty.cpd"

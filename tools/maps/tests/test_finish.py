@@ -7,6 +7,8 @@ import zlib
 from hashlib import sha256
 from pathlib import Path
 from struct import pack
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 
@@ -37,7 +39,7 @@ def _surface(stride, gap=False, *, outside=False):
     grid[1, 1:3, 2] = finish.cpd.RESERVE
     grid[2, 1:3, 1] = finish.cpd.MOVEMENT
     if outside:
-        grid[2, 6, 1] = finish.cpd.OUTSIDE
+        grid[2, 6, 1] = finish.cpd.OUTSIDE | (finish.cpd.BRUSH if stride == 9 else 0)
         grid[1, 1, -1] = 8
     if gap:
         grid[2, 1, 1] = 0
@@ -63,18 +65,28 @@ def _candidate(base, meta, art):
     return source, layout, data
 
 
+def _scene(maximum):
+    bounds = finish.BOUNDS.pack(145, 12, -10000, -maximum, 0, 146, 12, 10000, maximum, 0)
+    part = zlib.compress(ch.PAIR.pack(0, 0) + ch.PAIR.pack(2, len(bounds)) + bounds)
+    directory = ch.DIRECTORY.pack(8, len(part), 0, 0)
+    checksum = zlib.crc32(directory, zlib.crc32(part))
+    return pack("<3I", ch.MAGIC, finish.SOB_MODE, checksum) + directory + bytes(8) + part
+
+
 class FinishTest(unittest.TestCase):
     def test_variant_perimeter(self):
         """A compatible fresh grid can differ in movement, never at the edge."""
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             style = root / "FAR_A_1916"
-            layout = {"region": {"stock_variant": "V1"}}
+            layout = {"region": {"stock_map_family": "FAR_A", "stock_variant": "V1"}}
             legacy = _surface(LEGACY_STRIDE, outside=True)
             source = root / "FAR_A_V1_SHARED.CPD"
             source.write_bytes(legacy)
             (root / "FAR_A_SHARED.CPD").write_bytes(_surface(LEGACY_STRIDE))
-            (root / "FAR_B_1916.CPD").write_bytes(_surface(9))
+            dated = root / "FAR_A_1916.CPD"
+            dated.write_bytes(_surface(9))
+            self.assertEqual(finish.shared("FAR_B", layout), "FAR_B_SHARED")
             with self.assertRaisesRegex(ValueError, "same perimeter"):
                 production.movement_template(style, layout, (12, 4))
             template = root / "FAR_C_1916.CPD"
@@ -87,15 +99,11 @@ class FinishTest(unittest.TestCase):
             self.assertFalse(blank.primary[:, :, 2:].any())
             self.assertEqual(source.read_bytes(), legacy)
             with self.assertRaisesRegex(ValueError, "unknown shared variant"):
-                finish.shared("FAR_A", {"region": {"stock_variant": "../../../V1"}})
+                finish.shared("FAR_A", {"region": {"stock_map_family": "FAR_A", "stock_variant": "../../../V1"}})
 
     def test_fractional_stock_end(self):
         """The last partial row of playable stock land still belongs to the inherited line."""
-        bounds = finish.BOUNDS.pack(145, 12, -10000, -15736, 0, 146, 12, 10000, 15736, 0)
-        part = zlib.compress(ch.PAIR.pack(0, 0) + ch.PAIR.pack(2, len(bounds)) + bounds)
-        directory = ch.DIRECTORY.pack(8, len(part), 0, 0)
-        checksum = zlib.crc32(directory, zlib.crc32(part))
-        scene = pack("<3I", ch.MAGIC, finish.SOB_MODE, checksum) + directory + bytes(8) + part
+        scene = _scene(15736)
         self.assertEqual(finish.stock_end(scene), 15736)
         with self.assertRaisesRegex(ValueError, "scene CRC"):
             finish.stock_end(scene[:8] + bytes(4) + scene[12:])
@@ -104,6 +112,86 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(finish.copied(layout, 838, 560, 31), 253)
         with self.assertRaisesRegex(ValueError, "wrong stock edge"):
             finish.copied(layout | dict(shift=edge | dict(copy_rows=247)), 838, 560, 31)
+
+    def test_odd_stock_end(self):
+        for maximum, end in ((14401, 733), (14420, 733), (14421, 734), (14900, 745)):
+            stop = end - 480
+            for sign in (1, -1):
+                edge = dict(previous_playable_max_y=maximum, copy_rows=stop, captured_seam_y=sign * (40 * stop - 14900))
+                layout = dict(
+                    previous_map="FAR_A", depth=1, shift=edge, attack_direction="north" if sign == 1 else "south"
+                )
+                self.assertEqual(finish.copied(layout, 745, 480, 26), stop)
+                with self.assertRaises(ValueError):
+                    finish.copied(layout | dict(depth=True), 745, 480, 26)
+
+    def test_variant_layers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            name = "FAR_A_1916"
+            parent = base / (name + ".TED")
+            parent.write_bytes(_art(range(48)))
+            parent.with_suffix(".CPD").write_bytes(_surface(9, outside=True))
+            (base / "FAR_A_V1_SHARED.CPD").write_bytes(_surface(5, outside=True))
+            (base / "FAR_A_V1_SHARED.SOB").write_bytes(_scene(200))
+            raw = dict(
+                region=dict(stock_map_family="FAR_A", stock_variant="V1"),
+                attack_direction="south",
+                shift_rows=7,
+                rim_cells=1,
+                depth=1,
+                previous_map="FAR_A",
+                shift=dict(previous_playable_max_y=200, copy_rows=4, captured_seam_y=80),
+            )
+            spec = SimpleNamespace(**raw, raw_json=raw, raster_rows=12, raster_cols=4)
+            old = production.Overlap(spec, parent)
+            self.assertEqual(old.primary.shape, (4, 12, 5))
+            self.assertTrue(old.wood[8, 2])
+            meta = dict(
+                attack_direction="south",
+                depth=1,
+                shape=[12, 4],
+                border_frame_paint_lock_row=2,
+                wall_foot_safe_start=3,
+                parent_ted_path=str(parent),
+                seam_row=4,
+            )
+            finish.join(raw, meta, ted.Terrain(_art([0] * 36 + list(range(8, 16)) + [0] * 4)), parent)
+            self._check_blank(base, spec, old, name)
+
+    def _check_blank(self, base, spec, old, name):
+        engine = Mock()
+
+        def grid(path, *args, **kwargs):
+            plane = finish.cpd.Passability(path.read_bytes())
+            self.assertFalse(plane.primary[:, :, 2:].any())
+            self.assertEqual(plane.movement.sum(), finish.cpd.OUTSIDE)
+            return b"new"
+
+        engine.build_shared_cpd.side_effect = grid
+        engine.build_ctrl_sob.return_value = engine.build_shared_sob.return_value = b"objects"
+        (base / "stock_CTRL.sob").touch()
+        (base / "stock_SHARED.sob").touch()
+        mask = np.zeros((12, 4), bool)
+        engine.nd.binary_dilation.return_value = mask
+        render = SimpleNamespace(
+            engine=engine,
+            spec=spec,
+            old=old,
+            wet=mask,
+            reserve=mask,
+            roads=SimpleNamespace(mask=mask),
+            woods=mask,
+            brush=mask,
+            z=mask,
+            shape=mask.shape,
+            stats={},
+            stock=base,
+            family=name,
+            cfg={"sob_templates_dir": base},
+        )
+        production.Render.controls(render, lambda suffix: base / ("new" + suffix))
+        self.assertEqual((base / "new_SHARED.cpd").read_bytes(), b"new")
 
     def test_both_ends(self):
         prior = ted.Terrain(_art(range(48), bytes(range(48))))
