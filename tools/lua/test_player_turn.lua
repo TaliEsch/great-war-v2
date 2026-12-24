@@ -210,7 +210,7 @@ local function writes(s, confirm)
         end
     end
 end
-local function setup(t, reverse, fault, ordinary)
+local function setup(t, reverse, fault, ordinary, bind)
     local s = {
         carry = t.carry,
         util = t.util,
@@ -259,7 +259,12 @@ local function setup(t, reverse, fault, ordinary)
             s.refusals = s.refusals + 1
         end
     end
-    local actions = t.turn.open(true, s, s.seat, s.carry, t.rt)
+    local actions
+    if bind then
+        actions = bind(s)
+    else
+        actions = t.turn.open(true, s, s.seat, s.carry, t.rt)
+    end
     s.actions = actions
     s.select = function(id)
         actions.select(s.player.id, id or 31)
@@ -739,4 +744,7 @@ return function(confirm, fixture, source)
     unlinked(t, confirm)
     settlement(t, confirm)
     stock(t, confirm)
+    return function(reverse, fault, bind)
+        return setup(t, reverse, fault, false, bind)
+    end
 end
