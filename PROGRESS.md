@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
-24 Dec · **[P218a](docs/tests/march.md), June.** Claude saw the Great Victory at Thionville (4 → 3) and the right June field but no captured line. Claude confirmed the native loader returned `History.lua` for `Mechanics/history.lua`. Push failed; card and return untested. The campaign recovered to 4/4. August loaded the 1918 stock surface at age 20, count 2. The run closed cleanly but retained no named save.
+24 Dec · **[P218a](docs/tests/march.md#24-dec--p218a).** Gemini and Claude accepted the campaign route and June field change. No captured trenches: two scripts shared a name. Card and rebuilt return untested. Exit 6, no checkpoint.
 
 24 Dec · **[Allied chain](docs/tests/march.md), offline.** Sealed `e7fdd285af2a`. Both Lua hosts before sealing and the extracted kit used P109o rows. After 34 June placements, both a paid turn and free Keep reached 134 return placements and two native commands. Repeated across an unrelated visit and simulated cold load. Card, payment, return and engine actions were doubles, not play.
 
