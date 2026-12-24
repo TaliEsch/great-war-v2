@@ -15,7 +15,7 @@ local function arrivals(trench, side, dir, shift, option)
             dir * (9100 - shift),
             turn and 90 or 270,
             not cut and first .. ':54:1',
-            option == 'dead' and 0 or 317.5
+            (option == 'dead' or option == 'nearWreck') and 0 or 317.5
         )
         trench(54, 'C', side, -3600, dir * (9400 - shift), 270, not cut and '1:' .. label .. ':' .. first)
     end
@@ -39,7 +39,8 @@ local function next_field(rule, map, side, dir, option)
     trench(68, 'H', 'F1', map.homeX, map.homeY, 90)
     trench(70, 'H', 'F2', map.awayX, map.awayY, 90)
     arrivals(trench, side, dir, map.shift, option)
-    if option == 'clone' then
+    -- A new trench next to a wreck can still fit the initial snap radius.
+    if option == 'nearWreck' or option == 'clone' then
         trench(56, 'B', side, -4700.01, dir * (9100 - map.shift), 270)
     end
     if option ~= 'new' then
@@ -163,6 +164,7 @@ return function(confirm, fixture, source, session, settlement, advance)
             'early',
             'auto',
             'clone',
+            'nearWreck',
             'downgrade',
             'cut',
             'wrongEnd',

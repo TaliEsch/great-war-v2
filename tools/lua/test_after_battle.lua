@@ -117,7 +117,22 @@ local function additions(confirm, rule, field, rt, incoming, pair)
     reasons(5, '|B02|', '|B05|', 'turned 40 43')
     reasons(5, '|F2|', '|F1|', 'side 40 43')
     reasons(4, '|000|', '|001|', 'damage 17 41')
-    reasons(5, '|B02|', '|A02|', 'changed 40 43')
+    reasons(3, '|A03|', '|B03|', 'changed 32 42') -- downgrades are not improvements
+    reasons(5, '|B02|', '|A05|', 'turned 40 43')
+    local improved = rt.util.copy(more)
+    improved.rows[5] = improved.rows[5]:gsub('|B02|', '|A02|')
+    local result = rule.audit(pair, field, improved, rt.util)
+    confirm(result.matched == result.expected and result.healed == 0 and result.notes[5] == 'upgraded 40 43')
+    for _, ruleChange in ipairs({
+        { '|90|', '|91|' },
+        { '|F2|', '|F1|' },
+        { '|800|800#', '|800|900#' },
+        { '|800|800#', '|700|800#' },
+    }) do
+        local bad = rt.util.copy(improved)
+        bad.rows[5] = bad.rows[5]:gsub(ruleChange[1], ruleChange[2])
+        confirm(not pcall(rule.observe, pair, field, bad, rt.util), 'invalid upgrade')
+    end
 end
 
 local function revisit(confirm, rule, field, rt, kept, pair)
