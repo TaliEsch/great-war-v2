@@ -1,0 +1,66 @@
+-- Exercise both entries as extracted. No imported game maps, saves or engine.
+local host, confirm = dofile('tools/lua/harness.lua')
+local _, campaign = dofile('tools/lua/test_return.lua')
+local _, stock, exercise = dofile('tools/lua/test_first_field.lua')
+local _, boards, bind = dofile('tools/lua/test_roster.lua')
+local _, mailbox = dofile('tools/lua/test_settlement.lua')
+local ctx = { confirm = confirm, dir = assert(arg[1]), source = arg[2], host = host, sealed = true }
+ctx.entry = ctx.dir .. 'MapScripts/V2_Return.lua'
+local function battle(box, previous)
+    local load, sandbox, restricted = host(ctx.source)
+    local env = restricted and restricted:new():get_sandbox_env() or sandbox()
+    local g = boards({ homeX = 4820, homeY = -9980, awayX = 6740, awayY = 12420 }, true)
+    bind(g)
+    g.calls, g.values = 0, box.values
+    g.facts = {
+        instance = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916',
+        region = 19,
+        age = 17 + previous,
+        previous = previous,
+    }
+    local messages, imports = {}, {}
+    for key, fn in pairs(box.api) do
+        if key:match('^KV_') then
+            g.link[key] = fn
+        end
+    end
+    function g.link.Log(level, line)
+        confirm(level == 'INFO' and #line <= 512)
+        messages[#messages + 1] = line
+        return true
+    end
+    function g.link.On_Before_Cache_Tactical(cb)
+        confirm(not g.final)
+        g.final = cb
+        return true
+    end
+    function env.require(name)
+        if name == 'MapScripts.FAR_20x22_MAP_03' then
+            confirm(not env.MapData)
+            stock(env, g)
+            return
+        end
+        confirm(name:match('^V2%.'))
+        imports[name] = imports[name] or load(ctx.dir .. name:gsub('%.', '/') .. '.lua', env)
+        return imports[name]
+    end
+    load(ctx.dir .. 'MapScripts/V2_FirstField.lua', env)
+    exercise(confirm, env, g)
+    if previous == 1 then
+        confirm(messages[11] == 'Field native DF_31_3 matched 8 healed 0', table.concat(messages, ';'))
+    end
+    assert(g.final, table.concat(messages, ';'))()
+    confirm(g.values['df.field'] == '19:2:' .. (17 + previous) .. ':' .. previous)
+    box.returned = true
+end
+local box = mailbox()
+local first = assert(campaign(ctx, box, nil, 'omitted'))
+battle(box, 0)
+box.vm = 32
+local returned = assert(campaign(ctx, box, first))
+confirm(returned.prior.field == '19:2:17:0' and not box.returned)
+local cold = mailbox()
+local restored = assert(campaign(ctx, cold, returned))
+confirm(restored.prior.field == returned.prior.field and restored.ticket ~= returned.ticket)
+battle(cold, 1)
+print('Extracted private entries: offline May, tactical return, fresh VM load, June line matched')

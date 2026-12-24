@@ -1,4 +1,4 @@
-# Lead handoff · 23 Dec 2026 · five Deep Front milestones
+# Lead handoff · 24 Dec 2026 · first player return
 
 Read [active rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), [plan](PLAN.md), [architecture](ARCHITECTURE.md), [atlas](ATLAS.md), [ledger](PROGRESS.md) and the latest in `../DLL-HANDOFF.md`. No game, PR, staging or retirement authority from this note alone. Check for a later stop first.
 
@@ -10,10 +10,10 @@ Read [active rules](OWNER-DECISIONS.md#active-rules), [SANITY](docs/SANITY.md), 
 
 ## Next in order
 
-1. [P212a](docs/tests/occupation.md#23-dec--p212a-partial) partial. No retry. Payment and manning verified, free repair at Begin. P211 checks damage before combat, live tick 60 and closing before cache. Grade actual battle scars independently. A setup wound never counts.
-2. One follow-up only, [P211](docs/tests/holdline.md). Fresh 1916 campaign, turn and man East, hold at 2/4, save in June, full restart, open July on the very same ground. Compare the entire line before orders. Accept and report a native full heal, not a lost facing or a second payment. No suppression on the third visit. Season, within-season push, other approaches, wire and ruins wait for the maps’ final pass.
-3. W91 may draft cleanup only, no merge until after P211 teardown. Review the list before retiring expired test controls. Preserve G3 and isolated skirmish support. No default-on switch from a TEST run. The stock path must still work for every unlisted approach. The owner accepted road curves but rejected the camouflage ground. Map-look rules 2–4 remain suspended pending Claude’s replacement. At G3 Claude accepted the new ground, roads, join, ponds and static craters on both fields by eye. The old Breach wrapper had no campaign flag and refused the battle scars. G3b passed both small maps but read crater positions too soon. G4 checks marks and movement separately. Neither study upgrades campaign evidence.
-4. Keep copy 1 first for both legs of P211. No copy 1 isolation until after P211 teardown and separate review. No profile, licensing, Steam or settings changes. No parallel loads. No fallback to a visible screen. Validate capture and input on the hidden screen with the next real job, not a launch just to show two games together. No activation on approval alone.
+1. [P211b](docs/tests/holdline.md#24-dec--p211b) kept the manned turn through live tick 60 and closing. The French took HQ. No save. P211c stopped before Begin. No more P211 starts. Campaign hold, save and return still need proof. No TEST script in the [next campaign](docs/tests/first-return.md).
+2. [Return to Ornes](tools/twwf/pilot.py) first. Ordinary fighting, no special seats or timing beyond the deployment census. Same front, May to June. Match the whole line on both sides before orders. Report natural damage separately. A native full heal is not a lost trench. No claim about another direction, a push or a player-paid turn from this check.
+3. W91 is working offline on repeated paid choices and continuity after an unrelated battle. Keep both changes out of the first return. No crater creation, even in a test. G7 left both Metz joins unseen. No more map work before 26 Dec, no dedicated run just for the joins. Preserve isolated skirmish support.
+4. Both first-return legs use the existing start. The reviewed named slot checks both the run and the sealed ZIP. No fixture imports. Only after full handback, independent review and fresh permission, switch copy 1 to isolation. Use the daily for the first real job there, not a warm-up. No profile, licensing, Steam or settings changes. No parallel loads. No visible-screen fallback.
 5. Day 9 (`v2-day9`, `1b3865028597`) stopped on a second defence; E121c saw no July. Next daily 24 Dec UTC on clean master. Reports in order: P127 then E117, P129 then E119, P130 then E120, P131 then E121. No further play. Read and check each branch, merge master into it, squash by PR and retire via `~/setup/twwf-remove-worker.sh ID` only after merge. Preserve W72/W83.
 
 ## Operations

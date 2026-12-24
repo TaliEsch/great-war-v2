@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, package
+from tools.twwf import game_data, package, pilot
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -1990,6 +1990,30 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(replay.keys() - third.keys(), {scripts + "V2_TESTOffer.lua"})
         self.assertIn(b"require('MapScripts.V2_TESTVictory')", third[scripts + "V2_FrontA.lua"])
         self.assertIn(b"require('MapScripts.V2_TESTLinks'),'setup')", third[scripts + "V2_FrontA.lua"])
+
+    def test_pilot_replays_both_extracted_entries_without_any_test_binding(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            files = pilot.payload(rev)
+            self.assertEqual([c.args[0].name for c in bake.call_args_list], ["flank", "network"])
+            root = package.WORK / "private"
+            package.stage(root, files)
+            game_data.check_xml(root, None)
+            game_data.check_lua(root, None, None)
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2 | Return to Ornes")
+            self.assertNotIn(package.FRONT_AGE, files)
+            self.assertEqual({Path(n).stem for n in files if "/MapScripts/" in n}, set(pilot.ENTRIES))
+            self.assertNotIn(b"V2_Front", files[pilot.FIELDS])
+            for leaf in ("V2_Advance", "V2_Ornes"):
+                self.assertIn(b"V2_FirstField.lua", files["Data/XML/" + leaf + ".xml"])
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            for command in (b"V2_TESTFoo", b"Force_Team_Win", b"Set_Native_Recreate"):
+                with self.assertRaisesRegex(ValueError, "TEST content"):
+                    package.reject_shortcuts({"pilot.lua": command})
+            pilot.replay(root)
 
     def test_verdun_uses_german_campaign_and_only_two_southern_fields(self):
         with (

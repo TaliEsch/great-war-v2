@@ -140,7 +140,7 @@ local function failures(confirm, make, read)
     end
 end
 
-return function(confirm, fixture, source)
+local function test(confirm, fixture, source)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local roster = lib('Roster')
     local env = { carry = rule, rt = rt }
@@ -168,3 +168,5 @@ return function(confirm, fixture, source)
     failures(confirm, make, read)
     return make
 end
+
+return test, boards, bindings

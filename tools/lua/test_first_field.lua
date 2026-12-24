@@ -65,7 +65,7 @@ local function exercise(confirm, env, host, early, signal)
     confirm(host.calls == count and not host.values['df.field'])
 end
 
-return function(confirm, fixture, source, load, restricted, visit, roster)
+local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -164,3 +164,5 @@ return function(confirm, fixture, source, load, restricted, visit, roster)
         confirm(not host.final and host.values.foreign == 'keep')
     end
 end
+
+return test, stock, exercise
