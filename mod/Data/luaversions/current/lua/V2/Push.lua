@@ -12,8 +12,21 @@
 ---@field log fun(message:string):boolean
 local push = {}
 
-local function guard(t)
-    assert(t.host.guard(t.util.copy(t.target), t.plan.side) == true and not t.closed, 'lost custody')
+local function owner(t, work)
+    return t.plan.side == 'both' and work.side or t.plan.side
+end
+
+local function guard(t, side)
+    local function check(arm)
+        assert(t.host.guard(t.util.copy(t.target), arm) == true and not t.closed, 'lost custody')
+    end
+    if t.plan.side == 'both' then
+        -- Require both leases. Recheck the actual writer last.
+        check(side == 'F1' and 'F2' or 'F1')
+        check(side or 'F2')
+    else
+        check(t.plan.side)
+    end
 end
 
 local function brief(reason)
@@ -36,14 +49,14 @@ end
 
 -- Check our own synchronous effect even on refusal or a raised call. Ordinary
 -- orders before or after this interval have no bearing on the proof.
-local function free(t, write, ...)
-    guard(t)
+local function free(t, side, write, ...)
+    guard(t, side)
     local a, b = balances(t)
     assert(not t.closed, 'interrupted')
     local ok, result, reason, untouched = pcall(write, ...)
     local x, y = balances(t)
     assert(a == x and b == y, 'supply changed')
-    guard(t)
+    guard(t, side)
     assert(ok, 'uncertain write: ' .. brief(result))
     return result, reason, untouched
 end
@@ -58,19 +71,22 @@ local function near(x, y, work)
     return math.abs(x - work.x) <= 0.04 and math.abs(y - work.rawY) <= 0.04
 end
 
+local function atCommand(f, work)
+    if work.side == 'F1' then
+        return near(f.homeX, f.homeY, work)
+    end
+    return near(f.awayX, f.awayY, work)
+end
+
 local function anchor(t, live)
     local f = t.target
-    local x, y = f.homeX, f.homeY
-    if live.side == 'F2' then
-        x, y = f.awayX, f.awayY
-    end
-    assert(live.tag == 'H' and near(x, y, live) and live.hp > 0, 'wrong command')
+    assert(live.tag == 'H' and atCommand(f, live) and live.hp > 0, 'wrong command')
     assert(live.connections == '' and live.flags:sub(1, 1) == '0', 'unclear command')
-    if live.side ~= t.plan.side then
+    local key = t.plan.commands[live.side]
+    if not key then
         t.other = live
         return
     end
-    local key = t.plan.sites.command
     local site = t.sites[key]
     local old = site.original
     assert(
@@ -83,7 +99,7 @@ end
 
 local function release(t, key, reason)
     local id = t.ids[key]
-    assert(id and key ~= t.plan.sites.command, 'lost command')
+    assert(id and id ~= t.home and id ~= t.away, 'lost command')
     t.ids[key], t.byID[id], t.live[id], t.missing[key] = nil, nil, nil, reason
     log(t, 'left ' .. key .. ' ' .. id .. ' ' .. reason)
 end
@@ -151,7 +167,7 @@ local function expected(t, key, occupied)
     local row = t.carry.row(
         first.id,
         old.tag,
-        t.plan.side,
+        owner(t, old),
         flags,
         occupied,
         first.x,
@@ -166,7 +182,7 @@ end
 local function command(t, work, row)
     local id = work.id
     local first = t.other
-    if id == first.id then
+    if first and id == first.id then
         local body = t.carry.row(
             id,
             'H',
@@ -181,7 +197,7 @@ local function command(t, work, row)
         )
         assert(row == body .. '#', 'other command')
     else
-        local key = t.plan.sites.command
+        local key = t.byID[id]
         assert(row == expected(t, key, work.occupied), 'changed command')
     end
 end
@@ -191,7 +207,7 @@ end
 local function verify(t)
     for _, work in ipairs(prefix(t)) do
         local key = t.byID[work.id]
-        if work.id == t.other.id or key == t.plan.sites.command then
+        if work.id == t.home or work.id == t.away then
             command(t, work, work.line)
         else
             if not t.fixed[key] then
@@ -227,17 +243,18 @@ local function omit(t, key, reason)
 end
 
 local function build(t, site)
-    guard(t)
-    local w, side = site.original, t.plan.side
+    local w = site.original
+    local side = owner(t, w)
+    guard(t, side)
     t.phase, t.label = 'preview', w.id
     local ok, why = t.host.preview(side, w.tag, w.x, site.y, w.angle)
-    guard(t)
+    guard(t, side)
     if ok == false then
         return omit(t, w.id, why)
     end
     assert(ok == true and why == nil, 'unknown legality: ' .. brief(why))
     t.phase = 'create'
-    local id, reason, untouched = free(t, t.host.create, side, w.tag, w.x, site.y, w.angle)
+    local id, reason, untouched = free(t, side, t.host.create, side, w.tag, w.x, site.y, w.angle)
     if id == false and untouched == true then
         return omit(t, w.id, reason)
     end
@@ -262,7 +279,7 @@ local function audit(t)
     local changed = {}
     for id, work in pairs(readings(t)) do
         local key, row = t.byID[id], owned(t, work)
-        if id == t.other.id or key == t.plan.sites.command then
+        if id == t.home or id == t.away then
             command(t, work, row)
         elseif row ~= expected(t, key, work.occupied) then
             changed[key] = true
@@ -288,7 +305,7 @@ local function restore(t, work)
     if owned(t, before) ~= expected(t, key, false) then
         return release(t, key, 'changed or staffed')
     end
-    local ok, reason = free(t, t.host.wound, id, work.hp, before.line)
+    local ok, reason = free(t, owner(t, work), t.host.wound, id, work.hp, before.line)
     assert(ok == true and reason == nil, 'health refused: ' .. brief(reason))
     t.restored[key] = true
     local after = direct(t, id)
@@ -346,10 +363,113 @@ local function step(t)
     return 'audit'
 end
 
-local function start(env, host, field, visit, target)
+-- Recovered works are already on the target. Check the same oriented
+-- footprint as a crossing, without translation, clear of both no-build strips.
+local function supported(frontier, bounds, work)
+    local id = work.id
+    assert(work.tag:match('^[ABCH]'), 'unsupported work ' .. id)
+    local comm = work.tag:sub(1, 1) == 'C'
+    local maximum = work.tag == 'H' and 2000 or comm and 600 or 800
+    local flags = (work.hp < maximum and '01' or '00') .. (comm and '0' or '1')
+    assert(work.maximum == maximum and work.hp > 0 and work.flags == flags, 'unsafe condition ' .. id)
+    assert(work.tag == 'H' or not work.occupied, 'occupied work ' .. id)
+    assert(frontier.shared(work, bounds, work.rawY < 0 and -1 or 1), 'unsafe footprint ' .. id)
+end
+
+local function partition(env, target, report)
+    assert(target.ordinary == true and target.clearX == 12540 and target.clearY == -14480, 'unknown ground')
+    local bounds = { shift = 0, clearX = target.clearX, clearY = target.clearY, height = -target.clearY }
+    local armies, commands, omitted = { F1 = {}, F2 = {} }, {}, {}
+    local sites = {}
+    for _, work in ipairs(env.carry.census(report, target, env.util)) do
+        local id, side = work.id, work.side
+        if work.tag:match('^[MTOKLDR]') then
+            omitted[id] = work.tag .. ' withdrawn on capture'
+        else
+            supported(env.frontier, bounds, work)
+            if work.tag == 'H' then
+                assert(atCommand(target, work), 'wrong command site ' .. id)
+                commands[side] = id
+            end
+            -- Distinct labels cannot compete for the same native snap.
+            for _, prior in ipairs(sites) do
+                local old = prior.original
+                assert(
+                    math.abs(work.x - old.x) > 0.08 or math.abs(work.rawY - old.rawY) > 0.08,
+                    'ambiguous centre ' .. id
+                )
+            end
+            local site = { original = work, final = work, y = work.rawY, destroyed = false }
+            sites[#sites + 1] = site
+            local army = armies[side]
+            army[#army + 1] = site
+        end
+    end
+    return armies, commands, sites, omitted
+end
+
+-- Reciprocal socket numbers alone cannot prove a joint can reach. Allow
+-- Frontier's two units of rounding at each end. Native fit still decides.
+local function radius(work)
+    return work.tag:sub(1, 1) == 'C' and 480 or 960
+end
+
+local function joints(army, selected)
+    for _, site in ipairs(army) do
+        local a = site.original
+        for _, edge in ipairs(a.peers) do
+            local other = selected[edge.peer]
+            if other and a.id < edge.peer then
+                local b = army[other].original
+                local x, y = a.x - b.x, a.rawY - b.rawY
+                local reach = radius(a) + radius(b) + 4
+                assert(x * x + y * y <= reach * reach, 'unreachable joint ' .. edge.key)
+            end
+        end
+    end
+end
+
+local function recovery(env, target, report)
+    local armies, commands, sites, omitted = partition(env, target, report)
+    local order = {}
+    for _, side in ipairs({ 'F1', 'F2' }) do
+        local selected = {}
+        for index, site in ipairs(armies[side]) do
+            selected[site.original.id] = index
+        end
+        local root = assert(commands[side], 'missing ' .. side .. ' command')
+        local group = env.carry.boundary(armies[side], selected, root, nil, omitted)
+        assert(#group.outside == 0, 'cross-army joint')
+        joints(armies[side], selected)
+        for _, site in ipairs(env.carry.sequence(group)) do
+            order[#order + 1] = site
+        end
+    end
+    assert(#order > 0 and #order + 2 == #sites, 'empty or incomplete recovery')
+    return { side = 'both', order = order, commands = commands, sites = { works = sites }, omitted = omitted }
+end
+
+---@param env table
+---@param target table
+---@param report table # Projected ordinary Carry packet on target.
+---@return integer?,string?
+function push.check(env, target, report)
+    local ok, plan = pcall(recovery, env, target, report)
+    if ok then
+        return #plan.order
+    end
+    return nil, tostring(plan)
+end
+
+local function crossing(env, target, field, visit)
     local plan = assert(env.frontier.cross(env.carry, field, visit, target, env.util))
-    -- An empty crossing gives no reason to suppress stock placement.
     assert(#plan.order > 0, 'empty crossing')
+    plan.commands = { [plan.side] = plan.sites.command }
+    return plan
+end
+
+local function start(env, host, target, prepare, ...)
+    local plan = prepare(env, target, ...)
     for _, site in ipairs(plan.order) do
         assert(type(host.preview) == 'function' and type(host.create) == 'function', 'no placement')
         if site.original.hp < site.original.maximum then
@@ -385,7 +505,14 @@ local function start(env, host, field, visit, target)
         assert(work.id == (work.side == 'F1' and t.home or t.away), 'wrong anchor')
         anchor(t, work)
     end
-    assert(t.other and t.ids[plan.sites.command], 'missing anchor')
+    for _, key in pairs(plan.commands) do
+        assert(t.ids[key], 'missing anchor')
+    end
+    assert(plan.side == 'both' or t.other, 'missing opposite anchor')
+    for key, reason in pairs(plan.omitted or {}) do
+        t.missing[key] = reason
+        log(t, 'omitted ' .. key .. ' ' .. reason)
+    end
     guard(t)
     return function()
         if t.closed or t.busy then
@@ -406,6 +533,20 @@ local function start(env, host, field, visit, target)
     end
 end
 
+local function launch(enabled, host, env, target, prepare, ...)
+    if enabled ~= true then
+        return nil, 'disabled'
+    end
+    local ok, result = pcall(start, env, host, target, prepare, ...)
+    if ok then
+        return result
+    end
+    pcall(function()
+        host.log('Push landing refused: ' .. brief(result))
+    end)
+    return nil, tostring(result)
+end
+
 ---@param enabled boolean
 ---@param env table # Injected carry, frontier and util.
 ---@param host V2PushHost
@@ -414,16 +555,16 @@ end
 ---@param target table
 ---@return function?,string?
 function push.open(enabled, env, host, field, visit, target)
-    if enabled ~= true then
-        return nil, 'disabled'
-    end
-    local ok, result = pcall(start, env, host, field, visit, target)
-    if ok then
-        return result
-    end
-    pcall(function()
-        host.log('Push landing refused: ' .. brief(result))
-    end)
-    return nil, tostring(result)
+    return launch(enabled, host, env, target, crossing, field, visit)
+end
+
+---@param enabled boolean
+---@param env table # Same as Push.open. No deployment authority in a packet.
+---@param host V2PushHost
+---@param target table
+---@param report table # Projected ordinary Carry packet on target.
+---@return function?,string?
+function push.back(enabled, env, host, target, report)
+    return launch(enabled, host, env, target, recovery, report)
 end
 return push
