@@ -1,6 +1,6 @@
 # The return to Thionville
 
-When the Germans win back their line, does the trench we turned still face north? **P218c: June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine, load approval and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
+When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine, load approval and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
 ## Tester1 · aim for 15 minutes
 
@@ -18,6 +18,12 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 - Require both native HQs and **133** surviving trench sites. Trace `Push` placements before fort construction and German orders, all seven stock fort turrets once (2/2/3) and no new stock line. Check +1 damage and +11 `background audit` against the field, not just `DF deployment complete both`. Reconcile both balances before AI spending. Separate later enemy digging, upgrades, spending and damage. No duplicate charge, refund or revived loss.
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
+
+## 24 Dec · P218c
+
+**Return passed** (Claude 13:01, Gemini 13:06 UTC). Tester1 loaded the guarded June checkpoint once in `350769f15f97` (`51efe849…`). No May replay, setup victory, new save or Begin. `04` → `15`: quiet July, forced battles elsewhere, August 4/4. `step4-420.log`: both module checks 25/25, `DF_2_4`, request for 133, suppression on the stock 1918 leaf at 32:1, count 2, age 20. Both HQs native, 133/133 trenches placed before the seven fort guns and AI. Of May’s 146 rows, 11 emplacements were excluded. `17b`, `17d`, `17e`: June’s paid Advanced returned as German 641 (May 742), facing north, 800/800. Lines 153–154 connect it to 640 and 642.
+
+`step4-420.log:165,222`: `Push audit left 601 653 replaced` was a misleading shortfall. `InstanceLog_16000.txt:229545,233155` and `ClipsAILog` show a German Basic at 12:56:40.904 upgraded to Advanced 791 at 12:56:44.715 on the same site (−4780.011719, 1220.023438). Count this upgrade without reusing the handle. 54 Lua lookups, no mismatches. `17_aug_wide` before exit. 20:27, exit 0, restoration confirmed; one 80-second startup note gap. Gemini confirmed stock, resting pin and spent load approval. No rerun.
 
 ## 24 Dec · P218b
 
