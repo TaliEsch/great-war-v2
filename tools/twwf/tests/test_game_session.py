@@ -16,10 +16,7 @@ ENTRY = "real-game-run"
 
 # The fake game-isolate runs in the background and publishes its anchor late. The sample on
 # which the fake pgrep first shows the client waits for it, so the numbering of samples holds.
-ANCHOR_WAIT = (
-    "if (( n == 3 )); then "
-    "for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done; fi"
-)
+ANCHOR_WAIT = "if (( n == 3 )); then for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done; fi"
 
 
 class Session(unittest.TestCase):

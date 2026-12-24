@@ -148,7 +148,10 @@ class NamedSlot(unittest.TestCase):
         root = self.session.root
         ready = root / "game-ready"
         ready.write_text(
-            ready.read_text().replace("n == 4", "n == 5").replace("n <= 3", "n <= 4").replace("(( n == 3 ))", "(( n == 4 ))")
+            ready.read_text()
+            .replace("n == 4", "n == 5")
+            .replace("n <= 3", "n <= 4")
+            .replace("(( n == 3 ))", "(( n == 4 ))")
         )
         pgrep = root / "pgrep"
         pgrep.write_text(pgrep.read_text().replace("-ge 4", "-ge 5").replace("-ge 3", "-ge 4"))
