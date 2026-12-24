@@ -267,7 +267,7 @@ local function stock(f, env, libs)
     callbacks(f, env, setup)
 end
 
-local function fixture(loading, absent)
+local function fixture(loading, absent, late)
     engine.PG = { IsLoad = loading == true }
     local libs, loaded = sandbox(), {}
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -278,7 +278,7 @@ local function fixture(loading, absent)
         if combined and absent and not loaded['MapScripts.FAR_20x22_MAP_03'] then
             return nil
         end
-        return 'FAR_20x25_MAP_02_000_ALLIED_1916'
+        return late and 'FAR_20x25_MAP_02_000_ALLIED_1918' or 'FAR_20x25_MAP_02_000_ALLIED_1916'
     end
     env.Get_Is_Campaign = function()
         return true
@@ -320,7 +320,12 @@ local function fixture(loading, absent)
     if combined then
         local bound = read(dir .. 'MapScripts/V2_MarchOrders.lua', env)
         check(absent and bound == nil or not absent and type(bound) == 'function')
-        check(loaded['MapScripts.V2_Handover'] and loaded['MapScripts.V2_FirstField'])
+        check(loaded['MapScripts.V2_FirstField'])
+        if late then
+            check(loaded['MapScripts.FAR_20x22_MAP_03'] and not loaded['MapScripts.V2_Handover'])
+            return f
+        end
+        check(loaded['MapScripts.V2_Handover'])
     else
         read(dir .. 'MapScripts/V2_Handover.lua', env)
     end
@@ -651,6 +656,7 @@ end
 if combined then
     -- Missing bridge and late instance name: the map and Relief must still start once.
     begin(true)
+    fixture(false, false, true)
 end
 outcomes()
 faults()

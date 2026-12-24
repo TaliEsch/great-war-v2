@@ -115,19 +115,19 @@ def validate_trial(folder, fields, order, art):
     replay_relief(folder)
 
 
-def trial():
+def prepare_trial():
     """Require the authenticated Day 4 originals, not a different kit with the same version."""
     fields, order = pkg.original(pkg.PAIR_PIN), pkg.original(pkg.ORDER_PIN)
     art = trial_tile()
     return pkg.combine(fields, order, art), lambda root: validate_trial(root, fields, order, art)
 
 
-def build(*, install=False, relief=False, integrated=False):
+def build(*, install=False, relief=False, trial=False):
     """Emit exactly one private mod after checking the selected extracted payload."""
     os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT and not (relief and integrated))
-    if integrated:
-        name, guide, prepare = "integrated", "docs/TRIAL.md", trial
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT and not (relief and trial))
+    if trial:
+        name, guide, prepare = "trial", "docs/TRIAL.md", prepare_trial
     elif relief:
         name, guide, prepare = "relief", "docs/RELIEF.md", campaign
     else:
@@ -142,7 +142,8 @@ def build(*, install=False, relief=False, integrated=False):
         print("Private mod installed, prefix not initialized; no launch or activation:", prefix.relative_to(pkg.ROOT))
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Build the selected campaign or skirmish archive."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
     selection = parser.add_mutually_exclusive_group()
@@ -151,10 +152,14 @@ if __name__ == "__main__":
     selection.add_argument(
         "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.integrated:
         if args.install:
             parser.error("the integrated build is archive-only")
         player_front.build(trial_tile(front=True), lambda root: validate(root, controls()))
     else:
-        build(install=args.install, relief=args.relief, integrated=args.trial)
+        build(install=args.install, relief=args.relief, trial=args.trial)
+
+
+if __name__ == "__main__":
+    main()

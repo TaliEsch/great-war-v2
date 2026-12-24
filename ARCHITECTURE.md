@@ -78,6 +78,8 @@ In [paired play](workers/P50-contract.md) both approaches have guards to limit e
 
 ### Deep Front
 
+**[Parallel work](OWNER-DECISIONS.md#active-rules).** Campaign choices and map production proceed together. The lead supplies campaign hooks and owns the maps. Gemini owns the engine and implements the commander after the resets. The final campaign tests the combination.
+
 **[Player build 0.14](docs/FRONT.md).** `python3 -B -m tools.daily --integrated` seals both 1916 campaigns, [improved land](maps/played-land.md), Relief and both skirmishes. [Assembly](tools/twwf/player_front.py) first verifies the 0.13 components. Replace the campaign binding, not the Relief order. Handover calls stock itself on the opening map. If the name is not ready, its eligibility check at objective setup still owns that decision. Otherwise import stock directly. Never call both. Campaign history needs standing rules. Missing bridge: keep stock startup, never request by count.
 
 Only four byte-pinned Lua adapters may use the bridge. Check their exact ports and reject TEST or camera helpers. No engine executable in the ZIP. Check the combined XML and Lua from the extraction. Replay Relief and both seats there, then check the skirmishes against their original controls. No installer, activation, fresh game evidence or change to the Day 10 tag.
