@@ -6,7 +6,7 @@ local function setup(fixture, source, region, shape)
         data = rt.util.copy(data)
         local route = data.routes[region]
         route.frame = shape.frame
-        for i, xy in ipairs(shape) do
+        for i, xy in ipairs(shape.anchors) do
             local site = data.sites[route.sites[i + 1]]
             site.homeX, site.homeY, site.awayX, site.awayY = unpack(xy)
         end
@@ -127,24 +127,30 @@ local function frames(confirm, fixture, source)
             region = 32,
             direction = 1,
             margin = 11080,
-            { -1420, -10780, 5300, 11620 },
-            { 5300, -10780, -6220, 11620 },
+            anchors = {
+                { -1420, -10780, 5300, 11620 },
+                { 5300, -10780, -6220, 11620 },
+            },
         },
         {
             frame = 'standard',
             region = 19,
             direction = 1,
             margin = 11080,
-            { 7220, 11620, -9100, -10780 },
-            { -5740, 12420, 7220, -10780 },
+            anchors = {
+                { 7220, 11620, -9100, -10780 },
+                { -5740, 12420, 7220, -10780 },
+            },
         },
         {
             frame = 'compact',
             region = 19,
             direction = 1,
             margin = 11580,
-            { -6700, 10820, 1460, -9180 },
-            { 6260, 10020, -6700, -8380 },
+            anchors = {
+                { -6700, 10820, 1460, -9180 },
+                { 6260, 10020, -6700, -8380 },
+            },
         },
     }
     for _, shape in ipairs(cases) do
@@ -154,7 +160,7 @@ local function frames(confirm, fixture, source)
         confirm(from.clearX == shape.margin and from.clearY == (compact and -12820 or -14480))
         confirm(plan.side == other and plan.sites.command == (shape.region == 19 and 1 or 2))
         confirm(plan.order[1].y == 9100 - (compact and 19200 or 22400))
-        confirm(not not plan.selected[5] == compact)
+        confirm((plan.selected[5] and true or false) == compact)
         for _, key in ipairs({ 'width', 'height', 'clearX', 'clearY', 'advance', 'shift' }) do
             target[key] = target[key] + 40
             confirm(not cross(), 'accepted changed ' .. key)
