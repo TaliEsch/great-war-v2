@@ -602,7 +602,7 @@ pub(".game-session-screen", ":2 gamescope-0 5555\\n")
         ready_script.write_text(ready_script.read_text().replace(ANCHOR_WAIT, ""))
         isolate = self.root / "game-isolate"
         isolate.write_text(isolate.read_text().replace("ns_ino=", "sleep 0.5\nns_ino=", 1))
-        result, events = self.play()
+        result, _ = self.play()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("game client detected", result.stdout)
         self.assertIn("restoration confirmed", result.stdout)
