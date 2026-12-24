@@ -52,7 +52,14 @@ def _mouths(copies, seam):
     ]
 
 
-def _match(mouths, point, road, looks):
+def _match(mouths, point, road, looks, parent=None):
+    # Never infer a distant connection. A surveyed correction specifies the
+    # parent spline, not just an x coordinate that might hit a second visit.
+    if parent is not None:
+        options = [m for m in mouths if m.copy.parent == integer(parent) and m.copy.kind == road["kind"]]
+        require(len(options) == 1 and dist(point, options[0].tip[:2]) <= 10 * bends.MIN_TANGENT, "wrong surveyed mouth")
+        options[0].users.append(road["id"])
+        return options[0]
     # A same-class centre must land inside the old road, not merely be nearest.
     options = [m for m in mouths if m.copy.kind == road["kind"] and dist(point, m.tip[:2]) <= m.tip[3] / 2]
     if not options:
@@ -147,10 +154,18 @@ class _Branch:
         line = self.points[::step]
         # A layout may terminate at the centre of the first new raster cell.
         near = abs(line[0][1] - plan._strip.seam) <= CELL_SIZE
-        mouth = _match(plan._mouths, line[0], self.road, plan.looks) if near else None
+        parent, fork = plan.matches.pop((name, side), (None, None)) if near else (None, None)
+        mouth = _match(plan._mouths, line[0], self.road, plan.looks, parent) if near else None
         fade = fades.pop((name, side), None) if line[0] == tuple(self.road["knots_xy"][k]) else None
         require(not (mouth and fade), f"{name}: fade at inherited mouth")
-        if mouth:
+        if fork is not None:
+            # A fork leaves across the incoming tangent rather than following
+            # the lane through the wood. Tie its first station to the old tip.
+            skip, stations = fork
+            require(stations and mouth, "missing fork")
+            approach = [(number(x, -1e6), number(y, -1e6)) for x, y in stations]
+            line[:integer(skip, 1, len(line) - 2)] = [mouth.tip[:2], *approach]
+        elif mouth:
             _align(line, mouth)
         elif fade:
             distance, width = fade
@@ -267,7 +282,7 @@ def _strip(rows, *, shift_rows, seam_row, copied_is_south):
     return road_strip.Strip(rim, rim + seam_row * scale, shift_rows * scale)
 
 
-def plan(parent, roads, *, fades=(), trails=(), **geometry):
+def plan(parent, roads, *, fades=(), trails=(), matches=(), **geometry):
     """Pass shift_rows (positive), seam_row and copied_is_south as keywords.
 
     Count seam_row from the copied edge, including skirt.
@@ -277,9 +292,11 @@ def plan(parent, roads, *, fades=(), trails=(), **geometry):
     """
     result = Plan(parent, _strip(parent.shape[0], **geometry), trails)
     pending = dict(fades)
+    result.matches = unique(((label(name), side), (integer(index), fork)) for name, side, index, fork in matches)
     for road in unique((road["id"], road) for road in roads).values():
         result._add(road, pending)
     require(not pending, f"unknown or captured fade {list(pending)}")
+    require(not result.matches, "missing surveyed approach")
     for mouth in result._mouths:
         target = result.reached.get((id(mouth.copy), mouth.side))
         if target is not None:

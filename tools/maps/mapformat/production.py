@@ -113,7 +113,7 @@ class Overlap:
 
 
 class Roads:
-    """Use one set of aligned centre lines for shaping, shadows, clearing and the final TED."""
+    """Grade the surveyed road beds before setting out the exact ties to old roads."""
 
     def __init__(self, engine, spec, old, fades, links):
         """Resolve surveyed junctions before deriving curves and masks."""
@@ -128,6 +128,7 @@ class Roads:
         self.plan = None
         trails = spec.raw_json.get("shift", {}).get("trail_joins", ())
         if old.prior:
+            self.survey = self.inputs
             self.plan = crossings.plan(
                 old.field,
                 self.inputs,
@@ -141,16 +142,30 @@ class Roads:
                 road["curve_xy"] = self._curve(road["knots_xy"])
         else:
             require(not fades and not trails, "first field has no captured road")
+        self.finish = self.plan
         self.gravel = self._mask("gravel")
         self.track = self._mask("track")
         self.mask = self.gravel | self.track
+
+    def tie(self, old, instructions):
+        """Set out the finished surface without reseeding hills, fields or woods."""
+        require(old.prior and instructions and instructions.keys() <= {"match", "extend"}, "invalid final tie")
+        trails = self.spec.raw_json.get("shift", {}).get("trail_joins", ())
+        plan = crossings.plan(
+            old.field, self.survey, shift_rows=old.shift, **old.options,
+            trails=[*trails, *instructions.get("extend", [])], matches=instructions.get("match", []),
+        )
+        require(len(plan.sources) == len(self.plan.sources), "road count changed")
+        self.finish = plan
+        for road in plan.roads + plan.captured:
+            road["curve_xy"] = self._curve(road["knots_xy"])
 
     def _curve(self, knots):
         curve = self.engine.rc.eval_catmull_rom(knots, alpha=0.5, step_u=grading.CELL / 2)
         return curve.points if curve is not None else knots
 
-    def _mask(self, kind):
-        curves = [r["curve_xy"] for r in self.inputs if r["kind"] == kind]
+    def _mask(self, kind, roads=None):
+        curves = [r["curve_xy"] for r in (self.inputs if roads is None else roads) if r["kind"] == kind]
         return self.engine._rasterize_polylines((self.spec.raster_rows, self.spec.raster_cols), curves)
 
     def centre(self):
@@ -161,18 +176,25 @@ class Roads:
                 result |= self.engine.nd.distance_transform_edt(~layer) <= width
         return result
 
+    def paving(self):
+        """Use the new mouths for the painted bed; leave the surveyed earthworks alone."""
+        if self.plan is self.finish:
+            return self.gravel, self.track
+        roads = self.finish.roads + self.finish.captured
+        return self._mask("gravel", roads), self._mask("track", roads)
+
     def nodes(self, z, donor):
         """Place the paired splines on the quantized terrain."""
-        fresh = self.plan.roads if self.plan else self.inputs
+        fresh = self.finish.roads if self.finish else self.inputs
         nodes = self.engine._build_all_splines(self.spec, fresh, z, donor)
-        return self.plan.splines(nodes, lambda x, y: self.engine._bilinear_z(z, x, y)) if self.plan else nodes
+        return self.finish.splines(nodes, lambda x, y: self.engine._bilinear_z(z, x, y)) if self.finish else nodes
 
     def record(self):
         """Describe the resolved junctions for review."""
         return {
             "rear": [self.spec.rear_south_y, self.spec.rear_north_y],
-            "looks": self.plan.looks if self.plan else [],
-            "sources": self.plan.sources if self.plan else [],
+            "looks": self.finish.looks if self.finish else [],
+            "sources": self.finish.sources if self.finish else [],
         }
 
 
@@ -330,6 +352,7 @@ class Render:
         play, south, north = self.engine.compute_territory_masks(spec)
         # Keep the accepted Round 4 variation across attack depths and regions.
         seed = 1009 * spec.region_id + 67 * spec.depth + 5
+        gravel, track = self.roads.paving()
         mat, colour, self.stats["paint_stats"] = self.engine.paint_composed_terrain(
             shape=self.shape,
             heights=self.z,
@@ -341,20 +364,29 @@ class Render:
             wet_water=self.wet,
             nml_mask=play & ~(south | north),
             front_y_mid=_midline(spec),
-            gravel_mask=self.roads.gravel,
-            track_mask=self.roads.track,
+            gravel_mask=gravel,
+            track_mask=track,
             stream_mask=self.stream,
             sites_rc=self.sites,
             placed_craters=self.hollows,
             seed=seed,
             **self.old.options,
         )
+        if self.roads.plan is not self.roads.finish:
+            self.roads.gravel, self.roads.track = gravel, track
+            self.roads.mask = gravel | track
         terrain = np.where(play, SURFACE, OUTSIDE).astype(np.uint8)
         liquid = np.where(self.wet, WATER, terrain).astype(np.uint8)
         self.old.blend(self, mat, colour, {ted.BASE: terrain, ted.BASE + 1: liquid})
         if self.old.prior:
             protected = self.roads.centre() | self.woods | self.wet
             grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
+            if self.roads.plan is not self.roads.finish and self.old.stock:
+                stripe = finish.seen(self.roads.centre(), self.old.south)
+                start, end = self.old.paint, self.old.count
+                band = stripe[start:end]
+                finish.seen(mat, self.old.south)[start:end][band] = self.profile.road_soil_slot
+                finish.seen(colour, self.old.south)[start:end][band] = self.profile.road_soil_bgra
         return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
 
     def surface(self):
@@ -479,6 +511,10 @@ def build(args):
         finish.members(args.parent, prior.stem)
     approaches = field_recipe.fades(args.fades), links
     render = Render(engine, spec, json.loads(settings.read_bytes()), prior, approaches)
+    if args.join:
+        data = args.join.read_bytes()
+        render.roads.tie(render.old, json.loads(data, object_pairs_hook=unique))
+        (out / "input" / "join.json").write_bytes(data)
     if args.places:
         anchors, *sources = args.places
         render.places = json.loads(anchors.read_bytes()), sources
@@ -491,7 +527,7 @@ def build(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads"):
+    for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads", "--join"):
         parser.add_argument(option, type=Path)
     parser.add_argument("--geodata", type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
