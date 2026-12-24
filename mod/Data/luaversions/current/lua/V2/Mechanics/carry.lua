@@ -523,6 +523,8 @@ end
 
 -- Only the temporary transfer may use a long string. Only short header copies may accompany the saved root.
 -- A rolling check detects accidental substitutions even when count and length still match.
+---@param body string
+---@return integer
 local function checksum(body)
     local sum = 0
     for i = 1, #body do
@@ -530,6 +532,9 @@ local function checksum(body)
     end
     return sum
 end
+
+-- Per-row receipts let a damaged save lose one site rather than both armies.
+rule.checksum = checksum
 
 -- A completed deployment, not a zero-length list guessed from a missing
 -- receipt. Bind the known omissions to this trip in both directions. These
