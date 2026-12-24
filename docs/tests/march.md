@@ -2,9 +2,15 @@
 
 When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
+## Offline · holding the other end
+
+With the human and AI seats swapped in the recorded-line rehearsal, the defender could not select an enemy trench for sale on either advance. Back in Thionville a German defender could turn the recaptured 745 south. The immediate and simulated reload paths each spent one German Supply (1000 → 999), not French Supply (1125). The trench kept 401.5/800 and both connections, with ends reversed. After an unrelated visit **Keep** left it facing north and spent nothing. Already south: no offer. The adapter used the real rules with recorded P109o rows and doubles for placements, commands and payments. Not a play-test.
+
 ## P218e · saved callback only
 
 The June save restores the earlier campaign functions. They still import `V2.Settlement` from the kit. Only in this TEST, that name leads to `V2_TEST_June_Frame`, with the unchanged reader beside it. The seal replays the extracted files with both campaign scripts from `56ec757d` outside the archive. No save editing.
+
+**Seal rehearsal.** `8b5f5c0165b1`, ZIP SHA-256 `84c082e47ad1b2caba4276ef412666acada87eeebe31cfe242df209374903c83`. Engine sources unchanged from `f92aeded`. Replaying the extracted kit with the earlier callbacks and the two private P218b reports matched the 135 expected rows byte for byte, including 742 and both commands. This checks the adapter, not the game’s choice of callback or map.
 
 **Before ending June**, check the live loader. Require `DF TEST imported May 32:1 June 32:2`, `df.g` written, `DF native hold 32:2` and both `DF rule 32:1 ALLIED` dates (1916 and 1918). No `DF request` count line or 32:2 rule. Exit normally at once on any mismatch. The saved observer and the adapter each check 28 modules. If correct, finish only the return below. No second start.
 
@@ -29,10 +35,16 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 ## Gemini and Claude · grade only recapture
 
 - Cite lines and frame IDs. Check each `Mod_Log_*.txt` lookup against its own path, especially `FieldLedger.lua` and `Mechanics/history.lua`. Match P218b’s two `Field reported` records and campaign receipt to this load, age and count. Check the June closing rows, month panels, returned views and outside stretch. No new grade for the advance or card.
-- Require actual recovery and the same stock field at age 19–21, two previous battles (age + 2 × 11 exceeds 36). In `step4-<pid>.log` require `override=0` and `df_recreate suppressed=1 target_region=32 target_depth=1 target_faction=ALLIED target_count=2 target_leaf=FAR_20X25_MAP_02_000_ALLIED_1918 ... actual_count=2 actual_override=0 actual_leaf=FAR_20X25_MAP_02_000_ALLIED_1918`. Check `dllcheck.py --step 4`, zero crashes or Lua errors, clean exit and restore.
+- Require actual recovery and the same stock field at age 19–21, two previous battles (age + 2 × 11 exceeds 36). For P218e, require `df_recreate suppressed=1 source=rule target_region=32 target_depth=1 target_faction=ALLIED target_mode=FAR_20X25_MAP_02_000_ALLIED_1918` in `step4-<pid>.log`. Match the actual region, depth and faction, `actual_override=0` and the same `actual_leaf`. Record `actual_count`; the historical `target_count=2` receipt in P218c/d cannot prove rule selection. Check `dllcheck.py --step 4`, zero crashes or Lua errors, clean exit and restore.
 - Require both native HQs and **133** surviving trench sites. Trace `Push` placements before fort construction and German orders, all seven stock fort turrets once (2/2/3) and no new stock line. Check +1 damage and +11 `background audit` against the field, not just `DF deployment complete both`. Reconcile both balances before AI spending. Separate later enemy digging, upgrades, spending and damage. No duplicate charge, refund or revived loss.
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
+
+## 24 Dec · P218e
+
+**Claude and Gemini: pass.** Tester1 returned from `P218-B-MARCH` (`03_june_loaded`, `04_june_map`), without a fresh start. `step4-420.log:12–26,39–53`: two 28/28 checks, both May and June imported, native hold at 32:2, two dated rules at 32:1, `df.g` published, ticket `DF_2_4`. No count request. August recovery (`12_aug_map`, `13_aug_preview`): line 66 matches the **1918** stock leaf by rule, Allied 32:1, `actual_override=0`. Two previous battles were logged, not required.
+
+Lines 68–71,141,210–213: 133 works, May 742 returned as German 641 at 90.022°, 800/800. The audit recognised the AI upgrade from 653 to 791. `15_aug_wide`, `15b_aug_north_hq`, `15c_aug_paid_742`: **Both lines restored**. No Begin or new save. Exit 0 after 18m08s, including 88s at startup. Gemini confirmed stock and the resting pin. This used two imported closing records, not a save written by the new book. No claim about a second victory, the other front or play on the improved land.
 
 ## 24 Dec · P218d
 
