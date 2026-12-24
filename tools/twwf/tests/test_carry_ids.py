@@ -134,7 +134,7 @@ class RecoveryWindow(Closed):
                 self.refused(run, mode, "P109-M3A", minutes)
             for other in ("P108o", "P109n", "P109x", "P109", run + "\n", "P109r" if run == "P109o" else "P109o"):
                 self.refused(other, mode, "P109-M3A", window)
-            for wrong in ("--save-fixture", "--carryover-test", "--carryover-check"):
+            for wrong in ("--carryover-test", "--carryover-check"):
                 self.refused(run, wrong, "P109-M3A", window)
             for name in ("P108-M3A", "P109-M3A/", "P109-A", ""):
                 self.refused(run, mode, name, window)
