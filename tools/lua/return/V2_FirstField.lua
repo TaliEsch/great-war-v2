@@ -38,6 +38,19 @@ local function location(env)
     }
 end
 
+local function refused(phase, why)
+    local message = 'DF tactical ' .. phase .. ' unavailable: '
+    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'entry failed'
+    message = message .. reason:sub(1, 64)
+    local ok, logged = pcall(function()
+        return V2Engine.Log('INFO', message)
+    end)
+    if ok and logged == true then
+        return
+    end
+    print(message)
+end
+
 local function observe()
     local env = {
         rt = { config = require('V2.Config'), util = require('V2.Util') },
@@ -142,7 +155,7 @@ local function install()
         if state == 'deploy' and not ticks then
             ticks = 0
         else
-            state = 'closed'
+            error('unexpected objective')
         end
     end
     local function tick()
@@ -154,9 +167,12 @@ local function install()
         end
     end
     local function after(callback, data, ...)
-        if state ~= 'closed' and not pcall(callback, data) then
-            state, begin = 'closed', nil
-            pcall(print, 'DF tactical observer unavailable')
+        if state ~= 'closed' then
+            local ok, why = pcall(callback, data)
+            if not ok then
+                state, begin = 'closed', nil
+                pcall(refused, 'observer', why)
+            end
         end
         return ...
     end
@@ -170,6 +186,7 @@ local function install()
         return after(tick, nil, timer(...))
     end
 end
-if not pcall(install) then
-    pcall(print, 'DF tactical observer unavailable')
+local installed, reason = pcall(install)
+if not installed then
+    pcall(refused, 'startup', reason)
 end

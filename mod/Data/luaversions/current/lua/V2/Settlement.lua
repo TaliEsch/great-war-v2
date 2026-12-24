@@ -113,22 +113,75 @@ local function pair(root)
     return slot.data
 end
 
-local function reopen(env, saved)
-    local state = env.rt.util.copy(saved)
-    size(state, state.prior and 3 or 2)
-    assert(state.version == 1, 'unknown envelope')
-    local serial = ticketSerial(state.ticket, env.rt.util)
-    assert(env.rt.util.integer(serial, 1, env.rt.config.max_round), 'invalid serial')
-    local prior = state.prior
-    assert(prior == nil or type(prior) == 'table' and serial > 1, 'invalid nomination')
-    if prior then
-        size(prior, 4)
-        local rt, data = battle(env, prior.field)
-        prior.root = rt.store.start(rt, 0, prior.root, true)
-        local first, last = env.carry.stamps(pair(prior.root), state.ticket, data, rt.util)
-        assert(first == prior.first and last == prior.last, 'changed nomination')
+-- Keep the old visits separate. A full pair almost fills one plain-copy
+-- budget. No missing field is a quiet month or authority to place works.
+local function site(prior)
+    return assert(prior.field:match('^(%d+:%d+):'), 'bad site')
+end
+
+local function verify(env, ticket, raw, key)
+    local prior = env.rt.util.copy(raw)
+    assert(type(prior) == 'table', 'invalid pair')
+    size(prior, 4)
+    local rt, data = battle(env, prior.field)
+    assert(key == nil or site(prior) == key, 'changed site')
+    prior.root = rt.store.start(rt, 0, prior.root, true)
+    local first, last = env.carry.stamps(pair(prior.root), ticket, data, rt.util)
+    assert(first == prior.first and last == prior.last, 'changed nomination')
+    return prior
+end
+
+local function refusal(kind, why)
+    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'read failed'
+    return kind .. ': ' .. reason:sub(1, 64)
+end
+
+-- One slot per mapped region:depth, including sparse routes that share art.
+local function capacity(routes)
+    local total = 0
+    for _, route in pairs(routes) do
+        for _ in pairs(route.sites) do
+            total = total + 1
+        end
     end
-    return serial, prior
+    return total
+end
+
+local function reopen(env, saved, watching, ignored)
+    local serial = ticketSerial(saved.ticket, env.rt.util)
+    assert(env.rt.util.integer(serial, 1, env.rt.config.max_round), 'invalid serial')
+    assert(saved.prior == nil or serial > 1, 'invalid nomination')
+    local n = saved.prior ~= nil and 3 or 2
+    local prior
+    if saved.prior ~= nil then
+        local ok, item = pcall(verify, env, saved.ticket, saved.prior)
+        if not ok then
+            assert(watching, 'invalid nomination')
+            ignored('latest field', item)
+        else
+            prior = item
+        end
+    end
+    if saved.version == 1 then
+        size(saved, n)
+        return serial, prior, {}
+    end
+    size(saved, n + 1)
+    assert(saved.version == 2 and type(saved.older) == 'table', 'unknown envelope')
+    local older, count = {}, saved.prior ~= nil and 1 or 0
+    local limit = capacity(env.depthData.routes)
+    for key, raw in pairs(saved.older) do
+        count = count + 1
+        assert(count <= limit and count < serial and (not prior or site(prior) ~= key), 'unexpected archive')
+        local ok, item = pcall(verify, env, saved.ticket, raw, key)
+        if ok then
+            older[key] = item
+        else
+            assert(watching, 'invalid archive')
+            ignored('older field', item)
+        end
+    end
+    return serial, prior, older
 end
 
 local function receive(env, link, ticket)
@@ -162,25 +215,46 @@ end
 
 local function publish(env, link, state)
     local ticket, prior = state.ticket, state.prior
+    local function sign(item)
+        local rt, data = battle(env, item.field)
+        item.first, item.last = env.carry.stamps(pair(item.root), ticket, data, rt.util)
+    end
+    for _, item in pairs(state.older) do
+        sign(item)
+    end
     if prior then
-        local rt, data = battle(env, prior.field)
-        prior.first, prior.last = env.carry.stamps(pair(prior.root), ticket, data, rt.util)
+        sign(prior)
         request(env, ticket, prior, link, put)
     end
-    local copy = env.rt.util.copy(state)
     put(link, 'df.in', ticket) -- Commit last; tactical drains the inputs even on a mismatch.
-    return copy
+    return state
 end
 
-local function returnedPair(env, link, ticket, prior)
+local function returnedPair(env, link, ticket, prior, watching, ignored)
     local pending = read(link, 'df.in')
     if pending == nil then
+        if watching then
+            empty(link, inputs)
+            local ok, item = pcall(receive, env, link, ticket)
+            if not ok then
+                ignored('lost report', item)
+                return nil, 'gap'
+            end
+            return item, 'return'
+        end
         return receive(env, link, ticket), 'return'
     end
     -- This could also be a missed covered battle. Preserve only a nomination:
     -- Survey still requires the same field, native count +1 and a live match.
-    assert(prior and pending == ticket, 'unexpected request')
+    assert(pending == ticket, 'unexpected request')
     empty(link, outputs)
+    if not prior then
+        assert(watching, 'missing nomination')
+        for i = 2, #inputs do
+            assert(read(link, inputs[i]) == nil, 'partial nomination')
+        end
+        return nil, 'unobserved'
+    end
     request(env, ticket, prior, link, function(box, key, expected)
         assert(read(box, key) == expected, 'changed request')
     end)
@@ -199,16 +273,23 @@ local function returnedOnce(link)
     return returned
 end
 
-local function frame(env, link, saved, loading)
+local function frame(env, link, saved, loading, watching, ignored)
     local cfg = env.rt.config
     assert(cfg.effects == false and cfg.receipt == false, 'observer only')
     local returned = returnedOnce(link)
     local phase = 'fresh'
-    local serial, prior = 0, nil
+    local serial, prior, older = 0, nil, {}
     if loading == true then
-        serial, prior = reopen(env, saved)
+        serial, prior, older = reopen(env, saved, watching, ignored)
         if returned then
-            prior, phase = returnedPair(env, link, saved.ticket, prior)
+            local previous = prior
+            prior, phase = returnedPair(env, link, saved.ticket, prior, watching, ignored)
+            if previous and previous ~= prior then
+                older[site(previous)] = previous
+            end
+            if prior then
+                older[site(prior)] = nil
+            end
         else
             phase = 'load'
             -- Expect a clean manual load. Refuse any residual request or echo.
@@ -220,8 +301,11 @@ local function frame(env, link, saved, loading)
     end
     clear(link)
     assert(serial < cfg.max_round, 'handoff limit')
-    local state =
-        publish(env, link, { version = 1, ticket = issue(link, serial + 1, env.rt.util), prior = prior })
+    local state = publish(
+        env,
+        link,
+        { version = 2, ticket = issue(link, serial + 1, env.rt.util), prior = prior, older = older }
+    )
     return state, phase
 end
 
@@ -231,20 +315,28 @@ end
 ---@param link V2SettlementLink
 ---@param saved table?
 ---@param loading boolean
+---@param watching? boolean # Continue taking new observations after an unreported battle, never settle it.
 ---@return table?
 ---@return string?
----@return 'fresh'|'load'|'return'|'unanswered'|nil
-function settlement.frame(env, link, saved, loading)
+---@return 'fresh'|'load'|'return'|'unanswered'|'gap'|'unobserved'|nil
+---@return string? # Bounded refusal details for the campaign log.
+function settlement.frame(env, link, saved, loading, watching)
     if env.rt.config.enabled ~= true then
         return nil, 'disabled'
     end
-    local ok, result, phase = pcall(frame, env, link, saved, loading)
+    local notes = {}
+    local function ignored(kind, why)
+        local note = refusal(kind, why)
+        notes[#notes + 1] = note
+        pcall(env.rt.log.ignored, env.rt.config, note, 0)
+    end
+    local ok, result, phase = pcall(frame, env, link, saved, loading, watching == true, ignored)
     if ok then
-        return result, nil, phase
+        return result, nil, phase, notes[1] and table.concat(notes, '; ')
     end
     pcall(clear, link)
-    pcall(env.rt.log.ignored, env.rt.config, 'campaign handoff', 0)
-    return nil, 'unverified handoff'
+    ignored('campaign handoff', result)
+    return nil, 'unverified handoff', nil, table.concat(notes, '; ')
 end
 
 return settlement
