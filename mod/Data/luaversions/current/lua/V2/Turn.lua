@@ -386,7 +386,7 @@ end
 -- Only read failures are recoverable. A card whose display raised may still
 -- be visible. Never open a second one behind it.
 local function decline(t, reason)
-    if not t.declined then
+    if not t.declined or t.order and t.order.selling then
         error(reason)
     end
     if not t.closed then
@@ -395,6 +395,11 @@ local function decline(t, reason)
     end
 end
 local function selectWork(t, player, id)
+    -- A later map click cannot cancel a pending payment or open another
+    -- card. Nested clicks inside a write still hit bind's busy guard.
+    if t.declined and t.order and t.order.selling then
+        return
+    end
     local ok, q = pcall(quote, t, player, id)
     if not ok then
         decline(t, q)
@@ -432,7 +437,7 @@ local function matches(card, phase, event, button)
 end
 local function answer(t, event, button)
     local q = t.order
-    if not q then
+    if not q or t.declined and event ~= t.card.card then
         return
     end
     assert(not q.selling, 'answer during settlement')
