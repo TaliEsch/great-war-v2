@@ -1,3 +1,36 @@
+local function routes(confirm, rule, cfg, rt)
+    local function reject(invalid)
+        rt.modules[1].data = invalid
+        confirm(not pcall(rt.store.start, rt, 0))
+        local site, reason = rule.field(invalid, 19, 2)
+        confirm(not site and reason)
+    end
+    for key in pairs(cfg.routes[19]) do
+        local invalid = rt.util.copy(cfg)
+        invalid.routes[19][key] = nil
+        reject(invalid)
+    end
+    for key, bad in pairs({
+        maximum = 6,
+        originMaximum = 1.5,
+        year = '1916',
+        source = 19,
+        attacker = cfg.routes[19].defender,
+        defender = '',
+        sites = { [2] = 'absent' },
+    }) do
+        local invalid = rt.util.copy(cfg)
+        invalid.routes[19][key] = bad
+        reject(invalid)
+    end
+    for _, bad in ipairs({ '0', false, math.huge, 0 / 0 }) do
+        local invalid = rt.util.copy(cfg)
+        invalid.sites.ornes.homeX = bad
+        reject(invalid)
+    end
+    rt.modules[1].data = cfg
+end
+
 local function player(confirm, rule, cfg, rt)
     local french, german = 'Faction1_Strategic', 'Faction2_Strategic'
     local function reading(region, stars)
@@ -51,9 +84,14 @@ local function player(confirm, rule, cfg, rt)
         check(request(region, 3), 2)
         check(request(region, 3, 'battle', 2), 2, pusher)
         check(request(region, 2), 3)
-        check(request(region, 2, 'battle', 2), 3, defender) -- P211b: HQ loss is not a campaign push.
+        check(request(region, 2, 'battle', 2), 3, defender) -- HQ loss is not a campaign push.
         check(request(region, 2), 3)
         check(request(region, 2, 'quiet', 3), 2, defender)
+        check(request(region, 1, 'quiet', 2), 3, defender)
+        check(request(region, 2, 'quiet', 2))
+        local flip = request(region, 2, 'quiet', 3)
+        flip.payload.settled.defender = pusher
+        check(flip)
         check(request(region, 3), 2)
         check(request(region, 3, 'auto', 3), 2, defender)
         check(request(region, 3, 'auto', 2), 2, pusher)
@@ -68,6 +106,8 @@ local function player(confirm, rule, cfg, rt)
     end
     approach(32, french, german, 2, 3)
     approach(19, german, french, 3, 2)
+    check(request(32, 3, 'quiet', 4), 1, german)
+    check(request(19, 3, 'quiet', 4))
     check(request(32, 4, 'battle', 3), 1, french)
     check(request(19, 4, 'battle', 3))
     check(request(19, 2, 'battle', 3))
@@ -114,6 +154,12 @@ local function player(confirm, rule, cfg, rt)
         local closed = check(wrong)
         rt.core.dispatch(rt, closed, event)
         confirm(closed.slots.depth.data.progress.reason)
+    end
+    local recoveredRoot = check(recovered, 2, german)
+    for key, value in pairs({ holder = 'unknown', extra = true }) do
+        local tampered = rt.util.copy(recoveredRoot)
+        tampered.slots.depth.data.progress[key] = value
+        confirm(not pcall(rt.store.start, rt, 0, tampered, true))
     end
     local saved = check(event, 2)
     saved.slots.depth.data.progress.depth = 1
@@ -232,6 +278,7 @@ return function(confirm, fixture, source, export)
     check(early)
     confirm(cases == 80)
     player(confirm, rule, cfg, rt)
+    routes(confirm, rule, cfg, rt)
     local pending = rt.store.start(rt, 0)
     confirm(not next(pending.slots.depth.data))
     pending.slots.depth.data.extra = 'unexpected'

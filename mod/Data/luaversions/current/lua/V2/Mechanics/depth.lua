@@ -69,6 +69,49 @@ local function level(value, maximum)
     return type(value) == 'number' and value >= 1 and value <= maximum and value == math.floor(value)
 end
 
+---@param a string
+---@param b string
+---@return boolean
+local function distinct(a, b)
+    return type(a) == 'string' and a ~= '' and type(b) == 'string' and b ~= '' and a ~= b
+end
+
+---@param n number
+---@return boolean
+local function finite(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
+---@param site V2DepthSite
+---@return boolean
+local function anchored(site)
+    return type(site) == 'table'
+        and type(site.instance) == 'string'
+        and site.instance ~= ''
+        and (site.stock == nil or type(site.stock) == 'boolean')
+        and finite(site.homeX)
+        and finite(site.homeY)
+        and finite(site.awayX)
+        and finite(site.awayY)
+end
+
+---@param route V2DepthRoute
+---@param region integer
+---@return boolean
+local function approach(route, region)
+    -- Carry's numeric region IDs and the game's 1–5 star levels. Sparse deployments are valid.
+    return type(route) == 'table'
+        and level(region, 999)
+        and level(route.source, 999)
+        and route.source ~= region
+        and level(route.originMaximum, 5)
+        and level(route.maximum, 5)
+        and level(route.year, 9999)
+        and distinct(route.attacker, route.defender)
+        and type(route.sites) == 'table'
+        and next(route.sites) ~= nil
+end
+
 -- Identity, not permission to select a replacement. Includes the opening stock field.
 ---@param cfg V2DepthData
 ---@param region integer
@@ -76,24 +119,14 @@ end
 ---@return V2DepthField?
 ---@return string?
 function rule.field(cfg, region, depth)
-    local route = cfg.routes[region]
-    if not route or not level(depth, route.maximum) then
+    local route = type(cfg.routes) == 'table' and cfg.routes[region]
+    if not approach(route, region) or not level(depth, route.maximum) then
         return nil, 'unsupported approach'
     end
-    if type(route.defender) ~= 'string' or route.defender == '' or route.defender == route.attacker then
-        return nil, 'missing defender'
-    end
-    local site = cfg.sites[route.sites[depth]]
-    if type(site) ~= 'table' or type(site.instance) ~= 'string' or site.instance == '' then
+    local name = route.sites[depth]
+    local site = type(cfg.sites) == 'table' and cfg.sites[name]
+    if type(name) ~= 'string' or not anchored(site) then
         return nil, 'unmapped depth'
-    end
-    if
-        type(site.homeX) ~= 'number'
-        or type(site.homeY) ~= 'number'
-        or type(site.awayX) ~= 'number'
-        or type(site.awayY) ~= 'number'
-    then
-        return nil, 'missing anchors'
     end
     return {
         instance = site.instance,
@@ -238,11 +271,28 @@ local function valid_progress(value, cfg)
     return count == 3 and (value.holder == route.attacker or value.holder == route.defender)
 end
 
----@param a string
----@param b string
+---@param cfg V2DepthData
 ---@return boolean
-local function distinct(a, b)
-    return type(a) == 'string' and a ~= '' and type(b) == 'string' and b ~= '' and a ~= b
+local function mapped(cfg)
+    if type(cfg.routes) ~= 'table' or not next(cfg.routes) or type(cfg.sites) ~= 'table' then
+        return false
+    end
+    for name, site in pairs(cfg.sites) do
+        if type(name) ~= 'string' or name == '' or not anchored(site) then
+            return false
+        end
+    end
+    for region, route in pairs(cfg.routes) do
+        if not approach(route, region) then
+            return false
+        end
+        for depth, name in pairs(route.sites) do
+            if not level(depth, route.maximum) or not cfg.sites[name] then
+                return false
+            end
+        end
+    end
+    return true
 end
 
 -- Missing configuration and missing readings must never compare equal.
@@ -251,8 +301,7 @@ end
 ---@return boolean
 local function configured(cfg, util)
     -- Build 17044257: 1–5 levels on owned regions. A target needs at least two for a return.
-    return type(cfg.routes) == 'table'
-        and type(cfg.sites) == 'table'
+    return mapped(cfg)
         and type(cfg.ground) == 'table'
         and distinct(cfg.ground[1], cfg.ground[2])
         and distinct(cfg.source, cfg.dest)
