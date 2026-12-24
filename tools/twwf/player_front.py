@@ -62,8 +62,6 @@ def _register(files):
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
     files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
     links = ET.fromstring(files[pkg.CONFIG])
-    objects = ET.SubElement(links.find("ModConfig"), "AdditionalGameObjectXMLFiles")
-    ET.SubElement(objects, "Entry").text = Path(BREAD).name
     for path in (ORNES, pkg.FIELDS):
         ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(path).name
     files[pkg.CONFIG] = pkg.xml_bytes(links)
@@ -75,6 +73,10 @@ def _captions(rev, files):
     bread = "mod/Data/Text/V2_Bread.tsv"
     docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    ET.SubElement(objects, "Entry").text = Path(BREAD).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
     card = pkg.rows(files)
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})

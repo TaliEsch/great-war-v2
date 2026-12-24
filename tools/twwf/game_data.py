@@ -284,6 +284,10 @@ def attributes(node, path, parent):
 def references(node, path, parent=None):
     """Walk only the supported dialect; reject unknown attributes and empty references."""
     yield from attributes(node, path, parent)
+    if node.tag == "ModConfig":
+        # A second loader list can replace the first instead of extending it.
+        groups = [child.tag for child in node if child.tag in LISTS]
+        require(len(groups) == len(set(groups)), f"{path}: duplicate registration group")
     if node.tag in LISTS:
         require(len(node) and not (node.text or "").strip(), f"{path}: expected entries in {node.tag}: {node.text}")
     entries = set()

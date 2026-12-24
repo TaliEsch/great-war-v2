@@ -262,6 +262,15 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
+            (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
+            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml"])
+            self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
+            captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
+            self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            hooks = package.LUA + "V2/Hooks.lua"
+            corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
+            with self.assertRaises(ValueError):
+                player_front._allied(rev, {hooks: corrupt})
             self.assertEqual(
                 files[package.LUA + "V2/Hooks.lua"], (Path("mod") / package.LUA / "V2/Hooks.lua").read_bytes()
             )

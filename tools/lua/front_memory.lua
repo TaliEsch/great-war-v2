@@ -247,7 +247,8 @@ local function home_clock(e)
     confirm(e.V2_ReturnFrame and live[e.V2_ReturnFrame] and not box.values['df.in'])
     e.V2_ReturnFrame()
     confirm(not live[e.V2_ReturnFrame] and resets >= 2)
-    if not e.PG.IsLoad and e.PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' then
+    if e.PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' then
+        confirm(resets == 2)
         confirm(e.V2_ReturnState and e.V2_ReturnState.ticket == box.values['df.in'])
     end
 end
