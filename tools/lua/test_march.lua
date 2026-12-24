@@ -1,0 +1,217 @@
+-- Exercise the two private wrappers, not an engine or a selector simulation.
+local function initial(confirm, ctx, transport, visit, field, mode)
+    local box = transport.mailbox()
+    local calls, resets = {}, 0
+    function box.api.Set_Native_Recreate(allow, ...)
+        if allow then
+            resets = resets + 1
+            if mode == 'reset' and resets > 2 then
+                return nil, 'no engine'
+            end
+        end
+        calls[#calls + 1] = { allow, ... }
+        return true
+    end
+    box.api.Get_Native_Recreate_Suppressed = error
+    local first = assert(ctx.campaign(ctx, box), 'missing first frame')
+    confirm(not first.prior and #calls == 2 and calls[1][1] and calls[2][1])
+    local function wire(packet)
+        return transport.env.carry.encode(packet, first.ticket, field, transport.env.rt.util)
+    end
+    box.values = {
+        ['df.field'] = '32:2:15:2',
+        ['df.begin'] = wire(visit.pair.opening),
+        ['df.end'] = wire(visit.pair.report),
+    }
+    box.returned = true
+    return box, calls, first
+end
+local function expect(confirm, aim, nextLine)
+    confirm(aim and #aim == 5 and aim[1] == false, nextLine)
+    confirm(aim[2] == 32 and aim[3] == 3)
+    confirm(aim[4] == 'ALLIED' and aim[5] == 3 and nextLine == 'DF request ALLIED 32 3 3 2')
+end
+local function request(confirm, ctx, transport, visit, field, mode)
+    local box, calls, first = initial(confirm, ctx, transport, visit, field, mode)
+    local saved, line, issue, nextLine = ctx.campaign(ctx, box, first, mode)
+    if mode == 'reset' then
+        confirm(not saved and issue and #calls == 2 and box.returned)
+        return
+    end
+    confirm(saved and saved.prior and not box.returned, issue or line)
+    expect(confirm, calls[6], nextLine)
+    if mode == 'log' then
+        confirm(issue and #calls == 7 and calls[7][1])
+    else
+        confirm(not issue and #calls == 6)
+    end
+    return box.values
+end
+
+local function signals(env, h)
+    local selected = {}
+    h.signals, h.sent = selected, 0
+    env.Register_Global_Signal = function(k, f)
+        assert(not selected[k], 'unexpected deployment callback')
+        selected[k] = f
+        return true
+    end
+    env.ServerTacticalStrategicScriptEvent_Handler = function(data, ...)
+        h.sent = h.sent + 1
+        return 'stock', data, nil, ...
+    end
+    env.Misc = {
+        ListBoxText_Set_Text = function(box, row, text, hidden)
+            assert(
+                box == 'designerTextListBox' and row == 'designerTextListBoxrow2' and not hidden,
+                'unexpected deployment callback'
+            )
+            h.text = text
+        end,
+        ListBoxText_Set_Hidden = function(group, flag)
+            assert(group == 'designerTextGroup' and flag == false, 'unexpected deployment callback')
+            h.visible = true
+        end,
+        GiveTacticalSupply = function(player, delta)
+            assert(player == h.sides() and delta == -1, 'unexpected deployment callback')
+            h.paid = (h.paid or 0) + 1
+        end,
+    }
+    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
+end
+
+local function camera(confirm, env)
+    local lines = {}
+    local function guide(works)
+        local seat = { side = 'F1', works = works }
+        local driver = env.turn.open(true, {}, seat, env.carry, env.orderRuntime)
+        confirm(driver and type(driver.select) == 'function' and seat.works == works)
+    end
+    local on = true
+    local function log(line)
+        lines[#lines + 1] = line
+        return on
+    end
+    return function()
+        local a, b = { x = 4820, rawY = -9980 }, { x = 3380, rawY = -9180 }
+        guide({ [13] = b, [12] = a, [11] = a })
+        confirm(lines[1]:match('^March map pick id=11 ') and lines[2]:match('^March map 2 id=12 '))
+        confirm(
+            lines[3]:match('^March map 3 id=13 here=0%.6237,0%.7957 @1191,188 back=0%.6237,0%.0741 @1191,44$'),
+            lines[3]
+        )
+        confirm(a.x == 4820 and b.rawY == -9180 and not b.distance)
+        guide({})
+        confirm(lines[4] == 'March map none eligible')
+        on = false
+        guide({ [9] = b })
+        confirm(lines[6]:match('^March map unavailable:'))
+    end,
+        log
+end
+
+local function order(confirm, open, values, mode)
+    local count, replies, closed = 0, 0, 0
+    local driver, nested = {}, error
+    local function fake(enabled, env, h, offer, side)
+        assert(
+            enabled and h.guard() and side == 'ALLIED' and offer.field.depth == 2,
+            'unexpected deployment callback'
+        )
+        assert(
+            offer.target.depth == 3 and env.orderRuntime.modules[1].data.card == 'V2_REVERSE_PARAPET',
+            'unexpected deployment callback'
+        )
+        local verify, sink = camera(confirm, env)
+        local previous = h.link.Log
+        h.link.Log = function(_, line)
+            return sink(line)
+        end
+        verify()
+        h.link.Log = previous
+        assert(h.notice('Orders') and not pcall(h.debit, h.sides(), 2), 'unexpected deployment callback')
+        h.debit(h.sides(), 1)
+        if mode == 'nested' then
+            nested({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' })
+        end
+        driver.guard = h.guard
+        return driver
+    end
+    function driver.tick()
+        assert(driver.guard(), 'unexpected deployment callback')
+        count = count + 1
+    end
+    function driver.close()
+        assert(not driver.guard(), 'unexpected deployment callback')
+        closed = closed + 1
+    end
+    function driver.answer()
+        replies = replies + 1
+    end
+    function driver.selection(data, flag)
+        assert(data == 'work' and type(flag) == 'boolean', 'unexpected deployment callback')
+        replies = replies + 1
+    end
+    local function bind(env, h)
+        nested = function(data)
+            return env.GamePhaseStarted_Handler(data)
+        end
+        signals(env, h)
+        h.facts.previous = 3
+        for key, value in pairs(values) do
+            h.values[key] = value
+        end
+    end
+    local env, h = open(32, 3, nil, bind, { open = fake })
+    local function phase(name)
+        env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_' .. name })
+    end
+    phase('PRE_BATTLE')
+    env.SetObjectiveText()
+    for _ = 1, 11 do
+        env.CTrenchPauseTimer()
+    end
+    confirm(h.text == 'Orders' and h.visible and h.paid == 1, table.concat(h.messages, ';'))
+    local function respond()
+        h.signals.ObjectSelected('work')
+        h.signals.ObjectUnselected('work')
+        local a, b, c, d = env.ServerTacticalStrategicScriptEvent_Handler('card', 'arg')
+        confirm(a == 'stock' and b == 'card' and not c and d == 'arg')
+    end
+    respond()
+    phase('BATTLE')
+    respond()
+    env.CTrenchPauseTimer()
+    confirm(h.sent == 2 and closed == 1 and not driver.guard())
+    if mode == 'nested' then
+        confirm(replies == 0 and count == 0)
+    else
+        confirm(replies == 3 and count == 1 and h.final)
+        h.final()
+        confirm(h.values['df.field'] == '32:3:18:3')
+    end
+end
+
+return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture)
+    local base = 'tools/lua/return/'
+    local ctx = {
+        campaign = campaign,
+        confirm = confirm,
+        host = host,
+        source = source,
+        dir = dir,
+        march = base,
+        entry = base .. 'V2_MarchLaunch.lua',
+    }
+    local _, visit, field = push(fixture, source, 32)
+    local values = request(confirm, ctx, transport, visit, field)
+    request(confirm, ctx, transport, visit, field, 'reset')
+    request(confirm, ctx, transport, visit, field, 'log')
+    local env, h = open(32, 1, nil, signals, { open = error })
+    confirm(env.FillTrenchDataByInstance() == 'fallback')
+    exercise(confirm, env, h)
+    assert(h.final, table.concat(h.messages, ';'))()
+    confirm(h.values['df.field'] == '32:1:18:1' and not next(h.signals))
+    order(confirm, open, values)
+    order(confirm, open, values, 'nested')
+end

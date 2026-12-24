@@ -523,12 +523,55 @@ end
 
 -- Only the temporary transfer may use a long string. Only short header copies may accompany the saved root.
 -- A rolling check detects accidental substitutions even when count and length still match.
-local function header(report, ticket, body)
-    assert(type(ticket) == 'string' and #ticket <= 32 and ticket:match('^[%w_]+$'), 'invalid ticket')
+local function checksum(body)
     local sum = 0
     for i = 1, #body do
         sum = (sum * 257 + body:byte(i)) % 2147483647
     end
+    return sum
+end
+
+-- A completed deployment, not a zero-length list guessed from a missing
+-- receipt. Bind the known omissions to this trip in both directions. These
+-- rolling sums detect accidental substitutions; they are not authentication.
+---@param ticket string
+---@param origin string
+---@param target string
+---@param missing table
+---@param util V2Util
+---@return string,integer
+function rule.gaps(ticket, origin, target, missing, util)
+    local ids = {}
+    for id, value in pairs(missing) do
+        assert(#ids < 192 and value == true and util.integer(id, 1, 2147483647) and id ~= 32767, 'bad omission')
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+    local payload = table.concat({ ticket, origin, target, table.concat(ids, ',') }, '|')
+    local stamp = checksum(payload)
+    return stamp .. '|' .. payload, stamp
+end
+
+---@param text string
+---@param ticket string
+---@param origin string
+---@param target string
+---@param util V2Util
+---@return table
+function rule.omissions(text, ticket, origin, target, util)
+    assert(type(text) == 'string' and #text <= 2300, 'missing landing receipt')
+    local tail = assert(text:match('|([%d,]*)$'), 'bad landing receipt')
+    local missing = {}
+    for token in tail:gmatch('%d+') do
+        missing[tonumber(token)] = true
+    end
+    assert(rule.gaps(ticket, origin, target, missing, util) == text, 'changed landing receipt')
+    return missing
+end
+
+local function header(report, ticket, body)
+    assert(type(ticket) == 'string' and #ticket <= 32 and ticket:match('^[%w_]+$'), 'invalid ticket')
+    local sum = checksum(body)
     return table.concat({
         'C2',
         ticket,

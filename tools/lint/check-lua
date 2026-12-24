@@ -86,6 +86,9 @@ probes=(
     tools/lua/V2_TESTOccupation.lua
     tools/lua/return/V2_Return.lua
     tools/lua/return/V2_FirstField.lua
+    tools/lua/return/V2_MarchRules.lua
+    tools/lua/return/V2_MarchLaunch.lua
+    tools/lua/return/V2_MarchOrders.lua
     tools/lua/V2_TESTMarch.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
@@ -114,6 +117,16 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+accept 61 "return require('V2.Push')"
+accept 62 'return V2Engine.Set_Native_Recreate(true)'
+accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
+reject incorrect_standard_library_use 'V2Engine.Get_Native_Recreate_Suppressed(1)' check_selene 63 -
+for i in 59 60 61 63; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done
+for i in 59 60 61 62; do forbid "$i" 'return V2Engine.Remove_Structure'; done
+for i in 61 62 63; do
+    for bad in io os debug V2Engine.KV_Set PGServer.Force_Team_Win; do forbid "$i" "return $bad"; done
+done
+forbid 63 'V2Engine.Set_Object_Health = nil' W122 incorrect_standard_library_use
 forbid 43 'return Misc.DialogBox_Display_Popup'
 forbid 43 'TGWStrategicEventManager.StartStrategicEvent = nil' W122 incorrect_standard_library_use
 reject incorrect_standard_library_use 'TGWStrategicEventManager.StartStrategicEvent({}, true)' check_selene 43 -
@@ -527,9 +540,9 @@ for bad in V2Engine PGServer.Request_Create_Structure PGServer.Kill_Object PGGam
     forbid 57 "return $bad"
 done
 
-accept 61 'return V2Engine.Log, PGServer.Get_Current_Front_Battle_Count'
+accept 64 'return V2Engine.Log, PGServer.Get_Current_Front_Battle_Count'
 for bad in V2Engine.KV_Set V2Engine.Set_Object_Health Misc.GiveTacticalSupply PGGame Force_Team_Win MapData.Override_Victory; do
-    forbid 61 "return $bad"
+    forbid 64 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

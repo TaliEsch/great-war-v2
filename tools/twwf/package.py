@@ -2034,18 +2034,25 @@ def verdun_archive(rev, out, validate, *, trial="verdun"):
 
 def southern_layers(rev, files):
     """Attach the same pinned Ornes and Bezonvaux layers to a private kit."""
+    _southern_field(rev, files, ("ornes", "flank", "battle", "advance"))
+    bezonvaux(rev, files)
+
+
+def bezonvaux(rev, files):
+    """One pinned receiver. No assets for other fields or depths."""
+    _southern_field(rev, files, ("bezonvaux", "network", "network", "salient"))
+
+
+def _southern_field(rev, files, spec):
+    name, room, pins, plan = spec
     field = import_module("tools.maps.mapformat.advance")
-    for name, room, pins, plan in (
-        ("ornes", "flank", "battle", "advance"),
-        ("bezonvaux", "network", "network", "salient"),
-    ):
-        assets, layout, south = (f"maps/{name}/{key}.json" for key in (pins, plan, "south"))
-        docs = snapshot(rev, [assets, layout, south])
-        layers = field.baked(
-            WORK / room, docs[assets], docs[layout], WORK / "game/ModTools/src", south=json.loads(docs[south])
-        )
-        require(files.keys().isdisjoint(layers))
-        files.update(layers)
+    assets, layout, south = (f"maps/{name}/{key}.json" for key in (pins, plan, "south"))
+    docs = snapshot(rev, [assets, layout, south])
+    layers = field.baked(
+        WORK / room, docs[assets], docs[layout], WORK / "game/ModTools/src", south=json.loads(docs[south])
+    )
+    require(files.keys().isdisjoint(layers))
+    files.update(layers)
 
 
 def _about(rev, files):
@@ -2631,6 +2638,7 @@ def ground_archive(rev, out, lua, *, dig=False):
 
 def _test_archive(rev, out, files, name, validate):
     guide = {
+        "campaign-march": "docs/tests/march.md",
         "route": ROUTE_GUIDE,
         "sites": SITES_GUIDE,
         "joints": JOINTS_GUIDE,
