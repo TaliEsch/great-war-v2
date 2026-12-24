@@ -17,6 +17,8 @@ For production, test the actual join and rim. Read the field from the attacker's
 
 A nonzero exit stops the batch. Read every field line even on success. Explain sharp turns against the period sheet, unpaired mouths, free ends (including side exits) and low detail. Road coordinates use the actual map axes. Aligned interior cuts and mismatched widths fail. A numerical pass does not settle a LOOK or replace the other [layout checks](../docs/designs/map-layout.md#checklist-before-the-map-editor).
 
+A gravel road and its wheel marks count as one road when checking tips. A tip needs a nearby knot **and** contact between the two painted widths. Review every free end against the original survey. A side exit stops 20 units inside the declared paper extent. Some layouts measure between the outer cell centres, others between the outer edges. Neither convention excuses an interior gap.
+
 ## Control, 24 December
 
 Before changing generation, run `review` and `_windows` on the unchanged private Round 4 candidate heights and paths with the recorded direction and seam. These are old visual controls, not production inputs. All four passed the numerical checks. Retain these visual questions:
@@ -41,3 +43,14 @@ for source in sorted(Path(sys.argv[1]).glob('*/generation_meta.json')):
     assert not report['failed']
 PY
 ```
+
+## Check the paint at the same end
+
+In the production batch each field has its own `input/` and `clean/`. In the same environment run:
+
+```bash
+openchamber-heavy run banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review \
+  "$batch"/*-d[0-9] > "$batch/banks.jsonl"
+```
+
+Keep the Round 4 report **as well**. It samples road contrast north of the join and always compares colour at row 247. For southward advances run its composition probe again, reflecting both the rasters and the road splines in memory. This is not a mirrored game asset. The additional check compares the two rows astride the actual join (239 on the short fields), using the same limits: a mean RGB step of at most 14 and a change of at most 20 percentage points in the share of white tint in the two 56-row bands. Check dry ground for pond paint from the first new row, not eight rows later. Preserve the original field, CPD and all full-field results. Resolve any conflicting report before proceeding.

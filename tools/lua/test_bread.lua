@@ -12,6 +12,9 @@ return function(trial, confirm, path)
         ['off turn'] = 'shown need=player-turn got=inactive',
         next = 'shown need=player-turn got=inactive',
         ['grant first'] = 'shown need=ordered-opening got=mismatch',
+        ['extra objective'] = 'shown need=ordered-opening got=mismatch',
+        ['still eligible'] = 'shown need=ordered-opening got=mismatch',
+        ['wrong kind'] = 'shown need=ordered-opening got=mismatch',
         ['other primary'] = 'shown need=ordered-opening got=mismatch',
         ['other close'] = 'closed need=mission-close got=mismatch',
         ['May ended'] = 'report need=May-choice got=turn-ended',
@@ -260,9 +263,16 @@ return function(trial, confirm, path)
         end
         deliver()
         if host.missions then
-            objective(e.TGWStrategicEventManager)
+            local manager = e.TGWStrategicEventManager
+            objective(manager)
             if fault == 'other primary' then
-                e.TGWStrategicEventManager.ActivePrimaryMission = 'OTHER'
+                manager.ActivePrimaryMission = 'OTHER'
+            elseif fault == 'extra objective' then
+                manager.ActiveObjectiveEvents = 2
+            elseif fault == 'still eligible' then
+                manager.StrategicEventsList[second].active = true
+            elseif fault == 'wrong kind' then
+                manager.StrategicEventsList[second].eventType = 'Briefing'
             end
             if fault == 'May ended' then
                 shown(primary)
@@ -299,7 +309,7 @@ return function(trial, confirm, path)
                 fault
             )
             if host.expected then
-                confirm(timers == host.expected)
+                confirm(timers == host.expected and not e.V2_BreadBriefing)
             end
             check_stop(host, fault)
             if offered then
@@ -364,6 +374,11 @@ return function(trial, confirm, path)
     replay_missions('other primary', 1, function(shown)
         shown(primary)
     end)
+    for _, bad in ipairs({ 'extra objective', 'still eligible', 'wrong kind' }) do
+        replay_missions(bad, 1, function(shown)
+            shown(second)
+        end)
+    end
     replay_missions('nested', 1, function(shown)
         shown(primary)
         shown(second)

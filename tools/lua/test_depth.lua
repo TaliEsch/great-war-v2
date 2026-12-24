@@ -29,9 +29,17 @@ local function routes(confirm, rule, cfg, rt)
         reject(invalid)
     end
     local invalid = rt.util.copy(cfg)
+    for _, bad in ipairs({ false, '', ' ', string.rep('a', 29) }) do
+        invalid.sites.ornes.title = bad
+        reject(invalid)
+    end
+    invalid = rt.util.copy(cfg)
     invalid.sites.ornes.late = cfg.sites.opening.late
     reject(invalid)
     local bad = rt.util.copy(cfg)
+    bad.sites.opening.title = 'Keep stock'
+    confirm(not rule.field(bad, 32, 1))
+    bad.sites.opening.title = nil
     bad.sites.opening.late = nil
     confirm(not rule.field(bad, 32, 1))
     bad.sites.opening.late = bad.sites.opening.instance
@@ -189,6 +197,29 @@ local function player(confirm, rule, cfg, rt)
     confirm(not pcall(rt.store.start, rt, 0, saved, true))
 end
 
+local function fixed(confirm, export, cfg, rule, rt, header)
+    local a = ',ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
+    local b = ',ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
+    local expected = header .. '19,2' .. b .. '19,3' .. a .. '32,2' .. a .. '32,3' .. b
+    for _, year in ipairs({ 1914, 1916, 1918 }) do
+        local same = rt.util.copy(cfg)
+        for _, route in pairs(same.routes) do
+            route.year = year
+            route.attacker, route.defender = route.defender, route.attacker
+        end
+        confirm(export(same, rule) == expected)
+    end
+    confirm(export(cfg, rule) == expected)
+    local fourth = rt.util.copy(cfg)
+    fourth.routes[19].sites[1] = 'ornes'
+    fourth.routes[32].sites[4] = 'ornes'
+    confirm(export(fourth, rule) == header .. '19,1' .. b .. expected:sub(#header + 1) .. '32,4' .. b)
+    for _, malformed in ipairs({ 'V2_TEST,1', 'V2_TEST\n', 'FAR_REPLACEMENT', 'V2_' .. string.rep('A', 126) }) do
+        fourth.sites.ornes.instance = malformed
+        confirm(not pcall(export, fourth, rule))
+    end
+end
+
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
 return function(confirm, fixture, source, export)
     local rule, cfg, rt = fixture.mechanic('depth', source)
@@ -197,6 +228,7 @@ return function(confirm, fixture, source, export)
     rt.config.enabled = true
     local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
     local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
+    fixed(confirm, export, cfg, rule, rt, header)
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({
         source = cfg.dest,

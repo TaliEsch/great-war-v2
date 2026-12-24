@@ -11,16 +11,18 @@ from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
 ORNES = "Data/XML/V2_Ornes.xml"
+BREAD = "Data/XML/V2_Bread.xml"
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
-FRONT = "PRIVATE. Deep Front: 1916, either army. Allied HQ Relief. Belleau and Bellicourt skirmishes. New games only."
+NATIVE = ("intel", "railheads", "trials", "rain")
+FRONT = "PRIVATE. Deep Front 1916. Allied Relief and Bread for Amiens. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "ac4c4b64353f555b03c28404bdb5abf77feb551e0b25e4430aee9a99aa009b0a",
+    "V2_FirstField": "436cfb67245f4aa588dcdea5e8dc3cf59bfc74ac6a1ad502c34f02ef4d155dc7",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "42dbc17ffb1145204f312693c191846133f2cd0e68615146dc9ff5c0d8e7302e",
+    "V2_MarchOrders": "231e577eec7945f4bee5471071020334a7885e8c3cfd14da48b7ce875a3bdbc7",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -53,6 +55,9 @@ end""",
 def _register(files):
     march._maps(files)
     entries = ET.fromstring(files[march.CAMPAIGN])
+    allied = entries.find(f"Instance[@Name='{march.ALLIES}']/LuaMapScriptName")
+    pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
+    allied.text = r"lua\MapScripts\V2_Bread.lua"
     seat = ET.SubElement(entries, "Instance", Name=pilot.GERMAN, Modify="")
     ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchLaunch.lua"
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
@@ -66,13 +71,40 @@ def _register(files):
 def _captions(rev, files):
     labels = pkg.rows(files)
     del files[pkg.CSV]
-    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT])
+    bread = "mod/Data/Text/V2_Bread.tsv"
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    ET.SubElement(objects, "Entry").text = Path(BREAD).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
     card = pkg.rows(files)
     pkg.require(card[0] == labels[0])
-    combined = labels + card[1:]
+    extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
+    pkg.require(extra[0] == labels[0])
+    combined = labels + card[1:] + extra[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
+
+
+def _allied(rev, files):
+    # Allied Main calls the campaign observer, which alone starts stock. Never
+    # install Bread on the other seat or let the loader run the stock entry twice.
+    entry = march.SCRIPTS + "V2_Bread.lua"
+    hooks = pkg.LUA + "V2/Hooks.lua"
+    names = [BREAD, entry, hooks, *(pkg.LUA + "V2/Mechanics/" + n for n in ("bread.lua", "breadData.lua"))]
+    pkg.require(files.keys() & set(names) == {hooks})
+    blobs = pkg.snapshot(rev, ["mod/" + name for name in names])
+
+    # Bread needs briefing() from today's Hooks. Preserve the played tactical listener.
+    def battle(script):
+        return script.split(b"function hooks.battle(", 1)[1].split(b"\nend\n", 1)[0]
+
+    pkg.require(battle(files[hooks]) == battle(blobs["mod/" + hooks]))
+    files.update({name: blobs["mod/" + name] for name in names})
+    stock = b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')"
+    pkg.require(files[entry].count(stock) == 1)
+    files[entry] = files[entry].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
 
 
 def check_player(files):
@@ -100,7 +132,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "14"
+    meta.find("ModInfo/VersionLow").text = "17"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
@@ -111,8 +143,10 @@ def assemble(rev, pair, order, art):
     pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)
     files[pilot.CONFIG] = files[pilot.CONFIG].replace(b"enabled = false,", b"enabled = true,")
     _entries(files)
+    _allied(rev, files)
     _register(files)
     _captions(rev, files)
+    pkg.add_campaign_rules(rev, files, NATIVE)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
     check_player(files)
@@ -124,7 +158,9 @@ def replay(root, stock=None):
     lua, paths = pilot.replay_inputs(root, stock)
     if stock is None:
         paths.append("")
-    for script in ("march", "handover"):
+    else:
+        pkg.rain_buyer(lua, root, stock)
+    for script in ("march", "handover", "front_memory"):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 
@@ -133,6 +169,7 @@ def validate(root, pair, stock, validate_pair):
     files = pkg.readback(root)
     check_player(files)
     game_data.check_xml(root, stock)
+    pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     labels = pkg.rows(pair)
     pkg.require(pkg.rows(files)[: len(labels)] == labels)
     with tempfile.TemporaryDirectory(dir=pkg.WORK, prefix="player-") as tmp:
@@ -152,6 +189,9 @@ def build(art, validate_pair):
     rev = pkg.revision(GUIDE)
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
+    pkg.rain_stock(stock)
+    pkg.intel_stock(stock)
+    pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
     pair = pkg.original(pkg.PAIR_PIN)
