@@ -197,6 +197,9 @@ local function scenario(confirm, rt, lib, back, fault)
     ctrl.tick()
     if fault == 'lost' or fault == 'early' then
         local message = s.last
+        local expected = fault == 'early' and 'phase need=audit got=closed'
+            or 'deployment need=valid got=lost receipt'
+        confirm(message == 'DF deployment stop reason=' .. expected, message)
         ctrl.close()
         confirm(s.step < 3 and not s.available and message == s.last)
         return

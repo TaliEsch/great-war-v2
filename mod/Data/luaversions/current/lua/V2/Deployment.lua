@@ -18,7 +18,7 @@ local function stop(t, why)
     if not t.closed then
         dispose(t)
         local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
-        pcall(note, t, 'stopped ' .. reason:sub(-470))
+        pcall(note, t, 'stop reason=deployment need=valid got=' .. reason:sub(-440))
         pcall(t.host.notice, 'Line check stopped - orders closed')
     end
 end
@@ -174,7 +174,7 @@ local function callbacks(t)
         local pending, retired = t.step, t.retired
         dispose(t)
         if pending then
-            pcall(note, t, 'left before audit')
+            pcall(note, t, 'stop reason=phase need=audit got=closed')
         elseif retired then
             pcall(note, t, 'stop reason=phase need=settlement got=closed id=' .. retired)
         end
