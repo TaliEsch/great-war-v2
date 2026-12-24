@@ -91,4 +91,5 @@ end
 confirm(resume(state, true) and resume(state))
 state.landing.stamp = state.landing.stamp + 1
 confirm(not resume(state) and not resume(nil))
+confirm(not pcall(resume, state, true) and not pcall(resume, nil, true))
 print('June: sealed cold load, two stock leaves, no hold suppression, invalid saves refused (offline)')

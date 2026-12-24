@@ -128,7 +128,7 @@ local function transferred(t, receipt)
         end
     end
     if next(ids) then
-        return { ids = ids, missing = missing, side = t.player }
+        return { ids = ids, missing = missing, side = t.player, recaptured = t.defending }
     end
 end
 local function release(t, status, receipt)
@@ -216,16 +216,34 @@ local function callbacks(t)
         close = close,
     }
 end
+-- Engine rules identify the attacking faction. The human can be defending.
+local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 local function standing(t, offer, player)
     local e, field = t.env, offer.target
     local route = e.depthData.routes[field.region]
     local site = e.depthData.sites[route.sites[field.depth]]
+    local attacker = assert(armies[route.attacker], 'unknown front')
+    t.defending = attacker ~= player
+    local human, other = t.host.sides()
+    local function custody()
+        local a, b = t.host.sides()
+        local game = t.host.game
+        if a ~= human or b ~= other or game.Is_Object_Valid(a) ~= true or game.Is_Object_Valid(b) ~= true then
+            return false
+        end
+        return t.host.human(a) == true
+            and t.host.human(b) == false
+            and armies[game.Get_Player_Faction(a) .. '_Strategic'] == player
+            and armies[game.Get_Player_Faction(b) .. '_Strategic']
+                == (t.defending and attacker or armies[route.defender])
+    end
     local function guard()
         local live, region, depth, side, _, leaf = t.link.suppressed()
         return live == true
             and region == field.region
             and depth == field.depth
-            and side == player
+            and side == attacker
+            and custody()
             and leaf == (site.stock and field.instance or nil)
     end
     assert(guard(), 'no standing receipt')

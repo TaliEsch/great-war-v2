@@ -2103,10 +2103,12 @@ class FinishTest(unittest.TestCase):
             )
             helpers = {n for n in files if n.endswith(".lua") and "V2_TEST" in n}
             self.assertEqual(helpers, {march.SCRIPTS + n for n in march.JUNE} | {march.READER})
-            self.assertEqual(march._player_code(files)[march.SETTLEMENT], files[march.READER])
+            self.assertEqual(march._player_code(files, rev)[march.SETTLEMENT], files[march.READER])
             for key in march.SETTLEMENT, march.READER:
                 with self.assertRaises(ValueError):
-                    march._player_code(files | {key: files[key] + b" --changed"})
+                    march._player_code(files | {key: files[key] + b" --changed"}, rev)
+                with self.assertRaises(ValueError):
+                    march._player_code({k: v for k, v in files.items() if k != key}, rev)
             march.replay(root)
 
     def test_march_replay_and_exact_player_ports(self):

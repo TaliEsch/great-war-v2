@@ -105,8 +105,19 @@ return function(confirm, env, transport, lib, north, south, deep)
     local state = { version = 3, ticket = 'DF_31_2', book = session.save() }
     standing.arm(env, box.api, state)
     confirm(box.rules['32:2:ALLIED:override'] and box.rules['19:3:GERMAN:override'])
-    local forward = standing.plan(env, box.api, state.ticket, north.there)
-    confirm(forward.count == 2 and not forward.returning)
+    for _, run in ipairs({ north, south }) do
+        local forward = standing.plan(env, box.api, state.ticket, run.there)
+        confirm(forward.count == 2 and not forward.returning)
+        -- The shared command retains its fixture pose. The fresh one must match the native post.
+        local posts = 0
+        for _, work in ipairs(env.carry.census(forward.report, run.there, env.rt.util)) do
+            if work.tag == 'H' then
+                confirm(work.angle == (work.side == run.side and 90 or 90.022003173828125))
+                posts = posts + 1
+            end
+        end
+        confirm(posts == 2)
+    end
     session.record(north.there, north.second)
     session.record(south.there, south.second)
     state.book = session.save()

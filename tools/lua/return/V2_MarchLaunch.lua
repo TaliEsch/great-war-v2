@@ -1,10 +1,12 @@
--- Allied campaign only. Stock startup and the one-shot observer still own the frame.
+-- Only the two mapped 1916 campaigns. Stock startup and the one-shot observer still own the frame.
 require('MapScripts.V2_Return')
 
 -- No upvalues. The observer cancels again on any error, including a lost log.
-function V2_ReturnRoute(phase, link, state, env)
+function V2_ReturnRoute(phase, link, state, env, seat)
     if phase == 'campaign' then
-        return 'CAMPAIGN_STRATEGIC_ALLIES_01'
+        local seats =
+            { CAMPAIGN_STRATEGIC_ALLIES_01 = 'ALLIED', CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 = 'GERMAN' }
+        return seats[link]
     elseif phase == 'modules' then
         local rules = require('MapScripts.V2_MarchRules')(link)
         local clear = V2Engine.Clear_Native_Recreate_Rules
@@ -28,7 +30,7 @@ function V2_ReturnRoute(phase, link, state, env)
     end
     link.recreate = V2Engine.Set_Native_Recreate
     link.suppressed = V2Engine.Get_Native_Recreate_Suppressed
-    local aim, why = env.crossing.request(true, env, link, state, 'ALLIED')
+    local aim, why = env.crossing.request(true, env, link, state, seat)
     local line
     if aim then
         line = table.concat({ 'DF request', aim.side, aim.region, aim.depth, aim.previous, aim.count }, ' ')

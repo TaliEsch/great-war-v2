@@ -1,4 +1,4 @@
--- One forward landing, after the final Push audit. Turn owns the card,
+-- One captured strip, after the final Push audit. Turn owns the card,
 -- replacement and payment. No entry point or state survives deployment.
 local orders = { module = 'TurnOrders' }
 local armies = {
@@ -277,7 +277,10 @@ local function prepare(t, receipt)
     t.card = rt.modules[1].data
     t.side = receipt.side
     t.army = assert(armies[t.side], 'not a forward landing')
-    assert(t.field.ordinary == true and t.field.defender == t.army.enemy .. '_Strategic', 'wrong front')
+    -- Only Deployment's filtered mixed receipt can return the defender's own
+    -- strip. Ordinary one-sided landings still belong to the attacking army.
+    local defender = receipt.recaptured == true and t.army.faction or t.army.enemy
+    assert(t.field.ordinary == true and t.field.defender == defender .. '_Strategic', 'wrong front')
     t.player, t.other = t.host.sides()
     commanders(g, t.player, t.other)
     local id = g.Get_Object_ID(t.player)

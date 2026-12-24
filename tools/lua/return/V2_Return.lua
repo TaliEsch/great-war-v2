@@ -6,8 +6,11 @@ V2_ReturnStock = Main
 -- Only a separately bound campaign entry overrides this route. No extension
 -- or engine reference is ever retained as data by the strategic VM.
 function V2_ReturnRoute(phase, ...)
+    if phase == 'campaign' then
+        assert((...) == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
+        return 'GERMAN'
+    end
     assert(phase == 'commit' or phase == 'modules' or not (...), 'unexpected argument')
-    return 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
 end
 
 -- Named globals have no upvalues. Never retain the bridge, imports or runtime.
@@ -22,7 +25,7 @@ function V2_ReturnOnce(saved, loading)
     frames.Unregister_Function(V2_ReturnFrame)
     assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
     V2_ReturnRoute('reset')
-    assert(PGGame.Get_Instance_Name() == V2_ReturnRoute('campaign'), 'wrong campaign')
+    local seat = assert(V2_ReturnRoute('campaign', PGGame.Get_Instance_Name()), 'wrong campaign')
     assert((PG.IsLoad or false) == loading, 'load changed')
     ---@type V2ReturnLink
     local link = {
@@ -85,7 +88,7 @@ function V2_ReturnOnce(saved, loading)
         message = message .. ' skipped ' .. note
     end
     assert(link.Log('INFO', message:sub(1, 512)) == true, 'missing campaign log')
-    V2_ReturnRoute('commit', link, state, modules)
+    V2_ReturnRoute('commit', link, state, modules, seat)
 end
 
 function V2_ReturnFrame()

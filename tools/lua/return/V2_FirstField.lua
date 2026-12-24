@@ -12,8 +12,20 @@ local function known(value, kind, reason)
     return value
 end
 
+-- Stock SideA is always human, even when the enemy initiated the battle.
+local function role()
+    local attacking = known(Get_Is_Human_Attacker(), 'boolean', 'unknown role')
+    local a, b = sides()
+    if attacking then
+        return a, b, true
+    end
+    return b, a, false
+end
+
 local function location(env, march)
-    assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not attacking')
+    assert(not PG.IsLoad and Get_Is_Campaign() == true, 'not campaign')
+    local a, b, attacking = role()
+    assert(attacking or march, 'not attacking')
     local name = known(Get_Instance_Name(), 'string', 'missing field name'):upper()
     local region = PGServer.Get_Current_Defender_Strategic_Region()
     local data = env.depthData
@@ -21,10 +33,6 @@ local function location(env, march)
     local age = known(PGServer.Get_Current_Front_Age(), 'number', 'missing front age')
     local previous = known(PGServer.Get_Current_Front_Battle_Count(), 'number', 'missing front count')
     local level
-    -- The optional Allied kit also observes the actual stock opening field.
-    if march then
-        assert(region == 32, 'not the Allied front')
-    end
     for i = march and 1 or 2, 3 do
         local field = env.depth.field(data, region, i, age, previous)
         if field and field.instance == name then
@@ -32,7 +40,6 @@ local function location(env, march)
             level = i
         end
     end
-    local a, b = sides()
     return {
         fresh = true,
         campaign = true,
@@ -139,7 +146,7 @@ local function observe(march, current, entry)
     local begin, offer = survey.open(env, host)
     if march and current() then
         host.guard, host.entry = current, entry
-        host.game, host.sides = game, sides
+        host.game, host.sides, host.role = game, sides, role
         host.locate = function()
             return survey.locate(env, host)
         end

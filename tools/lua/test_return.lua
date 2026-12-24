@@ -39,7 +39,9 @@ local function start(env, active, context, box, fault)
 end
 
 local function instance(ctx, fault)
-    return fault == 'wrong' and 'other' or ctx.march and 'CAMPAIGN_STRATEGIC_ALLIES_01' or german
+    return fault == 'wrong' and 'other'
+        or ctx.march and not ctx.german and 'CAMPAIGN_STRATEGIC_ALLIES_01'
+        or german
 end
 
 local function registered(confirm, active, env, saved, fault)
