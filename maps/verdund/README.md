@@ -1,0 +1,21 @@
+# verdun-d3 · SHARED Save As
+
+`verdund/save` opens `V2_VERDUN_D3_LOUVEMONT_1916` with a dry source triplet. [Procedure](../first-saves.md). TED `cb0e15c4b360a62c754a590023689db18f8d30a17e23178131568b9e134fe980`.
+
+1. All layers checked from the north to row 247 exclusive, preserving playable ground. The old check used row 247 from the south, not this join.
+2. No join ridge or steep belt. Stock profile: `FAR_20X25_MAP_02_1916`.
+3. Attack south. Period woods and village approaches retained. No new roadside building fits outside protected ground.
+4. No bend of 50° or more. No width break at a paired mouth.
+5. 2 road-end LOOKs at the side limits are map exits. No isolated fresh cut.
+6. Period branches and shared mouths checked. Short inherited stubs remain stock.
+7. Small-scale relief RMS 15.05. Fixed shell holes. Stock rain, summer and winter chains, 851 seasonal trees.
+8. 2 flags per side. All sites connected at tank width on the movement raster. Saved meshes 15 and 17 reach all sites and eight entrances.
+9. No new obstacles on captured ground. Only firing and communication lines and HQs carry, never wire or emplacements.
+10. Claude accepted the period overlay on 24 December at 21:29 UTC. No in-game crossing claimed.
+
+## Saved field · 24 December
+
+`wave-verdund`. [Six layer hashes](land.json). Mesh 15: 488,146 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009142 units). No bounds correction.
+
+SHARED SOB before Save As: `f47e62828a1c8ec88d07c6c3a7ed74de43401ca0550350270c58b4c62074f9f9`.
+Raw saved SHARED SOB: `362d0634a8c1fb2ce7eb7350837da4ed1127e294299e7a1794f6f87892b0ac5b`.

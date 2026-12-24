@@ -1,0 +1,21 @@
+# meaux-d2 · SHARED Save As
+
+`meauxc/save` opens `V2_MEAUX_D2_BARCY_CHAMBRY_1916` with a dry source triplet. [Procedure](../first-saves.md). TED `e30af8efd72b4d985d70702beb109176e980db225af74e541b897ef6ddf12d6a`.
+
+1. All layers checked from the south to row 247 exclusive, preserving playable ground.
+2. No join ridge or steep belt. Stock profile: `FAR_20X25_MAP_05_1916`.
+3. Attack north. Period woods and village approaches retained. No new roadside building fits outside protected ground.
+4. No bend of 50° or more. No width break at a paired mouth.
+5. 5 road-end LOOKs at the side limits are map exits. No isolated fresh cut.
+6. Period branches and shared mouths checked. Short inherited stubs remain stock.
+7. Small-scale relief RMS 16.45. Fixed shell holes. Stock rain, summer and winter chains, 714 seasonal trees.
+8. 3 flags per side. All sites connected at tank width on the movement raster. Saved meshes 15 and 17 reach all sites and eight entrances.
+9. No new obstacles on captured ground. Only firing and communication lines and HQs carry, never wire or emplacements.
+10. Claude accepted the period overlay on 24 December at 21:29 UTC. No in-game crossing claimed.
+
+## Saved field · 24 December
+
+`wave-meauxc`. [Six layer hashes](land.json). Mesh 15: 449,262 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009374 units). Restored the source bounds after 20 units of editor rounding.
+
+SHARED SOB before Save As: `3831e01f58fda8b94870ab3d9352f006c74b4c18563d85559f86ff2ccdd44e05`.
+Raw saved SHARED SOB: `20ed8803076e9262bf6acd770b9974ee6fef38c00f755bd53050a651d2b9afea`.
