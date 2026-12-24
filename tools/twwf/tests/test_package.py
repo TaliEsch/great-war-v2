@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, package, pilot
+from tools.twwf import game_data, march, package, pilot
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -1990,6 +1990,71 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(replay.keys() - third.keys(), {scripts + "V2_TESTOffer.lua"})
         self.assertIn(b"require('MapScripts.V2_TESTVictory')", third[scripts + "V2_FrontA.lua"])
         self.assertIn(b"require('MapScripts.V2_TESTLinks'),'setup')", third[scripts + "V2_FrontA.lua"])
+
+    def test_march_only_shortens_the_stock_opening(self):
+        with (
+            daily_workspace() as (rev, version),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as baked,
+            patch.object(package, "front_stock"),
+            patch.object(package, "_campaign_entry") as campaign,
+            patch.object(march.os, "umask"),
+            patch.object(game_data, "check_xml"),
+            patch.object(game_data, "check_lua"),
+            patch.object(march, "replay") as replay,
+        ):
+            name, digest = march.build()
+            self.assertEqual(name.name, f"V2-TEST-campaign-march-{rev[:12]}.zip")
+            version.assert_called_once_with("docs/tests/march.md")
+            campaign.assert_called_once_with("CAMPAIGN_STRATEGIC_ALLIES_01")
+            self.assertEqual([c.args[0].name for c in baked.call_args_list], ["network"])
+            archive = package.WORK / name
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            root = archive.parent / "V2_TEST"
+            replay.assert_called_once_with(root, package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as z:
+                self.assertEqual(z.read("INSTALL.md"), Path(march.GUIDE).read_bytes())
+                self.assertEqual(z.read("REVISION.txt"), (rev + "\n").encode())
+                self.assertEqual({p.partition("/")[0] for p in z.namelist() if "/" in p}, {"V2_TEST"})
+            files = package.readback(root)
+            self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST campaign-march")
+            strategy, opening = ET.fromstring(files[march.CAMPAIGN])
+            self.assertEqual((strategy.get("Name"), opening.get("Name")), (march.ALLIES, march.HOME))
+            self.assertEqual(strategy.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchLaunch.lua")
+            self.assertEqual(opening.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTMarch.lua")
+            self.assertIn(b"V2_MarchOrders.lua", files[pilot.FIELDS])
+            self.assertNotIn(b"V2_TEST", files[pilot.FIELDS])
+            self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.SETUP))
+            self.assertIn(b"V2_REVERSE_PARAPET", files["Data/XML/V2_Reverse.xml"])
+            self.assertIn("Turn it: 1 Supply", files[CSV].decode("utf-16"))
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(files)
+            game_data.check_xml.assert_called_once()
+            game_data.check_lua.assert_called_once()
+
+    def test_march_replay_and_exact_player_ports(self):
+        with daily_workspace() as (rev, _), patch("tools.maps.mapformat.advance.baked", return_value={}):
+            root = package.WORK / "sealed"
+            files = march.payload(rev)
+            package.stage(root, files)
+            game_data.check_xml(root, None)
+            march.replay(root)
+            players = {k: v for k, v in files.items() if k.endswith(".lua") and "V2_TEST" not in k}
+            march.check_player(players)
+            for name, ports in march.PORTS.items():
+                path = march.SCRIPTS + name + ".lua"
+                for line in ports:
+                    for bad in (players[path].replace(line, b""), players[path] + line + b"\n"):
+                        with self.subTest(port=line), self.assertRaises(ValueError):
+                            march.check_player(players | {path: bad})
+            for bad in (
+                b"V2_TESTMarch",
+                b"Remove_Structure",
+                b"Force_Team_Win",
+                b"HardChoice_AI_Surrender",
+                b"GiveTacticalSupply",
+            ):
+                with self.subTest(command=bad), self.assertRaisesRegex(ValueError, "TEST content"):
+                    march.check_player(players | {"injected.lua": bad})
 
     def test_pilot_seals_the_replayed_tree_and_guide(self):
         with (
