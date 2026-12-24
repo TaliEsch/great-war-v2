@@ -1,0 +1,175 @@
+"""Tiny battlefields catch direction, seam and template errors without stock art."""
+
+import json
+import tempfile
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from struct import pack
+
+import numpy as np
+
+from tools.maps.mapformat import finish, ted
+from tools.twwf.tests import registered
+
+from .test_cpd import packed
+from .test_ted import _sample
+
+
+def _art(values, masks=b"\0" * 48):
+    return _sample(
+        shape=(4, 12),
+        heights=values,
+        colour=bytes(192),
+        material=bytes(48),
+        masks=dict.fromkeys(ted.PLANES, masks),
+        extras=[(16, [(256, b"old mark")])],
+    )
+
+
+LEGACY_STRIDE = 5
+
+
+def _surface(stride, gap=False):
+    header = pack("<9IfIf", 0, 0x80000003, 1, 32, 0x22050033, 12, 0x22050133, 4, 0x24050233, 40, 0x24050333, 40)
+    grid = np.zeros((4, 12, stride), dtype="u1")
+    grid[1, 1:3, 2] = finish.cpd.RESERVE
+    grid[2, 1:3, 1] = finish.cpd.MOVEMENT
+    if gap:
+        grid[2, 1, 1] = 0
+    data = pack("<II", 2 if stride == LEGACY_STRIDE else 4, grid.nbytes) + grid.tobytes()
+    return packed(header + data + pack("<II", 3, 240) + bytes(240))
+
+
+def _candidate(base, meta, art):
+    source = base / (meta["leaf"] + "-raw")
+    source.mkdir()
+    layout = source / "field.json"
+    layout.write_text(json.dumps(meta))
+    (source / finish.META).write_bytes(layout.read_bytes())
+    rules = Path(__file__).resolve().parents[3] / "docs/designs/map-layout.md"
+    data = {
+        meta["leaf"] + ext: b"unchanged" for ext in (".tga", "_minimap.png", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd")
+    }
+    data[meta["leaf"] + ".ted"] = art
+    data[finish.RULES] = sha256(rules.read_bytes()).hexdigest().encode()
+    for name, content in data.items():
+        (source / name).write_bytes(content)
+    (source / finish.HASHES).write_text("".join(f"{sha256(b).hexdigest()}  {key}\n" for key, b in data.items()))
+    return source, layout, data
+
+
+class FinishTest(unittest.TestCase):
+    def test_both_ends(self):
+        prior = ted.Terrain(_art(range(48), bytes(range(48))))
+        for north in (True, False):
+            old, new = (slice(8, 11), slice(1, 4)) if north else (slice(1, 4), slice(8, 11))
+            heights = np.zeros(prior.shape, dtype=int)
+            heights[new] = prior.heights[36][old]
+            field = ted.Terrain(_art(heights.flat))
+            result = ted.Terrain(finish._capture(field, prior, (1, 4, 7), north, {}))
+            for key, layer in result.layers.items():
+                expected = field.layers[key].copy()
+                expected[new] = prior.layers[key][old]
+                np.testing.assert_array_equal(layer, expected)
+            with self.assertRaisesRegex(ValueError, "captured layer"):
+                finish._capture(field, prior, (1, 4, 7), not north, {})
+
+    def test_missing_join_or_wrong_shape(self):
+        meta = {"attack_direction": "south", "seam_row": 4}
+        layout = {"rim_cells": 1, "shift_rows": 7, "attack_direction": "south"}
+        self.assertEqual(finish.span(layout, meta, 12), (1, 4, 7))
+        for bad in ({"seam_row": 0}, {"attack_direction": "north"}, {"seam_row": 5}):
+            with self.assertRaises(ValueError):
+                finish.span(layout, meta | bad, 12)
+        grid = {"grid": {"playable_rows": 693}, "shift": {"rows": 480}}
+        self.assertEqual(finish.span(grid, {"attack_direction": "north", "seam_row": 239}, 745), (26, 239, 480))
+
+    def test_easing_only_on_stock_unbuildable_ground(self):
+        meta = dict(border_frame_paint_lock_row=2, wall_foot_safe_start=3, attack_direction="south", shape=[12, 4])
+        with tempfile.TemporaryDirectory() as path:
+            parent = Path(path) / "FAR_X_1916.TED"
+            shared = parent.with_name("FAR_X_SHARED.CPD")
+            for stride in (5, 9):
+                shared.write_bytes(_surface(stride))
+                self.assertEqual(finish._limits(parent, meta, (1, 4, 7))[ted.HEIGHT], 3)
+                shared.write_bytes(_surface(stride, gap=True))
+                with self.assertRaisesRegex(ValueError, "buildable border"):
+                    finish._limits(parent, meta, (1, 4, 7))
+            with self.assertRaisesRegex(ValueError, "not a stock wall"):
+                finish._limits(Path("V2_X.ted"), meta, (1, 4, 7))
+
+    def test_stock_and_generated_predecessors(self):
+        with tempfile.TemporaryDirectory() as path:
+            base = Path(path).resolve()
+            parent = base / "FAR_A_1916.TED"
+            parent.write_bytes(_art(range(48), bytes(range(48))))
+            (base / "FAR_A_SHARED.CPD").write_bytes(_surface(5))
+            first = dict(
+                leaf="V2_A",
+                depth=1,
+                map_id="a",
+                shape=[12, 4],
+                style_parent=parent.stem,
+                parent_ted_path=str(parent),
+                seam_row=4,
+                previous_map="FAR_A",
+                shift_rows=7,
+                rim_cells=1,
+                attack_direction="south",
+                border_frame_paint_lock_row=2,
+                wall_foot_safe_start=3,
+                region_id=5,
+            )
+            # Relax only the last unbuildable row, never a whole captured end.
+            heights = np.zeros((12, 4), dtype=int)
+            heights[9:11] = np.arange(8, 16).reshape(2, 4)
+            source, layout, _ = _candidate(base, first, _art(heights.flat))
+            with self.assertRaisesRegex(ValueError, "wrong predecessor"):
+                finish.finish(source, layout, base, base / "one", None)
+            layout.write_text(json.dumps(first | {"previous_map": "FAR_B"}))
+            with self.assertRaisesRegex(ValueError, "wrong stock parent"):
+                finish.finish(source, layout, base, base / "one", parent)
+            layout.write_text(json.dumps(first))
+            finish.finish(source, layout, base, base / "one", parent)
+            prior = base / "one/V2_A.ted"
+            second = first | dict(
+                leaf="V2_B",
+                depth=2,
+                parent_ted_path=str(prior),
+                map_id="b",
+                previous_map="a",
+                wall_foot_safe_start=None,
+                border_frame_paint_lock_row=4,
+            )
+            source, layout, _ = _candidate(base, second, _art([0] * 48))
+            layout.write_text(json.dumps(second | {"previous_map": "x"}))
+            with self.assertRaisesRegex(ValueError, "wrong parent layout"):
+                finish.finish(source, layout, base, base / "two", prior)
+            layout.write_text(json.dumps(second))
+            finish.finish(source, layout, base, base / "two", prior)
+            self.assertIn("V2_B.ted", finish.members(base / "two", "V2_B"))
+
+    def test_new_directory_and_digest(self):
+        art = _art(range(48))
+        with tempfile.TemporaryDirectory() as path:
+            base = Path(path)
+            target = base / "out"
+            meta = dict(
+                leaf="V2_A", depth=0, map_id="a", shape=[12, 4], style_parent="FAR_A", parent_ted_path=None, seam_row=0
+            )
+            source, layout, data = _candidate(base, meta, art)
+            (base / "FAR_A.TED").write_bytes(art)
+            finish.finish(source, layout, base, target, None)
+            output = finish.members(target, "V2_A")
+            self.assertNotEqual(output.pop("V2_A.ted"), data.pop("V2_A.ted"))
+            self.assertEqual(output, data)
+            with self.assertRaises(FileExistsError):
+                finish.finish(source, layout, base, target, None)
+            (source / "V2_A.ted").write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "changed input"):
+                finish.finish(source, layout, base, base / "fresh", None)
+            self.assertFalse((base / "fresh").exists())
+
+
+load_tests = registered(FinishTest)

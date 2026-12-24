@@ -1,7 +1,9 @@
 # Map controls
 
 ## Interface
-- `test_scene.py` checks the strip boundary, splines and prop elevations. `test_advance.py` checks layer assembly, ownership, control sockets, reserved side approaches and paid layout offers.
+- `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, forks, loose ends and cuts near a knot.
+- `test_ground_review.py` checks authenticated fields, stock ranges, batch failure, road cuts, seam partners, ridge repetition and both orientations.
+- `test_scene.py` checks the strip boundary, splines and prop elevations. `test_finish.py` covers template decals, inherited masks in both directions, stock walls and input hashes. `test_advance.py` checks layer assembly, ownership, control sockets, reserved side approaches and paid layout offers.
 - `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies, transposed room/ownership lookups, offer gaps and a synthetic TEST-only seal.
 - `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.
 - Run one suite as `python3 -B -m unittest tools.maps.tests.test_windows` from the repository root.

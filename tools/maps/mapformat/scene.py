@@ -23,6 +23,7 @@ TRANSFORM = 4014671577
 MIN_KNOTS = 2
 TAPER = 1800
 MAX_WIDTH_STEP = 0.05
+DECAL = 256
 OBJECT, COMPONENT = 125, 141
 
 
@@ -35,6 +36,28 @@ def _child(node, key):
 def _replace(node, key, replacement):
     _child(node, key)
     return node[0], [(k, replacement if k == key else v) for k, v in node[1]]
+
+
+def without_parent_decals(repainted, style):
+    """Remove only an unchanged template decal layer from a freshly generated battlefield."""
+    require(repainted.shape == style.shape, "different terrain shapes")
+    groups = list(repainted.groups)
+    grid = chunks.tree(*groups[1])
+    block = (257, _child(grid, 257))
+    parent = (257, _child(chunks.tree(*style.groups[1]), 257))
+    # Generation imports only ground rasters at a join. Tag 16 still holds the
+    # style donor's old decal meshes in donor coordinates, not the copied end.
+    placements = _child(block, 16)
+    require(placements == _child(parent, 16), "unexpected decal changes")
+    require(
+        placements == b"" or (isinstance(placements, list) and all(k == DECAL for k, _ in placements)),
+        "unknown decal format",
+    )
+    # Use the stock empty leaf (20x25 maps 04-06); retain the tag 15 palette.
+    groups[1] = chunks.streams(_replace(grid, 257, _replace(block, 16, b"")[1]))
+    data = chunks.encode(groups)
+    require(Terrain(data).groups == tuple(groups), "decal readback")
+    return data
 
 
 def _field(data, key, value):

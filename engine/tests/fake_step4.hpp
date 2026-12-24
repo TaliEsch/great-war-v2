@@ -1930,7 +1930,7 @@ inline int verify_step4_depth1_stock_refusals(fake_step3::FakeVm& vm) {
 }
 
 struct RuleLaunch {
-    std::int32_t cur_stars = 4;
+    std::int32_t cur_stars = -1;
     std::int32_t max_stars = 4;
     std::int32_t count = 0;
     std::uint32_t obj_id = 101U;
@@ -1938,20 +1938,29 @@ struct RuleLaunch {
     bool close_vm_before_recreate = false;
 };
 
+inline void apply_rule_stars(fake_step1::FakeRegionComp& comp, std::int32_t& count_slot, RuleLaunch t) {
+    if (t.cur_stars >= 0) {
+        comp.cur_stars = t.cur_stars;
+        comp.max_stars = t.max_stars;
+    }
+    count_slot = t.count;
+}
+
 inline void run_rule_launch(RuleLaunch t) {
     fake_step1::FakeWorld& w1 = fake_step1::globals().world;
     const std::int32_t saved_stars = w1.def_comp.cur_stars;
     const std::int32_t saved_max = w1.def_comp.max_stars;
+    const std::int32_t saved_att_stars = w1.att_comp.cur_stars;
+    const std::int32_t saved_att_max = w1.att_comp.max_stars;
     const std::int32_t saved_att0 = w1.att_counts[0];
+    const std::int32_t saved_def0 = w1.def_counts[0];
     const std::int32_t saved_deep1 = w1.deep_counts[1];
     if (t.obj_id == 101U && t.front == 0U) {
-        w1.def_comp.cur_stars = t.cur_stars;
-        w1.def_comp.max_stars = t.max_stars;
-        w1.att_counts[0] = t.count;
+        apply_rule_stars(w1.def_comp, w1.att_counts[0], t);
+    } else if (t.obj_id == 202U && t.front == 0U) {
+        apply_rule_stars(w1.att_comp, w1.def_counts[0], t);
     } else if (t.obj_id == 303U && t.front == 1U) {
-        w1.def_comp.cur_stars = t.cur_stars;
-        w1.def_comp.max_stars = t.max_stars;
-        w1.deep_counts[1] = t.count;
+        apply_rule_stars(w1.def_comp, w1.deep_counts[1], t);
     }
     static_cast<void>(fake_step1::call_stage<4>(t.obj_id, t.front));
     if (t.close_vm_before_recreate) {
@@ -1960,7 +1969,10 @@ inline void run_rule_launch(RuleLaunch t) {
     fake_recreate_front_state(&world4().instance);
     w1.def_comp.cur_stars = saved_stars;
     w1.def_comp.max_stars = saved_max;
+    w1.att_comp.cur_stars = saved_att_stars;
+    w1.att_comp.max_stars = saved_att_max;
     w1.att_counts[0] = saved_att0;
+    w1.def_counts[0] = saved_def0;
     w1.deep_counts[1] = saved_deep1;
 }
 
@@ -2097,7 +2109,19 @@ inline int verify_step4_standing_deep_and_d1(fake_step3::FakeVm& vm) {
         vm, {.cur_stars = 4, .count = 9, .obj_id = 101U, .front = 0U}, expected_calls,
         {.region = 32.0, .depth = 1.0, .side = "ALLIED", .count = 9.0, .leaf = "SYNTH_MAP_DEEP_1918"});
     w1.inst_primary = saved_primary;
-    return custom_d1_ok ? 0 : 146;
+    if (!custom_d1_ok) {
+        return 146;
+    }
+    // Overridden D1 (19:1 GERMAN mapped in step2.maps): leaf-bound rule rejects; override nil rule suppresses.
+    if (!expect_bool_res(vm, "Clear_Native_Recreate_Rules", nullptr, 0, true) ||
+        !set_rule_ok(vm, {.region = 19.0, .depth = 1.0, .side = "GERMAN", .leaf = "SYNTH_MAP_DEEP_1918"}) ||
+        !launch_rule_unsuppressed(vm, {.cur_stars = 4, .count = 1, .obj_id = 202U, .front = 0U}, expected_calls) ||
+        !set_rule_ok(vm, {.region = 19.0, .depth = 1.0, .side = "GERMAN"}, 4) ||
+        !launch_rule_suppressed(vm, {.cur_stars = 4, .count = 2, .obj_id = 202U, .front = 0U}, expected_calls,
+                                {.region = 19.0, .depth = 1.0, .side = "GERMAN", .count = 2.0})) {
+        return 156;
+    }
+    return 0;
 }
 
 inline int verify_step4_standing_precedence_and_cap(fake_step3::FakeVm& vm) {

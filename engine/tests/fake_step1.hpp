@@ -647,9 +647,11 @@ inline int verify_step2_swap(const BaselineBatch& base, std::string_view mode) {
         globals().inst_mgr.vtable ^= 0x100ULL;
     }
     const FakeWorld& w = globals().world;
-    // Call 1 (depth=1 control: region 32, 4/4 stars) must ALWAYS stay stock.
+    // Call 1 (depth=1: region 32, 4/4 stars) swaps only when mapped (step2-depth1); otherwise stays stock.
     const CallResult d1 = call_stage<1>(101U, 0U);
-    if (d1.ptr != &w.inst_primary || d1.marker != 0 || d1.last_err != 0x1337UL) {
+    const void* expected_d1_ptr =
+        mode == "step2-depth1" ? static_cast<const void*>(&w.inst_deep) : static_cast<const void*>(&w.inst_primary);
+    if (d1.ptr != expected_d1_ptr || d1.marker != 0 || d1.last_err != 0x1337UL) {
         return 42;
     }
     // Calls 2, 3 (reverse), 4 target region 20 (3/4 stars -> depth=2).

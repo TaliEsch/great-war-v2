@@ -1,7 +1,7 @@
 # Shared tools · offline controls
 ## Interface
 - `test_named_slot.py` runs ordinary and Step 4 capture/reload against disposable homes only. No game files. Check pre-launch and post-close rejection, private pins, missing or drifted saves and operation order. `test_july.py` checks the retired Ornes, Verdun, turn and hold windows, including the original selector, wrong kit and cross-series requests. It also exercises the retained manual slot, failed registration, read-only comparison and tamper detection in disposable roots. `test_carry_ids.py` uses `Session.invoke` and the extension caller to reject expired Step 4 selectors before any snapshot. Real locks around inert commands, synthetic parent arguments and run directories only. Exercise both sides of the old boundaries, including recovery durations and stale paths.
-- `test_bread_choice` seals only the Allied binding, native event and shared Lua dependencies. Resolve both button prices against the signed rewards and reject player inclusion. `test_drill_cannot_spend_or_build` checks priced headings above generic buttons, four button signals, TEST boundaries and no payment or placement API.
+- `test_bread_choice` checks the isolated Allied archive. Resolve both button prices, the two June promises and exact Allied rewards, including replacement rather than addition. Reject the TEST build as player content. `test_drill_cannot_spend_or_build` checks priced headings above generic buttons, four button signals, TEST boundaries and no payment or placement API.
 - [Token](../../../docs/tests/token.md) checks one isolated Allied restart binding over Day 6 doubles. Reject changed start data and inclusion in a player build.
 - `test_package.py` checks both private return bindings, excludes TEST powers and runs the extracted pair. It also checks the isolated rain seal, single blocked tier, registration, text and daily rejection. It also checks the isolated Reserve Trains seal, both list overrides and refusal on a changed stock tier table. Check Intel’s one-start setter against the unlimited baseline, Agent Housing against the P93 objective and About Face’s single upgrade against stock options, prices and brushes. `test_game_data.py` rejects non-settable attributes and unknown blocked structures.
 - `tools/check tools` runs every `test*.py` module here in its own process, four at a time, plus `tools/engine`. It then compares the number of tests run with one full discovery and fails on a difference, so a new module needs no listing and none can be skipped.
@@ -24,7 +24,7 @@
 - A recorded refusal is not a launch. Count samples at both admission checks and exercise the independent running watchdog.
 - Exercise 91,999 and 92,000 millidegrees explicitly, not values derived from the implementation.
 - Check lost and malformed inputs before child creation as well as during a run. No unconditional test skips.
-- `CombinedTrialTest` checks both pins, the played Relief revision, sealing, guide, collisions and member changes. Require the new tile in the selector projection. The separate day kits remain controls.
+- `CombinedTrialTest` checks both pins, the played Relief revision, sealing, guide, collisions and member changes. Require the new tile in the selector projection. For 0.14 check both campaign bindings, stock delegation, original skirmish labels and rejection of extra powers. The separate day kits remain controls.
 - `DepotTest` retains the historical delay controls and rejects mismatched base pairs. `SiteTest` checks the site, both faction appends, ordered unlocks, locale rows and exact readback without the delay.
 - `DepotStockTest` mutates synthetic tier, price, build, discount and research inputs, including the three canteen baselines. `test_ration_sidings` matches each tier to its tooltip without price or unlock overrides. `test_volunteer_railheads` checks the stations, descriptions and exact pair for each side. `ReferenceTest` resolves variants, modifications, upgrades, build lists, faction unlocks and generated text.
 - `FrontTest` checks the battle-age scalar, registrations, all missing/colliding inputs, Lua bindings, text width and both pinned fields.
@@ -34,7 +34,6 @@
 - Test the forbidden Lua tokens inside an allowed member separately from the file list.
 - Both observer modes reject injected supply-order and regional XML. `RebuildTest` follows the offline region → state → avatar generator → basic price and tooltip links, not engine behaviour.
 - Observer packaging reads committed inputs from HEAD; use a tip containing the tested mod sources.
-
 ## Side effects
 - Temporary directories hold fake archives, mounts, logs and scratch prefixes. Tests clean them up.
 - CLI tests spawn local Python interpreters. The separate smoke guard fixture uses short inert child processes.

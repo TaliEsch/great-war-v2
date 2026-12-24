@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, march, package, pilot
+from tools.twwf import game_data, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -193,13 +193,13 @@ class CombinedTrialTest(DailyPair):
             patch.object(daily, "replay_relief") as replay,
         ):
             with self.assertRaises(ValueError):
-                daily.build(relief=True, integrated=True)
+                daily.build(relief=True, trial=True)
             projections = []
             validate.side_effect = lambda path, sources: projections.append((package.readback(path), sources))
             with patch.object(package, "original", side_effect=pins.__getitem__):
-                daily.build(integrated=True)
+                daily.build(trial=True)
             version.assert_called_once_with("docs/TRIAL.md")
-            (archive,) = package.WORK.glob(f"integrated-*/V2-integrated-{rev[:12]}.zip")
+            (archive,) = package.WORK.glob(f"trial-*/V2-trial-{rev[:12]}.zip")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/TRIAL.md").read_bytes())
             files = package.original((archive.relative_to(package.WORK), package.digest(archive.read_bytes())))
@@ -209,6 +209,104 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projections, [(self.pair | {package.ART: tile}, self.sources)])
             replay.assert_called_once_with(archive.parent / "V2")
+
+    def test_player_front_cannot_install(self):
+        with patch.object(daily.game, "install") as install, patch.object(player_front, "build") as build:
+            with self.assertRaises(SystemExit) as caught:
+                daily.main(["--integrated", "--install"])
+            self.assertEqual(caught.exception.code, 2)
+            install.assert_not_called()
+            build.assert_not_called()
+
+    def test_seal_front_and_validate_unpacked_payload(self):
+        pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
+        check, replay = game_data.check_lua, player_front.replay
+        projected = []
+        with (
+            daily_workspace() as (rev, version),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch.object(package, "original", side_effect=pins.__getitem__),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch.object(package, "front_stock"),
+            patch.object(package, "_campaign_entry") as seat,
+            patch.object(game_data, "check_xml") as xml,
+            patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
+            patch.object(player_front, "replay", side_effect=lambda root, _: replay(root)),
+        ):
+            art = daily.trial_tile(front=True)
+            path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
+            version.assert_called_once_with("docs/FRONT.md")
+            self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
+            archive = package.WORK / path
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            self.assertEqual([call.args[0] for call in seat.call_args_list], [pilot.GERMAN, march.ALLIES])
+            xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "14")
+                tile = bundle.read("V2/" + package.ART)
+            self.assertEqual(tile, art)
+            with Image.open(BytesIO(tile)) as frame:
+                self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
+            self.assertEqual(projected, [self.pair | {package.ART: tile}])
+
+    def test_player_front_both_seats_and_original_skirmishes(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+        ):
+            files = player_front.assemble(rev, self.pair, self.order, b"front")
+            self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
+            self.assertNotIn(package.RELIEF_XML, files)
+            self.assertEqual(files[FIELDS], self.pair[FIELDS])
+            self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
+            self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
+            for key in package.RELIEF_SCRIPTS - player_front.FRESH:
+                self.assertEqual(files[key], self.order[key])
+            group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
+            self.assertEqual(
+                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_Fields.xml"]
+            )
+            seats = ET.fromstring(files[march.CAMPAIGN])
+            self.assertEqual(len(seats), 4)
+            for name, script in (
+                (march.ALLIES, "Launch"),
+                (pilot.GERMAN, "Launch"),
+                (march.HOME, "Orders"),
+                (march.LATE, "Orders"),
+            ):
+                entry = seats.find(f"Instance[@Name='{name}']")
+                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_March{script}.lua")
+            for path, leaf in (
+                (pilot.FIELDS, march.TARGET),
+                (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
+            ):
+                self.assertEqual(files[path].count(leaf), package.CAMPAIGN_LEAF_REFERENCES)
+                self.assertEqual(files[path].count(b"V2_MarchOrders.lua"), 1)
+            root = package.WORK / "integrated"
+            stage(root, files)
+            game_data.check_lua(root, None, None)
+            player_front.replay(root)
+            with self.assertRaises(ValueError):
+                package.player_only(files)
+            self.reject_player_shortcuts(files)
+
+    def reject_player_shortcuts(self, files):
+        for name in player_front.ADAPTERS:
+            key = march.SCRIPTS + name + ".lua"
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                player_front.check_player(files | {key: files[key] + b" -- altered"})
+        for key, bad in (
+            ("extra.lua", b"V2Engine"),
+            ("bad.xml", b"V2_TEST"),
+            ("bad.dll", b""),
+            ("bad.lua", b"Force_Team_Win"),
+            ("late.lua", b"Move_Camera"),
+            ("x/v2_marchorders.lua", b""),
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                player_front.check_player(files | {key: bad})
 
     def test_integrated_uses_played_relief_revision_not_daily_scripts(self):
         files = package.combine(self.pair, self.order, b"tile")
@@ -903,7 +1001,7 @@ class FinishTest(unittest.TestCase):
                 [(c.tag, c.findtext("Entry")) for c in config],
                 [("AdditionalGameObjectXMLFiles", "V2_Bread.xml"), ("AdditionalInstancesXMLFiles", "V2_Bakers.xml")],
             )
-            (card,) = ET.fromstring(files["Data/XML/V2_Bread.xml"])
+            card, carts, stores = ET.fromstring(files["Data/XML/V2_Bread.xml"])
             self.assertEqual(card.get("Name"), "EVENT_V2_AMIENS_BREAD")
             component = card.find("StrategicEventComponent")
             self.assertEqual(component.findtext("CompletionType"), "PlayerChoice")
@@ -920,6 +1018,48 @@ class FinishTest(unittest.TestCase):
                 key = card.findtext(f".//Choice0{i}ButtonTextID")
                 (button,) = [r[3] for r in rows(files) if r[0] == key]
                 self.assertIn(price, button)
+
+        pane = carts.find("StrategicEventComponent")
+        settings = {
+            "GUIEventStartPaneType": "HistoricalReferenceEventPane",
+            "CompletionType": "Auto",
+            "DurationTurns": "0",
+            "CanBeFailed": "False",
+            "DisplayFromUnreadQueue": "False",
+            "TrackWithCompletedEvents": "True",
+            "Objectives/Entry/ObjectiveType": "DisplayOnly",
+            "GUIEventCompletePaneType": None,
+            "FactionRewardAllFactions": None,
+        }
+        self.assertEqual({key: pane.findtext(key) for key in settings}, settings)
+        (replacement,) = stores.find("StrategicEventComponent")
+        self.assertEqual((replacement.tag, replacement.attrib), ("FactionRewards", {"overwrite": ""}))
+        labels = {row[0]: row[3] for row in rows(files)}
+        for i, (receipt, branch, currency, amount, benefit) in enumerate(
+            (
+                (carts, "CARTS", "Supply", "50", "50 national Supply"),
+                (stores, "STORES", "Resources", "100", "100 Gold"),
+            ),
+            1,
+        ):
+            attrs = {"Name": f"EVENT_V2_AMIENS_{branch}", "Classification": "StrategicEvent"}
+            if receipt is stores:
+                attrs["Variant"] = carts.get("Name")
+            self.assertEqual(receipt.attrib, attrs)
+            event, text = receipt
+            (side,) = event.find("FactionRewards")
+            self.assertEqual(side.findtext("Faction"), "Faction1_Strategic")
+            (reward,) = side.find("Rewards")
+            self.assertEqual(event.findall(".//RewardType"), [reward.find("RewardType")])
+            self.assertEqual(
+                [(r.tag, r.text) for r in reward],
+                [("RewardType", "Currency"), ("CurrencyType", currency), ("Amount", amount)],
+            )
+            quote = labels[card.findtext(f".//Choice0{i}DescriptionTextID")]
+            self.assertIn("June", quote)
+            self.assertIn(benefit, quote)
+            self.assertIn(benefit, labels[text.findtext("ObjectDescriptionTextID")])
+            self.assertIn("Amiens", labels[text.findtext("ObjectNameTextID")])
 
     def test_volunteer_railheads(self):
         files = self.campaign_rule("railheads")
@@ -1154,6 +1294,27 @@ class FinishTest(unittest.TestCase):
                 path.write_text(good.replace("<StructureComponent>", f"<{component}/><StructureComponent>"))
                 with self.subTest(component=component), self.assertRaises(ValueError):
                     package.turn_stock(Path(tmp))
+
+    def test_amiens_uses_the_same_orders_and_research(self):
+        intel = self.campaign_rule("intel")
+        name = "CAMPAIGN_STRATEGIC_ALLIES_01"
+        with daily_workspace(), patch.object(package, "_allied_instance", return_value=name):
+            base = package._allied_files("HEAD", "bread", "Bakers")
+            out = package.WORK / "pair"
+            out.mkdir()
+            package.amiens_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            paired = package.readback(out / package.TEST_ROOT)
+            exclude = {META, package.ART, package.CONFIG, CSV}
+            expected = {k: v for files in (base, intel) for k, v in files.items() if k not in exclude}
+            self.assertEqual({k: v for k, v in paired.items() if k not in exclude}, expected)
+            self.assertEqual(rows(paired), [*rows(base), *rows(intel)[1:]])
+            links = ET.fromstring(paired[package.CONFIG]).findall(".//Entry")
+            self.assertEqual([node.text for node in links], ["V2_Bread.xml", "V2_Intel.xml", "V2_Bakers.xml"])
+            self.assertEqual(ET.fromstring(paired[META]).findtext("ModInfo/Name"), "V2_TEST amiens")
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", paired)
+            with self.assertRaises(ValueError):
+                package.add_intel("HEAD", base | {CSV: intel[CSV]})
 
     def test_one_intelligence_section(self):
         files = self.campaign_rule("intel")
@@ -1891,6 +2052,8 @@ class FinishTest(unittest.TestCase):
         self.assertEqual(leaf.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_TESTReturn.lua")
         self.assertIn(folder + "V2_TESTReturn.lua", files)
         self.assertIn(package.LUA + "V2/Mechanics/carry.lua", files)
+        for part in ("Advance", "Return"):
+            self.assertIn(package.LUA + f"V2/Mechanics/V2_Carry_{part}.lua", files)
         self.assertNotIn(folder + "V2_TESTClaims.lua", files)
         self.assertNotIn(folder + "V2_TESTSalvage.lua", files)
         self.assertEqual(ET.fromstring(files[META]).findtext("ModInfo/Name"), "V2_TEST carry")

@@ -20,6 +20,20 @@ local function prepare(runtime, fetch)
 end
 
 ---@param fetch fun(name: string): any
+---@param key string
+---@return V2Rule
+local function load_rule(fetch, key)
+    if key ~= 'V2.Mechanics.carry' then
+        return fetch(key)
+    end
+    ---@type V2CarryRule
+    local carry = fetch(key)
+    local advance = fetch('V2.Mechanics.V2_Carry_Advance')
+    local recovery = fetch('V2.Mechanics.V2_Carry_Return')
+    return carry.with_drills(advance, recovery)
+end
+
+---@param fetch fun(name: string): any
 ---@param name 'salvage'|'offset'|'carry'|'parapet'|'entrench'|'craters'
 function settlement.start(fetch, name)
     local key = 'V2.Mechanics.' .. name
@@ -32,7 +46,7 @@ function settlement.start(fetch, name)
         store = fetch('V2.Store'),
         log = fetch('V2.Log'),
         util = fetch('V2.Util'),
-        modules = { { rule = fetch(key), data = cfg } },
+        modules = { { rule = load_rule(fetch, key), data = cfg } },
     }
     runtime.config = runtime.util.copy(runtime.config)
     assert(runtime.config.effects == false and runtime.config.receipt == false, 'unsafe config')
