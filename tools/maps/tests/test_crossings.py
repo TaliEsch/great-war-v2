@@ -111,6 +111,14 @@ class CrossingTest(unittest.TestCase):
         for node in join.splines(_generated(join), _flat):
             self.assertEqual([p[1] for p in scene.knots(node)], [300, -400, -780])
 
+    def test_last_station(self):
+        points = [(200, 300), (200, 200), (200, 100)]
+        fade = {("lane", "end"): (200 + road_strip.MIN_CHORD, 6)}
+        join = _plan([], [_layout(points)], fade)
+        np.testing.assert_array_equal(join.roads[0]["knots_xy"], points)
+        line = [(16760.0, 0), (16760.02, 0)]
+        np.testing.assert_allclose(road_strip.supported(line), [line[0], (16760.01, 0), line[1]])
+
     def test_loose_end(self):
         lane = _node(1, road_strip.RUT, [(0, 500, 0, 120), (0, 900, 0, 120), (0, 1400, 0, 120)])
         cross = _node(2, road_strip.RUT, [(-2000, 500, 0, 120), (0, 500, 0, 120), (2000, 500, 0, 120)])

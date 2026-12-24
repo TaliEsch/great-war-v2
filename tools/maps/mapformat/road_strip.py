@@ -114,7 +114,9 @@ def supported(line):
         if len(line) < MIN_POINTS or lengths[i] > MAX_RATIO * shortest:
             result.append(tuple((x + y) / 2 for x, y in zip(a, b, strict=True)))
         result.append(b)
-    return supported(result)
+    # The two halves of a single chord already have matching lengths. At the
+    # map rim rounding the midpoint can put one just below the half-chord floor.
+    return result if len(line) == TWO_ENDS else supported(result)
 
 
 @dataclass
