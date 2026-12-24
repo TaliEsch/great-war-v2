@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<Instances>
+  <Instance Name="CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01" Modify="">
+    <LuaMapScriptName>lua\MapScripts\V2_Return.lua</LuaMapScriptName>
+  </Instance>
+</Instances>

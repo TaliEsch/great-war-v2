@@ -27,7 +27,6 @@ LOGIN = [
     "[ Success ] Ignoring post-logon callback due to current state",
 ]
 INIT = "[AppID 1] Starting sync (init,)"
-LAUNCH = REPORT.replace("sync ", "sync for 'AC Launch,example,' ")
 
 
 class ReadyTest(unittest.TestCase):
@@ -37,11 +36,11 @@ class ReadyTest(unittest.TestCase):
         self.root = Path(scratch.name)
         self.start = time.mktime(time.strptime(STAMP, "%Y-%m-%d %H:%M:%S"))
 
-    def check(self, report=REPORT, event=LOGGED_OFF, offset=0, login=LOGIN, since=None):
+    def check(self, report=REPORT, event=LOGGED_OFF, offset=0, login=LOGIN):
         (self.root / "steamui_login.txt").write_text(HEADER + "".join(f"[{STAMP}] {msg}\n" for msg in login))
         for name, line in [("cloud", report), ("connection", event)]:
             (self.root / f"{name}_log.txt").write_text(HEADER + f"[{STAMP}] {line}\n")
-        OFFLINE(self.root, self.start + offset, self.start + 100, since)
+        OFFLINE(self.root, self.start + offset, self.start + 100)
 
     def test_first_launch(self):
         self.check(INIT)
@@ -49,29 +48,8 @@ class ReadyTest(unittest.TestCase):
         for later in ["[AppID 2109370] Unknown", "[login=true]", "[offlineMode=false]"]:
             with self.assertRaises(ValueError):
                 self.check(INIT + f"\n[{STAMP}] {later}")
-        self.check(LAUNCH, since=self.start)
-        for report in [
-            INIT,
-            REPORT,
-            LAUNCH.replace("Launch", "Exit"),
-            LAUNCH.replace("2109370", "111"),
-            LAUNCH.replace("true", "false"),
-            LAUNCH + f"\n[{STAMP}] [login=true]",
-        ]:
-            with self.assertRaises(ValueError):
-                self.check(report, since=self.start)
-        with self.assertRaises(ValueError):
-            self.check(LAUNCH, since=self.start + 1)
         with self.assertRaises(ValueError):
             self.check("[AppID 2109370] Unexpected")
-
-    def test_launch_window(self):
-        two = LAUNCH + f"\n[2026-12-16 06:32:38] {LAUNCH}"
-        self.check(two, since=self.start + 5)
-        self.check(LAUNCH, since=self.start - 1)
-        for since in [self.start - 2, self.start + 6, self.start + 101]:
-            with self.assertRaises(ValueError):
-                self.check(two, since=since)
 
     def test_offline_start_sequence_is_mandatory(self):
         for login in [
@@ -82,7 +60,7 @@ class ReadyTest(unittest.TestCase):
             [*LOGIN, "[ Success ] Reconnecting"],
             [*LOGIN, HEADER.strip()],
         ]:
-            for report in [INIT, LAUNCH]:
+            for report in [INIT, REPORT]:
                 with self.assertRaises(ValueError):
                     self.check(report, login=login)
         with self.assertRaises(ValueError):
@@ -126,17 +104,11 @@ class ReadyTest(unittest.TestCase):
             with patch.object(sys, "argv", ["game-ready"]):
                 ready()
                 output.assert_called_once()
-            self.assertIsNone(offline.call_args.args[-1])
-            with patch.object(sys, "argv", ["game-ready", "--track", "clear", "--launched", "123"]):
-                ready()
-                self.assertEqual(offline.call_args.args[-1], 123)
-                output.assert_called_with("clear")
             for args in [
                 ["--track"],
                 ["--other", "12"],
                 ["--track", "clear", "extra"],
-                ["--track", "clear", "--launched", "-1"],
-                ["--track", "clear", "--bogus", "100"],
+                ["--track", "clear", "--launched", "123"],
             ]:
                 with patch.object(sys, "argv", ["game-ready", *args]), self.assertRaises(ValueError):
                     ready()
