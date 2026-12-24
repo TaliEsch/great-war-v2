@@ -7,8 +7,15 @@ function V2_BreadRuntime()
     local data = require('V2.Mechanics.breadData')
     local rule = require('V2.Mechanics.bread')
     local config = require('V2.Config')
-    assert(not config.effects and not config.receipt, 'unexpected effects')
-    config.enabled = true
+    assert(not config.effects and not config.receipt, 'need=passive got=effects')
+    config.enabled, config.log_prefix = true, 'V2 bread '
+    local hooks = require('V2.Hooks')
+    hooks.bindings = {
+        { 'ServerStrategicEventCompletedSuccess', 'success' },
+        { 'ServerStrategicEventCompletedFailed', 'failed' },
+        { 'ServerStrategicEventCompletedExpired', 'expired' },
+        { 'ServerStrategicGameRoundAdvanced', 'round' },
+    }
     ---@type V2Runtime
     local runtime = {
         config = config,
@@ -16,7 +23,7 @@ function V2_BreadRuntime()
         store = require('V2.Store'),
         log = require('V2.Log'),
         core = require('V2.Core'),
-        hooks = require('V2.Hooks'),
+        hooks = hooks,
         modules = {
             {
                 rule = {
@@ -33,41 +40,80 @@ function V2_BreadRuntime()
     return runtime, data
 end
 
-function V2_BreadHuman()
+-- Keep paths, raw host errors and player identifiers out of the log.
+function V2_BreadTry(stage, callback, ...)
+    local ok, err = pcall(callback, ...)
+    if ok then
+        return
+    end
+    local detail
+    if type(err) == 'string' then
+        err = string.sub(err, -64)
+        detail = string.match(err, '(need=[%w%-]+ got=[%w%-]+)$')
+        if string.match(err, 'registration failed$') then
+            detail = 'need=subscriptions got=refused'
+        elseif string.match(err, 'incompatible module state$') then
+            detail = 'need=current-state got=incompatible'
+        end
+    end
+    print('V2 bread stop reason=' .. stage .. ' ' .. (detail or 'need=callback got=exception'))
+end
+
+-- The completion payload has no player. Bind the one local Allied seat, never its handle.
+function V2_BreadHuman(runtime, data, round, advancing)
     local manager = TGWStrategicEventManager
     local human = manager.PlayerID
-    -- The stock campaign table assigns index 3 to the Allied 1916 start.
-    return Is_Player_Human(human) == true
-        and manager.PlayerFaction == 'Faction1_Strategic'
-        and PGGame.Get_Player_Faction(human) == manager.PlayerFaction
-        and manager.PlayerTurnActive == true
-        and manager.TutorialActive == false
-        and manager.CampaignInstances.CAMPAIGN_STRATEGIC_ALLIES_01 == 3
+    assert(human and PGGame.Is_Object_Valid(human) == true, 'need=player got=missing')
+    local seat = PGGame.Get_Object_ID(human)
+    -- SetupPGGlobals reserves 32767 as the invalid object ID.
+    assert(runtime.util.integer(seat, 1, 2147483647) and seat ~= 32767, 'need=valid-id got=invalid')
+    assert(
+        Is_Player_Human(human) == true
+            and manager.PlayerFaction == 'Faction1_Strategic'
+            and PGGame.Get_Player_Faction(human) == manager.PlayerFaction,
+        'need=human-Allied got=other'
+    )
+    assert(
+        manager.TutorialActive == false
+            and manager.CampaignInstances.CAMPAIGN_STRATEGIC_ALLIES_01 == 3
+            and PGGame.Get_Instance_Name() == data.opening,
+        'need=Allied-1916 got=other'
+    )
+    assert(
+        manager.StartingTurn == data.round
+            and PGGame.Get_Campaign_Game_Round() == round
+            and PGGame.Get_Campaign_Date_Year() == data.year
+            and PGGame.Get_Campaign_Date_Month() == data.month + round - data.round,
+        'need=campaign-date got=mismatch'
+    )
+    -- Global handlers run in either order. Stock may not have handed back the turn yet.
+    if not advancing then
+        assert(
+            manager.PlayerTurnActive == true and manager.EventTurnTracker == round,
+            'need=player-turn got=inactive'
+        )
+    end
+    return seat
 end
 
 function V2_BreadSignal(kind, name)
     local saved = V2_BreadPending
     V2_BreadPending = nil
-    if not saved or PG.IsLoad then
+    if not saved then
         return
     end
+    assert(not PG.IsLoad, 'need=fresh got=load')
     local runtime, data = V2_BreadRuntime()
-    local round = PGGame.Get_Campaign_Game_Round()
+    local round = data.round
     local manager = TGWStrategicEventManager
-    if
-        not V2_BreadHuman()
-        or round ~= data.round
-        or manager.StartingTurn ~= round
-        or manager.EventTurnTracker ~= round
-    then
-        return
-    end
     local root = runtime.store.start(runtime, round, saved, true)
+    local state = root.slots.bread.data
+    ---@cast state BreadOrder
+    assert(V2_BreadHuman(runtime, data, round) == state.seat, 'need=bound-seat got=mismatch')
     local event = { kind = kind, object_type = name, round = round }
     if kind == 'ready' then
-        if manager.IntroComplete ~= true or next(manager.StoredPlayerEvents) then
-            return
-        end
+        assert(manager.IntroComplete == true, 'need=intro got=missing')
+        assert(not next(manager.StoredPlayerEvents), 'need=empty-queue got=backlog')
         event.opening = PGGame.Get_Instance_Name()
         event.year = PGGame.Get_Campaign_Date_Year()
         event.month = PGGame.Get_Campaign_Date_Month()
@@ -76,47 +122,167 @@ function V2_BreadSignal(kind, name)
     end
     local phase, request = runtime.hooks.briefing(runtime, root, event)
     if phase == 5 then
-        -- Pending was cleared before dispatch. A synchronous close or refusal cannot start it twice.
-        if request == 'EVENT_V2_AMIENS_BREAD' then
-            local started = PGServer.Start_Strategic_Event('EVENT_V2_AMIENS_BREAD')
-            print(started == true and 'V2 bread requested' or 'V2 bread not confirmed')
+        assert(request == 'EVENT_V2_AMIENS_BREAD', 'need=ordered-opening got=mismatch')
+        -- Never put this back into the opening. Keep a synchronous report only on a true start.
+        ---@type V2Root?
+        V2_BreadOrder = root
+        V2_BreadSending = true
+        local ok, started = pcall(PGServer.Start_Strategic_Event, 'EVENT_V2_AMIENS_BREAD')
+        V2_BreadSending = false
+        if not ok or started ~= true then
+            V2_BreadOrder = nil
+            assert(ok, 'need=choice-start got=exception')
+            error('need=choice-start got=unconfirmed')
         end
+        print('V2 bread requested')
         return
     end
     if phase == 4 then
         -- The second report grants research and requests its own autosave before handing back the map.
-        Start_Timer(assert(Create_Timer(), 'no timer'), false, 2, V2_BreadReady)
+        Start_Timer(assert(Create_Timer(), 'need=timer got=missing'), false, 2, V2_BreadReady)
     end
     V2_BreadPending = root
 end
 
 function V2_BreadShown(name)
-    V2_BreadSignal('shown', name)
+    V2_BreadTry('shown', V2_BreadSignal, 'shown', name)
 end
 function V2_BreadClosed(name)
-    V2_BreadSignal('closed', name)
+    V2_BreadTry('closed', V2_BreadSignal, 'closed', name)
 end
 function V2_BreadReady()
-    V2_BreadSignal('ready')
+    V2_BreadTry('ready', V2_BreadSignal, 'ready')
 end
-function V2_BreadStart()
-    local runtime, data = V2_BreadRuntime()
-    if PGGame.Get_Instance_Name() ~= data.opening or not V2_BreadHuman() then
+
+function V2_BreadUpdate(saved, kind, report)
+    local function read_order()
+        local runtime, data = V2_BreadRuntime()
+        local advancing = kind == 'round'
+        local round = PGGame.Get_Campaign_Game_Round()
+        local root = runtime.store.start(runtime, saved.round, saved, true)
+        local slot = root.slots.bread
+        local state = slot.data
+        ---@cast state BreadOrder
+        if advancing then
+            assert(
+                not V2_BreadSending and report.Round == round and round == data.round + 1,
+                'need=June got=wrong-round'
+            )
+        else
+            assert(root.round == round, 'need=current-order got=stale')
+        end
+        local restoring = kind == 'restore'
+        assert(
+            not slot.disabled and state.seat == V2_BreadHuman(runtime, data, round, advancing or restoring),
+            'need=bound-seat got=mismatch'
+        )
+        local manager = TGWStrategicEventManager
+        assert(manager.IntroComplete == true, 'need=intro got=missing')
+        return runtime, data, round, root, state
+    end
+    local runtime, data, round, root, state = read_order()
+    local manager = TGWStrategicEventManager
+    if kind == 'restore' then
+        -- Only a completed choice survives a load. Timers and subscriptions restore themselves.
+        assert(
+            not V2_BreadSending and state.choice ~= nil and manager.EventTurnTracker == round,
+            'need=settled-choice got=incomplete'
+        )
+    elseif kind == 'deliver' then
+        assert(state.phase == 7 and not next(manager.StoredPlayerEvents), 'need=due-and-clear got=blocked')
+        local card = state.choice == 0 and data.carts or data.stores
+        local started = PGServer.Start_Strategic_Event(card)
+        assert(started == true, 'need=receipt-start got=unconfirmed')
+        print('V2 bread requested ' .. card)
+        return
+    elseif kind == 'round' then
+        runtime.core.dispatch(runtime, root, { kind = 'round', round = round })
+        assert(not root.slots.bread.disabled, 'need=settled-choice got=none')
+        Start_Timer(assert(Create_Timer(), 'need=timer got=missing'), false, 2, V2_BreadDeliver)
+    else
+        assert(kind == 'success' and round == data.round, 'need=May-success got=other')
+        local event = {
+            kind = 'success',
+            round = round,
+            object_type = report.EventObjectType,
+            start = report.StartingTurn,
+            context = report.CompletionContext,
+            count = report.PlayerChoiceIndex,
+        }
+        runtime.core.dispatch(runtime, root, event)
+        assert(not root.slots.bread.disabled, 'need=matching-success got=invalid')
+        print('V2 bread May choice ' .. event.count)
+    end
+    V2_BreadOrder = root
+end
+
+function V2_BreadReport(report, params)
+    local saved = V2_BreadOrder
+    local current = saved or V2_BreadPending
+    if not current then
         return
     end
-    local root = runtime.store.start(runtime, data.round)
-    if
-        PGServer.Server_Register_Strategic_Event_Popped_Up(V2_BreadShown)
-        and PGServer.Server_Register_Strategic_Event_Closed(V2_BreadClosed)
-    then
-        V2_BreadPending = root
+    local kind = type(params) == 'table' and params.kind
+    if kind ~= 'round' and kind ~= 'success' and kind ~= 'failed' and kind ~= 'expired' then
+        V2_BreadOrder, V2_BreadPending = nil, nil
+        print('V2 bread stop reason=report need=signal-kind got=invalid')
+        return
     end
+    if type(report) == 'table' then
+        if kind == 'round' then
+            -- Stock can announce the opening round again, even between the two reports.
+            if report.Round == current.round then
+                return
+            end
+        elseif report.EventObjectType ~= 'EVENT_V2_AMIENS_BREAD' then
+            return
+        end
+    end
+    V2_BreadOrder, V2_BreadPending = nil, nil
+    if saved then
+        V2_BreadTry('report', V2_BreadUpdate, saved, kind, report)
+    else
+        print('V2 bread stop reason=report need=request got=early')
+    end
+end
+
+function V2_BreadDeliver()
+    -- Consume before any native call, including a refusal, exception or nested save.
+    local saved = V2_BreadOrder
+    V2_BreadOrder = nil
+    if saved then
+        V2_BreadTry('deliver', V2_BreadUpdate, saved, 'deliver')
+    end
+end
+
+function V2_BreadStart()
+    local runtime, data = V2_BreadRuntime()
+    local seat = V2_BreadHuman(runtime, data, data.round)
+    assert(PGServer.Server_Register_Strategic_Event_Popped_Up(V2_BreadShown), 'need=popup got=refused')
+    assert(PGServer.Server_Register_Strategic_Event_Closed(V2_BreadClosed), 'need=close got=refused')
+    local root = runtime.hooks.start(
+        runtime,
+        data.round,
+        nil,
+        false,
+        Register_Global_Signal,
+        Unregister_Global_Signal,
+        V2_BreadReport
+    )
+    runtime.core.dispatch(runtime, root, { kind = 'bind', round = data.round, seat = seat })
+    assert(not root.slots.bread.disabled, 'need=bound-seat got=rejected')
+    V2_BreadPending = root
 end
 function Main()
     local fresh = not PG.IsLoad and not V2_BreadSeen
-    V2_BreadSeen, V2_BreadPending = true, nil
+    local saved, pending = V2_BreadOrder, V2_BreadPending
+    V2_BreadSeen, V2_BreadPending, V2_BreadOrder = true, nil, nil
     V2_BreadStock()
-    if fresh and not pcall(V2_BreadStart) then
-        print('V2 bread unavailable')
+    if fresh then
+        V2_BreadTry('start', V2_BreadStart)
+    elseif PG.IsLoad and saved then
+        V2_BreadTry('restore', V2_BreadUpdate, saved, 'restore')
+    elseif pending or saved then
+        print('V2 bread stop reason=restart need=settled-load got=interrupted')
     end
 end

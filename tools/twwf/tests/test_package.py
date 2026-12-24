@@ -1001,7 +1001,7 @@ class FinishTest(unittest.TestCase):
                 [(c.tag, c.findtext("Entry")) for c in config],
                 [("AdditionalGameObjectXMLFiles", "V2_Bread.xml"), ("AdditionalInstancesXMLFiles", "V2_Bakers.xml")],
             )
-            (card,) = ET.fromstring(files["Data/XML/V2_Bread.xml"])
+            card, carts, stores = ET.fromstring(files["Data/XML/V2_Bread.xml"])
             self.assertEqual(card.get("Name"), "EVENT_V2_AMIENS_BREAD")
             component = card.find("StrategicEventComponent")
             self.assertEqual(component.findtext("CompletionType"), "PlayerChoice")
@@ -1018,6 +1018,48 @@ class FinishTest(unittest.TestCase):
                 key = card.findtext(f".//Choice0{i}ButtonTextID")
                 (button,) = [r[3] for r in rows(files) if r[0] == key]
                 self.assertIn(price, button)
+
+        pane = carts.find("StrategicEventComponent")
+        settings = {
+            "GUIEventStartPaneType": "HistoricalReferenceEventPane",
+            "CompletionType": "Auto",
+            "DurationTurns": "0",
+            "CanBeFailed": "False",
+            "DisplayFromUnreadQueue": "False",
+            "TrackWithCompletedEvents": "True",
+            "Objectives/Entry/ObjectiveType": "DisplayOnly",
+            "GUIEventCompletePaneType": None,
+            "FactionRewardAllFactions": None,
+        }
+        self.assertEqual({key: pane.findtext(key) for key in settings}, settings)
+        (replacement,) = stores.find("StrategicEventComponent")
+        self.assertEqual((replacement.tag, replacement.attrib), ("FactionRewards", {"overwrite": ""}))
+        labels = {row[0]: row[3] for row in rows(files)}
+        for i, (receipt, branch, currency, amount, benefit) in enumerate(
+            (
+                (carts, "CARTS", "Supply", "50", "50 national Supply"),
+                (stores, "STORES", "Resources", "100", "100 Gold"),
+            ),
+            1,
+        ):
+            attrs = {"Name": f"EVENT_V2_AMIENS_{branch}", "Classification": "StrategicEvent"}
+            if receipt is stores:
+                attrs["Variant"] = carts.get("Name")
+            self.assertEqual(receipt.attrib, attrs)
+            event, text = receipt
+            (side,) = event.find("FactionRewards")
+            self.assertEqual(side.findtext("Faction"), "Faction1_Strategic")
+            (reward,) = side.find("Rewards")
+            self.assertEqual(event.findall(".//RewardType"), [reward.find("RewardType")])
+            self.assertEqual(
+                [(r.tag, r.text) for r in reward],
+                [("RewardType", "Currency"), ("CurrencyType", currency), ("Amount", amount)],
+            )
+            quote = labels[card.findtext(f".//Choice0{i}DescriptionTextID")]
+            self.assertIn("June", quote)
+            self.assertIn(benefit, quote)
+            self.assertIn(benefit, labels[text.findtext("ObjectDescriptionTextID")])
+            self.assertIn("Amiens", labels[text.findtext("ObjectNameTextID")])
 
     def test_volunteer_railheads(self):
         files = self.campaign_rule("railheads")
