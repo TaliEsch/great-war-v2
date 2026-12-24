@@ -202,13 +202,32 @@ class Defence(unittest.TestCase):
         x, y, _ = original
         self.meta["n_props_written"] = 1
         self.write_meta()
-        for name in ("P_TREE_EXAMPLE", "P_FARMS_EXAMPLE"):
-            self.props.return_value = [(4, (x, y, 11), _prop(name, 4, y), None)]
+        with self.assertRaisesRegex(ValueError, "scenery inventory"):
+            defence.starts(self.folder, SIZE)
+
+        def place(name, offset):
+            xyz = (x, y + offset, 11)
+            self.props.return_value = [(4, xyz, _prop(name, 4, xyz[1]), None)]
+            return dict(uid=4, object=name, xyz=list(xyz), radius=700)
+
+        for offset in (0, 600):
+            place("P_TREE_EXAMPLE", offset)
             self.assertNotEqual(defence.starts(self.folder, SIZE)["NORTH"][0], original)
-        record = dict(uid=4, object="P_FARMS_EXAMPLE", xyz=[x, y, 11], radius=700)
+        place("P_TREE_EXAMPLE", 960)
+        self.assertEqual(defence.starts(self.folder, SIZE)["NORTH"][0], original)
+        # An unknown structure at this distance shuts off all remaining sites.
+        record = place("P_FARMS_EXAMPLE", 1600)
+        with self.assertRaisesRegex(ValueError, "no safe defence.*German_01"):
+            defence.starts(self.folder, SIZE)
         self.meta["settlements"] = [dict(placed=[record])]
         self.write_meta()
+        self.assertEqual(defence.starts(self.folder, SIZE)["NORTH"][0], original)
+        record.update(place(record["object"], 960))
+        self.write_meta()
         self.assertNotEqual(defence.starts(self.folder, SIZE)["NORTH"][0], original)
+        with patch.dict(record, uid=5), self.assertRaisesRegex(ValueError, "missing building"):
+            self.write_meta()
+            defence.starts(self.folder, SIZE)
         record["xyz"][0] += 10
         self.write_meta()
         with self.assertRaisesRegex(ValueError, "different building"):
@@ -228,6 +247,13 @@ class Defence(unittest.TestCase):
         self.assertEqual(
             defence._assign([("one", [centre, spare]), ("two", [blocked])], SIZE, {}), {"one": spare, "two": blocked}
         )
+
+    def test_impossible_last_pair_stops_before_recursion(self):
+        choices = [(n, [(x, n * 3200) for x in (20, 980)]) for n in range(-3, 1)]
+        choices.extend([("left", [(20, 4420), (980, 4420)]), ("right", [(1940, 4420), (2900, 4420)])])
+        with patch.object(defence, "_assign", wraps=defence._assign) as search:
+            self.assertIsNone(search(choices, SIZE, {}))
+            search.assert_called_once()
 
     def test_invalid_counts_and_size(self):
         with self.assertRaisesRegex(ValueError, "span"):
