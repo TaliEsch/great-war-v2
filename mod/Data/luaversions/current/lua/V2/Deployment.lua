@@ -204,6 +204,7 @@ local function prepare(t, offer, player)
         game = h.game,
         link = t.link,
         sides = h.sides,
+        human = h.human,
         guard = guard,
         locate = h.locate,
         notice = h.notice,
