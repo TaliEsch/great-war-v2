@@ -121,6 +121,7 @@ local function match(plan, start, live)
         local old = old_site(plan, work)
         if old then
             local opened = assert(used[old.id], 'duplicated site')
+            assert(opened.x == work.x and opened.rawY == work.rawY, 'shifted since deployment')
             assert(not facing(opened, work), 'turn after deployment')
             used[old.id] = nil
             ids[work.id] = old.id
