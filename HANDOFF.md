@@ -6,7 +6,7 @@
 - [Latest decisions](OWNER-DECISIONS.md#active-rules): 13:01–06 UTC. General history before player integration.
 
 ## Next, in order
-1. Finish display fixes. June heading, stale payment prompt and close handled offline. P218c: Basic 601 → 653 → Advanced 791 was an AI upgrade, not a gap. At +11 compare a fresh roster by exact centre, side, facing, health and surviving joints. Report complete, never rebind. Replay a real gap too.
+1. Finish display fixes. June heading, stale payment prompt and normal close handled offline. Also hide a failed-open notice (#686 low). P218c: Basic 601 → 653 → Advanced 791 was an AI upgrade, not a gap. At +11 compare a fresh roster by exact centre, side, facing, health and surviving joints. Report complete, never rebind. Replay a real gap too.
 2. **Every battlefield of a front segment keeps its last closing state until fought on again**, however many intervening battles, ties or depths. `Settlement.origin` currently loses D1 eligibility after a D2 tie. Preserve landing evidence, not just adjacent counters. Try strategic `V2_ReturnState` (≤253-byte strings); 16-key/16 KiB mailbox clears on manual load. Unknown: log and leave stock.
 3. Offline: **all** win/tie/loss sequences through six battles, depths 1–3, both sides, save/manual load between, plus auto-resolve. Include 1→2→3→2→1. Single destinations byte-identical. Match one, consume both. D2 tie suppresses neither; re-arm at new count. No second-win run. Decide after design if general history needs a short saved check.
 4. Integrate both seats, Relief and skirmishes without TEST, camera aids or duplicate stock startup. Keep player checks. Then maps (26 Dec earliest) and enemy commander together, other campaign features, full play-through.

@@ -140,6 +140,8 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 
 ## Known debt
 
+- #686, low. If forward `Deployment.open` fails after showing its stop notice, it returns no driver to hide the group on phase close. Cover that path in the pending upgrade-display fix with a failed-opening double. Avoid hiding unrelated stock objectives when no notice was shown. The existing correction covers successful opens, not this refusal.
+
 - #681, low. The late-anchor test checks eventual detection, not the exact sample number. A slow test host can see the delayed anchor on its third sample. Do not reintroduce a timing race for this assertion. Check sample order if the harness gets an explicit synchronisation point.
 
 - #677, low. Keep the approved launcher bytes. At the next runner change, replace the run IDs in the comment with the omitted argument name: `DISABLE_CLOUD_SAVES` sent P218a outside the guarded directory. Network isolation and offline admission remain mandatory.
