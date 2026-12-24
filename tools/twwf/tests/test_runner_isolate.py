@@ -321,5 +321,56 @@ class IsolateTest(unittest.TestCase):
                         proc.terminate()
                         proc.wait(timeout=4)
 
+    def test_wait_socket_and_run_launch_stop_before_spawning_gamescope(self):
+        sock_path = self.host / ".game-session-steam.sock"
+        stop = threading.Event()
+        stop.set()
+        fake_link = type("FakeProc", (), {"poll": lambda _self: None})()
+        self.assertFalse(MOD["wait_socket"](sock_path, fake_link, stop))
+
+        spawned = []
+        handlers = {}
+
+        class FakeProc:
+            def __init__(self, cmd, **_kwargs):
+                spawned.append(cmd)
+                self.terminated = False
+
+            def poll(self):
+                return 0 if self.terminated else None
+
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                return 0
+
+        def fake_wait(_sock, _proc, ev=None):
+            handlers[signal.SIGTERM](signal.SIGTERM, None)
+            return ev is None or not ev.is_set()
+
+        fake_paths = (
+            self.install,
+            self.steam,
+            self.steam / "steamapps/common/Proton - Experimental/proton",
+            self.steam / "steamapps/compatdata/2109370",
+            self.install / "ClientLauncherG64.exe",
+        )
+        with (
+            patch.dict(
+                MOD["run_launch"].__globals__,
+                require_guarded_session=lambda _h: None,
+                resolve_paths=lambda _h, _home: fake_paths,
+                wait_socket=fake_wait,
+            ),
+            patch("os.setpgrp"),
+            patch("subprocess.Popen", FakeProc),
+            patch("signal.signal", side_effect=lambda sig, fn: handlers.__setitem__(sig, fn)),
+        ):
+            rc = MOD["run_launch"](self.host)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(spawned), 1)
+        self.assertIn("link-host", spawned[0])
+
 
 load_tests = registered(IsolateTest)

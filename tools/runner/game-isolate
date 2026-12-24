@@ -302,11 +302,13 @@ def run_screen_exec(host_dir: Path) -> int:
     return 1
 
 
-def wait_socket(sock_path: Path, link_proc: subprocess.Popen) -> None:
+def wait_socket(sock_path: Path, link_proc: subprocess.Popen, stop_event: threading.Event | None = None) -> bool:
     deadline = time.monotonic() + LINK_WAIT_SECONDS
     while time.monotonic() < deadline:
+        if stop_event is not None and stop_event.is_set():
+            return False
         if sock_path.is_socket():
-            return
+            return True
         require(link_proc.poll() is None)
         time.sleep(0.05)
     raise TimeoutError("steam link socket not ready")
@@ -348,7 +350,8 @@ def run_launch(host_dir: Path) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     try:
-        wait_socket(sock_path, link_proc)
+        if not wait_socket(sock_path, link_proc, stop_event) or stop_event.is_set():
+            return 0
         env = proton_env(host_dir, install_dir, steam_dir, compat_dir)
         gs_cmd = [*SETPRIV_PDEATH, *GAMESCOPE_ARGS, sys.executable, "-I", self_path, "screen-exec", str(host_dir)]
         gs_proc = subprocess.Popen(gs_cmd, stdin=subprocess.DEVNULL, env=env)

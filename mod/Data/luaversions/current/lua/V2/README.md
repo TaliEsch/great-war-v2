@@ -1,5 +1,8 @@
 # V2 · campaign observer, relief and forward defence
 ## Interface
+- `Roster.read(env,host,field)` returns both armies’ rows, never handles. Unknown trench types (including unmeasured reserve bunkers) abort the census. `Survey.open(env,host)` checks prior before orders and returns only a Begin callback or nil. Begin registers closing via `On_Before_Cache_Tactical`. Commit field last; roll back only attempted writes. No placement or activation.
+- Offline [History.open](History.lua)`(env,campaign,saved,loading)` uses an enabled observer and injected Depth, Carry and History rules/data. Caller proves saved campaign identity (1–24 ASCII letters, digits or underscores), continuity and exact battle match. `record(seq,age,previous,facts,pair?)` takes the next tracked settlement, native tactical count (nil on quiet/auto), Depth facts including `result`, and raw Begin/closing reports only for played, mapped fields. Failure stops all reads and saves; leave stock alone.
+- `save()` detaches a bounded index and independent Carry roots. Pass this value to `open` with `loading=true`. `read(region,depth)` returns detached latest facts, original battle facts and raw pair when present. Omit depth for terminal capture. No registration, launch authority, game serializer proof or projection of older works.
 - `Frontier.cross(carry,field,visit,target,util)` takes two matched player fields and the verified History pair and battle receipt. Returns a fresh proposal with placement order, new side, selected labels and the separate left, withdrawn and wreck lists. Never place from the raw reports. `nil,reason` means leave stock alone. Offline; no host calls.
 - `Turn.strength(game,id)` reads a live company by verified ID. Reject missing or nonpositive health. No write.
 - Offline `Turn.open(enabled,host,handover,carry,runtime)`: disabled unless true. Fresh deployment only: `select/unselect(playerID,id)`, `answer(event,button)`, `tick()`, `close()`. Supply confirmed captures by current ID as `handover.works`, human `player` ID, `side` and field `heading` north/south. `carry.opposite(work,heading,card)` accepts only measured Basic/Advanced base ↔ 03 poses (both MaxHealth 800 in build 17044257). Unselect stops a quote; ignore deselection of the sold ID during settlement, not phase close.
@@ -11,9 +14,7 @@
 - Offline only: `Reserve.install(rt,manager,Picket.reader(host,report),active)` on one fresh tactical commander before purchases. Single enabled `block` rule; give the host the same `blockData` as `cfg`. No live entry in this module.
 - [Handover](../MapScripts/V2_Handover.lua) calls `Hooks.battle(runtime,adapter)` for `phase`, `setup`, `tick`, `choice` and `close` callbacks.
 - `MapScripts/V2_Campaign.lua` loads stock once and loads V2 libraries before startup.
-- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.signal(runtime,root,clock,data,params)` supplies the observed round or nil to `Hooks.receive(runtime,root,round,data,params)`, which normalizes a report for Core or logs a stock trace. Ownership carries `faction` only for native 0/1. Rules needing a new owner must reject nil; an unpriced loss still invalidates observations.
-- Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`.
-- Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
+- `Hooks.start(runtime,round,saved,loading,register,unregister,handler)` returns a Store root. `Hooks.signal(runtime,root,clock,data,params)` supplies the observed round or nil to `Hooks.receive(runtime,root,round,data,params)`, which normalizes a report for Core or logs a stock trace. Ownership carries `faction` only for native 0/1. Rules needing a new owner must reject nil; an unpriced loss still invalidates observations. Example normalized input: `Core.dispatch(rt,root,{kind='round',round=5})`. Modules are ordered `{rule=...,data=...}` pairs; see `Mechanics/README.md`.
 - `Config.lua` sets default-off enablement, schema and budgets. Log uses `log_prefix` (default `V2 memory `).
 - `tools/check` exercises `tools/lua/front_memory.lua`; `tools.observer` adds private stock sources.
 ## Invariants
@@ -24,21 +25,16 @@
 - `Util.copy` admits bounded plain trees only. Keys and values: ≤128 bytes per string, no NUL, aliases, native references, closures or cycles. Check fresh and restored roots and each reducer result. Validators see copies.
 - Store checks schema, round, slots (disabled absent or true), active records and module validators on load. On reload, re-read V2 libraries including config and allowlists, not the saved runtime.
 - Disabled config clears restored state and blocks callbacks. Nested signals are ignored.
-- `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs. All nine subscriptions are required on a new game; registration failure disables the observer.
-- Only new games register signals. Schema 3 rejects older roots.
+- `stock added/success/expired/failed` are diagnostic only, never receipts or reducer inputs. All nine subscriptions are required on a new game; registration failure disables the observer. Only new games register signals. Schema 3 rejects older roots.
 - Invalid, unreadable or out-of-round ownership signals disable ownership subscribers for this campaign. Core rejects off-round ownership on dispatch. Cleanup survives.
 - Dispatch is ordered; a reducer exception disables its slot. An invalid load disables V2.
-- Core routes by intent kind. Only `region` is supported: observer edges on contiguous rounds or one paid site on a same-round strategic build.
-- Cleanup precedes new requests. A write-enabled store requires a function adapter.
+- Core routes by intent kind. Only `region` is supported: observer edges on contiguous rounds or one paid site on a same-round strategic build. Cleanup precedes new requests. A write-enabled store requires a function adapter.
 - Two observer destinations. Commission permits one lock per checked town until T+2 or capture. Never use an effect ID supplied by a save.
-
 ## Side effects
 - Craters has no live entry. If invoked, skip occupied patches and request three stock neutral decorations per clear patch, at most four patches on either leaf. Require distinct IDs that still resolve after the last request. Stop on uncertain creation or readback; partial scenery can remain. Never retry or remove. No terrain edits or scripted cover.
 - Install once per fresh VM. Only the two manager methods are wrapped. In active mode offer one new list with one safe firing trench, once. Shadow mode never changes a target. Forward both stock calls and results once; faults in the reader fall back, stock errors propagate. Report assignment and reservation separately; neither proves occupation.
 - Battle forwards validated slot data to the adapter for display. Stop the owned timer on close; no subscriptions, receipt, persistence or effects.
 - The strategic variant extends the freshly loaded stock entry's local campaign-ID table with one V2 key for event eligibility. Calls its original Main once; no stock file or API changes.
-- `ignored` logs use a known signal kind or `unknown`, never raw malformed input. Changes only VM state and subscriptions, with bounded log fields; no filesystem access.
-- Candidate traces include the ordered source and advance round, not a claim of a live effect.
+- `ignored` logs use a known signal kind or `unknown`, never raw malformed input. Changes only VM state and subscriptions, with bounded log fields; no filesystem access. Candidate traces include the ordered source and advance round, not a claim of a live effect.
 - Receipt mode requests one dialog for the first valid candidate with `data.receipt==true`, in stable region order. Reserve `receipt_attempted` before calling `show_receipt(fromID,toID)`; do not retry on error or accept a receipt-mode save in silent mode (or vice versa).
-- No gameplay write adapter in the observer. Commission instead sets `effects` for one named lock and three signals. False add rolls back. Uncertain add or failed removal retains a cleanup obligation.
-- The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.
+- No gameplay write adapter in the observer. Commission instead sets `effects` for one named lock and three signals. False add rolls back. Uncertain add or failed removal retains a cleanup obligation. The engine's actual save, signal and cleanup behaviour is unverified. See `docs/OBSERVER.md`.
