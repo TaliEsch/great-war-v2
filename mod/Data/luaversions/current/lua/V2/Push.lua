@@ -4,6 +4,7 @@
 ---@field guard fun(field:table,side:string):boolean # Exact leaf, side, suppression and live deployment.
 ---@field commands fun():integer,integer # Named F1 and F2 handles.
 ---@field read fun(id:integer):string?,boolean? # Direct Carry row and continued custody; false releases this ID.
+---@field snapshot? fun():table,string # Fresh strict return census and confirmed AI side; no bindings.
 ---@field balances fun():integer,integer
 ---@field preview fun(side:string,tag:string,x:number,y:number,angle:number):boolean?,string?
 ---@field create fun(side:string,tag:string,x:number,y:number,angle:number):integer|false|nil,string?,boolean?
@@ -101,6 +102,11 @@ local function release(t, key, reason)
     local id = t.ids[key]
     assert(id and id ~= t.home and id ~= t.away, 'lost command')
     t.ids[key], t.byID[id], t.live[id], t.missing[key] = nil, nil, nil, reason
+    local first = t.fixed[key]
+    if t.plan.side == 'both' and reason == 'replaced' and first and first.tag:match('^B') then
+        t.retired[key] = id
+        return log(t, 'retired ' .. key .. ' ' .. id)
+    end
     log(t, 'left ' .. key .. ' ' .. id .. ' ' .. reason)
 end
 
@@ -262,8 +268,8 @@ end
 
 local function audit(t)
     t.phase, t.label = 'audit', nil
-    local changed = {}
-    for id, work in pairs(readings(t)) do
+    local changed, live = {}, readings(t)
+    for id, work in pairs(live) do
         local key, row = t.byID[id], owned(t, work)
         if id == t.home or id == t.away then
             command(t, work, row)
@@ -275,6 +281,72 @@ local function audit(t)
         release(t, key, 'changed')
     end
     guard(t)
+    return live
+end
+
+-- P218c: the AI can retire a Basic after placement. Match the actual
+-- snapped centre, never the planned position or a nearby free trench.
+local function upgraded(t, key, work, enemy)
+    local first, old = t.fixed[key], t.sites[key].original
+    return not t.used[work.id]
+        and first.side == enemy
+        and work.side == enemy
+        and work.x == first.x
+        and work.rawY == first.rawY
+        and work.tag == 'A' .. first.tag:sub(2)
+        and work.angle == first.angle
+        and work.maximum == old.maximum
+        and (work.hp == old.hp and work.flags == old.flags or work.hp == 800 and work.flags == '001')
+end
+
+-- Census rejects duplicate centres, duplicate IDs and one-way joints.
+-- Keep the comparison labels local, including for adjacent upgrades.
+local function replacements(t, live)
+    local report, enemy = t.host.snapshot()
+    local roster = t.carry.census(report, t.target, t.util)
+    local current, ids, tracked = {}, t.util.copy(t.ids), t.util.copy(t.live)
+    for _, work in ipairs(roster) do
+        current[work.id] = work
+    end
+    for id in pairs(t.live) do
+        assert(current[id] and current[id].line == live[id].line, 'roster disagreement')
+    end
+    local found = {}
+    for key, id in pairs(t.retired) do
+        if not current[id] then
+            for _, work in ipairs(roster) do
+                if upgraded(t, key, work, enemy) then
+                    found[key], ids[key], tracked[work.id] = work, work.id, work.id
+                end
+            end
+        end
+    end
+    for key, work in pairs(found) do
+        if t.carry.present(work, tracked) ~= t.carry.present(t.sites[key].original, ids) then
+            found[key] = nil
+        end
+    end
+    return found
+end
+
+local function finalAudit(t)
+    local live = audit(t)
+    if not next(t.retired) then
+        return
+    end
+    local ok, found = pcall(replacements, t, live)
+    guard(t)
+    if not ok then
+        return log(t, 'unverified upgrade: ' .. brief(found))
+    end
+    for key, id in pairs(t.retired) do
+        if found[key] then
+            log(t, 'upgraded ' .. key .. ' ' .. id .. ' -> ' .. found[key].id)
+            t.missing[key] = nil
+        else
+            log(t, 'left ' .. key .. ' ' .. id .. ' replaced')
+        end
+    end
 end
 
 local function restore(t, work)
@@ -366,7 +438,7 @@ local function step(t)
         return 'ready', receipt(t)
     elseif tick == 11 then
         -- A single read-only audit ten callbacks after ready. Never re-wound.
-        audit(t)
+        finalAudit(t)
         local status = next(t.missing) and 'partial' or 'complete'
         log(t, 'background audit')
         return status, receipt(t)
@@ -498,6 +570,7 @@ local function start(env, host, target, prepare, ...)
         ids = {},
         byID = {},
         restored = {},
+        retired = {},
         missing = {},
         damage = {},
         tick = 0,

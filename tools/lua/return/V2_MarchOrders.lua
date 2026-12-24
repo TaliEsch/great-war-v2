@@ -6,7 +6,14 @@ local function notices(sites, instance)
     local titles =
         { [sites.bezonvaux.instance] = 'Attacking Bezonvaux', [sites.ornes.instance] = 'Attacking Ornes' }
     local title = titles[instance]
-    return function(text)
+    local shown = false
+    local function hide()
+        if shown then
+            Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+            shown = false
+        end
+    end
+    local function show(text)
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
         assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
         if title then
@@ -14,9 +21,11 @@ local function notices(sites, instance)
             Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', title, false)
         end
         Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+        shown = true
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
         return true
     end
+    return show, hide
 end
 local function debit(player, price)
     assert(price == 1, 'unexpected price')
@@ -85,7 +94,6 @@ local function withMap(turn, log, field)
 end
 local function deploy(host, offer, env)
     ports(host)
-    host.notice = notices(env.depthData.sites, offer.target.instance)
     local entry = host.entry
     if entry then
         assert(offer.earlier and offer.target.depth == 1 and offer.field.depth == 2, 'wrong return')
@@ -150,7 +158,16 @@ local function install()
         end
         assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
-        driver = deploy(host, offer, env)
+        local hide
+        host.notice, hide = notices(env.depthData.sites, offer.target.instance)
+        local ok, result = pcall(deploy, host, offer, env)
+        if not ok then
+            -- No driver will reach close; FirstField still owns the survey.
+            active = false
+            pcall(hide)
+            error(result)
+        end
+        driver = result
         return {
             tick = function()
                 if host.entry then
@@ -163,9 +180,7 @@ local function install()
                 local last = driver
                 driver = nil
                 last.close()
-                if not host.entry or host.entry.ready then
-                    Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
-                end
+                hide()
             end,
         }
     end, require('MapScripts.V2_MarchRules'), returning)

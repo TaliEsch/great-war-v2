@@ -89,6 +89,15 @@ local function open(env, host, target, side)
         assert(guard(target, owner), 'lost deployment')
         return assert(seats[owner], 'unknown seat')
     end
+    -- A return audit can observe the opponent's orders, never adopt them.
+    local function snapshot()
+        assert(side == 'both', 'not a return')
+        local player, other = host.sides()
+        local enemy = seats.F1 == other and 'F1' or 'F2'
+        assert(ready(enemy) == other and host.human(player) == true and host.human(other) == false, 'not AI')
+        local report = env.roster.read(env, host, target)
+        return report, enemy
+    end
     local function balances()
         return game.Get_Player_Supply(seats.F1), game.Get_Player_Supply(seats.F2)
     end
@@ -161,6 +170,7 @@ local function open(env, host, target, side)
         guard = guard,
         commands = commands,
         read = read,
+        snapshot = snapshot,
         balances = balances,
         preview = preview,
         create = create,
