@@ -204,6 +204,20 @@ local function order(confirm, open, values, mode)
     end
 end
 
+local function checkSeed(confirm, seen, unclaimed, fault, trace)
+    confirm(
+        table.concat(seen, ',')
+            == (
+                unclaimed and 'stock,TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH,other'
+                or 'line,TURRET_FORT_CANNON_ALLIES,other'
+            ),
+        trace
+    )
+    if fault == 'gun' then
+        confirm(trace:find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true))
+    end
+end
+
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
 local function fill(confirm, open, values, fault)
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
@@ -274,21 +288,7 @@ local function fill(confirm, open, values, fault)
     for _ = 1, 12 do
         env.CTrenchPauseTimer()
     end
-    confirm(
-        table.concat(seen, ',')
-            == (
-                unclaimed and 'stock,TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH,other'
-                or 'line,TURRET_FORT_CANNON_ALLIES,other'
-            ),
-        table.concat(h.messages, ';')
-    )
-    if fault == 'gun' then
-        confirm(
-            table
-                .concat(h.messages, ';')
-                :find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true)
-        )
-    end
+    checkSeed(confirm, seen, unclaimed, fault, table.concat(h.messages, ';'))
     confirm(started == (fault == 'foreign' and 0 or 1))
     confirm(ticks == ((unclaimed or fault == 'during') and 0 or 12))
     confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))

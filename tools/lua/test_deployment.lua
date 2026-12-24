@@ -174,6 +174,15 @@ local function choose(confirm, s, ctrl, fault)
     confirm(s.closed and not s.tick)
 end
 
+local function stopped(confirm, s, fault, ctrl)
+    local message = s.last
+    local expected = fault == 'early' and 'phase need=audit got=closed'
+        or 'deployment need=valid got=lost receipt'
+    confirm(message == 'DF deployment stop reason=' .. expected, message)
+    ctrl.close()
+    confirm(s.step < 3 and not s.available and message == s.last)
+end
+
 local function scenario(confirm, rt, lib, back, fault)
     local s, e, host = setup(rt, back, fault)
     local open = lib('Deployment').open
@@ -196,12 +205,7 @@ local function scenario(confirm, rt, lib, back, fault)
     confirm(not s.available)
     ctrl.tick()
     if fault == 'lost' or fault == 'early' then
-        local message = s.last
-        local expected = fault == 'early' and 'phase need=audit got=closed'
-            or 'deployment need=valid got=lost receipt'
-        confirm(message == 'DF deployment stop reason=' .. expected, message)
-        ctrl.close()
-        confirm(s.step < 3 and not s.available and message == s.last)
+        stopped(confirm, s, fault, ctrl)
         return
     end
     confirm(s.step == 12)
