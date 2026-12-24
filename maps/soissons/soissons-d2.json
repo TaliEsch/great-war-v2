@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "map_id": "soissons-d2",
+  "leaf": "V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916",
+  "region": {
+    "slug": "soissons", "name": "Soissons", "region_id": 23, "owner_at_start": "Allied",
+    "attacker": "German", "defender": "Allied", "attack_bearing_deg": 195,
+    "stock_map_family": "FAR_20X25_MAP_03", "stock_variant": "V1"
+  },
+  "depth": 2,
+  "label": "Chemin des Dames – Malmaison",
+  "previous_map": "soissons-d1",
+  "battle_summary": "Fight up the two captured climbs for the ridge road. The open farm side rewards a wide advance; the descending Jouy road offers cover beyond the crest.",
+  "grid": {
+    "raster_rows": 838, "raster_cols": 745, "playable_rows": 776, "playable_cols": 683,
+    "cell_size_u": 40, "metres_per_cell": 4, "vertical_scale": 0.16,
+    "playable_bounds_xy": [[-13660,-15520],[13660,15520]], "full_bounds_xy": [[-14900,-16760],[14900,16760]],
+    "corridor_y_center": 38400, "origin_en_epsg2154": [739358.683,6932205.601]
+  },
+  "shift": {"rows": 560, "units": 22400, "overlap_playable_rows": 216, "overlap_units": 8640, "captured_seam_y": -6880},
+  "strips": {"back_margin_u": 1040, "back_margin_cells": 26, "side_edge_cells": 28, "side_edge_u": 1120, "west_trench_gap_u": 80, "east_trench_gap_u": 40},
+  "hqs": {
+    "S": {"xy": [-7660,-9980], "fixed_from_previous_N": [-7660,12420], "reason": "Take over the sheltered field behind Pargny, between the bridge road and the farm track."},
+    "N": {"xy": [-5740,12420], "reason": "On the gentle reverse slope short of the ridge farm, with the 188 m shoulder between the headquarters and the high road."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy": [-8560,-5560], "reason": "Edge of the hollow where the hillside lane comes out of the woods below the Pargny climb."},
+      "B": {"xy": [3500,-3160], "reason": "Plateau lip beside the mill track junction, commanding the final bend into the Chemin des Dames."}
+    },
+    "defender": {
+      "X": {"xy": [-6840,4920], "reason": "Open knoll above the short return road, covering the two ways round the ridge fork."},
+      "Y": {"xy": [4880,7800], "reason": "The neck of high ground between the Jouy ravines, where the descent can be turned from the other flank."}
+    }
+  },
+  "front_lines": [[-13660,-2480,3320],[-11600,-2280,3440],[-9080,-2680,3000],[-6760,-3200,2520],[-4280,-3360,2440],[-2120,-3040,2840],[800,-2680,3120],[3200,-2440,3320],[5440,-2760,3000],[7640,-3160,2560],[10160,-3240,2480],[12240,-2200,3480],[13660,-2000,3680]],
+  "sector_splits": {"attacker_x": -2480, "defender_x": -760},
+  "entrances": {
+    "attacker": [
+      {"id":"GERMAN_BACK_W","edge":"south","xy":[-7920,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"south","xy":[5640,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_W","edge":"west","xy":[-13100,-3920],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_E","edge":"east","xy":[13100,-3060],"has_map_spawn_zone":true}
+    ],
+    "defender": [
+      {"id":"ALLIED_BACK_W","edge":"north","xy":[-9000,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"north","xy":[5120,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_W","edge":"west","xy":[-13100,4520],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_E","edge":"east","xy":[13100,5160],"has_map_spawn_zone":true}
+    ]
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct":15.55, "real_1820_1866_wood_mid_pct":17.69,
+    "priority":"Keep the two lips of the northern climb and the wood between the opposing descents into Jouy. Leave the crest crossroads open."
+  },
+  "roads": [
+    {"id":"R01","name":"High road to the ridge","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, continuation of Chavignon red road",
+     "pts_xy":[[4800,-6880],[4682.609,-6280],[4200,-5080],[3960,-4480],[4120,-3880],[4680,-3000],[4960,-2040],[5120,-760]],"seam_start":"R01"},
+    {"id":"R03","name":"Pargny climb and descent towards Aizy","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, through lane from Pargny",
+     "pts_xy":[[-4519,-6880],[-4384,-6280],[-4080,-5840],[-3960,-5120],[-4080,-3800],[-4040,-2480],[-3600,-760],[-3280,1120],[-2920,2880],[-2920,4960],[-2600,7200],[-2120,8880],[-1640,10640],[-1000,12480],[0,14080],[760,15120],[1720,16760]],"seam_start":"R03"},
+    {"id":"R08","name":"Mill track to the high road bend","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, bank and bend below the ridge",
+     "pts_xy":[[2507.5,-6880],[2320,-6280],[2360,-5720],[2780,-5200],[3480,-4880],[3960,-4480]],"seam_start":"R08"},
+    {"id":"R15","name":"Chavignon ridge traverse","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, oblique road entering at right edge",
+     "pts_xy":[[10538.462,-6880],[11230.769,-6280],[12240,-5640],[13760,-4800],[14900,-3880]],"seam_start":"R15"},
+    {"id":"R19","name":"Pargny field lane to wooded spur","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, ride through the wood below the ridge",
+     "pts_xy":[[-10165,-6880],[-10240,-6280],[-10080,-5280],[-9520,-3960],[-9740,-2600],[-10160,-1120],[-10240,120],[-10880,1840],[-11040,3000]],"seam_start":"R19"},
+    {"id":"R20","name":"Chemin des Dames","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red crest road and fork above Jouy",
+     "pts_xy":[[14900,840],[12360,120],[10080,-520],[8000,-920],[6480,-840],[5120,-760],[3120,-440],[1720,-220],[1200,320],[0,2480],[-1120,4480],[-2160,6360],[-2600,7200]]},
+    {"id":"R32","name":"Jouy descent from the ridge fork","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red lane descending through the hollow",
+     "pts_xy":[[-2600,7200],[-1960,7640],[-760,8360],[1120,9800],[1760,10640],[2280,12240],[3040,13760],[4320,15200],[5920,16760]]},
+    {"id":"R21","name":"Eastern ridge climb","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red switch below the height marked 200",
+     "pts_xy":[[-14900,-5480],[-13480,-3840],[-12860,-3040],[-12240,-2240],[-11560,-560],[-11160,1280],[-11040,3000],[-11440,5560],[-12160,7600],[-13120,10120],[-14000,12520],[-14900,14240]]},
+    {"id":"R22","name":"Ridge fork to the return","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, red dogleg with short transverse arm",
+     "pts_xy":[[-2600,7200],[-4320,6040],[-6120,4640],[-7560,3880]]},
+    {"id":"R33","name":"Eastern return","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, short return to the other ridge climb",
+     "pts_xy":[[-7560,3880],[-8000,4200],[-8400,4960],[-8920,5480],[-9840,5560],[-11440,5560]]},
+    {"id":"R23","name":"Ridge cart road","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, oblique track crossing both crest approaches",
+     "pts_xy":[[-14900,3000],[-13080,3040],[-11040,3000],[-8920,2520],[-6160,1840],[-3280,1120],[-1160,560],[1200,320]]},
+    {"id":"R35","name":"Cart road off the western crest","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, track below the red road",
+     "pts_xy":[[8000,-920],[10640,-1520],[13040,-1880],[14900,-1960]]},
+    {"id":"R24","name":"Pargny shoulder to the mill turn","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, upper fork on the climb and farm lane",
+     "pts_xy":[[-3960,-5120],[-2480,-4680],[-1240,-4320],[-160,-4520],[840,-4680],[1800,-4400],[3120,-3720],[4680,-3000]]},
+    {"id":"R25","name":"Western arm of the crest fork","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, diagonal cart road past the bend",
+     "pts_xy":[[1200,320],[1720,-1320],[2380,-2640],[3120,-3720],[3960,-4480]]},
+    {"id":"R26","name":"Ridge farm road","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, track past the wood and grouped farm buildings",
+     "pts_xy":[[-2600,7200],[-3920,8040],[-5080,9320],[-6120,11000],[-7560,12880]]},
+    {"id":"R34","name":"Ridge farm entrance","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane to the farmyard",
+     "pts_xy":[[-7560,12880],[-6640,14000],[-5720,15120],[-5200,16760]]},
+    {"id":"R27","name":"Height 200 farm traverse","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, straight track over the height marked 200",
+     "pts_xy":[[-12000,16760],[-11160,13520],[-10480,11920],[-9920,9080],[-8920,5480],[-7560,3880],[-6160,1840]]},
+    {"id":"R28","name":"Farm lateral lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, field lane between the farm strip and the open flank",
+     "pts_xy":[[-14900,11160],[-12560,11600],[-10480,11920],[-8840,12400],[-7560,12880]]},
+    {"id":"R29","name":"Jouy upper hollow","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, track along the lip of the western hollow",
+     "pts_xy":[[5120,-760],[5080,720],[5120,2320],[5320,4400],[5480,7080],[6040,9880],[6800,11760],[7440,13440],[8120,14800],[9240,16760]]},
+    {"id":"R47","name":"Direct approach to the crest junction","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, diagonal from the wood through the cart-road junction",
+     "pts_xy":[[-12860,-3040],[-10880,-2680],[-8320,-2200],[-5920,-1480],[-3600,-760],[-1440,-240],[1200,320],[3680,960],[6040,1520],[8480,2120],[11200,2800],[14900,3680]]},
+    {"id":"R30","name":"Field track below the height","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, link through the wood edge to the Pargny road",
+     "pts_xy":[[-14900,-4600],[-12480,-3800],[-9520,-3960],[-7720,-3800],[-5760,-4200],[-3960,-5120]]},
+    {"id":"R31","name":"Farm houses to the eastern field","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, farm track past the triangle of wood",
+     "pts_xy":[[-7560,12880],[-8280,14000],[-9240,15480],[-9880,16760]]}
+  ],
+  "streams": []
+}

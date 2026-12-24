@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "map_id": "soissons-d1",
+  "leaf": "V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916",
+  "region": {
+    "slug": "soissons", "name": "Soissons", "region_id": 23, "owner_at_start": "Allied",
+    "attacker": "German", "defender": "Allied", "attack_bearing_deg": 195,
+    "stock_map_family": "FAR_20X25_MAP_03", "stock_variant": "V1"
+  },
+  "depth": 1,
+  "label": "Chavignon – Pargny-Filain",
+  "previous_map": "FAR_20X25_MAP_03",
+  "battle_summary": "Two roads leave the captured position at Chavignon. Turn through the village for the climb past the mill, or fight along the valley for the paired crossings into Pargny.",
+  "grid": {
+    "raster_rows": 838, "raster_cols": 745, "playable_rows": 776, "playable_cols": 683,
+    "cell_size_u": 40, "metres_per_cell": 4, "vertical_scale": 0.16,
+    "playable_bounds_xy": [[-13660,-15520],[13660,15520]], "full_bounds_xy": [[-14900,-16760],[14900,16760]],
+    "corridor_y_center": 16000, "origin_en_epsg2154": [739358.683,6932205.601]
+  },
+  "shift": {"rows": 560, "units": 22400, "overlap_playable_rows": 216, "overlap_units": 8640, "captured_seam_y": -6880},
+  "strips": {"back_margin_u": 1040, "back_margin_cells": 26, "side_edge_cells": 28, "side_edge_u": 1120, "west_trench_gap_u": 80, "east_trench_gap_u": 40},
+  "hqs": {
+    "S": {"xy": [9620,-9980], "fixed_from_previous_N": [9620,12420], "reason": "Captured V1 position between the village approaches and the wood on the right; the new strip does not move it."},
+    "N": {"xy": [-7660,12420], "reason": "Behind the houses and shoulder of Pargny, above the wet meadow and beside the road out, not on the skyline above Chavignon."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy": [-3080,-5760], "reason": "Near bank above the canal bend, guarding the start of the valley road to Chavignon."},
+      "B": {"xy": [4240,-4200], "reason": "Bank at the farm turn above the Chavignon road where the two captured approaches start to separate."}
+    },
+    "defender": {
+      "X": {"xy": [-7720,9400], "reason": "Lower houses of Pargny, covering the road from the bridges and the mill lane."},
+      "Y": {"xy": [2480,5840], "reason": "Inside shoulder of the climb above the mill crossroads; armour can turn the spur through Chavignon."}
+    }
+  },
+  "front_lines": [[-13660,-2920,2680],[-11200,-2800,2920],[-8800,-2480,3240],[-6800,-2440,3360],[-4000,-2680,3240],[-1200,-2960,2920],[720,-3200,2560],[3320,-3120,2640],[5840,-2840,3000],[8440,-2720,3160],[11000,-2840,2960],[13660,-2680,3000]],
+  "sector_splits": {"attacker_x": -1440, "defender_x": -2640},
+  "entrances": {
+    "attacker": [
+      {"id":"GERMAN_BACK_W","edge":"south","xy":[-8000,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"south","xy":[7000,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_W","edge":"west","xy":[-13100,-4840],"has_map_spawn_zone":true},
+      {"id":"GERMAN_FLANK_E","edge":"east","xy":[13100,-3800],"has_map_spawn_zone":true}
+    ],
+    "defender": [
+      {"id":"ALLIED_BACK_W","edge":"north","xy":[-9880,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"north","xy":[6400,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_W","edge":"west","xy":[-13100,6000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_FLANK_E","edge":"east","xy":[13100,4320],"has_map_spawn_zone":true}
+    ]
+  },
+  "woods_and_water": {
+    "real_1820_1866_wood_pct":18.49, "real_1820_1866_wood_mid_pct":20.24,
+    "priority":"Keep the wooded shelf between the Chavignon farms and the high road; open the Pargny bridgeheads and both mill forks. Preserve the three inherited stands."
+  },
+  "roads": [
+    {"id":"R01","name":"Chavignon high road","class":"primary","width_u":320,"surface":"gravel","source":"IGN État-major 1820–66, red climb west of Chavignon",
+     "pts_xy":[[-1000,-6880],[-1000,-5840],[-720,-4960],[-200,-3720],[120,-2240],[400,-560],[800,480],[560,1640],[360,2720],[760,3400],[1280,3920],[1280,5040],[1720,5880],[2560,6760],[3120,7800],[4040,9280],[4800,10800],[5120,12480],[5160,13680],[4800,15520],[4557,16760]],
+     "fade_start":true,"fade_reason":"Old road descends to the Ailette beyond the limit of new ground; no stock road here."},
+    {"id":"R02","name":"Chavignon valley road","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, lower village approach",
+     "pts_xy":[[-2920,-6880],[-1840,-6680],[-1000,-6560],[800,-6000],[2840,-5320],[5000,-4560],[6420,-4000],[7960,-3360],[8760,-2360],[8960,-1640],[9560,-1320],[11240,-1600],[12440,-1840],[14900,-2060]],
+     "fade_start":true,"fade_reason":"The valley road meets the old Ailette crossing on ground replaced by the captured field."},
+    {"id":"R03","name":"Crossing road to Pargny","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, Pargny through road and bridge",
+     "pts_xy":[[-10080,-6880],[-10840,-6240],[-11720,-5080],[-11920,-3840],[-11960,-1320],[-11880,720],[-11720,1560],[-11280,2480],[-10920,2920],[-10360,4600],[-9440,6760],[-8640,8920],[-8360,9920],[-7880,10800],[-7080,11440],[-6040,11640],[-5280,11960],[-4920,12520],[-4840,13600],[-4600,15160],[-4240,16760]],
+     "fade_start":true,"fade_reason":"Southern fork continues into the captured field without a stock counterpart."},
+    {"id":"R04","name":"Lower captured approach to valley road","class":"track","width_u":185,"surface":"dirt","source":"V1 wheel-track handover into IGN État-major 1820–66 valley road",
+     "pts_xy":[[7168.851,-6880],[6860.963,-6280],[6560,-5840],[6040,-5440],[5460,-5120],[5000,-4560]],"seam_start":"inherited"},
+    {"id":"R05","name":"Upper captured approach to Chavignon","class":"track","width_u":185,"surface":"dirt","source":"V1 wheel-track handover into IGN État-major 1820–66 village lane",
+     "pts_xy":[[7491.949,-6880],[7245.384,-6280],[7220,-5640],[7560,-4920],[7920,-4240],[7960,-3360]],"seam_start":"inherited"},
+    {"id":"R06","name":"Chavignon to Pargny through the mill fork","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, diagonal between village centres",
+     "pts_xy":[[8960,-1640],[7760,-1320],[5920,-920],[4520,0],[3120,1040],[1720,2000],[360,2720],[-960,4000],[-2480,5640],[-4000,6800],[-5480,7560],[-6040,8000],[-6960,8360],[-8640,8920],[-10040,9400],[-10480,9600],[-12000,10600],[-13880,11680],[-14900,11920]]},
+    {"id":"R07","name":"Pargny church and mill lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, track from the centre past Moulin Tout Beau",
+     "pts_xy":[[-7080,11440],[-6520,10320],[-5800,9400],[-5040,8400],[-4000,6800]]},
+    {"id":"R08","name":"Mill to ridge farms","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane along the slope behind mill",
+     "pts_xy":[[-4000,6800],[-2600,7480],[-1360,8560],[-160,9720],[1160,11040],[2040,12440],[2520,14080],[2520,15480],[2120,16760]]},
+    {"id":"R09","name":"Pargny lower fork","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lower farm to mill fork",
+     "pts_xy":[[-10920,2920],[-10080,2760],[-9000,2720],[-8200,3080],[-7280,4720],[-6440,6560],[-6040,8000]]},
+    {"id":"R10","name":"Lower farm to Chavignon lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, field track below the mill",
+     "pts_xy":[[-8200,3080],[-6920,3520],[-5120,4280],[-3360,4600],[-2480,5640]]},
+    {"id":"R11","name":"Canal bank fork","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane on the edge of the meadow",
+     "pts_xy":[[-9000,2720],[-9000,1160],[-8480,360],[-7440,-960],[-6680,-1600],[-5200,-2360],[-4000,-3280]],"fade_end":true,"fade_reason":"Farm access ends against the wood overlooking the wet meadow on the sheet."},
+    {"id":"R12","name":"Bridgehead to the Près Béras valley","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, red branch above the crossing",
+     "pts_xy":[[-10920,2920],[-11960,3960],[-12560,5520],[-13520,6600],[-14360,8080],[-14900,9040]]},
+    {"id":"R13","name":"Lower bridge approach","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane approaching the bridge from below",
+     "pts_xy":[[-14900,-520],[-13640,360],[-12640,720],[-11880,720]]},
+    {"id":"R14","name":"High road farm spur","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, farm fork under the spur",
+     "pts_xy":[[800,480],[1680,920],[2340,1080],[3120,1040]]},
+    {"id":"R15","name":"Chavignon ridge traverse and upper farm","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane rising west of the houses",
+     "pts_xy":[[8960,-1640],[8840,480],[8640,2920],[8440,4800],[8280,6000],[8440,6880],[8880,7880],[9400,10160],[9600,12120],[9280,13480],[9800,14880],[11000,15920],[12240,16760]]},
+    {"id":"R16","name":"Chavignon upper street","class":"secondary","width_u":240,"surface":"gravel","source":"IGN État-major 1820–66, through street beside the gardens",
+     "pts_xy":[[11520,-6880],[12200,-4960],[12560,-3560],[12440,-1840],[12920,520],[13440,2760],[14120,4920],[14900,6160]],"fade_start":true,"fade_reason":"The street runs beyond the stock join without a matching road."},
+    {"id":"R17","name":"Village garden lane","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, parallel road beside Chavignon's gardens",
+     "pts_xy":[[9560,-1320],[10720,-760],[11200,920],[11720,3320],[12440,6000],[13160,8520],[13240,10400],[12720,12280],[12400,13120],[12520,13720],[13160,14440],[14900,15040]]},
+    {"id":"R19","name":"Pargny field lane above the brook","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, lane beside the eastern meadow",
+     "pts_xy":[[-10040,9400],[-9600,11040],[-9600,12560],[-10040,14520],[-10320,16760]]},
+    {"id":"R18","name":"Low valley junction","class":"track","width_u":150,"surface":"dirt","source":"IGN État-major 1820–66, valley lane below bridge road",
+     "pts_xy":[[-14900,-6720],[-13200,-6640],[-11560,-6400],[-10840,-6240],[-9360,-6520],[-8320,-6880]],"fade_end":true,"fade_reason":"The next junction would be in the stock footprint."}
+  ],
+  "streams": [
+    {"name":"Ailette","kind":"river","movement":"Pit","width_u":160,
+     "pts_xy":[[-13660,1240],[-12960,1320],[-11960,1800],[-11600,1810],[-11280,1160],[-10520,520],[-9720,-160],[-9480,-1480],[-8840,-3360],[-7960,-4480],[-6880,-5560],[-5800,-6280],[-5040,-6880]],
+     "crossings":[{"road":"R03","xy":[-11600,1810],"width_u":1040}]},
+    {"name":"Canal de l’Oise à l’Aisne","kind":"canal","movement":"Pit","width_u":240,
+     "pts_xy":[[-13660,3800],[-12400,3320],[-11280,2480],[-10040,1400],[-7720,-1600],[-5400,-4600],[-3640,-6880]],
+     "crossings":[{"road":"R03","xy":[-11280,2480],"width_u":1040}]},
+    {"name":"Rû des Près Béras","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[-8200,12800],[-9080,11040],[-10040,9360],[-10920,7400],[-11760,5760],[-12800,4600],[-13660,4280]]}
+  ]
+}
