@@ -287,6 +287,29 @@ Known_Timer()
         source = "return PGGame.Collect_Trench_Objects_Connected_To_Point(1, 2, 0)"
         self.check_reader_scope("Joints", source, "PGGame.Get_Object_Owner_Player(1)")
 
+    def test_first_field_uses_only_its_stock_timer_and_read_bridge(self):
+        path = self.script.parent / "MapScripts/V2_FirstField.lua"
+        path.parent.mkdir()
+        load = 'require("MapScripts.FAR_20x22_MAP_03")\n'
+        timer = "function CTrenchPauseTimer() return V2Engine.Get_Trench_Links end"
+        path.write_text(load + timer)
+        self.assertEqual(data.check_lua(self.mod, None, None), 1)
+        for probe in (
+            timer,
+            "return V2Engine.Consume_Tactical_Return",
+            "return V2Engine.Set_Object_Health",
+            "V2Engine.Get_Object_Health = nil",
+            'local f=PG_Import("Libs.FrameUpdate")',
+            "return PGServer.Create_Object",
+        ):
+            path.write_text(probe)
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "V2_FirstField.lua:"):
+                data.check_lua(self.mod, None, None)
+        path.unlink()
+        for probe in (load + timer, "return V2Engine.Get_Trench_Links", "return PGGame.Get_Object_X"):
+            with self.subTest(probe=probe), self.assertRaisesRegex(ValueError, "Probe.lua:"):
+                self.lua(probe)
+
     def test_return_bridge_is_named_and_local_to_the_entry(self):
         path = self.script.parent / "MapScripts/V2_Return.lua"
         path.parent.mkdir()

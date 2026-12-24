@@ -809,6 +809,8 @@ def imports(mod, scripts, rows, stock):
             mod / package.LUA / "MapScripts/V2_Upkeep.lua"
         ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
+        if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
+            offered = offered | {"CTrenchPauseTimer"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:
@@ -829,6 +831,34 @@ def _check_craters(rows, stock):
         require(expected <= names, f"{path}: missing crater decoration")
 
 
+FIELD_CALLS = {
+    "Get_Is_Campaign",
+    "Get_Is_Human_Attacker",
+    "Is_Player_Human",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Player_Faction",
+    "PGGame.Get_Object_By_Name",
+    "PGGame.Is_Object_In_State",
+    "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Object_Facing",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Create_ObjectSet",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Collect_Objects_By_Classification",
+}
+FIELD_LINK = {
+    "Log",
+    "KV_Get",
+    "KV_Set",
+    "KV_Del",
+    "On_Before_Cache_Tactical",
+    "Get_Object_Health",
+    "Get_Trench_Links",
+    "Get_Trench_Occupied",
+}
 RETURN_LINK = {"Get_Info", "Log", "KV_Get", "KV_Set", "KV_Del", "Is_Tactical_Return", "Consume_Tactical_Return"}
 FRAME_CALLS = {"@frames." + k for k in ("Register_Function", "Unregister_Function", "Get_Registered_Funcs")}
 
@@ -838,6 +868,7 @@ def _observer_calls(mod, stock, rows):
     folder = mod / package.LUA / "MapScripts"
     campaign = str(folder / "V2_Return.lua")
     allowed = {campaign: {"V2Engine." + field for field in RETURN_LINK}}
+    allowed[str(folder / "V2_FirstField.lua")] = {"V2Engine." + name for name in FIELD_LINK}
     frames = set()
     for loc, kind, name in rows:
         if kind == "library":
@@ -871,6 +902,7 @@ def check_lua(mod, stock, manual):
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
+        local_calls[str(mod / package.LUA / "MapScripts/V2_FirstField.lua")] = calls | FIELD_CALLS
         local_calls[str(craters)] = calls | CRATER_CALLS
         local_calls[upkeep] = calls | {
             "PGGame.Get_Player_Faction",
