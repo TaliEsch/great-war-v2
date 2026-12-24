@@ -96,11 +96,34 @@ local function later(confirm, host)
     local begin = assert(host.open())
     local m = host.values
     confirm(host.reads == 3 and host.messages[#host.messages] == 'Field native DF_9_2 matched 2 healed 0')
-    confirm(host.messages[#host.messages - 1]:match('^Field deployment 2 2|H|F2'))
+    confirm(host.messages[#host.messages - 3]:match('^Field deployment 2 2|H|F2'))
     confirm(not (m['df.in'] or m['df.oldBegin'] or m['df.oldEnd'] or m['df.prior']))
     confirm(begin())
     host.final()
     confirm(host.reads == 5 and m['df.field']:match(':20:2$') and m['df.end']:find('DF_9_2'))
+end
+
+-- June on Ornes: the AI's Basic reappears as an Advanced before our
+-- deployment read. Keep observing that visit, including the new label.
+local function upgraded(confirm, host)
+    local census = host.census
+    function host.census(field)
+        local report = census(field)
+        report.count = 3
+        local before = field.previous == 1
+        report.rows[3] = (before and '77|B03' or '88|A03')
+            .. '|F1|001|1|-11499.98828125|-3579.97265625|90.022003173828125|800|800#'
+        return report
+    end
+    return_to(confirm, host)
+    local begin = assert(host.open())
+    confirm(table.concat(host.messages, ';'):find('Field upgraded 77 88', 1, true))
+    confirm(begin())
+    host.final()
+    confirm(host.values['df.field'] == '19:2:20:2')
+    for _, key in ipairs({ 'df.begin', 'df.end' }) do
+        confirm(host.values[key]:find('88|A03|F1', 1, true))
+    end
 end
 
 local function refusals(confirm, make)
@@ -217,6 +240,8 @@ return function(confirm, fixture, source)
     return_to(confirm, same)
     same.facts.age = 18
     confirm(same.open() and same.reads == 3, 'same month, next battle')
+    upgraded(confirm, fixture_for(fixture, source, 19, 2))
     refusals(confirm, make)
     failed_writes(confirm, make)
+    return fixture_for
 end

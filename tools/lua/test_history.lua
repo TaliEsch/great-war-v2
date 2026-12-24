@@ -247,4 +247,6 @@ return function(confirm, fixture, source)
         confirm(old.latest.lower == false and not old.battle and not old.pair)
         confirm(not s.record(3, 27, nil, facts(env, region, 'auto', 4, 3)))
     end
-end
+end,
+    setup,
+    facts

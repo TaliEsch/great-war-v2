@@ -7,6 +7,13 @@
 - Check the instance, load status and registration before taking the ticket.
 - Use `V2.Settlement` for mailbox transfer and the saved record.
 
+- `V2_FirstField.lua` loads the stock map. Read both armies after ten timer callbacks. Each refusal identifies the phase. Omit unreadable works symmetrically, never a command. Count gun companies outside the line.
+- Select the packaged north and south templates for Ornes and Bezonvaux. Other names call the original lookup.
+- Stock still selects the side, orders the AI and decides whether to pre-place.
+- Read both sides again at Begin and before caching. No sale, placement or terrain edits.
+
+- The private `V2_Return.xml` changes only the German campaign MapScript. No change to ordinary registration.
+
 ## Invariants
 - Neither the ordinary source payload nor an ordinary ZIP may name the bridge.
 - Each script gets its own sandbox contract. No generic engine alias or fallback.
