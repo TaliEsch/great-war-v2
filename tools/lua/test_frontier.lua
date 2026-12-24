@@ -182,4 +182,5 @@ return function(confirm, fixture, source)
     end
     errors(confirm, fixture, source)
     replacement(confirm, fixture, source)
-end
+end,
+    setup

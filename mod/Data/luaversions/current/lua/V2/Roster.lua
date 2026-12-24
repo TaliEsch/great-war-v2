@@ -142,7 +142,7 @@ end
 
 local function check_site(ctx, work, id)
     if ctx.phase then
-        local key = (work.x + 0) .. ',' .. (work.rawY + 0)
+        local key = string.format('%.17g,%.17g', work.x + 0, work.rawY + 0)
         local other = ctx.sites[key]
         if other then
             note(ctx, 'doubled ' .. other .. ' ' .. id)
