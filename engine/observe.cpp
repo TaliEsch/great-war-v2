@@ -772,6 +772,7 @@ const void* __fastcall detour_get_instance_data(std::uint32_t region_obj_id, std
                 .faction = battle.faction_key,
                 .region = battle.region,
                 .depth = battle.depth,
+                .battle_count = battle.battle_count,
             });
         }
     }
