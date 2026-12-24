@@ -41,3 +41,14 @@ for source in sorted(Path(sys.argv[1]).glob('*/generation_meta.json')):
     assert not report['failed']
 PY
 ```
+
+## Check the paint at the same end
+
+In the production batch each field has its own `input/` and `clean/`. In the same environment run:
+
+```bash
+openchamber-heavy run banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review \
+  "$batch"/*-d[0-9] > "$batch/banks.jsonl"
+```
+
+Keep the Round 4 report **as well**. It samples road contrast north of the join and always compares colour at row 247. For southward advances run its composition probe again, reflecting both the rasters and the road splines in memory. This is not a mirrored game asset. The additional check compares the two rows astride the actual join (239 on the short fields), using the same limits: a mean RGB step of at most 14 and a change of at most 20 percentage points in the share of white tint in the two 56-row bands. Check dry ground for pond paint from the first new row, not eight rows later. Preserve the original field, CPD and all full-field results. Resolve any conflicting report before proceeding.
