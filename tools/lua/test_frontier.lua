@@ -84,7 +84,7 @@ local function setup(fixture, source, region, shape)
     local function cross()
         return frontier.cross(rule, from, visit, target, rt.util)
     end
-    return cross, visit, from, target, rule, dir, other
+    return cross, visit, from, target, rule, dir, other, data
 end
 local function spurs(confirm, cross, visit)
     local last = visit.pair.report.rows

@@ -60,8 +60,13 @@ local function checkProjection(confirm, env, plan, run, option)
     end
 end
 
-local function projection(confirm, fixture, source, observed, env, book, region, depth, option)
-    local _, run = observed(fixture, source, region, depth, option)
+local function projection(confirm, fixture, source, observed, env, book, region, depth, option, shape)
+    local project, run = observed(fixture, source, region, depth, option, shape)
+    if shape then
+        local rows = assert(project())
+        confirm(rows[13].side == 'F1' and rows[13].rawY == 12600 and rows[6].side == 'F2')
+        env = setmetatable({ depthData = run.depthData }, { __index = env })
+    end
     local session = book.open(env)
     session.record(run.here, run.first)
     local capture = assert(book.plan(env, session, run.there))
@@ -108,6 +113,12 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         projection(confirm, fixture, source, observed, env, book, 32, 1, mode)
         projection(confirm, fixture, source, observed, env, book, 32, 2, mode)
         projection(confirm, fixture, source, observed, env, book, 19, 2, mode)
+        -- Étrépilly to Chambry: French command on the north, Germans advance north.
+        projection(confirm, fixture, source, observed, env, book, 19, 2, mode, {
+            frame = 'standard',
+            direction = 1,
+            anchors = { { 7220, 11620, -9100, -10780 }, { -5740, 12420, 7220, -10780 } },
+        })
     end
 end
 

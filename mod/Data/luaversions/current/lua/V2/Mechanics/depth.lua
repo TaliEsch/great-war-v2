@@ -123,6 +123,7 @@ local function approach(route, region)
         and level(route.originMaximum, 5)
         and level(route.maximum, 5)
         and level(route.year, 9999)
+        and (route.frame == nil or route.frame == 'wide' or route.frame == 'standard' or route.frame == 'compact')
         and distinct(route.attacker, route.defender)
         and type(route.sites) == 'table'
         and next(route.sites) ~= nil
