@@ -562,6 +562,7 @@ local function inspect(path,node,mode)
         if callee=='PG_Import' then
             local plain=node[1].tag=='Id' and not node[1].var and #node==2
             emit(path,node,'library',plain and literal(node[2]) or '?')
+            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
         else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
