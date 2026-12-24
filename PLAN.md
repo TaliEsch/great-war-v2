@@ -20,7 +20,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **Next, 24 Dec UTC.** P217a passed on isolated copy 1. No repeat. P218a exposed a June script fault and an August change of terrain art. Require the late 1918 stock surface on the third visit to the 1916 campaign front. Gemini confirmed the grid, commands and passability match. Recheck each site against the changed relief. Check distinct script names and loaded modules before another launch. Rehearse the [Allied entries](docs/tests/march.md) on real logged rows. Check the player scripts separately, seal one campaign TEST with the May helper, then repeat the rehearsal on its extracted scripts. Require the exact launch scope, live suppression confirmation, placement and restoration checks before a paid choice. No new maps before 26 Dec. After Deep Front, build maps and the enemy commander in parallel, then other campaign features, then the full play-through.
 
-**Landing check.** Require a nonempty crossing before asking the engine to leave room. Require an actual, count-matched deployment before building. Check both native commands and each returned work directly. A candidate cut is not a result.
+**Landing check.** Require a nonempty crossing before asking the engine to leave room. Require an actual, count-matched deployment before building. Check both native commands and each returned work directly. A candidate cut is not a result. After a blocked site, try another part of the line. Never move the site or place a communication trench without a live neighbour.
 
 **[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
 
