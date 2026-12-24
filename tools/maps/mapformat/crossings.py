@@ -16,6 +16,7 @@ from tools.twwf.validation import integer, number, require, unique
 from . import bends, road_strip, scene
 from .cpd import CELL_SIZE
 
+MAX_CHORDS = 2  # Beyond the immediate turn the old track is not evidence of a straight continuation.
 ENDS = {"start": 0, "end": -1}
 
 
@@ -173,13 +174,34 @@ class _Branch:
         return scene._spline(node, points[::-1])
 
 
+def _reach(copies, strip, record):
+    """Bridge a short dead end on its surveyed last chord, retaining all prior knots."""
+    found = [(c, side) for c in copies for side in ENDS.values() if c.xy[side] == tuple(record["end_xy"])]
+    require(len(found) == 1, "missing or ambiguous stock trail")
+    copy, side = found[0]
+    require(copy.partner is None and copy.kind == record.get("surface", "track"), "wrong trail surface")
+    x, y, z, width = copy.points[side]
+    px, py = copy.xy[1 if side == 0 else -2]
+    dx, dy = x - px, y - py
+    require((dx, dy) == tuple(record["delta_xy"]) and width == record["width_u"] and dy, "wrong trail chord")
+    ratio = (strip.seam - y) / dy
+    require(
+        0 < ratio <= MAX_CHORDS and dist((x, y), (x + dx * ratio, strip.seam)) <= 2 * scene.TAPER,
+        "trail extension too long",
+    )
+    point = (x + dx * ratio, strip.seam, z, width)
+    copy.points.insert(0 if side == 0 else len(copy.points), point)
+    return copy.parent, side
+
+
 class Plan:
     """The mask inputs, unresolved LOOKs and ordered provenance of one join."""
 
-    def __init__(self, parent, strip):
+    def __init__(self, parent, strip, trails):
         """Read the real strip once; never use a layout as a surrogate parent."""
         self._strip = strip
         self._copies = road_strip.capture(parent, strip)
+        self.reached = unique((_reach(self._copies, strip, entry), entry["id"]) for entry in trails)
         self._mouths = _mouths(self._copies, strip.seam)
         self._branches = []
         self.roads = []
@@ -221,6 +243,11 @@ class Plan:
 
     def splines(self, nodes, elevation):
         """Return copies followed by the new layers. elevation(x,y) supplies final world Z."""
+        for mouth in self._mouths:
+            key = mouth.copy.parent, mouth.side
+            if key in self.reached:
+                x, y, _, width = mouth.tip
+                mouth.copy.points[mouth.side] = (x, y, elevation(x, y), width)
         output = [scene._spline(c.node, c.points) for c in self._copies]
         layers = ((b, layer) for b in self._branches for layer in _layers(b.road))
         output.extend(b.emit(n, elevation, layer == "rut") for n, (b, layer) in zip(nodes, layers, strict=True))
@@ -240,7 +267,7 @@ def _strip(rows, *, shift_rows, seam_row, copied_is_south):
     return road_strip.Strip(rim, rim + seam_row * scale, shift_rows * scale)
 
 
-def plan(parent, roads, *, fades=(), **geometry):
+def plan(parent, roads, *, fades=(), trails=(), **geometry):
     """Pass shift_rows (positive), seam_row and copied_is_south as keywords.
 
     Count seam_row from the copied edge, including skirt.
@@ -248,12 +275,15 @@ def plan(parent, roads, *, fades=(), **geometry):
     Explicit fades map (layout id, 'start'|'end') to (length, tip width) in
     game units. Never infer that a missing road is permission to fade one.
     """
-    result = Plan(parent, _strip(parent.shape[0], **geometry))
+    result = Plan(parent, _strip(parent.shape[0], **geometry), trails)
     pending = dict(fades)
     for road in unique((road["id"], road) for road in roads).values():
         result._add(road, pending)
     require(not pending, f"unknown or captured fade {list(pending)}")
     for mouth in result._mouths:
+        target = result.reached.get((mouth.copy.parent, mouth.side))
+        if target:
+            require(mouth.users == [target], "extension does not meet its own trail")
         if not mouth.users:
             result.looks.append(f"parent {mouth.copy.parent}: no approach at {mouth.tip[0]:.1f}")
     return result

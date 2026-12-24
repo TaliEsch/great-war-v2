@@ -30,7 +30,7 @@ class Overlap:
         self.prior = prior
         self.south = spec.attack_direction == "north"
         self.shift = spec.shift_rows
-        self.count = spec.raster_rows - self.shift - spec.rim_cells if prior else 0
+        self.count = finish.copied(spec.raw_json, spec.raster_rows, self.shift, spec.rim_cells) if prior else 0
         self.options = dict(seam_row=self.count, copied_is_south=self.south)
         self.stock = prior and prior.suffix == ".TED"
         self.wall = None
@@ -121,7 +121,14 @@ class Roads:
         junctions.connect(self.inputs, links, seam, self._curve)
         self.plan = None
         if old.prior:
-            self.plan = crossings.plan(old.field, self.inputs, shift_rows=old.shift, **old.options, fades=fades)
+            self.plan = crossings.plan(
+                old.field,
+                self.inputs,
+                shift_rows=old.shift,
+                **old.options,
+                fades=fades,
+                trails=spec.raw_json.get("shift", {}).get("trail_joins", ()),
+            )
             self.inputs = self.plan.roads + self.plan.captured
             for road in self.inputs:
                 road["curve_xy"] = self._curve(road["knots_xy"])

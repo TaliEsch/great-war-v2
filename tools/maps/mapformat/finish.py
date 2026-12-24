@@ -3,6 +3,8 @@
 import argparse
 import json
 import re
+import struct
+import zlib
 from hashlib import sha256
 from pathlib import Path
 
@@ -10,7 +12,7 @@ import numpy as np
 
 from tools.twwf.validation import integer, require
 
-from . import cpd, scene, ted
+from . import ch, cpd, scene, ted
 
 # The template retains tag 821 on each plane even where the generator imported
 # the predecessor's heights and ground. No other layer may need repairing.
@@ -18,6 +20,45 @@ MASK = 821
 META = "generation_meta.json"
 HASHES = "SHA256SUMS.txt"
 RULES = "RULES-USED.txt"
+
+
+# Packed single-stream scene: chunk 0 is the version and cell scales;
+# chunk 2 contains lower and upper Vector3 values (microtags 145 and 146).
+BOUNDS = struct.Struct("<BB3fBB3f")
+SOB_MODE = 0xFFFFFF01
+
+
+def stock_end(data):
+    """Read the actual upper Y of the shared stock scene, not its generic template."""
+    header, stored, raw = ch.first_part(data)
+    tag, flags, crc, offset, size, *extra = header
+    require((tag, flags, offset) == (ch.MAGIC, SOB_MODE, 8) and not any(extra), "unsupported stock scene")
+    require(size + ch.HEADER.size == len(data) and crc == zlib.crc32(data[12:28], zlib.crc32(stored)), "scene CRC")
+    key, first = ch.PAIR.unpack_from(raw)
+    at = ch.PAIR.size + first
+    require(key == 0 and at + ch.PAIR.size + BOUNDS.size <= len(raw), "scene header")
+    require(ch.PAIR.unpack_from(raw, at) == (2, BOUNDS.size), "unknown stock bounds")
+    a, n, x, y, z, b, m, east, north, height = BOUNDS.unpack_from(raw, at + ch.PAIR.size)
+    require((a, n, b, m, z, height) == (145, 12, 146, 12, 0, 0), "invalid stock vectors")
+    require(x == -east < 0 and y == -north < 0 and north.is_integer(), "invalid play rectangle")
+    return int(north)
+
+
+def copied(layout, height, shift, rim):
+    """A deeper stock rear may include cells touched only by the end of the playable area."""
+    regular = height - rim - shift
+    settings = layout.get("shift", {})
+    if "previous_playable_max_y" not in settings:
+        return regular
+    require(layout["previous_map"].startswith("FAR_") and layout["depth"] == 1, "not a stock edge")
+    maximum = integer(settings["previous_playable_max_y"], 1, height * cpd.CELL_SIZE // 2)
+    cells = (maximum + cpd.CELL_SIZE - 1) // cpd.CELL_SIZE
+    stop = max(regular, (height + 1) // 2 + cells - shift)
+    require(
+        settings["copy_rows"] == stop and settings["captured_seam_y"] == (stop - height / 2) * cpd.CELL_SIZE,
+        "wrong stock edge",
+    )
+    return stop
 
 
 def span(layout, meta, height):
@@ -29,7 +70,7 @@ def span(layout, meta, height):
     playable = integer(grid.get("playable_rows", height - 2 * layout.get("rim_cells", 0)), 1, height - 2)
     rim = (height - playable) // 2
     shift = integer(layout.get("shift_rows", layout.get("shift", {}).get("rows")), 1, playable - 1)
-    stop = height - rim - shift
+    stop = copied(layout, height, shift, rim)
     require(height == playable + 2 * rim and meta["seam_row"] == stop, "missing or wrong overlap")
     return rim, stop, shift
 
@@ -102,6 +143,10 @@ def join(layout, meta, field, parent):
     parent = parent.resolve()
     if parent.name.startswith("FAR_"):
         require(parent.name == layout["previous_map"] + "_1916.TED" and meta["depth"] == 1, "wrong stock parent")
+        end = layout.get("shift", {}).get("previous_playable_max_y")
+        if end is not None:
+            scene_file = parent.parent / (layout["previous_map"] + "_SHARED.SOB")
+            require(end == stock_end(scene_file.read_bytes()), "stock rear mismatch")
     else:
         old = json.loads((parent.parent / META).read_bytes())
         require(

@@ -3,13 +3,14 @@
 import json
 import tempfile
 import unittest
+import zlib
 from hashlib import sha256
 from pathlib import Path
 from struct import pack
 
 import numpy as np
 
-from tools.maps.mapformat import finish, ted
+from tools.maps.mapformat import ch, finish, ted
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
@@ -60,6 +61,22 @@ def _candidate(base, meta, art):
 
 
 class FinishTest(unittest.TestCase):
+    def test_fractional_stock_end(self):
+        """The last partial row of playable stock land still belongs to the inherited line."""
+        bounds = finish.BOUNDS.pack(145, 12, -10000, -15736, 0, 146, 12, 10000, 15736, 0)
+        part = zlib.compress(ch.PAIR.pack(0, 0) + ch.PAIR.pack(2, len(bounds)) + bounds)
+        directory = ch.DIRECTORY.pack(8, len(part), 0, 0)
+        checksum = zlib.crc32(directory, zlib.crc32(part))
+        scene = pack("<3I", ch.MAGIC, finish.SOB_MODE, checksum) + directory + bytes(8) + part
+        self.assertEqual(finish.stock_end(scene), 15736)
+        with self.assertRaisesRegex(ValueError, "scene CRC"):
+            finish.stock_end(scene[:8] + bytes(4) + scene[12:])
+        edge = dict(previous_playable_max_y=15736, copy_rows=253, captured_seam_y=-6640)
+        layout = dict(previous_map="FAR_A", depth=1, shift=edge)
+        self.assertEqual(finish.copied(layout, 838, 560, 31), 253)
+        with self.assertRaisesRegex(ValueError, "wrong stock edge"):
+            finish.copied(layout | dict(shift=edge | dict(copy_rows=247)), 838, 560, 31)
+
     def test_both_ends(self):
         prior = ted.Terrain(_art(range(48), bytes(range(48))))
         for north in (True, False):
