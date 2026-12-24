@@ -1,5 +1,6 @@
 # Map controls
 ## Interface
+- `test_defence.py` checks numbered starts in both army orientations, footprint and prop clearance, impossible assignments, invalid layers and paired Lua offers on synthetic fields.
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.
 - `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, invalid input refusal and batch exit status.
 - `test_crater_rows` includes one changed height at each extreme of a reflected window and a one-row straddle.
