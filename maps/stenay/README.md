@@ -24,7 +24,7 @@ Run the layout checker with the continuous region mask trimmed around sites and 
 2. Joins: no ridge or modern cut flagged; IGN scan-line noise is not an earthwork.
 3. Sources: one dated sheet series, same attacking side and locked field throughout.
 4. Turns: no raw turn ≥50°. Continue six stock tracks, then three and four road axes respectively; preserve the gravel partners.
-5. Ends: the starts of R01 and R05 share the fourth smoothed knots of W3 and E1 respectively. Check those junctions after smoothing: the upper ends of both feeders already use `meet` in the opposite direction. R04 ends in the Chassogne yard; other free ends reach the rim.
+5. Ends: the starts of R01 and R05 share the fourth knots of W3 and E1 respectively. Check those junctions after smoothing and seam alignment: the upper ends of both feeders already use `meet` in the opposite direction. R04 ends in the Chassogne yard; other free ends reach the rim.
 6. Forks: keep the farm turn, both village cross streets and meadow branches. Duplicate stock ruts converge on W1 and E2.
 7. Wear: D3 new-land local slope variation 0.539 against minimum 0.540 remains a rendering hold. No hand edits.
 8. Access: all arrivals reach every HQ and flag by foot and tank, with 1,600 clear inward. Each site has separate 11-cell and 5-cell approaches at midfield. Saved mesh and play untested.
