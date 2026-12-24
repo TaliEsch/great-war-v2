@@ -54,6 +54,23 @@ def _fixtures(x=0, uid=2):
 
 
 class AdvanceTest(unittest.TestCase):
+    def test_strip_only_unchanged_style_decals(self):
+        def art(placements, name):
+            return ted_container.encode(_groups(extras=[(15, name), (16, placements)]))
+
+        decal = [(256, [(257, bytes(12)), (264, b"mesh")])]
+        donor = Terrain(art(decal, b"old"))
+        field = Terrain(art(decal, b"new"))
+        clean = art(b"", b"new")
+        self.assertEqual(scene.without_parent_decals(field, donor), clean)
+        self.assertEqual(scene.without_parent_decals(Terrain(clean), Terrain(clean)), clean)
+        with self.assertRaisesRegex(ValueError, "unexpected decal"):
+            scene.without_parent_decals(field, Terrain(clean))
+        for invalid in ([(261, b"other")], b"opaque"):
+            unknown = Terrain(art(invalid, b"new"))
+            with self.assertRaisesRegex(ValueError, "unknown decal"):
+                scene.without_parent_decals(unknown, unknown)
+
     def test_join(self):
         old, base = _fixtures()
         dest = Terrain(scene.advance(old, base, RECIPE))
