@@ -77,6 +77,12 @@ local function commands(confirm, fixture, source, north)
     local rule, field, rt, hq, packet, facts = scene(fixture, source, north)
     local first = packet(hq(true, false), hq(false, false))
     local last = packet(hq(true, north), hq(false, not north))
+    confirm(not rule.witness and not rule.recover)
+    if north then
+        local expected = 'C2:local_pair:V2_THIONVILLE_EXT_SLICE3_ALLIED_1916:32:3:23:7:2:78:1064042455\n'
+            .. '13|H|F2|001|1|4820|-9980|90|2000|2000#\n14|H|F2|001|0|6740|12420|90|2000|2000#\n'
+        confirm(rule.encode(last, 'local_pair', field, rt.util) == expected)
+    end
     local pair = save(confirm, rt, first, last)
     local kept = assert(rule.holdover(pair, field, facts, rt.util))
     confirm(kept.count == 2 and kept.rows[1] == first.rows[1] and kept.rows[2] == first.rows[2])
