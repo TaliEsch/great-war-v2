@@ -129,10 +129,10 @@ local function split(carry, field, visit, target, util)
     }
 end
 
----@param carry V2CarryRule
----@param field V2CarryData
+---@param carry table # Injected carry rule, no state.
+---@param field table # Ordinary source battle.
 ---@param visit table
----@param target V2CarryData
+---@param target table # Ordinary destination battle.
 ---@param util V2Util
 ---@return table?,string?
 function frontier.cross(carry, field, visit, target, util)

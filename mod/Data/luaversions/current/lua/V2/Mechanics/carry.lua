@@ -1257,6 +1257,8 @@ local function priority(work, built)
     end
 end
 
+---@param sites V2SharedGround
+---@return V2CarryCrossing[]
 local function sequence(sites)
     local order, built = {}, { [sites.command] = true }
     local remaining = {}
@@ -1339,6 +1341,9 @@ end
 
 -- Compare the entire live prefix, including free ends and both directions of
 -- every established connection. May IDs are labels, never placement handles.
+---@param work V2CarryWork
+---@param ids table<integer,integer>
+---@return string
 local function present(work, ids)
     local expected = {}
     for _, edge in ipairs(work.peers) do
