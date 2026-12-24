@@ -1,0 +1,18 @@
+# W103 · Captured roads
+
+The old copy dropped a road if even one knot was outside the strip. Redrawing the full layout also painted second roads over captured ground. `mapformat.crossings.plan` replaces that copy block; lead wires it in before masks. Rebuild both mask lists from `knots_xy`, emit **only** `.roads` with the old copy disabled, then call `.splines(nodes, elevation)`. `.captured` is actual parent geometry, not layout. `.sources` follows TED order: parent and paired parent indices on copies; layout ID, layer and matched parent ends on new work.
+
+## Offline evidence
+
+Rebuilt the spline group in memory, serialized and reopened each TED against its actual supplied parent (not a regenerated chain). Château-Thierry D1–3: 745 rows, shift 480, seam row 239 (−5340); Meaux D1–2 and Metz D1–3: 838, 560, 247 (−6880). Captured/new layer counts respectively 84/21, 10/17, 9/7; 7/12, 6/12; 14/14, 9/13, 12/17. No new knots on captured ground, repeated same-texture curves or repeated material IDs. All 22 matched approaches share exact XYZ and width at the cut; largest first width step 4.95%. X values are interpolated on knot chords. Uniform and centripetal Catmull samples at 5u found no centreline crossing back over the seam or uniform loop. This is not an editor or play check.
+
+- Château D1: no incoming gravel before. At parent Y 13860 → child −5340, zero-based parent → output, X / width: 128 → 55 −4060.88 / 375.87 (interpolated, not 400), 129 → 56 4405.43 / 365, 163 → 58 12457.25 / 400. R14a, R01/R02 and R14c formerly started at widths 240, 280/240 and 400. New surfaces and ruts share the same line. Parent 57 and 90 stop 330 and 370u short and stay there.
+- Meaux D1: full redraws crossed at X 6323.37, 2174.76, 8840.06 rather than following their parent. Now X 6323.2 / 320, 2172.8 / 240 and 8836.2 / 240. W100's old duplicate pairs (Meaux D1 0/3, D2 0/2; Metz D2 0/6 and 2/8, D3 0/10, 2/12, 4/14, 7/17) have no layout layer left on captured ground. Metz D1 R06 explicit start fade: formerly 240/150 at (10450, −6860), now 6/6, reaching 240/150 at (10395.27, −6352.95), 510u along the road.
+
+## LOOKs for layout review
+
+- Château D1, Y −5340, all Path 02 mouths 150u: 59 X −76.68 and 60 −148.47 have **no approach**. 82 X 12535.70 lies inside gravel 163, 78.45u off centre. 101 X 1054.72 and 104 X 1054.81 share one R14b approach; nearest 104 continues, 101 has no separate arm. Check these on the period sheet; no invented paths. Gravel 129 forks at the seam: R01 tangent, R02 leaves at 49.48°. All other first chords aligned within 0.01°.
+- Check single ends of rear-edge clips, retained: Château D1 parent 3 (9298.9, −14606.8), Metz D1 parents 5 (−8171.3, −16253.1) and 62 (6456.0, −13307.9). Château D3 R13_1 redraw differed by up to 1158.4u; kept actual parent 22 only. Meaux D1 M01’s existing 51.6° turn near (11096, −5319), radius 154.4u, is on new ground away from the join; layout review, not a copy repair.
+- Bend survey also flags the existing Château D1 R04 near (2926, 14604), radius 493u. On retained clips, inspect Château D1 parents 42/43/59/63/101/104/128/129/163/263 and rear skirt cuts Château D3 10/11 (−11878, −14881; radius 209u) and Metz D1 51 (5464, −16756; radius 22u). No reshaping of stock bends to clear diagnostics.
+
+Synthetic `test_crossings` covers both row counts and directions, reversed layers, repeated visits, missing and forked arms, conflicting fades, wrong layer order and phantom layout roads. Private reproduction: W103 scratch `bash "$s/run" check` from the checkout with `s` set to that scratch directory; `roundtrip.log` holds the per-layer evidence, `kinks.log` the bend flags. No private inputs in git.
