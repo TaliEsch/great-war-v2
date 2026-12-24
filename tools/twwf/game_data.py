@@ -284,6 +284,10 @@ def attributes(node, path, parent):
 def references(node, path, parent=None):
     """Walk only the supported dialect; reject unknown attributes and empty references."""
     yield from attributes(node, path, parent)
+    if node.tag == "ModConfig":
+        # A second loader list can replace the first instead of extending it.
+        groups = [child.tag for child in node if child.tag in LISTS]
+        require(len(groups) == len(set(groups)), f"{path}: duplicate registration group")
     if node.tag in LISTS:
         require(len(node) and not (node.text or "").strip(), f"{path}: expected entries in {node.tag}: {node.text}")
     entries = set()
@@ -842,6 +846,16 @@ def imports(mod, scripts, rows, stock):
         for loc, kind, name in rows
     ):
         callbacks.add((orders, signal))
+    # The Allied entry starts March through its real import chain. Do not let a
+    # similarly named script, or a missing link to the stock manager, grant Main.
+    imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
+    allied = str(folder / "V2_Bread.lua")
+    if (
+        (str(folder / "V2_Return.lua"), "Main") in callbacks
+        and (str(folder / "V2_MarchLaunch.lua"), "MapScripts.V2_Return") in imports_by_file
+        and (allied, "MapScripts.V2_MarchLaunch") in imports_by_file
+    ):
+        callbacks.add((allied, "Main"))
     return callbacks
 
 
