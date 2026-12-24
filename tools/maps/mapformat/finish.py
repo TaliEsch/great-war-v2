@@ -20,7 +20,8 @@ HASHES = "SHA256SUMS.txt"
 RULES = "RULES-USED.txt"
 
 
-def _span(layout, meta, height):
+def span(layout, meta, height):
+    """Return rim, seam and axial shift for this exact predecessor."""
     require(
         layout.get("attack_direction", "north") == meta["attack_direction"] in ("north", "south"), "attack direction"
     )
@@ -33,7 +34,8 @@ def _span(layout, meta, height):
     return rim, stop, shift
 
 
-def _seen(grid, forward):
+def seen(grid, forward):
+    """View the raster from the captured end."""
     return grid if forward else grid[::-1]
 
 
@@ -50,7 +52,7 @@ def _limits(parent, meta, span):
         old = cpd.stock_grid((parent.parent / shared).read_bytes(), tuple(reversed(meta["shape"])))
         blocked = old[:, :, 1].T & (cpd.MOVEMENT | cpd.OUTSIDE | cpd.BRUSH | cpd.PIT)
         reserve = old[:, :, cpd.RESERVE_LANE].T
-        cells = _seen((blocked != 0) | (reserve != 0), meta["attack_direction"] == "north")
+        cells = seen((blocked != 0) | (reserve != 0), meta["attack_direction"] == "north")
         require(
             cells.shape == tuple(meta["shape"])
             and cells.shape[1] > 2 * rim
@@ -69,15 +71,16 @@ def _capture(field, prior, span, forward, limits):
     edits = {}
     for key, layer in field.layers.items():
         end = limits.get(key[1], stop)
-        source = _seen(prior.layers[key], forward)[shift + rim : shift + end]
+        source = seen(prior.layers[key], forward)[shift + rim : shift + end]
         if key[1] == MASK:
             edits[key] = layer.copy()
-            _seen(edits[key], forward)[rim:end] = source
-        require(np.array_equal(_seen(edits.get(key, layer), forward)[rim:end], source), f"captured layer changed {key}")
+            seen(edits[key], forward)[rim:end] = source
+        require(np.array_equal(seen(edits.get(key, layer), forward)[rim:end], source), f"captured layer changed {key}")
     return field.with_masks({plane: edits[plane, MASK] for plane in ted.PLANES})
 
 
-def _members(source, leaf):
+def members(source, leaf):
+    """Read the authenticated members of one untouched backend result or finished field."""
     expected = {leaf + ext for ext in (".ted", ".tga", "_minimap.png", "_SHARED.cpd", "_CTRL.sob", "_SHARED.sob")} | {
         RULES
     }
@@ -93,7 +96,8 @@ def _members(source, leaf):
     return files
 
 
-def _join(layout, meta, field, parent):
+def join(layout, meta, field, parent):
+    """Verify the overlap and return the field with the captured masks."""
     require(parent is not None and Path(meta["parent_ted_path"] or "") == parent.resolve(), "wrong predecessor")
     parent = parent.resolve()
     if parent.name.startswith("FAR_"):
@@ -108,8 +112,8 @@ def _join(layout, meta, field, parent):
             "wrong parent layout",
         )
     prior = ted.Terrain(parent.read_bytes())
-    span = _span(layout, meta, field.shape[0])
-    return _capture(field, prior, span, meta["attack_direction"] == "north", _limits(parent, meta, span))
+    geometry = span(layout, meta, field.shape[0])
+    return _capture(field, prior, geometry, meta["attack_direction"] == "north", _limits(parent, meta, geometry))
 
 
 def finish(source, layout_path, stock, destination, parent):
@@ -123,13 +127,13 @@ def finish(source, layout_path, stock, destination, parent):
         re.fullmatch(r"V2_[A-Za-z0-9_]+", leaf) and re.fullmatch(r"FAR_[A-Za-z0-9_]+", meta["style_parent"]),
         "field names",
     )
-    files = _members(source, leaf)
+    files = members(source, leaf)
     style = ted.Terrain((stock / (meta["style_parent"] + ".TED")).read_bytes())
     name = leaf + ".ted"
     field = ted.Terrain(files[name])
     require(list(field.shape) == meta["shape"], "wrong shape")
     if integer(meta["depth"]):
-        field = ted.Terrain(_join(layout, meta, field, parent))
+        field = ted.Terrain(join(layout, meta, field, parent))
     else:
         require(parent is None and meta["parent_ted_path"] is None and meta["seam_row"] == 0, "unexpected predecessor")
     files[name] = scene.without_parent_decals(field, style)
