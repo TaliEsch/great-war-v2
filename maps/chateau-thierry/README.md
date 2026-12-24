@@ -8,14 +8,16 @@ Use the [production setup and field function](../production.md) with the Châtea
 
 ```bash
 layouts=$(realpath ../gq-layout-chateau/work/layout)
+status=0
 for n in 1 2 3; do
     id=chateau-thierry-d$n; parent=()
     if ((n > 1)); then parent=(--parent "$batch/chateau-thierry-d$((n-1))/clean"); fi
-    field "$layouts/$id.json" "$id" --roads "maps/chateau-thierry/d$n-roads.json" "${parent[@]}" || break
-    (cd "$batch/$id/clean" && sha256sum -c SHA256SUMS.txt) || break
-    openchamber-heavy run chateau-r4 -- "$s/.venv/bin/python" -B "$s/check_generated_maps.py" "$batch/$id/clean" "$batch/$id/input/$id.json" "$facts" --json "$batch/$id/r4.json"
+    field "$layouts/$id.json" "$id" --roads "maps/chateau-thierry/d$n-roads.json" "${parent[@]}" || exit 1
+    (cd "$batch/$id/clean" && sha256sum -c SHA256SUMS.txt) || exit 1
+    d="$batch/$id"
+    openchamber-heavy run chateau-r4 -- "$s/.venv/bin/python" -B -c 'import sys,json,pathlib,check_generated_maps as c; r=c.check_candidate(*map(pathlib.Path,sys.argv[1:])); print(json.dumps(r,indent=2)); sys.exit(r["overall"]!="PASS")' "$d/clean" "$d/input/$id.json" "$facts" "$d/input/styles.json" >"$d/r4.json" || status=1
 done
-openchamber-heavy run chateau-banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review "$batch"/chateau-thierry-d{1,2,3}
+openchamber-heavy run chateau-banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review "$batch"/chateau-thierry-d{1,2,3} && test "$status" = 0
 ```
 
 Each German HQ follows the last Allied HQ by −19,200 Y. Fronts are 5,760 apart. Survey means favour defenders by 16.1 / 9.5 / 30.9 m; buildable ratios are 1.050 / 1.048 / 1.035.
