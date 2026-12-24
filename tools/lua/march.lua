@@ -1,18 +1,9 @@
 -- Execute the sealed campaign and the same setup edge cases as the suite.
 local host, confirm = dofile('tools/lua/harness.lua')
-local _, campaign = dofile('tools/lua/test_return.lua')
+local _, campaign, context = dofile('tools/lua/test_return.lua')
 local _, mailbox = dofile('tools/lua/test_settlement.lua')
-local dir, source = assert(arg[1], 'missing kit root'), arg[2]
-local scripts = dir .. 'MapScripts/'
-local ctx = {
-    host = host,
-    confirm = confirm,
-    dir = dir,
-    source = source,
-    sealed = true,
-    march = scripts,
-    entry = scripts .. 'V2_MarchLaunch.lua',
-}
+local ctx = context(host, confirm, arg[1], arg[2], 'V2_MarchLaunch.lua')
+local dir, source, scripts = ctx.dir, ctx.source, ctx.march
 local box, resets = mailbox(), 0
 box.api.Set_Native_Recreate = function(allow, ...)
     confirm(allow == true and select('#', ...) == 0)

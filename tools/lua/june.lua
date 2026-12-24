@@ -1,19 +1,10 @@
 -- Generate the previous envelope using the sealed legacy reader. No game
 -- files, result helpers or private rows. Use a fresh VM for the import.
 local host, confirm = dofile('tools/lua/harness.lua')
-local _, campaign = dofile('tools/lua/test_return.lua')
+local _, campaign, context = dofile('tools/lua/test_return.lua')
 local _, mailbox, deliver = dofile('tools/lua/test_settlement.lua')
-local dir, source = assert(arg[1], 'missing kit root'), arg[2]
-local scripts = dir .. 'MapScripts/'
-local ctx = {
-    host = host,
-    confirm = confirm,
-    dir = dir,
-    source = source,
-    sealed = true,
-    march = scripts,
-    entry = scripts .. 'V2_TEST_June.lua',
-}
+local ctx = context(host, confirm, arg[1], arg[2], 'V2_TEST_June.lua')
+local dir, source, scripts = ctx.dir, ctx.source, ctx.march
 local loader, sandbox, restricted = host(source)
 local vm = restricted and restricted:new():get_sandbox_env() or sandbox()
 vm.require = function(name)

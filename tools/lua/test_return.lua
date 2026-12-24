@@ -231,4 +231,17 @@ local function test(confirm, host, source, dir, transport)
     confirm(not campaign(context, cold, restored, 'disabled') and not next(cold.values))
 end
 
-return test, campaign
+local function extracted(host, confirm, dir, source, entry)
+    local scripts = assert(dir, 'missing kit root') .. 'MapScripts/'
+    return {
+        host = host,
+        confirm = confirm,
+        dir = dir,
+        source = source,
+        sealed = true,
+        march = scripts,
+        entry = scripts .. entry,
+    }
+end
+
+return test, campaign, extracted

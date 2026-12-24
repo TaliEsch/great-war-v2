@@ -320,7 +320,8 @@ local function ladder(confirm, open, fault, expected)
         h.link.Get_Native_Recreate_Suppressed = function()
             return fault ~= 'hold', 32, 1, 'ALLIED', nil, leaf
         end
-        env.SpawnPlayerAssetsCount = function()
+        env.SpawnPlayerAssetsCount = function(_, _, amount, saved)
+            confirm(amount == -1 and saved)
             add('stock')
         end
         env.PGServer.Request_Create_Structure = function()
