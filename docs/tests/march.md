@@ -1,18 +1,19 @@
 # The return to Thionville
 
-When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine, load approval and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
+When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
 ## P218d · check the new decision only
 
-- Offline first: every path, fallback faults and the old June envelope. Require independent criteria, reviewed migration guard, separate single-use clearance and final kit and engine pins. No authority here.
+- Offline first: every path, fallback faults and the old June envelope. Require an intact kept save, final kit and engine pins and the usual final check. No authority here.
 - Tester1: use the route below from `P218-B-MARCH` once, about 15 minutes. Expect all modules in the new seal, not the old total of 25. No fresh campaign, save, orders on the field or Begin.
-- Require both ZIP and engine identities, approved delta, June 3/4 and the TEST import of May 32:1 then June 32:2. No missing record. Log the standing rule for 32:1 and none for 32:2.
+- Log old and new ZIP and engine identities (older slots may lack an engine hash). Require June 3/4 and the TEST import of May 32:1 then June 32:2. No missing record. Log the standing rule for 32:1 and none for 32:2.
 - After recovery require one actual 32:1 Allied stock 1918 suppression receipt, not a preview or a count match. Show the selected saved line and the +11 audit on screen and in the logs, before exit. No second fill or unexplained gap.
+- If another region has records, check its rules in the log too. This June envelope has only region 32. No extra play.
 - Gemini and Claude: cite those decisions and frames and verify normal exit, stock and save restoration. No regrade of earlier play or claim about unexercised fallbacks. Refusal or lost history stops the attempt.
 
 ## Tester1 · aim for 15 minutes
 
-1. **Load once.** `--carryover-load P218-B-MARCH 120`. Record warning, activation, restart and sole loaded kit. Require the guard’s two archive hashes and changed paths. Choose **Load Game**, not Continue. Show the exact manual name and date. Require June 1916 after the ceasefire, German Thionville **3/4**, both battle records from that campaign and `DF modules 25/25 ok`. No save, overwrite or second load. On refusal, missing save or lost history, report which and stop. No manual recovery or new campaign.
+1. **Load once.** `--carryover-load P218-B-MARCH 120`. Record warning, activation, restart and sole loaded kit. Record the guard’s logged identities. Choose **Load Game**, not Continue. Show the exact manual name and date. Require June 1916 after the ceasefire, German Thionville **3/4**, both battle records from that campaign and all sealed modules present (`25/25` on P218c). No save, overwrite or second load. On refusal, missing save or lost history, report which and stop. No manual recovery or new campaign.
 2. **Let the front recover.** End June. Leave July quiet and end it. Show each new month, holders and stars. Auto-resolve forced battles elsewhere and record town, result and stars. Expect **4/4** in August. If still short, end August once and check September. No probe attack. Require the module check on every campaign return.
 3. **Return.** Only after recovery, order one attack from Allied Verdun (19) to German Thionville (32). Show preview and cost. Verify, then Engage. Require the May opening field (32:1), not Bezonvaux or Ornes. Expect `FAR_20X25_MAP_02_000_ALLIED_1918`. Check `DF modules 25/25 ok` during initial setup, before the stock fort trenches. Wait through the deployment audit (+11 callbacks). Record **Both lines restored** or the shortfall. No orders or Begin.
 4. **Photograph before exit.** Show Supply, both HQs and the shared line (German north) including a stretch outside the strip. Keep north up, same zoom as the matching P218b frames and minimap visible. Close: look near minimap **1123,54** at 1280×720 for the paid work (May 742, June 1928 → 2100). Include the neighbours and both ends. This is a camera hint, not a command to select it. Show gaps or obstructions. Do not guess or attack to reveal it.

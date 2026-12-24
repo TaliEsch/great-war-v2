@@ -77,7 +77,7 @@ class NamedSlot(unittest.TestCase):
         args()
         check(s.home, s.run_dir, "install", seal)
         watch.assert_not_called()
-        args(LOAD)
+        args(LOAD, "From-another-trial")
         check(s.home, s.run_dir, "watch", seal)
         watch.assert_called_once_with(s.root / ".step4", s.run_dir, seal, 4, ("observer",))
         for minutes in (*map(str, range(1, 10)), *map(str, range(95, 121))):
@@ -85,7 +85,8 @@ class NamedSlot(unittest.TestCase):
             check(s.home, s.run_dir, "install", seal)
         for flag, slot, minutes in (
             ("--capture-fixture", SLOT, "45"),
-            (LOAD, "P640-BAD", "45"),
+            (CAPTURE, "P640-BAD", "45"),
+            (LOAD, "P640-..", "45"),
             (CAPTURE, SLOT, "0"),
             (CAPTURE, SLOT, "121"),
             (CAPTURE, SLOT, "125"),
@@ -168,10 +169,14 @@ case $1 in
 esac""",
         )
 
-    def run_slot(self, mode, rc=0, **settings):
-        result, events = self.session.invoke([mode, SLOT] + (["45"] if mode in (CAPTURE, LOAD) else []), **settings)
+    def run_slot(self, mode, rc=0, slot=SLOT, **settings):
+        result, events = self.session.invoke([mode, slot] + (["45"] if mode in (CAPTURE, LOAD) else []), **settings)
         self.assertEqual(result.returncode, rc, result.stdout + result.stderr + str(events))
-        self.assertIn("restore", events)
+        self.assertEqual(events[-2:], ["restore", "check"])
+        if "install" in events:
+            self.assertIn("remove", events)
+        if "step-install" in events:
+            self.assertIn("step-remove", events)
         self.session.events.write_text("")
         (self.session.root / "seen").unlink(missing_ok=True)
         return events
@@ -216,89 +221,100 @@ esac""",
         self.pin.chmod(0o400)
         return path, seal
 
+    def engine(self, start=0):
+        body = "".join(f"{digest(bytes([i]))}  engine{i}\n" for i in range(start, start + 8))
+        engine = self.session.root / ".step4/pin"
+        engine.parent.mkdir(mode=0o700, exist_ok=True)
+        engine.unlink(missing_ok=True)
+        engine.write_text(f"P64b {self.pin.read_text()}{body}")
+        engine.chmod(0o400)
+        return digest(body.encode())
+
     def changed_kit(self, campaign=b"unchanged"):
         self.extension()
         prior, old = self.march("a")
+        self.first = self.engine()
         self.retain(CAPTURE)
-        root = self.session.root
+        prior.unlink()
         _, new = self.march("b", campaign)
-        body = "".join(f"{digest(bytes([i]))}  engine{i}\n" for i in range(8))
-        engine = root / ".step4/pin"
-        engine.parent.mkdir(mode=0o700)
-        engine.write_text(f"P64b {new}\n{body}")
-        engine.chmod(0o400)
-        proof = digest(f"P64a {old}\n{body}".encode())
-        ticket = root / ".game-load-pin"
-        ticket.write_text(f"P64b {SLOT} {new} P64a {old} {proof} {prior.relative_to(root)}\n")
-        ticket.chmod(0o400)
-        return ticket, old, new
+        self.second = self.engine(1)
+        return old, new
 
     def test_tactical_only(self):
-        ticket, old, new = self.changed_kit()
+        old, new = self.changed_kit()
         metadata = self.store / SLOT / "meta.txt"
         record = metadata.read_bytes()
-        self.assertIn("launch", self.run_slot(LOAD))
-        log = self.session.log.read_text()
-        self.assertIn(f"old={old} new={new} changed=REVISION.txt,", log)
-        self.assertIn("V2/Push.lua", log)
-        self.assertFalse(ticket.exists())
-        self.assertEqual(metadata.read_bytes(), record)
-        self.assertTrue(ticket.with_name(".game-load-used-P64b").is_file())
-        self.assertNotIn("launch", self.run_slot(LOAD, 3))
+        for _ in range(2):
+            self.assertIn("launch", self.run_slot(LOAD))
+            log = self.session.log.read_text()
+            self.assertIn(f"old={old} new={new} old_engine={self.first} new_engine={self.second}", log)
+            self.assertEqual(metadata.read_bytes(), record)
 
     def test_changed_campaign(self):
-        ticket, _, _ = self.changed_kit(b"edited")
-        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
-        self.assertTrue(ticket.exists())
+        old, new = self.changed_kit(b"edited")
+        metadata = self.store / SLOT / "meta.txt"
+        metadata.write_bytes(metadata.read_bytes().split(b"engine_sha256=")[0])
+        self.assertIn("launch", self.run_slot(LOAD))
+        line = f"old={old} new={new} old_engine=unavailable new_engine={self.second}"
+        self.assertIn(line, self.session.log.read_text())
+
+    def test_other_trial(self):
+        self.changed_kit()
+        result = "P1-OTHER"
+        old = self.store / SLOT
+        meta = old / "meta.txt"
+        meta.write_text(meta.read_text().replace(SLOT, result))
+        old.rename(self.store / result)
+        (self.session.root / "kept-saves.txt").write_text(result + "\n")
+        self.guard.write_text(self.guard.read_text().replace(SLOT, result))
+        self.assertIn("launch", self.run_slot(LOAD, slot=result))
+        self.assertIn(f"load: slot={result} ", self.session.log.read_text())
 
     def test_load_only(self):
-        ticket, _, _ = self.changed_kit()
+        self.changed_kit()
         self.assertNotIn("launch", self.run_slot("--save-fixture", 3))
-        line = ticket.read_text()
-        ticket.unlink()
-        self.assertNotIn("launch", self.run_slot(LOAD, 3))
-        for changed in (line.replace("P64b", "P64c"), line.replace("P64a", "P64c"), line + line):
-            ticket.write_text(changed)
-            ticket.chmod(0o400)
+        for path in (self.snapshot, self.saves / "dig.sav", self.store / SLOT / "dig.sav"):
+            path.write_bytes(b"wrong")
             self.assertNotIn("step-install", self.run_slot(LOAD, 3))
-            ticket.unlink()
-        ticket.write_text(line)
-        ticket.chmod(0o400)
-        self.snapshot.write_bytes(b"wrong")
-        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
-        self.snapshot.write_bytes(b"field")
-        engine = self.session.root / ".step4/pin"
-        engine.chmod(0o600)
-        engine.write_text(engine.read_text().replace("engine7", "other"))
-        engine.chmod(0o400)
-        self.assertNotIn("launch", self.run_slot(LOAD, 3))
+            self.assertNotIn("load: slot=", self.session.log.read_text())
+            self.assertEqual(path.read_bytes(), b"wrong")
+            path.write_bytes(b"field")
+        self.assertIn("launch", self.run_slot(LOAD))
 
     def test_bad_ticket(self):
-        ticket, old, new = self.changed_kit()
+        old, new = self.changed_kit()
+        ticket = self.session.root / ".step4/pin"
         ticket.chmod(0o600)
         self.assertNotIn("step-install", self.run_slot(LOAD, 3))
-        self.assertIn("stop reason=load-proof need=sealed-pair got=invalid", self.session.log.read_text())
+        self.assertIn("stop reason=engine-pin need=private-pin got=unavailable", self.session.log.read_text())
         ticket.chmod(0o400)
         other = ticket.rename(ticket.with_suffix(".other"))
         ticket.symlink_to(other)
         self.assertNotIn("step-install", self.run_slot(LOAD, 3))
         ticket.unlink()
-        ticket.write_text(other.read_text().replace(old, new))
-        ticket.chmod(0o400)
-        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        for data in (
+            other.read_text().replace(new, old),
+            other.read_text().replace("P64b", "P64a"),
+            "bad",
+            other.read_text().replace("engine1", "x" * 4100),
+        ):
+            ticket.write_text(data)
+            ticket.chmod(0o400)
+            self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+            ticket.unlink()
 
     def test_changed_after_install(self):
-        ticket, _, _ = self.changed_kit()
+        self.changed_kit()
         script = self.session.root / "game-extension"
         script.write_text(script.read_text().replace("echo armed", "rm .step4/pin; echo armed"))
         events = self.run_slot(LOAD, 3)
         self.assertNotIn("launch", events)
+        self.assertIn("stop reason=engine-pin need=unchanged got=changed-or-unavailable", self.session.log.read_text())
         self.assertIn("step-remove", events)
-        self.assertFalse(ticket.exists())
-        self.assertTrue(ticket.with_name(".game-load-used-P64b").is_file())
 
     def test_capture_and_cold_load(self):
         self.extension()
+        self.engine()
         path = self.retain(CAPTURE)
         events = self.run_slot(LOAD)
         self.assertEqual(
@@ -348,7 +364,7 @@ esac""",
             ["--save-fixture", "-bad"],
             [CAPTURE, "P" + "6" * 15 + "-" + "A" * 32, "45"],
             [LOAD, SLOT, "121"],
-            [LOAD, "P65-LINE", "15"],
+            [CAPTURE, "P65-LINE", "15"],
             [CAPTURE, "P64-../", "43"],
             ["--carryover-test", "30"],
             ["--bridge-check", "20"],
