@@ -6,7 +6,7 @@
 
 24 Dec · **Landing, offline.** The P109n reports give 33 movable works besides HQ. A hypothetical advance from P216a gives none: leave stock alone. Both seats exercised with stale object and changed-command controls. No new play evidence.
 
-24 Dec · **P218a preparation.** The three-battle estimate is 31–42 minutes. The guarded capture allows 60, protecting the return and normal exit. No launch or switch from the PR.
+24 Dec · **P218a preparation.** The three-battle estimate is 31–42 minutes. Aim for 40. The 60-minute capture is the fallback until the 120-minute runner lands. No launch or switch from the PR.
 
 24 Dec · **P217a, Day 10.** Gemini and Claude passed hidden copy 1, `v2-day10` at `864f5cc4`, no DLL. Allied Trainee reached controllable June after one End Turn. Clean exit, settings retained. Replay declined the menu without clicking (8.92 over 8). Manual guarded input, no replay credit. No mechanic promoted.
 
@@ -52,7 +52,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. Manned use of the turned trench and whole-field save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front for players.** P217a on 24 Dec UTC checks the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. Run ID and date pending engine and placement proof. No growth deadline.
+**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218a reserved. Require final checks and separate launch clearance. No growth deadline.
 
 ## Latest results · 24 Dec UTC
 
