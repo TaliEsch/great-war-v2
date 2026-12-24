@@ -1,0 +1,255 @@
+"""Render a reviewed private trio offline. No writes, launch, install or ability to select a profile."""
+
+from pathlib import Path
+
+from tools.runner.guard_files import digest, require
+
+SESSION = "2e7c6345ed0ce7b7042b1ffab431c8359aedac84772fc599f95e5ae410906d9e"
+EXTENSION = "ba678d04b0ecd145d05a1af03f5b8c1c94f65586597bbca47f84862d32ec01b9"
+FIXTURE = "2b7708dc73d3fb68a499f62e90cd710223afb0c65b3cf752feab38011381834b"
+
+
+def _replace(code, old, new):
+    require(code.count(old) == 1)
+    return code.replace(old, new)
+
+
+def _section(code, start, end, new):
+    require(code.count(start) == 1)
+    left = code.index(start)
+    return code[:left] + new + code[code.index(end, left) :]
+
+
+# No historical step selectors in this session. The public control remains separate.
+OPTIONS = """  --carryover-capture|--carryover-load)
+    [[ $# == 3 && $2 =~ ^P[1-9][0-9]*-[A-Z0-9][A-Z0-9-]{0,31}$ && ${#2} -le 48 ]] || exit 2
+    mode=$1; name=$2; shift 2;;
+"""
+NORMAL = "[[ $minutes =~ ^([1-9]|[1-3][0-9]|4[0-5])$ ]] || exit 2"
+LIMIT = (
+    r"""if [[ $minutes == 60 ]]; then
+    [[ $mode == --carryover-capture && $name == P218-MARCH &&
+       ${zip##*/} =~ ^V2-TEST-campaign-march-[0-9a-f]{12}\.zip$ ]] || exit 2
+else
+    """
+    + NORMAL
+    + """
+fi"""
+)
+CHECK = """if [[ $mode == --carryover-* ]]; then
+    visit=${run##*/}
+    [[ $minutes != 60 || $visit == P218a ]] || exit 2
+    [[ ${visit%[a-z]} == "${name%%-*}" ]] || exit 2
+fi
+"""
+STATES = '''extension=$D/.step4-active
+for state in "$D/.step0-active" "$D/.step1-active" "$D/.step2-active" "$D/.step3-active" "$extension"'''
+
+
+SEALED_PIN = r"""    local pin=$D/.game-zip-sha256
+    [[ -f $pin && ! -L $pin && -O $pin && $(stat -c %a:%h:%s "$pin") == 400:1:65 ]] &&
+        cmp -s -- "$pin" <(printf '%s\n' "$expected") || { echo 'REFUSED: seal changed'; exit 3; }
+"""
+
+
+def session(original):
+    """The reviewed session owns launch, readiness, drain, journal and restoration order."""
+    require(digest(original) == SESSION)
+    code = Path(__file__).with_name("game-session").read_text()
+    code = _replace(code, NORMAL, LIMIT)
+    code = _section(code, "  --load-check)", "  --capture-fixture|", OPTIONS)
+    code = _section(code, "if [[ $mode == --load-check ]]; then [[", "phase=$run/", CHECK)
+    code = _section(code, "extension=$D/.step0-active", ' "$flag" "$D/.real-game-mod.json"', STATES)
+    code = _replace(
+        code,
+        r"module=[01]\ entry=",
+        r"module=[01]\ bridge=[01]\ spec=[01]\ maps=[01]"
+        r"\ bridge_spec=[01]\ carryover_spec=[01]\ entry=",
+    )
+    code = _replace(code, "$mode == --save-fixture", "$mode == --save-fixture || $mode == --carryover-load")
+    code = _replace(code, "$mode == --capture-fixture", "$mode == --capture-fixture || $mode == --carryover-capture")
+    points = 2  # arm and withdraw
+    require(code.count("--load-check") == points)
+    return (
+        _replace(code, "    local digest\n", "    local digest\n" + SEALED_PIN)
+        .replace("--load-check", "--carryover-*")
+        .encode()
+    )
+
+
+# Identical parent grammar in both generated guards. Withdrawal must work after log or pin loss.
+PARENT = r"""
+def parent_call(host, run):
+    require(re.fullmatch(r'P[1-9][0-9]*[a-z]?', run.name) and run.parent == host / 'play-evidence')
+    parent = Path('/proc') / str(os.getppid())
+    require((parent / 'exe').resolve() == Path('/usr/bin/bash'))
+    args = (parent / 'cmdline').read_bytes().split(b'\0')
+    require(args[1:3] == [os.fsencode(host / 'game-session'), b'--mod'] and args[3].startswith(b'/'))
+    archive, flag, slot, *tail = args[3:]
+    require(re.fullmatch(rb'[A-Za-z0-9][A-Za-z0-9-]{0,47}', slot))
+    if flag in (b'--carryover-capture', b'--carryover-load'):
+        require(re.fullmatch(rb'P[1-9][0-9]*-[A-Z0-9][A-Z0-9-]{0,31}', slot))
+        require(re.fullmatch(slot.split(b'-')[0] + rb'[a-z]?', os.fsencode(run.name)))
+        require(len(tail) == 2)
+    else:
+        require(flag in (b'--capture-fixture', b'--save-fixture'))
+    extended = tail == [b'60', b'']
+    if extended:
+        require(run.name == 'P218a' and flag == b'--carryover-capture' and slot == b'P218-MARCH')
+        require(re.fullmatch(rb'V2-TEST-campaign-march-[0-9a-f]{12}\.zip', os.path.basename(archive)))
+    else:
+        require(tail == [b''] or (len(tail) == 2 and not tail[1] and re.fullmatch(rb'[1-9]|[1-3][0-9]|4[0-5]',tail[0])))
+    return parent, archive, flag, slot, extended
+
+"""
+
+CALLER = r"""
+def caller(home, run, operation, archive):
+    host = home / 'Tali/AI/GreatWar'
+    require(Path(__file__) == host / 'game-extension' and not Path(__file__).is_symlink())
+    parent, _, flag, _, extended = parent_call(host, run)
+    require(flag.startswith(b'--carryover-'))
+    if operation != 'remove':
+        require(Path(os.readlink(parent / 'fd/1')) == run / 'runner.log')
+        require(regular(host / '.game-run-active', 0) == b'')
+        pin = host / '.game-zip-sha256'
+        require(stat.S_IMODE(pin.lstat().st_mode) == SEALED and regular(pin,65) == (archive + '\n').encode())
+        if operation == 'watch':
+            load_bundle(host / '.step4', run, archive, 4, STEP_CONFIG[4][1])
+    return 65 if extended else 50
+
+
+"""
+
+
+def extension(original):
+    """Keep the private bundle check, journal and withdrawal code byte-for-byte."""
+    require(digest(original) == EXTENSION)
+    code = _section(original.decode(), '    0: (".step0"', '    4: (".step4"', "")
+    code = _section(
+        code,
+        '    if re.fullmatch("P104',
+        "PRIVATE =",
+        "    require(re.fullmatch(r'P[1-9][0-9]*[a-z]?', name))\n    return 4\n\n",
+    )
+    code = _section(code, "# Use the unmodified Day 6", "MAX_PATH =", "")
+    code = _section(
+        code,
+        "    require(archive == DAILY",
+        "    private(bundle)",
+        '    require(step == 4 and re.fullmatch(r"[0-9a-f]{64}",archive))\n',
+    )
+    code = _section(
+        code,
+        "    # Allow up to a 30-minute",
+        "    while True:",
+        "    deadline = time.monotonic() + minutes * 60  # includes five minutes for setup and drain\n",
+    )
+    code = _replace(code, "def watch(self):", "def watch(self, minutes):")
+    code = _replace(code, "trial.watch()", "trial.watch(minutes)")
+    code = _replace(code, "observe(fd, slots, control)", "observe(fd, slots, control, minutes)")
+    code = _replace(code, "observe(fd, slots, sys.stdin.buffer)", "observe(fd, slots, sys.stdin.buffer, minutes)")
+    code = _section(code, "def caller(", "def main():", PARENT + CALLER)
+    return _section(
+        code,
+        "    if step == 4:",
+        "    trial = Trial(home, run)",
+        '    require(step == 4 and re.fullmatch(r"[0-9a-f]{64}",archive))\n'
+        "    minutes = caller(home, run, operation, archive)\n",
+    ).encode()
+
+
+ATTEST = r"""
+def attest(stack, archive, manifest):
+    with regular(directory(stack, manifest.parent), manifest.name) as src:
+        lines = [line for line in src if b'"buildid"' in line.lower()]
+        require(len(lines) == 1 and re.fullmatch(rb'\s*"buildid"\s+"17044257"\s*', lines[0]))
+    require(archive.is_absolute() and '..' not in archive.parts)
+    with regular(directory(stack, archive.parent, private=True), archive.name) as src:
+        seal = digest(src)
+    root = directory(stack, HOST)
+    with regular(root, '.game-zip-sha256') as pin:
+        require(stat.S_IMODE(os.fstat(pin.fileno()).st_mode) == 0o400)
+        require(pin.read(66) == (seal + '\n').encode())
+    result = []
+    for name in ('.game-run-active', '.game-session-snapshot.ok'):
+        with regular(root, name, private=True) as marker:
+            st = os.fstat(marker.fileno())
+            require(st.st_size == 0)
+            result.append((st.st_dev, st.st_ino, st.st_ctime_ns))
+    return seal, result
+
+
+def caller(mode, name, archive):
+    require(Path(__file__) == HOST / 'game-fixture' and not Path(__file__).is_symlink())
+    log = Path(os.readlink(Path('/proc') / str(os.getppid()) / 'fd/1'))
+    require(log.name == 'runner.log')
+    _, path, flag, slot, _ = parent_call(HOST, log.parent)
+    require(os.fsencode(archive) == path and os.fsencode(name) == slot)
+    writing = flag in (b'--carryover-capture', b'--capture-fixture')
+    require(mode == ('capture' if writing else 'verify'))
+
+
+def run(stack, mode, name, archive):
+    os.umask(0o077)
+    archive = Path(archive)
+    caller(mode, name, archive)
+    steam = STEAM.resolve(strict=True)
+    manifest = steam / MANIFEST
+    initial = attest(stack, archive, manifest)
+    store = directory(stack, HOST / 'play-evidence/fixtures', private=True)
+    user, before = steam / PROFILE, HOST / '.game-session-snapshot'
+
+    def verify():
+        caller(mode, name, archive)
+        require(initial == attest(stack, archive, manifest))
+
+    previous = names(saves(stack, directory(stack, before)))
+    context = Snapshot(previous, ('17044257', initial[0]), verify)
+    if mode == 'capture':
+        require(name.casefold() not in names(store))
+        capture(stack, store, name, saves(stack, directory(stack, user)), context)
+    else:
+        verify_kept(stack, store, name, (user, before), context)
+
+
+"""
+
+
+def _roots(script):
+    """Only extract defaults from the exact private base. Never use caller overrides."""
+
+    def path(key, var):
+        start = key + "=${" + var + ":-"
+        (line,) = (line for line in script.splitlines() if line.startswith(start))
+        require(line.endswith("}"))
+        result = Path(line[len(start) : -1])
+        require(result.is_absolute() and ".." not in result.parts)
+        return result
+
+    user, acf = path("U", "TWWF_GUARD_U"), path("ACF", "TWWF_ACF")
+    steam = acf.parent.parent
+    host = path("S", "TWWF_GUARD_S").parent
+    return dict(HOST=host, STEAM=steam, PROFILE=user.relative_to(steam), MANIFEST=acf.relative_to(steam))
+
+
+def fixture(original):
+    """Use the current private defaults, exclusive capture and read-only kept check. Never import."""
+    require(digest(original) == FIXTURE)
+    code = Path(__file__).with_name("game-fixture").read_text()
+    code = _section(code, "# finish_archive", "class RefusalError", "\n")
+    code = _section(code, "def binding(", "def saves(", "")
+    code = _section(code, "def import_save(", "def listed(", "")
+    code = _replace(code, '"kept-saves.txt")', '"kept-saves.txt", private=True)')
+    code = _replace(
+        code,
+        '    if os.environ.get("TWWF_KEEP_MANUAL") == "1":\n        require(save.endswith',
+        "    require(save.endswith",
+    )
+    # Host and Steam parents can be group writable. Private files, fixtures and seals cannot.
+    checks = 2  # directory and regular
+    require(code.count("not st.st_mode & 0o022") == checks)
+    code = code.replace("not st.st_mode & 0o022", "not st.st_mode & 0o002")
+    paths = "".join(f"{key} = Path({str(path)!r})\n" for key, path in _roots(original.decode()).items())
+    code = _section(code, "def run(", "if __name__ ==", paths + PARENT + ATTEST)
+    return _replace(code, '"import", "capture"', '"capture"').encode()

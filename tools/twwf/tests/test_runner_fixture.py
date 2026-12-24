@@ -105,6 +105,86 @@ class GuardedFixture(unittest.TestCase):
         self.call("capture", 0)
         self.save.unlink()
 
+    def retained(self):
+        self.call("capture", 0)
+        self.previous = self.snapshot / "remote/save_game" / self.save.name
+        self.previous.parent.mkdir(parents=True)
+        self.previous.write_bytes(DATA)
+        self.listing = self.root / "kept-saves.txt"
+        self.listing.write_text(f"previous\n{NAME}\n")
+
+    def test_listed_slot_verified_without_writes(self):
+        self.retained()
+        files = [self.save, self.previous, self.marker, self.meta, self.copy, self.listing]
+        before = [p.stat().st_ctime_ns for p in files]
+        self.call("verify", 0)
+        self.assertEqual([p.stat().st_ctime_ns for p in files], before)
+        self.assertEqual(list(self.slots.iterdir()), [self.save])
+        self.assertEqual(self.save.read_bytes(), DATA)
+        self.save.unlink()
+        self.call("verify")
+        self.assertFalse(self.save.exists())
+
+    def test_verify_requires_an_unambiguous_opt_in(self):
+        self.retained()
+        for raw in (
+            b"",
+            b"other\n",
+            NAME.lower().encode() + b"\n",
+            f"{NAME}\n{NAME.lower()}\n".encode(),
+            f"{NAME}\n../other\n".encode(),
+            b"\xff\n",
+            NAME.encode(),
+            b"a\n" * 33000,
+        ):
+            self.listing.write_bytes(raw)
+            self.call("verify")
+        self.listing.write_text(NAME + "\n")
+        self.listing.chmod(0o660)
+        self.call("verify")
+        other = self.listing.with_name("alias")
+        self.listing.rename(other)
+        self.call("verify")
+        other.chmod(0o600)
+        self.listing.symlink_to(other)
+        self.call("verify")
+
+    def test_verify_checks_both_slots_and_seal(self):
+        self.retained()
+        for path in (self.previous, self.save, self.copy):
+            path.write_bytes(b"changed")
+            self.call("verify")
+            path.unlink()
+            self.call("verify")
+            self.assertFalse(path.exists())
+            path.symlink_to(self.meta)
+            self.call("verify")
+            path.unlink()
+            path.write_bytes(DATA)
+            alias = path.with_name(SLOT.upper() + ". ")
+            alias.write_bytes(DATA)
+            self.call("verify")
+            alias.unlink()
+        self.call("verify", 0)
+
+    def test_verify_rejects_autosave_even_when_listed(self):
+        self.save = self.save.rename(self.slots / "only_aUtO.sav")
+        self.retained()
+        self.call("verify")
+
+    def test_verify_still_requires_exact_receipt_and_run(self):
+        self.retained()
+        for file in (self.meta, self.acf, self.archive):
+            original = file.read_bytes()
+            file.write_bytes(original + b"!")
+            if file == self.acf:
+                file.write_text(BUILD.replace("123", "321"))
+            self.call("verify")
+            file.write_bytes(original)
+        self.call("verify", env=self.env | {"TWWF_GUARDED_RUN": "0"})
+        self.marker.unlink()
+        self.call("verify")
+
     def test_committed_finish_archive_round_trip(self):
         """Keep the standalone guard in sync with the sealed TEST roster and modes."""
         revision = package.git("rev-parse", "HEAD").decode("ascii").strip()
@@ -157,6 +237,16 @@ class GuardedFixture(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.save.stat().st_mode), 0o600)
         for path in (settings, cache):
             self.assertEqual(path.read_bytes(), b"unchanged")
+
+    def test_retained_capture_requires_a_registrable_manual_save(self):
+        keep = self.env | {"TWWF_KEEP_MANUAL": "1"}
+        for name in ("only_AuTo.sav", "only_AUTO.SAV"):
+            other = self.save.rename(self.slots / name)
+            self.call("capture", env=keep)
+            self.assertFalse(self.meta.parent.exists())
+            other.rename(self.save)
+        self.call("capture", 0, env=keep)
+        self.assertTrue(self.meta.is_file())
 
     def test_single_auto_and_absent_save_directory(self):
         auto = self.slots / "new_AUTO.sav"

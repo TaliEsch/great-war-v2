@@ -3,12 +3,13 @@
 local leaves = {
     VALE = 'V2_THIONVILLE_ALLIED_1916',
     RIDGE = 'V2_THIONVILLE_ALLIED_1918',
+    ORNES = 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916',
     ADVANCE = 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916',
 }
 return function(window)
     assert(type(FillTrenchDataByInstance) == 'function', 'load V2_Front before Ground')
     local leaf = assert(leaves[window], 'unknown Thionville window')
-    local stem = window == 'ADVANCE' and leaf or 'V2_THIONVILLE_' .. window
+    local stem = (window == 'ADVANCE' or window == 'ORNES') and leaf or 'V2_THIONVILLE_' .. window
     local prefix = 'TrenchTemplates.' .. stem .. '_TMP_'
     -- Do not chain the original: it can create forts before the age/count check in PRE_BATTLE.
     function FillTrenchDataByInstance()

@@ -22,6 +22,7 @@ PRIVATE_DIRECTORY = 0o700
 PRIVATE_FILE = 0o600
 BOUND_PATHS = 5  # User, snapshot, fixtures, build manifest and archive.
 MAX_META_BYTES = 2048
+MAX_LIST_BYTES = 64 * 1024
 SAVE_DIR = "remote/save_game/"
 SAVE = r"[A-Za-z0-9_.-]+\.sav"
 SHA = r"[0-9a-f]{64}"
@@ -175,6 +176,8 @@ def capture(stack, fixtures, name, folder, snapshot: Snapshot):
     build, zip_hash = snapshot.binding_key
     require(folder is not None, "no new save")
     save = select_new(folder, snapshot.previous)
+    if os.environ.get("TWWF_KEEP_MANUAL") == "1":
+        require(save.endswith(".sav") and not save.upper().endswith("_AUTO.SAV"), "manual slot required")
     temp = ".capture-" + secrets.token_hex(16)
     with ExitStack() as cleanup:
         os.mkdir(temp, 0o700, dir_fd=fixtures)
@@ -192,9 +195,9 @@ def capture(stack, fixtures, name, folder, snapshot: Snapshot):
         cleanup.pop_all()
 
 
-def import_save(stack, fixtures, name, user, snapshot: Snapshot):
-    """Validate the original six fields and the only save before making it visible."""
-    build, zip_hash = snapshot.binding_key
+def metadata(stack, fixtures, name, binding_key):
+    """Validate the six-field receipt and single slot without opening a destination."""
+    build, zip_hash = binding_key
     fixture = directory(stack, name, fixtures, private=True)
     with regular(fixture, "meta.txt", private=True) as meta:
         raw = meta.read(MAX_META_BYTES + 1)
@@ -207,6 +210,12 @@ def import_save(stack, fixtures, name, user, snapshot: Snapshot):
     require(match, "metadata, game build or TEST archive mismatch")
     save, expected = match.groups()
     require(set(os.listdir(fixture)) == {"meta.txt", save}, "ambiguous fixture")
+    return fixture, save, expected, hashlib.sha256(raw).hexdigest()
+
+
+def import_save(stack, fixtures, name, user, snapshot: Snapshot):
+    """Validate the original six fields and the only save before making it visible."""
+    fixture, save, expected, _ = metadata(stack, fixtures, name, snapshot.binding_key)
     require(save.casefold() not in snapshot.previous, "slot present in snapshot")
     with regular(fixture, save, private=True) as src:
         require(digest(src) == expected, "fixture changed")
@@ -218,6 +227,35 @@ def import_save(stack, fixtures, name, user, snapshot: Snapshot):
             require(write_file(cleanup, folder, temp, src) == expected, "fixture changed")
             publish(folder, temp, save, snapshot.verify)
             cleanup.pop_all()
+
+
+def listed(stack, root, name):
+    """The guard's exact opt-in, not an inference from a matching filename."""
+    with regular(directory(stack, root), "kept-saves.txt") as source:
+        raw = source.read(MAX_LIST_BYTES + 1)
+    require(len(raw) <= MAX_LIST_BYTES and re.fullmatch(rb"(?:[A-Za-z0-9][A-Za-z0-9-]{0,47}\n)+", raw), "bad list")
+    entries = raw.decode("ascii").splitlines()
+    require(name in entries and len(set(item.casefold() for item in entries)) == len(entries), "not uniquely listed")
+    return raw
+
+
+def verify_kept(stack, fixtures, name, roots, snapshot: Snapshot):
+    """Never publish on reload. Require the listed slot in both trees and the sealed copy."""
+    user, before = roots
+    receipt = listed(stack, before.parent, name)
+    fixture, save, expected, _ = metadata(stack, fixtures, name, snapshot.binding_key)
+    require(not save.upper().endswith("_AUTO.SAV"), "manual save required")
+    with regular(fixture, save, private=True) as src:
+        require(digest(src) == expected, "fixture changed")
+    for path in (before, user):
+        folder = saves(stack, directory(stack, path))
+        require(folder is not None, "save directory missing")
+        matches = [n for n in os.listdir(folder) if n.rstrip(" .").casefold() == save.casefold()]
+        require(matches == [save], "missing or ambiguous slot")
+        with regular(folder, save) as src:
+            require(digest(src) == expected, "slot changed")
+    require(listed(stack, before.parent, name) == receipt, "list changed")
+    snapshot.verify()
 
 
 def run(stack, mode, name, archive):
@@ -251,6 +289,8 @@ def run(stack, mode, name, archive):
     if mode == "capture":
         require(name.casefold() not in names(store), "fixture already exists")
         capture(stack, store, name, saves(stack, profile), context)
+    elif mode == "verify":
+        verify_kept(stack, store, name, (user, snapshot), context)
     else:
         import_save(stack, store, name, profile, context)
 
@@ -258,7 +298,7 @@ def run(stack, mode, name, archive):
 if __name__ == "__main__":
     if (
         len(sys.argv) != FIXTURE_ARGC
-        or sys.argv[1] not in ("import", "capture")
+        or sys.argv[1] not in ("import", "capture", "verify")
         or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9-]{0,47}", sys.argv[2])
     ):
         sys.exit(2)
