@@ -1,10 +1,11 @@
 """Pre-painting corrections belong only to fresh dry ground."""
 
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
-from tools.maps.mapformat.grading import fringe, grade, shelter, skirts
+from tools.maps.mapformat.grading import fringe, grade, meadow, scallop, shelter, skirts
 from tools.twwf.tests import registered
 
 
@@ -13,9 +14,9 @@ class GradeTest(unittest.TestCase):
         z = np.random.default_rng(41).normal(70, 12, (281, 120))
         z[:, 40:45] = [-4, 0, 1, 2, -10]
         original = z.copy()
-        field = grade(z, 10, 80, 0, copied_is_south=True)
+        field = grade(z, (10, 80), 0, copied_is_south=True)
         np.testing.assert_array_equal(z, original)
-        np.testing.assert_array_equal(field, grade(z[::-1], 10, 80, 0, copied_is_south=False)[::-1])
+        np.testing.assert_array_equal(field, grade(z[::-1], (10, 80), 0, copied_is_south=False)[::-1])
         np.testing.assert_array_equal(field[:83], z[:83])
         np.testing.assert_array_equal(field[-10:], z[-10:])
         np.testing.assert_array_equal(field[:, :10], z[:, :10])
@@ -23,7 +24,7 @@ class GradeTest(unittest.TestCase):
         shore = 2
         np.testing.assert_array_equal(field[z <= shore], z[z <= shore])
         self.assertFalse(np.array_equal(z, field))
-        np.testing.assert_array_equal(z, grade(z, 10, 0, 0, copied_is_south=False))
+        np.testing.assert_array_equal(z, grade(z, (10, 0), 0, copied_is_south=False))
 
     def test_steep_flag(self):
         z = np.broadcast_to(100.0 + 6.0 * np.arange(128), (260, 128)).copy()
@@ -65,17 +66,65 @@ class GradeTest(unittest.TestCase):
         self.assertTrue((south[17] == 0).any())
         self.assertTrue((south[17, 55:] == turf).any())
 
+    def test_woodland_lanes(self):
+        for south in [True, False]:
+            edge = scallop((300, 200), 12, 85, copied_is_south=south)
+            lanes = edge if south else edge[::-1]
+            self.assertFalse(lanes[:85].any())
+            self.assertFalse(lanes[:, 80:120].any())
+            self.assertTrue(lanes[85:, :54].all() and lanes[85:, -54:].all())
+            self.assertGreater(np.ptp(lanes[85:, :90].sum(axis=1)), 12)
+
+    def test_grass_only(self):
+        shape = (420, 14)
+        donor = np.full(shape, 2)
+        donor[:, 6] = 5
+        style = SimpleNamespace(material=donor, bgra=np.full((*shape, 4), 170, dtype=np.uint8))
+        profile = SimpleNamespace(is_untinted_vc=True, base_slot=1, alt_grass_slots=[2])
+
+        def stripe(col):
+            result = np.zeros(shape, dtype=bool)
+            result[:, col] = True
+            return result
+
+        render = SimpleNamespace(
+            old=SimpleNamespace(south=False, count=100),
+            profile=profile,
+            style=style,
+            spec=SimpleNamespace(depth=2, rim_cells=14),
+            roads=SimpleNamespace(surface=lambda: stripe(1)),
+            channel=stripe(2),
+            woods=stripe(3),
+            wet=stripe(4),
+        )
+        tiles = np.ones(shape, dtype=int)
+        tiles[:, 5] = 3
+        tint = np.full((*shape, 4), 240, dtype=np.uint8)
+        tint[-100:, :, :3] = 255
+        tint[-102, 8, 0] = 170
+        previous = tint.copy()
+        meadow(render, tiles, tint, ~stripe(0))
+        np.testing.assert_array_equal(tint[-100:], previous[-100:])
+        np.testing.assert_array_equal(tint[:, :6], previous[:, :6])
+        np.testing.assert_array_equal(tint[-102, 8], previous[-102, 8])
+        self.assertEqual(list(tint[-102, 7]), [255, 255, 255, 240])
+        self.assertTrue((tiles[:90, :5] == 1).all())
+        self.assertTrue((tiles[:, 6] == 1).all())
+        np.testing.assert_array_equal(tiles[:90, 7:], 2)
+        np.testing.assert_array_equal(tint[:90, 7:], 170)
+        self.assertTrue((tiles[-190:, 7:] == 1).all())
+
     def test_long_cut(self):
         heights = np.full((320, 150), 100.0)
         heights[:, 70:78] -= 36
-        softened = grade(heights, 12, 95, 0, copied_is_south=True)
+        softened = grade(heights, (12, 95), 0, copied_is_south=True)
         self.assertGreater(softened[240, 74], heights[240, 74] + 10)
         self.assertLess(softened[240, 74], softened[240, 60])
         with self.assertRaisesRegex(ValueError, "short advance"):
-            grade(heights, 12, 295, 0, copied_is_south=True)
+            grade(heights, (12, 295), 0, copied_is_south=True)
         heights[95, 36] = np.nan
         with self.assertRaisesRegex(ValueError, "invalid relief"):
-            grade(heights, 12, 95, 0, copied_is_south=True)
+            grade(heights, (12, 95), 0, copied_is_south=True)
 
 
 load_tests = registered(GradeTest)

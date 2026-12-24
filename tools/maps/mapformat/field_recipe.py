@@ -141,6 +141,7 @@ def valley(cfg, spec, dest, geodata):
             sheet[kind]["en_bbox"] = [west, south, east, north]
     (folder / "manifest.json").write_text(json.dumps(sheet, indent=2))
     cfg["survey_root"] = str(folder.parent)
+    cfg["corridor"] = True
     # Never borrow an older height patch with the same slug.
     cfg["survey_gaps_root"] = str(folder.parent)
 

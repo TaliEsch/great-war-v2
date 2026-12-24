@@ -12,7 +12,20 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import require, unique
 
-from . import cpd, crossings, field_recipe, finish, ford, frontage, grading, junctions, scene, scenery, ted, ted_container
+from . import (
+    cpd,
+    crossings,
+    field_recipe,
+    finish,
+    ford,
+    frontage,
+    grading,
+    junctions,
+    scene,
+    scenery,
+    ted,
+    ted_container,
+)
 from .ted_content import _name, fields
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
@@ -307,6 +320,11 @@ class Render:
             copied_brush_ctx=old.brush,
             **old.options,
         )
+        if self.cfg.get("corridor"):
+            edge = grading.scallop(self.shape, self.spec.rim_cells, old.count, copied_is_south=old.south)
+            self.stats["reserved_wood_cells"] = int((self.woods & edge).sum())
+            self.woods[edge] = False
+            self.brush[edge] = 0
         self.channel, self.gap = ford.apply(self)
         self.stats["channel_cells"] = int(self.channel.sum())
         raw, self.hollows, self.stats["landform_counts"] = g._place_landforms_and_craters(
@@ -324,7 +342,13 @@ class Render:
             wall_foot_start=old.wall,
             **old.options,
         )
-        graded = grading.grade(raw, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
+        graded = grading.grade(
+            raw,
+            (self.spec.rim_cells, old.count),
+            self.water,
+            copied_is_south=old.south,
+            corridor=self.cfg.get("corridor", False),
+        )
         graded = grading.skirts(graded, self.spec.rim_cells, old.count, self.water, copied_is_south=old.south)
         sites = [*self.spec.hqs.values(), *self.spec.flags_south, *self.spec.flags_north]
         self.sites = [tuple(map(round, g._world_to_rc(self.shape, p.xy))) for p in sites]
@@ -370,6 +394,8 @@ class Render:
         if self.old.prior:
             protected = self.roads.centre() | self.woods | self.wet
             grading.fringe(mat, protected, self.old.count, copied_is_south=self.old.south)
+        if self.cfg.get("corridor"):
+            grading.meadow(self, mat, colour, play)
         return dict(material=mat, bgra=colour, surf36=terrain, surf37=liquid)
 
     def surface(self):
