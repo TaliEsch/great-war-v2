@@ -233,7 +233,7 @@ class ExtensionTest(unittest.TestCase):
         program(self.host / "game-ready", "#!/bin/bash\nprintf 'Tctl 1.000 55000\\nclear\\n'\n")
         text, dispatch, unused = (RUNNER / "game-session").read_text().partition("start=$SECONDS; end=")
         self.assertTrue(dispatch and unused and "/usr/games/steam" not in text)
-        text = text.replace('pgrep --ns "$$" --nslist net -u "$UID" -f "$1"', "return 1").replace("pkill ", "false ")
+        text = text.replace('pgrep --ns "$ns" --nslist net -u "$UID" -f "$1"', "return 1").replace("pkill ", "false ")
         self.assertNotIn("pgrep", text)
         program(self.host / "game-session", text + end + "\nexit 75\n")
         env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}

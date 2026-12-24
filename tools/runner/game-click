@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""One absolute game-shot click or hover, with the same game window before and after motion."""
+"""One absolute hidden-screen click or hover, with the same game window before and after motion."""
 
 import re
 import runpy
@@ -11,7 +11,7 @@ WIDTH, HEIGHT = 1280, 720
 WITH_BUTTON = 3
 
 guard = runpy.run_path(str(Path(__file__).resolve().with_name("game-front-check")))
-buttons = {"left": "0xC0", "right": "0xC1"}
+buttons = {"left": "1", "right": "3"}
 hover = sys.argv[1:2] == ["--hover"]
 args = sys.argv[2:] if hover else sys.argv[1:]
 if (
@@ -26,7 +26,7 @@ if (
 x, y = args[:2]
 try:
     window = guard["foreground"]()
-    guard["send"]("mousemove", "-a", "-x", x, "-y", y)
+    guard["send"]("mousemove", x, y)
     time.sleep(0.2)
     guard["foreground"](window)
     if hover:
