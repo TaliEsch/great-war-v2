@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from tools.runner import named_slot
 from tools.runner.guard_files import digest
-from tools.twwf.tests import test_game_session
+from tools.twwf.tests import registered, test_game_session
 
 CAPTURE = "--carryover-capture"
 LOAD = "--carryover-load"
@@ -227,3 +227,6 @@ esac""",
             result, events = self.session.invoke(args)
             self.assertEqual(result.returncode, 2, result.stdout)
             self.assertFalse(events)
+
+
+load_tests = registered(NamedSlot)
