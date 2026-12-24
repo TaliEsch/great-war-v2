@@ -139,85 +139,35 @@ local function signals(env, h)
         { Bonus_01 = { Obj = 'designerTextListBoxrow1' }, Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
 end
 
--- TEST camera notes only. Distance is from the checked Allied HQ. Use the
--- current work's own position, not an assumed grid or an old object ID.
-local function mapPoint(field, x, y)
-    local u, v = (1 + x / field.width) / 2, (1 - y / field.height) / 2
-    assert(u >= 0 and u <= 1 and v >= 0 and v <= 1, 'outside map')
-    return string.format(
-        '%.4f,%.4f @%d,%d',
-        u,
-        v,
-        1081 + math.floor(176 * u + 0.5),
-        29 + math.floor(200 * v + 0.5)
-    )
-end
-local function hints(log, field, works)
-    local list = {}
-    for id, w in pairs(works) do
-        local dx, dy = w.x - field.homeX, w.rawY - field.homeY
-        list[#list + 1] = { id = id, distance = dx * dx + dy * dy, x = w.x, y = w.rawY }
-    end
-    table.sort(list, function(a, b)
-        return a.distance < b.distance or a.distance == b.distance and a.id < b.id
-    end)
-    if #list == 0 then
-        log('March map none eligible')
-    end
-    for i, w in ipairs(list) do
-        local here = mapPoint(field, w.x, w.y)
-        local back = mapPoint(field, w.x, w.y + field.shift)
-        local rank = i == 1 and 'pick' or tostring(i)
-        assert(
-            log('March map ' .. rank .. ' id=' .. w.id .. ' here=' .. here .. ' back=' .. back) == true,
-            'missing hint'
-        )
-    end
-end
-local function withMap(turn, log, field)
-    local function open(enabled, host, seat, ...)
-        local driver = turn.open(enabled, host, seat, ...)
-        if driver and seat.side == 'F1' and not pcall(hints, log, field, seat.works) then
-            pcall(log, 'March map unavailable: invalid coordinates or missing log')
-        end
-        return driver
-    end
-    return { open = open }
-end
-local function camera(confirm, env, field)
+-- Exercise the old hint inputs through the actual player binding. No
+-- minimap projection, new order handle, or dependence on a camera logger.
+local function unwrapped(confirm, env, h)
     local lines = {}
-    local turn = withMap(env.turn, env.log, field)
-    local function guide(works)
-        local seat = { side = 'F1', works = works }
-        local driver = turn.open(true, {}, seat, env.carry, env.orderRuntime)
-        confirm(driver and type(driver.select) == 'function' and seat.works == works)
-    end
+    local previous = h.link.Log
     local on = true
-    local function log(line)
+    h.link.Log = function(_, line)
         lines[#lines + 1] = line
         return on
     end
-    return function()
-        local a, b = { x = 4820, rawY = -9980 }, { x = 3380, rawY = -9180 }
-        guide({ [13] = b, [12] = a, [11] = a })
-        confirm(lines[1]:match('^March map pick id=11 ') and lines[2]:match('^March map 2 id=12 '))
-        confirm(
-            lines[3]:match('^March map 3 id=13 here=0%.6237,0%.7957 @1191,188 back=0%.6237,0%.0741 @1191,44$'),
-            lines[3]
-        )
-        confirm(a.x == 4820 and b.rawY == -9180 and not b.distance)
-        guide({})
-        confirm(lines[4] == 'March map none eligible')
-        on = false
-        guide({ [9] = b })
-        confirm(lines[6]:match('^March map unavailable:'))
-    end,
-        log
+    local function guide(works)
+        local seat = { side = 'F1', works = works }
+        local driver = env.turn.open(true, {}, seat, env.carry, env.orderRuntime)
+        confirm(driver and type(driver.select) == 'function' and seat.works == works)
+        confirm(#lines == 0, table.concat(lines, ';'))
+    end
+    local a, b = { x = 4820, rawY = -9980 }, { x = 3380, rawY = -9180 }
+    guide({ [13] = b, [12] = a, [11] = a })
+    confirm(a.x == 4820 and b.rawY == -9180 and not b.distance)
+    guide({})
+    on = false
+    guide({ [9] = b })
+    h.link.Log = previous
 end
 
 local function order(confirm, open, values, opened, mode)
     local count, replies, closed = 0, 0, 0
     local driver, nested = {}, error
+    local turn, openTurn
     local function fake(enabled, env, h, offer, side)
         assert(
             enabled and h.guard() and side == 'ALLIED' and offer.field.depth == 2,
@@ -227,13 +177,8 @@ local function order(confirm, open, values, opened, mode)
             offer.target.depth == 3 and env.orderRuntime.modules[1].data.card == 'V2_REVERSE_PARAPET',
             'unexpected deployment callback'
         )
-        local verify, sink = camera(confirm, env, offer.target)
-        local previous = h.link.Log
-        h.link.Log = function(_, line)
-            return sink(line)
-        end
-        verify()
-        h.link.Log = previous
+        confirm(turn == env.turn and openTurn == env.turn.open)
+        unwrapped(confirm, env, h)
         assert(h.notice('Orders') and not pcall(h.debit, h.sides(), 2), 'unexpected deployment callback')
         driver.guard = h.guard
         if mode == 'refused' then
@@ -267,6 +212,14 @@ local function order(confirm, open, values, opened, mode)
             return env.GamePhaseStarted_Handler(data)
         end
         signals(env, h)
+        local load = env.require
+        env.require = function(name)
+            local rule = load(name)
+            if name == 'V2.Turn' then
+                turn, openTurn = rule, rule.open
+            end
+            return rule
+        end
         h.facts.previous = 3
         for key, value in pairs(values) do
             h.values[key] = value
@@ -285,6 +238,7 @@ local function order(confirm, open, values, opened, mode)
         h.text == 'Orders' and h.visible == (mode == nil) and (h.paid or 0) == opened,
         table.concat(h.messages, ';')
     )
+    confirm(not table.concat(h.messages, ';'):find('March map', 1, true))
     local function respond()
         h.signals.ObjectSelected('work')
         h.signals.ObjectUnselected('work')

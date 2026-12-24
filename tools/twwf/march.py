@@ -146,7 +146,7 @@ def replay(root, stock=None):
             subprocess.run([*command, tmp + "/"], cwd=pkg.ROOT, check=True)
 
 
-def _player_code(files, rev="HEAD"):
+def _player_code(files, rev):
     # TEST scripts never receive an exception from the player API checker.
     helpers = JUNE if SCRIPTS + JUNE[0] in files else SETUP
     if helpers == JUNE:
@@ -162,10 +162,10 @@ def _player_code(files, rev="HEAD"):
     return code
 
 
-def _exercise(root):
+def _exercise(root, rev):
     stock = pkg.WORK / "game/ModTools/src"
     game_data.check_xml(root, stock)
-    code = _player_code(pkg.readback(root))
+    code = _player_code(pkg.readback(root), rev)
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "player"
         pkg.stage(target, code)
@@ -182,7 +182,7 @@ def build(*, june=False):
     pkg._campaign_entry(ALLIES)
     files = payload(rev, june=june)
     out = Path(tempfile.mkdtemp(prefix="march-", dir=pkg.WORK))
-    return pkg._test_archive(rev, out, files, "campaign-march", _exercise)
+    return pkg._test_archive(rev, out, files, "campaign-march", lambda root: _exercise(root, rev))
 
 
 if __name__ == "__main__":

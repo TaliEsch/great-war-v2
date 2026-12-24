@@ -2048,7 +2048,7 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(march._player_code(files, rev)[march.SETTLEMENT], files[march.READER])
             for key in march.SETTLEMENT, march.READER:
                 with self.assertRaises(ValueError):
-                    march._player_code(files | {key: files[key] + b" --changed"})
+                    march._player_code(files | {key: files[key] + b" --changed"}, rev)
                 with self.assertRaises(ValueError):
                     march._player_code({k: v for k, v in files.items() if k != key}, rev)
             march.replay(root)

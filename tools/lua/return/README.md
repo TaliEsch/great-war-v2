@@ -19,7 +19,7 @@
 - `V2_MarchRules(link)` builds a fresh rule table and runtime without binding engine functions in the save. Each campaign frame and each opening survey checks all 28 pure modules, then logs the count or names before any new request or deployment. A ticket is not a placement receipt.
 - On a confirmed stock return only, consume the previous pair at `FillTrenchDataByInstance`, after command setup but before the first fort and AI work. Never retry a write. When a standing record cannot be used before creation, wait for a completed stock fill. Check once for a missing human line before default placement. Other visits still open at timer ten. On a late standing return, [restore readable parts](../../../OWNER-DECISIONS.md#active-rules): preview every site and skip blocked works. Keep the survey even if the fallback cannot locate the field.
 - Before a first write, fall back to stock. From the first attempted creation, never reseed recorded line types. Retain the original side and variant, place only the four zero-cost turret types from the eight stock fort tables. Restore `SpawnPlayerAssetsCount` even on stock errors. Resume audits only after objective setup.
-- The old camera reference for P218b lives in the offline test only. No hints, selection or camera movement in either campaign.
+- Pass Turn through unchanged. Neither campaign entry logs camera hints or selects a work for the player.
 - The optional entry returns a read-only check: did this Battle arm pre-cache? No records, handles or result changes are exposed.
 - `front.lua` exercises [test_march](../test_march.lua): both entries, gameplay ports, failed logging and reentrant phase loss. Deployment itself is a double here.
 
