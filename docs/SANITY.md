@@ -12,6 +12,8 @@ Combine independent checks where possible. Grade each separately. Log missed det
 
 **Non-trivial decision? Answer in one line.** Who decides (lead within plan, Claude for process and priorities, owner for big direction, publishing, spending, Steam or logins)? Riskiest assumption (cheapest yes/no check first, logs before probes)? What stops us (time box, shrink or cut)? What evidence (one link to a run or log, not a study)? Authority is not permission.
 
+**Stops are logged as stops.** A stop or refusal is logged at WARN or ERROR as one line `stop reason=<short name> need=<what> got=<what>`, never a bare Lua error. INFO is only for normal steps.
+
 1. **Done = independently verified in the real game.** Mod loaded, feature exercised and visibly demonstrated. Tester and separate evaluator agree criteria before the run. Evaluator checks report against text, frames and logs, fails missing/failed criteria and alone may promote. Lead coordinates, not grades. No simulated, editor or launch-only credit. [Play rules](../workers/README.md).
 2. **Daily:** one installable master ZIP from one command; tag the exact revision, stage and launch via the guarded runner. Record missed gates. Only verified content in the 22 Dec evening owner trial unless cancelled. No freeze or fixed deadline.
 3. **Ledger:** [PROGRESS](../PROGRESS.md) displays `features.json` count, backed by dated evidence. Two active mechanics maximum including implementation/test. Tooling separate: new tool code names the in-game test it unblocks or removes as much as it adds; safety fixes exempt. Admit the next only after verification or explicit cut with reason.

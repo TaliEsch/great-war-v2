@@ -1,0 +1,12 @@
+when: before you start, hand over, rotate or dispatch a lead or worker session
+paths: workers/**, HANDOFF.md, ../twwf-start-worker.sh
+
+Copied from AGENTS.md.
+- The lead dispatches `workers/ID.md` via `/home/tali/setup/twwf-start-worker.sh ID`; at most 10 busy, unlimited total, at least 6 GB free, one game. After merge `/home/tali/setup/twwf-remove-worker.sh ID`.
+- Never write through `work` symlinks. Use the heavy scheduler for builds, checks, sims and runs.
+- Lead owns all runners, test tools and any future authorized install guard. Read `../RUNNER-SAFETY.md` before changes. Claude audits; contact only for owner decisions or real blockers.
+- Stuck: after 20 consecutive game actions without progress or 8 failed coding attempts on one issue, stop and write "what failed / one change", then try the change if safe. Another 8 coding failures: fresh worker with notes. Safety stops always win.
+- Lead updates both overview files (PLAN, ARCHITECTURE) with plan or structure changes, not just at handoff.
+- A worker reads AGENTS.md and its brief only. A brief names the cards it needs.
+
+Read: [worker rules](../../workers/README.md), [HANDOFF](../../HANDOFF.md).
