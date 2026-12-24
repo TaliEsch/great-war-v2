@@ -12,8 +12,6 @@ from tools.twwf.tests import registered, test_game_session
 CAPTURE = "--carryover-capture"
 LOAD = "--carryover-load"
 SLOT = "P64-LINE"
-MARCH = "P218-MARCH"
-KIT = "V2-TEST-campaign-march-deadbeef1234.zip"
 
 
 # Minimal pre-migration layout. No engine, loader, installer or native code.
@@ -36,16 +34,13 @@ MAX_PATH = 250
 def check(step, archive, bundle):
     require(archive == DAILY)
     private(bundle)
-def watch(self):
-    return observe(fd, slots, sys.stdin.buffer)
-def observe(fd, slots, control):
+def clock():
     # Allow up to a 30-minute run
     while True: return deadline
 def caller(home,run): pass
 def main():
     if step == 4: pass
     trial = Trial(home, run)
-    trial.watch()
 regular = Mock()
 load_bundle = Mock()
 """
@@ -79,33 +74,26 @@ class NamedSlot(unittest.TestCase):
         check(s.home, s.run_dir, "install", seal)
         watch.assert_not_called()
         args(LOAD)
-        self.assertEqual(check(s.home, s.run_dir, "watch", seal), 50)
+        check(s.home, s.run_dir, "watch", seal)
         watch.assert_called_once_with(s.root / ".step4", s.run_dir, seal, 4, ("observer",))
-        for flag, slot in (("--capture-fixture", SLOT), (LOAD, "P640-BAD")):
-            args(flag, slot)
+        args(minutes="120")
+        check(s.home, s.run_dir, "install", seal)
+        for flag, slot, minutes in (
+            ("--capture-fixture", SLOT, "45"),
+            (LOAD, "P640-BAD", "45"),
+            (CAPTURE, SLOT, "0"),
+            (CAPTURE, SLOT, "121"),
+        ):
+            args(flag, slot, minutes)
             with self.assertRaises(ValueError):
                 check(s.home, s.run_dir, "install", seal)
-        visit = s.run_dir.with_name("P218a")
-        args(CAPTURE, MARCH, "60")
-        with self.assertRaises(ValueError):
-            check(s.home, visit, "remove", seal)
-        s.zip = s.zip.with_name(KIT)
-        log.unlink()
-        log.symlink_to(visit / "runner.log")
-        for flag, minutes in ((LOAD, "60"), (CAPTURE, "59"), (CAPTURE, "61")):
-            args(flag, MARCH, minutes)
-            with self.assertRaises(ValueError):
-                check(s.home, visit, "watch", seal)
-        args(CAPTURE, MARCH, "60")
-        self.assertEqual(check(s.home, visit, "watch", seal), 65)
-        with self.assertRaises(ValueError):
-            check(s.home, visit.with_name("P218b"), "remove", seal)
+        args()
         self.pin.chmod(0o600)
         with self.assertRaises(ValueError):
-            check(s.home, visit, "install", seal)
+            check(s.home, s.run_dir, "install", seal)
         self.pin.unlink()
         log.unlink()
-        check(s.home, visit, "remove", seal)
+        check(s.home, s.run_dir, "remove", seal)
 
     def test_repeated_anchor(self):
         ambiguous = TEMPLATE + b"    if step == 4: pass\n"
@@ -231,40 +219,13 @@ esac""",
         )
         self.assertNotIn("launch", self.run_slot(CAPTURE, 3))
 
-    def test_long_capture(self):
-        s = self.session
-        self.extension()
-        self.guard.write_text(self.guard.read_text().replace(SLOT, MARCH))
-        logs = s.root / "game-logs"
-        logs.write_text(logs.read_text().replace("P64b", "P218a"))
-        (self.saves / "dig.sav").write_bytes(b"field")
-        for visit, file, flag, name, duration in (
-            ("P218b", KIT, CAPTURE, MARCH, "60"),
-            ("P218a", s.zip.name, CAPTURE, MARCH, "60"),
-            ("P218a", KIT, LOAD, MARCH, "60"),
-            ("P218a", KIT, CAPTURE, "P218-OTHER", "60"),
-            ("P218a", KIT, CAPTURE, MARCH, "59"),
-            ("P218a", KIT, CAPTURE, MARCH, "61"),
-        ):
-            s.run_dir = s.run_dir.rename(s.run_dir.with_name(visit))
-            s.log = s.run_dir / "runner.log"
-            s.zip = s.zip.rename(s.zip.with_name(file))
-            result, events = s.invoke([flag, name, duration])
-            self.assertEqual(result.returncode, 2, result.stdout)
-            self.assertFalse(events)
-        result, events = s.invoke([CAPTURE, MARCH, "60"])
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("session limit: 60 min", result.stdout)
-        self.assertIn("register", events)
-        self.assertIn("restore", events)
-
     def test_binding(self):
         for args in (
             [CAPTURE, SLOT],
             ["--capture-fixture", "../bad"],
             ["--save-fixture", "-bad"],
             [CAPTURE, "P" + "6" * 15 + "-" + "A" * 32, "45"],
-            [LOAD, SLOT, "46"],
+            [LOAD, SLOT, "121"],
             [LOAD, "P65-LINE", "15"],
             [CAPTURE, "P64-../", "43"],
             ["--carryover-test", "30"],
