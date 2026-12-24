@@ -62,7 +62,7 @@ local function close(env, field, pair)
             list[#list + 1] = work
         else
             local reason = not live[work.id] and 'wreck' or not owner and 'unknown origin' or 'emplacement'
-            env.log('Ground omit ' .. work.id .. ' ' .. reason)
+            env.log('Ground omit ' .. work.id .. ' ' .. work.tag .. ' ' .. reason)
         end
     end
     return packet(env, field, list, ids)
@@ -131,7 +131,8 @@ local function restore(env, state)
                 if ok then
                     index[name] = visit
                 else
-                    env.log('Ground unreadable ' .. name .. ' ' .. tostring(visit):sub(1, 96))
+                    local why = type(visit) == 'string' and visit:match('([%a][%a ]*)$') or 'read failed'
+                    env.log('Ground unreadable ' .. name .. ' ' .. why:sub(1, 96))
                 end
             end
         end
@@ -143,9 +144,13 @@ end
 ---@param saved? table # Plain strategic data, never a reference to another VM.
 ---@return table
 function book.open(env, saved)
-    local state = saved or { version = 1, serial = 0, fields = {} }
+    local state = saved
+    if state == nil then
+        state = { version = 1, serial = 0, fields = {} }
+    end
     assert(
-        state.version == 1
+        type(state) == 'table'
+            and state.version == 1
             and env.rt.util.integer(state.serial, 0, 2147483647)
             and type(state.fields) == 'table',
         'invalid ground book'
@@ -153,7 +158,10 @@ function book.open(env, saved)
     local index, serial = restore(env, state), state.serial
     local function record(field, pair)
         local ground = binding(env, field.region, field.depth, field.age, field.previous)
-        assert(field.instance == ground.instance and serial < 2147483647, 'wrong closing field')
+        assert(field.ordinary == true and serial < 2147483647, 'wrong closing field')
+        for key, value in pairs(ground) do
+            assert(type(value) == 'table' or field[key] == value, 'changed field')
+        end
         local report = close(env, ground, pair)
         serial = serial + 1
         index[address(ground.region, ground.depth)] = { field = ground, report = report, serial = serial }
@@ -171,7 +179,11 @@ function book.open(env, saved)
     end
     local function latest(region)
         local last, level = 0, nil
-        for depth in pairs(env.depthData.routes[region].sites) do
+        local route = env.depthData.routes[region]
+        if not route then
+            return nil
+        end
+        for depth in pairs(route.sites) do
             local item = index[address(region, depth)]
             if item and item.serial > last then
                 last, level = item.serial, depth

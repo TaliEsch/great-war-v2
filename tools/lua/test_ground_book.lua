@@ -43,6 +43,25 @@ local function capacity(confirm, book, env, transport)
     confirm(partial.save().fields['32:2'].count == 191)
 end
 
+local function refusals(confirm, env, book, run, other)
+    for _, bad in ipairs({ false, 1, {}, { version = 1, serial = -1, fields = {} } }) do
+        confirm(not pcall(book.open, env, bad))
+    end
+    local session = book.open(env)
+    confirm(not session.latest(32) and not session.latest(999))
+    for _, key in ipairs({ 'ordinary', 'defender', 'homeY', 'maximum', 'instance' }) do
+        local field = env.rt.util.copy(run.here)
+        field[key] = false
+        confirm(not pcall(session.record, field, run.first))
+    end
+    session.record(run.here, run.first)
+    session.record(other.here, other.first)
+    local saved = session.save()
+    saved.fields['32:1'].rows[1] = 'damaged HQ'
+    local cold = book.open(env, saved)
+    confirm(not cold.latest(32) and cold.latest(19) == 2)
+end
+
 return function(confirm, fixture, source, observed, transport)
     local carry, base, rt, lib = fixture.mechanic('carry', source)
     local notes = {}
@@ -57,11 +76,12 @@ return function(confirm, fixture, source, observed, transport)
             notes[#notes + 1] = line
         end,
     }
-    local book = lib('GroundBook')
+    local book = lib('V2_Front_GroundBook')
     capacity(confirm, book, env, transport)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
+    refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
     session.record(south.here, south.first)
     session.record(north.there, north.second)
