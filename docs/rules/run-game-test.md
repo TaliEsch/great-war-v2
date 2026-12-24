@@ -8,6 +8,7 @@ paths: tools/runner/**, workers/P*, docs/tests/**, ../real-game-run
 - Agree criteria with an independent evaluator before launch. A short dispatch suffices for ordinary runs; formal contracts for milestones and releases. Only evaluators grade and promote `features.json`; the lead does not grade.
 - TEST state text first, screenshots as backup. The runner restores saves and retains `Player_settings_*.bin` and `remotecache.vdf`.
 - After two setup failures of the same kind, no third run until the cause is fixed and rehearsed.
+- A retest covers only the part that failed. What has passed is not played or graded again. In a longer run keep a named save before each part that can fail, and start the retest from it.
 - No warm-ups: skip any separate test the next real test proves anyway. No test may depend on winning a battle; one side in play proves a rule.
 - Check the game's own logs before building markers.
 

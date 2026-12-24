@@ -3,6 +3,7 @@
 ## Active rules
 
 - When a ruling changes, mark the old one `Superseded by <date>` instead of deleting it, and the same day search the repo for its old number or wording.
+- **24 Dec · Tali, 12:18 UTC.** “Retests should only cover that retest part.” What has passed is not played or graded again. A longer run keeps a named save before each part that can fail; the retest loads the newest one. Replay earlier parts only if no usable save exists.
 - **24 Dec · Tali via Claude, 08:59 UTC.** Every game run may take up to 120 minutes ([runner](tools/runner/README.md)). Short targets stay; no change to heat, memory, stall, silence or STOP guards.
 - **24 Dec · Claude, 08:35 UTC.** [The three-battle march](docs/tests/march.md): aim for 40 minutes. Give Tester1 a minimap reference for the nearest eligible work to Allied HQ and its return position, without choosing on the player's behalf.
 - **24 Dec · Tali via Claude, 08:27 UTC.** [Save time before a campaign run](docs/SANITY.md#new-runs): Gemini prepares and verifies settled engine files before the ZIP seal, lead rehearses the whole chain offline with real recorded data, and one unsupported work is logged and left out, not grounds to discard the field.
