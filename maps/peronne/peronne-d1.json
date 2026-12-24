@@ -114,14 +114,14 @@
         "delta_xy": [-1158.37255859375, 2613.2099609375],
         "surface": "gravel",
         "overlay_width_u": null,
-        "note": "Unpaired gravel. Continue from the spur, without introducing a wheel overlay at the join."
+        "note": "Stock gravel has no paired overlay. The new R06 section starts with the standard gravel and rut pair."
       },
       {
         "id": "R14",
         "width_u": 150,
         "end_xy": [3982.13232421875, -6859.6337890625],
         "delta_xy": [-543.50927734375, 176.7998046875],
-        "note": "Extend the inherited wheel track on its last tangent to the first knot. Match its surface, width and grade before draping the bend."
+        "note": "Stock dirt track, measured on the last chord before the bend into the hollow."
       }
     ]
   },
