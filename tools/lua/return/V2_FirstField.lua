@@ -55,13 +55,6 @@ local function refused(phase, why)
 end
 
 local function observe(march, current)
-    local env = march and march.rules({ Log = V2Engine.Log }) or {
-        rt = { config = require('V2.Config'), util = require('V2.Util') },
-        depth = require('V2.Mechanics.depth'),
-        depthData = require('V2.Mechanics.depthData'),
-        carry = require('V2.Mechanics.carry'),
-        carryData = require('V2.Mechanics.carryData'),
-    }
     local link = {
         Log = V2Engine.Log,
         KV_Get = V2Engine.KV_Get,
@@ -72,6 +65,14 @@ local function observe(march, current)
         Get_Trench_Links = V2Engine.Get_Trench_Links,
         Get_Trench_Occupied = V2Engine.Get_Trench_Occupied,
     }
+    local env = march and march.rules(link)
+        or {
+            rt = { config = require('V2.Config'), util = require('V2.Util') },
+            depth = require('V2.Mechanics.depth'),
+            depthData = require('V2.Mechanics.depthData'),
+            carry = require('V2.Mechanics.carry'),
+            carryData = require('V2.Mechanics.carryData'),
+        }
     local game = {
         Is_Object_Valid = PGGame.Is_Object_Valid,
         Get_Object_ID = PGGame.Get_Object_ID,

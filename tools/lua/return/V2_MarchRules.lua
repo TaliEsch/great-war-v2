@@ -28,7 +28,12 @@ return function(link)
         history = check('history', require('V2.Mechanics.history'), 'id', 'history'),
         historyData = check('historyData', require('V2.Mechanics.historyData'), 'limit', 8),
         carry = check('carry', require('V2.Mechanics.carry'), 'id', 'carry'),
-        carryData = check('carryData', require('V2.Mechanics.carryData'), 'instance', 'FAR_20X25_MAP_02_000_ALLIED_1916'),
+        carryData = check(
+            'carryData',
+            require('V2.Mechanics.carryData'),
+            'instance',
+            'FAR_20X25_MAP_02_000_ALLIED_1916'
+        ),
         book = check('FieldLedger', require('V2.FieldLedger'), 'advance'),
         frontier = check('Frontier', require('V2.Frontier'), 'cross'),
         recover = check('Recover', require('V2.Recover'), 'line'),
@@ -46,7 +51,10 @@ return function(link)
     }
     local valid = #missing == 0
     local summary = valid and 'ok' or 'wrong ' .. table.concat(missing, ',')
-    assert(env.log('DF modules ' .. (count - #missing) .. '/' .. count .. ' ' .. summary) == true, 'modules log refused')
+    assert(
+        env.log('DF modules ' .. (count - #missing) .. '/' .. count .. ' ' .. summary) == true,
+        'modules log refused'
+    )
     assert(valid, 'wrong modules')
     assert(rt.config.enabled == true and rt.config.effects == false and rt.config.receipt == false, 'wrong kit')
     return env

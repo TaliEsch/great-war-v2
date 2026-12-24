@@ -204,7 +204,11 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         march = base,
         entry = base .. 'V2_MarchLaunch.lua',
     }
-    for fault, expected in pairs({ alias = '24/25 wrong history', failed = '24/25 wrong parapet', ['modules log'] = '25/25 ok' }) do
+    for fault, expected in pairs({
+        alias = '24/25 wrong history',
+        failed = '24/25 wrong parapet',
+        ['modules log'] = '25/25 ok',
+    }) do
         local box = transport.mailbox()
         box.api.Set_Native_Recreate = function(allow)
             confirm(allow == true)
