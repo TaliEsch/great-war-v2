@@ -15,7 +15,7 @@
 - The private `V2_Return.xml` changes only the German campaign MapScript. No change to ordinary registration.
 
 - Only the [Allied march](../../../docs/tests/march.md) installs `V2_MarchLaunch` instead. `V2_ReturnRoute` clears stale scopes before startup and again on the safe frame. Request only after verified commitment. Cancel on error.
-- `V2_MarchOrders` wraps `V2_FirstField`, including both ages of the stock field. Require the exact surface at today’s age and count. The campaign year comes from the strategic binding, not the terrain suffix. Install before stock registers its callback. Always forward the stock answer once with its return values.
+- `V2_MarchOrders` wraps `V2_FirstField`, including both ages of the stock field. Require the exact surface at today’s age and count. The campaign year comes from the strategic binding, not the terrain suffix. Install before stock registers its callback. For custom destinations, name the verified field in row 1 before showing orders in row 2. Leave stock headings alone. Hide the group on close. Always forward the stock answer once with its return values.
 - `V2_MarchRules(link)` builds a fresh rule table and runtime without binding engine functions in the save. Each campaign frame and each opening survey checks all 25 pure modules, then logs the count or names before any new request or deployment. A ticket is not a placement receipt.
 - The TEST camera guide copies only IDs and coordinates after the real Turn opens. Log in Allied HQ distance order with both minimap projections. Missing notes never disable an order. No camera movement or selection.
 - The optional entry returns a read-only check: did this Battle arm pre-cache? No records, handles or result changes are exposed.

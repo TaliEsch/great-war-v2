@@ -63,22 +63,26 @@ local function signals(env, h)
     end
     env.Misc = {
         ListBoxText_Set_Text = function(box, row, text, hidden)
-            assert(
-                box == 'designerTextListBox' and row == 'designerTextListBoxrow2' and not hidden,
-                'unexpected deployment callback'
-            )
-            h.text = text
+            assert(box == 'designerTextListBox' and hidden == false, 'unexpected deployment callback')
+            if row == 'designerTextListBoxrow1' then
+                h.heading = text
+            else
+                assert(row == 'designerTextListBoxrow2')
+                h.text = text
+            end
         end,
         ListBoxText_Set_Hidden = function(group, flag)
-            assert(group == 'designerTextGroup' and flag == false, 'unexpected deployment callback')
-            h.visible = true
+            assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
+            assert(flag or (h.heading == 'Attacking Ornes' and h.text == 'Orders'))
+            h.visible = not flag
         end,
         GiveTacticalSupply = function(player, delta)
             assert(player == h.sides() and delta == -1, 'unexpected deployment callback')
             h.paid = (h.paid or 0) + 1
         end,
     }
-    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
+    env.Phase01_ObjectiveObjects =
+        { Bonus_01 = { Obj = 'designerTextListBoxrow1' }, Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
 end
 
 local function camera(confirm, env)
@@ -172,7 +176,10 @@ local function order(confirm, open, values, mode)
     for _ = 1, 11 do
         env.CTrenchPauseTimer()
     end
-    confirm(h.text == 'Orders' and h.visible and h.paid == 1, table.concat(h.messages, ';'))
+    confirm(
+        h.text == 'Orders' and h.visible == (mode ~= 'nested') and h.paid == 1,
+        table.concat(h.messages, ';')
+    )
     local function respond()
         h.signals.ObjectSelected('work')
         h.signals.ObjectUnselected('work')
@@ -183,7 +190,7 @@ local function order(confirm, open, values, mode)
     phase('BATTLE')
     respond()
     env.CTrenchPauseTimer()
-    confirm(h.sent == 2 and closed == 1 and not driver.guard())
+    confirm(h.sent == 2 and closed == 1 and not driver.guard() and h.visible == false)
     if mode == 'nested' then
         confirm(replies == 0 and count == 0)
     else

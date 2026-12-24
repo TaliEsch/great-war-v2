@@ -1,11 +1,23 @@
 -- Tactical entry for the private Allied player kit. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
-local function notice(text)
-    local row = Phase01_ObjectiveObjects.Bonus_02.Obj
-    assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
-    Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
-    Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
-    return true
+-- Stock hides the group in campaign. Its heading has no InstanceInfo
+-- translation for our two custom maps. Keep the native title elsewhere.
+local function notices(sites, instance)
+    local titles =
+        { [sites.bezonvaux.instance] = 'Attacking Bezonvaux', [sites.ornes.instance] = 'Attacking Ornes' }
+    local title = titles[instance]
+    return function(text)
+        local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+        assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
+        if title then
+            local heading = Phase01_ObjectiveObjects.Bonus_01.Obj
+            assert(heading == 'designerTextListBoxrow1', 'HUD heading')
+            Misc.ListBoxText_Set_Text('designerTextListBox', heading, title, false)
+        end
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+        Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+        return true
+    end
 end
 local function debit(player, price)
     assert(price == 1, 'unexpected price')
@@ -25,7 +37,7 @@ local function ports(host)
     host.place = PGServer.Request_Create_Structure
     host.human = Is_Player_Human
     host.show = Misc.StartTacticalStrategicGameEvent
-    host.debit, host.notice = debit, notice
+    host.debit = debit
 end
 -- TEST camera notes only. Distance is from the checked Allied HQ. Use the
 -- current work's own position, not an assumed grid or an old object ID.
@@ -74,6 +86,7 @@ local function withMap(turn, log, field)
 end
 local function deploy(host, offer, env)
     ports(host)
+    host.notice = notices(env.depthData.sites, offer.target.instance)
     env.turn = withMap(env.turn, env.log, offer.target)
     env.orderRuntime = env.rt
     env.orderRuntime.modules = { { rule = env.parapet, data = env.reverse } }
@@ -119,6 +132,7 @@ local function install()
                 local last = driver
                 driver = nil
                 last.close()
+                Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
             end,
         }
     end, require('MapScripts.V2_MarchRules'))
