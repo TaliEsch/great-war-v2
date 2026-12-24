@@ -1,0 +1,138 @@
+-- Tactical entry for the private Allied player kit. No choice, damage or result is scripted.
+local bind = require('MapScripts.V2_FirstField')
+local function notice(text)
+    local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+    assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
+    Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
+    Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+    return true
+end
+local function debit(player, price)
+    assert(price == 1, 'unexpected price')
+    Misc.GiveTacticalSupply(player, -1)
+end
+local function ports(host)
+    local game = host.game
+    game.Get_Object_By_ID = PGGame.Get_Object_By_ID
+    game.Get_Object_Classification = PGGame.Get_Object_Classification
+    game.Get_Player_Currency = PGGame.Get_Player_Currency
+    game.Get_Player_Supply = PGGame.Get_Player_Supply
+    game.Collect_Objects_In_Range_Of_Point = PGGame.Collect_Objects_In_Range_Of_Point
+    host.link.suppressed = V2Engine.Get_Native_Recreate_Suppressed
+    host.preview = V2Engine.Check_Structure_Placement
+    host.sell = V2Engine.Remove_Structure
+    host.wound = V2Engine.Set_Object_Health
+    host.place = PGServer.Request_Create_Structure
+    host.human = Is_Player_Human
+    host.show = Misc.StartTacticalStrategicGameEvent
+    host.debit, host.notice = debit, notice
+end
+-- TEST camera notes only. Distance is from the checked Allied HQ. Use the
+-- current work's own position, not an assumed grid or an old object ID.
+local function mapPoint(field, x, y)
+    local u, v = (1 + x / field.width) / 2, (1 - y / field.height) / 2
+    assert(u >= 0 and u <= 1 and v >= 0 and v <= 1, 'outside map')
+    return string.format(
+        '%.4f,%.4f @%d,%d',
+        u,
+        v,
+        1081 + math.floor(176 * u + 0.5),
+        29 + math.floor(200 * v + 0.5)
+    )
+end
+local function hints(log, field, works)
+    local list = {}
+    for id, w in pairs(works) do
+        local dx, dy = w.x - field.homeX, w.rawY - field.homeY
+        list[#list + 1] = { id = id, distance = dx * dx + dy * dy, x = w.x, y = w.rawY }
+    end
+    table.sort(list, function(a, b)
+        return a.distance < b.distance or a.distance == b.distance and a.id < b.id
+    end)
+    if #list == 0 then
+        log('March map none eligible')
+    end
+    for i, w in ipairs(list) do
+        local here = mapPoint(field, w.x, w.y)
+        local back = mapPoint(field, w.x, w.y + field.shift)
+        local rank = i == 1 and 'pick' or tostring(i)
+        assert(
+            log('March map ' .. rank .. ' id=' .. w.id .. ' here=' .. here .. ' back=' .. back) == true,
+            'missing hint'
+        )
+    end
+end
+local function withMap(turn, log, field)
+    local function open(enabled, host, seat, ...)
+        local driver = turn.open(enabled, host, seat, ...)
+        if driver and seat.side == 'F1' and not pcall(hints, log, field, seat.works) then
+            pcall(log, 'March map unavailable: invalid coordinates or missing log')
+        end
+        return driver
+    end
+    return { open = open }
+end
+local function deploy(host, offer)
+    ports(host)
+    local env = require('MapScripts.V2_MarchRules')(host.link)
+    env.roster = require('V2.Roster')
+    env.landing = require('V2.Landing')
+    env.orders = require('V2.Orders')
+    env.turn = withMap(require('V2.Turn'), env.log, offer.target)
+    env.orderRuntime = env.rt
+    env.orderRuntime.modules = {
+        { rule = require('V2.Mechanics.parapet'), data = require('V2.Mechanics.reverseData') },
+    }
+    return assert(require('V2.Deployment').open(true, env, host, offer, 'ALLIED'))
+end
+local function install()
+    if type(bind) ~= 'function' then
+        return
+    end
+    local stock = ServerTacticalStrategicScriptEvent_Handler
+    assert(type(stock) == 'function', 'no stock answer')
+    local driver, active
+    function ServerTacticalStrategicScriptEvent_Handler(data, ...)
+        if driver then
+            driver.answer(data)
+        end
+        return stock(data, ...)
+    end
+    local function select(data)
+        if driver then
+            driver.selection(data, true)
+        end
+    end
+    local function release(data)
+        if driver then
+            driver.selection(data, false)
+        end
+    end
+    return bind(function(_, host, offer)
+        assert(not active, 'repeated deployment')
+        active = true
+        local current = host.guard
+        host.guard = function()
+            return active and current()
+        end
+        assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
+        assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
+        driver = deploy(host, offer)
+        return {
+            tick = driver.tick,
+            close = function()
+                active = false
+                local last = driver
+                driver = nil
+                last.close()
+            end,
+        }
+    end)
+end
+local ok, why = pcall(install)
+if not ok then
+    local reason = type(why) == 'string' and why:match('([%a][%a ]*)$') or 'missing binding'
+    pcall(print, 'DF orders unavailable: ' .. reason:sub(1, 64))
+else
+    return why
+end

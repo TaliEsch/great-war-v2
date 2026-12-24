@@ -28,6 +28,9 @@ end
 
 -- The same ground can be reached from different neighbours. No source
 -- inferred from the leaf, and no permission to place or suppress anything.
+---@param env table
+---@param host table
+---@return table
 local function locate(env, host)
     local facts = host.field()
     assert(facts.fresh == true and facts.campaign == true and facts.confirmed == true, 'unknown ground')
@@ -54,9 +57,28 @@ local function nomination(env, prior)
     return pair, old
 end
 
+local function takeEarlier(env, ticket, name, n, origin, before, after, gaps)
+    local earlier
+    if origin ~= nil or before ~= nil or after ~= nil or gaps ~= nil then
+        assert(
+            name and tonumber(n) >= 3 and type(origin) == 'string' and #origin <= 32 and before and after,
+            'partial earlier field'
+        )
+        local pair, field = nomination(env, { ticket = ticket, name = origin, first = before, last = after })
+        earlier = {
+            field = field,
+            pair = pair,
+            missing = gaps and env.carry.omissions(gaps, ticket, origin, name, env.rt.util),
+        }
+    end
+    return earlier
+end
+
 local function consume(env, link)
     local ticket = take(link, 'df.in')
     local name, first, last = take(link, 'df.prior'), take(link, 'df.oldBegin'), take(link, 'df.oldEnd')
+    local origin, before, after = take(link, 'df.origin'), take(link, 'df.before'), take(link, 'df.after')
+    local gaps = take(link, 'df.gaps')
     assert(type(ticket) == 'string' and #ticket <= 32, 'missing ticket')
     local vm, n = ticket:match('^DF_([1-9]%d*)_([1-9]%d*)$')
     local integer = env.rt.util.integer
@@ -65,12 +87,16 @@ local function consume(env, link)
         'unknown ticket'
     )
     assert(
-        get(link, 'df.begin') == nil and get(link, 'df.end') == nil and get(link, 'df.field') == nil,
+        get(link, 'df.begin') == nil
+            and get(link, 'df.end') == nil
+            and get(link, 'df.field') == nil
+            and get(link, 'df.skipped') == nil,
         'stale mailbox'
     )
+    local earlier = takeEarlier(env, ticket, name, n, origin, before, after, gaps)
     if name ~= nil or first ~= nil or last ~= nil then
         assert(type(name) == 'string' and #name <= 32 and first and last, 'partial prior')
-        return { ticket = ticket, name = name, first = first, last = last }
+        return { ticket = ticket, name = name, first = first, last = last, earlier = earlier }
     end
     return { ticket = ticket }
 end
@@ -154,8 +180,25 @@ end
 
 local function compare(env, field, prior, host)
     local pair, old = nomination(env, prior)
+    if prior.earlier then
+        local a = prior.earlier.field
+        assert(
+            a.region == old.region
+                and a.depth + 1 == old.depth
+                and a.previous + 1 == old.previous
+                and a.age <= old.age,
+            'unrelated earlier field'
+        )
+    end
     if old.region ~= field.region or old.depth ~= field.depth then
         emit(host.link, 'not compared ' .. prior.name .. ' different field')
+        return {
+            ticket = prior.ticket,
+            field = old,
+            pair = pair,
+            target = env.rt.util.copy(field),
+            earlier = prior.earlier,
+        }
     else
         assert(field.previous == old.previous + 1 and field.age >= old.age, 'unrelated visit')
         local _, current = packet(env, field, prior, host, 'deployment')
@@ -176,10 +219,11 @@ local function start(env, host)
         host.link,
         'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. field.defender
     )
+    local candidate
     if prior.name then
-        compare(env, field, prior, host)
+        candidate = compare(env, field, prior, host)
     end
-    prior.first, prior.last = nil, nil
+    prior.first, prior.last, prior.earlier = nil, nil, nil
     local spent = false
     return function()
         if spent then
@@ -191,23 +235,26 @@ local function start(env, host)
             refusal(host.link, 'Begin', why)
         end
         return ok
-    end
+    end,
+        candidate
 end
 
 -- Call on settled deployment before orders. Invoke the result once at Begin.
 ---@param env table # Pure rules and a private runtime.
 ---@param host table # Verified field, complete census and read-only bridge plus mailbox.
----@return function?
+---@return function?,table? # Detached, ungraded offer, only on a different field.
 function survey.open(env, host)
     if env.rt.config.enabled ~= true then
         return nil
     end
-    local ok, begin = pcall(start, env, host)
+    local ok, begin, candidate = pcall(start, env, host)
     if not ok then
         refusal(host.link, 'deployment', begin)
         return nil
     end
-    return begin
+    return begin, candidate
 end
 
+-- Placement rechecks the live facts through exactly the same field gate.
+survey.locate = locate
 return survey

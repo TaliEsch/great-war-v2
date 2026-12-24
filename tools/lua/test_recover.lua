@@ -23,17 +23,18 @@ end
 local function next_field(rule, map, side, dir, option)
     local rows = {}
     local function trench(id, kind, owner, x, y, angle, ends, hp)
+        local maximum = kind == 'H' and 2000 or kind == 'C' and 600 or 800
         rows[#rows + 1] = rule.row(
             id,
             kind,
             owner,
-            hp == 0 and '100' or hp and '011' or '001',
+            hp == 0 and '100' or hp and '011' or kind == 'C' and '000' or '001',
             false,
             x,
             y,
             angle,
-            hp or (kind == 'H' and 2000 or 800),
-            kind == 'H' and 2000 or 800
+            hp or maximum,
+            maximum
         ) .. '#' .. (ends or '')
     end
     trench(68, 'H', 'F1', map.homeX, map.homeY, 90)
@@ -152,9 +153,248 @@ local function returning(confirm, fixture, source, region, option)
     confirm(not restore())
 end
 
+-- No result or quiet month. Use the mapped deployments and their two censuses.
+local function observed(fixture, source, region, level, option)
+    local env, _, history = start(fixture, source)
+    local _, _, _, lib = fixture.mechanic('carry', source)
+    local recover = lib('Recover')
+    env.book, env.frontier = history, lib('Frontier')
+    local logs = {}
+    env.log = function(message)
+        logs[#logs + 1] = message
+    end
+    local _, visit, _, _, rule, dir, side = push(fixture, source, region)
+    local function field(depth, age, previous)
+        local map = assert(env.depth.field(env.depthData, region, depth))
+        return rule.battle(env.carryData, map, age, previous, env.rt.util)
+    end
+    local here, there, target = field(level, 15, 2), field(level + 1, 16, 3), field(level, 18, 4)
+    for _, report in pairs(visit.pair) do
+        report.instance, report.depth = here.instance, level
+        local rows = report.rows
+        rows[1] = rule.row(1, 'H', 'F1', '001', false, here.homeX, here.homeY, 90, 2000, 2000) .. '#'
+        rows[2] = rule.row(2, 'H', 'F2', '001', false, here.awayX, here.awayY, 90, 2000, 2000) .. '#'
+        -- Both MG posts, mortar and bunker disappear, including their socket records.
+        rows[3], rows[7] = rows[3] .. ',1:7:0', rows[7] .. '0:3:1'
+        -- Keep 5 within the combined length of two long trenches from 3.
+        rows[5] = rows[5]:gsub('|%-2500|', '|-5800|') .. ',1:12:0'
+        rows[12] = rule.row(12, 'R', side, '001', false, 4400, dir * 6900, 270, 800, 800) .. '#0:5:1'
+        report.count = #rows
+    end
+    local initial = {
+        preTurn = 'turned',
+        downgrade = 'advanced',
+        unknown = 'new',
+        dead = 'plain',
+        upgrade = 'plain',
+        nearWreck = 'plain',
+        turned = 'plain',
+    }
+    local opening = next_field(rule, there, side, dir, initial[option] or option)
+    local report = next_field(rule, there, side, dir, option == 'preTurn' and 'turned' or option)
+    opening.rows[3] = opening.rows[3]:gsub('317%.5', '318.5')
+    local second = { opening = opening, report = report }
+    if option == 'bunker' then
+        for _, census in pairs(second) do
+            local rows = census.rows
+            rows[6] = rows[6] .. ',1:71:0'
+            rows[#rows] = rows[#rows] .. '0:62:1'
+        end
+    end
+    local function project(missing)
+        local packet, why = recover.back(env, here, visit.pair, there, second, target, missing)
+        if not packet then
+            return nil, why
+        end
+        local rows = {}
+        for _, work in ipairs(rule.fieldworks(packet, target, env.rt.util)) do
+            assert(not work.occupied and not work.tag:match('^[MTOKLDR]'), 'retained crew or emplacement')
+            rows[work.id] = work
+        end
+        return rows, packet.count
+    end
+    return project,
+        {
+            side = side,
+            here = here,
+            there = there,
+            target = target,
+            first = visit.pair,
+            second = second,
+            logs = logs,
+        }
+end
+
+local function deployed(confirm, fixture, source, region, level)
+    for _, option in ipairs({ 'plain', 'dead', 'upgrade', 'preTurn', 'bunker' }) do
+        local project, run = observed(fixture, source, region, level, option)
+        local side = run.side
+        local rows, count = project()
+        assert(rows, count)
+        confirm(rows[1].side == 'F1' and rows[2].side == 'F2')
+        confirm(rows[5].tag == 'A' and rows[6].side == side and not rows[9])
+        confirm(rows[13].side ~= side and rows[13].peers[1].key == '13:1>14:0')
+        confirm(rows[14].connections == '0:13:1') -- no B bunker joint
+        check_join(confirm, rows, count, side, option)
+        confirm(#run.logs == ((option == 'dead' or option == 'bunker') and 11 or 10))
+        run.target.age = 16 -- prospective check with age fixed at the second deployment
+        assert(project())
+    end
+end
+
+local function gaps(confirm, fixture, source)
+    local project = observed(fixture, source, 32, 1, 'absent')
+    confirm(not project())
+    confirm(not project({ [3] = true }))
+    local rows, count = project({ [3] = true, [4] = true })
+    assert(rows, count)
+    confirm(count == 6 and not rows[3] and not rows[4] and #rows[5].peers == 0)
+    local full, run = observed(fixture, source, 32, 1, 'plain')
+    for _, missing in ipairs({ false, { [2] = true }, { [5] = true }, { [3] = 'gap' }, { [70] = true } }) do
+        confirm(not full(missing))
+    end
+    rows = assert(full({ [3] = true }))
+    confirm(not rows[3] and #rows[4].peers == 0 and #rows[5].peers == 0)
+    local opening = run.second.opening.rows
+    opening[3] = opening[3]:gsub('318%.5', '800')
+    rows = assert(full())
+    confirm(not rows[3] and #rows[4].peers == 0 and #rows[5].peers == 0)
+end
+
+local function conflicts(confirm, fixture, source)
+    local project, run = observed(fixture, source, 32, 1, 'plain')
+    -- The new B trench would land exactly on the closing A wreck, even though
+    -- it has an unrelated local label. Never assign it a new A label.
+    for _, report in pairs(run.second) do
+        report.rows[5] = report.rows[5]:gsub('|4080|%-9800|', '|1900|-14000|')
+    end
+    local rows, why = project()
+    confirm(not rows and why:find('occupied return site', 1, true), why)
+    -- Within A, neither a changed surviving joint nor a revived wreck is safe.
+    local valid, original = observed(fixture, source, 32, 1, 'plain')
+    local pair, first = original.first, run.first
+    pair.opening.rows[9] = first.report.rows[9]
+    pair.report.rows[9] = first.opening.rows[9]
+    confirm(not valid())
+    pair.opening.rows[9], pair.report.rows[9] = first.opening.rows[9], first.report.rows[9]
+    pair.report.rows[3] = pair.report.rows[3]:gsub('1:5:0,', '')
+    pair.report.rows[5] = pair.report.rows[5]:gsub('0:3:1,', '')
+    confirm(not valid())
+end
+
+-- Both source populations fit; the combined return must fit as well.
+local function capacity(confirm, fixture, source)
+    local project, run = observed(fixture, source, 32, 1, 'plain')
+    local rule = fixture.mechanic('carry', source)
+    local function add(pair, first, count, y)
+        for _, packet in pairs(pair) do
+            for i = first, first + count - 1 do
+                local body = rule.row(i, 'B', 'F1', '001', false, i, y, 270, 800, 800)
+                packet.count = packet.count + 1
+                packet.rows[packet.count] = body .. '#'
+            end
+        end
+    end
+    add(run.first, 1000, 92, 0)
+    add(run.second, 2000, 92, -10500)
+    local rows, count = project()
+    assert(rows, count)
+    confirm(count == 192)
+    add(run.second, 3000, 1, -10500)
+    local refused, why = project()
+    confirm(not refused and why:find('incomplete deployment', 1, true), why)
+end
+
+local function ownership(confirm, fixture, source, region)
+    local project, run = observed(fixture, source, region, 2, 'plain')
+    local first = run.first
+    -- An occupying company at ceasefire cannot sever the joint to the cut.
+    first.report.rows[5] = first.report.rows[5]:gsub('|F[12]|001|0|', '|' .. run.side .. '|001|1|')
+    local rows = assert(project())
+    confirm(rows[5].side == rows[3].side and rows[5].side ~= run.side and rows[5].connections == '0:3:1')
+    -- Keep both graphs complete but give a rear trench no opening site.
+    table.remove(first.opening.rows, 6)
+    first.opening.count = first.opening.count - 1
+    first.report.rows[6] = first.report.rows[6]:gsub('9430', '6000')
+    local refused, reason = project()
+    confirm(not refused and reason:find('unknown left origin', 1, true), reason)
+end
+
+local function deployment_changes(confirm, fixture, source)
+    local project, run = observed(fixture, source, 32, 1, 'upgrade')
+    local second = run.second
+    second.opening.rows[3] = second.opening.rows[3]:gsub('|B|F1|011|', '|A|F1|001|'):gsub('318%.5', '800')
+    local rows = assert(project())
+    confirm(rows[3].tag == 'A' and rows[3].hp == 317.5 and #rows[3].peers == 2)
+    local function denied(restore, expected)
+        local packet, reason = restore()
+        confirm(not packet and reason:find(expected, 1, true), reason or expected)
+    end
+    second.opening.rows[3] = second.opening.rows[3]:gsub('|F1|', '|F2|')
+    denied(project, 'unproven landing')
+    local changed, extra = observed(fixture, source, 32, 1, 'plain')
+    for _, census in pairs(extra.second) do
+        census.rows[1] = census.rows[1] .. '0:53:1'
+        census.rows[3] = census.rows[3] .. ',1:68:0'
+    end
+    denied(changed, 'extra landing joint')
+    denied(observed(fixture, source, 32, 1, 'turned'), 'turn after deployment')
+end
+
+local function unsafe(confirm, fixture, source)
+    for _, option in ipairs({ 'clone', 'nearWreck', 'downgrade', 'cut', 'wrongEnd', 'unknown' }) do
+        local project = observed(fixture, source, 32, 1, option)
+        local rows, why = project()
+        confirm(not rows and type(why) == 'string', option)
+    end
+    local bunker, mixed = observed(fixture, source, 32, 1, 'bunker')
+    local opening = mixed.second.opening
+    table.remove(opening.rows)
+    opening.rows[6] = opening.rows[6]:gsub(',1:71:0', '')
+    opening.count = opening.count - 1
+    local rejected, reason = bunker()
+    confirm(not rejected and reason:find('unknown emplacement origin', 1, true), reason)
+    local project, run = observed(fixture, source, 32, 1, 'plain')
+    local here, there, current, first, second = run.here, run.there, run.target, run.first, run.second
+    local function refused(t, key, value)
+        local original = t[key]
+        t[key] = value
+        local rows, why = project()
+        confirm(not rows and type(why) == 'string', key)
+        t[key] = original
+    end
+    refused(here, 'awayY', here.awayY + 1)
+    refused(there, 'defender', 'Faction1_Strategic')
+    refused(current, 'instance', there.instance)
+    refused(current, 'previous', 5)
+    refused(current, 'age', 15)
+    refused(current, 'region', 19)
+    refused(second.opening, 'age', 17)
+    refused(second.report, 'count', 193)
+    refused(first.report, 'previous', 1)
+    refused(first.opening.rows, 9, first.report.rows[9]:gsub('|100|', '|001|'))
+    local rows = second.report.rows
+    refused(rows, 3, rows[3]:gsub('4700', '4701'))
+    refused(rows, 3, rows[3]:gsub('|B|', '|C|'))
+    refused(rows, 4, rows[4]:gsub('#.*', '#'))
+    refused(rows, 1, rows[2])
+    refused(second.opening.rows, 3, rows[3]:gsub('|011|', '|100|'):gsub('317%.5', '0'))
+    -- Each graph is reciprocal in isolation, but an old joint disappeared.
+    rows[3], rows[4] = rows[3]:gsub('#.*', '#'), rows[4]:gsub('#.*', '#')
+    confirm(not project())
+end
+
 return function(confirm, fixture, source, session, settlement, advance)
     start, facts, push = session, settlement, advance
+    deployed(confirm, fixture, source, 32, 1)
+    gaps(confirm, fixture, source)
+    conflicts(confirm, fixture, source)
+    capacity(confirm, fixture, source)
+    deployment_changes(confirm, fixture, source)
+    unsafe(confirm, fixture, source)
     for _, region in ipairs({ 19, 32 }) do
+        ownership(confirm, fixture, source, region)
+        deployed(confirm, fixture, source, region, 2)
         for _, option in ipairs({ 'plain', 'dead', 'upgrade', 'preTurn' }) do
             returning(confirm, fixture, source, region, option)
         end
@@ -184,4 +424,5 @@ return function(confirm, fixture, source, session, settlement, advance)
         local rows, why = restore()
         confirm(not rows and why:find('superseded return', 1, true))
     end
+    return observed
 end

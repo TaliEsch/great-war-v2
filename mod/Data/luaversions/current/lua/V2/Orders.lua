@@ -222,6 +222,13 @@ local function adapter(t)
         end,
         declined = function(why, id, phase)
             log(t, 'declined ' .. phase .. ' ' .. id .. ' ' .. why)
+            if phase == 'pre-sale' then
+                h.released(false)
+            end
+        end,
+        kept = function(id)
+            log(t, 'kept ' .. id)
+            h.released(true)
         end,
         sell = function(id)
             return sell(t, id)
@@ -249,7 +256,17 @@ local function adapter(t)
 end
 local function prepare(t, receipt)
     local e, g = t.env, t.host.game
-    for _, name in ipairs({ 'show', 'preview', 'sell', 'place', 'wound', 'debit', 'stop', 'changed' }) do
+    for _, name in ipairs({
+        'show',
+        'preview',
+        'sell',
+        'place',
+        'wound',
+        'debit',
+        'stop',
+        'changed',
+        'released',
+    }) do
         assert(type(t.host[name]) == 'function', 'missing ' .. name)
     end
     t.field = t.util.copy(t.field)

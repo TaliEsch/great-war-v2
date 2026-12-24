@@ -1,0 +1,279 @@
+-- Real callback router, simulated engine and isolated landing/order protocols.
+local function players(t)
+    local a, b, x = { id = 10 }, { id = 20 }, { id = 30 }
+    t.player, t.other, t.work = a, b, x
+    return {
+        Is_Object_Valid = function(ref)
+            return not ref.expired
+        end,
+        Get_Object_ID = function(ref)
+            assert(not ref.expired, 'expired reference')
+            return ref.id
+        end,
+        Get_Object_By_ID = function(id)
+            return ({ [10] = a, [20] = b, [30] = x })[id]
+        end,
+    }
+end
+local function fixtureHost(s)
+    return {
+        game = players(s),
+        sides = function()
+            return s.player, s.other
+        end,
+        guard = function()
+            return not s.closed
+        end,
+        link = {
+            Log = function(level, line)
+                assert(level == 'INFO', 'level')
+                s.last = line
+                return true
+            end,
+        },
+        notice = function(line)
+            assert(#line <= 38, 'HUD overflow')
+            s.hud = line
+            return true
+        end,
+        show = function()
+            s.shown = true
+        end,
+        sell = function(id)
+            assert(id == 30, 'wrong sale')
+            s.work.expired = true
+            s.controller.selection({ Player = s.player, Object = s.other, IsSelected = false }, false)
+            s.controller.selection({ Player = s.player, Object = s.work, IsSelected = false }, false)
+            return true
+        end,
+    }
+end
+local function adapter(s, h, target, owner)
+    return {
+        guard = function(field, side)
+            return field == target and owner == side and h.guard()
+        end,
+        run = function()
+            s.step = s.step + 1
+            if not h.guard() then
+                return 'stopped', 'lost receipt'
+            end
+            if s.step == 1 then
+                return 'pending'
+            end
+            if s.step == 2 then
+                return 'ready', { side = owner }
+            end
+            if s.step == 12 then
+                return s.partial and 'partial' or 'complete', { side = owner }
+            end
+            return 'audit'
+        end,
+    }
+end
+local function orders(s, h, receipt)
+    assert(s.step == 12 and receipt.side ~= 'both' and h.guard(false) and not h.guard(true), 'receipt or lock')
+    s.available = true
+    return {
+        select = function(player, id)
+            assert(player == 10 and id == 30, 'wrong choice')
+            h.show('card')
+        end,
+        unselect = function()
+            error('sold ID re-read')
+        end,
+        answer = function(event, button)
+            assert(event == 'card' and button == 'ok' and h.guard(true) and h.sell(30), 'wrong answer')
+            s.changed = h.changed(30, { line = '31|B03' }, true)
+        end,
+        close = function()
+            s.closed = true
+        end,
+        tick = function()
+            s.tick = true
+        end,
+    }
+end
+local function setup(rt, back, fault)
+    local s = { step = 0, partial = fault == 'partial' }
+    local pass = {
+        target = {},
+        visit = {},
+        audited = function(receipt)
+            assert(not back and not s.landed and s.step == 12 and receipt.side == 'F1', 'bad audit')
+            s.landed = true
+            return true
+        end,
+        field = {},
+        report = back and {} or nil,
+        guard = function()
+            return not s.lost
+        end,
+    }
+    local function bind(enabled, _, host, field, side)
+        assert(enabled and field == pass.target and side == (back and 'both' or 'F1'), 'unexpected bind')
+        return adapter(s, host, field, side)
+    end
+    local function land(enabled, _, h, a, b, c)
+        assert(
+            enabled
+                and (
+                    back and a == pass.target and b == pass.report
+                    or not back and a == pass.field and b == pass.visit and c == pass.target
+                ),
+            'wrong landing'
+        )
+        return h.run
+    end
+    local e = {
+        rt = rt,
+        landing = { bind = bind },
+        push = { open = land, back = land },
+        crossing = {
+            arrive = function()
+                if fault ~= 'refused' then
+                    return pass
+                end
+                return nil, 'denied'
+            end,
+        },
+        orders = {
+            bind = function(_, _, h, _, _, receipt)
+                return orders(s, h, receipt)
+            end,
+        },
+    }
+    return s, e, fixtureHost(s)
+end
+
+local function choose(confirm, s, ctrl, fault)
+    confirm(s.available and not s.tick and s.landed)
+    ctrl.selection({ Player = s.player, IsSelected = false }, false)
+    ctrl.selection({ Player = s.player, Object = { expired = true }, IsSelected = false }, false)
+    ctrl.tick()
+    ctrl.selection({ Player = s.other, Object = s.work, IsSelected = true }, true)
+    ctrl.answer({ StrategicEvent = 'card', ScriptString = 'ok' })
+    confirm(s.tick and not s.shown and not s.changed)
+    if fault == 'stale' then
+        s.work.expired = true
+    end
+    ctrl.selection({ Player = s.player, Object = s.work, IsSelected = true }, true)
+    if fault == 'stale' then
+        confirm(s.closed and not s.shown and s.last:match('expired'))
+        return
+    end
+    confirm(s.shown)
+    ctrl.answer({ StrategicEvent = 'card', ScriptString = 'ok' })
+    confirm(s.changed and s.hud:match('1 Supply'))
+    ctrl.close()
+    s.tick = false
+    ctrl.tick()
+    confirm(s.closed and not s.tick)
+end
+
+local function scenario(confirm, rt, lib, back, fault)
+    local s, e, host = setup(rt, back, fault)
+    local open = lib('Deployment').open
+    confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
+    local ctrl, why = open(true, e, host, {}, 'ALLIED')
+    if fault == 'refused' then
+        confirm(not ctrl and s.step == 0 and s.last:match('denied'))
+        return
+    end
+    s.controller = confirm(ctrl, why)
+    confirm(s.step == 1 and not s.available)
+    if fault == 'lost' then
+        s.lost = true
+    elseif fault == 'early' then
+        ctrl.close()
+    end
+    for _ = 1, 10 do
+        ctrl.tick()
+    end
+    confirm(not s.available)
+    ctrl.tick()
+    if fault == 'lost' or fault == 'early' then
+        local message = s.last
+        ctrl.close()
+        confirm(s.step < 3 and not s.available and message == s.last)
+        return
+    end
+    confirm(s.step == 12)
+    if back then
+        confirm(not s.available and s.hud:match('restored'))
+        return
+    end
+    choose(confirm, s, ctrl, fault)
+end
+
+-- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
+local function cards(confirm, lib, make)
+    local function deploy(s, env, field, bound, receipt)
+        local function yes()
+            return true
+        end
+        local pass = { target = field, guard = yes, audited = yes }
+        env.crossing = {
+            arrive = function()
+                return pass
+            end,
+        }
+        env.orders = lib('Orders')
+        env.landing = {
+            bind = function()
+                return bound
+            end,
+        }
+        env.push = {
+            open = function(_, rules)
+                assert(rules.util == env.rt.util, 'wrong push runtime')
+                return function()
+                    return 'complete', receipt
+                end
+            end,
+        }
+        s.notice = function(message)
+            s.hud = message
+            return true
+        end
+        local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
+        return {
+            select = function(_, id)
+                driver.selection({ Player = s.player, Object = s.list[id], IsSelected = true }, true)
+            end,
+            answer = function(event, button)
+                driver.answer({ StrategicEvent = event, ScriptString = button })
+            end,
+            tick = driver.tick,
+            close = driver.close,
+        }
+    end
+    local s = make(false, 'deploy', deploy)
+    s.select()
+    s.choose('KEEP')
+    s.choose('KEEP_CONFIRM')
+    confirm(s.hud == 'Facing kept - free' and s.sales == 0, s.hud)
+    s.buy()
+    s.select()
+    s.choose('TURN')
+    s.manned = true
+    s.choose('TURN_CONFIRM')
+    confirm(s.hud == 'Order declined - no charge' and s.sales == 0 and s.bills == 0, s.hud)
+    s.manned = false
+    s.select()
+    s.buy()
+    s.wait(12)
+    confirm(s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    s.actions.close()
+end
+
+return function(confirm, fixture, source, make)
+    local _, _, rt, lib = fixture.mechanic('carry', source)
+    rt.config.enabled = true
+    cards(confirm, lib, make)
+    for _, back in ipairs({ false, true }) do
+        for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
+            scenario(confirm, rt, lib, back, fault)
+        end
+    end
+end

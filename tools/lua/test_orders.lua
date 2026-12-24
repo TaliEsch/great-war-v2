@@ -126,6 +126,7 @@ local function both(confirm, make, reverse)
     s.choose('KEEP')
     s.choose('KEEP_CONFIRM')
     confirm(s.offers == 1 and s.sales == 0 and s.stops == 0)
+    confirm(s.releasedCard == 'keep')
     s.select()
     s.buy()
     s.wait(11)
@@ -314,7 +315,7 @@ return function(confirm, fixture, source, player)
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true
-    local function make(reverse, fault)
+    local function make(reverse, fault, deploy)
         return player(reverse, fault, function(s)
             local map = depth.field(routes, reverse and 19 or 32, 2)
             local field = carry.battle(base, map, 18, 0, rt.util)
@@ -336,6 +337,12 @@ return function(confirm, fixture, source, player)
             elseif fault == 'missing command' then
                 receipt.ids[80] = nil
             end
+            function s.released(kept)
+                s.releasedCard = kept and 'keep' or 'decline'
+            end
+            if fault == 'deploy' then
+                return deploy(s, env, field, adapter, receipt)
+            end
             local actions, why = orders.bind(true, env, s, field, adapter, receipt)
             s.why = why
             return actions
@@ -356,4 +363,5 @@ return function(confirm, fixture, source, player)
     interrupted(confirm, make)
     faults(confirm, make)
     money(confirm, make)
+    return make
 end
