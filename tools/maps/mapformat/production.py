@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from dataclasses import replace
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
@@ -20,6 +21,8 @@ SURFACE, OUTSIDE, WATER = 2, 255, 4
 # Ruts are 120 units across, the centre of a gravel road is wider. Keep paint
 # blending off both, measured in 40-unit raster cells by the Round 4 backend.
 GRAVEL_CLEARANCE, TRACK_CLEARANCE = 2.2, 1.8
+# Keep the tightly wooded heights free of broad hay parcels.
+MEADOW_LIMIT = 20
 
 
 class Overlap:
@@ -201,6 +204,21 @@ def _midline(spec):
     return np.interp(xs, x, (low + high) / 2) / grading.CELL + (spec.raster_rows - 1) / 2
 
 
+def pasture(profile, palette, *, open_land):
+    """Use the muted, soft-edged cereal stubble from the open-country stock palette."""
+    if profile.field_slots or not open_land:
+        return profile
+    # The stock match is a texture and blend, not a fixed slot number. Avoid
+    # the dry yellow variants and the hard edges of the high-scale copies.
+    stubble = [p for p in palette if p["diffuse"].lower() == "wt_fields_00" and p["blend_scale"] < 1]
+    if not stubble:
+        return profile
+    selected = min(stubble, key=lambda p: p["blend_scale"])
+    tint = profile.base_bgra.copy()
+    tint[:3] = np.rint(tint[:3] * [0.78, 0.84, 0.75])
+    return replace(profile, field_slots=[selected["slot"]], field_bgra=tint)
+
+
 class Render:
     """One survey and one qualified predecessor. No global geometry switches."""
 
@@ -216,6 +234,10 @@ class Render:
         require(self.shape == self.style.shape, "wrong style dimensions")
         self.old = Overlap(spec, prior)
         self.profile = self.old.palette(engine, engine.extract_parent_profile(path))
+        palette = import_module("stamp_engine").cm.parse_palette_full(self.style)
+        open_land = self.params["road_bounded_fields"] or spec.real_wood_pct_reported < MEADOW_LIMIT
+        self.profile = pasture(self.profile, palette, open_land=open_land)
+        self.params = dict(self.params, road_bounded_fields=open_land)
         level, _ = engine.ted_utils.get_water_plane(self.style)
         self.water = DEFAULT_WATER if level is None else float(level)
         self.roads = Roads(engine, spec, self.old, *approaches)

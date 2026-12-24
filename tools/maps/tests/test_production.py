@@ -124,6 +124,18 @@ class ProductionTest(unittest.TestCase):
                 production.build(SimpleNamespace(destination=link / "new"))
             self.assertFalse((link / "new").exists())
 
+    def test_wartime_woods(self):
+        original = {"woods": {"real_period_wood_pct": 11}}
+        field_recipe.period_share(original)
+        self.assertEqual(original["woods"]["real_period_wood_pct"], 11)
+        for percent in (17.41, 22):
+            woods = {"real_1916_wood_pct_seam_corrected": percent}
+            field_recipe.period_share({"woods": woods})
+            self.assertEqual(woods["real_period_wood_pct"], percent)
+        for wrong in (False, -1, 101, float("nan"), "?"):
+            with self.assertRaises(ValueError):
+                field_recipe.period_share({"woods": {"real_1916_wood_pct_seam_corrected": wrong}})
+
     def test_period_grid(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
