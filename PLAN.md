@@ -22,7 +22,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 **[Parallel work (24 Dec)](OWNER-DECISIONS.md#active-rules).** Lead splits `carry.lua` and prepares maps with a custom depth 1. Keep the proving-maps gate before making the full set from accepted layouts without hand repairs. G5–G7 were visual checks on Verdun, Meaux and two Metz depths. The AI crossed at Meaux, not the player. Still to see: the Metz join and a campaign arrival and deployment on our first Verdun field. Survey the last 59 maps last. Gemini owns the enemy commander and engine: plan now, implement the commander after the resets. Lead supplies campaign hooks.
 
-**Campaign work starts now too.** The 0.15 archive adds [Bread for Amiens](docs/tests/bread.md) on the Allied side. Carts returned 50 Supply. Check only the Stores return after a May reload. Battle variety and offensive preparation also come before seasons and mud, rail and doctrine. Batch game checks while tester time is limited. One unscripted full play-through follows the planned mechanics. Unit experience stays later.
+**Campaign work starts now too.** The 0.15 archive adds [Bread for Amiens](docs/tests/bread.md) on the Allied side. Carts returned 50 Supply. Stores returned 100 Gold after a May reload. Battle variety and offensive preparation also come before seasons and mud, rail and doctrine. Batch game checks while tester time is limited. One unscripted full play-through follows the planned mechanics. Unit experience stays later.
 
 **Landing check.** Check actual region, depth, side and map before building. Log the count; it is not a gate. Check both native commands and each returned work directly. A candidate cut is not a result. After a blocked site, try another part of the line. Never move the site or place a communication trench without a live neighbour.
 
@@ -160,7 +160,7 @@ Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished his
 
 ### Home Front
 
-**Home Front · [one Allied choice verified](docs/tests/E104.md).** After the May 1916 reports, [hire carts](docs/tests/E103.md) for 400 Gold or send 200 national Supply. Both branches kept the missions and charged the displayed price once on Continue. [P219](docs/tests/amiens.md#24-dec--p219) verified the June cart return. [P219b](docs/tests/amiens.md#24-dec--p219b) passed the interrupted opening, Stores debit and research text. Check the June reward after reloading May. No other Home Front card is active.
+**Home Front · [one Allied choice verified](docs/tests/E104.md).** After the May 1916 reports, [hire carts](docs/tests/E103.md) for 400 Gold or send 200 national Supply. Both branches kept the missions and charged the displayed price once on Continue. [P219](docs/tests/amiens.md#24-dec--p219) verified the June cart return. [P219b](docs/tests/amiens.md#24-dec--p219b) passed the interrupted opening, Stores debit and research text. [P219c](docs/tests/amiens.md#24-dec--p219c) showed one debit and 100 Gold in June after reloading May. No other Home Front card is active.
 
 ## Queue · not authorized to start
 
