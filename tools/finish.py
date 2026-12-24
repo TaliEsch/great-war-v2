@@ -37,11 +37,7 @@ def build(*, winner, scale):
             game_data.check_xml(root, src)
             if winner == "rain":
                 pkg.rain_rule((root / "Data/XML/V2_Rain.xml").read_bytes())
-                buyer = "lua/lua/AI/TGWStrategicAI.lua"
-                pkg.require(pkg.digest((src / buyer).read_bytes()) == pkg.ENTRY_SOURCES[buyer])
-                subprocess.run(
-                    [lua, "tools/lua/finish.lua", root, str(src / "lua") + "/", "rain"], cwd=pkg.ROOT, check=True
-                )
+                pkg.rain_buyer(lua, root, src)
 
         return pkg.campaign_archive(rev, out, check_campaign, kit=winner)
     if winner == "layers":

@@ -1,4 +1,4 @@
-# The Great War V2 0.16 · Deep Front and campaign orders
+# The Great War V2 0.17 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -24,6 +24,7 @@ Look for a June report after the town receives the flour. Closing a choice witho
 ## Campaign · where to spend a research point
 
 - **Scouting.** In May 1916, one intelligence section can start one espionage mission per turn across the whole front. Choose the sector before spending Gold. Research **Agent Housing** for a second, riskier attempt that turn. You do not have to build the Safe House to gain the extra mission.
+- **Rain.** Check the rain icon before ordering a new Airfield I. Pick a dry region or wait. Existing airfields still operate and can upgrade.
 - **Volunteers.** Need the men now? The Allies receive a British corps at Abbeville and a French corps in Paris. The Central Powers receive a corps at Ghent and another at Kreuznach. Check the routes from those towns before buying. The troops still need orders to reach the front.
 - **Field Trials.** If this optional mission appears, deploy two regular French or German infantry companies for your side. Elites and conscripts do not count. Acknowledge the report after battle to collect one research point, even after a defeat.
 

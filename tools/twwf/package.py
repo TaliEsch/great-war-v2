@@ -2390,6 +2390,13 @@ def rain_stock(src):
         _stock_xml(rain, tag, f"<{tag}>{entries}</{tag}>")
 
 
+def rain_buyer(lua, root, src):
+    """Run the original AI purchasing callback with and without a native offer."""
+    buyer = "lua/lua/AI/TGWStrategicAI.lua"
+    require(digest((src / buyer).read_bytes()) == ENTRY_SOURCES[buyer])
+    subprocess.run([lua, "tools/lua/finish.lua", root, str(src / "lua") + "/", "rain"], cwd=ROOT, check=True)
+
+
 def rain_rule(data):
     """Weather changes the initial order only, never upgrades or operating fields."""
     (change,) = ET.fromstring(data)
@@ -2623,6 +2630,7 @@ def upkeep_archive(rev, out, validate):
 
 def add_campaign_rules(rev, files, kits):
     """Register the tested native records and captions, not the private campaign wrappers."""
+    kits = tuple(kits)
     require(kits and set(kits) <= {"intel", "rain", "railheads", "trials"})
     names = [f"V2_{kit.capitalize()}" for kit in kits]
     paths = [(f"Data/XML/{name}.xml", f"mod/Data/Text/{name}.tsv") for name in names]
