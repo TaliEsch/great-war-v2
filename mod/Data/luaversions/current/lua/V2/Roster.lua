@@ -130,8 +130,8 @@ end
 -- Raw rows only. Survey must still validate the complete packet and graph.
 ---@param env table
 ---@param host table
----@param field V2CarryData
----@return V2CarryReport
+---@param field {instance:string, region:integer, depth:integer, age:integer, previous:integer, limit:integer}
+---@return {instance:string, region:integer, depth:integer, age:integer, previous:integer, count:integer, rows:string[]}
 function roster.read(env, host, field)
     local util = env.rt.util
     local rows = buildings({

@@ -60,7 +60,7 @@ local function bindings(host)
         return units
     end
     function g.Collect_Objects_By_Classification(set, name)
-        assert(set == units and name == 'Building')
+        assert(set == units and name == 'Building', 'expected all field buildings')
     end
     function g.ObjectSet_Values(set)
         local i = 0
