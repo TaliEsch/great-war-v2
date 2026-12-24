@@ -68,6 +68,7 @@ def _one(nodes, *path):
 def _object(nodes, child=False):
     header, key, component = (3, 11, 4) if child else (126, 3, scene.COMPONENT)
     name = ted_content.fields(_one(nodes, header))[key]
+    require(len(name) >= ted_content.SHORT.size, "truncated control type")
     require(ted_content.SHORT.unpack_from(name)[0] == len(name) - ted_content.SHORT.size, "bad type length")
     kind = name[ted_content.SHORT.size :].decode("ascii")
     parts = [item for tag, group in nodes if tag == component for item in group]

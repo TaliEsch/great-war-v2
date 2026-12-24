@@ -46,6 +46,10 @@ class StockTest(unittest.TestCase):
         data = _sample(shape=(18, 12), heights=(3 * x + 4 * y).flat, colour=bytes(864), material=bytes(216))
         np.testing.assert_array_equal(grade._gradient(data), np.full((12, 18), 5 * 0.048828125 / 40))
 
+    def test_short_type(self):
+        with self.assertRaisesRegex(ValueError, "truncated control type"):
+            grade._object([(126, b"\x03\x01\x00")])
+
     def test_incomplete_pads(self):
         slope = np.zeros((31, 31))
         for xy in ((520, 0), (0, -520), (np.inf, 0), (0, np.nan), (True, 0)):
