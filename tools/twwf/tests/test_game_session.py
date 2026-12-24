@@ -485,7 +485,9 @@ wait "$child"
         self.assertEqual(self.play(mode="", minutes="50")[0].returncode, 2)
         self.assertEqual(self.play(mode="", minutes="80")[0].returncode, 2)
         self._reject_invalid_windows()
-        for minutes in ("30", "65"):
+        self.assertEqual(self.play(mode="", minutes="65")[0].returncode, 2)
+        self.assertFalse(self.events.read_text())
+        for minutes in ("1", "30"):
             result, events = self.play(mode="", minutes=minutes)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"session limit: {minutes} min", result.stdout)
@@ -519,12 +521,12 @@ wait "$child"
             self.zip = self.zip.rename(self.root / f"V2-TEST-{name}.zip")
             for mode in ["--capture-fixture", "--save-fixture"]:
                 self.assertEqual(self.play(mode=mode, minutes="45")[0].returncode, 2)
-            for bad in ["", "0", "31", "044", "45 ", "46", "60"]:
+            for bad in ["", "0", "31", "044", "45", "45 ", "46", "60"]:
                 self.assertEqual(self.play(mode="", minutes=bad)[0].returncode, 2)
             self.assertFalse(self.events.read_text())
-            result, events = self.play(mode="", minutes="45")
+            result, events = self.play(mode="", minutes="30")
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("session limit: 45 min", result.stdout)
+            self.assertIn("session limit: 30 min", result.stdout)
             self.assertEqual(events, ["snapshot", "install", "launch", "remove", "restore", "check"])
             self.events.write_text("")
             (self.root / "seen").unlink()
