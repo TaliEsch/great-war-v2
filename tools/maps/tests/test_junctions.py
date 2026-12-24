@@ -25,6 +25,16 @@ class JunctionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             junctions.apply(layout, data)
 
+    def test_finish_turn_before_crossing_captured_chord(self):
+        for sign in (1, -1):
+            old = [(30, sign * y) for y in (390, 290, 140, -25)]
+            a = _line("A", old)
+            b = _line("B", [(-400, sign * 425), (400, sign * 425)])
+            junctions.connect([a, b], [("A", "start", "B")], (0, sign), np.copy)
+            np.testing.assert_array_equal(a["knots_xy"][0], [30, sign * 425])
+            np.testing.assert_array_equal(a["knots_xy"][-2:], old[-2:])
+            self.assertGreater(sign * a["knots_xy"][1, 1], 290)
+
     def test_trunk_first(self):
         a = _line("A", [(80, 0), (80, 500), (80, 1000)])
         b = _line("B", [(0, -500), (0, -250), (0, 200)])

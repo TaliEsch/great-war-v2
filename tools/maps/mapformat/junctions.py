@@ -69,7 +69,16 @@ def _meet(branch, side, trunk, seam):
     # instead of adding a short, near-right-angle dogleg to the existing tip.
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
     require(s[-1] > 0, "empty approach")
-    t = np.minimum(1, s / min(BLEND, s[-1]))
+    reach = min(BLEND, s[-1])
+    if seam:
+        edge, sign = seam
+        captured = np.flatnonzero(line[:, 1] * sign <= edge * sign)
+        if captured.size:
+            # Keep both ends of the segment clipped by the seam. A short arm
+            # must finish its turn earlier; never bend a captured chord.
+            require(captured[0] > 1, f"{branch['id']}: junction moves captured road")
+            reach = min(reach, s[captured[0] - 1])
+    t = np.minimum(1, s / reach)
     shifted = line + ((1 - t) ** 2 * (1 + 2 * t))[:, None] * delta
     if seam:
         edge, sign = seam
