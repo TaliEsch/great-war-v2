@@ -39,7 +39,10 @@ local function campaign(context, box, saved, fault)
         env.PG.IsLoad = nil
     end
     env.V2_ReturnState = saved
-    env.print = function() end
+    local diagnostic
+    env.print = function(message)
+        diagnostic = message
+    end
     local function startup(requireName)
         if requireName == stock then
             env.PG_Import = bindings.PG_Import
@@ -110,7 +113,7 @@ local function campaign(context, box, saved, fault)
     confirm(count == box.calls and state == env.V2_ReturnState and env.V2_ReturnPending == nil)
     confirm(fault == 'stuck' or not next(active))
     confirm(#messages <= 1)
-    return state, messages[1]
+    return state, messages[1], diagnostic
 end
 
 -- An unseen first battle is not evidence but cannot end the campaign.
@@ -153,7 +156,11 @@ local function test(confirm, host, source, dir, transport)
     missed(confirm, context, transport)
     local box = transport.mailbox()
     for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck', 'lost', 'changed' }) do
-        confirm(not campaign(context, box, nil, fault), fault)
+        local result, _, diagnostic = campaign(context, box, nil, fault)
+        confirm(not result, fault)
+        if fault ~= 'disabled' then
+            confirm(diagnostic and diagnostic:match('^DF campaign %a+ unavailable: [%a ]+$'), fault)
+        end
         confirm(box.calls == 0 and not next(box.values))
     end
     local first, log = campaign(context, box, nil, 'omitted')
