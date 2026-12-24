@@ -36,6 +36,12 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
 
+## 24 Dec · both armies, offline
+
+Before the first placement, the fresh command post must match the actual north bearing (90.022003173828125°). Rounding it to 90° stopped both advances. The post in the shared strip keeps its recorded bearing. See [both directions](../../tools/lua/test_standing.lua).
+
+Replayed the recorded P109o Allied line and P135a German line with the new field rules. Thionville 1 → 2 → 1: 34 then 134 placements plus the two commands. The 401.5/800 trench came back with the chosen facing, even across an unrelated visit. Verdun 2 → 3: two placements plus both commands. Work 79 kept 317.5/800. Turning it cost one Supply (1545 → 1544); keeping it cost nothing. Both choices also held across simulated reloads. Orders, placements and payment used doubles, not the game.
+
 ## 24 Dec · P218d
 
 **The return and HUD passed. The standing decision did not run.** Claude 15:43 and Gemini 15:45 UTC. Tester1 used `P218-B-MARCH` once, `79a73d7ca8ef` (`bf2a84d3…`), engine `f92aeded`. `04` June 3/4 → August 4/4, no new save or Begin. `step4-420.log:12,47,61,63`: both module checks 28/28 but `DF request ALLIED 32 1 2 133` still selected the 1918 field by count. No TEST import, standing rule or `df.g` index. A module count alone cannot prove which code ran.
