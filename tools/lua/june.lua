@@ -4,10 +4,14 @@ local host, confirm = dofile('tools/lua/harness.lua')
 local _, campaign, context = dofile('tools/lua/test_return.lua')
 local _, mailbox, deliver = dofile('tools/lua/test_settlement.lua')
 local ctx = context(host, confirm, arg[1], arg[2], 'V2_TEST_June.lua')
+ctx.savedScripts = arg[3]
 local dir, source, scripts = ctx.dir, ctx.source, ctx.march
 local loader, sandbox, restricted = host(source)
 local vm = restricted and restricted:new():get_sandbox_env() or sandbox()
 vm.require = function(name)
+    if name == 'MapScripts.V2_MarchRules' or name == 'MapScripts.V2_TEST_Import' then
+        return loader(scripts .. name:sub(12) .. '.lua', vm)
+    end
     confirm(name:match('^V2%.[%w_%.]+$'))
     return loader(dir .. name:gsub('%.', '/') .. '.lua', vm)
 end
@@ -39,7 +43,7 @@ local function fight(vmid, level)
 end
 fight(7, 1)
 fight(12, 2)
-local function resume(save)
+local function resume(save, direct)
     local cold, rules = mailbox(), {}
     cold.vm = 2
     function cold.api.Set_Native_Recreate(allow)
@@ -57,6 +61,17 @@ local function resume(save)
         rules[name] = depth
         return true
     end
+    if direct then
+        vm.V2Engine = cold.api
+        cold.api.Log = function(level, text)
+            confirm(level == 'INFO' and not text:match('^DF request'))
+            return true
+        end
+        local record, why, phase = env.settlement.frame({}, cold.api, save, true, true)
+        confirm(not why and phase and not record.prior and record.book.serial == 2)
+        confirm(cold.values['df.g'] and cold.values['df.in'] == record.ticket)
+        return rules.FAR_20X25_MAP_02_000_ALLIED_1918 == 1
+    end
     local record, line, diagnostic, _, modules = campaign(ctx, cold, save)
     confirm(modules == 'DF modules 28/28 ok', modules)
     if not record then
@@ -73,7 +88,7 @@ local function resume(save)
     confirm(result.returning and result.count > 0)
     return true
 end
-confirm(resume(state))
+confirm(resume(state, true) and resume(state))
 state.landing.stamp = state.landing.stamp + 1
 confirm(not resume(state) and not resume(nil))
 print('June: sealed cold load, two stock leaves, no hold suppression, invalid saves refused (offline)')

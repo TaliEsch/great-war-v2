@@ -525,3 +525,6 @@ replay('wood_duty', {'FIELD_STEM', 'V2_SCRIPTS'})
 files['tools/lua/V2_TEST_June.lua'] = {
     globals = {'V2_TEST_OriginalRoute','V2_ReturnRoute'}, read_globals = {'require'}
 }
+files['tools/lua/V2_TEST_June_Frame.lua'] = {
+    read_globals = {'require', V2Engine = {fields = {'Clear_Native_Recreate_Rules','Set_Native_Recreate_Rule'}}}
+}

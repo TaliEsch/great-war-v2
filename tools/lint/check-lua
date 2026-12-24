@@ -92,6 +92,7 @@ probes=(
     tools/lua/V2_TESTMarch.lua
     tools/lua/V2_TEST_June.lua
     tools/lua/V2_TEST_Import.lua
+    tools/lua/V2_TEST_June_Frame.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -553,6 +554,11 @@ done
 accept 64 'return V2Engine.Log, PGServer.Get_Current_Front_Battle_Count'
 for bad in V2Engine.KV_Set V2Engine.Set_Object_Health Misc.GiveTacticalSupply PGGame Force_Team_Win MapData.Override_Victory; do
     forbid 64 "return $bad"
+done
+
+accept 67 'return V2Engine.Clear_Native_Recreate_Rules, V2Engine.Set_Native_Recreate_Rule'
+for bad in V2Engine.Set_Native_Recreate V2Engine.KV_Set PGServer PGGame io os; do
+    forbid 67 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

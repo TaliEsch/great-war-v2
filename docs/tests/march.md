@@ -2,6 +2,12 @@
 
 When the Germans win back their line, does the trench we turned still face north? **[P218c closed](#24-dec--p218c): June checkpoint only.** No launch authority here. Require explicit clearance, the agreed seal, engine and [worker safeguards](../../workers/README.md). No replay of May, the June advance or the card. The May-only TEST surrender helper must not fire.
 
+## P218e · saved callback only
+
+The June save restores the earlier campaign functions. They still import `V2.Settlement` from the kit. Only in this TEST, that name leads to `V2_TEST_June_Frame`, with the unchanged reader beside it. The seal replays the extracted files with both campaign scripts from `56ec757d` outside the archive. No save editing.
+
+**Before ending June**, check the live loader. Require `DF TEST imported May 32:1 June 32:2`, `df.g` written, `DF native hold 32:2` and both `DF rule 32:1 ALLIED` dates (1916 and 1918). No `DF request` count line or 32:2 rule. Exit normally at once on any mismatch. The saved observer and the adapter each check 28 modules. If correct, finish only the return below. No second start.
+
 ## P218d · check the new decision only
 
 - Offline first: every path, fallback faults and the old June envelope. Require an intact kept save, final kit and engine pins and the usual final check. No authority here.
@@ -27,6 +33,14 @@ Keep real phase notes at most 60 seconds apart. Claude checks the live loader. D
 - Require both native HQs and **133** surviving trench sites. Trace `Push` placements before fort construction and German orders, all seven stock fort turrets once (2/2/3) and no new stock line. Check +1 damage and +11 `background audit` against the field, not just `DF deployment complete both`. Reconcile both balances before AI spending. Separate later enemy digging, upgrades, spending and damage. No duplicate charge, refund or revived loss.
 - Match May survivors outside the strip in place, June survivors on shared ground back under German control, including surviving changes. Use original centres for returning sites, Y + 22,400 for new shared digs. Check rejoined boundaries and 742 still facing north with both ends reversed. Match by site, not ID or occupants. Allow first snap ≤0.04 per axis, then no drift. Compare tier, variant, angle, flags, fractional HP/max, numbered links both ways and free ends.
 - Expect omissions of unsupported posts and bunkers by type and reason with their links pruned. Account for every gap. `Push` with `left` or `omitted` identifies a shortfall. One blocked site must not lose unrelated branches. `DF deployment partial` covers only the checked subset; `stopped` or `left before audit` lacks final proof. No full credit for missing required trenches, unexplained extras, broken links, wrong debits or missing proof.
+
+## 24 Dec · P218d
+
+**The return and HUD passed. The standing decision did not run.** Claude 15:43 and Gemini 15:45 UTC. Tester1 used `P218-B-MARCH` once, `79a73d7ca8ef` (`bf2a84d3…`), engine `f92aeded`. `04` June 3/4 → August 4/4, no new save or Begin. `step4-420.log:12,47,61,63`: both module checks 28/28 but `DF request ALLIED 32 1 2 133` still selected the 1918 field by count. No TEST import, standing rule or `df.g` index. A module count alone cannot prove which code ran.
+
+`16_aug_wide` and `16c_aug_paid_742`: 133/133 placed, the paid trench facing north, **Both lines restored**. Lines 223–226 correctly retire 653 and recognise the upgrade to 791 at the same site (original 601). Exit 0, stock, saves and resting pin restored. An 86-second startup note gap. No grade for fallbacks or the new selection.
+
+`runner.log:1120` names the saved `V2_MarchLaunch`. The strategic VM restored the old observer, not the new June entry. `Mod_Log_16000.txt:4,22` shows its imports of the current rules and `Settlement`. Rehearse both old campaign functions with those new imports. Retest only the missing decision through the actual return.
 
 ## 24 Dec · P218c
 
