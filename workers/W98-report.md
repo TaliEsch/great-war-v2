@@ -1,0 +1,5 @@
+# W98 · Post-stock relief (offline)
+
+- After suppressed restoration, commands, fort posts or an enemy line can leave the player without a fighting trench. Any player Basic or Advanced vetoes relief. Otherwise try two detached Basics facing the enemy, with one alternate rank each. P132b supplies the southern grid; every site still needs a native preview.
+- Lead: after no usable record and confirmed stock fill, call `V2.V2_Front_ReliefLine.plan(true,env,host,target,player,adapter)` once with `ALLIED|GERMAN`, human-first `sides`, `human(ref)`, direct ID lookup and `Landing.bind(...,'both')`. Immediately feed a plan to `Push.back(true,env,adapter,target,report)`. Never retry an uncertain write or treat this as a census.
+- Both original HQs are mandatory. Push filters joints to existing untracked works before anchoring; exercised a manned enemy trench linked to its HQ through tick +11. No outside work is requested or adopted. Both Lua hosts and `tools/check` exercised offline; no live entry, game or native fit claim.
