@@ -1,6 +1,6 @@
 # Map controls
 ## Interface
-- `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy and rear zones. `test_grading.py` covers protected surfaces and mirrored advances.
+- `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, rear zones and the farm frontage exclusions. `test_grading.py` covers protected surfaces and mirrored advances.
 - `test_hamlet.py` checks synthetic visual links and scale, both movement grids, whole-row transfer, bilinear height, protected margins, repeat placement, trunks and foundation support.
 - `test_scenery.py` round-trips both UID copies and rejects ambiguous or incomplete component layouts.
 - `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, forks, loose ends and cuts near a knot.

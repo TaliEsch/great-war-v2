@@ -34,3 +34,9 @@ Count the end margin in rows. A side margin can be half a cell narrower: using t
 Shape and paint from the same paths. On new land ease the transition from the captured ground, leaving quieter flats between hills. Remove repeated artificial furrows without altering the waterline. Big shell holes are fixed relief and matching paint, **never** a Lua action. Keep the old grid's true orientation and every occupied layer. Preserve tree IDs on the captured strip. `clean/` contains the finished layers, stamp, hashes and generation record. Verify `sha256sum -c SHA256SUMS.txt` there.
 
 This is **not a bake**. Reject partial outputs. Before editor review check the [ten layout rules](../docs/designs/map-layout.md#checklist-before-the-map-editor), calibrated ground and joins, the full Round 4 gameplay and visual checks, each road question, seasonal trees and all looks. Claude checks the overlay. Check the saved movement mesh after baking. No manual repairs.
+
+### Farms and road landmarks
+
+Pass `--places maps/verdun/d0-places.json "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML"` to the `production` command, using the private stock terrain folder and ModTools `src`. Places are paper junctions (`name`, `xy`, `source`), never forced placements. Only actual tree names qualify for scattering: a street sign isn't a tree.
+
+The renderer protects the former battlefield, both trench lines, full road widths, exits, claims, commands, woods and streams. It tries a second group beside each surveyed road after the first pass, never raising or flattening ground. Check `settlements` in the generated metadata for skipped groups, coordinates, object IDs and why sites were rejected. A skip is not evidence that the village is recognisable; check landmarks on the field.
