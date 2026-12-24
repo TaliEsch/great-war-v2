@@ -1,5 +1,5 @@
 -- This separate entry cannot start a campaign or install a legacy scope.
--- The host serializes strategic functions by name, never by closure.
+-- Direct entry only. Saved bytecode reaches V2_TEST_June_Frame instead.
 require('MapScripts.V2_MarchLaunch')
 V2_TEST_OriginalRoute = V2_ReturnRoute
 function V2_ReturnRoute(phase, ...)

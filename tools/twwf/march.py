@@ -38,6 +38,10 @@ MODULES = (
     "Mechanics/reverseData",
 )
 JUNE = ("V2_TEST_June.lua", "V2_TEST_Import.lua")
+SAVED_REVISION = "56ec757d5b33d27a2750a3041b6572ac0cf4ec14"
+SETTLEMENT = pkg.LUA + "V2/Settlement.lua"
+READER = pkg.LUA + "V2/V2_TEST_June_Settlement.lua"
+FRAME = "tools/lua/V2_TEST_June_Frame.lua"
 SETUP = tuple(f"V2_TEST{part}.lua" for part in ("March", "Deploy", "Victory", "Sweep"))
 # These are the only power-bearing lines in the two opt-in wrappers. No change to the normal paths.
 PORTS = {
@@ -106,6 +110,10 @@ def payload(rev, *, june=False):
     files.update({SCRIPTS + Path(k).name: data for k, data in helpers.items()})
     pkg.require(files[CAMPAIGN].count(b"V2_MarchOrders.lua") == len(STOCK_SURFACES))
     if june:
+        # The saved observer imports this literal path. Move the intact reader
+        # aside only inside this TEST archive, never in the player sources.
+        files[READER] = files[SETTLEMENT]
+        files[SETTLEMENT] = pkg.snapshot(rev, [FRAME])[FRAME]
         pkg.require(files[CAMPAIGN].count(b"V2_MarchLaunch.lua") == 1)
         files[CAMPAIGN] = files[CAMPAIGN].replace(b"V2_MarchLaunch.lua", b"V2_TEST_June.lua")
     else:
@@ -126,19 +134,38 @@ def replay(root, stock=None):
     """Exercise the extracted campaign and the setup timing independently of the game."""
     lua, paths = pilot.replay_inputs(root, stock)
     script = "june" if (root / SCRIPTS / JUNE[0]).is_file() else "march"
-    subprocess.run([lua, f"tools/lua/{script}.lua", *paths], cwd=pkg.ROOT, check=True)
+    command = [lua, f"tools/lua/{script}.lua", *paths]
+    subprocess.run(command, cwd=pkg.ROOT, check=True)
+    if stock is not None and script == "june":
+        # Public CI has only the PR parents. The private seal also requires
+        # the exact observer functions saved by P218b, outside the archive.
+        names = [f"tools/lua/return/{name}.lua" for name in ("V2_Return", "V2_MarchLaunch")]
+        with tempfile.TemporaryDirectory() as tmp:
+            for path, data in pkg.snapshot(SAVED_REVISION, names).items():
+                (Path(tmp) / Path(path).name).write_bytes(data)
+            subprocess.run([*command, tmp + "/"], cwd=pkg.ROOT, check=True)
+
+
+def _player_code(files):
+    # TEST scripts never receive an exception from the player API checker.
+    helpers = JUNE if SCRIPTS + JUNE[0] in files else SETUP
+    if helpers == JUNE:
+        files = files.copy()
+        source = "mod/" + SETTLEMENT
+        expected = pkg.snapshot("HEAD", [FRAME, source])
+        pkg.require(files[SETTLEMENT] == expected[FRAME] and files.get(READER) == expected[source])
+        files[SETTLEMENT] = files.pop(READER)
+    tests = {name for name in files if name.endswith(".lua") and "V2_TEST" in name}
+    pkg.require(tests == {SCRIPTS + name for name in helpers})
+    code = {k: v for k, v in files.items() if k.endswith(".lua") and k not in tests}
+    check_player(code)
+    return code
 
 
 def _exercise(root):
     stock = pkg.WORK / "game/ModTools/src"
     game_data.check_xml(root, stock)
-    # TEST scripts never receive an exception from the player API checker.
-    helpers = JUNE if (root / SCRIPTS / JUNE[0]).is_file() else SETUP
-    files = pkg.readback(root)
-    tests = {name for name in files if name.endswith(".lua") and "V2_TEST" in name}
-    pkg.require(tests == {SCRIPTS + name for name in helpers})
-    code = {k: v for k, v in files.items() if k.endswith(".lua") and k not in tests}
-    check_player(code)
+    code = _player_code(pkg.readback(root))
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "player"
         pkg.stage(target, code)

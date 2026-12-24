@@ -2043,7 +2043,12 @@ class FinishTest(unittest.TestCase):
             self.assertEqual(
                 scripts, [rf"lua\MapScripts\V2_{s}.lua" for s in ("TEST_June", "MarchOrders", "MarchOrders")]
             )
-            self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.JUNE))
+            helpers = {n for n in files if n.endswith(".lua") and "V2_TEST" in n}
+            self.assertEqual(helpers, {march.SCRIPTS + n for n in march.JUNE} | {march.READER})
+            self.assertEqual(march._player_code(files)[march.SETTLEMENT], files[march.READER])
+            for key in march.SETTLEMENT, march.READER:
+                with self.assertRaises(ValueError):
+                    march._player_code(files | {key: files[key] + b" --changed"})
             march.replay(root)
 
     def test_march_replay_and_exact_player_ports(self):
