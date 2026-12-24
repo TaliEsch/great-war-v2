@@ -1,4 +1,4 @@
-# V2 progress archive · 15–21 December 2026
+# V2 progress archive · 15–23 December 2026
 
 Historical notes, not instructions or the current queue. See the [live ledger](../../PROGRESS.md), [plan](../../PLAN.md) and [owner rules](../../OWNER-DECISIONS.md).
 
@@ -1174,7 +1174,7 @@ Claude confirmed the owner merged #3 fba608b via GitHub after approval and CI. *
 
 # Moved from PROGRESS.md · 24 Dec 2026
 
-## Latest results · 23 Dec UTC
+## 23 Dec UTC
 
 - 12:22 · [M3b · P132b/g](../../docs/tests/old-line.md#23-dec--p132) · July Ornes → quiet August → September Bezonvaux. All 43 works before orders, including both July French digs now German and wounds at 317.5 and 401.5. One German upgrade after arrival reconciled. Clock recovered naturally after 38 seconds. Claude passed it separately despite the shorter watch. P132a unlisted, P132d no star, neither counts.
 
