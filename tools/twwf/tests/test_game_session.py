@@ -61,15 +61,15 @@ echo log-capture; [[ ${FAIL:-} != logs ]]""",
             "game-isolate",
             """[[ $1 == launch && $2 == "$PWD" ]] || exit 2
 echo launch >>events
-printf ':2 gamescope-0 5555\\n' > "$PWD/.game-session-screen"
-chmod 600 "$PWD/.game-session-screen"
+(umask 077 && printf ':2 gamescope-0 5555\\n' > "$PWD/.game-session-screen.tmp")
+mv -f "$PWD/.game-session-screen.tmp" "$PWD/.game-session-screen"
 touch "$PWD/isolated-ns"
 ns_ino=$(stat -L -c %i "$PWD/isolated-ns")
 sleep 30 &
 anchor=$!
 st=$(awk '{ sub(/.*\\) /, ""); print $20 }' "/proc/$anchor/stat")
-printf '%s %s %s\\n' "$anchor" "$st" "$ns_ino" > "$PWD/.game-session-net"
-chmod 600 "$PWD/.game-session-net"
+(umask 077 && printf '%s %s %s\\n' "$anchor" "$st" "$ns_ino" > "$PWD/.game-session-net.tmp")
+mv -f "$PWD/.game-session-net.tmp" "$PWD/.game-session-net"
 trap 'kill -TERM "$anchor" 2>/dev/null || :; wait "$anchor" 2>/dev/null || :; exit 0' TERM
 wait "$anchor" 2>/dev/null || :
 sleep 30 &
@@ -646,18 +646,51 @@ wait "$child"
         self.assertIn("-KILL", events)
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
 
-    def test_early_abort_after_net_published_latches_and_kills_client(self):
-        # If thermal/safety abort fires after link-inner writes .game-session-net but before
-        # the main loop latches pinned_np, drain() must latch it first and kill the client.
+    def wait_ready_for_file(self, filename):
         ready_script = self.root / "game-ready"
         ready_script.write_text(
             ready_script.read_text().replace(
                 '[[ $n != "${STOP_AT:-0}" ]]',
-                'if [[ $n == "${STOP_AT:-0}" ]]; then '
-                "for _ in $(seq 1 40); do [[ -f .game-session-net ]] && break; sleep 0.05; done; "
-                "exit 1; fi",
+                f"if [[ $n == 3 ]]; then for _ in $(seq 1 80); do [[ -f {filename} ]] && break; sleep 0.05; done; fi\n"
+                '[[ $n != "${STOP_AT:-0}" ]]',
             )
         )
+
+    def fake_stuck_isolate(self, child_pid_file, *, with_net=False):
+        net_setup = (
+            'ns = pathlib.Path("isolated-ns"); ns.touch()\n'
+            'anchor = subprocess.Popen(["sleep", "30"])\n'
+            'st = pathlib.Path(f"/proc/{anchor.pid}/stat").read_text().rsplit(")", 1)[1].split()[19]\n'
+            if with_net
+            else ""
+        )
+        net_publish = 'pub(".game-session-net", f"{anchor.pid} {st} {ns.stat().st_ino}\\n")\n' if with_net else ""
+        self.fake(
+            "game-isolate",
+            f"""exec python3 -c '
+import os, pathlib, signal, subprocess, time
+def pub(name, text):
+    tmp = name + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, text.encode())
+    finally:
+        os.close(fd)
+    os.replace(tmp, name)
+os.setpgrp()
+{net_setup}signal.signal(signal.SIGTERM, signal.SIG_IGN)
+orphan = subprocess.Popen(["sleep", "30"])
+pathlib.Path("{child_pid_file}").write_text(str(orphan.pid))
+pub(".game-session-screen", ":2 gamescope-0 5555\\n")
+{net_publish}time.sleep(30)
+'""",
+        )
+        self.wait_ready_for_file(".game-session-net" if with_net else ".game-session-screen")
+
+    def test_early_abort_after_net_published_latches_and_kills_client(self):
+        # If thermal/safety abort fires after link-inner writes .game-session-net but before
+        # the main loop latches pinned_np, drain() must latch it first and kill the client.
+        self.wait_ready_for_file(".game-session-net")
         result, events = self.play(STOP_AT="3", DRAIN="lingering")
         self.assertEqual(result.returncode, 75)
         self.assertIn("-KILL", events)
@@ -669,19 +702,7 @@ wait "$child"
         # A launcher ignoring SIGTERM in its own process group must be SIGKILLed as a group
         # and fail closed, retaining all isolation/guard markers without restoring saves.
         child_pid_file = self.root / "orphan.pid"
-        self.fake(
-            "game-isolate",
-            f"""exec python3 -c '
-import os, signal, subprocess, time
-os.setpgrp()
-signal.signal(signal.SIGTERM, signal.SIG_IGN)
-child = subprocess.Popen(["sleep", "30"])
-open("{child_pid_file}", "w").write(str(child.pid))
-open(".game-session-screen", "w").write(":2 gamescope-0 5555\\n")
-os.chmod(".game-session-screen", 0o600)
-time.sleep(30)
-'""",
-        )
+        self.fake_stuck_isolate(child_pid_file, with_net=False)
         result, events = self.play(STOP_AT="3")
         self.assert_blocked_unrestored(result, events)
         self.assertTrue((self.root / ".game-session-screen").is_file())
@@ -693,25 +714,7 @@ time.sleep(30)
         # On normal client exit, a stuck game-isolate requiring SIGKILL must latch failure
         # across cleanup()'s second teardown_isolation() call and retain all markers.
         child_pid_file = self.root / "normal-orphan.pid"
-        self.fake(
-            "game-isolate",
-            f"""exec python3 -c '
-import os, pathlib, signal, subprocess, time
-os.setpgrp()
-ns = pathlib.Path("isolated-ns")
-ns.touch()
-anchor = subprocess.Popen(["sleep", "30"])
-signal.signal(signal.SIGTERM, signal.SIG_IGN)
-st = pathlib.Path(f"/proc/{{anchor.pid}}/stat").read_text().rsplit(")", 1)[1].split()[19]
-pathlib.Path(".game-session-screen").write_text(":2 gamescope-0 5555\\n")
-os.chmod(".game-session-screen", 0o600)
-pathlib.Path(".game-session-net").write_text(f"{{anchor.pid}} {{st}} {{ns.stat().st_ino}}\\n")
-os.chmod(".game-session-net", 0o600)
-orphan = subprocess.Popen(["sleep", "30"])
-pathlib.Path("{child_pid_file}").write_text(str(orphan.pid))
-time.sleep(30)
-'""",
-        )
+        self.fake_stuck_isolate(child_pid_file, with_net=True)
         result, events = self.play()
         self.assert_blocked_unrestored(result, events)
         self.assertTrue((self.root / ".game-session-screen").is_file())
