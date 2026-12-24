@@ -145,7 +145,7 @@ end
 -- adjacent cut using today's age as a lower bound, never a settlement.
 local function forecast(env, field, pair)
     local function mapped(level, previous)
-        local map = assert(env.depth.field(env.depthData, field.region, level))
+        local map = assert(env.depth.field(env.depthData, field.region, level, field.age, previous))
         return env.carry.battle(env.carryData, map, field.age, previous, env.rt.util)
     end
     local source = mapped(field.depth, field.previous)

@@ -76,6 +76,16 @@ local function player(confirm, rule, cfg, rt)
         confirm(rule.field(cfg, region, depth).homeX == x)
     end
     field(32, 1, 'FAR_20X25_MAP_02_000_ALLIED_1916', 8180, -12380, -7660, 12420)
+    local middle, late = 'FAR_20X25_MAP_02_000_ALLIED_1916', 'FAR_20X25_MAP_02_000_ALLIED_1918'
+    confirm(not rule.field(cfg, 32, 1, 11, 0))
+    confirm(not rule.field(cfg, 32, 1, 17, -1))
+    confirm(not rule.field(cfg, 32, 1, 20, '2'))
+    confirm(assert(rule.field(cfg, 32, 1, 12, 0)).instance == middle)
+    confirm(assert(rule.field(cfg, 32, 1, 25, 1)).instance == middle)
+    confirm(assert(rule.field(cfg, 32, 1, 26, 1)).instance == late)
+    for age = 19, 21 do
+        confirm(assert(rule.field(cfg, 32, 1, age, 2)).instance == late)
+    end
     local function approach(region, pusher, defender, bezonvaux, ornes)
         field(region, bezonvaux, 'V2_THIONVILLE_EXT_SLICE2_ALLIED_1916', -7660, -9980, 4820, 12420)
         field(region, ornes, 'V2_THIONVILLE_EXT_SLICE3_ALLIED_1916', 4820, -9980, 6740, 12420)

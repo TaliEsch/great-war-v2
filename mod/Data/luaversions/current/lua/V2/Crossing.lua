@@ -19,7 +19,9 @@ local function back(env, field, pair, earlier, current)
     local side =
         assert(({ Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' })[route.attacker], 'wrong army')
     local depth, previous = field.depth - 1, field.previous + 1
-    local map = assert(env.depth.field(env.depthData, field.region, depth))
+    local map = assert(
+        env.depth.field(env.depthData, field.region, depth, current and current.age or field.age, previous)
+    )
     local target = current or env.carry.battle(env.carryData, map, field.age, previous, env.rt.util)
     assert(
         target.region == field.region

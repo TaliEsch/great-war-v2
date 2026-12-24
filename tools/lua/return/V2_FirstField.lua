@@ -7,18 +7,26 @@ local function sides()
     return a, b
 end
 
+local function known(value, kind, reason)
+    assert(type(value) == kind, reason)
+    return value
+end
+
 local function location(env, march)
     assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not attacking')
-    local name, region = Get_Instance_Name():upper(), PGServer.Get_Current_Defender_Strategic_Region()
+    local name = known(Get_Instance_Name(), 'string', 'missing field name'):upper()
+    local region = PGServer.Get_Current_Defender_Strategic_Region()
     local data = env.depthData
     assert(data.routes[region], 'unknown region')
+    local age = known(PGServer.Get_Current_Front_Age(), 'number', 'missing front age')
+    local previous = known(PGServer.Get_Current_Front_Battle_Count(), 'number', 'missing front count')
     local level
     -- The optional Allied kit also observes the actual stock opening field.
     if march then
         assert(region == 32, 'not the Allied front')
     end
     for i = march and 1 or 2, 3 do
-        local field = env.depth.field(data, region, i)
+        local field = env.depth.field(data, region, i, age, previous)
         if field and field.instance == name then
             assert(not level, 'ambiguous field')
             level = i
@@ -32,12 +40,12 @@ local function location(env, march)
         instance = name,
         region = region,
         depth = level,
-        -- No tactical calendar: compare the exact leaf suffix with the ticketed campaign route.
-        year = tonumber(name:match('_(%d%d%d%d)$')),
-        previous = PGServer.Get_Current_Front_Battle_Count(),
-        age = PGServer.Get_Current_Front_Age(),
-        attacker = PGGame.Get_Player_Faction(a) .. '_Strategic',
-        defender = PGGame.Get_Player_Faction(b) .. '_Strategic',
+        -- The strategic entry binds the campaign; the suffix dates the terrain only.
+        year = data.routes[region].year,
+        previous = previous,
+        age = age,
+        attacker = known(PGGame.Get_Player_Faction(a), 'string', 'missing attacker faction') .. '_Strategic',
+        defender = known(PGGame.Get_Player_Faction(b), 'string', 'missing defender faction') .. '_Strategic',
     }
 end
 

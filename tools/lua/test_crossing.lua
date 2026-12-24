@@ -121,7 +121,8 @@ end
 
 local function reopen(confirm, visit, fixture, source, region, depth, aim, wire, player, box)
     local host = visit(fixture, source, region, depth)
-    local expected = depth == 1 and host.facts.instance or nil
+    local expected = depth == 1 and 'FAR_20X25_MAP_02_000_ALLIED_1918' or nil
+    host.facts.instance = expected or host.facts.instance
     confirm(aim.leaf == expected and #wire == (expected and 6 or 5) and wire[6] == expected)
     confirm(wire[1] == false and wire[2] == region and wire[3] == depth and wire[4] == player and wire[5] == 2)
     host.facts.age, host.facts.previous = 20, 2
@@ -138,7 +139,7 @@ local function live(confirm, crossing, e, box, offer, player, receipt, expected,
         return crossing.arrive(true, e, box.api, offer, player)
     end
     receipt[1], receipt[2], receipt[3], receipt[4], receipt[5] = true, region, depth, player, 2
-    receipt[6] = 'other'
+    receipt[6] = 'FAR_20X25_MAP_02_000_ALLIED_1916'
     confirm(not arrive())
     receipt[6] = expected
     local got = assert(arrive())

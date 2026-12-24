@@ -34,7 +34,7 @@ end
 local function locate(env, host)
     local facts = host.field()
     assert(facts.fresh == true and facts.campaign == true and facts.confirmed == true, 'unknown ground')
-    local map = assert(env.depth.field(env.depthData, facts.region, facts.depth))
+    local map = assert(env.depth.field(env.depthData, facts.region, facts.depth, facts.age, facts.previous))
     local route = env.depthData.routes[facts.region]
     assert(map.instance == facts.instance and route.year == facts.year, 'wrong field')
     assert(facts.attacker == route.attacker and facts.defender == route.defender, 'wrong armies')
@@ -45,7 +45,10 @@ end
 -- pair never proves a match, and must not prevent that field reporting.
 local function nomination(env, prior)
     local a, b, c, d = prior.name:match('^(%d+):(%d+):(%d+):(%d+)$')
-    local map = assert(env.depth.field(env.depthData, tonumber(a), tonumber(b)), 'wrong prior')
+    local map = assert(
+        env.depth.field(env.depthData, tonumber(a), tonumber(b), tonumber(c), tonumber(d)),
+        'wrong prior'
+    )
     local util = env.rt.util
     local old = env.carry.battle(env.carryData, map, tonumber(c), tonumber(d), util)
     assert(address(old) == prior.name, 'wrong prior')
@@ -202,7 +205,7 @@ local function compare(env, field, prior, host)
     else
         assert(field.previous == old.previous + 1 and field.age >= old.age, 'unrelated visit')
         local _, current = packet(env, field, prior, host, 'deployment')
-        local audit = env.carry.audit(pair, old, current, env.rt.util)
+        local audit = env.carry.audit(pair, old, current, env.rt.util, field)
         for _, note in ipairs(audit.notes) do
             emit(host.link, note)
         end
