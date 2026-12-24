@@ -1,7 +1,7 @@
 -- Offline composition only. No native handles, launch permission or persistence hooks.
 -- The core sees only the public ports of the injected pure rules.
 ---@class V2HistoryDepth: V2Rule
----@field field fun(data:V2RuleData,region:integer,depth:integer):table?,string?
+---@field field fun(data:V2RuleData,region:integer,depth:integer,age?:integer,previous?:integer):table?,string?
 
 ---@class V2HistoryCarry: V2Rule
 ---@field battle fun(data:V2RuleData,map:table,age:integer,previous:integer,util:V2Util):V2RuleData
@@ -84,7 +84,10 @@ local function resolve(env, item)
 end
 
 local function carry(env, map, battle)
-    local field = env.carry.battle(env.carryData, map, battle.age, battle.previous, env.rt.util)
+    -- A quiet settlement may postdate this archive. Date each pair by
+    -- the battle that wrote it, not by the latest strategic observation.
+    local original = assert(env.depth.field(env.depthData, map.region, map.depth, battle.age, battle.previous))
+    local field = env.carry.battle(env.carryData, original, battle.age, battle.previous, env.rt.util)
     return single(env, env.carry, field)
 end
 
@@ -245,7 +248,7 @@ end
 -- A movement is observed at the next deployment, never on the result screen.
 -- No origin town, inferred win, stock suppression or saved campaign callbacks.
 local function view(env, field)
-    local map = assert(env.depth.field(env.depthData, field.region, field.depth))
+    local map = assert(env.depth.field(env.depthData, field.region, field.depth, field.age, field.previous))
     local route = env.depthData.routes[field.region]
     assert(
         field.defender == route.defender and field.instance == map.instance and field.maximum == map.maximum,

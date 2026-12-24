@@ -2580,12 +2580,21 @@ end
 ---@param field V2CarryData
 ---@param live V2CarryReport
 ---@param util V2Util
+---@param target? V2CarryData # Rebound from the verified route by Survey, never from the report.
 ---@return {expected:integer,matched:integer,healed:integer,notes:string[]}
-function rule.audit(pair, field, live, util)
+function rule.audit(pair, field, live, util, target)
     assert(shape(pair) and field.ordinary and live.age >= field.age, 'not a later observation')
     local line = retained_line(pair, field, util, archive(pair, field, util))
     local incoming = util.copy(field)
     incoming.age, incoming.previous = live.age, field.previous + 1
+    if target then
+        assert(
+            target.region == field.region and target.depth == field.depth and target.defender == field.defender,
+            'different field'
+        )
+        assert(target.age == incoming.age and target.previous == incoming.previous, 'wrong visit')
+        incoming.instance = target.instance
+    end
     local prior = census(line, field, util)
     local now, labels, extras = assign(prior, census(live, incoming, util))
     local notes, matched, healed = {}, 0, 0

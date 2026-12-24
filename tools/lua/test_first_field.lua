@@ -110,6 +110,32 @@ local function incomplete(confirm, open)
     end
 end
 
+local function unavailable(confirm, open)
+    for _, reason in ipairs({ 'field name', 'front count', 'front age', 'attacker faction', 'defender faction' }) do
+        local env, h = open(19, 2)
+        local function absent() end
+        if reason == 'field name' then
+            env.Get_Instance_Name = absent
+        elseif reason == 'front count' then
+            env.PGServer.Get_Current_Front_Battle_Count = absent
+        elseif reason == 'front age' then
+            env.PGServer.Get_Current_Front_Age = absent
+        else
+            local a, b = h.sides()
+            local missing = reason == 'attacker faction' and a or b
+            local original = env.PGGame.Get_Player_Faction
+            env.PGGame.Get_Player_Faction = function(who)
+                if who ~= missing then
+                    return original(who)
+                end
+            end
+        end
+        exercise(confirm, env, h)
+        local trace = table.concat(h.messages, ';')
+        confirm(not h.final and trace:find('missing ' .. reason, 1, true), trace)
+    end
+end
+
 local function test(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault, march)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
@@ -153,6 +179,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         return env, host
     end
     refusal(confirm, open)
+    unavailable(confirm, open)
     incomplete(confirm, open)
     for _, r in ipairs({ 19, 32 }) do
         for d = 2, 3 do
