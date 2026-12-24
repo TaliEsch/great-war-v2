@@ -10,7 +10,7 @@ from struct import pack
 
 import numpy as np
 
-from tools.maps.mapformat import ch, finish, ted
+from tools.maps.mapformat import ch, finish, production, ted
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
@@ -31,11 +31,13 @@ def _art(values, masks=b"\0" * 48):
 LEGACY_STRIDE = 5
 
 
-def _surface(stride, gap=False):
+def _surface(stride, gap=False, *, outside=False):
     header = pack("<9IfIf", 0, 0x80000003, 1, 32, 0x22050033, 12, 0x22050133, 4, 0x24050233, 40, 0x24050333, 40)
     grid = np.zeros((4, 12, stride), dtype="u1")
     grid[1, 1:3, 2] = finish.cpd.RESERVE
     grid[2, 1:3, 1] = finish.cpd.MOVEMENT
+    if outside:
+        grid[2, 6, 1] = finish.cpd.OUTSIDE
     if gap:
         grid[2, 1, 1] = 0
     data = pack("<II", 2 if stride == LEGACY_STRIDE else 4, grid.nbytes) + grid.tobytes()
@@ -61,6 +63,26 @@ def _candidate(base, meta, art):
 
 
 class FinishTest(unittest.TestCase):
+    def test_variant_perimeter(self):
+        """A compatible fresh grid can differ in movement, never at the edge."""
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            style = root / "FAR_A_1916"
+            layout = {"region": {"stock_variant": "V1"}}
+            legacy = _surface(LEGACY_STRIDE, outside=True)
+            source = root / "FAR_A_V1_SHARED.CPD"
+            source.write_bytes(legacy)
+            (root / "FAR_A_SHARED.CPD").write_bytes(_surface(LEGACY_STRIDE))
+            (root / "FAR_B_1916.CPD").write_bytes(_surface(9))
+            with self.assertRaisesRegex(ValueError, "same perimeter"):
+                production.movement_template(style, layout, (12, 4))
+            template = root / "FAR_C_1916.CPD"
+            template.write_bytes(_surface(9, gap=True, outside=True))
+            self.assertEqual(production.movement_template(style, layout, (12, 4)), template)
+            self.assertEqual(source.read_bytes(), legacy)
+            with self.assertRaisesRegex(ValueError, "unknown shared variant"):
+                finish.shared("FAR_A", {"region": {"stock_variant": "../../../V1"}})
+
     def test_fractional_stock_end(self):
         """The last partial row of playable stock land still belongs to the inherited line."""
         bounds = finish.BOUNDS.pack(145, 12, -10000, -15736, 0, 146, 12, 10000, 15736, 0)

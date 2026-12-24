@@ -80,7 +80,15 @@ def seen(grid, forward):
     return grid if forward else grid[::-1]
 
 
-def _limits(parent, meta, span):
+def shared(family, layout):
+    """Match the campaign variant rather than another battlefield with the same TED."""
+    region = layout.get("region")
+    variant = region.get("stock_variant", "") if isinstance(region, dict) else ""
+    require(re.fullmatch(r"(?:V[1-9][0-9]*)?", variant), "unknown shared variant")
+    return "_".join(part for part in (family, variant, "SHARED") if part)
+
+
+def _limits(parent, meta, span, layout=None):
     rim, stop, shift = span
     paint = integer(meta["border_frame_paint_lock_row"], rim + 1, stop)
     relief = integer(meta["wall_foot_safe_start"] if meta["wall_foot_safe_start"] is not None else stop, rim + 1, stop)
@@ -89,8 +97,8 @@ def _limits(parent, meta, span):
     start = min(paint, relief)
     if start < stop:
         require(parent.suffix == ".TED" and parent.name.startswith("FAR_"), "not a stock wall")
-        shared = parent.stem.removesuffix("_1916") + "_SHARED.CPD"
-        old = cpd.stock_grid((parent.parent / shared).read_bytes(), tuple(reversed(meta["shape"])))
+        leaf = shared(parent.stem.removesuffix("_1916"), layout or {}) + ".CPD"
+        old = cpd.stock_grid((parent.parent / leaf).read_bytes(), tuple(reversed(meta["shape"])))
         blocked = old[:, :, 1].T & (cpd.MOVEMENT | cpd.OUTSIDE | cpd.BRUSH | cpd.PIT)
         reserve = old[:, :, cpd.RESERVE_LANE].T
         cells = seen((blocked != 0) | (reserve != 0), meta["attack_direction"] == "north")
@@ -145,7 +153,7 @@ def join(layout, meta, field, parent):
         require(parent.name == layout["previous_map"] + "_1916.TED" and meta["depth"] == 1, "wrong stock parent")
         end = layout.get("shift", {}).get("previous_playable_max_y")
         if end is not None:
-            scene_file = parent.parent / (layout["previous_map"] + "_SHARED.SOB")
+            scene_file = parent.parent / (shared(layout["previous_map"], layout) + ".SOB")
             require(end == stock_end(scene_file.read_bytes()), "stock rear mismatch")
     else:
         old = json.loads((parent.parent / META).read_bytes())
@@ -158,7 +166,9 @@ def join(layout, meta, field, parent):
         )
     prior = ted.Terrain(parent.read_bytes())
     geometry = span(layout, meta, field.shape[0])
-    return _capture(field, prior, geometry, meta["attack_direction"] == "north", _limits(parent, meta, geometry))
+    return _capture(
+        field, prior, geometry, meta["attack_direction"] == "north", _limits(parent, meta, geometry, layout)
+    )
 
 
 def finish(source, layout_path, stock, destination, parent):
