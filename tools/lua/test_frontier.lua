@@ -176,9 +176,53 @@ local function replacement(confirm, fixture, source)
         confirm(not cross(), 'invalid ticket accepted')
     end
 end
+local function forecast(confirm, fixture, source, region)
+    local _, visit, from, target, carry = setup(fixture, source, region)
+    local _, data, rt, lib = fixture.mechanic('carry', source)
+    local env = {
+        rt = rt,
+        carry = carry,
+        carryData = data,
+        depth = lib('Mechanics/depth'),
+        depthData = lib('Mechanics/depthData'),
+    }
+    local frontier = lib('Frontier')
+    local pair = visit.pair
+    local function check()
+        return frontier.forecast(env, from, pair)
+    end
+    visit.latest, visit.battle = nil, nil -- no assumed campaign settlement
+    local offer = assert(check())
+    confirm(offer.region == region and offer.depth == target.depth and offer.previous == from.previous + 1)
+    confirm(offer.side == (region == 32 and 'ALLIED' or 'GERMAN'))
+    confirm(offer.count == 2 and not offer.order and not offer.sites)
+    local function reject(t, k, v)
+        local old = t[k]
+        t[k] = v
+        local result, reason = check()
+        confirm(result == nil and type(reason) == 'string' and reason ~= '')
+        t[k] = old
+    end
+    reject(from, 'ordinary', false)
+    reject(from, 'instance', target.instance)
+    reject(from, 'defender', 'unknown')
+    reject(from, 'previous', 9999)
+    reject(pair, 'extra', true)
+    reject(pair.report.rows, 3, 'lost')
+    reject(env.depthData.routes[region].sites, 3, nil)
+    for _, census in ipairs({ pair.opening, pair.report }) do
+        census.rows = { census.rows[1], census.rows[2] }
+        census.count = 2
+    end
+    confirm(carry.valid(pair, from, 0, rt.util))
+    local result, reason = check()
+    confirm(not result and reason:find('no viable crossing', 1, true))
+end
+
 return function(confirm, fixture, source)
     for _, region in ipairs({ 32, 19 }) do
         crossing(confirm, fixture, source, region)
+        forecast(confirm, fixture, source, region)
     end
     errors(confirm, fixture, source)
     replacement(confirm, fixture, source)

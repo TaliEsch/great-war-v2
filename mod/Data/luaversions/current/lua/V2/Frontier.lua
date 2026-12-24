@@ -90,8 +90,7 @@ local function current(visit, util)
     )
 end
 
-local function split(carry, field, visit, target, util)
-    local last, survivors, first = carry.departure(visit.pair, field, visit.battle, target, util)
+local function partition(carry, field, target, last, survivors, first)
     local defender, winner, direction = neighbour(field, target)
     local moved, left, withdrawn, wrecks = {}, {}, {}, {}
     local selected, command, omitted = {}, nil, {}
@@ -140,6 +139,48 @@ local function split(carry, field, visit, target, util)
         withdrawn = withdrawn,
         wrecks = wrecks,
     }
+end
+
+local function split(carry, field, visit, target, util)
+    return partition(carry, field, target, carry.departure(visit.pair, field, visit.battle, target, util))
+end
+
+-- Strategic has the last field but not the next result. Inspect a possible
+-- adjacent cut using today's age as a lower bound, never a settlement.
+local function forecast(env, field, pair)
+    local function mapped(level, previous)
+        local map = assert(env.depth.field(env.depthData, field.region, level))
+        return env.carry.battle(env.carryData, map, field.age, previous, env.rt.util)
+    end
+    local source = mapped(field.depth, field.previous)
+    assert(
+        field.ordinary == true and field.instance == source.instance and field.defender == source.defender,
+        'wrong source'
+    )
+    local target = mapped(source.depth + 1, source.previous + 1)
+    local plan = partition(env.carry, source, target, env.carry.survivors(pair, source, env.rt.util))
+    local count = #plan.order
+    assert(count > 0 and count + 2 <= target.limit, 'no viable crossing')
+    return {
+        region = target.region,
+        depth = target.depth,
+        side = plan.side == 'F1' and 'ALLIED' or 'GERMAN',
+        previous = target.previous,
+        count = count,
+    }
+end
+
+-- No coordinates or work IDs cross this boundary. Recompute at deployment.
+---@param env table
+---@param field table
+---@param pair table
+---@return table?,string?
+function frontier.forecast(env, field, pair)
+    local ok, result = pcall(forecast, env, field, pair)
+    if not ok then
+        return nil, tostring(result)
+    end
+    return result
 end
 
 ---@param carry table # Injected carry rule, no state.

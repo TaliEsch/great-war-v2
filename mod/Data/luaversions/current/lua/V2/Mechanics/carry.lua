@@ -2382,6 +2382,18 @@ local function archive(state, field, util)
     return last, survivors, first
 end
 
+-- Read the two checked censuses without assuming anyone won. No destination,
+-- settlement, authority to place or state change follows from this read.
+---@param state V2CarryState
+---@param field V2CarryData
+---@param util V2Util
+---@return V2CarryWork[],table<integer,integer>,V2CarryWork[]
+function rule.survivors(state, field, util)
+    assert(field.ordinary == true and configured(field, util), 'invalid source field')
+    assert(shape(state), 'unexpected records')
+    return archive(state, field, util)
+end
+
 local function settled_side(reading, field, loss)
     assert(reading.dest == field.region and reading.maximum == field.maximum, 'unrelated battle')
     assert(reading.stars == field.maximum - field.depth + 1 - loss, 'wrong settlement')
