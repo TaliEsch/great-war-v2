@@ -357,8 +357,12 @@ local function quote(t, player, id)
         return
     end
     local n, commander = wallet(t, false)
-    if n < t.card.price or t.host.occupied(id) ~= false then
-        return
+    if n < t.card.price then
+        return nil, 'insufficient supply'
+    end
+    local occupied = t.host.occupied(id)
+    if occupied ~= false then
+        return nil, occupied == true and 'occupied trench' or 'unknown garrison'
     end
     local ref = t.host.game.Get_Object_By_ID(id)
     assert(identity(t, ref) == id, 'missing selection')
@@ -409,9 +413,11 @@ local function selectWork(t, player, id)
     if t.declined and t.order and t.order.selling then
         return
     end
-    local ok, q = pcall(quote, t, player, id)
+    local ok, q, why = pcall(quote, t, player, id)
     if not ok then
         decline(t, q, id, 'quote')
+    elseif why and t.declined then
+        decline(t, why, id, 'quote')
     elseif q then
         t.order = q
         t.host.show(t.card.card)
