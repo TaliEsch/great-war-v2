@@ -615,7 +615,9 @@ class DepotStockTest(unittest.TestCase):
         )
         match = self.depot.read_text().replace("Supply_Depot", "Air_Field").replace("SupplyDepot", "Airfield")
         self.depot.write_text(match.replace(">600<", ">500<"))
-        seats = "<entry>Faction1_Strategic</entry><entry>Faction2_Strategic</entry><entry>Faction1</entry><entry>Faction2</entry>"
+        seats = "".join(
+            f"<entry>{n}</entry>" for n in ("Faction1_Strategic", "Faction2_Strategic", "Faction1", "Faction2")
+        )
         rain = self.stock(
             "Objects/Strategic/Strategic_Region_Effects",
             '<ObjectTypeClass Name="Strategic_Region_Effect_Rainy_Season"><StrategicRegionEffectComponent>'
