@@ -230,4 +230,5 @@ return function(confirm, fixture, source)
     cycle(confirm, env, frame, 19, first)
     guards(confirm, env, frame, first)
     faults(confirm, env, frame, first, held)
+    return { mailbox = mailbox, deliver = deliver, env = env }
 end
