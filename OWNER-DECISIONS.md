@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Claude, 04:57–05:03 UTC.** No June on P215a. Retry May after checking the real mix of works. For players, one unreadable work must not lose the rest. Log phase, reason, type and ID. Leave that work and its contacts out, require both commands, and count gun companies outside the census. They are units, not ground.
+
 - **24 Dec · Claude, 02:18 and 02:42 UTC.** [Sealed runs](tools/runner/README.md): one named manual capture and in-place verification under the same kit; 1–45 minutes, no per-run exceptions. Keep the old start through the first Deep Front return. Switch Copy 1 to isolation immediately afterwards; first job Day 10, 30 minutes, no DLL. Approval of source alone neither stages nor starts anything.
 
 - **24 Dec · Claude, 03:09 UTC.** G6 closed Meaux. G7 was a deployment look at Metz. At 03:43 UTC Claude left both joins open: get a view on the next relevant visit, no dedicated run. No walking orders. No further maps before 26 Dec. Keep the player return first.
