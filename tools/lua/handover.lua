@@ -267,7 +267,7 @@ local function stock(f, env, libs)
     callbacks(f, env, setup)
 end
 
-local function fixture(loading)
+local function fixture(loading, absent)
     engine.PG = { IsLoad = loading == true }
     local libs, loaded = sandbox(), {}
     local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -285,7 +285,7 @@ local function fixture(loading)
         return ref == f.objects[1]
     end
     clock(f, env)
-    if combined then
+    if combined and not absent then
         env.V2Engine = {
             Get_Native_Recreate_Suppressed = function()
                 return false
@@ -315,7 +315,8 @@ local function fixture(loading)
         return module
     end
     if combined then
-        check(type(read(dir .. 'MapScripts/V2_MarchOrders.lua', env)) == 'function')
+        local bound = read(dir .. 'MapScripts/V2_MarchOrders.lua', env)
+        check(absent and bound == nil or not absent and type(bound) == 'function')
         check(loaded['MapScripts.V2_Handover'] and loaded['MapScripts.V2_FirstField'])
     else
         read(dir .. 'MapScripts/V2_Handover.lua', env)
@@ -325,8 +326,8 @@ local function fixture(loading)
     return f
 end
 
-local function begin()
-    local f = fixture()
+local function begin(absent)
+    local f = fixture(nil, absent)
     f.phase(init)
     f.deploy()
     f.expect('Relief: start with 1 at HQ')
@@ -643,6 +644,10 @@ local function lifecycle()
     f.env.Is_Timer_Active = noop
     f.tick()
     f.expect(unavailable, 1)
+end
+if combined then
+    -- Missing bridge: the campaign map and Relief must still start once.
+    begin(true)
 end
 outcomes()
 faults()
