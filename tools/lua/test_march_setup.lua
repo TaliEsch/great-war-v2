@@ -95,6 +95,20 @@ local function change(mode, h, e)
         e.GamePhaseStarted_Handler({ PhaseName = 'END' })
     end
 end
+local function refused(confirm, h, mode)
+    confirm(h.events == 0, mode)
+    local begin = mode == 'unarmed' or mode == 'reload' or mode == 'return'
+    if mode == 'expired' then
+        confirm(#h.lines == 1 and h.lines[1] == 'March setup armed May points=3/3')
+    else
+        local phase = (begin or mode == 'muted') and 'begin' or 'battle'
+        confirm(
+            #h.lines == (begin and 1 or 2)
+                and h.lines[#h.lines]:match('^March setup refused ' .. phase .. ' %a'),
+            mode
+        )
+    end
+end
 return function(load, factory, confirm)
     for _, mode in ipairs({
         'live',
@@ -143,18 +157,7 @@ return function(load, factory, confirm)
                 )
             end
         else
-            confirm(h.events == 0, mode)
-            local begin = mode == 'unarmed' or mode == 'reload' or mode == 'return'
-            if mode == 'expired' then
-                confirm(#h.lines == 1 and h.lines[1] == 'March setup armed May points=3/3')
-            else
-                local phase = (begin or mode == 'muted') and 'begin' or 'battle'
-                confirm(
-                    #h.lines == (begin and 1 or 2)
-                        and h.lines[#h.lines]:match('^March setup refused ' .. phase .. ' %a'),
-                    mode
-                )
-            end
+            refused(confirm, h, mode)
         end
     end
 end
