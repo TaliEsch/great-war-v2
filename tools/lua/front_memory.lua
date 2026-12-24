@@ -481,7 +481,7 @@ local function trial(options)
         then
             return load('tools/lua/' .. file:sub(12), e)
         end
-        assert(campaign_script(file) or key:match('^V2%.'))
+        assert(campaign_script(file) or key:match('^V2%.'), 'unexpected campaign module')
         return load(path .. file, e)
     end
     local function carry_options(key, value)
