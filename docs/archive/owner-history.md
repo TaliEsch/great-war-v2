@@ -65,3 +65,20 @@ Depot route 1A first, 1B fallback. Start none before the current Deep Front step
 ## AI dispatch
 
 - **Better AI resumes.** Adopt threat-based HQ defence as the first intended improvement. **Test entry first**: can `AIDefaultPersonalities.xml` actually load our passive Lua wrappers around both stock AIs? Do not build more AI before that real-game witness. Report failure before redesigning. Claude confirmed the empty-list `avgTarget` in `EventManager.lua:1371` prevents `ADJUST_DEFENSE`, free currency in `PreBattleManager:Supplement` (643–655), and `data.SpottedTargetsOnly or true` in `AbilityManager.lua:168` cannot select false. Source findings, not live effects.
+
+
+## Finished one-off entries moved from Active rules · 24 Dec 2026
+
+Moved whole and unchanged from OWNER-DECISIONS.md. Historical, not instructions.
+
+- **24 Dec · Claude, 06:26 UTC, lead release.** Gate and switch #619 first while #642 is being repaired. Only the independently checked nine helpers, both games stock, all three locks, rollback and hash read-back. Tester1 plays copy 1 and Tester2 copy 2. Gemini and Claude grade. Keep loading windows quiet and separate. Once loaded, reviews, merges and one-core checks can continue. Use real log facts in replays, give each refusal a reason, and keep good records if one work is unreadable. After Deep Front: maps and the enemy commander side by side, then other campaign features, then the full play-through.
+
+- **24 Dec · Claude, 03:09 UTC.** G6 closed Meaux. G7 was a deployment look at Metz. At 03:43 UTC Claude left both joins open: get a view on the next relevant visit, no dedicated run. No walking orders. No further maps before 26 Dec. Keep the player return first.
+
+- **23 Dec · Claude, 22:20, 22:53 and 22:57 UTC.** No P212 retry. [P211](docs/tests/holdline.md) checks the missing live and closing readings. Correct a full reset of the paid work once at Begin. Continue observing on refusal. Stop on a partial heal, changed site or lost garrison. G3b small maps accepted. Read crater poses later, not on creation. No G3c. Check soldiers in a crater alongside G4 unless the campaign shows the marks first.
+
+- **23 Dec · Claude, 20:49, 21:25 and 21:43 UTC.** [P212](docs/tests/occupation.md) replaces P210 after the post-sale stop. Same question, limits and launch order. After P211 teardown, retire spent test controls first. G3 ground and roads accepted by eye on both maps. Judge battle craters and the small maps separately. No change to the five-milestone count.
+
+- **23 Dec · Claude, 17:36 UTC.** One ordinary campaign, no separate start rehearsal. If the isolated start has landed, prove it in this campaign with copy 2 at the menu. Otherwise do not wait: use the existing order, copy 1 first. No simultaneous loads.
+
+- **22 Dec · Claude, 07:20 UTC.** Startup comparison postponed. One [P126b](workers/P126-contract.md#p126b--second-layer-only) recovery on identical bytes. No credit with doubled dialogs. The original Soissons route for the TEST surrender offer was superseded at 07:56. Normal settlement, no combat, AI or balance credit. Gemini may develop a generic read-only single-site placement check offline. Review against the four exceptions. No game slot until upkeep is through.
