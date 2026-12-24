@@ -21,9 +21,14 @@ end
 local function validID(t, id)
     return t.util.integer(id, 1, 2147483647) and id ~= 32767
 end
+local function commanders(g, player, other)
+    assert(player and g.Is_Object_Valid(player) == true, 'missing commander')
+    assert(other and g.Is_Object_Valid(other) == true, 'missing opponent')
+end
 local function guard(t, locked)
     local h, g = t.host, t.host.game
     local player, other = h.sides()
+    commanders(g, player, other)
     assert(player == t.player and other == t.other and h.human(player) == true, 'changed player')
     assert(
         g.Get_Player_Faction(player) == t.army.faction and g.Get_Player_Faction(other) == t.army.enemy,
@@ -91,7 +96,11 @@ end
 local function candidate(t, id)
     local w = assert(t.before[id], 'unreadable work')
     assert(w.side == t.side and held(t, id) == w.line, 'changed capture')
-    if (w.flags == '001' or w.flags == '011') and t.env.carry.opposite(w, t.army.heading, t.card) then
+    if
+        not w.occupied
+        and (w.flags == '001' or w.flags == '011')
+        and t.env.carry.opposite(w, t.army.heading, t.card)
+    then
         return w
     end
 end
@@ -157,7 +166,7 @@ local function invoke(t, name, cost, ...)
         'supply changed during ' .. name
     )
     assert(ok, value)
-    guard(t, name ~= 'changed')
+    guard(t, name ~= 'show' and name ~= 'changed')
     return value, reason, code
 end
 
@@ -251,7 +260,7 @@ local function prepare(t, receipt)
     t.army = assert(armies[t.side], 'not a forward landing')
     assert(t.field.ordinary == true and t.field.defender == t.army.enemy .. '_Strategic', 'wrong front')
     t.player, t.other = t.host.sides()
-    assert(t.player and g.Is_Object_Valid(t.player) == true, 'missing commander')
+    commanders(g, t.player, t.other)
     local id = g.Get_Object_ID(t.player)
     assert(validID(t, id) and g.Get_Object_By_ID(id) == t.player, 'invalid commander')
     t.first, t.second = t.landing.commands()

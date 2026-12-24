@@ -3,6 +3,14 @@ local function board(s, field, reverse)
     local list, g = s.list, s.game
     local other = { id = 13, side = reverse and 'Faction1' or 'Faction2' }
     list[13] = other
+    other.expired = s.fault == 'expired opponent'
+    local faction = g.Get_Player_Faction
+    function g.Get_Player_Faction(ref)
+        if ref.expired then
+            s.unsafe = true
+        end
+        return faction(ref)
+    end
     function s.sides()
         return s.player, other
     end
@@ -64,7 +72,7 @@ local function board(s, field, reverse)
         return s.links(id)
     end
     function s.link.Get_Trench_Occupied(id)
-        return id < 3 or s.manned
+        return id < 3 or s.manned or (s.fault == 'manned' and id == 31)
     end
 end
 local function landing(s, field, reverse)
@@ -96,7 +104,14 @@ local function landing(s, field, reverse)
         if id == 55 then
             error('lost site')
         end
-        return s.work(id).line, true
+        local w = s.work(id)
+        if s.fault == 'manned' and id == 31 then
+            return s.carry.row(id, w.tag, side, w.flags, true, w.x, w.rawY, w.angle, w.hp, w.maximum)
+                .. '#'
+                .. w.connections,
+                true
+        end
+        return w.line, true
     end
     local ids = { [91] = 31, [90] = 30, [95] = 55, [80] = reverse and 2 or 1 }
     return adapter, { ids = ids, missing = {}, side = side }
@@ -128,6 +143,37 @@ local function both(confirm, make, reverse)
     confirm(log:match('sell 31 F1=%d+ F2=%d+') and log:match('turned 31 %-> 41|'))
     confirm(log:match('excluded 55') and not log:match('eligible 55'))
     s.actions.close()
+end
+local function confirmation(confirm, make)
+    local s = make(false)
+    local locked = false
+    s.guard = function(required)
+        return not required or locked
+    end
+    s.select()
+    s.choose('KEEP')
+    s.choose('KEEP_CONFIRM')
+    s.select()
+    s.choose('TURN')
+    confirm(s.stops == 0 and s.offers == 2 and s.sales == 0)
+    locked = true
+    s.choose('TURN_CONFIRM')
+    s.wait(12)
+    confirm(s.accepted == 1 and s.bills == 1 and s.stops == 0, s.reason)
+end
+local function eligibility(confirm, make)
+    local s = make(true, 'manned')
+    local log = table.concat(s.notes, '\n')
+    confirm(log:match('eligible 30|') and not log:match('eligible 31|') and not log:match('excluded 31'))
+    s.fault = nil
+    s.select(31)
+    confirm(s.offers == 0 and s.stops == 0)
+    local expired = make(false, 'expired opponent')
+    confirm(not expired.actions and not expired.unsafe and expired.why:match('missing opponent'))
+    local lost = make(true)
+    lost.list[13].expired = true
+    lost.select()
+    confirm(not lost.unsafe and lost.offers == 0 and table.concat(lost.notes):match('missing opponent'))
 end
 local function recovery(confirm, make)
     local s = make(true, 'blocked')
@@ -301,6 +347,8 @@ return function(confirm, fixture, source, player)
     end
     both(confirm, make, false)
     both(confirm, make, true)
+    confirmation(confirm, make)
+    eligibility(confirm, make)
     recovery(confirm, make)
     independent(confirm, make)
     protected(confirm, make)
