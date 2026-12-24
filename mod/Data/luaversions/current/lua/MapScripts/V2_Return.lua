@@ -15,8 +15,16 @@ function V2_ReturnOnce(saved, loading)
     assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
     assert(PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
     assert((PG.IsLoad or false) == loading, 'load changed')
-    local link = V2Engine
-    assert(type(link) == 'table', 'missing campaign bridge')
+    ---@type V2ReturnLink
+    local link = {
+        Log = V2Engine.Log,
+        Get_Info = V2Engine.Get_Info,
+        Is_Tactical_Return = V2Engine.Is_Tactical_Return,
+        Consume_Tactical_Return = V2Engine.Consume_Tactical_Return,
+        KV_Get = V2Engine.KV_Get,
+        KV_Set = V2Engine.KV_Set,
+        KV_Del = V2Engine.KV_Del,
+    }
     local carry = require('V2.Mechanics.carry')
     ---@type V2SettlementEnv
     local env = {
