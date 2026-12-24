@@ -10,7 +10,7 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import integer, require, unique
 
-from . import finish, grading, route
+from . import finish, grading, junctions, route
 
 CLEARANCE = 2 * grading.CELL
 
@@ -160,6 +160,26 @@ def fades(path):
     return unique(((road, side), (length, width)) for road, side, length, width in json.loads(path.read_bytes()))
 
 
+def _approaches(raw, cfg, path, work):
+    edits = path.read_bytes()
+    changes = json.loads(edits, object_pairs_hook=unique)
+    links = junctions.apply(raw, changes)
+    # The survey loader automatically substitutes an older smoothed sheet.
+    # Keep its measured curves for unchanged roads, but never lose an addition
+    # or replace a new anchor. Seal this selection for the gameplay check too.
+    source = Path(cfg["smoothed_layouts_root"])
+    sheets = list(source.rglob(raw["map_id"] + "_smoothed.json"))
+    require(len(sheets) <= 1, "ambiguous smoothing source")
+    if sheets:
+        old = unique((r["id"], r) for r in json.loads(sheets[0].read_bytes())["roads"])
+        for name, *_ in changes.get("trim", []):
+            old.pop(name, None)
+        raw["roads"] = [old.get(r["id"], r) for r in raw["roads"]]
+    cfg["smoothed_layouts_root"] = str(work)
+    (work / "approaches.json").write_bytes(edits)
+    return links
+
+
 def prepare(engine, args, work):
     """Return the normalized layout and survey settings in a new field directory."""
     src, facts, parent, masks = args.layout, args.facts, args.parent, args.masks
@@ -173,6 +193,7 @@ def prepare(engine, args, work):
         parent = work / "baked"
         _baked(raw, args.baked, parent)
     prior = _previous(raw, parent, Path(cfg["stock_dir"]))
+    links = _approaches(raw, cfg, args.roads, work) if args.roads else []
     layout = work / src.name
     layout.write_text(json.dumps(raw, indent=2))
     spec = engine.load_layout_spec(layout, facts, cfg)
@@ -184,4 +205,4 @@ def prepare(engine, args, work):
     _masks(cfg, spec, engine, masks)
     settings = work / "styles.json"
     settings.write_text(json.dumps(cfg, indent=2))
-    return layout, settings, spec, prior
+    return layout, settings, spec, prior, links

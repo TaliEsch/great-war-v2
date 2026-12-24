@@ -24,6 +24,27 @@ def _end(north, *, shift=7):
 
 
 class ProductionTest(unittest.TestCase):
+    def test_older_smoothed_sheet_does_not_undo_a_new_approach(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work = base / "review"
+            work.mkdir()
+            cfg = {"smoothed_layouts_root": str(base)}
+            a = dict(id="road", points=[[0, 0], [200, 0], [400, 0]])
+            b = dict(id="branch", points=[[0, 10], [0, 20], [0, 30]])
+            c = dict(id="lane", kind="track", width=120, name="Lane", points=[[40, 5], [60, 90], [90, 180]])
+            raw = dict(map_id="test", roads=[a, b])
+            smooth = dict(a, points=[[0, 0], [200, 5], [400, 0]])
+            (base / "test_smoothed.json").write_text(json.dumps({"roads": [smooth, b]}))
+            path = base / "recipe.json"
+            path.write_text(json.dumps(dict(trim=[["branch", "start", 1, [10, 5]]], add=[c])))
+            self.assertFalse(field_recipe._approaches(raw, cfg, path, work))
+            self.assertEqual(raw["roads"][0], smooth)
+            self.assertEqual(raw["roads"][1]["points"][0], [10, 5])
+            self.assertEqual(raw["roads"][2]["id"], "lane")
+            self.assertEqual(cfg["smoothed_layouts_root"], str(work))
+            self.assertEqual((work / "approaches.json").read_bytes(), path.read_bytes())
+
     def test_opposed_movements(self):
         for north, step in ((True, 1), (False, -1)):
             for shift in (6, 7):

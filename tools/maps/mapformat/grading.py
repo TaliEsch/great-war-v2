@@ -151,5 +151,9 @@ def grade(heights, rim, join, plane, *, copied_is_south):
     # large folds, the first three rows and the old terrain intact.
     ramp = _unit(np.minimum((rows - 14) / 19, (57 - rows) / 24))
     field += ramp * level * (_blur(field, 2, 2) - field) * 0.55
+    # Do not let fresh noise crowd out the older rear craters. Soften the
+    # narrowest gullies between the armies, not either rear or the old strip.
+    middle = _unit((rows - 55) / 55) * _unit((len(z) * 0.68 - rows - join) / 65)
+    field += middle * level * (_blur(field, 1, 1) - field) * 0.18
     require(np.array_equal(field < plane, z < plane), "grading moved the water's edge")
     return field[::step]

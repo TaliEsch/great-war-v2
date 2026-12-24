@@ -12,7 +12,7 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import require
 
-from . import cpd, crossings, field_recipe, finish, grading, scene, ted, ted_container
+from . import cpd, crossings, field_recipe, finish, grading, junctions, scene, ted, ted_container
 
 # Stock and generated fields use the same water plane if the style has no explicit water.
 DEFAULT_WATER = -10
@@ -105,23 +105,30 @@ class Overlap:
 class Roads:
     """Use one set of aligned centre lines for shaping, shadows, clearing and the final TED."""
 
-    def __init__(self, engine, spec, old, fades):
+    def __init__(self, engine, spec, old, fades, links):
         self.engine = engine
         self.spec = spec
         self.inputs = engine._prepare_smoothed_roads(spec)
+        seam = None
+        if old.prior:
+            sign = 1 if old.south else -1
+            seam = (sign * grading.CELL * (old.count - spec.raster_rows / 2), sign)
+        junctions.connect(self.inputs, links, seam, self._curve)
         self.plan = None
         if old.prior:
             self.plan = crossings.plan(old.field, self.inputs, shift_rows=old.shift, **old.options, fades=fades)
             self.inputs = self.plan.roads + self.plan.captured
             for road in self.inputs:
-                knots = road["knots_xy"]
-                curve = engine.rc.eval_catmull_rom(knots, alpha=0.5, step_u=grading.CELL / 2)
-                road["curve_xy"] = curve.points if curve is not None else knots
+                road["curve_xy"] = self._curve(road["knots_xy"])
         else:
             require(not fades, "first field has no captured road")
         self.gravel = self._mask("gravel")
         self.track = self._mask("track")
         self.mask = self.gravel | self.track
+
+    def _curve(self, knots):
+        curve = self.engine.rc.eval_catmull_rom(knots, alpha=0.5, step_u=grading.CELL / 2)
+        return curve.points if curve is not None else knots
 
     def _mask(self, kind):
         curves = [r["curve_xy"] for r in self.inputs if r["kind"] == kind]
@@ -189,7 +196,7 @@ def _midline(spec):
 class Render:
     """One survey and one qualified predecessor. No global geometry switches."""
 
-    def __init__(self, engine, spec, cfg, prior, fades):
+    def __init__(self, engine, spec, cfg, prior, approaches):
         self.engine, self.spec, self.cfg = engine, spec, cfg
         self.family, self.kind, self.reason = engine.select_style_parent(spec, cfg)
         self.params = cfg["archetype_params"][self.kind]
@@ -202,7 +209,7 @@ class Render:
         self.profile = self.old.palette(engine, engine.extract_parent_profile(path))
         level, _ = engine.ted_utils.get_water_plane(self.style)
         self.water = DEFAULT_WATER if level is None else float(level)
-        self.roads = Roads(engine, spec, self.old, fades)
+        self.roads = Roads(engine, spec, self.old, *approaches)
         self.reserve = field_recipe.reserve(spec)
         self.stream = engine._rasterize_polylines(self.shape, [np.asarray(s.pts_xy, dtype=float) for s in spec.streams])
         self.stats = {}
@@ -379,12 +386,13 @@ def build(args):
     require(out.name not in ("", ".", ".."), "invalid destination")
     engine = import_module("generate")
     out.mkdir(mode=0o700)
-    layout, settings, spec, prior = field_recipe.prepare(engine, args, out / "input")
+    layout, settings, spec, prior, links = field_recipe.prepare(engine, args, out / "input")
     if args.parent:
         # Reject a modified or stale parent before inheriting its paths, trees
         # and passability. Comparing two changed fields would miss that drift.
         finish.members(args.parent, prior.stem)
-    render = Render(engine, spec, json.loads(settings.read_bytes()), prior, field_recipe.fades(args.fades))
+    approaches = field_recipe.fades(args.fades), links
+    render = Render(engine, spec, json.loads(settings.read_bytes()), prior, approaches)
     with TemporaryDirectory(dir=out) as tmp:
         raw = Path(tmp) / spec.map_id
         render.export(raw)
@@ -394,7 +402,7 @@ def build(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("layout", "facts", "masks", "destination", "--parent", "--fades"):
+    for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads"):
         parser.add_argument(option, type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
     build(parser.parse_args())
