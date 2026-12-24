@@ -35,6 +35,36 @@ local function returnTrip(confirm, env, transport, standing)
     confirm(not cold.rules['32:1:ALLIED:override'])
 end
 
+-- The on-screen asset, not depth 1, determines whether a suppression needs
+-- a stock leaf. Hold, advance, reload and return on a synthetic custom chain.
+local function customOpening(confirm, env, transport, standing, north)
+    local original = env.depthData
+    local copy = env.rt.util.copy
+    env.depthData = copy(original)
+    local site = env.depthData.sites.opening
+    site.stock, site.late, site.title, site.instance = nil, nil, 'Approach', 'V2_OPENING_1916'
+    local first, here = copy(north.first), copy(north.here)
+    here.instance, first.opening.instance, first.report.instance = site.instance, site.instance, site.instance
+    local session = env.ground.open(env)
+    session.record(here, first)
+    local function reload()
+        local box = bridge(transport)
+        local state = { version = 3, ticket = 'DF_1_9', book = session.save() }
+        local cold = standing.resume(env, box.api, state, true)
+        standing.arm(env, box.api, cold)
+        return box, cold.ticket
+    end
+    local hold = reload()
+    confirm(not hold.rules['32:1:ALLIED:override'] and hold.rules['32:2:ALLIED:override'])
+    session.record(north.there, north.second)
+    local box, ticket = reload()
+    confirm(box.rules['32:1:ALLIED:override'] and not box.rules['32:1:ALLIED:V2_OPENING_1916'])
+    local plan = standing.plan(env, box.api, ticket, here)
+    confirm(plan.returning and plan.report.instance == here.instance)
+    confirm(not pcall(standing.plan, env, box.api, ticket, north.here))
+    env.depthData = original
+end
+
 local function refusals(confirm, env, transport, standing, north)
     local box = bridge(transport)
     local collect = env.settlement.collect
@@ -98,6 +128,7 @@ return function(confirm, env, transport, lib, north, south, deep)
     returnTrip(confirm, env, transport, standing)
     refusals(confirm, env, transport, standing, north)
     deeper(confirm, env, transport, standing, north, deep)
+    customOpening(confirm, env, transport, standing, north)
     local box = bridge(transport)
     local session = env.ground.open(env)
     session.record(north.here, north.first)

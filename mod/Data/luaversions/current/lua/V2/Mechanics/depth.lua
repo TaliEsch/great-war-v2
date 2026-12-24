@@ -85,12 +85,23 @@ local function finite(n)
     return type(n) == 'number' and math.abs(n) < math.huge
 end
 
+-- The deployment heading shares the 38-character notice width. Leave room for “Defending ”.
+---@param site V2DepthSite
+---@return boolean
+local function labelled(site)
+    if site.stock then
+        return site.title == nil
+    end
+    return type(site.title) == 'string' and site.title:match('%S') ~= nil and #site.title <= 28
+end
+
 ---@param site V2DepthSite
 ---@return boolean
 local function anchored(site)
     return type(site) == 'table'
         and type(site.instance) == 'string'
         and site.instance ~= ''
+        and labelled(site)
         and (site.stock == nil or type(site.stock) == 'boolean')
         and (site.stock and distinct(site.instance, site.late) or not site.stock and site.late == nil)
         and finite(site.homeX)

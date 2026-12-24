@@ -33,7 +33,7 @@ local function location(env, march)
     local age = known(PGServer.Get_Current_Front_Age(), 'number', 'missing front age')
     local previous = known(PGServer.Get_Current_Front_Battle_Count(), 'number', 'missing front count')
     local level
-    for i = march and 1 or 2, 3 do
+    for i = march and 1 or 2, data.routes[region].maximum do
         local field = env.depth.field(data, region, i, age, previous)
         if field and field.instance == name then
             assert(not level, 'ambiguous field')
@@ -242,13 +242,18 @@ end
 -- Stock InstanceInfo cannot look up a custom leaf. Set only its map names;
 -- Start still picks north/south by command position and calls LoadTrenchData.
 local function templates(early)
-    local sites = require('V2.Mechanics.depthData').sites
+    local custom = {}
+    for _, site in pairs(require('V2.Mechanics.depthData').sites) do
+        if not site.stock then
+            custom[site.instance] = true
+        end
+    end
     local stock = FillTrenchDataByInstance
     assert(type(stock) == 'function', 'missing map lookup')
     function FillTrenchDataByInstance()
         local id = Get_Instance_Name()
         local leaf = type(id) == 'string' and id:upper()
-        if leaf ~= sites.bezonvaux.instance and leaf ~= sites.ornes.instance then
+        if not custom[leaf] then
             local entry = early(leaf)
             if entry == false then
                 return
