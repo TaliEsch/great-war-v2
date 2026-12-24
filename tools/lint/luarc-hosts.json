@@ -46,9 +46,9 @@
         "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'): any",
         "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected', fn: function): userdata?",
         "Is_Player_Human": "fun(ref: userdata): boolean",
-        "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: string}}",
+        "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: 'designerTextListBoxrow2'}}",
         "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: string, x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)}",
-        "Misc": "{ListBoxText_Set_Text: (fun(group: string, row: string, text: string, translate: false)), ListBoxText_Set_Hidden: (fun(group: 'designerTextGroup', hidden: false)), StartTacticalStrategicGameEvent: (fun(name: 'V2_REVERSE_PARAPET')), GiveTacticalSupply: (fun(player: userdata, price: -1))}",
+        "Misc": "{ListBoxText_Set_Text: (fun(group: 'designerTextListBox', row: 'designerTextListBoxrow1'|'designerTextListBoxrow2', text: string, translate: false)), ListBoxText_Set_Hidden: (fun(group: 'designerTextGroup', hidden: false|true)), StartTacticalStrategicGameEvent: (fun(name: 'V2_REVERSE_PARAPET')), GiveTacticalSupply: (fun(player: userdata, price: -1))}",
         "PGGame": "{Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Player_Currency: (fun(player: userdata): integer?), Get_Player_Supply: (fun(player: userdata): integer?), Collect_Objects_In_Range_Of_Point: (fun(set: userdata, x: number, y: number, radius: number))}",
         "V2Engine": "{Get_Native_Recreate_Suppressed: (fun(): boolean?, integer|string?, integer?, string?, integer?, string?), Check_Structure_Placement: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?), Remove_Structure: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"
     },
