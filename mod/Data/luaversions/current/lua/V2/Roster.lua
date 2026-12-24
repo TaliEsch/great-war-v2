@@ -1,5 +1,5 @@
--- Snapshot the stock field. No object handles survive a call, including the
--- two named command handles: a command can be lost between Begin and closing.
+-- Snapshot the stock field. The survey keeps no handles between readings.
+-- Direct deployment clients must release their own bindings before Begin.
 local roster = {}
 local classes = {
     FIRING_TRENCH_BASIC = 'B',
@@ -77,11 +77,17 @@ local function owners(host, util)
     return { [a] = 'F1', [b] = 'F2' }
 end
 
-local function command(game, util)
-    local a = identity(game, game.Get_Object_By_Name('PLAYER_COMMAND_TRENCH'), util)
-    local b = identity(game, game.Get_Object_By_Name('GERMAN_COMMAND_TRNCH'), util)
+local function command(game, util, bind)
+    local first = game.Get_Object_By_Name('PLAYER_COMMAND_TRENCH')
+    local second = game.Get_Object_By_Name('GERMAN_COMMAND_TRNCH')
+    local a = identity(game, first, util)
+    local b = identity(game, second, util)
     assert(a ~= b, 'one command')
-    return { [a] = true, [b] = false }
+    if bind then
+        bind(a, first)
+        bind(b, second)
+    end
+    return { [a] = true, [b] = false }, a, b
 end
 
 local function flags(game, ref)
@@ -231,6 +237,43 @@ end
 ---@field awayX integer
 ---@field awayY integer
 
+local function context(env, host, field, bind)
+    local util = env.rt.util
+    local commands, first, second = command(host.game, util, bind)
+    return {
+        game = host.game,
+        players = owners(host, util),
+        commands = commands,
+        field = field,
+        util = util,
+        rule = env.carry,
+        link = host.link,
+    },
+        first,
+        second
+end
+
+-- Read the exact returned object, even if Collect_Objects has not caught up.
+-- Never repair a lost reference by looking up its number.
+---@param env table
+---@param host table
+---@param field V2RosterField
+---@param bind fun(id:integer,ref:any)
+---@return fun(ref:any):table
+---@return integer
+---@return integer
+---@return table
+function roster.direct(env, host, field, bind)
+    local ctx, first, second = context(env, host, field, bind)
+    local function read(ref)
+        local id = identity(ctx.game, ref, ctx.util)
+        assert(ctx.game.Get_Object_By_ID(id) == ref, 'stale binding')
+        local name = ctx.game.Get_Object_Type_Name(ref):upper()
+        return assert(inspect(ctx, ref, id, name), 'unknown work')
+    end
+    return read, first, second, ctx.players
+end
+
 -- Raw rows only. Survey must still validate the complete packet and graph.
 ---@param env table
 ---@param host table
@@ -239,21 +282,8 @@ end
 ---@return {instance:string, region:integer, depth:integer, age:integer, previous:integer, count:integer, rows:string[]}
 ---@return table
 function roster.read(env, host, field, phase)
-    local util = env.rt.util
-    local ctx = {
-        phase = phase,
-        sites = {},
-        guns = 0,
-        works = {},
-        out = {},
-        game = host.game,
-        players = owners(host, util),
-        commands = command(host.game, util),
-        field = field,
-        util = util,
-        rule = env.carry,
-        link = host.link,
-    }
+    local ctx = context(env, host, field)
+    ctx.phase, ctx.sites, ctx.guns, ctx.works, ctx.out = phase, {}, 0, {}, {}
     buildings(ctx)
     local rows = retained(ctx.rule, ctx.works, ctx.out)
     return {
