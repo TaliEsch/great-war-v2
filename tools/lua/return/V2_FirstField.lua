@@ -11,8 +11,9 @@ local function location(env)
     assert(not PG.IsLoad and Get_Is_Campaign() == true and Get_Is_Human_Attacker() == true, 'not attacking')
     local name, region = Get_Instance_Name():upper(), PGServer.Get_Current_Defender_Strategic_Region()
     local data = env.depthData
-    local route = assert(data.routes[region], 'unknown region')
+    assert(data.routes[region], 'unknown region')
     local level
+    -- Only these two private leaves are bound. Never fall back to stock depth one.
     for i = 2, 3 do
         local field = env.depth.field(data, region, i)
         if field and field.instance == name then
@@ -28,7 +29,8 @@ local function location(env)
         instance = name,
         region = region,
         depth = level,
-        year = route.year,
+        -- No tactical calendar: compare the exact leaf suffix with the ticketed campaign route.
+        year = tonumber(name:match('_(%d%d%d%d)$')),
         previous = PGServer.Get_Current_Front_Battle_Count(),
         age = PGServer.Get_Current_Front_Age(),
         attacker = PGGame.Get_Player_Faction(a) .. '_Strategic',

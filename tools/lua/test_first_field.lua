@@ -33,7 +33,7 @@ local function stock(env, host)
     env.GamePhaseStarted_Handler, env.CTrenchPauseTimer, env.SetObjectiveText = callback, callback, callback
 end
 
-local function exercise(confirm, env, host, early)
+local function exercise(confirm, env, host, early, signal)
     local function phase(name)
         local data = { PhaseName = 'GAME_PHASE_TACTICAL_' .. name }
         local a, b, c, d = env.GamePhaseStarted_Handler(data, 'arg')
@@ -43,6 +43,9 @@ local function exercise(confirm, env, host, early)
     phase('PRE_BATTLE')
     local _, _, arg = env.SetObjectiveText('once')
     confirm(arg == 'once')
+    if signal == 'duplicate' then
+        env.SetObjectiveText('again')
+    end
     for i = 1, 9 do
         local name, none, number = env.CTrenchPauseTimer(i)
         confirm(name == 'stock' and none == nil and number == i)
@@ -53,15 +56,16 @@ local function exercise(confirm, env, host, early)
     end
     env.CTrenchPauseTimer()
     confirm(not host.final)
-    if not early then
+    if not early and signal ~= 'direct' then
         phase('PRE_BATTLE_EVENTS')
     end
     phase('BATTLE')
     phase('BATTLE')
-    confirm(host.calls == 16 and not host.values['df.field'])
+    local count = signal == 'direct' and 15 or signal == 'duplicate' and 17 or 16
+    confirm(host.calls == count and not host.values['df.field'])
 end
 
-return function(confirm, fixture, source, load, restricted, dir, visit, roster)
+return function(confirm, fixture, source, load, restricted, visit, roster)
     local function open(region, depth, old, fault)
         local _, _, _, lib, _, sandbox = fixture.mechanic('carry', source)
         local env = restricted and restricted:new():get_sandbox_env() or sandbox()
@@ -92,7 +96,7 @@ return function(confirm, fixture, source, load, restricted, dir, visit, roster)
             end
             return lib(assert(name:match('^V2%.(.+)')):gsub('%.', '/'))
         end
-        load(dir .. 'MapScripts/V2_FirstField.lua', env)
+        load('tools/lua/return/V2_FirstField.lua', env)
         return env, host
     end
     for _, r in ipairs({ 19, 32 }) do
@@ -114,6 +118,17 @@ return function(confirm, fixture, source, load, restricted, dir, visit, roster)
     local env, host = open(19, 2)
     exercise(confirm, env, host, true)
     confirm(not host.final and host.values['df.in'])
+    env, host = open(19, 2)
+    exercise(confirm, env, host, false, 'direct')
+    confirm(host.final and not host.values['df.in'])
+    env, host = open(19, 2)
+    exercise(confirm, env, host, false, 'duplicate')
+    confirm(not host.final and host.values['df.in'])
+    env, host = open(32, 2, nil, function(_, h)
+        h.facts.instance = 'FAR_20X25_MAP_02_000_ALLIED_1916'
+    end)
+    exercise(confirm, env, host)
+    confirm(not host.final and not host.values['df.in'] and host.messages[1] == 'Field skipped deployment')
     for _, fault in ipairs({
         function(_, h)
             h.rt.config.enabled = false

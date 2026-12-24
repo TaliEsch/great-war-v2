@@ -83,9 +83,9 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
             'StartingTurn','StartStrategicEvent','IntroComplete','StoredPlayerEvents'}}
     }
 }
-files['mod/Data/luaversions/current/lua/MapScripts/V2_FirstField.lua'] = {
+files['tools/lua/return/V2_FirstField.lua'] = {
     globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer'},
-    read_globals = {
+    read_globals = {'print','require',
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',PG = {fields = {'IsLoad'}},
         MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}}}},
         PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
