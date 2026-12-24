@@ -254,6 +254,15 @@ local function vacant(plan, original, x, y)
     end
 end
 
+local function append(rows, order, carry)
+    return function(id, work, side, x, y)
+        assert(not rows[id], 'duplicate label')
+        local line = carry.row(id, work.tag, side, work.flags, false, x, y, work.angle, work.hp, work.maximum)
+        rows[id] = { line = line, ends = {} }
+        order[#order + 1] = id
+    end
+end
+
 local function assemble(env, frontier, here, there, original, target, plan, works, start)
     local carry, util = env.carry, env.rt.util
     local ids, flipped, live = match(env, plan, start, works)
@@ -262,12 +271,7 @@ local function assemble(env, frontier, here, there, original, target, plan, work
         oldIDs[work.id] = true
     end
     local fresh, dir = 0, plan.side == 'F1' and 1 or -1
-    local function add(id, work, side, x, y)
-        assert(not rows[id], 'duplicate label')
-        local line = carry.row(id, work.tag, side, work.flags, false, x, y, work.angle, work.hp, work.maximum)
-        rows[id] = { line = line, ends = {} }
-        order[#order + 1] = id
-    end
+    local add = append(rows, order, carry)
     for _, work in ipairs(plan.left) do
         -- Ceasefire occupation is not ownership of the original trench.
         local side = assert(frontier.origin(plan.opening, work), 'unknown left origin')
@@ -296,6 +300,81 @@ local function assemble(env, frontier, here, there, original, target, plan, work
     end
     stitch(rows, plan, ids, flipped, live)
     return packet(carry, util, rows, order, target)
+end
+
+-- A later close replaces just its shared strip. Unlike a deployment audit,
+-- a changed pose or a new site is legitimate. Only proven continuations can
+-- inherit an old contact across the seam. Never infer a joint from proximity.
+local function seam(env, target, works, side, dir)
+    local plan = { left = {}, selected = {}, sites = { works = {} } }
+    for _, work in ipairs(works) do
+        if work.side == side and env.frontier.shared(work, target, dir) then
+            plan.selected[work.id] = true
+            local sites = plan.sites.works
+            sites[#sites + 1] = { original = work, y = work.rawY }
+        else
+            plan.left[#plan.left + 1] = work
+        end
+    end
+    return plan
+end
+
+local function overlay(env, target, plan, source, incoming, owner, dir)
+    local ids, rows, order, flipped = {}, {}, {}, {}
+    local add = append(rows, order, env.carry)
+    for _, work in ipairs(plan.left) do
+        add(work.id, work, work.side, work.x, work.rawY)
+    end
+    local fresh = 0
+    local function import(work)
+        local y = work.rawY + dir * source.shift
+        assert(y - dir * source.shift == work.rawY, 'lossy import')
+        local old = old_site(plan, { x = work.x, rawY = y })
+        if old then
+            local known, turned = pcall(facing, old, work)
+            if known then
+                flipped[old.id], ids[work.id] = turned, old.id
+                add(old.id, work, owner, old.x, old.rawY)
+                return
+            end
+        end
+        repeat
+            fresh = fresh + 1
+        until not rows[fresh] and not plan.selected[fresh]
+        ids[work.id] = fresh
+        add(fresh, work, owner, work.x, y)
+    end
+    for _, work in ipairs(incoming) do
+        if work.side ~= owner and env.frontier.shared(work, source, -dir) then
+            import(work)
+        end
+    end
+    stitch(rows, plan, ids, flipped, incoming)
+    local captured = {}
+    for _, id in pairs(ids) do
+        captured[id] = owner
+    end
+    return packet(env.carry, env.rt.util, rows, order, target), captured
+end
+
+---@param env table
+---@param target table
+---@param report table
+---@param visit table
+---@return table,table
+function recover.strip(env, target, report, visit)
+    local neighbour = visit.field
+    local owner, _, dir
+    if neighbour.depth > target.depth then
+        owner, _, dir = env.frontier.adjacent(target, neighbour)
+    else
+        _, owner, dir = env.frontier.adjacent(neighbour, target)
+        dir = -dir
+    end
+    local works = env.carry.census(report, target, env.rt.util)
+    local plan = seam(env, target, works, owner, dir)
+    local incoming = env.carry.census(visit.report, neighbour, env.rt.util)
+    return overlay(env, target, plan, neighbour, incoming, owner, dir)
 end
 
 local function mapped(env, current)

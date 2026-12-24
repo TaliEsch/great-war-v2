@@ -42,11 +42,14 @@ local function shared(work, field, direction)
     return true
 end
 
-local function neighbour(field, target)
+-- Geometry is independent of the front that supplied the battle counter.
+---@param field table
+---@param target table
+---@return string,string,integer
+local function adjacent(field, target)
     assert(field.region == target.region and field.defender == target.defender, 'wrong region')
     assert(target.maximum == field.maximum and target.depth == field.depth + 1, 'wrong depth')
     assert(target.instance ~= field.instance and target.ordinary, 'wrong destination')
-    assert(target.previous == field.previous + 1 and target.age >= field.age, 'missed battle')
     assert(
         field.clearX == 12540
             and field.clearY == -14480
@@ -91,7 +94,8 @@ local function current(visit, util)
 end
 
 local function partition(carry, field, target, last, survivors, first)
-    local defender, winner, direction = neighbour(field, target)
+    assert(target.previous == field.previous + 1 and target.age >= field.age, 'missed battle')
+    local defender, winner, direction = adjacent(field, target)
     local moved, left, withdrawn, wrecks = {}, {}, {}, {}
     local selected, command, omitted = {}, nil, {}
     for _, work in ipairs(last) do
@@ -217,4 +221,5 @@ function frontier.retrace(carry, field, visit, target, util)
 end
 frontier.origin = origin
 frontier.shared = shared
+frontier.adjacent = adjacent
 return frontier
