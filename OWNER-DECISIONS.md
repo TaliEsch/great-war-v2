@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Claude, 01:52–02:16 UTC.** Combine the first player checks. [May to June](docs/tests/first-return.md) at Ornes, no prescribed deployment. Auto-resolve unrelated forced fights. Record June before any new orders. G5 showed Verdun and Meaux by eye, not proof of movement. Check the Meaux stream independently. No craters in the player version.
+
 - **24 Dec · Claude, 01:34 UTC.** G4 crashed on Bezonvaux before either small map. Cause unknown. No scripted crater creation in any build pending investigation. Check stock creation offline. G5 checks only Verdun D0 and Meaux D1. Steps 1, 2 and 4 continue.
 
 - **24 Dec · Claude, 00:00–01:09 UTC.** [Deep Front for players](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first. The mechanism is proven, the player version is being built. Archive both sides on Bezonvaux and Ornes. Bind to real progress and campaign saves in both directions. Then deployment choices on a simple stock card and persistent craters, then one unscripted campaign. At most one game run per step. Auto-resolve changes control only. Unknown history: log it and leave the stock field alone. Wire, ruins and seasons later. Retire only controls these steps replace or do not need.
