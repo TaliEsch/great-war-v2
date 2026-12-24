@@ -235,8 +235,17 @@ local function cards(confirm, lib, make)
                 end
             end,
         }
+        s.signals = {}
+        s.link.Log = function(_, message)
+            s.signals[#s.signals + 1] = message
+            return true
+        end
         s.notice = function(message)
             assert(#message <= 38, message)
+            if s.failPending and message == 'Checking trench - wait to deploy' then
+                s.missed = true
+                error('HUD closed')
+            end
             s.hud = message
             return true
         end
@@ -252,6 +261,25 @@ local function cards(confirm, lib, make)
             close = driver.close,
         }
     end
+    local interrupted = make(false, 'deploy', deploy)
+    interrupted.select()
+    interrupted.buy()
+    interrupted.wait(10)
+    confirm(interrupted.hud == 'Checking trench - wait to deploy' and interrupted.bills == 0, interrupted.hud)
+    local before = #interrupted.signals
+    interrupted.actions.close()
+    interrupted.actions.close()
+    interrupted.wait(30)
+    confirm(interrupted.bills == 0 and interrupted.sales == 1 and #interrupted.signals == before + 1)
+    confirm(interrupted.signals[before + 1]:match('stop reason=phase need=settlement got=closed id=31'))
+    local silent = make(false, 'deploy', deploy)
+    silent.select()
+    silent.failPending = true
+    silent.buy()
+    silent.wait(12)
+    confirm(silent.missed and silent.sales == 1 and silent.bills == 1)
+    confirm(silent.hud == 'Trench turned - 1 Supply', silent.hud)
+    silent.actions.close()
     local none = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids = { [80] = 1, [95] = 55 }
         return deploy(state, env, field, bound, receipt)
@@ -294,9 +322,11 @@ local function cards(confirm, lib, make)
     s.manned = false
     s.select()
     s.buy()
+    confirm(s.hud == 'Checking trench - wait to deploy' and s.bills == 0, s.hud)
     s.wait(12)
     confirm(s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
     s.actions.close()
+    confirm(not table.concat(s.signals):match('need=settlement'))
 end
 
 return function(confirm, fixture, source, make)
