@@ -254,7 +254,8 @@ local function setup(t, reverse, fault, ordinary)
     end
     if ordinary then
         s.refusals = 0
-        s.declined = function()
+        s.declined = function(why, id, phase)
+            s.phase, s.declinedID, s.why = phase, id, why
             s.refusals = s.refusals + 1
         end
     end
@@ -408,6 +409,11 @@ local function restore(t, confirm)
         s.buy()
         s.wait(12)
         local restored = s.right
+        confirm(
+            s.phase == 'restored'
+                and s.declinedID == 31
+                and s.why == (fault == 'blocked' and 'blocked' or 'declined')
+        )
         confirm(restored ~= 31 and s.refusals == 1 and s.turned == false and s.bills == 0)
         s.select(31)
         confirm(s.offers == 1 and s.list[restored].hp == 401.5)
@@ -462,6 +468,10 @@ local function expired(t, confirm)
         s.choose('TURN_CONFIRM')
         s.buy()
         confirm(s.refusals == 1 and s.stops == 0 and s.sales == 0 and s.bills == 0, reason)
+        confirm(s.phase == 'pre-sale' and s.declinedID == 31 and #s.why > 0 and #s.why <= 80)
+        if reason == 'funds' then
+            confirm(s.why == 'price changed')
+        end
         s.list[31], s.seat.works[31], s.census, s.guard = ref, work, census, guard
         ref.owner, ref.expired, ref.hp, s.list[32].x, s.manned = s.player, false, 401.5, -860, false
         s.select()
@@ -487,9 +497,16 @@ local function interrupted(t, confirm)
     end
     local s = setup(t, false, nil, true)
     local scan = s.census
-    s.census = function() end
+    s.census = function()
+        if s.refusals == 1 then
+            error('no\nsurvey ' .. ('!'):rep(100))
+        end
+    end
     s.select()
     confirm(s.refusals == 1 and s.offers == 0 and s.stops == 0)
+    confirm(s.phase == 'quote' and s.declinedID == 31 and s.why == 'short survey')
+    s.select()
+    confirm(s.why == 'no survey ' .. ('!'):rep(70) and s.refusals == 2)
     s.census = scan
     s.select()
     confirm(s.offers == 1 and s.sales == 0)

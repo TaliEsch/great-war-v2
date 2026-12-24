@@ -1,0 +1,429 @@
+-- One fresh deployment. No exclusive lease, registration, engine handles,
+-- persistence or authority to suppress native transfer in this module.
+---@class V2PushHost
+---@field guard fun(field:table,side:string):boolean # Exact leaf, side, suppression and live deployment.
+---@field commands fun():integer,integer # Named F1 and F2 handles.
+---@field read fun(id:integer):string?,boolean? # Direct Carry row and continued custody; false releases this ID.
+---@field balances fun():integer,integer
+---@field preview fun(side:string,tag:string,x:number,y:number,angle:number):boolean?,string?
+---@field create fun(side:string,tag:string,x:number,y:number,angle:number):integer|false|nil,string?,boolean?
+---@field wound fun(id:integer,hp:number,preimage:string):boolean?,string? # Recheck binding and empty row.
+---@field notice fun(message:string):boolean
+---@field log fun(message:string):boolean
+local push = {}
+
+local function guard(t)
+    assert(t.host.guard(t.util.copy(t.target), t.plan.side) == true and not t.closed, 'lost custody')
+end
+
+local function brief(reason)
+    -- Leave room in the receipt for phase, source label and live ID.
+    local text = type(reason) == 'string' and reason or 'unreadable'
+    text = text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+    return text ~= '' and text or 'unknown'
+end
+
+local function log(t, text)
+    assert(t.host.log('Push ' .. t.phase .. ' ' .. text) == true, 'missing receipt')
+end
+
+local function balances(t)
+    local a, b = t.host.balances()
+    -- Same bounded tactical Supply readings as a player turn.
+    assert(t.util.integer(a, 0, 999999) and t.util.integer(b, 0, 999999), 'missing wallets')
+    return a, b
+end
+
+-- Check our own synchronous effect even on refusal or a raised call. Ordinary
+-- orders before or after this interval have no bearing on the proof.
+local function free(t, write, ...)
+    guard(t)
+    local a, b = balances(t)
+    assert(not t.closed, 'interrupted')
+    local ok, result, reason, untouched = pcall(write, ...)
+    local x, y = balances(t)
+    assert(a == x and b == y, 'supply changed')
+    guard(t)
+    assert(ok, 'uncertain write: ' .. brief(result))
+    return result, reason, untouched
+end
+
+-- Keep only contacts between tracked objects, never a player's new spur.
+local function owned(t, work)
+    return work.line:match('^.-#') .. t.carry.present(work, t.live)
+end
+
+-- As in P109n, allow one native grid snap, never a second rounding.
+local function near(x, y, work)
+    return math.abs(x - work.x) <= 0.04 and math.abs(y - work.rawY) <= 0.04
+end
+
+local function anchor(t, live)
+    local f = t.target
+    local x, y = f.homeX, f.homeY
+    if live.side == 'F2' then
+        x, y = f.awayX, f.awayY
+    end
+    assert(live.tag == 'H' and near(x, y, live) and live.hp > 0, 'wrong command')
+    assert(live.connections == '' and live.flags:sub(1, 1) == '0', 'unclear command')
+    if live.side ~= t.plan.side then
+        t.other = live
+        return
+    end
+    local key = t.plan.sites.command
+    local site = t.sites[key]
+    local old = site.original
+    assert(
+        near(old.x, site.y, live) and old.angle == live.angle and old.maximum == live.maximum,
+        'command pose'
+    )
+    t.ids[key], t.byID[live.id], t.fixed[key] = live.id, key, live
+    log(t, 'native HQ ' .. key .. ' ' .. old.hp .. ' -> ' .. live.id .. ' ' .. live.hp)
+end
+
+local function release(t, key, reason)
+    local id = t.ids[key]
+    assert(id and key ~= t.plan.sites.command, 'lost command')
+    t.ids[key], t.byID[id], t.live[id], t.missing[key] = nil, nil, nil, reason
+    log(t, 'left ' .. key .. ' ' .. id .. ' ' .. reason)
+end
+
+local function inspect(t, id)
+    local row, held = t.host.read(id)
+    if held == false then
+        return nil, 'replaced'
+    end
+    assert(held == true, 'unknown binding')
+    return t.carry.read_work(row, t.target, t.util)
+end
+
+-- An unreadable work leaves live tracking only. Never mark it destroyed,
+-- touch it again, or substitute a neighbour. Neither command is optional.
+local function direct(t, id)
+    local ok, work, reason = pcall(inspect, t, id)
+    if ok and work then
+        assert(work.id == id, 'conflicting ID ' .. id)
+        return work
+    end
+    assert(id ~= t.home and id ~= t.away, 'missing command ' .. id)
+    release(t, t.byID[id], reason or ('unreadable: ' .. brief(work)))
+end
+
+-- Drop retired IDs before filtering contacts on the surviving neighbours.
+local function readings(t)
+    local home, away = t.host.commands()
+    assert(home == t.home and away == t.away, 'changed anchors')
+    local live = {}
+    for id in pairs(t.byID) do
+        live[id] = direct(t, id)
+    end
+    return live
+end
+
+-- A scoped packet for Carry's centre and reciprocal graph checks. Never
+-- pass this subset to History as a field observation.
+local function prefix(t)
+    local rows = {}
+    for _, work in pairs(readings(t)) do
+        rows[#rows + 1] = owned(t, work)
+    end
+    local f = t.target
+    return t.carry.census({
+        instance = f.instance,
+        age = f.age,
+        region = f.region,
+        depth = f.depth,
+        previous = f.previous,
+        rows = rows,
+        count = #rows,
+    }, f, t.util)
+end
+
+local function expected(t, key, occupied)
+    local first = t.fixed[key]
+    local old = t.sites[key].original
+    local hp, flags = old.maximum, '00' .. old.flags:sub(3)
+    if old.tag == 'H' then
+        hp, flags = first.hp, first.flags
+    elseif t.restored[key] or old.hp == old.maximum then
+        hp, flags = old.hp, old.flags
+    end
+    local row = t.carry.row(
+        first.id,
+        old.tag,
+        t.plan.side,
+        flags,
+        occupied,
+        first.x,
+        first.rawY,
+        old.angle,
+        hp,
+        old.maximum
+    )
+    return row .. '#' .. t.carry.present(old, t.ids)
+end
+
+local function command(t, work, row)
+    local id = work.id
+    local first = t.other
+    if id == first.id then
+        local body = t.carry.row(
+            id,
+            'H',
+            first.side,
+            first.flags,
+            work.occupied,
+            first.x,
+            first.rawY,
+            first.angle,
+            first.hp,
+            first.maximum
+        )
+        assert(row == body .. '#', 'other command')
+    else
+        local key = t.plan.sites.command
+        assert(row == expected(t, key, work.occupied), 'changed command')
+    end
+end
+
+-- Synchronous burst: confirm the new handle and the entire built prefix
+-- before the next write. No same-tick enumeration of all buildings.
+local function verify(t)
+    for _, work in ipairs(prefix(t)) do
+        local key = t.byID[work.id]
+        if work.id == t.other.id or key == t.plan.sites.command then
+            command(t, work, work.line)
+        else
+            if not t.fixed[key] then
+                local site = t.sites[key]
+                assert(near(site.original.x, site.y, work) and not work.occupied, 'missed landing')
+                t.fixed[key] = work
+            end
+            assert(work.line == expected(t, key, work.occupied), 'wrong work or joint')
+        end
+    end
+    guard(t)
+end
+
+-- Communication trenches cannot start their own line. A refusal or a lost
+-- handle must not orphan a later branch. Never improvise a different order.
+local function remaining(t)
+    if not next(t.missing) then
+        return
+    end
+    local available = t.util.copy(t.ids)
+    for i = t.cursor, #t.plan.order do
+        local work = t.plan.order[i].original
+        assert(not work.tag:match('^C') or t.carry.present(work, available) ~= '', 'orphan ' .. work.id)
+        available[work.id] = work.id
+    end
+end
+
+local function omit(t, key, reason)
+    assert(type(reason) == 'string' and reason ~= '', 'ambiguous refusal')
+    t.missing[key] = brief(reason)
+    log(t, 'omitted ' .. key .. ' ' .. t.missing[key])
+    verify(t)
+end
+
+local function build(t, site)
+    guard(t)
+    local w, side = site.original, t.plan.side
+    t.phase, t.label = 'preview', w.id
+    local ok, why = t.host.preview(side, w.tag, w.x, site.y, w.angle)
+    guard(t)
+    if ok == false then
+        return omit(t, w.id, why)
+    end
+    assert(ok == true and why == nil, 'unknown legality: ' .. brief(why))
+    t.phase = 'create'
+    local id, reason, untouched = free(t, t.host.create, side, w.tag, w.x, site.y, w.angle)
+    if id == false and untouched == true then
+        return omit(t, w.id, reason)
+    end
+    -- SetupPGGlobals reserves 32767 even within the signed handle range.
+    assert(t.util.integer(id, 1, 2147483647) and id ~= 32767, 'uncertain placement: ' .. brief(reason))
+    assert(reason == nil and untouched == nil, 'conflicting receipt')
+    assert(not t.used[id], 'reused ID')
+    t.used[id], t.live[id] = true, id
+    t.ids[w.id], t.byID[id] = id, w.id
+    verify(t)
+    if not t.ids[w.id] then
+        return
+    end
+    log(t, 'placed ' .. w.id .. ' ' .. t.fixed[w.id].line)
+    if w.hp < w.maximum then
+        t.damage[#t.damage + 1] = w
+    end
+end
+
+local function audit(t)
+    t.phase, t.label = 'audit', nil
+    local changed = {}
+    for id, work in pairs(readings(t)) do
+        local key, row = t.byID[id], owned(t, work)
+        if id == t.other.id or key == t.plan.sites.command then
+            command(t, work, row)
+        elseif row ~= expected(t, key, work.occupied) then
+            changed[key] = true
+        end
+    end
+    for key in pairs(changed) do
+        release(t, key, 'changed')
+    end
+    guard(t)
+end
+
+local function restore(t, work)
+    local key = work.id
+    local id = t.ids[key]
+    if not id then
+        return
+    end
+    t.phase, t.label = 'damage', key
+    local before = direct(t, id)
+    if not before then
+        return
+    end
+    if owned(t, before) ~= expected(t, key, false) then
+        return release(t, key, 'changed or staffed')
+    end
+    local ok, reason = free(t, t.host.wound, id, work.hp, before.line)
+    assert(ok == true and reason == nil, 'health refused: ' .. brief(reason))
+    t.restored[key] = true
+    local after = direct(t, id)
+    assert(not after or owned(t, after) == expected(t, key, false), 'damage mismatch')
+end
+
+local function receipt(t)
+    guard(t)
+    return { ids = t.util.copy(t.ids), missing = t.util.copy(t.missing), side = t.plan.side }
+end
+
+-- Verification of a later placement can release an earlier patient.
+local function pending(t)
+    for _, work in ipairs(t.damage) do
+        if t.ids[work.id] then
+            return true
+        end
+    end
+    return false
+end
+
+local function step(t)
+    guard(t)
+    local tick = t.tick
+    t.tick = tick + 1
+    if tick == 0 then
+        verify(t)
+        for i, site in ipairs(t.plan.order) do
+            t.cursor = i + 1
+            build(t, site)
+            remaining(t)
+        end
+        t.phase, t.label = 'notice', nil
+        if pending(t) then
+            guard(t)
+            assert(t.host.notice('Restoring trench damage...') == true, 'missing notice')
+        end
+        guard(t)
+        return 'pending'
+    elseif tick == 1 then
+        -- P109n: first completed stock deployment callback after the burst.
+        audit(t)
+        for _, work in ipairs(t.damage) do
+            restore(t, work)
+        end
+        audit(t)
+        return 'ready', receipt(t)
+    elseif tick == 11 then
+        -- A single read-only audit ten callbacks after ready. Never re-wound.
+        audit(t)
+        local status = next(t.missing) and 'partial' or 'complete'
+        log(t, 'background audit')
+        return status, receipt(t)
+    end
+    return 'audit'
+end
+
+local function start(env, host, field, visit, target)
+    local plan = assert(env.frontier.cross(env.carry, field, visit, target, env.util))
+    -- An empty crossing gives no reason to suppress stock placement.
+    assert(#plan.order > 0, 'empty crossing')
+    for _, site in ipairs(plan.order) do
+        assert(type(host.preview) == 'function' and type(host.create) == 'function', 'no placement')
+        if site.original.hp < site.original.maximum then
+            assert(type(host.notice) == 'function' and type(host.wound) == 'function', 'no damage path')
+        end
+    end
+    local t = {
+        host = host,
+        util = env.util,
+        carry = env.carry,
+        target = env.util.copy(target),
+        plan = plan,
+        sites = {},
+        fixed = {},
+        ids = {},
+        byID = {},
+        restored = {},
+        missing = {},
+        damage = {},
+        tick = 0,
+        phase = 'landing',
+    }
+    guard(t)
+    for _, site in ipairs(plan.sites.works) do
+        t.sites[site.original.id] = site
+    end
+    t.home, t.away = host.commands()
+    t.byID[t.home], t.byID[t.away] = true, true
+    t.used = t.util.copy(t.byID)
+    t.live = { [t.home] = t.home, [t.away] = t.away }
+    assert(#plan.order + 2 <= target.limit, 'over capacity')
+    for _, work in ipairs(prefix(t)) do
+        assert(work.id == (work.side == 'F1' and t.home or t.away), 'wrong anchor')
+        anchor(t, work)
+    end
+    assert(t.other and t.ids[plan.sites.command], 'missing anchor')
+    guard(t)
+    return function()
+        if t.closed or t.busy then
+            t.closed = true
+            return 'stopped', 'expired'
+        end
+        t.busy = true
+        local ok, status, result = pcall(step, t)
+        t.busy = false
+        if not ok or t.closed then
+            t.closed = true
+            local reason = ok and 'interrupted' or tostring(status)
+            pcall(log, t, 'stopped ' .. tostring(t.label or '-') .. ' ' .. brief(reason))
+            return 'stopped', reason
+        end
+        t.closed = t.tick > 11
+        return status, result
+    end
+end
+
+---@param enabled boolean
+---@param env table # Injected carry, frontier and util.
+---@param host V2PushHost
+---@param field table
+---@param visit table
+---@param target table
+---@return function?,string?
+function push.open(enabled, env, host, field, visit, target)
+    if enabled ~= true then
+        return nil, 'disabled'
+    end
+    local ok, result = pcall(start, env, host, field, visit, target)
+    if ok then
+        return result
+    end
+    pcall(function()
+        host.log('Push landing refused: ' .. brief(result))
+    end)
+    return nil, tostring(result)
+end
+return push
