@@ -121,7 +121,7 @@ See [docs/STALE.md](docs/STALE.md) for cleanup status, remaining historical item
 |---|---|---|---|
 | When is a DLL allowed and what guards apply? | [ARCHITECTURE.md](ARCHITECTURE.md#conditional-engine-fallback) | Conditional Deep Front DLL gate, shared guarded host, `engine/` rules. | 2026-12-20 |
 | Where are verified engine facts (VM, logs, cache)? | Private, outside this public repo: `../gq-engine-kb-merge/work/engine/INDEX.md` | Engine knowledge base by subsystem (it quotes binary details, so it is never committed). | 2026-12-19 |
-| Where is the stock Lua/XML API reference? | [AGENTS.md](AGENTS.md#L15) | Points to private read-only `../gemini-lua-kb-study/work/kb/INDEX.md`. | 2026-12-20 |
+| Where is the stock Lua/XML API reference? | [AGENTS.md](AGENTS.md#hard-limits) | Points to private read-only `../gemini-lua-kb-study/work/kb/INDEX.md`. | 2026-12-20 |
 
 ## Canonical vs History (do not read first)
 
