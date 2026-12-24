@@ -83,12 +83,37 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Upkeep.lua'] = {
             'StartingTurn','StartStrategicEvent','IntroComplete','StoredPlayerEvents'}}
     }
 }
+files['tools/lua/return/V2_FirstField.lua'] = {
+    globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance'},
+    read_globals = {'print','require',
+        'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',PG = {fields = {'IsLoad'}},
+        MapData = {fields = {SideAInfo={fields={'PlayerRef'}},SideBInfo={fields={'PlayerRef'}},
+            InstanceName={read_only=false}, UsePLayerTenchData={read_only=false},
+            TrenchDataNorth={read_only=false}, TrenchDataSouth={read_only=false},
+            TrenchDataNorthPlayer={read_only=false}, TrenchDataSouthPlayer={read_only=false}}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}},
+        PGGame = {fields = {'Is_Object_Valid','Get_Object_ID','Get_Player_Faction','Get_Object_By_Name',
+                            'Is_Object_In_State','Get_Object_Owner_Player','Get_Object_X','Get_Object_Y',
+                            'Get_Object_Facing','Get_Object_Type_Name','Create_ObjectSet','ObjectSet_Values',
+                            'Collect_Objects_By_Classification'}},
+        V2Engine = {fields = {'Log','KV_Get','KV_Set','KV_Del','On_Before_Cache_Tactical','Get_Object_Health',
+                              'Get_Trench_Links','Get_Trench_Occupied'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Commission.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
                'V2_State','V2_Busy','V2_Construction'},
     read_globals = {'Register_Global_Signal','Unregister_Global_Signal', PG = {fields = {'IsLoad'}},
                     PGGame = {fields = {'Get_Campaign_Game_Round','Get_Instance_Name'}},
                     PGServer = {fields = {'Add_Strategic_Region_Effect','Remove_Strategic_Region_Effect'}}}
+}
+files['tools/lua/return/V2_Return.lua'] = {
+    globals = {'Main','V2_ReturnStock','V2_ReturnArm','V2_ReturnPending','V2_ReturnFrame',
+               'V2_ReturnOnce','V2_ReturnState'},
+    read_globals = {'print','require','PG_Import', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
+                    V2Engine = {fields = {'Log','Get_Info','KV_Get','KV_Set','KV_Del',
+                                          'Is_Tactical_Return','Consume_Tactical_Return'}}}
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Campaign.lua'] = {
     globals = {'Main','V2_StockMain','V2_Initialize','V2_Signal','V2_LoadRuntime',
@@ -451,7 +476,7 @@ files['tools/lua/retired/V2_Relief.lua'] = {read_globals = {'Get_Timer_Remaining
 for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
-    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
+    'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
     'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}

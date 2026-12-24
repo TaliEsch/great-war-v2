@@ -6,6 +6,7 @@ import graphlib
 import os
 import re
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -189,7 +190,8 @@ EXTERNAL = {
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
-    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01",
+    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01",
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
@@ -503,12 +505,15 @@ local function origin(n,seen)
         for _,v in ipairs(n.var.values) do
             local name=origin(v.node,seen)
             if name and (name:match('^PG') or name:match('^Misc') or name=='require'
-                or name=='pcall' or name=='xpcall') then
+                or name:match('^@frames')
+                or name:match('^V2Engine') or name=='pcall' or name=='xpcall') then
                 if #n.var.values~=1 then return name..'.?' end
                 result=name
             end
         end
         return result
+    elseif n.tag=='Call' and n[1].tag=='Id' and not n[1].var and n[1][1]=='PG_Import' then
+        return '@frames'
     elseif n.tag=='Index' or n.tag=='Invoke' then
         local base=origin(n[1],seen)
         if base then
@@ -556,7 +561,11 @@ local function inspect(path,node,mode)
     elseif tag=='Call' then
         local callee=origin(node[1],{})
         if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
-        inspect(path,node[1],'call')
+        if callee=='PG_Import' then
+            local plain=node[1].tag=='Id' and not node[1].var and #node==2
+            emit(path,node,'library',plain and literal(node[2]) or '?')
+            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
+        else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
             if callback and origin(node[i],{})=='require' then emit(path,node,'import','?') end
@@ -802,6 +811,8 @@ def imports(mod, scripts, rows, stock):
             mod / package.LUA / "MapScripts/V2_Upkeep.lua"
         ):
             offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
+        if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
+            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance"}
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:
@@ -822,6 +833,60 @@ def _check_craters(rows, stock):
         require(expected <= names, f"{path}: missing crater decoration")
 
 
+FIELD_CALLS = {
+    "Get_Is_Campaign",
+    "Get_Is_Human_Attacker",
+    "Is_Player_Human",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Player_Faction",
+    "PGGame.Get_Object_By_Name",
+    "PGGame.Is_Object_In_State",
+    "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Object_Facing",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Create_ObjectSet",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Collect_Objects_By_Classification",
+}
+FIELD_LINK = {
+    "Log",
+    "KV_Get",
+    "KV_Set",
+    "KV_Del",
+    "On_Before_Cache_Tactical",
+    "Get_Object_Health",
+    "Get_Trench_Links",
+    "Get_Trench_Occupied",
+}
+RETURN_LINK = {"Get_Info", "Log", "KV_Get", "KV_Set", "KV_Del", "Is_Tactical_Return", "Consume_Tactical_Return"}
+FRAME_CALLS = {"@frames." + k for k in ("Register_Function", "Unregister_Function", "Get_Registered_Funcs")}
+
+
+def _observer_calls(mod, stock, rows):
+    """Per-entry, named imports only. Bridge fields are not stock API exports."""
+    folder = mod / package.LUA / "MapScripts"
+    campaign = str(folder / "V2_Return.lua")
+    allowed = {campaign: {"V2Engine." + field for field in RETURN_LINK}}
+    allowed[str(folder / "V2_FirstField.lua")] = {"V2Engine." + name for name in FIELD_LINK}
+    frames = set()
+    for loc, kind, name in rows:
+        if kind == "library":
+            path = loc.rsplit(":", 1)[0]
+            require(path == campaign and name == "Libs.FrameUpdate", f"{loc}: unexpected library {name}")
+            frames.add(path)
+    if frames:
+        exports = FRAME_CALLS
+        if stock is not None:
+            path = stock / "lua/pglua/Libs/FrameUpdate.lua"
+            require(path.is_file(), f"{path}: missing frame library")
+            exports = exports & {"@frames." + n for _, k, n in facts([path], "stock") if k == "export"}
+        allowed[campaign].update(exports)
+    return allowed
+
+
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
@@ -839,6 +904,7 @@ def check_lua(mod, stock, manual):
     local_calls = {}
     if stock is None:
         local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
+        local_calls[str(mod / package.LUA / "MapScripts/V2_FirstField.lua")] = calls | FIELD_CALLS
         local_calls[str(craters)] = calls | CRATER_CALLS
         local_calls[upkeep] = calls | {
             "PGGame.Get_Player_Faction",
@@ -868,11 +934,17 @@ def check_lua(mod, stock, manual):
         for loc, kind, name in rows
         if kind == "write" and name.startswith("V2_") and "." not in name
     }
+    observers = _observer_calls(mod, stock, rows)
     checked = set()
     for loc, kind, name in rows:
-        if kind in {"import", "crater"}:
+        if kind in {"import", "crater", "library"}:
             continue
         root = name.partition(".")[0]
+        if root in {"PG_Import", "V2Engine", "@frames"}:
+            path = loc.rsplit(":", 1)[0]
+            require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
+            checked.add(name)
+            continue
         if root == "require":
             require(kind in {"alias", "call"} and name == root, f"{loc}: unresolved require use {name}")
         if root in BUILTINS or (loc.rsplit(":", 1)[0], name) in callbacks or (loc.rsplit(":", 1)[0], root) in own:
@@ -891,6 +963,20 @@ def check_lua(mod, stock, manual):
     return len(checked)
 
 
+def check_adapters(mod, folder, stock, manual):
+    """Check private scripts at their destination paths without admitting them to the ordinary mod."""
+    root = mod / package.LUA
+    scripts = {p.relative_to(root).as_posix(): p.read_bytes() for p in files(root, ".lua")}
+    for p in files(folder, ".lua"):
+        path = "MapScripts/" + p.name
+        require(path not in scripts and not p.is_symlink(), f"{p}: invalid private adapter")
+        scripts[path] = p.read_bytes()
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "private"
+        package.stage(target, {package.LUA + k: v for k, v in scripts.items()})
+        return check_lua(target, stock, manual)
+
+
 def main():
     """Check the mod using private inputs unless explicitly running project-only CI."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -907,10 +993,11 @@ def main():
     try:
         refs = check_xml(Path("mod"), stock)
         apis = check_lua(Path("mod"), stock, manual)
+        joined = check_adapters(Path("mod"), Path("tools/lua/return"), stock, manual)
     except (ValueError, OSError, csv.Error) as exc:
         parser.error(str(exc))
     mode = "project contracts only" if args.project_only else "private inputs"
-    print(f"game data ({mode}): {refs} XML references, {apis} Lua API symbols")
+    print(f"game data ({mode}): {refs} XML references, {apis} Lua API symbols, {joined} with pilot")
 
 
 if __name__ == "__main__":

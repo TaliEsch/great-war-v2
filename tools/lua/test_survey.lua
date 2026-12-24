@@ -96,7 +96,7 @@ local function later(confirm, host)
     local begin = assert(host.open())
     local m = host.values
     confirm(host.reads == 3 and host.messages[#host.messages] == 'Field native DF_9_2 matched 2 healed 0')
-    confirm(host.messages[#host.messages - 1]:match('^Field deployment 2 2|H|F2'))
+    confirm(host.messages[#host.messages - 3]:match('^Field deployment 2 2|H|F2'))
     confirm(not (m['df.in'] or m['df.oldBegin'] or m['df.oldEnd'] or m['df.prior']))
     confirm(begin())
     host.final()
@@ -219,4 +219,5 @@ return function(confirm, fixture, source)
     confirm(same.open() and same.reads == 3, 'same month, next battle')
     refusals(confirm, make)
     failed_writes(confirm, make)
+    return fixture_for
 end

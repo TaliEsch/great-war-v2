@@ -84,6 +84,8 @@ probes=(
     tools/lua/V2_TESTVolley.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua
     tools/lua/V2_TESTOccupation.lua
+    tools/lua/return/V2_Return.lua
+    tools/lua/return/V2_FirstField.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -495,6 +497,22 @@ done
 forbid 54 'return V2Engine.Set_Object_Health'
 reject incorrect_standard_library_use 'return V2Engine.Remove_Structure("12")' check_selene 54 -
 
+accept 59 'return PG_Import("Libs.FrameUpdate"), PGGame.Get_Instance_Name(), V2Engine.KV_Del("df.in")'
+reject incorrect_standard_library_use 'return V2Engine.KV_Del()' check_selene 59 -
+forbid 59 'V2Engine.KV_Set = nil' W122 incorrect_standard_library_use
+for bad in os io PGServer V2Engine.KV_Clear V2Engine.Set_Native_Recreate V2Engine.Set_Object_Health; do
+    forbid 59 "return $bad"
+done
+accept 60 'MapData.TrenchDataNorth = "north"'
+accept 60 'return FillTrenchDataByInstance'
+forbid 60 'MapData.CampaignMapAge = 1' W142
+accept 60 'return MapData.SideAInfo.PlayerRef, V2Engine.Get_Trench_Links(1), PGGame.Get_Object_ID({})'
+reject incorrect_standard_library_use 'return V2Engine.Get_Object_Health()' check_selene 60 -
+forbid 60 'MapData.SideBInfo.PlayerRef = nil' W122 incorrect_standard_library_use
+for bad in os io PG_Import V2Engine.KV_Clear V2Engine.Set_Native_Recreate V2Engine.Set_Object_Health \
+    PGServer.Create_Object PGGame.Get_Player_Supply V2Engine.Consume_Tactical_Return; do
+    forbid 60 "return $bad"
+done
 accept 58 'Register_Global_Signal("ObjectSelected", function() end)'
 accept 58 'return PGGame.Get_Companies_Occupying_Trench, PGGame.Get_Trench_Occupied_By_Company'
 for bad in os io debug V2Engine PGServer Misc.GiveTacticalSupply PGGame.Get_Company_From_Object Phase01_ObjectiveObjects.Bonus_01; do
