@@ -138,6 +138,7 @@ def main():
     spec = corridor(records)
     with TemporaryDirectory(dir=args.output.parent) as work:
         raw, source = period(spec, Path(work), args.geodata)
+    raw = np.asarray(raw, dtype=bool)
     keep, edge = select(raw, import_module("scipy.ndimage"))
     args.output.mkdir(mode=0o700)
     for i, record in enumerate(records):
