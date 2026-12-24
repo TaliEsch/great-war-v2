@@ -325,6 +325,7 @@ end
 -- A German human can defend an Allied advance and vice versa. The role is
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault)
+    local attacking = not defending
     local function bind(env, h)
         signals(env, h)
         local a, b = h.sides()
@@ -336,7 +337,7 @@ local function roles(confirm, open, exercise, region, defending, fault)
         end
         function env.Get_Is_Human_Attacker()
             if fault ~= 'missing' then
-                return not defending
+                return attacking
             end
         end
         h.expected = (defending and 'Defending ' or 'Attacking ') .. (region == 32 and 'Bezonvaux' or 'Ornes')
@@ -345,7 +346,7 @@ local function roles(confirm, open, exercise, region, defending, fault)
             return true, region, 2, region == 32 and 'ALLIED' or 'GERMAN'
         end
     end
-    local calls, active, scope = 0, nil, nil
+    local calls, active = 0, nil
     local function deploy(_, _, h, offer, seat)
         local human = h.sides()
         local allied = (region == 32) ~= defending
@@ -353,23 +354,19 @@ local function roles(confirm, open, exercise, region, defending, fault)
         assert(h.human(human) and h.guard() and h.notice('Orders'), 'wrong command')
         calls, active = calls + 1, h.guard
         h.started = true -- As after an accepted placement: no relief retry.
-        local role = scope.Get_Is_Human_Attacker
-        scope.Get_Is_Human_Attacker = function()
-            return defending
-        end
+        attacking = defending
         assert(not active(), 'changed attack direction')
-        scope.Get_Is_Human_Attacker = role
+        attacking = not defending
         return { close = function() end, tick = error }
     end
     local env, h = open(region, 2, nil, bind, { open = deploy })
-    scope = env
     exercise(confirm, env, h)
     local log = table.concat(h.messages, ';')
     if fault then
         confirm(not h.final and calls == 0 and log:find('unknown role', 1, true), log)
         return
     end
-    confirm(calls == 1 and h.heading == h.expected and not active() and h.visible == false, log)
+    confirm(calls == 1 and h.heading == h.expected and not assert(active)() and h.visible == false, log)
     assert(h.final, log)()
     confirm(h.values['df.field'] == region .. ':2:18:1', log)
 end
