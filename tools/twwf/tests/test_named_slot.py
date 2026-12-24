@@ -3,6 +3,7 @@
 import os
 import runpy
 import unittest
+import zipfile
 from unittest.mock import patch
 
 from tools.runner import named_slot
@@ -183,6 +184,97 @@ esac""",
         self.snapshot.parent.mkdir(parents=True)
         self.snapshot.write_bytes(path.read_bytes())
         return path
+
+    def march(self, revision, campaign=b"unchanged"):
+        folder = self.session.root / "twwf-extended/work" / f"march-{revision * 8}"
+        folder.mkdir(parents=True, mode=0o700)
+        path = folder / f"V2-TEST-campaign-march-{revision * 12}.zip"
+        prefix = "V2_TEST/Data/luaversions/current/lua/"
+        with zipfile.ZipFile(path, "w") as z:
+            files = {
+                "REVISION.txt": (revision * 40 + "\n").encode(),
+                prefix + "V2/Push.lua": revision.encode(),
+                prefix + "MapScripts/V2_FirstField.lua": b"field",
+                prefix + "MapScripts/V2_MarchOrders.lua": b"orders",
+                prefix + "campaign.lua": campaign,
+            }
+            for i in range(49):
+                files[str(i)] = b"fixed"
+            for name, content in files.items():
+                member = zipfile.ZipInfo(name)
+                member.external_attr = 0o100600 << 16
+                z.writestr(member, content)
+        self.session.zip = path
+        seal = digest(path.read_bytes())
+        self.pin.chmod(0o600)
+        self.pin.write_text(seal + "\n")
+        self.pin.chmod(0o400)
+        return path, seal
+
+    def changed_kit(self, campaign=b"unchanged"):
+        self.extension()
+        prior, old = self.march("a")
+        self.retain(CAPTURE)
+        root = self.session.root
+        _, new = self.march("b", campaign)
+        body = "".join(f"{digest(bytes([i]))}  engine{i}\n" for i in range(8))
+        engine = root / ".step4/pin"
+        engine.parent.mkdir(mode=0o700)
+        engine.write_text(f"P64b {new}\n{body}")
+        engine.chmod(0o400)
+        proof = digest(f"P64a {old}\n{body}".encode())
+        ticket = root / ".game-load-pin"
+        ticket.write_text(f"P64b {SLOT} {new} P64a {old} {proof} {prior.relative_to(root)}\n")
+        ticket.chmod(0o400)
+        return ticket, old, new
+
+    def test_tactical_only(self):
+        ticket, old, new = self.changed_kit()
+        metadata = self.store / SLOT / "meta.txt"
+        record = metadata.read_bytes()
+        self.assertIn("launch", self.run_slot(LOAD))
+        log = self.session.log.read_text()
+        self.assertIn(f"old={old} new={new} changed=REVISION.txt,", log)
+        self.assertIn("V2/Push.lua", log)
+        self.assertFalse(ticket.exists())
+        self.assertEqual(metadata.read_bytes(), record)
+        self.assertTrue(ticket.with_name(".game-load-used-P64b").is_file())
+        self.assertNotIn("launch", self.run_slot(LOAD, 3))
+
+    def test_changed_campaign(self):
+        ticket, _, _ = self.changed_kit(b"edited")
+        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        self.assertTrue(ticket.exists())
+
+    def test_load_only(self):
+        ticket, _, _ = self.changed_kit()
+        self.assertNotIn("launch", self.run_slot("--save-fixture", 3))
+        line = ticket.read_text()
+        ticket.unlink()
+        self.assertNotIn("launch", self.run_slot(LOAD, 3))
+        for changed in (line.replace("P64b", "P64c"), line.replace("P64a", "P64c"), line + line):
+            ticket.write_text(changed)
+            ticket.chmod(0o400)
+            self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+            ticket.unlink()
+        ticket.write_text(line)
+        ticket.chmod(0o400)
+        self.snapshot.write_bytes(b"wrong")
+        self.assertNotIn("step-install", self.run_slot(LOAD, 3))
+        self.snapshot.write_bytes(b"field")
+        engine = self.session.root / ".step4/pin"
+        engine.chmod(0o600)
+        engine.write_text(engine.read_text().replace("engine7", "other"))
+        engine.chmod(0o400)
+        self.assertNotIn("launch", self.run_slot(LOAD, 3))
+
+    def test_changed_after_install(self):
+        self.changed_kit()
+        script = self.session.root / "game-extension"
+        script.write_text(script.read_text().replace("echo armed", "rm .step4/pin; echo armed"))
+        events = self.run_slot(LOAD, 3)
+        self.assertNotIn("launch", events)
+        self.assertIn("step-remove", events)
 
     def test_capture_and_cold_load(self):
         self.extension()

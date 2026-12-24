@@ -113,6 +113,8 @@ The [engine bundle and Lua kit](docs/SANITY.md#new-runs) have separate checks. P
 
 The [combined check](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) uses player rules, a separate battle-ending TEST helper and one named checkpoint. Neither the normal build nor player state depends on this helper. Check both armies with actual logged rows offline, one side in play. No extra shelled variants.
 
+**[March](tools/runner/README.md) compatibility, offline.** The private renderer also accepts an independent one-use load approval for a newer tactical repair. This binds the earlier March ZIP and the exact engine manifest to a new run, not a save migration. Recheck the original proof and compare the two archives member by member. Never weaken the ordinary exact-kit gate. No host activation on merge.
+
 **[P135](docs/tests/verdun.md).** Only German 1916, Ornes then Bezonvaux. The first field buys two French trenches. `carry.southward` selects these and the captured command from the closing pair. Keep all rows through the restart. Only a matched manual load can request one German R19 depth-3 suppression. Restore the line 560 rows south with the closing damage, without charging again.
 
 **[Setup wins](docs/tests/setup-win.md).** The Ornes and Verdun TEST archives substitute `V2_TESTVictory` for the surrender offer. The May and June live readers bind both seats and the tied opening, then deliver one choice to the stock handler at tick 60. The cache still requires a stock sweep. Never call the scorer, award stars, change the clock or include this in a player build.
