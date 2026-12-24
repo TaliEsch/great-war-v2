@@ -33,13 +33,16 @@ local function board(s, field, reverse)
             set.objects[4] = list[s.right]
         end
         if not short then
-            set.objects[5] = list[55]
+            set.objects[5] = list[55] or list[56]
         end
     end
     -- A third, detached work may be unreadable, or absent from a short
     -- settlement even though the pair being turned looks complete.
     list[55] = s.trench(55, s.from, 1140, 3820)
     list[55].facing, list[55].owner, list[55].hp = s.oldAngle, s.player, 800
+    if s.fault == 'enemy' then
+        list[55].owner = other
+    end
     s.link = {
         Log = function()
             return true
@@ -55,7 +58,7 @@ local function board(s, field, reverse)
         return s.health(id)
     end
     function s.link.Get_Trench_Links(id)
-        if id < 3 or id == 55 then
+        if id < 3 or id == 55 or id == 56 then
             return { { point = 0, links = {} }, { point = 1, links = {} } }
         end
         return s.links(id)
@@ -139,6 +142,41 @@ local function recovery(confirm, make)
     s.buy()
     s.wait(10)
     confirm(s.accepted == 2 and s.bills == 1 and s.turned and s.funds == 1, s.reason)
+end
+local function independent(confirm, make)
+    for _, fault in ipairs({ 'enemy', 'unreadable' }) do
+        local s = make(false, fault)
+        s.select()
+        s.buy()
+        s.wait(11)
+        if fault == 'enemy' then
+            local old = s.list[55]
+            local upgrade = s.trench(56, 'FIRING_TRENCH_ADVANCED', old.x, old.y)
+            upgrade.owner, upgrade.facing, upgrade.hp = old.owner, old.facing, old.hp
+            old.expired, s.list[55], s.list[56] = true, nil, upgrade
+        else
+            s.fault = 'partial'
+        end
+        s.wait(1)
+        confirm(s.stops == 0 and s.bills == 1 and s.accepted == 1, fault)
+    end
+end
+local function protected(confirm, make)
+    local s = make(false, 'blocked')
+    s.select()
+    s.buy()
+    s.wait(12)
+    confirm(s.accepted == 1 and not s.turned)
+    s.fault = nil
+    s.select(s.right)
+    s.guard = function()
+        if s.notes[#s.notes]:match('Orders sell ') then
+            s.manned = true
+        end
+        return true
+    end
+    s.buy()
+    confirm(s.sales == 1 and s.bills == 0 and s.reason:match('occupied restoration'))
 end
 local function loss(confirm, make)
     local s = make(false)
@@ -236,7 +274,16 @@ return function(confirm, fixture, source, player)
             local field = carry.battle(base, map, 18, 0, rt.util)
             board(s, field, reverse)
             local adapter, receipt = landing(s, field, reverse)
-            if fault == 'wrong side' then
+            if fault == 'enemy' then
+                receipt.ids[95] = nil
+            elseif fault == 'reserved' then
+                receipt.ids[95] = 32767
+            elseif fault == 'expired' then
+                s.player.expired = true
+                s.game.Get_Object_ID = function()
+                    s.unsafe = true
+                end
+            elseif fault == 'wrong side' then
                 receipt.side = 'F1'
             elseif fault == 'trial' then
                 field.occupation = true
@@ -248,13 +295,15 @@ return function(confirm, fixture, source, player)
             return actions
         end)
     end
-    for _, fault in ipairs({ 'ai', 'wrong side', 'trial', 'missing command' }) do
+    for _, fault in ipairs({ 'ai', 'wrong side', 'trial', 'missing command', 'reserved', 'expired' }) do
         local s = make(true, fault)
-        confirm(not s.actions and s.why and s.sales == 0, fault)
+        confirm(not s.actions and s.why and s.sales == 0 and not s.unsafe, fault)
     end
     both(confirm, make, false)
     both(confirm, make, true)
     recovery(confirm, make)
+    independent(confirm, make)
+    protected(confirm, make)
     loss(confirm, make)
     interrupted(confirm, make)
     faults(confirm, make)

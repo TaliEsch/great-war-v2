@@ -18,6 +18,9 @@ local function supplies(t, message)
     local a, b = balances(t)
     log(t, message .. ' F1=' .. a .. ' F2=' .. b)
 end
+local function validID(t, id)
+    return t.util.integer(id, 1, 2147483647) and id ~= 32767
+end
 local function guard(t, locked)
     local h, g = t.host, t.host.game
     local player, other = h.sides()
@@ -35,9 +38,21 @@ local function guard(t, locked)
     return true
 end
 
+local function omitted(t, works, out)
+    -- A truncated scan can still contain both commands and no orphan.
+    -- Only our side is locked. An enemy upgrade may retire an ID, and
+    -- Roster may explicitly exclude an unreadable site. Turn still
+    -- requires the replacement and every quoted neighbour in full.
+    for id, work in pairs(t.before) do
+        local expected = id == t.sold and t.new or id
+        if work.side == t.side and not works[expected] and (expected == t.new or not out[expected]) then
+            return expected
+        end
+    end
+end
 local function census(t)
     local e = t.env
-    local ok, report = pcall(e.roster.read, e, t.host, t.field, 'orders')
+    local ok, report, out = pcall(e.roster.read, e, t.host, t.field, 'orders')
     if not ok then
         -- A dead connector can truncate the Building iterator before a command
         -- or the far end of a joint. Never retry other reader failures.
@@ -57,13 +72,10 @@ local function census(t)
     end
     if t.sold then
         assert(not works[t.sold], 'retired work')
-        -- A truncated scan can still contain both commands and no orphan.
-        for id in pairs(t.before) do
-            local expected = id == t.sold and t.new or id
-            if not works[expected] then
-                log(t, 'short settlement missing ' .. expected)
-                return nil
-            end
+        local missing = omitted(t, works, out)
+        if missing then
+            log(t, 'short settlement missing ' .. missing)
+            return nil
         end
     else
         t.before = works
@@ -87,10 +99,7 @@ local function captures(t, receipt)
     local home = t.side == 'F1' and t.first or t.second
     local seen, works = {}, {}
     for label, id in pairs(receipt.ids) do
-        assert(
-            t.util.integer(id, 1, 2147483647) and not seen[id] and not receipt.missing[label],
-            'bad transfer'
-        )
+        assert(validID(t, id) and not seen[id] and not receipt.missing[label], 'bad transfer')
         seen[id] = true
         if id ~= home then
             assert(id ~= t.first and id ~= t.second, 'foreign command')
@@ -109,15 +118,19 @@ end
 
 -- Restorations are new objects outside Landing. Keep only the exact returned
 -- reference after Turn proves the free restoration, never adopt a lookup.
+local function current(t, id, ref)
+    local game = t.host.game
+    return ref and game.Is_Object_Valid(ref) == true and game.Get_Object_By_ID(id) == ref
+end
 local function bound(t, id)
     if t.restored[id] then
-        assert(t.host.game.Get_Object_By_ID(id) == t.restored[id], 'lost restoration')
+        assert(current(t, id, t.restored[id]), 'lost restoration')
     else
         return held(t, id)
     end
 end
 local function replacement(t, id)
-    assert(t.ref and id == t.new and t.host.game.Get_Object_By_ID(id) == t.ref, 'lost replacement')
+    assert(id == t.new and current(t, id, t.ref), 'lost replacement')
     assert(t.host.link.Get_Trench_Occupied(id) == false, 'occupied replacement')
 end
 -- The opponent can spend between callbacks. Check both wallets across each
@@ -128,7 +141,11 @@ local function invoke(t, name, cost, ...)
     -- A guard may itself dispatch signals. Recheck the actual target last.
     if name == 'sell' then
         local line = bound(t, t.sold)
-        assert(not line or line == t.before[t.sold].line, 'changed before sale')
+        if line then
+            assert(line == t.before[t.sold].line, 'changed before sale')
+        else
+            assert(t.host.link.Get_Trench_Occupied(t.sold) == false, 'occupied restoration')
+        end
     elseif name == 'wound' or name == 'debit' then
         replacement(t, name == 'wound' and (...) or t.new)
     end
@@ -152,6 +169,7 @@ end
 local function place(t, ...)
     local ref, why = invoke(t, 'place', 0, ...)
     if ref then
+        assert(t.host.game.Is_Object_Valid(ref) == true, 'invalid placement')
         t.ref, t.new = ref, t.host.game.Get_Object_ID(ref)
     end
     return ref, why
@@ -233,9 +251,9 @@ local function prepare(t, receipt)
     t.army = assert(armies[t.side], 'not a forward landing')
     assert(t.field.ordinary == true and t.field.defender == t.army.enemy .. '_Strategic', 'wrong front')
     t.player, t.other = t.host.sides()
+    assert(t.player and g.Is_Object_Valid(t.player) == true, 'missing commander')
     local id = g.Get_Object_ID(t.player)
-    assert(g.Is_Object_Valid(t.player) == true and g.Get_Object_By_ID(id) == t.player, 'missing commander')
-    assert(t.util.integer(id, 1, 2147483647) and id ~= 32767, 'invalid commander')
+    assert(validID(t, id) and g.Get_Object_By_ID(id) == t.player, 'invalid commander')
     t.first, t.second = t.landing.commands()
     guard(t, false)
     census(t)
