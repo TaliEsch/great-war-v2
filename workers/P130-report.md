@@ -1,0 +1,9 @@
+# P130 · Ornes stopped in deployment · 22 Dec 2026 UTC
+
+- One isolated 65-minute run, build 17044257, flank `ac3764960244` (SHA-256 `ad8e43da…`). Client 23:19:00, focus yes/no/yes +0/4/7, settled +11. `s1-first` no warning; `auto-manager-end` alone Loaded, three front checks, no activation or restart. Sole server watch armed 23:22:03.
+- `ornes` (61:13 left), `british`, `c-infantry`: Soldier, Summer, 20:00, Early War destruction (no year selector). `battle-load` → `deploy` after 120 s quiet. One layout; `east-bank` at B, `west-ridge` at A.
+- `home`, `ta-done`, `tb-done`: two extra Basics, Supply 6,696 → 6,694 → 6,692. `d1-done` one in the second Basic, `h2-done` HQ pair, `w2-done` west pair. Five British regulars at 225, −5 each, 6,667 left, 5/30, stock 160 → 155. Each `-mode` followed directly by Esc; first Basic and B vacant.
+- I reused `a-site` (phase 64–66, 23:27:53). At 23:34:56 with 48:56 left, `python3 -IBu /tmp/opencode/field2/operator/do click a-site 1 1135 167` refused the duplicate before input: `STOP invalid frame name`. Last frame `w2-done` (phase 153), standalone STOP 154. No overwrite or retry.
+- Two planned defenders not placed. No Begin, live clocks, paid arrival, German crossing, combat, movement probes, result or normal exit. Next operator: require monotonically increasing evidence numbers before each new action; keep duplicate refusal unchanged.
+- Runner 883–887 acknowledged STOP, client exited 23:34:58 (guard status 75); 948–952 drain, removal and restoration confirmed, settings retained, peak 71.75°C. Snapshot closed 23:36:03, 67/67 hashes, no extras, four rotations.
+- `InstanceLog_16000.txt.1` 335437–42 one CTRL lookup 23:24:09, 336045 stock skirmish TGWAI 23:24:13, 336629 field entry 23:24:15. Two APFINFO misses per process, one lobby error, 12 AddHDRIRT0 lookups, no Lua errors in runner summary.
