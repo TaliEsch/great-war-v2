@@ -278,7 +278,31 @@ end
 
 -- A German human can defend an Allied advance and vice versa. The role is
 -- a stock fact, not a property of the leaf or the campaign the human chose.
-local function roles(confirm, open, exercise, region, defending, fault)
+-- Accepted paper anchors only. Do not connect the new opening to the older Ornes.
+local function verdun(data)
+    data.routes[19].sites = { [1] = 'ville', [4] = 'louvemont' }
+    data.sites.ville = {
+        instance = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916',
+        title = 'Ville-devant-Chaumont',
+        homeX = 8180,
+        homeY = -10780,
+        awayX = 5780,
+        awayY = 12420,
+    }
+    data.sites.louvemont = {
+        instance = 'V2_VERDUN_D3_LOUVEMONT_1916',
+        title = 'Louvemont',
+        homeX = 4340,
+        homeY = -12380,
+        awayX = -6700,
+        awayY = 10820,
+    }
+end
+
+local function roles(confirm, open, exercise, region, defending, fault, level)
+    local depth = level or 2
+    local titles =
+        { [1] = 'Ville-devant-Chaumont', [2] = region == 32 and 'Bezonvaux' or 'Ornes', [4] = 'Louvemont' }
     local attacking = not defending
     local function bind(env, h)
         signals(env, h)
@@ -294,10 +318,10 @@ local function roles(confirm, open, exercise, region, defending, fault)
                 return attacking
             end
         end
-        h.expected = (defending and 'Defending ' or 'Attacking ') .. (region == 32 and 'Bezonvaux' or 'Ornes')
+        h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
         h.values['df.g'] = 'index'
         h.link.Get_Native_Recreate_Suppressed = function()
-            return true, region, 2, region == 32 and 'ALLIED' or 'GERMAN'
+            return true, region, depth, region == 32 and 'ALLIED' or 'GERMAN'
         end
     end
     local calls, active = 0, nil
@@ -313,7 +337,16 @@ local function roles(confirm, open, exercise, region, defending, fault)
         attacking = not defending
         return { close = function() end, tick = error }
     end
-    local env, h = open(region, 2, nil, bind, { open = deploy })
+    local env, h = open(region, depth, nil, bind, { open = deploy, configure = level and verdun })
+    if level then
+        env.FillTrenchDataByInstance()
+        confirm(env.MapData.InstanceName == h.facts.instance:lower())
+        local prefix = 'TrenchTemplates.' .. h.facts.instance .. '_TMP_'
+        confirm(
+            env.MapData.TrenchDataNorth == prefix .. 'NORTH_000'
+                and env.MapData.TrenchDataSouth == prefix .. 'SOUTH_000'
+        )
+    end
     exercise(confirm, env, h)
     local log = table.concat(h.messages, ';')
     if fault then
@@ -322,7 +355,7 @@ local function roles(confirm, open, exercise, region, defending, fault)
     end
     confirm(calls == 1 and h.heading == h.expected and not assert(active, log)() and h.visible == false, log)
     assert(h.final, log)()
-    confirm(h.values['df.field'] == region .. ':2:18:1', log)
+    confirm(h.values['df.field'] == region .. ':' .. depth .. ':18:1', log)
 end
 
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
@@ -530,6 +563,10 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         roles(confirm, open, exercise, region, true)
         roles(confirm, open, exercise, region, false)
         roles(confirm, open, exercise, region, false, 'missing')
+    end
+    for _, level in ipairs({ 1, 4 }) do
+        roles(confirm, open, exercise, 19, true, nil, level)
+        roles(confirm, open, exercise, 19, false, nil, level)
     end
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)

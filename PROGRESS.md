@@ -2,6 +2,10 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[P219c](docs/tests/amiens.md#24-dec--p219c).** Gemini passed Stores. May reloaded without charging twice. June returned 100 Gold, no Supply. Guard restored. Both routes covered. No promotion.
+
+24 Dec · **[P219b](docs/tests/amiens.md#24-dec--p219b).** Both graders passed the repaired opening, Stores debit and Agent Housing wording. May stalled after auto-resolve. No June. Guard restored.
+
 24 Dec · **[P219](docs/tests/amiens.md#24-dec--p219).** Both graders passed the carts’ June return (+50 Supply) and failed Stores: a mission interrupted the offer. No second June, reload or research hint. No promotion.
 
 24 Dec · **[P218e](docs/tests/march.md#24-dec--p218e).** Claude and Gemini passed the standing decision. The dated rule selected the 1918 field, not a count request. All 133 works placed, paid facing and upgrade intact. No ledger promotion.
@@ -66,7 +70,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next:** split the trench record code before expanding the front. [Player build 0.15](docs/FRONT.md) adds Allied Bread for Amiens and a June consequence. The June reward still needs play evidence. The preceding 0.14 archive includes both armies, the [improved terrain](maps/played-land.md), HQ Relief and both skirmishes. Checked offline, not a new play result. No second-win run or change to Day 10.
+**Next:** bring Agent Housing and the proven rail and doctrine choices into the player campaign. Trench record split complete. [Player build 0.15](docs/FRONT.md) adds Allied Bread for Amiens and a June consequence. The two routes have distinct June payments. The preceding 0.14 archive includes both armies, the [improved terrain](maps/played-land.md), HQ Relief and both skirmishes. Checked offline, not a new play result. No second-win run or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 
@@ -126,7 +130,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 |---|---|---|---|---|
 | Deep Front: sliding battlefield, trenches and ground | MUST | **5/5 milestones.** Trenches and damage carried across a restart in both directions ([P132](docs/tests/old-line.md#23-dec--p132), [P135](docs/tests/verdun.md#23-dec--result)). [P202b](docs/tests/about-face.md#23-dec--result) paid for a turn. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned work. [P216](docs/tests/first-return.md#24-dec--p216) proved joined digs returned. [P218](docs/tests/march.md) kept the paid facing on recapture after a restart. | No, not as a whole | No |
 | Campaign battle variety: raids, holds, breakthroughs, sieges | MUST | [Offline hold](docs/tests/orders.md) on master; [Stage 8: parked](docs/egm/goldfish/orders/draft8_zoom_out.report.md); [HQ relief](docs/RELIEF.md) | **Yes**, [one optional opening objective](docs/tests/E47.md), not the system | 0.13 |
-| Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in [0.15](docs/FRONT.md), [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), not delayed consequences | No |
+| Home-front choices and delayed consequences | MUST | [Bread for Amiens](docs/tests/bread.md) in [0.15](docs/FRONT.md), [1916 ballot](docs/designs/crises.md) deferred | **Yes**, [both immediate payments](docs/tests/E104.md), [both June returns](docs/tests/amiens.md) | No |
 | Multi-turn offensive preparation | MUST | Partial: [scouting](docs/tests/intel.md) in TEST; [commitment](docs/designs/preparation.md) offline; depot methods cut | **Yes**, [one Allied scouting choice](docs/tests/E83.md) | No |
 | Seasons and mud | SHOULD | [Rain blocks starting Airfield I](docs/tests/rain.md) | **Yes**, [Mazerny vs Fumay](docs/tests/E74.md), German siting only | No |
 | [Better AI and fair difficulty](docs/research/ai-opponent.md) | One conditional test | [Forward block](ARCHITECTURE.md#forward-block) offline, passive kit tested | No | No |
