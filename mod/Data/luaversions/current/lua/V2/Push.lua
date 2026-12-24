@@ -19,7 +19,8 @@ end
 local function brief(reason)
     -- Leave room in the receipt for phase, source label and live ID.
     local text = type(reason) == 'string' and reason or 'unreadable'
-    return text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+    text = text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+    return text ~= '' and text or 'unknown'
 end
 
 local function log(t, text)
@@ -299,6 +300,16 @@ local function receipt(t)
     return { ids = t.util.copy(t.ids), missing = t.util.copy(t.missing), side = t.plan.side }
 end
 
+-- Verification of a later placement can release an earlier patient.
+local function pending(t)
+    for _, work in ipairs(t.damage) do
+        if t.ids[work.id] then
+            return true
+        end
+    end
+    return false
+end
+
 local function step(t)
     guard(t)
     local tick = t.tick
@@ -310,7 +321,8 @@ local function step(t)
             build(t, site)
             remaining(t)
         end
-        if #t.damage > 0 then
+        t.phase, t.label = 'notice', nil
+        if pending(t) then
             guard(t)
             assert(t.host.notice('Restoring trench damage...') == true, 'missing notice')
         end

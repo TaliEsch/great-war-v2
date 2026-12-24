@@ -91,6 +91,9 @@ local function fake(rule, target, side, fault)
         if fault == 'orphan' or fault == 'blocked' and tag == 'C' then
             return false, 'Not Snapped'
         end
+        if fault == 'emptyLabel' and tag == 'C' then
+            return false, 'preview:17: '
+        end
         if fault == 'unknown' then
             return nil, 'API error'
         end
@@ -123,6 +126,9 @@ local function fake(rule, target, side, fault)
             rows[id] = rule.row(id, tag, arm, '000', false, x, y, angle, 600, 600) .. '#1:81:0'
         else
             rows[id] = rule.row(id, tag, arm, '001', false, x + 0.03, y, angle, 800, 800) .. '#'
+        end
+        if fault == 'released' and t.creates == 3 then
+            rows[81], rows[83], rows[85] = nil, nil, nil
         end
         if fault == 'ghost' then
             return false, 'claimed refusal'
@@ -196,7 +202,8 @@ end
 local function exercise(confirm, t, fault)
     local status, result = t.tick()
     if status ~= 'stopped' then
-        confirm(status == 'pending' and t.hits == 0 and t.notified and t.checks == 3)
+        confirm(status == 'pending' and t.hits == 0 and t.checks == 3)
+        confirm((t.notified ~= nil) == (fault ~= 'released'))
         orders(t, fault)
         status, result = t.tick()
     end
@@ -304,6 +311,12 @@ return function(confirm, fixture, source, setup)
     empty(confirm, fixture, source, setup)
     crossings(confirm, fixture, source, setup)
     players(confirm, fixture, source, setup)
+    local partial, lost, noNotice = attempt(confirm, fixture, source, setup, 19, 'released')
+    confirm(
+        partial == 'partial' and noNotice.hits == 0 and lost.missing[3] and lost.missing[4] and lost.missing[12]
+    )
+    local _, refused = attempt(confirm, fixture, source, setup, 19, 'emptyLabel')
+    confirm(refused.missing[4] == 'unknown')
     for fault, key in pairs({ unseen = 4, badRow = 12, unknownID = 3 }) do
         local status, receipt, trial = attempt(confirm, fixture, source, setup, 19, fault)
         confirm(status == 'partial' and not receipt.ids[key] and trial.hits == 2, fault)
@@ -336,5 +349,8 @@ return function(confirm, fixture, source, setup)
         local phase, why, t = attempt(confirm, fixture, source, setup, 19, fault)
         confirm(phase == 'stopped' and type(why) == 'string' and t.creates == n, fault)
         confirm(t.log[#t.log]:find('stopped', 1, true))
+        if fault == 'silent' then
+            confirm(t.log[#t.log] == 'Push notice stopped - missing notice')
+        end
     end
 end
