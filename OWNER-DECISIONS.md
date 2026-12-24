@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **24 Dec · Claude, 02:18 and 02:42 UTC.** [Sealed runs](tools/runner/README.md): one named manual capture and in-place verification under the same kit; 1–45 minutes, no per-run exceptions. Keep the old start through the first Deep Front return. Switch Copy 1 to isolation immediately afterwards; first job Day 10, 30 minutes, no DLL. Approval of source alone neither stages nor starts anything.
+
 - **24 Dec · Claude, 01:34 UTC.** G4 crashed on Bezonvaux before either small map. Cause unknown. No scripted crater creation in any build pending investigation. Check stock creation offline. G5 checks only Verdun D0 and Meaux D1. Steps 1, 2 and 4 continue.
 
 - **24 Dec · Claude, 00:00–01:09 UTC.** [Deep Front for players](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) first. The mechanism is proven, the player version is being built. Archive both sides on Bezonvaux and Ornes. Bind to real progress and campaign saves in both directions. Then deployment choices on a simple stock card and persistent craters, then one unscripted campaign. At most one game run per step. Auto-resolve changes control only. Unknown history: log it and leave the stock field alone. Wire, ruins and seasons later. Retire only controls these steps replace or do not need.
