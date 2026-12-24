@@ -51,6 +51,9 @@ class NamedSlot(unittest.TestCase):
         s = self.session
         with patch.object(named_slot, "EXTENSION", digest(TEMPLATE)):
             code = named_slot.extension(TEMPLATE)
+        # The outer wait is 125 minutes: the 120 minute run limit plus setup and drain.
+        self.assertIn(b"deadline = time.monotonic() + 125 * 60", code)
+        self.assertEqual(code.count(b"125 * 60"), 1)
         target = s.root / "game-extension"
         target.write_bytes(code)
         spec = runpy.run_path(str(target))
@@ -76,13 +79,19 @@ class NamedSlot(unittest.TestCase):
         args(LOAD)
         check(s.home, s.run_dir, "watch", seal)
         watch.assert_called_once_with(s.root / ".step4", s.run_dir, seal, 4, ("observer",))
-        args(minutes="120")
-        check(s.home, s.run_dir, "install", seal)
+        for minutes in (*map(str, range(1, 10)), *map(str, range(95, 121))):
+            args(minutes=minutes)
+            check(s.home, s.run_dir, "install", seal)
         for flag, slot, minutes in (
             ("--capture-fixture", SLOT, "45"),
             (LOAD, "P640-BAD", "45"),
             (CAPTURE, SLOT, "0"),
             (CAPTURE, SLOT, "121"),
+            (CAPTURE, SLOT, "125"),
+            (CAPTURE, SLOT, "00"),
+            (CAPTURE, SLOT, "012"),
+            (CAPTURE, SLOT, "1200"),
+            (CAPTURE, SLOT, "-1"),
         ):
             args(flag, slot, minutes)
             with self.assertRaises(ValueError):
