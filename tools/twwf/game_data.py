@@ -503,12 +503,15 @@ local function origin(n,seen)
         for _,v in ipairs(n.var.values) do
             local name=origin(v.node,seen)
             if name and (name:match('^PG') or name:match('^Misc') or name=='require'
-                or name=='pcall' or name=='xpcall') then
+                or name:match('^@frames')
+                or name:match('^V2Engine') or name=='pcall' or name=='xpcall') then
                 if #n.var.values~=1 then return name..'.?' end
                 result=name
             end
         end
         return result
+    elseif n.tag=='Call' and n[1].tag=='Id' and not n[1].var and n[1][1]=='PG_Import' then
+        return '@frames'
     elseif n.tag=='Index' or n.tag=='Invoke' then
         local base=origin(n[1],seen)
         if base then
@@ -556,7 +559,11 @@ local function inspect(path,node,mode)
     elseif tag=='Call' then
         local callee=origin(node[1],{})
         if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
-        inspect(path,node[1],'call')
+        if callee=='PG_Import' then
+            local plain=node[1].tag=='Id' and not node[1].var and #node==2
+            emit(path,node,'library',plain and literal(node[2]) or '?')
+            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
+        else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
             if callback and origin(node[i],{})=='require' then emit(path,node,'import','?') end
@@ -822,6 +829,31 @@ def _check_craters(rows, stock):
         require(expected <= names, f"{path}: missing crater decoration")
 
 
+RETURN_LINK = {"Get_Info", "Log", "KV_Get", "KV_Set", "KV_Del", "Is_Tactical_Return", "Consume_Tactical_Return"}
+FRAME_CALLS = {"@frames." + k for k in ("Register_Function", "Unregister_Function", "Get_Registered_Funcs")}
+
+
+def _observer_calls(mod, stock, rows):
+    """Per-entry, named imports only. Bridge fields are not stock API exports."""
+    folder = mod / package.LUA / "MapScripts"
+    campaign = str(folder / "V2_Return.lua")
+    allowed = {campaign: {"V2Engine." + field for field in RETURN_LINK}}
+    frames = set()
+    for loc, kind, name in rows:
+        if kind == "library":
+            path = loc.rsplit(":", 1)[0]
+            require(path == campaign and name == "Libs.FrameUpdate", f"{loc}: unexpected library {name}")
+            frames.add(path)
+    if frames:
+        exports = FRAME_CALLS
+        if stock is not None:
+            path = stock / "lua/pglua/Libs/FrameUpdate.lua"
+            require(path.is_file(), f"{path}: missing frame library")
+            exports = exports & {"@frames." + n for _, k, n in facts([path], "stock") if k == "export"}
+        allowed[campaign].update(exports)
+    return allowed
+
+
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
@@ -868,11 +900,17 @@ def check_lua(mod, stock, manual):
         for loc, kind, name in rows
         if kind == "write" and name.startswith("V2_") and "." not in name
     }
+    observers = _observer_calls(mod, stock, rows)
     checked = set()
     for loc, kind, name in rows:
-        if kind in {"import", "crater"}:
+        if kind in {"import", "crater", "library"}:
             continue
         root = name.partition(".")[0]
+        if root in {"PG_Import", "V2Engine", "@frames"}:
+            path = loc.rsplit(":", 1)[0]
+            require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
+            checked.add(name)
+            continue
         if root == "require":
             require(kind in {"alias", "call"} and name == root, f"{loc}: unresolved require use {name}")
         if root in BUILTINS or (loc.rsplit(":", 1)[0], name) in callbacks or (loc.rsplit(":", 1)[0], root) in own:
