@@ -136,6 +136,7 @@ if dir == repository then
         return restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })
     end, confirm)
     dofile('tools/lua/test_landing_host.lua')(confirm, fixture, source, roster)
+    dofile('tools/lua/test_front_relief.lua')(confirm, fixture, source, roster)
     local fieldTest, _, exercise = dofile('tools/lua/test_first_field.lua')
     local marchPlayer = fieldTest(confirm, fixture, source, load, restricted, visit, roster)
     dofile('tools/lua/test_march.lua')(
