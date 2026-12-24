@@ -3,14 +3,22 @@ require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_ReturnStock = Main
 
 -- Named globals have no upvalues. Never retain the bridge, imports or runtime.
+---@class V2ReturnLink: V2SettlementLink
+---@field Log fun(level:'INFO',message:string):boolean?,string?
+
+---@param saved table?
+---@param loading boolean
 function V2_ReturnOnce(saved, loading)
     local frames = PG_Import('Libs.FrameUpdate')
+    assert(frames.Get_Registered_Funcs()[V2_ReturnFrame] == true, 'callback absent')
     frames.Unregister_Function(V2_ReturnFrame)
     assert(not frames.Get_Registered_Funcs()[V2_ReturnFrame], 'still registered')
     assert(PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01', 'wrong campaign')
     assert((PG.IsLoad or false) == loading, 'load changed')
     local link = V2Engine
     assert(type(link) == 'table', 'missing campaign bridge')
+    local carry = require('V2.Mechanics.carry')
+    ---@type V2SettlementEnv
     local env = {
         rt = {
             config = require('V2.Config'),
@@ -21,14 +29,25 @@ function V2_ReturnOnce(saved, loading)
         },
         depth = require('V2.Mechanics.depth'),
         depthData = require('V2.Mechanics.depthData'),
-        carry = require('V2.Mechanics.carry'),
+        carry = {
+            id = carry.id,
+            version = carry.version,
+            events = carry.events,
+            valid = carry.valid,
+            step = carry.step,
+            battle = carry.battle,
+            stamps = carry.stamps,
+            decode = carry.decode,
+            encode = carry.encode,
+        },
         carryData = require('V2.Mechanics.carryData'),
     }
     local state, _, phase = require('V2.Settlement').frame(env, link, saved, loading)
-    if not state then
+    if not state or not phase then
         link.Log('INFO', 'DF campaign unavailable')
         return
     end
+    ---@type table?
     V2_ReturnState = state
     local message = 'DF campaign ' .. phase .. ' ' .. state.ticket
     local prior = state.prior
@@ -51,6 +70,7 @@ end
 
 function V2_ReturnArm()
     if require('V2.Config').enabled ~= true then
+        V2_ReturnPending, V2_ReturnState = nil, nil
         return
     end
     local frames = PG_Import('Libs.FrameUpdate')

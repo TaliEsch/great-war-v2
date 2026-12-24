@@ -20,6 +20,14 @@ local function callbacks(active, fault)
     }
 end
 
+local function interrupt(env, active, fault)
+    if fault == 'changed' then
+        env.PG.IsLoad = not env.PG.IsLoad
+    elseif fault == 'lost' then
+        active[env.V2_ReturnFrame] = nil
+    end
+end
+
 local function campaign(context, box, saved, fault)
     local load, sandbox, restricted = context.host(context.source)
     local bindings = sandbox()
@@ -85,8 +93,9 @@ local function campaign(context, box, saved, fault)
     else
         confirm(active[env.V2_ReturnFrame] and env.V2_ReturnPending == (saved ~= nil))
     end
+    interrupt(env, active, fault)
     box.api.Log = function(level, line)
-        confirm(level == 'INFO' and #line <= 512)
+        confirm(level == 'INFO' and #line <= 512 and not next(active) and env.V2_ReturnPending == nil)
         messages[#messages + 1] = line
         return true
     end
@@ -98,13 +107,14 @@ local function campaign(context, box, saved, fault)
     env.V2_ReturnFrame()
     confirm(count == box.calls and state == env.V2_ReturnState and env.V2_ReturnPending == nil)
     confirm(fault == 'stuck' or not next(active))
+    confirm(#messages <= 1)
     return state, messages[1]
 end
 
 return function(confirm, host, source, dir, transport)
     local context = { confirm = confirm, host = host, source = source, dir = dir }
     local box = transport.mailbox()
-    for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck' }) do
+    for _, fault in ipairs({ 'disabled', 'wrong', 'missing', 'stale', 'drop', 'stuck', 'lost', 'changed' }) do
         confirm(not campaign(context, box, nil, fault), fault)
         confirm(box.calls == 0 and not next(box.values))
     end
@@ -122,5 +132,11 @@ return function(confirm, host, source, dir, transport)
     local restored, line = campaign(context, cold, returned)
     confirm(line == annotated('load', restored) and restored.ticket ~= returned.ticket)
     confirm(cold.values['df.prior'] == '19:2:28:0' and not cold.values['df.field'])
-    confirm(not campaign(context, cold, returned) and not next(cold.values)) -- dirty manual reload
+    local rejected, warning = campaign(context, cold, returned)
+    confirm(not rejected and warning == 'DF campaign unavailable' and not next(cold.values))
+    local unmapped = transport.mailbox()
+    unmapped.returned, unmapped.values['df.in'] = true, restored.ticket
+    rejected, warning = campaign(context, unmapped, restored)
+    confirm(not rejected and warning == 'DF campaign unavailable' and not next(unmapped.values))
+    confirm(not campaign(context, cold, restored, 'disabled') and not next(cold.values))
 end
