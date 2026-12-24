@@ -1,0 +1,212 @@
+-- One live tactical deployment, never saved. The opening census at Begin is
+-- independent of placement, so one failed landing cannot cancel the survey.
+local deployment = {}
+local players = { ALLIED = 'F1', GERMAN = 'F2' }
+local function note(t, text)
+    assert(t.link.Log('INFO', 'DF deployment ' .. text:sub(1, 490)) == true, 'lost deployment log')
+end
+local function stop(t, why)
+    if not t.closed then
+        t.closed = true
+        local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
+        pcall(note, t, 'stopped ' .. reason:sub(1, 120))
+        pcall(t.host.notice, 'Line check stopped - see orders')
+    end
+end
+local function identity(t, ref)
+    local game = t.host.game
+    assert(ref and game.Is_Object_Valid(ref) == true, 'expired selection')
+    local id = game.Get_Object_ID(ref)
+    assert(
+        t.env.rt.util.integer(id, 1, 2147483647) and id ~= 32767 and game.Get_Object_By_ID(id) == ref,
+        'stale selection'
+    )
+    return id
+end
+local function selected(t, data, active)
+    if not t.orders then
+        return
+    end
+    local player = t.host.sides()
+    if data.Player ~= player then
+        return
+    end
+    local who = identity(t, player)
+    assert(data.IsSelected == active, 'ambiguous selection')
+    -- Destruction can release a deleted object. Never extract its ID. Accept
+    -- only the retiring reference or an already expired release during sale.
+    if not active and t.retired then
+        local ref = data.Object
+        assert(not ref or ref == t.retired or t.host.game.Is_Object_Valid(ref) == false, 'unexpected release')
+        return
+    end
+    local id = identity(t, data.Object)
+    if active then
+        note(t, 'select ' .. who .. ' ' .. id)
+        t.orders.select(who, id)
+    else
+        t.orders.unselect(who, id)
+    end
+end
+local function orderHost(t)
+    local host, game = t.host, t.host.game
+    local function guard(locked)
+        return not t.closed and (not locked or t.locked == true) and t.adapter.guard(t.target, t.side)
+    end
+    local function sell(id)
+        local ref = game.Get_Object_By_ID(id)
+        assert(not t.retired and identity(t, ref) == id and guard(true), 'uncertain sale')
+        t.retired = ref
+        return host.sell(id)
+    end
+    local function show(card)
+        assert(guard(false) and not t.retired, 'lost card')
+        t.locked = true
+        assert(host.notice('Answer the order before deploying') == true, 'no card notice')
+        host.show(card)
+    end
+    local function changed(old, work, turned)
+        assert(t.retired and guard(true), 'lost replacement')
+        t.retired, t.locked = nil, false
+        note(t, 'changed ' .. old .. ' -> ' .. work.line)
+        pcall(host.notice, turned and 'Trench turned - 1 Supply' or 'Original facing restored - free')
+        return true
+    end
+    return {
+        game = game,
+        link = t.link,
+        sides = host.sides,
+        human = host.human,
+        guard = guard,
+        sell = sell,
+        show = show,
+        changed = changed,
+        preview = host.preview,
+        wound = host.wound,
+        debit = host.debit,
+        place = function(player, name, x, y, angle)
+            return host.place(player, name, x, y, angle, false, true)
+        end,
+        notice = host.notice,
+        stop = function(why)
+            stop(t, why)
+        end,
+    }
+end
+local function release(t, status, receipt)
+    assert(receipt.side == t.side and not t.closed, 'unexpected army')
+    note(t, status .. ' ' .. t.side)
+    if t.back then
+        t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
+        return
+    end
+    assert(t.adapter.guard(t.target, t.side) and t.audited(receipt), 'lost landing audit')
+    t.audited = nil
+    local host = orderHost(t)
+    t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, receipt))
+    t.host.notice('Select an empty captured trench')
+end
+local function tick(t)
+    if t.step then
+        local status, result = t.step()
+        assert(not t.closed, 'interrupted crossing')
+        if status == 'complete' or status == 'partial' then
+            t.step = nil
+            release(t, status, result)
+        elseif status == 'ready' then
+            t.host.notice('Checking the line - wait to deploy')
+        else
+            assert(status == 'pending' or status == 'audit', result or 'unknown crossing')
+        end
+    elseif t.orders then
+        t.orders.tick()
+    end
+end
+local function answer(t, data)
+    if t.orders and t.locked then
+        t.orders.answer(data.StrategicEvent, data.ScriptString)
+    end
+end
+local function callbacks(t)
+    local function call(fn, ...)
+        if not t.closed then
+            local ok, why = pcall(fn, t, ...)
+            if not ok then
+                stop(t, why)
+            end
+        end
+    end
+    local function close()
+        t.closed = true
+        if t.step then
+            pcall(note, t, 'left before audit')
+        end
+        if t.orders then
+            pcall(t.orders.close)
+        end
+        t.step, t.orders, t.adapter, t.retired, t.audited = nil, nil, nil, nil, nil
+    end
+    return {
+        tick = function()
+            call(tick)
+        end,
+        selection = function(data, active)
+            call(selected, data, active)
+        end,
+        answer = function(data)
+            call(answer, data)
+        end,
+        close = close,
+    }
+end
+local function prepare(t, offer, player)
+    local h, e = t.host, t.env
+    local pass = assert(e.crossing.arrive(true, e, t.link, offer, player))
+    t.target, t.back, t.audited = pass.target, pass.report ~= nil, pass.audited
+    t.side = t.back and 'both' or assert(players[player], 'unknown player')
+    local function guard()
+        return not t.closed and h.guard() == true and pass.guard() == true
+    end
+    local bound = {
+        game = h.game,
+        link = t.link,
+        sides = h.sides,
+        guard = guard,
+        locate = h.locate,
+        notice = h.notice,
+        preview = h.preview,
+        place = h.place,
+        wound = h.wound,
+    }
+    t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
+    if t.back then
+        t.step = assert(e.push.back(true, e, t.adapter, t.target, pass.report))
+    else
+        t.step = assert(e.push.open(true, e, t.adapter, pass.field, pass.visit, t.target))
+    end
+    assert(h.notice('Rebuilding the line - please wait') == true, 'no deployment notice')
+    tick(t)
+    return callbacks(t)
+end
+---@param enabled boolean
+---@param env table
+---@param host table
+---@param offer table? # Consumed nomination; nil on the first visit or hold.
+---@param player string
+---@return table?,string?
+function deployment.open(enabled, env, host, offer, player)
+    if enabled ~= true or env.rt.config.enabled ~= true then
+        return nil, 'disabled'
+    end
+    if not offer then
+        return nil, 'no crossing'
+    end
+    local t = { host = host, env = env, link = host.link }
+    local ok, value = pcall(prepare, t, offer, player)
+    if not ok then
+        stop(t, value)
+        return nil, tostring(value)
+    end
+    return value
+end
+return deployment

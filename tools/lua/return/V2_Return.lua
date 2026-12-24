@@ -47,6 +47,8 @@ function V2_ReturnOnce(saved, loading)
             stamps = carry.stamps,
             decode = carry.decode,
             encode = carry.encode,
+            gaps = carry.gaps,
+            omissions = carry.omissions,
         },
         carryData = require('V2.Mechanics.carryData'),
     }
