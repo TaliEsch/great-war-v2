@@ -582,6 +582,9 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     end
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)
+    ctx.german = true
+    standing(confirm, ctx, transport, visit, field)
+    ctx.german = nil
     local values = request(confirm, ctx, transport, visit, field)
     request(confirm, ctx, transport, visit, field, 'reset')
     request(confirm, ctx, transport, visit, field, 'log')

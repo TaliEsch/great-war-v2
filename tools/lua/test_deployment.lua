@@ -428,7 +428,7 @@ local function fallback(confirm, lib, fresh, env, german, mode)
         return true
     end
     function t.host.link.suppressed()
-        return true, 32, 1, t.army, nil, t.field.instance
+        return true, 32, 1, 'ALLIED', nil, t.field.instance
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
