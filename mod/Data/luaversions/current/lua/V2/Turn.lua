@@ -11,7 +11,7 @@
 ---@field occupied fun(id:integer):boolean?
 ---@field links fun(id:integer):table?,string?
 ---@field show fun(card:string)
----@field declined? fun() # Player host: show a free refusal. Absent on strict controls.
+---@field declined? fun(reason:string,id:integer,phase:string) # Player refusal only; absent on strict controls.
 ---@field sell fun(id:integer):boolean?,string?
 ---@field preview fun(name:string, player:integer, x:number, y:number, angle:number):boolean?,string?,integer?
 ---@field place fun(player:userdata, name:string, x:number, y:number, angle:number):userdata?,string?
@@ -213,11 +213,11 @@ local function place(t, q, old, tag, angle)
     vacant(t, q, old)
     local player = guard(t, q)
     if not ok then
-        return false
+        return false, why
     end
     local ref, reason = h.place(player, name, w.x, w.rawY, angle)
     if ref == nil and type(reason) == 'string' and reason ~= '' then
-        return false
+        return false, reason
     end
     assert(ref and (reason == nil or reason == ''), 'ambiguous request')
     local id = freshID(t, q, ref)
@@ -256,7 +256,7 @@ local function replace(t, q, old)
     local ok, why = h.sell(w.id)
     assert(ok == true and why == nil, 'sale refused')
     guard(t, q)
-    q.turned = place(t, q, old, q.tag, q.angle)
+    q.turned, q.reason = place(t, q, old, q.tag, q.angle)
     if not q.turned then
         assert(place(t, q, old, w.tag, w.angle), 'restoration refused')
     end
@@ -270,6 +270,12 @@ local function settled(t, q)
         assert(ref == q.original or g.Is_Object_Valid(ref) == false, 'retired ID reused')
     end
     sold(t, q.original)
+end
+-- Keep phase and original ID separate from the bounded native label.
+local function refused(t, reason, id, phase)
+    local text = type(reason) == 'string' and reason or 'unreadable'
+    text = text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
+    t.declined(text ~= '' and text or 'unknown', id, phase)
 end
 local function tick(t)
     local q = t.order
@@ -305,7 +311,7 @@ local function tick(t)
     -- return to the candidate list, and only under its new ID.
     if not q.turned and t.declined then
         t.receipts[actual.id] = { work = actual, ref = q.replacement }
-        t.declined()
+        refused(t, q.reason, q.old.id, 'restored')
     else
         t.receipts[actual.id] = true
     end
@@ -385,7 +391,7 @@ local function quote(t, player, id)
 end
 -- Only read failures are recoverable. A card whose display raised may still
 -- be visible. Never open a second one behind it.
-local function decline(t, reason)
+local function decline(t, reason, id, phase)
     if not t.declined or t.order and t.order.selling then
         -- Preserve the original call site. A second location crowds the reason
         -- out of the strict observer’s bounded stop receipt.
@@ -393,7 +399,7 @@ local function decline(t, reason)
     end
     if not t.closed then
         t.order = nil
-        t.declined()
+        refused(t, reason, id, phase)
     end
 end
 local function selectWork(t, player, id)
@@ -404,7 +410,7 @@ local function selectWork(t, player, id)
     end
     local ok, q = pcall(quote, t, player, id)
     if not ok then
-        decline(t, q)
+        decline(t, q, id, 'quote')
     elseif q then
         t.order = q
         t.host.show(t.card.card)
@@ -457,7 +463,7 @@ local function answer(t, event, button)
         if ok then
             replace(t, q, old)
         else
-            decline(t, old)
+            decline(t, old, q.old.id, 'pre-sale')
         end
     elseif phase == 'kept' then
         t.order = nil
