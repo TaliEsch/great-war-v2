@@ -135,6 +135,21 @@ local function omit(env, fieldName, work, reason)
     end
 end
 
+-- A paid upgrade before Begin can restore a wounded Basic to full strength.
+-- A mere change of facing cannot explain a heal.
+local function landed_damage(old, work)
+    if old.hp == work.hp and old.flags == work.flags then
+        return true
+    end
+    return old.tag:match('^B')
+        and work.tag:match('^A')
+        and old.hp < 800
+        and work.maximum == 800
+        and work.hp == 800
+        and work.flags == '001'
+        and old.flags:sub(3) == '1'
+end
+
 local function landing(env, plan, start)
     local used, turned, seen = {}, {}, {}
     for _, work in ipairs(start) do
@@ -146,7 +161,7 @@ local function landing(env, plan, start)
                 assert(work.side == plan.side, 'unproven landing')
                 turned[old.id] = facing(old, work)
                 -- An isolated wound discrepancy must not hide a different pose or army.
-                if plan.skip and old.tag ~= 'H' and (old.hp ~= work.hp or old.flags ~= work.flags) then
+                if plan.skip and old.tag ~= 'H' and not landed_damage(old, work) then
                     omit(env, 'B', work, 'unconfirmed landing damage')
                     plan.skip[old.id] = true
                 else
@@ -254,7 +269,9 @@ local function assemble(env, frontier, here, there, original, target, plan, work
         order[#order + 1] = id
     end
     for _, work in ipairs(plan.left) do
-        local side = work.tag == 'H' and plan.side or work.side
+        -- Ceasefire occupation is not ownership of the original trench.
+        local side = assert(frontier.origin(plan.opening, work), 'unknown left origin')
+        assert(work.tag ~= 'H' or side == plan.side, 'wrong rear command')
         add(work.id, work, side, work.x, work.rawY)
     end
     local owner = dir == 1 and 'F2' or 'F1'
@@ -300,6 +317,7 @@ local function reconcile(env, frontier, history, current)
     local held = assert(carry.holdover(nextVisit.pair, there, nextVisit.battle, util))
     local start = carry.fieldworks(nextVisit.pair.opening, there, util)
     local live = carry.fieldworks(held, there, util)
+    plan.opening = carry.fieldworks(first.pair.opening, here, util)
     local original = carry.fieldworks(first.pair.report, here, util)
     return assemble(env, frontier, here, there, original, target, plan, live, start)
 end
@@ -387,7 +405,8 @@ local function observed(env, here, firstPair, there, secondPair, current, missin
     local ledger = assert(env.book.open(env, 'return', nil, false))
     local first = assert(env.book.advance(env, ledger, 1, here, firstPair, there))
     local plan = assert(env.frontier.cross(env.carry, here, first, there, env.rt.util))
-    local _, _, original = checked(env, first.pair, here, 'A')
+    local _, opening, original = checked(env, first.pair, here, 'A')
+    plan.opening = opening
     local works, start = checked(env, secondPair, there, 'B')
     plan.skip = gaps(env, plan, missing)
     return assemble(env, env.frontier, here, there, original, target, plan, works, start)

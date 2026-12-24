@@ -186,6 +186,7 @@ local function observed(fixture, source, region, level, option)
         dead = 'plain',
         upgrade = 'plain',
         nearWreck = 'plain',
+        turned = 'plain',
     }
     local opening = next_field(rule, there, side, dir, initial[option] or option)
     local report = next_field(rule, there, side, dir, option == 'preTurn' and 'turned' or option)
@@ -302,6 +303,42 @@ local function capacity(confirm, fixture, source)
     confirm(not refused and why:find('incomplete deployment', 1, true), why)
 end
 
+local function ownership(confirm, fixture, source, region)
+    local project, run = observed(fixture, source, region, 2, 'plain')
+    local first = run.first
+    -- An occupying company at ceasefire cannot sever the joint to the cut.
+    first.report.rows[5] = first.report.rows[5]:gsub('|F[12]|001|0|', '|' .. run.side .. '|001|1|')
+    local rows = assert(project())
+    confirm(rows[5].side == rows[3].side and rows[5].side ~= run.side and rows[5].connections == '0:3:1')
+    -- Keep both graphs complete but give a rear trench no opening site.
+    table.remove(first.opening.rows, 6)
+    first.opening.count = first.opening.count - 1
+    first.report.rows[6] = first.report.rows[6]:gsub('9430', '6000')
+    local refused, reason = project()
+    confirm(not refused and reason:find('unknown left origin', 1, true), reason)
+end
+
+local function deployment_changes(confirm, fixture, source)
+    local project, run = observed(fixture, source, 32, 1, 'upgrade')
+    local second = run.second
+    second.opening.rows[3] = second.opening.rows[3]:gsub('|B|F1|011|', '|A|F1|001|'):gsub('318%.5', '800')
+    local rows = assert(project())
+    confirm(rows[3].tag == 'A' and rows[3].hp == 317.5 and #rows[3].peers == 2)
+    local function denied(restore, expected)
+        local packet, reason = restore()
+        confirm(not packet and reason:find(expected, 1, true), reason or expected)
+    end
+    second.opening.rows[3] = second.opening.rows[3]:gsub('|F1|', '|F2|')
+    denied(project, 'unproven landing')
+    local changed, extra = observed(fixture, source, 32, 1, 'plain')
+    for _, census in pairs(extra.second) do
+        census.rows[1] = census.rows[1] .. '0:53:1'
+        census.rows[3] = census.rows[3] .. ',1:68:0'
+    end
+    denied(changed, 'extra landing joint')
+    denied(observed(fixture, source, 32, 1, 'turned'), 'turn after deployment')
+end
+
 local function unsafe(confirm, fixture, source)
     for _, option in ipairs({ 'clone', 'nearWreck', 'downgrade', 'cut', 'wrongEnd', 'unknown' }) do
         local project = observed(fixture, source, 32, 1, option)
@@ -351,8 +388,10 @@ return function(confirm, fixture, source, session, settlement, advance)
     gaps(confirm, fixture, source)
     conflicts(confirm, fixture, source)
     capacity(confirm, fixture, source)
+    deployment_changes(confirm, fixture, source)
     unsafe(confirm, fixture, source)
     for _, region in ipairs({ 19, 32 }) do
+        ownership(confirm, fixture, source, region)
         deployed(confirm, fixture, source, region, 2)
         for _, option in ipairs({ 'plain', 'dead', 'upgrade', 'preTurn' }) do
             returning(confirm, fixture, source, region, option)
