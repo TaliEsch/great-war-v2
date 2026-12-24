@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
-24 Dec · **[P218b](docs/tests/march.md#24-dec--p218b).** Gemini passed the advance (34/34) and paid turn (one Supply, two joins). Guard kept June. The return failed: stock fort trenches got there first. Offline in the revised order: 133 sites plus seven guns. Each single refusal left 132 sites; the pair left 131. No player switch or ledger promotion.
+24 Dec · **[P218b](docs/tests/march.md#24-dec--p218b).** Gemini and Claude passed the advance (34/34) and paid turn (one Supply, two joins). Guard kept June. The return failed: stock fort trenches got there first. Offline in the revised order: 133 sites plus seven guns. Each single refusal left 132 sites; the pair left 131. No player switch or ledger promotion.
 
 24 Dec · **[P218a](docs/tests/march.md#24-dec--p218a).** Gemini and Claude accepted the campaign route and June field change. No captured trenches: two scripts shared a name. Card and rebuilt return untested. Exit 6, no checkpoint.
 
@@ -56,7 +56,7 @@ No new full mechanic in those 48 hours. [Informational only](OWNER-DECISIONS.md#
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. Manned use of the turned trench and whole-field save isolation still need campaign proof. Keep all of Fort C on the earlier map.
 2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
 
-**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218c: retest the return only. Require final checks and separate launch clearance. No growth deadline.
+**Next: Deep Front for players.** P217a checked the isolated daily build, not a new mechanic. The next gameplay target is a [player-chosen paid turn on an earned advance](PLAN.md#what-to-do-next--persistent-ground-and-a-measurable-campaign-choice) in the ordinary chain. P218c: retest the return from June only. Require final checks and separate launch clearance. No growth deadline.
 
 ## Latest results · 24 Dec UTC
 
