@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 7** ([ledger](features.json)). Latest: [home front choices](docs/tests/E104.md) at 2026-12-21T01:13:00Z. 48 h after that result: **2026-12-23T01:13:00Z**.
 
+24 Dec · **[P219](docs/tests/amiens.md#24-dec--p219).** Both graders passed the carts’ June return (+50 Supply) and failed Stores: a mission interrupted the offer. No second June, reload or research hint. No promotion.
+
 24 Dec · **[P218e](docs/tests/march.md#24-dec--p218e).** Claude and Gemini passed the standing decision. The dated rule selected the 1918 field, not a count request. All 133 works placed, paid facing and upgrade intact. No ledger promotion.
 
 24 Dec · **[P218d](docs/tests/march.md#24-dec--p218d).** Claude and Gemini passed the return and HUD. All 133 placed, enemy upgrade recognised. The saved campaign functions still selected by count. No evidence for standing rules. Stock restored.

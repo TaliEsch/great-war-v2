@@ -96,6 +96,41 @@ function V2_BreadHuman(runtime, data, round, advancing)
     return seat
 end
 
+-- Opening objectives share the grant's popup channel. An unread mission can
+-- open during the grant autosave. Never cancel or stack native timers.
+function V2_BreadWait(kind, name, manager)
+    local gap = V2_BreadBriefing
+    if not gap then
+        return false
+    end
+    if kind == 'ready' then
+        gap.ticking = false
+        if gap.open then
+            return true
+        end
+        V2_BreadBriefing = nil
+        return false
+    end
+    if kind == 'closed' then
+        assert(gap.open and name == gap.open, 'need=mission-close got=mismatch')
+        gap.open = nil
+        if not gap.ticking then
+            gap.ticking = true
+            Start_Timer(assert(Create_Timer(), 'need=timer got=missing'), false, 2, V2_BreadReady)
+        end
+        return true
+    end
+    local entry = manager.StrategicEventsList and manager.StrategicEventsList[name]
+    -- Stock marks each selected objective inactive before offering it (it is
+    -- no longer in the selection pool). Only the two actual mission types wait.
+    assert(not gap.open and entry and entry.active == false, 'need=ordered-opening got=mismatch')
+    local primary = entry.eventType == 'PrimaryMission' and manager.ActivePrimaryMission == name
+    local secondary = entry.eventType == 'SecondaryMission' and manager.ActiveObjectiveEvents == 1
+    assert(primary or secondary, 'need=ordered-opening got=mismatch')
+    gap.open = name
+    return true
+end
+
 function V2_BreadSignal(kind, name)
     local saved = V2_BreadPending
     V2_BreadPending = nil
@@ -110,6 +145,10 @@ function V2_BreadSignal(kind, name)
     local state = root.slots.bread.data
     ---@cast state BreadOrder
     assert(V2_BreadHuman(runtime, data, round) == state.seat, 'need=bound-seat got=mismatch')
+    if V2_BreadWait(kind, name, manager) then
+        V2_BreadPending = root
+        return
+    end
     local event = { kind = kind, object_type = name, round = round }
     if kind == 'ready' then
         assert(manager.IntroComplete == true, 'need=intro got=missing')
@@ -138,6 +177,8 @@ function V2_BreadSignal(kind, name)
         return
     end
     if phase == 4 then
+        ---@type {ticking:boolean,open?:string}?
+        V2_BreadBriefing = { ticking = true }
         -- The second report grants research and requests its own autosave before handing back the map.
         Start_Timer(assert(Create_Timer(), 'need=timer got=missing'), false, 2, V2_BreadReady)
     end
@@ -241,6 +282,9 @@ function V2_BreadReport(report, params)
     V2_BreadOrder, V2_BreadPending = nil, nil
     if saved then
         V2_BreadTry('report', V2_BreadUpdate, saved, kind, report)
+    elseif V2_BreadBriefing and kind == 'round' then
+        V2_BreadBriefing = nil
+        print('V2 bread stop reason=report need=May-choice got=turn-ended')
     else
         print('V2 bread stop reason=report need=request got=early')
     end
@@ -277,6 +321,7 @@ function Main()
     local fresh = not PG.IsLoad and not V2_BreadSeen
     local saved, pending = V2_BreadOrder, V2_BreadPending
     V2_BreadSeen, V2_BreadPending, V2_BreadOrder = true, nil, nil
+    V2_BreadBriefing = nil
     V2_BreadStock()
     if fresh then
         V2_BreadTry('start', V2_BreadStart)
