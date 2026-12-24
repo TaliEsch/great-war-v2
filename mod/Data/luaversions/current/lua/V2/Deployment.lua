@@ -18,7 +18,7 @@ local function stop(t, why)
     if not t.closed then
         dispose(t)
         local reason = type(why) == 'string' and why:gsub('^.-:%d+: ', ''):gsub('%c', ' ') or 'unavailable'
-        pcall(note, t, 'stopped ' .. reason:sub(-470))
+        pcall(note, t, 'stop reason=deployment need=valid got=' .. reason:sub(-440))
         pcall(t.host.notice, 'Line check stopped - orders closed')
     end
 end
@@ -67,7 +67,7 @@ local function orderHost(t)
     local function sell(id)
         local ref = game.Get_Object_By_ID(id)
         assert(not t.retired and identity(t, ref) == id and guard(true), 'uncertain sale')
-        t.retired = ref
+        t.retired = id
         return host.sell(id)
     end
     local function show(card)
@@ -77,7 +77,7 @@ local function orderHost(t)
         host.show(card)
     end
     local function changed(old, work, turned)
-        assert(t.retired and guard(true), 'lost replacement')
+        assert(t.retired == old and guard(true), 'lost replacement')
         t.retired, t.locked = nil, false
         note(t, 'changed ' .. old .. ' -> ' .. work.line)
         pcall(host.notice, turned and 'Trench turned - 1 Supply' or 'Original facing restored - free')
@@ -152,7 +152,13 @@ local function tick(t)
 end
 local function answer(t, data)
     if t.orders and t.locked then
+        local before = t.retired
         t.orders.answer(data.StrategicEvent, data.ScriptString)
+        -- The card has gone, but the new work and both balances are not yet
+        -- settled. A failed HUD update must not interrupt that check.
+        if not before and t.retired and not t.closed then
+            pcall(t.host.notice, 'Checking trench - wait to deploy')
+        end
     end
 end
 local function callbacks(t)
@@ -165,10 +171,13 @@ local function callbacks(t)
         end
     end
     local function close()
-        if t.step then
-            pcall(note, t, 'left before audit')
-        end
+        local pending, retired = t.step, t.retired
         dispose(t)
+        if pending then
+            pcall(note, t, 'stop reason=phase need=audit got=closed')
+        elseif retired then
+            pcall(note, t, 'stop reason=phase need=settlement got=closed id=' .. retired)
+        end
     end
     return {
         tick = function()

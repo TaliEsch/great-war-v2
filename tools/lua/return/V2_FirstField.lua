@@ -374,15 +374,12 @@ local function install()
         -- The incoming signal closes permission before stock can reenter.
         armed = false
         epoch = epoch + 1
-        if
-            changing
-            or filling
-            or (claim and state == 'fresh' and data.PhaseName ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE')
-        then
+        local name = type(data) == 'table' and data.PhaseName
+        if changing or filling or (claim and state == 'fresh' and name ~= 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
             state, begin = 'closed', nil
         end
         changing = true
-        if not (claim and state == 'fresh' and data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
+        if not (claim and state == 'fresh' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE') then
             close()
         end
         return after(entered, data, phase(data, ...))

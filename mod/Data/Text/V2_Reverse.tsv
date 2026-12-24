@@ -3,7 +3,7 @@ TEXT_V2_REVERSE_DESC	This trench faces our own lines. The engineers can turn it 
 TEXT_V2_REVERSE_ENEMY	Face the enemy: 1 Supply
 TEXT_V2_REVERSE_FACE	Keep the trench in place, with its connections and any damage. The engineers charge only if they can turn it.
 TEXT_V2_REVERSE_PAY	Turn it: 1 Supply
-TEXT_V2_REVERSE_CONFIRM	Continue to order the turn for 1 Supply. This will not repair the trench.
+TEXT_V2_REVERSE_CONFIRM	Continue to turn the trench for 1 Supply, not repair it. Wait for the engineers before giving orders or starting battle.
 TEXT_V2_REVERSE_OURS	Keep facing our lines: free
 TEXT_V2_REVERSE_SAVE	Save the Supply for other work.
 TEXT_V2_REVERSE_FREE	Leave it: free

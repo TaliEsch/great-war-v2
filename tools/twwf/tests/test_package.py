@@ -2185,6 +2185,7 @@ class FinishTest(unittest.TestCase):
         labels = {row[0]: row[3] for row in rows(files)[1:]}
         self.assertEqual(labels["TEXT_V2_REVERSE_ENEMY"], "Face the enemy: 1 Supply")
         self.assertEqual(labels["TEXT_V2_REVERSE_OURS"], "Keep facing our lines: free")
+        self.assertIn("Wait for the engineers", labels["TEXT_V2_REVERSE_CONFIRM"])
         with self.assertRaisesRegex(ValueError, "TEST content"):
             package.player_only(files)
 

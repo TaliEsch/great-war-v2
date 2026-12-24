@@ -63,22 +63,31 @@ local function signals(env, h)
     end
     env.Misc = {
         ListBoxText_Set_Text = function(box, row, text, hidden)
-            assert(
-                box == 'designerTextListBox' and row == 'designerTextListBoxrow2' and not hidden,
-                'unexpected deployment callback'
-            )
-            h.text = text
+            assert(box == 'designerTextListBox' and hidden == false, 'unexpected deployment callback')
+            if row == 'designerTextListBoxrow1' then
+                h.heading = text
+            else
+                assert(row == 'designerTextListBoxrow2', 'wrong order row')
+                h.text = text
+            end
         end,
         ListBoxText_Set_Hidden = function(group, flag)
-            assert(group == 'designerTextGroup' and flag == false, 'unexpected deployment callback')
-            h.visible = true
+            assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
+            assert(
+                flag
+                    or (h.heading == 'Attacking Ornes' and h.text == 'Orders')
+                    or (not h.heading and h.text == 'Checked'),
+                'order shown before its heading'
+            )
+            h.visible = not flag
         end,
         GiveTacticalSupply = function(player, delta)
             assert(player == h.sides() and delta == -1, 'unexpected deployment callback')
             h.paid = (h.paid or 0) + 1
         end,
     }
-    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
+    env.Phase01_ObjectiveObjects =
+        { Bonus_01 = { Obj = 'designerTextListBoxrow1' }, Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
 end
 
 local function camera(confirm, env)
@@ -172,7 +181,10 @@ local function order(confirm, open, values, mode)
     for _ = 1, 11 do
         env.CTrenchPauseTimer()
     end
-    confirm(h.text == 'Orders' and h.visible and h.paid == 1, table.concat(h.messages, ';'))
+    confirm(
+        h.text == 'Orders' and h.visible == (mode ~= 'nested') and h.paid == 1,
+        table.concat(h.messages, ';')
+    )
     local function respond()
         h.signals.ObjectSelected('work')
         h.signals.ObjectUnselected('work')
@@ -183,13 +195,27 @@ local function order(confirm, open, values, mode)
     phase('BATTLE')
     respond()
     env.CTrenchPauseTimer()
-    confirm(h.sent == 2 and closed == 1 and not driver.guard())
+    confirm(h.sent == 2 and closed == 1 and not driver.guard() and h.visible == false)
     if mode == 'nested' then
         confirm(replies == 0 and count == 0)
     else
         confirm(replies == 3 and count == 1 and h.final)
         h.final()
         confirm(h.values['df.field'] == '32:3:18:3')
+    end
+end
+
+local function checkSeed(confirm, seen, unclaimed, fault, trace)
+    confirm(
+        table.concat(seen, ',')
+            == (
+                unclaimed and 'stock,TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH,other'
+                or 'line,TURRET_FORT_CANNON_ALLIES,other'
+            ),
+        trace
+    )
+    if fault == 'gun' then
+        confirm(trace:find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true))
     end
 end
 
@@ -200,7 +226,7 @@ local function fill(confirm, open, values, fault)
     local seen, ticks, started = {}, 0, 0
     local function spawn(_, name, amount, saved)
         assert(amount == -1 and saved, 'unexpected seed')
-        seen[#seen + 1] = name == data and 'stock' or 'other'
+        seen[#seen + 1] = name == data and 'stock' or name
     end
     local function bind(env, h)
         signals(env, h)
@@ -221,11 +247,15 @@ local function fill(confirm, open, values, fault)
             if fault == 'during' and name == 'line' then
                 error('uncertain handle')
             end
+            if fault == 'gun' and name ~= 'line' then
+                return nil
+            end
             return {}
         end
         env.SpawnPlayerAssetsCount = spawn
         env.FillTrenchDataByInstance = function()
             env.SpawnPlayerAssetsCount(h.sides(), data, -1, true)
+            env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
             env.SpawnPlayerAssetsCount(h.sides(), 'other', -1, true)
             if fault == 'stock' then
                 error('stock error')
@@ -241,7 +271,7 @@ local function fill(confirm, open, values, fault)
         host.place(host.sides(), 'line', 1, 2, 3, false, true)
         return {
             tick = function()
-                assert(host.guard(), 'audit custody')
+                assert(host.guard() and host.notice('Checked'), 'audit custody')
                 ticks = ticks + 1
             end,
             close = function() end,
@@ -259,16 +289,14 @@ local function fill(confirm, open, values, fault)
     for _ = 1, 12 do
         env.CTrenchPauseTimer()
     end
-    confirm(
-        table.concat(seen, ',') == (unclaimed and 'stock,other' or 'line,TURRET_FORT_CANNON_ALLIES,other'),
-        table.concat(h.messages, ';')
-    )
+    checkSeed(confirm, seen, unclaimed, fault, table.concat(h.messages, ';'))
     confirm(started == (fault == 'foreign' and 0 or 1))
     confirm(ticks == ((unclaimed or fault == 'during') and 0 or 12))
+    confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))
 end
 
 return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
-    for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock' }) do
+    for _, fault in ipairs({ 'clear', 'foreign', 'before', 'during', 'stock', 'gun' }) do
         fill(confirm, open, returning, fault)
     end
     local base = 'tools/lua/return/'
