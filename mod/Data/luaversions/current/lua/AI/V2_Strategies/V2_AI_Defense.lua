@@ -1,10 +1,12 @@
--- Tactical yield-ground defence adapter: live reserve/supply queries, prepared rear trench
--- finder, comm-trench withdrawal, yielded-trench re-feed block, defensive artillery killbox,
--- and reserve-gated counterattack.
+-- Tactical yield-ground defence adapter: live reserve/supply/threat queries, prepared rear
+-- trench finder, comm-trench withdrawal, yielded-trench filtering, defensive artillery
+-- killbox (fail-closed), zero defensive bombers, and reserve-gated counterattack.
 local M = {}
 
 local LIGHT_SUPPRESSION = 'UNIVERSAL_Light_Artillery_Suppression_Barrage_Ability_Item'
 local HEAVY_AREA = 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item'
+local TANK_THREAT_RADIUS_SQ = 2800 * 2800
+local CONTEST_RADIUS_SQ = 1400 * 1400
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -24,7 +26,20 @@ local function safe_pos(game, obj)
     return x, y
 end
 
----Read live AI infantry company reserve count from the engine attribute.
+---Return true when an air mission name is a bomber or harassment sortie banned on defence.
+---@param mission string?
+---@return boolean
+function M.is_bomber_mission(mission)
+    if type(mission) ~= 'string' then
+        return false
+    end
+    local upper = string.upper(mission)
+    return string.find(upper, 'BOMBER', 1, true) ~= nil
+        or string.find(upper, 'BOMBING', 1, true) ~= nil
+        or string.find(upper, 'HARASSMENT', 1, true) ~= nil
+end
+
+---Read live AI infantry company reserve count from the engine attribute (fallback: DefensiveCompanies:Count).
 ---@param game table
 ---@param data table?
 ---@return integer
@@ -32,12 +47,18 @@ function M.read_reserves(game, data)
     if type(data) ~= 'table' or data.AIPlayer == nil then
         return 0
     end
-    if type(game.Get_Object_Attribute_Value) ~= 'function' then
-        return 0
+    if type(game.Get_Object_Attribute_Value) == 'function' then
+        local ok, value = pcall(game.Get_Object_Attribute_Value, data.AIPlayer, 'InfantryCompanyCount')
+        if ok and type(value) == 'number' and value > 0 then
+            return math.floor(value)
+        end
     end
-    local ok, value = pcall(game.Get_Object_Attribute_Value, data.AIPlayer, 'InfantryCompanyCount')
-    if ok and type(value) == 'number' and value > 0 then
-        return math.floor(value)
+    local dc = type(data.Assets) == 'table' and data.Assets.DefensiveCompanies
+    if type(dc) == 'table' and type(dc.Count) == 'function' then
+        local ok_c, count = pcall(dc.Count, dc)
+        if ok_c and type(count) == 'number' and count > 0 then
+            return math.floor(count)
+        end
     end
     return 0
 end
@@ -55,6 +76,83 @@ function M.read_supply(game, data)
         return value
     end
     return 0
+end
+
+local function extract_company_refs(container)
+    local out = {}
+    if type(container) ~= 'table' then
+        return out
+    end
+    if type(container.GetObjects) == 'function' then
+        local ok, objs = pcall(container.GetObjects, container)
+        if ok and type(objs) == 'table' then
+            for _, ref in pairs(objs) do
+                out[#out + 1] = ref
+            end
+            return out
+        end
+    end
+    if type(container.GetList) == 'function' then
+        local ok, items = pcall(container.GetList, container)
+        if ok and type(items) == 'table' then
+            for _, entry in pairs(items) do
+                local ref = type(entry) == 'table' and entry.gameReference or entry
+                if ref ~= nil then
+                    out[#out + 1] = ref
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function is_tank_object(game, data, ref)
+    local name = game.Get_Object_Type_Name(ref)
+    local kind = type(data.ObjectsToTrack) == 'table' and name ~= nil and data.ObjectsToTrack[name] or nil
+    return kind == 'TANK' or kind == 'TANK_LIGHT'
+end
+
+local function has_lost_control_point(game, data)
+    if type(data.MyControlPoints) ~= 'table' or data.AIPlayer == nil then
+        return false
+    end
+    for _, cp in pairs(data.MyControlPoints) do
+        if cp and game.Is_Object_Valid(cp) == true and game.Get_Object_Owner_Player(cp) ~= data.AIPlayer then
+            return true
+        end
+    end
+    return false
+end
+
+---Observe live enemy tank threat and forward contest around `fwd` via stock `EnemyForces`.
+---@param game table
+---@param data table?
+---@param fwd any
+---@return boolean, boolean
+function M.observe_threat(game, data, fwd)
+    if type(data) ~= 'table' then
+        return false, false
+    end
+    local contested = has_lost_control_point(game, data)
+    local fx, fy = safe_pos(game, fwd)
+    if fx == nil or fy == nil then
+        return false, contested
+    end
+    local tank_threat = false
+    local enemies = extract_company_refs(data.EnemyForces)
+    for i = 1, #enemies do
+        local ex, ey = safe_pos(game, enemies[i])
+        if ex ~= nil and ey ~= nil then
+            local d2 = dist_sq(ex, ey, fx, fy)
+            if d2 <= CONTEST_RADIUS_SQ then
+                contested = true
+            end
+            if d2 <= TANK_THREAT_RADIUS_SQ and is_tank_object(game, data, enemies[i]) then
+                tank_threat = true
+            end
+        end
+    end
+    return tank_threat, contested
 end
 
 local function is_firing_trench(game, data, ref)
@@ -123,6 +221,35 @@ function M.find_forward_and_rear(game, data)
     return fwd, pick_rear_trench(list, game.Get_Object_ID(fwd), fwd_d)
 end
 
+---Filter a yielded trench out of a defensive trench allocation list.
+---@param trenches table?
+---@param game table
+---@param yielded_id integer?
+---@return table?
+function M.filter_yielded_trenches(trenches, game, yielded_id)
+    if type(trenches) ~= 'table' or yielded_id == nil then
+        return trenches
+    end
+    local out = {}
+    for _, ref in pairs(trenches) do
+        if ref and game.Is_Object_Valid(ref) == true and game.Get_Object_ID(ref) ~= yielded_id then
+            out[#out + 1] = ref
+        end
+    end
+    return out
+end
+
+---Mark or unmark a trench as dangerous in stock TrenchManager to block re-feeding.
+---@param dm table?
+---@param trench any
+---@param dangerous integer
+function M.mark_trench_dangerous(dm, trench, dangerous)
+    local tm = type(dm) == 'table' and dm.TrenchManager or nil
+    if type(tm) == 'table' and type(tm.SetTrenchDangerous) == 'function' and trench ~= nil then
+        pcall(tm.SetTrenchDangerous, tm, trench, dangerous)
+    end
+end
+
 local function collect_occupants(game, trench)
     local out = {}
     if not trench or type(game.Create_ObjectSet) ~= 'function' then
@@ -138,15 +265,13 @@ local function collect_occupants(game, trench)
     return out
 end
 
-local function fallback_companies(game, data, limit)
+local function defensive_companies(game, data, limit)
     local out = {}
-    local list = type(data) == 'table' and data.Assets and data.Assets.DefenseForce
-    if type(list) ~= 'table' then
-        return out
-    end
-    for _, ref in pairs(list) do
-        if ref and game.Is_Object_Valid(ref) == true then
-            out[#out + 1] = ref
+    local container = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+    local refs = extract_company_refs(container)
+    for i = 1, #refs do
+        if refs[i] and game.Is_Object_Valid(refs[i]) == true then
+            out[#out + 1] = refs[i]
             if #out >= limit then
                 break
             end
@@ -159,19 +284,18 @@ end
 ---@param ctx table
 ---@param fwd any
 ---@param rear any
----@param orig_garrison fun(company: any, trench: any)
 ---@return integer
-function M.withdraw_to_rear(ctx, fwd, rear, orig_garrison)
-    if not rear or type(orig_garrison) ~= 'function' then
+function M.withdraw_to_rear(ctx, fwd, rear)
+    if not rear or type(ctx.server.Order_Company_Garrison_Trench) ~= 'function' then
         return 0
     end
     local companies = collect_occupants(ctx.game, fwd)
     if #companies == 0 then
-        companies = fallback_companies(ctx.game, ctx.data, 2)
+        companies = defensive_companies(ctx.game, ctx.data, 2)
     end
     local moved = 0
     for i = 1, #companies do
-        local ok = pcall(orig_garrison, companies[i], rear)
+        local ok = pcall(ctx.server.Order_Company_Garrison_Trench, companies[i], rear)
         if ok then
             moved = moved + 1
         end
@@ -179,12 +303,25 @@ function M.withdraw_to_rear(ctx, fwd, rear, orig_garrison)
     return moved
 end
 
-local function battery_ability(game, bat)
-    local name = string.upper(tostring(game.Get_Object_Type_Name(bat) or ''))
-    if string.find(name, 'HEAVY', 1, true) or string.find(name, 'SIEGE', 1, true) then
-        return HEAVY_AREA
+local function is_heavy_battery(game, data, bat)
+    local name = game.Get_Object_Type_Name(bat)
+    local kind = type(data) == 'table'
+            and type(data.ObjectsToTrack) == 'table'
+            and name ~= nil
+            and data.ObjectsToTrack[name]
+        or nil
+    if kind == 'ARTILLERY_HEAVY' or kind == 'TRENCH_ARTILLERY_HEAVY' then
+        return true
     end
-    return LIGHT_SUPPRESSION
+    local heavies = type(data) == 'table' and type(data.Assets) == 'table' and data.Assets.ARTILLERY_HEAVY
+    if type(heavies) == 'table' then
+        for _, item in pairs(heavies) do
+            if item == bat then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 ---Find a ready artillery battery not currently executing a barrage.
@@ -201,14 +338,14 @@ function M.find_ready_artillery(game, data)
             local busy = game.Is_Object_In_State(bat, 'BarrageInProgress') == true
                 or game.Is_Object_In_State(bat, 'CombatAbilityInUse') == true
             if not busy then
-                return bat, battery_ability(game, bat)
+                return bat, is_heavy_battery(game, data, bat) and HEAVY_AREA or LIGHT_SUPPRESSION
             end
         end
     end
     return nil, nil
 end
 
----Fire defensive artillery onto the yielded or contested forward sector.
+---Fire defensive artillery onto the yielded or contested forward sector (fails closed).
 ---@param ctx table
 ---@param target_obj any
 ---@return boolean
@@ -223,12 +360,12 @@ function M.fire_defensive_artillery(ctx, target_obj)
     end
     if type(ctx.server.Can_Ability_Target_Position) == 'function' then
         local ok_can, can = pcall(ctx.server.Can_Ability_Target_Position, bat, ability, tx, ty)
-        if ok_can and can == false then
+        if not ok_can or can ~= true then
             return false
         end
     end
-    local ok = pcall(ctx.server.Use_Ability_Item_With_Target_Position, bat, ability, tx, ty)
-    return ok == true
+    local ok, fired = pcall(ctx.server.Use_Ability_Item_With_Target_Position, bat, ability, tx, ty)
+    return ok and fired == true
 end
 
 ---Order available reserves to counterattack the yielded forward sector.
@@ -243,7 +380,7 @@ function M.launch_counterattack(ctx, target_obj, rear)
     end
     local companies = collect_occupants(ctx.game, rear)
     if #companies == 0 then
-        companies = fallback_companies(ctx.game, ctx.data, 2)
+        companies = defensive_companies(ctx.game, ctx.data, 2)
     end
     local sent = 0
     for i = 1, math.min(2, #companies) do
@@ -253,18 +390,6 @@ function M.launch_counterattack(ctx, target_obj, rear)
         end
     end
     return sent
-end
-
----Check whether a trench is currently banned from re-feeding after yielding.
----@param state table
----@param game table
----@param trench any
----@return boolean
-function M.is_trench_yielded(state, game, trench)
-    if type(state) ~= 'table' or state.yielded_trench_id == nil or not trench then
-        return false
-    end
-    return game.Get_Object_ID(trench) == state.yielded_trench_id
 end
 
 return M

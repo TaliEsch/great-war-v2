@@ -198,7 +198,7 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2"}:
+    if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2", "ai-stage1"}:
         game_data.check_xml(root, src)
     if winner in {
         "about",

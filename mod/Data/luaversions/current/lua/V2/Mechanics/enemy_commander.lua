@@ -1,5 +1,20 @@
--- Pure deterministic Stage 1 tactical AI rules: personas, reserve-scaled yield-ground defence,
--- defensive artillery killbox, zero defensive bombers, and fog-honest attack gating.
+-- Pure deterministic Stage 1 Enemy Commander V2 rule (`{id, version, events, valid, step}`):
+-- 4 locked personas, reserve-scaled yield-ground defence, defensive artillery killbox,
+-- and zero defensive bombers.
+---@class V2EnemyCommanderState: V2RuleState
+---@field persona_id? string
+---@field yielded? boolean
+---@field yielded_trench_id? integer
+---@field arty_prep_done? boolean
+---@field live_ticks? integer
+---@field yield_tick? integer
+---@field last_reserves? integer
+---@field losses_per_min? number
+---@field last_action? string
+---@field fire_arty? boolean
+---@field stop_feeding? boolean
+---@field allow_bomber? boolean
+
 ---@class V2DefenseSnapshot
 ---@field losses_per_min number
 ---@field tank_threat boolean
@@ -21,18 +36,29 @@
 ---@field pressure number
 ---@field reason string
 
----@class V2AttackSnapshot
----@field rallied integer
----@field spotted boolean
----@field free_vision boolean
----@field wire_dist? number
+---@class V2EnemyCommanderEvent: V2Event
+---@field payload? table
 
----@class V2AttackDecision
----@field launch_wave boolean
----@field allow_artillery boolean
----@field in_enemy_wire boolean
+local M = {
+    id = 'enemy_commander',
+    version = 1,
+    events = { ai_select = true, ai_defense = true },
+}
 
-local M = {}
+local STATE_KEYS = {
+    persona_id = 'string',
+    yielded = 'boolean',
+    yielded_trench_id = 'number',
+    arty_prep_done = 'boolean',
+    live_ticks = 'number',
+    yield_tick = 'number',
+    last_reserves = 'number',
+    losses_per_min = 'number',
+    last_action = 'string',
+    fire_arty = 'boolean',
+    stop_feeding = 'boolean',
+    allow_bomber = 'boolean',
+}
 
 local function clamp(value, lo, hi)
     if value < lo then
@@ -211,17 +237,98 @@ function M.decide_defense(data, persona, snap)
     }
 end
 
----Evaluate coordinated assault gating and fog-honest shelling under Vision OFF.
----@param data V2EnemyCommanderData
----@param snap V2AttackSnapshot
----@return V2AttackDecision
-function M.decide_attack(data, snap)
-    local in_wire = type(snap.wire_dist) == 'number' and snap.wire_dist <= data.wire_radius
+---Validate stored tactical enemy commander state for V2/Core and V2/Store.
+---@param state V2EnemyCommanderState
+---@param cfg V2EnemyCommanderData
+---@param round integer
+---@param util V2Util
+---@return boolean
+function M.valid(state, cfg, round, util)
+    if type(state) ~= 'table' or round ~= 0 or not M.valid_personas(cfg) then
+        return false
+    end
+    for k, v in pairs(state) do
+        local expect = STATE_KEYS[k]
+        if expect == nil or type(v) ~= expect then
+            return false
+        end
+    end
+    if next(state) == nil then
+        return true
+    end
+    if state.persona_id ~= nil and M.get_persona(cfg, state.persona_id) == nil then
+        return false
+    end
+    if state.live_ticks ~= nil and not util.integer(state.live_ticks, 0, 1000000) then
+        return false
+    end
+    if state.allow_bomber == true then
+        return false
+    end
+    return true
+end
+
+local function step_select(state, payload, cfg)
+    local forced = type(payload) == 'table' and payload.forced_persona or nil
+    local spec = M.get_persona(cfg, forced)
+    if not spec then
+        local seed = math.floor(type(payload) == 'table' and tonumber(payload.seed) or 1916)
+        spec = M.select_persona(cfg, seed, state.persona_id)
+    end
     return {
-        launch_wave = snap.rallied >= data.min_attack_wave,
-        allow_artillery = snap.free_vision or snap.spotted,
-        in_enemy_wire = in_wire,
+        persona_id = spec.id,
+        yielded = state.yielded == true,
+        yielded_trench_id = state.yielded_trench_id,
+        arty_prep_done = state.arty_prep_done == true,
+        live_ticks = state.live_ticks or 0,
+        yield_tick = state.yield_tick or 0,
+        last_reserves = state.last_reserves or -1,
+        losses_per_min = state.losses_per_min or 0,
+        allow_bomber = false,
+    }, {}
+end
+
+local function step_defense(state, payload, cfg)
+    assert(type(payload) == 'table', 'missing defense snapshot')
+    local persona = M.get_persona(cfg, state.persona_id) or M.select_persona(cfg, 1916, nil)
+    local decision = M.decide_defense(cfg, persona, payload)
+    local next_state = {
+        persona_id = persona.id,
+        yielded = payload.yielded == true,
+        yielded_trench_id = state.yielded_trench_id,
+        arty_prep_done = payload.arty_prep_done == true,
+        live_ticks = payload.live_ticks or ((state.live_ticks or 0) + 1),
+        yield_tick = state.yield_tick or 0,
+        last_reserves = payload.reserves or (state.last_reserves or -1),
+        losses_per_min = payload.losses_per_min or 0,
+        last_action = decision.action,
+        fire_arty = decision.fire_arty,
+        stop_feeding = decision.stop_feeding,
+        allow_bomber = false,
     }
+    if decision.action == 'YIELD_TO_NEXT_LINE' and type(payload.fwd_id) == 'number' then
+        next_state.yielded = true
+        next_state.yielded_trench_id = payload.fwd_id
+        next_state.yield_tick = next_state.live_ticks
+    elseif decision.action == 'COUNTERATTACK' then
+        next_state.yielded = false
+        next_state.yielded_trench_id = nil
+        next_state.arty_prep_done = false
+    end
+    return next_state, {}
+end
+
+---Pure V2/Core reducer step for `ai_select` and `ai_defense` at round 0.
+---@param state V2EnemyCommanderState
+---@param event V2EnemyCommanderEvent
+---@param cfg V2EnemyCommanderData
+---@return V2EnemyCommanderState, table
+function M.step(state, event, cfg)
+    assert(event.round == 0, 'tactical enemy commander requires round 0')
+    if event.kind == 'ai_select' then
+        return step_select(state, event.payload, cfg)
+    end
+    return step_defense(state, event.payload, cfg)
 end
 
 return M

@@ -1397,6 +1397,7 @@ STAGE1_AI_RECEIPTS = (
     "yield_fallback",
     "yield_fault",
     "def_arty",
+    "hold_killbox",
     "counterattack",
     "counterattack_fault",
 )
@@ -1416,8 +1417,9 @@ def stage1_ai_archive(rev, out, validate):
         "mod/" + META,
         "mod/Data/" + AI_LABELS,
         "mod/" + AI_ENTRY,
+        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data")),
-        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Attack", "Defense")),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense")),
     ]
     kit = snapshot(rev, [witness, *mod_paths])
     files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}

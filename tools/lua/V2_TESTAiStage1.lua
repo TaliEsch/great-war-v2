@@ -1,6 +1,6 @@
--- TEST-only Stage 1 witness: forces ELASTIC_COUNTERPUNCHER in defence mode, triggers the
--- yield-ground/artillery/counterattack path deterministically after live battle start (no
--- dependence on combat outcome), and emits paired require/_ack receipts.
+-- TEST-only Stage 1 witness: forces ELASTIC_COUNTERPUNCHER in defence mode and lowers
+-- decision thresholds (never fabricating perception readings) so ordinary forward contact
+-- trips the real V2/Core yield-ground decision, and emits paired require/_ack receipts.
 local M = {}
 
 local function supplements_zero(gd)
@@ -23,16 +23,20 @@ local function emit_pair(emit, emitted, name)
     return false
 end
 
----Create a deterministic TEST-only witness for the Stage 1 Skirmish run.
+---Create a TEST-only witness for the Stage 1 Skirmish run (thresholds lowered, readings real).
 ---@param emit fun(name: string): any
 ---@return table
 function M.create(emit)
     local emitted = {}
-    local done_yield = false
-    local done_counter = false
     return {
         forced_persona = 'ELASTIC_COUNTERPUNCHER',
         force_defense = true,
+        threshold_overrides = {
+            stop_feed_pressure = 0.10,
+            withdraw_pressure = 0.20,
+            retake_delay_s = 4,
+            retake_min_reserves = 1,
+        },
         on_delegate = function(stock_ok, deps_ok)
             if stock_ok and deps_ok then
                 emit_pair(emit, emitted, 'delegate_ok')
@@ -58,43 +62,23 @@ function M.create(emit)
         on_fortify_fault = function()
             emit_pair(emit, emitted, 'fortify_fault')
         end,
-        on_activate = function(persona, st, gd)
+        on_activate = function(persona, host_state, gd)
             local valid = type(persona) == 'table'
                 and persona.key == 'elastic'
-                and type(st) == 'table'
-                and st.free_vision == false
-                and st.fog_honest == true
+                and type(host_state) == 'table'
+                and host_state.free_vision == false
+                and host_state.fog_honest == true
                 and supplements_zero(gd)
-            if valid and st.mode == 'defend' then
+            if valid and host_state.mode == 'defend' then
                 emit_pair(emit, emitted, 'defend_elastic')
-            elseif valid and st.mode == 'attack' then
+            elseif valid and host_state.mode == 'attack' then
                 emit_pair(emit, emitted, 'attack_elastic')
             else
                 emit_pair(emit, emitted, 'defend_fault')
             end
         end,
-        adjust_snapshot = function(snap, st, fwd, rear)
-            if not done_yield and not st.yielded and st.live_ticks >= 2 and fwd ~= nil and rear ~= nil then
-                snap.losses_per_min = 4.0
-                snap.tank_threat = true
-                snap.forward_contested = true
-                snap.reserves = 1
-            elseif
-                done_yield
-                and not done_counter
-                and st.yielded
-                and st.arty_prep_done
-                and st.live_ticks >= (st.yield_tick + 2)
-            then
-                snap.tank_threat = false
-                snap.reserves = 4
-                snap.elapsed_since_yield = 20
-            end
-            return snap
-        end,
         on_yield_fallback = function(moved, trench_id)
             if type(moved) == 'number' and moved >= 1 and trench_id ~= nil then
-                done_yield = true
                 emit_pair(emit, emitted, 'yield_fallback')
             else
                 emit_pair(emit, emitted, 'yield_fault')
@@ -103,9 +87,11 @@ function M.create(emit)
         on_def_arty = function()
             emit_pair(emit, emitted, 'def_arty')
         end,
+        on_hold_killbox = function()
+            emit_pair(emit, emitted, 'hold_killbox')
+        end,
         on_counterattack = function(sent)
             if type(sent) == 'number' and sent >= 1 then
-                done_counter = true
                 emit_pair(emit, emitted, 'counterattack')
             else
                 emit_pair(emit, emitted, 'counterattack_fault')

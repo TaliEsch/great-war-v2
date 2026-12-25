@@ -43,15 +43,27 @@ local function has_nearby_anchor(ctx, gd, asset)
     return false
 end
 
-local function count_existing_comms(ctx, gd)
-    local count = 0
-    local assets = type(gd) == 'table' and gd.Assets
-    local list = type(assets) == 'table' and assets.DefensiveTrenches
-    if type(list) ~= 'table' then
+local function resolve_base(pbm, asset)
+    return type(pbm.GetBaseObjectType) == 'function' and pbm:GetBaseObjectType(asset) or asset
+end
+
+---Count existing built COMM trenches using stock PreBattleManager:FindExistingObject on layout entries.
+---@param pbm table
+---@param saved_layout table[]
+---@param gd table
+---@return integer
+function M.count_existing_comms(pbm, saved_layout, gd)
+    if type(pbm.FindExistingObject) ~= 'function' then
         return 0
     end
-    for _, ref in pairs(list) do
-        if ctx.game.Is_Object_Valid(ref) == true and is_comm_type(gd, ctx.game.Get_Object_Type_Name(ref)) then
+    local count = 0
+    for i = 1, #saved_layout do
+        local base = resolve_base(pbm, saved_layout[i])
+        if
+            type(base) == 'table'
+            and is_comm_type(gd, base.ObjectType)
+            and pbm:FindExistingObject(base) ~= nil
+        then
             count = count + 1
         end
     end
@@ -101,15 +113,14 @@ local function build_extra_comms(ctx, pbm, player, remaining, saved_layout, gd, 
         if count >= target_comm or supply < 1 then
             break
         end
-        local base = type(pbm.GetBaseObjectType) == 'function' and pbm:GetBaseObjectType(saved_layout[i])
-            or saved_layout[i]
+        local base = resolve_base(pbm, saved_layout[i])
         if type(base) == 'table' and is_comm_type(gd, base.ObjectType) and has_nearby_anchor(ctx, gd, base) then
             local exists = type(pbm.FindExistingObject) == 'function' and pbm:FindExistingObject(base)
             if not exists then
                 ctx.spawn_attempted = true
-                local obj = pbm:SpawnAsset(player, base)
+                local obj, _, reimbursement = pbm:SpawnAsset(player, base, false)
                 if obj then
-                    supply = pbm:Purchase(obj, supply)
+                    supply = pbm:Purchase(obj, supply, reimbursement or 0)
                     count = count + 1
                 end
             end
@@ -137,7 +148,7 @@ function M.run(ctx, pbm, orig_purchase, player, supply, layout, gd, target_comm)
         return nil, 0, true
     end
     local remaining = math.max(0, math.floor(supply) - spent)
-    local built = count_existing_comms(ctx, gd)
+    local built = M.count_existing_comms(pbm, saved_layout, gd)
     if built < target_comm and remaining > 0 then
         local after_supply, after_built =
             build_extra_comms(ctx, pbm, player, remaining, saved_layout, gd, built, target_comm)

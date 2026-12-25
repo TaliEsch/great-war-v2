@@ -752,17 +752,10 @@ AI_TACTICAL_CALLS = {
     "PGServer.Use_Ability_Item_With_Target_Position",
     "Misc.GetObjectsInRadius",
     "Misc.IsObjectValid",
-    "PGGame",
-    "PGServer",
-    "Misc",
-    "InitializeAI",
-    "LoadGameplayData",
-    "AIData",
-    "PreBattleManager",
-    "OffenseManager",
-    "DefenseManager",
-    "AbilityManager",
-    "Timer",
+    "PGGame.Create_Timer",
+    "PGGame.Start_Timer",
+    "PGGame.Is_Timer_Active",
+    "PGGame.Stop_Timer",
 }
 AI_TACTICAL_WRITES = {
     "LoadGameplayData",
@@ -770,9 +763,30 @@ AI_TACTICAL_WRITES = {
     "PreBattleManager.Supplement",
     "OffenseManager.Init",
     "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
     "AbilityManager.LaunchAirMission",
-    "PGServer.Order_Company_Garrison_Trench",
     "AIData.OffensiveMode",
+}
+AI_TACTICAL_READS = {
+    "PGGame",
+    "PGServer",
+    "Misc",
+    "InitializeAI",
+    "LoadGameplayData",
+    "AIData",
+    "AIData.GamePhase",
+    "AIData.OffensiveMode",
+    "PreBattleManager",
+    "PreBattleManager.PurchaseTrenches",
+    "PreBattleManager.Supplement",
+    "OffenseManager",
+    "OffenseManager.Init",
+    "DefenseManager",
+    "DefenseManager.GamePhaseStarted",
+    "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
+    "AbilityManager",
+    "AbilityManager.LaunchAirMission",
 }
 LIBRARIES = {
     "Libs.PGGame": "PGGame",
@@ -1012,14 +1026,12 @@ def unique_scripts(scripts):
         require(other == script, f"{script}: ambiguous Lua filename, also {other}")
 
 
-AI_TACTICAL_ROOTS = {
-    "AIData",
-    "PreBattleManager",
-    "OffenseManager",
-    "DefenseManager",
-    "AbilityManager",
-    "Timer",
-}
+def _is_ai_tactical_ref(path, ai_tactical, kind, name):
+    if path != ai_tactical:
+        return False
+    if kind == "write":
+        return name in AI_TACTICAL_WRITES
+    return name in AI_TACTICAL_READS
 
 
 def _extra_local_calls(mod, calls):
@@ -1071,12 +1083,6 @@ def _extra_local_calls(mod, calls):
     }
 
 
-def _is_ai_tactical_ref(path, ai_tactical, name, root):
-    return path == ai_tactical and (
-        name in AI_TACTICAL_WRITES or name in AI_TACTICAL_CALLS or root in AI_TACTICAL_ROOTS
-    )
-
-
 def check_lua(mod, stock, manual):
     """Verify engine references and count distinct API symbols in mod Lua."""
     calls, fields = documented(stock, manual)
@@ -1115,7 +1121,7 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
-        if _is_ai_tactical_ref(path, ai_tactical, name, root):
+        if _is_ai_tactical_ref(path, ai_tactical, kind, name):
             checked.add(name)
             continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")
