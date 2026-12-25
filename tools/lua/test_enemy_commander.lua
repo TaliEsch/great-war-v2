@@ -328,9 +328,9 @@ local function test_live_threat_and_artillery_guards()
     confirm(cp_contested)
     local fc, fhp, hp_map = Defense.read_company_health_map(game_multi, data_multi)
     confirm(fc == 2 and fhp == 140 and hp_map[11] == 80 and hp_map[12] == 60)
-    -- Lethal 0-HP drop and normalized 0..1 HP drop both scale cleanly by prev_hp.
+    -- Lethal 0-HP drop and normalized 0..1 HP drop scale cleanly by peak HP.
     confirm(Defense.compute_present_hp_loss({ [11] = 80, [12] = 60 }, { [11] = 0, [12] = 60 }) > 2.9)
-    local norm_loss = Defense.compute_present_hp_loss({ [11] = 1.0 }, { [11] = 0.7 })
+    local norm_loss = Defense.compute_present_hp_loss({ [11] = 1.0 }, { [11] = 0.7 }, { [11] = 1.0 })
     confirm(norm_loss > 0.85 and norm_loss < 0.95)
 
     -- Friendly-fire clearance: enemy in melee (<350) at occupied trench must NOT draw artillery onto own garrison.
@@ -1025,6 +1025,23 @@ local function test_flank_sector_threat_and_post_tick28()
     confirm(has_receipt(receipts, 'AI.V2_TEST_def_arty'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_act_yield'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank'))
+
+    -- Post-yield flank retake must stage from local rear_flank, NOT distant fwd_far.
+    local flank_co = { id = 311, owner = 1, hp = 100 }
+    local far_co = { id = 312, owner = 1, hp = 100 }
+    env.PGGame.Get_Companies_Occupying_Trench = function(tr, set)
+        if tr == rear_flank then
+            set[1] = flank_co
+        elseif tr == fwd_far then
+            set[1] = far_co
+        end
+    end
+    objs.spotted[flank_tank] = nil
+    env.V2_BestAI_DefenseTick()
+    env.V2_BestAI_DefenseTick()
+    confirm(#orders.attacks == 1 and orders.attacks[1].c == flank_co.id)
+    confirm(orders.attacks[1].x == fwd_flank.x and orders.attacks[1].y == fwd_flank.y)
+    confirm(has_receipt(receipts, 'AI.V2_TEST_counterattack'))
 end
 
 local function test_non_forced_persona_locks_across_battle()
@@ -1140,10 +1157,30 @@ local function test_stock_tgwai_replay()
     confirm(#receipts == 1 and receipts[1] == 'AI.V2_TEST_delegate_ok')
 end
 
+local function test_gradual_peak_hp_loss()
+    local steps = { 100, 80, 60, 40, 20, 1, 0 }
+    local peak_map = { [11] = 100 }
+    local sum_loss = 0
+    for i = 2, #steps do
+        local step_loss = Defense.compute_present_hp_loss(
+            { [11] = steps[i - 1] },
+            { [11] = steps[i] },
+            peak_map
+        )
+        sum_loss = sum_loss + step_loss
+        if i == #steps then
+            -- Final 1 -> 0 HP drop must score ~0.03, never a full 3.0 company loss.
+            confirm(step_loss > 0.02 and step_loss < 0.05)
+        end
+    end
+    confirm(sum_loss > 2.95 and sum_loss < 3.05)
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
 test_live_threat_and_artillery_guards()
+test_gradual_peak_hp_loss()
 test_full_lifecycle()
 test_failure_and_rollback_branches()
 test_combat_loss_attrition_and_decay()

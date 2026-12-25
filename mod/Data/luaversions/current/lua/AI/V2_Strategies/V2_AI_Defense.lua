@@ -339,19 +339,8 @@ local function load_owned_trenches(game, data)
     if hqx == nil or hqy == nil then
         return nil, nil
     end
-    return collect_owned_trenches(game, data, hqx, hqy, game.Get_Object_ID(data.MyHQTrench))
-end
-
----Find the furthest forward owned trench and a verified prepared rear trench closer to MyHQTrench.
----@param game table
----@param data table?
----@return any, any
-function M.find_forward_and_rear(game, data)
-    local list, fwd = load_owned_trenches(game, data)
-    if fwd == nil then
-        return nil, nil
-    end
-    return fwd.ref, pick_rear_trench(list, fwd)
+    local list, fwd = collect_owned_trenches(game, data, hqx, hqy, game.Get_Object_ID(data.MyHQTrench))
+    return list, fwd, hqx, hqy
 end
 
 ---Scan all owned firing trenches for Fog-of-War visible assault pressure and return that trench + its local rear.
@@ -367,34 +356,36 @@ function M.find_threatened_forward_and_rear(ctx)
     return chosen.ref, pick_rear_trench(list, chosen)
 end
 
----Find the furthest owned firing trench from HQ excluding `excluded_id` (staging rear during yield).
+---Find the local staging rear trench behind a yielded sector `(tx, ty)`, excluding `excluded_id`.
 ---@param game table
 ---@param data table?
 ---@param excluded_id integer?
+---@param tx number?
+---@param ty number?
 ---@return any
-function M.find_staging_rear(game, data, excluded_id)
-    if
-        type(data) ~= 'table'
-        or type(data.Assets) ~= 'table'
-        or type(data.Assets.DefensiveTrenches) ~= 'table'
-    then
+function M.find_staging_rear(game, data, excluded_id, tx, ty)
+    local list, _, hqx, hqy = load_owned_trenches(game, data)
+    if list == nil then
         return nil
     end
-    local hqx, hqy = safe_pos(game, data.MyHQTrench)
-    if hqx == nil or hqy == nil then
-        return nil
+    if tx ~= nil and ty ~= nil then
+        local yielded = { id = excluded_id, x = tx, y = ty, d = dist_sq(tx, ty, hqx, hqy) }
+        local local_rear = pick_rear_trench(list, yielded)
+        if local_rear ~= nil then
+            return local_rear
+        end
     end
-    local hq_id = game.Get_Object_ID(data.MyHQTrench)
-    local best, best_d = nil, -1
-    for _, ref in pairs(data.Assets.DefensiveTrenches) do
-        local id = is_firing_trench(game, data, ref) and game.Get_Object_ID(ref) or nil
-        if id ~= nil and id ~= hq_id and id ~= excluded_id then
-            local x, y = safe_pos(game, ref)
-            if x ~= nil and y ~= nil then
-                local d = dist_sq(x, y, hqx, hqy)
-                if d > best_d then
-                    best, best_d = ref, d
+    local best, best_score = nil, tx ~= nil and ty ~= nil and math.huge or -1
+    for i = 1, #list do
+        local item = list[i]
+        if item.id ~= excluded_id then
+            if tx ~= nil and ty ~= nil then
+                local gap = dist_sq(item.x, item.y, tx, ty)
+                if gap < best_score then
+                    best, best_score = item.ref, gap
                 end
+            elseif item.d > best_score then
+                best, best_score = item.ref, item.d
             end
         end
     end
@@ -510,21 +501,27 @@ function M.read_company_health_map(game, data)
     return #out, total_hp, hp_map
 end
 
----Compute scale-agnostic HP attrition strictly across companies still present in both snapshots.
+---Compute scale-agnostic HP attrition normalized by each company's peak observed HP.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
+---@param peak_map table<integer, number>?
 ---@return number
-function M.compute_present_hp_loss(prev_map, cur_map)
+function M.compute_present_hp_loss(prev_map, cur_map, peak_map)
     if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
         return 0
     end
+    local peaks = type(peak_map) == 'table' and peak_map or prev_map
     local delta = 0
     for id, cur_hp in pairs(cur_map) do
         local prev_hp = prev_map[id]
-        if type(prev_hp) == 'number' and prev_hp > 0 then
+        local peak_hp = peaks[id]
+        if type(prev_hp) == 'number' and (type(peak_hp) ~= 'number' or peak_hp < prev_hp) then
+            peak_hp = prev_hp
+        end
+        if type(prev_hp) == 'number' and prev_hp > 0 and type(peak_hp) == 'number' and peak_hp > 0 then
             local drop = prev_hp - cur_hp
-            if drop > math.max(0.005, prev_hp * 0.005) then
-                delta = delta + (drop / math.max(prev_hp, 0.01)) * 3.0
+            if drop > math.max(0.005, peak_hp * 0.005) then
+                delta = delta + (drop / math.max(peak_hp, 0.01)) * 3.0
             end
         end
     end
