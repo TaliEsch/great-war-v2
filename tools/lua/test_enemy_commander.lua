@@ -1303,6 +1303,7 @@ local function test_p220d_log_replay()
 
     -- Lethal vanish of already-wounded 22964 between ticks counts remaining HP drop cleanly;
     -- reaching tick 20 (t040) emits tick-stamped t040_l1 + t040_tank proving live reading at that mark.
+    jaeger.destroyed = true
     owned_list[1] = nil
     local before_kill = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min
     env.V2_BestAI_DefenseTick()
@@ -1795,6 +1796,102 @@ local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
     confirm(has_receipt(receipts2, 'AI.V2_TEST_t300_l0'))
 end
 
+local function test_missing_hp_callback_and_missing_get_object_by_id_no_fake_losses()
+    -- P222c real-engine regression: (1) ObjectHealthChanged without OldHealth/NewHealth must increment
+    -- pending.hits (so dmg_sig works) without fabricating 0.25 company-equivalents per hit;
+    -- (2) live PGGame without Get_Object_By_ID must NOT count a missing-from-hp_map alive company as +1.0 wipe,
+    -- while a cached dead/invalid handle MUST count as +1.0 real wipe.
+    local game = {
+        Get_Object_ID = function(o)
+            return o and o.id or nil
+        end,
+        Is_Object_Valid = function(o)
+            return o ~= nil and o.destroyed ~= true
+        end,
+        Is_Object_In_State = function(o, st)
+            return o ~= nil and o.dead == true and st == 'Dead'
+        end,
+        Get_Object_Position = function(o)
+            return o.x or 0, o.y or 0
+        end,
+    }
+    local c1 = { id = 501, x = 0, y = 2000, dead = false }
+    local c2 = { id = 502, x = 0, y = 2100, dead = false }
+    local pending = { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
+    local peaks = {}
+    for _ = 1, 25 do
+        confirm(
+            Defense.record_damage_event(game, { AIPlayer = 1 }, pending, { Object = c1 }, nil, nil, {}, peaks)
+        )
+    end
+    confirm(pending.hits == 25)
+    confirm(pending.sector_loss == 0 and pending.far_loss == 0)
+
+    -- Explicit heal or no-op ObjectHealthChanged (NewHealth >= OldHealth) must NOT count as a combat hit.
+    confirm(
+        not Defense.record_damage_event(
+            game,
+            { AIPlayer = 1 },
+            pending,
+            { Object = c1, OldHealth = 200, NewHealth = 225 },
+            nil,
+            nil,
+            {},
+            peaks
+        )
+    )
+    confirm(
+        not Defense.record_damage_event(
+            game,
+            { AIPlayer = 1 },
+            pending,
+            { Object = c1, OldHealth = 200, NewHealth = 200 },
+            nil,
+            nil,
+            {},
+            peaks
+        )
+    )
+    confirm(pending.hits == 25 and pending.sector_loss == 0)
+
+    -- Company c1 shifts out of hp_map while still alive & valid -> zero fake wipe (no Get_Object_By_ID on game).
+    local prev_hp = { [501] = 225, [502] = 225 }
+    local cur_hp = { [502] = 225 }
+    local peaks_map = { [501] = 225, [502] = 225 }
+    local cur_alive = { [502] = true }
+    local prev_sec = { [501] = 1, [502] = 1 }
+    local cur_sec = { [502] = 1 }
+    local prev_alive = { [501] = true, [502] = true }
+    local prev_refs = { [501] = c1, [502] = c2 }
+    local sec_loss, far_loss = Defense.compute_classified_hp_loss(
+        prev_hp,
+        cur_hp,
+        peaks_map,
+        cur_alive,
+        prev_sec,
+        cur_sec,
+        prev_alive,
+        game,
+        prev_refs
+    )
+    confirm(sec_loss == 0 and far_loss == 0)
+
+    -- Once c1 actually dies (Dead state or destroyed), cached prev_refs detects the real +3.0 (1 company) wipe.
+    c1.dead = true
+    local sec_dead, far_dead = Defense.compute_classified_hp_loss(
+        prev_hp,
+        cur_hp,
+        peaks_map,
+        cur_alive,
+        prev_sec,
+        cur_sec,
+        prev_alive,
+        game,
+        prev_refs
+    )
+    confirm(sec_dead == 3.0 and far_dead == 0)
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
@@ -1812,4 +1909,5 @@ test_trench_segment_facing_and_roles()
 test_p220f_wave2_object_damaged_and_wiped_company_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
+test_missing_hp_callback_and_missing_get_object_by_id_no_fake_losses()
 print('test_enemy_commander: PASS')

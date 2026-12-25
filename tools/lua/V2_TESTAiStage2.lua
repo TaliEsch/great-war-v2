@@ -149,9 +149,28 @@ local function emit_fire_receipt(emit, seen, support)
     end
 end
 
+local function emit_call_off_receipt(emit, seen, st)
+    emit_ack(emit, seen, 'atk_called_off')
+    if st.call_off_reason == 'stall' then
+        emit_ack(emit, seen, 'atk_co_stll')
+    elseif st.call_off_reason == 'collapse' then
+        emit_ack(emit, seen, 'atk_co_col')
+    elseif st.call_off_reason == 'loss' then
+        emit_ack(emit, seen, 'atk_co_loss')
+    end
+end
+
 local function emit_wave_size_receipt(emit, seen, exec)
-    if type(exec) == 'table' and exec.executed == true and (exec.sent or 0) >= 8 then
-        emit_ack(emit, seen, 'atk_wave_big')
+    if type(exec) == 'table' and exec.executed == true then
+        if (exec.sent or 0) >= 8 then
+            emit_ack(emit, seen, 'atk_wave_big')
+        end
+        if (exec.engaged or 0) > 0 then
+            emit_ack(emit, seen, 'atk_eng_obj')
+        end
+        if (exec.stormed or 0) > 0 then
+            emit_ack(emit, seen, 'atk_storm')
+        end
     end
 end
 
@@ -159,7 +178,7 @@ local function emit_order_receipt(emit, seen, payload, st, exec)
     local ok = type(exec) == 'table' and exec.executed == true
     emit_wave_size_receipt(emit, seen, exec)
     if st.last_order == 'CALL_OFF_HOLD' or st.called_off == true then
-        emit_ack(emit, seen, 'atk_called_off')
+        emit_call_off_receipt(emit, seen, st)
     elseif st.last_order == 'RECON' and ok then
         emit_ack(emit, seen, 'atk_recon_sent')
     elseif st.last_order == 'FIRE_SUPPORT' and ok then

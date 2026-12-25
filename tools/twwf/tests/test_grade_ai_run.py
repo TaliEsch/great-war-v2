@@ -648,6 +648,45 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
             self.assertEqual(report.damage.ai_infantry_hits_after_arrival, 0)
 
+    def test_stage2_campaign_aiplayer_owner_and_zero_infantry_contact(self):
+        # Campaign battles log `Avatar (AIPLAYER)` instead of `Avatar (TEXT_AI_NAME_*)`: French rifle kills on
+        # German AIPLAYER infantry MUST count as AI losses (not human losses / AI infantry contact).
+        base = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+            ("12-25-2026 12:00:50,001", "vg_x_p06"),
+            ("12-25-2026 12:00:50,002", "vg_y_m02"),
+        ]
+        blocks = [
+            _dmg_block(
+                f"12-25-2026 12:00:{51 + i:02d},000",
+                (200 + i, "UNIT_INF_FRENCH_00"),
+                (300 + i, "UNIT_INF_GERMAN_00"),
+                (5.0, 5.0, 0.0),
+                "AIPLAYER",
+            )
+            for i in range(6)
+        ]
+        blocks.append(
+            _dmg_block(
+                "12-25-2026 12:01:02,000",
+                (400, "SPELL_LIGHT_ARTILLERY_SUPPRESSION_EXPLOSION"),
+                (201, "UNIT_INF_FRENCH_00"),
+                (5.0, 2.5, 2.5),
+                "LOCALPLAYER",
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), base, dmg_text="\n".join(blocks) + "\n")
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertEqual(report.damage.ai_owners, ["AIPLAYER"])
+            self.assertEqual(report.damage.ai_unit_hits, 6)
+            self.assertEqual(report.damage.ai_unit_kills, 6)
+            self.assertEqual(report.damage.human_unit_hits, 1)
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 0)
+            self.assertIn("missing_post_arrival_contact(hits=0,total=0)", report.reasons)
+
 
 if __name__ == "__main__":
     unittest.main()

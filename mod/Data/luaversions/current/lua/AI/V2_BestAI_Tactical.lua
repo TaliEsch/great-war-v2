@@ -91,6 +91,7 @@ local HOST = {
     runtime = nil,
     hydrated_root = nil,
     last_line_points = nil,
+    company_refs = {},
     orig_load_gameplay_data = nil,
     orig_purchase_trenches = nil,
     orig_supplement = nil,
@@ -127,6 +128,8 @@ local function make_plain_state(disabled, root)
         failed_fire_ids = {},
         cleared_axis_ids = {},
         smoke_until_tick = 0,
+        last_axis_x = nil,
+        last_axis_y = nil,
         active_wave_ids = {},
         wave_start_dist = nil,
         company_hp = nil,
@@ -349,13 +352,30 @@ local function merge_sector_losses(base, extra)
     return base
 end
 
-local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
+local function index_company_refs(game, list)
+    local refs = {}
+    if type(game) ~= 'table' or type(game.Get_Object_ID) ~= 'function' or type(list) ~= 'table' then
+        return refs
+    end
+    for i = 1, #list do
+        local ref = list[i]
+        local ok, id = pcall(game.Get_Object_ID, ref)
+        if ok and type(id) == 'number' then
+            refs[id] = ref
+        end
+    end
+    return refs
+end
+
+local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks, gathered)
     local peaks = update_peak_hp(s, hp_map)
     local pend = drain_pending_damage(s)
+    local cur_refs = index_company_refs(PGGame, gathered)
     if next_ticks <= SETTLE_TICKS then
         s.company_hp = hp_map
         s.company_sector = sector_map
         s.company_alive_ids = alive_ids
+        HOST.company_refs = cur_refs
         s.bleeding_elsewhere = 0
         return 0, 0, {}, 0
     end
@@ -367,7 +387,8 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
         s.company_sector,
         sector_map,
         s.company_alive_ids,
-        PGGame
+        PGGame,
+        HOST.company_refs
     )
     sec_loss = math.max(sec_loss, pend.sector_loss or 0)
     far_loss = math.max(far_loss, pend.far_loss or 0)
@@ -375,6 +396,7 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
     s.company_hp = hp_map
     s.company_sector = sector_map
     s.company_alive_ids = alive_ids
+    HOST.company_refs = cur_refs
     local losses = decay_or_add(st.losses_per_min, sec_loss)
     local far = decay_or_add(s.bleeding_elsewhere, far_loss)
     s.bleeding_elsewhere = far
@@ -452,6 +474,7 @@ function V2_BestAI_Rollback()
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
+    HOST.company_refs = {}
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -883,7 +906,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
     local hq_pos = { x = forces.hq_x or 0, y = forces.hq_y or 0 }
     local retreat_frac = HOST.AttackData.wounded_retreat_hp_frac or 0.25
-    local sent, sent_ids =
+    local sent, sent_ids, engaged, stormed =
         HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap, visible_refs, hq_pos, retreat_frac)
     if sent >= min_w then
         s.active_wave_ids = sent_ids
@@ -894,13 +917,26 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
         s.active_wave_ids = {}
         s.wave_start_dist = nil
     end
-    return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
+    return {
+        order = order,
+        executed = sent >= min_w,
+        sent = sent,
+        engaged = engaged,
+        stormed = stormed,
+        support = next_st.last_support,
+    }
 end
 
-local function execute_call_off_order(ctx, s, prev_active_ids, forces)
+local function execute_call_off_order(ctx, s, prev_active_ids, forces, hold_ticks)
     local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
         or s.active_wave_ids
-    local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active)
+    local pulled = 0
+    if (hold_ticks or 1) <= 1 or ((hold_ticks or 1) % 4 == 1) then
+        local last_axis = (type(s.last_axis_x) == 'number' and type(s.last_axis_y) == 'number')
+                and { x = s.last_axis_x, y = s.last_axis_y }
+            or nil
+        pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active, last_axis)
+    end
     s.active_wave_ids = {}
     s.wave_start_dist = nil
     s.suppressed_ids = {}
@@ -925,7 +961,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
-        return execute_call_off_order(ctx, s, prev_active_ids, forces)
+        return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st.hold_ticks)
     end
     if next_st.wave_launched ~= true then
         s.active_wave_ids = {}
@@ -1013,16 +1049,24 @@ local function axis_distance(wx, wy, axis)
     return math.sqrt(dx * dx + dy * dy)
 end
 
+local function reset_attack_tracking_state(s, clear_axis)
+    s.scouted_ids = {}
+    s.suppressed_ids = {}
+    s.failed_fire_ids = {}
+    s.cleared_axis_ids = {}
+    s.smoke_until_tick = 0
+    if clear_axis == true then
+        s.last_axis_x = nil
+        s.last_axis_y = nil
+    end
+    s.active_wave_ids = {}
+    s.wave_start_dist = nil
+end
+
 local function reset_stalled_wave_state(s, atk_st)
     local stall = HOST.AttackData.wave_stall_ticks or 60
     if atk_st.wave_launched == true and (atk_st.phase_ticks or 0) >= stall then
-        s.scouted_ids = {}
-        s.suppressed_ids = {}
-        s.failed_fire_ids = {}
-        s.cleared_axis_ids = {}
-        s.smoke_until_tick = 0
-        s.active_wave_ids = {}
-        s.wave_start_dist = nil
+        reset_attack_tracking_state(s, false)
     end
 end
 
@@ -1030,12 +1074,15 @@ end
 local LOSS_UNITS_PER_COMPANY = 3.0
 
 local function compute_attack_tick_losses(s, ctx, pend)
-    local _, _, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data, nil)
+    local _, _, hp_map, alive_ids, _, _, gathered =
+        HOST.Defense.read_company_health_map(ctx.game, ctx.data, nil)
     local peaks = update_peak_hp(s, hp_map)
+    local cur_refs = index_company_refs(ctx.game, gathered)
     local signaled = (pend.sector_loss or 0) + (pend.far_loss or 0)
     if type(s.company_hp) ~= 'table' then
         s.company_hp = hp_map
         s.company_alive_ids = alive_ids
+        HOST.company_refs = cur_refs
         return math.max(0, signaled) / LOSS_UNITS_PER_COMPANY
     end
     local sec_loss, far_loss = HOST.Defense.compute_classified_hp_loss(
@@ -1046,10 +1093,12 @@ local function compute_attack_tick_losses(s, ctx, pend)
         nil,
         nil,
         s.company_alive_ids,
-        ctx.game
+        ctx.game,
+        HOST.company_refs
     )
     s.company_hp = hp_map
     s.company_alive_ids = alive_ids
+    HOST.company_refs = cur_refs
     local polled = (sec_loss or 0) + (far_loss or 0)
     return math.max(0, polled, signaled) / LOSS_UNITS_PER_COMPANY
 end
@@ -1153,6 +1202,9 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
+        if type(next_st.axis_x) == 'number' and type(next_st.axis_y) == 'number' then
+            s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
+        end
         handle_axis_transition(ctx, s, prev_axis_id, next_st)
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
@@ -1194,7 +1246,7 @@ function V2_BestAI_DefenseTick()
     local hp_probe = refresh_damage_probe(ctx, s, gathered)
     local next_ticks = (st.live_ticks or 0) + 1
     local losses, far_losses, by_sector, sig_hits =
-        compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
+        compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks, gathered)
     local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st, by_sector)
     if tx == nil or ty == nil then
         return
@@ -1276,14 +1328,9 @@ function V2_BestAI_AttachWitness(witness)
     if s.mode == 'pending' then
         s.attack_ticks = 0
         s.attack_fallback = false
-        s.scouted_ids = {}
-        s.suppressed_ids = {}
-        s.failed_fire_ids = {}
-        s.cleared_axis_ids = {}
-        s.smoke_until_tick = 0
-        s.active_wave_ids = {}
-        s.wave_start_dist = nil
+        reset_attack_tracking_state(s, true)
     end
+    HOST.company_refs = {}
     if
         deps_ok
         and Core
