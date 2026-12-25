@@ -149,14 +149,74 @@ local function emit_fire_receipt(emit, seen, support)
     end
 end
 
-local function emit_call_off_receipt(emit, seen, st)
+local function call_off_loss_bucket(losses)
+    local v = tonumber(losses) or 0
+    if v >= 12.0 then
+        return 'atk_col_12'
+    elseif v >= 8.0 then
+        return 'atk_col_08'
+    elseif v >= 5.0 then
+        return 'atk_col_05'
+    elseif v >= 2.0 then
+        return 'atk_col_02'
+    end
+    return 'atk_col_00'
+end
+
+local function format_polled_hp(hp_map, peak_map)
+    if type(hp_map) ~= 'table' or next(hp_map) == nil then
+        return 'none'
+    end
+    local ids = {}
+    for id in pairs(hp_map) do
+        if type(id) == 'number' then
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    local parts = {}
+    local limit = math.min(#ids, 12)
+    for i = 1, limit do
+        local id = ids[i]
+        local hp = tonumber(hp_map[id]) or 0
+        local pk = type(peak_map) == 'table' and tonumber(peak_map[id]) or nil
+        local frac = (type(pk) == 'number' and pk > 1.0) and (hp / pk) or hp
+        parts[#parts + 1] = string.format('%d:%.2f', id, frac)
+    end
+    return table.concat(parts, ',')
+end
+
+local function log_call_off(server, payload, st)
+    if (st.hold_ticks or 1) > 1 or type(server) ~= 'table' or type(server.Console_Log) ~= 'function' then
+        return
+    end
+    local hp_map = type(payload) == 'table' and payload.polled_hp or nil
+    local peak_map = type(payload) == 'table' and payload.polled_peak_hp or nil
+    local line = string.format(
+        'V2_CALL_OFF reason=%s loss=%.2f thr=%.2f hp=%s',
+        tostring(st.call_off_reason or 'loss'),
+        tonumber(st.call_off_losses) or 0,
+        tonumber(st.call_off_threshold) or 0,
+        format_polled_hp(hp_map, peak_map)
+    )
+    pcall(server.Console_Log, line)
+end
+
+local function emit_call_off_receipt(emit, seen, payload, st, server)
     emit_ack(emit, seen, 'atk_called_off')
+    log_call_off(server, payload, st)
     if st.call_off_reason == 'stall' then
         emit_ack(emit, seen, 'atk_co_stll')
     elseif st.call_off_reason == 'collapse' then
         emit_ack(emit, seen, 'atk_co_col')
     elseif st.call_off_reason == 'loss' then
         emit_ack(emit, seen, 'atk_co_loss')
+        if type(st.call_off_threshold) == 'number' then
+            emit_ack(emit, seen, st.call_off_threshold >= 7.0 and 'atk_thr_08' or 'atk_thr_05')
+        end
+    end
+    if type(st.call_off_losses) == 'number' then
+        emit_ack(emit, seen, call_off_loss_bucket(st.call_off_losses))
     end
 end
 
@@ -174,11 +234,11 @@ local function emit_wave_size_receipt(emit, seen, exec)
     end
 end
 
-local function emit_order_receipt(emit, seen, payload, st, exec)
+local function emit_order_receipt(emit, seen, payload, st, exec, server)
     local ok = type(exec) == 'table' and exec.executed == true
     emit_wave_size_receipt(emit, seen, exec)
     if st.last_order == 'CALL_OFF_HOLD' or st.called_off == true then
-        emit_call_off_receipt(emit, seen, st)
+        emit_call_off_receipt(emit, seen, payload, st, server)
     elseif st.last_order == 'RECON' and ok then
         emit_ack(emit, seen, 'atk_recon_sent')
     elseif st.last_order == 'FIRE_SUPPORT' and ok then
@@ -233,7 +293,7 @@ function M.create(emit)
         on_attack_fallback = function()
             emit_ack(emit, seen, 'atk_fallback')
         end,
-        on_attack_decision = function(payload, st, exec, ticks)
+        on_attack_decision = function(payload, st, exec, ticks, server)
             emit_ticks(emit, seen, payload, ticks or 0)
             if type(st) ~= 'table' then
                 return
@@ -248,7 +308,7 @@ function M.create(emit)
                 emit_ack(emit, seen, 'atk_from_' .. kind_tag(st.handed_from_kind))
                 emit_ack(emit, seen, 'atk_to_' .. kind_tag(st.handed_to_kind))
             end
-            emit_order_receipt(emit, seen, payload, st, exec)
+            emit_order_receipt(emit, seen, payload, st, exec, server)
         end,
         on_fault = function()
             emit_ack(emit, seen, 'attack_fault')
