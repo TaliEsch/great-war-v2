@@ -1,0 +1,10 @@
+TEXT_V2_MODS_TAB	MODS
+TEXT_V2_MODS_TOOLTIP	Configure mod settings and Workshop DLL modules.
+TEXT_V2_MODS_RAW	##0
+TEXT_V2_MODS_EMPTY	No mod settings registered.
+TEXT_V2_MODS_DLL_HEADER	DLL MODS
+TEXT_V2_MODS_DLL_EMPTY	No Workshop DLL mods detected.
+TEXT_V2_MODS_RESTART	RESTART GAME
+TEXT_V2_MODS_RESTART_PROMPT	DLL mod changes take effect after restarting the game. Restart now?
+TEXT_V2_MODS_RESTART_YES	RESTART
+TEXT_V2_MODS_RESTART_NO	LATER

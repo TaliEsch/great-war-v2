@@ -1,0 +1,82 @@
+"""Offline unit tests for the Mod Settings registry, UI hook, and TEST kit boundary."""
+
+import os
+import subprocess
+import unittest
+from pathlib import Path
+
+from tools.twwf import package as pkg
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class ModSettingsTests(unittest.TestCase):
+    """Verify Mod Settings Lua behavior and strict separation of TEST probes."""
+
+    def test_lua_suite(self):
+        """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
+        env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
+        lua = env / "usr/bin/lua5.1"
+        if not lua.is_file():
+            common = subprocess.check_output(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                cwd=ROOT,
+                text=True,
+            ).strip()
+            lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
+        res = subprocess.run(
+            [str(lua), "tools/lua/test_mod_settings.lua"],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("[ModSettings] hooked UI_GameOptionsConsolidated", res.stdout)
+        self.assertIn("[ModSettings] open count=2 order=probe_a,probe_b", res.stdout)
+        self.assertIn("[ModSettings] srv set mod=probe_b key=flag val=true", res.stdout)
+        self.assertIn("test_mod_settings: OK", res.stdout)
+
+    def test_player_only_boundary(self):
+        """Shipped Mod Settings files pass player_only while TEST probes stay excluded."""
+        shipped = {}
+        for rel in (
+            "mod/Data/luaversions/current/lua/SetupEmptyUI.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Registry.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
+            "mod/Data/Text/V2_ModSettings.tsv",
+        ):
+            path = ROOT / rel
+            self.assertTrue(path.is_file(), rel)
+            shipped[rel] = path.read_bytes()
+        pkg.player_only(shipped)
+        self.assertEqual(
+            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua")
+            .read_text()
+            .strip()
+            .splitlines()[-1],
+            "return {}",
+        )
+        with self.assertRaises(ValueError):
+            pkg.player_only(
+                {"V2_TESTModSettingsProbeA.lua": (ROOT / "tools/lua/V2_TESTModSettingsProbeA.lua").read_bytes()}
+            )
+        with self.assertRaises(ValueError):
+            pkg.player_only(
+                {"V2_TESTModSettingsProbeB.lua": (ROOT / "tools/lua/V2_TESTModSettingsProbeB.lua").read_bytes()}
+            )
+
+    def test_tsv_labels(self):
+        """Mod Settings TSV defines all required stock-style UI strings including ##0 raw formatter."""
+        raw = (ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes()
+        labels = pkg.fallback_labels(raw)
+        self.assertEqual(labels["TEXT_V2_MODS_TAB"], "MODS")
+        self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
+        self.assertIn("TEXT_V2_MODS_DLL_HEADER", labels)
+        self.assertIn("TEXT_V2_MODS_RESTART_PROMPT", labels)
+
+
+if __name__ == "__main__":
+    unittest.main()

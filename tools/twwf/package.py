@@ -2569,6 +2569,7 @@ def bombers_stock(src):
 
 
 BOMBERS_GUIDE = "docs/tests/bombers.md"
+MODSETTINGS_GUIDE = "docs/tests/mod-settings.md"
 
 
 def bombers_archive(rev, out, validate):
@@ -2587,6 +2588,57 @@ def bombers_archive(rev, out, validate):
         "AIR    /    SKIRMISH",
     )
     return _test_archive(rev, out, files, "bombers", validate)
+
+
+def modsettings_archive(rev, out, validate):
+    """Seal an isolated Mod Settings TEST kit with shipped UI/Registry plus TEST-only ProbeA/ProbeB."""
+    labels_path = "Data/Text/V2_ModSettings.tsv"
+    mod_lua = (
+        LUA + "SetupEmptyUI.lua",
+        LUA + "ModSettings/Registry.lua",
+        LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_ModSettingsUI.lua",
+    )
+    probe_a = "tools/lua/V2_TESTModSettingsProbeA.lua"
+    probe_b = "tools/lua/V2_TESTModSettingsProbeB.lua"
+    source = snapshot(rev, ["mod/" + META, "mod/" + labels_path, *("mod/" + p for p in mod_lua), probe_a, probe_b])
+    labels = {
+        **fallback_labels(source["mod/" + labels_path]),
+        "TEXT_V2_TEST_MODSETTINGS": "V2 TEST: Mod Settings",
+        "TEXT_V2_TEST_MODSETTINGS_DESC": "Probe B skirmish for Mod Settings RPC verification.",
+    }
+    inst_root = ET.Element("Instances")
+    inst = ET.SubElement(inst_root, "Instance", Name="V2_TEST_MODSETTINGS", Variant="FAR_20X22_MAP_03")
+    for tag, value in (
+        ("IsDeveloper", "false"),
+        ("IsSkirmishMap", "true"),
+        ("IsMultiplayerMap", "false"),
+        ("LocationNameTextID", "TEXT_V2_TEST_MODSETTINGS"),
+        ("LocationDescriptionTextID", "TEXT_V2_TEST_MODSETTINGS_DESC"),
+        ("LuaMapScriptName", "lua/MapScripts/V2_TESTModSettingsProbeB.lua"),
+    ):
+        ET.SubElement(inst, tag).text = value
+    inst_xml = "Data/XML/V2_TEST_ModSettings.xml"
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalInstancesXMLFiles"), "Entry").text = "V2_TEST_ModSettings.xml"
+    files = {
+        META: source["mod/" + META],
+        CONFIG: xml_bytes(links),
+        CSV: english_table(labels),
+        inst_xml: xml_bytes(inst_root),
+        **{p: source["mod/" + p] for p in mod_lua},
+        LUA + "ModSettings/Specs/Index.lua": source[probe_a],
+        LUA + "MapScripts/V2_TESTModSettingsProbeB.lua": source[probe_b],
+    }
+    _test_identity(
+        files,
+        "modsettings",
+        "Verify integrated Options MODS tab (ProbeA front-end + ProbeB server RPC).",
+        "MOD SETTINGS",
+        "UI    /    OPTIONS TAB",
+    )
+    return _test_archive(rev, out, files, "modsettings", validate)
 
 
 def rain_stock(src):
@@ -3018,6 +3070,7 @@ def _test_archive(rev, out, files, name, validate):
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
         "bombers": BOMBERS_GUIDE,
+        "modsettings": MODSETTINGS_GUIDE,
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

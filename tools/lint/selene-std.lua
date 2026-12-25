@@ -185,6 +185,17 @@ local signatures = {
     ['PGServer.Set_Owner_Player'] = 'any any',
     ['PGServer.Kill_Object'] = 'any',
     ['PGServer.Get_Current_Front_Age'] = '',
+    loadfile = 'string',
+    Register_GUI_Event_Signal = 'string any function table?',
+    Unregister_GUI_Event_Signal = 'any',
+    Client_Start_SFX_Event_2D = 'string',
+    GUI_Construct_Dialog_Params = 'string string function',
+    GUI_Display_Dialog_Box = 'table',
+    ['PGGame.Register_Network_Message_Handler'] = 'function',
+    ['PGGame.Client_Send_Network_Message'] = 'bool string string',
+    ['PGGame.Server_Send_Network_Message'] = 'string string',
+    ['ModSettings.Register'] = 'table',
+    ['ModSettings.Set'] = 'string string any',
 }
 
 local must_use = {

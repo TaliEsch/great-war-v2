@@ -1065,9 +1065,13 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Set_Object_Health",
     }
     frames = set()
+    setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
+    allowed[setup_ui] = {"PG_Import", "@frames"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
+            if path == setup_ui and name == "Utils.LazyAPI":
+                continue
             require(path == campaign and name == "Libs.FrameUpdate", f"{loc}: unexpected library {name}")
             frames.add(path)
     if frames:
@@ -1094,6 +1098,39 @@ def _is_ai_tactical_ref(path, ai_tactical, kind, name):
     if kind == "write":
         return name in AI_TACTICAL_WRITES
     return name in AI_TACTICAL_READS
+
+
+SETUP_UI_WRITES = {"Lazy", "Load_User_UI_File", "SaveLoad_Init", "Main_NoLoad", "Main_Load", "Main_Common", "Main"}
+SETUP_UI_READS = {"Lazy", "loadfile", "ScriptRootPath", "PG.IsLoad", "Main_NoLoad", "Main_Load", "Main_Common"}
+MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettingsPending"}
+MODSETTINGS_UI_READS = {
+    "ModSettings",
+    "ModSettingsPending",
+    "Register_GUI_Event_Signal",
+    "Unregister_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_SRV_READS = {
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Client_Send_Network_Message",
+}
+
+
+def _is_modsettings_ref(mod, path, kind, name):
+    lua = mod / package.LUA
+    if path == str(lua / "SetupEmptyUI.lua"):
+        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
+    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
+        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
+    if path == str(lua / "ModSettings/Server.lua"):
+        return kind != "write" and name in MODSETTINGS_SRV_READS
+    return False
 
 
 def _extra_local_calls(mod, calls):
@@ -1183,7 +1220,7 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
-        if _is_ai_tactical_ref(path, ai_tactical, kind, name):
+        if _is_ai_tactical_ref(path, ai_tactical, kind, name) or _is_modsettings_ref(mod, path, kind, name):
             checked.add(name)
             continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")

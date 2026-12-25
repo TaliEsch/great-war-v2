@@ -434,5 +434,36 @@
     },
     "aistage1test": {
         "PGServer": "{Console_Log: (fun(text: string))}?"
+    },
+    "setupui": {
+        "PG_Import": "fun(name: string): any",
+        "ScriptRootPath": "string",
+        "loadfile": "fun(path: string): (function?, string?)",
+        "require": "fun(name: string): any",
+        "PG": "{IsLoad: boolean}"
+    },
+    "modsettings_srv": {
+        "require": "fun(name: string): any",
+        "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Client_Send_Network_Message: (fun(broadcast: boolean, msg: string, param: string))}?"
+    },
+    "modsettings_ui": {
+        "require": "fun(name: string): any",
+        "ModSettings": "table?",
+        "ModSettingsPending": "table?",
+        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
+        "Unregister_GUI_Event_Signal": "(fun(sig: any))?",
+        "Client_Start_SFX_Event_2D": "(fun(name: string))?",
+        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
+        "GUI_Display_Dialog_Box": "(fun(params: table))?",
+        "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Server_Send_Network_Message: (fun(msg: string, param: string))}?"
+    },
+    "modsettings_probe_a": {
+        "ModSettings": "{Register: (fun(spec: table): boolean, string), Set: (fun(mod_id: string, key: string, val: any): any)}?",
+        "ModSettingsPending": "table?"
+    },
+    "modsettings_probe_b": {
+        "require": "fun(name: string): any",
+        "Main_Common": "fun()?",
+        "V2_TESTProbeBStockCommon": "fun()?"
     }
 }

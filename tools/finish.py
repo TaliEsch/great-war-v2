@@ -23,6 +23,12 @@ def _build_standalone(winner, scale):
         pkg.bombers_stock(src)
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
         return pkg.bombers_archive(rev, out, lambda root: game_data.check_xml(root, src))
+    if winner == "modsettings":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.MODSETTINGS_GUIDE)
+        src = pkg.WORK / "game/ModTools/src"
+        out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+        return pkg.modsettings_archive(rev, out, lambda root: game_data.check_xml(root, src))
     return None
 
 
@@ -316,6 +322,7 @@ if __name__ == "__main__":
             *pkg.CAMPAIGN_GUIDES,
             "layers",
             "bombers",
+            "modsettings",
             "entry",
             "route",
             "march",
