@@ -99,9 +99,9 @@ _STAGE2_REQUIRED = (
 )
 # Prep fire triggers at weapon engagement range (2400..4000u); atk_wave_arrived requires close contact (<= 650u).
 STAGE2_MAX_PREP_TO_ARRIVAL_S = 120.0
-# Axis sector radius (4500u) + one 2000u grid quantization step: allows arrival on a forward spotted
-# enemy company inside the axis sector while rejecting a vanguard stuck in the AI's own backline.
-STAGE2_MAX_AXIS_VANGUARD_DIST = 6500.0
+# Axis sector radius (3600u, enemy_commander_attackData.lua) + close-contact range (650u):
+# allows arrival on a forward spotted enemy company inside the axis sector while rejecting backline stalls.
+STAGE2_MAX_AXIS_VANGUARD_DIST = 4250.0
 # Opposite-axis receipts from the same emit_coord_pair burst arrive within a few milliseconds.
 _COORD_BURST_WINDOW_S = 0.5
 _AI_MOBILE_ATTACKER_PREFIXES = (
@@ -662,7 +662,7 @@ def _extract_coord_series(mod_log: ModLogSummary) -> tuple[list[tuple[int, int]]
             has_burst_pair = (
                 idx + 1 < len(items)
                 and items[idx + 1][1] != axis
-                and (items[idx + 1][0] - ts_s) <= _COORD_BURST_WINDOW_S
+                and 0.0 <= (items[idx + 1][0] - ts_s) <= _COORD_BURST_WINDOW_S
             )
             if not has_burst_pair and "x" in cur and "y" in cur:
                 out[prefix].append((cur["x"], cur["y"]))

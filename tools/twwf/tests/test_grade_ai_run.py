@@ -595,6 +595,50 @@ class GradeAiRunTest(unittest.TestCase):
             )
             self.assertEqual(grade_ai_run.grade_stage2(ev).verdict, "PASS")
 
+        # Proximity boundary around STAGE2_MAX_AXIS_VANGUARD_DIST (4250u): 4000u PASSES, 4472u FAILS,
+        # and a (0,0) axis with combat hits but a far vanguard (6000u) FAILS with zero_origin_axis.
+        boundary_cases = [
+            (
+                [
+                    *base,
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_p02"),
+                    ("12-25-2026 12:00:50,002", "vg_y_m02"),
+                ],
+                "PASS",
+                None,
+            ),
+            (
+                [
+                    *base,
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_p02"),
+                    ("12-25-2026 12:00:50,002", "vg_y_p00"),
+                ],
+                "FAIL (stage2)",
+                "vanguard_far_from_axis",
+            ),
+            (
+                [
+                    *no_coord_base,
+                    ("12-25-2026 12:00:10,001", "ax_x_p00"),
+                    ("12-25-2026 12:00:10,002", "ax_y_p00"),
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_p06"),
+                    ("12-25-2026 12:00:50,002", "vg_y_p00"),
+                ],
+                "FAIL (stage2)",
+                "zero_origin_axis",
+            ),
+        ]
+        for tags, expect_verdict, expect_reason in boundary_cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+                report = grade_ai_run.grade_stage2(ev)
+                self.assertEqual(report.verdict, expect_verdict)
+                if expect_reason is not None:
+                    self.assertTrue(any(r.startswith(expect_reason) for r in report.reasons), report.reasons)
+
         # Missing atk_wave_arrived reports 0 post-arrival hits even when earlier combat hits occurred.
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._write_stage2(Path(tmp), base, dmg_text=inf_contact)

@@ -1636,12 +1636,48 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
     confirm(next(env.V2_BestAI_State.active_wave_ids) == nil)
 
-    -- P222a regression: tight Campaign pre-battle budget (built < 4, remaining == 0, zero supplements)
-    -- emits fortify_ok rather than a false fortify_fault; non-zero supplements still emit fortify_fault.
+    -- P222a end-to-end regression: V2_BestAI_PurchaseTrenches -> on_fortify with exhausted Campaign budget
+    -- (built = 2 < 4, remaining == 0) emits fortify_ok rather than fortify_fault.
     local camp_recs = {}
     local w_mod = load_mod((arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua', env)
     local w_camp = w_mod.create(function(name)
         camp_recs[#camp_recs + 1] = name
+        return true
+    end)
+    env.V2_BestAI_AttachWitness(w_camp)
+    gd.ObjectsToTrack = gd.ObjectsToTrack or {}
+    gd.ObjectsToTrack.COMMUNICATION_TRENCH_GERMAN = 'COMM'
+    local built_comms = { [1] = true, [2] = true }
+    local layout = {
+        { id = 1, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 0, Y = 0 } },
+        { id = 2, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 100, Y = 0 } },
+        { id = 3, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 200, Y = 0 } },
+        { id = 4, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 300, Y = 0 } },
+    }
+    env.PreBattleManager.FindExistingObject = function(_, base)
+        return built_comms[base.id] and base or nil
+    end
+    -- Case 1: exhausted pre-battle Supply (remaining == 0, built = 2 < 4) -> fortify_ok.
+    local spent_tight = env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, 1, 0, layout)
+    confirm(spent_tight == 0)
+    confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_ok'))
+    confirm(not has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
+    -- Case 2: layout with only 2 comm slots (< 4) and spare Supply -> Fortify exhausts layout and emits fortify_ok.
+    local few_recs = {}
+    local w_few = w_mod.create(function(name)
+        few_recs[#few_recs + 1] = name
+        return true
+    end)
+    env.V2_BestAI_AttachWitness(w_few)
+    local spent_few = env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, 1, 200, { layout[1], layout[2] })
+    confirm(spent_few == 0)
+    confirm(has_receipt(few_recs, 'AI.V2_TEST2_fortify_ok'))
+    confirm(not has_receipt(few_recs, 'AI.V2_TEST2_fortify_fault'))
+    -- Negative cases: built < target with exhausted == false MUST emit fortify_fault even when OffensiveMode == true,
+    -- and non-zero free-Supply supplements MUST emit fortify_fault even when built >= target.
+    local fail_recs = {}
+    local w_fail = w_mod.create(function(name)
+        fail_recs[#fail_recs + 1] = name
         return true
     end)
     local clean_gd = {
@@ -1651,9 +1687,13 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
         Currency_TrenchPurchaseMinimumSupplement = 0,
         Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
     }
-    w_camp.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, clean_gd, 2, 4, 0)
-    confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_ok'))
-    confirm(not has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
+    w_fail.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, clean_gd, 2, 4, false)
+    confirm(has_receipt(fail_recs, 'AI.V2_TEST2_fortify_fault'))
+    local dirty_recs = {}
+    local w_dirty = w_mod.create(function(name)
+        dirty_recs[#dirty_recs + 1] = name
+        return true
+    end)
     local dirty_gd = {
         OffensiveMode = true,
         Currency_CampaignMinimumSupplement = 100,
@@ -1661,8 +1701,8 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
         Currency_TrenchPurchaseMinimumSupplement = 0,
         Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
     }
-    w_camp.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, dirty_gd, 4, 4, 100)
-    confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
+    w_dirty.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, dirty_gd, 4, 4, true)
+    confirm(has_receipt(dirty_recs, 'AI.V2_TEST2_fortify_fault'))
 end
 
 test_stock_passiveness_bug_fixes()

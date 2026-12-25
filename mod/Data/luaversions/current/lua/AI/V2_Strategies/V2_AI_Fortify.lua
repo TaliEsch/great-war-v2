@@ -126,10 +126,14 @@ local function build_extra_comms(ctx, pbm, player, remaining, saved_layout, gd, 
             end
         end
     end
-    return supply, count
+    -- Loop scanned every eligible anchored comm slot until target_comm was reached, Supply ran out,
+    -- or no further affordable comm trench could be spawned.
+    return supply, count, true
 end
 
 ---Run stock trench purchase once with supplements zeroed, then top up comm trenches to target_comm.
+---Returns `(spent, built, exhausted)` where `exhausted` is true when target_comm was reached or no
+---further anchored affordable comm slot could be built with remaining pre-battle Supply.
 ---@param ctx table
 ---@param pbm table
 ---@param orig_purchase fun(self: table, player: any, supply: number, layout: table): number?
@@ -145,17 +149,19 @@ function M.run(ctx, pbm, orig_purchase, player, supply, layout, gd, target_comm)
     ctx.spawn_attempted = true
     local ok, spent = pcall(orig_purchase, pbm, player, supply, layout)
     if not ok or type(spent) ~= 'number' then
-        return nil, 0, true
+        return nil, 0, false
     end
     local remaining = math.max(0, math.floor(supply) - spent)
     local built = M.count_existing_comms(pbm, saved_layout, gd)
-    if built < target_comm and remaining > 0 then
-        local after_supply, after_built =
+    local exhausted = built >= target_comm or remaining < 1
+    if not exhausted then
+        local after_supply, after_built, done =
             build_extra_comms(ctx, pbm, player, remaining, saved_layout, gd, built, target_comm)
         spent = math.floor(supply) - after_supply
         built = after_built
+        exhausted = done
     end
-    return spent, built, true
+    return spent, built, exhausted
 end
 
 return M

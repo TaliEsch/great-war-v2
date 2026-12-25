@@ -159,16 +159,14 @@ function M.create(emit)
         on_delegate = function(stock_ok, deps_ok)
             emit_ack(emit, seen, (stock_ok and deps_ok) and 'atk_delegate_ok' or 'delegate_fault')
         end,
-        on_fortify = function(persona, gd, built, target, remaining)
-            -- Tight Campaign pre-battle budgets or layouts with < 4 comm slots must not emit a false
-            -- fortify_fault when Fortify ran cleanly with zero free-Supply supplements.
-            local budget_exhausted = type(remaining) == 'number' and remaining <= 0
-            local attacking = type(gd) == 'table' and gd.OffensiveMode == true
+        on_fortify = function(persona, gd, built, target, exhausted)
+            -- Tight Campaign pre-battle budgets or layouts with < 4 anchored comm slots pass only when
+            -- Fortify.run reports exhausted == true with zero free-Supply supplements.
             local ok = type(persona) == 'table'
                 and no_supplements(gd)
                 and type(built) == 'number'
                 and built >= 0
-                and (built >= target or budget_exhausted or attacking)
+                and (built >= target or exhausted == true)
             emit_ack(emit, seen, ok and 'fortify_ok' or 'fortify_fault')
         end,
         on_fortify_fault = function()
