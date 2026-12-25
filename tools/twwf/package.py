@@ -1465,6 +1465,7 @@ STAGE2_AI_RECEIPTS = (
     "atk_fire_heavy",
     "atk_fire_other",
     "atk_wave_launched",
+    "atk_wave_moving",
     "atk_wave_arrived",
     "in_see_y",
     "in_see_n",

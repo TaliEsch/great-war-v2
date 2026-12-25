@@ -69,6 +69,17 @@ local function is_own_object(game, data, ref)
     return game.Get_Object_Owner_Player(ref) == data.AIPlayer
 end
 
+local function is_suppressed_now(map, id, cur_tick)
+    if type(map) ~= 'table' or id == nil then
+        return false
+    end
+    local val = map[id]
+    if val == true then
+        return true
+    end
+    return type(val) == 'number' and val > (cur_tick or 0)
+end
+
 local function build_enemy_entry(ctx, ref, id, x, y)
     local rule = ctx.attack_rule
     if type(rule) ~= 'table' or type(rule.classify_object) ~= 'function' then
@@ -100,7 +111,8 @@ local function build_enemy_entry(ctx, ref, id, x, y)
         visible = visible,
         destroyed = dead,
         scouted = flag_set(ctx.scouted_ids, id),
-        suppressed = flag_set(ctx.suppressed_ids, id) or flag_set(ctx.failed_fire_ids, id),
+        suppressed = is_suppressed_now(ctx.suppressed_ids, id, ctx.attack_ticks)
+            or is_suppressed_now(ctx.failed_fire_ids, id, ctx.attack_ticks),
     }
 end
 
@@ -290,17 +302,14 @@ local function execute_balloon_recon(ctx)
     return true
 end
 
+local BEHAVIOR_CONTAINER_KEYS = { 'DefensiveCompanies', 'OffensiveCompanies', 'AttackForce', 'RallyForce' }
+
 local function clear_company_behaviors(data, ref)
     if type(data) ~= 'table' or type(data.Assets) ~= 'table' then
         return
     end
-    local containers = {
-        data.Assets.DefensiveCompanies,
-        data.Assets.AttackForce,
-        data.Assets.RallyForce,
-    }
-    for i = 1, #containers do
-        local c = containers[i]
+    for i = 1, #BEHAVIOR_CONTAINER_KEYS do
+        local c = data.Assets[BEHAVIOR_CONTAINER_KEYS[i]]
         if type(c) == 'table' and type(c.FindObject) == 'function' and type(c.ClearBehaviors) == 'function' then
             local ok_f, entry = pcall(c.FindObject, c, ref)
             if ok_f and type(entry) == 'table' and type(entry.behaviors) == 'table' then
@@ -311,22 +320,15 @@ local function clear_company_behaviors(data, ref)
 end
 
 local function issue_ground_move(ctx, company, x, y)
+    if type(ctx.defense) == 'table' and type(ctx.defense.issue_ground_move) == 'function' then
+        return ctx.defense.issue_ground_move(ctx, company, x, y)
+    end
     if
         company == nil
         or type(ctx.server) ~= 'table'
         or type(ctx.server.Order_Company_With_Target_Position) ~= 'function'
     then
         return false
-    end
-    if
-        type(ctx.game) == 'table'
-        and type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
-        and type(ctx.server.Order_Company_Ungarrison) == 'function'
-    then
-        local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, company)
-        if ok_occ and tr ~= nil then
-            pcall(ctx.server.Order_Company_Ungarrison, company)
-        end
     end
     local ok, ordered = pcall(ctx.server.Order_Company_With_Target_Position, company, 'MoveToLocation', x, y)
     return ok and ordered ~= false
@@ -439,6 +441,8 @@ local function dispatch_artillery_strike(ctx, battery, support, target)
     end
     local ok, fired
     if support.role == 'rolling' then
+        -- Exact stock rolling-barrage facing convention (AbilityManager.lua:615-619, build 17044257):
+        -- 0 creeps northbound (+Y, spotter/HQ south of target) and 180 creeps southbound (-Y).
         local hqy = type(ctx.hq_y) == 'number' and ctx.hq_y or 0
         local facing = (hqy < target.y) and 0 or 180
         ok, fired = pcall(
@@ -589,7 +593,11 @@ end
 
 local function resolve_ready_battery(game, bat, defense)
     local firing = resolve_firing_battery(game, bat, defense)
-    if not firing or game.Is_Object_Valid(firing) ~= true then
+    if not firing then
+        return nil
+    end
+    local ok_v, valid = pcall(game.Is_Object_Valid, firing)
+    if not ok_v or valid ~= true then
         return nil
     end
     local busy = in_state(game, firing, 'BarrageInProgress') or in_state(game, firing, 'CombatAbilityInUse')
@@ -709,10 +717,9 @@ function M.compute_vanguard_pos(game, forces, axis, count, defense)
 end
 
 local function scan_battery_source(game, data, source, defense, flags, bats, seen)
-    if type(source) ~= 'table' then
-        return
-    end
-    for _, raw in pairs(source) do
+    local refs = list_from_container(source, defense)
+    for i = 1, #refs do
+        local raw = refs[i]
         local firing = resolve_ready_battery(game, raw, defense)
         if firing and not seen[firing] then
             seen[firing] = true

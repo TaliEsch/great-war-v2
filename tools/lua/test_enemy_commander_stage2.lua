@@ -1204,12 +1204,72 @@ local function test_p221a_french_woods_vanguard_move_and_artillery_takeover()
         confirm(calls.moves[i].act == 'MoveToLocation')
     end
     confirm(cleared[601] == true and cleared[606] == true)
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_moving'))
     -- Stock AllocateTrenches must NOT pull active wave companies (601..606) back into rear trenches.
     env.DefenseManager:AllocateTrenches(def_entries, {}, false)
     confirm(calls.alloc_trenches and #calls.alloc_trenches == 1 and #calls.alloc_trenches[1] == 14)
     confirm(prep_tick ~= nil and arrived_tick ~= nil)
     confirm(arrived_tick >= prep_tick and (arrived_tick - prep_tick) * 2 <= 25)
     confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_fallback'))
+end
+
+local function test_stage2_review_edge_cases_assets_rolling_and_stall_release()
+    -- (1) Assets.ARTILLERY_LIGHT / ARTILLERY_HEAVY fallback when AllMyArtillery is empty, plus rolling facing 0 vs 180.
+    local env, gd, calls, _, refs = make_stage2_live_env()
+    local light_bat = { id = 711, owner = 1, kind = 'COMPANY_ARTY_GERMAN_FIELD_GUN_00' }
+    local heavy_bat = { id = 712, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00' }
+    gd.AllMyArtillery = {}
+    gd.Assets.ARTILLERY_LIGHT = {
+        GetObjects = function()
+            return { light_bat }
+        end,
+    }
+    gd.Assets.ARTILLERY_HEAVY = { heavy_bat }
+    local flags, bats = AttackAdapter.collect_attack_assets(env.PGGame, gd, true, Defense, env.AbilityManager)
+    confirm(flags.light_ready and flags.heavy_ready and bats.light == light_bat and bats.heavy == heavy_bat)
+    local roll = AttackData.fire_support.rolling
+    confirm(
+        AttackAdapter.execute_fire_support(
+            { game = env.PGGame, server = env.PGServer, data = gd, defense = Defense, hq_y = 0 },
+            bats.light,
+            roll,
+            { x = 0, y = 4000 }
+        )
+    )
+    confirm(#calls.fires == 1 and calls.fires[1].facing == 0)
+    confirm(
+        AttackAdapter.execute_fire_support(
+            { game = env.PGGame, server = env.PGServer, data = gd, defense = Defense, hq_y = 8000 },
+            bats.light,
+            roll,
+            { x = 0, y = 4000 }
+        )
+    )
+    confirm(#calls.fires == 2 and calls.fires[2].facing == 180)
+
+    -- (2) Axis stall reset at wave_stall_ticks (60) releases active_wave_ids back to stock AllocateTrenches.
+    env.OffenseManager:Init(1, gd)
+    local def_list = {
+        { id = refs.off_cos[1].id, gameReference = refs.off_cos[1] },
+        { id = 999, gameReference = { id = 999 } },
+    }
+    for _ = 1, 6 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(next(env.V2_BestAI_State.active_wave_ids) ~= nil)
+    -- Drive stationary wave until resolve_axis stalls at wave_stall_ticks (60) and releases active_wave_ids.
+    local released = false
+    for _ = 1, AttackData.wave_stall_ticks + 4 do
+        env.V2_BestAI_DefenseTick()
+        if next(env.V2_BestAI_State.active_wave_ids) == nil then
+            env.DefenseManager:AllocateTrenches(def_list, {}, false)
+            if calls.alloc_trenches and #calls.alloc_trenches[#calls.alloc_trenches] == 2 then
+                released = true
+                break
+            end
+        end
+    end
+    confirm(released)
 end
 
 test_stock_passiveness_bug_fixes()
@@ -1227,4 +1287,5 @@ test_stage2_mid_battle_save_reload()
 test_stage2_prep_fire_refusal_and_hq_scramble_isolation()
 test_stage2_guards_and_stock_fallback()
 test_p221a_french_woods_vanguard_move_and_artillery_takeover()
+test_stage2_review_edge_cases_assets_rolling_and_stall_release()
 print('test_enemy_commander_stage2: PASS')

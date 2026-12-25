@@ -1504,6 +1504,35 @@ function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
     return false
 end
 
+---Issue an ungarrison-safe stock ground movement order (`'MoveToLocation'`, never artillery-only `'Attack'`).
+---@param ctx table
+---@param company any
+---@param x number
+---@param y number
+---@return boolean
+function M.issue_ground_move(ctx, company, x, y)
+    if
+        company == nil
+        or type(ctx) ~= 'table'
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Order_Company_With_Target_Position) ~= 'function'
+    then
+        return false
+    end
+    if
+        type(ctx.game) == 'table'
+        and type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
+        and type(ctx.server.Order_Company_Ungarrison) == 'function'
+    then
+        local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, company)
+        if ok_occ and tr ~= nil then
+            pcall(ctx.server.Order_Company_Ungarrison, company)
+        end
+    end
+    local ok, ordered = pcall(ctx.server.Order_Company_With_Target_Position, company, 'MoveToLocation', x, y)
+    return ok and ordered ~= false
+end
+
 ---Order available reserves to counterattack the yielded forward sector.
 ---@param ctx table
 ---@param target_obj any
@@ -1513,7 +1542,7 @@ end
 ---@return integer
 function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
-    if tx == nil or ty == nil or type(ctx.server.Order_Company_With_Target_Position) ~= 'function' then
+    if tx == nil or ty == nil then
         return 0
     end
     local companies = collect_occupants(ctx.game, ctx.data, rear)
@@ -1522,18 +1551,7 @@ function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     end
     local sent = 0
     for i = 1, math.min(2, #companies) do
-        local ref = companies[i]
-        if
-            type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
-            and type(ctx.server.Order_Company_Ungarrison) == 'function'
-        then
-            local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, ref)
-            if ok_occ and tr ~= nil then
-                pcall(ctx.server.Order_Company_Ungarrison, ref)
-            end
-        end
-        local ok = pcall(ctx.server.Order_Company_With_Target_Position, ref, 'MoveToLocation', tx, ty)
-        if ok then
+        if M.issue_ground_move(ctx, companies[i], tx, ty) then
             sent = sent + 1
         end
     end
