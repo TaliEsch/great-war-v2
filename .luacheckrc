@@ -540,7 +540,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     },
     read_globals = {
         'require', 'InitializeAI',
-        AIData = {fields = {'GamePhase', OffensiveMode = {read_only = false}}},
+        AIData = {fields = {'GamePhase', 'IsNotHistorical', 'TutorialActive', OffensiveMode = {read_only = false}}},
         PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
         OffenseManager = {fields = {Init = {read_only = false}, ScoutCheck = {read_only = false}}},
         DefenseManager = {fields = {

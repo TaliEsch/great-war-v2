@@ -820,6 +820,8 @@ AI_TACTICAL_READS = {
     "LoadGameplayData",
     "AIData",
     "AIData.GamePhase",
+    "AIData.IsNotHistorical",
+    "AIData.TutorialActive",
     "AIData.OffensiveMode",
     "PreBattleManager",
     "PreBattleManager.PurchaseTrenches",

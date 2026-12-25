@@ -36,10 +36,11 @@ local function format_lines(snap, st)
         st.last_willingness or 0
     )
     local line2 = string.format(
-        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
+        'r=%d fc=%d l=%.2f bf=%.2f tk=%d ct=%d ar=%d ap=%d',
         snap.reserves or 0,
         snap.field_count or 0,
         snap.losses_per_min or 0,
+        snap.bleeding_elsewhere or 0,
         bit(snap.tank_threat),
         bit(snap.forward_contested),
         bit(snap.arty_ready),
@@ -136,6 +137,10 @@ local function emit_tick_snapshot(emit, emitted, prefix, snap, st)
     if snap.forward_contested == true then
         emit_pair(emit, emitted, prefix .. '_contest')
     end
+    if (snap.bleeding_elsewhere or 0) > 0 then
+        emit_pair(emit, emitted, 'in_bleed_far')
+        emit_pair(emit, emitted, prefix .. '_bf1')
+    end
 end
 
 local function emit_periodic_ticks(emit, emitted, snap, st)
@@ -164,6 +169,12 @@ local function emit_yield_readings(emit, emitted, snap, st)
 end
 
 local function emit_contact_signals(emit, emitted, snap, st)
+    if (snap.bleeding_elsewhere or 0) > 0 then
+        emit_pair(emit, emitted, 'in_bleed_far')
+    end
+    if snap.has_unknown_role == true then
+        emit_pair(emit, emitted, 'in_role_unknown')
+    end
     local has_signal = (st.last_pressure or 0) > 0
         or (snap.losses_per_min or 0) > 0
         or snap.tank_threat == true
