@@ -176,10 +176,10 @@ local function is_live_battle()
     return type(DefenseManager) == 'table' and DefenseManager.GamePhaseStarted == true
 end
 
-local function build_defense_snapshot(ctx, st, fwd, rear)
+local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
-    local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx.game, ctx.data, fwd)
+    local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
     local last_res = st.last_reserves or -1
     local losses = st.losses_per_min or 0
     if last_res >= 0 and reserves < last_res then
@@ -189,6 +189,7 @@ local function build_defense_snapshot(ctx, st, fwd, rear)
     end
     local next_ticks = (st.live_ticks or 0) + 1
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
+    local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
     return {
         losses_per_min = losses,
         tank_threat = tank_threat,
@@ -201,7 +202,9 @@ local function build_defense_snapshot(ctx, st, fwd, rear)
         arty_prep_done = st.arty_prep_done == true,
         live_ticks = next_ticks,
         elapsed_since_yield = st.yielded and ((next_ticks - (st.yield_tick or 0)) * 2) or 0,
-        fwd_id = PGGame.Get_Object_ID(fwd),
+        fwd_id = fwd_id,
+        fwd_x = tx,
+        fwd_y = ty,
     }
 end
 
@@ -393,25 +396,47 @@ function V2_BestAI_LaunchAirMission(self, pos, mission)
     return HOST.orig_launch_air(self, pos, mission)
 end
 
-local function apply_defense_decision(ctx, st, fwd, rear)
+local function resolve_defense_targets(ctx, st)
+    if st.yielded == true then
+        local target_obj, tx, ty =
+            HOST.Defense.resolve_yielded_target(ctx.game, st.yielded_trench_id, st.yielded_x, st.yielded_y)
+        local rear = HOST.Defense.find_staging_rear(ctx.game, ctx.data, st.yielded_trench_id)
+        return target_obj, tx, ty, rear
+    end
+    local fwd, rear = HOST.Defense.find_forward_and_rear(ctx.game, ctx.data)
+    if fwd == nil then
+        return nil, nil, nil, nil
+    end
+    local tx, ty = HOST.Defense.target_pos(ctx.game, fwd)
+    return fwd, tx, ty, rear
+end
+
+local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
     if st.last_action == 'YIELD_TO_NEXT_LINE' and rear ~= nil then
-        local moved = HOST.Defense.withdraw_to_rear(ctx, fwd, rear)
-        HOST.Defense.mark_trench_dangerous(DefenseManager, fwd, -1)
+        local moved = HOST.Defense.withdraw_to_rear(ctx, target_obj, rear)
+        HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, -1)
         notify_witness('on_yield_fallback', moved, st.yielded_trench_id)
     end
-    if st.fire_arty and fwd ~= nil then
-        local fired = HOST.Defense.fire_defensive_artillery(ctx, fwd)
+    if st.fire_arty and tx ~= nil and ty ~= nil then
+        local fired = HOST.Defense.fire_defensive_artillery(ctx, target_obj, tx, ty)
         if fired then
-            st.arty_prep_done = true
+            if st.yielded == true then
+                HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
+                    kind = 'ai_arty_fired',
+                    round = 0,
+                })
+            end
             notify_witness('on_def_arty', st.yielded_trench_id)
         end
     end
     if st.last_action == 'HOLD_REAR_KILLBOX' then
         notify_witness('on_hold_killbox', st.yielded_trench_id)
     end
-    if st.last_action == 'COUNTERATTACK' and fwd ~= nil then
-        HOST.Defense.mark_trench_dangerous(DefenseManager, fwd, 0)
-        local sent = HOST.Defense.launch_counterattack(ctx, fwd, rear)
+    if st.last_action == 'COUNTERATTACK' and tx ~= nil and ty ~= nil then
+        if target_obj ~= nil then
+            HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, 0)
+        end
+        local sent = HOST.Defense.launch_counterattack(ctx, target_obj, tx, ty, rear)
         notify_witness('on_counterattack', sent)
     end
 end
@@ -426,11 +451,11 @@ function V2_BestAI_DefenseTick()
         return
     end
     local ctx = build_ctx()
-    local fwd, rear = HOST.Defense.find_forward_and_rear(ctx.game, ctx.data)
-    if fwd == nil then
+    local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st)
+    if tx == nil or ty == nil then
         return
     end
-    local snap = build_defense_snapshot(ctx, st, fwd, rear)
+    local snap = build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
         kind = 'ai_defense',
         round = 0,
@@ -438,7 +463,7 @@ function V2_BestAI_DefenseTick()
     })
     local next_st = slot_data()
     if next_st then
-        apply_defense_decision(ctx, next_st, fwd, rear)
+        apply_defense_decision(ctx, next_st, target_obj, tx, ty, rear)
     end
 end
 

@@ -84,6 +84,7 @@ local signatures = {
     ['Misc.SearchAllPlayerList'] = 'any string',
     ['Misc.GetObjectsInRadius'] = 'any number',
     ['Misc.IsObjectValid'] = 'any',
+    ['PGServer.Can_See_Position'] = 'any number number',
     ['PGServer.Order_Company_Garrison_Trench'] = 'any any',
     ['PGServer.Order_Company_With_Target_Position'] = 'any string number number',
     ['PGServer.Can_Ability_Target_Position'] = 'any string number number',

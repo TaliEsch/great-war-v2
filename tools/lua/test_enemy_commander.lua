@@ -13,9 +13,9 @@ local Fortify = load(mod_lua .. 'AI/V2_Strategies/V2_AI_Fortify.lua', sandbox())
 local Defense = load(mod_lua .. 'AI/V2_Strategies/V2_AI_Defense.lua', sandbox())
 local Witness = load((dir and (dir .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage1.lua', sandbox())
 
-local function test_personas_reducer_and_store()
+local function test_personas()
     confirm(Commander.id == 'enemy_commander' and Commander.version == 1)
-    confirm(Commander.events.ai_select and Commander.events.ai_defense)
+    confirm(Commander.events.ai_select and Commander.events.ai_defense and Commander.events.ai_arty_fired)
     confirm(Commander.valid_personas(CommanderData))
     local bastion = Commander.get_persona(CommanderData, 'IRON_BASTION')
     local siege = Commander.get_persona(CommanderData, 'SIEGE_BREAKER')
@@ -32,7 +32,11 @@ local function test_personas_reducer_and_store()
     confirm(p1.id ~= p2.id)
     confirm(Commander.effective_willingness(CommanderData, siege, 1) > siege.yield_willingness)
     confirm(Commander.effective_willingness(CommanderData, siege, 8) < siege.yield_willingness)
+end
 
+local function test_defense_reducer()
+    local bastion = Commander.get_persona(CommanderData, 'IRON_BASTION')
+    local elastic = Commander.get_persona(CommanderData, 'ELASTIC_COUNTERPUNCHER')
     -- Never retreat into nothing when no prepared rear trench exists.
     local no_rear = Commander.decide_defense(CommanderData, elastic, {
         losses_per_min = 4.0,
@@ -108,7 +112,9 @@ local function test_personas_reducer_and_store()
         elapsed_since_yield = 20,
     })
     confirm(retake.action == 'COUNTERATTACK' and not retake.allow_bomber)
+end
 
+local function test_store_validation()
     -- Store validation rejects invalid state and preserves valid state across reload.
     confirm(not Commander.valid({ persona_id = 'UNKNOWN' }, CommanderData, 0, Util))
     confirm(not Commander.valid({ allow_bomber = true }, CommanderData, 0, Util))
@@ -133,6 +139,9 @@ local function test_personas_reducer_and_store()
     local root = Store.start(rt, 0, nil, false)
     Core.dispatch(rt, root, { kind = 'ai_select', round = 0, payload = { forced_persona = 'SIEGE_BREAKER' } })
     confirm(root.slots.enemy_commander.data.persona_id == 'SIEGE_BREAKER')
+    -- ai_arty_fired only sets arty_prep_done while yielded == true.
+    Core.dispatch(rt, root, { kind = 'ai_arty_fired', round = 0 })
+    confirm(root.slots.enemy_commander.data.arty_prep_done == false)
     local reloaded = Store.start(rt, 0, Util.copy(root), true)
     confirm(reloaded.slots.enemy_commander.data.persona_id == 'SIEGE_BREAKER')
 end
@@ -140,7 +149,7 @@ end
 local function make_game_double(extra)
     local game = {
         Is_Object_Valid = function(o)
-            return type(o) == 'table' and o.id ~= nil
+            return type(o) == 'table' and o.id ~= nil and o.destroyed ~= true
         end,
         Get_Object_ID = function(o)
             return o.id
@@ -158,7 +167,13 @@ local function make_game_double(extra)
             return o.y
         end,
         Is_Object_In_State = function(o, st)
-            return st == 'BarrageInProgress' and o.busy == true
+            if st == 'BarrageInProgress' then
+                return o.busy == true
+            end
+            if st == 'IsInBrush' then
+                return o.in_brush == true
+            end
+            return false
         end,
     }
     for k, v in pairs(extra or {}) do
@@ -169,26 +184,87 @@ end
 
 local function test_live_threat_and_artillery_guards()
     local fwd = { id = 3, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 1200 }
-    local tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
+    local rear = { id = 2, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 400 }
+    local tank_unspotted = { id = 89, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
+    local tank_brush =
+        { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000, in_brush = true }
+    local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 2000 }
+    local tank_seen = { id = 92, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
     local cp = { id = 70, owner = 1 }
     local heavy = { id = 22, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
-    local game = make_game_double()
+    local ai_co = { id = 11, owner = 1 }
+    local human_co = { id = 19, owner = 2 }
+    local game = make_game_double({
+        Create_ObjectSet = function()
+            return {}
+        end,
+        Get_Companies_Occupying_Trench = function(_, set)
+            set[1] = ai_co
+            set[2] = human_co
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set[i]
+            end
+        end,
+    })
+    local can_see_x = 100
+    local server = {
+        Can_See_Position = function(_, x, _)
+            return x == can_see_x
+        end,
+        Order_Company_Garrison_Trench = function(c, _)
+            confirm(c == ai_co)
+        end,
+        Order_Company_With_Target_Position = function(c, _, _, _)
+            confirm(c == ai_co)
+        end,
+    }
     local data = {
         AIPlayer = 1,
+        HumanPlayer = 2,
         MyControlPoints = { cp },
         AllMyArtillery = { heavy },
         ObjectsToTrack = {
             COMPANY_TANK_BRITISH_M4 = 'TANK',
             TRENCH_ARTILLERY_COMPANY_GERMAN_00 = 'TRENCH_ARTILLERY_HEAVY',
         },
+        -- Omniscient EnemyForces must NOT leak through Fog of War.
         EnemyForces = {
             GetObjects = function()
-                return { tank }
+                return { tank_unspotted }
             end,
         },
+        SpottedEnemyCompanies = {
+            [tank_unspotted] = false,
+            [tank_brush] = true,
+            [tank_fog] = true,
+        },
     }
-    local has_tank, contested = Defense.observe_threat(game, data, fwd)
+    local ctx = { game = game, server = server, data = data }
+    local has_tank0, contested0 = Defense.observe_threat(ctx, fwd)
+    confirm(not has_tank0 and not contested0)
+
+    -- Only a spotted, non-brush, Can_See_Position-visible enemy triggers threat/contest.
+    data.SpottedEnemyCompanies[tank_seen] = true
+    local has_tank, contested = Defense.observe_threat(ctx, fwd)
     confirm(has_tank and contested)
+
+    -- Mixed-occupancy contested trench orders ONLY AI companies, never human companies.
+    confirm(Defense.withdraw_to_rear(ctx, fwd, rear) == 1)
+    confirm(Defense.launch_counterattack(ctx, fwd, nil, nil, rear) == 1)
+
+    -- Destroyed yielded trench falls back cleanly to saved yield coordinates.
+    local dead_fwd = { id = 3, destroyed = true }
+    local game_dead = make_game_double({
+        Get_Object_By_ID = function()
+            return dead_fwd
+        end,
+    })
+    local resolved_obj, rx, ry = Defense.resolve_yielded_target(game_dead, 3, 25, 1200)
+    confirm(resolved_obj == nil and rx == 25 and ry == 1200)
 
     -- Heavy emplacement is classified as HEAVY_AREA, never light suppression.
     local bat, ability = Defense.find_ready_artillery(game, data)
@@ -246,9 +322,14 @@ local function make_live_env(opts)
     local c2 = { id = 12, owner = 1 }
     local bat = { id = 21, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
     local trenches = rear and { fwd, rear } or { fwd }
-    local enemy_list = {}
+    local by_id = { [hq.id] = hq, [fwd.id] = fwd }
+    if rear then
+        by_id[rear.id] = rear
+    end
+    local spotted = {}
     local gd = {
         AIPlayer = 1,
+        HumanPlayer = 2,
         OffensiveMode = true,
         GamePhase = 'GAME_PHASE_DEPLOYMENT',
         MyHQTrench = hq,
@@ -264,11 +345,7 @@ local function make_live_env(opts)
         Currency_SpurPurchaseMinimumSupplement = 120,
         Currency_TrenchPurchaseMinimumSupplement = 50,
         Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50,
-        EnemyForces = {
-            GetObjects = function()
-                return enemy_list
-            end,
-        },
+        SpottedEnemyCompanies = spotted,
         Assets = {
             DefensiveTrenches = trenches,
             DefensiveCompanies = {
@@ -283,6 +360,9 @@ local function make_live_env(opts)
     }
     env.AIData = gd
     env.PGGame = make_game_double({
+        Get_Object_By_ID = function(id)
+            return by_id[id]
+        end,
         Get_Object_Classification = function()
             return 'Trench'
         end,
@@ -335,6 +415,9 @@ local function make_live_env(opts)
     env.PGServer = {
         Get_Current_Front_Battle_Count = function()
             return 1
+        end,
+        Can_See_Position = function()
+            return true
         end,
         Order_Company_Garrison_Trench = function(c, tr)
             orders.garrisons[#orders.garrisons + 1] = { c = c.id, tr = tr.id }
@@ -451,7 +534,7 @@ local function make_live_env(opts)
         orders,
         receipts,
         timers,
-        { hq = hq, rear = rear, fwd = fwd, c1 = c1, gd = gd, enemies = enemy_list }
+        { hq = hq, rear = rear, fwd = fwd, c1 = c1, gd = gd, spotted = spotted }
 end
 
 local function assert_receipts(receipts, expected)
@@ -461,35 +544,52 @@ local function assert_receipts(receipts, expected)
     end
 end
 
+local function run_post_yield_retake(env, orders, objs, tank)
+    -- Enemy captures yielded forward trench; post-yield ticks must target fwd (y=1200), never rear.
+    objs.fwd.owner = 2
+
+    -- Tick 3: spotted enemy tank still present => HOLD_REAR_KILLBOX shells captured fwd, not own rear.
+    env.V2_BestAI_DefenseTick()
+    confirm(#orders.attacks == 0)
+    confirm(#orders.arty == 2 and orders.arty[2].y == objs.fwd.y)
+
+    -- Tick 4: enemy tank gone, delay met + arty_prep_done => COUNTERATTACK onto captured fwd, reset prep.
+    objs.spotted[tank] = nil
+    env.V2_BestAI_DefenseTick()
+    confirm(#orders.attacks == 2 and orders.attacks[1].y == objs.fwd.y and orders.attacks[2].y == objs.fwd.y)
+    confirm(#orders.arty == 3 and orders.arty[3].y == objs.fwd.y)
+    confirm(#orders.dangerous == 2 and orders.dangerous[2].tr == objs.fwd.id and orders.dangerous[2].level == 0)
+    local st_after = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st_after.yielded == false and st_after.arty_prep_done == false)
+end
+
 local function run_live_defense_sequence(env, orders, objs)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Tick 1: quiet front (no enemy in EnemyForces) => HOLD, no yield/artillery.
+    -- Tick 1: quiet front (no spotted enemy) => HOLD, no yield/artillery.
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 0 and #orders.arty == 0)
 
-    -- Tick 2: real enemy tank advances into contact near fwd => real observe_threat trips yield + heavy arty.
-    objs.enemies[1] = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    -- Tick 2: real spotted enemy tank advances near fwd => yield + heavy arty on fwd.
+    local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    objs.spotted[tank] = true
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 1 and orders.garrisons[1].tr == objs.rear.id)
     confirm(
         #orders.dangerous == 1 and orders.dangerous[1].tr == objs.fwd.id and orders.dangerous[1].level == -1
     )
-    confirm(#orders.arty == 1 and orders.arty[1].ability == 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item')
+    confirm(
+        #orders.arty == 1
+            and orders.arty[1].y == objs.fwd.y
+            and orders.arty[1].ability == 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item'
+    )
+    confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.arty_prep_done == true)
 
     env.DefenseManager:AllocateDefenses({ objs.fwd, objs.rear })
     confirm(#orders.alloc[1] == 1 and orders.alloc[1][1] == objs.rear)
     env.DefenseManager:AllocateTrenches({}, { objs.fwd, objs.rear }, false)
     confirm(#orders.alloc[2] == 1 and orders.alloc[2][1] == objs.rear)
 
-    -- Tick 3: enemy tank still present => HOLD_REAR_KILLBOX (no suicidal infantry counterattack into tank).
-    env.V2_BestAI_DefenseTick()
-    confirm(#orders.attacks == 0)
-
-    -- Tick 4: enemy tank gone, delay met + arty_prep_done => COUNTERATTACK!
-    objs.enemies[1] = nil
-    env.V2_BestAI_DefenseTick()
-    confirm(#orders.attacks == 2)
-    confirm(#orders.dangerous == 2 and orders.dangerous[2].tr == objs.fwd.id and orders.dangerous[2].level == 0)
+    run_post_yield_retake(env, orders, objs, tank)
 end
 
 local function test_full_lifecycle()
@@ -550,11 +650,12 @@ local function test_failure_and_rollback_branches()
     env1.LoadGameplayData('AI.data.DefaultData')
     env1.OffenseManager:Init(1, objs1.gd)
     objs1.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    objs1.enemies[1] = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    local tank1 = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    objs1.spotted[tank1] = true
     for _ = 1, 3 do
         env1.V2_BestAI_DefenseTick()
     end
-    objs1.enemies[1] = nil
+    objs1.spotted[tank1] = nil
     for _ = 1, 2 do
         env1.V2_BestAI_DefenseTick()
     end
@@ -563,7 +664,7 @@ local function test_failure_and_rollback_branches()
         confirm(receipts1[i] ~= 'AI.V2_TEST_def_arty' and receipts1[i] ~= 'AI.V2_TEST_counterattack')
     end
 
-    -- Missing rear trench must NOT yield even under live tank contact.
+    -- Missing rear trench must not yield on tank contact; HOLD_NO_REAR arty leaves arty_prep_done false.
     local env2, orders2, receipts2, _, objs2 = make_live_env({ no_rear = true })
     load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env2)
     if not dir then
@@ -572,10 +673,12 @@ local function test_failure_and_rollback_branches()
     env2.LoadGameplayData('AI.data.DefaultData')
     env2.OffenseManager:Init(1, objs2.gd)
     objs2.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    objs2.enemies[1] = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    local tank2 = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    objs2.spotted[tank2] = true
     env2.V2_BestAI_DefenseTick()
     env2.V2_BestAI_DefenseTick()
     confirm(#orders2.garrisons == 0)
+    confirm(env2.V2_BestAI_StoreRoot().slots.enemy_commander.data.arty_prep_done == false)
     for i = 1, #receipts2 do
         confirm(receipts2[i] ~= 'AI.V2_TEST_yield_fallback')
     end
@@ -675,7 +778,9 @@ local function test_stock_tgwai_replay()
     confirm(#receipts == 1 and receipts[1] == 'AI.V2_TEST_delegate_ok')
 end
 
-test_personas_reducer_and_store()
+test_personas()
+test_defense_reducer()
+test_store_validation()
 test_live_threat_and_artillery_guards()
 test_full_lifecycle()
 test_failure_and_rollback_branches()

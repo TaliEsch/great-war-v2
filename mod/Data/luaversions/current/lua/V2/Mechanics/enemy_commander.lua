@@ -5,6 +5,8 @@
 ---@field persona_id? string
 ---@field yielded? boolean
 ---@field yielded_trench_id? integer
+---@field yielded_x? number
+---@field yielded_y? number
 ---@field arty_prep_done? boolean
 ---@field live_ticks? integer
 ---@field yield_tick? integer
@@ -42,13 +44,15 @@
 local M = {
     id = 'enemy_commander',
     version = 1,
-    events = { ai_select = true, ai_defense = true },
+    events = { ai_select = true, ai_defense = true, ai_arty_fired = true },
 }
 
 local STATE_KEYS = {
     persona_id = 'string',
     yielded = 'boolean',
     yielded_trench_id = 'number',
+    yielded_x = 'number',
+    yielded_y = 'number',
     arty_prep_done = 'boolean',
     live_ticks = 'number',
     yield_tick = 'number',
@@ -279,6 +283,8 @@ local function step_select(state, payload, cfg)
         persona_id = spec.id,
         yielded = state.yielded == true,
         yielded_trench_id = state.yielded_trench_id,
+        yielded_x = state.yielded_x,
+        yielded_y = state.yielded_y,
         arty_prep_done = state.arty_prep_done == true,
         live_ticks = state.live_ticks or 0,
         yield_tick = state.yield_tick or 0,
@@ -286,6 +292,17 @@ local function step_select(state, payload, cfg)
         losses_per_min = state.losses_per_min or 0,
         allow_bomber = false,
     }, {}
+end
+
+local function step_arty_fired(state)
+    local next_state = {}
+    for k, v in pairs(state) do
+        next_state[k] = v
+    end
+    if next_state.yielded == true then
+        next_state.arty_prep_done = true
+    end
+    return next_state, {}
 end
 
 local function step_defense(state, payload, cfg)
@@ -296,6 +313,8 @@ local function step_defense(state, payload, cfg)
         persona_id = persona.id,
         yielded = payload.yielded == true,
         yielded_trench_id = state.yielded_trench_id,
+        yielded_x = state.yielded_x,
+        yielded_y = state.yielded_y,
         arty_prep_done = payload.arty_prep_done == true,
         live_ticks = payload.live_ticks or ((state.live_ticks or 0) + 1),
         yield_tick = state.yield_tick or 0,
@@ -306,19 +325,29 @@ local function step_defense(state, payload, cfg)
         stop_feeding = decision.stop_feeding,
         allow_bomber = false,
     }
-    if decision.action == 'YIELD_TO_NEXT_LINE' and type(payload.fwd_id) == 'number' then
+    if
+        decision.action == 'YIELD_TO_NEXT_LINE'
+        and type(payload.fwd_id) == 'number'
+        and type(payload.fwd_x) == 'number'
+        and type(payload.fwd_y) == 'number'
+    then
         next_state.yielded = true
         next_state.yielded_trench_id = payload.fwd_id
+        next_state.yielded_x = payload.fwd_x
+        next_state.yielded_y = payload.fwd_y
         next_state.yield_tick = next_state.live_ticks
+        next_state.arty_prep_done = false
     elseif decision.action == 'COUNTERATTACK' then
         next_state.yielded = false
         next_state.yielded_trench_id = nil
+        next_state.yielded_x = nil
+        next_state.yielded_y = nil
         next_state.arty_prep_done = false
     end
     return next_state, {}
 end
 
----Pure V2/Core reducer step for `ai_select` and `ai_defense` at round 0.
+---Pure V2/Core reducer step for `ai_select`, `ai_defense`, and `ai_arty_fired` at round 0.
 ---@param state V2EnemyCommanderState
 ---@param event V2EnemyCommanderEvent
 ---@param cfg V2EnemyCommanderData
@@ -327,6 +356,9 @@ function M.step(state, event, cfg)
     assert(event.round == 0, 'tactical enemy commander requires round 0')
     if event.kind == 'ai_select' then
         return step_select(state, event.payload, cfg)
+    end
+    if event.kind == 'ai_arty_fired' then
+        return step_arty_fired(state)
     end
     return step_defense(state, event.payload, cfg)
 end

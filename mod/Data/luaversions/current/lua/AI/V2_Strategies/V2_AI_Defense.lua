@@ -124,31 +124,100 @@ local function has_lost_control_point(game, data)
     return false
 end
 
----Observe live enemy tank threat and forward contest around `fwd` via stock `EnemyForces`.
+local function resolve_target_pos(game, target_obj, fallback_x, fallback_y)
+    local tx, ty = safe_pos(game, target_obj)
+    if tx ~= nil and ty ~= nil then
+        return tx, ty
+    end
+    if type(fallback_x) == 'number' and type(fallback_y) == 'number' then
+        return fallback_x, fallback_y
+    end
+    return nil, nil
+end
+
+---Resolve coordinates from a live object or fallback numbers.
 ---@param game table
----@param data table?
----@param fwd any
+---@param target_obj any
+---@param fallback_x number?
+---@param fallback_y number?
+---@return number?, number?
+function M.target_pos(game, target_obj, fallback_x, fallback_y)
+    return resolve_target_pos(game, target_obj, fallback_x, fallback_y)
+end
+
+---Resolve a yielded forward trench object (even if enemy-captured) and its coordinates.
+---@param game table
+---@param yielded_id integer?
+---@param saved_x number?
+---@param saved_y number?
+---@return any, number?, number?
+function M.resolve_yielded_target(game, yielded_id, saved_x, saved_y)
+    local obj = nil
+    if type(yielded_id) == 'number' and type(game.Get_Object_By_ID) == 'function' then
+        local ok, found = pcall(game.Get_Object_By_ID, yielded_id)
+        if ok and found and game.Is_Object_Valid(found) == true then
+            obj = found
+        end
+    end
+    local tx, ty = resolve_target_pos(game, obj, saved_x, saved_y)
+    return obj, tx, ty
+end
+
+local function is_visible_enemy(game, server, data, ref)
+    if
+        game.Is_Object_Valid(ref) ~= true
+        or game.Get_Object_Owner_Player(ref) == data.AIPlayer
+        or (data.HumanPlayer ~= nil and game.Get_Object_Owner_Player(ref) ~= data.HumanPlayer)
+        or game.Is_Object_In_State(ref, 'IsInBrush') ~= false
+    then
+        return nil, nil
+    end
+    local ex, ey = safe_pos(game, ref)
+    if ex == nil or ey == nil then
+        return nil, nil
+    end
+    local ok_see, can_see = pcall(server.Can_See_Position, data.AIPlayer, ex, ey)
+    if not ok_see or can_see ~= true then
+        return nil, nil
+    end
+    return ex, ey
+end
+
+---Observe Fog-of-War honest spotted enemy tank threat and forward contest around target.
+---@param ctx table
+---@param target_obj any
+---@param fallback_x number?
+---@param fallback_y number?
 ---@return boolean, boolean
-function M.observe_threat(game, data, fwd)
+function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
+    local game, server, data = ctx.game, ctx.server, ctx.data
     if type(data) ~= 'table' then
         return false, false
     end
     local contested = has_lost_control_point(game, data)
-    local fx, fy = safe_pos(game, fwd)
-    if fx == nil or fy == nil then
+    local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
+    if
+        fx == nil
+        or fy == nil
+        or data.AIPlayer == nil
+        or type(data.SpottedEnemyCompanies) ~= 'table'
+        or type(server) ~= 'table'
+        or type(server.Can_See_Position) ~= 'function'
+    then
         return false, contested
     end
     local tank_threat = false
-    local enemies = extract_company_refs(data.EnemyForces)
-    for i = 1, #enemies do
-        local ex, ey = safe_pos(game, enemies[i])
-        if ex ~= nil and ey ~= nil then
-            local d2 = dist_sq(ex, ey, fx, fy)
-            if d2 <= CONTEST_RADIUS_SQ then
-                contested = true
-            end
-            if d2 <= TANK_THREAT_RADIUS_SQ and is_tank_object(game, data, enemies[i]) then
-                tank_threat = true
+    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
+        if spotted == true then
+            local ex, ey = is_visible_enemy(game, server, data, ref)
+            if ex ~= nil and ey ~= nil then
+                local d2 = dist_sq(ex, ey, fx, fy)
+                if d2 <= CONTEST_RADIUS_SQ then
+                    contested = true
+                end
+                if d2 <= TANK_THREAT_RADIUS_SQ and is_tank_object(game, data, ref) then
+                    tank_threat = true
+                end
             end
         end
     end
@@ -221,6 +290,40 @@ function M.find_forward_and_rear(game, data)
     return fwd, pick_rear_trench(list, game.Get_Object_ID(fwd), fwd_d)
 end
 
+---Find the furthest owned firing trench from HQ excluding `excluded_id` (staging rear during yield).
+---@param game table
+---@param data table?
+---@param excluded_id integer?
+---@return any
+function M.find_staging_rear(game, data, excluded_id)
+    if
+        type(data) ~= 'table'
+        or type(data.Assets) ~= 'table'
+        or type(data.Assets.DefensiveTrenches) ~= 'table'
+    then
+        return nil
+    end
+    local hqx, hqy = safe_pos(game, data.MyHQTrench)
+    if hqx == nil or hqy == nil then
+        return nil
+    end
+    local hq_id = game.Get_Object_ID(data.MyHQTrench)
+    local best, best_d = nil, -1
+    for _, ref in pairs(data.Assets.DefensiveTrenches) do
+        local id = is_firing_trench(game, data, ref) and game.Get_Object_ID(ref) or nil
+        if id ~= nil and id ~= hq_id and id ~= excluded_id then
+            local x, y = safe_pos(game, ref)
+            if x ~= nil and y ~= nil then
+                local d = dist_sq(x, y, hqx, hqy)
+                if d > best_d then
+                    best, best_d = ref, d
+                end
+            end
+        end
+    end
+    return best
+end
+
 ---Filter a yielded trench out of a defensive trench allocation list.
 ---@param trenches table?
 ---@param game table
@@ -250,15 +353,20 @@ function M.mark_trench_dangerous(dm, trench, dangerous)
     end
 end
 
-local function collect_occupants(game, trench)
+local function collect_occupants(game, data, trench)
     local out = {}
     if not trench or type(game.Create_ObjectSet) ~= 'function' then
         return out
     end
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
     local set = game.Create_ObjectSet()
     game.Get_Companies_Occupying_Trench(trench, set)
     for company in game.ObjectSet_Values(set) do
-        if company and game.Is_Object_Valid(company) == true then
+        if
+            company
+            and game.Is_Object_Valid(company) == true
+            and (ai_player == nil or game.Get_Object_Owner_Player(company) == ai_player)
+        then
             out[#out + 1] = company
         end
     end
@@ -267,10 +375,15 @@ end
 
 local function defensive_companies(game, data, limit)
     local out = {}
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
     local container = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
     local refs = extract_company_refs(container)
     for i = 1, #refs do
-        if refs[i] and game.Is_Object_Valid(refs[i]) == true then
+        if
+            refs[i]
+            and game.Is_Object_Valid(refs[i]) == true
+            and (ai_player == nil or game.Get_Object_Owner_Player(refs[i]) == ai_player)
+        then
             out[#out + 1] = refs[i]
             if #out >= limit then
                 break
@@ -289,7 +402,7 @@ function M.withdraw_to_rear(ctx, fwd, rear)
     if not rear or type(ctx.server.Order_Company_Garrison_Trench) ~= 'function' then
         return 0
     end
-    local companies = collect_occupants(ctx.game, fwd)
+    local companies = collect_occupants(ctx.game, ctx.data, fwd)
     if #companies == 0 then
         companies = defensive_companies(ctx.game, ctx.data, 2)
     end
@@ -348,13 +461,15 @@ end
 ---Fire defensive artillery onto the yielded or contested forward sector (fails closed).
 ---@param ctx table
 ---@param target_obj any
+---@param fallback_x number?
+---@param fallback_y number?
 ---@return boolean
-function M.fire_defensive_artillery(ctx, target_obj)
+function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
     local bat, ability = M.find_ready_artillery(ctx.game, ctx.data)
     if not bat or not ability then
         return false
     end
-    local tx, ty = safe_pos(ctx.game, target_obj)
+    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil then
         return false
     end
@@ -371,14 +486,16 @@ end
 ---Order available reserves to counterattack the yielded forward sector.
 ---@param ctx table
 ---@param target_obj any
+---@param fallback_x number?
+---@param fallback_y number?
 ---@param rear any
 ---@return integer
-function M.launch_counterattack(ctx, target_obj, rear)
-    local tx, ty = safe_pos(ctx.game, target_obj)
+function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
+    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil or type(ctx.server.Order_Company_With_Target_Position) ~= 'function' then
         return 0
     end
-    local companies = collect_occupants(ctx.game, rear)
+    local companies = collect_occupants(ctx.game, ctx.data, rear)
     if #companies == 0 then
         companies = defensive_companies(ctx.game, ctx.data, 2)
     end
