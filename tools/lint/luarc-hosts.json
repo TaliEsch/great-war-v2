@@ -417,5 +417,19 @@
         "require": "fun(name: string): any",
         "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), Check_Structure_Placement: (fun(name: string, id: integer, x: number, y: number, angle: number): boolean?, string, integer?)}?"
+    },
+    "aistage1": {
+        "require": "fun(name: string): any",
+        "InitializeAI": "fun(player: integer)",
+        "LoadGameplayData": "fun(data: string)",
+        "AIData": "{GamePhase?: string, OffensiveMode?: boolean, AIPlayer?: any, MyHQTrench?: any, AllMyArtillery?: table, ObjectsToTrack?: table, Assets?: table}?",
+        "PreBattleManager": "{PurchaseTrenches: (fun(self: table, player: any, supply: number, layout: table): number?), Supplement: (fun(self: table, amount: number, threshold: number): number)}",
+        "OffenseManager": "{Init: (fun(self: table, player: any, gd: table): any)}",
+        "DefenseManager": "{GamePhaseStarted?: boolean, AllocateDefenses: (fun(self: table, trenches: table): any)}",
+        "AbilityManager": "{LaunchAirMission: (fun(self: table, pos: table, mission: string): any)}",
+        "Timer": "{Create: (fun(self: table, name: string): {Start: (fun(self: table, repeat_flag: boolean, seconds: number, fn: fun(), data: table))})}",
+        "Misc": "{GetObjectsInRadius: (fun(pos: table, radius: number): table?), IsObjectValid: (fun(obj: any): boolean)}",
+        "PGGame": "{Is_Object_Valid: (fun(ref: any): boolean), Get_Object_ID: (fun(ref: any): integer?), Get_Object_Owner_Player: (fun(ref: any): any), Get_Object_Type_Name: (fun(ref: any): string?), Get_Object_Classification: (fun(ref: any): string?), Get_Object_X: (fun(ref: any): number?), Get_Object_Y: (fun(ref: any): number?), Get_Player_Currency: (fun(player: any): number?), Get_Object_Attribute_Value: (fun(player: any, attr: string): number?), Is_Object_In_State: (fun(ref: any, state: string): boolean?), Create_ObjectSet: (fun(): any), ObjectSet_Values: (fun(set: any): (fun(): any)), Get_Companies_Occupying_Trench: (fun(trench: any, set: any))}",
+        "PGServer": "{Get_Current_Front_Battle_Count: (fun(): integer), Order_Company_Garrison_Trench: (fun(company: any, trench: any): any), Order_Company_With_Target_Position: (fun(company: any, order: string, x: number, y: number): any), Can_Ability_Target_Position: (fun(obj: any, ability: string, x: number, y: number): boolean?), Use_Ability_Item_With_Target_Position: (fun(obj: any, ability: string, x: number, y: number, facing?: number): boolean?)}"
     }
 }
