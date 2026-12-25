@@ -1527,7 +1527,7 @@ local function adjust_passable_point(ctx, x, y)
     local ai_player = type(ctx.data) == 'table' and ctx.data.AIPlayer or nil
     if ai_player ~= nil and type(game.Get_Nearest_Passable_Point) == 'function' then
         local ok_p, suc, nx, ny = pcall(game.Get_Nearest_Passable_Point, ai_player, 'GroundNormal', x, y)
-        if ok_p and suc ~= nil and type(nx) == 'number' and type(ny) == 'number' then
+        if ok_p and suc == true and type(nx) == 'number' and type(ny) == 'number' then
             return nx, ny
         end
     end
