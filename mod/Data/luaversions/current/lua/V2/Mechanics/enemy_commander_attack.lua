@@ -666,7 +666,7 @@ local function axis_still_active(state, works)
 end
 
 local function resolve_axis(cfg, state, works, payload)
-    local stall_limit = (cfg.max_prep_ticks or 4) * 4
+    local stall_limit = cfg.wave_stall_ticks or 60
     local stale = not axis_still_active(state, works)
         or (state.wave_launched == true and (state.phase_ticks or 0) >= stall_limit)
     if not stale and state.axis_x ~= nil and state.axis_y ~= nil then

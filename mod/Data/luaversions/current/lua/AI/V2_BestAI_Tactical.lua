@@ -101,6 +101,7 @@ local HOST = {
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
+    orig_request_artillery = nil,
     dmg_signal_handles = {},
 }
 
@@ -122,6 +123,7 @@ local function make_plain_state(disabled, root)
         scouted_ids = {},
         suppressed_ids = {},
         failed_fire_ids = {},
+        active_wave_ids = {},
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -441,6 +443,7 @@ function V2_BestAI_Rollback()
     restore_field(DefenseManager, 'AllocateDefenses', HOST.orig_allocate_defenses)
     restore_field(DefenseManager, 'AllocateTrenches', HOST.orig_allocate_trenches)
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
+    restore_field(AbilityManager, 'RequestArtillery', HOST.orig_request_artillery)
     if HOST.Defense then
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
@@ -608,8 +611,37 @@ local function collect_allocated_ids(companies)
     return alloc
 end
 
+local function entry_company_id(entry)
+    if type(entry) == 'table' and type(entry.id) == 'number' then
+        return entry.id
+    end
+    local ref = type(entry) == 'table' and entry.gameReference or entry
+    if ref ~= nil and type(PGGame) == 'table' and type(PGGame.Get_Object_ID) == 'function' then
+        local ok, id = pcall(PGGame.Get_Object_ID, ref)
+        if ok and type(id) == 'number' then
+            return id
+        end
+    end
+    return nil
+end
+
+local function filter_active_wave_entries(list, active_ids)
+    if type(list) ~= 'table' or type(active_ids) ~= 'table' or next(active_ids) == nil then
+        return list
+    end
+    local out = {}
+    for _, entry in pairs(list) do
+        local id = entry_company_id(entry)
+        if id == nil or active_ids[id] ~= true then
+            out[#out + 1] = entry
+        end
+    end
+    return out
+end
+
 ---Wrap stock OffenseManager:CoordinateAttackers (`data = { Companies, Targets, ManualAttackers, FireArtillery }`)
----to keep unallocated STATE_SPAWN offensive reserves from trickling in while preserving defensive micro.
+---to suppress stock artillery competition, protect active V2 assault waves, and filter unallocated STATE_SPAWN
+---offensive reserves while preserving defensive micro for non-wave defenders.
 ---@param self table
 ---@param data table?
 ---@param ... any
@@ -620,12 +652,15 @@ function V2_BestAI_CoordinateAttackers(self, data, ...)
         or type(data) ~= 'table'
         or type(data.Companies) ~= 'table'
         or data.ManualAttackers == true
-        or HOST.AttackAdapter.is_defensive_companies_list(AIData, data.Companies)
     then
         return HOST.orig_coordinate_attackers(self, data, ...)
     end
-    local filtered =
-        HOST.AttackRule.filter_unallocated_spawns(data.Companies, collect_allocated_ids(data.Companies))
+    local s = ensure_state()
+    local is_def = HOST.AttackAdapter.is_defensive_companies_list(AIData, data.Companies)
+    local filtered = filter_active_wave_entries(data.Companies, s.active_wave_ids)
+    if not is_def then
+        filtered = HOST.AttackRule.filter_unallocated_spawns(filtered, collect_allocated_ids(filtered))
+    end
     if #data.Companies > 0 and #filtered == 0 then
         return nil
     end
@@ -634,6 +669,7 @@ function V2_BestAI_CoordinateAttackers(self, data, ...)
         next_data[k] = v
     end
     next_data.Companies = filtered
+    next_data.FireArtillery = false
     return HOST.orig_coordinate_attackers(self, next_data, ...)
 end
 
@@ -657,22 +693,25 @@ function V2_BestAI_AllocateDefenses(self, trench_list)
     return HOST.orig_allocate_defenses(self, filtered)
 end
 
----Wrap DefenseManager:AllocateTrenches so stock allocation never re-feeds a yielded trench.
+---Wrap DefenseManager:AllocateTrenches so stock allocation never re-feeds a yielded trench
+---and never pulls active Stage 2 assault wave companies back into rear trenches.
 ---@param self table
 ---@param list table
 ---@param trenches table?
 ---@param focus_rally boolean?
 ---@return any
 function V2_BestAI_AllocateTrenches(self, list, trenches, focus_rally)
-    if ensure_state().disabled then
+    local s = ensure_state()
+    if s.disabled then
         return HOST.orig_allocate_trenches(self, list, trenches, focus_rally)
     end
+    local next_list = v2_attack_active() and filter_active_wave_entries(list, s.active_wave_ids) or list
     local st = slot_data()
     local filtered = st
             and st.yielded
             and HOST.Defense.filter_yielded_trenches(trenches, PGGame, st.yielded_trench_id)
         or trenches
-    return HOST.orig_allocate_trenches(self, list, filtered, focus_rally)
+    return HOST.orig_allocate_trenches(self, next_list, filtered, focus_rally)
 end
 
 ---Additive `ObjectHealthChanged` callback (Save/Load-safe top-level global) accumulating exact HP deltas.
@@ -713,6 +752,19 @@ function V2_BestAI_LaunchAirMission(self, pos, mission)
         return nil
     end
     return HOST.orig_launch_air(self, pos, mission)
+end
+
+---Switch off competing stock AbilityManager:RequestArtillery while V2 Stage 2 owns attack fire support.
+---Falls back to stock automatically on defend mode, V2 error, Historical, or Tutorial battles.
+---@param self table
+---@param data table?
+---@param ... any
+---@return any
+function V2_BestAI_RequestArtillery(self, data, ...)
+    if v2_attack_active() then
+        return nil
+    end
+    return HOST.orig_request_artillery(self, data, ...)
 end
 
 local function resolve_defense_targets(ctx, st, bleeding_sectors)
@@ -800,6 +852,21 @@ local function record_fire_outcome(s, tgt_id, ok)
     s.failed_fire_ids[tgt_id] = true
 end
 
+local function dispatch_wave_order(ctx, s, next_st, forces, order)
+    if order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and next(s.active_wave_ids or {}) ~= nil then
+        return { order = order, executed = true, sent = 0, support = next_st.last_support }
+    end
+    local wave = combine_wave_units(forces)
+    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
+    local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
+    local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
+    local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap)
+    if sent >= min_w then
+        s.active_wave_ids = sent_ids
+    end
+    return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
+end
+
 local function execute_attack_order(ctx, s, next_st, forces, bats)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
@@ -822,12 +889,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats)
         record_fire_outcome(s, tgt.id, ok)
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
-        local wave = combine_wave_units(forces)
-        local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
-        local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
-        local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
-        local sent = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap)
-        return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
+        return dispatch_wave_order(ctx, s, next_st, forces, order)
     elseif order == 'WAVE_ARRIVED' then
         return { order = order, executed = true, arrived = true }
     end
@@ -869,6 +931,14 @@ local function trigger_attack_fallback(reason)
     notify_witness('on_attack_fallback', reason)
 end
 
+local function resolve_vanguard_axis(atk_st, enemies, forces)
+    if type(atk_st) == 'table' and atk_st.axis_x ~= nil and atk_st.axis_y ~= nil then
+        return { x = atk_st.axis_x, y = atk_st.axis_y }
+    end
+    local works = HOST.AttackRule.filter_fog_legal(enemies)
+    return HOST.AttackRule.plan_axis(HOST.AttackData, works, forces.hq_x, forces.hq_y)
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -884,6 +954,15 @@ local function run_attack_tick_body()
         trigger_attack_fallback('empty_snapshot')
         return
     end
+    ctx.hq_y = forces.hq_y
+    local axis_hint = resolve_vanguard_axis(atk_st, enemies, forces)
+    local wave_x, wave_y = HOST.AttackAdapter.compute_vanguard_pos(
+        ctx.game,
+        forces,
+        axis_hint,
+        HOST.AttackData.min_wave_size,
+        HOST.Defense
+    )
     local assets, bats = HOST.AttackAdapter.collect_attack_assets(
         ctx.game,
         ctx.data,
@@ -901,8 +980,8 @@ local function run_attack_tick_body()
         persona_id = persona_st and persona_st.persona_id or nil,
         hq_x = forces.hq_x,
         hq_y = forces.hq_y,
-        wave_x = forces.wave_x,
-        wave_y = forces.wave_y,
+        wave_x = wave_x,
+        wave_y = wave_y,
         supply = HOST.Defense.read_supply(ctx.game, ctx.data),
         ready_infantry = #forces.infantry,
         ready_tanks = #forces.tanks,
@@ -1028,6 +1107,10 @@ local function install_hooks()
     if type(AbilityManager) == 'table' then
         HOST.orig_launch_air = AbilityManager.LaunchAirMission
         AbilityManager.LaunchAirMission = V2_BestAI_LaunchAirMission
+        if type(AbilityManager.RequestArtillery) == 'function' then
+            HOST.orig_request_artillery = AbilityManager.RequestArtillery
+            AbilityManager.RequestArtillery = V2_BestAI_RequestArtillery
+        end
     end
 end
 
@@ -1043,6 +1126,7 @@ function V2_BestAI_AttachWitness(witness)
         s.scouted_ids = {}
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
+        s.active_wave_ids = {}
     end
     if
         deps_ok
