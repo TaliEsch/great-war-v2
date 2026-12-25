@@ -867,7 +867,8 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
-    local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap)
+    local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
+    local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap, visible_refs)
     if sent >= min_w then
         s.active_wave_ids = sent_ids
         if (order == 'ADVANCE_WAVE' or s.wave_start_dist == nil) and type(ctx.wave_dist) == 'number' then
@@ -912,7 +913,11 @@ local function execute_attack_order(ctx, s, next_st, forces, bats)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
         return dispatch_wave_order(ctx, s, next_st, forces, order)
     elseif order == 'WAVE_ARRIVED' then
-        return { order = order, executed = true, arrived = true }
+        -- Keep pressing into contact after arrival so wave companies engage defenders instead of stalling.
+        local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        res.order = order
+        res.arrived = true
+        return res
     end
     return { order = order, executed = false }
 end
@@ -956,8 +961,8 @@ local function resolve_vanguard_axis(atk_st, enemies, forces)
     if type(atk_st) == 'table' and atk_st.axis_x ~= nil and atk_st.axis_y ~= nil then
         return { x = atk_st.axis_x, y = atk_st.axis_y }
     end
-    local works = HOST.AttackRule.filter_fog_legal(enemies)
-    return HOST.AttackRule.plan_axis(HOST.AttackData, works, forces.hq_x, forces.hq_y)
+    local works, spotted = HOST.AttackRule.filter_fog_legal(enemies)
+    return HOST.AttackRule.plan_axis(HOST.AttackData, works, forces.hq_x, forces.hq_y, spotted)
 end
 
 local function axis_distance(wx, wy, axis)

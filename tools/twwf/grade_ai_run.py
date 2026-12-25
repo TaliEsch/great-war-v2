@@ -4,8 +4,10 @@ Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological ord
 filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
 — never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
 or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
-checks the Stage 2 ``0-25 s`` ``atk_prep_fired`` to ``atk_wave_arrived`` timing
-window and ``atk_fallback`` rejection (``--stage auto|1|2``), scans
+checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
+timing window, decodes ``ax_*``/``vg_*`` coordinate grid receipts, enforces the
+mandatory ``>= 10`` AI mobile-unit contact hits gate against player units and
+``atk_fallback`` rejection (``--stage auto|1|2``), scans
 ``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
 bad-state assertions, and emits a repeatable PASS/FAIL/INCONCLUSIVE verdict with
 raw evidence counts.
@@ -93,7 +95,24 @@ _STAGE2_REQUIRED = (
     "atk_wave_arrived",
     "in_see_y",
 )
-STAGE2_MAX_PREP_TO_ARRIVAL_S = 25.0
+# Prep fire triggers at weapon engagement range (2400..4000u); atk_wave_arrived requires close contact (<= 650u).
+STAGE2_MAX_PREP_TO_ARRIVAL_S = 120.0
+_AI_MOBILE_ATTACKER_PREFIXES = (
+    "UNIT_INF_",
+    "COMPANY_INFANTRY_",
+    "UNIT_VEH_",
+    "TANK_",
+    "MK1_TANK_",
+    "MK4_TANK_",
+    "MK5_TANK_",
+    "STURMPANZER",
+    "FLAKPANZER",
+    "WHIPPET",
+    "FT17",
+    "STCHAMOND",
+    "A7V",
+)
+_COORD_RECEIPT_RE = re.compile(r"^(ax|vg)_(x|y)_([mp])(\d\d)$")
 
 
 @dataclass
@@ -111,6 +130,9 @@ class DamageSummary:
     ai_structure_hp_final: float = 0.0
     human_unit_hits: int = 0
     human_unit_hp_final: float = 0.0
+    ai_infantry_hits_on_human: int = 0
+    ai_infantry_hp_on_human: float = 0.0
+    first_ai_infantry_hit_utc: str | None = None
     first_ai_hit_utc: str | None = None
     last_ai_hit_utc: str | None = None
 
@@ -267,6 +289,13 @@ def _classify_target(target_type: str) -> str | None:
     return None
 
 
+def _is_mobile_combat_attacker(attacker_type: str) -> bool:
+    upper = attacker_type.upper()
+    if any(tok in upper for tok in _IGNORED_SUBSTRINGS):
+        return False
+    return upper.startswith(_AI_MOBILE_ATTACKER_PREFIXES)
+
+
 @dataclass
 class _DamageCollector:
     window_start: datetime
@@ -277,7 +306,14 @@ class _DamageCollector:
     ai_owners: set[str] = field(default_factory=set)
     pending: dict[tuple[str, str], dict[str, float | None]] = field(default_factory=dict)
 
-    def record(self, block: dict[str, float | None], ts: datetime, target_type: str, owner: str) -> None:
+    def record(
+        self,
+        block: dict[str, float | None],
+        ts: datetime,
+        attacker_type: str,
+        target_type: str,
+        owner: str,
+    ) -> None:
         final_dmg = float(block.get("final") or 0.0)
         if final_dmg <= 0.0 or final_dmg >= CLEANUP_DAMAGE_THRESHOLD:
             return
@@ -295,6 +331,14 @@ class _DamageCollector:
         if not is_ai:
             self.summary.human_unit_hits += 1
             self.summary.human_unit_hp_final += final_dmg
+            if _is_mobile_combat_attacker(attacker_type):
+                self.summary.ai_infantry_hits_on_human += 1
+                self.summary.ai_infantry_hp_on_human += final_dmg
+                ts_str = fmt_utc(ts)
+                if self.summary.first_ai_infantry_hit_utc is None or (
+                    ts_str and ts_str < self.summary.first_ai_infantry_hit_utc
+                ):
+                    self.summary.first_ai_infantry_hit_utc = ts_str
             return
         before_hp = block.get("before")
         after_hp = block.get("after")
@@ -323,6 +367,7 @@ class _DamageCollector:
                 if ts is None or ts < self.window_start or ts > self.window_end:
                     continue
                 key = (match.group(2), match.group(4))
+                attacker_type = match.group(3)
                 target_type = match.group(5)
                 body = match.group(6)
                 if body.startswith("target health before damage calculations:"):
@@ -340,7 +385,7 @@ class _DamageCollector:
                 else:
                     av = _AVATAR_RE.search(body)
                     if av:
-                        self.record(block, ts, target_type, av.group(1))
+                        self.record(block, ts, attacker_type, target_type, av.group(1))
                         self.pending.pop(key, None)
 
 
@@ -362,6 +407,7 @@ def parse_damage_logs(
     summary.ai_unit_hp_actual = round(summary.ai_unit_hp_actual, 2)
     summary.ai_structure_hp_final = round(summary.ai_structure_hp_final, 2)
     summary.human_unit_hp_final = round(summary.human_unit_hp_final, 2)
+    summary.ai_infantry_hp_on_human = round(summary.ai_infantry_hp_on_human, 2)
     return summary
 
 
@@ -523,7 +569,19 @@ def grade_stage1(
     )
 
 
-def _evaluate_stage2_gates(mod_log: ModLogSummary) -> tuple[str, list[str], float | None]:
+def _decode_coord_receipts(mod_log: ModLogSummary) -> dict[str, int]:
+    coords: dict[str, int] = {}
+    ordered = sorted(mod_log.paired, key=lambda tag: (mod_log.receipt_epoch_s.get(tag, 0.0), tag))
+    for tag in ordered:
+        m = _COORD_RECEIPT_RE.match(tag)
+        if m:
+            prefix, axis, sign, mag = m.groups()
+            val = int(mag) * 1000
+            coords[f"{prefix}_{axis}"] = -val if sign == "m" else val
+    return coords
+
+
+def _evaluate_stage2_gates(damage: DamageSummary, mod_log: ModLogSummary) -> tuple[str, list[str], float | None]:
     reasons = _collect_common_log_failures(mod_log)
     paired = set(mod_log.paired)
     for req in _STAGE2_REQUIRED:
@@ -533,6 +591,10 @@ def _evaluate_stage2_gates(mod_log: ModLogSummary) -> tuple[str, list[str], floa
         reasons.append("missing_tick_enemy_bucket")
     if not any(r.startswith(_TICK_PREFIXES) and "_c" in r for r in paired):
         reasons.append("missing_tick_company_bucket")
+    if not damage.files_read:
+        reasons.append("missing_damage_logs")
+    elif damage.ai_infantry_hits_on_human < MIN_CONTACT_HITS:
+        reasons.append(f"missing_ai_infantry_contact(hits={damage.ai_infantry_hits_on_human})")
     prep_to_arrival: float | None = None
     if "atk_prep_fired" in mod_log.receipt_epoch_s and "atk_wave_arrived" in mod_log.receipt_epoch_s:
         prep_to_arrival = round(
@@ -554,9 +616,11 @@ def grade_stage2(
     log_dir = ev_dir / "log"
     damage = parse_damage_logs(log_dir, window_start, window_end, ai_owner_prefix)
     mod_log = parse_mod_log(log_dir, window_start, window_end, prefix="V2_TEST2")
-    verdict, reasons, prep_to_arrival = _evaluate_stage2_gates(mod_log)
+    verdict, reasons, prep_to_arrival = _evaluate_stage2_gates(damage, mod_log)
     sensing = sorted(
-        r for r in mod_log.paired if r.startswith(("atk_", "in_", "hp_", "dmg_")) or r.startswith(_TICK_PREFIXES)
+        r
+        for r in mod_log.paired
+        if r.startswith(("atk_", "in_", "hp_", "dmg_", "ax_", "vg_")) or r.startswith(_TICK_PREFIXES)
     )
     return GradeReport(
         evidence_dir=str(ev_dir),
@@ -586,13 +650,25 @@ def format_report(report: GradeReport) -> str:
         f"AI unit damage:      hits={report.damage.ai_unit_hits}, kills={report.damage.ai_unit_kills}, "
         f"final_hp={report.damage.ai_unit_hp_final}, actual_hp={report.damage.ai_unit_hp_actual} ({top_types})",
         f"AI structure damage: hits={report.damage.ai_structure_hits}, final_hp={report.damage.ai_structure_hp_final}",
-        f"Human unit damage:   hits={report.damage.human_unit_hits}, final_hp={report.damage.human_unit_hp_final}",
+        f"Human unit damage:   hits={report.damage.human_unit_hits}, final_hp={report.damage.human_unit_hp_final} "
+        f"(ai_infantry_hits={report.damage.ai_infantry_hits_on_human}, "
+        f"ai_infantry_hp={report.damage.ai_infantry_hp_on_human})",
         f"Mod log: paired={len(report.mod_log.paired)}, unpaired={len(report.mod_log.unpaired)}, "
         f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors} (first={first_receipt})",
         f"Sensing receipts:    {', '.join(report.sensing_receipts) or 'none'}",
     ]
+    coords = _decode_coord_receipts(report.mod_log)
+    if "ax_x" in coords and "ax_y" in coords:
+        vg_str = (
+            f", Vanguard@arrival: (~{coords['vg_x']}, ~{coords['vg_y']})"
+            if "vg_x" in coords and "vg_y" in coords
+            else ""
+        )
+        lines.append(f"Axis coords:         (~{coords['ax_x']}, ~{coords['ax_y']}){vg_str}")
     if report.prep_to_arrival_s is not None:
-        lines.append(f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s (window 0..25s)")
+        lines.append(
+            f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s (window 0..{int(STAGE2_MAX_PREP_TO_ARRIVAL_S)}s)"
+        )
     if report.reasons:
         lines.append(f"Reasons: {', '.join(report.reasons)}")
     return "\n".join(lines)

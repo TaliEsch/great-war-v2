@@ -1449,6 +1449,21 @@ def stage1_ai_archive(rev, out, validate):
 
 
 STAGE2_AI_GUIDE = "docs/tests/ai-stage2.md"
+_STAGE2_COORD_BUCKETS = (
+    "m12",
+    "m10",
+    "m08",
+    "m06",
+    "m04",
+    "m02",
+    "p00",
+    "p02",
+    "p04",
+    "p06",
+    "p08",
+    "p10",
+    "p12",
+)
 STAGE2_AI_RECEIPTS = (
     "atk_delegate_ok",
     "delegate_fault",
@@ -1469,6 +1484,7 @@ STAGE2_AI_RECEIPTS = (
     "atk_wave_arrived",
     "in_see_y",
     "in_see_n",
+    *(f"{axis}_{b}" for axis in ("ax_x", "ax_y", "vg_x", "vg_y") for b in _STAGE2_COORD_BUCKETS),
     *_HP_DIAG_RECEIPTS,
     *(f"atk_tick_{s}s" for s in _STAGE_TICKS),
     *(f"t{s:03d}_{tag}" for s in _STAGE_TICKS for tag in ("e0", "e1", "e4", "c0", "c1", "c4")),

@@ -61,9 +61,29 @@ local function contains(haystack, needle)
     return string.find(haystack, needle, 1, true) ~= nil
 end
 
+local NON_COMBAT_NEEDLES = {
+    'INVENTORY',
+    'ABILITY',
+    'SPAWNER',
+    'SUPERWEAPON',
+    'SPELL',
+    'HARDPOINT',
+    'PROJECTILE',
+    'DECAL',
+    'PAWN',
+    'DESTROYABLE',
+    'INVISIBLE',
+    'INDICATOR',
+    'EFFECT',
+    'VOTER',
+    'DUMMY',
+}
+
 local CLASSIFY_RULES = {
     { needle = 'TURRET_', kind = 'TURRET_GUN', revealed = false },
     { needle = 'COMPANY_', kind = 'COMPANY', revealed = false },
+    { needle = 'CAPTURE_POINT', kind = 'CONTROL_POINT', revealed = true },
+    { needle = 'CONTROL_POINT', kind = 'CONTROL_POINT', revealed = true },
     { needle = 'TRENCH_SPUR_MG', concrete = 'SPUR_MG_CONCRETE', kind = 'SPUR_MG', revealed = true },
     { needle = 'TRENCH_SPUR_MORTAR', concrete = 'SPUR_MORTAR_CONCRETE', kind = 'SPUR_MORTAR', revealed = true },
     { needle = 'TRENCH_SPUR_', kind = 'SPUR_SUPPORT', revealed = true },
@@ -74,11 +94,15 @@ local CLASSIFY_RULES = {
     { needle = 'RESERVE_BUNKER', kind = 'BUNKER', revealed = true },
     { needle = 'TRENCH_CONNECTOR', kind = 'CONNECTOR', revealed = true },
     { needle = 'FORT_', kind = 'FORT_TURRET', revealed = true },
-    { needle = 'HQ', kind = 'HQ', revealed = true },
+    { needle = 'TRENCH_HQ', kind = 'HQ', revealed = true },
+    { needle = 'HQ_TRENCH', kind = 'HQ', revealed = true },
+    { needle = 'COMMAND_TRENCH', kind = 'HQ', revealed = true },
+    { needle = 'HQ_0', kind = 'HQ', revealed = true },
 }
 
 ---Classify a stock XML object name into its fog-visibility & tactical work class.
 ---StartsPreviouslyRevealed enemy works return `(kind, true)`; LOS-only troops & Turret_* return `(kind, false)`.
+---Rejects non-combat inventory/ability/spawner/pawn objects (which sit at `(0, 0)` in stock).
 ---@param type_name string?
 ---@return string?, boolean
 function M.classify_object(type_name)
@@ -86,6 +110,11 @@ function M.classify_object(type_name)
         return nil, false
     end
     local u = string.upper(type_name)
+    for i = 1, #NON_COMBAT_NEEDLES do
+        if contains(u, NON_COMBAT_NEEDLES[i]) then
+            return nil, false
+        end
+    end
     for i = 1, #CLASSIFY_RULES do
         local rule = CLASSIFY_RULES[i]
         if contains(u, rule.needle) then
@@ -149,15 +178,39 @@ function M.filter_fog_legal(raw_objects)
 end
 
 local function is_anchor_work(kind)
-    return kind == 'FIRING_TRENCH' or kind == 'SPUR_MG' or kind == 'SPUR_MG_CONCRETE' or kind == 'HQ'
+    return kind == 'CONTROL_POINT'
+        or kind == 'FIRING_TRENCH'
+        or kind == 'SPUR_MG'
+        or kind == 'SPUR_MG_CONCRETE'
+        or kind == 'HQ'
 end
 
-local function axis_priority_score(work, works, hqx, hqy, radius)
+local function spotted_defender_bonus(work, spotted, radius)
+    if type(spotted) ~= 'table' or #spotted == 0 then
+        return 0
+    end
+    local hits = 0
+    for i = 1, #spotted do
+        local s = spotted[i]
+        if s.visible == true and s.destroyed ~= true and dist(work.x, work.y, s.x, s.y) <= radius then
+            hits = hits + 1
+            if hits >= 3 then
+                break
+            end
+        end
+    end
+    return hits * 900.0
+end
+
+local function axis_priority_score(work, works, hqx, hqy, radius, spotted)
     local d = dist(work.x, work.y, hqx, hqy)
     local score = 10000.0 - d * 0.25
-    if work.kind == 'FIRING_TRENCH' then
+    if work.kind == 'CONTROL_POINT' then
+        score = score + 700.0
+    elseif work.kind == 'FIRING_TRENCH' then
         score = score + 400.0
     end
+    score = score + spotted_defender_bonus(work, spotted, radius)
     for j = 1, #works do
         local other = works[j]
         if dist(work.x, work.y, other.x, other.y) <= radius then
@@ -173,19 +226,21 @@ local function axis_priority_score(work, works, hqx, hqy, radius)
     return score
 end
 
----Choose one coherent attack axis from fog-revealed enemy works (prefers exposed firing trenches).
+---Choose one coherent attack axis from fog-revealed enemy works (prefers Control Points,
+---exposed firing trenches, and fog-legal spotted defender clusters).
 ---@param cfg V2AttackCommanderData
 ---@param works table[]
 ---@param hqx number
 ---@param hqy number
+---@param spotted table[]?
 ---@return table?
-function M.plan_axis(cfg, works, hqx, hqy)
+function M.plan_axis(cfg, works, hqx, hqy, spotted)
     local best = nil
     local best_score = -math.huge
     for i = 1, #works do
         local w = works[i]
         if is_anchor_work(w.kind) then
-            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius)
+            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted)
             if sc > best_score then
                 best_score = sc
                 best = w
@@ -665,15 +720,31 @@ local function axis_still_active(state, works)
     return false
 end
 
-local function resolve_axis(cfg, state, works, payload)
+local function resolve_axis(cfg, state, works, spotted, payload)
     local stall_limit = cfg.wave_stall_ticks or 60
     local stale = not axis_still_active(state, works)
         or (state.wave_launched == true and (state.phase_ticks or 0) >= stall_limit)
     if not stale and state.axis_x ~= nil and state.axis_y ~= nil then
         return { id = state.axis_id, x = state.axis_x, y = state.axis_y, kind = state.axis_kind }, false
     end
-    local fresh = M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0)
+    local fresh = M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0, spotted)
     return fresh, stale
+end
+
+local function axis_reached_contact(cfg, wx, wy, axis, spotted)
+    local cr = cfg.contact_range or 650.0
+    if dist(wx, wy, axis.x, axis.y) <= cr then
+        return true
+    end
+    if type(spotted) == 'table' then
+        for i = 1, #spotted do
+            local s = spotted[i]
+            if s.visible == true and s.destroyed ~= true and dist(wx, wy, s.x, s.y) <= cr then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 local function init_next_state(state, axis, reset)
@@ -714,7 +785,7 @@ local function step_attack(state, payload, cfg)
     assert(type(payload) == 'table', 'missing attack snapshot')
     local era = resolve_era(cfg, payload.era)
     local works, spotted = M.filter_fog_legal(payload.enemy_objects)
-    local axis, reset = resolve_axis(cfg, state, works, payload)
+    local axis, reset = resolve_axis(cfg, state, works, spotted, payload)
     local next_state = init_next_state(state, axis, reset)
     apply_rebalance_status(cfg, next_state, payload)
     if not axis then
@@ -729,10 +800,9 @@ local function step_attack(state, payload, cfg)
         return next_state, {}
     end
     if next_state.wave_launched then
-        local eng_range = cfg.work_ranges[axis.kind or 'FIRING_TRENCH'] or 2400
         local wx = payload.wave_x or payload.hq_x or 0
         local wy = payload.wave_y or payload.hq_y or 0
-        if dist(wx, wy, axis.x, axis.y) <= eng_range then
+        if axis_reached_contact(cfg, wx, wy, axis, spotted) then
             next_state.wave_arrived = true
             next_state.phase = 'ASSAULT'
             next_state.last_order = 'WAVE_ARRIVED'

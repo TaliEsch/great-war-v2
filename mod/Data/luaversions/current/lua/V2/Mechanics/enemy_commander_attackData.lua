@@ -29,6 +29,7 @@
 ---@field eras table<string, V2EraSpec>
 ---@field work_ranges table<string, number>
 ---@field infantry_speed number
+---@field contact_range number
 ---@field timing_lead_window_s number
 ---@field timing_min_before_range_s number
 ---@field axis_radius number
@@ -189,11 +190,13 @@ return {
         SPUR_MORTAR = 5000,
         FORT_TURRET = 4000,
         FIRING_TRENCH = 2400,
+        CONTROL_POINT = 2400,
         WIRE = 1400,
         BUNKER = 2400,
         HQ = 2600,
     },
     infantry_speed = 200.0,
+    contact_range = 650.0,
     timing_lead_window_s = 8.0,
     timing_min_before_range_s = -2.0,
     axis_radius = 3600.0,

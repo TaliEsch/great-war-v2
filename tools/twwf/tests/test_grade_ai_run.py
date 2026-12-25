@@ -350,7 +350,7 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(grade_ai_run.fmt_utc(end), "2026-12-25 11:05:00Z")
 
     def test_stage2_auto_detect_timing_window_and_fallback_rejection(self):
-        def _write_stage2(root: Path, timed_tags: list[tuple[str, str]]) -> Path:
+        def _write_stage2(root: Path, timed_tags: list[tuple[str, str]], dmg_text: str = "") -> Path:
             log_dir = root / "log"
             log_dir.mkdir(parents=True, exist_ok=True)
             lines = [
@@ -361,13 +361,33 @@ class GradeAiRunTest(unittest.TestCase):
                 lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}.lua in X")
                 lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}_ack.lua in X")
             (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-            (log_dir / "InstanceLog_Damage_16000.txt").write_text("", encoding="utf-8")
+            (log_dir / "InstanceLog_Damage_16000.txt").write_text(dmg_text, encoding="utf-8")
             return root
 
+        def _dmg_series(attacker_type: str) -> str:
+            return (
+                "\n".join(
+                    _dmg_block(
+                        f"12-25-2026 12:00:{30 + i:02d},100",
+                        (500 + i, attacker_type),
+                        (800 + i, "UNIT_INF_BRITISH_00"),
+                        (6.0, 2.0, 4.0),
+                        "HUMANPLAYER",
+                    )
+                    for i in range(12)
+                )
+                + "\n"
+            )
+
+        inf_contact = _dmg_series("UNIT_INF_GERMAN_00")
+        a7v_contact = _dmg_series("SturmpanzerwagenA7V_Cannon_Hardpoint_Unit")
+        turret_only = _dmg_series("TURRET_MORTAR_CONCRETE_GERMAN")
         base = [
             ("12-25-2026 12:00:01,000", "atk_delegate_ok"),
             ("12-25-2026 12:00:02,000", "atk_mode_on"),
             ("12-25-2026 12:00:10,000", "atk_axis_picked"),
+            ("12-25-2026 12:00:10,001", "ax_x_p06"),
+            ("12-25-2026 12:00:10,002", "ax_y_m02"),
             ("12-25-2026 12:00:12,000", "in_see_y"),
             ("12-25-2026 12:00:14,500", "atk_prep_fired"),
             ("12-25-2026 12:00:16,000", "atk_wave_launched"),
@@ -376,19 +396,60 @@ class GradeAiRunTest(unittest.TestCase):
             ("12-25-2026 12:00:20,000", "t020_c4"),
             ("12-25-2026 12:00:20,000", "hp_raw"),
         ]
-        # Clean Stage 2 PASS with 11.5s prep->arrival inside 0..25s window (auto-detected by CLI).
+        # Clean Stage 2 PASS with 35.5s prep->arrival, >=10 AI infantry hits, and chronological coord replan.
         with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(Path(tmp), [*base, ("12-25-2026 12:00:26,000", "atk_wave_arrived")])
+            ev = _write_stage2(
+                Path(tmp),
+                [
+                    *base,
+                    ("12-25-2026 12:00:25,000", "ax_x_m04"),
+                    ("12-25-2026 12:00:25,001", "ax_y_m04"),
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_m04"),
+                    ("12-25-2026 12:00:50,002", "vg_y_m04"),
+                ],
+                dmg_text=inf_contact,
+            )
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 rc = grade_ai_run.main([str(ev)])
             self.assertEqual(rc, 0)
-            self.assertIn("VERDICT: PASS (mode=stage2)", buf.getvalue())
-            self.assertIn("Prep->arrival timing: 11.500s", buf.getvalue())
+            out = buf.getvalue()
+            self.assertIn("VERDICT: PASS (mode=stage2)", out)
+            self.assertIn("Prep->arrival timing: 35.500s", out)
+            self.assertIn("ai_infantry_hits=12", out)
+            self.assertIn("Axis coords:         (~-4000, ~-4000), Vanguard@arrival: (~-4000, ~-4000)", out)
 
-        # Prep->arrival > 25s fails the Stage 2 timing gate.
+        # Stock German A7V tank hardpoint hits also satisfy the mobile-combat contact gate.
         with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(Path(tmp), [*base, ("12-25-2026 12:00:42,000", "atk_wave_arrived")])
+            ev = _write_stage2(
+                Path(tmp),
+                [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")],
+                dmg_text=a7v_contact,
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "PASS")
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
+
+        # Receipts alone or static-turret-only damage MUST fail Stage 2 (P221b regression).
+        for dmg_case in ("", turret_only):
+            with tempfile.TemporaryDirectory() as tmp:
+                ev = _write_stage2(
+                    Path(tmp),
+                    [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")],
+                    dmg_text=dmg_case,
+                )
+                report = grade_ai_run.grade_stage2(ev)
+                self.assertEqual(report.verdict, "FAIL (stage2)")
+                self.assertIn("missing_ai_infantry_contact(hits=0)", report.reasons)
+
+        # Prep->arrival > 120s fails the Stage 2 timing gate.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = _write_stage2(
+                Path(tmp),
+                [*base, ("12-25-2026 12:02:20,000", "atk_wave_arrived")],
+                dmg_text=inf_contact,
+            )
             report = grade_ai_run.grade_stage2(ev)
             self.assertEqual(report.verdict, "FAIL (stage2)")
             self.assertTrue(any("prep_to_arrival_out_of_window" in r for r in report.reasons))
@@ -397,7 +458,8 @@ class GradeAiRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ev = _write_stage2(
                 Path(tmp),
-                [*base, ("12-25-2026 12:00:22,000", "atk_wave_arrived"), ("12-25-2026 12:00:24,000", "atk_fallback")],
+                [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived"), ("12-25-2026 12:00:52,000", "atk_fallback")],
+                dmg_text=inf_contact,
             )
             report = grade_ai_run.grade_stage2(ev)
             self.assertEqual(report.verdict, "FAIL (stage2)")

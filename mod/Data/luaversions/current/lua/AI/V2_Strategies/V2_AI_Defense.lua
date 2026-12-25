@@ -1504,7 +1504,61 @@ function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
     return false
 end
 
----Issue an ungarrison-safe stock ground movement order (`'MoveToLocation'`, never artillery-only `'Attack'`).
+local function clamp_to_playable_bounds(game, x, y)
+    if type(game.Get_Map_Playable_Boundary_Coordinates) ~= 'function' then
+        return x, y
+    end
+    local ok_b, b = pcall(game.Get_Map_Playable_Boundary_Coordinates)
+    if ok_b and type(b) == 'table' and type(b.MinX) == 'number' and type(b.MaxX) == 'number' then
+        x = math.max(b.MinX, math.min(b.MaxX, x))
+    end
+    if ok_b and type(b) == 'table' and type(b.MinY) == 'number' and type(b.MaxY) == 'number' then
+        y = math.max(b.MinY, math.min(b.MaxY, y))
+    end
+    return x, y
+end
+
+local function adjust_passable_point(ctx, x, y)
+    local game = type(ctx) == 'table' and ctx.game or nil
+    if type(game) ~= 'table' then
+        return x, y
+    end
+    x, y = clamp_to_playable_bounds(game, x, y)
+    local ai_player = type(ctx.data) == 'table' and ctx.data.AIPlayer or nil
+    if ai_player ~= nil and type(game.Get_Nearest_Passable_Point) == 'function' then
+        local ok_p, suc, nx, ny = pcall(game.Get_Nearest_Passable_Point, ai_player, 'GroundNormal', x, y)
+        if ok_p and suc ~= nil and type(nx) == 'number' and type(ny) == 'number' then
+            return nx, ny
+        end
+    end
+    return x, y
+end
+
+---Ungarrison a company first when it currently occupies a trench so follow-on orders execute.
+---@param ctx table
+---@param company any
+---@return boolean
+function M.ungarrison_if_occupied(ctx, company)
+    if
+        company == nil
+        or type(ctx) ~= 'table'
+        or type(ctx.game) ~= 'table'
+        or type(ctx.server) ~= 'table'
+        or type(ctx.game.Get_Trench_Occupied_By_Company) ~= 'function'
+        or type(ctx.server.Order_Company_Ungarrison) ~= 'function'
+    then
+        return false
+    end
+    local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, company)
+    if ok_occ and tr ~= nil then
+        local ok_u = pcall(ctx.server.Order_Company_Ungarrison, company)
+        return ok_u
+    end
+    return false
+end
+
+---Issue an ungarrison-safe stock ground movement order (`'MoveToLocation'`, never artillery-only `'Attack'`),
+---clamping to playable map bounds and snapping to nearest passable ground point like stock `Misc.lua:121-139`.
 ---@param ctx table
 ---@param company any
 ---@param x number
@@ -1519,17 +1573,9 @@ function M.issue_ground_move(ctx, company, x, y)
     then
         return false
     end
-    if
-        type(ctx.game) == 'table'
-        and type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
-        and type(ctx.server.Order_Company_Ungarrison) == 'function'
-    then
-        local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, company)
-        if ok_occ and tr ~= nil then
-            pcall(ctx.server.Order_Company_Ungarrison, company)
-        end
-    end
-    local ok, ordered = pcall(ctx.server.Order_Company_With_Target_Position, company, 'MoveToLocation', x, y)
+    M.ungarrison_if_occupied(ctx, company)
+    local tx, ty = adjust_passable_point(ctx, x, y)
+    local ok, ordered = pcall(ctx.server.Order_Company_With_Target_Position, company, 'MoveToLocation', tx, ty)
     return ok and ordered ~= false
 end
 

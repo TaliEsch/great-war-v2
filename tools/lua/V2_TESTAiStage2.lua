@@ -58,6 +58,33 @@ local function bucket_tag(n, prefix)
     return n >= 4 and (prefix .. '4') or (prefix .. '1')
 end
 
+local function coord_bucket(v)
+    if type(v) ~= 'number' then
+        return nil
+    end
+    local k = math.floor(v / 2000.0 + 0.5) * 2
+    if k < -12 then
+        k = -12
+    elseif k > 12 then
+        k = 12
+    end
+    if k < 0 then
+        return string.format('m%02d', -k)
+    end
+    return string.format('p%02d', k)
+end
+
+local function emit_coord_pair(emit, seen, prefix, x, y)
+    local bx = coord_bucket(x)
+    local by = coord_bucket(y)
+    if bx ~= nil then
+        emit_ack(emit, seen, prefix .. '_x_' .. bx)
+    end
+    if by ~= nil then
+        emit_ack(emit, seen, prefix .. '_y_' .. by)
+    end
+end
+
 local function emit_hp_probe_receipts(emit, seen, payload)
     if type(payload) ~= 'table' then
         return
@@ -148,6 +175,7 @@ function M.create(emit)
             end
             if st.axis_x ~= nil and st.axis_y ~= nil then
                 emit_ack(emit, seen, 'atk_axis_picked')
+                emit_coord_pair(emit, seen, 'ax', st.axis_x, st.axis_y)
             end
             local ok = type(exec) == 'table' and exec.executed == true
             if st.last_order == 'RECON' and ok then
@@ -158,6 +186,9 @@ function M.create(emit)
                 emit_ack(emit, seen, 'atk_wave_launched')
             elseif st.last_order == 'WAVE_ARRIVED' or st.wave_arrived == true then
                 emit_ack(emit, seen, 'atk_wave_arrived')
+                if type(payload) == 'table' then
+                    emit_coord_pair(emit, seen, 'vg', payload.wave_x, payload.wave_y)
+                end
             end
         end,
         on_fault = function()
