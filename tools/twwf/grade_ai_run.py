@@ -4,8 +4,10 @@ Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological ord
 filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
 — never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
 or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
-checks the Stage 2 ``0-25 s`` ``atk_prep_fired`` to ``atk_wave_arrived`` timing
-window and ``atk_fallback`` rejection (``--stage auto|1|2``), scans
+checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
+timing window, decodes ``ax_*``/``vg_*`` coordinate grid receipts, enforces the
+mandatory ``>= 10`` AI mobile-unit contact hits gate against player units and
+``atk_fallback`` rejection (``--stage auto|1|2``), scans
 ``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
 bad-state assertions, and emits a repeatable PASS/FAIL/INCONCLUSIVE verdict with
 raw evidence counts.
@@ -95,7 +97,21 @@ _STAGE2_REQUIRED = (
 )
 # Prep fire triggers at weapon engagement range (2400..4000u); atk_wave_arrived requires close contact (<= 650u).
 STAGE2_MAX_PREP_TO_ARRIVAL_S = 120.0
-_AI_MOBILE_ATTACKER_PREFIXES = ("UNIT_INF_", "COMPANY_INFANTRY_", "UNIT_VEH_", "TANK_", "MK4_TANK_")
+_AI_MOBILE_ATTACKER_PREFIXES = (
+    "UNIT_INF_",
+    "COMPANY_INFANTRY_",
+    "UNIT_VEH_",
+    "TANK_",
+    "MK1_TANK_",
+    "MK4_TANK_",
+    "MK5_TANK_",
+    "STURMPANZER",
+    "FLAKPANZER",
+    "WHIPPET",
+    "FT17",
+    "STCHAMOND",
+    "A7V",
+)
 _COORD_RECEIPT_RE = re.compile(r"^(ax|vg)_(x|y)_([mp])(\d\d)$")
 
 
@@ -553,9 +569,10 @@ def grade_stage1(
     )
 
 
-def _decode_coord_receipts(paired: list[str]) -> dict[str, int]:
+def _decode_coord_receipts(mod_log: ModLogSummary) -> dict[str, int]:
     coords: dict[str, int] = {}
-    for tag in paired:
+    ordered = sorted(mod_log.paired, key=lambda tag: (mod_log.receipt_epoch_s.get(tag, 0.0), tag))
+    for tag in ordered:
         m = _COORD_RECEIPT_RE.match(tag)
         if m:
             prefix, axis, sign, mag = m.groups()
@@ -640,7 +657,7 @@ def format_report(report: GradeReport) -> str:
         f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors} (first={first_receipt})",
         f"Sensing receipts:    {', '.join(report.sensing_receipts) or 'none'}",
     ]
-    coords = _decode_coord_receipts(report.mod_log.paired)
+    coords = _decode_coord_receipts(report.mod_log)
     if "ax_x" in coords and "ax_y" in coords:
         vg_str = (
             f", Vanguard@arrival: (~{coords['vg_x']}, ~{coords['vg_y']})"

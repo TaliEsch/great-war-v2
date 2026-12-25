@@ -1295,28 +1295,31 @@ local function test_stage2_review_edge_cases_assets_rolling_and_stall_release()
     confirm(#calls_rt.fires >= 1 and has_receipt(rec_rt, 'AI.V2_TEST2_atk_prep_fired'))
 end
 
-local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
-    -- (1) P221b regression: non-combat inventory/ability/pawn objects at (0, 0) with 'HQ' in their name
-    -- MUST be rejected so plan_axis never targets empty no-man's-land (0, 0).
-    local k_inv = AttackRule.classify_object('UNIVERSAL_HQ_Siege_Barrage_Ability_Inventory')
-    local k_pawn = AttackRule.classify_object('Strategic_Map_Pawn_HQ_BRITISH')
+local function test_p221b_classify_and_origin_guard()
+    -- P221b regression: non-combat inventory/ability/pawn objects with 'HQ' MUST be rejected,
+    -- while Control Points and real HQ trenches classify cleanly.
+    confirm(AttackRule.classify_object('UNIVERSAL_HQ_Siege_Barrage_Ability_Inventory') == nil)
+    confirm(AttackRule.classify_object('Strategic_Map_Pawn_HQ_BRITISH') == nil)
     local k_cp, rev_cp = AttackRule.classify_object('CAPTURE_POINT_ALLIED_02_000')
     local k_hq, rev_hq = AttackRule.classify_object('TRENCH_HQ_TRIANGLE_00')
-    confirm(k_inv == nil and k_pawn == nil)
     confirm(k_cp == 'CONTROL_POINT' and rev_cp == true)
     confirm(k_hq == 'HQ' and rev_hq == true)
+end
 
-    -- (2) AttackTargets.Targets Control Points + LOS-spotted defenders pull axis to defended CP C,
-    -- while (0, 0) inventory object is filtered out, Get_Nearest_Passable_Point snaps moves, and
-    -- WAVE_ARRIVED keeps pressing into close contact (Order_Company_With_Target_Object 'Attack').
+local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
+    test_p221b_classify_and_origin_guard()
+    -- AttackTargets.Targets Control Points + LOS-spotted defenders pull axis to defended CP C,
+    -- while (0, 0) non-visible revealed works & inventory objects are filtered out, bounds clamp,
+    -- Get_Nearest_Passable_Point snaps moves, and WAVE_ARRIVED ungarrisons before object Attack.
     local env, gd, calls, receipts, refs = make_stage2_live_env()
     local inv0 = { id = 990, owner = 2, kind = 'UNIVERSAL_HQ_Siege_Barrage_Ability_Inventory', x = 0, y = 0 }
+    local origin_work = { id = 989, owner = 2, kind = 'TRENCH_HQ_TRIANGLE_00', x = 0, y = 0 }
     local cp_a = { id = 991, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -3000 }
     local cp_c = { id = 992, owner = 2, kind = 'CAPTURE_POINT_ALLIED_03_000', x = 6000, y = -3000 }
     local br_inf1 = { id = 993, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH_00', x = 5800, y = -2900 }
     local br_inf2 = { id = 994, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH_00', x = 6200, y = -2900 }
     refs.enemy_objs[1] = inv0
-    refs.enemy_objs[2] = nil
+    refs.enemy_objs[2] = origin_work
     gd.MyHQTrench = { id = 1, owner = 1, kind = 'TRENCH_HQ', x = -8000, y = 10000 }
     gd.AttackTargets = { Targets = { cp_a, cp_c }, HQTrench = nil }
     gd.SpottedEnemyCompanies = { [br_inf1] = true, [br_inf2] = true }
@@ -1325,15 +1328,41 @@ local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_p
     end
     local passable_called = 0
     local attack_obj_calls = 0
+    local ungarrison_before_obj_attack = 0
+    local is_garrisoned = false
+    env.PGGame.Get_Map_Playable_Boundary_Coordinates = function()
+        return { MinX = -5500, MaxX = 5500, MinY = -5500, MaxY = 5500 }
+    end
     env.PGGame.Get_Nearest_Passable_Point = function(_, cls, x, y)
-        confirm(cls == 'GroundNormal')
+        confirm(cls == 'GroundNormal' and x >= -5500 and x <= 5500 and y >= -5500 and y <= 5500)
         passable_called = passable_called + 1
         return true, x + 15, y - 15
     end
+    env.PGGame.Get_Trench_Occupied_By_Company = function()
+        return is_garrisoned and { id = 555 } or nil
+    end
+    env.PGServer.Order_Company_Ungarrison = function()
+        if is_garrisoned then
+            ungarrison_before_obj_attack = ungarrison_before_obj_attack + 1
+            is_garrisoned = false
+        end
+        return true
+    end
     env.PGServer.Order_Company_With_Target_Object = function(_, act, tgt)
-        confirm(act == 'Attack' and (tgt == br_inf1 or tgt == br_inf2))
+        confirm(act == 'Attack' and (tgt == br_inf1 or tgt == br_inf2) and not is_garrisoned)
         attack_obj_calls = attack_obj_calls + 1
         return true
+    end
+    -- Origin guard rejects non-visible (0, 0) revealed works even when classify_object accepts the type name.
+    local snap0 = AttackAdapter.collect_enemy_snapshot({
+        game = env.PGGame,
+        server = env.PGServer,
+        defense = Defense,
+        attack_rule = AttackRule,
+        data = gd,
+    })
+    for i = 1, #snap0 do
+        confirm(snap0[i].id ~= 989 and snap0[i].id ~= 990)
     end
     env.OffenseManager:Init(1, gd)
     for _ = 1, 5 do
@@ -1350,7 +1379,8 @@ local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_p
     end
     env.V2_BestAI_DefenseTick()
     confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
-    -- Close to 400u of CP C & spotted British infantry -> WAVE_ARRIVED fires AND keeps pressing attack!
+    -- Close to 400u of CP C & spotted British infantry while garrisoned -> ungarrisons BEFORE object Attack!
+    is_garrisoned = true
     for i = 1, #refs.off_cos do
         refs.off_cos[i].x = 6000
         refs.off_cos[i].y = -2600
@@ -1360,7 +1390,7 @@ local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_p
     end
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
     confirm(has_receipt(receipts, 'AI.V2_TEST2_vg_x_p06') and has_receipt(receipts, 'AI.V2_TEST2_vg_y_m02'))
-    confirm(attack_obj_calls >= 1)
+    confirm(attack_obj_calls >= 1 and ungarrison_before_obj_attack >= 1)
 end
 
 test_stock_passiveness_bug_fixes()

@@ -959,7 +959,10 @@ function M.execute_rebalance(ctx, action, forces)
     return ok
 end
 
+-- Close-in assault handoff range (1400u): switch from MoveToLocation to direct object Attack on spotted enemies.
 local ENGAGE_OBJECT_RANGE_SQ = 1400 * 1400
+-- Matches enemy_commander_attackData.lua `axis_radius = 3600.0` so waves only engage defenders on the planned axis.
+local AXIS_SECTOR_RADIUS_SQ = HQ_THREAT_RADIUS_SQ
 
 local function nearest_visible_enemy(cx, cy, axis, visible_refs)
     if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
@@ -972,7 +975,7 @@ local function nearest_visible_enemy(cx, cy, axis, visible_refs)
         local d2 = dx * dx + dy * dy
         if d2 <= best_d2 then
             local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
-            if ax_dx * ax_dx + ax_dy * ax_dy <= 3600 * 3600 then
+            if ax_dx * ax_dx + ax_dy * ax_dy <= AXIS_SECTOR_RADIUS_SQ then
                 best, best_d2 = e.ref, d2
             end
         end
@@ -980,11 +983,18 @@ local function nearest_visible_enemy(cx, cy, axis, visible_refs)
     return best
 end
 
+local function ungarrison_company(ctx, ref)
+    if type(ctx.defense) == 'table' and type(ctx.defense.ungarrison_if_occupied) == 'function' then
+        ctx.defense.ungarrison_if_occupied(ctx, ref)
+    end
+end
+
 local function order_wave_company(ctx, entry, axis, visible_refs)
     local ref = entry.ref
     clear_company_behaviors(ctx.data, ref)
     local tgt = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs)
     if tgt ~= nil and type(ctx.server.Order_Company_With_Target_Object) == 'function' then
+        ungarrison_company(ctx, ref)
         local ok_a, res_a = pcall(ctx.server.Order_Company_With_Target_Object, ref, 'Attack', tgt)
         if ok_a and res_a ~= false then
             return true

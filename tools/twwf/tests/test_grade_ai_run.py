@@ -364,32 +364,24 @@ class GradeAiRunTest(unittest.TestCase):
             (log_dir / "InstanceLog_Damage_16000.txt").write_text(dmg_text, encoding="utf-8")
             return root
 
-        inf_contact = (
-            "\n".join(
-                _dmg_block(
-                    f"12-25-2026 12:00:{30 + i:02d},100",
-                    (500 + i, "UNIT_INF_GERMAN_00"),
-                    (800 + i, "UNIT_INF_BRITISH_00"),
-                    (6.0, 2.0, 4.0),
-                    "HUMANPLAYER",
+        def _dmg_series(attacker_type: str) -> str:
+            return (
+                "\n".join(
+                    _dmg_block(
+                        f"12-25-2026 12:00:{30 + i:02d},100",
+                        (500 + i, attacker_type),
+                        (800 + i, "UNIT_INF_BRITISH_00"),
+                        (6.0, 2.0, 4.0),
+                        "HUMANPLAYER",
+                    )
+                    for i in range(12)
                 )
-                for i in range(12)
+                + "\n"
             )
-            + "\n"
-        )
-        turret_only = (
-            "\n".join(
-                _dmg_block(
-                    f"12-25-2026 12:00:{30 + i:02d},100",
-                    (600 + i, "TURRET_MORTAR_CONCRETE_GERMAN"),
-                    (800 + i, "UNIT_INF_BRITISH_00"),
-                    (6.0, 2.0, 4.0),
-                    "HUMANPLAYER",
-                )
-                for i in range(12)
-            )
-            + "\n"
-        )
+
+        inf_contact = _dmg_series("UNIT_INF_GERMAN_00")
+        a7v_contact = _dmg_series("SturmpanzerwagenA7V_Cannon_Hardpoint_Unit")
+        turret_only = _dmg_series("TURRET_MORTAR_CONCRETE_GERMAN")
         base = [
             ("12-25-2026 12:00:01,000", "atk_delegate_ok"),
             ("12-25-2026 12:00:02,000", "atk_mode_on"),
@@ -404,15 +396,17 @@ class GradeAiRunTest(unittest.TestCase):
             ("12-25-2026 12:00:20,000", "t020_c4"),
             ("12-25-2026 12:00:20,000", "hp_raw"),
         ]
-        # Clean Stage 2 PASS with 35.5s prep->arrival, >=10 AI infantry hits on human units, and coord receipts.
+        # Clean Stage 2 PASS with 35.5s prep->arrival, >=10 AI infantry hits, and chronological coord replan.
         with tempfile.TemporaryDirectory() as tmp:
             ev = _write_stage2(
                 Path(tmp),
                 [
                     *base,
+                    ("12-25-2026 12:00:25,000", "ax_x_m04"),
+                    ("12-25-2026 12:00:25,001", "ax_y_m04"),
                     ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
-                    ("12-25-2026 12:00:50,001", "vg_x_p06"),
-                    ("12-25-2026 12:00:50,002", "vg_y_m02"),
+                    ("12-25-2026 12:00:50,001", "vg_x_m04"),
+                    ("12-25-2026 12:00:50,002", "vg_y_m04"),
                 ],
                 dmg_text=inf_contact,
             )
@@ -424,7 +418,18 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertIn("VERDICT: PASS (mode=stage2)", out)
             self.assertIn("Prep->arrival timing: 35.500s", out)
             self.assertIn("ai_infantry_hits=12", out)
-            self.assertIn("Axis coords:         (~6000, ~-2000), Vanguard@arrival: (~6000, ~-2000)", out)
+            self.assertIn("Axis coords:         (~-4000, ~-4000), Vanguard@arrival: (~-4000, ~-4000)", out)
+
+        # Stock German A7V tank hardpoint hits also satisfy the mobile-combat contact gate.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = _write_stage2(
+                Path(tmp),
+                [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")],
+                dmg_text=a7v_contact,
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "PASS")
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
 
         # Receipts alone or static-turret-only damage MUST fail Stage 2 (P221b regression).
         for dmg_case in ("", turret_only):
