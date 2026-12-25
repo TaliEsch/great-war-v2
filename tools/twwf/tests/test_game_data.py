@@ -213,6 +213,17 @@ return lib
             "<Personality>Balanced</Personality></AIPersonalityTypeClass></AI_Personalities>"
         )
         self.assertEqual(data.check_xml(self.mod, None), 2)
+        with self.assertRaisesRegex(ValueError, "TGWStrategicAI.lua"):
+            data.check_xml(self.mod, self.stock)
+        stock_ai = self.stock / "lua/lua/AI/TGWStrategicAI.lua"
+        stock_ai.parent.mkdir(parents=True, exist_ok=True)
+        stock_ai.write_text("return true\n")
+        self.assertEqual(data.check_xml(self.mod, self.stock), 2)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced" Variant="Other"/></AI_Personalities>'
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported attributes"):
+            data.check_xml(self.mod, None)
         self.xml.write_text(
             '<AI_Personalities><AIPersonalityTypeClass name="Balanced">'
             "<LuaFilename>lua\\AI\\Missing.lua</LuaFilename></AIPersonalityTypeClass></AI_Personalities>"

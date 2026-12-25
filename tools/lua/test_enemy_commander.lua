@@ -139,11 +139,17 @@ local function test_store_validation()
     local root = Store.start(rt, 0, nil, false)
     Core.dispatch(rt, root, { kind = 'ai_select', round = 0, payload = { forced_persona = 'SIEGE_BREAKER' } })
     confirm(root.slots.enemy_commander.data.persona_id == 'SIEGE_BREAKER')
+    -- Repeat ai_select stays locked unless reselect = true is passed explicitly.
+    Core.dispatch(rt, root, { kind = 'ai_select', round = 0, payload = { seed = 1916 } })
+    confirm(root.slots.enemy_commander.data.persona_id == 'SIEGE_BREAKER')
+    Core.dispatch(rt, root, { kind = 'ai_select', round = 0, payload = { seed = 1916, reselect = true } })
+    local rotated = root.slots.enemy_commander.data.persona_id
+    confirm(rotated ~= 'SIEGE_BREAKER')
     -- ai_arty_fired only sets arty_prep_done while yielded == true.
     Core.dispatch(rt, root, { kind = 'ai_arty_fired', round = 0 })
     confirm(root.slots.enemy_commander.data.arty_prep_done == false)
     local reloaded = Store.start(rt, 0, Util.copy(root), true)
-    confirm(reloaded.slots.enemy_commander.data.persona_id == 'SIEGE_BREAKER')
+    confirm(reloaded.slots.enemy_commander.data.persona_id == rotated)
 end
 
 local function make_game_double(extra)
@@ -717,21 +723,6 @@ local function test_stock_tgwai_replay()
     local receipts = {}
     -- Verify the sealed script loads cleanly against real stock AI.TGWAI exports in a sandboxed env.
     local stock_env = sandbox()
-    stock_env.PG_Import = function()
-        return {
-            Init = function() end,
-            PurchaseTrenches = function()
-                return 0
-            end,
-            Supplement = function()
-                return 0
-            end,
-            AllocateDefenses = function() end,
-            AllocateTrenches = function() end,
-            LaunchAirMission = function() end,
-        }
-    end
-    stock_env.PG_Require = stock_env.PG_Import
     stock_env.PGGame = {
         Get_Is_Campaign = function()
             return false
@@ -764,6 +755,29 @@ local function test_stock_tgwai_replay()
             return false
         end,
     }
+    local imports = {
+        ['Libs.PGGame'] = stock_env.PGGame,
+        ['Libs.PGServer'] = stock_env.PGServer,
+        ['Design.Misc'] = stock_env.Misc,
+    }
+    stock_env.PG_Import = function(name)
+        if imports[name] ~= nil then
+            return imports[name]
+        end
+        return {
+            Init = function() end,
+            PurchaseTrenches = function()
+                return 0
+            end,
+            Supplement = function()
+                return 0
+            end,
+            AllocateDefenses = function() end,
+            AllocateTrenches = function() end,
+            LaunchAirMission = function() end,
+        }
+    end
+    stock_env.PG_Require = stock_env.PG_Import
     local local_mods = {
         ['V2.Core'] = Core,
         ['V2.Store'] = Store,
@@ -774,9 +788,17 @@ local function test_stock_tgwai_replay()
         ['AI.V2_Strategies.V2_AI_Defense'] = Defense,
         ['AI.V2_TESTAiStage1'] = Witness,
     }
+    local stock_mods = {
+        ['AI.TGWAI'] = 'lua/AI/TGWAI.lua',
+        ['AI.AICommon'] = 'lua/AI/AICommon.lua',
+        ['AI.AITarget'] = 'lua/AI/AITarget.lua',
+        ['AI.AIThreat'] = 'lua/AI/AIThreat.lua',
+        ['AI.AIGoal'] = 'lua/AI/AIGoal.lua',
+        ['AI.data.ModCompanyData'] = 'lua/AI/data/ModCompanyData.lua',
+    }
     stock_env.require = function(name)
-        if name == 'AI.TGWAI' then
-            return load(source .. 'lua/AI/TGWAI.lua', stock_env)
+        if stock_mods[name] ~= nil then
+            return load(source .. stock_mods[name], stock_env)
         end
         if local_mods[name] ~= nil then
             return local_mods[name]

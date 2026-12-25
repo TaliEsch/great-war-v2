@@ -368,6 +368,7 @@ def records(path, root):
     for node in root:
         require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
         if node.tag == "AIPersonalityTypeClass":
+            require(set(node.attrib) == {"name"}, f"{path}: unsupported attributes on {node.tag}")
             name = node.get("name", "")
             require(
                 name.strip() and name == name.strip() and name.casefold() not in personalities,
