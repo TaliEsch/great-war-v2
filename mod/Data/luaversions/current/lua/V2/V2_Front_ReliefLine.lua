@@ -1,9 +1,27 @@
 -- Last resort after stock fill, never evidence for the campaign ledger.
 local relief = {}
 local armies = {
-    ALLIED = { side = 'F1', faction = 'Faction1', tag = 'B03', heading = 'north', rear = -9980, front = -8380 },
-    GERMAN = { side = 'F2', faction = 'Faction2', tag = 'B', heading = 'south', rear = 10820, front = 9220 },
+    ALLIED = { side = 'F1', faction = 'Faction1' },
+    GERMAN = { side = 'F2', faction = 'Faction2' },
 }
+-- Either army may hold either bank. The surveyed commands decide, never the
+-- faction: P132b grid rows per bank, facing the enemy across the river.
+local banks = {
+    south = { tag = 'B03', heading = 'north', rear = -9980, front = -8380 },
+    north = { tag = 'B', heading = 'south', rear = 10820, front = 9220 },
+}
+
+local function bank(f, side)
+    local own, enemy = f.homeY, f.awayY
+    if side == 'F2' then
+        own, enemy = enemy, own
+    end
+    assert(type(own) == 'number' and type(enemy) == 'number' and own * enemy < 0, 'unknown bank')
+    local b = banks[own > 0 and 'north' or 'south']
+    local limit = math.abs(f.clearY)
+    assert(math.abs(b.rear) < limit and math.abs(b.front) < limit, 'rows outside field')
+    return b
+end
 
 local function log(t, text)
     assert(t.adapter.log('DF relief ' .. text) == true, 'missing relief log')
@@ -112,7 +130,16 @@ end
 local function plan(t, player)
     local f, env = t.field, t.env
     field(env, f)
-    t.army = assert(armies[player], 'unknown army')
+    local army = assert(armies[player], 'unknown army')
+    local b = bank(f, army.side)
+    t.army = {
+        side = army.side,
+        faction = army.faction,
+        tag = b.tag,
+        heading = b.heading,
+        rear = b.rear,
+        front = b.front,
+    }
     t.angle = f.chain[t.army.heading]
     guard(t)
     log(t, f.instance .. ' count=' .. f.previous .. ' after stock ' .. player)
