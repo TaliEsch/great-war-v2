@@ -1,32 +1,35 @@
 """Real-run calibration cases (P222c, P221c, P220f, P222b) for the tactical battle simulator.
 
 Helps in-game tests P222c, P222d, P221c, P220f, P222b, and P223a by locking
-exact real-game evidence against both the frozen v1 baseline (`gq-sim-consolidate/work`)
-and the calibrated `gq-sim-damage/work` simulator, plus a feint reserve-shift check.
+observed play-evidence benchmarks against the calibrated `sim.attack` simulator,
+including controlled `MoveToLocation` vs `Attack` vs `GarrisonTrench` fire-back
+checks, full Lua AI replays, and a defender reserve-shift feint check.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .attack_ab import (
-    DEFAULT_V10_SIM_WORK,
-    DEFAULT_V11_SIM_WORK,
     REPO_LUA,
-    bind_external_creation_hook,
+    SimRuntime,
+    advance_tracking_call_offs,
+    boot_v2_commander,
     configure_sim_paths,
-    ensure_sim_work_on_path,
-    read_v2_called_off,
+    load_sim_runtime,
 )
 
 RIGHT_FLANK_X_MIN: float = 1000.0
-P220F_WAVE2_TIME_S: float = 146.0
+P220F_WAVE2_TIME_S: float = 146.0  # Real P220f second British wave launch time (t=139 s + 7 s pre-battle).
 P222C_HALF_WAVE_SPLIT: int = 4
+P222C_SUP_RADIUS: float = 1200.0  # Light artillery suppression barrage XML radius.
+P222C_SUP_HP_BASE: float = 22.0  # Legacy single-pulse base HP argument (expanded into 4x28 pulses by sim).
+P222C_SUP_MORALE_BASE: float = 40.0  # Legacy single-pulse morale argument (expanded into 4x14 pulses by sim).
+P222C_SUP_LOCK_S: float = 11.0  # Legacy single-pulse suppression argument (expanded to 20 s lockdown by sim).
 
 TECHS_1916: tuple[str, ...] = ("TECH_INFCOM_Rifleman_1", "TECH_INFCOM_Rifleman_2")
 TECHS_LATE_WAR: tuple[str, ...] = (
@@ -98,6 +101,19 @@ REAL_RUN_BENCHMARKS: dict[str, RealRunBenchmark] = {
 }
 
 
+@dataclass(frozen=True)
+class BaseWorldSpec:
+    """Parameters defining a real-run calibration world's mode, map, and faction setup."""
+
+    is_campaign: bool
+    is_human_attacker: bool
+    instance_name: str
+    techs: tuple[str, ...]
+    ai_currency: float
+    ai_attrs: dict[str, int]
+    human_attrs: dict[str, int] | None = None
+
+
 @dataclass
 class _SceneHandles:
     world: Any
@@ -109,51 +125,6 @@ class _SceneHandles:
     ai_light_arty: list[Any]
     enemy_wires: list[Any]
     extras: dict[str, Any]
-
-
-def _resolve_classes(calibrated: bool) -> tuple[type, type, Path]:
-    sim_work = DEFAULT_V11_SIM_WORK if calibrated else DEFAULT_V10_SIM_WORK
-    ensure_sim_work_on_path(sim_work)
-    world_mod = importlib.import_module("sim.attack.world")
-    host_mod = importlib.import_module("sim.attack.host")
-    return world_mod.BattlefieldWorld, host_mod.SimulationHost, sim_work
-
-
-def _boot_v2(handles: _SceneHandles, host_cls: type, paths: Any, v2_lua: Path, seed: int) -> Any:
-    runner_mod = importlib.import_module("sim.attack.attack_ab_runner")
-    world = handles.world
-    host = host_cls(world, paths=paths, seed=seed, extra_user_paths=[v2_lua])
-    pg_game = host._pglua_cache["Libs.PGGame"]
-    if "Create_Timer" not in pg_game:
-        tlib = host._pglua_cache.get("Utils.Timers") or host._build_timers_lib()
-        for fn_name in ("Create_Timer", "Start_Timer", "Stop_Timer", "Is_Timer_Active"):
-            pg_game[fn_name] = tlib[fn_name]
-    bind_external_creation_hook(world, host)
-    host.boot_commander(v2_lua / "AI/V2_BestAI_Tactical.lua", ai_player_id=handles.ai_player.id)
-    host.advance_to(5.05, physics_dt=0.5)
-    if handles.ai_heavy_arty or handles.ai_light_arty or handles.enemy_wires:
-        runner_mod._register_preplaced_attack_assets(host, handles)
-    host.advance_to(7.0, physics_dt=0.5)
-    host.start_battle_phase()
-    return host
-
-
-def _begin_direct_battle(world: Any) -> None:
-    vars(world)["game_phase"] = "GAME_PHASE_TACTICAL_BATTLE"
-
-
-def _advance_tracking_call_offs(host: Any, end_t: float, step_s: float = 5.0) -> int:
-    call_offs = 0
-    prev = False
-    cur = host.world.now
-    while cur < end_t:
-        cur = min(end_t, cur + step_s)
-        host.advance_to(cur, physics_dt=0.5)
-        now_co = read_v2_called_off(host)
-        if now_co and not prev:
-            call_offs += 1
-        prev = now_co
-    return call_offs
 
 
 def _add_cp(world: Any, name: str, owner_id: int, pos: tuple[float, float], obj_id: int) -> Any:
@@ -182,20 +153,13 @@ def _add_basic_trench(world: Any, name: str, owner_id: int, pos: tuple[float, fl
     )
 
 
-def _create_base_world(
-    world_cls: type,
-    *,
-    is_human_attacker: bool,
-    instance_name: str,
-    techs: tuple[str, ...],
-    ai_cfg: tuple[float, dict[str, int]],
-) -> tuple[Any, Any, Any, Any, Any]:
+def _create_base_world(world_cls: Any, spec: BaseWorldSpec) -> tuple[Any, Any, Any, Any, Any]:
     w = world_cls(
-        is_campaign=True,
-        is_human_attacker=is_human_attacker,
-        instance_name=instance_name,
-        defender_region=32,
-        front_age=17,
+        is_campaign=spec.is_campaign,
+        is_human_attacker=spec.is_human_attacker,
+        instance_name=spec.instance_name,
+        defender_region=32 if spec.is_campaign else -1,
+        front_age=17 if spec.is_campaign else 0,
         front_battles=0,
         difficulty=2,
         apply_stock_difficulty_cheats=False,
@@ -204,7 +168,14 @@ def _create_base_world(
         vision_radius=3400.0,
         enable_combat=True,
     )
-    st = set(techs)
+    st = set(spec.techs)
+    human_attrs = spec.human_attrs or {
+        "InfantryCompanyCount": 20,
+        "InfantryCompanyFrenchCount": 20,
+        "InfantryCompanyBritishCount": 20,
+        "TankCompanyCount": 6,
+        "TankCompanyM4Count": 6,
+    }
     human = w.add_player(
         name="HUMAN_ALLIES",
         team_id=0,
@@ -212,25 +183,18 @@ def _create_base_world(
         is_human=True,
         currency=800.0,
         max_population=30,
-        attributes={
-            "InfantryCompanyCount": 20,
-            "InfantryCompanyFrenchCount": 20,
-            "InfantryCompanyBritishCount": 20,
-            "TankCompanyCount": 6,
-            "TankCompanyM4Count": 6,
-        },
+        attributes=human_attrs,
         states=st,
         obj_id=10,
     )
-    ai_currency, ai_attrs = ai_cfg
     ai = w.add_player(
         name="AIPLAYER",
         team_id=1,
         faction="Faction2",
         is_human=False,
-        currency=ai_currency,
+        currency=spec.ai_currency,
         max_population=30,
-        attributes=ai_attrs,
+        attributes=spec.ai_attrs,
         states=st,
         obj_id=11,
     )
@@ -291,14 +255,16 @@ def _add_german_batteries(w: Any, ai_id: int, *, light_count: int = 2) -> tuple[
     return heavy, light
 
 
-def _build_p222c_world(world_cls: type, *, deployed_front: bool, preplace_wave: bool) -> _SceneHandles:
-    w, human, ai, ai_hq, en_hq = _create_base_world(
-        world_cls,
+def _build_p222c_world(world_cls: Any, *, deployed_front: bool, preplace_wave: bool) -> _SceneHandles:
+    spec = BaseWorldSpec(
+        is_campaign=True,
         is_human_attacker=False,
         instance_name="FAR_20X25_MAP_02_000_ALLIED_1916",
         techs=TECHS_1916,
-        ai_cfg=(500.0, {"InfantryCompanyCount": 12, "InfantryCompanyGermanCount": 12}),
+        ai_currency=500.0,
+        ai_attrs={"InfantryCompanyCount": 12, "InfantryCompanyGermanCount": 12},
     )
+    w, human, ai, ai_hq, en_hq = _create_base_world(world_cls, spec)
     _add_cp(w, "CAPTURE_POINT_GERMAN_01_000", ai.id, (-3400.0, 3200.0), 51)
     _add_cp(w, "CAPTURE_POINT_GERMAN_02_000", ai.id, (3400.0, 3200.0), 52)
     cp_a = _add_cp(w, "CAPTURE_POINT_ALLIED_01_000", human.id, (-3400.0, -2000.0), 53)
@@ -359,16 +325,17 @@ def _build_p222c_world(world_cls: type, *, deployed_front: bool, preplace_wave: 
 
 
 def run_p222c_controlled(
-    *, order_mode: str, calibrated: bool, suppress_both: bool = False, trenched: bool = True
+    *,
+    order_mode: str,
+    suppress_both: bool = False,
+    trenched: bool = True,
+    runtime: SimRuntime | None = None,
 ) -> dict[str, Any]:
     """Run exact P222c 8-company wave + suppression barrages under controlled order modes."""
-    world_cls, _host_cls, sim_work = _resolve_classes(calibrated)
-    configure_sim_paths(sim_work, REPO_LUA)
-    company_order = importlib.import_module("sim.attack.world").CompanyOrder
-
-    h = _build_p222c_world(world_cls, deployed_front=True, preplace_wave=True)
+    rt = runtime or load_sim_runtime()
+    h = _build_p222c_world(rt.world_cls, deployed_front=True, preplace_wave=True)
     w = h.world
-    _begin_direct_battle(w)
+    w.begin_battle_phase()
     tr_a_w, tr_a_e, cp_a = h.extras["tr_a_w"], h.extras["tr_a_e"], h.extras["cp_a"]
     fr_a = [
         o for o in w.objects.values() if o.owner_id == h.human_player.id and o.classification == "Company" and o.x < 0
@@ -377,7 +344,7 @@ def run_p222c_controlled(
         for fc in fr_a:
             w.exit_trench_physical(fc.id)
 
-    # Match P222c timing: barrage 1 lands 4 s before the wave enters rifle range (21:42:20 vs 21:42:24).
+    # Match P222c barrage cadence: barrage 1 lands 4 s before the wave enters rifle range (21:42:20 vs 21:42:24).
     strikes = (
         [(bt, tx) for bt in (2.0, 32.0, 62.0) for tx in (tr_a_w.x, tr_a_e.x)]
         if suppress_both
@@ -390,79 +357,100 @@ def run_p222c_controlled(
             x=tx,
             y=tr_a_w.y,
             delay_s=bt,
-            radius=1200.0,
-            hp_damage=22.0,
-            morale_damage=40.0,
+            radius=P222C_SUP_RADIUS,
+            hp_damage=P222C_SUP_HP_BASE,
+            morale_damage=P222C_SUP_MORALE_BASE,
             damage_type="Damage_Artillery",
-            suppress_s=11.0,
+            suppress_s=P222C_SUP_LOCK_S,
             affects_hq=True,
         )
     for idx, comp in enumerate(h.extras["ge_cos"]):
         if order_mode == "move_only":
-            comp.order = company_order(kind="move", target_x=cp_a.x, target_y=cp_a.y)
+            comp.order = rt.company_order_cls(kind="move", target_x=cp_a.x, target_y=cp_a.y)
         elif order_mode == "attack_order":
             tgt = fr_a[idx % len(fr_a)]
-            comp.order = company_order(kind="attack", target_id=tgt.id, target_x=tgt.x, target_y=tgt.y)
+            comp.order = rt.company_order_cls(kind="attack", target_id=tgt.id, target_x=tgt.x, target_y=tgt.y)
         elif order_mode == "storm_trench":
             tr = tr_a_w if idx < P222C_HALF_WAVE_SPLIT else tr_a_e
-            comp.order = company_order(kind="garrison", target_id=tr.id, target_x=tr.x, target_y=tr.y)
+            comp.order = rt.company_order_cls(kind="garrison", target_id=tr.id, target_x=tr.x, target_y=tr.y)
         else:
             raise ValueError(f"Unknown order_mode: {order_mode}")
-    for _ in range(560):
-        w.timers.now += 0.5
-        w.step_physics(0.5)
+    w.advance_physics(280.0, dt=0.5)
     m = dict(w.summarize_metrics())
     m["order_mode"] = order_mode
     return m
 
 
-def run_p222c_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 22201) -> dict[str, Any]:
-    """Run full V2_BestAI_Tactical.lua on P222c."""
-    world_cls, host_cls, sim_work = _resolve_classes(calibrated)
-    paths = configure_sim_paths(sim_work, v2_lua)
-    h = _build_p222c_world(world_cls, deployed_front=True, preplace_wave=False)
-    host = _boot_v2(h, host_cls, paths, v2_lua, seed)
-    call_offs = _advance_tracking_call_offs(host, 287.0)
+def run_p222c_lua(
+    *,
+    v2_lua: Path = REPO_LUA,
+    stock_root: Path | None = None,
+    seed: int = 22201,
+    runtime: SimRuntime | None = None,
+) -> dict[str, Any]:
+    """Run full V2_BestAI_Tactical.lua on P222c (1916 Campaign attack)."""
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, v2_lua, stock_root)
+    h = _build_p222c_world(rt.world_cls, deployed_front=True, preplace_wave=False)
+    host = boot_v2_commander(h, rt, paths, seed=seed)
+    call_offs = advance_tracking_call_offs(host, 287.0)
     m = dict(h.world.summarize_metrics())
     m["v2_call_offs"] = call_offs
     return m
 
 
-def run_p222b_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 22202) -> dict[str, Any]:
-    """Run full V2_BestAI_Tactical.lua on P222b (undeployed defenders at far HQ)."""
-    world_cls, host_cls, sim_work = _resolve_classes(calibrated)
-    paths = configure_sim_paths(sim_work, v2_lua)
-    h = _build_p222c_world(world_cls, deployed_front=False, preplace_wave=False)
-    host = _boot_v2(h, host_cls, paths, v2_lua, seed)
-    call_offs = _advance_tracking_call_offs(host, 277.0)
+def run_p222b_lua(
+    *,
+    v2_lua: Path = REPO_LUA,
+    stock_root: Path | None = None,
+    seed: int = 22202,
+    runtime: SimRuntime | None = None,
+) -> dict[str, Any]:
+    """Run full V2_BestAI_Tactical.lua on P222b (1916 Campaign attack, undeployed defenders at HQ)."""
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, v2_lua, stock_root)
+    h = _build_p222c_world(rt.world_cls, deployed_front=False, preplace_wave=False)
+    host = boot_v2_commander(h, rt, paths, seed=seed)
+    call_offs = advance_tracking_call_offs(host, 277.0)
     m = dict(h.world.summarize_metrics())
     m["v2_call_offs"] = call_offs
     return m
 
 
-def run_p221c_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 22101) -> dict[str, Any]:
-    """Run full V2_BestAI_Tactical.lua on P221c (Late-War Skirmish, 6 BR inf + 2 MkIV holding)."""
-    world_cls, host_cls, sim_work = _resolve_classes(calibrated)
-    paths = configure_sim_paths(sim_work, v2_lua)
-    w, human, ai, ai_hq, en_hq = _create_base_world(
-        world_cls,
+def run_p221c_lua(
+    *,
+    v2_lua: Path = REPO_LUA,
+    stock_root: Path | None = None,
+    seed: int = 22101,
+    runtime: SimRuntime | None = None,
+) -> dict[str, Any]:
+    """Run full V2_BestAI_Tactical.lua on P221c (Late-War Skirmish attack, 6 BR inf + 2 MkIV)."""
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, v2_lua, stock_root)
+    spec = BaseWorldSpec(
+        is_campaign=False,
         is_human_attacker=False,
         instance_name="V2_WAIST_00",
         techs=TECHS_LATE_WAR,
-        ai_cfg=(
-            550.0,
-            {
-                "InfantryCompanyCount": 14,
-                "InfantryCompanyGermanCount": 8,
-                "InfantryCompanyStormtrooperCount": 2,
-                "EliteCompanyGermanCount": 4,
-                "TankCompanyCount": 3,
-                "TankCompanyGermanM4Count": 1,
-                "TankCompanyGermanM4FCount": 1,
-                "GermanLightTankCannonCount": 1,
-            },
-        ),
+        ai_currency=550.0,
+        ai_attrs={
+            "InfantryCompanyCount": 14,
+            "InfantryCompanyGermanCount": 8,
+            "InfantryCompanyStormtrooperCount": 2,
+            "EliteCompanyGermanCount": 4,
+            "TankCompanyCount": 3,
+            "TankCompanyGermanM4Count": 1,
+            "TankCompanyGermanM4FCount": 1,
+            "GermanLightTankCannonCount": 1,
+        },
+        human_attrs={
+            "InfantryCompanyCount": 6,
+            "InfantryCompanyBritishCount": 6,
+            "TankCompanyCount": 2,
+            "TankCompanyM4Count": 2,
+        },
     )
+    w, human, ai, ai_hq, en_hq = _create_base_world(rt.world_cls, spec)
     _add_cp(w, "CAPTURE_POINT_GERMAN_01_000", ai.id, (0.0, 3000.0), 51)
     _add_cp(w, "CAPTURE_POINT_ALLIED_01_000", human.id, (-2400.0, -2000.0), 53)
     _add_cp(w, "CAPTURE_POINT_ALLIED_02_000", human.id, (2400.0, -2000.0), 54)
@@ -484,8 +472,8 @@ def run_p221c_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 2210
         for k in range(7)
     ]
     handles = _SceneHandles(w, ai, human, ai_hq, en_hq, ai_heavy, ai_light, wires, {})
-    host = _boot_v2(handles, host_cls, paths, v2_lua, seed)
-    call_offs = _advance_tracking_call_offs(host, 307.0)
+    host = boot_v2_commander(handles, rt, paths, seed=seed)
+    call_offs = advance_tracking_call_offs(host, 307.0)
     m = dict(w.summarize_metrics())
     m["v2_call_offs"] = call_offs
     return m
@@ -507,28 +495,31 @@ def _spawn_p220f_human_wave(w: Any, human_id: int, cp_z: Any, *, inf_count: int,
         tk.order = company_order(kind="move", target_x=cp_z.x, target_y=cp_z.y)
 
 
-def run_p220f_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 22001) -> dict[str, Any]:
-    """Run full V2_BestAI_Tactical.lua on P220f (AI defence vs 2 British waves + 4 MkIV tanks)."""
-    world_cls, host_cls, sim_work = _resolve_classes(calibrated)
-    paths = configure_sim_paths(sim_work, v2_lua)
-    company_order = importlib.import_module("sim.attack.world").CompanyOrder
-
-    w, human, ai, ai_hq, en_hq = _create_base_world(
-        world_cls,
+def run_p220f_lua(
+    *,
+    v2_lua: Path = REPO_LUA,
+    stock_root: Path | None = None,
+    seed: int = 22001,
+    runtime: SimRuntime | None = None,
+) -> dict[str, Any]:
+    """Run full V2_BestAI_Tactical.lua on P220f (Late-War Skirmish AI defence vs 2 British waves)."""
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, v2_lua, stock_root)
+    spec = BaseWorldSpec(
+        is_campaign=False,
         is_human_attacker=True,
         instance_name="V2_WAIST_00",
         techs=TECHS_LATE_WAR,
-        ai_cfg=(
-            900.0,
-            {
-                "InfantryCompanyCount": 20,
-                "InfantryCompanyGermanCount": 14,
-                "EliteCompanyGermanCount": 6,
-                "TankCompanyCount": 2,
-                "TankCompanyGermanM4FCount": 2,
-            },
-        ),
+        ai_currency=900.0,
+        ai_attrs={
+            "InfantryCompanyCount": 20,
+            "InfantryCompanyGermanCount": 14,
+            "EliteCompanyGermanCount": 6,
+            "TankCompanyCount": 2,
+            "TankCompanyGermanM4FCount": 2,
+        },
     )
+    w, human, ai, ai_hq, en_hq = _create_base_world(rt.world_cls, spec)
     cp_z = _add_cp(w, "CAPTURE_POINT_GERMAN_01_000", ai.id, (0.0, 1800.0), 51)
     _add_cp(w, "CAPTURE_POINT_ALLIED_01_000", human.id, (0.0, -2400.0), 53)
     tr_z1 = _add_basic_trench(w, "GERMAN_Z_FWD_L", ai.id, (-700.0, 1400.0), 61)
@@ -547,33 +538,29 @@ def run_p220f_lua(*, calibrated: bool, v2_lua: Path = REPO_LUA, seed: int = 2200
     ):
         w.add_company(obj_type=ot, owner_id=ai.id, x=tr.x, y=tr.y, trench_id=tr.id)
     w.add_company(obj_type="COMPANY_TANK_GERMAN_M4_F", owner_id=ai.id, x=0.0, y=3200.0)
-    _spawn_p220f_human_wave(w, human.id, cp_z, inf_count=6, company_order=company_order)
+    _spawn_p220f_human_wave(w, human.id, cp_z, inf_count=6, company_order=rt.company_order_cls)
 
     wave2 = {"done": False}
 
     def _spawn_wave2(ww: Any, _dt: float) -> None:
         if not wave2["done"] and ww.now >= P220F_WAVE2_TIME_S:
             wave2["done"] = True
-            _spawn_p220f_human_wave(ww, human.id, cp_z, inf_count=4, company_order=company_order)
+            _spawn_p220f_human_wave(ww, human.id, cp_z, inf_count=4, company_order=rt.company_order_cls)
 
     w.add_physics_hook(_spawn_wave2)
     ai_heavy, ai_light = _add_german_batteries(w, ai.id, light_count=1)
     handles = _SceneHandles(w, ai, human, ai_hq, en_hq, ai_heavy, ai_light, [], {})
-    host = _boot_v2(handles, host_cls, paths, v2_lua, seed)
+    host = boot_v2_commander(handles, rt, paths, seed=seed)
     host.advance_to(307.0, physics_dt=0.5)
     m = dict(w.summarize_metrics())
     m["z_held"] = cp_z.capture_owning_team == ai.team_id
     return m
 
 
-def run_feint_demo(*, with_feint: bool) -> dict[str, Any]:
+def run_feint_demo(*, with_feint: bool, runtime: SimRuntime | None = None) -> dict[str, Any]:
     """Verify defender reserve shifting: feinting Left draws reserves so a Right main push fares better."""
-    world_cls, _host_cls, sim_work = _resolve_classes(calibrated=True)
-    configure_sim_paths(sim_work, REPO_LUA)
-    company_order = importlib.import_module("sim.attack.world").CompanyOrder
-    scen_mod = importlib.import_module("sim.attack.attack_scenarios")
-
-    w = world_cls(
+    rt = runtime or load_sim_runtime()
+    w = rt.world_cls(
         is_campaign=True,
         is_human_attacker=False,
         instance_name="V2_WAIST_00",
@@ -598,17 +585,17 @@ def run_feint_demo(*, with_feint: bool) -> dict[str, Any]:
         w.add_company(
             obj_type="COMPANY_INFANTRY_FRENCH", owner_id=human.id, x=tr_res.x, y=tr_res.y, trench_id=tr_res.id
         )
-    scen_mod.attach_defender_reserve_shifter(
+    rt.scen_mod.attach_defender_reserve_shifter(
         w,
         defender_owner_id=human.id,
         attacker_owner_id=ai.id,
         sectors=[
-            scen_mod.DefenderSector("left", cp_l.x, cp_l.y, (tr_l1.id, tr_l2.id)),
-            scen_mod.DefenderSector("right", cp_r.x, cp_r.y, (tr_r1.id, tr_r2.id)),
+            rt.scen_mod.DefenderSector("left", cp_l.x, cp_l.y, (tr_l1.id, tr_l2.id)),
+            rt.scen_mod.DefenderSector("right", cp_r.x, cp_r.y, (tr_r1.id, tr_r2.id)),
         ],
-        config=scen_mod.ReserveShiftConfig(rear_trench_ids=(tr_res.id,)),
+        config=rt.scen_mod.ReserveShiftConfig(rear_trench_ids=(tr_res.id,)),
     )
-    _begin_direct_battle(w)
+    w.begin_battle_phase()
     feint_cos = [
         w.add_company(obj_type="COMPANY_INFANTRY_GERMAN", owner_id=ai.id, x=-4200.0 + i * 350.0, y=2400.0)
         for i in range(2)
@@ -619,28 +606,26 @@ def run_feint_demo(*, with_feint: bool) -> dict[str, Any]:
     ]
     if with_feint:
         for comp in feint_cos:
-            comp.order = company_order(kind="move", target_x=comp.x, target_y=1950.0)
+            comp.order = rt.company_order_cls(kind="move", target_x=comp.x, target_y=1950.0)
     main_launch_t = 20.0 if with_feint else 0.0
-    launched = False
-    for _ in range(440):
-        w.timers.now += 0.5
-        if not launched and w.now >= main_launch_t:
-            launched = True
-            w.schedule_area_strike(
-                owner_id=ai.id,
-                kind="UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM",
-                x=tr_r1.x,
-                y=tr_r1.y,
-                delay_s=6.0,
-                radius=900.0,
-                hp_damage=22.0,
-                morale_damage=40.0,
-                damage_type="Damage_Artillery",
-                suppress_s=11.0,
-            )
-            for comp in main_cos:
-                comp.order = company_order(kind="garrison", target_id=tr_r1.id, target_x=tr_r1.x, target_y=tr_r1.y)
-        w.step_physics(0.5)
+    if main_launch_t > 0.0:
+        w.advance_physics(main_launch_t, dt=0.5)
+    # Suppress Right front trench 6 s after main push launches so storming wave arrives under lockdown.
+    w.schedule_area_strike(
+        owner_id=ai.id,
+        kind="UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM",
+        x=tr_r1.x,
+        y=tr_r1.y,
+        delay_s=6.0,
+        radius=900.0,
+        hp_damage=P222C_SUP_HP_BASE,
+        morale_damage=P222C_SUP_MORALE_BASE,
+        damage_type="Damage_Artillery",
+        suppress_s=P222C_SUP_LOCK_S,
+    )
+    for comp in main_cos:
+        comp.order = rt.company_order_cls(kind="garrison", target_id=tr_r1.id, target_x=tr_r1.x, target_y=tr_r1.y)
+    w.advance_physics(220.0 - main_launch_t, dt=0.5)
     m = dict(w.summarize_metrics())
     m["with_feint"] = with_feint
     m["right_defenders_left"] = sum(
@@ -651,33 +636,8 @@ def run_feint_demo(*, with_feint: bool) -> dict[str, Any]:
     return m
 
 
-def main() -> None:
-    """CLI entry point for before/after real-run calibration and feint checks."""
-    ap = argparse.ArgumentParser(description="Run real-run calibration suite (P222c, P221c, P220f, P222b).")
-    ap.add_argument("--mode", choices=("before", "after", "feint"), default="after")
-    ap.add_argument("--json-out", type=Path, default=None)
-    args = ap.parse_args()
-
-    if args.mode == "feint":
-        res = {"no_feint": run_feint_demo(with_feint=False), "with_feint": run_feint_demo(with_feint=True)}
-        print(json.dumps(res, indent=2))
-        return
-
-    cal = args.mode == "after"
-    results = {
-        "mode": args.mode,
-        "P222c_move_only": run_p222c_controlled(order_mode="move_only", calibrated=cal),
-        "P222c_attack_order": run_p222c_controlled(order_mode="attack_order", calibrated=cal),
-        "P222c_storm_1sup": run_p222c_controlled(order_mode="storm_trench", calibrated=cal),
-        "P222c_storm_2sup": run_p222c_controlled(order_mode="storm_trench", calibrated=cal, suppress_both=True),
-        "P222c_open_move": run_p222c_controlled(order_mode="move_only", calibrated=cal, trenched=False),
-        "P222c_open_attack": run_p222c_controlled(order_mode="attack_order", calibrated=cal, trenched=False),
-        "P222c_lua": run_p222c_lua(calibrated=cal),
-        "P221c_lua": run_p221c_lua(calibrated=cal),
-        "P220f_lua": run_p220f_lua(calibrated=cal),
-        "P222b_lua": run_p222b_lua(calibrated=cal),
-    }
-    print(f"=== REAL-RUN CALIBRATION ({args.mode.upper()}) ===")
+def _print_calibration_table(results: dict[str, Any]) -> None:
+    print("=== REAL-RUN CALIBRATION ===")
     for run_id, bench in REAL_RUN_BENCHMARKS.items():
         print(
             f"  [REAL {run_id}] cps={bench.real_cps_captured} "
@@ -695,8 +655,41 @@ def main() -> None:
             f"en_hp={m['enemy_hp_lost']:7.1f} en_cos={m['enemy_companies_lost']:2d} | "
             f"cps={m['cps_captured']} arty={m['artillery_shots_fired']} hq_reinf={reinf}{co}{extra}"
         )
+
+
+def main(argv: list[str] | None = None, *, runtime: SimRuntime | None = None) -> None:
+    """CLI entry point for real-run calibration and feint reserve-shift checks."""
+    ap = argparse.ArgumentParser(description="Run real-run calibration suite (P222c, P221c, P220f, P222b).")
+    ap.add_argument("--mode", choices=("all", "feint"), default="all")
+    ap.add_argument("--v2-lua", type=Path, default=REPO_LUA)
+    ap.add_argument("--stock-root", type=Path, default=None)
+    ap.add_argument("--json-out", type=Path, default=None)
+    args = ap.parse_args(argv)
+
+    rt = runtime or load_sim_runtime()
+    if args.mode == "feint":
+        payload: dict[str, Any] = {
+            "no_feint": run_feint_demo(with_feint=False, runtime=rt),
+            "with_feint": run_feint_demo(with_feint=True, runtime=rt),
+        }
+        print(json.dumps(payload, indent=2))
+    else:
+        payload = {
+            "P222c_move_only": run_p222c_controlled(order_mode="move_only", runtime=rt),
+            "P222c_attack_order": run_p222c_controlled(order_mode="attack_order", runtime=rt),
+            "P222c_storm_1sup": run_p222c_controlled(order_mode="storm_trench", runtime=rt),
+            "P222c_storm_2sup": run_p222c_controlled(order_mode="storm_trench", suppress_both=True, runtime=rt),
+            "P222c_open_move": run_p222c_controlled(order_mode="move_only", trenched=False, runtime=rt),
+            "P222c_open_attack": run_p222c_controlled(order_mode="attack_order", trenched=False, runtime=rt),
+            "P222c_lua": run_p222c_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
+            "P221c_lua": run_p221c_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
+            "P220f_lua": run_p220f_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
+            "P222b_lua": run_p222b_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
+        }
+        _print_calibration_table(payload)
+
     if args.json_out is not None:
-        args.json_out.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        args.json_out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

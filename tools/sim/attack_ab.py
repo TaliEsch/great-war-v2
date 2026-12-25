@@ -1,12 +1,12 @@
 """Shared 3-arm Campaign AI-Attacker Passivity & Casualty A/B Runner (Stock vs Stock-Dialed vs V2).
 
 Replaces the scratch runner (`run_campaign_passivity_ab.py` / `run_stage2_3era_ab.py`)
-so every chat uses the same calibrated battle simulator (`gq-sim-damage/work/sim/`)
-with P222c-calibrated rifle lethality, strict `MoveToLocation` vs `Attack`/`AttackMove`
-semantics, 20 s multi-pulse suppression barrages, build-17044257 per-soldier nil-HP
-`ObjectHealthChanged` callbacks, reactive defender reserve shifting (for feints),
-HQ reinforcement walk tracking, and strict >=3-company assault counting (never
-counting lone 1-2 company scouts as attacks).
+so every chat evaluates attacking AI against the same calibrated battle simulator
+(`sim.attack`, installed in the simulator venv or on `PYTHONPATH`) with realistic
+rifle lethality, strict `MoveToLocation` vs `Attack`/`AttackMove` semantics,
+20 s multi-pulse suppression barrages, build-17044257 per-soldier nil-HP
+`ObjectHealthChanged` callbacks, reactive defender reserve shifting, HQ
+reinforcement walk tracking, and strict >=3-company assault counting.
 
 Helps in-game tests P222c, P222d, P221c, P220f, P222b, and P223a.
 """
@@ -20,22 +20,21 @@ import json
 import random
 import statistics
 import subprocess
-import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-GREATWAR_ROOT = REPO_ROOT.parent
-DEFAULT_V11_SIM_WORK = GREATWAR_ROOT / "gq-sim-damage/work"
-DEFAULT_V10_SIM_WORK = GREATWAR_ROOT / "gq-sim-consolidate/work"
 REPO_LUA = REPO_ROOT / "mod/Data/luaversions/current/lua"
 
 MIN_ASSAULT_COMPANIES: int = 3
 FORWARD_PROGRESS_THRESHOLD: float = 0.25
 WAVE_GAP_S: float = 20.0
 PREBATTLE_MIN_CURRENCY: float = 200.0
+PREBATTLE_RESERVE_FLOOR: float = 110.0  # Keep 110 supply after shelling so stock can buy an opening wave.
+PREBATTLE_DAY_COST: float = 90.0  # XML pre-battle bombardment cost per day of shelling.
+SETUP_DEFENSE_SETTLE_S: float = 5.05  # Stock TGWAI fires its 5.0 s SetupDefense timer before assets register.
 SLICE_STEP_S: float = 5.0
 
 MID_TECHS: tuple[str, ...] = (
@@ -75,6 +74,28 @@ METRICS_TO_REPORT: tuple[str, ...] = (
 )
 
 
+@dataclass(frozen=True)
+class SimRuntime:
+    """Imported public entry points of the optional tactical battle simulator package."""
+
+    world_cls: Any
+    host_cls: Any
+    company_order_cls: Any
+    paths_cls: Any
+    scen_mod: Any
+    runner_mod: Any
+
+
+@dataclass(frozen=True)
+class RunArmOptions:
+    """Configuration for executing one arm of an AttackScenarioSpec."""
+
+    scout_min: int = 25
+    v2_lua_dir: Path = REPO_LUA
+    stock_root: Path | None = None
+    enable_reserve_shift: bool = True
+
+
 @dataclass
 class ForwardActivityTracker:
     """Distinguish real assaults (>=3 mobile companies forward) from lone 1-2 company scouts."""
@@ -89,7 +110,7 @@ class ForwardActivityTracker:
     max_progress: float = 0.0
     _last_wave_t: float = -999.0
     _in_wave: bool = False
-    _in_scout: bool = False
+    _prev_forward: int = 0
 
     def observe(self, elapsed_s: float, forward_mobile_count: int, max_progress: float) -> None:
         """Record one time-slice observation of attacker forward companies."""
@@ -101,17 +122,14 @@ class ForwardActivityTracker:
                 self.first_assault_t = elapsed_s
             if not self._in_wave and (elapsed_s - self._last_wave_t) >= self.wave_gap_s:
                 self.wave_starts += 1
-                self._last_wave_t = elapsed_s
+            self._last_wave_t = elapsed_s
             self._in_wave = True
-            self._in_scout = False
-            return
-        self._in_wave = False
-        if forward_mobile_count > 0:
-            if not self._in_scout:
-                self.lone_scout_episodes += 1
-            self._in_scout = True
         else:
-            self._in_scout = False
+            self._in_wave = False
+            # Count lone scouts only when entering from 0 forward companies, never when an assault wave depletes.
+            if forward_mobile_count > 0 and self._prev_forward == 0:
+                self.lone_scout_episodes += 1
+        self._prev_forward = forward_mobile_count
 
     def summarize(self, duration_s: float) -> dict[str, Any]:
         """Return assault and lone-scout summary metrics for one battle."""
@@ -136,43 +154,41 @@ class EraReportContext:
     duration_s: float
 
 
-def ensure_sim_work_on_path(sim_work: Path) -> None:
-    """Ensure `sim_work` is first on `sys.path`, reloading `sim.*` if switching sim trees."""
-    target = str(sim_work.resolve())
-    existing = sys.modules.get("sim")
-    if existing is not None:
-        mod_file = getattr(existing, "__file__", "") or ""
-        if not str(Path(mod_file).resolve()).startswith(target):
-            for key in [k for k in sys.modules if k == "sim" or k.startswith("sim.")]:
-                del sys.modules[key]
-    if target in sys.path:
-        sys.path.remove(target)
-    sys.path.insert(0, target)
-
-
-def configure_sim_paths(sim_work: Path, v2_lua_dir: Path) -> Any:
-    """Build a `SimPaths` object pointing at `sim_work` stock data and `v2_lua_dir`."""
-    ensure_sim_work_on_path(sim_work)
-    paths_mod = importlib.import_module("sim.core.paths")
-    if not (sim_work.parent / "input" / "game-modtools" / "lua").is_dir():
-        vars(paths_mod)["find_study_root"] = lambda _start=None: DEFAULT_V11_SIM_WORK.parent
-    base = paths_mod.SimPaths.default(sim_work)
-    return replace(base, v2_lua=v2_lua_dir)
-
-
-def bind_external_creation_hook(world: Any, host: Any) -> None:
-    """Wire world external-spawn callback to Lua ServerObjectCreationEvent."""
-    vars(world)["_on_external_object_created"] = lambda oid: host.emit_global_signal(
-        "ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)}
+def load_sim_runtime() -> SimRuntime:
+    """Import the calibrated tactical simulator package from the active Python environment."""
+    try:
+        world_mod = importlib.import_module("sim.attack.world")
+        host_mod = importlib.import_module("sim.attack.host")
+        paths_mod = importlib.import_module("sim.core.paths")
+        scen_mod = importlib.import_module("sim.attack.attack_scenarios")
+        runner_mod = importlib.import_module("sim.attack.attack_ab_runner")
+    except ModuleNotFoundError as exc:
+        msg = "Tactical simulator package 'sim' is not installed in this Python environment."
+        raise RuntimeError(msg) from exc
+    return SimRuntime(
+        world_cls=world_mod.BattlefieldWorld,
+        host_cls=host_mod.SimulationHost,
+        company_order_cls=world_mod.CompanyOrder,
+        paths_cls=paths_mod.SimPaths,
+        scen_mod=scen_mod,
+        runner_mod=runner_mod,
     )
 
 
-def make_era_suite(era: str, n_seeds: int, base_seed: int, duration_s: float) -> list[Any]:
+def configure_sim_paths(paths_cls: Any, v2_lua_dir: Path, stock_root: Path | None = None) -> Any:
+    """Build a `SimPaths` pointing at stock game data and `v2_lua_dir`."""
+    if stock_root is not None:
+        return paths_cls.from_stock_root(stock_root, v2_lua_dir)
+    return replace(paths_cls.default(), v2_lua=v2_lua_dir)
+
+
+def make_era_suite(
+    era: str, n_seeds: int, base_seed: int, duration_s: float, *, runtime: SimRuntime | None = None
+) -> list[Any]:
     """Build N deterministic paired AttackScenarioSpecs for Early, Mid, or Late war."""
-    ensure_sim_work_on_path(DEFAULT_V11_SIM_WORK)
-    scen_mod = importlib.import_module("sim.attack.attack_scenarios")
-    archetypes = scen_mod.ATTACK_ARCHETYPES
-    spec_cls = scen_mod.AttackScenarioSpec
+    rt = runtime or load_sim_runtime()
+    archetypes = rt.scen_mod.ATTACK_ARCHETYPES
+    spec_cls = rt.scen_mod.AttackScenarioSpec
 
     rng = random.Random(base_seed)
     specs: list[Any] = []
@@ -258,17 +274,17 @@ def _apply_stock_arm_limits(host: Any, handles: Any, spec: Any, arm: str, scout_
     offense_mgr = mgrs["OffenseManager"] if mgrs is not None else None
     ability_mgr = mgrs["AbilityManager"] if mgrs is not None else None
     if arm == "stock":
-        ai_data["MinNumberDefenders"] = 5
-        ai_data["MaxAttackSize"] = 12
-        ai_data["ScoutingPermissionMinimumCompanies"] = scout_min
+        ai_data["MinNumberDefenders"] = 5  # Stock campaign ATTACK.lua default garrison floor.
+        ai_data["MaxAttackSize"] = 12  # Stock campaign ATTACK.lua default wave cap.
+        ai_data["ScoutingPermissionMinimumCompanies"] = scout_min  # Gate lone-company scouting threshold.
         if offense_mgr is not None:
             offense_mgr["OriginalAttackSize"] = 12
         return
     if arm != "stock_dialed":
         return
     ai_data["MinNumberDefenders"] = 5
-    ai_data["MaxAttackSize"] = 40
-    ai_data["MaxActiveTanks"] = 30
+    ai_data["MaxAttackSize"] = 40  # Uncapped wave size for the aggressive stock-dialed control arm.
+    ai_data["MaxActiveTanks"] = 30  # Lift stock tank cap so armored pushes are not artificially throttled.
     ai_data["MaxCommonArtillery"] = 5
     ai_data["MaxPrimaryArtillery"] = 15
     ai_data["MaxSecondaryArtillery"] = 10
@@ -278,25 +294,23 @@ def _apply_stock_arm_limits(host: Any, handles: Any, spec: Any, arm: str, scout_
         offense_mgr["OriginalAttackSize"] = 40
         offense_mgr["MaximumTanks"] = 30
     if ability_mgr is not None:
-        ability_mgr["FiredSiegeArtillery"] = -999999
+        ability_mgr["FiredSiegeArtillery"] = -999999  # Sentinel timestamp ensuring siege cooldown starts ready.
     _queue_dialed_prebattle_shelling(host, handles, spec)
 
 
 def _queue_dialed_prebattle_shelling(host: Any, handles: Any, spec: Any) -> None:
     ai_p = handles.ai_player
-    already_queued = any(pid == ai_p.id for pid, _ in handles.world._queued_prebattle_bombardments)
     siege_cnt = int(spec.ai_siege_artillery_count)
     if (
-        not already_queued
+        not handles.world.has_queued_prebattle_bombardment(ai_p.id)
         and siege_cnt > 0
         and "TECH_MECH_AdvArtillery_1" in ai_p.states
         and float(ai_p.currency) >= PREBATTLE_MIN_CURRENCY
     ):
-        max_affordable = max(1, int((float(ai_p.currency) - 110.0) // 90.0))
+        max_affordable = max(1, int((float(ai_p.currency) - PREBATTLE_RESERVE_FLOOR) // PREBATTLE_DAY_COST))
         days = min(4, siege_cnt * 2, max_affordable)
         if days >= 1:
-            pg_srv = host._pglua_cache["Libs.PGServer"]
-            pg_srv["Queue_Pre_Battle_Artillery_Event"](host.ref(ai_p.id), days)
+            host.queue_prebattle_artillery(ai_p.id, days)
 
 
 def read_v2_called_off(host: Any) -> bool:
@@ -307,6 +321,47 @@ def read_v2_called_off(host: Any) -> bool:
     aslot = slots["enemy_commander_attack"] if slots is not None else None
     adata = aslot["data"] if aslot is not None else None
     return bool(adata["called_off"]) if adata is not None else False
+
+
+def advance_tracking_call_offs(host: Any, end_t: float, step_s: float = SLICE_STEP_S) -> int:
+    """Advance `host` to `end_t` in `step_s` steps and count rising edges of V2 `called_off`."""
+    call_offs = 0
+    prev = False
+    cur = host.world.now
+    while cur < end_t:
+        cur = min(end_t, cur + step_s)
+        host.advance_to(cur, physics_dt=0.5)
+        now_co = read_v2_called_off(host)
+        if now_co and not prev:
+            call_offs += 1
+        prev = now_co
+    return call_offs
+
+
+def boot_v2_commander(
+    handles: Any,
+    runtime: SimRuntime,
+    paths: Any,
+    *,
+    seed: int,
+    prebattle_end_t: float = 7.0,
+) -> Any:
+    """Boot V2_BestAI_Tactical.lua, register preplaced assets, and start tactical battle phase."""
+    world = handles.world
+    v2_lua_dir = paths.v2_lua
+    host = runtime.host_cls(world, paths=paths, seed=seed, extra_user_paths=[v2_lua_dir])
+    world.set_external_creation_hook(
+        lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+    )
+    host.boot_commander(v2_lua_dir / "AI/V2_BestAI_Tactical.lua", ai_player_id=handles.ai_player.id)
+    # Wait past stock TGWAI's 5.0 s SetupDefense timer before registering preplaced artillery/wire.
+    host.advance_to(SETUP_DEFENSE_SETTLE_S, physics_dt=0.5)
+    if handles.ai_heavy_arty or handles.ai_light_arty or handles.enemy_wires:
+        runtime.runner_mod.register_preplaced_attack_assets(host, handles)
+    # Allow brief pre-battle settling (7.0 s default) before transitioning to GAME_PHASE_TACTICAL_BATTLE.
+    host.advance_to(prebattle_end_t, physics_dt=0.5)
+    host.start_battle_phase()
+    return host
 
 
 def _step_battle_slices(
@@ -335,45 +390,42 @@ def _step_battle_slices(
 def run_one_arm(
     spec: Any,
     arm: str,
-    scout_min: int = 25,
-    v2_lua_dir: Path = REPO_LUA,
+    options: RunArmOptions | None = None,
     *,
-    enable_reserve_shift: bool = True,
+    runtime: SimRuntime | None = None,
 ) -> dict[str, Any]:
     """Run one AttackScenarioSpec under `stock`, `stock_dialed`, or `v2` using calibrated `sim.attack`."""
-    paths = configure_sim_paths(DEFAULT_V11_SIM_WORK, v2_lua_dir)
-    host_cls = importlib.import_module("sim.attack.host").SimulationHost
-    scen_mod = importlib.import_module("sim.attack.attack_scenarios")
-    runner_mod = importlib.import_module("sim.attack.attack_ab_runner")
+    opts = options or RunArmOptions()
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, opts.v2_lua_dir, opts.stock_root)
 
-    handles = scen_mod.build_attack_world(
+    handles = rt.scen_mod.build_attack_world(
         spec,
         difficulty=2,
         apply_stock_difficulty_cheats=False,
-        enable_reserve_shift=enable_reserve_shift,
+        enable_reserve_shift=opts.enable_reserve_shift,
     )
     world = handles.world
+    t_battle = SETUP_DEFENSE_SETTLE_S + spec.prebattle_offset_s
 
     if arm in ("stock", "stock_dialed"):
-        host = host_cls(
+        host = rt.host_cls(
             world,
             paths=paths,
             seed=spec.seed,
             virtual_user_modules={"V2_ActiveStrategy": {"id": "stock", "params": {}}},
         )
-        entry = runner_mod.STRATEGY_ROUTER
+        world.set_external_creation_hook(
+            lambda oid: host.emit_global_signal("ServerObjectCreationEvent", {"ObjectID": oid, "Object": host.ref(oid)})
+        )
+        host.boot_commander(rt.runner_mod.STRATEGY_ROUTER, ai_player_id=handles.ai_player.id)
+        host.advance_to(SETUP_DEFENSE_SETTLE_S, physics_dt=0.5)
+        rt.runner_mod.register_preplaced_attack_assets(host, handles)
+        _apply_stock_arm_limits(host, handles, spec, arm, opts.scout_min)
+        host.advance_to(t_battle, physics_dt=0.5)
+        host.start_battle_phase()
     else:
-        host = host_cls(world, paths=paths, seed=spec.seed, extra_user_paths=[v2_lua_dir])
-        entry = v2_lua_dir / "AI/V2_BestAI_Tactical.lua"
-
-    bind_external_creation_hook(world, host)
-    host.boot_commander(entry, ai_player_id=handles.ai_player.id)
-    host.advance_to(5.05, physics_dt=0.5)
-    runner_mod._register_preplaced_attack_assets(host, handles)
-    _apply_stock_arm_limits(host, handles, spec, arm, scout_min)
-    t_battle = 5.05 + spec.prebattle_offset_s
-    host.advance_to(t_battle, physics_dt=0.5)
-    host.start_battle_phase()
+        host = boot_v2_commander(handles, rt, paths, seed=spec.seed, prebattle_end_t=t_battle)
 
     tracker, v2_call_offs = _step_battle_slices(host, handles, spec, t_battle, arm)
     m = dict(world.summarize_metrics())
@@ -389,14 +441,14 @@ def run_one_arm(
     return m
 
 
-def run_triplet(job: tuple[Any, int, Path]) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]:
+def run_triplet(job: tuple[Any, RunArmOptions]) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Execute one paired (stock, stock_dialed, v2) battle triplet."""
-    spec, scout_min, v2_lua_dir = job
+    spec, opts = job
     return (
         spec.scenario_id,
-        run_one_arm(spec, "stock", scout_min, v2_lua_dir),
-        run_one_arm(spec, "stock_dialed", scout_min, v2_lua_dir),
-        run_one_arm(spec, "v2", scout_min, v2_lua_dir),
+        run_one_arm(spec, "stock", opts),
+        run_one_arm(spec, "stock_dialed", opts),
+        run_one_arm(spec, "v2", opts),
     )
 
 
@@ -404,10 +456,10 @@ def _wilcoxon_p(vals_a: list[float], vals_b: list[float]) -> float:
     diffs = [b - a for a, b in zip(vals_a, vals_b, strict=True)]
     if all(d == 0.0 for d in diffs):
         return 1.0
-    scipy_stats = importlib.import_module("scipy.stats")
     try:
+        scipy_stats = importlib.import_module("scipy.stats")
         return float(scipy_stats.wilcoxon(diffs, zero_method="wilcox").pvalue)
-    except ValueError:
+    except (ModuleNotFoundError, ValueError):
         return 1.0
 
 
@@ -448,20 +500,40 @@ def _summarize_era(
     return era_out
 
 
-def main() -> None:
-    """CLI entry point for the shared 3-arm Campaign AI-Attacker benchmark."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse and validate CLI arguments for the 3-arm A/B runner."""
     ap = argparse.ArgumentParser(description="Shared calibrated 3-arm Campaign AI-Attacker A/B runner.")
     ap.add_argument("--seeds", type=int, default=12)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--duration", type=float, default=600.0)
     ap.add_argument("--scout-min", type=int, default=25)
     ap.add_argument("--v2-lua", type=Path, default=None)
+    ap.add_argument("--stock-root", type=Path, default=None)
     ap.add_argument("--eras", type=str, default="early,mid,late")
     ap.add_argument("--out", type=Path, default=None)
-    args = ap.parse_args()
-
-    v2_lua_dir = args.v2_lua if args.v2_lua is not None else REPO_LUA
+    args = ap.parse_args(argv)
+    if args.seeds < 1:
+        ap.error("--seeds must be >= 1")
+    if args.workers < 1:
+        ap.error("--workers must be >= 1")
+    if args.duration <= 0.0:
+        ap.error("--duration must be > 0")
     era_list = [e.strip() for e in args.eras.split(",") if e.strip()]
+    unknown = [e for e in era_list if e not in ERA_SEEDS]
+    if not era_list or unknown:
+        ap.error(f"invalid --eras {args.eras!r}; expected comma-separated subset of {sorted(ERA_SEEDS)}")
+    args.era_list = era_list
+    return args
+
+
+def main(argv: list[str] | None = None) -> None:
+    """CLI entry point for the shared 3-arm Campaign AI-Attacker benchmark."""
+    args = parse_args(argv)
+    opts = RunArmOptions(
+        scout_min=args.scout_min,
+        v2_lua_dir=args.v2_lua if args.v2_lua is not None else REPO_LUA,
+        stock_root=args.stock_root,
+    )
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
     t0 = time.time()
     summary: dict[str, Any] = {
@@ -472,11 +544,11 @@ def main() -> None:
         "arms": ["stock", "stock_dialed", "v2"],
         "eras": {},
     }
-    for era in era_list:
+    for era in args.era_list:
         specs = make_era_suite(era, args.seeds, ERA_SEEDS[era], args.duration)
         rows_s, rows_d, rows_v = [], [], []
         with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as ex:
-            for _sid, ms, md, mv in ex.map(run_triplet, [(s, args.scout_min, v2_lua_dir) for s in specs]):
+            for _sid, ms, md, mv in ex.map(run_triplet, [(s, opts) for s in specs]):
                 rows_s.append(ms)
                 rows_d.append(md)
                 rows_v.append(mv)
