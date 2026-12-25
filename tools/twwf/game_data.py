@@ -199,6 +199,9 @@ STRUCTURE = {
     "HumanTacticalSkirmishSupplyMultiplier",
     "HumanTacticalHistoricalSupplyMultiplier",
     "NumObjectivesCanAchieve",
+    "WeaponAbilityComponent",
+    "VolleySpreadRandomOffset",
+    "VolleySpreadRandomDice",
     "Entry",
     "entry",
 }
@@ -214,7 +217,8 @@ EXTERNAL = {
     "TECH_NODE_Controlled_Sobriety_1 STRATEGIC_STRUCTURE_Canteen_01 STRATEGIC_STRUCTURE_Canteen_02 "
     "STRATEGIC_STRUCTURE_Supply_Depot_02 STRATEGIC_STRUCTURE_Supply_Depot_03 "
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
-    "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
+    "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
+    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability",
     "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",

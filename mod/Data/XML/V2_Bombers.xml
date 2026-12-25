@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="Bomber_Anti_Structure_Attack_Ability" Modify="">
+    <WeaponAbilityComponent>
+      <VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>
+      <VolleySpreadRandomDice>3</VolleySpreadRandomDice>
+    </WeaponAbilityComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="German_Bomber_Anti_Structure_Attack_Ability" Modify="">
+    <WeaponAbilityComponent>
+      <VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>
+      <VolleySpreadRandomDice>3</VolleySpreadRandomDice>
+    </WeaponAbilityComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

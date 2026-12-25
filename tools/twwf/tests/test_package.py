@@ -271,7 +271,25 @@ class CombinedTrialTest(DailyPair):
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
-            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions])
+            self.assertEqual(
+                [node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"]
+            )
+            bombers = ET.fromstring(files[player_front.BOMBERS])
+            self.assertEqual(
+                [
+                    (
+                        n.attrib.get("Name"),
+                        n.attrib.get("Modify"),
+                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
+                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
+                    )
+                    for n in bombers
+                ],
+                [
+                    ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                    ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                ],
+            )
             localized = {r[0]: r[3] for r in rows(files)}
             self.assertEqual(len(localized), len(rows(files)))
             for leaf in additions:
