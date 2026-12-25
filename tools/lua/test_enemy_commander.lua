@@ -1748,6 +1748,18 @@ local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
         env.PGGame
     )
     confirm(sec_del == 0)
+    -- Positive branch of sum_deleted_company_losses: company deleted when Get_Company_Health was nil/0.
+    local sec_nil_del = Defense.compute_classified_hp_loss(
+        {},
+        {},
+        {},
+        {},
+        { [56] = 3 },
+        {},
+        { [56] = true },
+        env.PGGame
+    )
+    confirm(math.abs(sec_nil_del - 3.0) < 0.001)
 
     -- Pure ground company wipe at constant HP (engine deletion, no ObjectHealthChanged) ALSO senses loss cleanly.
     local env2, _, receipts2, _, objs2 = boot_live_defense_env(nil, 2)
