@@ -3238,14 +3238,15 @@ class BombersStockTest(unittest.TestCase):
                 package.bombers_stock(root)
 
     def test_bombers_archive_seals_isolated_override(self):
-        with tempfile.TemporaryDirectory(dir=package.WORK) as tmp:
+        with daily_workspace() as (rev, _):
             seen: dict[str, bytes] = {}
-            out = Path(tmp)
+            out = package.WORK / "TEST"
+            out.mkdir()
 
             def validate(root: Path) -> None:
                 seen.update(package.readback(root))
 
-            rel, digest_hex = package.bombers_archive("HEAD", out, validate)
+            rel, digest_hex = package.bombers_archive(rev, out, validate)
             self.assertTrue((package.WORK / rel).is_file())
             self.assertEqual(len(digest_hex), 64)
             self.assertEqual(
