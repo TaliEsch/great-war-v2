@@ -63,6 +63,8 @@ local HOST = {
     free_vision = false,
     fog_honest = true,
     tick_timer = nil,
+    company_hp = nil,
+    company_peak_hp = nil,
     root = nil,
     runtime = nil,
     orig_load_gameplay_data = nil,
@@ -72,7 +74,6 @@ local HOST = {
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
-    company_hp = nil,
 }
 
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
@@ -184,12 +185,28 @@ local function is_live_battle()
     return type(DefenseManager) == 'table' and DefenseManager.GamePhaseStarted == true
 end
 
+local function update_peak_hp(hp_map)
+    if type(HOST.company_peak_hp) ~= 'table' then
+        HOST.company_peak_hp = {}
+    end
+    if type(hp_map) ~= 'table' then
+        return HOST.company_peak_hp
+    end
+    for id, hp in pairs(hp_map) do
+        if type(hp) == 'number' and hp > (HOST.company_peak_hp[id] or 0) then
+            HOST.company_peak_hp[id] = hp
+        end
+    end
+    return HOST.company_peak_hp
+end
+
 local function compute_combat_losses(st, hp_map, next_ticks)
+    local peaks = update_peak_hp(hp_map)
     if next_ticks <= SETTLE_TICKS then
         HOST.company_hp = hp_map
         return 0
     end
-    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map)
+    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map, peaks)
     HOST.company_hp = hp_map
     local losses = st.losses_per_min or 0
     if hp_loss > 0 then
@@ -420,7 +437,7 @@ local function resolve_defense_targets(ctx, st)
     if st.yielded == true then
         local target_obj, tx, ty =
             HOST.Defense.resolve_yielded_target(ctx.game, st.yielded_trench_id, st.yielded_x, st.yielded_y)
-        local rear = HOST.Defense.find_staging_rear(ctx.game, ctx.data, st.yielded_trench_id)
+        local rear = HOST.Defense.find_staging_rear(ctx.game, ctx.data, st.yielded_trench_id, tx, ty)
         return target_obj, tx, ty, rear
     end
     local fwd, rear = HOST.Defense.find_threatened_forward_and_rear(ctx)
@@ -536,6 +553,7 @@ function V2_BestAI_AttachWitness(witness)
         HOST.runtime = make_runtime(build_runtime_cfg(CommanderData, witness.threshold_overrides))
         HOST.root = Store.start(HOST.runtime, 0, nil, false)
         HOST.company_hp = nil
+        HOST.company_peak_hp = nil
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
