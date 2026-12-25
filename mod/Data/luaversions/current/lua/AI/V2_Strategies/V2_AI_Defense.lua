@@ -780,7 +780,8 @@ end
 
 local function append_engine_ai_companies(game, ai_player, out, seen, limit)
     if
-        #out >= limit
+        ai_player == nil
+        or #out >= limit
         or type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Objects_By_Classification) ~= 'function'
         or type(game.ObjectSet_Values) ~= 'function'

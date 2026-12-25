@@ -228,11 +228,13 @@ local function near_friendly_company(game, data, tx, ty)
         local list = lists[l]
         if type(list) == 'table' then
             for _, ref in pairs(list) do
-                local fx, fy = Defense.target_pos(game, ref)
-                if fx ~= nil and fy ~= nil then
-                    local dx, dy = fx - tx, fy - ty
-                    if dx * dx + dy * dy <= ARTY_FF_CLEARANCE_SQ then
-                        return true
+                if Defense.classify_company_role(game, data, ref) ~= 'support' then
+                    local fx, fy = Defense.target_pos(game, ref)
+                    if fx ~= nil and fy ~= nil then
+                        local dx, dy = fx - tx, fy - ty
+                        if dx * dx + dy * dy <= ARTY_FF_CLEARANCE_SQ then
+                            return true
+                        end
                     end
                 end
             end
@@ -294,6 +296,205 @@ function M.execute_fire_support(ctx, battery, support, target)
     local ok, fired =
         pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, support.ability, target.x, target.y)
     return ok and fired == true
+end
+
+local function extract_refs(container)
+    local out = {}
+    if type(container) ~= 'table' then
+        return out
+    end
+    if type(container.GetObjects) == 'function' then
+        local ok, objs = pcall(container.GetObjects, container)
+        if ok and type(objs) == 'table' then
+            for _, ref in pairs(objs) do
+                out[#out + 1] = ref
+            end
+            return out
+        end
+    end
+    if type(container.GetList) == 'function' then
+        local ok, items = pcall(container.GetList, container)
+        if ok and type(items) == 'table' then
+            for _, entry in pairs(items) do
+                local ref = type(entry) == 'table' and entry.gameReference or entry
+                if ref ~= nil then
+                    out[#out + 1] = ref
+                end
+            end
+            return out
+        end
+    end
+    for _, ref in pairs(container) do
+        out[#out + 1] = ref
+    end
+    return out
+end
+
+local function is_stormtrooper_name(game, data, ref)
+    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or nil
+    if type(name) ~= 'string' then
+        return false
+    end
+    local tracked = type(data.ObjectsToTrack) == 'table' and data.ObjectsToTrack[name] or nil
+    if tracked == 'INFANTRY_STORMTROOPER' then
+        return true
+    end
+    local upper = string.upper(name)
+    return string.find(upper, 'STORM', 1, true) ~= nil or string.find(upper, 'RAIDER', 1, true) ~= nil
+end
+
+local function append_attack_company(game, data, ref, seen, out)
+    if not ref or game.Is_Object_Valid(ref) ~= true or in_state(game, ref, 'Dead') then
+        return
+    end
+    if data.AIPlayer ~= nil and type(game.Get_Object_Owner_Player) == 'function' then
+        if game.Get_Object_Owner_Player(ref) ~= data.AIPlayer then
+            return
+        end
+    end
+    local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
+    if id == nil or seen[id] then
+        return
+    end
+    local role = Defense.classify_company_role(game, data, ref)
+    if role ~= 'infantry' and role ~= 'tank' then
+        return
+    end
+    seen[id] = true
+    local x, y = Defense.target_pos(game, ref)
+    if x ~= nil and y ~= nil then
+        out.sum_x, out.sum_y, out.pos_n = out.sum_x + x, out.sum_y + y, out.pos_n + 1
+    end
+    if role == 'tank' then
+        out.tanks[#out.tanks + 1] = ref
+    else
+        out.infantry[#out.infantry + 1] = ref
+        if is_stormtrooper_name(game, data, ref) then
+            out.stormtroopers = out.stormtroopers + 1
+        end
+    end
+end
+
+---Collect ready offensive ground companies (excluding airborne/support) and wave/HQ positions.
+---@param game table
+---@param data table?
+---@return table
+function M.collect_attack_forces(game, data)
+    local out =
+        { infantry = {}, tanks = {}, stormtroopers = 0, hq_x = 0, hq_y = 0, sum_x = 0, sum_y = 0, pos_n = 0 }
+    if type(game) ~= 'table' or type(data) ~= 'table' then
+        return out
+    end
+    local hqx, hqy = Defense.target_pos(game, data.MyHQTrench)
+    if hqx ~= nil and hqy ~= nil then
+        out.hq_x, out.hq_y = hqx, hqy
+    end
+    local seen = {}
+    local assets = type(data.Assets) == 'table' and data.Assets or nil
+    local sources = {
+        extract_refs(assets and assets.OffensiveCompanies),
+        extract_refs(data.OwnedForces),
+        extract_refs(assets and assets.DefensiveCompanies),
+    }
+    for s = 1, #sources do
+        local list = sources[s]
+        for i = 1, #list do
+            append_attack_company(game, data, list[i], seen, out)
+        end
+    end
+    if out.pos_n > 0 then
+        out.wave_x, out.wave_y = out.sum_x / out.pos_n, out.sum_y / out.pos_n
+    else
+        out.wave_x, out.wave_y = out.hq_x, out.hq_y
+    end
+    return out
+end
+
+local function classify_battery(game, data, bat)
+    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(bat) or ''
+    local kind = type(data.ObjectsToTrack) == 'table' and data.ObjectsToTrack[name] or nil
+    local upper = type(name) == 'string' and string.upper(name) or ''
+    if kind == 'ARTILLERY_SIEGE' or string.find(upper, 'SIEGE', 1, true) then
+        return 'siege'
+    end
+    if
+        kind == 'ARTILLERY_HEAVY'
+        or kind == 'TRENCH_ARTILLERY_HEAVY'
+        or string.find(upper, 'HOWITZER', 1, true)
+        or string.find(upper, 'HEAVY', 1, true)
+    then
+        return 'heavy'
+    end
+    return 'light'
+end
+
+local function resolve_ready_battery(game, bat)
+    local firing = resolve_firing_battery(game, bat)
+    if not firing or game.Is_Object_Valid(firing) ~= true then
+        return nil
+    end
+    local busy = in_state(game, firing, 'BarrageInProgress') or in_state(game, firing, 'CombatAbilityInUse')
+    return busy and nil or firing
+end
+
+---Collect ready artillery asset flags and battery handles for Stage 2 fire-support selection.
+---@param game table
+---@param data table?
+---@param wave_launched boolean
+---@return table, table
+function M.collect_attack_assets(game, data, wave_launched)
+    local flags = {
+        light_ready = false,
+        heavy_ready = false,
+        rolling_ready = false,
+        smoke_ready = false,
+        airburst_ready = false,
+        gas_ready = false,
+        siege_ready = false,
+        recon_air_ready = false,
+        balloon_ready = false,
+        bomber_ready = false,
+        wave_advancing = wave_launched == true,
+    }
+    local bats = {}
+    if type(game) ~= 'table' or type(data) ~= 'table' then
+        return flags, bats
+    end
+    local list = type(data.AllMyArtillery) == 'table' and data.AllMyArtillery or {}
+    for _, raw in pairs(list) do
+        local firing = resolve_ready_battery(game, raw)
+        if firing then
+            local cls = classify_battery(game, data, firing)
+            if cls == 'siege' then
+                flags.siege_ready = true
+                bats.siege = bats.siege or firing
+            elseif cls == 'heavy' then
+                flags.heavy_ready, flags.gas_ready, flags.airburst_ready = true, true, true
+                bats.heavy = bats.heavy or firing
+            else
+                flags.light_ready, flags.rolling_ready, flags.smoke_ready = true, true, true
+                bats.light = bats.light or firing
+            end
+        end
+    end
+    return flags, bats
+end
+
+---Pick the matching ready battery handle for a chosen Stage 2 fire-support option.
+---@param bats table?
+---@param support_id string?
+---@return any
+function M.select_battery_for_support(bats, support_id)
+    if type(bats) ~= 'table' then
+        return nil
+    end
+    if support_id == 'siege' then
+        return bats.siege
+    end
+    if support_id == 'light_suppress' or support_id == 'rolling' or support_id == 'smoke' then
+        return bats.light or bats.heavy
+    end
+    return bats.heavy or bats.light
 end
 
 ---Launch a synchronized multi-company assault wave (refuses 1-by-1 trickles).

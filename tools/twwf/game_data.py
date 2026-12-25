@@ -772,6 +772,7 @@ HANDOVER_CALLS = {
     "PGGame.ObjectSet_Values",
 }
 AI_TACTICAL_CALLS = {
+    "PGGame.Get_Is_Campaign",
     "PGGame.Is_Object_Valid",
     "PGGame.Get_Object_ID",
     "PGGame.Get_Object_Owner_Player",
@@ -806,7 +807,9 @@ AI_TACTICAL_WRITES = {
     "PreBattleManager.PurchaseTrenches",
     "PreBattleManager.Supplement",
     "OffenseManager.Init",
+    "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.CoordinateAttackers",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
     "AbilityManager.LaunchAirMission",
@@ -828,7 +831,9 @@ AI_TACTICAL_READS = {
     "PreBattleManager.Supplement",
     "OffenseManager",
     "OffenseManager.Init",
+    "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.CoordinateAttackers",
     "DefenseManager",
     "DefenseManager.GamePhaseStarted",
     "DefenseManager.AllocateDefenses",

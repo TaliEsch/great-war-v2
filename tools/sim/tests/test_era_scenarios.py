@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.twwf.era_scenarios import (
+from tools.sim.era_scenarios import (
     ERAS,
     EXCLUDED_SIM_METRICS,
     TRUSTED_SIM_METRICS,

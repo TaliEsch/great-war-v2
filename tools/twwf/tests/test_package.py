@@ -1777,11 +1777,12 @@ class FinishTest(unittest.TestCase):
         with self._commanders(raw) as (out, expected):
             with patch.object(package, "ENTRY_SOURCES", expected):
                 package.stage1_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
-            kit = self._assert_ai_tactical_kit(out, raw)
-            fair_root = ET.fromstring(kit["Data/" + package.AI_FAIR])
-            mults = [el.text for el in fair_root.iter() if el.tag.endswith("Multiplier")]
-            self.assertEqual(len(mults), 205)
-            self.assertTrue(all(val == "1.0" for val in mults))
+            kit = package.readback(out / "V2_TEST")
+            self.assertEqual(
+                kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
+            )
+            self.assertNotIn("Data/" + package.AI_FAIR, kit)
+            self.assertNotIn(package.CONFIG, kit)
             self.assertIn(
                 b"V2_BestAI_AttachWitness(require('AI.V2_TESTAiStage1').create(require))",
                 kit[package.AI_ENTRY],
@@ -1798,6 +1799,34 @@ class FinishTest(unittest.TestCase):
                     f"return require('AI.V2_TEST_{name}_ack') == true\n".encode(),
                 )
                 self.assertEqual(kit[f"{package.LUA}AI/V2_TEST_{name}_ack.lua"], b"return true\n")
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(kit)
+
+    def test_stage2_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                package.stage2_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            kit = package.readback(out / "V2_TEST")
+            self.assertEqual(
+                kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
+            )
+            self.assertNotIn("Data/" + package.AI_FAIR, kit)
+            self.assertNotIn(package.CONFIG, kit)
+            self.assertIn(
+                b"V2_BestAI_AttachWitness(require('AI.V2_TESTAiStage2').create(require))",
+                kit[package.AI_ENTRY],
+            )
+            self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Attack.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_attack.lua", kit)
+            markers = {name for name in kit if "/AI/V2_TEST2_" in name}
+            self.assertEqual(len(markers), len(package.STAGE2_AI_RECEIPTS) * 2)
+            for name in package.STAGE2_AI_RECEIPTS:
+                self.assertEqual(
+                    kit[f"{package.LUA}AI/V2_TEST2_{name}.lua"],
+                    f"return require('AI.V2_TEST2_{name}_ack') == true\n".encode(),
+                )
+                self.assertEqual(kit[f"{package.LUA}AI/V2_TEST2_{name}_ack.lua"], b"return true\n")
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(kit)
 
