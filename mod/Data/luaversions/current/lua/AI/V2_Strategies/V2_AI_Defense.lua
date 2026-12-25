@@ -5,8 +5,9 @@ local M = {}
 
 local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
-local TANK_THREAT_RADIUS_SQ = 1100 * 1100
-local CONTEST_RADIUS_SQ = 900 * 900
+-- Assault detection radii around any owned forward trench (tight enough to ignore parked enemies across the river).
+local TANK_THREAT_RADIUS_SQ = 1400 * 1400
+local CONTEST_RADIUS_SQ = 1100 * 1100
 -- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
 local ARTY_ENEMY_RADIUS_SQ = 1800 * 1800
 -- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
@@ -241,7 +242,7 @@ end
 
 local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
     local list = {}
-    local fwd, fwd_d = nil, -1
+    local fwd = nil
     for _, ref in pairs(data.Assets.DefensiveTrenches) do
         local id = is_firing_trench(game, data, ref) and game.Get_Object_ID(ref) or nil
         local x, y = nil, nil
@@ -249,32 +250,84 @@ local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
             x, y = safe_pos(game, ref)
         end
         if x ~= nil and y ~= nil then
-            local d = dist_sq(x, y, hqx, hqy)
-            list[#list + 1] = { ref = ref, id = id, d = d }
-            if d > fwd_d then
-                fwd, fwd_d = ref, d
+            local item = { ref = ref, id = id, x = x, y = y, d = dist_sq(x, y, hqx, hqy) }
+            list[#list + 1] = item
+            if fwd == nil or item.d > fwd.d then
+                fwd = item
             end
         end
     end
-    return list, fwd, fwd_d
+    return list, fwd
 end
 
-local function pick_rear_trench(list, fwd_id, fwd_d)
-    local rear, rear_d = nil, -1
+local function pick_rear_trench(list, fwd)
+    local rear, rear_gap = nil, math.huge
     for i = 1, #list do
         local item = list[i]
-        if item.id ~= fwd_id and item.d < fwd_d * 0.85 and item.d > rear_d then
-            rear, rear_d = item.ref, item.d
+        if item.id ~= fwd.id and item.d < fwd.d * 0.85 then
+            local gap = dist_sq(item.x, item.y, fwd.x, fwd.y)
+            if gap < rear_gap then
+                rear, rear_gap = item.ref, gap
+            end
         end
     end
     return rear
 end
 
----Find the furthest forward owned trench and a verified prepared rear trench closer to MyHQTrench.
----@param game table
----@param data table?
----@return any, any
-function M.find_forward_and_rear(game, data)
+local function collect_visible_enemies(ctx)
+    local out = {}
+    local data = ctx.data
+    if
+        type(data) ~= 'table'
+        or data.AIPlayer == nil
+        or type(data.SpottedEnemyCompanies) ~= 'table'
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Can_See_Position) ~= 'function'
+    then
+        return out
+    end
+    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
+        if spotted == true then
+            local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
+            if ex ~= nil and ey ~= nil then
+                out[#out + 1] = { x = ex, y = ey, tank = is_tank_object(ctx.game, data, ref) }
+            end
+        end
+    end
+    return out
+end
+
+local function trench_threat_rank(item, enemies)
+    local best_prio, best_d = 3, math.huge
+    for i = 1, #enemies do
+        local e = enemies[i]
+        local d2 = dist_sq(e.x, e.y, item.x, item.y)
+        local prio = 3
+        if e.tank and d2 <= TANK_THREAT_RADIUS_SQ then
+            prio = 1
+        elseif d2 <= CONTEST_RADIUS_SQ then
+            prio = 2
+        end
+        if prio < best_prio or (prio == best_prio and d2 < best_d) then
+            best_prio, best_d = prio, d2
+        end
+    end
+    return best_prio, best_d
+end
+
+local function pick_threatened_trench(list, enemies)
+    local chosen, best_prio, best_d = nil, 3, math.huge
+    for i = 1, #list do
+        local item = list[i]
+        local prio, d2 = trench_threat_rank(item, enemies)
+        if prio < best_prio or (prio == best_prio and prio < 3 and d2 < best_d) then
+            chosen, best_prio, best_d = item, prio, d2
+        end
+    end
+    return chosen
+end
+
+local function load_owned_trenches(game, data)
     if
         type(data) ~= 'table'
         or type(data.Assets) ~= 'table'
@@ -286,12 +339,32 @@ function M.find_forward_and_rear(game, data)
     if hqx == nil or hqy == nil then
         return nil, nil
     end
-    local hq_id = game.Get_Object_ID(data.MyHQTrench)
-    local list, fwd, fwd_d = collect_owned_trenches(game, data, hqx, hqy, hq_id)
+    return collect_owned_trenches(game, data, hqx, hqy, game.Get_Object_ID(data.MyHQTrench))
+end
+
+---Find the furthest forward owned trench and a verified prepared rear trench closer to MyHQTrench.
+---@param game table
+---@param data table?
+---@return any, any
+function M.find_forward_and_rear(game, data)
+    local list, fwd = load_owned_trenches(game, data)
     if fwd == nil then
         return nil, nil
     end
-    return fwd, pick_rear_trench(list, game.Get_Object_ID(fwd), fwd_d)
+    return fwd.ref, pick_rear_trench(list, fwd)
+end
+
+---Scan all owned firing trenches for Fog-of-War visible assault pressure and return that trench + its local rear.
+---@param ctx table
+---@return any, any
+function M.find_threatened_forward_and_rear(ctx)
+    local list, default_fwd = load_owned_trenches(ctx.game, ctx.data)
+    if default_fwd == nil then
+        return nil, nil
+    end
+    local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx))
+    local chosen = threatened or default_fwd
+    return chosen.ref, pick_rear_trench(list, chosen)
 end
 
 ---Find the furthest owned firing trench from HQ excluding `excluded_id` (staging rear during yield).
@@ -399,27 +472,25 @@ local function append_ai_companies(game, ai_player, container, out, seen, limit)
     end
 end
 
-local function defensive_companies(game, data, limit)
+local function gather_ai_companies(game, data, limit, include_owned)
     local out = {}
     local seen = {}
     local ai_player = type(data) == 'table' and data.AIPlayer or nil
     local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
     append_ai_companies(game, ai_player, dc, out, seen, limit)
+    if include_owned then
+        local owned = type(data) == 'table' and data.OwnedForces or nil
+        append_ai_companies(game, ai_player, owned, out, seen, limit)
+    end
     return out
 end
 
----Read live on-field AI company count, aggregate HP, and per-ID health map (DefensiveCompanies + OwnedForces).
+---Read live defensive company count, aggregate HP, and per-ID health map (DefensiveCompanies only).
 ---@param game table
 ---@param data table?
 ---@return integer, number, table<integer, number>
 function M.read_company_health_map(game, data)
-    local out = {}
-    local seen = {}
-    local ai_player = type(data) == 'table' and data.AIPlayer or nil
-    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
-    local owned = type(data) == 'table' and data.OwnedForces
-    append_ai_companies(game, ai_player, dc, out, seen, 64)
-    append_ai_companies(game, ai_player, owned, out, seen, 64)
+    local out = gather_ai_companies(game, data, 64, false)
     local total_hp = 0
     local hp_map = {}
     if type(game.Get_Company_Health) == 'function' then
@@ -439,7 +510,7 @@ function M.read_company_health_map(game, data)
     return #out, total_hp, hp_map
 end
 
----Compute real HP attrition strictly across companies still present in both snapshots (ignores transfers).
+---Compute scale-agnostic HP attrition strictly across companies still present in both snapshots.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@return number
@@ -450,8 +521,11 @@ function M.compute_present_hp_loss(prev_map, cur_map)
     local delta = 0
     for id, cur_hp in pairs(cur_map) do
         local prev_hp = prev_map[id]
-        if type(prev_hp) == 'number' and prev_hp > 0 and cur_hp < prev_hp - 0.01 then
-            delta = delta + ((prev_hp - cur_hp) / math.max(100, prev_hp)) * 3.0
+        if type(prev_hp) == 'number' and prev_hp > 0 then
+            local drop = prev_hp - cur_hp
+            if drop > math.max(0.005, prev_hp * 0.005) then
+                delta = delta + (drop / math.max(prev_hp, 0.01)) * 3.0
+            end
         end
     end
     return delta
@@ -468,7 +542,7 @@ function M.withdraw_to_rear(ctx, fwd, rear)
     end
     local companies = collect_occupants(ctx.game, ctx.data, fwd)
     if #companies == 0 then
-        companies = defensive_companies(ctx.game, ctx.data, 2)
+        companies = gather_ai_companies(ctx.game, ctx.data, 2, false)
     end
     local moved = 0
     for i = 1, #companies do
@@ -558,7 +632,7 @@ local function near_friendly_troops(ctx, x, y, occupied, tx, ty)
     if occupied and dist_sq(x, y, tx, ty) < ARTY_FF_CLEARANCE_SQ then
         return true
     end
-    local friendlies = defensive_companies(ctx.game, ctx.data, 64)
+    local friendlies = gather_ai_companies(ctx.game, ctx.data, 64, true)
     for i = 1, #friendlies do
         local fx, fy = safe_pos(ctx.game, friendlies[i])
         if fx ~= nil and fy ~= nil and dist_sq(x, y, fx, fy) < ARTY_FF_CLEARANCE_SQ then
@@ -569,25 +643,14 @@ local function near_friendly_troops(ctx, x, y, occupied, tx, ty)
 end
 
 local function find_nearest_visible_enemy(ctx, tx, ty, occupied)
-    local data = ctx.data
-    if
-        type(data) ~= 'table'
-        or data.AIPlayer == nil
-        or type(data.SpottedEnemyCompanies) ~= 'table'
-        or type(ctx.server) ~= 'table'
-        or type(ctx.server.Can_See_Position) ~= 'function'
-    then
-        return nil, nil
-    end
+    local enemies = collect_visible_enemies(ctx)
     local best_x, best_y, best_d = nil, nil, ARTY_ENEMY_RADIUS_SQ + 1
-    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
-        if spotted == true then
-            local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
-            if ex ~= nil and ey ~= nil and not near_friendly_troops(ctx, ex, ey, occupied, tx, ty) then
-                local d2 = dist_sq(ex, ey, tx, ty)
-                if d2 <= ARTY_ENEMY_RADIUS_SQ and d2 < best_d then
-                    best_x, best_y, best_d = ex, ey, d2
-                end
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if not near_friendly_troops(ctx, e.x, e.y, occupied, tx, ty) then
+            local d2 = dist_sq(e.x, e.y, tx, ty)
+            if d2 <= ARTY_ENEMY_RADIUS_SQ and d2 < best_d then
+                best_x, best_y, best_d = e.x, e.y, d2
             end
         end
     end
@@ -604,7 +667,7 @@ local function select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
     if ex ~= nil and ey ~= nil then
         return ex, ey
     end
-    if occupied then
+    if occupied or near_friendly_troops(ctx, tx, ty, false, tx, ty) then
         return nil, nil
     end
     return tx, ty
@@ -654,7 +717,7 @@ function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     end
     local companies = collect_occupants(ctx.game, ctx.data, rear)
     if #companies == 0 then
-        companies = defensive_companies(ctx.game, ctx.data, 2)
+        companies = gather_ai_companies(ctx.game, ctx.data, 2, false)
     end
     local sent = 0
     for i = 1, math.min(2, #companies) do

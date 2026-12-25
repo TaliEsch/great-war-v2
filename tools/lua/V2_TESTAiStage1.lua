@@ -68,14 +68,35 @@ local function emit_quiet_holds(emit, emitted, ticks)
     end
 end
 
-local function emit_yield_readings(emit, emitted, snap, st)
+local TICK_MARKS = {
+    { 10, 'tick_20s' },
+    { 20, 'tick_40s' },
+    { 30, 'tick_60s' },
+    { 40, 'tick_80s' },
+    { 50, 'tick_100s' },
+    { 60, 'tick_120s' },
+    { 70, 'tick_140s' },
+}
+
+local ACTION_RECEIPTS = {
+    HOLD = 'act_hold',
+    HOLD_NO_REAR = 'act_hold',
+    STOP_FEEDING = 'act_stop_feed',
+    YIELD_TO_NEXT_LINE = 'act_yield',
+    HOLD_REAR_KILLBOX = 'act_killbox',
+    COUNTERATTACK = 'act_retake',
+}
+
+local function emit_reading_bands(emit, emitted, snap, st)
     local pressure = st.last_pressure or 0
     if pressure >= 0.60 then
         emit_pair(emit, emitted, 'read_p60')
     elseif pressure >= 0.40 then
         emit_pair(emit, emitted, 'read_p40')
-    else
+    elseif pressure > 0 then
         emit_pair(emit, emitted, 'read_p20')
+    else
+        emit_pair(emit, emitted, 'read_p00')
     end
     local reserves = snap.reserves or 0
     if reserves <= 2 then
@@ -85,11 +106,28 @@ local function emit_yield_readings(emit, emitted, snap, st)
     else
         emit_pair(emit, emitted, 'read_r_high')
     end
+    emit_pair(emit, emitted, (snap.losses_per_min or 0) > 0 and 'read_l1' or 'read_l0')
+    local act_tag = ACTION_RECEIPTS[st.last_action]
+    if act_tag then
+        emit_pair(emit, emitted, act_tag)
+    end
+end
+
+local function emit_periodic_ticks(emit, emitted, snap, st)
+    local ticks = st.live_ticks or 0
+    for i = 1, #TICK_MARKS do
+        local mark = TICK_MARKS[i]
+        if ticks >= mark[1] and not emitted[mark[2]] then
+            emit_pair(emit, emitted, mark[2])
+            emit_reading_bands(emit, emitted, snap, st)
+        end
+    end
+end
+
+local function emit_yield_readings(emit, emitted, snap, st)
+    emit_reading_bands(emit, emitted, snap, st)
     if (snap.losses_per_min or 0) > 0 then
-        emit_pair(emit, emitted, 'read_l1')
         emit_pair(emit, emitted, 'trigger_losses')
-    else
-        emit_pair(emit, emitted, 'read_l0')
     end
     if snap.tank_threat == true then
         emit_pair(emit, emitted, 'trigger_tank')
@@ -109,6 +147,7 @@ local function emit_decision_receipts(emit, emitted, snap, st)
     then
         emit_quiet_holds(emit, emitted, st.live_ticks or 0)
     end
+    emit_periodic_ticks(emit, emitted, snap, st)
     if st.last_action == 'YIELD_TO_NEXT_LINE' then
         emit_yield_readings(emit, emitted, snap, st)
     end

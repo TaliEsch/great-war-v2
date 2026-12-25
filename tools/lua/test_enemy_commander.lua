@@ -328,8 +328,10 @@ local function test_live_threat_and_artillery_guards()
     confirm(cp_contested)
     local fc, fhp, hp_map = Defense.read_company_health_map(game_multi, data_multi)
     confirm(fc == 2 and fhp == 140 and hp_map[11] == 80 and hp_map[12] == 60)
-    -- Lethal 0-HP drop on a present company is recorded in hp_map and counted as real HP loss.
-    confirm(Defense.compute_present_hp_loss({ [11] = 80, [12] = 60 }, { [11] = 0, [12] = 60 }) > 2.0)
+    -- Lethal 0-HP drop and normalized 0..1 HP drop both scale cleanly by prev_hp.
+    confirm(Defense.compute_present_hp_loss({ [11] = 80, [12] = 60 }, { [11] = 0, [12] = 60 }) > 2.9)
+    local norm_loss = Defense.compute_present_hp_loss({ [11] = 1.0 }, { [11] = 0.7 })
+    confirm(norm_loss > 0.85 and norm_loss < 0.95)
 
     -- Friendly-fire clearance: enemy in melee (<350) at occupied trench must NOT draw artillery onto own garrison.
     local melee_enemy = { id = 95, owner = 2, kind = 'COMPANY_INF_BRITISH', x = 50, y = 1350 }
@@ -388,6 +390,16 @@ local function test_live_threat_and_artillery_guards()
     local clear_enemy = { id = 96, owner = 2, kind = 'COMPANY_INF_BRITISH', x = 50, y = 1800 }
     ff_data.SpottedEnemyCompanies[clear_enemy] = true
     confirm(Defense.fire_defensive_artillery(ff_ctx, fwd) and ff_target_y == clear_enemy.y)
+
+    -- Fallback aim onto unoccupied trench is still blocked when an OwnedForces company is within 350.
+    local empty_fwd = { id = 4, owner = 2, kind = 'TRENCH_BASIC', x = 0, y = 1200 }
+    ff_data.SpottedEnemyCompanies = {}
+    ff_data.OwnedForces = {
+        GetObjects = function()
+            return { { id = 55, owner = 1, x = 100, y = 1200 } }
+        end,
+    }
+    confirm(not Defense.fire_defensive_artillery(ff_ctx, empty_fwd))
     local fired_b, fired_ab
     local ok_fallback = Defense.fire_defensive_artillery({
         game = game_multi,
@@ -656,9 +668,6 @@ local function make_live_env(opts)
             orders.alloc[#orders.alloc + 1] = list
             return true
         end,
-        ObjectDamaged = function(_, _)
-            return true
-        end,
     }
     env.AbilityManager = {
         LaunchAirMission = function(_, _, mission)
@@ -811,6 +820,7 @@ local function test_full_lifecycle()
         'AI.V2_TEST_read_p60',
         'AI.V2_TEST_read_r_mid',
         'AI.V2_TEST_read_l0',
+        'AI.V2_TEST_act_yield',
         'AI.V2_TEST_trigger_tank',
         'AI.V2_TEST_trigger_contest',
         'AI.V2_TEST_hold_killbox',
@@ -980,6 +990,43 @@ local function test_p220b_quiet_start_holds_60s()
     confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
 end
 
+local function test_flank_sector_threat_and_post_tick28()
+    -- Verify ticks keep running well past tick 28 (through tick 70 / 140s) with 20s heartbeats,
+    -- and an enemy tank assaulting a non-furthest flank trench (Z vs X) yields THAT trench + local rear.
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
+    local fwd_far = { id = 301, owner = 1, kind = 'TRENCH_BASIC', x = -3000, y = 1200 }
+    local fwd_flank = { id = 302, owner = 1, kind = 'TRENCH_BASIC', x = 2000, y = 1000 }
+    local rear_flank = { id = 303, owner = 1, kind = 'TRENCH_BASIC', x = 1800, y = 400 }
+    objs.gd.Assets.DefensiveTrenches = { fwd_far, fwd_flank, rear_flank, objs.rear }
+
+    for _ = 1, 70 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local st70 = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st70.live_ticks == 70 and st70.last_action == 'HOLD' and #orders.garrisons == 0)
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_20s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_60s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_80s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_100s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_120s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_tick_140s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_act_hold'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_p00'))
+
+    -- Tick 71: enemy Mark IV tank assaults fwd_flank (5000+ units away from fwd_far).
+    local flank_tank = { id = 391, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 1800 }
+    objs.spotted[flank_tank] = true
+    env.V2_BestAI_DefenseTick()
+    local st71 = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st71.live_ticks == 71 and st71.yielded == true and st71.yielded_trench_id == fwd_flank.id)
+    confirm(#orders.garrisons >= 1 and orders.garrisons[1].tr == rear_flank.id)
+    confirm(#orders.arty == 1 and orders.arty[1].x == flank_tank.x and orders.arty[1].y == flank_tank.y)
+    confirm(has_receipt(receipts, 'AI.V2_TEST_yield_fallback'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_def_arty'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank'))
+end
+
 local function test_non_forced_persona_locks_across_battle()
     -- Without a forced TEST persona, PurchaseTrenches and OffenseManager:Init keep one locked persona.
     local env, _, _, _, objs = make_live_env()
@@ -1053,7 +1100,6 @@ local function test_stock_tgwai_replay()
             end,
             AllocateDefenses = function() end,
             AllocateTrenches = function() end,
-            ObjectDamaged = function() end,
             LaunchAirMission = function() end,
         }
     end
@@ -1102,6 +1148,7 @@ test_full_lifecycle()
 test_failure_and_rollback_branches()
 test_combat_loss_attrition_and_decay()
 test_p220b_quiet_start_holds_60s()
+test_flank_sector_threat_and_post_tick28()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')
