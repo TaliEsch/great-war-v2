@@ -115,9 +115,21 @@ local function emit_reading_bands(emit, emitted, snap, st)
     end
 end
 
+local function count_band(n, prefix)
+    if (n or 0) >= 4 then
+        return prefix .. '4'
+    elseif (n or 0) >= 1 then
+        return prefix .. '1'
+    end
+    return prefix .. '0'
+end
+
 local function emit_tick_snapshot(emit, emitted, prefix, snap, st)
+    emit_pair(emit, emitted, snap.has_can_see == true and 'in_see_y' or 'in_see_n')
     emit_pair(emit, emitted, prefix .. '_' .. pressure_band(st.last_pressure or 0))
     emit_pair(emit, emitted, prefix .. '_' .. ((snap.losses_per_min or 0) > 0 and 'l1' or 'l0'))
+    emit_pair(emit, emitted, prefix .. '_' .. count_band(snap.visible_enemies, 'e'))
+    emit_pair(emit, emitted, prefix .. '_' .. count_band(snap.field_count, 'c'))
     if snap.tank_threat == true then
         emit_pair(emit, emitted, prefix .. '_tank')
     end

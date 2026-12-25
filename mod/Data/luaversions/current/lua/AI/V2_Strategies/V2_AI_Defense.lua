@@ -5,16 +5,22 @@ local M = {}
 
 local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
--- Assault detection radii around any owned forward trench (covers tank cannon
--- standoff at the wire while ignoring parked units across the river).
-local TANK_THREAT_RADIUS_SQ = 2400 * 2400
-local CONTEST_RADIUS_SQ = 1600 * 1600
+-- Assault detection radii around any owned forward trench, aligned to real stock
+-- TGWAI.lua combat scale (Distance_ArtillerySpotting=3500, Distance_Combat=4500) so
+-- wire-breach tank assaults (~3000-3500 units) register while south-bank staging (~5800) does not.
+local TANK_THREAT_RADIUS_SQ = 4200 * 4200
+local CONTEST_RADIUS_SQ = 3600 * 3600
 -- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
-local ARTY_ENEMY_RADIUS_SQ = 2600 * 2600
+local ARTY_ENEMY_RADIUS_SQ = 4500 * 4500
+-- Max distance from any owned firing trench to count OwnedForces combat HP attrition.
+local DEF_SECTOR_LOSS_RADIUS_SQ = 5000 * 5000
 -- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
--- Max distance from any owned firing trench to count OwnedForces combat HP attrition (ignores deep offensive scouts).
-local DEF_SECTOR_LOSS_RADIUS_SQ = 3500 * 3500
+-- Minimum step toward HQ along the front-to-rear depth axis separating a rear line from
+-- staggered front trenches (handles off-center corner HQs like French Woods).
+local REAR_AXIS_DEPTH_STEP = 600
+-- Minimum lateral span needed for a multi-sector trench list to identify the front line axis.
+local FRONT_SPAN_MIN = 1500
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -242,21 +248,21 @@ local function collect_visible_enemies(ctx)
     return out
 end
 
----Observe Fog-of-War honest visible enemy tank threat and forward contest around target.
+---Observe Fog-of-War honest visible enemy tank threat, forward contest, and visible enemy count.
 ---@param ctx table
 ---@param target_obj any
 ---@param fallback_x number?
 ---@param fallback_y number?
----@return boolean, boolean
+---@return boolean, boolean, integer
 function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
     local game, data = ctx.game, ctx.data
     if type(data) ~= 'table' then
-        return false, false
+        return false, false, 0
     end
     local contested = has_lost_control_point(game, data)
     local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
     if fx == nil or fy == nil then
-        return false, contested
+        return false, contested, 0
     end
     local tank_threat = false
     local enemies = collect_visible_enemies(ctx)
@@ -270,7 +276,7 @@ function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
             tank_threat = true
         end
     end
-    return tank_threat, contested
+    return tank_threat, contested, #enemies
 end
 
 local function is_firing_trench(game, data, ref)
@@ -304,11 +310,54 @@ local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
     return list, fwd
 end
 
-local function pick_rear_trench(list, fwd)
+---Return `(has_front_axis, depth_is_x)` from the trench bounding box and HQ offset.
+---Multi-sector front lines run along the widest lateral span, so depth is perpendicular
+---unless all trenches lie on a single 1D depth ray collinear with HQ.
+local function front_depth_axis(list, hqx, hqy)
+    if #list < 3 or type(hqx) ~= 'number' or type(hqy) ~= 'number' then
+        return false, false
+    end
+    local min_x, max_x = math.huge, -math.huge
+    local min_y, max_y = math.huge, -math.huge
+    local sum_x, sum_y = 0, 0
+    for i = 1, #list do
+        local p = list[i]
+        sum_x = sum_x + p.x
+        sum_y = sum_y + p.y
+        min_x = math.min(min_x, p.x)
+        max_x = math.max(max_x, p.x)
+        min_y = math.min(min_y, p.y)
+        max_y = math.max(max_y, p.y)
+    end
+    local span_x = max_x - min_x
+    local span_y = max_y - min_y
+    if math.max(span_x, span_y) < FRONT_SPAN_MIN then
+        return false, false
+    end
+    local depth_is_x = span_y > span_x
+    local narrow_span = depth_is_x and span_x or span_y
+    local perp_hq = depth_is_x and math.abs(sum_x / #list - hqx) or math.abs(sum_y / #list - hqy)
+    if narrow_span < REAR_AXIS_DEPTH_STEP and perp_hq < REAR_AXIS_DEPTH_STEP then
+        return false, false
+    end
+    return true, depth_is_x
+end
+
+local function is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+    if type(hqx) ~= 'number' or type(hqy) ~= 'number' then
+        return false
+    end
+    if use_x then
+        return math.abs(item.x - hqx) <= math.abs(fwd.x - hqx) - REAR_AXIS_DEPTH_STEP
+    end
+    return math.abs(item.y - hqy) <= math.abs(fwd.y - hqy) - REAR_AXIS_DEPTH_STEP
+end
+
+local function nearest_matching_rear(list, fwd, pred)
     local rear, rear_gap = nil, math.huge
     for i = 1, #list do
         local item = list[i]
-        if item.id ~= fwd.id and item.d < fwd.d * 0.85 then
+        if item.id ~= fwd.id and pred(item) then
             local gap = dist_sq(item.x, item.y, fwd.x, fwd.y)
             if gap < rear_gap then
                 rear, rear_gap = item.ref, gap
@@ -316,6 +365,18 @@ local function pick_rear_trench(list, fwd)
         end
     end
     return rear
+end
+
+local function pick_rear_trench(list, fwd, hqx, hqy)
+    local has_front, use_x = front_depth_axis(list, hqx, hqy)
+    if has_front then
+        return nearest_matching_rear(list, fwd, function(item)
+            return is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+        end)
+    end
+    return nearest_matching_rear(list, fwd, function(item)
+        return item.d < fwd.d * 0.85
+    end)
 end
 
 local function trench_threat_rank(item, enemies)
@@ -368,13 +429,13 @@ end
 ---@param ctx table
 ---@return any, any
 function M.find_threatened_forward_and_rear(ctx)
-    local list, default_fwd = load_owned_trenches(ctx.game, ctx.data)
+    local list, default_fwd, hqx, hqy = load_owned_trenches(ctx.game, ctx.data)
     if default_fwd == nil then
         return nil, nil
     end
     local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx))
     local chosen = threatened or default_fwd
-    return chosen.ref, pick_rear_trench(list, chosen)
+    return chosen.ref, pick_rear_trench(list, chosen, hqx, hqy)
 end
 
 ---Find the local staging rear trench behind a yielded sector `(tx, ty)`, excluding `excluded_id`.
@@ -391,7 +452,7 @@ function M.find_staging_rear(game, data, excluded_id, tx, ty)
     end
     if tx ~= nil and ty ~= nil then
         local yielded = { id = excluded_id, x = tx, y = ty, d = dist_sq(tx, ty, hqx, hqy) }
-        local local_rear = pick_rear_trench(list, yielded)
+        local local_rear = pick_rear_trench(list, yielded, hqx, hqy)
         if local_rear ~= nil then
             return local_rear
         end
