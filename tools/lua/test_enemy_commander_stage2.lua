@@ -2624,8 +2624,14 @@ local function test_p222c_stall_pullback_and_witness_receipts()
     slot.wave_arrived = false
     slot.phase_ticks = 60
     slot.stalled_waves = 1
+    local logs = {}
+    lenv.PGServer.Console_Log = function(msg)
+        logs[#logs + 1] = tostring(msg)
+    end
     lenv.V2_BestAI_DefenseTick()
     confirm(lenv.V2_BestAI_State.last_axis_x == 0 and lenv.V2_BestAI_State.last_axis_y == 6500)
+    confirm(#logs >= 1 and string.find(logs[1], 'V2_CALL_OFF reason=stall loss=', 1, true) ~= nil)
+    confirm(string.find(logs[1], 'thr=2.00 hp=', 1, true) ~= nil)
     -- Advance to hold_ticks == 5 (where active_wave_ids is empty and pullback relies on last_axis_x/y).
     for _ = 2, 4 do
         lenv.V2_BestAI_DefenseTick()
@@ -2647,14 +2653,34 @@ local function test_p222c_stall_pullback_and_witness_receipts()
         { executed = true, engaged = 2, stormed = 1 },
         5
     )
-    w.on_attack_decision({}, { called_off = true, call_off_reason = 'loss' }, {}, 6)
-    w.on_attack_decision({}, { called_off = true, call_off_reason = 'stall' }, {}, 7)
-    w.on_attack_decision({}, { called_off = true, call_off_reason = 'collapse' }, {}, 8)
+    w.on_attack_decision(
+        {},
+        { called_off = true, call_off_reason = 'loss', call_off_losses = 8.5, call_off_threshold = 8.4 },
+        {},
+        6
+    )
+    w.on_attack_decision(
+        {},
+        { called_off = true, call_off_reason = 'stall', call_off_losses = 1.0, call_off_threshold = 2.0 },
+        {},
+        7
+    )
+    w.on_attack_decision(
+        {},
+        { called_off = true, call_off_reason = 'collapse', call_off_losses = 2.5, call_off_threshold = 2.0 },
+        {},
+        8
+    )
     confirm(emitted['AI.V2_TEST2_atk_eng_obj'] == true)
     confirm(emitted['AI.V2_TEST2_atk_storm'] == true)
     confirm(emitted['AI.V2_TEST2_atk_co_loss'] == true)
     confirm(emitted['AI.V2_TEST2_atk_co_stll'] == true)
     confirm(emitted['AI.V2_TEST2_atk_co_col'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_col_08'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_col_00'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_col_02'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_thr_08'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_thr_05'] == true)
 end
 
 local function test_p223b_soldier_scale_and_long_range_flank_engage()

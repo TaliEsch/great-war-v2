@@ -149,6 +149,20 @@ local function emit_fire_receipt(emit, seen, support)
     end
 end
 
+local function call_off_loss_bucket(losses)
+    local v = tonumber(losses) or 0
+    if v >= 12.0 then
+        return 'atk_col_12'
+    elseif v >= 8.0 then
+        return 'atk_col_08'
+    elseif v >= 5.0 then
+        return 'atk_col_05'
+    elseif v >= 2.0 then
+        return 'atk_col_02'
+    end
+    return 'atk_col_00'
+end
+
 local function emit_call_off_receipt(emit, seen, st)
     emit_ack(emit, seen, 'atk_called_off')
     if st.call_off_reason == 'stall' then
@@ -157,6 +171,12 @@ local function emit_call_off_receipt(emit, seen, st)
         emit_ack(emit, seen, 'atk_co_col')
     elseif st.call_off_reason == 'loss' then
         emit_ack(emit, seen, 'atk_co_loss')
+    end
+    if type(st.call_off_losses) == 'number' then
+        emit_ack(emit, seen, call_off_loss_bucket(st.call_off_losses))
+    end
+    if type(st.call_off_threshold) == 'number' then
+        emit_ack(emit, seen, st.call_off_threshold >= 7.0 and 'atk_thr_08' or 'atk_thr_05')
     end
 end
 

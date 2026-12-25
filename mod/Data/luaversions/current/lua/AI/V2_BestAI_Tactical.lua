@@ -932,11 +932,49 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     }
 end
 
-local function execute_call_off_order(ctx, s, prev_active_ids, forces, hold_ticks)
+local function format_polled_hp_summary(hp_map)
+    if type(hp_map) ~= 'table' or next(hp_map) == nil then
+        return 'none'
+    end
+    local ids = {}
+    for id in pairs(hp_map) do
+        if type(id) == 'number' then
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    local parts = {}
+    local limit = math.min(#ids, 12)
+    for i = 1, limit do
+        local id = ids[i]
+        parts[#parts + 1] = string.format('%d:%.2f', id, tonumber(hp_map[id]) or 0)
+    end
+    return table.concat(parts, ',')
+end
+
+local function log_call_off_diagnostics(ctx, s, next_st)
+    if type(ctx.server) ~= 'table' or type(ctx.server.Console_Log) ~= 'function' then
+        return
+    end
+    local line = string.format(
+        'V2_CALL_OFF reason=%s loss=%.2f thr=%.2f hp=%s',
+        tostring(next_st.call_off_reason or 'loss'),
+        tonumber(next_st.call_off_losses) or 0,
+        tonumber(next_st.call_off_threshold) or 0,
+        format_polled_hp_summary(s.company_hp)
+    )
+    pcall(ctx.server.Console_Log, line)
+end
+
+local function execute_call_off_order(ctx, s, prev_active_ids, forces, next_st)
+    local hold_ticks = next_st.hold_ticks or 1
+    if hold_ticks <= 1 then
+        log_call_off_diagnostics(ctx, s, next_st)
+    end
     local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
         or s.active_wave_ids
     local pulled = 0
-    if (hold_ticks or 1) <= 1 or ((hold_ticks or 1) % 4 == 1) then
+    if hold_ticks <= 1 or (hold_ticks % 4 == 1) then
         local last_axis = (type(s.last_axis_x) == 'number' and type(s.last_axis_y) == 'number')
                 and { x = s.last_axis_x, y = s.last_axis_y }
             or nil
@@ -966,7 +1004,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
-        return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st.hold_ticks)
+        return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st)
     end
     if next_st.wave_launched ~= true then
         s.active_wave_ids = {}
