@@ -1428,6 +1428,11 @@ STAGE1_AI_RECEIPTS = (
     "hold_killbox",
     "counterattack",
     "counterattack_fault",
+    *(
+        f"{tick}_{tag}"
+        for tick in ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
+        for tag in ("p00", "p20", "p40", "p60", "l0", "l1", "tank", "contest")
+    ),
 )
 
 
