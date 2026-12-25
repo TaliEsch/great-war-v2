@@ -1636,8 +1636,7 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
     confirm(next(env.V2_BestAI_State.active_wave_ids) == nil)
 
-    -- P222a end-to-end regression: V2_BestAI_PurchaseTrenches -> on_fortify with exhausted Campaign budget
-    -- (built = 2 < 4, remaining == 0) emits fortify_ok rather than fortify_fault.
+    -- P222a end-to-end regression: V2_BestAI_PurchaseTrenches -> on_fortify with working anchor/spawn doubles.
     local camp_recs = {}
     local w_mod = load_mod((arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua', env)
     local w_camp = w_mod.create(function(name)
@@ -1645,9 +1644,19 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
         return true
     end)
     env.V2_BestAI_AttachWitness(w_camp)
+    gd.OffensiveMode = true
     gd.ObjectsToTrack = gd.ObjectsToTrack or {}
     gd.ObjectsToTrack.COMMUNICATION_TRENCH_GERMAN = 'COMM'
+    gd.ObjectsToTrack.FIRING_TRENCH_GERMAN = 'TRENCH'
+    local anchor_obj = { id = 880, kind = 'FIRING_TRENCH_GERMAN', owner = 1 }
+    env.Misc.IsObjectValid = function(o)
+        return type(o) == 'table'
+    end
+    env.Misc.GetObjectsInRadius = function()
+        return { anchor_obj }
+    end
     local built_comms = { [1] = true, [2] = true }
+    local spawned_ids = {}
     local layout = {
         { id = 1, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 0, Y = 0 } },
         { id = 2, ObjectType = 'COMMUNICATION_TRENCH_GERMAN', Position = { X = 100, Y = 0 } },
@@ -1657,12 +1666,26 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     env.PreBattleManager.FindExistingObject = function(_, base)
         return built_comms[base.id] and base or nil
     end
+    local allow_spawn = true
+    env.PreBattleManager.SpawnAsset = function(_, _, base)
+        if not allow_spawn then
+            return nil
+        end
+        spawned_ids[#spawned_ids + 1] = base.id
+        built_comms[base.id] = true
+        return base, nil, 0
+    end
+    env.PreBattleManager.Purchase = function(_, _, sup)
+        return math.max(0, sup - 50)
+    end
     -- Case 1: exhausted pre-battle Supply (remaining == 0, built = 2 < 4) -> fortify_ok.
     local spent_tight = env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, 1, 0, layout)
     confirm(spent_tight == 0)
     confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_ok'))
     confirm(not has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
-    -- Case 2: layout with only 2 comm slots (< 4) and spare Supply -> Fortify exhausts layout and emits fortify_ok.
+    -- Case 2: layout with only 2 anchored comm slots (< 4) and spare Supply -> spawns both slots, then fortify_ok.
+    built_comms = {}
+    spawned_ids = {}
     local few_recs = {}
     local w_few = w_mod.create(function(name)
         few_recs[#few_recs + 1] = name
@@ -1670,25 +1693,24 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     end)
     env.V2_BestAI_AttachWitness(w_few)
     local spent_few = env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, 1, 200, { layout[1], layout[2] })
-    confirm(spent_few == 0)
+    confirm(spent_few == 100 and #spawned_ids == 2)
     confirm(has_receipt(few_recs, 'AI.V2_TEST2_fortify_ok'))
     confirm(not has_receipt(few_recs, 'AI.V2_TEST2_fortify_fault'))
-    -- Negative cases: built < target with exhausted == false MUST emit fortify_fault even when OffensiveMode == true,
-    -- and non-zero free-Supply supplements MUST emit fortify_fault even when built >= target.
+    -- Case 3 (end-to-end negative): 4 open anchored comm slots, ample Supply, OffensiveMode == true,
+    -- SpawnAsset returns nil -> exhausted == false -> MUST emit AI.V2_TEST2_fortify_fault.
+    built_comms = {}
+    allow_spawn = false
     local fail_recs = {}
     local w_fail = w_mod.create(function(name)
         fail_recs[#fail_recs + 1] = name
         return true
     end)
-    local clean_gd = {
-        OffensiveMode = true,
-        Currency_CampaignMinimumSupplement = 0,
-        Currency_SpurPurchaseMinimumSupplement = 0,
-        Currency_TrenchPurchaseMinimumSupplement = 0,
-        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
-    }
-    w_fail.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, clean_gd, 2, 4, false)
+    env.V2_BestAI_AttachWitness(w_fail)
+    local spent_fail = env.V2_BestAI_PurchaseTrenches(env.PreBattleManager, 1, 200, layout)
+    confirm(spent_fail == 0)
     confirm(has_receipt(fail_recs, 'AI.V2_TEST2_fortify_fault'))
+    confirm(not has_receipt(fail_recs, 'AI.V2_TEST2_fortify_ok'))
+    -- Case 4: non-zero free-Supply supplements MUST emit fortify_fault even when built >= target.
     local dirty_recs = {}
     local w_dirty = w_mod.create(function(name)
         dirty_recs[#dirty_recs + 1] = name

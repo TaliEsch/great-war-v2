@@ -22,25 +22,37 @@ local function is_anchor_object(ctx, gd, obj)
         and ctx.game.Get_Object_Owner_Player(obj) == gd.AIPlayer
 end
 
-local function has_nearby_anchor(ctx, gd, asset)
-    if not ctx.misc or type(ctx.misc.GetObjectsInRadius) ~= 'function' then
-        return true
-    end
-    local pos = asset.Position
-    if type(pos) ~= 'table' then
+local function has_comm_mapping(gd)
+    if type(gd) ~= 'table' or type(gd.ObjectsToTrack) ~= 'table' then
         return false
     end
-    local radius = gd.Distance_CommunicationsTrench or 600
-    local found = ctx.misc.GetObjectsInRadius({ x = pos.X, y = pos.Y }, radius)
-    if type(found) ~= 'table' then
-        return false
-    end
-    for _, obj in pairs(found) do
-        if is_anchor_object(ctx, gd, obj) then
+    for _, kind in pairs(gd.ObjectsToTrack) do
+        if kind == 'COMM' then
             return true
         end
     end
     return false
+end
+
+local function has_nearby_anchor(ctx, gd, asset)
+    if not ctx.misc or type(ctx.misc.GetObjectsInRadius) ~= 'function' then
+        return true, true
+    end
+    local pos = asset.Position
+    if type(pos) ~= 'table' then
+        return false, true
+    end
+    local radius = gd.Distance_CommunicationsTrench or 600
+    local found = ctx.misc.GetObjectsInRadius({ x = pos.X, y = pos.Y }, radius)
+    if type(found) ~= 'table' then
+        return false, false
+    end
+    for _, obj in pairs(found) do
+        if is_anchor_object(ctx, gd, obj) then
+            return true, true
+        end
+    end
+    return false, true
 end
 
 local function resolve_base(pbm, asset)
@@ -106,29 +118,43 @@ local function snapshot_layout(layout)
     return out
 end
 
+local function can_top_up_comms(pbm, gd)
+    return type(pbm.FindExistingObject) == 'function'
+        and type(pbm.SpawnAsset) == 'function'
+        and type(pbm.Purchase) == 'function'
+        and has_comm_mapping(gd)
+end
+
 local function build_extra_comms(ctx, pbm, player, remaining, saved_layout, gd, built, target_comm)
+    if not can_top_up_comms(pbm, gd) then
+        return remaining, built, false
+    end
     local supply = remaining
     local count = built
+    local had_failure = false
     for i = 1, #saved_layout do
         if count >= target_comm or supply < 1 then
             break
         end
         local base = resolve_base(pbm, saved_layout[i])
-        if type(base) == 'table' and is_comm_type(gd, base.ObjectType) and has_nearby_anchor(ctx, gd, base) then
-            local exists = type(pbm.FindExistingObject) == 'function' and pbm:FindExistingObject(base)
-            if not exists then
+        if type(base) == 'table' and is_comm_type(gd, base.ObjectType) then
+            local anchored, query_ok = has_nearby_anchor(ctx, gd, base)
+            if not query_ok then
+                had_failure = true
+            elseif anchored and not pbm:FindExistingObject(base) then
                 ctx.spawn_attempted = true
                 local obj, _, reimbursement = pbm:SpawnAsset(player, base, false)
                 if obj then
                     supply = pbm:Purchase(obj, supply, reimbursement or 0)
                     count = count + 1
+                else
+                    had_failure = true
                 end
             end
         end
     end
-    -- Loop scanned every eligible anchored comm slot until target_comm was reached, Supply ran out,
-    -- or no further affordable comm trench could be spawned.
-    return supply, count, true
+    local exhausted = count >= target_comm or supply < 1 or not had_failure
+    return supply, count, exhausted
 end
 
 ---Run stock trench purchase once with supplements zeroed, then top up comm trenches to target_comm.
