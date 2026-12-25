@@ -158,6 +158,10 @@ local function make_game_double(extra)
             return type(o) == 'table' and o.id ~= nil and o.destroyed ~= true
         end,
         Get_Object_ID = function(o)
+            assert(
+                type(o) == 'table' and o.id ~= nil and o.destroyed ~= true,
+                'Get_Object_ID on invalid handle'
+            )
             return o.id
         end,
         Get_Object_Owner_Player = function(o)
@@ -192,6 +196,10 @@ local function test_live_threat_and_artillery_guards()
     local fwd = { id = 3, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 1200 }
     local rear = { id = 2, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 400 }
     local tank_unspotted = { id = 89, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
+    local tank_dead =
+        { id = 88, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1600, destroyed = true }
+    local tank_enemy_fog = { id = 87, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1600 }
+    local anti_tank = { id = 86, owner = 2, kind = 'COMPANY_ANTITANK_TEAM', x = 100, y = 3200 }
     local tank_brush =
         { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800, in_brush = true }
     local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1800 }
@@ -243,17 +251,19 @@ local function test_live_threat_and_artillery_guards()
         AllMyArtillery = { heavy_trench },
         ObjectsToTrack = {
             COMPANY_TANK_BRITISH_M4 = 'TANK',
+            COMPANY_ANTITANK_TEAM = 'INFANTRY',
             COMPANY_ARTY_GERMAN_HOWITZER_00 = 'ARTILLERY_HEAVY',
             TRENCH_ARTILLERY_COMPANY_GERMAN_00 = 'TRENCH_ARTILLERY_HEAVY',
         },
-        -- Omniscient EnemyForces must NOT leak through Fog of War.
+        -- Omniscient EnemyForces must NOT leak through Fog of War or crash on destroyed handles.
         EnemyForces = {
             GetObjects = function()
-                return { tank_unspotted }
+                return { tank_unspotted, tank_dead, tank_enemy_fog, anti_tank }
             end,
         },
         SpottedEnemyCompanies = {
             [tank_unspotted] = false,
+            [tank_dead] = true,
             [tank_brush] = true,
             [tank_fog] = true,
             [tank_far] = true,
@@ -1187,6 +1197,12 @@ local function test_gradual_peak_hp_loss()
         end
     end
     confirm(sum_loss > 2.95 and sum_loss < 3.05)
+    -- Living wounded company stepping outside DEF_SECTOR_LOSS_RADIUS (still in alive_ids) must score 0!
+    local walker_loss = Defense.compute_present_hp_loss({ [11] = 92 }, {}, { [11] = 100 }, { [11] = true })
+    confirm(walker_loss == 0)
+    -- Same wounded company truly dead/invalid (absent from alive_ids) scores its remaining lethal drop.
+    local dead_loss = Defense.compute_present_hp_loss({ [11] = 92 }, {}, { [11] = 100 }, {})
+    confirm(dead_loss > 2.7 and dead_loss < 2.8)
 end
 
 local function test_p220d_log_replay()

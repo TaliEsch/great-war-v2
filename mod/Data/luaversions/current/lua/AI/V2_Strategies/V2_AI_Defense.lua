@@ -117,8 +117,8 @@ end
 local function is_tank_object(game, data, ref)
     local name = game.Get_Object_Type_Name(ref)
     local kind = type(data.ObjectsToTrack) == 'table' and name ~= nil and data.ObjectsToTrack[name] or nil
-    if kind == 'TANK' or kind == 'TANK_LIGHT' then
-        return true
+    if kind ~= nil then
+        return kind == 'TANK' or kind == 'TANK_LIGHT'
     end
     return type(name) == 'string' and string.find(string.upper(name), 'TANK', 1, true) ~= nil
 end
@@ -175,6 +175,7 @@ function M.resolve_yielded_target(game, yielded_id, saved_x, saved_y)
 end
 
 local function is_visible_enemy(game, server, data, ref)
+    -- Stock Is_Object_In_State(..., 'IsInBrush') may return nil when not in brush; require explicit true.
     if
         not ref
         or game.Is_Object_Valid(ref) ~= true
@@ -197,7 +198,10 @@ end
 
 local function append_visible_enemy(ctx, ref, seen, out)
     local game = ctx.game
-    local id = ref and type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
+    if not ref or game.Is_Object_Valid(ref) ~= true then
+        return
+    end
+    local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
     if id == nil or seen[id] then
         return
     end
@@ -539,20 +543,23 @@ local function read_company_hp(game, ref)
     return nil
 end
 
----Read live defensive-sector company count, aggregate HP, and per-ID health map.
+---Read live defensive-sector company count, aggregate HP, per-ID health map, and all valid living AI IDs.
 ---Includes DefensiveCompanies plus OwnedForces fighting within DEF_SECTOR_LOSS_RADIUS of owned trenches.
 ---@param game table
 ---@param data table?
----@return integer, number, table<integer, number>
+---@return integer, number, table<integer, number>, table<integer, boolean>
 function M.read_company_health_map(game, data)
     local def_ids = collect_def_ids(game, data)
     local all = gather_ai_companies(game, data, 64, true)
     local trenches = load_owned_trenches(game, data)
     local count, total_hp = 0, 0
-    local hp_map = {}
+    local hp_map, alive_ids = {}, {}
     for i = 1, #all do
         local ref = all[i]
         local id = object_id(game, ref)
+        if type(id) == 'number' then
+            alive_ids[id] = true
+        end
         if (id ~= nil and def_ids[id]) or in_defensive_sector(game, ref, trenches) then
             count = count + 1
             local hp = read_company_hp(game, ref)
@@ -564,10 +571,10 @@ function M.read_company_health_map(game, data)
             end
         end
     end
-    return count, total_hp, hp_map
+    return count, total_hp, hp_map, alive_ids
 end
 
-local function company_hp_drop(prev_hp, cur_hp, peak_hp)
+local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
     if type(prev_hp) ~= 'number' or prev_hp <= 0 then
         return 0
     end
@@ -575,7 +582,7 @@ local function company_hp_drop(prev_hp, cur_hp, peak_hp)
     local drop = 0
     if type(cur_hp) == 'number' then
         drop = prev_hp - cur_hp
-    elseif prev_hp < ref_peak * 0.99 then
+    elseif not still_alive and prev_hp < ref_peak * 0.99 then
         drop = prev_hp
     end
     if drop > math.max(0.005, ref_peak * 0.005) then
@@ -585,19 +592,23 @@ local function company_hp_drop(prev_hp, cur_hp, peak_hp)
 end
 
 ---Compute scale-agnostic HP attrition normalized by each company's peak observed HP.
----Counts lethal vanish ONLY for companies already wounded (<99% peak), never healthy ScoutCheck transfers.
+---Counts lethal vanish ONLY for dead/invalid companies already wounded (<99% peak),
+---never healthy transfers or living wounded companies stepping outside the sector radius.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@param peak_map table<integer, number>?
+---@param alive_ids table<integer, boolean>?
 ---@return number
-function M.compute_present_hp_loss(prev_map, cur_map, peak_map)
+function M.compute_present_hp_loss(prev_map, cur_map, peak_map, alive_ids)
     if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
         return 0
     end
     local peaks = type(peak_map) == 'table' and peak_map or prev_map
+    local alive = type(alive_ids) == 'table' and alive_ids or nil
     local delta = 0
     for id, prev_hp in pairs(prev_map) do
-        delta = delta + company_hp_drop(prev_hp, cur_map[id], peaks[id])
+        local still_alive = alive ~= nil and alive[id] == true
+        delta = delta + company_hp_drop(prev_hp, cur_map[id], peaks[id], still_alive)
     end
     return delta
 end
