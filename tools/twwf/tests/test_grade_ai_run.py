@@ -349,6 +349,59 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(grade_ai_run.fmt_utc(start), "2026-12-25 11:00:00Z")
             self.assertEqual(grade_ai_run.fmt_utc(end), "2026-12-25 11:05:00Z")
 
+    def test_stage2_auto_detect_timing_window_and_fallback_rejection(self):
+        def _write_stage2(root: Path, timed_tags: list[tuple[str, str]]) -> Path:
+            log_dir = root / "log"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            lines = [
+                "[0x000001d4]:12-25-2026 12:00:00,000|  "
+                "Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_TACTICAL.LUA in X"
+            ]
+            for ts, name in timed_tags:
+                lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}.lua in X")
+                lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}_ack.lua in X")
+            (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            (log_dir / "InstanceLog_Damage_16000.txt").write_text("", encoding="utf-8")
+            return root
+
+        base = [
+            ("12-25-2026 12:00:01,000", "atk_delegate_ok"),
+            ("12-25-2026 12:00:02,000", "atk_mode_on"),
+            ("12-25-2026 12:00:10,000", "atk_axis_picked"),
+            ("12-25-2026 12:00:12,000", "in_see_y"),
+            ("12-25-2026 12:00:14,500", "atk_prep_fired"),
+            ("12-25-2026 12:00:16,000", "atk_wave_launched"),
+            ("12-25-2026 12:00:20,000", "t020_e1"),
+            ("12-25-2026 12:00:20,000", "t020_c4"),
+            ("12-25-2026 12:00:20,000", "hp_raw"),
+        ]
+        # Clean Stage 2 PASS with 11.5s prep->arrival inside 0..25s window (auto-detected by CLI).
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = _write_stage2(Path(tmp), [*base, ("12-25-2026 12:00:26,000", "atk_wave_arrived")])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = grade_ai_run.main([str(ev)])
+            self.assertEqual(rc, 0)
+            self.assertIn("VERDICT: PASS (mode=stage2)", buf.getvalue())
+            self.assertIn("Prep->arrival timing: 11.500s", buf.getvalue())
+
+        # Prep->arrival > 25s fails the Stage 2 timing gate.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = _write_stage2(Path(tmp), [*base, ("12-25-2026 12:00:42,000", "atk_wave_arrived")])
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertTrue(any("prep_to_arrival_out_of_window" in r for r in report.reasons))
+
+        # atk_fallback is rejected as a fault receipt.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = _write_stage2(
+                Path(tmp),
+                [*base, ("12-25-2026 12:00:22,000", "atk_wave_arrived"), ("12-25-2026 12:00:24,000", "atk_fallback")],
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertIn("atk_fallback", report.mod_log.faults)
+
 
 if __name__ == "__main__":
     unittest.main()

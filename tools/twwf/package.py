@@ -1331,6 +1331,8 @@ def measure_archive(rev, out, validate):
 
 
 STAGE1_AI_GUIDE = "docs/tests/ai-stage1.md"
+_STAGE_TICKS = tuple(range(20, 301, 20))
+_HP_DIAG_RECEIPTS = ("hp_nil", "hp_zero", "hp_frac", "hp_raw", "hp_drop", "dmg_sig")
 STAGE1_AI_RECEIPTS = (
     "delegate_ok",
     "delegate_fallback",
@@ -1345,13 +1347,7 @@ STAGE1_AI_RECEIPTS = (
     "hold_20s",
     "hold_40s",
     "hold_56s",
-    "tick_20s",
-    "tick_40s",
-    "tick_60s",
-    "tick_80s",
-    "tick_100s",
-    "tick_120s",
-    "tick_140s",
+    *(f"tick_{s}s" for s in _STAGE_TICKS),
     "act_hold",
     "act_stop_feed",
     "act_yield",
@@ -1379,9 +1375,10 @@ STAGE1_AI_RECEIPTS = (
     "in_see_n",
     "in_bleed_far",
     "in_role_unknown",
+    *_HP_DIAG_RECEIPTS,
     *(
-        f"{tick}_{tag}"
-        for tick in ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
+        f"t{s:03d}_{tag}"
+        for s in _STAGE_TICKS
         for tag in (
             "p00",
             "p20",
@@ -1452,7 +1449,6 @@ def stage1_ai_archive(rev, out, validate):
 
 
 STAGE2_AI_GUIDE = "docs/tests/ai-stage2.md"
-_STAGE2_TICKS = tuple(range(20, 301, 20))
 STAGE2_AI_RECEIPTS = (
     "atk_delegate_ok",
     "delegate_fault",
@@ -1472,8 +1468,9 @@ STAGE2_AI_RECEIPTS = (
     "atk_wave_arrived",
     "in_see_y",
     "in_see_n",
-    *(f"atk_tick_{s}s" for s in _STAGE2_TICKS),
-    *(f"t{s:03d}_{tag}" for s in _STAGE2_TICKS for tag in ("e0", "e1", "e4", "c0", "c1", "c4")),
+    *_HP_DIAG_RECEIPTS,
+    *(f"atk_tick_{s}s" for s in _STAGE_TICKS),
+    *(f"t{s:03d}_{tag}" for s in _STAGE_TICKS for tag in ("e0", "e1", "e4", "c0", "c1", "c4")),
 )
 
 

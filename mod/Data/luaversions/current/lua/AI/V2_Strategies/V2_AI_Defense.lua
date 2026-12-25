@@ -982,6 +982,23 @@ function M.read_company_health_map(game, data, cached_line_points)
     return count, total_hp, hp_map, alive_ids, sector_map, unknown_role
 end
 
+local function is_company_alive_in_engine(game, id)
+    if type(game) ~= 'table' or type(game.Get_Object_By_ID) ~= 'function' then
+        return false
+    end
+    local ok, ref = pcall(game.Get_Object_By_ID, id)
+    if not ok or ref == nil or game.Is_Object_Valid(ref) ~= true then
+        return false
+    end
+    if type(game.Is_Object_In_State) == 'function' then
+        local ok_d, dead = pcall(game.Is_Object_In_State, ref, 'Dead')
+        if ok_d and dead == true then
+            return false
+        end
+    end
+    return true
+end
+
 local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
     if type(prev_hp) ~= 'number' or prev_hp <= 0 then
         return 0
@@ -990,7 +1007,8 @@ local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
     local drop = 0
     if type(cur_hp) == 'number' then
         drop = prev_hp - cur_hp
-    elseif not still_alive and prev_hp < ref_peak * 0.99 then
+    elseif not still_alive then
+        -- Watched ground combat companies exclude support/air sorties, so engine deletion is a wipe.
         drop = prev_hp
     end
     if drop > math.max(0.005, ref_peak * 0.005) then
@@ -1009,38 +1027,240 @@ local function resolve_company_sector(id, prev_sector, cur_sector)
     return nil
 end
 
----Compute scale-agnostic HP attrition across ALL watched AI companies, splitting losses into
+local function accumulate_sector_loss(sec, amount, sector_loss, far_loss, by_sector)
+    if sec == false then
+        return sector_loss, far_loss + amount
+    end
+    if type(sec) == 'number' and sec > 0 then
+        by_sector[sec] = (by_sector[sec] or 0) + amount
+    end
+    return sector_loss + amount, far_loss
+end
+
+local function sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sec, cur_sec, game, by_sector)
+    local sector_loss, far_loss = 0, 0
+    local counted = {}
+    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
+        return sector_loss, far_loss, counted
+    end
+    for id, prev_hp in pairs(prev_map) do
+        local still_alive = (alive ~= nil and alive[id] == true) or is_company_alive_in_engine(game, id)
+        local drop = company_hp_drop(prev_hp, cur_map[id], peaks[id], still_alive)
+        if drop > 0 then
+            counted[id] = true
+            local sec = resolve_company_sector(id, prev_sec, cur_sec)
+            sector_loss, far_loss = accumulate_sector_loss(sec, drop, sector_loss, far_loss, by_sector)
+        end
+    end
+    return sector_loss, far_loss, counted
+end
+
+local function sum_deleted_company_losses(prev_alive, alive, counted, prev_sec, cur_sec, game, by_sector)
+    local sector_loss, far_loss = 0, 0
+    if type(prev_alive) ~= 'table' or alive == nil then
+        return sector_loss, far_loss
+    end
+    for id in pairs(prev_alive) do
+        if not alive[id] and not counted[id] and not is_company_alive_in_engine(game, id) then
+            local sec = resolve_company_sector(id, prev_sec, cur_sec)
+            sector_loss, far_loss = accumulate_sector_loss(sec, 3.0, sector_loss, far_loss, by_sector)
+        end
+    end
+    return sector_loss, far_loss
+end
+
+---Compute scale-agnostic HP attrition across ALL watched AI ground companies, splitting losses into
 ---defensive-sector attrition (per nearest trench sector) vs `far_loss` (bleeding elsewhere).
+---Also counts engine-deleted ground companies from `prev_alive_ids` even if `Get_Company_Health` returned nil/0.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@param peak_map table<integer, number>?
 ---@param alive_ids table<integer, boolean>?
 ---@param prev_sector table<integer, integer|boolean>?
 ---@param cur_sector table<integer, integer|boolean>?
+---@param prev_alive_ids table<integer, boolean>?
+---@param game table?
 ---@return number, number, table<integer, number>
-function M.compute_classified_hp_loss(prev_map, cur_map, peak_map, alive_ids, prev_sector, cur_sector)
+function M.compute_classified_hp_loss(
+    prev_map,
+    cur_map,
+    peak_map,
+    alive_ids,
+    prev_sector,
+    cur_sector,
+    prev_alive_ids,
+    game
+)
     local by_sector = {}
-    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
-        return 0, 0, by_sector
-    end
-    local peaks = type(peak_map) == 'table' and peak_map or prev_map
+    local peaks = type(peak_map) == 'table' and peak_map or (type(prev_map) == 'table' and prev_map or {})
     local alive = type(alive_ids) == 'table' and alive_ids or nil
-    local sector_loss, far_loss = 0, 0
-    for id, prev_hp in pairs(prev_map) do
-        local drop = company_hp_drop(prev_hp, cur_map[id], peaks[id], alive ~= nil and alive[id] == true)
-        if drop > 0 then
-            local sec = resolve_company_sector(id, prev_sector, cur_sector)
-            if sec == false then
-                far_loss = far_loss + drop
-            else
-                sector_loss = sector_loss + drop
-                if type(sec) == 'number' and sec > 0 then
-                    by_sector[sec] = (by_sector[sec] or 0) + drop
+    local sec_a, far_a, counted =
+        sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sector, cur_sector, game, by_sector)
+    local sec_b, far_b =
+        sum_deleted_company_losses(prev_alive_ids, alive, counted, prev_sector, cur_sector, game, by_sector)
+    return sec_a + sec_b, far_a + far_b, by_sector
+end
+
+local function compute_damage_scale(dmg_data)
+    if type(dmg_data) ~= 'table' then
+        return 0.25
+    end
+    local old_hp = tonumber(dmg_data.OldHealth)
+    local new_hp = tonumber(dmg_data.NewHealth)
+    if old_hp == nil or new_hp == nil then
+        return 0.25
+    end
+    if new_hp >= old_hp then
+        return 0
+    end
+    return ((old_hp - new_hp) / math.max(old_hp, 1.0)) * 3.0
+end
+
+local function damage_event_object(dmg_data, params)
+    if type(dmg_data) == 'table' and dmg_data.Object ~= nil then
+        return dmg_data.Object
+    end
+    if type(params) == 'table' and params.object ~= nil then
+        return params.object
+    end
+    return nil
+end
+
+---Accumulate an engine `ObjectHealthChanged` callback (`V2_BestAI_ObjectDamaged`) into plain pending state.
+---@param game table
+---@param data table?
+---@param pending table
+---@param dmg_data table?
+---@param params table?
+---@param line_points table?
+---@return boolean
+function M.record_damage_event(game, data, pending, dmg_data, params, line_points)
+    if type(pending) ~= 'table' then
+        return false
+    end
+    local obj = damage_event_object(dmg_data, params)
+    if obj ~= nil and M.classify_company_role(game, data, obj) == 'support' then
+        return false
+    end
+    local scaled = compute_damage_scale(dmg_data)
+    if scaled <= 0 then
+        return false
+    end
+    local sec = obj ~= nil and assign_company_sector(game, obj, line_points, true) or 0
+    pending.by_sector = type(pending.by_sector) == 'table' and pending.by_sector or {}
+    pending.sector_loss, pending.far_loss =
+        accumulate_sector_loss(sec, scaled, pending.sector_loss or 0, pending.far_loss or 0, pending.by_sector)
+    pending.hits = (pending.hits or 0) + 1
+    return true
+end
+
+---Register additive engine `ObjectHealthChanged` callbacks on any newly observed AI ground combat companies.
+---@param game table
+---@param data table?
+---@param registered_ids table<integer, boolean>
+---@param handler fun(dmg_data: table?, params: table?)
+---@param handles table<integer, any>?
+---@return integer
+function M.ensure_damage_signals(game, data, registered_ids, handler, handles)
+    if
+        type(game) ~= 'table'
+        or type(game.Register_Object_Signal) ~= 'function'
+        or type(registered_ids) ~= 'table'
+        or type(handler) ~= 'function'
+    then
+        return 0
+    end
+    local all = gather_ai_companies(game, data, 128, true)
+    local added = 0
+    for i = 1, #all do
+        local ref = all[i]
+        local id = object_id(game, ref)
+        if
+            type(id) == 'number'
+            and not registered_ids[id]
+            and M.classify_company_role(game, data, ref) ~= 'support'
+        then
+            local ok, sig = pcall(game.Register_Object_Signal, ref, 'ObjectHealthChanged', handler)
+            if ok and sig ~= false then
+                registered_ids[id] = true
+                if type(handles) == 'table' and sig ~= nil then
+                    handles[id] = sig
+                end
+                added = added + 1
+            end
+        end
+    end
+    return added
+end
+
+---Unregister any active `ObjectHealthChanged` handles tracked in `handles` (used on V2 rollback).
+---@param game table
+---@param handles table<integer, any>?
+function M.unregister_damage_signals(game, handles)
+    if type(handles) ~= 'table' then
+        return
+    end
+    local can_unreg = type(game) == 'table' and type(game.Unregister_Object_Signal) == 'function'
+    for id, sig in pairs(handles) do
+        if can_unreg and sig ~= nil then
+            pcall(game.Unregister_Object_Signal, sig)
+        end
+        handles[id] = nil
+    end
+end
+
+local function classify_raw_hp(hp)
+    if type(hp) ~= 'number' then
+        return 'nil'
+    end
+    if hp <= 0 then
+        return 'zero'
+    end
+    return hp <= 1.0 and 'frac' or 'raw'
+end
+
+local function pick_probe_company(game, data, all, prev_id)
+    local chosen, chosen_id = nil, nil
+    for i = 1, #all do
+        local ref = all[i]
+        if M.classify_company_role(game, data, ref) ~= 'support' then
+            local id = object_id(game, ref)
+            if chosen == nil or (prev_id ~= nil and id == prev_id) then
+                chosen, chosen_id = ref, id
+                if prev_id ~= nil and id == prev_id then
+                    return chosen, chosen_id
                 end
             end
         end
     end
-    return sector_loss, far_loss, by_sector
+    return chosen, chosen_id
+end
+
+---Probe raw `PGGame.Get_Company_Health` on one live ground AI company for diagnostic witness telemetry.
+---@param game table
+---@param data table?
+---@param prev_probe table?
+---@return table?
+function M.probe_company_health(game, data, prev_probe)
+    local all = gather_ai_companies(game, data, 32, true)
+    local prev_id = type(prev_probe) == 'table' and prev_probe.id or nil
+    local chosen, chosen_id = pick_probe_company(game, data, all, prev_id)
+    if chosen == nil then
+        return nil
+    end
+    local hp = read_company_hp(game, chosen)
+    local prev_hp = type(prev_probe) == 'table' and prev_probe.hp or nil
+    local dropped = prev_id ~= nil
+        and chosen_id == prev_id
+        and type(prev_hp) == 'number'
+        and type(hp) == 'number'
+        and hp < prev_hp - 1e-6
+    return {
+        id = chosen_id,
+        hp = hp,
+        kind = classify_raw_hp(hp),
+        dropped = dropped,
+    }
 end
 
 ---Compute aggregate HP attrition across watched companies (sector + far combined).

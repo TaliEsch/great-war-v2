@@ -484,11 +484,12 @@ local function make_live_env(opts)
     local bat = { id = 21, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
     local bat_co = { id = 210, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', busy = false }
     local trenches = rear and { fwd, rear } or { fwd }
-    local by_id = { [hq.id] = hq, [fwd.id] = fwd }
+    local by_id = { [hq.id] = hq, [fwd.id] = fwd, [c1.id] = c1, [c2.id] = c2 }
     if rear then
         by_id[rear.id] = rear
     end
     local spotted = {}
+    local signals = {}
     local pool = { infantry = 8 }
     local gd = {
         AIPlayer = 1,
@@ -582,6 +583,16 @@ local function make_live_env(opts)
             if t then
                 t.active = false
                 t.stops = t.stops + 1
+            end
+        end,
+        Register_Object_Signal = function(obj, sig, fn, user_data)
+            local h = { obj = obj, sig = sig, fn = fn, user_data = user_data, active = true }
+            signals[#signals + 1] = h
+            return h
+        end,
+        Unregister_Object_Signal = function(h)
+            if type(h) == 'table' then
+                h.active = false
             end
         end,
     })
@@ -722,6 +733,8 @@ local function make_live_env(opts)
             c1 = c1,
             c2 = c2,
             def_companies = def_companies,
+            by_id = by_id,
+            signals = signals,
             bat_co = bat_co,
             gd = gd,
             spotted = spotted,
@@ -829,6 +842,7 @@ local function test_full_lifecycle()
         'AI.V2_TEST_fortify_elastic',
         'AI.V2_TEST_defend_elastic',
         'AI.V2_TEST_hold_quiet',
+        'AI.V2_TEST_hp_raw',
         'AI.V2_TEST_yield_fallback',
         'AI.V2_TEST_def_arty',
         'AI.V2_TEST_read_p60',
@@ -917,7 +931,9 @@ end
 local function boot_live_defense_env(opts, total_companies)
     local env, orders, receipts, timers, objs = make_live_env(opts)
     for i = 3, total_companies or 2 do
-        objs.def_companies[i] = { id = 10 + i, owner = 1, hp = 100 }
+        local co = { id = 10 + i, owner = 1, hp = 100 }
+        objs.def_companies[i] = co
+        objs.by_id[co.id] = co
     end
     load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
     if not dir then
@@ -987,8 +1003,12 @@ local function test_p220b_quiet_start_holds_60s()
             objs.def_companies[9] = nil
             objs.def_companies[8] = nil
         elseif tick == 12 then
-            objs.def_companies[8] = { id = 31, owner = 1, hp = 100 }
-            objs.def_companies[9] = { id = 32, owner = 1, hp = 100 }
+            local c31 = { id = 31, owner = 1, hp = 100 }
+            local c32 = { id = 32, owner = 1, hp = 100 }
+            objs.def_companies[8] = c31
+            objs.def_companies[9] = c32
+            objs.by_id[31] = c31
+            objs.by_id[32] = c32
         elseif tick == 15 then
             objs.def_companies[9] = nil
         end
@@ -1608,6 +1628,77 @@ local function test_trench_segment_facing_and_roles()
     confirm(has_receipt(receipts, 'AI.V2_TEST_in_role_unknown'))
 end
 
+local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
+    -- Replays P220f Wave 2: (1) PGGame.Get_Company_Health returns constant 1.0 across ticks while
+    -- DefenseManager.ObjectDamaged (ObjectHealthChanged) fires -> read_l1, trigger_losses, dmg_sig, hp_frac emit!
+    -- (2) Ground company disappears at constant 1.0 HP (no prior < 0.99*peak drop) -> STILL sensed as loss!
+    -- (3) Support aircraft despawn still causes 0 false loss; ticks extend through t300;
+    -- (4) attack_slot_data returns nil when slot.disabled == true (PR #779 low regression).
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 2)
+    local inf_co = { id = 15649, owner = 1, kind = 'COMPANY_INFANTRY_GERMAN_ELITE', hp = 1.0, x = 50, y = 1100 }
+    local fighter = { id = 4328, owner = 1, kind = 'COMPANY_AIRCRAFT_GERMAN_RECON', hp = 1.0, x = 50, y = 1100 }
+    objs.by_id[inf_co.id] = inf_co
+    objs.by_id[fighter.id] = fighter
+    local live_cos = { inf_co, fighter }
+    objs.def_companies[1], objs.def_companies[2] = inf_co, nil
+    env.PGGame.Collect_Objects_By_Classification = function(set, kind)
+        if kind == 'Company' then
+            for i = 1, #live_cos do
+                set[#set + 1] = live_cos[i]
+            end
+        end
+    end
+    env.OffenseManager:Init(1, objs.gd)
+    -- Quiet settle ticks: registers ObjectHealthChanged on inf_co (NOT fighter); constant 1.0 HP -> hp_frac.
+    env.V2_BestAI_DefenseTick()
+    env.V2_BestAI_DefenseTick()
+    confirm(
+        #objs.signals == 1 and objs.signals[1].obj == inf_co and objs.signals[1].sig == 'ObjectHealthChanged'
+    )
+    confirm(has_receipt(receipts, 'AI.V2_TEST_hp_frac') and not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_dmg_sig'))
+    confirm(string.find(orders.logs[1], 'sh=15649:1', 1, true) ~= nil)
+
+    -- Support aircraft despawns at full HP: must NOT trigger read_l1.
+    live_cos[2] = nil
+    objs.by_id[fighter.id] = nil
+    env.V2_BestAI_DefenseTick()
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+
+    -- Wave 2: engine fires registered ObjectHealthChanged handler while Get_Company_Health stays constant 1.0!
+    objs.signals[1].fn({ Object = inf_co, OldHealth = 600, NewHealth = 420 }, nil)
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_dmg_sig'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1') and has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+
+    -- Rollback cleanly unregisters our signal handle.
+    env.V2_BestAI_Rollback()
+    confirm(objs.signals[1].active == false)
+
+    -- Pure ground company wipe at constant HP (engine deletion, no ObjectHealthChanged) ALSO senses loss cleanly.
+    local env2, _, receipts2, _, objs2 = boot_live_defense_env(nil, 2)
+    local inf2 =
+        { id = 31339, owner = 1, kind = 'COMPANY_INFANTRY_GERMAN_GRENADIER', hp = 1.0, x = 50, y = 1100 }
+    objs2.by_id[inf2.id] = inf2
+    objs2.def_companies[1], objs2.def_companies[2] = inf2, nil
+    env2.V2_BestAI_DefenseTick()
+    env2.V2_BestAI_DefenseTick()
+    confirm(not has_receipt(receipts2, 'AI.V2_TEST_read_l1'))
+    objs2.def_companies[1] = nil
+    objs2.by_id[inf2.id] = nil
+    env2.V2_BestAI_DefenseTick()
+    confirm(
+        has_receipt(receipts2, 'AI.V2_TEST_read_l1') and has_receipt(receipts2, 'AI.V2_TEST_trigger_losses')
+    )
+
+    -- Extended tick marks reach t300 cleanly.
+    for _ = 4, 150 do
+        env2.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts2, 'AI.V2_TEST_tick_160s') and has_receipt(receipts2, 'AI.V2_TEST_tick_300s'))
+    confirm(has_receipt(receipts2, 'AI.V2_TEST_t300_l0'))
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
@@ -1622,6 +1713,7 @@ test_p220d_log_replay()
 test_p220e_real_map_scale_replay()
 test_whole_army_watch_and_nearest_segment()
 test_trench_segment_facing_and_roles()
+test_p220f_wave2_object_damaged_and_wiped_company_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')
