@@ -493,6 +493,21 @@ local function dispatch_bomber_strike(ctx, support, target)
     return launch_air_mission(ctx, target, mission)
 end
 
+local function smoke_aim_point(ctx, target)
+    local tx, ty = target.x, target.y
+    if type(ctx.wave_x) ~= 'number' or type(ctx.wave_y) ~= 'number' then
+        return tx, ty
+    end
+    local dx, dy = ctx.wave_x - tx, ctx.wave_y - ty
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < 300.0 then
+        return tx, ty
+    end
+    -- Place smoke cloud strictly on the segment between target and advancing wave (500..1100u ahead of enemy line).
+    local offset = d <= 500.0 and (d * 0.5) or math.min(d, math.min(1100.0, math.max(500.0, d * 0.45)))
+    return tx + (dx / d) * offset, ty + (dy / d) * offset
+end
+
 local function dispatch_artillery_strike(ctx, battery, support, target)
     if
         battery == nil
@@ -501,15 +516,15 @@ local function dispatch_artillery_strike(ctx, battery, support, target)
     then
         return false
     end
-    if
-        support.role ~= 'smoke' and near_friendly_company(ctx.game, ctx.data, target.x, target.y, ctx.defense)
-    then
+    local aim_x, aim_y = target.x, target.y
+    if support.role == 'smoke' then
+        aim_x, aim_y = smoke_aim_point(ctx, target)
+    elseif near_friendly_company(ctx.game, ctx.data, aim_x, aim_y, ctx.defense) then
         return false
     end
     local firing = resolve_firing_battery(ctx.game, battery, ctx.defense)
     if type(ctx.server.Can_Ability_Target_Position) == 'function' then
-        local ok_can, can =
-            pcall(ctx.server.Can_Ability_Target_Position, firing, support.ability, target.x, target.y)
+        local ok_can, can = pcall(ctx.server.Can_Ability_Target_Position, firing, support.ability, aim_x, aim_y)
         if not ok_can or can ~= true then
             return false
         end
@@ -519,18 +534,18 @@ local function dispatch_artillery_strike(ctx, battery, support, target)
         -- Exact stock rolling-barrage facing convention (AbilityManager.lua:615-619, build 17044257):
         -- 0 creeps northbound (+Y, spotter/HQ south of target) and 180 creeps southbound (-Y).
         local hqy = type(ctx.hq_y) == 'number' and ctx.hq_y or 0
-        local facing = (hqy < target.y) and 0 or 180
+        local facing = (hqy < aim_y) and 0 or 180
         ok, fired = pcall(
             ctx.server.Use_Ability_Item_With_Target_Position,
             firing,
             support.ability,
-            target.x,
-            target.y,
+            aim_x,
+            aim_y,
             facing
         )
     else
         ok, fired =
-            pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, support.ability, target.x, target.y)
+            pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, support.ability, aim_x, aim_y)
     end
     return ok and fired == true
 end
@@ -1132,13 +1147,27 @@ function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs, 
     if not valid_wave_inputs(ctx, companies, axis, min_wave) then
         return 0, sent_ids
     end
-    local scored = sort_companies_by_axis(ctx.game, companies, axis, ctx.defense)
+    local tanks, infantry = {}, {}
+    for i = 1, #companies do
+        local ref = companies[i]
+        if company_role(ctx.game, ctx.data, ref, ctx.defense) == 'tank' then
+            tanks[#tanks + 1] = ref
+        else
+            infantry[#infantry + 1] = ref
+        end
+    end
+    -- Spearhead with tanks first to crush wire and absorb MG fire ahead of advancing infantry.
+    local ordered = sort_companies_by_axis(ctx.game, tanks, axis, ctx.defense)
+    local inf_scored = sort_companies_by_axis(ctx.game, infantry, axis, ctx.defense)
+    for i = 1, #inf_scored do
+        ordered[#ordered + 1] = inf_scored[i]
+    end
     local sent = 0
-    for i = 1, #scored do
+    for i = 1, #ordered do
         if sent >= max_wave then
             break
         end
-        local ok_send, id = dispatch_wave_member(ctx, scored[i], axis, visible_refs, hq_pos, retreat_frac)
+        local ok_send, id = dispatch_wave_member(ctx, ordered[i], axis, visible_refs, hq_pos, retreat_frac)
         if ok_send then
             sent = sent + 1
             if type(id) == 'number' then

@@ -125,6 +125,7 @@ local function make_plain_state(disabled, root)
         scouted_ids = {},
         suppressed_ids = {},
         failed_fire_ids = {},
+        smoke_until_tick = 0,
         active_wave_ids = {},
         wave_start_dist = nil,
         company_hp = nil,
@@ -842,7 +843,13 @@ local function combine_wave_units(forces)
     return wave
 end
 
-local function record_fire_outcome(s, tgt_id, ok)
+local function record_fire_outcome(s, tgt_id, ok, support_id)
+    if support_id == 'smoke' then
+        -- Success sets full smoke TTL; failure backs off briefly without poisoning HE fire on tgt_id.
+        local ttl = ok and (HOST.AttackData and HOST.AttackData.smoke_ttl_ticks or 28) or 4
+        s.smoke_until_tick = (s.attack_ticks or 0) + ttl
+        return
+    end
     if tgt_id == nil then
         return
     end
@@ -889,18 +896,34 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
 end
 
+local function execute_call_off_order(ctx, s, prev_active_ids, forces)
+    local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
+        or s.active_wave_ids
+    local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active)
+    s.active_wave_ids = {}
+    s.wave_start_dist = nil
+    s.suppressed_ids = {}
+    s.failed_fire_ids = {}
+    s.smoke_until_tick = 0
+    return { order = 'CALL_OFF_HOLD', executed = true, called_off = true, pulled = pulled }
+end
+
+local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
+    local spec = HOST.AttackData.fire_support[next_st.last_support]
+    local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
+    local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
+    record_fire_outcome(s, tgt.id, ok, next_st.last_support)
+    if next_st.wave_launched == true then
+        dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+    end
+    return { order = 'FIRE_SUPPORT', executed = ok, support = next_st.last_support }
+end
+
 local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
-        local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
-            or s.active_wave_ids
-        local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active)
-        s.active_wave_ids = {}
-        s.wave_start_dist = nil
-        s.suppressed_ids = {}
-        s.failed_fire_ids = {}
-        return { order = order, executed = true, called_off = true, pulled = pulled }
+        return execute_call_off_order(ctx, s, prev_active_ids, forces)
     end
     if next_st.wave_launched ~= true then
         s.active_wave_ids = {}
@@ -908,6 +931,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
         if next_st.phase == 'RECON_AXIS' then
             s.suppressed_ids = {}
             s.failed_fire_ids = {}
+            s.smoke_until_tick = 0
         end
     end
     local tgt = { id = next_st.last_target_id, x = next_st.last_target_x, y = next_st.last_target_y }
@@ -923,11 +947,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
         end
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'FIRE_SUPPORT' then
-        local spec = HOST.AttackData.fire_support[next_st.last_support]
-        local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
-        local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
-        record_fire_outcome(s, tgt.id, ok)
-        return { order = order, executed = ok, support = next_st.last_support }
+        return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
         return dispatch_wave_order(ctx, s, next_st, forces, order)
     elseif order == 'WAVE_ARRIVED' then
@@ -997,6 +1017,7 @@ local function reset_stalled_wave_state(s, atk_st)
         s.scouted_ids = {}
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
+        s.smoke_until_tick = 0
         s.active_wave_ids = {}
         s.wave_start_dist = nil
     end
@@ -1030,6 +1051,38 @@ local function compute_attack_tick_losses(s, ctx, pend)
     return math.max(0, polled, signaled) / LOSS_UNITS_PER_COMPANY
 end
 
+local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
+    local wave_moving = atk_st.wave_launched == true
+        and type(s.wave_start_dist) == 'number'
+        and type(wave_dist) == 'number'
+        and wave_dist <= s.wave_start_dist - WAVE_MOVING_DELTA
+    local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
+    local hp_probe = refresh_damage_probe(ctx, s, nil)
+    local pend = drain_pending_damage(s)
+    local persona_st = slot_data()
+    return {
+        era = HOST.AttackAdapter.detect_era(ctx.game, ctx.data and ctx.data.AIPlayer),
+        persona_id = persona_st and persona_st.persona_id or nil,
+        hq_x = forces.hq_x,
+        hq_y = forces.hq_y,
+        wave_x = wave_x,
+        wave_y = wave_y,
+        wave_moving = wave_moving,
+        supply = HOST.Defense.read_supply(ctx.game, ctx.data),
+        ready_infantry = #forces.infantry,
+        ready_tanks = #forces.tanks,
+        ready_stormtroopers = forces.stormtroopers,
+        attack_losses = compute_attack_tick_losses(s, ctx, pend),
+        enemy_objects = enemies,
+        assets = assets,
+        hq_status = hq_status,
+        hp_probe = hp_probe,
+        dmg_sig_hits = pend.hits or 0,
+        visible_enemies = count_visible_enemies(enemies),
+        has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function',
+    }
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -1057,12 +1110,9 @@ local function run_attack_tick_body()
         HOST.AttackData.min_wave_size,
         HOST.Defense
     )
+    ctx.wave_x, ctx.wave_y = wave_x, wave_y
     local wave_dist = axis_distance(wave_x, wave_y, axis_hint)
     ctx.wave_dist = wave_dist
-    local wave_moving = atk_st.wave_launched == true
-        and type(s.wave_start_dist) == 'number'
-        and type(wave_dist) == 'number'
-        and wave_dist <= s.wave_start_dist - WAVE_MOVING_DELTA
     local assets, bats = HOST.AttackAdapter.collect_attack_assets(
         ctx.game,
         ctx.data,
@@ -1070,33 +1120,9 @@ local function run_attack_tick_body()
         HOST.Defense,
         ctx.ability_mgr
     )
-    local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
-    local hp_probe = refresh_damage_probe(ctx, s, nil)
-    local pend = drain_pending_damage(s)
-    local attack_losses = compute_attack_tick_losses(s, ctx, pend)
-    local persona_st = slot_data()
-    local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
-    local payload = {
-        era = HOST.AttackAdapter.detect_era(ctx.game, ctx.data and ctx.data.AIPlayer),
-        persona_id = persona_st and persona_st.persona_id or nil,
-        hq_x = forces.hq_x,
-        hq_y = forces.hq_y,
-        wave_x = wave_x,
-        wave_y = wave_y,
-        wave_moving = wave_moving,
-        supply = HOST.Defense.read_supply(ctx.game, ctx.data),
-        ready_infantry = #forces.infantry,
-        ready_tanks = #forces.tanks,
-        ready_stormtroopers = forces.stormtroopers,
-        attack_losses = attack_losses,
-        enemy_objects = enemies,
-        assets = assets,
-        hq_status = hq_status,
-        hp_probe = hp_probe,
-        dmg_sig_hits = pend.hits or 0,
-        visible_enemies = count_visible_enemies(enemies),
-        has_can_see = has_can_see,
-    }
+    assets.smoke_active = (s.attack_ticks or 0) < (s.smoke_until_tick or 0)
+    local prev_axis_id = atk_st.axis_id
+    local payload = build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_attack_tick',
         round = 0,
@@ -1104,6 +1130,9 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
+        if prev_axis_id ~= nil and next_st.axis_id ~= prev_axis_id then
+            s.smoke_until_tick = 0
+        end
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
@@ -1229,6 +1258,7 @@ function V2_BestAI_AttachWitness(witness)
         s.scouted_ids = {}
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
+        s.smoke_until_tick = 0
         s.active_wave_ids = {}
         s.wave_start_dist = nil
     end

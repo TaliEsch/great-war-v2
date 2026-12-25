@@ -214,7 +214,8 @@ local function axis_priority_score(work, works, hqx, hqy, radius, spotted)
     local d = dist(work.x, work.y, hqx, hqy)
     local score = 10000.0 - d * 0.25
     if work.kind == 'CONTROL_POINT' then
-        score = score + 700.0
+        -- Prioritize uncaptured Control Points over peripheral trenches so breakthroughs chain CP1 -> CP2.
+        score = score + 3500.0
     elseif work.kind == 'FIRING_TRENCH' then
         score = score + 400.0
     end
@@ -397,6 +398,9 @@ local function option_available(opt, era, supply, assets)
     if not gate or supply < opt.cost or assets[gate.asset] ~= true then
         return false
     end
+    if opt.id == 'smoke' and assets.smoke_active == true then
+        return false
+    end
     if gate.era1 and era[gate.era1] ~= true then
         return false
     end
@@ -406,22 +410,33 @@ local function option_available(opt, era, supply, assets)
     return true
 end
 
-local function score_kill_option(opt, target, supply, cfg)
-    local id = opt.id
-    if id == 'heavy_area' then
-        return 1.00
-    elseif id == 'smoke' then
+local KILL_SCORERS = {
+    smoke = function(target, _, assets)
+        if assets.wave_advancing == true and assets.smoke_active ~= true then
+            return 1.28
+        end
         return target.kind == 'SPUR_MG_CONCRETE' and 0.92 or 0.40
-    elseif id == 'siege' then
+    end,
+    heavy_area = function()
+        return 1.00
+    end,
+    siege = function(_, supply)
         return supply >= 600 and 0.90 or 0.35
-    elseif id == 'bomber_offense' then
+    end,
+    bomber_offense = function(_, supply, _, cfg)
         return supply >= cfg.heavy_plentiful_supply and 0.88 or 0.30
-    elseif id == 'airburst' then
+    end,
+    airburst = function(_, supply, _, cfg)
         return supply >= cfg.heavy_plentiful_supply and 0.87 or 0.45
-    elseif id == 'light_suppress' then
+    end,
+    light_suppress = function()
         return 0.45
-    end
-    return 0.30
+    end,
+}
+
+local function score_kill_option(opt, target, supply, assets, cfg)
+    local fn = KILL_SCORERS[opt.id]
+    return fn and fn(target, supply, assets, cfg) or 0.30
 end
 
 local PIN_SCORERS = {
@@ -437,7 +452,10 @@ local PIN_SCORERS = {
     heavy_area = function(_, plentiful)
         return plentiful and 0.90 or 0.60
     end,
-    smoke = function(target)
+    smoke = function(target, _, assets)
+        if assets.wave_advancing == true and assets.smoke_active ~= true then
+            return 1.28
+        end
         return (target.kind == 'SPUR_MG' or target.kind == 'FIRING_TRENCH') and 0.88 or 0.55
     end,
     airburst = function(_, plentiful)
@@ -479,7 +497,7 @@ function M.score_fire_options(cfg, target, era, supply, assets)
     for i = 1, #order do
         local opt = cfg.fire_support[order[i]]
         if opt and option_available(opt, era, supply, assets) then
-            local sc = needs_kill and score_kill_option(opt, target, supply, cfg)
+            local sc = needs_kill and score_kill_option(opt, target, supply, assets, cfg)
                 or score_pin_option(opt, target, supply, assets, cfg)
             if
                 not needs_kill
@@ -688,7 +706,10 @@ local function try_wave_launch(cfg, next_state, payload, works, axis, era)
     end
     next_state.wave_launched = true
     next_state.wave_arrived = false
-    next_state.wave_cap = math.min(payload.ready_infantry or 0, cfg.max_wave_size)
+    local total_mobile = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
+    local reserve = cfg.wave_reserve_floor or 4
+    local scaled = math.max(cfg.min_wave_size or 3, total_mobile - reserve)
+    next_state.wave_cap = math.min(total_mobile, cfg.max_wave_size or 12, scaled)
     assign_target(next_state, 'LAUNCH_WAVE', 'ADVANCE_WAVE', kind, axis)
     return true
 end
@@ -787,7 +808,7 @@ local function wave_collapsed_on_axis(cfg, next_state, payload, losses)
     return next_state.wave_launched == true and (payload.ready_infantry or 0) < min_w and losses >= col_loss
 end
 
-local function should_call_off(cfg, next_state, payload, captured, stalled)
+local function should_call_off(cfg, next_state, payload, captured, stalled, prev_wave_cap)
     if captured or (next_state.wave_launched ~= true and not stalled) then
         return false
     end
@@ -796,7 +817,10 @@ local function should_call_off(cfg, next_state, payload, captured, stalled)
     if stalled and stalls >= (cfg.call_off_max_stalls or 2) then
         return true
     end
-    if next_state.wave_arrived ~= true and losses >= (cfg.call_off_loss_threshold or 4.0) then
+    local base_thr = cfg.call_off_loss_threshold or 5.0
+    local cap = next_state.wave_cap or prev_wave_cap or 6
+    local scaled_thr = math.max(base_thr, cap * 0.70)
+    if next_state.wave_arrived ~= true and losses >= scaled_thr then
         return true
     end
     return wave_collapsed_on_axis(cfg, next_state, payload, losses)
@@ -904,7 +928,7 @@ local function step_attack(state, payload, cfg)
     local axis, reset, captured, stalled = resolve_axis(cfg, state, works, spotted, payload)
     local next_state = init_next_state(state, axis, reset, captured, stalled, payload)
     apply_rebalance_status(cfg, next_state, payload)
-    if should_call_off(cfg, next_state, payload, captured, stalled) then
+    if should_call_off(cfg, next_state, payload, captured, stalled, state.wave_cap) then
         return make_hold_rebuild_state(cfg, 1, payload), {}
     end
     if not axis then
