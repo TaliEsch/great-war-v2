@@ -696,6 +696,20 @@ local function test_failure_and_rollback_branches()
     confirm(objs3.gd.Currency_CampaignMinimumSupplement == 0)
 end
 
+local function test_non_forced_persona_locks_across_battle()
+    -- Without a forced TEST persona, PurchaseTrenches and OffenseManager:Init keep one locked persona.
+    local env, _, _, _, objs = make_live_env()
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    env.V2_BestAI_AttachWitness(nil)
+    env.LoadGameplayData('AI.data.DefaultData')
+    env.PreBattleManager:PurchaseTrenches(1, 500, {})
+    local first_id = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.persona_id
+    confirm(type(first_id) == 'string')
+    env.OffenseManager:Init(1, objs.gd)
+    local second_id = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.persona_id
+    confirm(second_id == first_id)
+end
+
 local function test_stock_tgwai_replay()
     if not source then
         return
@@ -784,5 +798,6 @@ test_store_validation()
 test_live_threat_and_artillery_guards()
 test_full_lifecycle()
 test_failure_and_rollback_branches()
+test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')

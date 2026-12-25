@@ -28,7 +28,10 @@ ROOTS = {
     "ModConfigs": {"ModConfig"},
     "GreatWarMods": {"ModInfo"},
     "GameConstants": {"GameConstantsClass"},
+    "AI_Personalities": {"AIPersonalityTypeClass"},
 }
+DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
+DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
 SCALARS = {
     "Key": "StandardAttribute",
     "attribute": "SettableAttribute",
@@ -58,6 +61,7 @@ SCALARS = {
     "BattleLoadStrategicTitleTextID": "text",
     "BattleLoadStrategicDescriptionTextID": "text",
     "LuaMapScriptName": "script",
+    "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
 }
 LISTS = {
@@ -88,6 +92,8 @@ STRUCTURE = {
     "VersionLow",
     "ModTypeText",
     "IsDeveloper",
+    "AvailableInSkirmish",
+    "Personality",
     "IsMultiplayerMap",
     "MapFileName",
     "ServerObjectFileName",
@@ -219,6 +225,7 @@ EXTERNAL = {
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
+    "script": "AI/TGWStrategicAI.lua",
 }
 
 
@@ -249,6 +256,13 @@ def add_definition(names, node, name):
         names.add(symbol("Faction", name))
 
 
+def _stock_scripts(stock):
+    stock_lua = stock / "lua/lua"
+    if not stock_lua.is_dir():
+        return set()
+    return {symbol("script", p.relative_to(stock_lua).as_posix()) for p in files(stock_lua, ".lua", required=False)}
+
+
 def stock_symbols(stock):
     """Index private definitions or declared project dependencies."""
     if stock is None:
@@ -274,6 +288,7 @@ def stock_symbols(stock):
                 add_definition(names, node, name)
         for kind in ("ComponentTypes", "GeneratorEntryTypes"):
             names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
+    names.update(_stock_scripts(stock))
     require(names, f"{stock}/xml: no stock IDs")
     return names
 
@@ -281,6 +296,8 @@ def stock_symbols(stock):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
+    if node.tag == "AIPersonalityTypeClass" and parent is None:
+        allowed = {"name"}
     if node.tag in {
         "FactionBuildableTypesUnlocked",
         "FactionCorpsTypesSpawned",
@@ -291,7 +308,7 @@ def attributes(node, path, parent):
         "UpgradesIntoList",
     }:
         allowed.add("overwrite")
-    if parent is None:
+    if parent is None and node.tag != "AIPersonalityTypeClass":
         allowed.update(("Name", "Variant", "Modify"))
     if node.tag == OBJECT:
         allowed.add("Classification")
@@ -324,13 +341,22 @@ def references(node, path, parent=None):
         if node.tag in LISTS:
             require(tag.lower() == "entry", f"{path}: expected Entry in {node.tag}: {tag}")
             kind = LISTS[node.tag]
+        elif parent in DIFFICULTY_GROUPS and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in DIFFICULTY_KEYS,
+                f"{path}: invalid difficulty Key {child.text!r}",
+            )
+            kind = None
         else:
             kind = SCALARS.get(tag)
         if kind:
             require(not len(child), f"{path}: expected literal {tag}")
             yield kind, (child.text or "").strip()
         else:
-            require(tag in STRUCTURE or tag in LISTS, f"{path}: unsupported tag {tag}")
+            require(
+                tag in STRUCTURE or tag in LISTS or (parent in DIFFICULTY_GROUPS and tag == "Key"),
+                f"{path}: unsupported tag {tag}",
+            )
         yield from references(child, path, node.tag)
 
 
@@ -338,9 +364,18 @@ def records(path, root):
     """Validate the root and yield each top-level record with its optional ID."""
     require(root.tag in ROOTS and len(root), f"{path}: unknown/empty root {root.tag}")
     require(not root.attrib, f"{path}: unsupported attributes on {root.tag}")
+    personalities = set()
     for node in root:
         require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
-        if node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
+        if node.tag == "AIPersonalityTypeClass":
+            name = node.get("name", "")
+            require(
+                name.strip() and name == name.strip() and name.casefold() not in personalities,
+                f"{path}: missing/duplicate {node.tag} name {name!r}",
+            )
+            personalities.add(name.casefold())
+            yield node, None
+        elif node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
             name = node.get("Name", "")
             require(
                 name.strip() and name == name.strip(),

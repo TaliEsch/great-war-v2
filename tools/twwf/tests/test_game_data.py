@@ -198,6 +198,47 @@ return lib
         with self.assertRaisesRegex(ValueError, "Probe.lua"):
             data.check_xml(self.mod, None)
 
+    def test_ai_personalities_and_difficulty_keys(self):
+        ai = self.mod / "Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua"
+        ai.parent.mkdir(parents=True, exist_ok=True)
+        ai.write_text("return true\n")
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced">'
+            "<LuaFilename>lua\\AI\\V2_BestAI_Tactical.lua</LuaFilename>"
+            "<AvailableInSkirmish>True</AvailableInSkirmish><IsDeveloper>False</IsDeveloper>"
+            "<Personality>Balanced</Personality></AIPersonalityTypeClass>"
+            '<AIPersonalityTypeClass name="BalancedStrategic">'
+            "<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename>"
+            "<AvailableInSkirmish>False</AvailableInSkirmish><IsDeveloper>False</IsDeveloper>"
+            "<Personality>Balanced</Personality></AIPersonalityTypeClass></AI_Personalities>"
+        )
+        self.assertEqual(data.check_xml(self.mod, None), 2)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced">'
+            "<LuaFilename>lua\\AI\\Missing.lua</LuaFilename></AIPersonalityTypeClass></AI_Personalities>"
+        )
+        with self.assertRaisesRegex(ValueError, "Missing.lua"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Dup"/>'
+            '<AIPersonalityTypeClass name="dup"/></AI_Personalities>'
+        )
+        with self.assertRaisesRegex(ValueError, "missing/duplicate"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<GameConstants><GameConstantsClass><SkirmishDifficultyInfo>"
+            "<Entry><Key>Normal</Key><Value><AIMaxHealthMultiplier>1.0</AIMaxHealthMultiplier></Value></Entry>"
+            "</SkirmishDifficultyInfo></GameConstantsClass></GameConstants>"
+        )
+        self.assertEqual(data.check_xml(self.mod, None), 0)
+        self.xml.write_text(
+            "<GameConstants><GameConstantsClass><SkirmishDifficultyInfo>"
+            "<Entry><Key>BogusTier</Key><Value/></Entry>"
+            "</SkirmishDifficultyInfo></GameConstantsClass></GameConstants>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid difficulty Key"):
+            data.check_xml(self.mod, None)
+
     def lua(self, source):
         self.script.write_text(source)
         return data.check_lua(self.mod, self.stock, self.manual)

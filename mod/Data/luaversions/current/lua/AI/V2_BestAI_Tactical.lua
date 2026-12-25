@@ -150,6 +150,10 @@ end
 
 local function select_persona()
     local forced = HOST.witness and HOST.witness.forced_persona or nil
+    local cur = slot_data()
+    if forced == nil and cur and cur.persona_id ~= nil then
+        return HOST.Commander.get_persona(HOST.CommanderData, cur.persona_id)
+    end
     HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
         kind = 'ai_select',
         round = 0,

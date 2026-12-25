@@ -274,7 +274,11 @@ end
 
 local function step_select(state, payload, cfg)
     local forced = type(payload) == 'table' and payload.forced_persona or nil
+    local reselect = type(payload) == 'table' and payload.reselect == true
     local spec = M.get_persona(cfg, forced)
+    if not spec and not reselect and state.persona_id ~= nil then
+        spec = M.get_persona(cfg, state.persona_id)
+    end
     if not spec then
         local seed = math.floor(type(payload) == 'table' and tonumber(payload.seed) or 1916)
         spec = M.select_persona(cfg, seed, state.persona_id)

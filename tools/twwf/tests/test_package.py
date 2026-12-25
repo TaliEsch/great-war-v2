@@ -1757,7 +1757,7 @@ class FinishTest(unittest.TestCase):
         raw = self._personalities()
         with self._commanders(raw) as (out, expected):
             with patch.object(package, "ENTRY_SOURCES", expected):
-                package.stage1_ai_archive("HEAD", out, lambda _: None)
+                package.stage1_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
             kit = self._assert_ai_tactical_kit(out, raw)
             fair_root = ET.fromstring(kit["Data/" + package.AI_FAIR])
             mults = [el.text for el in fair_root.iter() if el.tag.endswith("Multiplier")]
