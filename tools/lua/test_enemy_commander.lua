@@ -1629,17 +1629,20 @@ local function test_trench_segment_facing_and_roles()
 end
 
 local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
-    -- Replays P220f Wave 2: (1) PGGame.Get_Company_Health returns constant 1.0 across ticks while
-    -- DefenseManager.ObjectDamaged (ObjectHealthChanged) fires -> read_l1, trigger_losses, dmg_sig, hp_frac emit!
-    -- (2) Ground company disappears at constant 1.0 HP (no prior < 0.99*peak drop) -> STILL sensed as loss!
-    -- (3) Support aircraft despawn still causes 0 false loss; ticks extend through t300;
-    -- (4) attack_slot_data returns nil when slot.disabled == true (PR #779 low regression).
+    -- Replays P220f Wave 2: (1) PGGame.Get_Company_Health stays constant 1.0 across ticks while
+    -- additive ObjectHealthChanged (`V2_BestAI_ObjectDamaged`) fires -> read_l1, trigger_losses, dmg_sig, hp_frac;
+    -- (2) Engine-deleted ground company at constant 1.0 HP senses wipe without double-counting 100->0->deleted;
+    -- (3) Support aircraft despawn emits 0 false loss; far non-defensive ObjectHealthChanged feeds in_bleed_far only;
+    -- (4) Register_Object_Signal nil return retries cleanly; linear peak-HP damage scaling; ticks reach t300.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 2)
     local inf_co = { id = 15649, owner = 1, kind = 'COMPANY_INFANTRY_GERMAN_ELITE', hp = 1.0, x = 50, y = 1100 }
     local fighter = { id = 4328, owner = 1, kind = 'COMPANY_AIRCRAFT_GERMAN_RECON', hp = 1.0, x = 50, y = 1100 }
+    local far_co =
+        { id = 15651, owner = 1, kind = 'COMPANY_INFANTRY_GERMAN_RIFLE', hp = 1.0, x = 6000, y = 6000 }
     objs.by_id[inf_co.id] = inf_co
     objs.by_id[fighter.id] = fighter
-    local live_cos = { inf_co, fighter }
+    objs.by_id[far_co.id] = far_co
+    local live_cos = { inf_co, fighter, far_co }
     objs.def_companies[1], objs.def_companies[2] = inf_co, nil
     env.PGGame.Collect_Objects_By_Classification = function(set, kind)
         if kind == 'Company' then
@@ -1648,12 +1651,23 @@ local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
             end
         end
     end
+    -- Simulate Register_Object_Signal returning nil once (engine refusal) -> must NOT mark registered, retries!
+    local orig_reg = env.PGGame.Register_Object_Signal
+    local fail_once = true
+    env.PGGame.Register_Object_Signal = function(obj, sig, fn, ud)
+        if fail_once and obj == inf_co then
+            fail_once = false
+            return nil
+        end
+        return orig_reg(obj, sig, fn, ud)
+    end
     env.OffenseManager:Init(1, objs.gd)
-    -- Quiet settle ticks: registers ObjectHealthChanged on inf_co (NOT fighter); constant 1.0 HP -> hp_frac.
+    -- Tick 1: inf_co registration returns nil (far_co registers); Tick 2: inf_co retries and succeeds.
     env.V2_BestAI_DefenseTick()
+    confirm(#objs.signals == 1 and objs.signals[1].obj == far_co)
     env.V2_BestAI_DefenseTick()
     confirm(
-        #objs.signals == 1 and objs.signals[1].obj == inf_co and objs.signals[1].sig == 'ObjectHealthChanged'
+        #objs.signals == 2 and objs.signals[2].obj == inf_co and objs.signals[2].sig == 'ObjectHealthChanged'
     )
     confirm(has_receipt(receipts, 'AI.V2_TEST_hp_frac') and not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
     confirm(not has_receipt(receipts, 'AI.V2_TEST_dmg_sig'))
@@ -1665,15 +1679,75 @@ local function test_p220f_wave2_object_damaged_and_wiped_company_replay()
     env.V2_BestAI_DefenseTick()
     confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
 
-    -- Wave 2: engine fires registered ObjectHealthChanged handler while Get_Company_Health stays constant 1.0!
-    objs.signals[1].fn({ Object = inf_co, OldHealth = 600, NewHealth = 420 }, nil)
+    -- Distant non-defensive company takes ObjectHealthChanged: feeds in_bleed_far WITHOUT triggering read_l1!
+    objs.signals[1].fn({ Object = far_co, OldHealth = 600, NewHealth = 420 }, nil)
+    env.V2_BestAI_DefenseTick()
+    confirm(
+        has_receipt(receipts, 'AI.V2_TEST_in_bleed_far') and not has_receipt(receipts, 'AI.V2_TEST_read_l1')
+    )
+
+    -- Linear peak-HP scaling: 600 -> 300 -> 0 in two callbacks sums to 3.0 (not 1.5 + 3.0 = 4.5)!
+    local pend = { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
+    local dmg_peaks = {}
+    confirm(
+        Defense.record_damage_event(
+            env.PGGame,
+            objs.gd,
+            pend,
+            { Object = inf_co, OldHealth = 600, NewHealth = 300 },
+            nil,
+            nil,
+            { [inf_co.id] = 3 },
+            dmg_peaks
+        )
+    )
+    confirm(
+        Defense.record_damage_event(
+            env.PGGame,
+            objs.gd,
+            pend,
+            { Object = inf_co, OldHealth = 300, NewHealth = 0 },
+            nil,
+            nil,
+            { [inf_co.id] = 3 },
+            dmg_peaks
+        )
+    )
+    confirm(math.abs(pend.sector_loss - 3.0) < 0.001)
+
+    -- Wave 2: engine fires registered ObjectHealthChanged on defender while Get_Company_Health stays 1.0!
+    objs.signals[2].fn({ Object = inf_co, OldHealth = 600, NewHealth = 420 }, nil)
     env.V2_BestAI_DefenseTick()
     confirm(has_receipt(receipts, 'AI.V2_TEST_dmg_sig'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1') and has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
 
-    -- Rollback cleanly unregisters our signal handle.
+    -- Rollback cleanly unregisters our signal handles.
     env.V2_BestAI_Rollback()
-    confirm(objs.signals[1].active == false)
+    confirm(objs.signals[1].active == false and objs.signals[2].active == false)
+
+    -- 100 -> 0 -> engine-deleted two-tick sequence must NOT double-count a second 3.0 wipe on deletion!
+    local sec_drop = Defense.compute_classified_hp_loss(
+        { [55] = 100 },
+        { [55] = 0 },
+        { [55] = 100 },
+        { [55] = true },
+        { [55] = 3 },
+        { [55] = 3 },
+        { [55] = true },
+        env.PGGame
+    )
+    confirm(math.abs(sec_drop - 3.0) < 0.001)
+    local sec_del = Defense.compute_classified_hp_loss(
+        { [55] = 0 },
+        {},
+        { [55] = 100 },
+        {},
+        { [55] = 3 },
+        {},
+        { [55] = true },
+        env.PGGame
+    )
+    confirm(sec_del == 0)
 
     -- Pure ground company wipe at constant HP (engine deletion, no ObjectHealthChanged) ALSO senses loss cleanly.
     local env2, _, receipts2, _, objs2 = boot_live_defense_env(nil, 2)

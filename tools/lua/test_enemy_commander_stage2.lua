@@ -773,8 +773,20 @@ local function make_stage2_live_env()
         Get_Object_Type_Name = field_of('kind'),
         Get_Object_X = field_of('x'),
         Get_Object_Y = field_of('y'),
+        Get_Company_Health = field_of('hp'),
         Get_Player_Currency = function()
             return 220
+        end,
+        Register_Object_Signal = function(obj, sig, fn)
+            calls.signals = calls.signals or {}
+            local h = { obj = obj, sig = sig, fn = fn, active = true }
+            calls.signals[#calls.signals + 1] = h
+            return h
+        end,
+        Unregister_Object_Signal = function(h)
+            if type(h) == 'table' then
+                h.active = false
+            end
         end,
         Is_Object_In_State = function(o, st)
             return type(o) == 'table' and o[st] == true
@@ -1060,6 +1072,18 @@ local function test_stage2_guards_and_stock_fallback()
     env.OffenseManager:Director()
     env.OffenseManager:ScoutCheck()
     confirm(calls.directors == 3 and calls.scouts == 2)
+    -- Stage 2 diagnostic HP probe & ObjectHealthChanged signal receipts (`hp_raw`, `hp_drop`, `dmg_sig`).
+    local env_hp, gd_hp, calls_hp, rec_hp, refs_hp = make_stage2_live_env()
+    refs_hp.off_cos[1].hp = 100
+    env_hp.OffenseManager:Init(1, gd_hp)
+    env_hp.V2_BestAI_DefenseTick()
+    confirm(has_receipt(rec_hp, 'AI.V2_TEST2_hp_raw') and not has_receipt(rec_hp, 'AI.V2_TEST2_dmg_sig'))
+    confirm(calls_hp.signals and #calls_hp.signals >= 1)
+    refs_hp.off_cos[1].hp = 70
+    calls_hp.signals[1].fn({ Object = refs_hp.off_cos[1], OldHealth = 600, NewHealth = 420 }, nil)
+    env_hp.V2_BestAI_DefenseTick()
+    confirm(has_receipt(rec_hp, 'AI.V2_TEST2_hp_drop') and has_receipt(rec_hp, 'AI.V2_TEST2_dmg_sig'))
+
     -- Disabled enemy_commander_attack slot (e.g. after Core validation failure) must fall back to stock Director!
     local env_dis, gd_dis, calls_dis = make_stage2_live_env()
     env_dis.OffenseManager:Init(1, gd_dis)

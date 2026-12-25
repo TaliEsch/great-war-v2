@@ -127,6 +127,7 @@ local function make_plain_state(disabled, root)
         company_sector = nil,
         company_alive_ids = nil,
         dmg_registered_ids = {},
+        dmg_peak_hp = {},
         pending_damage = empty_pending_damage(),
         hp_probe = nil,
         bleeding_elsewhere = 0,
@@ -685,6 +686,9 @@ function V2_BestAI_ObjectDamaged(data, params)
     if type(s.pending_damage) ~= 'table' then
         s.pending_damage = empty_pending_damage()
     end
+    if type(s.dmg_peak_hp) ~= 'table' then
+        s.dmg_peak_hp = {}
+    end
     pcall(
         HOST.Defense.record_damage_event,
         PGGame,
@@ -692,7 +696,9 @@ function V2_BestAI_ObjectDamaged(data, params)
         s.pending_damage,
         data,
         params,
-        HOST.last_line_points
+        HOST.last_line_points,
+        s.company_sector,
+        s.dmg_peak_hp
     )
 end
 
@@ -838,7 +844,7 @@ local function count_visible_enemies(enemies)
     return vis
 end
 
-local function refresh_damage_probe(ctx, s)
+local function refresh_damage_probe(ctx, s, companies)
     if type(s.dmg_registered_ids) ~= 'table' then
         s.dmg_registered_ids = {}
     end
@@ -847,9 +853,13 @@ local function refresh_damage_probe(ctx, s)
         ctx.data,
         s.dmg_registered_ids,
         V2_BestAI_ObjectDamaged,
-        HOST.dmg_signal_handles
+        HOST.dmg_signal_handles,
+        companies
     )
-    local hp_probe = HOST.Defense.probe_company_health(ctx.game, ctx.data, s.hp_probe)
+    if HOST.witness == nil then
+        return nil
+    end
+    local hp_probe = HOST.Defense.probe_company_health(ctx.game, ctx.data, s.hp_probe, companies)
     s.hp_probe = hp_probe
     return hp_probe
 end
@@ -882,7 +892,7 @@ local function run_attack_tick_body()
         ctx.ability_mgr
     )
     local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
-    local hp_probe = refresh_damage_probe(ctx, s)
+    local hp_probe = refresh_damage_probe(ctx, s, nil)
     local pend = drain_pending_damage(s)
     local persona_st = slot_data()
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
@@ -947,9 +957,9 @@ function V2_BestAI_DefenseTick()
     local ctx = build_ctx()
     ctx.line_points = HOST.Defense.load_line_points(ctx.game, ctx.data)
     HOST.last_line_points = ctx.line_points
-    local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role =
+    local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role, gathered =
         HOST.Defense.read_company_health_map(ctx.game, ctx.data, ctx.line_points)
-    local hp_probe = refresh_damage_probe(ctx, s)
+    local hp_probe = refresh_damage_probe(ctx, s, gathered)
     local next_ticks = (st.live_ticks or 0) + 1
     local losses, far_losses, by_sector, sig_hits =
         compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
@@ -1052,6 +1062,7 @@ function V2_BestAI_AttachWitness(witness)
         s.company_sector = nil
         s.company_alive_ids = nil
         s.dmg_registered_ids = {}
+        s.dmg_peak_hp = {}
         s.pending_damage = empty_pending_damage()
         s.hp_probe = nil
         s.bleeding_elsewhere = 0
