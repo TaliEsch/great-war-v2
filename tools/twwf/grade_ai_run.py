@@ -1,11 +1,14 @@
-"""Objective Stage 1 AI run grader across all rotated damage, error, and mod logs.
+"""Objective Stage 1 & Stage 2 AI run grader across all rotated damage, error, and mod logs.
 
 Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological order,
 filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
-— never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` / ``*_ack.lua``
-receipts from ``Mod_Log_16000.txt*``, scans ``InstanceErrorLog_16000.txt*`` and
-``InstanceLog_16000.txt*`` for Lua errors and bad-state assertions, and emits a
-repeatable PASS/FAIL/INCONCLUSIVE verdict with raw evidence counts.
+— never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
+or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
+checks the Stage 2 ``0-25 s`` ``atk_prep_fired`` to ``atk_wave_arrived`` timing
+window and ``atk_fallback`` rejection (``--stage auto|1|2``), scans
+``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
+bad-state assertions, and emits a repeatable PASS/FAIL/INCONCLUSIVE verdict with
+raw evidence counts.
 """
 
 from __future__ import annotations
