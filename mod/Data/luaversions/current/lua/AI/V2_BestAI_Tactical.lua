@@ -423,7 +423,7 @@ local function resolve_defense_targets(ctx, st)
         local rear = HOST.Defense.find_staging_rear(ctx.game, ctx.data, st.yielded_trench_id)
         return target_obj, tx, ty, rear
     end
-    local fwd, rear = HOST.Defense.find_forward_and_rear(ctx.game, ctx.data)
+    local fwd, rear = HOST.Defense.find_threatened_forward_and_rear(ctx)
     if fwd == nil then
         return nil, nil, nil, nil
     end
