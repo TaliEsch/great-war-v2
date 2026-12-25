@@ -138,6 +138,7 @@ local function make_plain_state(disabled, root)
         company_alive_ids = nil,
         dmg_registered_ids = {},
         dmg_peak_hp = {},
+        dmg_company_loss = {},
         pending_damage = empty_pending_damage(),
         hp_probe = nil,
         bleeding_elsewhere = 0,
@@ -756,6 +757,9 @@ function V2_BestAI_ObjectDamaged(data, params)
     if type(s.dmg_peak_hp) ~= 'table' then
         s.dmg_peak_hp = {}
     end
+    if type(s.dmg_company_loss) ~= 'table' then
+        s.dmg_company_loss = {}
+    end
     pcall(
         HOST.Defense.record_damage_event,
         PGGame,
@@ -765,7 +769,8 @@ function V2_BestAI_ObjectDamaged(data, params)
         params,
         HOST.last_line_points,
         s.company_sector,
-        s.dmg_peak_hp
+        s.dmg_peak_hp,
+        s.dmg_company_loss
     )
 end
 
@@ -891,11 +896,11 @@ end
 
 local function wave_throttle_skip(s, order)
     local has_active = type(s.active_wave_ids) == 'table' and next(s.active_wave_ids) ~= nil
-    return order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and has_active
+    return order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 2 ~= 0 and has_active
 end
 
 local function dispatch_wave_order(ctx, s, next_st, forces, order)
-    -- Throttle CLOSING_WAVE refreshes to every 4 ticks (8 s) so 2 s ticks do not reset pathing.
+    -- Refresh CLOSING_WAVE every 2 ticks (4 s) so advancing infantry switch to Attack promptly on contact.
     if wave_throttle_skip(s, order) then
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
@@ -1350,6 +1355,7 @@ function V2_BestAI_AttachWitness(witness)
         s.company_alive_ids = nil
         s.dmg_registered_ids = {}
         s.dmg_peak_hp = {}
+        s.dmg_company_loss = {}
         s.pending_damage = empty_pending_damage()
         s.hp_probe = nil
         s.bleeding_elsewhere = 0

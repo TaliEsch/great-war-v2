@@ -1040,10 +1040,12 @@ function M.execute_rebalance(ctx, action, forces)
     return ok
 end
 
--- Rifle engagement handoff range (2800u, inside stock Distance_Combat=4500u) and close trench storming (1200u).
-local ENGAGE_OBJECT_RANGE_SQ = 2800 * 2800
+-- Combat handoff range (4200u, inside stock Distance_Combat=4500u, covering 3500-4000u British & 3200-3500u
+-- German rifle ranges), close trench storming (1200u), and off-axis self-defense return-fire radius (3500u).
+local ENGAGE_OBJECT_RANGE_SQ = 4200 * 4200
+local SELF_DEFENSE_ENGAGE_RANGE_SQ = 3500 * 3500
 local STORM_TRENCH_RANGE_SQ = 1200 * 1200
--- Matches enemy_commander_attackData.lua `axis_radius = 3600.0` so waves only engage defenders on the planned axis.
+-- Matches enemy_commander_attackData.lua `axis_radius = 3600.0` for preferring defenders on the planned axis.
 local AXIS_SECTOR_RADIUS_SQ = HQ_THREAT_RADIUS_SQ
 
 local function target_role_priority(enemy, attacker_role)
@@ -1060,6 +1062,19 @@ local function target_role_priority(enemy, attacker_role)
     return enemy.is_turret and 2 or 3
 end
 
+local function candidate_target_priority(e, axis, d2, attacker_role)
+    if d2 > ENGAGE_OBJECT_RANGE_SQ then
+        return nil
+    end
+    local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
+    local on_axis = (ax_dx * ax_dx + ax_dy * ax_dy) <= AXIS_SECTOR_RADIUS_SQ
+    if not on_axis and d2 > SELF_DEFENSE_ENGAGE_RANGE_SQ then
+        return nil
+    end
+    local base = target_role_priority(e, attacker_role)
+    return on_axis and base or (base + 10)
+end
+
 local function nearest_visible_enemy(cx, cy, axis, visible_refs, attacker_role)
     if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
         return nil, math.huge
@@ -1069,14 +1084,9 @@ local function nearest_visible_enemy(cx, cy, axis, visible_refs, attacker_role)
         local e = visible_refs[i]
         local dx, dy = cx - e.x, cy - e.y
         local d2 = dx * dx + dy * dy
-        if d2 <= ENGAGE_OBJECT_RANGE_SQ then
-            local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
-            if ax_dx * ax_dx + ax_dy * ax_dy <= AXIS_SECTOR_RADIUS_SQ then
-                local prio = target_role_priority(e, attacker_role)
-                if prio < best_prio or (prio == best_prio and d2 < best_d2) then
-                    best, best_prio, best_d2 = e.ref, prio, d2
-                end
-            end
+        local prio = candidate_target_priority(e, axis, d2, attacker_role)
+        if prio ~= nil and (prio < best_prio or (prio == best_prio and d2 < best_d2)) then
+            best, best_prio, best_d2 = e.ref, prio, d2
         end
     end
     return best, best_d2

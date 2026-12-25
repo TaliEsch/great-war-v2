@@ -1158,8 +1158,15 @@ function M.compute_classified_hp_loss(
     return sec_a + sec_b, far_a + far_b, by_sector
 end
 
-local function compute_damage_scale(dmg_data, id, dmg_peaks)
-    if type(dmg_data) ~= 'table' then
+-- Individual soldier HP in stock XML sits in [3..12], whereas company totals are [225..1400] (or 0..1 fraction).
+-- Scaling per-soldier ObjectHealthChanged drops by 75 soldiers and hard-capping cumulative loss per company ID
+-- at 3.0 loss units (1.0 company-equivalent) prevents 1 company taking rifle fire from fabricating 8+ lost companies.
+local SOLDIER_HP_MAX = 15.0
+local SOLDIER_COMPANY_SIZE = 75.0
+local MAX_COMPANY_LOSS_UNITS = 3.0
+
+local function compute_damage_scale(dmg_data, id, dmg_peaks, dmg_totals)
+    if type(dmg_data) ~= 'table' or type(id) ~= 'number' then
         return 0
     end
     local old_hp = tonumber(dmg_data.OldHealth)
@@ -1168,12 +1175,21 @@ local function compute_damage_scale(dmg_data, id, dmg_peaks)
         return 0
     end
     local peak = old_hp
-    if type(dmg_peaks) == 'table' and type(id) == 'number' then
-        local prev = tonumber(dmg_peaks[id]) or 0
-        peak = math.max(prev, old_hp)
+    if type(dmg_peaks) == 'table' then
+        peak = math.max(tonumber(dmg_peaks[id]) or 0, old_hp)
         dmg_peaks[id] = peak
     end
-    return ((old_hp - new_hp) / math.max(peak, 1.0)) * 3.0
+    local denom = (peak > 1.0 and peak <= SOLDIER_HP_MAX) and (peak * SOLDIER_COMPANY_SIZE)
+        or math.max(peak, 1.0)
+    local raw = math.min(MAX_COMPANY_LOSS_UNITS, ((old_hp - new_hp) / denom) * MAX_COMPANY_LOSS_UNITS)
+    if type(dmg_totals) ~= 'table' then
+        return raw
+    end
+    local used = tonumber(dmg_totals[id]) or 0
+    local room = math.max(0, MAX_COMPANY_LOSS_UNITS - used)
+    local clamped = math.min(raw, room)
+    dmg_totals[id] = used + clamped
+    return clamped
 end
 
 local function damage_event_object(dmg_data, params)
@@ -1216,8 +1232,19 @@ end
 ---@param line_points table?
 ---@param company_sector table<integer, integer|boolean>?
 ---@param dmg_peaks table<integer, number>?
+---@param dmg_totals table<integer, number>?
 ---@return boolean
-function M.record_damage_event(game, data, pending, dmg_data, params, line_points, company_sector, dmg_peaks)
+function M.record_damage_event(
+    game,
+    data,
+    pending,
+    dmg_data,
+    params,
+    line_points,
+    company_sector,
+    dmg_peaks,
+    dmg_totals
+)
     if type(pending) ~= 'table' or is_non_damage_health_event(dmg_data) then
         return false
     end
@@ -1227,7 +1254,7 @@ function M.record_damage_event(game, data, pending, dmg_data, params, line_point
     end
     local id = obj ~= nil and object_id(game, obj) or nil
     pending.hits = (pending.hits or 0) + 1
-    local scaled = compute_damage_scale(dmg_data, id, dmg_peaks)
+    local scaled = compute_damage_scale(dmg_data, id, dmg_peaks, dmg_totals)
     if scaled <= 0 then
         return true
     end

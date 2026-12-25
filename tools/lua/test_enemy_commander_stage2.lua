@@ -2657,6 +2657,68 @@ local function test_p222c_stall_pullback_and_witness_receipts()
     confirm(emitted['AI.V2_TEST2_atk_co_col'] == true)
 end
 
+local function test_p223b_soldier_scale_and_long_range_flank_engage()
+    -- (1) P223b regression: 46 per-soldier ObjectHealthChanged callbacks (OldHealth=6 -> NewHealth=0)
+    -- on ONE advancing Jaeger company MUST NOT trigger premature atk_co_loss (loss ~0.61 < 8.4 threshold).
+    local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, {
+        { id = 8401, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
+        { id = 8402, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 },
+    }, false, 12)
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 5 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    local jaeger = lgd.Assets.DefensiveCompanies[1]
+    for _ = 1, 46 do
+        lenv.V2_BestAI_ObjectDamaged({ Object = jaeger, OldHealth = 6.0, NewHealth = 0.0 }, { object = jaeger })
+    end
+    lenv.V2_BestAI_DefenseTick()
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_dmg_sig'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_called_off'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_co_loss'))
+
+    -- (2) Combat engagement range (4200u) + off-axis self-defense (3500u): infantry at y=200 engages a visible
+    -- defender at y=4000 (3800u, outside old 2800u) and also shoots back at a flanking defender 5000u off-axis
+    -- when within 3500u of the company (while still preferring on-axis defenders when both are in range).
+    local ctx, log = make_p222c_engage_fixture()
+    local far_axis_co =
+        { id = 8410, owner = 2, kind = 'COMPANY_INF_BRITISH_00', x = 0, y = 4000, visible = true }
+    local flank_co =
+        { id = 8411, owner = 2, kind = 'COMPANY_INF_BRITISH_00', x = 5000, y = 4000, visible = true }
+    local vis_long = {
+        { ref = far_axis_co, x = 0, y = 4000, is_tank = false, is_turret = false },
+    }
+    local long_inf = { id = 7401, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 200, hp = 225 }
+    local sent_l, _, eng_l = AttackAdapter.execute_wave(
+        ctx,
+        { long_inf },
+        { id = 8100, x = 0, y = 4000, kind = 'FIRING_TRENCH' },
+        1,
+        3,
+        vis_long,
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent_l == 1 and eng_l == 1 and #log.attacks == 1 and log.attacks[1].tgt == 8410)
+
+    log.attacks = {}
+    local vis_flank = {
+        { ref = flank_co, x = 5000, y = 4000, is_tank = false, is_turret = false },
+    }
+    local flank_inf = { id = 7402, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 5000, y = 800, hp = 225 }
+    local sent_f, _, eng_f = AttackAdapter.execute_wave(
+        ctx,
+        { flank_inf },
+        { id = 8100, x = 0, y = 4000, kind = 'FIRING_TRENCH' },
+        1,
+        3,
+        vis_flank,
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent_f == 1 and eng_f == 1 and #log.attacks == 1 and log.attacks[1].tgt == 8411)
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
@@ -2669,4 +2731,5 @@ test_p222c_combat_engage_storm_and_fog()
 test_p222c_melee_guard_and_pullback()
 test_p222c_calloff_reasons_and_nil_hp_guard()
 test_p222c_stall_pullback_and_witness_receipts()
+test_p223b_soldier_scale_and_long_range_flank_engage()
 print('test_enemy_commander_stage2: PASS')

@@ -141,6 +141,8 @@ class DamageSummary:
     human_unit_hp_final: float = 0.0
     ai_infantry_hits_on_human: int = 0
     ai_infantry_hp_on_human: float = 0.0
+    ai_rifle_hits_on_human: int = 0
+    ai_rifle_hp_on_human: float = 0.0
     ai_infantry_hits_after_arrival: int = 0
     ai_infantry_hp_after_arrival: float = 0.0
     ai_infantry_human_targets: dict[str, int] = field(default_factory=dict)
@@ -342,6 +344,9 @@ class _DamageCollector:
             return
         self.summary.ai_infantry_hits_on_human += 1
         self.summary.ai_infantry_hp_on_human += final_dmg
+        if attacker_type.upper().startswith("UNIT_INF_"):
+            self.summary.ai_rifle_hits_on_human += 1
+            self.summary.ai_rifle_hp_on_human += final_dmg
         if self.contact_after_epoch_s is not None and ts.timestamp() >= self.contact_after_epoch_s:
             self.summary.ai_infantry_hits_after_arrival += 1
             self.summary.ai_infantry_hp_after_arrival += final_dmg
@@ -475,6 +480,7 @@ def parse_damage_logs(
     summary.ai_structure_hp_final = round(summary.ai_structure_hp_final, 2)
     summary.human_unit_hp_final = round(summary.human_unit_hp_final, 2)
     summary.ai_infantry_hp_on_human = round(summary.ai_infantry_hp_on_human, 2)
+    summary.ai_rifle_hp_on_human = round(summary.ai_rifle_hp_on_human, 2)
     summary.ai_infantry_hp_after_arrival = round(summary.ai_infantry_hp_after_arrival, 2)
     return summary
 
@@ -789,7 +795,9 @@ def format_report(report: GradeReport) -> str:
         f"AI structure damage: hits={report.damage.ai_structure_hits}, final_hp={report.damage.ai_structure_hp_final}",
         f"Human unit damage:   hits={report.damage.human_unit_hits}, final_hp={report.damage.human_unit_hp_final} "
         f"(ai_infantry_hits={report.damage.ai_infantry_hits_on_human}, "
-        f"ai_infantry_hp={report.damage.ai_infantry_hp_on_human}{post_arr_str})",
+        f"ai_infantry_hp={report.damage.ai_infantry_hp_on_human}, "
+        f"ai_rifle_hits={report.damage.ai_rifle_hits_on_human}, "
+        f"ai_rifle_hp={report.damage.ai_rifle_hp_on_human}{post_arr_str})",
         f"Mod log: paired={len(report.mod_log.paired)}, unpaired={len(report.mod_log.unpaired)}, "
         f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors} (first={first_receipt})",
         f"Sensing receipts:    {', '.join(report.sensing_receipts) or 'none'}",

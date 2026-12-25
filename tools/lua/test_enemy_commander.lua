@@ -1890,6 +1890,48 @@ local function test_missing_hp_callback_and_missing_get_object_by_id_no_fake_los
         prev_refs
     )
     confirm(sec_dead == 3.0 and far_dead == 0)
+
+    -- P223b real-engine regression: (1) 46 per-soldier ObjectHealthChanged callbacks (OldHealth=6 -> NewHealth=0,
+    -- soldier HP <= 15) on ONE Jaeger company must scale by 75 soldiers (~1.84 loss units = ~0.61 companies),
+    -- NOT 46 whole companies; (2) repeated 1.0 -> 0.0 callbacks on ONE company ID are hard-capped at 3.0 loss units
+    -- (1.0 company max) across dmg_totals.
+    local p_sol = { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
+    local peaks_sol, totals_sol = {}, {}
+    for _ = 1, 46 do
+        confirm(
+            Defense.record_damage_event(
+                game,
+                { AIPlayer = 1 },
+                p_sol,
+                { Object = c1, OldHealth = 6.0, NewHealth = 0.0 },
+                nil,
+                nil,
+                {},
+                peaks_sol,
+                totals_sol
+            )
+        )
+    end
+    confirm(p_sol.hits == 46 and p_sol.sector_loss > 1.8 and p_sol.sector_loss < 1.9)
+
+    local p_cap = { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
+    local peaks_cap, totals_cap = {}, {}
+    for _ = 1, 46 do
+        confirm(
+            Defense.record_damage_event(
+                game,
+                { AIPlayer = 1 },
+                p_cap,
+                { Object = c2, OldHealth = 1.0, NewHealth = 0.0 },
+                nil,
+                nil,
+                {},
+                peaks_cap,
+                totals_cap
+            )
+        )
+    end
+    confirm(p_cap.hits == 46 and p_cap.sector_loss == 3.0 and totals_cap[502] == 3.0)
 end
 
 test_personas()
