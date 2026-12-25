@@ -398,6 +398,9 @@ local function option_available(opt, era, supply, assets)
     if not gate or supply < opt.cost or assets[gate.asset] ~= true then
         return false
     end
+    if opt.id == 'smoke' and assets.smoke_active == true then
+        return false
+    end
     if gate.era1 and era[gate.era1] ~= true then
         return false
     end
@@ -805,7 +808,7 @@ local function wave_collapsed_on_axis(cfg, next_state, payload, losses)
     return next_state.wave_launched == true and (payload.ready_infantry or 0) < min_w and losses >= col_loss
 end
 
-local function should_call_off(cfg, next_state, payload, captured, stalled)
+local function should_call_off(cfg, next_state, payload, captured, stalled, prev_wave_cap)
     if captured or (next_state.wave_launched ~= true and not stalled) then
         return false
     end
@@ -815,7 +818,8 @@ local function should_call_off(cfg, next_state, payload, captured, stalled)
         return true
     end
     local base_thr = cfg.call_off_loss_threshold or 5.0
-    local scaled_thr = math.max(base_thr, (next_state.wave_cap or 6) * 0.70)
+    local cap = next_state.wave_cap or prev_wave_cap or 6
+    local scaled_thr = math.max(base_thr, cap * 0.70)
     if next_state.wave_arrived ~= true and losses >= scaled_thr then
         return true
     end
@@ -924,7 +928,7 @@ local function step_attack(state, payload, cfg)
     local axis, reset, captured, stalled = resolve_axis(cfg, state, works, spotted, payload)
     local next_state = init_next_state(state, axis, reset, captured, stalled, payload)
     apply_rebalance_status(cfg, next_state, payload)
-    if should_call_off(cfg, next_state, payload, captured, stalled) then
+    if should_call_off(cfg, next_state, payload, captured, stalled, state.wave_cap) then
         return make_hold_rebuild_state(cfg, 1, payload), {}
     end
     if not axis then

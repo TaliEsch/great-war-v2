@@ -1762,6 +1762,14 @@ local function test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
     local sp_next =
         AttackRule.select_fire_support(AttackData, trench, late, 300, assets_active, 'ELASTIC_COUNTERPUNCHER')
     confirm(sp_next ~= nil and sp_next.id == 'rolling')
+    -- IRON_BASTION (rank-1 smoke pref) and concrete targets must still exclude smoke while smoke_active == true.
+    local sp_bastion =
+        AttackRule.select_fire_support(AttackData, trench, late, 300, assets_active, 'IRON_BASTION')
+    confirm(sp_bastion ~= nil and sp_bastion.id ~= 'smoke')
+    local concrete = { id = 31, kind = 'SPUR_MG_CONCRETE', x = 0, y = 4000, visible = true }
+    local sp_conc =
+        AttackRule.select_fire_support(AttackData, concrete, late, 300, assets_active, 'IRON_BASTION')
+    confirm(sp_conc ~= nil and sp_conc.id ~= 'smoke')
 
     -- Verify smoke_aim_point offsets 500..1100u ahead of target toward vanguard (wave_y=2000 -> aim_y=3100),
     -- bisects medium range (d=400 -> offset=200, strictly between target and wave), and keeps target at d<300.
@@ -1797,8 +1805,11 @@ local function test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
     confirm(ok_close == true and #calls.fires == 3 and math.abs(calls.fires[3].y - 4000) < 1e-6)
 end
 
-local function run_live_smoke_scenario(reject_smoke)
+local function make_late_smoke_env(forced_persona, enemies, with_heavy)
     local lenv, lgd, lcalls, _, lrefs = make_stage2_live_env()
+    if forced_persona ~= nil then
+        lenv.V2_BestAI_AttachWitness({ forced_persona = forced_persona })
+    end
     local orig_in_state = lenv.PGGame.Is_Object_In_State
     lenv.PGGame.Is_Object_In_State = function(o, st)
         if o == lgd.AIPlayer and st == 'TECH_MECH_OrdersSmokeRounds' then
@@ -1809,8 +1820,9 @@ local function run_live_smoke_scenario(reject_smoke)
     lenv.PGGame.Get_Player_Currency = function()
         return 500
     end
-    lrefs.enemy_objs[1] = { id = 901, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 }
-    lrefs.enemy_objs[2] = nil
+    for i = 1, math.max(#lrefs.enemy_objs, #enemies) do
+        lrefs.enemy_objs[i] = enemies[i]
+    end
     lgd.Assets.DefensiveCompanies = {}
     lgd.Assets.OffensiveCompanies = {}
     for i = 1, 6 do
@@ -1820,8 +1832,25 @@ local function run_live_smoke_scenario(reject_smoke)
     end
     lgd.Assets.ARTILLERY_LIGHT =
         { { id = 951, owner = 1, kind = 'COMPANY_ARTY_GERMAN_FIELD_GUN_00', x = 0, y = 0 } }
-    lgd.Assets.ARTILLERY_HEAVY =
-        { { id = 952, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', x = 0, y = 0 } }
+    if with_heavy then
+        lgd.Assets.ARTILLERY_HEAVY =
+            { { id = 952, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', x = 0, y = 0 } }
+    end
+    return lenv, lgd, lcalls, lrefs
+end
+
+local function move_infantry_y(gd, y)
+    for i = 1, #gd.Assets.DefensiveCompanies do
+        gd.Assets.DefensiveCompanies[i].y = y
+    end
+end
+
+local function run_live_smoke_scenario(reject_smoke, forced_persona)
+    local lenv, lgd, lcalls = make_late_smoke_env(
+        forced_persona,
+        { { id = 901, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 } },
+        true
+    )
     local orig_fire = lenv.PGServer.Use_Ability_Item_With_Target_Position
     lenv.PGServer.Use_Ability_Item_With_Target_Position = function(bat, ab, x, y, facing)
         if reject_smoke and string.find(tostring(ab), 'SMOKE', 1, true) then
@@ -1834,9 +1863,7 @@ local function run_live_smoke_scenario(reject_smoke)
     local moves_on_smoke_tick = 0
     for tick = 1, 12 do
         if tick == 4 then
-            for i = 1, 6 do
-                lgd.Assets.DefensiveCompanies[i].y = 4200
-            end
+            move_infantry_y(lgd, 4200)
         end
         local prev_f, prev_m = #lcalls.fires, #lcalls.moves
         lenv.V2_BestAI_DefenseTick()
@@ -1852,25 +1879,72 @@ local function run_live_smoke_scenario(reject_smoke)
     return lcalls, smoke_fire_idx, moves_on_smoke_tick
 end
 
-local function test_stage3b_live_smoke_ttl_and_wave_mass()
-    local fail_calls = run_live_smoke_scenario(true)
-    local he_fired_after_smoke_fail = false
-    for i = 1, #fail_calls.fires do
-        if not string.find(tostring(fail_calls.fires[i].ab), 'SMOKE', 1, true) then
-            he_fired_after_smoke_fail = true
+local function test_stage3b_chained_cp_clears_smoke_ttl()
+    -- Two Control Points: CP2 has only a spotted company (recon_priority=9, so RECON_AXIS is skipped).
+    -- When CP1 is captured while its 28-tick smoke TTL is active, axis_id switching to CP2 must clear smoke_until_tick.
+    local lenv, lgd, lcalls, lrefs = make_late_smoke_env(nil, {
+        { id = 961, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
+        { id = 962, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 },
+        { id = 963, owner = 2, kind = 'CAPTURE_POINT_ALLIED_02_000', x = 0, y = 14000 },
+        { id = 964, owner = 2, kind = 'COMPANY_INF_ALLIED_00', x = 0, y = 14000 },
+    }, false)
+    lenv.OffenseManager:Init(1, lgd)
+    local smoke_ys = {}
+    for tick = 1, 18 do
+        if tick == 4 then
+            move_infantry_y(lgd, 4200)
+        elseif tick == 9 then
+            -- Capture CP1 + its trench; shift wave near CP2 while CP1's 28-tick smoke TTL would still be active.
+            lrefs.enemy_objs[1] = lrefs.enemy_objs[3]
+            lrefs.enemy_objs[2] = lrefs.enemy_objs[4]
+            lrefs.enemy_objs[3] = nil
+            lrefs.enemy_objs[4] = nil
+            move_infantry_y(lgd, 7500)
+        elseif tick == 13 then
+            move_infantry_y(lgd, 11700)
+        end
+        local prev_f = #lcalls.fires
+        lenv.V2_BestAI_DefenseTick()
+        if
+            #lcalls.fires > prev_f and string.find(tostring(lcalls.fires[#lcalls.fires].ab), 'SMOKE', 1, true)
+        then
+            smoke_ys[#smoke_ys + 1] = lcalls.fires[#lcalls.fires].y
         end
     end
-    confirm(he_fired_after_smoke_fail == true)
+    confirm(#smoke_ys == 2 and smoke_ys[1] < 6500 and smoke_ys[2] > 11700)
+end
 
-    local ok_calls, smoke_idx, moves_on_smoke = run_live_smoke_scenario(false)
-    confirm(smoke_idx ~= nil and moves_on_smoke >= 1)
-    local smoke_count = 0
-    for i = 1, #ok_calls.fires do
-        if string.find(tostring(ok_calls.fires[i].ab), 'SMOKE', 1, true) then
-            smoke_count = smoke_count + 1
+local function has_non_smoke_fire(fires)
+    for i = 1, #fires do
+        if not string.find(tostring(fires[i].ab), 'SMOKE', 1, true) then
+            return true
         end
     end
-    confirm(smoke_count == 1)
+    return false
+end
+
+local function count_smoke_fires(fires)
+    local n = 0
+    for i = 1, #fires do
+        if string.find(tostring(fires[i].ab), 'SMOKE', 1, true) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function test_stage3b_live_smoke_ttl_and_wave_mass()
+    local fail_calls = run_live_smoke_scenario(true, nil)
+    confirm(has_non_smoke_fire(fail_calls.fires) == true)
+    -- IRON_BASTION (rank-1 smoke preference) must also back off to HE on rejected smoke and never double-smoke.
+    local bastion_fail = run_live_smoke_scenario(true, 'IRON_BASTION')
+    confirm(has_non_smoke_fire(bastion_fail.fires) == true)
+    local bastion_ok = run_live_smoke_scenario(false, 'IRON_BASTION')
+    confirm(count_smoke_fires(bastion_ok.fires) == 1)
+
+    local ok_calls, smoke_idx, moves_on_smoke = run_live_smoke_scenario(false, nil)
+    confirm(smoke_idx ~= nil and moves_on_smoke >= 1)
+    confirm(count_smoke_fires(ok_calls.fires) == 1)
 
     local env, gd = make_stage2_live_env()
 
@@ -1955,6 +2029,34 @@ local function test_stage3b_live_smoke_ttl_and_wave_mass()
         },
     }, AttackData)
     confirm(st_abort.phase == 'HOLD_REBUILD' and st_abort.called_off == true)
+    -- On a first stall tick, a 12-company wave keeps its 8.4 threshold instead of dropping to 5.0.
+    st_hold_on.phase_ticks = AttackData.wave_stall_ticks
+    local st_first_stall = AttackRule.step(st_hold_on, {
+        round = 0,
+        payload = {
+            era = 'late',
+            hq_x = 0,
+            hq_y = 0,
+            wave_x = 0,
+            wave_y = 1500,
+            supply = 300,
+            ready_infantry = 12,
+            ready_tanks = 3,
+            attack_losses = 0,
+            enemy_objects = {
+                {
+                    id = 50,
+                    type_name = 'CAPTURE_POINT_ALLIED_01_000',
+                    x = 0,
+                    y = 4000,
+                    visible = true,
+                    scouted = true,
+                },
+            },
+            assets = {},
+        },
+    }, AttackData)
+    confirm(st_first_stall.phase ~= 'HOLD_REBUILD' and st_first_stall.stalled_waves == 1)
 
     -- Tanks spearhead execute_wave even when farther from axis than rear infantry.
     local far_tank = { id = 811, owner = 1, kind = 'COMPANY_TANK_GERMAN_M4', x = 0, y = 200, hp = 400 }
@@ -1997,4 +2099,5 @@ test_stage3_collapse_rebuild_max_and_stall_pullback()
 test_stage3_role_target_matching_wounded_retreat_and_calloff_receipt()
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
+test_stage3b_chained_cp_clears_smoke_ttl()
 print('test_enemy_commander_stage2: PASS')

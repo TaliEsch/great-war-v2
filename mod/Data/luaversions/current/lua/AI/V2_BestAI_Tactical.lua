@@ -1121,6 +1121,7 @@ local function run_attack_tick_body()
         ctx.ability_mgr
     )
     assets.smoke_active = (s.attack_ticks or 0) < (s.smoke_until_tick or 0)
+    local prev_axis_id = atk_st.axis_id
     local payload = build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_attack_tick',
@@ -1129,6 +1130,9 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
+        if prev_axis_id ~= nil and next_st.axis_id ~= prev_axis_id then
+            s.smoke_until_tick = 0
+        end
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
