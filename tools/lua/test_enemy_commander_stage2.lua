@@ -1,0 +1,445 @@
+-- Stage 2 Enemy Commander offline test suite: passiveness fixes, fog-honest attack
+-- planner, exact XML fire-support economy & persona margin, and Early/Mid/Late eras.
+
+local fixture, check = dofile('tools/lua/harness.lua')
+local root_lua = arg[1] or 'mod/Data/luaversions/current/lua/'
+local load_mod, make_env = fixture(arg[2])
+
+local function load_pure(rel_path)
+    return load_mod(root_lua .. rel_path, make_env())
+end
+
+local Core = load_pure('V2/Core.lua')
+local Store = load_pure('V2/Store.lua')
+local Util = load_pure('V2/Util.lua')
+local AttackData = load_pure('V2/Mechanics/enemy_commander_attackData.lua')
+local AttackRule = load_pure('V2/Mechanics/enemy_commander_attack.lua')
+local CommanderData = load_pure('V2/Mechanics/enemy_commanderData.lua')
+local Commander = load_pure('V2/Mechanics/enemy_commander.lua')
+local AttackAdapter = load_pure('AI/V2_Strategies/V2_AI_Attack.lua')
+local confirm = check
+
+local function make_runtime()
+    return {
+        config = {
+            schema = 3,
+            log_prefix = 'V2 ai2 ',
+            enabled = true,
+            effects = false,
+            receipt = false,
+            max_active = 2,
+            max_round = 100,
+        },
+        core = Core,
+        store = Store,
+        util = Util,
+        log = { result = function() end, candidate = function() end, ignored = function() end },
+        modules = { { rule = AttackRule, data = AttackData } },
+    }
+end
+
+local function test_stock_passiveness_bug_fixes()
+    -- 1. DefenseAmbushDelay zeroed + Skirmish CeaseFire/Surrender freeze cleared (Campaign preserved).
+    local gd_skirm = { DefenseAmbushDelay = 42, CeaseFire = true, Surrender = false }
+    local fix1 = AttackRule.sanitize_passive_flags(gd_skirm, false)
+    confirm(fix1.ambush_zeroed and fix1.ceasefire_cleared)
+    confirm(gd_skirm.DefenseAmbushDelay == 0 and gd_skirm.CeaseFire == false)
+
+    local gd_camp = { DefenseAmbushDelay = 31, CeaseFire = true, Surrender = false }
+    local fix2 = AttackRule.sanitize_passive_flags(gd_camp, true)
+    confirm(fix2.ambush_zeroed and not fix2.ceasefire_cleared and gd_camp.CeaseFire == true)
+
+    -- 2. 1-by-1 rush loop typo fixed (sums ALL targets, not targets[1]*#targets; blocks < min_wave).
+    local targets = { { value = 1 }, { value = 9 }, { value = 10 } }
+    local total, ok_big = AttackRule.evaluate_coordinated_rush(targets, 4, 3)
+    local _, ok_trickle = AttackRule.evaluate_coordinated_rush(targets, 1, 3)
+    confirm(total == 20 and ok_big == true and ok_trickle == false)
+
+    -- 3. OffenseUpdate/AllocateToTrenches race: unallocated STATE_SPAWN reserves stay protected.
+    local c_spawn = { id = 2814, State = 'STATE_SPAWN' }
+    local c_alloc = { id = 2815, State = 'STATE_SPAWN' }
+    local c_ready = { id = 2816, State = 'STATE_DEFEND' }
+    local filtered = AttackRule.filter_unallocated_spawns({ c_spawn, c_alloc, c_ready }, { [2815] = true })
+    confirm(#filtered == 2 and filtered[1].id == 2815 and filtered[2].id == 2816)
+
+    -- 4. Dead ADJUST_DEFENSE replaced + Threat-Based HQ Defence (0 idle HQ guards, strict cap 2).
+    local rel = AttackRule.select_reactive_rebalance(AttackData, {
+        hq_garrison = 2,
+        hq_threatened = false,
+        front_screens_approaches = true,
+        threatened_sector = 'S_LEFT',
+    })
+    confirm(rel.action == 'RELEASE_HQ_GUARD' and rel.count == 2 and rel.target_sector == 'S_LEFT')
+
+    local fwd_int = AttackRule.select_reactive_rebalance(AttackData, {
+        hq_garrison = 0,
+        hq_threatened = true,
+        can_intercept_forward = true,
+        intercept_sector = 'S_BRIDGE',
+        available_reserves = 3,
+    })
+    confirm(fwd_int.action == 'INTERCEPT_FORWARD' and fwd_int.target_sector == 'S_BRIDGE')
+
+    local scram = AttackRule.select_reactive_rebalance(AttackData, {
+        hq_garrison = 1,
+        hq_threatened = true,
+        can_intercept_forward = false,
+        available_reserves = 4,
+    })
+    confirm(scram.action == 'SCRAMBLE_HQ' and scram.count == 1)
+
+    local capped = AttackRule.select_reactive_rebalance(AttackData, {
+        hq_garrison = 2,
+        hq_threatened = true,
+        can_intercept_forward = false,
+        available_reserves = 4,
+    })
+    confirm(capped.action == 'HOLD_HQ_CAP' and capped.count == 0)
+end
+
+local function test_fog_honest_works_recon_and_prep_fire()
+    -- Fog ON: hidden enemy company and hidden Turret_* are strictly excluded;
+    -- StartsPreviouslyRevealed works (spurs, firing trench, wire) are readable & drive recon + prep fire.
+    local objects = {
+        { id = 501, type_name = 'COMPANY_INF_BRITISH_00', x = 500, y = 4800, visible = false },
+        { id = 502, type_name = 'Turret_MG_German', x = 520, y = 4900, visible = false },
+        { id = 503, type_name = 'Trench_Spur_MG_German', x = 500, y = 5000, visible = false },
+        { id = 504, type_name = 'Trench_Spur_Mortar_German', x = 600, y = 5200, visible = false },
+        { id = 505, type_name = 'Firing_Trench_Basic', x = 500, y = 5000, visible = false },
+        { id = 506, type_name = 'Grid_Place_Barbwire_00', x = 500, y = 4600, visible = false },
+    }
+    local works, spotted = AttackRule.filter_fog_legal(objects)
+    confirm(#works == 4 and #spotted == 0)
+    for i = 1, #works do
+        confirm(works[i].id ~= 501 and works[i].id ~= 502)
+    end
+
+    local axis = AttackRule.plan_axis(AttackData, works, 500, 0)
+    confirm(axis ~= nil and axis.id == 505)
+
+    -- Directed recon targets revealed MG spur on axis first (never hidden company 501!).
+    local recon_tgt, recon_asset =
+        AttackRule.select_recon_target(AttackData, works, axis, AttackData.eras.mid, { recon_air_ready = true })
+    confirm(recon_tgt ~= nil and recon_tgt.id == 503 and recon_asset == 'recon_aircraft')
+
+    -- Prep fire prioritizes revealed MG spur (503) first, then mortar spur (504), then trench (505), then wire (506).
+    local p1 = AttackRule.select_prep_target(AttackData, works, spotted, axis)
+    confirm(p1 ~= nil and p1.id == 503)
+    works[1].suppressed = true
+    local p2 = AttackRule.select_prep_target(AttackData, works, spotted, axis)
+    confirm(p2 ~= nil and p2.id == 504)
+    works[2].suppressed = true
+    local p3 = AttackRule.select_prep_target(AttackData, works, spotted, axis)
+    confirm(p3 ~= nil and p3.id == 505)
+    works[3].suppressed = true
+    local p4 = AttackRule.select_prep_target(AttackData, works, spotted, axis)
+    confirm(p4 ~= nil and p4.id == 506)
+end
+
+local function test_timing_and_supply_economy()
+    -- Stock XML check: Light Suppression = 6 Sup / 10s CD / 2s delay; Heavy Area = 8 Sup / 60s CD / 3s delay.
+    local light = AttackData.fire_support.light_suppress
+    local heavy = AttackData.fire_support.heavy_area
+    confirm(light.cost == 6 and light.cooldown_s == 10.0 and light.delay_s == 2.0)
+    confirm(heavy.cost == 8 and heavy.cooldown_s == 60.0 and heavy.delay_s == 3.0)
+
+    local open_mg = { id = 601, kind = 'SPUR_MG', x = 0, y = 8000 }
+    local conc_mg = { id = 602, kind = 'SPUR_MG_CONCRETE', x = 0, y = 8000 }
+    local trench = { id = 603, kind = 'FIRING_TRENCH', x = 0, y = 8000 }
+
+    -- Timing: MG range = 4000, infantry speed = 200 u/s.
+    -- At y=1000 (dist=7000 -> 3000 outside range -> ETA=15s): TOO EARLY, must NOT waste suppression minutes early!
+    local early_ok, eta_early = AttackRule.check_barrage_timing(AttackData, 0, 1000, open_mg, light)
+    confirm(not early_ok and eta_early == 15.0)
+    -- At y=2800 (dist=5200 -> 1200 outside range -> ETA=6s, delay=2s -> impact 4s before range entry): FIRE!
+    local win_ok, eta_win, lead_win = AttackRule.check_barrage_timing(AttackData, 0, 2800, open_mg, light)
+    confirm(win_ok and eta_win == 6.0 and lead_win == 4.0)
+
+    -- Supply economy: open MG spur with both Light & Heavy ready -> picks cheaper Light (6 Sup, 10s CD)!
+    local s_open = AttackRule.select_fire_support(
+        AttackData,
+        open_mg,
+        AttackData.eras.early,
+        200,
+        { light_ready = true, heavy_ready = true }
+    )
+    confirm(s_open ~= nil and s_open.id == 'light_suppress')
+
+    -- Concrete MG spur (600 HP Armor_Concrete) needs destruction -> picks Heavy Area (8 Sup, 10 spur dmg)!
+    local s_conc = AttackRule.select_fire_support(
+        AttackData,
+        conc_mg,
+        AttackData.eras.late,
+        200,
+        { light_ready = true, heavy_ready = true, smoke_ready = true }
+    )
+    confirm(s_conc ~= nil and s_conc.id == 'heavy_area')
+
+    -- Concrete MG with Heavy on cooldown in Late War -> falls back to Smoke (10 Sup, 60s cloud)!
+    local s_smoke = AttackRule.select_fire_support(
+        AttackData,
+        conc_mg,
+        AttackData.eras.late,
+        200,
+        { light_ready = true, heavy_ready = false, smoke_ready = true }
+    )
+    confirm(s_smoke ~= nil and s_smoke.id == 'smoke')
+
+    -- Heavy only used for open trench pinning when Light unavailable AND Supply plentiful (>= 450).
+    local s_tight = AttackRule.select_fire_support(
+        AttackData,
+        trench,
+        AttackData.eras.early,
+        150,
+        { light_ready = false, heavy_ready = true }
+    )
+    confirm(s_tight == nil)
+    local s_plenty = AttackRule.select_fire_support(
+        AttackData,
+        trench,
+        AttackData.eras.early,
+        500,
+        { light_ready = false, heavy_ready = true }
+    )
+    confirm(s_plenty ~= nil and s_plenty.id == 'heavy_area')
+
+    -- Advancing infantry on firing trench in Mid/Late War -> Rolling Barrage (14 Sup) paced to advance.
+    local s_roll = AttackRule.select_fire_support(
+        AttackData,
+        trench,
+        AttackData.eras.mid,
+        250,
+        { light_ready = true, rolling_ready = true, wave_advancing = true }
+    )
+    confirm(s_roll ~= nil and s_roll.id == 'rolling')
+end
+
+local function dispatch_attack_tick(rt, root, era_id, wave_y, objs, assets)
+    Core.dispatch(rt, root, {
+        kind = 'ai_attack_tick',
+        round = 0,
+        payload = {
+            era = era_id,
+            hq_x = 0,
+            hq_y = 0,
+            wave_x = 0,
+            wave_y = wave_y,
+            supply = 200,
+            ready_infantry = 4,
+            ready_tanks = era_id == 'early' and 0 or 2,
+            enemy_objects = objs,
+            assets = assets,
+        },
+    })
+    return root.slots.enemy_commander_attack.data
+end
+
+local function run_era_attack_sequence(era_id, expect_recon, expect_wave, assets)
+    local rt = make_runtime()
+    local root = Store.start(rt, 0, nil, false)
+    local objs = {
+        { id = 701, type_name = 'COMPANY_INF_GERMAN_00', x = 0, y = 8000, visible = false },
+        { id = 702, type_name = 'Trench_Spur_MG_German', x = 0, y = 8000, visible = false },
+        { id = 703, type_name = 'Firing_Trench_Basic', x = 0, y = 8000, visible = false },
+    }
+    -- Tick 1: directed recon onto revealed MG spur 702 (never hidden company 701).
+    local st1 = dispatch_attack_tick(rt, root, era_id, 1000, objs, assets)
+    confirm(st1.last_order == 'RECON' and st1.last_support == expect_recon and st1.last_target_id == 702)
+
+    -- Tick 2: recon done, wave still outside firing range -> starts advancing wave (does NOT shell minutes early).
+    objs[2].scouted = true
+    objs[3].scouted = true
+    local st2 = dispatch_attack_tick(rt, root, era_id, 1000, objs, assets)
+    confirm(st2.last_order == 'ADVANCE_WAVE' and st2.last_support == expect_wave)
+
+    -- Tick 3: advancing wave reaches y=2800 (ETA 6s to 4000-range MG) -> fires timed Light Suppression!
+    local st3 = dispatch_attack_tick(rt, root, era_id, 2800, objs, assets)
+    confirm(
+        st3.last_order == 'FIRE_SUPPORT' and st3.last_support == 'light_suppress' and st3.last_target_id == 702
+    )
+
+    -- Tick 4: MG spur and trench suppressed -> wave follows through onto trench instead of stalling.
+    objs[2].suppressed = true
+    objs[3].suppressed = true
+    local st4 = dispatch_attack_tick(rt, root, era_id, 5200, objs, assets)
+    confirm(st4.phase == 'FOLLOW_THROUGH' and st4.last_order == 'FOLLOW_THROUGH')
+end
+
+local function test_three_era_matrix()
+    -- Early War (1914-15): 0 tanks, 0 air, 0 gas, 0 rolling, 0 smoke ->
+    -- scout_infantry + infantry_wave + light_suppress.
+    run_era_attack_sequence(
+        'early',
+        'scout_infantry',
+        'infantry_wave',
+        { light_ready = true, heavy_ready = true }
+    )
+    -- Mid War (1916): fighters/recon + first tanks + rolling -> recon_aircraft + combined_arms + light_suppress.
+    run_era_attack_sequence(
+        'mid',
+        'recon_aircraft',
+        'combined_arms',
+        { light_ready = true, heavy_ready = true, recon_air_ready = true, rolling_ready = true }
+    )
+    -- Late War (1917-18): full combined arms -> recon_aircraft + combined_arms + light_suppress.
+    run_era_attack_sequence(
+        'late',
+        'recon_aircraft',
+        'combined_arms',
+        { light_ready = true, heavy_ready = true, recon_air_ready = true, smoke_ready = true }
+    )
+
+    -- Stage 1 Defence in Early War (0 tanks): infantry losses + contest still
+    -- yield cleanly with zero hang on trigger_tank!
+    local elastic = Commander.get_persona(CommanderData, 'ELASTIC_COUNTERPUNCHER')
+    confirm(elastic ~= nil)
+    local d_early = Commander.decide_defense(CommanderData, elastic, {
+        losses_per_min = 2.4,
+        tank_threat = false,
+        forward_contested = true,
+        has_prepared_rear = true,
+        reserves = 2,
+        supply = 200,
+        yielded = false,
+        arty_ready = true,
+        arty_prep_done = false,
+        elapsed_since_yield = 0,
+    })
+    confirm(d_early.action == 'YIELD_TO_NEXT_LINE' and d_early.reason == 'loss_pressure_yield')
+end
+
+local function test_live_adapter_fog_gate_and_execution()
+    local hidden_inf = { id = 801, type_name = 'COMPANY_INF_BRITISH_00', x = 100, y = 4000 }
+    local revealed_spur = { id = 802, type_name = 'Trench_Spur_MG_German', x = 100, y = 4200 }
+    local seen_tank = { id = 803, type_name = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 3900 }
+    local all = { hidden_inf, revealed_spur, seen_tank }
+    local game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_ID = function(o)
+            return o.id
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.type_name
+        end,
+        Create_ObjectSet = function()
+            return {}
+        end,
+        Collect_Player_Objects = function(_, set)
+            for i = 1, #all do
+                set[i] = all[i]
+            end
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set[i]
+            end
+        end,
+        Is_Object_In_State = function(_, st)
+            return st == 'TECH_MECH_GasShells'
+        end,
+    }
+    local fired, moved = {}, {}
+    local server = {
+        Can_See_Position = function(_, _, y)
+            return y < 4000
+        end,
+        Can_Ability_Target_Position = function()
+            return true
+        end,
+        Use_Ability_Item_With_Target_Position = function(b, ab, x, y)
+            fired[#fired + 1] = { b = b, ab = ab, x = x, y = y }
+            return true
+        end,
+        Order_Company_With_Target_Position = function(c, act, x, y)
+            moved[#moved + 1] = { c = c, act = act, x = x, y = y }
+        end,
+    }
+    local ctx = {
+        game = game,
+        server = server,
+        attack_rule = AttackRule,
+        data = { AIPlayer = 1, HumanPlayer = 2 },
+    }
+    local snap = AttackAdapter.collect_enemy_snapshot(ctx)
+    confirm(#snap == 2 and snap[1].id == 802 and snap[2].id == 803)
+    confirm(AttackAdapter.detect_era(game, 1) == 'mid')
+    confirm(AttackAdapter.execute_fire_support(ctx, 'bat1', AttackData.fire_support.light_suppress, snap[1]))
+    confirm(#fired == 1 and fired[1].x == 100 and fired[1].y == 4200)
+    confirm(AttackAdapter.execute_wave(ctx, { 'c1', 'c2' }, snap[1], 3, 6) == 0)
+    confirm(AttackAdapter.execute_wave(ctx, { 'c1', 'c2', 'c3', 'c4' }, snap[1], 3, 6) == 4 and #moved == 4)
+end
+
+local function collect_persona_mix(pid, eras, supplies, targets, full_assets)
+    local counts = {}
+    for ei = 1, #eras do
+        for si = 1, #supplies do
+            for ti = 1, #targets do
+                local spec, sc, best = AttackRule.select_fire_support(
+                    AttackData,
+                    targets[ti],
+                    eras[ei],
+                    supplies[si],
+                    full_assets,
+                    pid
+                )
+                confirm(spec ~= nil and best > 0)
+                confirm(sc >= best * (1.0 - AttackData.persona_margin) - 1e-9)
+                if eras[ei].id == 'early' then
+                    confirm(spec.id ~= 'bomber_offense' and spec.id ~= 'smoke' and spec.id ~= 'rolling')
+                end
+                counts[spec.id] = (counts[spec.id] or 0) + 1
+            end
+        end
+    end
+    return counts
+end
+
+local function test_persona_fire_support_margin_and_mix()
+    -- (a) Exhaustive invariant: NO persona ever picks an option worse than 15% below best affordable era-legal score.
+    local personas = { 'SIEGE_BREAKER', 'IRON_BASTION', 'OPERATIONAL_OPPORTUNIST', 'ELASTIC_COUNTERPUNCHER' }
+    local eras = { AttackData.eras.early, AttackData.eras.mid, AttackData.eras.late }
+    local supplies = { 120, 260, 520, 650 }
+    local targets = {
+        { id = 1, kind = 'SPUR_MG', x = 0, y = 8000 },
+        { id = 2, kind = 'SPUR_MG_CONCRETE', x = 0, y = 8000 },
+        { id = 3, kind = 'FIRING_TRENCH', x = 0, y = 8000 },
+    }
+    local full_assets = {
+        light_ready = true,
+        heavy_ready = true,
+        rolling_ready = true,
+        smoke_ready = true,
+        airburst_ready = true,
+        gas_ready = true,
+        siege_ready = true,
+        bomber_ready = true,
+        wave_advancing = true,
+    }
+    local mixes = {}
+    for pi = 1, #personas do
+        mixes[personas[pi]] = collect_persona_mix(personas[pi], eras, supplies, targets, full_assets)
+    end
+    -- (b) Distinct fire-support mixes across personas:
+    confirm((mixes.SIEGE_BREAKER.heavy_area or 0) > (mixes.OPERATIONAL_OPPORTUNIST.heavy_area or 0))
+    confirm((mixes.OPERATIONAL_OPPORTUNIST.light_suppress or 0) > (mixes.SIEGE_BREAKER.light_suppress or 0))
+    confirm((mixes.IRON_BASTION.smoke or 0) > 0)
+    confirm((mixes.ELASTIC_COUNTERPUNCHER.rolling or 0) > 0)
+end
+
+test_stock_passiveness_bug_fixes()
+test_fog_honest_works_recon_and_prep_fire()
+test_timing_and_supply_economy()
+test_persona_fire_support_margin_and_mix()
+test_three_era_matrix()
+test_live_adapter_fog_gate_and_execution()
+print('test_enemy_commander_stage2: PASS')

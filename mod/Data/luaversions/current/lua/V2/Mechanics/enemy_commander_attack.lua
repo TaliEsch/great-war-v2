@@ -1,0 +1,697 @@
+-- Pure deterministic Stage 2 Enemy Commander attack planner and stock passiveness bug fixes.
+-- Fair fog-of-war play: reads ONLY StartsPreviouslyRevealed enemy works in fog (never hidden
+-- troops or Turret_* guns), scouts revealed works on the planned axis, times suppression to
+-- infantry arrival in range, selects the cheapest sufficient artillery from stock XML specs,
+-- and launches coordinated multi-company waves across Early/Mid/Late war eras.
+---@class V2AttackState: V2RuleState
+---@field phase? 'IDLE'|'RECON_AXIS'|'PREP_FIRE'|'LAUNCH_WAVE'|'FOLLOW_THROUGH'
+---@field axis_id? integer
+---@field axis_x? number
+---@field axis_y? number
+---@field phase_ticks? integer
+---@field recon_done? boolean
+---@field wave_launched? boolean
+---@field last_order? string
+---@field last_support? string
+---@field last_target_id? integer
+---@field last_target_x? number
+---@field last_target_y? number
+
+---@class V2AttackEvent: V2Event
+---@field payload? table
+
+local M = {
+    id = 'enemy_commander_attack',
+    version = 1,
+    events = { ai_attack_tick = true },
+}
+
+local STATE_KEYS = {
+    phase = 'string',
+    axis_id = 'number',
+    axis_x = 'number',
+    axis_y = 'number',
+    phase_ticks = 'number',
+    recon_done = 'boolean',
+    wave_launched = 'boolean',
+    last_order = 'string',
+    last_support = 'string',
+    last_target_id = 'number',
+    last_target_x = 'number',
+    last_target_y = 'number',
+}
+
+local function dist(ax, ay, bx, by)
+    local dx = ax - bx
+    local dy = ay - by
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function contains(haystack, needle)
+    return string.find(haystack, needle, 1, true) ~= nil
+end
+
+local CLASSIFY_RULES = {
+    { needle = 'TURRET_', kind = 'TURRET_GUN', revealed = false },
+    { needle = 'COMPANY_', kind = 'COMPANY', revealed = false },
+    { needle = 'TRENCH_SPUR_MG', concrete = 'SPUR_MG_CONCRETE', kind = 'SPUR_MG', revealed = true },
+    { needle = 'TRENCH_SPUR_MORTAR', concrete = 'SPUR_MORTAR_CONCRETE', kind = 'SPUR_MORTAR', revealed = true },
+    { needle = 'TRENCH_SPUR_', kind = 'SPUR_SUPPORT', revealed = true },
+    { needle = 'FIRING_TRENCH', kind = 'FIRING_TRENCH', revealed = true },
+    { needle = 'TRENCH_FIRING', kind = 'FIRING_TRENCH', revealed = true },
+    { needle = 'BARBWIRE', kind = 'WIRE', revealed = true },
+    { needle = 'RAZORWIRE', kind = 'WIRE', revealed = true },
+    { needle = 'RESERVE_BUNKER', kind = 'BUNKER', revealed = true },
+    { needle = 'TRENCH_CONNECTOR', kind = 'CONNECTOR', revealed = true },
+    { needle = 'FORT_', kind = 'FORT_TURRET', revealed = true },
+    { needle = 'HQ', kind = 'HQ', revealed = true },
+}
+
+---Classify a stock XML object name into its fog-visibility & tactical work class.
+---StartsPreviouslyRevealed enemy works return `(kind, true)`; LOS-only troops & Turret_* return `(kind, false)`.
+---@param type_name string?
+---@return string?, boolean
+function M.classify_object(type_name)
+    if type(type_name) ~= 'string' or type_name == '' then
+        return nil, false
+    end
+    local u = string.upper(type_name)
+    for i = 1, #CLASSIFY_RULES do
+        local rule = CLASSIFY_RULES[i]
+        if contains(u, rule.needle) then
+            local kind = (rule.concrete and contains(u, 'CONCRETE')) and rule.concrete or rule.kind
+            return kind, rule.revealed
+        end
+    end
+    return nil, false
+end
+
+---True iff an enemy object is readable under Fog of War (either StartsPreviouslyRevealed work or currently visible).
+---@param obj table
+---@return boolean, string?
+function M.is_fog_legal_target(obj)
+    if type(obj) ~= 'table' or type(obj.x) ~= 'number' or type(obj.y) ~= 'number' then
+        return false, nil
+    end
+    local kind, revealed = M.classify_object(obj.type_name)
+    if kind == nil then
+        return false, nil
+    end
+    if revealed then
+        return true, kind
+    end
+    return obj.visible == true, kind
+end
+
+---Filter raw enemy objects down to fog-legal revealed works and LOS-spotted units only.
+---@param raw_objects table[]?
+---@return table[], table[]
+function M.filter_fog_legal(raw_objects)
+    local works = {}
+    local spotted = {}
+    if type(raw_objects) ~= 'table' then
+        return works, spotted
+    end
+    for i = 1, #raw_objects do
+        local obj = raw_objects[i]
+        local legal, kind = M.is_fog_legal_target(obj)
+        if legal and kind ~= nil then
+            local entry = {
+                id = obj.id,
+                type_name = obj.type_name,
+                kind = kind,
+                x = obj.x,
+                y = obj.y,
+                visible = obj.visible == true,
+                scouted = obj.scouted == true,
+                suppressed = obj.suppressed == true,
+                destroyed = obj.destroyed == true,
+                is_concrete = kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MORTAR_CONCRETE',
+            }
+            if kind == 'COMPANY' or kind == 'TURRET_GUN' then
+                spotted[#spotted + 1] = entry
+            elseif not entry.destroyed then
+                works[#works + 1] = entry
+            end
+        end
+    end
+    return works, spotted
+end
+
+local function is_anchor_work(kind)
+    return kind == 'FIRING_TRENCH' or kind == 'SPUR_MG' or kind == 'SPUR_MG_CONCRETE' or kind == 'HQ'
+end
+
+local function axis_priority_score(work, works, hqx, hqy, radius)
+    local d = dist(work.x, work.y, hqx, hqy)
+    local score = 10000.0 - d * 0.25
+    if work.kind == 'FIRING_TRENCH' then
+        score = score + 400.0
+    end
+    for j = 1, #works do
+        local other = works[j]
+        if dist(work.x, work.y, other.x, other.y) <= radius then
+            if other.kind == 'SPUR_MG' or other.kind == 'SPUR_MORTAR' then
+                score = score + 120.0
+            elseif other.kind == 'SPUR_MG_CONCRETE' or other.kind == 'SPUR_MORTAR_CONCRETE' then
+                score = score - 60.0
+            elseif other.kind == 'FIRING_TRENCH' then
+                score = score + 80.0
+            end
+        end
+    end
+    return score
+end
+
+---Choose one coherent attack axis from fog-revealed enemy works (prefers exposed firing trenches).
+---@param cfg V2AttackCommanderData
+---@param works table[]
+---@param hqx number
+---@param hqy number
+---@return table?
+function M.plan_axis(cfg, works, hqx, hqy)
+    local best = nil
+    local best_score = -math.huge
+    for i = 1, #works do
+        local w = works[i]
+        if is_anchor_work(w.kind) then
+            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius)
+            if sc > best_score then
+                best_score = sc
+                best = w
+            end
+        end
+    end
+    if not best then
+        return nil
+    end
+    return { id = best.id, x = best.x, y = best.y }
+end
+
+local function recon_priority(kind)
+    if kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MG' then
+        return 1
+    end
+    if kind == 'SPUR_MORTAR_CONCRETE' or kind == 'SPUR_MORTAR' or kind == 'FORT_TURRET' then
+        return 2
+    end
+    if kind == 'FIRING_TRENCH' then
+        return 3
+    end
+    return 9
+end
+
+---Select revealed works on the planned axis to scout (NEVER targets hidden companies).
+---@param cfg V2AttackCommanderData
+---@param works table[]
+---@param axis table
+---@param era V2EraSpec
+---@param assets table
+---@return table?, string?
+function M.select_recon_target(cfg, works, axis, era, assets)
+    local best = nil
+    local best_prio = 99
+    local best_d = math.huge
+    for i = 1, #works do
+        local w = works[i]
+        local prio = recon_priority(w.kind)
+        local d = dist(w.x, w.y, axis.x, axis.y)
+        if not w.scouted and prio < 9 and d <= cfg.axis_radius then
+            if prio < best_prio or (prio == best_prio and d < best_d) then
+                best, best_prio, best_d = w, prio, d
+            end
+        end
+    end
+    if not best then
+        return nil, nil
+    end
+    local asset = 'scout_infantry'
+    if era.has_aircraft and assets.recon_air_ready == true then
+        asset = 'recon_aircraft'
+    elseif assets.balloon_ready == true then
+        asset = 'balloon'
+    end
+    return best, asset
+end
+
+local function prep_priority(kind)
+    if kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MG' then
+        return 1
+    end
+    if kind == 'SPUR_MORTAR_CONCRETE' or kind == 'SPUR_MORTAR' or kind == 'FORT_TURRET' then
+        return 2
+    end
+    if kind == 'TURRET_GUN' or kind == 'COMPANY' then
+        return 3
+    end
+    if kind == 'FIRING_TRENCH' then
+        return 4
+    end
+    if kind == 'WIRE' then
+        return 5
+    end
+    return 9
+end
+
+---Pick the highest-priority fog-legal fire-support target on the planned axis (spurs first, then sector/wire).
+---@param cfg V2AttackCommanderData
+---@param works table[]
+---@param spotted table[]
+---@param axis table
+---@return table?
+function M.select_prep_target(cfg, works, spotted, axis)
+    local best, best_prio, best_d = nil, 99, math.huge
+    local lists = { works, spotted }
+    for li = 1, 2 do
+        local list = lists[li]
+        for i = 1, #list do
+            local item = list[i]
+            local prio = prep_priority(item.kind)
+            local d = dist(item.x, item.y, axis.x, axis.y)
+            if not item.suppressed and not item.destroyed and prio < 9 and d <= cfg.axis_radius then
+                if prio < best_prio or (prio == best_prio and d < best_d) then
+                    best, best_prio, best_d = item, prio, d
+                end
+            end
+        end
+    end
+    return best
+end
+
+---Check whether a suppression barrage will land in time for advancing infantry entering target range.
+---Returns `(should_fire, eta_to_range_s, impact_lead_s)`.
+---@param cfg V2AttackCommanderData
+---@param wave_x number
+---@param wave_y number
+---@param target table
+---@param support V2FireSupportSpec
+---@return boolean, number, number
+function M.check_barrage_timing(cfg, wave_x, wave_y, target, support)
+    local eng_range = cfg.work_ranges[target.kind] or 2400
+    local d_target = dist(wave_x, wave_y, target.x, target.y)
+    local d_to_range = math.max(0, d_target - eng_range)
+    local speed = math.max(1.0, cfg.infantry_speed)
+    local eta_to_range_s = d_to_range / speed
+    -- Impact lands at t = delay_s; positive impact_lead_s means shells land right before infantry cross into range.
+    local impact_lead_s = eta_to_range_s - support.delay_s
+    local in_window = impact_lead_s <= cfg.timing_lead_window_s
+        and impact_lead_s >= cfg.timing_min_before_range_s
+    return in_window, eta_to_range_s, impact_lead_s
+end
+
+local function target_needs_kill(target)
+    return target.kind == 'SPUR_MG_CONCRETE'
+        or target.kind == 'FORT_TURRET'
+        or target.kind == 'WIRE'
+        or target.must_destroy == true
+end
+
+local OPTION_GATES = {
+    light_suppress = { asset = 'light_ready' },
+    heavy_area = { asset = 'heavy_ready' },
+    rolling = { asset = 'rolling_ready', era1 = 'has_rolling' },
+    smoke = { asset = 'smoke_ready', era1 = 'has_smoke' },
+    airburst = { asset = 'airburst_ready', era1 = 'has_airburst' },
+    gas = { asset = 'gas_ready', era1 = 'has_gas' },
+    siege = { asset = 'siege_ready' },
+    bomber_offense = { asset = 'bomber_ready', era1 = 'has_aircraft', era2 = 'has_airburst' },
+}
+
+local function option_available(opt, era, supply, assets)
+    local gate = OPTION_GATES[opt.id]
+    if not gate or supply < opt.cost or assets[gate.asset] ~= true then
+        return false
+    end
+    if gate.era1 and era[gate.era1] ~= true then
+        return false
+    end
+    if gate.era2 and era[gate.era2] ~= true then
+        return false
+    end
+    return true
+end
+
+local function score_kill_option(opt, target, supply, cfg)
+    local id = opt.id
+    if id == 'heavy_area' then
+        return 1.00
+    elseif id == 'smoke' then
+        return target.kind == 'SPUR_MG_CONCRETE' and 0.92 or 0.40
+    elseif id == 'siege' then
+        return supply >= 600 and 0.90 or 0.35
+    elseif id == 'bomber_offense' then
+        return supply >= cfg.heavy_plentiful_supply and 0.88 or 0.30
+    elseif id == 'airburst' then
+        return supply >= cfg.heavy_plentiful_supply and 0.87 or 0.45
+    elseif id == 'light_suppress' then
+        return 0.45
+    end
+    return 0.30
+end
+
+local PIN_SCORERS = {
+    light_suppress = function()
+        return 1.00
+    end,
+    rolling = function(target, _, assets)
+        if target.kind == 'FIRING_TRENCH' and assets.wave_advancing == true then
+            return 1.04
+        end
+        return assets.wave_advancing == true and 0.92 or 0.65
+    end,
+    heavy_area = function(_, plentiful)
+        return plentiful and 0.90 or 0.60
+    end,
+    smoke = function(target)
+        return (target.kind == 'SPUR_MG' or target.kind == 'FIRING_TRENCH') and 0.88 or 0.55
+    end,
+    airburst = function(_, plentiful)
+        return plentiful and 0.88 or 0.35
+    end,
+    bomber_offense = function(_, plentiful)
+        return plentiful and 0.88 or 0.25
+    end,
+    gas = function(target, plentiful)
+        return (plentiful and target.kind == 'FIRING_TRENCH') and 0.86 or 0.30
+    end,
+}
+
+local function score_pin_option(opt, target, supply, assets, cfg)
+    local fn = PIN_SCORERS[opt.id]
+    if not fn then
+        return 0.20
+    end
+    return fn(target, supply >= cfg.heavy_plentiful_supply, assets)
+end
+
+---Score every affordable, ready, era-legal fire-support option by job-done vs Supply cost.
+---@param cfg V2AttackCommanderData
+---@param target table
+---@param era V2EraSpec
+---@param supply number
+---@param assets table
+---@return table[], number
+function M.score_fire_options(cfg, target, era, supply, assets)
+    local scored = {}
+    local best = -1
+    if supply < cfg.min_arty_supply then
+        return scored, best
+    end
+    local needs_kill = target_needs_kill(target)
+    local order =
+        { 'light_suppress', 'heavy_area', 'rolling', 'smoke', 'airburst', 'gas', 'siege', 'bomber_offense' }
+    for i = 1, #order do
+        local opt = cfg.fire_support[order[i]]
+        if opt and option_available(opt, era, supply, assets) then
+            local sc = needs_kill and score_kill_option(opt, target, supply, cfg)
+                or score_pin_option(opt, target, supply, assets, cfg)
+            if
+                not needs_kill
+                and opt.id == 'heavy_area'
+                and supply < cfg.heavy_plentiful_supply
+                and assets.light_ready ~= true
+            then
+                sc = 0
+            end
+            if sc > 0 then
+                scored[#scored + 1] = { spec = opt, score = sc }
+                if sc > best then
+                    best = sc
+                end
+            end
+        end
+    end
+    return scored, best
+end
+
+local function persona_rank(prefs, option_id)
+    if type(prefs) ~= 'table' then
+        return 999
+    end
+    for i = 1, #prefs do
+        if prefs[i] == option_id then
+            return i
+        end
+    end
+    return 999
+end
+
+---Select the best affordable era-legal fire-support option, letting a persona pick its
+---favourite ONLY within `cfg.persona_margin` (15%) of the top efficiency score.
+---@param cfg V2AttackCommanderData
+---@param target table
+---@param era V2EraSpec
+---@param supply number
+---@param assets table
+---@param persona_id string?
+---@return V2FireSupportSpec?, number, number
+function M.select_fire_support(cfg, target, era, supply, assets, persona_id)
+    local scored, best = M.score_fire_options(cfg, target, era, supply, assets)
+    if #scored == 0 or best <= 0 then
+        return nil, 0, 0
+    end
+    local floor = best * (1.0 - (cfg.persona_margin or 0.15))
+    local prefs = persona_id and cfg.persona_fire_prefs and cfg.persona_fire_prefs[persona_id] or nil
+    local chosen = scored[1]
+    local chosen_rank = persona_rank(prefs, chosen.spec.id)
+    for i = 1, #scored do
+        local cand = scored[i]
+        if cand.score >= floor - 1e-9 then
+            local rank = persona_rank(prefs, cand.spec.id)
+            if
+                chosen.score < floor - 1e-9
+                or (prefs and rank < chosen_rank)
+                or ((not prefs or rank == chosen_rank) and cand.score > chosen.score)
+            then
+                chosen, chosen_rank = cand, rank
+            end
+        end
+    end
+    return chosen.spec, chosen.score, best
+end
+
+---Fix stock passiveness flags on GameplayData (DefenseAmbushDelay, skirmish CeaseFire/Surrender).
+---@param gd table?
+---@param is_campaign boolean
+---@return table
+function M.sanitize_passive_flags(gd, is_campaign)
+    local fixed = { ambush_zeroed = false, ceasefire_cleared = false }
+    if type(gd) ~= 'table' then
+        return fixed
+    end
+    if type(gd.DefenseAmbushDelay) == 'number' and gd.DefenseAmbushDelay > 0 then
+        gd.DefenseAmbushDelay = 0
+        fixed.ambush_zeroed = true
+    end
+    if not is_campaign and (gd.CeaseFire == true or gd.Surrender == true) then
+        gd.CeaseFire = false
+        gd.Surrender = false
+        fixed.ceasefire_cleared = true
+    end
+    return fixed
+end
+
+---Fix stock OffenseManager.lua:464 loop typo (`targets[1]` -> `targets[i]`) and reject 1-by-1 trickles.
+---@param targets table[]?
+---@param available_infantry integer
+---@param min_wave integer
+---@return number, boolean
+function M.evaluate_coordinated_rush(targets, available_infantry, min_wave)
+    if type(targets) ~= 'table' or #targets == 0 then
+        return 0, false
+    end
+    local total = 0
+    for i = 1, #targets do
+        local v = type(targets[i]) == 'table' and tonumber(targets[i].value) or 0
+        total = total + v
+    end
+    local can_coordinate = available_infantry >= math.max(1, min_wave)
+    return total, can_coordinate
+end
+
+---Fix P77e OffenseUpdate/AllocateToTrenches race: keep newly spawned unallocated reserves out of CoordinateAttackers.
+---@param companies table[]?
+---@param allocated_ids table<integer, boolean>?
+---@return table[]
+function M.filter_unallocated_spawns(companies, allocated_ids)
+    local out = {}
+    if type(companies) ~= 'table' then
+        return out
+    end
+    local alloc = type(allocated_ids) == 'table' and allocated_ids or {}
+    for i = 1, #companies do
+        local c = companies[i]
+        if type(c) == 'table' then
+            local spawning = c.State == 'STATE_SPAWN' and alloc[c.id] ~= true
+            if not spawning then
+                out[#out + 1] = c
+            end
+        end
+    end
+    return out
+end
+
+---Replace dead stock ADJUST_DEFENSE and enforce Threat-Based HQ Defence (0 static idle guards, cap 2 in HQ).
+---@param cfg V2AttackCommanderData
+---@param snap table
+---@return table
+function M.select_reactive_rebalance(cfg, snap)
+    local hq_garr = snap.hq_garrison or 0
+    local hq_threat = snap.hq_threatened == true
+    if not hq_threat and hq_garr > 0 and snap.front_screens_approaches == true then
+        return { action = 'RELEASE_HQ_GUARD', count = hq_garr, target_sector = snap.threatened_sector }
+    end
+    if hq_threat then
+        if snap.can_intercept_forward == true and snap.intercept_sector ~= nil then
+            return { action = 'INTERCEPT_FORWARD', count = 1, target_sector = snap.intercept_sector }
+        end
+        local slots = math.max(0, cfg.hq_max_garrison - hq_garr)
+        if slots > 0 then
+            return {
+                action = 'SCRAMBLE_HQ',
+                count = math.min(slots, snap.available_reserves or 0),
+                target_sector = 'HQ',
+            }
+        end
+        return { action = 'HOLD_HQ_CAP', count = 0, target_sector = 'HQ' }
+    end
+    if snap.threatened_sector ~= nil and (snap.available_reserves or 0) > 0 then
+        return { action = 'REINFORCE_SECTOR', count = 1, target_sector = snap.threatened_sector }
+    end
+    return { action = 'HOLD', count = 0, target_sector = nil }
+end
+
+---Validate stored Stage 2 attack state for V2/Core and V2/Store.
+---@param state V2AttackState
+---@param cfg V2AttackCommanderData
+---@param round integer
+---@param util V2Util
+---@return boolean
+function M.valid(state, cfg, round, util)
+    if type(state) ~= 'table' or type(cfg) ~= 'table' or round ~= 0 then
+        return false
+    end
+    for k, v in pairs(state) do
+        local expect = STATE_KEYS[k]
+        if expect == nil or type(v) ~= expect then
+            return false
+        end
+    end
+    if state.phase_ticks ~= nil and not util.integer(state.phase_ticks, 0, 1000000) then
+        return false
+    end
+    return true
+end
+
+local function resolve_era(cfg, era_id)
+    if type(era_id) == 'string' and cfg.eras[era_id] ~= nil then
+        return cfg.eras[era_id]
+    end
+    return cfg.eras.mid
+end
+
+local function assign_target(next_state, phase, order, support, target)
+    next_state.phase = phase
+    next_state.last_order = order
+    next_state.last_support = support
+    next_state.last_target_id = target.id
+    next_state.last_target_x = target.x
+    next_state.last_target_y = target.y
+end
+
+local function try_recon_step(cfg, next_state, works, axis, era, assets)
+    if next_state.recon_done then
+        return false
+    end
+    local recon_tgt, recon_asset = M.select_recon_target(cfg, works, axis, era, assets)
+    if recon_tgt and next_state.phase_ticks <= cfg.max_recon_ticks then
+        assign_target(next_state, 'RECON_AXIS', 'RECON', recon_asset, recon_tgt)
+        return true
+    end
+    next_state.recon_done = true
+    next_state.phase_ticks = 0
+    return false
+end
+
+local function try_wave_launch(cfg, next_state, payload, axis, era)
+    if next_state.wave_launched or (payload.ready_infantry or 0) < cfg.min_wave_size then
+        return false
+    end
+    local kind = (era.has_tanks and (payload.ready_tanks or 0) > 0) and 'combined_arms' or 'infantry_wave'
+    next_state.wave_launched = true
+    assign_target(next_state, 'LAUNCH_WAVE', 'ADVANCE_WAVE', kind, axis)
+    return true
+end
+
+local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis, era, assets)
+    local prep_tgt = M.select_prep_target(cfg, works, spotted, axis)
+    if not prep_tgt then
+        return false
+    end
+    local support = M.select_fire_support(cfg, prep_tgt, era, payload.supply or 0, assets, payload.persona_id)
+    if not support then
+        return false
+    end
+    local wx = payload.wave_x or payload.hq_x or 0
+    local wy = payload.wave_y or payload.hq_y or 0
+    if M.check_barrage_timing(cfg, wx, wy, prep_tgt, support) then
+        assign_target(next_state, 'PREP_FIRE', 'FIRE_SUPPORT', support.id, prep_tgt)
+        return true
+    end
+    -- Infantry still outside firing range: start closing so timed suppression lands right on range entry.
+    return try_wave_launch(cfg, next_state, payload, axis, era)
+end
+
+local function resolve_axis(cfg, state, works, payload)
+    if state.axis_x ~= nil and state.axis_y ~= nil then
+        return { id = state.axis_id, x = state.axis_x, y = state.axis_y }
+    end
+    return M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0)
+end
+
+local function init_next_state(state, axis)
+    return {
+        phase = state.phase or 'IDLE',
+        axis_id = axis and axis.id or nil,
+        axis_x = axis and axis.x or nil,
+        axis_y = axis and axis.y or nil,
+        phase_ticks = (state.phase_ticks or 0) + 1,
+        recon_done = state.recon_done == true,
+        wave_launched = state.wave_launched == true,
+        last_order = 'HOLD',
+    }
+end
+
+local function step_attack(state, payload, cfg)
+    assert(type(payload) == 'table', 'missing attack snapshot')
+    local era = resolve_era(cfg, payload.era)
+    local works, spotted = M.filter_fog_legal(payload.enemy_objects)
+    local axis = resolve_axis(cfg, state, works, payload)
+    local next_state = init_next_state(state, axis)
+    if not axis then
+        return next_state, {}
+    end
+    local assets = type(payload.assets) == 'table' and payload.assets or {}
+    if
+        try_recon_step(cfg, next_state, works, axis, era, assets)
+        or try_prep_fire_step(cfg, next_state, payload, works, spotted, axis, era, assets)
+        or try_wave_launch(cfg, next_state, payload, axis, era)
+    then
+        return next_state, {}
+    end
+    next_state.phase = next_state.wave_launched and 'FOLLOW_THROUGH' or 'PREP_FIRE'
+    next_state.last_order = next_state.wave_launched and 'FOLLOW_THROUGH' or 'WAIT_WAVE'
+    return next_state, {}
+end
+
+---Pure V2/Core reducer step for `ai_attack_tick` at round 0.
+---@param state V2AttackState
+---@param event V2AttackEvent
+---@param cfg V2AttackCommanderData
+---@return V2AttackState, table
+function M.step(state, event, cfg)
+    assert(event.round == 0, 'tactical attack commander requires round 0')
+    return step_attack(state, event.payload, cfg)
+end
+
+return M
