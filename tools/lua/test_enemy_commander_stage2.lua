@@ -1304,6 +1304,27 @@ local function test_p221b_classify_and_origin_guard()
     local k_hq, rev_hq = AttackRule.classify_object('TRENCH_HQ_TRIANGLE_00')
     confirm(k_cp == 'CONTROL_POINT' and rev_cp == true)
     confirm(k_hq == 'HQ' and rev_hq == true)
+    -- Get_Nearest_Passable_Point returning (false, 0, 0) must fall back to clamped (x, y), never (0, 0).
+    local got_x, got_y = nil, nil
+    local ok_fb = Defense.issue_ground_move({
+        data = { AIPlayer = 1 },
+        game = {
+            Get_Map_Playable_Boundary_Coordinates = function()
+                return { MinX = -5000, MaxX = 5000, MinY = -5000, MaxY = 5000 }
+            end,
+            Get_Nearest_Passable_Point = function()
+                return false, 0, 0
+            end,
+        },
+        server = {
+            Order_Company_With_Target_Position = function(_, act, x, y)
+                confirm(act == 'MoveToLocation')
+                got_x, got_y = x, y
+                return true
+            end,
+        },
+    }, { id = 77 }, 6200, -3100)
+    confirm(ok_fb and got_x == 5000 and got_y == -3100)
 end
 
 local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
