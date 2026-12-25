@@ -58,10 +58,25 @@ local function bucket_tag(n, prefix)
     return n >= 4 and (prefix .. '4') or (prefix .. '1')
 end
 
-local function emit_ticks(emit, seen, payload, ticks)
-    if type(payload) == 'table' then
-        emit_ack(emit, seen, payload.has_can_see == true and 'in_see_y' or 'in_see_n')
+local function emit_hp_probe_receipts(emit, seen, payload)
+    if type(payload) ~= 'table' then
+        return
     end
+    emit_ack(emit, seen, payload.has_can_see == true and 'in_see_y' or 'in_see_n')
+    local hp_info = type(payload.hp_probe) == 'table' and payload.hp_probe or nil
+    if hp_info and type(hp_info.kind) == 'string' then
+        emit_ack(emit, seen, 'hp_' .. hp_info.kind)
+        if hp_info.dropped == true then
+            emit_ack(emit, seen, 'hp_drop')
+        end
+    end
+    if (payload.dmg_sig_hits or 0) > 0 then
+        emit_ack(emit, seen, 'dmg_sig')
+    end
+end
+
+local function emit_ticks(emit, seen, payload, ticks)
+    emit_hp_probe_receipts(emit, seen, payload)
     for i = 1, #TICK_MARKS do
         local mark = TICK_MARKS[i]
         if ticks >= mark[1] and not seen[mark[3]] then

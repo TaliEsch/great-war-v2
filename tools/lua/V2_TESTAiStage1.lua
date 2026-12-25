@@ -35,8 +35,10 @@ local function format_lines(snap, st)
         st.last_pressure or 0,
         st.last_willingness or 0
     )
+    local probe = type(snap.hp_probe) == 'table' and snap.hp_probe or nil
+    local sample_str = probe and (tostring(probe.id or 0) .. ':' .. tostring(probe.hp)) or 'none'
     local line2 = string.format(
-        'r=%d fc=%d l=%.2f bf=%.2f tk=%d ct=%d ar=%d ap=%d',
+        'r=%d fc=%d l=%.2f bf=%.2f tk=%d ct=%d ar=%d ap=%d sh=%s ds=%d',
         snap.reserves or 0,
         snap.field_count or 0,
         snap.losses_per_min or 0,
@@ -44,7 +46,9 @@ local function format_lines(snap, st)
         bit(snap.tank_threat),
         bit(snap.forward_contested),
         bit(snap.arty_ready),
-        bit(st.arty_prep_done)
+        bit(st.arty_prep_done),
+        sample_str,
+        snap.dmg_sig_hits or 0
     )
     return line1, line2
 end
@@ -77,6 +81,14 @@ local TICK_MARKS = {
     { 50, 'tick_100s', 't100' },
     { 60, 'tick_120s', 't120' },
     { 70, 'tick_140s', 't140' },
+    { 80, 'tick_160s', 't160' },
+    { 90, 'tick_180s', 't180' },
+    { 100, 'tick_200s', 't200' },
+    { 110, 'tick_220s', 't220' },
+    { 120, 'tick_240s', 't240' },
+    { 130, 'tick_260s', 't260' },
+    { 140, 'tick_280s', 't280' },
+    { 150, 'tick_300s', 't300' },
 }
 
 local ACTION_RECEIPTS = {
@@ -168,7 +180,21 @@ local function emit_yield_readings(emit, emitted, snap, st)
     end
 end
 
+local function emit_health_diagnostics(emit, emitted, snap)
+    local probe = type(snap.hp_probe) == 'table' and snap.hp_probe or nil
+    if probe and type(probe.kind) == 'string' then
+        emit_pair(emit, emitted, 'hp_' .. probe.kind)
+        if probe.dropped == true then
+            emit_pair(emit, emitted, 'hp_drop')
+        end
+    end
+    if (snap.dmg_sig_hits or 0) > 0 then
+        emit_pair(emit, emitted, 'dmg_sig')
+    end
+end
+
 local function emit_contact_signals(emit, emitted, snap, st)
+    emit_health_diagnostics(emit, emitted, snap)
     if (snap.bleeding_elsewhere or 0) > 0 then
         emit_pair(emit, emitted, 'in_bleed_far')
     end

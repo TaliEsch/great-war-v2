@@ -1060,6 +1060,12 @@ local function test_stage2_guards_and_stock_fallback()
     env.OffenseManager:Director()
     env.OffenseManager:ScoutCheck()
     confirm(calls.directors == 3 and calls.scouts == 2)
+    -- Disabled enemy_commander_attack slot (e.g. after Core validation failure) must fall back to stock Director!
+    local env_dis, gd_dis, calls_dis = make_stage2_live_env()
+    env_dis.OffenseManager:Init(1, gd_dis)
+    env_dis.V2_BestAI_StoreRoot().slots.enemy_commander_attack.disabled = true
+    env_dis.OffenseManager:Director()
+    confirm(calls_dis.directors == 1)
 end
 
 test_stock_passiveness_bug_fixes()

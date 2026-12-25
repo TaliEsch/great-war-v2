@@ -90,6 +90,7 @@ local HOST = {
     tick_timer = nil,
     runtime = nil,
     hydrated_root = nil,
+    last_line_points = nil,
     orig_load_gameplay_data = nil,
     orig_purchase_trenches = nil,
     orig_supplement = nil,
@@ -100,10 +101,15 @@ local HOST = {
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
+    dmg_signal_handles = {},
 }
 
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
+
+local function empty_pending_damage()
+    return { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
+end
 
 local function make_plain_state(disabled, root)
     return {
@@ -119,6 +125,10 @@ local function make_plain_state(disabled, root)
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
+        company_alive_ids = nil,
+        dmg_registered_ids = {},
+        pending_damage = empty_pending_damage(),
+        hp_probe = nil,
         bleeding_elsewhere = 0,
         root = root,
     }
@@ -217,13 +227,14 @@ end
 
 local function slot_data()
     local root = ensure_state().root
-    return root and root.slots and root.slots.enemy_commander and root.slots.enemy_commander.data or nil
+    local slot = root and root.slots and root.slots.enemy_commander or nil
+    return (slot and slot.disabled ~= true) and slot.data or nil
 end
 
 local function attack_slot_data()
     local root = ensure_state().root
-    return root and root.slots and root.slots.enemy_commander_attack and root.slots.enemy_commander_attack.data
-        or nil
+    local slot = root and root.slots and root.slots.enemy_commander_attack or nil
+    return (slot and slot.disabled ~= true) and slot.data or nil
 end
 
 local function is_normal_battle()
@@ -312,13 +323,33 @@ local function decay_or_add(prev_val, delta)
     return decayed < 0.01 and 0 or decayed
 end
 
+local function drain_pending_damage(s)
+    local p = type(s.pending_damage) == 'table' and s.pending_damage or empty_pending_damage()
+    s.pending_damage = empty_pending_damage()
+    return p
+end
+
+local function merge_sector_losses(base, extra)
+    if type(extra) ~= 'table' then
+        return base
+    end
+    for sec, val in pairs(extra) do
+        if type(val) == 'number' and val > (base[sec] or 0) then
+            base[sec] = val
+        end
+    end
+    return base
+end
+
 local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
     local peaks = update_peak_hp(s, hp_map)
+    local pend = drain_pending_damage(s)
     if next_ticks <= SETTLE_TICKS then
         s.company_hp = hp_map
         s.company_sector = sector_map
+        s.company_alive_ids = alive_ids
         s.bleeding_elsewhere = 0
-        return 0, 0, {}
+        return 0, 0, {}, 0
     end
     local sec_loss, far_loss, by_sector = HOST.Defense.compute_classified_hp_loss(
         s.company_hp,
@@ -326,14 +357,20 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
         peaks,
         alive_ids,
         s.company_sector,
-        sector_map
+        sector_map,
+        s.company_alive_ids,
+        PGGame
     )
+    sec_loss = math.max(sec_loss, pend.sector_loss or 0)
+    far_loss = math.max(far_loss, pend.far_loss or 0)
+    by_sector = merge_sector_losses(by_sector, pend.by_sector)
     s.company_hp = hp_map
     s.company_sector = sector_map
+    s.company_alive_ids = alive_ids
     local losses = decay_or_add(st.losses_per_min, sec_loss)
     local far = decay_or_add(s.bleeding_elsewhere, far_loss)
     s.bleeding_elsewhere = far
-    return losses, far, by_sector
+    return losses, far, by_sector, pend.hits or 0
 end
 
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_read)
@@ -346,6 +383,8 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_re
     return {
         losses_per_min = army_read.losses,
         bleeding_elsewhere = army_read.far_losses,
+        dmg_sig_hits = army_read.sig_hits or 0,
+        hp_probe = army_read.hp_probe,
         has_unknown_role = army_read.unknown_role == true,
         tank_threat = tank_threat,
         forward_contested = forward_contested,
@@ -379,6 +418,12 @@ local function stop_defense_timer()
     HOST.tick_timer = nil
 end
 
+local function restore_field(tbl, key, orig)
+    if type(tbl) == 'table' and orig ~= nil then
+        tbl[key] = orig
+    end
+end
+
 ---Restore every wrapped stock callback, stop any active V2 timer, and disable V2 hooks on error.
 function V2_BestAI_Rollback()
     ensure_state().disabled = true
@@ -386,38 +431,17 @@ function V2_BestAI_Rollback()
     if HOST.orig_load_gameplay_data then
         LoadGameplayData = HOST.orig_load_gameplay_data
     end
-    if type(PreBattleManager) == 'table' then
-        if HOST.orig_purchase_trenches then
-            PreBattleManager.PurchaseTrenches = HOST.orig_purchase_trenches
-        end
-        if HOST.orig_supplement then
-            PreBattleManager.Supplement = HOST.orig_supplement
-        end
-    end
-    if type(OffenseManager) == 'table' then
-        if HOST.orig_offense_init then
-            OffenseManager.Init = HOST.orig_offense_init
-        end
-        if HOST.orig_offense_director then
-            OffenseManager.Director = HOST.orig_offense_director
-        end
-        if HOST.orig_scout_check then
-            OffenseManager.ScoutCheck = HOST.orig_scout_check
-        end
-        if HOST.orig_coordinate_attackers then
-            OffenseManager.CoordinateAttackers = HOST.orig_coordinate_attackers
-        end
-    end
-    if type(DefenseManager) == 'table' then
-        if HOST.orig_allocate_defenses then
-            DefenseManager.AllocateDefenses = HOST.orig_allocate_defenses
-        end
-        if HOST.orig_allocate_trenches then
-            DefenseManager.AllocateTrenches = HOST.orig_allocate_trenches
-        end
-    end
-    if type(AbilityManager) == 'table' and HOST.orig_launch_air then
-        AbilityManager.LaunchAirMission = HOST.orig_launch_air
+    restore_field(PreBattleManager, 'PurchaseTrenches', HOST.orig_purchase_trenches)
+    restore_field(PreBattleManager, 'Supplement', HOST.orig_supplement)
+    restore_field(OffenseManager, 'Init', HOST.orig_offense_init)
+    restore_field(OffenseManager, 'Director', HOST.orig_offense_director)
+    restore_field(OffenseManager, 'ScoutCheck', HOST.orig_scout_check)
+    restore_field(OffenseManager, 'CoordinateAttackers', HOST.orig_coordinate_attackers)
+    restore_field(DefenseManager, 'AllocateDefenses', HOST.orig_allocate_defenses)
+    restore_field(DefenseManager, 'AllocateTrenches', HOST.orig_allocate_trenches)
+    restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
+    if HOST.Defense then
+        HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
 end
 
@@ -650,6 +674,28 @@ function V2_BestAI_AllocateTrenches(self, list, trenches, focus_rally)
     return HOST.orig_allocate_trenches(self, list, filtered, focus_rally)
 end
 
+---Additive `ObjectHealthChanged` callback (Save/Load-safe top-level global) accumulating exact HP deltas.
+---@param data table?
+---@param params table?
+function V2_BestAI_ObjectDamaged(data, params)
+    local s = ensure_state()
+    if s.disabled or not HOST.Defense then
+        return
+    end
+    if type(s.pending_damage) ~= 'table' then
+        s.pending_damage = empty_pending_damage()
+    end
+    pcall(
+        HOST.Defense.record_damage_event,
+        PGGame,
+        AIData,
+        s.pending_damage,
+        data,
+        params,
+        HOST.last_line_points
+    )
+end
+
 ---Block defensive bomber sorties while allowing recon and fighter missions.
 ---@param self table
 ---@param pos table
@@ -792,6 +838,22 @@ local function count_visible_enemies(enemies)
     return vis
 end
 
+local function refresh_damage_probe(ctx, s)
+    if type(s.dmg_registered_ids) ~= 'table' then
+        s.dmg_registered_ids = {}
+    end
+    HOST.Defense.ensure_damage_signals(
+        ctx.game,
+        ctx.data,
+        s.dmg_registered_ids,
+        V2_BestAI_ObjectDamaged,
+        HOST.dmg_signal_handles
+    )
+    local hp_probe = HOST.Defense.probe_company_health(ctx.game, ctx.data, s.hp_probe)
+    s.hp_probe = hp_probe
+    return hp_probe
+end
+
 local function trigger_attack_fallback(reason)
     ensure_state().attack_fallback = true
     notify_witness('on_attack_fallback', reason)
@@ -820,6 +882,8 @@ local function run_attack_tick_body()
         ctx.ability_mgr
     )
     local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
+    local hp_probe = refresh_damage_probe(ctx, s)
+    local pend = drain_pending_damage(s)
     local persona_st = slot_data()
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local payload = {
@@ -836,6 +900,8 @@ local function run_attack_tick_body()
         enemy_objects = enemies,
         assets = assets,
         hq_status = hq_status,
+        hp_probe = hp_probe,
+        dmg_sig_hits = pend.hits or 0,
         visible_enemies = count_visible_enemies(enemies),
         has_can_see = has_can_see,
     }
@@ -880,10 +946,12 @@ function V2_BestAI_DefenseTick()
     end
     local ctx = build_ctx()
     ctx.line_points = HOST.Defense.load_line_points(ctx.game, ctx.data)
+    HOST.last_line_points = ctx.line_points
     local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role =
         HOST.Defense.read_company_health_map(ctx.game, ctx.data, ctx.line_points)
+    local hp_probe = refresh_damage_probe(ctx, s)
     local next_ticks = (st.live_ticks or 0) + 1
-    local losses, far_losses, by_sector =
+    local losses, far_losses, by_sector, sig_hits =
         compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
     local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st, by_sector)
     if tx == nil or ty == nil then
@@ -894,6 +962,8 @@ function V2_BestAI_DefenseTick()
         field_hp = field_hp,
         losses = losses,
         far_losses = far_losses,
+        sig_hits = sig_hits,
+        hp_probe = hp_probe,
         unknown_role = unknown_role,
         next_ticks = next_ticks,
     })
@@ -980,6 +1050,10 @@ function V2_BestAI_AttachWitness(witness)
         s.company_hp = nil
         s.company_peak_hp = nil
         s.company_sector = nil
+        s.company_alive_ids = nil
+        s.dmg_registered_ids = {}
+        s.pending_damage = empty_pending_damage()
+        s.hp_probe = nil
         s.bleeding_elsewhere = 0
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)

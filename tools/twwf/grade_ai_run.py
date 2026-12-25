@@ -34,8 +34,9 @@ _DAMAGE_RE = re.compile(
     r"Process_Take_Damage_As_Damage:\s+(.*)"
 )
 _RECEIPT_RE = re.compile(r"Found file\b.*V2_TEST_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
+_RECEIPT2_RE = re.compile(r"Found file\b.*V2_TEST2_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
 _TACTICAL_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_TACTICAL\.lua\b", re.IGNORECASE)
-_DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST_delegate_ok\.lua\b", re.IGNORECASE)
+_DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST2?_(?:atk_)?delegate_ok\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
     r"(?:Lua error|LUA_ERROR|Script error|stack traceback|attempt to (?:index|call|perform)|"
     r"BAD DATA|InWire|invalid state)",
@@ -52,8 +53,8 @@ _STRUCTURE_PREFIXES = (
     "GRID_PLACE_RAZORWIRE_",
 )
 _IGNORED_SUBSTRINGS = ("_DESTROYABLE", "INVISIBLE_")
-# Aligned with tools/twwf/package.py STAGE1_AI_RECEIPTS and tools/lua/V2_TESTAiStage1.lua.
-_TICK_PREFIXES = ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
+# Aligned with tools/twwf/package.py STAGE1_AI_RECEIPTS and STAGE2_AI_RECEIPTS.
+_TICK_PREFIXES = tuple(f"t{s:03d}" for s in range(20, 301, 20))
 _SENSING_EXACT = frozenset(
     {"read_l1", "read_p20", "read_p40", "read_p60", "trigger_losses", "trigger_tank", "trigger_contest"}
 )
@@ -78,7 +79,17 @@ _QUIET_FORBIDDEN_EXACT = frozenset(
     }
 )
 _QUIET_FORBIDDEN_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
-_EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback"})
+_EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback", "atk_fallback"})
+_STAGE2_REQUIRED = (
+    "atk_delegate_ok",
+    "atk_mode_on",
+    "atk_axis_picked",
+    "atk_prep_fired",
+    "atk_wave_launched",
+    "atk_wave_arrived",
+    "in_see_y",
+)
+STAGE2_MAX_PREP_TO_ARRIVAL_S = 25.0
 
 
 @dataclass
@@ -108,13 +119,14 @@ class ModLogSummary:
     unpaired: list[str] = field(default_factory=list)
     faults: list[str] = field(default_factory=list)
     receipt_times: dict[str, str] = field(default_factory=dict)
+    receipt_epoch_s: dict[str, float] = field(default_factory=dict)
     lua_errors: int = 0
     lua_error_lines: list[str] = field(default_factory=list)
 
 
 @dataclass
 class GradeReport:
-    """Structured Stage 1 grading verdict and raw evidence counts."""
+    """Structured Stage 1 or Stage 2 grading verdict and raw evidence counts."""
 
     evidence_dir: str
     mode: str
@@ -126,6 +138,7 @@ class GradeReport:
     sensing_receipts: list[str]
     damage: DamageSummary
     mod_log: ModLogSummary
+    prep_to_arrival_s: float | None = None
 
 
 def parse_log_ts(text: str) -> datetime | None:
@@ -371,23 +384,29 @@ def _is_fault_receipt(name: str) -> bool:
     return name in _EXPLICIT_FAULTS or name.endswith(("_fault", "_error"))
 
 
-def parse_mod_log(log_dir: Path, window_start: datetime, window_end: datetime) -> ModLogSummary:
-    """Extract paired ``Found file`` ``V2_TEST_*`` receipts and engine Lua/assertion errors."""
+def parse_mod_log(
+    log_dir: Path,
+    window_start: datetime,
+    window_end: datetime,
+    prefix: str = "V2_TEST",
+) -> ModLogSummary:
+    """Extract paired ``Found file`` ``V2_TEST_*`` or ``V2_TEST2_*`` receipts and Lua/assertion errors."""
     summary = ModLogSummary()
-    base_seen: dict[str, str] = {}
+    base_seen: dict[str, tuple[str, float]] = {}
     acks: set[str] = set()
+    receipt_re = _RECEIPT2_RE if prefix == "V2_TEST2" else _RECEIPT_RE
     window = (window_start, window_end)
     for last_ts, line in _iter_window_lines(log_dir, "Mod_Log_16000.txt", window):
         if _LUA_ERROR_RE.search(line):
             summary.lua_error_lines.append(line.strip())
-        m = _RECEIPT_RE.search(line)
+        m = receipt_re.search(line)
         if not m:
             continue
         tag = m.group(1).lower()
         if tag.endswith("_ack"):
             acks.add(tag[:-4])
         elif tag not in base_seen:
-            base_seen[tag] = fmt_utc(last_ts) or ""
+            base_seen[tag] = (fmt_utc(last_ts) or "", last_ts.timestamp())
     _scan_error_series(log_dir, "InstanceLog_16000.txt", window, summary.lua_error_lines)
     _scan_error_series(log_dir, "InstanceErrorLog_16000.txt", window, summary.lua_error_lines)
     summary.paired = sorted(name for name in base_seen if name in acks)
@@ -395,7 +414,8 @@ def parse_mod_log(log_dir: Path, window_start: datetime, window_end: datetime) -
     orphan_ack = [f"{name}_ack" for name in acks if name not in base_seen]
     summary.unpaired = sorted(orphan_base + orphan_ack)
     summary.faults = sorted(name for name in base_seen if _is_fault_receipt(name))
-    summary.receipt_times = {name: base_seen[name] for name in summary.paired}
+    summary.receipt_times = {name: base_seen[name][0] for name in summary.paired}
+    summary.receipt_epoch_s = {name: base_seen[name][1] for name in summary.paired}
     summary.lua_errors = len(summary.lua_error_lines)
     return summary
 
@@ -412,15 +432,20 @@ def _is_quiet_false_trigger(name: str) -> bool:
     )
 
 
-def _collect_base_failures(mod_log: ModLogSummary) -> list[str]:
+def _collect_common_log_failures(mod_log: ModLogSummary) -> list[str]:
     reasons: list[str] = []
-    paired = set(mod_log.paired)
     if mod_log.lua_errors > 0:
         reasons.append(f"lua_errors={mod_log.lua_errors}")
     if mod_log.unpaired:
         reasons.append(f"unpaired_receipts={','.join(mod_log.unpaired)}")
     if mod_log.faults:
         reasons.append(f"fault_receipts={','.join(mod_log.faults)}")
+    return reasons
+
+
+def _collect_base_failures(mod_log: ModLogSummary) -> list[str]:
+    reasons = _collect_common_log_failures(mod_log)
+    paired = set(mod_log.paired)
     if "delegate_ok" not in paired:
         reasons.append("missing_delegate_ok")
     if not any(r.startswith("fortify_") for r in paired):
@@ -494,6 +519,56 @@ def grade_stage1(
     )
 
 
+def _evaluate_stage2_gates(mod_log: ModLogSummary) -> tuple[str, list[str], float | None]:
+    reasons = _collect_common_log_failures(mod_log)
+    paired = set(mod_log.paired)
+    for req in _STAGE2_REQUIRED:
+        if req not in paired:
+            reasons.append(f"missing_{req}")
+    if not any(r.startswith(_TICK_PREFIXES) and "_e" in r for r in paired):
+        reasons.append("missing_tick_enemy_bucket")
+    if not any(r.startswith(_TICK_PREFIXES) and "_c" in r for r in paired):
+        reasons.append("missing_tick_company_bucket")
+    prep_to_arrival: float | None = None
+    if "atk_prep_fired" in mod_log.receipt_epoch_s and "atk_wave_arrived" in mod_log.receipt_epoch_s:
+        prep_to_arrival = round(
+            mod_log.receipt_epoch_s["atk_wave_arrived"] - mod_log.receipt_epoch_s["atk_prep_fired"], 3
+        )
+        if prep_to_arrival < 0.0 or prep_to_arrival > STAGE2_MAX_PREP_TO_ARRIVAL_S:
+            reasons.append(f"prep_to_arrival_out_of_window({prep_to_arrival}s)")
+    return ("PASS" if not reasons else "FAIL (stage2)"), reasons, prep_to_arrival
+
+
+def grade_stage2(
+    ev_dir: Path,
+    start_override: str | None = None,
+    end_override: str | None = None,
+    ai_owner_prefix: str = AI_OWNER_PREFIX,
+) -> GradeReport:
+    """Grade a Stage 2 AI ATTACKING play-evidence folder against STAGE2-SPEC.md gates."""
+    window_start, window_end, first_move = resolve_window(ev_dir, start_override, end_override)
+    log_dir = ev_dir / "log"
+    damage = parse_damage_logs(log_dir, window_start, window_end, ai_owner_prefix)
+    mod_log = parse_mod_log(log_dir, window_start, window_end, prefix="V2_TEST2")
+    verdict, reasons, prep_to_arrival = _evaluate_stage2_gates(mod_log)
+    sensing = sorted(
+        r for r in mod_log.paired if r.startswith(("atk_", "in_", "hp_", "dmg_")) or r.startswith(_TICK_PREFIXES)
+    )
+    return GradeReport(
+        evidence_dir=str(ev_dir),
+        mode="stage2",
+        window_start=fmt_utc(window_start) or "",
+        window_end=fmt_utc(window_end) or "",
+        first_move_utc=fmt_utc(first_move),
+        verdict=verdict,
+        reasons=reasons,
+        sensing_receipts=sensing,
+        damage=damage,
+        mod_log=mod_log,
+        prep_to_arrival_s=prep_to_arrival,
+    )
+
+
 def format_report(report: GradeReport) -> str:
     """Format a GradeReport as a concise plain-text evidence table."""
     top_types = ", ".join(f"{name}={cnt}" for name, cnt in list(report.damage.ai_unit_types.items())[:5]) or "none"
@@ -512,21 +587,34 @@ def format_report(report: GradeReport) -> str:
         f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors} (first={first_receipt})",
         f"Sensing receipts:    {', '.join(report.sensing_receipts) or 'none'}",
     ]
+    if report.prep_to_arrival_s is not None:
+        lines.append(f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s (window 0..25s)")
     if report.reasons:
         lines.append(f"Reasons: {', '.join(report.reasons)}")
     return "\n".join(lines)
 
 
+def _detect_stage(ev_dir: Path, start_override: str | None, end_override: str | None) -> str:
+    window_start, window_end, _ = resolve_window(ev_dir, start_override, end_override)
+    mod2 = parse_mod_log(ev_dir / "log", window_start, window_end, prefix="V2_TEST2")
+    return "2" if mod2.paired or mod2.unpaired else "1"
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for grading an evidence folder."""
-    parser = argparse.ArgumentParser(description="Grade a Stage 1 AI play-evidence folder objectively.")
+    parser = argparse.ArgumentParser(description="Grade a Stage 1 or Stage 2 AI play-evidence folder objectively.")
     parser.add_argument("evidence_dir", type=Path, help="Path to evidence folder containing log/ and phase.log")
+    parser.add_argument("--stage", choices=("auto", "1", "2"), default="auto")
     parser.add_argument("--mode", choices=("auto", "contact", "quiet"), default="auto")
     parser.add_argument("--start", default=None, help="Optional UTC start override (YYYY-MM-DD HH:MM:SSZ)")
     parser.add_argument("--end", default=None, help="Optional UTC end override (YYYY-MM-DD HH:MM:SSZ)")
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON instead of text")
     args = parser.parse_args(argv)
-    report = grade_stage1(args.evidence_dir, mode=args.mode, start_override=args.start, end_override=args.end)
+    stage = _detect_stage(args.evidence_dir, args.start, args.end) if args.stage == "auto" else args.stage
+    if stage == "2":
+        report = grade_stage2(args.evidence_dir, start_override=args.start, end_override=args.end)
+    else:
+        report = grade_stage1(args.evidence_dir, mode=args.mode, start_override=args.start, end_override=args.end)
     if args.as_json:
         print(json.dumps(report, default=lambda obj: obj.__dict__, indent=2))
     else:

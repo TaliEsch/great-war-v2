@@ -787,6 +787,8 @@ AI_TACTICAL_CALLS = {
     "PGGame.Get_Company_From_Object",
     "PGGame.Get_Company_Health",
     "PGGame.Is_Object_In_State",
+    "PGGame.Register_Object_Signal",
+    "PGGame.Unregister_Object_Signal",
     "PGGame.Create_ObjectSet",
     "PGGame.ObjectSet_Values",
     "PGGame.Get_Companies_Occupying_Trench",
