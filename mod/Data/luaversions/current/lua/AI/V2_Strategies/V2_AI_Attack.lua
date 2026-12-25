@@ -9,7 +9,9 @@ local M = {}
 
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
 local HQ_THREAT_RADIUS_SQ = 3600 * 3600
-local BAD_WEATHER_STATES = { 'Weather_Rain', 'Weather_Fog', 'Weather_Storm', 'Rain', 'Fog' }
+-- Exact stock ObjectStates.xml weather lockout states (Heavy Fog also blocks Observation Balloons).
+local AIR_LOCKOUT_STATES = { 'TacticalRainAircraftLockout', 'TacticalHeavyFogLockout' }
+local BALLOON_LOCKOUT_STATE = 'TacticalHeavyFogLockout'
 
 local function obj_pos(game, ref, defense)
     if type(defense) == 'table' and type(defense.target_pos) == 'function' then
@@ -98,7 +100,7 @@ local function build_enemy_entry(ctx, ref, id, x, y)
         visible = visible,
         destroyed = dead,
         scouted = flag_set(ctx.scouted_ids, id),
-        suppressed = flag_set(ctx.suppressed_ids, id),
+        suppressed = flag_set(ctx.suppressed_ids, id) or flag_set(ctx.failed_fire_ids, id),
     }
 end
 
@@ -252,6 +254,42 @@ local function launch_air_mission(ctx, target, mission)
     return ok and launched ~= nil and launched ~= false
 end
 
+local function list_has_valid_balloon(game, list)
+    if type(list) ~= 'table' then
+        return false
+    end
+    for _, b in pairs(list) do
+        if b and game.Is_Object_Valid(b) == true and not in_state(game, b, 'Dead') then
+            return true
+        end
+    end
+    return false
+end
+
+local function has_live_balloon(game, data, ability_mgr)
+    if type(game) ~= 'table' or type(data) ~= 'table' then
+        return false
+    end
+    if data.AIPlayer ~= nil and in_state(game, data.AIPlayer, BALLOON_LOCKOUT_STATE) then
+        return false
+    end
+    local am_gd = type(data.AirMissions) == 'table' and data.AirMissions.MyBalloonObjects or nil
+    local am_mgr = type(ability_mgr) == 'table' and ability_mgr.MyBalloonObjects or nil
+    return list_has_valid_balloon(game, am_mgr)
+        or list_has_valid_balloon(game, data.MyBalloonObjects)
+        or list_has_valid_balloon(game, am_gd)
+end
+
+local function execute_balloon_recon(ctx)
+    if not has_live_balloon(ctx.game, ctx.data, ctx.ability_mgr) then
+        return false
+    end
+    if type(ctx.ability_mgr) == 'table' and type(ctx.ability_mgr.AdjustBalloons) == 'function' then
+        pcall(ctx.ability_mgr.AdjustBalloons, ctx.ability_mgr)
+    end
+    return true
+end
+
 ---Dispatch directed recon along the planned attack axis (replaces stock blind ScoutCheck).
 ---@param ctx table
 ---@param target table
@@ -261,6 +299,9 @@ end
 function M.execute_recon(ctx, target, asset, scout_company)
     if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number' then
         return false
+    end
+    if asset == 'balloon' then
+        return execute_balloon_recon(ctx)
     end
     if asset == 'recon_aircraft' then
         local mission = ctx.recon_mission or M.resolve_air_mission(ctx.game, ctx.data, 'RECON')
@@ -505,22 +546,8 @@ local function resolve_ready_battery(game, bat, defense)
 end
 
 local function is_bad_air_weather(game, ai_player)
-    for i = 1, #BAD_WEATHER_STATES do
-        if in_state(game, ai_player, BAD_WEATHER_STATES[i]) then
-            return true
-        end
-    end
-    return false
-end
-
-local function has_live_balloon(game, data)
-    local am = type(data.AirMissions) == 'table' and data.AirMissions or nil
-    local list = am and type(am.MyBalloonObjects) == 'table' and am.MyBalloonObjects or nil
-    if not list then
-        return false
-    end
-    for _, b in pairs(list) do
-        if b and game.Is_Object_Valid(b) == true and not in_state(game, b, 'Dead') then
+    for i = 1, #AIR_LOCKOUT_STATES do
+        if in_state(game, ai_player, AIR_LOCKOUT_STATES[i]) then
             return true
         end
     end
@@ -545,7 +572,19 @@ local function has_ready_air_wing(game, data, defense)
     return supply >= min_sup
 end
 
+local function resolve_siege_caster(game, data)
+    local spawner = data.SpawnObject
+    if not spawner or game.Is_Object_Valid(spawner) ~= true or (data.SiegeArtilleryDelay or 0) >= 1 then
+        return nil
+    end
+    if not in_state(game, data.AIPlayer, 'TECH_MECH_AdvArtillery_1') then
+        return nil
+    end
+    return spawner
+end
+
 local function scan_artillery_assets(game, data, defense, flags, bats)
+    local ai_player = data.AIPlayer
     local list = type(data.AllMyArtillery) == 'table' and data.AllMyArtillery or {}
     for _, raw in pairs(list) do
         local firing = resolve_ready_battery(game, raw, defense)
@@ -555,23 +594,28 @@ local function scan_artillery_assets(game, data, defense, flags, bats)
                 flags.siege_ready = true
                 bats.siege = bats.siege or firing
             elseif cls == 'heavy' then
-                flags.heavy_ready, flags.gas_ready, flags.airburst_ready = true, true, true
+                flags.heavy_ready = true
                 bats.heavy = bats.heavy or firing
             else
-                flags.light_ready, flags.rolling_ready, flags.smoke_ready = true, true, true
+                flags.light_ready = true
                 bats.light = bats.light or firing
             end
         end
     end
+    flags.gas_ready = flags.heavy_ready and in_state(game, ai_player, 'TECH_MECH_GasShells')
+    flags.airburst_ready = flags.heavy_ready and in_state(game, ai_player, 'TECH_MECH_TimedExplShells')
+    flags.rolling_ready = flags.light_ready and in_state(game, ai_player, 'TECH_MECH_OrdersRollingBarrage')
+    flags.smoke_ready = flags.light_ready and in_state(game, ai_player, 'TECH_MECH_OrdersSmokeRounds')
 end
 
----Collect ready artillery, siege, air wing, and balloon readiness flags for Stage 2 fire-support selection.
+---Collect ready artillery, stock SpawnObject siege, air wing, and balloon readiness flags.
 ---@param game table
 ---@param data table?
 ---@param wave_launched boolean
 ---@param defense table?
+---@param ability_mgr table?
 ---@return table, table
-function M.collect_attack_assets(game, data, wave_launched, defense)
+function M.collect_attack_assets(game, data, wave_launched, defense, ability_mgr)
     local flags = {
         light_ready = false,
         heavy_ready = false,
@@ -590,18 +634,18 @@ function M.collect_attack_assets(game, data, wave_launched, defense)
         return flags, bats
     end
     scan_artillery_assets(game, data, defense, flags, bats)
-    if not flags.siege_ready and in_state(game, data.AIPlayer, 'TECH_MECH_AdvArtillery_1') then
-        local cast_bat = bats.heavy or bats.light
-        if cast_bat ~= nil then
+    if not flags.siege_ready then
+        local spawner = resolve_siege_caster(game, data)
+        if spawner ~= nil then
             flags.siege_ready = true
-            bats.siege = cast_bat
+            bats.siege = spawner
         end
     end
     if has_ready_air_wing(game, data, defense) then
         flags.recon_air_ready = true
-        flags.bomber_ready = true
+        flags.bomber_ready = in_state(game, data.AIPlayer, 'TECH_AIRSUP_FlightTech_2')
     end
-    flags.balloon_ready = has_live_balloon(game, data)
+    flags.balloon_ready = has_live_balloon(game, data, ability_mgr)
     return flags, bats
 end
 
@@ -686,6 +730,7 @@ function M.collect_hq_status(game, data, enemies, forces)
 end
 
 ---Execute a reactive HQ scramble when Threat-Based HQ Defence requests garrisoning.
+---Removes the scrambled company from `forces.infantry` so same-tick waves never overwrite its order.
 ---@param ctx table
 ---@param action string?
 ---@param forces table
@@ -701,8 +746,11 @@ function M.execute_rebalance(ctx, action, forces)
     then
         return false
     end
-    local ok =
-        pcall(ctx.server.Order_Company_Garrison_Trench, forces.infantry[#forces.infantry], ctx.data.MyHQTrench)
+    local idx = #forces.infantry
+    local ok = pcall(ctx.server.Order_Company_Garrison_Trench, forces.infantry[idx], ctx.data.MyHQTrench)
+    if ok then
+        table.remove(forces.infantry, idx)
+    end
     return ok
 end
 

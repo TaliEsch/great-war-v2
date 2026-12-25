@@ -115,6 +115,7 @@ local function make_plain_state(disabled, root)
         attack_fallback = false,
         scouted_ids = {},
         suppressed_ids = {},
+        failed_fire_ids = {},
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -718,6 +719,7 @@ local function build_attack_ctx(s)
         attack_rule = HOST.AttackRule,
         scouted_ids = s.scouted_ids,
         suppressed_ids = s.suppressed_ids,
+        failed_fire_ids = s.failed_fire_ids,
     }
 end
 
@@ -730,6 +732,20 @@ local function combine_wave_units(forces)
         wave[#wave + 1] = forces.infantry[i]
     end
     return wave
+end
+
+local function record_fire_outcome(s, tgt_id, ok)
+    if tgt_id == nil then
+        return
+    end
+    if ok then
+        s.suppressed_ids[tgt_id] = true
+        return
+    end
+    if type(s.failed_fire_ids) ~= 'table' then
+        s.failed_fire_ids = {}
+    end
+    s.failed_fire_ids[tgt_id] = true
 end
 
 local function execute_attack_order(ctx, s, next_st, forces, bats)
@@ -751,9 +767,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats)
         local spec = HOST.AttackData.fire_support[next_st.last_support]
         local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
         local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
-        if ok and tgt.id ~= nil then
-            s.suppressed_ids[tgt.id] = true
-        end
+        record_fire_outcome(s, tgt.id, ok)
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
         local wave = combine_wave_units(forces)
@@ -798,8 +812,13 @@ local function run_attack_tick_body()
         trigger_attack_fallback('empty_snapshot')
         return
     end
-    local assets, bats =
-        HOST.AttackAdapter.collect_attack_assets(ctx.game, ctx.data, atk_st.wave_launched, HOST.Defense)
+    local assets, bats = HOST.AttackAdapter.collect_attack_assets(
+        ctx.game,
+        ctx.data,
+        atk_st.wave_launched,
+        HOST.Defense,
+        ctx.ability_mgr
+    )
     local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
     local persona_st = slot_data()
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
@@ -943,6 +962,7 @@ function V2_BestAI_AttachWitness(witness)
         s.attack_fallback = false
         s.scouted_ids = {}
         s.suppressed_ids = {}
+        s.failed_fire_ids = {}
     end
     if
         deps_ok

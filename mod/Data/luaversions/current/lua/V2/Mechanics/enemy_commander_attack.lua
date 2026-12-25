@@ -10,6 +10,7 @@
 ---@field axis_y? number
 ---@field axis_kind? string
 ---@field phase_ticks? integer
+---@field prep_attempts? integer
 ---@field recon_done? boolean
 ---@field wave_launched? boolean
 ---@field wave_arrived? boolean
@@ -37,6 +38,7 @@ local STATE_KEYS = {
     axis_y = 'number',
     axis_kind = 'string',
     phase_ticks = 'number',
+    prep_attempts = 'number',
     recon_done = 'boolean',
     wave_launched = 'boolean',
     wave_arrived = 'boolean',
@@ -629,6 +631,9 @@ local function try_wave_launch(cfg, next_state, payload, works, axis, era)
 end
 
 local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis, era, assets)
+    if (next_state.prep_attempts or 0) >= (cfg.max_prep_ticks or 4) then
+        return false
+    end
     local prep_tgt = M.select_prep_target(cfg, works, spotted, axis)
     if not prep_tgt then
         return false
@@ -640,6 +645,7 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
     local wx = payload.wave_x or payload.hq_x or 0
     local wy = payload.wave_y or payload.hq_y or 0
     if M.check_barrage_timing(cfg, wx, wy, prep_tgt, support) then
+        next_state.prep_attempts = (next_state.prep_attempts or 0) + 1
         assign_target(next_state, 'PREP_FIRE', 'FIRE_SUPPORT', support.id, prep_tgt)
         return true
     end
@@ -674,6 +680,7 @@ local function init_next_state(state, axis, reset)
     local next_state = {
         phase = reset and 'IDLE' or (state.phase or 'IDLE'),
         phase_ticks = reset and 1 or ((state.phase_ticks or 0) + 1),
+        prep_attempts = 0,
         recon_done = false,
         wave_launched = false,
         wave_arrived = false,
@@ -687,6 +694,7 @@ local function init_next_state(state, axis, reset)
         next_state.axis_kind = axis.kind
     end
     if not reset then
+        next_state.prep_attempts = state.prep_attempts or 0
         next_state.recon_done = state.recon_done == true
         next_state.wave_launched = state.wave_launched == true
         next_state.wave_arrived = state.wave_arrived == true

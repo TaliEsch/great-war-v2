@@ -507,8 +507,9 @@ end
 
 local function test_live_attack_assets_air_balloon_heavy_and_siege()
     local heavy_bat = { id = 31, kind = 'TRENCH_ARTY_CUSTOM_00' }
+    local spawner = { id = 32, kind = 'GERMAN_SPAWN_OBJECT' }
     local balloon = { id = 41, kind = 'STRUCTURE_OBSERVATION_BALLOON_CP' }
-    local raining = false
+    local states = { TECH_MECH_AdvArtillery_1 = true }
     local wings = 2
     local game = {
         Is_Object_Valid = function(o)
@@ -524,10 +525,15 @@ local function test_live_attack_assets_air_balloon_heavy_and_siege()
             return attr == 'AircraftWingGermanCount' and wings or 0
         end,
         Is_Object_In_State = function(o, st)
-            if o == 1 and st == 'TECH_MECH_AdvArtillery_1' then
-                return true
-            end
-            return o == 1 and st == 'Weather_Rain' and raining
+            return o == 1 and states[st] == true
+        end,
+    }
+    local ability_mgr = {
+        MyBalloonObjects = { balloon },
+        adjusted = 0,
+        AdjustBalloons = function(self)
+            self.adjusted = self.adjusted + 1
+            return true
         end,
     }
     local gd = {
@@ -535,16 +541,55 @@ local function test_live_attack_assets_air_balloon_heavy_and_siege()
         Currency_AirSupportMinimum = 300,
         AllMyArtillery = { heavy_bat },
         Assets = { ARTILLERY_HEAVY = { heavy_bat } },
-        AirMissions = { MyBalloonObjects = { balloon } },
+        MyBalloonObjects = { balloon },
     }
-    local flags, bats = AttackAdapter.collect_attack_assets(game, gd, false, Defense)
-    confirm(flags.heavy_ready and bats.heavy == heavy_bat)
-    confirm(flags.siege_ready and bats.siege == heavy_bat)
-    confirm(flags.recon_air_ready and flags.bomber_ready and flags.balloon_ready)
+    -- Without SpawnObject, Siege must stay false (never bound to field/howitzer batteries);
+    -- unresearched tech abilities (gas/airburst/bomber) stay false even with batteries & wings present.
+    local no_spawn_flags, no_spawn_bats =
+        AttackAdapter.collect_attack_assets(game, gd, false, Defense, ability_mgr)
+    confirm(no_spawn_flags.heavy_ready and no_spawn_bats.heavy == heavy_bat)
+    confirm(not no_spawn_flags.siege_ready and no_spawn_bats.siege == nil)
+    confirm(
+        not no_spawn_flags.gas_ready and not no_spawn_flags.airburst_ready and not no_spawn_flags.bomber_ready
+    )
+    confirm(no_spawn_flags.recon_air_ready and no_spawn_flags.balloon_ready)
+
+    -- With stock SpawnObject + researched tech states, Siege binds to SpawnObject and tech abilities enable.
+    gd.SpawnObject = spawner
+    states.TECH_MECH_GasShells = true
+    states.TECH_MECH_TimedExplShells = true
+    states.TECH_AIRSUP_FlightTech_2 = true
+    local flags, bats = AttackAdapter.collect_attack_assets(game, gd, false, Defense, ability_mgr)
+    confirm(flags.siege_ready and bats.siege == spawner)
+    confirm(flags.gas_ready and flags.airburst_ready and flags.bomber_ready)
     confirm(AttackAdapter.resolve_air_mission(game, gd, 'RECON') == 'COMPANY_AIRCRAFT_GERMAN_RECON')
-    raining = true
-    local rain_flags = AttackAdapter.collect_attack_assets(game, gd, false, Defense)
+
+    -- Stock weather lockouts: Rain blocks aircraft (keeps balloons); Heavy Fog blocks aircraft AND balloons.
+    states.TacticalRainAircraftLockout = true
+    local rain_flags = AttackAdapter.collect_attack_assets(game, gd, false, Defense, ability_mgr)
     confirm(not rain_flags.recon_air_ready and not rain_flags.bomber_ready and rain_flags.balloon_ready)
+    states.TacticalRainAircraftLockout = nil
+    states.TacticalHeavyFogLockout = true
+    local fog_flags = AttackAdapter.collect_attack_assets(game, gd, false, Defense, ability_mgr)
+    confirm(not fog_flags.recon_air_ready and not fog_flags.bomber_ready and not fog_flags.balloon_ready)
+    states.TacticalHeavyFogLockout = nil
+
+    -- Balloon recon uses AdjustBalloons without dispatching a suicide infantry scout.
+    local inf_moves = 0
+    local recon_ctx = {
+        game = game,
+        data = gd,
+        ability_mgr = ability_mgr,
+        server = {
+            Order_Company_With_Target_Position = function()
+                inf_moves = inf_moves + 1
+                return true
+            end,
+        },
+    }
+    confirm(AttackAdapter.execute_recon(recon_ctx, { x = 100, y = 3600 }, 'balloon', { id = 99 }))
+    confirm(ability_mgr.adjusted == 1 and inf_moves == 0)
+
     wings = 0
     gd.PlayerFaction = 'Faction1'
     confirm(
@@ -926,6 +971,70 @@ local function test_stage2_mid_battle_save_reload()
     confirm(not has_receipt(receipts2, 'AI.V2_TEST2_atk_fallback'))
 end
 
+local function test_stage2_prep_fire_refusal_and_hq_scramble_isolation()
+    -- (a) Refused fire support (Can_Ability_Target_Position == false) must NEVER deadlock PREP_FIRE;
+    -- wave must still launch and advance cleanly.
+    local env, gd, calls, receipts = make_stage2_live_env()
+    env.PGServer.Can_Ability_Target_Position = function()
+        return false
+    end
+    env.OffenseManager:Init(1, gd)
+    for _ = 1, 8 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(#calls.fires == 0)
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_launched'))
+
+    -- (b) Pure reducer caps PREP_FIRE attempts at cfg.max_prep_ticks even if targets never mark suppressed.
+    local rt = make_runtime()
+    local root = Store.start(rt, 0, nil, false)
+    local objs =
+        { { id = 901, type_name = 'TRENCH_SPUR_MG_00', x = 0, y = 4000, visible = true, scouted = true } }
+    local launched = false
+    for _ = 1, AttackData.max_prep_ticks + 2 do
+        local st = dispatch_attack_tick(rt, root, 'early', 500, objs, { light_ready = true })
+        if st.last_order == 'ADVANCE_WAVE' then
+            launched = true
+            break
+        end
+    end
+    confirm(launched)
+
+    -- (c) Same-tick SCRAMBLE_HQ + ADVANCE_WAVE pops the scrambled company from forces.infantry so
+    -- execute_wave never overwrites its HQ garrison order with 'Attack'.
+    local env_s, gd_s, calls_s, _, refs_s = make_stage2_live_env()
+    local garrisons = {}
+    env_s.PGServer.Order_Company_Garrison_Trench = function(c, tr)
+        garrisons[#garrisons + 1] = { id = c.id, tr = tr }
+        return true
+    end
+    env_s.PGGame.Get_Companies_Occupying_Trench = function() end
+    -- Place an enemy inside HQ threat radius (<= 3600u of HQ at 0,0) and skip recon/prep directly to wave launch.
+    refs_s.enemy_objs[#refs_s.enemy_objs + 1] = {
+        id = 903,
+        owner = 2,
+        kind = 'COMPANY_INF_BRITISH_00',
+        x = 0,
+        y = 1800,
+    }
+    env_s.OffenseManager:Init(1, gd_s)
+    local last_id = refs_s.off_cos[#refs_s.off_cos].id
+    for _ = 1, 6 do
+        calls_s.moves = {}
+        garrisons = {}
+        env_s.V2_BestAI_DefenseTick()
+        if #garrisons > 0 and #calls_s.moves > 0 then
+            local scrambled_id = garrisons[1].id
+            confirm(scrambled_id == last_id)
+            for i = 1, #calls_s.moves do
+                confirm(calls_s.moves[i].id ~= scrambled_id)
+            end
+            break
+        end
+    end
+    confirm(#garrisons > 0)
+end
+
 local function test_stage2_guards_and_stock_fallback()
     local env, gd, calls, receipts, refs = make_stage2_live_env()
     env.OffenseManager:Init(1, gd)
@@ -965,5 +1074,6 @@ test_live_attack_assets_air_balloon_heavy_and_siege()
 test_stage2_coordinate_attackers_wrapper()
 test_stage2_live_wrappers_fallback_and_witness()
 test_stage2_mid_battle_save_reload()
+test_stage2_prep_fire_refusal_and_hq_scramble_isolation()
 test_stage2_guards_and_stock_fallback()
 print('test_enemy_commander_stage2: PASS')
