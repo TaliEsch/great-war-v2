@@ -23,11 +23,104 @@ local function emit_pair(emit, emitted, name)
     return false
 end
 
+local function bit(flag)
+    return flag and 1 or 0
+end
+
+local function format_lines(snap, st)
+    local line1 = string.format(
+        'AI1 T%d %s p=%.2f w=%.2f',
+        st.live_ticks or 0,
+        st.last_action or 'NONE',
+        st.last_pressure or 0,
+        st.last_willingness or 0
+    )
+    local line2 = string.format(
+        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
+        snap.reserves or 0,
+        snap.field_count or 0,
+        snap.losses_per_min or 0,
+        bit(snap.tank_threat),
+        bit(snap.forward_contested),
+        bit(snap.arty_ready),
+        bit(st.arty_prep_done)
+    )
+    return line1, line2
+end
+
+local function write_telemetry(server, snap, st)
+    local line1, line2 = format_lines(snap, st)
+    if type(server) == 'table' and type(server.Console_Log) == 'function' then
+        pcall(server.Console_Log, line1 .. ' ' .. line2)
+    end
+end
+
+local function emit_quiet_holds(emit, emitted, ticks)
+    emit_pair(emit, emitted, 'hold_quiet')
+    if ticks >= 10 then
+        emit_pair(emit, emitted, 'hold_20s')
+    end
+    if ticks >= 20 then
+        emit_pair(emit, emitted, 'hold_40s')
+    end
+    if ticks >= 28 then
+        emit_pair(emit, emitted, 'hold_56s')
+    end
+end
+
+local function emit_yield_readings(emit, emitted, snap, st)
+    local pressure = st.last_pressure or 0
+    if pressure >= 0.60 then
+        emit_pair(emit, emitted, 'read_p60')
+    elseif pressure >= 0.40 then
+        emit_pair(emit, emitted, 'read_p40')
+    else
+        emit_pair(emit, emitted, 'read_p20')
+    end
+    local reserves = snap.reserves or 0
+    if reserves <= 2 then
+        emit_pair(emit, emitted, 'read_r_low')
+    elseif reserves < 6 then
+        emit_pair(emit, emitted, 'read_r_mid')
+    else
+        emit_pair(emit, emitted, 'read_r_high')
+    end
+    if (snap.losses_per_min or 0) > 0 then
+        emit_pair(emit, emitted, 'read_l1')
+        emit_pair(emit, emitted, 'trigger_losses')
+    else
+        emit_pair(emit, emitted, 'read_l0')
+    end
+    if snap.tank_threat == true then
+        emit_pair(emit, emitted, 'trigger_tank')
+    end
+    if snap.forward_contested == true then
+        emit_pair(emit, emitted, 'trigger_contest')
+    end
+end
+
+local function emit_decision_receipts(emit, emitted, snap, st)
+    if
+        st.last_action == 'HOLD'
+        and (st.last_pressure or 0) == 0
+        and snap.tank_threat ~= true
+        and snap.forward_contested ~= true
+        and (snap.losses_per_min or 0) == 0
+    then
+        emit_quiet_holds(emit, emitted, st.live_ticks or 0)
+    end
+    if st.last_action == 'YIELD_TO_NEXT_LINE' then
+        emit_yield_readings(emit, emitted, snap, st)
+    end
+end
+
 ---Create a TEST-only witness for the Stage 1 Skirmish run (thresholds lowered, readings real).
 ---@param emit fun(name: string): any
+---@param server table?
 ---@return table
-function M.create(emit)
+function M.create(emit, server)
     local emitted = {}
+    local srv = server or PGServer
     return {
         forced_persona = 'ELASTIC_COUNTERPUNCHER',
         force_defense = true,
@@ -81,26 +174,8 @@ function M.create(emit)
             if type(snap) ~= 'table' or type(st) ~= 'table' then
                 return
             end
-            if
-                st.last_action == 'HOLD'
-                and (st.last_pressure or 0) == 0
-                and snap.tank_threat ~= true
-                and snap.forward_contested ~= true
-                and (snap.losses_per_min or 0) == 0
-            then
-                emit_pair(emit, emitted, 'hold_quiet')
-            end
-            if st.last_action == 'YIELD_TO_NEXT_LINE' then
-                if snap.tank_threat == true then
-                    emit_pair(emit, emitted, 'trigger_tank')
-                end
-                if snap.forward_contested == true then
-                    emit_pair(emit, emitted, 'trigger_contest')
-                end
-                if (snap.losses_per_min or 0) > 0 then
-                    emit_pair(emit, emitted, 'trigger_losses')
-                end
-            end
+            write_telemetry(srv, snap, st)
+            emit_decision_receipts(emit, emitted, snap, st)
         end,
         on_yield_fallback = function(moved, trench_id)
             if type(moved) == 'number' and moved >= 1 and trench_id ~= nil then

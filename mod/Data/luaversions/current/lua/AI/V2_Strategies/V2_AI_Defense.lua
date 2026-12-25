@@ -7,6 +7,10 @@ local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
 local TANK_THREAT_RADIUS_SQ = 1100 * 1100
 local CONTEST_RADIUS_SQ = 900 * 900
+-- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
+local ARTY_ENEMY_RADIUS_SQ = 1800 * 1800
+-- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
+local ARTY_FF_CLEARANCE_SQ = 350 * 350
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -373,42 +377,84 @@ local function collect_occupants(game, data, trench)
     return out
 end
 
-local function defensive_companies(game, data, limit)
-    local out = {}
-    local ai_player = type(data) == 'table' and data.AIPlayer or nil
-    local container = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+local function append_ai_companies(game, ai_player, container, out, seen, limit)
     local refs = extract_company_refs(container)
     for i = 1, #refs do
+        if #out >= limit then
+            break
+        end
+        local ref = refs[i]
         if
-            refs[i]
-            and game.Is_Object_Valid(refs[i]) == true
-            and (ai_player == nil or game.Get_Object_Owner_Player(refs[i]) == ai_player)
+            ref
+            and game.Is_Object_Valid(ref) == true
+            and (ai_player == nil or game.Get_Object_Owner_Player(ref) == ai_player)
         then
-            out[#out + 1] = refs[i]
-            if #out >= limit then
-                break
+            local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or nil
+            local key = id ~= nil and id or ref
+            if not seen[key] then
+                seen[key] = true
+                out[#out + 1] = ref
             end
         end
     end
+end
+
+local function defensive_companies(game, data, limit)
+    local out = {}
+    local seen = {}
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+    append_ai_companies(game, ai_player, dc, out, seen, limit)
     return out
 end
 
----Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
+---Read live on-field AI company count, aggregate HP, and per-ID health map (DefensiveCompanies + OwnedForces).
 ---@param game table
 ---@param data table?
----@return integer, number
-function M.read_field_strength(game, data)
-    local refs = defensive_companies(game, data, 64)
+---@return integer, number, table<integer, number>
+function M.read_company_health_map(game, data)
+    local out = {}
+    local seen = {}
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+    local owned = type(data) == 'table' and data.OwnedForces
+    append_ai_companies(game, ai_player, dc, out, seen, 64)
+    append_ai_companies(game, ai_player, owned, out, seen, 64)
     local total_hp = 0
+    local hp_map = {}
     if type(game.Get_Company_Health) == 'function' then
-        for i = 1, #refs do
-            local ok_h, hp = pcall(game.Get_Company_Health, refs[i])
-            if ok_h and type(hp) == 'number' and hp > 0 then
-                total_hp = total_hp + hp
+        for i = 1, #out do
+            local ok_h, hp = pcall(game.Get_Company_Health, out[i])
+            if ok_h and type(hp) == 'number' and hp >= 0 then
+                if hp > 0 then
+                    total_hp = total_hp + hp
+                end
+                local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(out[i]) or nil
+                if type(id) == 'number' then
+                    hp_map[id] = hp
+                end
             end
         end
     end
-    return #refs, total_hp
+    return #out, total_hp, hp_map
+end
+
+---Compute real HP attrition strictly across companies still present in both snapshots (ignores transfers).
+---@param prev_map table<integer, number>?
+---@param cur_map table<integer, number>?
+---@return number
+function M.compute_present_hp_loss(prev_map, cur_map)
+    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
+        return 0
+    end
+    local delta = 0
+    for id, cur_hp in pairs(cur_map) do
+        local prev_hp = prev_map[id]
+        if type(prev_hp) == 'number' and prev_hp > 0 and cur_hp < prev_hp - 0.01 then
+            delta = delta + ((prev_hp - cur_hp) / math.max(100, prev_hp)) * 3.0
+        end
+    end
+    return delta
 end
 
 ---Order forward trench defenders to withdraw to the prepared rear trench via comm trench routing.
@@ -508,7 +554,63 @@ local function try_fire_battery(ctx, firing, ability, tx, ty)
     return ok and fired == true
 end
 
----Fire defensive artillery onto the yielded or contested forward sector (fails closed).
+local function near_friendly_troops(ctx, x, y, occupied, tx, ty)
+    if occupied and dist_sq(x, y, tx, ty) < ARTY_FF_CLEARANCE_SQ then
+        return true
+    end
+    local friendlies = defensive_companies(ctx.game, ctx.data, 64)
+    for i = 1, #friendlies do
+        local fx, fy = safe_pos(ctx.game, friendlies[i])
+        if fx ~= nil and fy ~= nil and dist_sq(x, y, fx, fy) < ARTY_FF_CLEARANCE_SQ then
+            return true
+        end
+    end
+    return false
+end
+
+local function find_nearest_visible_enemy(ctx, tx, ty, occupied)
+    local data = ctx.data
+    if
+        type(data) ~= 'table'
+        or data.AIPlayer == nil
+        or type(data.SpottedEnemyCompanies) ~= 'table'
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Can_See_Position) ~= 'function'
+    then
+        return nil, nil
+    end
+    local best_x, best_y, best_d = nil, nil, ARTY_ENEMY_RADIUS_SQ + 1
+    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
+        if spotted == true then
+            local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
+            if ex ~= nil and ey ~= nil and not near_friendly_troops(ctx, ex, ey, occupied, tx, ty) then
+                local d2 = dist_sq(ex, ey, tx, ty)
+                if d2 <= ARTY_ENEMY_RADIUS_SQ and d2 < best_d then
+                    best_x, best_y, best_d = ex, ey, d2
+                end
+            end
+        end
+    end
+    return best_x, best_y
+end
+
+local function select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
+    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
+    if tx == nil or ty == nil then
+        return nil, nil
+    end
+    local occupied = target_obj ~= nil and #collect_occupants(ctx.game, ctx.data, target_obj) > 0
+    local ex, ey = find_nearest_visible_enemy(ctx, tx, ty, occupied)
+    if ex ~= nil and ey ~= nil then
+        return ex, ey
+    end
+    if occupied then
+        return nil, nil
+    end
+    return tx, ty
+end
+
+---Fire defensive artillery onto assaulting enemies or a cleared yielded sector (fails closed).
 ---@param ctx table
 ---@param target_obj any
 ---@param fallback_x number?
@@ -519,7 +621,7 @@ function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
     if type(list) ~= 'table' then
         return false
     end
-    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
+    local tx, ty = select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil then
         return false
     end

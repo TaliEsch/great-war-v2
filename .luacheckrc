@@ -548,7 +548,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
         }},
         AbilityManager = {fields = {LaunchAirMission = {read_only = false}}},
-        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid', 'ListBoxText_Set_Text', 'ListBoxText_Set_Hidden'}},
+        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
         PGGame = {fields = {
             'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
             'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
@@ -557,9 +557,14 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             'Get_Companies_Occupying_Trench', 'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
         }},
         PGServer = {fields = {
-            'Get_Current_Front_Battle_Count', 'Can_See_Position', 'Console_Log',
+            'Get_Current_Front_Battle_Count', 'Can_See_Position',
             'Order_Company_Garrison_Trench', 'Order_Company_With_Target_Position',
             'Can_Ability_Target_Position', 'Use_Ability_Item_With_Target_Position'
         }}
+    }
+}
+files['tools/lua/V2_TESTAiStage1.lua'] = {
+    read_globals = {
+        PGServer = {fields = {'Console_Log'}}
     }
 }

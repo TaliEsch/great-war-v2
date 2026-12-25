@@ -72,7 +72,11 @@ local HOST = {
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
+    company_hp = nil,
 }
+
+-- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
+local SETTLE_TICKS = 2
 
 local function build_runtime_cfg(base, overrides)
     if type(overrides) ~= 'table' or not Util then
@@ -180,26 +184,28 @@ local function is_live_battle()
     return type(DefenseManager) == 'table' and DefenseManager.GamePhaseStarted == true
 end
 
-local function compute_combat_losses(st, field_count, field_hp)
+local function compute_combat_losses(st, hp_map, next_ticks)
+    if next_ticks <= SETTLE_TICKS then
+        HOST.company_hp = hp_map
+        return 0
+    end
+    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map)
+    HOST.company_hp = hp_map
     local losses = st.losses_per_min or 0
-    local prev_count = st.last_field_count or -1
-    local prev_hp = st.last_field_hp or -1
-    if prev_count >= 0 and field_count < prev_count then
-        return losses + (prev_count - field_count) * 1.5
+    if hp_loss > 0 then
+        return losses + hp_loss
     end
-    if prev_count >= 0 and field_count == prev_count and prev_hp > 0 and field_hp < prev_hp then
-        return losses + ((prev_hp - field_hp) / math.max(100, prev_hp)) * 3.0
-    end
-    return math.max(0, losses * 0.85)
+    local decayed = losses * 0.85
+    return decayed < 0.01 and 0 or decayed
 end
 
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
-    local field_count, field_hp = HOST.Defense.read_field_strength(ctx.game, ctx.data)
+    local field_count, field_hp, hp_map = HOST.Defense.read_company_health_map(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
-    local losses = compute_combat_losses(st, field_count, field_hp)
     local next_ticks = (st.live_ticks or 0) + 1
+    local losses = compute_combat_losses(st, hp_map, next_ticks)
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
     return {
@@ -455,49 +461,6 @@ local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
     end
 end
 
-local function bit(flag)
-    return flag and 1 or 0
-end
-
-local function format_telemetry_lines(snap, st)
-    local line1 = string.format(
-        'AI1 T%d %s p=%.2f w=%.2f',
-        st.live_ticks or 0,
-        st.last_action or 'NONE',
-        st.last_pressure or 0,
-        st.last_willingness or 0
-    )
-    local line2 = string.format(
-        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
-        snap.reserves or 0,
-        snap.field_count or 0,
-        snap.losses_per_min or 0,
-        bit(snap.tank_threat),
-        bit(snap.forward_contested),
-        bit(snap.arty_ready),
-        bit(st.arty_prep_done)
-    )
-    return line1, line2
-end
-
-local function emit_decision_telemetry(snap, st)
-    if HOST.witness == nil then
-        return
-    end
-    local line1, line2 = format_telemetry_lines(snap, st)
-    if type(PGServer) == 'table' and type(PGServer.Console_Log) == 'function' then
-        pcall(PGServer.Console_Log, line1 .. ' ' .. line2)
-    end
-    if type(Misc) == 'table' and type(Misc.ListBoxText_Set_Text) == 'function' then
-        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow1', line1, false)
-        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow2', line2, false)
-        if type(Misc.ListBoxText_Set_Hidden) == 'function' then
-            pcall(Misc.ListBoxText_Set_Hidden, 'designerTextGroup', false)
-        end
-    end
-    notify_witness('on_decision', snap, st)
-end
-
 ---Periodic live tactical defence tick dispatching normalized facts through V2/Core.
 function V2_BestAI_DefenseTick()
     if HOST.disabled or not is_live_battle() or HOST.mode ~= 'defend' then
@@ -521,7 +484,7 @@ function V2_BestAI_DefenseTick()
     local next_st = slot_data()
     if next_st then
         apply_defense_decision(ctx, next_st, target_obj, tx, ty, rear)
-        emit_decision_telemetry(snap, slot_data() or next_st)
+        notify_witness('on_decision', snap, slot_data() or next_st)
     end
 end
 
@@ -572,6 +535,7 @@ function V2_BestAI_AttachWitness(witness)
     then
         HOST.runtime = make_runtime(build_runtime_cfg(CommanderData, witness.threshold_overrides))
         HOST.root = Store.start(HOST.runtime, 0, nil, false)
+        HOST.company_hp = nil
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
