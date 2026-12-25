@@ -55,7 +55,8 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTCompanies.lua) vm=companies ;;
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
-        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTAiStage1.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
+        tools/lua/V2_TESTAiStage1.lua) vm=aistage1test ;;
+        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -230,6 +231,7 @@ check state map state rows
 check strategic strategic
 check tactical tactical
 check aistage1 aistage1
+check aistage1test aistage1test
 check approach load approach
 check entry load entry
 check route map objectives load route

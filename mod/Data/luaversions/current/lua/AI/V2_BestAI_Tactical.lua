@@ -190,7 +190,8 @@ local function compute_combat_losses(st, field_count, field_hp)
     if prev_count >= 0 and field_count == prev_count and prev_hp > 0 and field_hp < prev_hp then
         return losses + ((prev_hp - field_hp) / math.max(100, prev_hp)) * 3.0
     end
-    return math.max(0, losses * 0.85)
+    local decayed = losses * 0.85
+    return decayed < 0.01 and 0 or decayed
 end
 
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
@@ -455,49 +456,6 @@ local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
     end
 end
 
-local function bit(flag)
-    return flag and 1 or 0
-end
-
-local function format_telemetry_lines(snap, st)
-    local line1 = string.format(
-        'AI1 T%d %s p=%.2f w=%.2f',
-        st.live_ticks or 0,
-        st.last_action or 'NONE',
-        st.last_pressure or 0,
-        st.last_willingness or 0
-    )
-    local line2 = string.format(
-        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
-        snap.reserves or 0,
-        snap.field_count or 0,
-        snap.losses_per_min or 0,
-        bit(snap.tank_threat),
-        bit(snap.forward_contested),
-        bit(snap.arty_ready),
-        bit(st.arty_prep_done)
-    )
-    return line1, line2
-end
-
-local function emit_decision_telemetry(snap, st)
-    if HOST.witness == nil then
-        return
-    end
-    local line1, line2 = format_telemetry_lines(snap, st)
-    if type(PGServer) == 'table' and type(PGServer.Console_Log) == 'function' then
-        pcall(PGServer.Console_Log, line1 .. ' ' .. line2)
-    end
-    if type(Misc) == 'table' and type(Misc.ListBoxText_Set_Text) == 'function' then
-        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow1', line1, false)
-        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow2', line2, false)
-        if type(Misc.ListBoxText_Set_Hidden) == 'function' then
-            pcall(Misc.ListBoxText_Set_Hidden, 'designerTextGroup', false)
-        end
-    end
-    notify_witness('on_decision', snap, st)
-end
-
 ---Periodic live tactical defence tick dispatching normalized facts through V2/Core.
 function V2_BestAI_DefenseTick()
     if HOST.disabled or not is_live_battle() or HOST.mode ~= 'defend' then
@@ -521,7 +479,7 @@ function V2_BestAI_DefenseTick()
     local next_st = slot_data()
     if next_st then
         apply_defense_decision(ctx, next_st, target_obj, tx, ty, rear)
-        emit_decision_telemetry(snap, slot_data() or next_st)
+        notify_witness('on_decision', snap, slot_data() or next_st)
     end
 end
 
