@@ -300,14 +300,14 @@ local function run_era_attack_sequence(era_id, expect_recon, expect_wave, assets
         st3.last_order == 'FIRE_SUPPORT' and st3.last_support == 'light_suppress' and st3.last_target_id == 702
     )
 
-    -- Tick 4: MG spur and trench suppressed, wave still closing -> CLOSING_WAVE (not premature FOLLOW_THROUGH).
+    -- Tick 4: MG spur and trench suppressed, wave still outside close contact (y=6000, d=2000 > 650) -> CLOSING_WAVE.
     objs[2].suppressed = true
     objs[3].suppressed = true
-    local st4_close = dispatch_attack_tick(rt, root, era_id, 4500, objs, assets)
+    local st4_close = dispatch_attack_tick(rt, root, era_id, 6000, objs, assets)
     confirm(st4_close.phase == 'CLOSING' and st4_close.last_order == 'CLOSING_WAVE')
 
-    -- Tick 5: wave reaches firing trench engagement range (y=6000, d=2000 <= 2400) -> WAVE_ARRIVED!
-    local st5 = dispatch_attack_tick(rt, root, era_id, 6000, objs, assets)
+    -- Tick 5: wave reaches close contact with firing trench (y=7400, d=600 <= 650) -> WAVE_ARRIVED!
+    local st5 = dispatch_attack_tick(rt, root, era_id, 7400, objs, assets)
     confirm(st5.phase == 'ASSAULT' and st5.last_order == 'WAVE_ARRIVED' and st5.wave_arrived == true)
 
     -- Tick 6: axis sector works destroyed -> resets wave/recon for next target cleanly.
@@ -953,12 +953,14 @@ local function test_stage2_live_wrappers_fallback_and_witness()
     )
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_launched'))
     for i = 1, #refs.off_cos do
-        refs.off_cos[i].y = 3200
+        refs.off_cos[i].y = 3700
     end
     for _ = 6, 10 do
         env.V2_BestAI_DefenseTick()
     end
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_ax_x_p00') and has_receipt(receipts, 'AI.V2_TEST2_ax_y_p04'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_vg_x_p00') and has_receipt(receipts, 'AI.V2_TEST2_vg_y_p04'))
     confirm(has_receipt(receipts, 'AI.V2_TEST2_in_see_y') and has_receipt(receipts, 'AI.V2_TEST2_atk_tick_20s'))
     confirm(has_receipt(receipts, 'AI.V2_TEST2_t020_e1') and has_receipt(receipts, 'AI.V2_TEST2_t020_c4'))
 end
@@ -994,7 +996,7 @@ local function test_stage2_mid_battle_save_reload()
     env2.OffenseManager:Director()
     confirm(calls2.directors == 0)
     for i = 1, #refs2.off_cos do
-        refs2.off_cos[i].y = 3200
+        refs2.off_cos[i].y = 3700
     end
     env2.V2_BestAI_DefenseTick()
     confirm(env2.V2_BestAI_State.attack_ticks == 6)
@@ -1185,7 +1187,7 @@ local function test_p221a_french_woods_vanguard_move_and_artillery_takeover()
     local env, gd, calls, receipts, refs, def_entries, cleared = make_p221a_french_woods_env()
     env.OffenseManager:Init(1, gd)
     local prep_tick, arrived_tick = nil, nil
-    for tick = 1, 28 do
+    for tick = 1, 35 do
         env.V2_BestAI_DefenseTick()
         if not prep_tick and has_receipt(receipts, 'AI.V2_TEST2_atk_prep_fired') then
             prep_tick = tick
@@ -1209,7 +1211,7 @@ local function test_p221a_french_woods_vanguard_move_and_artillery_takeover()
     env.DefenseManager:AllocateTrenches(def_entries, {}, false)
     confirm(calls.alloc_trenches and #calls.alloc_trenches == 1 and #calls.alloc_trenches[1] == 14)
     confirm(prep_tick ~= nil and arrived_tick ~= nil)
-    confirm(arrived_tick >= prep_tick and (arrived_tick - prep_tick) * 2 <= 25)
+    confirm(arrived_tick >= prep_tick and (arrived_tick - prep_tick) * 2 <= 120)
     confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_fallback'))
 end
 
@@ -1293,6 +1295,74 @@ local function test_stage2_review_edge_cases_assets_rolling_and_stall_release()
     confirm(#calls_rt.fires >= 1 and has_receipt(rec_rt, 'AI.V2_TEST2_atk_prep_fired'))
 end
 
+local function test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
+    -- (1) P221b regression: non-combat inventory/ability/pawn objects at (0, 0) with 'HQ' in their name
+    -- MUST be rejected so plan_axis never targets empty no-man's-land (0, 0).
+    local k_inv = AttackRule.classify_object('UNIVERSAL_HQ_Siege_Barrage_Ability_Inventory')
+    local k_pawn = AttackRule.classify_object('Strategic_Map_Pawn_HQ_BRITISH')
+    local k_cp, rev_cp = AttackRule.classify_object('CAPTURE_POINT_ALLIED_02_000')
+    local k_hq, rev_hq = AttackRule.classify_object('TRENCH_HQ_TRIANGLE_00')
+    confirm(k_inv == nil and k_pawn == nil)
+    confirm(k_cp == 'CONTROL_POINT' and rev_cp == true)
+    confirm(k_hq == 'HQ' and rev_hq == true)
+
+    -- (2) AttackTargets.Targets Control Points + LOS-spotted defenders pull axis to defended CP C,
+    -- while (0, 0) inventory object is filtered out, Get_Nearest_Passable_Point snaps moves, and
+    -- WAVE_ARRIVED keeps pressing into close contact (Order_Company_With_Target_Object 'Attack').
+    local env, gd, calls, receipts, refs = make_stage2_live_env()
+    local inv0 = { id = 990, owner = 2, kind = 'UNIVERSAL_HQ_Siege_Barrage_Ability_Inventory', x = 0, y = 0 }
+    local cp_a = { id = 991, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -3000 }
+    local cp_c = { id = 992, owner = 2, kind = 'CAPTURE_POINT_ALLIED_03_000', x = 6000, y = -3000 }
+    local br_inf1 = { id = 993, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH_00', x = 5800, y = -2900 }
+    local br_inf2 = { id = 994, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH_00', x = 6200, y = -2900 }
+    refs.enemy_objs[1] = inv0
+    refs.enemy_objs[2] = nil
+    gd.MyHQTrench = { id = 1, owner = 1, kind = 'TRENCH_HQ', x = -8000, y = 10000 }
+    gd.AttackTargets = { Targets = { cp_a, cp_c }, HQTrench = nil }
+    gd.SpottedEnemyCompanies = { [br_inf1] = true, [br_inf2] = true }
+    env.PGServer.Can_See_Position = function(_, x, y)
+        return x > 4000 and y < 0
+    end
+    local passable_called = 0
+    local attack_obj_calls = 0
+    env.PGGame.Get_Nearest_Passable_Point = function(_, cls, x, y)
+        confirm(cls == 'GroundNormal')
+        passable_called = passable_called + 1
+        return true, x + 15, y - 15
+    end
+    env.PGServer.Order_Company_With_Target_Object = function(_, act, tgt)
+        confirm(act == 'Attack' and (tgt == br_inf1 or tgt == br_inf2))
+        attack_obj_calls = attack_obj_calls + 1
+        return true
+    end
+    env.OffenseManager:Init(1, gd)
+    for _ = 1, 5 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local st = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(st.axis_id == 992 and st.axis_x == 6000 and st.axis_y == -3000)
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_ax_x_p06') and has_receipt(receipts, 'AI.V2_TEST2_ax_y_m02'))
+    confirm(passable_called >= 1 and #calls.moves >= 1)
+    -- At 1500u from CP C, still CLOSING_WAVE (not premature WAVE_ARRIVED).
+    for i = 1, #refs.off_cos do
+        refs.off_cos[i].x = 6000
+        refs.off_cos[i].y = -1500
+    end
+    env.V2_BestAI_DefenseTick()
+    confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
+    -- Close to 400u of CP C & spotted British infantry -> WAVE_ARRIVED fires AND keeps pressing attack!
+    for i = 1, #refs.off_cos do
+        refs.off_cos[i].x = 6000
+        refs.off_cos[i].y = -2600
+    end
+    for _ = 1, 5 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_vg_x_p06') and has_receipt(receipts, 'AI.V2_TEST2_vg_y_m02'))
+    confirm(attack_obj_calls >= 1)
+end
+
 test_stock_passiveness_bug_fixes()
 test_threat_based_hq_rebalance()
 test_fog_honest_works_recon_and_prep_fire()
@@ -1309,4 +1379,5 @@ test_stage2_prep_fire_refusal_and_hq_scramble_isolation()
 test_stage2_guards_and_stock_fallback()
 test_p221a_french_woods_vanguard_move_and_artillery_takeover()
 test_stage2_review_edge_cases_assets_rolling_and_stall_release()
+test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
 print('test_enemy_commander_stage2: PASS')

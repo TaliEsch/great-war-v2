@@ -80,7 +80,14 @@ local function is_suppressed_now(map, id, cur_tick)
     return type(val) == 'number' and val > (cur_tick or 0)
 end
 
-local function build_enemy_entry(ctx, ref, id, x, y)
+local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective)
+    if x == 0 and y == 0 and not explicit_objective and not visible then
+        return true
+    end
+    return not revealed and (not visible or in_state(game, ref, 'IsInBrush'))
+end
+
+local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     local rule = ctx.attack_rule
     if type(rule) ~= 'table' or type(rule.classify_object) ~= 'function' then
         return nil
@@ -100,7 +107,7 @@ local function build_enemy_entry(ctx, ref, id, x, y)
     end
     local ai_player = type(ctx.data) == 'table' and ctx.data.AIPlayer or nil
     local visible = (not dead) and can_see(ctx.server, ai_player, x, y)
-    if not revealed and (not visible or in_state(game, ref, 'IsInBrush')) then
+    if is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective) then
         return nil
     end
     return {
@@ -116,7 +123,7 @@ local function build_enemy_entry(ctx, ref, id, x, y)
     }
 end
 
-local function append_enemy_obj(ctx, ref, seen, out)
+local function append_enemy_obj(ctx, ref, seen, out, explicit_objective)
     local game = ctx.game
     if not ref or game.Is_Object_Valid(ref) ~= true then
         return
@@ -129,10 +136,28 @@ local function append_enemy_obj(ctx, ref, seen, out)
     if x == nil or y == nil then
         return
     end
-    local entry = build_enemy_entry(ctx, ref, id, x, y)
+    local entry = build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     if entry ~= nil then
         seen[id] = true
         out[#out + 1] = entry
+    end
+end
+
+local function scan_attack_targets(ctx, seen, out)
+    local targets = type(ctx.data) == 'table'
+            and type(ctx.data.AttackTargets) == 'table'
+            and ctx.data.AttackTargets
+        or nil
+    if not targets then
+        return
+    end
+    if type(targets.Targets) == 'table' then
+        for _, ref in pairs(targets.Targets) do
+            append_enemy_obj(ctx, ref, seen, out, true)
+        end
+    end
+    if targets.HQTrench ~= nil then
+        append_enemy_obj(ctx, targets.HQTrench, seen, out, true)
     end
 end
 
@@ -173,9 +198,46 @@ function M.collect_enemy_snapshot(ctx)
     if type(ctx.game) ~= 'table' or type(ctx.data) ~= 'table' then
         return out
     end
+    scan_attack_targets(ctx, seen, out)
     scan_human_player_objects(ctx, seen, out)
     scan_spotted_map(ctx, ctx.data.SpottedEnemyCompanies, seen, out)
     scan_spotted_map(ctx, ctx.data.SpottedEnemyEmplacements, seen, out)
+    return out
+end
+
+local function append_visible_enemy_ref(ctx, ref, seen, out)
+    local game, data = ctx.game, ctx.data
+    if not ref or game.Is_Object_Valid(ref) ~= true or is_own_object(game, data, ref) then
+        return
+    end
+    local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
+    if id == nil or seen[id] or in_state(game, ref, 'Dead') or in_state(game, ref, 'IsInBrush') then
+        return
+    end
+    local x, y = obj_pos(game, ref, ctx.defense)
+    if x ~= nil and y ~= nil and can_see(ctx.server, data.AIPlayer, x, y) then
+        seen[id] = true
+        out[#out + 1] = { ref = ref, x = x, y = y }
+    end
+end
+
+---Collect fog-legal LOS-visible enemy company references for close-range assault engagement.
+---@param ctx table
+---@return table[]
+function M.collect_visible_enemy_refs(ctx)
+    local out, seen = {}, {}
+    if type(ctx) ~= 'table' or type(ctx.game) ~= 'table' or type(ctx.data) ~= 'table' then
+        return out
+    end
+    local spotted = type(ctx.data.SpottedEnemyCompanies) == 'table' and ctx.data.SpottedEnemyCompanies or nil
+    if not spotted then
+        return out
+    end
+    for ref, flag in pairs(spotted) do
+        if flag == true then
+            append_visible_enemy_ref(ctx, ref, seen, out)
+        end
+    end
     return out
 end
 
@@ -897,15 +959,51 @@ function M.execute_rebalance(ctx, action, forces)
     return ok
 end
 
+local ENGAGE_OBJECT_RANGE_SQ = 1400 * 1400
+
+local function nearest_visible_enemy(cx, cy, axis, visible_refs)
+    if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
+        return nil
+    end
+    local best, best_d2 = nil, ENGAGE_OBJECT_RANGE_SQ
+    for i = 1, #visible_refs do
+        local e = visible_refs[i]
+        local dx, dy = cx - e.x, cy - e.y
+        local d2 = dx * dx + dy * dy
+        if d2 <= best_d2 then
+            local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
+            if ax_dx * ax_dx + ax_dy * ax_dy <= 3600 * 3600 then
+                best, best_d2 = e.ref, d2
+            end
+        end
+    end
+    return best
+end
+
+local function order_wave_company(ctx, entry, axis, visible_refs)
+    local ref = entry.ref
+    clear_company_behaviors(ctx.data, ref)
+    local tgt = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs)
+    if tgt ~= nil and type(ctx.server.Order_Company_With_Target_Object) == 'function' then
+        local ok_a, res_a = pcall(ctx.server.Order_Company_With_Target_Object, ref, 'Attack', tgt)
+        if ok_a and res_a ~= false then
+            return true
+        end
+    end
+    return issue_ground_move(ctx, ref, axis.x, axis.y)
+end
+
 ---Launch a synchronized multi-company assault wave using the closest companies to `axis`
----(clears stock ControlArea trench-sitting behaviors, ungarrisons, and orders `MoveToLocation`).
+---(clears stock ControlArea trench-sitting behaviors, ungarrisons, engages nearby spotted enemies,
+---and orders `MoveToLocation` to the nearest passable ground point).
 ---@param ctx table
 ---@param companies table[]
 ---@param axis table
 ---@param min_wave integer
 ---@param max_wave integer
+---@param visible_refs table[]?
 ---@return integer, table<integer, boolean>
-function M.execute_wave(ctx, companies, axis, min_wave, max_wave)
+function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs)
     local sent_ids = {}
     if
         type(companies) ~= 'table'
@@ -922,13 +1020,11 @@ function M.execute_wave(ctx, companies, axis, min_wave, max_wave)
     local sent = 0
     local cap = math.min(#scored, max_wave)
     for i = 1, cap do
-        local ref = scored[i].ref
-        clear_company_behaviors(ctx.data, ref)
-        if issue_ground_move(ctx, ref, axis.x, axis.y) then
+        if order_wave_company(ctx, scored[i], axis, visible_refs) then
             sent = sent + 1
             local id = type(ctx.game) == 'table'
                     and type(ctx.game.Get_Object_ID) == 'function'
-                    and ctx.game.Get_Object_ID(ref)
+                    and ctx.game.Get_Object_ID(scored[i].ref)
                 or nil
             if type(id) == 'number' then
                 sent_ids[id] = true
