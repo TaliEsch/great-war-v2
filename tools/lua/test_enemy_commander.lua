@@ -1298,10 +1298,14 @@ local function test_p220e_real_map_scale_replay()
     env.OffenseManager:ScoutCheck()
     confirm((orders.scouts or 0) == 0)
     objs.gd.MyHQTrench = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
+    -- Include Sector X/Y front-line trenches (radially closer to NW HQ) to verify they are
+    -- never misclassified as rear trenches behind Sector Z's front line.
+    local tr_x = { id = 500, owner = 1, kind = 'TRENCH_BASIC', x = -5000, y = 2820 }
+    local tr_y = { id = 504, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 2820 }
     local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
     local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
     local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
-    objs.gd.Assets.DefensiveTrenches = { tr_w, tr_e, tr_r }
+    objs.gd.Assets.DefensiveTrenches = { tr_x, tr_y, tr_w, tr_e, tr_r }
     local elite_6164 = { id = 6164, owner = 1, hp = 450, x = 5700, y = -200 }
     objs.def_companies[1] = nil
     objs.gd.OwnedForces = {
@@ -1346,6 +1350,17 @@ local function test_p220e_real_map_scale_replay()
     env.V2_BestAI_Rollback()
     env.OffenseManager:ScoutCheck()
     confirm(orders.scouts == 1)
+
+    -- Multi-sector staging rear picks Sector Z's actual rear (tr_r), not radially closer Sector Y (tr_y).
+    confirm(Defense.find_staging_rear(env.PGGame, objs.gd, tr_w.id, tr_w.x, tr_w.y) == tr_r)
+    -- Multi-sector front-only (no rear trenches left): Sector X/Y must never be picked as rear.
+    objs.gd.Assets.DefensiveTrenches = { tr_x, tr_y, tr_w, tr_e }
+    local fwd_only, rear_only = Defense.find_threatened_forward_and_rear({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = objs.gd,
+    })
+    confirm(fwd_only == tr_w and rear_only == nil)
 
     -- In attack mode (OffensiveMode = true), ScoutCheck still delegates to stock until Stage 2 replaces it.
     local atk_env, atk_orders, _, _, atk_objs = make_live_env()

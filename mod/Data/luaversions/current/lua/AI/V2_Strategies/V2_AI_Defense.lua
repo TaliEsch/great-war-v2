@@ -16,6 +16,11 @@ local ARTY_ENEMY_RADIUS_SQ = 4500 * 4500
 local DEF_SECTOR_LOSS_RADIUS_SQ = 5000 * 5000
 -- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
+-- Minimum step toward HQ along the front-to-rear depth axis separating a rear line from
+-- staggered front trenches (handles off-center corner HQs like French Woods).
+local REAR_AXIS_DEPTH_STEP = 600
+-- Minimum lateral span needed for a multi-sector trench list to identify the front line axis.
+local FRONT_SPAN_MIN = 1500
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -305,25 +310,37 @@ local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
     return list, fwd
 end
 
-local function depth_axis_is_x(list)
+---Return `(has_front_axis, depth_is_x)` from the trench bounding box and HQ offset.
+---Multi-sector front lines run along the widest lateral span, so depth is perpendicular
+---unless all trenches lie on a single 1D depth ray collinear with HQ.
+local function front_depth_axis(list, hqx, hqy)
+    if #list < 3 or type(hqx) ~= 'number' or type(hqy) ~= 'number' then
+        return false, false
+    end
     local min_x, max_x = math.huge, -math.huge
     local min_y, max_y = math.huge, -math.huge
+    local sum_x, sum_y = 0, 0
     for i = 1, #list do
         local p = list[i]
-        if p.x < min_x then
-            min_x = p.x
-        end
-        if p.x > max_x then
-            max_x = p.x
-        end
-        if p.y < min_y then
-            min_y = p.y
-        end
-        if p.y > max_y then
-            max_y = p.y
-        end
+        sum_x = sum_x + p.x
+        sum_y = sum_y + p.y
+        min_x = math.min(min_x, p.x)
+        max_x = math.max(max_x, p.x)
+        min_y = math.min(min_y, p.y)
+        max_y = math.max(max_y, p.y)
     end
-    return (max_y - min_y) > (max_x - min_x)
+    local span_x = max_x - min_x
+    local span_y = max_y - min_y
+    if math.max(span_x, span_y) < FRONT_SPAN_MIN then
+        return false, false
+    end
+    local depth_is_x = span_y > span_x
+    local narrow_span = depth_is_x and span_x or span_y
+    local perp_hq = depth_is_x and math.abs(sum_x / #list - hqx) or math.abs(sum_y / #list - hqy)
+    if narrow_span < REAR_AXIS_DEPTH_STEP and perp_hq < REAR_AXIS_DEPTH_STEP then
+        return false, false
+    end
+    return true, depth_is_x
 end
 
 local function is_behind_on_axis(item, fwd, hqx, hqy, use_x)
@@ -331,9 +348,9 @@ local function is_behind_on_axis(item, fwd, hqx, hqy, use_x)
         return false
     end
     if use_x then
-        return math.abs(item.x - hqx) <= math.abs(fwd.x - hqx) - 600
+        return math.abs(item.x - hqx) <= math.abs(fwd.x - hqx) - REAR_AXIS_DEPTH_STEP
     end
-    return math.abs(item.y - hqy) <= math.abs(fwd.y - hqy) - 600
+    return math.abs(item.y - hqy) <= math.abs(fwd.y - hqy) - REAR_AXIS_DEPTH_STEP
 end
 
 local function nearest_matching_rear(list, fwd, pred)
@@ -351,15 +368,14 @@ local function nearest_matching_rear(list, fwd, pred)
 end
 
 local function pick_rear_trench(list, fwd, hqx, hqy)
-    local radial = nearest_matching_rear(list, fwd, function(item)
-        return item.d < fwd.d * 0.85
-    end)
-    if radial ~= nil then
-        return radial
+    local has_front, use_x = front_depth_axis(list, hqx, hqy)
+    if has_front then
+        return nearest_matching_rear(list, fwd, function(item)
+            return is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+        end)
     end
-    local use_x = depth_axis_is_x(list)
     return nearest_matching_rear(list, fwd, function(item)
-        return is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+        return item.d < fwd.d * 0.85
     end)
 end
 
