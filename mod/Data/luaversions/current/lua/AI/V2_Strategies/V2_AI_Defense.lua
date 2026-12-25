@@ -305,11 +305,42 @@ local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
     return list, fwd
 end
 
-local function pick_rear_trench(list, fwd)
+local function depth_axis_is_x(list)
+    local min_x, max_x = math.huge, -math.huge
+    local min_y, max_y = math.huge, -math.huge
+    for i = 1, #list do
+        local p = list[i]
+        if p.x < min_x then
+            min_x = p.x
+        end
+        if p.x > max_x then
+            max_x = p.x
+        end
+        if p.y < min_y then
+            min_y = p.y
+        end
+        if p.y > max_y then
+            max_y = p.y
+        end
+    end
+    return (max_y - min_y) > (max_x - min_x)
+end
+
+local function is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+    if type(hqx) ~= 'number' or type(hqy) ~= 'number' then
+        return false
+    end
+    if use_x then
+        return math.abs(item.x - hqx) <= math.abs(fwd.x - hqx) - 600
+    end
+    return math.abs(item.y - hqy) <= math.abs(fwd.y - hqy) - 600
+end
+
+local function nearest_matching_rear(list, fwd, pred)
     local rear, rear_gap = nil, math.huge
     for i = 1, #list do
         local item = list[i]
-        if item.id ~= fwd.id and item.d < fwd.d * 0.85 then
+        if item.id ~= fwd.id and pred(item) then
             local gap = dist_sq(item.x, item.y, fwd.x, fwd.y)
             if gap < rear_gap then
                 rear, rear_gap = item.ref, gap
@@ -317,6 +348,19 @@ local function pick_rear_trench(list, fwd)
         end
     end
     return rear
+end
+
+local function pick_rear_trench(list, fwd, hqx, hqy)
+    local radial = nearest_matching_rear(list, fwd, function(item)
+        return item.d < fwd.d * 0.85
+    end)
+    if radial ~= nil then
+        return radial
+    end
+    local use_x = depth_axis_is_x(list)
+    return nearest_matching_rear(list, fwd, function(item)
+        return is_behind_on_axis(item, fwd, hqx, hqy, use_x)
+    end)
 end
 
 local function trench_threat_rank(item, enemies)
@@ -369,13 +413,13 @@ end
 ---@param ctx table
 ---@return any, any
 function M.find_threatened_forward_and_rear(ctx)
-    local list, default_fwd = load_owned_trenches(ctx.game, ctx.data)
+    local list, default_fwd, hqx, hqy = load_owned_trenches(ctx.game, ctx.data)
     if default_fwd == nil then
         return nil, nil
     end
     local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx))
     local chosen = threatened or default_fwd
-    return chosen.ref, pick_rear_trench(list, chosen)
+    return chosen.ref, pick_rear_trench(list, chosen, hqx, hqy)
 end
 
 ---Find the local staging rear trench behind a yielded sector `(tx, ty)`, excluding `excluded_id`.
@@ -392,7 +436,7 @@ function M.find_staging_rear(game, data, excluded_id, tx, ty)
     end
     if tx ~= nil and ty ~= nil then
         local yielded = { id = excluded_id, x = tx, y = ty, d = dist_sq(tx, ty, hqx, hqy) }
-        local local_rear = pick_rear_trench(list, yielded)
+        local local_rear = pick_rear_trench(list, yielded, hqx, hqy)
         if local_rear ~= nil then
             return local_rear
         end

@@ -270,7 +270,7 @@ local function test_live_threat_and_artillery_guards()
         },
     }
     local ctx = { game = game, server = server, data = data }
-    -- Unspotted, brush, fog, far-across-map tank (d=3000), and non-human CP must NOT trigger threat/contest.
+    -- Unspotted, brush, fog, far-across-map tank (d=4800), and non-human CP must NOT trigger threat/contest.
     local has_tank0, contested0 = Defense.observe_threat(ctx, fwd)
     confirm(not has_tank0 and not contested0)
 
@@ -1136,6 +1136,7 @@ local function test_stock_tgwai_replay()
         end
         return {
             Init = function() end,
+            ScoutCheck = function() end,
             PurchaseTrenches = function()
                 return 0
             end,
@@ -1215,7 +1216,7 @@ local function test_p220d_log_replay()
     -- 2. Jaeger Elite 22964 pulled out of DefensiveCompanies by ScoutCheck into OwnedForces at Z's wire
     --    (still within DEF_SECTOR_LOSS_RADIUS of Z) takes 450->300->120->deleted while 2 Mark IV tanks
     --    in EnemyForces fire from outer wire standoff (d=2100 from Z, Can_See=true, NOT in SpottedEnemyCompanies).
-    -- 3. Meanwhile a healthy scout deep across the river (d=5000) and a parked river tank (d=3800) stay quiet.
+    -- 3. Meanwhile a healthy scout deep across the river (d=6200) and a parked river tank (d=5200) stay quiet.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
     local fwd_z = { id = 401, owner = 1, kind = 'TRENCH_BASIC', x = 2000, y = 1000 }
     local rear_z = { id = 402, owner = 1, kind = 'TRENCH_BASIC', x = 1800, y = 300 }
@@ -1290,7 +1291,8 @@ local function test_p220e_real_map_scale_replay()
     -- 2. Quiet start (10:50:15): south-bank British tanks at (5311, -2774), d=5780, Can_See=false -> quiet HOLD.
     -- 3. Contact (10:50:41..10:51:06): Mark IV at (5377, 218) (d=3012, Can_See=true) + German Elite 6164
     --    at wire breach (5700, -200) (d=3536) taking hits -> fires read_l1, trigger_losses, trigger_tank,
-    --    trigger_contest, act_yield, def_arty onto Mark IV, and input receipts in_see_y + t020_e0 + t040_e1 + t040_c1.
+    --    trigger_contest, act_yield onto rear (6740, 4420), def_arty onto Mark IV, and input receipts
+    --    in_see_y + t020_e0 + t020_c4 + t040_e1 + t040_c4.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
     -- Stock ScoutCheck is switched off on defence (never pulls defenders off Z).
     env.OffenseManager:ScoutCheck()
@@ -1298,7 +1300,7 @@ local function test_p220e_real_map_scale_replay()
     objs.gd.MyHQTrench = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
     local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
     local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
-    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 1460, y = 5220 }
+    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
     objs.gd.Assets.DefensiveTrenches = { tr_w, tr_e, tr_r }
     local elite_6164 = { id = 6164, owner = 1, hp = 450, x = 5700, y = -200 }
     objs.def_companies[1] = nil
@@ -1334,6 +1336,7 @@ local function test_p220e_real_map_scale_replay()
         has_receipt(receipts, 'AI.V2_TEST_trigger_tank') and has_receipt(receipts, 'AI.V2_TEST_trigger_contest')
     )
     confirm(has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(#orders.garrisons >= 1 and orders.garrisons[1].tr == tr_r.id)
     confirm(#orders.arty >= 1 and orders.arty[1].x == 5377 and orders.arty[1].y == 218)
     for _ = 12, 20 do
         env.V2_BestAI_DefenseTick()
@@ -1343,6 +1346,14 @@ local function test_p220e_real_map_scale_replay()
     env.V2_BestAI_Rollback()
     env.OffenseManager:ScoutCheck()
     confirm(orders.scouts == 1)
+
+    -- In attack mode (OffensiveMode = true), ScoutCheck still delegates to stock until Stage 2 replaces it.
+    local atk_env, atk_orders, _, _, atk_objs = make_live_env()
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', atk_env)
+    atk_objs.gd.OffensiveMode = true
+    atk_env.OffenseManager:Init(1, atk_objs.gd)
+    atk_env.OffenseManager:ScoutCheck()
+    confirm(atk_orders.scouts == 1)
 end
 
 test_personas()
