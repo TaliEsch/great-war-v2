@@ -548,18 +548,18 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
         }},
         AbilityManager = {fields = {LaunchAirMission = {read_only = false}}},
-        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
+        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid', 'ListBoxText_Set_Text', 'ListBoxText_Set_Hidden'}},
         PGGame = {fields = {
             'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
             'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
-            'Get_Player_Currency', 'Get_Object_Attribute_Value', 'Is_Object_In_State',
-            'Create_ObjectSet', 'ObjectSet_Values', 'Get_Companies_Occupying_Trench',
-            'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
+            'Get_Player_Currency', 'Get_Object_Attribute_Value', 'Get_Company_From_Object',
+            'Get_Company_Health', 'Is_Object_In_State', 'Create_ObjectSet', 'ObjectSet_Values',
+            'Get_Companies_Occupying_Trench', 'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
         }},
         PGServer = {fields = {
-            'Get_Current_Front_Battle_Count', 'Can_See_Position', 'Order_Company_Garrison_Trench',
-            'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
-            'Use_Ability_Item_With_Target_Position'
+            'Get_Current_Front_Battle_Count', 'Can_See_Position', 'Console_Log',
+            'Order_Company_Garrison_Trench', 'Order_Company_With_Target_Position',
+            'Can_Ability_Target_Position', 'Use_Ability_Item_With_Target_Position'
         }}
     }
 }

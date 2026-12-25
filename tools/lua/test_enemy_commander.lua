@@ -193,14 +193,22 @@ local function test_live_threat_and_artillery_guards()
     local rear = { id = 2, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 400 }
     local tank_unspotted = { id = 89, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
     local tank_brush =
-        { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000, in_brush = true }
-    local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 2000 }
-    local tank_seen = { id = 92, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 2000 }
-    local cp = { id = 70, owner = 1 }
-    local heavy = { id = 22, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
+        { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800, in_brush = true }
+    local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1800 }
+    local tank_far = { id = 93, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 3400 }
+    local tank_seen = { id = 92, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800 }
+    local cp_neutral = { id = 70, owner = 99 }
+    local heavy_trench = { id = 22, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
+    local heavy_co = { id = 220, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', busy = false }
     local ai_co = { id = 11, owner = 1 }
     local human_co = { id = 19, owner = 2 }
     local game = make_game_double({
+        Get_Company_From_Object = function(o)
+            if o == heavy_trench then
+                return heavy_co
+            end
+            return nil
+        end,
         Create_ObjectSet = function()
             return {}
         end,
@@ -231,10 +239,11 @@ local function test_live_threat_and_artillery_guards()
     local data = {
         AIPlayer = 1,
         HumanPlayer = 2,
-        MyControlPoints = { cp },
-        AllMyArtillery = { heavy },
+        MyControlPoints = { cp_neutral },
+        AllMyArtillery = { heavy_trench },
         ObjectsToTrack = {
             COMPANY_TANK_BRITISH_M4 = 'TANK',
+            COMPANY_ARTY_GERMAN_HOWITZER_00 = 'ARTILLERY_HEAVY',
             TRENCH_ARTILLERY_COMPANY_GERMAN_00 = 'TRENCH_ARTILLERY_HEAVY',
         },
         -- Omniscient EnemyForces must NOT leak through Fog of War.
@@ -247,13 +256,15 @@ local function test_live_threat_and_artillery_guards()
             [tank_unspotted] = false,
             [tank_brush] = true,
             [tank_fog] = true,
+            [tank_far] = true,
         },
     }
     local ctx = { game = game, server = server, data = data }
+    -- Unspotted, brush, fog, far-across-map tank (d=2200), and non-human CP must NOT trigger threat/contest.
     local has_tank0, contested0 = Defense.observe_threat(ctx, fwd)
     confirm(not has_tank0 and not contested0)
 
-    -- Only a spotted, non-brush, Can_See_Position-visible enemy triggers threat/contest.
+    -- Only a spotted, non-brush, visible enemy within assault proximity triggers threat/contest.
     data.SpottedEnemyCompanies[tank_seen] = true
     local has_tank, contested = Defense.observe_threat(ctx, fwd)
     confirm(has_tank and contested)
@@ -272,9 +283,9 @@ local function test_live_threat_and_artillery_guards()
     local resolved_obj, rx, ry = Defense.resolve_yielded_target(game_dead, 3, 25, 1200)
     confirm(resolved_obj == nil and rx == 25 and ry == 1200)
 
-    -- Heavy emplacement is classified as HEAVY_AREA, never light suppression.
+    -- Heavy emplacement unwraps to its artillery company and uses uppercase stock ability name.
     local bat, ability = Defense.find_ready_artillery(game, data)
-    confirm(bat == heavy and ability == 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item')
+    confirm(bat == heavy_co and ability == 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM')
 
     -- Fail closed on Can_Ability_Target_Position nil/error and Use_Ability false.
     local function arty_ctx(can_fn, use_fn)
@@ -315,7 +326,8 @@ end
 local function make_live_env(opts)
     local cfg = opts or {}
     local env = sandbox()
-    local orders = { garrisons = {}, attacks = {}, arty = {}, air = {}, dangerous = {}, alloc = {} }
+    local orders =
+        { garrisons = {}, attacks = {}, arty = {}, air = {}, dangerous = {}, alloc = {}, logs = {}, hud = {} }
     local receipts = {}
     local timers = {}
     local hq = { id = 1, owner = 1, kind = 'HQ', x = 0, y = 0 }
@@ -324,27 +336,30 @@ local function make_live_env(opts)
         rear = { id = 2, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 400 }
     end
     local fwd = { id = 3, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 1200 }
-    local c1 = { id = 11, owner = 1 }
-    local c2 = { id = 12, owner = 1 }
+    local c1 = { id = 11, owner = 1, hp = 100 }
+    local c2 = { id = 12, owner = 1, hp = 100 }
     local bat = { id = 21, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
+    local bat_co = { id = 210, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', busy = false }
     local trenches = rear and { fwd, rear } or { fwd }
     local by_id = { [hq.id] = hq, [fwd.id] = fwd }
     if rear then
         by_id[rear.id] = rear
     end
     local spotted = {}
+    local pool = { infantry = 8 }
     local gd = {
         AIPlayer = 1,
         HumanPlayer = 2,
         OffensiveMode = true,
         GamePhase = 'GAME_PHASE_DEPLOYMENT',
         MyHQTrench = hq,
-        MyControlPoints = {},
+        MyControlPoints = { { id = 77, owner = 99 } },
         AllMyArtillery = { bat },
         ObjectsToTrack = {
             TRENCH_BASIC = 'TRENCH',
             COMM_TRENCH = 'COMM',
             COMPANY_TANK_BRITISH_M4 = 'TANK',
+            COMPANY_ARTY_GERMAN_HOWITZER_00 = 'ARTILLERY_HEAVY',
             TRENCH_ARTILLERY_COMPANY_GERMAN_00 = 'TRENCH_ARTILLERY_HEAVY',
         },
         Currency_CampaignMinimumSupplement = 100,
@@ -369,6 +384,15 @@ local function make_live_env(opts)
         Get_Object_By_ID = function(id)
             return by_id[id]
         end,
+        Get_Company_From_Object = function(o)
+            if o == bat then
+                return bat_co
+            end
+            return nil
+        end,
+        Get_Company_Health = function(o)
+            return o.hp or 100
+        end,
         Get_Object_Classification = function()
             return 'Trench'
         end,
@@ -376,7 +400,7 @@ local function make_live_env(opts)
             return 500
         end,
         Get_Object_Attribute_Value = function(_, attr)
-            return attr == 'InfantryCompanyCount' and 5 or 0
+            return attr == 'InfantryCompanyCount' and pool.infantry or 0
         end,
         Create_ObjectSet = function()
             return {}
@@ -425,17 +449,20 @@ local function make_live_env(opts)
         Can_See_Position = function()
             return true
         end,
+        Console_Log = function(msg)
+            orders.logs[#orders.logs + 1] = msg
+        end,
         Order_Company_Garrison_Trench = function(c, tr)
             orders.garrisons[#orders.garrisons + 1] = { c = c.id, tr = tr.id }
         end,
         Order_Company_With_Target_Position = function(c, kind, x, y)
             orders.attacks[#orders.attacks + 1] = { c = c.id, kind = kind, x = x, y = y }
         end,
-        Can_Ability_Target_Position = function()
-            return true
+        Can_Ability_Target_Position = function(b, ability)
+            return b == bat_co and ability == 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
         end,
         Use_Ability_Item_With_Target_Position = function(b, ability, x, y)
-            if cfg.arty_refuse then
+            if cfg.arty_refuse or b ~= bat_co then
                 return false
             end
             orders.arty[#orders.arty + 1] = { b = b.id, ability = ability, x = x, y = y }
@@ -448,6 +475,12 @@ local function make_live_env(opts)
         end,
         GetObjectsInRadius = function()
             return rear and { rear } or { fwd }
+        end,
+        ListBoxText_Set_Text = function(_, row, text, _)
+            orders.hud[row] = text
+        end,
+        ListBoxText_Set_Hidden = function(_, hidden)
+            orders.hud.hidden = hidden
         end,
     }
     env.InitializeAI = function() end
@@ -540,7 +573,7 @@ local function make_live_env(opts)
         orders,
         receipts,
         timers,
-        { hq = hq, rear = rear, fwd = fwd, c1 = c1, gd = gd, spotted = spotted }
+        { hq = hq, rear = rear, fwd = fwd, c1 = c1, bat_co = bat_co, gd = gd, spotted = spotted, pool = pool }
 end
 
 local function assert_receipts(receipts, expected)
@@ -571,11 +604,17 @@ end
 
 local function run_live_defense_sequence(env, orders, objs)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Tick 1: quiet front (no spotted enemy) => HOLD, no yield/artillery.
+    -- Tick 1: parked distant tank (d=2200) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3400 }
+    objs.spotted[far_tank] = true
+    env.V2_BestAI_DefenseTick()
+    objs.pool.infantry = 5
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 0 and #orders.arty == 0)
+    confirm(#orders.logs == 2 and orders.hud.hidden == false)
+    objs.spotted[far_tank] = nil
 
-    -- Tick 2: real spotted enemy tank advances near fwd => yield + heavy arty on fwd.
+    -- Tick 3: real spotted enemy tank advances within assault range => yield + heavy arty on fwd.
     local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
     objs.spotted[tank] = true
     env.V2_BestAI_DefenseTick()
@@ -585,8 +624,9 @@ local function run_live_defense_sequence(env, orders, objs)
     )
     confirm(
         #orders.arty == 1
+            and orders.arty[1].b == objs.bat_co.id
             and orders.arty[1].y == objs.fwd.y
-            and orders.arty[1].ability == 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item'
+            and orders.arty[1].ability == 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
     )
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.arty_prep_done == true)
 
@@ -635,8 +675,11 @@ local function test_full_lifecycle()
         'AI.V2_TEST_delegate_ok',
         'AI.V2_TEST_fortify_elastic',
         'AI.V2_TEST_defend_elastic',
+        'AI.V2_TEST_hold_quiet',
         'AI.V2_TEST_yield_fallback',
         'AI.V2_TEST_def_arty',
+        'AI.V2_TEST_trigger_tank',
+        'AI.V2_TEST_trigger_contest',
         'AI.V2_TEST_hold_killbox',
         'AI.V2_TEST_counterattack',
     })
@@ -757,6 +800,7 @@ local function test_stock_tgwai_replay()
     }
     local imports = {
         ['Libs.PGGame'] = stock_env.PGGame,
+        ['Libs.AI.PGAI'] = stock_env.PGAI,
         ['Libs.PGServer'] = stock_env.PGServer,
         ['Design.Misc'] = stock_env.Misc,
     }

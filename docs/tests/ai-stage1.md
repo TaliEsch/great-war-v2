@@ -25,8 +25,10 @@ On clean reviewed master: `python3 -B -m tools.finish --TEST ai-stage1`. General
   1. `AI/V2_TEST_delegate_ok` + `_ack`
   2. `AI/V2_TEST_fortify_elastic` + `_ack`
   3. `AI/V2_TEST_defend_elastic` + `_ack`
-  4. `AI/V2_TEST_yield_fallback` + `_ack` (tripped by real forward contact)
-  5. `AI/V2_TEST_def_arty` + `_ack` (real engine `Use_Ability_Item_With_Target_Position` returning `true`)
-  6. `AI/V2_TEST_hold_killbox` + `_ack` (while enemy armor threatens) and/or `AI/V2_TEST_counterattack` + `_ack` (when clear of armor + prep done)
+  4. `AI/V2_TEST_hold_quiet` + `_ack` (battle starts quiet with `HOLD` and `pressure=0` before enemy contact)
+  5. `AI/V2_TEST_yield_fallback` + `_ack` and at least one cause receipt (`trigger_tank` / `trigger_contest` / `trigger_losses`) AFTER real forward contact
+  6. `AI/V2_TEST_def_arty` + `_ack` (real engine `Use_Ability_Item_With_Target_Position` returning `true` on unwrapped artillery company)
+  7. `AI/V2_TEST_hold_killbox` + `_ack` (while enemy armor threatens) and/or `AI/V2_TEST_counterattack` + `_ack` (when clear of armor + prep done)
+- **Live HUD screenshots (`designerTextListBox`):** show `AI1 T<tick> <action> p=<pressure> w=<willingness>` and `r=<reserves> fc=<field_count> l=<losses> tk=<0/1> ct=<0/1> ar=<0/1> ap=<0/1>` matching the log sequence.
 - **`runner.log`:** `shutdown requested (status 0)`, `removed: V2_TEST`, `guard: restoration confirmed`, thermal within limits.
 - **No promotion or balance claim** from this single Skirmish.
