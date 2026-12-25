@@ -932,49 +932,11 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     }
 end
 
-local function format_polled_hp_summary(hp_map)
-    if type(hp_map) ~= 'table' or next(hp_map) == nil then
-        return 'none'
-    end
-    local ids = {}
-    for id in pairs(hp_map) do
-        if type(id) == 'number' then
-            ids[#ids + 1] = id
-        end
-    end
-    table.sort(ids)
-    local parts = {}
-    local limit = math.min(#ids, 12)
-    for i = 1, limit do
-        local id = ids[i]
-        parts[#parts + 1] = string.format('%d:%.2f', id, tonumber(hp_map[id]) or 0)
-    end
-    return table.concat(parts, ',')
-end
-
-local function log_call_off_diagnostics(ctx, s, next_st)
-    if type(ctx.server) ~= 'table' or type(ctx.server.Console_Log) ~= 'function' then
-        return
-    end
-    local line = string.format(
-        'V2_CALL_OFF reason=%s loss=%.2f thr=%.2f hp=%s',
-        tostring(next_st.call_off_reason or 'loss'),
-        tonumber(next_st.call_off_losses) or 0,
-        tonumber(next_st.call_off_threshold) or 0,
-        format_polled_hp_summary(s.company_hp)
-    )
-    pcall(ctx.server.Console_Log, line)
-end
-
-local function execute_call_off_order(ctx, s, prev_active_ids, forces, next_st)
-    local hold_ticks = next_st.hold_ticks or 1
-    if hold_ticks <= 1 then
-        log_call_off_diagnostics(ctx, s, next_st)
-    end
+local function execute_call_off_order(ctx, s, prev_active_ids, forces, hold_ticks)
     local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
         or s.active_wave_ids
     local pulled = 0
-    if hold_ticks <= 1 or (hold_ticks % 4 == 1) then
+    if (hold_ticks or 1) <= 1 or ((hold_ticks or 1) % 4 == 1) then
         local last_axis = (type(s.last_axis_x) == 'number' and type(s.last_axis_y) == 'number')
                 and { x = s.last_axis_x, y = s.last_axis_y }
             or nil
@@ -1004,7 +966,7 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
-        return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st)
+        return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st.hold_ticks)
     end
     if next_st.wave_launched ~= true then
         s.active_wave_ids = {}
@@ -1116,17 +1078,18 @@ end
 -- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
 local LOSS_UNITS_PER_COMPANY = 3.0
 
-local function compute_attack_tick_losses(s, ctx, pend)
+-- Attack call-off losses are computed strictly from polled Get_Company_Health drops and verified dead
+-- company handles; ObjectHealthChanged callbacks only signal combat contact (dmg_sig / dmg_sig_hits).
+local function compute_attack_tick_losses(s, ctx)
     local _, _, hp_map, alive_ids, _, _, gathered =
         HOST.Defense.read_company_health_map(ctx.game, ctx.data, nil)
     local peaks = update_peak_hp(s, hp_map)
     local cur_refs = index_company_refs(ctx.game, gathered)
-    local signaled = (pend.sector_loss or 0) + (pend.far_loss or 0)
     if type(s.company_hp) ~= 'table' then
         s.company_hp = hp_map
         s.company_alive_ids = alive_ids
         HOST.company_refs = cur_refs
-        return math.max(0, signaled) / LOSS_UNITS_PER_COMPANY
+        return 0
     end
     local sec_loss, far_loss = HOST.Defense.compute_classified_hp_loss(
         s.company_hp,
@@ -1143,7 +1106,7 @@ local function compute_attack_tick_losses(s, ctx, pend)
     s.company_alive_ids = alive_ids
     HOST.company_refs = cur_refs
     local polled = (sec_loss or 0) + (far_loss or 0)
-    return math.max(0, polled, signaled) / LOSS_UNITS_PER_COMPANY
+    return math.max(0, polled) / LOSS_UNITS_PER_COMPANY
 end
 
 local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
@@ -1155,6 +1118,7 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
     local hp_probe = refresh_damage_probe(ctx, s, nil)
     local pend = drain_pending_damage(s)
     local persona_st = slot_data()
+    local attack_losses = compute_attack_tick_losses(s, ctx)
     return {
         era = HOST.AttackAdapter.detect_era(ctx.game, ctx.data and ctx.data.AIPlayer),
         persona_id = persona_st and persona_st.persona_id or nil,
@@ -1167,12 +1131,14 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         ready_infantry = #forces.infantry,
         ready_tanks = #forces.tanks,
         ready_stormtroopers = forces.stormtroopers,
-        attack_losses = compute_attack_tick_losses(s, ctx, pend),
+        attack_losses = attack_losses,
         enemy_objects = enemies,
         cleared_axis_ids = s.cleared_axis_ids,
         assets = assets,
         hq_status = hq_status,
         hp_probe = hp_probe,
+        polled_hp = HOST.witness ~= nil and s.company_hp or nil,
+        polled_peak_hp = HOST.witness ~= nil and s.company_peak_hp or nil,
         dmg_sig_hits = pend.hits or 0,
         visible_enemies = count_visible_enemies(enemies),
         has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function',
@@ -1250,7 +1216,7 @@ local function run_attack_tick_body()
         end
         handle_axis_transition(ctx, s, prev_axis_id, next_st)
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
-        notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
+        notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks, PGServer)
     end
 end
 

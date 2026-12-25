@@ -1612,11 +1612,16 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     confirm(atk_targets[11] == 952 and atk_targets[15] == 951)
     confirm(#calls.moves >= 1 and calls.moves[1].x == 0 and calls.moves[1].y == 0)
 
-    -- Live call-off driven by REAL V2_BestAI_ObjectDamaged signal + polled HP drops (zero false loss when healthy).
+    -- Live call-off driven by real polled Get_Company_Health drops (zero false loss when healthy).
     for i = 1, #refs.off_cos do
         refs.off_cos[i].y = 1200
         refs.off_cos[i].hp = 400
     end
+    gd.Assets.OffensiveCompanies = {
+        GetObjects = function()
+            return refs.off_cos
+        end,
+    }
     env.OffenseManager:Init(1, gd)
     for _ = 1, 8 do
         env.V2_BestAI_DefenseTick()
@@ -1626,11 +1631,12 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     end
     local st_ok = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
     confirm(st_ok.wave_launched == true and (st_ok.axis_losses or 0) == 0)
-    -- Drive real ObjectHealthChanged signal losses across 6 companies (6.0 company-equivalents >= 5.0)
-    -- without simultaneously mutating c.hp to 0 so signal-driven accumulation is exercised independently.
+    -- Drive real polled Get_Company_Health drops across 6 companies (400 -> 1 = ~5.98 company-equivalents >= 5.0)
+    -- alongside ObjectHealthChanged contact signals so polled HP decides attack call-off cleanly.
     for i = 1, 6 do
         local c = refs.off_cos[i]
-        env.V2_BestAI_ObjectDamaged({ Object = c, OldHealth = 400, NewHealth = 0 }, { object = c })
+        c.hp = 1
+        env.V2_BestAI_ObjectDamaged({ Object = c, OldHealth = 400, NewHealth = 1 }, { object = c })
     end
     env.V2_BestAI_DefenseTick()
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
@@ -2478,6 +2484,21 @@ local function test_p222c_melee_guard_and_pullback()
     confirm(pulled == 1 and #log.storms == 1 and log.storms[1].co == 7004 and log.storms[1].tr == 8000)
 end
 
+local function confirm_call_off(st, reason, losses, thr)
+    confirm(st.phase == 'HOLD_REBUILD')
+    confirm(st.call_off_reason == reason)
+    confirm(math.abs((st.call_off_losses or -1) - losses) < 0.01)
+    confirm(math.abs((st.call_off_threshold or -1) - thr) < 0.01)
+end
+
+local function confirm_no_callback_calloff(lenv, lreceipts)
+    lenv.V2_BestAI_DefenseTick()
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_dmg_sig'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_called_off'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_co_loss'))
+    confirm((lenv.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data.axis_losses or 0) == 0)
+end
+
 local function test_p222c_calloff_reasons_and_nil_hp_guard()
     -- (3) call_off_reason branches ('loss', 'stall', 'collapse') + M.valid check.
     confirm(AttackRule.valid({ phase = 'HOLD_REBUILD', call_off_reason = 'loss' }, AttackData, 0, Util) == true)
@@ -2516,10 +2537,26 @@ local function test_p222c_calloff_reasons_and_nil_hp_guard()
         wave_cap = 6,
         axis_losses = 0,
     }, base_p, 1)
-    confirm(st_loss.phase == 'HOLD_REBUILD' and st_loss.call_off_reason == 'loss')
-    -- Reason persists across HOLD_REBUILD ticks.
+    confirm_call_off(st_loss, 'loss', 6.0, 5.0)
+    -- Reason, losses, and threshold persist across HOLD_REBUILD ticks.
     st_loss = step_attack_n(st_loss, base_p, 1)
-    confirm(st_loss.phase == 'HOLD_REBUILD' and st_loss.call_off_reason == 'loss')
+    confirm_call_off(st_loss, 'loss', 6.0, 5.0)
+
+    -- Scaled wave_cap=12 raises loss call-off threshold to 12 * 0.70 = 8.4.
+    base_p.attack_losses = 8.5
+    local st_big = step_attack_n({
+        phase = 'CLOSING',
+        axis_id = 8100,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'FIRING_TRENCH',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 12,
+        axis_losses = 0,
+    }, base_p, 1)
+    confirm_call_off(st_big, 'loss', 8.5, 8.4)
 
     base_p.attack_losses = 0
     base_p.ready_infantry = 1
@@ -2535,7 +2572,7 @@ local function test_p222c_calloff_reasons_and_nil_hp_guard()
         wave_cap = 6,
         axis_losses = 3.0,
     }, base_p, 1)
-    confirm(st_col.phase == 'HOLD_REBUILD' and st_col.call_off_reason == 'collapse')
+    confirm_call_off(st_col, 'collapse', 3.0, 2.5)
 
     base_p.ready_infantry = 6
     local st_stall = step_attack_n({
@@ -2551,8 +2588,10 @@ local function test_p222c_calloff_reasons_and_nil_hp_guard()
         wave_cap = 6,
         stalled_waves = 1,
     }, base_p, 1)
-    confirm(st_stall.phase == 'HOLD_REBUILD' and st_stall.call_off_reason == 'stall')
+    confirm_call_off(st_stall, 'stall', 0, 2)
+end
 
+local function test_p222c_nil_hp_and_destroyed_company_live()
     -- (4) Live Stage 2 tick: 25 nil-HP ObjectHealthChanged callbacks MUST NOT trigger premature atk_called_off.
     local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, {
         { id = 8201, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
@@ -2584,10 +2623,7 @@ local function test_p222c_calloff_reasons_and_nil_hp_guard()
             lenv.V2_BestAI_State.dmg_peaks
         )
     end
-    lenv.V2_BestAI_DefenseTick()
-    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_dmg_sig'))
-    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_called_off'))
-    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_co_loss'))
+    confirm_no_callback_calloff(lenv, lreceipts)
 
     -- (5) Attack-mode live tick with PGGame.Get_Object_By_ID == nil detects a destroyed company between ticks
     -- via cached HOST.company_refs (proving reset_stalled_wave_state does NOT wipe HOST.company_refs).
@@ -2653,23 +2689,45 @@ local function test_p222c_stall_pullback_and_witness_receipts()
         { executed = true, engaged = 2, stormed = 1 },
         5
     )
+    -- Non-loss call-offs (stall/collapse) must NOT emit atk_thr_05/atk_thr_08 (which belong strictly to loss).
     w.on_attack_decision(
         {},
-        { called_off = true, call_off_reason = 'loss', call_off_losses = 8.5, call_off_threshold = 8.4 },
+        { called_off = true, call_off_reason = 'stall', call_off_losses = 1.0, call_off_threshold = 2.0 },
         {},
         6
     )
     w.on_attack_decision(
         {},
-        { called_off = true, call_off_reason = 'stall', call_off_losses = 1.0, call_off_threshold = 2.0 },
+        { called_off = true, call_off_reason = 'collapse', call_off_losses = 2.5, call_off_threshold = 2.0 },
         {},
         7
     )
+    confirm(emitted['AI.V2_TEST2_atk_thr_05'] == nil and emitted['AI.V2_TEST2_atk_thr_08'] == nil)
+    local logged = {}
+    local mock_srv = {
+        Console_Log = function(line)
+            logged[#logged + 1] = line
+        end,
+    }
+    local loss_payload =
+        { polled_hp = { [101] = 90, [102] = 225 }, polled_peak_hp = { [101] = 225, [102] = 225 } }
+    local loss_st = {
+        called_off = true,
+        call_off_reason = 'loss',
+        call_off_losses = 8.5,
+        call_off_threshold = 8.4,
+        hold_ticks = 1,
+    }
+    w.on_attack_decision(loss_payload, loss_st, {}, 8, mock_srv)
+    -- Subsequent HOLD_REBUILD ticks (hold_ticks > 1) must not spam duplicate V2_CALL_OFF lines.
+    loss_st.hold_ticks = 2
+    w.on_attack_decision(loss_payload, loss_st, {}, 9, mock_srv)
+    confirm(#logged == 1 and logged[1] == 'V2_CALL_OFF reason=loss loss=8.50 thr=8.40 hp=101:0.40,102:1.00')
     w.on_attack_decision(
         {},
-        { called_off = true, call_off_reason = 'collapse', call_off_losses = 2.5, call_off_threshold = 2.0 },
+        { called_off = true, call_off_reason = 'loss', call_off_losses = 5.2, call_off_threshold = 5.0 },
         {},
-        8
+        10
     )
     confirm(emitted['AI.V2_TEST2_atk_eng_obj'] == true)
     confirm(emitted['AI.V2_TEST2_atk_storm'] == true)
@@ -2679,13 +2737,14 @@ local function test_p222c_stall_pullback_and_witness_receipts()
     confirm(emitted['AI.V2_TEST2_atk_col_08'] == true)
     confirm(emitted['AI.V2_TEST2_atk_col_00'] == true)
     confirm(emitted['AI.V2_TEST2_atk_col_02'] == true)
+    confirm(emitted['AI.V2_TEST2_atk_col_05'] == true)
     confirm(emitted['AI.V2_TEST2_atk_thr_08'] == true)
     confirm(emitted['AI.V2_TEST2_atk_thr_05'] == true)
 end
 
 local function test_p223b_soldier_scale_and_long_range_flank_engage()
     -- (1) P223b regression: 46 per-soldier ObjectHealthChanged callbacks (OldHealth=6 -> NewHealth=0)
-    -- on ONE advancing Jaeger company MUST NOT trigger premature atk_co_loss (loss ~0.61 < 8.4 threshold).
+    -- on ONE advancing Jaeger company MUST NOT trigger premature atk_co_loss (polled HP only -> 0 loss).
     local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, {
         { id = 8401, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
         { id = 8402, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 },
@@ -2698,10 +2757,7 @@ local function test_p223b_soldier_scale_and_long_range_flank_engage()
     for _ = 1, 46 do
         lenv.V2_BestAI_ObjectDamaged({ Object = jaeger, OldHealth = 6.0, NewHealth = 0.0 }, { object = jaeger })
     end
-    lenv.V2_BestAI_DefenseTick()
-    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_dmg_sig'))
-    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_called_off'))
-    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_co_loss'))
+    confirm_no_callback_calloff(lenv, lreceipts)
 
     -- (2) Combat engagement range (4200u) + off-axis self-defense (3500u): infantry at y=200 engages a visible
     -- defender at y=4000 (3800u, outside old 2800u) and also shoots back at a flanking defender 5000u off-axis
@@ -2756,6 +2812,7 @@ test_stage3b_live_empty_handover_legacy_save_and_redirect()
 test_p222c_combat_engage_storm_and_fog()
 test_p222c_melee_guard_and_pullback()
 test_p222c_calloff_reasons_and_nil_hp_guard()
+test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
 print('test_enemy_commander_stage2: PASS')
