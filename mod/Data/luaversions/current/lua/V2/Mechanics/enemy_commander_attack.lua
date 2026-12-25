@@ -663,10 +663,6 @@ end
 local function init_next_state(state, axis, reset)
     local next_state = {
         phase = reset and 'IDLE' or (state.phase or 'IDLE'),
-        axis_id = axis and axis.id or nil,
-        axis_x = axis and axis.x or nil,
-        axis_y = axis and axis.y or nil,
-        axis_kind = axis and axis.kind or nil,
         phase_ticks = reset and 1 or ((state.phase_ticks or 0) + 1),
         recon_done = false,
         wave_launched = false,
@@ -674,6 +670,12 @@ local function init_next_state(state, axis, reset)
         wave_cap = nil,
         last_order = 'HOLD',
     }
+    if axis then
+        next_state.axis_id = axis.id
+        next_state.axis_x = axis.x
+        next_state.axis_y = axis.y
+        next_state.axis_kind = axis.kind
+    end
     if not reset then
         next_state.recon_done = state.recon_done == true
         next_state.wave_launched = state.wave_launched == true

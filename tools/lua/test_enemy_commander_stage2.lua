@@ -40,7 +40,7 @@ local function make_runtime()
 end
 
 local function test_stock_passiveness_bug_fixes()
-    -- 1. DefenseAmbushDelay zeroed + Skirmish CeaseFire/Surrender freeze cleared (Campaign/Historical/Tutorial preserved).
+    -- 1. Zero DefenseAmbushDelay + clear Skirmish CeaseFire/Surrender (preserve Campaign/Historical/Tutorial).
     local gd_skirm = { DefenseAmbushDelay = 42, CeaseFire = true, Surrender = false, IsNotHistorical = true }
     local fix1 = AttackAdapter.sanitize_passive_flags(gd_skirm, false)
     confirm(fix1.ambush_zeroed and fix1.ceasefire_cleared)
@@ -143,6 +143,15 @@ local function test_fog_honest_works_recon_and_prep_fire()
     confirm(p4 ~= nil and p4.id == 506)
 end
 
+local function make_timing_targets()
+    return { id = 601, kind = 'SPUR_MG', x = 0, y = 8000 }, {
+        id = 602,
+        kind = 'SPUR_MG_CONCRETE',
+        x = 0,
+        y = 8000,
+    }, { id = 603, kind = 'FIRING_TRENCH', x = 0, y = 8000 }
+end
+
 local function test_timing_and_supply_economy()
     -- Stock XML check: Light Suppression = 6 Sup / 10s CD / 2s delay; Heavy Area = 8 Sup / 60s CD / 3s delay.
     local light = AttackData.fire_support.light_suppress
@@ -150,9 +159,7 @@ local function test_timing_and_supply_economy()
     confirm(light.cost == 6 and light.cooldown_s == 10.0 and light.delay_s == 2.0)
     confirm(heavy.cost == 8 and heavy.cooldown_s == 60.0 and heavy.delay_s == 3.0)
 
-    local open_mg = { id = 601, kind = 'SPUR_MG', x = 0, y = 8000 }
-    local conc_mg = { id = 602, kind = 'SPUR_MG_CONCRETE', x = 0, y = 8000 }
-    local trench = { id = 603, kind = 'FIRING_TRENCH', x = 0, y = 8000 }
+    local open_mg, conc_mg = make_timing_targets()
 
     -- Timing: MG range = 4000, infantry speed = 200 u/s.
     -- At y=1000 (dist=7000 -> 3000 outside range -> ETA=15s): TOO EARLY, must NOT waste suppression minutes early!
@@ -170,9 +177,7 @@ local function test_timing_and_supply_economy()
 end
 
 local function test_supply_economy_and_era_gates()
-    local open_mg = { id = 601, kind = 'SPUR_MG', x = 0, y = 8000 }
-    local conc_mg = { id = 602, kind = 'SPUR_MG_CONCRETE', x = 0, y = 8000 }
-    local trench = { id = 603, kind = 'FIRING_TRENCH', x = 0, y = 8000 }
+    local open_mg, conc_mg, trench = make_timing_targets()
 
     -- Era gates: siege requires Mid/Late (has_siege); bombers require Late (has_bombers);
     -- 300-Supply bomber_offense NEVER beats 6-Supply light_suppress for pinning even with plentiful Supply.
@@ -605,7 +610,7 @@ local function make_stage2_live_env()
         end,
     }
     env.OffenseManager = {
-        Init = function()
+        Init = function(_, _, _)
             return true
         end,
         Director = function()
@@ -745,7 +750,7 @@ local function test_stage2_live_wrappers_fallback_and_witness()
             and has_receipt(receipts, 'AI.V2_TEST2_atk_mode_on')
     )
 
-    -- Paired switch-offs active in normal attack mode: Director/ScoutCheck suppressed; CoordinateAttackers gates < min_wave.
+    -- Paired switch-offs in normal attack mode: Director/ScoutCheck off; CoordinateAttackers gates < min_wave.
     env.OffenseManager:Director()
     env.OffenseManager:ScoutCheck()
     confirm(
