@@ -29,7 +29,7 @@ If a map cannot meet a point, say which one and why, and stop for a decision. Do
 
 ## Checklist before the Map Editor
 
-Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must meet all ten before its Save As, with one line per item in its README. They bind mass production too.
+Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must meet all eleven before its Save As, with one line per item in its README. They bind mass production too.
 
 1. **Captured ground** is an exact copy in every terrain layer.
 2. **No false ridges or steep belt** where new ground starts.
@@ -41,6 +41,7 @@ Lessons from Bezonvaux and Ornes (Tali and Claude, 22 Dec). Every later map must
 8. **Blocking water and woods look blocking**, stay off roads, sites, fronts, entrances and captured ground, and leave every flag and HQ reachable from every entrance.
 9. **Only firing trenches, communication trenches and HQs need to fit** on captured ground. Emplacements and wire never cross.
 10. **Overlay sheet.** Lay the new roads over the period map and look at it before the save. This found the missing arms on Ornes; numbers alone did not.
+11. **Water joins up** (Tali, 25 Dec). A river or stream carries on across every join with captured or base-game ground, at the same line and width, and no stream stops dead in open ground: it leaves the map, joins other water or ends at a stated source such as a spring, pond or marsh. Check it with the roads on the overlay sheet and in the join check.
 
 A fault found on one map is checked on all the others, and becomes a new line here.
 
