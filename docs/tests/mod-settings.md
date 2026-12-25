@@ -1,24 +1,33 @@
-# Mod Settings (PR 1) · In-game verification
+# Mod Settings Page In-Game Test (`modsettings`)
 
-Verify the integrated 6th **MODS** tab inside the stock Options screen (`UI_GameOptionsConsolidated`) and Client↔Server setting sync.
+Proves the PR 1 Mod Settings framework (`ModSettings.Registry`, `ModSettings.Server`, `SetupEmptyUI.lua`, and the 5th `MODS` tab injected inside stock `UI_GameOptionsConsolidated`) in a single ordinary run with **no DLL** and **no writes to the player profile or saves**.
 
-## Kit
-Build with `python3 -B -m tools.finish --TEST modsettings`.
-Contains the shipped Mod Settings runtime (`SetupEmptyUI.lua`, `ModSettings/Registry.lua`, `ModSettings/Server.lua`, `UI/V2_ModSettingsUI.lua`, `V2_ModSettings.tsv`) plus two TEST-only probes (`ProbeA` front-end spec and `ProbeB` skirmish server RPC probe).
+## Build the TEST kit
 
-## Checks
-1. **Main Menu → Options → MODS tab:**
-   - All 5 stock tabs (Gameplay, Video, Audio, Bindings, Credits) remain functional.
-   - 6th `MODS` tab renders with stock tab styling, font, tints, and click sound.
-   - `Probe A Settings` renders with stock slider (`Relief Timer (s)`) and dropdown (`Probe Mode`), plus `DLL MODS` section header.
-   - Close with Esc / Cancel cleanly.
-2. **Skirmish (`V2 TEST: Mod Settings`) → Pause → Options → MODS tab:**
-   - Both `Probe A Settings` and `Probe B Server` appear sorted deterministically (`probe_a,probe_b`).
-   - Toggle `Server Probe Flag` checkbox and confirm server receipt in `InstanceLog_16000.txt`.
-3. **Campaign battle pause menu → Options → MODS tab:**
-   - Confirm `MODS` tab opens cleanly from a campaign battle pause menu as well.
-   - Capture screenshot of the `MODS` tab for Claude.
-4. **Proving log lines & profile guard:**
-   - `LogFile_0.txt`: `SETUPEMPTYUI.LUA` (`mode=rb` from mod path), `[ModSettings] hooked UI_GameOptionsConsolidated`, `[ModSettings] clamp mod=probe_a key=timer in=999 out=300`, `[ModSettings] open count=1 order=probe_a`, `[ModSettings] open count=2 order=probe_a,probe_b`, `[ModSettings] set mod=probe_b key=flag val=true`, `[ModSettings] close reason=dismiss`.
-   - `InstanceLog_16000.txt`: `[ModSettings] srv register mod=probe_b`, `[ModSettings] srv set mod=probe_b key=flag val=true`.
-   - `Player_settings_*.bin` and saves `sha256` unchanged.
+```bash
+python3 -m tools.finish --TEST modsettings
+```
+
+The kit (`V2-TEST-modsettings-<rev>.zip`) contains only the Mod Settings framework plus two TEST-only probes (`ProbeA` in `ModSettings/Specs/Index.lua` and `ProbeB` on skirmish map `V2_TEST_MODSETTINGS`). Neither probe ships in normal builds.
+
+## Run Steps (one sitting, NO manual save)
+
+1. Launch with `real-game-run --mod <kit.zip> 20`.
+2. In **Mod Manager**, enable **only** `V2_TEST modsettings`, apply, and let the game restart cleanly.
+3. **Main Menu → Options**:
+   - Verify the 4 stock tabs (`GENERAL`, `VIDEO`, `AUDIO`, `CONTROLS`) and the dedicated 5th **`MODS`** tab sit side-by-side in the top tab bar with **zero overlap**.
+   - Click **`MODS`** → take a screenshot confirming `Probe A Settings` (`Relief Timer (s)` slider, `Probe Mode` dropdown) plus the `DLL MODS` section render cleanly at stock row spacing with no clipping.
+   - Click **`CONTROLS`** and **`GENERAL`** to confirm both stock tabs restore cleanly.
+   - Press **Esc** to close Options (verify clean close with no crash).
+4. **Main Menu → Skirmish → `V2 TEST: Mod Settings`**:
+   - Start the skirmish and wait until the tactical field loads.
+   - Open **Pause → Options → `MODS`** → take a screenshot confirming **both** `Probe A Settings` and `Probe B Server` appear sorted deterministically.
+   - Toggle `Server Probe Flag` ON, then close Options with Esc.
+5. Exit cleanly to desktop (no save).
+
+## Pass Criteria
+
+- `Mod_Log_0.txt` / `LogFile_0.txt` confirm mod `SETUPEMPTYUI.LUA`, `V2_MODSETTINGSUI.LUA`, `REGISTRY.LUA`, and `INDEX.LUA` loaded with zero Lua errors and zero native crashes (`rc=0`).
+- Screenshots confirm 5 non-overlapping tabs (`GENERAL | VIDEO | AUDIO | CONTROLS | MODS`), readable stock-spaced rows with zero vertical clipping, `Probe A Settings` on the Main Menu, and `Probe A Settings` + `Probe B Server` on Skirmish Pause.
+- `InstanceLog_16000.txt` logs `[ModSettings] srv register mod=probe_b` and `[ModSettings] srv set mod=probe_b key=flag val=true`.
+- `Player_settings_*.bin` and saves remain byte-unchanged (`restoration confirmed`).

@@ -282,10 +282,18 @@ for i = 2, #arg do
         std = std == '' and name or std .. '+' .. name
     end
     assert(std ~= '', 'empty Selene standard for ' .. arg[i])
-    save((i - 2) .. '.toml', 'std = "' .. std .. '"\n' .. [[
-[lints]
-high_cyclomatic_complexity = "deny"
-[config.high_cyclomatic_complexity]
-maximum_complexity = 15
-]])
+    local extra_lints = arg[i] == 'mod/Data/luaversions/current/lua/SetupEmptyUI.lua'
+            and 'global_usage = "allow"\n'
+        or ''
+    save(
+        (i - 2) .. '.toml',
+        'std = "'
+            .. std
+            .. '"\n'
+            .. '[lints]\n'
+            .. extra_lints
+            .. 'high_cyclomatic_complexity = "deny"\n'
+            .. '[config.high_cyclomatic_complexity]\n'
+            .. 'maximum_complexity = 15\n'
+    )
 end

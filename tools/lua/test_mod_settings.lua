@@ -10,6 +10,8 @@ local function check(cond, msg)
     end
 end
 
+local remove_all_children_calls = 0
+
 local function make_widget(name, parent, bounds)
     local w = {
         name = name,
@@ -37,6 +39,18 @@ local function make_widget(name, parent, bounds)
             y = self.bounds.y,
             width = self.bounds.width,
             height = self.bounds.height,
+        }
+    end
+    function w:Get_World_Bounds()
+        if not self.parent then
+            return self:Get_Bounds()
+        end
+        local pb = self.parent:Get_World_Bounds()
+        return {
+            x = pb.x + (self.bounds.x * pb.width),
+            y = pb.y + (self.bounds.y * pb.height),
+            width = self.bounds.width * pb.width,
+            height = self.bounds.height * pb.height,
         }
     end
     function w:Set_Bounds(x, y, width, height)
@@ -101,6 +115,7 @@ local function make_widget(name, parent, bounds)
     end
     function w.Refresh() end
     function w:Remove_All_Children()
+        remove_all_children_calls = remove_all_children_calls + 1
         self.children = {}
     end
     function w:Clone(new_parent, new_name)
@@ -112,7 +127,7 @@ local function make_widget(name, parent, bounds)
 end
 
 local function make_mock_options_scene()
-    local root = make_widget('UI_GameOptionsConsolidated', nil, { x = 0, y = 0, width = 1, height = 1 })
+    local root = make_widget('UI_GameOptionsConsolidated', nil, { x = 0, y = 0, width = 1280, height = 720 })
     local comps = {}
     local function add(name, parent, bounds)
         local w = make_widget(name, parent or root, bounds)
@@ -123,12 +138,11 @@ local function make_mock_options_scene()
         return w
     end
 
-    local main = add('Main_Group', root, { x = 0.05, y = 0.05, width = 0.9, height = 0.9 })
-    add('BG_1', main, { x = 0.05, y = 0.05, width = 0.9, height = 0.9 })
-    local menu = add('Main_Menu_Group', main)
-    local titles = add('CategoryTitles_Group', main)
-    local on_grp = add('CategoryOnFrames_Group', main)
-    local off_grp = add('CategoryOffFrames_Group', main)
+    local main = add('Main_Group', root, { x = 0.24, y = 0.025, width = 0.52, height = 0.95 })
+    local menu = add('Main_Menu_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local titles = add('CategoryTitles_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local on_grp = add('CategoryOnFrames_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local off_grp = add('CategoryOffFrames_Group', main, { x = 0, y = 0, width = 1, height = 1 })
 
     local specs = {
         {
@@ -147,7 +161,7 @@ local function make_mock_options_scene()
             'VideoOnFrames_Group',
             'VideoAnimFrames_Group',
             'Video_Group',
-            0.20,
+            0.285,
         },
         {
             'Audio_Settings_Button',
@@ -156,7 +170,7 @@ local function make_mock_options_scene()
             'AudioOnFrames_Group',
             'AudioAnimFrames_Group',
             'Audio_Group',
-            0.34,
+            0.51,
         },
         {
             'Key_Bindings_Button',
@@ -165,57 +179,48 @@ local function make_mock_options_scene()
             'BindingsOnFrames_Group',
             'BindingsAnimFrames_Group',
             'Key_Bindings_Group',
-            0.48,
-        },
-        {
-            'Credits_Button',
-            'CreditsTitle_Text',
-            'CreditsOff_Frame',
-            'CreditsOnFrames_Group',
-            'CreditsAnimFrames_Group',
-            nil,
-            0.62,
+            0.735,
         },
     }
     for i = 1, #specs do
         local s = specs[i]
-        local b = { x = s[7], y = 0.08, width = 0.13, height = 0.05 }
+        local b = { x = s[7], y = 0.075, width = 0.205, height = 0.041 }
         add(s[1], menu, b)
         add(s[2], titles, b)
         add(s[3], off_grp, b)
         add(s[4], on_grp, b)
         add(s[5], off_grp, b)
-        if s[6] then
-            add(s[6], main, { x = 0.08, y = 0.16, width = 0.84, height = 0.7 })
-        end
+        add(s[6], main, { x = 0.06, y = 0.14, width = 0.88, height = 0.60 })
     end
 
+    local credits = add('Credits_Button', menu, { x = 0.735, y = 0.075, width = 0.205, height = 0.041 })
+    credits.hidden = true
+
     local gen = comps.General_Group
-    local row1 = add('ConstrainCursorGroup', gen, { x = 0.02, y = 0.02, width = 0.8, height = 0.05 })
-    add('ConstrainCursorBG_Quad', row1, { x = 0, y = 0, width = 0.8, height = 0.05 })
-    add('ConstrainCursorText', row1, { x = 0.02, y = 0.01, width = 0.5, height = 0.03 })
-    add('ConstrainCursorButton', row1, { x = 0.7, y = 0.01, width = 0.04, height = 0.03 })
+    local row1 = add('ConstrainCursorGroup', gen, { x = 0, y = 0, width = 1, height = 0.068 })
+    add('ConstrainCursorBG_Quad', row1, { x = 0, y = 0, width = 1, height = 1 })
+    add('ConstrainCursorText', row1, { x = 0.02, y = 0.1, width = 0.48, height = 0.85 })
+    add('ConstrainCursorButton', row1, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
 
-    local row2 = add('ProfanityFilterGroup', gen, { x = 0.02, y = 0.08, width = 0.8, height = 0.05 })
-    add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 0.8, height = 0.05 })
+    local row2 = add('ProfanityFilterGroup', gen, { x = 0, y = 0.068, width = 1, height = 0.068 })
+    add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
 
-    local srow = add('ScrollSpeedGroup', gen, { x = 0.02, y = 0.14, width = 0.8, height = 0.05 })
-    add('ScrollSpeedText', srow, { x = 0.02, y = 0.01, width = 0.4, height = 0.03 })
-    add('ScrollSpeedSlider', srow, { x = 0.45, y = 0.01, width = 0.25, height = 0.03 })
-    add('ScrollSpeedValue_Text', srow, { x = 0.72, y = 0.01, width = 0.06, height = 0.03 })
+    local srow = add('ScrollSpeedGroup', gen, { x = 0, y = 0.34, width = 1, height = 0.068 })
+    add('ScrollSpeedText', srow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
+    add('ScrollSpeedSlider', srow, { x = 0.50, y = 0.15, width = 0.30, height = 0.7 })
+    add('ScrollSpeedValue_Text', srow, { x = 0.82, y = 0.1, width = 0.14, height = 0.85 })
 
     local vid = comps.Video_Group
-    add('BasicVideo_Text', vid, { x = 0.02, y = 0.02, width = 0.4, height = 0.04 })
-    local arow = add('AdapterSelectGroup', vid, { x = 0.02, y = 0.08, width = 0.8, height = 0.05 })
-    add('AdapterSelectText', arow, { x = 0.02, y = 0.01, width = 0.4, height = 0.03 })
-    add('AdapterSelect_ComboBox', arow, { x = 0.45, y = 0.01, width = 0.3, height = 0.03 })
+    local arow = add('AdapterSelectGroup', vid, { x = 0, y = 0.08, width = 1, height = 0.068 })
+    add('AdapterSelectText', arow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
+    add('AdapterSelect_ComboBox', arow, { x = 0.50, y = 0.05, width = 0.34, height = 0.9 })
 
-    add('Okay_Button', main)
-    add('Cancel_Button', main)
-
-    local scene = { comps = comps }
+    local scene = { comps = comps, valid = true }
     function scene:Get_Local_Component(name)
         return self.comps[name]
+    end
+    function scene:Is_Valid()
+        return self.valid
     end
     return scene
 end
@@ -363,6 +368,7 @@ end
 local function run_ui_and_rpc_tests()
     local env = getfenv(0)
     local signals = {}
+    local unregister_calls = 0
     local sfx_played = {}
     local net_handlers = {}
     ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
@@ -374,6 +380,7 @@ local function run_ui_and_rpc_tests()
         return entry
     end
     env.Unregister_GUI_Event_Signal = function(entry)
+        unregister_calls = unregister_calls + 1
         entry.active = false
     end
     env.Client_Start_SFX_Event_2D = function(name)
@@ -410,6 +417,7 @@ local function run_ui_and_rpc_tests()
         end
     end
 
+    remove_all_children_calls = 0
     UI._reset_for_test()
     Server._reset_for_test()
     env.ModSettings = nil
@@ -421,6 +429,8 @@ local function run_ui_and_rpc_tests()
     check(env.ModSettings.Set('probe_a', 'timer', 999) == 300, 'probe_a clamp')
     check(env.ModSettings.Set('probe_a', 'timer', 90) == 90, 'probe_a restore')
 
+    -- Simulate Petroglyph Sandbox.lua non-caching restricted_require: reload module fresh
+    local ui_reload = dofile('mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua')
     check(
         Server.register({
             mod_id = 'probe_b',
@@ -436,51 +446,73 @@ local function run_ui_and_rpc_tests()
     check(env.ModSettings.Get('probe_b', 'flag') == false, 'probe_b synced to client')
 
     local scene = make_mock_options_scene()
-    check(UI.attach(scene), 'attach options tab')
+    check(ui_reload.attach(scene), 'attach options tab from reloaded module')
     local mods_btn = scene.comps.Main_Menu_Group.children.Mods_Settings_Button
     local mods_title = scene.comps.CategoryTitles_Group.children.ModsTitle_Text
-    local mods_group = scene.comps.Main_Group.children.V2_Mods_Group
-    check(mods_btn and mods_title and mods_group, 'cloned mods widgets')
+    local mods_on = scene.comps.CategoryOffFrames_Group.children.ModsOn_Quad
+    check(mods_btn and mods_title and mods_on, 'cloned leaf mods tab widgets')
     check(mods_title.text == 'TEXT_V2_MODS_TAB', 'tab title')
-    check(mods_btn.bounds.x > scene.comps.Credits_Button.bounds.x, 'tab positioned right of credits')
-    check(mods_group.hidden == true, 'mods group starts hidden')
+    check(scene.comps.Credits_Button.hidden == true, 'hidden credits untouched')
+    check(scene.comps.Main_Group.children.V2_Mods_Group == nil, 'no General_Group clone')
+
+    local tab_btns = {
+        scene.comps.Game_Settings_Button,
+        scene.comps.Video_Settings_Button,
+        scene.comps.Audio_Settings_Button,
+        scene.comps.Key_Bindings_Button,
+        mods_btn,
+    }
+    for i = 1, 4 do
+        check(
+            tab_btns[i].bounds.x + tab_btns[i].bounds.width < tab_btns[i + 1].bounds.x,
+            'non-overlapping tab slot ' .. tostring(i)
+        )
+    end
 
     fire('Button_Clicked', mods_btn)
-    check(mods_group.hidden == false, 'mods group visible')
+    check(mods_on.hidden == false, 'mods tab orange highlight visible')
     check(scene.comps.General_Group.hidden == true, 'general group hidden')
     check(sfx_played[#sfx_played] == 'SFX_GUI_Pane_Tab_Button_Clicked', 'tab sound played')
 
-    local row_timer = mods_group.children.V2ModRow_2
-    local row_mode = mods_group.children.V2ModRow_3
-    local row_flag = mods_group.children.V2ModRow_5
-    check(row_timer and row_mode and row_flag, 'setting rows created')
+    local hdr1 = scene.comps.Main_Group.children.V2ModHdr_1
+    local hdr2 = scene.comps.Main_Group.children.V2ModHdr_2
+    local sld = scene.comps.Main_Group.children.V2ModSld_1
+    local sld_val = scene.comps.Main_Group.children.V2ModSldVal_1
+    local cmb = scene.comps.Main_Group.children.V2ModCmb_1
+    local flag_btn = scene.comps.Main_Group.children.V2ModBoolBtn_1
+    check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
+    check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
+    check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
+    check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
-    local flag_btn = row_flag.children.V2ModBool_5
     check(flag_btn.check_state == 0, 'flag starts unchecked')
     fire('Button_Clicked', flag_btn)
     check(flag_btn.check_state == 1, 'flag checked')
     check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
     check(Server.get('probe_b', 'flag') == true, 'server received flag')
 
-    local sld = row_timer.children.V2ModSld_2
     sld.slider_value = 999
     fire('Slider_Bar_Value_Changed', sld)
     check(env.ModSettings.Get('probe_a', 'timer') == 300, 'slider clamped')
-    check(row_timer.children.V2ModVal_2.text == 'TEXT_V2_MODS_RAW:300', 'slider value text')
+    check(sld_val.text == 'TEXT_V2_MODS_RAW:300', 'slider value text')
 
-    local cmb = row_mode.children.V2ModCmb_3
     cmb.combo_selected = 2
     fire('Combo_Box_Selection_Changed', cmb)
     check(env.ModSettings.Get('probe_a', 'mode') == 'strict', 'combo updated')
 
+    fire('Button_Clicked', scene.comps.Key_Bindings_Button)
+    check(mods_on.hidden == true, 'mods highlight hidden on controls click')
+    check(flag_btn.hidden == true and hdr1.hidden == true, 'pooled rows hidden on controls click')
+    check(scene.comps.Key_Bindings_Group.hidden == false, 'controls panel restored')
+
+    fire('Button_Clicked', mods_btn)
     fire('Button_Clicked', scene.comps.Game_Settings_Button)
-    check(mods_group.hidden == true, 'mods group hidden on stock tab')
     check(scene.comps.General_Group.hidden == false, 'general group restored')
     check(scene.comps.GameplayOnFrames_Group.hidden == false, 'gameplay tab highlight restored')
 
     local confirmed = false
     check(
-        UI.prompt_restart(function()
+        ui_reload.prompt_restart(function()
             confirmed = true
         end),
         'restart prompt opened'
@@ -491,10 +523,10 @@ local function run_ui_and_rpc_tests()
     end
     check(confirmed == true, 'restart confirmed')
 
-    fire('Game_Command', scene, { GameCommand = 'COMMAND_DISMISS_DIALOG' })
-    for i = 1, #signals do
-        check(not signals[i].active, 'signal leaked after dismiss')
-    end
+    scene.valid = false
+    fire('Button_Clicked', mods_btn)
+    check(remove_all_children_calls == 0, 'never calls Remove_All_Children on stock Options scene')
+    check(unregister_calls == 0, 'never calls Unregister_GUI_Event_Signal on stock Options close')
 end
 
 run_registry_tests()

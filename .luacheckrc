@@ -581,7 +581,7 @@ files['tools/lua/V2_TESTAiStage1.lua'] = {
 files['mod/Data/luaversions/current/lua/SetupEmptyUI.lua'] = {
     globals = {'Lazy', 'Load_User_UI_File', 'SaveLoad_Init', 'Main_NoLoad', 'Main_Load', 'Main_Common', 'Main'},
     read_globals = {
-        'PG_Import', 'ScriptRootPath', 'loadfile', 'print', 'require',
+        '_G', 'PG_Import', 'ScriptRootPath', 'loadfile', 'print', 'require',
         PG = {fields = {'IsLoad'}}
     }
 }
@@ -598,7 +598,7 @@ files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
     globals = {'ModSettings', 'ModSettingsPending'},
     read_globals = {
         'require', 'print',
-        'Register_GUI_Event_Signal', 'Unregister_GUI_Event_Signal',
+        'Register_GUI_Event_Signal',
         'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box',
         PGGame = {fields = {
             'Register_Network_Message_Handler',

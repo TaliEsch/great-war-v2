@@ -1,24 +1,31 @@
 local Registry = require('ModSettings.Registry')
 
+---@class ModSettingsSharedStore
+---@field reg ModSettingsRegistry
+---@field net_bound boolean
+---@field specs_probed boolean
+---@field net_api table?
+---@field active_state ModSettingsUIState?
+
 ---@class ModSettingsUIState
 ---@field scene any
+---@field main_group any
 ---@field active boolean
 ---@field closed boolean
 ---@field tab_button any
 ---@field tab_title any
 ---@field tab_off_frame any
----@field tab_on_group any
----@field tab_anim_group any
----@field mods_group any
+---@field tab_on_quad any
 ---@field stock_tabs table[]
----@field row_signals any[]
----@field persistent_signals any[]
+---@field layout table
+---@field pool table
 
 ---@class ModSettingsUI
 local M = {}
 
 local INACTIVE_R, INACTIVE_G, INACTIVE_B = 0.5625, 0.5273, 0.4844
 local ACTIVE_R, ACTIVE_G, ACTIVE_B = 0.8242, 0.8047, 0.7617
+local TAB_ON_R, TAB_ON_G, TAB_ON_B = 0.6275, 0.3490, 0.2078
 local SFX_TAB_CLICK = 'SFX_GUI_Pane_Tab_Button_Clicked'
 local SFX_CHECK = 'SFX_GUI_Default_Button_Checked'
 local SFX_COMBO = 'SFX_GUI_Default_ComboBox_SubButton_Button_Clicked'
@@ -61,43 +68,56 @@ local STOCK_TAB_SPECS = {
         anim = 'BindingsAnimFrames_Group',
         panel = 'Key_Bindings_Group',
     },
-    {
-        id = 'credits',
-        button = 'Credits_Button',
-        title = 'CreditsTitle_Text',
-        off = 'CreditsOff_Frame',
-        on = 'CreditsOnFrames_Group',
-        anim = 'CreditsAnimFrames_Group',
-        panel = nil,
-    },
 }
 
-local client_reg = Registry.new()
-local client_net_bound = false
-local specs_probed = false
----@type table?
-local net_api = nil
----@type ModSettingsUIState?
-local active_state = nil
+---@type ModSettingsSharedStore?
+local fallback_store = nil
 
+local apply_setting
+local build_global_facade
+
+---@return ModSettingsSharedStore
+local function get_store()
+    if type(ModSettings) == 'table' and type(ModSettings._store) == 'table' then
+        return ModSettings._store
+    end
+    if fallback_store == nil then
+        fallback_store = {
+            reg = Registry.new(),
+            net_bound = false,
+            specs_probed = false,
+            net_api = nil,
+            active_state = nil,
+        }
+    end
+    if type(ModSettings) ~= 'table' then
+        ModSettings = build_global_facade(fallback_store)
+    else
+        ModSettings._store = fallback_store
+    end
+    return fallback_store
+end
+
+---@param store ModSettingsSharedStore
 ---@param sfx_name string
-local function play_sfx(sfx_name)
+local function play_sfx(store, sfx_name)
     local fn = type(Client_Start_SFX_Event_2D) == 'function' and Client_Start_SFX_Event_2D
         or (
-            net_api
-            and type(net_api.Client_Start_SFX_Event_2D) == 'function'
-            and net_api.Client_Start_SFX_Event_2D
+            store.net_api
+            and type(store.net_api.Client_Start_SFX_Event_2D) == 'function'
+            and store.net_api.Client_Start_SFX_Event_2D
         )
     if fn then
         pcall(fn, sfx_name)
     end
 end
 
+---@param store ModSettingsSharedStore
 ---@param msg string
 ---@param payload string
-local function send_server_message(msg, payload)
+local function send_server_message(store, msg, payload)
     local api = (PGGame and type(PGGame.Server_Send_Network_Message) == 'function' and PGGame)
-        or (net_api and type(net_api.Server_Send_Network_Message) == 'function' and net_api)
+        or (store.net_api and type(store.net_api.Server_Send_Network_Message) == 'function' and store.net_api)
     if api then
         api.Server_Send_Network_Message(msg, payload)
     end
@@ -141,13 +161,14 @@ local function format_value(item, val)
     return tostring(val)
 end
 
+---@param store ModSettingsSharedStore
 ---@param mod_id string
 ---@param key string
 ---@param raw_val any
 ---@param send_net boolean
 ---@return boolean|number|string|nil
-local function apply_setting(mod_id, key, raw_val, send_net)
-    local val, changed, clamped = Registry.set(client_reg, mod_id, key, raw_val)
+apply_setting = function(store, mod_id, key, raw_val, send_net)
+    local val, changed, clamped = Registry.set(store.reg, mod_id, key, raw_val)
     if val == nil then
         return nil
     end
@@ -169,44 +190,62 @@ local function apply_setting(mod_id, key, raw_val, send_net)
     if send_net then
         local payload = Registry.encode_set(mod_id, key, val)
         if payload then
-            send_server_message('MODSETTINGS_SET', payload)
+            send_server_message(store, 'MODSETTINGS_SET', payload)
         end
     end
     return val
 end
 
+---@param store ModSettingsSharedStore
 ---@return table
-local function build_global_facade()
+build_global_facade = function(store)
     return {
+        _store = store,
         Register = function(spec)
-            return Registry.register(client_reg, spec)
+            return Registry.register(store.reg, spec)
         end,
         Get = function(mod_id, key)
-            return Registry.get(client_reg, mod_id, key)
+            return Registry.get(store.reg, mod_id, key)
         end,
         Set = function(mod_id, key, val)
-            return apply_setting(mod_id, key, val, true)
+            return apply_setting(store, mod_id, key, val, true)
         end,
         OnChange = function(mod_id, key, fn)
-            return Registry.on_change(client_reg, mod_id, key, fn)
+            return Registry.on_change(store.reg, mod_id, key, fn)
         end,
         List = function()
-            return Registry.list(client_reg)
+            return Registry.list(store.reg)
         end,
         ResetMod = function(mod_id)
-            return Registry.reset_mod(client_reg, mod_id)
+            return Registry.reset_mod(store.reg, mod_id)
         end,
         ResetAll = function()
-            return Registry.reset_all(client_reg)
+            return Registry.reset_all(store.reg)
         end,
         DrainPending = function()
-            return Registry.drain_pending(client_reg, ModSettingsPending)
+            return Registry.drain_pending(store.reg, ModSettingsPending)
         end,
         EncodeSpec = Registry.encode_spec,
         DecodeSpec = Registry.decode_spec,
         EncodeSet = Registry.encode_set,
         DecodeSet = Registry.decode_set,
     }
+end
+
+---@param state ModSettingsUIState?
+---@return boolean
+local function scene_alive(state)
+    if not state or state.closed or not state.scene then
+        return false
+    end
+    if type(state.scene.Is_Valid) == 'function' then
+        local ok, valid = pcall(state.scene.Is_Valid, state.scene)
+        if not ok or not valid then
+            state.closed = true
+            return false
+        end
+    end
+    return true
 end
 
 local rebuild_rows
@@ -221,11 +260,13 @@ local function on_client_network_message(msg, param)
     if not spec then
         return
     end
-    local ok, mod_id = Registry.register(client_reg, spec)
+    local store = get_store()
+    local ok, mod_id = Registry.register(store.reg, spec)
     if ok then
         print('[ModSettings] net register mod=' .. mod_id)
-        if active_state and active_state.active and not active_state.closed then
-            rebuild_rows(active_state)
+        local st = store.active_state
+        if st and st.active and scene_alive(st) then
+            pcall(rebuild_rows, st)
         end
     end
 end
@@ -233,71 +274,215 @@ end
 ---Initialize client registry facade, pending queue, and network listener.
 ---@param api table?
 function M.init_client(api)
+    local store = get_store()
     if type(api) == 'table' then
-        net_api = api
+        store.net_api = api
     end
-    if type(ModSettings) ~= 'table' then
-        ModSettings = build_global_facade()
-    end
-    Registry.drain_pending(client_reg, ModSettingsPending)
-    if not specs_probed then
-        specs_probed = true
+    Registry.drain_pending(store.reg, ModSettingsPending)
+    if not store.specs_probed then
+        store.specs_probed = true
         pcall(function()
             require('ModSettings.Specs.Index')
         end)
-        Registry.drain_pending(client_reg, ModSettingsPending)
+        Registry.drain_pending(store.reg, ModSettingsPending)
     end
-    if not client_net_bound then
+    if not store.net_bound then
         local reg_api = (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function' and PGGame)
-            or (net_api and type(net_api.Register_Network_Message_Handler) == 'function' and net_api)
+            or (
+                store.net_api
+                and type(store.net_api.Register_Network_Message_Handler) == 'function'
+                and store.net_api
+            )
         if reg_api then
             reg_api.Register_Network_Message_Handler(on_client_network_message)
-            client_net_bound = true
+            store.net_bound = true
         end
     end
 end
 
----@param list any[]
-local function clear_signals(list)
-    if type(Unregister_GUI_Event_Signal) ~= 'function' then
-        for i = 1, #list do
-            list[i] = nil
-        end
-        return
-    end
-    for i = 1, #list do
-        pcall(Unregister_GUI_Event_Signal, list[i])
-        list[i] = nil
-    end
-end
-
----@param list any[]
 ---@param event_name string
 ---@param target any
 ---@param fn function
-local function bind_signal(list, event_name, target, fn)
+local function bind_signal(event_name, target, fn)
     if not target or type(Register_GUI_Event_Signal) ~= 'function' then
         return
     end
-    local sig = Register_GUI_Event_Signal(event_name, target, fn)
-    if sig ~= nil then
-        list[#list + 1] = sig
+    Register_GUI_Event_Signal(event_name, target, fn)
+end
+
+---@param widget any
+---@return table?
+local function get_world_rect(widget)
+    if not widget then
+        return nil
     end
+    if type(widget.Get_World_Bounds) == 'function' then
+        local wb = widget:Get_World_Bounds()
+        if wb and wb.width > 0 and wb.height > 0 then
+            return wb
+        end
+    end
+    if type(widget.Get_Bounds) == 'function' then
+        return widget:Get_Bounds()
+    end
+    return nil
+end
+
+---@param wb table?
+---@param parent_wb table?
+---@return table?
+local function to_parent_local(wb, parent_wb)
+    if not wb then
+        return nil
+    end
+    if not parent_wb or parent_wb.width <= 0 or parent_wb.height <= 0 then
+        return { x = wb.x, y = wb.y, width = wb.width, height = wb.height }
+    end
+    return {
+        x = (wb.x - parent_wb.x) / parent_wb.width,
+        y = (wb.y - parent_wb.y) / parent_wb.height,
+        width = wb.width / parent_wb.width,
+        height = wb.height / parent_wb.height,
+    }
+end
+
+---@param w1 any
+---@param w2 any
+---@param w4 any
+---@return table?
+local function compute_five_slots(w1, w2, w4)
+    local b1 = w1 and w1:Get_Bounds()
+    local b2 = w2 and w2:Get_Bounds()
+    local b4 = w4 and w4:Get_Bounds()
+    if not (b1 and b2 and b4) then
+        return nil
+    end
+    local left = b1.x
+    local right = b4.x + b4.width
+    local gap = math.max(0, b2.x - (b1.x + b1.width)) * 0.75
+    local slot_w = ((right - left) - (4 * gap)) / 5
+    if slot_w <= 0 then
+        return nil
+    end
+    return {
+        left = left,
+        gap = gap,
+        slot_w = slot_w,
+        y = b4.y,
+        height = b4.height,
+    }
+end
+
+---@param tabs table[]
+---@param field string
+---@return table?
+local function reflow_tab_field(tabs, field)
+    local slots = compute_five_slots(tabs[1][field], tabs[2][field], tabs[4][field])
+    if not slots then
+        return nil
+    end
+    for i = 1, 4 do
+        local w = tabs[i][field]
+        if w then
+            local b = w:Get_Bounds()
+            if b then
+                local sx = slots.left + ((i - 1) * (slots.slot_w + slots.gap))
+                w:Set_Bounds(sx, b.y, slots.slot_w, b.height)
+            end
+        end
+    end
+    return {
+        x = slots.left + (4 * (slots.slot_w + slots.gap)),
+        y = slots.y,
+        width = slots.slot_w,
+        height = slots.height,
+    }
+end
+
+---@param tpl any
+---@param parent any
+---@param name string
+---@param rect table?
+---@return any
+local function clone_leaf(tpl, parent, name, rect)
+    if not tpl or not parent then
+        return nil
+    end
+    local obj = tpl:Clone(parent, name)
+    if not obj then
+        return nil
+    end
+    if rect then
+        obj:Set_Bounds(rect.x, rect.y, rect.width, rect.height)
+    end
+    return obj
+end
+
+---@param scene any
+---@param main_group any
+---@return table
+local function measure_row_layout(scene, main_group)
+    local mw = get_world_rect(main_group)
+    local q1 = to_parent_local(get_world_rect(scene:Get_Local_Component('ConstrainCursorBG_Quad')), mw)
+    local q2 = to_parent_local(get_world_rect(scene:Get_Local_Component('ProfanityFilterBG_Quad')), mw)
+    if not q1 then
+        q1 = { x = 0.06, y = 0.14, width = 0.88, height = 0.042 }
+    end
+    local stride = q2 and math.abs(q2.y - q1.y) or (q1.height * 1.05)
+    if stride < q1.height then
+        stride = q1.height
+    end
+    local lbl = to_parent_local(get_world_rect(scene:Get_Local_Component('ConstrainCursorText')), mw)
+        or { x = q1.x + 0.02, y = q1.y, width = q1.width * 0.48, height = q1.height }
+    local chk = to_parent_local(get_world_rect(scene:Get_Local_Component('ConstrainCursorButton')), mw)
+        or { x = q1.x + q1.width * 0.52, y = q1.y, width = 0.035, height = q1.height * 0.78 }
+    local sld = to_parent_local(get_world_rect(scene:Get_Local_Component('ScrollSpeedSlider')), mw)
+        or { x = q1.x + q1.width * 0.52, y = q1.y, width = q1.width * 0.28, height = q1.height * 0.75 }
+    local sval = to_parent_local(get_world_rect(scene:Get_Local_Component('ScrollSpeedValue_Text')), mw)
+        or { x = q1.x + q1.width * 0.82, y = q1.y, width = q1.width * 0.14, height = q1.height }
+    local cmb = to_parent_local(get_world_rect(scene:Get_Local_Component('AdapterSelect_ComboBox')), mw)
+    if not cmb or cmb.width <= 0 or cmb.height <= 0 then
+        cmb = { x = sld.x, y = q1.y, width = sld.width, height = q1.height * 0.9 }
+    end
+    return {
+        row_x = q1.x,
+        start_y = q1.y,
+        row_w = q1.width,
+        row_h = q1.height,
+        stride = stride,
+        lbl_x = lbl.x,
+        lbl_w = lbl.width,
+        lbl_dy = math.max(0, lbl.y - q1.y),
+        lbl_h = math.max(lbl.height, q1.height * 0.85),
+        chk_x = chk.x,
+        chk_w = chk.width,
+        chk_dy = math.max(0, chk.y - q1.y),
+        chk_h = chk.height,
+        sld_x = sld.x,
+        sld_w = sld.width,
+        sld_dy = math.max(0, (q1.height - sld.height) * 0.5),
+        sld_h = sld.height,
+        sval_x = sval.x,
+        sval_w = sval.width,
+        sval_dy = math.max(0, (q1.height - sval.height) * 0.5),
+        sval_h = math.max(sval.height, q1.height * 0.85),
+        cmb_x = cmb.x,
+        cmb_w = cmb.width,
+        cmb_dy = math.max(0, (q1.height - cmb.height) * 0.5),
+        cmb_h = math.min(cmb.height, q1.height),
+    }
 end
 
 ---@param state ModSettingsUIState
 local function set_mods_tab_visual(state, is_active)
-    if state.tab_on_group then
-        state.tab_on_group:Set_Hidden(not is_active)
+    if state.tab_on_quad then
+        state.tab_on_quad:Set_Hidden(not is_active)
     end
     if state.tab_off_frame then
         state.tab_off_frame:Set_Hidden(is_active)
         if not is_active then
             state.tab_off_frame:Set_Tint(INACTIVE_R, INACTIVE_G, INACTIVE_B, 1.0)
         end
-    end
-    if state.tab_anim_group then
-        state.tab_anim_group:Set_Hidden(true)
     end
     if state.tab_title then
         if is_active then
@@ -328,213 +513,277 @@ local function deactivate_stock_tab(tab)
     end
 end
 
----@param tpl any
----@param parent any
----@param name string
----@return any
-local function clone_with_bounds(tpl, parent, name)
-    if not tpl or not parent then
-        return nil
+---@param list table[]
+local function hide_slot_list(list)
+    for i = 1, #list do
+        local s = list[i]
+        s.on_change = nil
+        if s.bg then
+            s.bg:Set_Hidden(true)
+        end
+        if s.lbl then
+            s.lbl:Set_Hidden(true)
+        end
+        if s.ctrl then
+            s.ctrl:Set_Hidden(true)
+        end
+        if s.val then
+            s.val:Set_Hidden(true)
+        end
     end
-    local obj = tpl:Clone(parent, name)
-    if not obj then
-        return nil
-    end
-    local b = tpl:Get_Bounds()
-    if b then
-        obj:Set_Bounds(b.x, b.y, b.width, b.height)
-    end
-    return obj
-end
-
----@param scene any
----@return table
-local function measure_row_layout(scene)
-    local row_a = scene:Get_Local_Component('ConstrainCursorGroup')
-    local row_b = scene:Get_Local_Component('ProfanityFilterGroup')
-    local ba = row_a and row_a:Get_Bounds() or { x = 0.02, y = 0.05, width = 0.92, height = 0.055 }
-    local bb = row_b and row_b:Get_Bounds() or nil
-    local stride = bb and math.abs(bb.y - ba.y) or (ba.height * 1.15)
-    if stride <= 0 then
-        stride = ba.height * 1.15
-    end
-    return {
-        x = ba.x,
-        start_y = ba.y,
-        width = ba.width,
-        height = ba.height,
-        stride = stride,
-        even_group = row_a,
-        odd_group = row_b or row_a,
-    }
 end
 
 ---@param state ModSettingsUIState
----@param layout table
+local function hide_all_pool(state)
+    hide_slot_list(state.pool.headers)
+    hide_slot_list(state.pool.bools)
+    hide_slot_list(state.pool.sliders)
+    hide_slot_list(state.pool.enums)
+end
+
+---@param state ModSettingsUIState
+---@param idx integer
+---@return table
+local function get_header_slot(state, idx)
+    local slot = state.pool.headers[idx]
+    if not slot then
+        local tpl = state.scene:Get_Local_Component('ConstrainCursorText')
+        slot = {
+            lbl = clone_leaf(tpl, state.main_group, 'V2ModHdr_' .. tostring(idx)),
+        }
+        state.pool.headers[idx] = slot
+    end
+    return slot
+end
+
+---@param state ModSettingsUIState
+---@param idx integer
+---@param row_idx integer
+---@return table
+local function get_bool_slot(state, idx, row_idx)
+    local slot = state.pool.bools[idx]
+    if not slot then
+        local scene = state.scene
+        local bg_tpl =
+            scene:Get_Local_Component(row_idx % 2 == 0 and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad')
+        local lbl_tpl = scene:Get_Local_Component('ConstrainCursorText')
+        local btn_tpl = scene:Get_Local_Component('ConstrainCursorButton')
+        slot = {
+            bg = clone_leaf(bg_tpl, state.main_group, 'V2ModBoolBG_' .. tostring(idx)),
+            lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModBoolLbl_' .. tostring(idx)),
+            ctrl = clone_leaf(btn_tpl, state.main_group, 'V2ModBoolBtn_' .. tostring(idx)),
+            on_change = nil,
+        }
+        if slot.ctrl then
+            slot.ctrl:Enable_Mouse_Collision(true)
+            slot.ctrl:Set_Is_Event_Source(true)
+            if type(slot.ctrl.Set_Is_Automated) == 'function' then
+                slot.ctrl:Set_Is_Automated(false)
+            end
+            bind_signal('Button_Clicked', slot.ctrl, function()
+                if scene_alive(state) and type(slot.on_change) == 'function' then
+                    slot.on_change()
+                end
+            end)
+        end
+        state.pool.bools[idx] = slot
+    end
+    return slot
+end
+
+---@param state ModSettingsUIState
+---@param idx integer
+---@param row_idx integer
+---@return table
+local function get_slider_slot(state, idx, row_idx)
+    local slot = state.pool.sliders[idx]
+    if not slot then
+        local scene = state.scene
+        local bg_tpl =
+            scene:Get_Local_Component(row_idx % 2 == 0 and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad')
+        local lbl_tpl = scene:Get_Local_Component('ScrollSpeedText')
+            or scene:Get_Local_Component('ConstrainCursorText')
+        local sld_tpl = scene:Get_Local_Component('ScrollSpeedSlider')
+        local val_tpl = scene:Get_Local_Component('ScrollSpeedValue_Text')
+        slot = {
+            bg = clone_leaf(bg_tpl, state.main_group, 'V2ModSldBG_' .. tostring(idx)),
+            lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModSldLbl_' .. tostring(idx)),
+            ctrl = clone_leaf(sld_tpl, state.main_group, 'V2ModSld_' .. tostring(idx)),
+            val = clone_leaf(val_tpl, state.main_group, 'V2ModSldVal_' .. tostring(idx)),
+            on_change = nil,
+        }
+        if slot.ctrl then
+            slot.ctrl:Enable_Mouse_Collision(true)
+            slot.ctrl:Set_Is_Event_Source(true)
+            bind_signal('Slider_Bar_Value_Changed', slot.ctrl, function()
+                if scene_alive(state) and type(slot.on_change) == 'function' then
+                    slot.on_change()
+                end
+            end)
+        end
+        state.pool.sliders[idx] = slot
+    end
+    return slot
+end
+
+---@param state ModSettingsUIState
+---@param idx integer
+---@param row_idx integer
+---@return table
+local function get_enum_slot(state, idx, row_idx)
+    local slot = state.pool.enums[idx]
+    if not slot then
+        local scene = state.scene
+        local bg_tpl =
+            scene:Get_Local_Component(row_idx % 2 == 0 and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad')
+        local lbl_tpl = scene:Get_Local_Component('AdapterSelectText')
+            or scene:Get_Local_Component('ConstrainCursorText')
+        local cmb_tpl = scene:Get_Local_Component('AdapterSelect_ComboBox')
+        slot = {
+            bg = clone_leaf(bg_tpl, state.main_group, 'V2ModCmbBG_' .. tostring(idx)),
+            lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModCmbLbl_' .. tostring(idx)),
+            ctrl = clone_leaf(cmb_tpl, state.main_group, 'V2ModCmb_' .. tostring(idx)),
+            on_change = nil,
+        }
+        if slot.ctrl then
+            slot.ctrl:Enable_Mouse_Collision(true)
+            slot.ctrl:Set_Is_Event_Source(true)
+            local function fire()
+                if scene_alive(state) and type(slot.on_change) == 'function' then
+                    slot.on_change()
+                end
+            end
+            bind_signal('Combo_Box_Selection_Changed', slot.ctrl, fire)
+            bind_signal('List_Box_Selection_Changed', slot.ctrl, fire)
+        end
+        state.pool.enums[idx] = slot
+    end
+    return slot
+end
+
+---@param state ModSettingsUIState
+---@param slot table
 ---@param row_idx integer
 ---@param text string
-local function add_section_header(state, layout, row_idx, text)
-    local scene = state.scene
-    local tpl_text = scene:Get_Local_Component('BasicVideo_Text')
-        or scene:Get_Local_Component('ConstrainCursorText')
-    if not tpl_text or not state.mods_group then
+local function place_header(state, slot, row_idx, text)
+    local lo = state.layout
+    local y = lo.start_y + ((row_idx - 1) * lo.stride)
+    if not slot.lbl then
         return
     end
-    local y = layout.start_y + ((row_idx - 1) * layout.stride)
-    local hdr = tpl_text:Clone(state.mods_group, 'V2ModHdr_' .. tostring(row_idx))
-    if not hdr then
-        return
-    end
-    hdr:Set_Bounds(layout.x, y, layout.width, layout.height)
-    hdr:Set_Hidden(false)
-    hdr:Set_Tint(ACTIVE_R, ACTIVE_G, ACTIVE_B, 1.0)
-    set_text_label(hdr, text)
+    slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.row_w * 0.9, lo.lbl_h)
+    slot.lbl:Set_Tint(ACTIVE_R, ACTIVE_G, ACTIVE_B, 1.0)
+    set_text_label(slot.lbl, text)
+    slot.lbl:Set_Hidden(false)
 end
 
 ---@param state ModSettingsUIState
----@param layout table
----@param row_idx integer
----@return any
-local function create_row_shell(state, layout, row_idx)
-    local is_odd = (row_idx % 2 == 0)
-    local tpl_group = is_odd and layout.odd_group or layout.even_group
-    if not tpl_group or not state.mods_group then
-        return nil
-    end
-    local row = tpl_group:Clone(state.mods_group, 'V2ModRow_' .. tostring(row_idx))
-    if not row then
-        return nil
-    end
-    row:Remove_All_Children()
-    local y = layout.start_y + ((row_idx - 1) * layout.stride)
-    row:Set_Bounds(layout.x, y, layout.width, layout.height)
-    row:Set_Hidden(false)
-    local bg_name = is_odd and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad'
-    local bg = clone_with_bounds(state.scene:Get_Local_Component(bg_name), row, 'V2ModBG_' .. tostring(row_idx))
-    if bg then
-        bg:Set_Hidden(false)
-    end
-    return row
-end
-
----@param state ModSettingsUIState
----@param row any
+---@param slot table
 ---@param row_idx integer
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
-local function populate_bool_row(state, row, row_idx, mod_id, item)
-    local scene = state.scene
-    local lbl = clone_with_bounds(
-        scene:Get_Local_Component('ConstrainCursorText'),
-        row,
-        'V2ModLbl_' .. tostring(row_idx)
-    )
-    local btn = clone_with_bounds(
-        scene:Get_Local_Component('ConstrainCursorButton'),
-        row,
-        'V2ModBool_' .. tostring(row_idx)
-    )
-    if lbl then
-        lbl:Set_Hidden(false)
-        set_text_label(lbl, item.label)
-        set_tooltip(lbl, item.tooltip)
+local function place_bool_row(state, slot, row_idx, mod_id, item)
+    local store = get_store()
+    local lo = state.layout
+    local y = lo.start_y + ((row_idx - 1) * lo.stride)
+    if slot.bg then
+        slot.bg:Set_Bounds(lo.row_x, y, lo.row_w, lo.row_h)
+        slot.bg:Set_Hidden(false)
     end
-    if not btn then
+    if slot.lbl then
+        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.lbl_w, lo.lbl_h)
+        set_text_label(slot.lbl, item.label)
+        set_tooltip(slot.lbl, item.tooltip)
+        slot.lbl:Set_Hidden(false)
+    end
+    if not slot.ctrl then
         return
     end
-    btn:Set_Hidden(false)
-    btn:Enable_Mouse_Collision(true)
-    btn:Set_Is_Event_Source(true)
-    if type(btn.Set_Is_Automated) == 'function' then
-        btn:Set_Is_Automated(false)
+    slot.ctrl:Set_Bounds(lo.chk_x, y + lo.chk_dy, lo.chk_w, lo.chk_h)
+    slot.ctrl:Set_Check_State(Registry.get(store.reg, mod_id, item.key) == true and 1 or 0)
+    set_tooltip(slot.ctrl, item.tooltip)
+    slot.ctrl:Set_Hidden(false)
+    slot.on_change = function()
+        local cur = Registry.get(store.reg, mod_id, item.key) == true
+        local updated = apply_setting(store, mod_id, item.key, not cur, true)
+        slot.ctrl:Set_Check_State(updated == true and 1 or 0)
+        play_sfx(store, SFX_CHECK)
     end
-    btn:Set_Check_State(Registry.get(client_reg, mod_id, item.key) == true and 1 or 0)
-    set_tooltip(btn, item.tooltip)
-    bind_signal(state.row_signals, 'Button_Clicked', btn, function()
-        local cur = Registry.get(client_reg, mod_id, item.key) == true
-        local updated = apply_setting(mod_id, item.key, not cur, true)
-        btn:Set_Check_State(updated == true and 1 or 0)
-        play_sfx(SFX_CHECK)
-    end)
 end
 
 ---@param state ModSettingsUIState
----@param row any
+---@param slot table
 ---@param row_idx integer
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
-local function populate_slider_row(state, row, row_idx, mod_id, item)
-    local scene = state.scene
-    local lbl =
-        clone_with_bounds(scene:Get_Local_Component('ScrollSpeedText'), row, 'V2ModLbl_' .. tostring(row_idx))
-    local sld =
-        clone_with_bounds(scene:Get_Local_Component('ScrollSpeedSlider'), row, 'V2ModSld_' .. tostring(row_idx))
-    local val_txt = clone_with_bounds(
-        scene:Get_Local_Component('ScrollSpeedValue_Text'),
-        row,
-        'V2ModVal_' .. tostring(row_idx)
-    )
-    if lbl then
-        lbl:Set_Hidden(false)
-        set_text_label(lbl, item.label)
-        set_tooltip(lbl, item.tooltip)
+local function place_slider_row(state, slot, row_idx, mod_id, item)
+    local store = get_store()
+    local lo = state.layout
+    local y = lo.start_y + ((row_idx - 1) * lo.stride)
+    if slot.bg then
+        slot.bg:Set_Bounds(lo.row_x, y, lo.row_w, lo.row_h)
+        slot.bg:Set_Hidden(false)
     end
-    local cur = tonumber(Registry.get(client_reg, mod_id, item.key)) or tonumber(item.default) or 0
-    if val_txt then
-        val_txt:Set_Hidden(false)
-        set_text_label(val_txt, format_value(item, cur))
+    if slot.lbl then
+        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.lbl_w, lo.lbl_h)
+        set_text_label(slot.lbl, item.label)
+        set_tooltip(slot.lbl, item.tooltip)
+        slot.lbl:Set_Hidden(false)
     end
-    if not sld then
+    local cur = tonumber(Registry.get(store.reg, mod_id, item.key)) or tonumber(item.default) or 0
+    if slot.val then
+        slot.val:Set_Bounds(lo.sval_x, y + lo.sval_dy, lo.sval_w, lo.sval_h)
+        set_text_label(slot.val, format_value(item, cur))
+        slot.val:Set_Hidden(false)
+    end
+    if not slot.ctrl then
         return
     end
-    sld:Set_Hidden(false)
-    sld:Enable_Mouse_Collision(true)
-    sld:Set_Is_Event_Source(true)
-    sld:Set_Value(item.min or 0, item.max or 100, item.step or 1, cur, false)
-    set_tooltip(sld, item.tooltip)
-    bind_signal(state.row_signals, 'Slider_Bar_Value_Changed', sld, function()
-        local raw = sld:Get_Value(item.min or 0, item.max or 100)
-        local updated = apply_setting(mod_id, item.key, raw, true)
-        if val_txt and updated ~= nil then
-            set_text_label(val_txt, format_value(item, updated))
+    slot.ctrl:Set_Bounds(lo.sld_x, y + lo.sld_dy, lo.sld_w, lo.sld_h)
+    slot.ctrl:Set_Value(item.min or 0, item.max or 100, item.step or 1, cur, false)
+    set_tooltip(slot.ctrl, item.tooltip)
+    slot.ctrl:Set_Hidden(false)
+    slot.on_change = function()
+        local raw = slot.ctrl:Get_Value(item.min or 0, item.max or 100)
+        local updated = apply_setting(store, mod_id, item.key, raw, true)
+        if slot.val and updated ~= nil then
+            set_text_label(slot.val, format_value(item, updated))
         end
-        play_sfx(SFX_SLIDER)
-    end)
+        play_sfx(store, SFX_SLIDER)
+    end
 end
 
 ---@param state ModSettingsUIState
----@param row any
+---@param slot table
 ---@param row_idx integer
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
-local function populate_enum_row(state, row, row_idx, mod_id, item)
-    local scene = state.scene
-    local lbl =
-        clone_with_bounds(scene:Get_Local_Component('AdapterSelectText'), row, 'V2ModLbl_' .. tostring(row_idx))
-    local combo = clone_with_bounds(
-        scene:Get_Local_Component('AdapterSelect_ComboBox'),
-        row,
-        'V2ModCmb_' .. tostring(row_idx)
-    )
-    if lbl then
-        lbl:Set_Hidden(false)
-        set_text_label(lbl, item.label)
-        set_tooltip(lbl, item.tooltip)
+local function place_enum_row(state, slot, row_idx, mod_id, item)
+    local store = get_store()
+    local lo = state.layout
+    local y = lo.start_y + ((row_idx - 1) * lo.stride)
+    if slot.bg then
+        slot.bg:Set_Bounds(lo.row_x, y, lo.row_w, lo.row_h)
+        slot.bg:Set_Hidden(false)
     end
-    if not combo then
+    if slot.lbl then
+        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.lbl_w, lo.lbl_h)
+        set_text_label(slot.lbl, item.label)
+        set_tooltip(slot.lbl, item.tooltip)
+        slot.lbl:Set_Hidden(false)
+    end
+    if not slot.ctrl then
         return
     end
-    combo:Set_Hidden(false)
-    combo:Enable_Mouse_Collision(true)
-    combo:Set_Is_Event_Source(true)
-    combo:Clear()
+    slot.ctrl:Set_Bounds(lo.cmb_x, y + lo.cmb_dy, lo.cmb_w, lo.cmb_h)
+    slot.ctrl:Clear()
     local choices = item.choices or {}
-    local cur = Registry.get(client_reg, mod_id, item.key)
+    local cur = Registry.get(store.reg, mod_id, item.key)
     local idx_to_id = {}
     local selected_idx = nil
     for i = 1, #choices do
         local c = choices[i]
-        local added = combo:Add_Item(c.label)
+        local added = slot.ctrl:Add_Item(c.label)
         local key_idx = added ~= nil and added or (i - 1)
         idx_to_id[key_idx] = c.id
         if c.id == cur then
@@ -542,75 +791,85 @@ local function populate_enum_row(state, row, row_idx, mod_id, item)
         end
     end
     if selected_idx ~= nil then
-        combo:Set_Selected_Index(selected_idx, false)
+        slot.ctrl:Set_Selected_Index(selected_idx, false)
     end
-    combo:Refresh()
-    set_tooltip(combo, item.tooltip)
-    local function on_selected()
-        local sel = combo:Get_Selected_Index()
+    slot.ctrl:Refresh()
+    set_tooltip(slot.ctrl, item.tooltip)
+    slot.ctrl:Set_Hidden(false)
+    slot.on_change = function()
+        local sel = slot.ctrl:Get_Selected_Index()
         local id = idx_to_id[sel]
         if id ~= nil then
-            apply_setting(mod_id, item.key, id, true)
-            play_sfx(SFX_COMBO)
+            apply_setting(store, mod_id, item.key, id, true)
+            play_sfx(store, SFX_COMBO)
         end
     end
-    bind_signal(state.row_signals, 'Combo_Box_Selection_Changed', combo, on_selected)
-    bind_signal(state.row_signals, 'List_Box_Selection_Changed', combo, on_selected)
+end
+
+---@param state ModSettingsUIState
+---@param counts table
+---@param row_idx integer
+---@param mod_id string
+---@param item ModSettingsItemSpec
+local function render_setting_item(state, counts, row_idx, mod_id, item)
+    if item.type == 'bool' then
+        counts.bools = counts.bools + 1
+        place_bool_row(state, get_bool_slot(state, counts.bools, row_idx), row_idx, mod_id, item)
+    elseif item.type == 'int' or item.type == 'float' then
+        counts.sliders = counts.sliders + 1
+        place_slider_row(state, get_slider_slot(state, counts.sliders, row_idx), row_idx, mod_id, item)
+    elseif item.type == 'enum' then
+        counts.enums = counts.enums + 1
+        place_enum_row(state, get_enum_slot(state, counts.enums, row_idx), row_idx, mod_id, item)
+    end
 end
 
 ---@param state ModSettingsUIState
 rebuild_rows = function(state)
-    clear_signals(state.row_signals)
-    if not state.mods_group then
-        return
-    end
-    state.mods_group:Remove_All_Children()
-    local layout = measure_row_layout(state.scene)
-    local mods = Registry.list(client_reg)
+    hide_all_pool(state)
+    local store = get_store()
+    local mods = Registry.list(store.reg)
+    local counts = { headers = 0, bools = 0, sliders = 0, enums = 0 }
     local row_idx = 1
     if #mods == 0 then
-        add_section_header(state, layout, row_idx, 'TEXT_V2_MODS_EMPTY')
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_EMPTY')
         row_idx = row_idx + 1
     else
         for m = 1, #mods do
             local rec = mods[m]
-            add_section_header(state, layout, row_idx, rec.title)
+            counts.headers = counts.headers + 1
+            place_header(state, get_header_slot(state, counts.headers), row_idx, rec.title)
             row_idx = row_idx + 1
             for s = 1, #rec.settings do
-                local item = rec.settings[s]
-                local row = create_row_shell(state, layout, row_idx)
-                if row then
-                    if item.type == 'bool' then
-                        populate_bool_row(state, row, row_idx, rec.mod_id, item)
-                    elseif item.type == 'int' or item.type == 'float' then
-                        populate_slider_row(state, row, row_idx, rec.mod_id, item)
-                    elseif item.type == 'enum' then
-                        populate_enum_row(state, row, row_idx, rec.mod_id, item)
-                    end
-                end
+                render_setting_item(state, counts, row_idx, rec.mod_id, rec.settings[s])
                 row_idx = row_idx + 1
             end
         end
     end
-    add_section_header(state, layout, row_idx, 'TEXT_V2_MODS_DLL_HEADER')
-    add_section_header(state, layout, row_idx + 1, 'TEXT_V2_MODS_DLL_EMPTY')
+    row_idx = row_idx + 1
+    counts.headers = counts.headers + 1
+    place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_DLL_HEADER')
+    counts.headers = counts.headers + 1
+    place_header(state, get_header_slot(state, counts.headers), row_idx + 1, 'TEXT_V2_MODS_DLL_EMPTY')
 end
 
 ---@param state ModSettingsUIState
 local function activate_mods_tab(state)
-    Registry.drain_pending(client_reg, ModSettingsPending)
-    send_server_message('MODSETTINGS_REQUEST_SYNC', '')
+    if not scene_alive(state) then
+        return
+    end
+    local store = get_store()
+    Registry.drain_pending(store.reg, ModSettingsPending)
+    send_server_message(store, 'MODSETTINGS_REQUEST_SYNC', '')
     for i = 1, #state.stock_tabs do
         deactivate_stock_tab(state.stock_tabs[i])
     end
     state.active = true
     set_mods_tab_visual(state, true)
     rebuild_rows(state)
-    if state.mods_group then
-        state.mods_group:Set_Hidden(false)
-    end
-    play_sfx(SFX_TAB_CLICK)
-    local mods = Registry.list(client_reg)
+    play_sfx(store, SFX_TAB_CLICK)
+    local mods = Registry.list(store.reg)
     local ids = {}
     for i = 1, #mods do
         ids[i] = mods[i].mod_id
@@ -621,14 +880,12 @@ end
 ---@param state ModSettingsUIState
 ---@param stock_tab table
 local function on_stock_tab_clicked(state, stock_tab)
-    if not state.active then
+    if not scene_alive(state) or not state.active then
         return
     end
     state.active = false
     set_mods_tab_visual(state, false)
-    if state.mods_group then
-        state.mods_group:Set_Hidden(true)
-    end
+    hide_all_pool(state)
     if stock_tab.on then
         stock_tab.on:Set_Hidden(false)
     end
@@ -641,22 +898,6 @@ local function on_stock_tab_clicked(state, stock_tab)
     if stock_tab.panel then
         stock_tab.panel:Set_Hidden(false)
     end
-end
-
----@param state ModSettingsUIState
----@param reason string
-local function cleanup_scene(state, reason)
-    if state.closed then
-        return
-    end
-    state.closed = true
-    state.active = false
-    clear_signals(state.row_signals)
-    clear_signals(state.persistent_signals)
-    if active_state == state then
-        active_state = nil
-    end
-    print('[ModSettings] close reason=' .. reason)
 end
 
 ---@param scene any
@@ -672,96 +913,33 @@ local function collect_stock_tabs(scene)
             off = scene:Get_Local_Component(sp.off),
             on = scene:Get_Local_Component(sp.on),
             anim = scene:Get_Local_Component(sp.anim),
-            panel = sp.panel and scene:Get_Local_Component(sp.panel) or nil,
+            panel = scene:Get_Local_Component(sp.panel),
         }
     end
     return tabs
 end
 
----@param widget any
----@param dx number
----@param dy number
-local function translate_if(widget, dx, dy)
-    if widget and type(widget.Translate) == 'function' then
-        widget:Translate(dx, dy)
-    end
-end
-
----@param scene any
----@param tabs table[]
----@return number, number
-local function compute_tab_offset(scene, tabs)
-    local b_prev = tabs[4] and tabs[4].button and tabs[4].button:Get_Bounds()
-    local b_last = tabs[5] and tabs[5].button and tabs[5].button:Get_Bounds()
-    if not (b_prev and b_last) then
-        return 0, 0
-    end
-    local dx = b_last.x - b_prev.x
-    local dy = b_last.y - b_prev.y
-    local bg = scene:Get_Local_Component('BG_1')
-    local bg_b = bg and bg:Get_Bounds() or nil
-    if bg_b and math.abs(dx) >= math.abs(dy) then
-        local right = b_last.x + dx + b_last.width
-        local limit = bg_b.x + bg_b.width
-        if right > limit then
-            dx = limit - (b_last.x + b_last.width)
-        end
-    end
-    return dx, dy
-end
-
----@param tpl any
----@param name string
----@return any
-local function clone_sibling(tpl, name)
-    if not tpl then
-        return nil
-    end
-    local parent = tpl:Get_Parent()
-    if not parent then
-        return nil
-    end
-    return tpl:Clone(parent, name)
-end
-
 ---@param state ModSettingsUIState
 local function wire_scene_events(state)
-    local scene = state.scene
-    bind_signal(state.persistent_signals, 'Button_Clicked', state.tab_button, function()
+    bind_signal('Button_Clicked', state.tab_button, function()
         activate_mods_tab(state)
     end)
-    bind_signal(state.persistent_signals, 'Mouse_On', state.tab_button, function()
-        if not state.active and state.tab_title then
+    bind_signal('Mouse_On', state.tab_button, function()
+        if scene_alive(state) and not state.active and state.tab_title then
             state.tab_title:Set_Tint(ACTIVE_R, ACTIVE_G, ACTIVE_B, 1.0)
         end
     end)
-    bind_signal(state.persistent_signals, 'Mouse_Off', state.tab_button, function()
-        if not state.active and state.tab_title then
+    bind_signal('Mouse_Off', state.tab_button, function()
+        if scene_alive(state) and not state.active and state.tab_title then
             state.tab_title:Set_Tint(INACTIVE_R, INACTIVE_G, INACTIVE_B, 1.0)
         end
     end)
     for i = 1, #state.stock_tabs do
         local tab = state.stock_tabs[i]
-        bind_signal(state.persistent_signals, 'Button_Clicked', tab.button, function()
+        bind_signal('Button_Clicked', tab.button, function()
             on_stock_tab_clicked(state, tab)
         end)
     end
-    bind_signal(state.persistent_signals, 'Button_Clicked', scene:Get_Local_Component('Okay_Button'), function()
-        cleanup_scene(state, 'ok')
-    end)
-    bind_signal(
-        state.persistent_signals,
-        'Button_Clicked',
-        scene:Get_Local_Component('Cancel_Button'),
-        function()
-            cleanup_scene(state, 'cancel')
-        end
-    )
-    bind_signal(state.persistent_signals, 'Game_Command', scene, function(_, _, _, _, data)
-        if type(data) == 'table' and data.GameCommand == 'COMMAND_DISMISS_DIALOG' then
-            cleanup_scene(state, 'dismiss')
-        end
-    end)
 end
 
 ---Open the stock confirmation dialog for restart-required changes (used by PR 3 DLL toggles).
@@ -790,7 +968,7 @@ function M.prompt_restart(on_confirm)
     return false
 end
 
----Attach the 6th MODS tab directly inside the stock Options scene.
+---Attach the 5th MODS tab directly inside the stock Options scene.
 ---@param scene any
 ---@return boolean
 function M.attach(scene)
@@ -799,28 +977,30 @@ function M.attach(scene)
         return false
     end
     local tabs = collect_stock_tabs(scene)
-    local credits = tabs[5]
+    local last = tabs[4]
     local main_group = scene:Get_Local_Component('Main_Group')
-    local general_group = scene:Get_Local_Component('General_Group')
-    if not (credits and credits.button and main_group and general_group) then
+    if not (last and last.button and main_group) then
         return false
     end
 
-    local tab_btn = clone_sibling(credits.button, 'Mods_Settings_Button')
-    local tab_title = clone_sibling(credits.title, 'ModsTitle_Text')
-    local tab_off = clone_sibling(credits.off, 'ModsOff_Frame')
-    local tab_on = clone_sibling(credits.on, 'ModsOnFrames_Group')
-    local tab_anim = clone_sibling(credits.anim, 'ModsAnimFrames_Group')
+    local btn_rect = reflow_tab_field(tabs, 'button')
+    local title_rect = reflow_tab_field(tabs, 'title')
+    local off_rect = reflow_tab_field(tabs, 'off')
+    reflow_tab_field(tabs, 'on')
+    reflow_tab_field(tabs, 'anim')
+    if not btn_rect then
+        return false
+    end
+
+    local tab_btn = clone_leaf(last.button, last.button:Get_Parent(), 'Mods_Settings_Button', btn_rect)
+    local tab_title = last.title
+        and clone_leaf(last.title, last.title:Get_Parent(), 'ModsTitle_Text', title_rect)
+    local tab_off = last.off and clone_leaf(last.off, last.off:Get_Parent(), 'ModsOff_Frame', off_rect)
+    local on_tpl = scene:Get_Local_Component('ConstrainCursorBG_Quad')
+    local tab_on = last.off and on_tpl and clone_leaf(on_tpl, last.off:Get_Parent(), 'ModsOn_Quad', off_rect)
     if not tab_btn then
         return false
     end
-
-    local dx, dy = compute_tab_offset(scene, tabs)
-    translate_if(tab_btn, dx, dy)
-    translate_if(tab_title, dx, dy)
-    translate_if(tab_off, dx, dy)
-    translate_if(tab_on, dx, dy)
-    translate_if(tab_anim, dx, dy)
 
     tab_btn:Set_Hidden(false)
     tab_btn:Enable_Mouse_Collision(true)
@@ -830,46 +1010,43 @@ function M.attach(scene)
         tab_title:Set_Hidden(false)
         set_text_label(tab_title, 'TEXT_V2_MODS_TAB')
     end
-
-    local mods_group = general_group:Clone(main_group, 'V2_Mods_Group')
-    if not mods_group then
-        return false
+    if tab_on then
+        tab_on:Set_Tint(TAB_ON_R, TAB_ON_G, TAB_ON_B, 1.0)
+        tab_on:Set_Hidden(true)
     end
-    mods_group:Remove_All_Children()
-    mods_group:Set_Hidden(true)
 
+    local store = get_store()
+    if store.active_state then
+        store.active_state.closed = true
+    end
     local state = {
         scene = scene,
+        main_group = main_group,
         active = false,
         closed = false,
         tab_button = tab_btn,
         tab_title = tab_title,
         tab_off_frame = tab_off,
-        tab_on_group = tab_on,
-        tab_anim_group = tab_anim,
-        mods_group = mods_group,
+        tab_on_quad = tab_on,
         stock_tabs = tabs,
-        row_signals = {},
-        persistent_signals = {},
+        layout = measure_row_layout(scene, main_group),
+        pool = { headers = {}, bools = {}, sliders = {}, enums = {} },
     }
     set_mods_tab_visual(state, false)
     wire_scene_events(state)
-    active_state = state
+    store.active_state = state
     print('[ModSettings] hooked UI_GameOptionsConsolidated')
     return true
 end
 
 ---Reset client UI state (used by offline tests).
 function M._reset_for_test()
-    if active_state then
-        clear_signals(active_state.row_signals)
-        clear_signals(active_state.persistent_signals)
+    local store = fallback_store
+    if store and store.active_state then
+        store.active_state.closed = true
     end
-    active_state = nil
-    client_reg = Registry.new()
-    client_net_bound = false
-    specs_probed = false
-    net_api = nil
+    fallback_store = nil
+    ModSettings = nil
 end
 
 return M

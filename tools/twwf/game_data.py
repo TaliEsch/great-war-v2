@@ -1066,7 +1066,7 @@ def _observer_calls(mod, stock, rows):
     }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
-    allowed[setup_ui] = {"PG_Import", "@frames"}
+    allowed[setup_ui] = {"PG_Import", "Lazy.Copy_API_Into_Table", "@frames"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
@@ -1101,13 +1101,23 @@ def _is_ai_tactical_ref(path, ai_tactical, kind, name):
 
 
 SETUP_UI_WRITES = {"Lazy", "Load_User_UI_File", "SaveLoad_Init", "Main_NoLoad", "Main_Load", "Main_Common", "Main"}
-SETUP_UI_READS = {"Lazy", "loadfile", "ScriptRootPath", "PG.IsLoad", "Main_NoLoad", "Main_Load", "Main_Common"}
-MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettingsPending"}
+SETUP_UI_READS = {
+    "_G",
+    "Lazy",
+    "Lazy.Copy_API_Into_Table",
+    "loadfile",
+    "ScriptRootPath",
+    "PG.IsLoad",
+    "Main_NoLoad",
+    "Main_Load",
+    "Main_Common",
+}
+MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
 MODSETTINGS_UI_READS = {
     "ModSettings",
+    "ModSettings._store",
     "ModSettingsPending",
     "Register_GUI_Event_Signal",
-    "Unregister_GUI_Event_Signal",
     "Client_Start_SFX_Event_2D",
     "GUI_Construct_Dialog_Params",
     "GUI_Display_Dialog_Box",
