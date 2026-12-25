@@ -5,16 +5,17 @@ local M = {}
 
 local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
--- Assault detection radii around any owned forward trench (covers tank cannon
--- standoff at the wire while ignoring parked units across the river).
-local TANK_THREAT_RADIUS_SQ = 2400 * 2400
-local CONTEST_RADIUS_SQ = 1600 * 1600
+-- Assault detection radii around any owned forward trench, aligned to real stock
+-- TGWAI.lua combat scale (Distance_ArtillerySpotting=3500, Distance_Combat=4500) so
+-- wire-breach tank assaults (~3000-3500 units) register while south-bank staging (~5800) does not.
+local TANK_THREAT_RADIUS_SQ = 4200 * 4200
+local CONTEST_RADIUS_SQ = 3600 * 3600
 -- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
-local ARTY_ENEMY_RADIUS_SQ = 2600 * 2600
+local ARTY_ENEMY_RADIUS_SQ = 4500 * 4500
+-- Max distance from any owned firing trench to count OwnedForces combat HP attrition.
+local DEF_SECTOR_LOSS_RADIUS_SQ = 5000 * 5000
 -- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
--- Max distance from any owned firing trench to count OwnedForces combat HP attrition (ignores deep offensive scouts).
-local DEF_SECTOR_LOSS_RADIUS_SQ = 3500 * 3500
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -242,21 +243,21 @@ local function collect_visible_enemies(ctx)
     return out
 end
 
----Observe Fog-of-War honest visible enemy tank threat and forward contest around target.
+---Observe Fog-of-War honest visible enemy tank threat, forward contest, and visible enemy count.
 ---@param ctx table
 ---@param target_obj any
 ---@param fallback_x number?
 ---@param fallback_y number?
----@return boolean, boolean
+---@return boolean, boolean, integer
 function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
     local game, data = ctx.game, ctx.data
     if type(data) ~= 'table' then
-        return false, false
+        return false, false, 0
     end
     local contested = has_lost_control_point(game, data)
     local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
     if fx == nil or fy == nil then
-        return false, contested
+        return false, contested, 0
     end
     local tank_threat = false
     local enemies = collect_visible_enemies(ctx)
@@ -270,7 +271,7 @@ function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
             tank_threat = true
         end
     end
-    return tank_threat, contested
+    return tank_threat, contested, #enemies
 end
 
 local function is_firing_trench(game, data, ref)

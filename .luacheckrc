@@ -535,14 +535,14 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     globals = {
         'LoadGameplayData', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
-        'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_LaunchAirMission',
+        'V2_BestAI_ScoutCheck', 'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_LaunchAirMission',
         'V2_BestAI_DefenseTick', 'V2_BestAI_AttachWitness', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
         'require', 'InitializeAI',
         AIData = {fields = {'GamePhase', OffensiveMode = {read_only = false}}},
         PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
-        OffenseManager = {fields = {Init = {read_only = false}}},
+        OffenseManager = {fields = {Init = {read_only = false}, ScoutCheck = {read_only = false}}},
         DefenseManager = {fields = {
             'GamePhaseStarted', 'TrenchManager',
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}

@@ -199,11 +199,11 @@ local function test_live_threat_and_artillery_guards()
     local tank_dead =
         { id = 88, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1600, destroyed = true }
     local tank_enemy_fog = { id = 87, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1600 }
-    local anti_tank = { id = 86, owner = 2, kind = 'COMPANY_ANTITANK_TEAM', x = 100, y = 3200 }
+    local anti_tank = { id = 86, owner = 2, kind = 'COMPANY_ANTITANK_TEAM', x = 100, y = 5200 }
     local tank_brush =
         { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800, in_brush = true }
     local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1800 }
-    local tank_far = { id = 93, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 4200 }
+    local tank_far = { id = 93, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 6000 }
     local tank_seen = { id = 92, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800 }
     local cp_neutral = { id = 70, owner = 99 }
     local heavy_trench = { id = 22, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
@@ -662,6 +662,10 @@ local function make_live_env(opts)
         Init = function(_, _, _)
             return true
         end,
+        ScoutCheck = function()
+            orders.scouts = (orders.scouts or 0) + 1
+            return true
+        end,
     }
     env.DefenseManager = {
         GamePhaseStarted = false,
@@ -753,8 +757,8 @@ end
 
 local function run_live_defense_sequence(env, orders, objs)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Ticks 1-2: parked distant tank (d=3000) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
-    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 4200 }
+    -- Ticks 1-2: parked distant tank (d=4800) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 6000 }
     objs.spotted[far_tank] = true
     env.V2_BestAI_DefenseTick()
     objs.pool.infantry = 5
@@ -971,7 +975,7 @@ local function test_p220b_quiet_start_holds_60s()
     -- Replay a full 60 s (30 ticks) P220b quiet start: settle jitter, ScoutCheck transfers,
     -- spawns, count drops with zero damage, and parked distant enemy tank.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 10)
-    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 4400 }
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 6200 }
     objs.spotted[far_tank] = true
 
     for tick = 1, 30 do
@@ -1217,7 +1221,7 @@ local function test_p220d_log_replay()
     local rear_z = { id = 402, owner = 1, kind = 'TRENCH_BASIC', x = 1800, y = 300 }
     objs.gd.Assets.DefensiveTrenches = { fwd_z, rear_z }
     local jaeger = { id = 22964, owner = 1, hp = 450, x = 2000, y = 1700 }
-    local deep_scout = { id = 22999, owner = 1, hp = 450, x = 2000, y = 6200 }
+    local deep_scout = { id = 22999, owner = 1, hp = 450, x = 2000, y = 7200 }
     objs.def_companies[1] = jaeger
     local owned_list = { { gameReference = jaeger }, { gameReference = deep_scout } }
     objs.gd.OwnedForces = {
@@ -1226,7 +1230,7 @@ local function test_p220d_log_replay()
         end,
     }
     local mk4_a = { id = 31852, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 3100 }
-    local river_tank = { id = 31899, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 4800 }
+    local river_tank = { id = 31899, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 6200 }
     local enemy_list = { { gameReference = river_tank } }
     objs.gd.EnemyForces = {
         GetList = function()
@@ -1276,6 +1280,69 @@ local function test_p220d_log_replay()
         env.V2_BestAI_DefenseTick()
     end
     confirm(has_receipt(receipts, 'AI.V2_TEST_t040_l1') and has_receipt(receipts, 'AI.V2_TEST_t040_tank'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_see_y') and has_receipt(receipts, 'AI.V2_TEST_t040_e1'))
+end
+
+local function test_p220e_real_map_scale_replay()
+    -- Offline replay of the exact P220e French Woods world coordinates (25 Dec 10:50:15..10:51:13 UTC):
+    -- German front trenches at Z: (3860, 2820) & (7700, 2820), rear (6740, 4420), HQ (-8620, 10820).
+    -- 1. Stock ScoutCheck is switched off on defence (never pulls 6164 out of DefensiveCompanies).
+    -- 2. Quiet start (10:50:15): south-bank British tanks at (5311, -2774), d=5780, Can_See=false -> quiet HOLD.
+    -- 3. Contact (10:50:41..10:51:06): Mark IV at (5377, 218) (d=3012, Can_See=true) + German Elite 6164
+    --    at wire breach (5700, -200) (d=3536) taking hits -> fires read_l1, trigger_losses, trigger_tank,
+    --    trigger_contest, act_yield, def_arty onto Mark IV, and input receipts in_see_y + t020_e0 + t040_e1 + t040_c1.
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
+    -- Stock ScoutCheck is switched off on defence (never pulls defenders off Z).
+    env.OffenseManager:ScoutCheck()
+    confirm((orders.scouts or 0) == 0)
+    objs.gd.MyHQTrench = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
+    local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
+    local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
+    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 1460, y = 5220 }
+    objs.gd.Assets.DefensiveTrenches = { tr_w, tr_e, tr_r }
+    local elite_6164 = { id = 6164, owner = 1, hp = 450, x = 5700, y = -200 }
+    objs.def_companies[1] = nil
+    objs.gd.OwnedForces = {
+        GetList = function()
+            return { { gameReference = elite_6164 } }
+        end,
+    }
+    local mk4 = { id = 14300, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 5311, y = -2774 }
+    objs.gd.EnemyForces = {
+        GetList = function()
+            return { { gameReference = mk4 } }
+        end,
+    }
+    env.PGServer.Can_See_Position = function(_, _, y)
+        return y > -2000
+    end
+    for _ = 1, 10 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_see_y'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t020_e0') and has_receipt(receipts, 'AI.V2_TEST_t020_c4'))
+    confirm(
+        not has_receipt(receipts, 'AI.V2_TEST_trigger_tank') and not has_receipt(receipts, 'AI.V2_TEST_read_l1')
+    )
+
+    -- Advance Mark IV into wire breach (5377, 218) with Can_See=true and wound 6164 at (5700, -200).
+    mk4.x, mk4.y = 5377, 218
+    elite_6164.hp = 260
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1') and has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(
+        has_receipt(receipts, 'AI.V2_TEST_trigger_tank') and has_receipt(receipts, 'AI.V2_TEST_trigger_contest')
+    )
+    confirm(has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(#orders.arty >= 1 and orders.arty[1].x == 5377 and orders.arty[1].y == 218)
+    for _ = 12, 20 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t040_e1') and has_receipt(receipts, 'AI.V2_TEST_t040_c4'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t040_tank') and has_receipt(receipts, 'AI.V2_TEST_t040_l1'))
+    env.V2_BestAI_Rollback()
+    env.OffenseManager:ScoutCheck()
+    confirm(orders.scouts == 1)
 end
 
 test_personas()
@@ -1289,6 +1356,7 @@ test_combat_loss_attrition_and_decay()
 test_p220b_quiet_start_holds_60s()
 test_flank_sector_threat_and_post_tick28()
 test_p220d_log_replay()
+test_p220e_real_map_scale_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')
