@@ -685,7 +685,23 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.damage.ai_unit_kills, 6)
             self.assertEqual(report.damage.human_unit_hits, 1)
             self.assertEqual(report.damage.ai_infantry_hits_on_human, 0)
+            self.assertEqual(report.damage.ai_rifle_hits_on_human, 0)
             self.assertIn("missing_post_arrival_contact(hits=0,total=0)", report.reasons)
+
+        # Tank MG hardpoints count in ai_infantry_hits_on_human (mobile combat) while ai_rifle_hits_on_human stays 0.
+        tank_only = _dmg_block(
+            "12-25-2026 12:00:55,000",
+            (500, "MK4_FEMALE_GERMAN_SIDE_MG_HARDPOINT_UNIT"),
+            (201, "UNIT_INF_BRITISH_00"),
+            (4.0, 0.4, 3.6),
+            "LOCALPLAYER",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), base, dmg_text=tank_only + "\n")
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 1)
+            self.assertEqual(report.damage.ai_rifle_hits_on_human, 0)
+            self.assertIn("ai_rifle_hits=0", grade_ai_run.format_report(report))
 
 
 if __name__ == "__main__":
