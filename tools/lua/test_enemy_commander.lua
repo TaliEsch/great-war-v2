@@ -1284,6 +1284,16 @@ local function test_p220d_log_replay()
     confirm(has_receipt(receipts, 'AI.V2_TEST_in_see_y') and has_receipt(receipts, 'AI.V2_TEST_t040_e1'))
 end
 
+local function make_french_woods_sector_trenches()
+    local hq = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
+    local tr_x = { id = 500, owner = 1, kind = 'TRENCH_BASIC', x = -5000, y = 2820 }
+    local tr_y = { id = 504, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 2820 }
+    local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
+    local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
+    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
+    return hq, tr_x, tr_y, tr_w, tr_e, tr_r
+end
+
 local function test_p220e_real_map_scale_replay()
     -- Offline replay of the exact P220e French Woods world coordinates (25 Dec 10:50:15..10:51:13 UTC):
     -- German front trenches at Z: (3860, 2820) & (7700, 2820), rear (6740, 4420), HQ (-8620, 10820).
@@ -1297,14 +1307,10 @@ local function test_p220e_real_map_scale_replay()
     -- Stock ScoutCheck is switched off on defence (never pulls defenders off Z).
     env.OffenseManager:ScoutCheck()
     confirm((orders.scouts or 0) == 0)
-    objs.gd.MyHQTrench = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
     -- Include Sector X/Y front-line trenches (radially closer to NW HQ) to verify they are
     -- never misclassified as rear trenches behind Sector Z's front line.
-    local tr_x = { id = 500, owner = 1, kind = 'TRENCH_BASIC', x = -5000, y = 2820 }
-    local tr_y = { id = 504, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 2820 }
-    local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
-    local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
-    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
+    local hq, tr_x, tr_y, tr_w, tr_e, tr_r = make_french_woods_sector_trenches()
+    objs.gd.MyHQTrench = hq
     objs.gd.Assets.DefensiveTrenches = { tr_x, tr_y, tr_w, tr_e, tr_r }
     local elite_6164 = { id = 6164, owner = 1, hp = 450, x = 5700, y = -200 }
     objs.def_companies[1] = nil
@@ -1371,6 +1377,118 @@ local function test_p220e_real_map_scale_replay()
     confirm(atk_orders.scouts == 1)
 end
 
+local function test_whole_army_watch_and_nearest_segment()
+    -- Verifies the two missing rungs from AI-LIFECYCLE.md:
+    -- 1. Whole-army watch: ALL AI companies (via Collect_Objects_By_Classification) are watched;
+    --    a far-off scout bleeding across the river emits in_bleed_far + t040_bf1 WITHOUT triggering
+    --    a false trench yield (read_l0, act_hold), while an unlisted company bleeding near Sector Z's
+    --    forward wire/spur triggers read_l1 + trigger_losses + act_yield on Sector Z.
+    -- 2. Nearest-segment distance: an enemy tank within range of Sector Z's forward MG spur (5300, 1200)
+    --    is sensed even when beyond hub radius from the firing trench hub (3860, 2820).
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
+    local hq, tr_x, _, tr_w, _, tr_r = make_french_woods_sector_trenches()
+    objs.gd.MyHQTrench = hq
+    local spur_z = { id = 510, owner = 1, kind = 'TRENCH_SPUR_MG_CONCRETE_GERMAN_04', x = 5300, y = 1200 }
+    local wire_z = { id = 511, owner = 1, kind = 'STRUCTURE_RAZOR_WIRE_00', x = 5400, y = 900 }
+    objs.gd.Assets.DefensiveTrenches = { tr_x, tr_w, tr_r }
+    objs.def_companies[1] = nil
+    objs.def_companies[2] = nil
+    objs.def_companies[3] = nil
+
+    -- Two AI companies NOT in DefensiveCompanies or OwnedForces (only visible via whole-army engine scan).
+    local far_scout = { id = 7001, owner = 1, hp = 450, x = 5300, y = -6500 }
+    local wire_guard = { id = 7002, owner = 1, hp = 450, x = 5400, y = 700 }
+    local enemy_co = { id = 7099, owner = 2, hp = 450, x = 5400, y = -6600 }
+    local engine_companies = { far_scout, wire_guard, enemy_co }
+    env.PGGame.Collect_Objects_By_Classification = function(set, kind)
+        if kind == 'Company' then
+            for i = 1, #engine_companies do
+                set[#set + 1] = engine_companies[i]
+            end
+        end
+    end
+    env.PGGame.Collect_Player_Objects = function(set, player)
+        if player == objs.gd.AIPlayer then
+            set[#set + 1] = tr_x
+            set[#set + 1] = tr_w
+            set[#set + 1] = tr_r
+            set[#set + 1] = spur_z
+            set[#set + 1] = wire_z
+        end
+    end
+
+    -- Quiet settle ticks: zero losses anywhere.
+    for _ = 1, 10 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_in_bleed_far'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+
+    -- Far-off scout across the river takes heavy losses: tracked as bleeding_elsewhere (in_bleed_far),
+    -- NEVER drops silently, and NEVER causes a false trench yield (still act_hold, no read_l1/trigger_losses).
+    far_scout.hp = 200
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_bleed_far'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    for _ = 12, 20 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t040_bf1'))
+
+    -- Now enemy tank advances to (5377, -2500): d_hub(tr_w)=5533 > 4200, but d_spur(5300,1200)=3701 <= 4200!
+    -- Combined with wire_guard bleeding near wire_z, nearest-segment distance + whole-army watch fire cleanly.
+    local mk4 = { id = 14301, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 5377, y = -2500 }
+    objs.gd.EnemyForces = {
+        GetList = function()
+            return { { gameReference = mk4 } }
+        end,
+    }
+    env.PGServer.Can_See_Position = function()
+        return true
+    end
+    wire_guard.hp = 200
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1') and has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank') and has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(#orders.garrisons >= 1 and orders.garrisons[1].tr == tr_r.id)
+
+    -- 3. 1,920-unit firing-trench segment geometry (Get_Object_Facing +/-960): even with ZERO spurs,
+    --    a tank at (8800, 2820) is d_hub=4940 > 4200 from (3860, 2820), yet d_seg=3980 <= 4200 from
+    --    the east endpoint (4820, 2820) of facing=0 trench tr_w!
+    env.PGGame.Collect_Player_Objects = nil
+    env.PGGame.Get_Object_Facing = function()
+        return 0
+    end
+    objs.gd.Assets.DefensiveTrenches = { tr_w, tr_r }
+    mk4.x, mk4.y = 8800, 2820
+    local seg_tank, _ = Defense.observe_threat({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = objs.gd,
+    }, tr_w)
+    confirm(seg_tank == true)
+    -- Without facing (hub fallback), the same tank at d_hub=4940 is outside 4200.
+    env.PGGame.Get_Object_Facing = nil
+    local hub_tank, _ = Defense.observe_threat({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = objs.gd,
+    }, tr_w)
+    confirm(hub_tank == false)
+
+    -- 4. Mod/DLC unknown company type name: never dropped, defaults to 'infantry', emits in_role_unknown.
+    local mod_co = { id = 7050, owner = 1, kind = 'COMPANY_MOD_CYCLE_SQUAD_01', hp = 450, x = 5400, y = 700 }
+    local role_unk, known_unk = Defense.classify_company_role(env.PGGame, objs.gd, mod_co)
+    confirm(role_unk == 'infantry' and known_unk == false)
+    local role_tk, known_tk = Defense.classify_company_role(env.PGGame, objs.gd, mk4)
+    confirm(role_tk == 'tank' and known_tk == true)
+    engine_companies = { mod_co }
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_role_unknown'))
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
@@ -1383,6 +1501,7 @@ test_p220b_quiet_start_holds_60s()
 test_flank_sector_threat_and_post_tick28()
 test_p220d_log_replay()
 test_p220e_real_map_scale_replay()
+test_whole_army_watch_and_nearest_segment()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')

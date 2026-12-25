@@ -21,6 +21,26 @@ local ARTY_FF_CLEARANCE_SQ = 350 * 350
 local REAR_AXIS_DEPTH_STEP = 600
 -- Minimum lateral span needed for a multi-sector trench list to identify the front line axis.
 local FRONT_SPAN_MIN = 1500
+-- Max distance from an owned defensive work (wire/spur/connector) to link it to its firing trench sector.
+local DEF_WORK_SECTOR_LINK_RADIUS_SQ = 3500 * 3500
+-- Stock firing trenches span 1,920 world units end-to-end (XML ConnectorPoints at X = +/-960).
+local TRENCH_HALF_LEN = 960
+local PI = 3.141592653589793
+
+local DEF_WORK_PATTERNS = {
+    'FIRING_TRENCH',
+    'TRENCH_BASIC',
+    'TRENCH_ADVANCED',
+    'TRENCH_CONNECTOR',
+    'COMMUNICATION_TRENCH',
+    'TRENCH_SPUR_MG',
+    'TRENCH_SPUR_MORTAR',
+    'TURRET_MG',
+    'TURRET_MORTAR',
+    'RAZORWIRE',
+    'RAZOR_WIRE',
+    'TRENCH_RESERVE_BUNKER',
+}
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -248,37 +268,6 @@ local function collect_visible_enemies(ctx)
     return out
 end
 
----Observe Fog-of-War honest visible enemy tank threat, forward contest, and visible enemy count.
----@param ctx table
----@param target_obj any
----@param fallback_x number?
----@param fallback_y number?
----@return boolean, boolean, integer
-function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
-    local game, data = ctx.game, ctx.data
-    if type(data) ~= 'table' then
-        return false, false, 0
-    end
-    local contested = has_lost_control_point(game, data)
-    local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
-    if fx == nil or fy == nil then
-        return false, contested, 0
-    end
-    local tank_threat = false
-    local enemies = collect_visible_enemies(ctx)
-    for i = 1, #enemies do
-        local e = enemies[i]
-        local d2 = dist_sq(e.x, e.y, fx, fy)
-        if d2 <= CONTEST_RADIUS_SQ then
-            contested = true
-        end
-        if d2 <= TANK_THREAT_RADIUS_SQ and e.tank then
-            tank_threat = true
-        end
-    end
-    return tank_threat, contested, #enemies
-end
-
 local function is_firing_trench(game, data, ref)
     if not ref or game.Is_Object_Valid(ref) ~= true then
         return false
@@ -308,6 +297,216 @@ local function collect_owned_trenches(game, data, hqx, hqy, hq_id)
         end
     end
     return list, fwd
+end
+
+local function load_owned_trenches(game, data)
+    if
+        type(data) ~= 'table'
+        or type(data.Assets) ~= 'table'
+        or type(data.Assets.DefensiveTrenches) ~= 'table'
+    then
+        return nil, nil
+    end
+    local hqx, hqy = safe_pos(game, data.MyHQTrench)
+    if hqx == nil or hqy == nil then
+        return nil, nil
+    end
+    local hq_id = game.Get_Object_ID(data.MyHQTrench)
+    local list, fwd = collect_owned_trenches(game, data, hqx, hqy, hq_id)
+    return list, fwd, hqx, hqy, hq_id
+end
+
+local function is_defensive_work_name(name)
+    if type(name) ~= 'string' then
+        return false
+    end
+    local upper = string.upper(name)
+    if
+        string.find(upper, 'HQ', 1, true)
+        or string.find(upper, 'ARTILLERY', 1, true)
+        or string.find(upper, 'FIELD_GUN', 1, true)
+        or string.find(upper, 'BALLOON', 1, true)
+    then
+        return false
+    end
+    for i = 1, #DEF_WORK_PATTERNS do
+        if string.find(upper, DEF_WORK_PATTERNS[i], 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function dist_pt_seg_sq(px, py, ax, ay, bx, by)
+    local vx, vy = bx - ax, by - ay
+    local len2 = vx * vx + vy * vy
+    if len2 <= 1e-6 then
+        return dist_sq(px, py, ax, ay)
+    end
+    local t = ((px - ax) * vx + (py - ay) * vy) / len2
+    if t < 0 then
+        t = 0
+    elseif t > 1 then
+        t = 1
+    end
+    return dist_sq(px, py, ax + t * vx, ay + t * vy)
+end
+
+local function cos_sin_deg(deg)
+    -- Pure deterministic Taylor cos/sin in degrees (avoids platform-dependent libm trig).
+    local a = deg % 360
+    if a > 180 then
+        a = a - 360
+    end
+    local sign_c = 1
+    if a > 90 then
+        a = 180 - a
+        sign_c = -1
+    elseif a < -90 then
+        a = -180 - a
+        sign_c = -1
+    end
+    local r = a * (PI / 180)
+    local r2 = r * r
+    local s = r * (1 - r2 / 6 * (1 - r2 / 20 * (1 - r2 / 42)))
+    local c = sign_c * (1 - r2 / 2 * (1 - r2 / 12 * (1 - r2 / 30)))
+    return c, s
+end
+
+local function trench_endpoints(game, ref, cx, cy)
+    if type(game.Get_Object_Facing) == 'function' then
+        local ok, deg = pcall(game.Get_Object_Facing, ref)
+        if ok and type(deg) == 'number' and deg >= -360 and deg <= 360 then
+            local c, s = cos_sin_deg(deg)
+            local dx = TRENCH_HALF_LEN * c
+            local dy = TRENCH_HALF_LEN * s
+            return cx - dx, cy - dy, cx + dx, cy + dy
+        end
+    end
+    return cx, cy, cx, cy
+end
+
+local function nearest_point_dist_sq(x, y, points, sector_id)
+    local best_d2, best_sec = math.huge, nil
+    for i = 1, #points do
+        local p = points[i]
+        if sector_id == nil or p.sector_id == sector_id then
+            local d2 = p.ax ~= nil and dist_pt_seg_sq(x, y, p.ax, p.ay, p.bx, p.by) or dist_sq(x, y, p.x, p.y)
+            if d2 < best_d2 then
+                best_d2, best_sec = d2, p.sector_id
+            end
+        end
+    end
+    return best_d2, best_sec
+end
+
+local function try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
+    if not ref or game.Is_Object_Valid(ref) ~= true or type(game.Get_Object_ID) ~= 'function' then
+        return
+    end
+    local id = game.Get_Object_ID(ref)
+    if id == nil or id == hq_id or seen[id] or not is_defensive_work_name(game.Get_Object_Type_Name(ref)) then
+        return
+    end
+    local wx, wy = safe_pos(game, ref)
+    if wx == nil or wy == nil then
+        return
+    end
+    local d2, sec = nearest_point_dist_sq(wx, wy, anchors, nil)
+    if sec ~= nil and d2 <= DEF_WORK_SECTOR_LINK_RADIUS_SQ then
+        seen[id] = true
+        points[#points + 1] = { id = id, sector_id = sec, x = wx, y = wy }
+    end
+end
+
+local function append_player_defensive_works(game, data, anchors, hq_id, points, seen)
+    if
+        data.AIPlayer == nil
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Player_Objects) ~= 'function'
+        or type(game.ObjectSet_Values) ~= 'function'
+    then
+        return
+    end
+    local ok_set, set = pcall(game.Create_ObjectSet)
+    if not ok_set or not set or not pcall(game.Collect_Player_Objects, set, data.AIPlayer) then
+        return
+    end
+    for ref in game.ObjectSet_Values(set) do
+        try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
+    end
+end
+
+local function collect_owned_line_points(game, data, trenches, hq_id)
+    local anchors, points, seen = {}, {}, {}
+    if type(trenches) ~= 'table' then
+        return points
+    end
+    for i = 1, #trenches do
+        local t = trenches[i]
+        local ax, ay, bx, by = trench_endpoints(game, t.ref, t.x, t.y)
+        local pt = { id = t.id, sector_id = t.id, x = t.x, y = t.y, ax = ax, ay = ay, bx = bx, by = by }
+        seen[t.id] = true
+        anchors[#anchors + 1] = pt
+        points[#points + 1] = pt
+    end
+    append_player_defensive_works(game, data, anchors, hq_id, points, seen)
+    return points
+end
+
+local function enemy_sector_dist_sq(ex, ey, fx, fy, line_points, target_id)
+    local d2 = dist_sq(ex, ey, fx, fy)
+    if #line_points > 0 and target_id ~= nil then
+        local seg_d2 = nearest_point_dist_sq(ex, ey, line_points, target_id)
+        if seg_d2 < d2 then
+            return seg_d2
+        end
+    end
+    return d2
+end
+
+local function load_sector_line_points(game, data, target_obj)
+    local target_id = (target_obj ~= nil and type(game.Get_Object_ID) == 'function')
+            and game.Get_Object_ID(target_obj)
+        or nil
+    if target_id == nil then
+        return nil, {}
+    end
+    local trenches, _, _, _, hq_id = load_owned_trenches(game, data)
+    return target_id, trenches ~= nil and collect_owned_line_points(game, data, trenches, hq_id) or {}
+end
+
+---Observe Fog-of-War honest visible enemy tank threat, forward contest, and visible enemy count.
+---Measures enemy distance against the nearest owned defensive work/segment on the sector line.
+---@param ctx table
+---@param target_obj any
+---@param fallback_x number?
+---@param fallback_y number?
+---@return boolean, boolean, integer
+function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
+    local game, data = ctx.game, ctx.data
+    if type(data) ~= 'table' then
+        return false, false, 0
+    end
+    local contested = has_lost_control_point(game, data)
+    local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
+    if fx == nil or fy == nil then
+        return false, contested, 0
+    end
+    local target_id, line_points = load_sector_line_points(game, data, target_obj)
+    local tank_threat = false
+    local enemies = collect_visible_enemies(ctx)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        local d2 = enemy_sector_dist_sq(e.x, e.y, fx, fy, line_points, target_id)
+        if d2 <= CONTEST_RADIUS_SQ then
+            contested = true
+        end
+        if d2 <= TANK_THREAT_RADIUS_SQ and e.tank then
+            tank_threat = true
+        end
+    end
+    return tank_threat, contested, #enemies
 end
 
 ---Return `(has_front_axis, depth_is_x)` from the trench bounding box and HQ offset.
@@ -379,11 +578,17 @@ local function pick_rear_trench(list, fwd, hqx, hqy)
     end)
 end
 
-local function trench_threat_rank(item, enemies)
+local function trench_threat_rank(item, enemies, line_points, bleeding_sectors)
     local best_prio, best_d = 3, math.huge
     for i = 1, #enemies do
         local e = enemies[i]
         local d2 = dist_sq(e.x, e.y, item.x, item.y)
+        if #line_points > 0 then
+            local seg_d2 = nearest_point_dist_sq(e.x, e.y, line_points, item.id)
+            if seg_d2 < d2 then
+                d2 = seg_d2
+            end
+        end
         local prio = 3
         if e.tank and d2 <= TANK_THREAT_RADIUS_SQ then
             prio = 1
@@ -394,14 +599,17 @@ local function trench_threat_rank(item, enemies)
             best_prio, best_d = prio, d2
         end
     end
+    if best_prio == 3 and type(bleeding_sectors) == 'table' and (bleeding_sectors[item.id] or 0) > 0 then
+        best_prio = 2
+    end
     return best_prio, best_d
 end
 
-local function pick_threatened_trench(list, enemies)
+local function pick_threatened_trench(list, enemies, line_points, bleeding_sectors)
     local chosen, best_prio, best_d = nil, 3, math.huge
     for i = 1, #list do
         local item = list[i]
-        local prio, d2 = trench_threat_rank(item, enemies)
+        local prio, d2 = trench_threat_rank(item, enemies, line_points, bleeding_sectors)
         if prio < best_prio or (prio == best_prio and prio < 3 and d2 < best_d) then
             chosen, best_prio, best_d = item, prio, d2
         end
@@ -409,31 +617,18 @@ local function pick_threatened_trench(list, enemies)
     return chosen
 end
 
-local function load_owned_trenches(game, data)
-    if
-        type(data) ~= 'table'
-        or type(data.Assets) ~= 'table'
-        or type(data.Assets.DefensiveTrenches) ~= 'table'
-    then
-        return nil, nil
-    end
-    local hqx, hqy = safe_pos(game, data.MyHQTrench)
-    if hqx == nil or hqy == nil then
-        return nil, nil
-    end
-    local list, fwd = collect_owned_trenches(game, data, hqx, hqy, game.Get_Object_ID(data.MyHQTrench))
-    return list, fwd, hqx, hqy
-end
-
----Scan all owned firing trenches for Fog-of-War visible assault pressure and return that trench + its local rear.
+---Scan all owned firing trenches for Fog-of-War visible assault pressure (measured from nearest
+---owned defensive work on each sector) or active sector losses, returning that trench + local rear.
 ---@param ctx table
+---@param bleeding_sectors table<integer, number>?
 ---@return any, any
-function M.find_threatened_forward_and_rear(ctx)
-    local list, default_fwd, hqx, hqy = load_owned_trenches(ctx.game, ctx.data)
+function M.find_threatened_forward_and_rear(ctx, bleeding_sectors)
+    local list, default_fwd, hqx, hqy, hq_id = load_owned_trenches(ctx.game, ctx.data)
     if default_fwd == nil then
         return nil, nil
     end
-    local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx))
+    local line_points = collect_owned_line_points(ctx.game, ctx.data, list, hq_id)
+    local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx), line_points, bleeding_sectors)
     local chosen = threatened or default_fwd
     return chosen.ref, pick_rear_trench(list, chosen, hqx, hqy)
 end
@@ -523,53 +718,88 @@ local function collect_occupants(game, data, trench)
     return out
 end
 
+local function push_ai_company(game, ai_player, ref, out, seen)
+    if
+        not ref
+        or game.Is_Object_Valid(ref) ~= true
+        or (ai_player ~= nil and game.Get_Object_Owner_Player(ref) ~= ai_player)
+    then
+        return
+    end
+    local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or nil
+    local key = id ~= nil and id or ref
+    if not seen[key] then
+        seen[key] = true
+        out[#out + 1] = ref
+    end
+end
+
 local function append_ai_companies(game, ai_player, container, out, seen, limit)
     local refs = extract_company_refs(container)
     for i = 1, #refs do
         if #out >= limit then
             break
         end
-        local ref = refs[i]
-        if
-            ref
-            and game.Is_Object_Valid(ref) == true
-            and (ai_player == nil or game.Get_Object_Owner_Player(ref) == ai_player)
-        then
-            local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or nil
-            local key = id ~= nil and id or ref
-            if not seen[key] then
-                seen[key] = true
-                out[#out + 1] = ref
-            end
-        end
+        push_ai_company(game, ai_player, refs[i], out, seen)
     end
 end
 
-local function gather_ai_companies(game, data, limit, include_owned)
+local function append_engine_ai_companies(game, ai_player, out, seen, limit)
+    if
+        #out >= limit
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Objects_By_Classification) ~= 'function'
+        or type(game.ObjectSet_Values) ~= 'function'
+    then
+        return
+    end
+    local ok_set, set = pcall(game.Create_ObjectSet)
+    if not ok_set or not set or not pcall(game.Collect_Objects_By_Classification, set, 'Company') then
+        return
+    end
+    for ref in game.ObjectSet_Values(set) do
+        if #out >= limit then
+            break
+        end
+        push_ai_company(game, ai_player, ref, out, seen)
+    end
+end
+
+local function gather_ai_companies(game, data, limit, include_all)
     local out = {}
     local seen = {}
     local ai_player = type(data) == 'table' and data.AIPlayer or nil
-    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
-    append_ai_companies(game, ai_player, dc, out, seen, limit)
-    if include_owned then
-        local owned = type(data) == 'table' and data.OwnedForces or nil
-        append_ai_companies(game, ai_player, owned, out, seen, limit)
+    local assets = type(data) == 'table' and type(data.Assets) == 'table' and data.Assets or nil
+    append_ai_companies(game, ai_player, assets and assets.DefensiveCompanies, out, seen, limit)
+    if include_all then
+        append_engine_ai_companies(game, ai_player, out, seen, limit)
+        append_ai_companies(game, ai_player, assets and assets.OffensiveCompanies, out, seen, limit)
+        append_ai_companies(
+            game,
+            ai_player,
+            type(data) == 'table' and data.OwnedForces or nil,
+            out,
+            seen,
+            limit
+        )
     end
     return out
 end
 
-local function in_defensive_sector(game, ref, trenches)
-    if type(trenches) ~= 'table' or #trenches == 0 then
-        return true
+local function assign_company_sector(game, ref, line_points, is_def)
+    if type(line_points) ~= 'table' or #line_points == 0 then
+        return 0
     end
     local cx, cy = safe_pos(game, ref)
     if cx == nil or cy == nil then
-        return true
+        return is_def and 0 or false
     end
-    for i = 1, #trenches do
-        if dist_sq(cx, cy, trenches[i].x, trenches[i].y) <= DEF_SECTOR_LOSS_RADIUS_SQ then
-            return true
-        end
+    local d2, sec = nearest_point_dist_sq(cx, cy, line_points, nil)
+    if d2 <= DEF_SECTOR_LOSS_RADIUS_SQ and sec ~= nil then
+        return sec
+    end
+    if is_def then
+        return sec or 0
     end
     return false
 end
@@ -604,35 +834,88 @@ local function read_company_hp(game, ref)
     return nil
 end
 
----Read live defensive-sector company count, aggregate HP, per-ID health map, and all valid living AI IDs.
----Includes DefensiveCompanies plus OwnedForces fighting within DEF_SECTOR_LOSS_RADIUS of owned trenches.
+local ROLE_PATTERNS = {
+    { role = 'tank', needles = { 'TANK', 'ARMOR', 'VEHICLE', 'MK4', 'A7V', 'WHIPPET', 'FT17', 'FT_' } },
+    { role = 'artillery', needles = { 'ARTY', 'ARTILLERY', 'HOWITZER', 'FIELD_GUN', 'MORTAR', 'SIEGE' } },
+    {
+        role = 'support',
+        needles = { 'BALLOON', 'AIRCRAFT', 'BOMBER', 'FIGHTER', 'RECON', 'FLAME', 'SUPPLY', 'SUPPORT' },
+    },
+    {
+        role = 'infantry',
+        needles = { 'INF', 'PIONEER', 'JAEGER', 'STORM', 'RAIDER', 'GRENADIER', 'RIFLE', 'GUARD', 'CORPS' },
+    },
+}
+
+---Assign a company role (`infantry`/`tank`/`artillery`/`support`) from engine category/name without
+---relying on a closed stock name list; unknown mod/DLC types default to `infantry` with `known=false`.
 ---@param game table
 ---@param data table?
----@return integer, number, table<integer, number>, table<integer, boolean>
-function M.read_company_health_map(game, data)
-    local def_ids = collect_def_ids(game, data)
-    local all = gather_ai_companies(game, data, 64, true)
-    local trenches = load_owned_trenches(game, data)
-    local count, total_hp = 0, 0
-    local hp_map, alive_ids = {}, {}
-    for i = 1, #all do
-        local ref = all[i]
-        local id = object_id(game, ref)
-        if type(id) == 'number' then
-            alive_ids[id] = true
+---@param ref any
+---@return 'infantry'|'tank'|'artillery'|'support', boolean
+function M.classify_company_role(game, data, ref)
+    local name = ref and type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or nil
+    if type(name) == 'string' then
+        local tracked = type(data) == 'table'
+                and type(data.ObjectsToTrack) == 'table'
+                and data.ObjectsToTrack[name]
+            or nil
+        if tracked == 'TANK' then
+            return 'tank', true
+        elseif tracked == 'ARTILLERY' then
+            return 'artillery', true
+        elseif tracked == 'INFANTRY' then
+            return 'infantry', true
         end
-        if (id ~= nil and def_ids[id]) or in_defensive_sector(game, ref, trenches) then
-            count = count + 1
-            local hp = read_company_hp(game, ref)
-            if hp ~= nil then
-                total_hp = total_hp + hp
-                if type(id) == 'number' then
-                    hp_map[id] = hp
+        local upper = string.upper(name)
+        for i = 1, #ROLE_PATTERNS do
+            local spec = ROLE_PATTERNS[i]
+            for j = 1, #spec.needles do
+                if string.find(upper, spec.needles[j], 1, true) then
+                    return spec.role, true
                 end
             end
         end
+        return 'infantry', false
     end
-    return count, total_hp, hp_map, alive_ids
+    return 'infantry', true
+end
+
+---Watch ALL living AI companies on the battlefield, assigning each to its nearest owned
+---trench sector (or `false` when far from every owned defensive line, tracked as bleeding elsewhere).
+---@param game table
+---@param data table?
+---@return integer, number, table<integer, number>, table<integer, boolean>, table<integer, integer|boolean>, boolean
+function M.read_company_health_map(game, data)
+    local def_ids = collect_def_ids(game, data)
+    local all = gather_ai_companies(game, data, 128, true)
+    local trenches, _, _, _, hq_id = load_owned_trenches(game, data)
+    local line_points = collect_owned_line_points(game, data, trenches, hq_id)
+    local count, total_hp, unknown_role = 0, 0, false
+    local hp_map, alive_ids, sector_map = {}, {}, {}
+    for i = 1, #all do
+        local ref = all[i]
+        local id = object_id(game, ref)
+        local is_def = id ~= nil and def_ids[id] == true
+        local sec = assign_company_sector(game, ref, line_points, is_def)
+        local _, role_known = M.classify_company_role(game, data, ref)
+        if not role_known then
+            unknown_role = true
+        end
+        if type(id) == 'number' then
+            alive_ids[id] = true
+            sector_map[id] = sec
+        end
+        count = count + 1
+        local hp = read_company_hp(game, ref)
+        if hp ~= nil then
+            total_hp = total_hp + hp
+            if type(id) == 'number' then
+                hp_map[id] = hp
+            end
+        end
+    end
+    return count, total_hp, hp_map, alive_ids, sector_map, unknown_role
 end
 
 local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
@@ -652,26 +935,57 @@ local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
     return 0
 end
 
----Compute scale-agnostic HP attrition normalized by each company's peak observed HP.
----Counts lethal vanish ONLY for dead/invalid companies already wounded (<99% peak),
----never healthy transfers or living wounded companies stepping outside the sector radius.
+local function resolve_company_sector(id, prev_sector, cur_sector)
+    local sec = type(cur_sector) == 'table' and cur_sector[id] or nil
+    if sec == nil and type(prev_sector) == 'table' then
+        return prev_sector[id]
+    end
+    return sec
+end
+
+---Compute scale-agnostic HP attrition across ALL watched AI companies, splitting losses into
+---defensive-sector attrition (per nearest trench sector) vs `far_loss` (bleeding elsewhere).
+---@param prev_map table<integer, number>?
+---@param cur_map table<integer, number>?
+---@param peak_map table<integer, number>?
+---@param alive_ids table<integer, boolean>?
+---@param prev_sector table<integer, integer|boolean>?
+---@param cur_sector table<integer, integer|boolean>?
+---@return number, number, table<integer, number>
+function M.compute_classified_hp_loss(prev_map, cur_map, peak_map, alive_ids, prev_sector, cur_sector)
+    local by_sector = {}
+    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
+        return 0, 0, by_sector
+    end
+    local peaks = type(peak_map) == 'table' and peak_map or prev_map
+    local alive = type(alive_ids) == 'table' and alive_ids or nil
+    local sector_loss, far_loss = 0, 0
+    for id, prev_hp in pairs(prev_map) do
+        local drop = company_hp_drop(prev_hp, cur_map[id], peaks[id], alive ~= nil and alive[id] == true)
+        if drop > 0 then
+            local sec = resolve_company_sector(id, prev_sector, cur_sector)
+            if sec == false then
+                far_loss = far_loss + drop
+            else
+                sector_loss = sector_loss + drop
+                if type(sec) == 'number' and sec > 0 then
+                    by_sector[sec] = (by_sector[sec] or 0) + drop
+                end
+            end
+        end
+    end
+    return sector_loss, far_loss, by_sector
+end
+
+---Compute aggregate HP attrition across watched companies (sector + far combined).
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@param peak_map table<integer, number>?
 ---@param alive_ids table<integer, boolean>?
 ---@return number
 function M.compute_present_hp_loss(prev_map, cur_map, peak_map, alive_ids)
-    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
-        return 0
-    end
-    local peaks = type(peak_map) == 'table' and peak_map or prev_map
-    local alive = type(alive_ids) == 'table' and alive_ids or nil
-    local delta = 0
-    for id, prev_hp in pairs(prev_map) do
-        local still_alive = alive ~= nil and alive[id] == true
-        delta = delta + company_hp_drop(prev_hp, cur_map[id], peaks[id], still_alive)
-    end
-    return delta
+    local sector_loss, far_loss = M.compute_classified_hp_loss(prev_map, cur_map, peak_map, alive_ids, nil, nil)
+    return sector_loss + far_loss
 end
 
 ---Order forward trench defenders to withdraw to the prepared rear trench via comm trench routing.
