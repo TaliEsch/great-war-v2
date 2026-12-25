@@ -4,13 +4,16 @@
 -- infantry arrival in range, selects the cheapest sufficient artillery from stock XML specs,
 -- and launches coordinated multi-company waves across Early/Mid/Late war eras.
 ---@class V2AttackState: V2RuleState
----@field phase? 'IDLE'|'RECON_AXIS'|'PREP_FIRE'|'LAUNCH_WAVE'|'FOLLOW_THROUGH'
+---@field phase? 'IDLE'|'RECON_AXIS'|'PREP_FIRE'|'LAUNCH_WAVE'|'CLOSING'|'ASSAULT'|'FOLLOW_THROUGH'
 ---@field axis_id? integer
 ---@field axis_x? number
 ---@field axis_y? number
+---@field axis_kind? string
 ---@field phase_ticks? integer
 ---@field recon_done? boolean
 ---@field wave_launched? boolean
+---@field wave_arrived? boolean
+---@field wave_cap? integer
 ---@field last_order? string
 ---@field last_support? string
 ---@field last_target_id? integer
@@ -31,9 +34,12 @@ local STATE_KEYS = {
     axis_id = 'number',
     axis_x = 'number',
     axis_y = 'number',
+    axis_kind = 'string',
     phase_ticks = 'number',
     recon_done = 'boolean',
     wave_launched = 'boolean',
+    wave_arrived = 'boolean',
+    wave_cap = 'number',
     last_order = 'string',
     last_support = 'string',
     last_target_id = 'number',
@@ -90,7 +96,7 @@ end
 ---@param obj table
 ---@return boolean, string?
 function M.is_fog_legal_target(obj)
-    if type(obj) ~= 'table' or type(obj.x) ~= 'number' or type(obj.y) ~= 'number' then
+    if type(obj) ~= 'table' or obj.destroyed == true or type(obj.x) ~= 'number' or type(obj.y) ~= 'number' then
         return false, nil
     end
     local kind, revealed = M.classify_object(obj.type_name)
@@ -185,7 +191,7 @@ function M.plan_axis(cfg, works, hqx, hqy)
     if not best then
         return nil
     end
-    return { id = best.id, x = best.x, y = best.y }
+    return { id = best.id, x = best.x, y = best.y, kind = best.kind }
 end
 
 local function recon_priority(kind)
@@ -294,8 +300,10 @@ function M.check_barrage_timing(cfg, wave_x, wave_y, target, support)
     local eta_to_range_s = d_to_range / speed
     -- Impact lands at t = delay_s; positive impact_lead_s means shells land right before infantry cross into range.
     local impact_lead_s = eta_to_range_s - support.delay_s
-    local in_window = impact_lead_s <= cfg.timing_lead_window_s
-        and impact_lead_s >= cfg.timing_min_before_range_s
+    -- Active-engagement fire: once troops are inside engagement range (d_target <= eng_range),
+    -- any ready support option (heavy/smoke/siege/bomber) may fire immediately to relieve pinned troops.
+    local in_window = d_target <= eng_range
+        or (impact_lead_s <= cfg.timing_lead_window_s and impact_lead_s >= cfg.timing_min_before_range_s)
     return in_window, eta_to_range_s, impact_lead_s
 end
 
@@ -313,8 +321,8 @@ local OPTION_GATES = {
     smoke = { asset = 'smoke_ready', era1 = 'has_smoke' },
     airburst = { asset = 'airburst_ready', era1 = 'has_airburst' },
     gas = { asset = 'gas_ready', era1 = 'has_gas' },
-    siege = { asset = 'siege_ready' },
-    bomber_offense = { asset = 'bomber_ready', era1 = 'has_aircraft', era2 = 'has_airburst' },
+    siege = { asset = 'siege_ready', era1 = 'has_siege' },
+    bomber_offense = { asset = 'bomber_ready', era1 = 'has_aircraft', era2 = 'has_bombers' },
 }
 
 local function option_available(opt, era, supply, assets)
@@ -366,10 +374,11 @@ local PIN_SCORERS = {
         return (target.kind == 'SPUR_MG' or target.kind == 'FIRING_TRENCH') and 0.88 or 0.55
     end,
     airburst = function(_, plentiful)
-        return plentiful and 0.88 or 0.35
+        return plentiful and 0.72 or 0.30
     end,
+    -- Never spend 300 Supply (50x light_suppress) merely to pin a trench.
     bomber_offense = function(_, plentiful)
-        return plentiful and 0.88 or 0.25
+        return plentiful and 0.45 or 0.15
     end,
     gas = function(target, plentiful)
         return (plentiful and target.kind == 'FIRING_TRENCH') and 0.86 or 0.30
@@ -468,27 +477,6 @@ function M.select_fire_support(cfg, target, era, supply, assets, persona_id)
         end
     end
     return chosen.spec, chosen.score, best
-end
-
----Fix stock passiveness flags on GameplayData (DefenseAmbushDelay, skirmish CeaseFire/Surrender).
----@param gd table?
----@param is_campaign boolean
----@return table
-function M.sanitize_passive_flags(gd, is_campaign)
-    local fixed = { ambush_zeroed = false, ceasefire_cleared = false }
-    if type(gd) ~= 'table' then
-        return fixed
-    end
-    if type(gd.DefenseAmbushDelay) == 'number' and gd.DefenseAmbushDelay > 0 then
-        gd.DefenseAmbushDelay = 0
-        fixed.ambush_zeroed = true
-    end
-    if not is_campaign and (gd.CeaseFire == true or gd.Surrender == true) then
-        gd.CeaseFire = false
-        gd.Surrender = false
-        fixed.ceasefire_cleared = true
-    end
-    return fixed
 end
 
 ---Fix stock OffenseManager.lua:464 loop typo (`targets[1]` -> `targets[i]`) and reject 1-by-1 trickles.
@@ -617,8 +605,15 @@ local function try_wave_launch(cfg, next_state, payload, axis, era)
     if next_state.wave_launched or (payload.ready_infantry or 0) < cfg.min_wave_size then
         return false
     end
-    local kind = (era.has_tanks and (payload.ready_tanks or 0) > 0) and 'combined_arms' or 'infantry_wave'
+    local kind = 'infantry_wave'
+    if era.has_stormtroopers and (payload.ready_stormtroopers or 0) > 0 then
+        kind = 'stormtrooper_assault'
+    elseif era.has_tanks and (payload.ready_tanks or 0) > 0 then
+        kind = 'combined_arms'
+    end
     next_state.wave_launched = true
+    next_state.wave_arrived = false
+    next_state.wave_cap = math.min(payload.ready_infantry or 0, cfg.max_wave_size)
     assign_target(next_state, 'LAUNCH_WAVE', 'ADVANCE_WAVE', kind, axis)
     return true
 end
@@ -642,22 +637,41 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
     return try_wave_launch(cfg, next_state, payload, axis, era)
 end
 
-local function resolve_axis(cfg, state, works, payload)
-    if state.axis_x ~= nil and state.axis_y ~= nil then
-        return { id = state.axis_id, x = state.axis_x, y = state.axis_y }
+local function axis_still_active(state, works)
+    if state.axis_id == nil then
+        return true
     end
-    return M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0)
+    for i = 1, #works do
+        if works[i].id == state.axis_id and works[i].destroyed ~= true then
+            return true
+        end
+    end
+    return false
 end
 
-local function init_next_state(state, axis)
+local function resolve_axis(cfg, state, works, payload)
+    local stall_limit = (cfg.max_prep_ticks or 4) * 4
+    local stale = not axis_still_active(state, works)
+        or (state.wave_launched == true and (state.phase_ticks or 0) >= stall_limit)
+    if not stale and state.axis_x ~= nil and state.axis_y ~= nil then
+        return { id = state.axis_id, x = state.axis_x, y = state.axis_y, kind = state.axis_kind }, false
+    end
+    local fresh = M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0)
+    return fresh, stale
+end
+
+local function init_next_state(state, axis, reset)
     return {
-        phase = state.phase or 'IDLE',
+        phase = reset and 'IDLE' or (state.phase or 'IDLE'),
         axis_id = axis and axis.id or nil,
         axis_x = axis and axis.x or nil,
         axis_y = axis and axis.y or nil,
-        phase_ticks = (state.phase_ticks or 0) + 1,
-        recon_done = state.recon_done == true,
-        wave_launched = state.wave_launched == true,
+        axis_kind = axis and axis.kind or nil,
+        phase_ticks = reset and 1 or ((state.phase_ticks or 0) + 1),
+        recon_done = (not reset) and state.recon_done == true,
+        wave_launched = (not reset) and state.wave_launched == true,
+        wave_arrived = (not reset) and state.wave_arrived == true,
+        wave_cap = (not reset) and state.wave_cap or nil,
         last_order = 'HOLD',
     }
 end
@@ -666,8 +680,8 @@ local function step_attack(state, payload, cfg)
     assert(type(payload) == 'table', 'missing attack snapshot')
     local era = resolve_era(cfg, payload.era)
     local works, spotted = M.filter_fog_legal(payload.enemy_objects)
-    local axis = resolve_axis(cfg, state, works, payload)
-    local next_state = init_next_state(state, axis)
+    local axis, reset = resolve_axis(cfg, state, works, payload)
+    local next_state = init_next_state(state, axis, reset)
     if not axis then
         return next_state, {}
     end
@@ -679,8 +693,22 @@ local function step_attack(state, payload, cfg)
     then
         return next_state, {}
     end
-    next_state.phase = next_state.wave_launched and 'FOLLOW_THROUGH' or 'PREP_FIRE'
-    next_state.last_order = next_state.wave_launched and 'FOLLOW_THROUGH' or 'WAIT_WAVE'
+    if next_state.wave_launched then
+        local eng_range = cfg.work_ranges[axis.kind or 'FIRING_TRENCH'] or 2400
+        local wx = payload.wave_x or payload.hq_x or 0
+        local wy = payload.wave_y or payload.hq_y or 0
+        if dist(wx, wy, axis.x, axis.y) <= eng_range then
+            next_state.wave_arrived = true
+            next_state.phase = 'ASSAULT'
+            next_state.last_order = 'WAVE_ARRIVED'
+        else
+            next_state.phase = 'CLOSING'
+            next_state.last_order = 'CLOSING_WAVE'
+        end
+    else
+        next_state.phase = 'PREP_FIRE'
+        next_state.last_order = 'WAIT_WAVE'
+    end
     return next_state, {}
 end
 

@@ -16,7 +16,15 @@ local AttackData = load_pure('V2/Mechanics/enemy_commander_attackData.lua')
 local AttackRule = load_pure('V2/Mechanics/enemy_commander_attack.lua')
 local CommanderData = load_pure('V2/Mechanics/enemy_commanderData.lua')
 local Commander = load_pure('V2/Mechanics/enemy_commander.lua')
-local AttackAdapter = load_pure('AI/V2_Strategies/V2_AI_Attack.lua')
+local Defense = load_pure('AI/V2_Strategies/V2_AI_Defense.lua')
+local adapter_env = make_env()
+adapter_env.require = function(name)
+    if name == 'AI.V2_Strategies.V2_AI_Defense' then
+        return Defense
+    end
+    error('unexpected require: ' .. tostring(name))
+end
+local AttackAdapter = load_mod(root_lua .. 'AI/V2_Strategies/V2_AI_Attack.lua', adapter_env)
 local confirm = check
 
 local function make_runtime()
@@ -39,15 +47,19 @@ local function make_runtime()
 end
 
 local function test_stock_passiveness_bug_fixes()
-    -- 1. DefenseAmbushDelay zeroed + Skirmish CeaseFire/Surrender freeze cleared (Campaign preserved).
-    local gd_skirm = { DefenseAmbushDelay = 42, CeaseFire = true, Surrender = false }
-    local fix1 = AttackRule.sanitize_passive_flags(gd_skirm, false)
+    -- 1. DefenseAmbushDelay zeroed + Skirmish CeaseFire/Surrender freeze cleared (Campaign/Historical/Tutorial preserved).
+    local gd_skirm = { DefenseAmbushDelay = 42, CeaseFire = true, Surrender = false, IsNotHistorical = true }
+    local fix1 = AttackAdapter.sanitize_passive_flags(gd_skirm, false)
     confirm(fix1.ambush_zeroed and fix1.ceasefire_cleared)
     confirm(gd_skirm.DefenseAmbushDelay == 0 and gd_skirm.CeaseFire == false)
 
     local gd_camp = { DefenseAmbushDelay = 31, CeaseFire = true, Surrender = false }
-    local fix2 = AttackRule.sanitize_passive_flags(gd_camp, true)
+    local fix2 = AttackAdapter.sanitize_passive_flags(gd_camp, true)
     confirm(fix2.ambush_zeroed and not fix2.ceasefire_cleared and gd_camp.CeaseFire == true)
+
+    local gd_hist = { DefenseAmbushDelay = 31, CeaseFire = true, IsNotHistorical = false }
+    local fix3 = AttackAdapter.sanitize_passive_flags(gd_hist, false)
+    confirm(not fix3.ambush_zeroed and gd_hist.DefenseAmbushDelay == 31 and gd_hist.CeaseFire == true)
 
     -- 2. 1-by-1 rush loop typo fixed (sums ALL targets, not targets[1]*#targets; blocks < min_wave).
     local targets = { { value = 1 }, { value = 9 }, { value = 10 } }
@@ -155,6 +167,45 @@ local function test_timing_and_supply_economy()
     local win_ok, eta_win, lead_win = AttackRule.check_barrage_timing(AttackData, 0, 2800, open_mg, light)
     confirm(win_ok and eta_win == 6.0 and lead_win == 4.0)
 
+    -- Active-engagement fire: troops already inside engagement range (eta=0) STILL get heavy/smoke/siege support!
+    local active_heavy, eta_zero = AttackRule.check_barrage_timing(AttackData, 0, 5000, conc_mg, heavy)
+    local active_siege = AttackRule.check_barrage_timing(
+        AttackData,
+        0,
+        5000,
+        conc_mg,
+        AttackData.fire_support.siege
+    )
+    confirm(active_heavy and eta_zero == 0 and active_siege)
+
+    -- Era gates: siege requires Mid/Late (has_siege); bombers require Late (has_bombers);
+    -- 300-Supply bomber_offense NEVER beats 6-Supply light_suppress for pinning even with plentiful Supply.
+    local early_siege = AttackRule.select_fire_support(
+        AttackData,
+        conc_mg,
+        AttackData.eras.early,
+        800,
+        { siege_ready = true }
+    )
+    confirm(early_siege == nil)
+    local mid_bomber = AttackRule.select_fire_support(
+        AttackData,
+        conc_mg,
+        AttackData.eras.mid,
+        800,
+        { bomber_ready = true }
+    )
+    confirm(mid_bomber == nil)
+    local pin_elastic = AttackRule.select_fire_support(
+        AttackData,
+        trench,
+        AttackData.eras.late,
+        800,
+        { light_ready = true, bomber_ready = true },
+        'ELASTIC_COUNTERPUNCHER'
+    )
+    confirm(pin_elastic ~= nil and pin_elastic.id == 'light_suppress')
+
     -- Supply economy: open MG spur with both Light & Heavy ready -> picks cheaper Light (6 Sup, 10s CD)!
     local s_open = AttackRule.select_fire_support(
         AttackData,
@@ -258,11 +309,22 @@ local function run_era_attack_sequence(era_id, expect_recon, expect_wave, assets
         st3.last_order == 'FIRE_SUPPORT' and st3.last_support == 'light_suppress' and st3.last_target_id == 702
     )
 
-    -- Tick 4: MG spur and trench suppressed -> wave follows through onto trench instead of stalling.
+    -- Tick 4: MG spur and trench suppressed, wave still closing -> CLOSING_WAVE (not premature FOLLOW_THROUGH).
     objs[2].suppressed = true
     objs[3].suppressed = true
-    local st4 = dispatch_attack_tick(rt, root, era_id, 5200, objs, assets)
-    confirm(st4.phase == 'FOLLOW_THROUGH' and st4.last_order == 'FOLLOW_THROUGH')
+    local st4_close = dispatch_attack_tick(rt, root, era_id, 4500, objs, assets)
+    confirm(st4_close.phase == 'CLOSING' and st4_close.last_order == 'CLOSING_WAVE')
+
+    -- Tick 5: wave reaches firing trench engagement range (y=6000, d=2000 <= 2400) -> WAVE_ARRIVED!
+    local st5 = dispatch_attack_tick(rt, root, era_id, 6000, objs, assets)
+    confirm(st5.phase == 'ASSAULT' and st5.last_order == 'WAVE_ARRIVED' and st5.wave_arrived == true)
+
+    -- Tick 6: axis sector works destroyed -> resets wave/recon for next target cleanly.
+    objs[2].destroyed = true
+    objs[3].destroyed = true
+    objs[#objs + 1] = { id = 704, type_name = 'Firing_Trench_Basic', x = 0, y = 10000, visible = false }
+    local st6 = dispatch_attack_tick(rt, root, era_id, 6000, objs, assets)
+    confirm(st6.axis_id == 704 and st6.wave_launched == false and st6.recon_done == false)
 end
 
 local function test_three_era_matrix()
@@ -309,16 +371,22 @@ local function test_three_era_matrix()
 end
 
 local function test_live_adapter_fog_gate_and_execution()
-    local hidden_inf = { id = 801, type_name = 'COMPANY_INF_BRITISH_00', x = 100, y = 4000 }
-    local revealed_spur = { id = 802, type_name = 'Trench_Spur_MG_German', x = 100, y = 4200 }
-    local seen_tank = { id = 803, type_name = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 3900 }
-    local all = { hidden_inf, revealed_spur, seen_tank }
+    local hidden_inf = { id = 801, owner = 2, type_name = 'COMPANY_INF_BRITISH_00', x = 100, y = 4000 }
+    local revealed_spur = { id = 802, owner = 2, type_name = 'Trench_Spur_MG_German', x = 100, y = 4200 }
+    local seen_tank = { id = 803, owner = 2, type_name = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 3900 }
+    local brush_inf = { id = 804, owner = 2, type_name = 'COMPANY_INF_BRITISH_00', x = 100, y = 3800, brush = true }
+    local dead_spur = { id = 805, owner = 2, type_name = 'Trench_Spur_MG_German', x = 100, y = 4100, dead = true }
+    local own_inf = { id = 806, owner = 1, type_name = 'COMPANY_INF_GERMAN_00', x = 100, y = 3700 }
+    local all = { hidden_inf, revealed_spur, seen_tank, brush_inf, dead_spur, own_inf }
     local game = {
         Is_Object_Valid = function(o)
             return o ~= nil
         end,
         Get_Object_ID = function(o)
             return o.id
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
         end,
         Get_Object_X = function(o)
             return o.x
@@ -332,7 +400,8 @@ local function test_live_adapter_fog_gate_and_execution()
         Create_ObjectSet = function()
             return {}
         end,
-        Collect_Player_Objects = function(_, set)
+        Collect_Player_Objects = function(set, player)
+            confirm(type(set) == 'table' and player == 2)
             for i = 1, #all do
                 set[i] = all[i]
             end
@@ -344,11 +413,18 @@ local function test_live_adapter_fog_gate_and_execution()
                 return set[i]
             end
         end,
-        Is_Object_In_State = function(_, st)
+        Is_Object_In_State = function(obj, st)
+            if type(obj) == 'table' then
+                if st == 'IsInBrush' then
+                    return obj.brush == true
+                elseif st == 'Dead' then
+                    return obj.dead == true
+                end
+            end
             return st == 'TECH_MECH_GasShells'
         end,
     }
-    local fired, moved = {}, {}
+    local fired, moved, air_missions = {}, {}, {}
     local server = {
         Can_See_Position = function(_, _, y)
             return y < 4000
@@ -362,17 +438,57 @@ local function test_live_adapter_fog_gate_and_execution()
         end,
         Order_Company_With_Target_Position = function(c, act, x, y)
             moved[#moved + 1] = { c = c, act = act, x = x, y = y }
+            return true
+        end,
+    }
+    local air_should_succeed = false
+    local ability_mgr = {
+        LaunchAirMission = function(_, pos, mission)
+            air_missions[#air_missions + 1] = { x = pos.x, y = pos.y, mission = mission }
+            return air_should_succeed
         end,
     }
     local ctx = {
         game = game,
         server = server,
+        ability_mgr = ability_mgr,
         attack_rule = AttackRule,
-        data = { AIPlayer = 1, HumanPlayer = 2 },
+        data = {
+            AIPlayer = 1,
+            HumanPlayer = 2,
+            Assets = { DefensiveCompanies = { own_inf } },
+        },
     }
     local snap = AttackAdapter.collect_enemy_snapshot(ctx)
-    confirm(#snap == 2 and snap[1].id == 802 and snap[2].id == 803)
+    -- Revealed live spur (802), visible tank (803), and dead spur (805, marked destroyed=true);
+    -- hidden inf (801), brush inf (804), and own company (806) are strictly excluded; zero userdata handles!
+    confirm(#snap == 3 and snap[1].id == 802 and snap[2].id == 803 and snap[3].id == 805 and snap[3].destroyed == true)
+    for i = 1, #snap do
+        confirm(snap[i].ref == nil)
+    end
+    -- End-to-end plain-state proof: snapshot feeds directly into V2/Core.dispatch without copy errors!
+    local rt = make_runtime()
+    local root = Store.start(rt, 0, nil, false)
+    local st = dispatch_attack_tick(rt, root, 'mid', 1000, snap, { light_ready = true, recon_air_ready = true })
+    confirm(st.last_order == 'RECON' and st.last_target_id == 802)
+
     confirm(AttackAdapter.detect_era(game, 1) == 'mid')
+    -- Recon aircraft returning false must NOT report true; returning true succeeds.
+    confirm(not AttackAdapter.execute_recon(ctx, snap[1], 'recon_aircraft', nil))
+    air_should_succeed = true
+    confirm(AttackAdapter.execute_recon(ctx, snap[1], 'recon_aircraft', nil))
+    -- Bomber fire support routes through LaunchAirMission, NOT artillery battery.
+    confirm(AttackAdapter.execute_fire_support(ctx, nil, AttackData.fire_support.bomber_offense, snap[1]))
+    confirm(#air_missions == 3 and air_missions[3].mission == 'COMPANY_AIRCRAFT_BOMBER')
+    -- Friendly-fire clearance (350u) blocks artillery on own_inf at (100, 3700) while allowing clear spur (100, 4200).
+    confirm(
+        not AttackAdapter.execute_fire_support(
+            ctx,
+            'bat1',
+            AttackData.fire_support.light_suppress,
+            { x = 100, y = 3800 }
+        )
+    )
     confirm(AttackAdapter.execute_fire_support(ctx, 'bat1', AttackData.fire_support.light_suppress, snap[1]))
     confirm(#fired == 1 and fired[1].x == 100 and fired[1].y == 4200)
     confirm(AttackAdapter.execute_wave(ctx, { 'c1', 'c2' }, snap[1], 3, 6) == 0)

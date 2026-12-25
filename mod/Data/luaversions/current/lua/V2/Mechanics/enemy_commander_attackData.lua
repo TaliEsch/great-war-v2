@@ -20,6 +20,8 @@
 ---@field has_rolling boolean
 ---@field has_smoke boolean
 ---@field has_airburst boolean
+---@field has_siege boolean
+---@field has_bombers boolean
 ---@field has_stormtroopers boolean
 
 ---@class V2AttackCommanderData
@@ -149,6 +151,8 @@ return {
             has_rolling = false,
             has_smoke = false,
             has_airburst = false,
+            has_siege = false,
+            has_bombers = false,
             has_stormtroopers = false,
         },
         mid = {
@@ -159,6 +163,8 @@ return {
             has_rolling = true,
             has_smoke = false,
             has_airburst = false,
+            has_siege = true,
+            has_bombers = false,
             has_stormtroopers = false,
         },
         late = {
@@ -169,6 +175,8 @@ return {
             has_rolling = true,
             has_smoke = true,
             has_airburst = true,
+            has_siege = true,
+            has_bombers = true,
             has_stormtroopers = true,
         },
     },
