@@ -195,7 +195,7 @@ local function test_live_threat_and_artillery_guards()
     local tank_brush =
         { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800, in_brush = true }
     local tank_fog = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 500, y = 1800 }
-    local tank_far = { id = 93, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 3400 }
+    local tank_far = { id = 93, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 4200 }
     local tank_seen = { id = 92, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 100, y = 1800 }
     local cp_neutral = { id = 70, owner = 99 }
     local heavy_trench = { id = 22, owner = 1, kind = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00', busy = false }
@@ -260,7 +260,7 @@ local function test_live_threat_and_artillery_guards()
         },
     }
     local ctx = { game = game, server = server, data = data }
-    -- Unspotted, brush, fog, far-across-map tank (d=2200), and non-human CP must NOT trigger threat/contest.
+    -- Unspotted, brush, fog, far-across-map tank (d=3000), and non-human CP must NOT trigger threat/contest.
     local has_tank0, contested0 = Defense.observe_threat(ctx, fwd)
     confirm(not has_tank0 and not contested0)
 
@@ -743,8 +743,8 @@ end
 
 local function run_live_defense_sequence(env, orders, objs)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Ticks 1-2: parked distant tank (d=2200) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
-    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3400 }
+    -- Ticks 1-2: parked distant tank (d=3000) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 4200 }
     objs.spotted[far_tank] = true
     env.V2_BestAI_DefenseTick()
     objs.pool.infantry = 5
@@ -824,7 +824,10 @@ local function test_full_lifecycle()
         'AI.V2_TEST_trigger_tank',
         'AI.V2_TEST_trigger_contest',
         'AI.V2_TEST_hold_killbox',
+        'AI.V2_TEST_act_killbox',
         'AI.V2_TEST_counterattack',
+        'AI.V2_TEST_read_p00',
+        'AI.V2_TEST_act_retake',
     })
 
     env.V2_BestAI_Rollback()
@@ -942,13 +945,23 @@ local function test_combat_loss_attrition_and_decay()
     confirm(#orders.garrisons == 1 and #orders.arty == 0)
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+
+    -- Multi-step drop through live V2_BestAI_DefenseTick (update_peak_hp retains peak=100):
+    -- dropping 45 -> 1 -> 0 must add ~0.03 on the final 1 -> 0 tick, NOT a full ~3.0 spike.
+    objs.c1.hp = 1
+    env.V2_BestAI_DefenseTick()
+    local before_final = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min
+    objs.c1.hp = 0
+    env.V2_BestAI_DefenseTick()
+    local final_delta = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min - before_final
+    confirm(final_delta > 0.02 and final_delta < 0.05)
 end
 
 local function test_p220b_quiet_start_holds_60s()
     -- Replay a full 60 s (30 ticks) P220b quiet start: settle jitter, ScoutCheck transfers,
     -- spawns, count drops with zero damage, and parked distant enemy tank.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 10)
-    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3600 }
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 4400 }
     objs.spotted[far_tank] = true
 
     for tick = 1, 30 do
@@ -1176,6 +1189,79 @@ local function test_gradual_peak_hp_loss()
     confirm(sum_loss > 2.95 and sum_loss < 3.05)
 end
 
+local function test_p220d_log_replay()
+    -- Offline replay of the exact P220d failure window (25 Dec 09:59:51..10:00:45 UTC):
+    -- 1. Stock Is_Object_In_State(..., 'IsInBrush') returning nil must NOT drop visible enemies.
+    -- 2. Jaeger Elite 22964 pulled out of DefensiveCompanies by ScoutCheck into OwnedForces at Z's wire
+    --    (still within DEF_SECTOR_LOSS_RADIUS of Z) takes 450->300->120->deleted while 2 Mark IV tanks
+    --    in EnemyForces fire from outer wire standoff (d=2100 from Z, Can_See=true, NOT in SpottedEnemyCompanies).
+    -- 3. Meanwhile a healthy scout deep across the river (d=5000) and a parked river tank (d=3800) stay quiet.
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
+    local fwd_z = { id = 401, owner = 1, kind = 'TRENCH_BASIC', x = 2000, y = 1000 }
+    local rear_z = { id = 402, owner = 1, kind = 'TRENCH_BASIC', x = 1800, y = 300 }
+    objs.gd.Assets.DefensiveTrenches = { fwd_z, rear_z }
+    local jaeger = { id = 22964, owner = 1, hp = 450, x = 2000, y = 1700 }
+    local deep_scout = { id = 22999, owner = 1, hp = 450, x = 2000, y = 6200 }
+    objs.def_companies[1] = jaeger
+    local owned_list = { { gameReference = jaeger }, { gameReference = deep_scout } }
+    objs.gd.OwnedForces = {
+        GetList = function()
+            return owned_list
+        end,
+    }
+    local mk4_a = { id = 31852, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 3100 }
+    local river_tank = { id = 31899, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 2000, y = 4800 }
+    local enemy_list = { { gameReference = river_tank } }
+    objs.gd.EnemyForces = {
+        GetList = function()
+            return enemy_list
+        end,
+    }
+    env.PGGame.Is_Object_In_State = function(_, state)
+        if state == 'IsInBrush' then
+            return nil
+        end
+        return false
+    end
+
+    -- Quiet settle through tick 10 (t020): ScoutCheck pulls healthy jaeger out of DefensiveCompanies
+    -- + deep_scout takes fire across river -> t020_p00 + t020_l0, zero false losses.
+    for tick = 1, 10 do
+        if tick == 4 then
+            objs.def_companies[1] = nil
+        elseif tick == 5 then
+            deep_scout.hp = 200
+        end
+        env.V2_BestAI_DefenseTick()
+        local st = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+        confirm(st.last_action == 'HOLD' and st.last_pressure == 0 and st.losses_per_min == 0)
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t020_p00') and has_receipt(receipts, 'AI.V2_TEST_t020_l0'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_t020_tank'))
+
+    -- Contact at Z (10:00:17..39): Mark IV drives to wire standoff (d=2100), Jaeger 22964 takes real hits then dies.
+    enemy_list[2] = { gameReference = mk4_a }
+    jaeger.hp = 300
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(#orders.garrisons >= 1 and orders.garrisons[1].tr == rear_z.id)
+    confirm(#orders.arty >= 1 and orders.arty[1].x == mk4_a.x and orders.arty[1].y == mk4_a.y)
+
+    -- Lethal vanish of already-wounded 22964 between ticks counts remaining HP drop cleanly;
+    -- reaching tick 20 (t040) emits tick-stamped t040_l1 + t040_tank proving live reading at that mark.
+    owned_list[1] = nil
+    local before_kill = env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min
+    env.V2_BestAI_DefenseTick()
+    confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min > before_kill)
+    for _ = 13, 20 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t040_l1') and has_receipt(receipts, 'AI.V2_TEST_t040_tank'))
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
@@ -1186,6 +1272,7 @@ test_failure_and_rollback_branches()
 test_combat_loss_attrition_and_decay()
 test_p220b_quiet_start_holds_60s()
 test_flank_sector_threat_and_post_tick28()
+test_p220d_log_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')

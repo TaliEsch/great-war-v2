@@ -5,13 +5,16 @@ local M = {}
 
 local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
--- Assault detection radii around any owned forward trench (tight enough to ignore parked enemies across the river).
-local TANK_THREAT_RADIUS_SQ = 1400 * 1400
-local CONTEST_RADIUS_SQ = 1100 * 1100
+-- Assault detection radii around any owned forward trench (covers tank cannon
+-- standoff at the wire while ignoring parked units across the river).
+local TANK_THREAT_RADIUS_SQ = 2400 * 2400
+local CONTEST_RADIUS_SQ = 1600 * 1600
 -- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
-local ARTY_ENEMY_RADIUS_SQ = 1800 * 1800
+local ARTY_ENEMY_RADIUS_SQ = 2600 * 2600
 -- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
+-- Max distance from any owned firing trench to count OwnedForces combat HP attrition (ignores deep offensive scouts).
+local DEF_SECTOR_LOSS_RADIUS_SQ = 3500 * 3500
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -114,7 +117,10 @@ end
 local function is_tank_object(game, data, ref)
     local name = game.Get_Object_Type_Name(ref)
     local kind = type(data.ObjectsToTrack) == 'table' and name ~= nil and data.ObjectsToTrack[name] or nil
-    return kind == 'TANK' or kind == 'TANK_LIGHT'
+    if kind == 'TANK' or kind == 'TANK_LIGHT' then
+        return true
+    end
+    return type(name) == 'string' and string.find(string.upper(name), 'TANK', 1, true) ~= nil
 end
 
 local function has_lost_control_point(game, data)
@@ -170,10 +176,11 @@ end
 
 local function is_visible_enemy(game, server, data, ref)
     if
-        game.Is_Object_Valid(ref) ~= true
+        not ref
+        or game.Is_Object_Valid(ref) ~= true
         or game.Get_Object_Owner_Player(ref) == data.AIPlayer
         or (data.HumanPlayer ~= nil and game.Get_Object_Owner_Player(ref) ~= data.HumanPlayer)
-        or game.Is_Object_In_State(ref, 'IsInBrush') ~= false
+        or game.Is_Object_In_State(ref, 'IsInBrush') == true
     then
         return nil, nil
     end
@@ -188,42 +195,75 @@ local function is_visible_enemy(game, server, data, ref)
     return ex, ey
 end
 
----Observe Fog-of-War honest spotted enemy tank threat and forward contest around target.
+local function append_visible_enemy(ctx, ref, seen, out)
+    local game = ctx.game
+    local id = ref and type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
+    if id == nil or seen[id] then
+        return
+    end
+    local ex, ey = is_visible_enemy(game, ctx.server, ctx.data, ref)
+    if ex ~= nil and ey ~= nil then
+        seen[id] = true
+        out[#out + 1] = { x = ex, y = ey, tank = is_tank_object(game, ctx.data, ref) }
+    end
+end
+
+local function collect_visible_enemies(ctx)
+    local out = {}
+    local seen = {}
+    local data = ctx.data
+    if
+        type(data) ~= 'table'
+        or data.AIPlayer == nil
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Can_See_Position) ~= 'function'
+    then
+        return out
+    end
+    local spotted_map = type(data.SpottedEnemyCompanies) == 'table' and data.SpottedEnemyCompanies or nil
+    if spotted_map then
+        for ref, spotted in pairs(spotted_map) do
+            if spotted == true then
+                append_visible_enemy(ctx, ref, seen, out)
+            end
+        end
+    end
+    local enemy_refs = extract_company_refs(data.EnemyForces)
+    for i = 1, #enemy_refs do
+        local ref = enemy_refs[i]
+        if not spotted_map or spotted_map[ref] ~= false then
+            append_visible_enemy(ctx, ref, seen, out)
+        end
+    end
+    return out
+end
+
+---Observe Fog-of-War honest visible enemy tank threat and forward contest around target.
 ---@param ctx table
 ---@param target_obj any
 ---@param fallback_x number?
 ---@param fallback_y number?
 ---@return boolean, boolean
 function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
-    local game, server, data = ctx.game, ctx.server, ctx.data
+    local game, data = ctx.game, ctx.data
     if type(data) ~= 'table' then
         return false, false
     end
     local contested = has_lost_control_point(game, data)
     local fx, fy = resolve_target_pos(game, target_obj, fallback_x, fallback_y)
-    if
-        fx == nil
-        or fy == nil
-        or data.AIPlayer == nil
-        or type(data.SpottedEnemyCompanies) ~= 'table'
-        or type(server) ~= 'table'
-        or type(server.Can_See_Position) ~= 'function'
-    then
+    if fx == nil or fy == nil then
         return false, contested
     end
     local tank_threat = false
-    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
-        if spotted == true then
-            local ex, ey = is_visible_enemy(game, server, data, ref)
-            if ex ~= nil and ey ~= nil then
-                local d2 = dist_sq(ex, ey, fx, fy)
-                if d2 <= CONTEST_RADIUS_SQ then
-                    contested = true
-                end
-                if d2 <= TANK_THREAT_RADIUS_SQ and is_tank_object(game, data, ref) then
-                    tank_threat = true
-                end
-            end
+    local enemies = collect_visible_enemies(ctx)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        local d2 = dist_sq(e.x, e.y, fx, fy)
+        if d2 <= CONTEST_RADIUS_SQ then
+            contested = true
+        end
+        if d2 <= TANK_THREAT_RADIUS_SQ and e.tank then
+            tank_threat = true
         end
     end
     return tank_threat, contested
@@ -272,29 +312,6 @@ local function pick_rear_trench(list, fwd)
         end
     end
     return rear
-end
-
-local function collect_visible_enemies(ctx)
-    local out = {}
-    local data = ctx.data
-    if
-        type(data) ~= 'table'
-        or data.AIPlayer == nil
-        or type(data.SpottedEnemyCompanies) ~= 'table'
-        or type(ctx.server) ~= 'table'
-        or type(ctx.server.Can_See_Position) ~= 'function'
-    then
-        return out
-    end
-    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
-        if spotted == true then
-            local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
-            if ex ~= nil and ey ~= nil then
-                out[#out + 1] = { x = ex, y = ey, tank = is_tank_object(ctx.game, data, ref) }
-            end
-        end
-    end
-    return out
 end
 
 local function trench_threat_rank(item, enemies)
@@ -476,32 +493,99 @@ local function gather_ai_companies(game, data, limit, include_owned)
     return out
 end
 
----Read live defensive company count, aggregate HP, and per-ID health map (DefensiveCompanies only).
+local function in_defensive_sector(game, ref, trenches)
+    if type(trenches) ~= 'table' or #trenches == 0 then
+        return true
+    end
+    local cx, cy = safe_pos(game, ref)
+    if cx == nil or cy == nil then
+        return true
+    end
+    for i = 1, #trenches do
+        if dist_sq(cx, cy, trenches[i].x, trenches[i].y) <= DEF_SECTOR_LOSS_RADIUS_SQ then
+            return true
+        end
+    end
+    return false
+end
+
+local function object_id(game, ref)
+    if type(game.Get_Object_ID) == 'function' then
+        return game.Get_Object_ID(ref)
+    end
+    return nil
+end
+
+local function collect_def_ids(game, data)
+    local def_only = gather_ai_companies(game, data, 64, false)
+    local def_ids = {}
+    for i = 1, #def_only do
+        local id = object_id(game, def_only[i])
+        if id ~= nil then
+            def_ids[id] = true
+        end
+    end
+    return def_ids
+end
+
+local function read_company_hp(game, ref)
+    if type(game.Get_Company_Health) ~= 'function' then
+        return nil
+    end
+    local ok_h, hp = pcall(game.Get_Company_Health, ref)
+    if ok_h and type(hp) == 'number' and hp >= 0 then
+        return hp
+    end
+    return nil
+end
+
+---Read live defensive-sector company count, aggregate HP, and per-ID health map.
+---Includes DefensiveCompanies plus OwnedForces fighting within DEF_SECTOR_LOSS_RADIUS of owned trenches.
 ---@param game table
 ---@param data table?
 ---@return integer, number, table<integer, number>
 function M.read_company_health_map(game, data)
-    local out = gather_ai_companies(game, data, 64, false)
-    local total_hp = 0
+    local def_ids = collect_def_ids(game, data)
+    local all = gather_ai_companies(game, data, 64, true)
+    local trenches = load_owned_trenches(game, data)
+    local count, total_hp = 0, 0
     local hp_map = {}
-    if type(game.Get_Company_Health) == 'function' then
-        for i = 1, #out do
-            local ok_h, hp = pcall(game.Get_Company_Health, out[i])
-            if ok_h and type(hp) == 'number' and hp >= 0 then
-                if hp > 0 then
-                    total_hp = total_hp + hp
-                end
-                local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(out[i]) or nil
+    for i = 1, #all do
+        local ref = all[i]
+        local id = object_id(game, ref)
+        if (id ~= nil and def_ids[id]) or in_defensive_sector(game, ref, trenches) then
+            count = count + 1
+            local hp = read_company_hp(game, ref)
+            if hp ~= nil then
+                total_hp = total_hp + hp
                 if type(id) == 'number' then
                     hp_map[id] = hp
                 end
             end
         end
     end
-    return #out, total_hp, hp_map
+    return count, total_hp, hp_map
+end
+
+local function company_hp_drop(prev_hp, cur_hp, peak_hp)
+    if type(prev_hp) ~= 'number' or prev_hp <= 0 then
+        return 0
+    end
+    local ref_peak = (type(peak_hp) == 'number' and peak_hp >= prev_hp) and peak_hp or prev_hp
+    local drop = 0
+    if type(cur_hp) == 'number' then
+        drop = prev_hp - cur_hp
+    elseif prev_hp < ref_peak * 0.99 then
+        drop = prev_hp
+    end
+    if drop > math.max(0.005, ref_peak * 0.005) then
+        return (drop / math.max(ref_peak, 0.01)) * 3.0
+    end
+    return 0
 end
 
 ---Compute scale-agnostic HP attrition normalized by each company's peak observed HP.
+---Counts lethal vanish ONLY for companies already wounded (<99% peak), never healthy ScoutCheck transfers.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@param peak_map table<integer, number>?
@@ -512,18 +596,8 @@ function M.compute_present_hp_loss(prev_map, cur_map, peak_map)
     end
     local peaks = type(peak_map) == 'table' and peak_map or prev_map
     local delta = 0
-    for id, cur_hp in pairs(cur_map) do
-        local prev_hp = prev_map[id]
-        local peak_hp = peaks[id]
-        if type(prev_hp) == 'number' and (type(peak_hp) ~= 'number' or peak_hp < prev_hp) then
-            peak_hp = prev_hp
-        end
-        if type(prev_hp) == 'number' and prev_hp > 0 and type(peak_hp) == 'number' and peak_hp > 0 then
-            local drop = prev_hp - cur_hp
-            if drop > math.max(0.005, peak_hp * 0.005) then
-                delta = delta + (drop / math.max(peak_hp, 0.01)) * 3.0
-            end
-        end
+    for id, prev_hp in pairs(prev_map) do
+        delta = delta + company_hp_drop(prev_hp, cur_map[id], peaks[id])
     end
     return delta
 end

@@ -69,13 +69,13 @@ local function emit_quiet_holds(emit, emitted, ticks)
 end
 
 local TICK_MARKS = {
-    { 10, 'tick_20s' },
-    { 20, 'tick_40s' },
-    { 30, 'tick_60s' },
-    { 40, 'tick_80s' },
-    { 50, 'tick_100s' },
-    { 60, 'tick_120s' },
-    { 70, 'tick_140s' },
+    { 10, 'tick_20s', 't020' },
+    { 20, 'tick_40s', 't040' },
+    { 30, 'tick_60s', 't060' },
+    { 40, 'tick_80s', 't080' },
+    { 50, 'tick_100s', 't100' },
+    { 60, 'tick_120s', 't120' },
+    { 70, 'tick_140s', 't140' },
 }
 
 local ACTION_RECEIPTS = {
@@ -87,17 +87,19 @@ local ACTION_RECEIPTS = {
     COUNTERATTACK = 'act_retake',
 }
 
-local function emit_reading_bands(emit, emitted, snap, st)
-    local pressure = st.last_pressure or 0
+local function pressure_band(pressure)
     if pressure >= 0.60 then
-        emit_pair(emit, emitted, 'read_p60')
+        return 'p60'
     elseif pressure >= 0.40 then
-        emit_pair(emit, emitted, 'read_p40')
+        return 'p40'
     elseif pressure > 0 then
-        emit_pair(emit, emitted, 'read_p20')
-    else
-        emit_pair(emit, emitted, 'read_p00')
+        return 'p20'
     end
+    return 'p00'
+end
+
+local function emit_reading_bands(emit, emitted, snap, st)
+    emit_pair(emit, emitted, 'read_' .. pressure_band(st.last_pressure or 0))
     local reserves = snap.reserves or 0
     if reserves <= 2 then
         emit_pair(emit, emitted, 'read_r_low')
@@ -113,12 +115,24 @@ local function emit_reading_bands(emit, emitted, snap, st)
     end
 end
 
+local function emit_tick_snapshot(emit, emitted, prefix, snap, st)
+    emit_pair(emit, emitted, prefix .. '_' .. pressure_band(st.last_pressure or 0))
+    emit_pair(emit, emitted, prefix .. '_' .. ((snap.losses_per_min or 0) > 0 and 'l1' or 'l0'))
+    if snap.tank_threat == true then
+        emit_pair(emit, emitted, prefix .. '_tank')
+    end
+    if snap.forward_contested == true then
+        emit_pair(emit, emitted, prefix .. '_contest')
+    end
+end
+
 local function emit_periodic_ticks(emit, emitted, snap, st)
     local ticks = st.live_ticks or 0
     for i = 1, #TICK_MARKS do
         local mark = TICK_MARKS[i]
         if ticks >= mark[1] and not emitted[mark[2]] then
             emit_pair(emit, emitted, mark[2])
+            emit_tick_snapshot(emit, emitted, mark[3], snap, st)
             emit_reading_bands(emit, emitted, snap, st)
         end
     end
@@ -137,6 +151,17 @@ local function emit_yield_readings(emit, emitted, snap, st)
     end
 end
 
+local function emit_contact_signals(emit, emitted, snap, st)
+    local has_signal = (st.last_pressure or 0) > 0
+        or (snap.losses_per_min or 0) > 0
+        or snap.tank_threat == true
+        or snap.forward_contested == true
+        or (st.last_action ~= nil and st.last_action ~= 'HOLD')
+    if has_signal then
+        emit_yield_readings(emit, emitted, snap, st)
+    end
+end
+
 local function emit_decision_receipts(emit, emitted, snap, st)
     if
         st.last_action == 'HOLD'
@@ -148,9 +173,7 @@ local function emit_decision_receipts(emit, emitted, snap, st)
         emit_quiet_holds(emit, emitted, st.live_ticks or 0)
     end
     emit_periodic_ticks(emit, emitted, snap, st)
-    if st.last_action == 'YIELD_TO_NEXT_LINE' then
-        emit_yield_readings(emit, emitted, snap, st)
-    end
+    emit_contact_signals(emit, emitted, snap, st)
 end
 
 ---Create a TEST-only witness for the Stage 1 Skirmish run (thresholds lowered, readings real).
