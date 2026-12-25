@@ -35,6 +35,7 @@
 ---@field axis_radius number
 ---@field min_wave_size integer
 ---@field max_wave_size integer
+---@field wave_reserve_floor integer
 ---@field hq_max_garrison integer
 ---@field min_arty_supply integer
 ---@field heavy_plentiful_supply integer
@@ -44,6 +45,7 @@
 ---@field max_prep_ticks integer
 ---@field wave_stall_ticks integer
 ---@field suppression_ttl_ticks integer
+---@field smoke_ttl_ticks integer
 ---@field wounded_retreat_hp_frac number
 ---@field call_off_loss_threshold number
 ---@field call_off_max_stalls integer
@@ -210,7 +212,8 @@ return {
     timing_min_before_range_s = -2.0,
     axis_radius = 3600.0,
     min_wave_size = 3,
-    max_wave_size = 6,
+    max_wave_size = 12,
+    wave_reserve_floor = 4,
     hq_max_garrison = 2,
     min_arty_supply = 40,
     heavy_plentiful_supply = 450,
@@ -226,6 +229,8 @@ return {
     wave_stall_ticks = 60,
     -- Light suppression lasts 20 s; 12 ticks (24 s) re-suppresses active threats without double-firing.
     suppression_ttl_ticks = 12,
+    -- Smoke lasts 60 s; 28 ticks (56 s) keeps continuous cover over crossings without double-smoking.
+    smoke_ttl_ticks = 28,
     wounded_retreat_hp_frac = 0.25,
     -- Losses that buy ground are fine; call off failing pushes that burn companies without gain.
     call_off_loss_threshold = 5.0,

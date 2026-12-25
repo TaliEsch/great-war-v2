@@ -1201,15 +1201,15 @@ local function test_p221a_french_woods_vanguard_move_and_artillery_takeover()
         end
     end
     -- Every ground move order uses stock 'MoveToLocation' (not 'Attack') + ungarrison + ClearBehaviors.
-    confirm(#calls.moves >= 6 and calls.ungarrisons and #calls.ungarrisons >= 6)
+    confirm(#calls.moves >= 12 and calls.ungarrisons and #calls.ungarrisons >= 12)
     for i = 1, #calls.moves do
         confirm(calls.moves[i].act == 'MoveToLocation')
     end
     confirm(cleared[601] == true and cleared[606] == true)
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_moving'))
-    -- Stock AllocateTrenches must NOT pull active wave companies (601..606) back into rear trenches.
+    -- Stock AllocateTrenches must NOT pull active wave companies (12 of 20) back into rear trenches (20 - 12 = 8).
     env.DefenseManager:AllocateTrenches(def_entries, {}, false)
-    confirm(calls.alloc_trenches and #calls.alloc_trenches == 1 and #calls.alloc_trenches[1] == 14)
+    confirm(calls.alloc_trenches and #calls.alloc_trenches == 1 and #calls.alloc_trenches[1] == 8)
     confirm(prep_tick ~= nil and arrived_tick ~= nil)
     confirm(arrived_tick >= prep_tick and (arrived_tick - prep_tick) * 2 <= 120)
     confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_fallback'))
@@ -1727,6 +1727,254 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     confirm(has_receipt(dirty_recs, 'AI.V2_TEST2_fortify_fault'))
 end
 
+local function test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
+    -- (1) #6 Control Point +3500 axis priority beats a closer peripheral firing trench so breakthroughs chain CPs.
+    local works = {
+        { id = 1, kind = 'FIRING_TRENCH', x = 0, y = 2000, visible = true },
+        { id = 2, kind = 'CONTROL_POINT', x = 0, y = 7000, visible = true },
+    }
+    local axis = AttackRule.plan_axis(AttackData, works, 0, 0, {})
+    confirm(axis ~= nil and axis.id == 2 and axis.kind == 'CONTROL_POINT')
+
+    -- (2) #3 Late-War approach smoke screen wins when wave_advancing & not smoke_active, aims 500..1100u
+    -- ahead of enemy line toward vanguard, and yields to rolling while smoke_active == true (no double-smoking).
+    local late = AttackData.eras.late
+    local trench = { id = 30, kind = 'FIRING_TRENCH', x = 0, y = 4000, visible = true }
+    local assets_fresh = {
+        light_ready = true,
+        heavy_ready = true,
+        rolling_ready = true,
+        smoke_ready = true,
+        wave_advancing = true,
+        smoke_active = false,
+    }
+    local sp_smoke =
+        AttackRule.select_fire_support(AttackData, trench, late, 300, assets_fresh, 'ELASTIC_COUNTERPUNCHER')
+    confirm(sp_smoke ~= nil and sp_smoke.id == 'smoke')
+    local assets_active = {
+        light_ready = true,
+        heavy_ready = true,
+        rolling_ready = true,
+        smoke_ready = true,
+        wave_advancing = true,
+        smoke_active = true,
+    }
+    local sp_next =
+        AttackRule.select_fire_support(AttackData, trench, late, 300, assets_active, 'ELASTIC_COUNTERPUNCHER')
+    confirm(sp_next ~= nil and sp_next.id == 'rolling')
+
+    -- Verify smoke_aim_point offsets 500..1100u ahead of target toward vanguard (wave_y=2000 -> aim_y=3100),
+    -- bisects medium range (d=400 -> offset=200, strictly between target and wave), and keeps target at d<300.
+    local env, gd, calls = make_stage2_live_env()
+    local light_bat = { id = 731, owner = 1, kind = 'COMPANY_ARTY_GERMAN_FIELD_GUN_00' }
+    local ok_smk = AttackAdapter.execute_fire_support({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = gd,
+        defense = Defense,
+        wave_x = 0,
+        wave_y = 2000,
+    }, light_bat, AttackData.fire_support.smoke, trench)
+    confirm(ok_smk == true and #calls.fires == 1)
+    confirm(calls.fires[1].y >= 2900 and calls.fires[1].y <= 3500)
+    local ok_mid = AttackAdapter.execute_fire_support({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = gd,
+        defense = Defense,
+        wave_x = 0,
+        wave_y = 3600,
+    }, light_bat, AttackData.fire_support.smoke, trench)
+    confirm(ok_mid == true and #calls.fires == 2 and math.abs(calls.fires[2].y - 3800) < 1e-6)
+    local ok_close = AttackAdapter.execute_fire_support({
+        game = env.PGGame,
+        server = env.PGServer,
+        data = gd,
+        defense = Defense,
+        wave_x = 0,
+        wave_y = 3800,
+    }, light_bat, AttackData.fire_support.smoke, trench)
+    confirm(ok_close == true and #calls.fires == 3 and math.abs(calls.fires[3].y - 4000) < 1e-6)
+end
+
+local function run_live_smoke_scenario(reject_smoke)
+    local lenv, lgd, lcalls, _, lrefs = make_stage2_live_env()
+    local orig_in_state = lenv.PGGame.Is_Object_In_State
+    lenv.PGGame.Is_Object_In_State = function(o, st)
+        if o == lgd.AIPlayer and st == 'TECH_MECH_OrdersSmokeRounds' then
+            return true
+        end
+        return orig_in_state(o, st)
+    end
+    lenv.PGGame.Get_Player_Currency = function()
+        return 500
+    end
+    lrefs.enemy_objs[1] = { id = 901, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 }
+    lrefs.enemy_objs[2] = nil
+    lgd.Assets.DefensiveCompanies = {}
+    lgd.Assets.OffensiveCompanies = {}
+    for i = 1, 6 do
+        local inf = { id = 910 + i, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 100, hp = 400 }
+        lgd.Assets.DefensiveCompanies[i] = inf
+        lgd.Assets.OffensiveCompanies[i] = inf
+    end
+    lgd.Assets.ARTILLERY_LIGHT =
+        { { id = 951, owner = 1, kind = 'COMPANY_ARTY_GERMAN_FIELD_GUN_00', x = 0, y = 0 } }
+    lgd.Assets.ARTILLERY_HEAVY =
+        { { id = 952, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', x = 0, y = 0 } }
+    local orig_fire = lenv.PGServer.Use_Ability_Item_With_Target_Position
+    lenv.PGServer.Use_Ability_Item_With_Target_Position = function(bat, ab, x, y, facing)
+        if reject_smoke and string.find(tostring(ab), 'SMOKE', 1, true) then
+            return false
+        end
+        return orig_fire(bat, ab, x, y, facing)
+    end
+    lenv.OffenseManager:Init(1, lgd)
+    local smoke_fire_idx = nil
+    local moves_on_smoke_tick = 0
+    for tick = 1, 12 do
+        if tick == 4 then
+            for i = 1, 6 do
+                lgd.Assets.DefensiveCompanies[i].y = 4200
+            end
+        end
+        local prev_f, prev_m = #lcalls.fires, #lcalls.moves
+        lenv.V2_BestAI_DefenseTick()
+        if
+            smoke_fire_idx == nil
+            and #lcalls.fires > prev_f
+            and string.find(tostring(lcalls.fires[#lcalls.fires].ab), 'SMOKE', 1, true)
+        then
+            smoke_fire_idx = #lcalls.fires
+            moves_on_smoke_tick = #lcalls.moves - prev_m
+        end
+    end
+    return lcalls, smoke_fire_idx, moves_on_smoke_tick
+end
+
+local function test_stage3b_live_smoke_ttl_and_wave_mass()
+    local fail_calls = run_live_smoke_scenario(true)
+    local he_fired_after_smoke_fail = false
+    for i = 1, #fail_calls.fires do
+        if not string.find(tostring(fail_calls.fires[i].ab), 'SMOKE', 1, true) then
+            he_fired_after_smoke_fail = true
+        end
+    end
+    confirm(he_fired_after_smoke_fail == true)
+
+    local ok_calls, smoke_idx, moves_on_smoke = run_live_smoke_scenario(false)
+    confirm(smoke_idx ~= nil and moves_on_smoke >= 1)
+    local smoke_count = 0
+    for i = 1, #ok_calls.fires do
+        if string.find(tostring(ok_calls.fires[i].ab), 'SMOKE', 1, true) then
+            smoke_count = smoke_count + 1
+        end
+    end
+    confirm(smoke_count == 1)
+
+    local env, gd = make_stage2_live_env()
+
+    -- (3) #1 Force-scaled wave mass (max 12, reserve floor 4), tanks spearheading ahead of infantry,
+    -- and wave-size-scaled call-off threshold (wave_cap=12 requires 8.4 losses, not 5.0).
+    local st_big = AttackRule.step({}, {
+        round = 0,
+        payload = {
+            era = 'late',
+            hq_x = 0,
+            hq_y = 0,
+            wave_x = 0,
+            wave_y = 500,
+            supply = 300,
+            ready_infantry = 18,
+            ready_tanks = 3,
+            ready_stormtroopers = 2,
+            enemy_objects = {
+                {
+                    id = 50,
+                    type_name = 'CAPTURE_POINT_ALLIED_01_000',
+                    x = 0,
+                    y = 4000,
+                    visible = true,
+                    scouted = true,
+                },
+            },
+            assets = {},
+        },
+    }, AttackData)
+    confirm(st_big.wave_launched == true and st_big.wave_cap == 12)
+    -- 6.0 losses on a 12-company wave (< 8.4) does NOT prematurely abort; 9.0 losses (>= 8.4) DOES call off.
+    local st_hold_on = AttackRule.step(st_big, {
+        round = 0,
+        payload = {
+            era = 'late',
+            hq_x = 0,
+            hq_y = 0,
+            wave_x = 0,
+            wave_y = 1500,
+            supply = 300,
+            ready_infantry = 12,
+            ready_tanks = 3,
+            attack_losses = 6.0,
+            enemy_objects = {
+                {
+                    id = 50,
+                    type_name = 'CAPTURE_POINT_ALLIED_01_000',
+                    x = 0,
+                    y = 4000,
+                    visible = true,
+                    scouted = true,
+                },
+            },
+            assets = {},
+        },
+    }, AttackData)
+    confirm(st_hold_on.phase ~= 'HOLD_REBUILD')
+    local st_abort = AttackRule.step(st_hold_on, {
+        round = 0,
+        payload = {
+            era = 'late',
+            hq_x = 0,
+            hq_y = 0,
+            wave_x = 0,
+            wave_y = 1600,
+            supply = 300,
+            ready_infantry = 9,
+            ready_tanks = 3,
+            attack_losses = 3.0,
+            enemy_objects = {
+                {
+                    id = 50,
+                    type_name = 'CAPTURE_POINT_ALLIED_01_000',
+                    x = 0,
+                    y = 4000,
+                    visible = true,
+                    scouted = true,
+                },
+            },
+            assets = {},
+        },
+    }, AttackData)
+    confirm(st_abort.phase == 'HOLD_REBUILD' and st_abort.called_off == true)
+
+    -- Tanks spearhead execute_wave even when farther from axis than rear infantry.
+    local far_tank = { id = 811, owner = 1, kind = 'COMPANY_TANK_GERMAN_M4', x = 0, y = 200, hp = 400 }
+    local near_inf = {}
+    for i = 1, 5 do
+        near_inf[i] = { id = 820 + i, owner = 1, kind = 'COMPANY_INFANTRY_GERMAN', x = 0, y = 2000, hp = 400 }
+    end
+    local _, spear_ids = AttackAdapter.execute_wave(
+        { game = env.PGGame, server = env.PGServer, data = gd, defense = Defense },
+        { near_inf[1], near_inf[2], near_inf[3], near_inf[4], near_inf[5], far_tank },
+        { id = 50, x = 0, y = 4000 },
+        3,
+        3,
+        {},
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(spear_ids[811] == true)
+end
+
 test_stock_passiveness_bug_fixes()
 test_threat_based_hq_rebalance()
 test_fog_honest_works_recon_and_prep_fire()
@@ -1747,4 +1995,6 @@ test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
 test_stage3_calloff_hold_rebuild_and_ground_bought()
 test_stage3_collapse_rebuild_max_and_stall_pullback()
 test_stage3_role_target_matching_wounded_retreat_and_calloff_receipt()
+test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
+test_stage3b_live_smoke_ttl_and_wave_mass()
 print('test_enemy_commander_stage2: PASS')
