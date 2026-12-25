@@ -35,8 +35,12 @@ local DEF_WORK_PATTERNS = {
     'COMMUNICATION_TRENCH',
     'TRENCH_SPUR_MG',
     'TRENCH_SPUR_MORTAR',
+    'TRENCH_SPUR_ANTIAIR',
+    'TRENCH_TRIANGLE_TEST',
     'TURRET_MG',
     'TURRET_MORTAR',
+    'BARBWIRE',
+    'BARBED_WIRE',
     'RAZORWIRE',
     'RAZOR_WIRE',
     'TRENCH_RESERVE_BUNKER',
@@ -377,9 +381,10 @@ local function trench_endpoints(game, ref, cx, cy)
     if type(game.Get_Object_Facing) == 'function' then
         local ok, deg = pcall(game.Get_Object_Facing, ref)
         if ok and type(deg) == 'number' and deg >= -360 and deg <= 360 then
+            -- Firing trenches face perpendicular to their 1,920-unit span (90/270 deg = east-west).
             local c, s = cos_sin_deg(deg)
-            local dx = TRENCH_HALF_LEN * c
-            local dy = TRENCH_HALF_LEN * s
+            local dx = -TRENCH_HALF_LEN * s
+            local dy = TRENCH_HALF_LEN * c
             return cx - dx, cy - dy, cx + dx, cy + dy
         end
     end
@@ -400,8 +405,21 @@ local function nearest_point_dist_sq(x, y, points, sector_id)
     return best_d2, best_sec
 end
 
+local function is_building_object(game, ref)
+    if type(game.Get_Object_Classification) ~= 'function' then
+        return true
+    end
+    local ok_c, cls = pcall(game.Get_Object_Classification, ref)
+    return not ok_c or type(cls) ~= 'string' or string.upper(cls) == 'BUILDING'
+end
+
 local function try_add_defensive_work(game, ref, anchors, hq_id, points, seen)
-    if not ref or game.Is_Object_Valid(ref) ~= true or type(game.Get_Object_ID) ~= 'function' then
+    if
+        not ref
+        or game.Is_Object_Valid(ref) ~= true
+        or type(game.Get_Object_ID) ~= 'function'
+        or not is_building_object(game, ref)
+    then
         return
     end
     local id = game.Get_Object_ID(ref)
@@ -465,15 +483,29 @@ local function enemy_sector_dist_sq(ex, ey, fx, fy, line_points, target_id)
     return d2
 end
 
-local function load_sector_line_points(game, data, target_obj)
+---Load all owned defensive line points (firing-trench segments + linked spurs/wire/connectors) once per tick.
+---@param game table
+---@param data table?
+---@return table
+function M.load_line_points(game, data)
+    local trenches, _, _, _, hq_id = load_owned_trenches(game, data)
+    return trenches ~= nil and collect_owned_line_points(game, data, trenches, hq_id) or {}
+end
+
+local function load_sector_line_points(ctx, target_obj)
+    local game = ctx.game
     local target_id = (target_obj ~= nil and type(game.Get_Object_ID) == 'function')
             and game.Get_Object_ID(target_obj)
         or nil
     if target_id == nil then
         return nil, {}
     end
-    local trenches, _, _, _, hq_id = load_owned_trenches(game, data)
-    return target_id, trenches ~= nil and collect_owned_line_points(game, data, trenches, hq_id) or {}
+    if type(ctx.line_points) == 'table' then
+        return target_id, ctx.line_points
+    end
+    local line_points = M.load_line_points(game, ctx.data)
+    ctx.line_points = line_points
+    return target_id, line_points
 end
 
 ---Observe Fog-of-War honest visible enemy tank threat, forward contest, and visible enemy count.
@@ -493,7 +525,7 @@ function M.observe_threat(ctx, target_obj, fallback_x, fallback_y)
     if fx == nil or fy == nil then
         return false, contested, 0
     end
-    local target_id, line_points = load_sector_line_points(game, data, target_obj)
+    local target_id, line_points = load_sector_line_points(ctx, target_obj)
     local tank_threat = false
     local enemies = collect_visible_enemies(ctx)
     for i = 1, #enemies do
@@ -627,7 +659,9 @@ function M.find_threatened_forward_and_rear(ctx, bleeding_sectors)
     if default_fwd == nil then
         return nil, nil
     end
-    local line_points = collect_owned_line_points(ctx.game, ctx.data, list, hq_id)
+    local line_points = type(ctx.line_points) == 'table' and ctx.line_points
+        or collect_owned_line_points(ctx.game, ctx.data, list, hq_id)
+    ctx.line_points = line_points
     local threatened = pick_threatened_trench(list, collect_visible_enemies(ctx), line_points, bleeding_sectors)
     local chosen = threatened or default_fwd
     return chosen.ref, pick_rear_trench(list, chosen, hqx, hqy)
@@ -834,16 +868,39 @@ local function read_company_hp(game, ref)
     return nil
 end
 
+local TRACKED_ROLES = {
+    TANK = 'tank',
+    TANK_LIGHT = 'tank',
+    ARTILLERY = 'artillery',
+    ARTILLERY_HEAVY = 'artillery',
+    ARTILLERY_LIGHT = 'artillery',
+    TRENCH_ARTILLERY_HEAVY = 'artillery',
+    INFANTRY = 'infantry',
+    INFANTRY_STORMTROOPER = 'infantry',
+}
+
 local ROLE_PATTERNS = {
-    { role = 'tank', needles = { 'TANK', 'ARMOR', 'VEHICLE', 'MK4', 'A7V', 'WHIPPET', 'FT17', 'FT_' } },
-    { role = 'artillery', needles = { 'ARTY', 'ARTILLERY', 'HOWITZER', 'FIELD_GUN', 'MORTAR', 'SIEGE' } },
     {
         role = 'support',
-        needles = { 'BALLOON', 'AIRCRAFT', 'BOMBER', 'FIGHTER', 'RECON', 'FLAME', 'SUPPLY', 'SUPPORT' },
+        needles = { 'BALLOON', 'AIRCRAFT', 'BOMBER', 'FIGHTER', 'RECON', 'SUPPLY', 'SUPPORT' },
     },
+    { role = 'infantry', needles = { 'ANTITANK', 'ANTI_TANK' } },
+    { role = 'tank', needles = { 'TANK', 'ARMOR', 'VEHICLE', 'MK4', 'A7V', 'WHIPPET', 'FT17', 'FT_17' } },
+    { role = 'artillery', needles = { 'ARTY', 'ARTILLERY', 'HOWITZER', 'FIELD_GUN', 'MORTAR', 'SIEGE' } },
     {
         role = 'infantry',
-        needles = { 'INF', 'PIONEER', 'JAEGER', 'STORM', 'RAIDER', 'GRENADIER', 'RIFLE', 'GUARD', 'CORPS' },
+        needles = {
+            'INF',
+            'PIONEER',
+            'JAEGER',
+            'STORM',
+            'RAIDER',
+            'GRENADIER',
+            'RIFLE',
+            'GUARD',
+            'CORPS',
+            'FLAME',
+        },
     },
 }
 
@@ -860,12 +917,8 @@ function M.classify_company_role(game, data, ref)
                 and type(data.ObjectsToTrack) == 'table'
                 and data.ObjectsToTrack[name]
             or nil
-        if tracked == 'TANK' then
-            return 'tank', true
-        elseif tracked == 'ARTILLERY' then
-            return 'artillery', true
-        elseif tracked == 'INFANTRY' then
-            return 'infantry', true
+        if tracked ~= nil and TRACKED_ROLES[tracked] ~= nil then
+            return TRACKED_ROLES[tracked], true
         end
         local upper = string.upper(name)
         for i = 1, #ROLE_PATTERNS do
@@ -881,37 +934,40 @@ function M.classify_company_role(game, data, ref)
     return 'infantry', true
 end
 
----Watch ALL living AI companies on the battlefield, assigning each to its nearest owned
----trench sector (or `false` when far from every owned defensive line, tracked as bleeding elsewhere).
+---Watch ALL living ground AI companies on the battlefield (excluding transient support/air sorties),
+---assigning each to its nearest owned trench sector (or `false` when far from every owned line).
 ---@param game table
 ---@param data table?
+---@param cached_line_points table?
 ---@return integer, number, table<integer, number>, table<integer, boolean>, table<integer, integer|boolean>, boolean
-function M.read_company_health_map(game, data)
+function M.read_company_health_map(game, data, cached_line_points)
     local def_ids = collect_def_ids(game, data)
     local all = gather_ai_companies(game, data, 128, true)
-    local trenches, _, _, _, hq_id = load_owned_trenches(game, data)
-    local line_points = collect_owned_line_points(game, data, trenches, hq_id)
+    local line_points = type(cached_line_points) == 'table' and cached_line_points
+        or M.load_line_points(game, data)
     local count, total_hp, unknown_role = 0, 0, false
     local hp_map, alive_ids, sector_map = {}, {}, {}
     for i = 1, #all do
         local ref = all[i]
-        local id = object_id(game, ref)
-        local is_def = id ~= nil and def_ids[id] == true
-        local sec = assign_company_sector(game, ref, line_points, is_def)
-        local _, role_known = M.classify_company_role(game, data, ref)
+        local role, role_known = M.classify_company_role(game, data, ref)
         if not role_known then
             unknown_role = true
         end
-        if type(id) == 'number' then
-            alive_ids[id] = true
-            sector_map[id] = sec
-        end
-        count = count + 1
-        local hp = read_company_hp(game, ref)
-        if hp ~= nil then
-            total_hp = total_hp + hp
+        if role ~= 'support' then
+            local id = object_id(game, ref)
+            local is_def = id ~= nil and def_ids[id] == true
+            local sec = assign_company_sector(game, ref, line_points, is_def)
             if type(id) == 'number' then
-                hp_map[id] = hp
+                alive_ids[id] = true
+                sector_map[id] = sec
+            end
+            count = count + 1
+            local hp = read_company_hp(game, ref)
+            if hp ~= nil then
+                total_hp = total_hp + hp
+                if type(id) == 'number' then
+                    hp_map[id] = hp
+                end
             end
         end
     end
@@ -936,11 +992,13 @@ local function company_hp_drop(prev_hp, cur_hp, peak_hp, still_alive)
 end
 
 local function resolve_company_sector(id, prev_sector, cur_sector)
-    local sec = type(cur_sector) == 'table' and cur_sector[id] or nil
-    if sec == nil and type(prev_sector) == 'table' then
+    if type(cur_sector) == 'table' and cur_sector[id] ~= nil then
+        return cur_sector[id]
+    end
+    if type(prev_sector) == 'table' then
         return prev_sector[id]
     end
-    return sec
+    return nil
 end
 
 ---Compute scale-agnostic HP attrition across ALL watched AI companies, splitting losses into
@@ -1091,9 +1149,12 @@ local function near_friendly_troops(ctx, x, y, occupied, tx, ty)
     end
     local friendlies = gather_ai_companies(ctx.game, ctx.data, 64, true)
     for i = 1, #friendlies do
-        local fx, fy = safe_pos(ctx.game, friendlies[i])
-        if fx ~= nil and fy ~= nil and dist_sq(x, y, fx, fy) < ARTY_FF_CLEARANCE_SQ then
-            return true
+        local role = M.classify_company_role(ctx.game, ctx.data, friendlies[i])
+        if role ~= 'support' then
+            local fx, fy = safe_pos(ctx.game, friendlies[i])
+            if fx ~= nil and fy ~= nil and dist_sq(x, y, fx, fy) < ARTY_FF_CLEARANCE_SQ then
+                return true
+            end
         end
     end
     return false

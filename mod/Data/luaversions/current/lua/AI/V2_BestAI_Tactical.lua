@@ -65,6 +65,8 @@ local HOST = {
     tick_timer = nil,
     company_hp = nil,
     company_peak_hp = nil,
+    company_sector = nil,
+    bleeding_elsewhere = 0,
     root = nil,
     runtime = nil,
     orig_load_gameplay_data = nil,
@@ -527,8 +529,9 @@ function V2_BestAI_DefenseTick()
         return
     end
     local ctx = build_ctx()
+    ctx.line_points = HOST.Defense.load_line_points(ctx.game, ctx.data)
     local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role =
-        HOST.Defense.read_company_health_map(ctx.game, ctx.data)
+        HOST.Defense.read_company_health_map(ctx.game, ctx.data, ctx.line_points)
     local next_ticks = (st.live_ticks or 0) + 1
     local losses, far_losses, by_sector = compute_combat_losses(st, hp_map, alive_ids, sector_map, next_ticks)
     local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st, by_sector)
@@ -608,6 +611,8 @@ function V2_BestAI_AttachWitness(witness)
         HOST.root = Store.start(HOST.runtime, 0, nil, false)
         HOST.company_hp = nil
         HOST.company_peak_hp = nil
+        HOST.company_sector = nil
+        HOST.bleeding_elsewhere = 0
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
