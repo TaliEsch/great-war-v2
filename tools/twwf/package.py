@@ -1291,6 +1291,72 @@ def _receipts(files):
             files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
+FAIR_TIERS = ("VeryEasy", "Easy", "Normal", "Hard", "VeryHard")
+FAIR_CAMPAIGN_MULTS = (
+    "HumanVsAIDamageMultiplier",
+    "HumanVsAIAutoResolveDamageMultiplier",
+    "HumanStrategicResourceMultiplier",
+    "HumanStrategicSupplyCorpsMultiplier",
+    "HumanStrategicSupplyBaseMultiplier",
+    "HumanStrategicSupplyConvertMultiplier",
+    "HumanStrategicSupplyDepotMultiplier",
+    "HumanMaxHealthMultiplier",
+    "AIVsHumanDamageMultiplier",
+    "AIStrategicResourceMultiplier",
+    "AIStrategicSupplyCorpsMultiplier",
+    "AIStrategicSupplyBaseMultiplier",
+    "AIStrategicSupplyConvertMultiplier",
+    "AIStrategicSupplyDepotMultiplier",
+    "AIMaxHealthMultiplier",
+    "AITacticalSkirmishSupplyMultiplier",
+    "HumanTacticalSkirmishSupplyMultiplier",
+    "HumanTacticalHistoricalSupplyMultiplier",
+)
+FAIR_SKIRMISH_MULTS = (
+    "HumanVsAIDamageMultiplier",
+    "HumanMaxHealthMultiplier",
+    "AIVsHumanDamageMultiplier",
+    "AIMaxHealthMultiplier",
+    "AITacticalSkirmishSupplyMultiplier",
+    "HumanTacticalSkirmishSupplyMultiplier",
+)
+FAIR_HISTORIC_MULTS = tuple(m for m in FAIR_CAMPAIGN_MULTS if m != "HumanVsAIAutoResolveDamageMultiplier")
+
+
+def _fair_difficulty_xml():
+    """Generate the 1.0x fair difficulty table across all 3 modes and 5 tiers."""
+    root = ET.Element("GameConstants")
+    constants = ET.SubElement(root, "GameConstantsClass")
+    modes = (
+        ("ProgressiveCampaignDifficultyInfo", FAIR_CAMPAIGN_MULTS, True),
+        ("SkirmishDifficultyInfo", FAIR_SKIRMISH_MULTS, False),
+        ("HistoricDifficultyInfo", FAIR_HISTORIC_MULTS, True),
+    )
+    for tag, fields, has_objectives in modes:
+        section = ET.SubElement(constants, tag)
+        for key in FAIR_TIERS:
+            entry = ET.SubElement(section, "Entry")
+            ET.SubElement(entry, "Key").text = key
+            value = ET.SubElement(entry, "Value")
+            for field in fields:
+                ET.SubElement(value, field).text = "1.0"
+            if has_objectives:
+                ET.SubElement(value, "NumObjectivesCanAchieve").text = "0"
+    return xml_bytes(root)
+
+
+def _bind_tactical_ai(files, strings, fair_xml):
+    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
+        b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
+    )
+    strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
+    files[CSV] = english_table(strings)
+    files["Data/" + AI_FAIR] = _fair_table(fair_xml)
+    config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
+    ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
+    files[CONFIG] = xml_bytes(config)
+
+
 def measure_archive(rev, out, validate):
     """Seal the single tactical trial with stock strategic AI, no DLL, and no campaign scripts."""
     files = _study_files()
@@ -1304,25 +1370,78 @@ def measure_archive(rev, out, validate):
     files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
     files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
     files[AI_ENTRY] = _witness(files[AI_ENTRY])
-    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
-        b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
-    )
     labels = unique(
         (label(k), label(v.split()[0]))
         for k, v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines())
     )
     strings = {key: value + " (TEST): Equal combat and Supply multipliers." for key, value in labels.items()}
-    strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
-    files[CSV] = english_table(strings)
-    files["Data/" + AI_FAIR] = _fair_table(files["Data/" + AI_FAIR])
-    config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
-    ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
-    files[CONFIG] = xml_bytes(config)
+    _bind_tactical_ai(files, strings, files["Data/" + AI_FAIR])
     _receipts(files)
     _test_identity(
         files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES"
     )
     return _test_archive(rev, out, files, "ai", validate)
+
+
+STAGE1_AI_GUIDE = "docs/tests/ai-stage1.md"
+STAGE1_AI_RECEIPTS = (
+    "delegate_ok",
+    "delegate_fallback",
+    "delegate_fault",
+    "fortify_elastic",
+    "fortify_fault",
+    "defend_elastic",
+    "attack_elastic",
+    "defend_fallback",
+    "defend_fault",
+    "yield_fallback",
+    "yield_fault",
+    "def_arty",
+    "hold_killbox",
+    "counterattack",
+    "counterattack_fault",
+)
+
+
+def _stage1_receipts(files):
+    for name in STAGE1_AI_RECEIPTS:
+        key = f"V2_TEST_{name}"
+        files[f"{LUA}AI/{key}.lua"] = f"return require('AI.{key}_ack') == true\n".encode()
+        files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
+
+
+def stage1_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 1 tactical AI Skirmish test kit (no DLL, stock strategic AI)."""
+    witness = "tools/lua/V2_TESTAiStage1.lua"
+    mod_paths = [
+        "mod/" + META,
+        "mod/Data/" + AI_LABELS,
+        "mod/" + AI_ENTRY,
+        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
+        *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data")),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense")),
+    ]
+    kit = snapshot(rev, [witness, *mod_paths])
+    files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
+    player_only(files)
+    files[LUA + "AI/V2_TESTAiStage1.lua"] = kit[witness]
+    files[AI_ENTRY] = (
+        files[AI_ENTRY].rstrip(b"\n") + b"\nV2_BestAI_AttachWitness(require('AI.V2_TESTAiStage1').create(require))\n"
+    )
+    labels = unique(
+        (label(k), label(v))
+        for k, v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines())
+    )
+    _bind_tactical_ai(files, dict(labels), _fair_difficulty_xml())
+    _stage1_receipts(files)
+    _test_identity(
+        files,
+        "ai-stage1",
+        "Stage 1 tactical AI Skirmish test (ELASTIC_COUNTERPUNCHER, 1.0x, Vision OFF).",
+        "TACTICAL   /   AI STAGE 1",
+        "STAGE 1    /    NO BONUSES",
+    )
+    return _test_archive(rev, out, files, "ai-stage1", validate)
 
 
 def entry_archive(rev, out, validate):

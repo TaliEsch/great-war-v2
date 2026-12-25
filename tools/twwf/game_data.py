@@ -170,6 +170,29 @@ STRUCTURE = {
     "StrategicPurchaseSupplyCostResources",
     "StrategicPurchaseCarePackageCostResources",
     "StrategicPurchaseCarePackageBonusCorpsMovements",
+    "ProgressiveCampaignDifficultyInfo",
+    "SkirmishDifficultyInfo",
+    "HistoricDifficultyInfo",
+    "Key",
+    "HumanVsAIDamageMultiplier",
+    "HumanVsAIAutoResolveDamageMultiplier",
+    "HumanStrategicResourceMultiplier",
+    "HumanStrategicSupplyCorpsMultiplier",
+    "HumanStrategicSupplyBaseMultiplier",
+    "HumanStrategicSupplyConvertMultiplier",
+    "HumanStrategicSupplyDepotMultiplier",
+    "HumanMaxHealthMultiplier",
+    "AIVsHumanDamageMultiplier",
+    "AIStrategicResourceMultiplier",
+    "AIStrategicSupplyCorpsMultiplier",
+    "AIStrategicSupplyBaseMultiplier",
+    "AIStrategicSupplyConvertMultiplier",
+    "AIStrategicSupplyDepotMultiplier",
+    "AIMaxHealthMultiplier",
+    "AITacticalSkirmishSupplyMultiplier",
+    "HumanTacticalSkirmishSupplyMultiplier",
+    "HumanTacticalHistoricalSupplyMultiplier",
+    "NumObjectivesCanAchieve",
     "Entry",
     "entry",
 }
@@ -708,6 +731,65 @@ HANDOVER_CALLS = {
     "PGGame.Create_ObjectSet",
     "PGGame.ObjectSet_Values",
 }
+AI_TACTICAL_CALLS = {
+    "PGGame.Is_Object_Valid",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Get_Object_Classification",
+    "PGGame.Get_Object_By_ID",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Player_Currency",
+    "PGGame.Get_Object_Attribute_Value",
+    "PGGame.Is_Object_In_State",
+    "PGGame.Create_ObjectSet",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Get_Companies_Occupying_Trench",
+    "PGServer.Get_Current_Front_Battle_Count",
+    "PGServer.Can_See_Position",
+    "PGServer.Order_Company_Garrison_Trench",
+    "PGServer.Order_Company_With_Target_Position",
+    "PGServer.Can_Ability_Target_Position",
+    "PGServer.Use_Ability_Item_With_Target_Position",
+    "Misc.GetObjectsInRadius",
+    "Misc.IsObjectValid",
+    "PGGame.Create_Timer",
+    "PGGame.Start_Timer",
+    "PGGame.Is_Timer_Active",
+    "PGGame.Stop_Timer",
+}
+AI_TACTICAL_WRITES = {
+    "LoadGameplayData",
+    "PreBattleManager.PurchaseTrenches",
+    "PreBattleManager.Supplement",
+    "OffenseManager.Init",
+    "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
+    "AbilityManager.LaunchAirMission",
+    "AIData.OffensiveMode",
+}
+AI_TACTICAL_READS = {
+    "PGGame",
+    "PGServer",
+    "Misc",
+    "InitializeAI",
+    "LoadGameplayData",
+    "AIData",
+    "AIData.GamePhase",
+    "AIData.OffensiveMode",
+    "PreBattleManager",
+    "PreBattleManager.PurchaseTrenches",
+    "PreBattleManager.Supplement",
+    "OffenseManager",
+    "OffenseManager.Init",
+    "DefenseManager",
+    "DefenseManager.GamePhaseStarted",
+    "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
+    "AbilityManager",
+    "AbilityManager.LaunchAirMission",
+}
 LIBRARIES = {
     "Libs.PGGame": "PGGame",
     "Libs.PGServer": "PGServer",
@@ -748,6 +830,7 @@ FORT_IMPORTS = {
     for variant in (1, 2)
 }
 MAP_IMPORTS = {
+    "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
     "MapScripts.FAR_20x22_MAP_03": {
         "Main",
@@ -945,26 +1028,23 @@ def unique_scripts(scripts):
         require(other == script, f"{script}: ambiguous Lua filename, also {other}")
 
 
-def check_lua(mod, stock, manual):
-    """Verify engine references and count distinct API symbols in mod Lua."""
-    calls, fields = documented(stock, manual)
-    scripts = files(mod, ".lua")
-    unique_scripts(scripts)
-    rows = facts(scripts, "mod")
-    callbacks = imports(mod, scripts, rows, stock)
-    handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")
-    bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
-    joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
-    commission = str(mod / package.LUA / "MapScripts/V2_Commission.lua")
-    upkeep = str(mod / package.LUA / "MapScripts/V2_Upkeep.lua")
-    craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
-    if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
-        _check_craters(rows, stock)
-    local_calls = {}
-    if stock is None:
-        local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
-        local_calls[str(mod / package.LUA / "MapScripts/V2_FirstField.lua")] = calls | FIELD_CALLS
-        local_calls[str(mod / package.LUA / "MapScripts/V2_MarchOrders.lua")] = calls | {
+def _is_ai_tactical_ref(path, ai_tactical, kind, name):
+    if path != ai_tactical:
+        return False
+    if kind == "write":
+        return name in AI_TACTICAL_WRITES
+    return name in AI_TACTICAL_READS
+
+
+def _extra_local_calls(mod, calls):
+    lua = mod / package.LUA
+    return {
+        str(lua / "MapScripts/V2_Handover.lua"): calls | HANDOVER_CALLS,
+        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS,
+        str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
+        str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
+        str(lua / "MapScripts/V2_MarchOrders.lua"): calls
+        | {
             "PGGame.Get_Object_By_ID",
             "PGGame.Get_Object_Classification",
             "PGGame.Get_Player_Currency",
@@ -974,9 +1054,10 @@ def check_lua(mod, stock, manual):
             "Is_Player_Human",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
-        }
-        local_calls[str(craters)] = calls | CRATER_CALLS
-        local_calls[upkeep] = calls | {
+        },
+        str(lua / "MapScripts/V2_Craters.lua"): calls | CRATER_CALLS,
+        str(lua / "MapScripts/V2_Upkeep.lua"): calls
+        | {
             "PGGame.Get_Player_Faction",
             "PGGame.Get_Campaign_Date_Year",
             "PGGame.Get_Campaign_Date_Month",
@@ -994,11 +1075,28 @@ def check_lua(mod, stock, manual):
             "PGServer.Modify_Player_Currency",
             "PGServer.Server_Register_Strategic_Event_Closed",
             "PGServer.Server_Register_Strategic_Event_Popped_Up",
-        }
-        local_calls[commission] = calls | {
+        },
+        str(lua / "MapScripts/V2_Commission.lua"): calls
+        | {
             "PGServer.Add_Strategic_Region_Effect",
             "PGServer.Remove_Strategic_Region_Effect",
-        }
+        },
+        str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
+    }
+
+
+def check_lua(mod, stock, manual):
+    """Verify engine references and count distinct API symbols in mod Lua."""
+    calls, fields = documented(stock, manual)
+    scripts = files(mod, ".lua")
+    unique_scripts(scripts)
+    rows = facts(scripts, "mod")
+    callbacks = imports(mod, scripts, rows, stock)
+    ai_tactical = str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua")
+    craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
+    if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
+        _check_craters(rows, stock)
+    local_calls = _extra_local_calls(mod, calls) if stock is None else {}
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows
@@ -1009,15 +1107,15 @@ def check_lua(mod, stock, manual):
     for loc, kind, name in rows:
         if kind in {"import", "crater", "library"}:
             continue
+        path = loc.rsplit(":", 1)[0]
         root = name.partition(".")[0]
         if root in {"PG_Import", "V2Engine", "@frames"}:
-            path = loc.rsplit(":", 1)[0]
             require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
             checked.add(name)
             continue
         if root == "require":
             require(kind in {"alias", "call"} and name == root, f"{loc}: unresolved require use {name}")
-        if root in BUILTINS or (loc.rsplit(":", 1)[0], name) in callbacks or (loc.rsplit(":", 1)[0], root) in own:
+        if root in BUILTINS or (path, name) in callbacks or (path, root) in own:
             continue
         if root in MAP_DATA and kind != "call":
             continue
@@ -1025,10 +1123,13 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
+        if _is_ai_tactical_ref(path, ai_tactical, kind, name):
+            checked.add(name)
+            continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")
         if kind not in {"call", "write"} and name in fields:
             continue
-        require(name in local_calls.get(loc.rsplit(":", 1)[0], calls), f"{loc}: undocumented Lua {kind} {name}")
+        require(name in local_calls.get(path, calls), f"{loc}: undocumented Lua {kind} {name}")
         checked.add(name)
     return len(checked)
 

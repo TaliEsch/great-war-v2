@@ -506,7 +506,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -530,4 +530,36 @@ files['tools/lua/V2_TEST_June.lua'] = {
 }
 files['tools/lua/V2_TEST_June_Frame.lua'] = {
     read_globals = {'require', V2Engine = {fields = {'Clear_Native_Recreate_Rules','Set_Native_Recreate_Rule'}}}
+}
+files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
+    globals = {
+        'LoadGameplayData', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
+        'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
+        'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_LaunchAirMission',
+        'V2_BestAI_DefenseTick', 'V2_BestAI_AttachWitness', 'V2_BestAI_StoreRoot'
+    },
+    read_globals = {
+        'require', 'InitializeAI',
+        AIData = {fields = {'GamePhase', OffensiveMode = {read_only = false}}},
+        PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
+        OffenseManager = {fields = {Init = {read_only = false}}},
+        DefenseManager = {fields = {
+            'GamePhaseStarted', 'TrenchManager',
+            AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
+        }},
+        AbilityManager = {fields = {LaunchAirMission = {read_only = false}}},
+        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
+        PGGame = {fields = {
+            'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
+            'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
+            'Get_Player_Currency', 'Get_Object_Attribute_Value', 'Is_Object_In_State',
+            'Create_ObjectSet', 'ObjectSet_Values', 'Get_Companies_Occupying_Trench',
+            'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
+        }},
+        PGServer = {fields = {
+            'Get_Current_Front_Battle_Count', 'Can_See_Position', 'Order_Company_Garrison_Trench',
+            'Order_Company_With_Target_Position', 'Can_Ability_Target_Position',
+            'Use_Ability_Item_With_Target_Position'
+        }}
+    }
 }

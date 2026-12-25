@@ -21,6 +21,8 @@ while IFS= read -r -d '' file; do
         mod/*/MapScripts/V2_Front*.lua) vm=front ;;
         mod/*/MapScripts/V2_Field.lua|mod/*/MapScripts/V2_BELLEAU.lua|mod/*/MapScripts/V2_CAMBRAI.lua) vm=field ;;
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
+        mod/*/AI/V2_Strategies/*.lua) vm=pure ;;
+        mod/*/AI/V2_BestAI_Tactical.lua) vm=aistage1 ;;
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
@@ -53,7 +55,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTCompanies.lua) vm=companies ;;
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
-        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
+        tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTAiStage1.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -131,9 +133,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'aistage1', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'aistage1', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -227,6 +229,7 @@ check finish map load front finish
 check state map state rows
 check strategic strategic
 check tactical tactical
+check aistage1 aistage1
 check approach load approach
 check entry load entry
 check route map objectives load route
