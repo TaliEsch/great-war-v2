@@ -73,6 +73,9 @@ local function emit_hp_probe_receipts(emit, seen, payload)
     if (payload.dmg_sig_hits or 0) > 0 then
         emit_ack(emit, seen, 'dmg_sig')
     end
+    if payload.wave_moving == true then
+        emit_ack(emit, seen, 'atk_wave_moving')
+    end
 end
 
 local function emit_ticks(emit, seen, payload, ticks)

@@ -124,6 +124,7 @@ local function make_plain_state(disabled, root)
         suppressed_ids = {},
         failed_fire_ids = {},
         active_wave_ids = {},
+        wave_start_dist = nil,
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -821,6 +822,7 @@ local function build_attack_ctx(s)
         defense = HOST.Defense,
         ability_mgr = type(AbilityManager) == 'table' and AbilityManager or nil,
         attack_rule = HOST.AttackRule,
+        attack_ticks = s.attack_ticks or 0,
         scouted_ids = s.scouted_ids,
         suppressed_ids = s.suppressed_ids,
         failed_fire_ids = s.failed_fire_ids,
@@ -849,11 +851,14 @@ local function record_fire_outcome(s, tgt_id, ok)
     if type(s.failed_fire_ids) ~= 'table' then
         s.failed_fire_ids = {}
     end
-    s.failed_fire_ids[tgt_id] = true
+    -- Retry refused fire targets after 3 ticks (6 s) once FF clearance or cooldown clears.
+    s.failed_fire_ids[tgt_id] = (s.attack_ticks or 0) + 3
 end
 
 local function dispatch_wave_order(ctx, s, next_st, forces, order)
-    if order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and next(s.active_wave_ids or {}) ~= nil then
+    -- Throttle CLOSING_WAVE refreshes to every 4 ticks (8 s) so 2 s ticks do not reset pathing.
+    local has_active = type(s.active_wave_ids) == 'table' and next(s.active_wave_ids) ~= nil
+    if order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and has_active then
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
@@ -863,12 +868,26 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap)
     if sent >= min_w then
         s.active_wave_ids = sent_ids
+        if order == 'ADVANCE_WAVE' and type(ctx.wave_dist) == 'number' then
+            s.wave_start_dist = ctx.wave_dist
+        end
+    else
+        s.active_wave_ids = {}
+        s.wave_start_dist = nil
     end
     return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
 end
 
 local function execute_attack_order(ctx, s, next_st, forces, bats)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
+    if next_st.wave_launched ~= true then
+        s.active_wave_ids = {}
+        s.wave_start_dist = nil
+        if next_st.phase == 'RECON_AXIS' then
+            s.suppressed_ids = {}
+            s.failed_fire_ids = {}
+        end
+    end
     local order = next_st.last_order
     local tgt = { id = next_st.last_target_id, x = next_st.last_target_x, y = next_st.last_target_y }
     if order == 'RECON' then
@@ -939,6 +958,25 @@ local function resolve_vanguard_axis(atk_st, enemies, forces)
     return HOST.AttackRule.plan_axis(HOST.AttackData, works, forces.hq_x, forces.hq_y)
 end
 
+local function axis_distance(wx, wy, axis)
+    if type(axis) ~= 'table' or type(axis.x) ~= 'number' or type(axis.y) ~= 'number' then
+        return nil
+    end
+    local dx, dy = wx - axis.x, wy - axis.y
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function reset_stalled_wave_state(s, atk_st)
+    local stall = HOST.AttackData.wave_stall_ticks or 60
+    if atk_st.wave_launched == true and (atk_st.phase_ticks or 0) >= stall then
+        s.scouted_ids = {}
+        s.suppressed_ids = {}
+        s.failed_fire_ids = {}
+        s.active_wave_ids = {}
+        s.wave_start_dist = nil
+    end
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -946,6 +984,7 @@ local function run_attack_tick_body()
         trigger_attack_fallback('missing_slot')
         return
     end
+    reset_stalled_wave_state(s, atk_st)
     s.attack_ticks = (s.attack_ticks or 0) + 1
     local ctx = build_attack_ctx(s)
     local enemies = HOST.AttackAdapter.collect_enemy_snapshot(ctx)
@@ -963,6 +1002,12 @@ local function run_attack_tick_body()
         HOST.AttackData.min_wave_size,
         HOST.Defense
     )
+    local wave_dist = axis_distance(wave_x, wave_y, axis_hint)
+    ctx.wave_dist = wave_dist
+    local wave_moving = atk_st.wave_launched == true
+        and type(s.wave_start_dist) == 'number'
+        and type(wave_dist) == 'number'
+        and wave_dist <= s.wave_start_dist - 50.0
     local assets, bats = HOST.AttackAdapter.collect_attack_assets(
         ctx.game,
         ctx.data,
@@ -982,6 +1027,7 @@ local function run_attack_tick_body()
         hq_y = forces.hq_y,
         wave_x = wave_x,
         wave_y = wave_y,
+        wave_moving = wave_moving,
         supply = HOST.Defense.read_supply(ctx.game, ctx.data),
         ready_infantry = #forces.infantry,
         ready_tanks = #forces.tanks,
@@ -1127,6 +1173,7 @@ function V2_BestAI_AttachWitness(witness)
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
         s.active_wave_ids = {}
+        s.wave_start_dist = nil
     end
     if
         deps_ok

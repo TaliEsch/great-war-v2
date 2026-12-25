@@ -564,6 +564,9 @@ local function make_live_env(opts)
                 return set[i]
             end
         end,
+        Get_Trench_Occupied_By_Company = function(c)
+            return (c == c1 or c == c2) and rear or nil
+        end,
         Create_Timer = function()
             local t = { active = false, starts = 0, stops = 0 }
             timers[#timers + 1] = t
@@ -608,6 +611,11 @@ local function make_live_env(opts)
         end,
         Order_Company_Garrison_Trench = function(c, tr)
             orders.garrisons[#orders.garrisons + 1] = { c = c.id, tr = tr.id }
+        end,
+        Order_Company_Ungarrison = function(c)
+            orders.ungarrisons = orders.ungarrisons or {}
+            orders.ungarrisons[#orders.ungarrisons + 1] = c.id
+            return true
         end,
         Order_Company_With_Target_Position = function(c, kind, x, y)
             orders.attacks[#orders.attacks + 1] = { c = c.id, kind = kind, x = x, y = y }
@@ -762,6 +770,8 @@ local function run_post_yield_retake(env, orders, objs, tank)
     objs.spotted[tank] = nil
     env.V2_BestAI_DefenseTick()
     confirm(#orders.attacks == 2 and orders.attacks[1].y == objs.fwd.y and orders.attacks[2].y == objs.fwd.y)
+    confirm(orders.attacks[1].kind == 'MoveToLocation' and orders.attacks[2].kind == 'MoveToLocation')
+    confirm(orders.ungarrisons and #orders.ungarrisons == 2)
     confirm(#orders.arty == 3 and orders.arty[3].y == objs.fwd.y)
     confirm(#orders.dangerous == 2 and orders.dangerous[2].tr == objs.fwd.id and orders.dangerous[2].level == 0)
     local st_after = env.V2_BestAI_StoreRoot().slots.enemy_commander.data

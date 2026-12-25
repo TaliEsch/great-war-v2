@@ -566,13 +566,14 @@ done
 accept 68 'return PGGame.Create_Timer(), PGServer.Use_Ability_Item_With_Target_Position(1, "A", 2, 3)'
 reject incorrect_standard_library_use 'return PGServer.Use_Ability_Item_With_Target_Position(1, "A")' check_selene 68 -
 forbid 68 'PGServer.Order_Company_Garrison_Trench = nil' W122 incorrect_standard_library_use
+forbid 68 'PGServer.Order_Company_Ungarrison = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug Timer Create_Timer Force_Team_Win PGServer.Kill_Object PGServer.Console_Log Misc.ListBoxText_Set_Text; do
     forbid 68 "return $bad"
 done
 
 accept 69 'PGServer.Console_Log("AI1")'
 forbid 69 'PGServer.Console_Log = nil' W122 incorrect_standard_library_use
-for bad in V2Engine io os debug Misc Misc.ListBoxText_Set_Text PGGame PGServer.Order_Company_Garrison_Trench PGServer.Use_Ability_Item_With_Target_Position; do
+for bad in V2Engine io os debug Misc Misc.ListBoxText_Set_Text PGGame PGServer.Order_Company_Garrison_Trench PGServer.Order_Company_Ungarrison PGServer.Use_Ability_Item_With_Target_Position; do
     forbid 69 "return $bad"
 done
 

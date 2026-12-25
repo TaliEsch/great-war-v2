@@ -89,6 +89,7 @@ _STAGE2_REQUIRED = (
     "atk_axis_picked",
     "atk_prep_fired",
     "atk_wave_launched",
+    "atk_wave_moving",
     "atk_wave_arrived",
     "in_see_y",
 )
