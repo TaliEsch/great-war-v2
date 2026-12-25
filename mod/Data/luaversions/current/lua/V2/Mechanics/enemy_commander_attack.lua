@@ -830,8 +830,11 @@ local function carry_prev_progress(next_state, state, reset)
 end
 
 local function compute_axis_counters(state, captured, stalled, payload)
-    local prev_losses = captured and 0 or (state.axis_losses or 0)
-    local prev_stalls = captured and 0 or (state.stalled_waves or 0)
+    if captured then
+        return 0, 0
+    end
+    local prev_losses = state.axis_losses or 0
+    local prev_stalls = state.stalled_waves or 0
     local delta_loss = math.max(0, tonumber(payload.attack_losses) or 0)
     return prev_losses + delta_loss, prev_stalls + (stalled and 1 or 0)
 end

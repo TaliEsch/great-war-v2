@@ -889,11 +889,13 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
 end
 
-local function execute_attack_order(ctx, s, next_st, forces, bats)
+local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
-        local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, s.active_wave_ids)
+        local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
+            or s.active_wave_ids
+        local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active)
         s.active_wave_ids = {}
         s.wave_start_dist = nil
         s.suppressed_ids = {}
@@ -1000,30 +1002,32 @@ local function reset_stalled_wave_state(s, atk_st)
     end
 end
 
+-- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
+local LOSS_UNITS_PER_COMPANY = 3.0
+
 local function compute_attack_tick_losses(s, ctx, pend)
     local _, _, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data, nil)
     local peaks = update_peak_hp(s, hp_map)
+    local signaled = (pend.sector_loss or 0) + (pend.far_loss or 0)
     if type(s.company_hp) ~= 'table' then
         s.company_hp = hp_map
         s.company_alive_ids = alive_ids
-        return math.max(0, (pend.front_loss or 0) + (pend.far_loss or 0))
+        return math.max(0, signaled) / LOSS_UNITS_PER_COMPANY
     end
     local sec_loss, far_loss = HOST.Defense.compute_classified_hp_loss(
         s.company_hp,
         hp_map,
-        nil,
+        peaks,
+        alive_ids,
         nil,
         nil,
         s.company_alive_ids,
-        alive_ids,
-        ctx.game,
-        peaks
+        ctx.game
     )
     s.company_hp = hp_map
     s.company_alive_ids = alive_ids
     local polled = (sec_loss or 0) + (far_loss or 0)
-    local signaled = (pend.front_loss or 0) + (pend.far_loss or 0)
-    return math.max(polled, signaled)
+    return math.max(0, polled, signaled) / LOSS_UNITS_PER_COMPANY
 end
 
 local function run_attack_tick_body()
@@ -1033,6 +1037,8 @@ local function run_attack_tick_body()
         trigger_attack_fallback('missing_slot')
         return
     end
+    -- Snapshot active wave IDs before stall reset so a stall-triggered CALL_OFF_HOLD pulls them back.
+    local prev_active_ids = s.active_wave_ids
     reset_stalled_wave_state(s, atk_st)
     s.attack_ticks = (s.attack_ticks or 0) + 1
     local ctx = build_attack_ctx(s)
@@ -1098,7 +1104,7 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
-        local exec = execute_attack_order(ctx, s, next_st, forces, bats)
+        local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
 end

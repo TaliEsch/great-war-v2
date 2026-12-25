@@ -205,30 +205,15 @@ function M.collect_enemy_snapshot(ctx)
     return out
 end
 
-local TANK_TYPE_NEEDLES =
-    { 'TANK', 'MK1', 'MK4', 'MK5', 'A7V', 'FLAKPANZER', 'WHIPPET', 'FT17', 'STCHAMOND', 'STURMPANZER' }
-
-local function is_tank_type_name(type_name)
-    if type(type_name) ~= 'string' then
-        return false
-    end
-    local upper = string.upper(type_name)
-    for i = 1, #TANK_TYPE_NEEDLES do
-        if string.find(upper, TANK_TYPE_NEEDLES[i], 1, true) ~= nil then
-            return true
-        end
-    end
-    return false
-end
-
-local function build_visible_enemy_entry(game, ref, x, y)
+local function build_visible_enemy_entry(ctx, ref, x, y)
+    local game = ctx.game
     local tname = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or ''
     local upper = type(tname) == 'string' and string.upper(tname) or ''
     return {
         ref = ref,
         x = x,
         y = y,
-        is_tank = is_tank_type_name(tname),
+        is_tank = company_role(game, ctx.data, ref, ctx.defense) == 'tank',
         is_turret = string.find(upper, 'TURRET', 1, true) ~= nil,
     }
 end
@@ -245,7 +230,7 @@ local function append_visible_enemy_ref(ctx, ref, seen, out)
     local x, y = obj_pos(game, ref, ctx.defense)
     if x ~= nil and y ~= nil and can_see(ctx.server, data.AIPlayer, x, y) then
         seen[id] = true
-        out[#out + 1] = build_visible_enemy_entry(game, ref, x, y)
+        out[#out + 1] = build_visible_enemy_entry(ctx, ref, x, y)
     end
 end
 
@@ -1034,6 +1019,16 @@ local function ungarrison_company(ctx, ref)
     end
 end
 
+local function company_health_fraction(game, ref, hp)
+    if type(game.Get_Company_Max_Health) == 'function' then
+        local ok_m, max_hp = pcall(game.Get_Company_Max_Health, ref)
+        if ok_m and type(max_hp) == 'number' and max_hp > 0 then
+            return hp / max_hp
+        end
+    end
+    return hp <= 1.0 and hp or (hp / 100.0)
+end
+
 local function is_shattered_infantry(ctx, ref, role, retreat_frac)
     if role == 'tank' or type(ctx.game) ~= 'table' or type(ctx.game.Get_Company_Health) ~= 'function' then
         return false
@@ -1042,8 +1037,7 @@ local function is_shattered_infantry(ctx, ref, role, retreat_frac)
     if not ok_h or type(hp) ~= 'number' or hp <= 0 then
         return false
     end
-    local frac = hp <= 1.0 and hp or (hp / 100.0)
-    return frac < (retreat_frac or 0.25)
+    return company_health_fraction(ctx.game, ref, hp) < (retreat_frac or 0.25)
 end
 
 local function order_wave_company(ctx, entry, axis, visible_refs, attacker_role)

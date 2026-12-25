@@ -1453,9 +1453,16 @@ local function test_stage3_calloff_hold_rebuild_and_ground_bought()
         return root.slots.enemy_commander_attack.data
     end
 
-    -- Tick 2: heavy losses (4.5 >= 4.0) with NO ground gained -> CALL_OFF_HOLD!
-    local st2 = dispatch_rebuild_step(2000, 4, 4.5, objs)
+    -- Tick 2: heavy losses (5.5 >= 5.0) with NO ground gained -> CALL_OFF_HOLD!
+    local st2 = dispatch_rebuild_step(2000, 4, 5.5, objs)
     confirm(st2.phase == 'HOLD_REBUILD' and st2.last_order == 'CALL_OFF_HOLD' and st2.called_off == true)
+
+    -- Save/Load validation preserves HOLD_REBUILD state cleanly through Store.start(..., saved, true).
+    local reloaded = Store.start(rt, 0, clone_plain_only(root), true)
+    confirm(
+        reloaded.slots.enemy_commander_attack.data.phase == 'HOLD_REBUILD'
+            and reloaded.slots.enemy_commander_attack.data.called_off == true
+    )
 
     -- Stays in HOLD_REBUILD during rebuild_min_ticks, then resumes attacking once rebuilt!
     for _ = 1, AttackData.rebuild_min_ticks - 2 do
@@ -1464,7 +1471,8 @@ local function test_stage3_calloff_hold_rebuild_and_ground_bought()
     local st_res = dispatch_rebuild_step(500, 6, 0, objs)
     confirm(st_res.phase ~= 'HOLD_REBUILD' and st_res.called_off == false and st_res.wave_launched == true)
 
-    -- Losses that BUY ground (axis 801 captured -> replaced by 802) MUST NOT call off!
+    -- Losses that BUY ground (axis 801 captured -> replaced by 802) MUST NOT call off
+    -- and MUST NOT spill capture-tick losses onto the newly planned axis on the next tick!
     local objs2 = {
         {
             id = 802,
@@ -1475,26 +1483,107 @@ local function test_stage3_calloff_hold_rebuild_and_ground_bought()
             scouted = true,
         },
     }
-    local st_buy = dispatch_rebuild_step(7500, 6, 5.0, objs2)
-    confirm(st_buy.phase ~= 'HOLD_REBUILD' and st_buy.axis_id == 802 and st_buy.called_off == false)
+    local st_buy = dispatch_rebuild_step(7500, 6, 6.0, objs2)
+    confirm(
+        st_buy.phase ~= 'HOLD_REBUILD'
+            and st_buy.axis_id == 802
+            and st_buy.called_off == false
+            and st_buy.axis_losses == 0
+    )
+    local st_after_buy = dispatch_rebuild_step(7500, 6, 0, objs2)
+    confirm(st_after_buy.phase ~= 'HOLD_REBUILD' and st_after_buy.called_off == false)
+end
+
+local function test_stage3_collapse_rebuild_max_and_stall_pullback()
+    -- (1) wave_collapsed_on_axis + rebuild_max_ticks exit on low supply.
+    local rt = make_runtime()
+    local root = Store.start(rt, 0, nil, false)
+    local objs = {
+        {
+            id = 811,
+            type_name = 'CAPTURE_POINT_ALLIED_01_000',
+            x = 0,
+            y = 8000,
+            visible = true,
+            scouted = true,
+        },
+    }
+    local assets = { light_ready = false, heavy_ready = false }
+    local function step_low_sup(wy, inf, loss)
+        rt.core.dispatch(rt, root, {
+            kind = 'ai_attack_tick',
+            round = 0,
+            payload = {
+                era = 'early',
+                hq_x = 0,
+                hq_y = 0,
+                wave_x = 0,
+                wave_y = wy,
+                supply = 50,
+                ready_infantry = inf,
+                ready_tanks = 0,
+                attack_losses = loss,
+                enemy_objects = objs,
+                assets = assets,
+            },
+        })
+        return root.slots.enemy_commander_attack.data.phase
+    end
+    confirm(dispatch_attack_tick(rt, root, 'early', 1000, objs, assets).wave_launched == true)
+    confirm(step_low_sup(3000, 2, 3.0) == 'HOLD_REBUILD')
+    -- With low supply (50 < 150) and 3 infantry, exits HOLD_REBUILD at rebuild_max_ticks.
+    for _ = 1, AttackData.rebuild_max_ticks - 2 do
+        confirm(step_low_sup(500, 3, 0) == 'HOLD_REBUILD')
+    end
+    confirm(step_low_sup(500, 3, 0) ~= 'HOLD_REBUILD')
+
+    -- (2) Stall-driven call-off pulls back active_wave_ids (preserved before stall reset) and
+    -- 12-tick suppression TTL allows re-suppression after 24 s.
+    local env, gd, calls, receipts, refs = make_stage2_live_env()
+    env.OffenseManager:Init(1, gd)
+    for _ = 1, 6 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local fires_initial = #calls.fires
+    confirm(fires_initial >= 1 and next(env.V2_BestAI_State.active_wave_ids) ~= nil)
+    -- Advance past 12-tick suppression TTL -> battery re-suppresses the unsuppressed work!
+    for _ = 1, 15 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(#calls.fires > fires_initial)
+    -- Simulate 2nd stall with active wave companies intact -> CALL_OFF_HOLD pulls them back to HQ (0, 0).
+    local slot_data = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    slot_data.wave_launched = true
+    slot_data.stalled_waves = AttackData.call_off_max_stalls - 1
+    slot_data.phase_ticks = AttackData.wave_stall_ticks
+    env.V2_BestAI_State.active_wave_ids = { [refs.off_cos[1].id] = true, [refs.off_cos[2].id] = true }
+    local moves_before = #calls.moves
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
+    confirm(#calls.moves >= moves_before + 2)
+    confirm(calls.moves[#calls.moves].x == 0 and calls.moves[#calls.moves].y == 0)
 end
 
 local function test_stage3_role_target_matching_wounded_retreat_and_calloff_receipt()
-    -- Role-matched targeting: German infantry pick British infantry over closer British tank;
-    -- German tank picks British tank; shattered infantry (<25% HP) retreats toward HQ.
+    -- Role-matched targeting: German infantry pick British infantry (including ANTITANK infantry!)
+    -- over closer British tank; German tank picks British tank; shattered infantry (80/400 = 20% < 25%)
+    -- retreats toward HQ using Get_Company_Max_Health.
     local env, gd, calls, receipts, refs = make_stage2_live_env()
-    local g_tank = { id = 15, owner = 1, kind = 'COMPANY_TANK_GERMAN_A7V_00', x = 100, y = 3700, hp = 0.9 }
-    local g_shattered = { id = 16, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 100, y = 3750, hp = 0.15 }
+    local g_tank = { id = 15, owner = 1, kind = 'COMPANY_TANK_GERMAN_A7V_00', x = 100, y = 3700, hp = 360 }
+    local g_shattered = { id = 16, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 100, y = 3750, hp = 80 }
     local br_tank = { id = 951, owner = 2, kind = 'UNIT_VEH_TANK_BRITISH_MKIV_00', x = 100, y = 3900 }
-    local br_inf = { id = 952, owner = 2, kind = 'COMPANY_INFANTRY_BRITISH_00', x = 100, y = 4300 }
+    local br_at_inf = { id = 952, owner = 2, kind = 'COMPANY_ANTITANK_INFANTRY_00', x = 100, y = 4300 }
     gd.ObjectsToTrack.COMPANY_TANK_GERMAN_A7V_00 = 'TANK'
     refs.off_cos[1].y = 3700
-    refs.off_cos[1].hp = 0.9
+    refs.off_cos[1].hp = 360
     refs.off_cos[#refs.off_cos + 1] = g_tank
     refs.off_cos[#refs.off_cos + 1] = g_shattered
-    gd.SpottedEnemyCompanies = { [br_tank] = true, [br_inf] = true }
+    gd.SpottedEnemyCompanies = { [br_tank] = true, [br_at_inf] = true }
     env.PGGame.Get_Company_Health = function(ref)
-        return ref.hp or 0.9
+        return ref.hp or 360
+    end
+    env.PGGame.Get_Company_Max_Health = function()
+        return 400
     end
     local atk_targets = {}
     env.PGServer.Order_Company_With_Target_Object = function(co, act, tgt)
@@ -1523,9 +1612,10 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     confirm(atk_targets[11] == 952 and atk_targets[15] == 951)
     confirm(#calls.moves >= 1 and calls.moves[1].x == 0 and calls.moves[1].y == 0)
 
-    -- Live call-off emits atk_called_off receipt and pulls back surviving wave companies.
+    -- Live call-off driven by REAL V2_BestAI_ObjectDamaged signal + polled HP drops (zero false loss when healthy).
     for i = 1, #refs.off_cos do
         refs.off_cos[i].y = 1200
+        refs.off_cos[i].hp = 400
     end
     env.OffenseManager:Init(1, gd)
     for _ = 1, 8 do
@@ -1534,9 +1624,14 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
             break
         end
     end
-    confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data.wave_launched == true)
-    -- Inflict 5.0 company-equivalents of losses via pending_damage before reaching contact.
-    env.V2_BestAI_State.pending_damage = { hits = 20, front_loss = 5.0, far_loss = 0, by_sector = {} }
+    local st_ok = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(st_ok.wave_launched == true and (st_ok.axis_losses or 0) == 0)
+    -- Drive real ObjectHealthChanged signal losses across 6 companies (6.0 company-equivalents >= 5.0).
+    for i = 1, 6 do
+        local c = refs.off_cos[i]
+        env.V2_BestAI_ObjectDamaged({ ObjectID = c.id, OldHealth = 400, NewHealth = 0 }, { company = c })
+        c.hp = 0
+    end
     env.V2_BestAI_DefenseTick()
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
     confirm(next(env.V2_BestAI_State.active_wave_ids) == nil)
@@ -1560,5 +1655,6 @@ test_p221a_french_woods_vanguard_move_and_artillery_takeover()
 test_stage2_review_edge_cases_assets_rolling_and_stall_release()
 test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
 test_stage3_calloff_hold_rebuild_and_ground_bought()
+test_stage3_collapse_rebuild_max_and_stall_pullback()
 test_stage3_role_target_matching_wounded_retreat_and_calloff_receipt()
 print('test_enemy_commander_stage2: PASS')

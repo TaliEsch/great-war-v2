@@ -227,10 +227,10 @@ return {
     -- Light suppression lasts 20 s; 12 ticks (24 s) re-suppresses active threats without double-firing.
     suppression_ttl_ticks = 12,
     wounded_retreat_hp_frac = 0.25,
-    -- Tali #794 ruling (25 Dec): losses that buy ground are fine; call off failing pushes that buy nothing.
-    call_off_loss_threshold = 4.0,
+    -- Losses that buy ground are fine; call off failing pushes that burn companies without gain.
+    call_off_loss_threshold = 5.0,
     call_off_max_stalls = 2,
-    call_off_collapse_losses = 2.0,
+    call_off_collapse_losses = 2.5,
     rebuild_min_ticks = 20,
     rebuild_max_ticks = 60,
     rebuild_min_infantry = 5,
