@@ -322,12 +322,72 @@ local function test_live_threat_and_artillery_guards()
             },
         },
     }
-    -- Human-owned CP in MyControlPoints marks front contested; read_field_strength sums live HP.
+    -- Human-owned CP in MyControlPoints marks front contested; read_company_health_map records hp >= 0.
     local _, cp_contested =
         Defense.observe_threat({ game = game_multi, server = server, data = data_multi }, fwd)
     confirm(cp_contested)
-    local fc, fhp = Defense.read_field_strength(game_multi, data_multi)
-    confirm(fc == 2 and fhp == 140)
+    local fc, fhp, hp_map = Defense.read_company_health_map(game_multi, data_multi)
+    confirm(fc == 2 and fhp == 140 and hp_map[11] == 80 and hp_map[12] == 60)
+    -- Lethal 0-HP drop on a present company is recorded in hp_map and counted as real HP loss.
+    confirm(Defense.compute_present_hp_loss({ [11] = 80, [12] = 60 }, { [11] = 0, [12] = 60 }) > 2.0)
+
+    -- Friendly-fire clearance: enemy in melee (<350) at occupied trench must NOT draw artillery onto own garrison.
+    local melee_enemy = { id = 95, owner = 2, kind = 'COMPANY_INF_BRITISH', x = 50, y = 1350 }
+    local game_ff = make_game_double({
+        Get_Company_From_Object = function(o)
+            return o == light_trench and light_co or nil
+        end,
+        Create_ObjectSet = function()
+            return {}
+        end,
+        Get_Companies_Occupying_Trench = function(tr, set)
+            if tr == fwd then
+                set[1] = { id = 11, owner = 1, x = 0, y = 1200 }
+            end
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set[i]
+            end
+        end,
+    })
+    local ff_data = {
+        AIPlayer = 1,
+        HumanPlayer = 2,
+        AllMyArtillery = { light_trench },
+        ObjectsToTrack = data_multi.ObjectsToTrack,
+        SpottedEnemyCompanies = { [melee_enemy] = true },
+        Assets = {
+            DefensiveCompanies = {
+                GetObjects = function()
+                    return {}
+                end,
+            },
+        },
+    }
+    local ff_target_y
+    local ff_ctx = {
+        game = game_ff,
+        data = ff_data,
+        server = {
+            Can_See_Position = function()
+                return true
+            end,
+            Can_Ability_Target_Position = function()
+                return true
+            end,
+            Use_Ability_Item_With_Target_Position = function(_, _, _, ty)
+                ff_target_y = ty
+                return true
+            end,
+        },
+    }
+    confirm(not Defense.fire_defensive_artillery(ff_ctx, fwd))
+    local clear_enemy = { id = 96, owner = 2, kind = 'COMPANY_INF_BRITISH', x = 50, y = 1800 }
+    ff_data.SpottedEnemyCompanies[clear_enemy] = true
+    confirm(Defense.fire_defensive_artillery(ff_ctx, fwd) and ff_target_y == clear_enemy.y)
     local fired_b, fired_ab
     local ok_fallback = Defense.fire_defensive_artillery({
         game = game_multi,
@@ -387,8 +447,7 @@ end
 local function make_live_env(opts)
     local cfg = opts or {}
     local env = sandbox()
-    local orders =
-        { garrisons = {}, attacks = {}, arty = {}, air = {}, dangerous = {}, alloc = {}, logs = {}, hud = {} }
+    local orders = { garrisons = {}, attacks = {}, arty = {}, air = {}, dangerous = {}, alloc = {}, logs = {} }
     local receipts = {}
     local timers = {}
     local hq = { id = 1, owner = 1, kind = 'HQ', x = 0, y = 0 }
@@ -537,12 +596,6 @@ local function make_live_env(opts)
         end,
         GetObjectsInRadius = function()
             return rear and { rear } or { fwd }
-        end,
-        ListBoxText_Set_Text = function(_, row, text, _)
-            orders.hud[row] = text
-        end,
-        ListBoxText_Set_Hidden = function(_, hidden)
-            orders.hud.hidden = hidden
         end,
     }
     env.InitializeAI = function() end
@@ -872,10 +925,11 @@ local function test_combat_loss_attrition_and_decay()
     confirm(#orders.garrisons == 0)
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min == 0)
 
-    -- Real HP drop on surviving company (95 -> 45) trips yield + trigger_losses + read_l1.
+    -- Real HP drop on surviving company (95 -> 45) trips yield + trigger_losses + read_l1,
+    -- while occupied fwd with no cleared enemy refuses artillery (#orders.arty == 0).
     objs.c1.hp = 45
     env.V2_BestAI_DefenseTick()
-    confirm(#orders.garrisons == 1)
+    confirm(#orders.garrisons == 1 and #orders.arty == 0)
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
 end

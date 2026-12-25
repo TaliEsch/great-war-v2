@@ -94,6 +94,7 @@ probes=(
     tools/lua/V2_TEST_Import.lua
     tools/lua/V2_TEST_June_Frame.lua
     mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua
+    tools/lua/V2_TESTAiStage1.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -565,8 +566,14 @@ done
 accept 68 'return PGGame.Create_Timer(), PGServer.Use_Ability_Item_With_Target_Position(1, "A", 2, 3)'
 reject incorrect_standard_library_use 'return PGServer.Use_Ability_Item_With_Target_Position(1, "A")' check_selene 68 -
 forbid 68 'PGServer.Order_Company_Garrison_Trench = nil' W122 incorrect_standard_library_use
-for bad in V2Engine io os debug Timer Create_Timer Force_Team_Win PGServer.Kill_Object; do
+for bad in V2Engine io os debug Timer Create_Timer Force_Team_Win PGServer.Kill_Object PGServer.Console_Log Misc.ListBoxText_Set_Text; do
     forbid 68 "return $bad"
+done
+
+accept 69 'PGServer.Console_Log("AI1")'
+forbid 69 'PGServer.Console_Log = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug Misc Misc.ListBoxText_Set_Text PGGame PGServer.Order_Company_Garrison_Trench PGServer.Use_Ability_Item_With_Target_Position; do
+    forbid 69 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

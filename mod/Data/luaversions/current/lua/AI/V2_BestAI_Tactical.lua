@@ -75,6 +75,7 @@ local HOST = {
     company_hp = nil,
 }
 
+-- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
 
 local function build_runtime_cfg(base, overrides)

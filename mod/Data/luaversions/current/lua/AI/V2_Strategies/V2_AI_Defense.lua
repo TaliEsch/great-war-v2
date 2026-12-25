@@ -7,7 +7,10 @@ local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
 local TANK_THREAT_RADIUS_SQ = 1100 * 1100
 local CONTEST_RADIUS_SQ = 900 * 900
+-- Max distance from the contested sector to shift defensive fire onto an assaulting visible enemy.
 local ARTY_ENEMY_RADIUS_SQ = 1800 * 1800
+-- Minimum standoff from occupied friendly trenches/companies so defensive shells never hit own troops.
+local ARTY_FF_CLEARANCE_SQ = 350 * 350
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -422,8 +425,10 @@ function M.read_company_health_map(game, data)
     if type(game.Get_Company_Health) == 'function' then
         for i = 1, #out do
             local ok_h, hp = pcall(game.Get_Company_Health, out[i])
-            if ok_h and type(hp) == 'number' and hp > 0 then
-                total_hp = total_hp + hp
+            if ok_h and type(hp) == 'number' and hp >= 0 then
+                if hp > 0 then
+                    total_hp = total_hp + hp
+                end
                 local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(out[i]) or nil
                 if type(id) == 'number' then
                     hp_map[id] = hp
@@ -432,15 +437,6 @@ function M.read_company_health_map(game, data)
         end
     end
     return #out, total_hp, hp_map
-end
-
----Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
----@param game table
----@param data table?
----@return integer, number
-function M.read_field_strength(game, data)
-    local count, total_hp = M.read_company_health_map(game, data)
-    return count, total_hp
 end
 
 ---Compute real HP attrition strictly across companies still present in both snapshots (ignores transfers).
@@ -558,7 +554,21 @@ local function try_fire_battery(ctx, firing, ability, tx, ty)
     return ok and fired == true
 end
 
-local function find_nearest_visible_enemy(ctx, tx, ty)
+local function near_friendly_troops(ctx, x, y, occupied, tx, ty)
+    if occupied and dist_sq(x, y, tx, ty) < ARTY_FF_CLEARANCE_SQ then
+        return true
+    end
+    local friendlies = defensive_companies(ctx.game, ctx.data, 64)
+    for i = 1, #friendlies do
+        local fx, fy = safe_pos(ctx.game, friendlies[i])
+        if fx ~= nil and fy ~= nil and dist_sq(x, y, fx, fy) < ARTY_FF_CLEARANCE_SQ then
+            return true
+        end
+    end
+    return false
+end
+
+local function find_nearest_visible_enemy(ctx, tx, ty, occupied)
     local data = ctx.data
     if
         type(data) ~= 'table'
@@ -573,7 +583,7 @@ local function find_nearest_visible_enemy(ctx, tx, ty)
     for ref, spotted in pairs(data.SpottedEnemyCompanies) do
         if spotted == true then
             local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
-            if ex ~= nil and ey ~= nil then
+            if ex ~= nil and ey ~= nil and not near_friendly_troops(ctx, ex, ey, occupied, tx, ty) then
                 local d2 = dist_sq(ex, ey, tx, ty)
                 if d2 <= ARTY_ENEMY_RADIUS_SQ and d2 < best_d then
                     best_x, best_y, best_d = ex, ey, d2
@@ -589,11 +599,12 @@ local function select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil then
         return nil, nil
     end
-    local ex, ey = find_nearest_visible_enemy(ctx, tx, ty)
+    local occupied = target_obj ~= nil and #collect_occupants(ctx.game, ctx.data, target_obj) > 0
+    local ex, ey = find_nearest_visible_enemy(ctx, tx, ty, occupied)
     if ex ~= nil and ey ~= nil then
         return ex, ey
     end
-    if target_obj ~= nil and #collect_occupants(ctx.game, ctx.data, target_obj) > 0 then
+    if occupied then
         return nil, nil
     end
     return tx, ty
