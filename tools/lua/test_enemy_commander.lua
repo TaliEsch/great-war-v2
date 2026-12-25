@@ -1371,6 +1371,7 @@ local function test_p220e_real_map_scale_replay()
     -- In attack mode (OffensiveMode = true), ScoutCheck still delegates to stock until Stage 2 replaces it.
     local atk_env, atk_orders, _, _, atk_objs = make_live_env()
     load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', atk_env)
+    atk_env.V2_BestAI_AttachWitness(nil)
     atk_objs.gd.OffensiveMode = true
     atk_env.OffenseManager:Init(1, atk_objs.gd)
     atk_env.OffenseManager:ScoutCheck()
@@ -1399,8 +1400,14 @@ local function test_whole_army_watch_and_nearest_segment()
     local spur_z = { id = 510, owner = 1, kind = 'TRENCH_SPUR_MG_CONCRETE_GERMAN_04', x = 5300, y = 1200 }
     local wire_z = { id = 511, owner = 1, kind = 'GRID_PLACE_BARBWIRE_00', x = 5400, y = 900 }
     local aa_z = { id = 512, owner = 1, kind = 'TRENCH_SPUR_ANTIAIR_GERMAN_00', x = 5100, y = 1400 }
-    local non_bldg =
-        { id = 513, owner = 1, kind = 'GRID_PLACE_BARBWIRE_00', class = 'Company', x = 5400, y = -2600 }
+    local non_bldg = {
+        id = 513,
+        owner = 1,
+        kind = 'GRID_PLACE_BARBWIRE_00',
+        class = 'Company',
+        x = 5400,
+        y = 900,
+    }
     objs.gd.Assets.DefensiveTrenches = { tr_x, tr_w, tr_r }
     objs.def_companies[1] = nil
     objs.def_companies[2] = nil
@@ -1435,6 +1442,18 @@ local function test_whole_army_watch_and_nearest_segment()
     end
 
     -- Quiet settle ticks: zero losses anywhere; each tick performs only 1 Collect_Player_Objects scan.
+    -- Also verify load_line_points includes real wire/spurs and omits non-Building objects within link radius.
+    local line_pts = Defense.load_line_points(env.PGGame, objs.gd)
+    local has_wire, has_non_bldg = false, false
+    for i = 1, #line_pts do
+        if line_pts[i].id == wire_z.id then
+            has_wire = true
+        elseif line_pts[i].id == non_bldg.id then
+            has_non_bldg = true
+        end
+    end
+    confirm(has_wire and not has_non_bldg)
+    player_scans = 0
     for _ = 1, 10 do
         env.V2_BestAI_DefenseTick()
     end
