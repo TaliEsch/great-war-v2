@@ -2512,6 +2512,43 @@ def reserve_stock(src):
 AIR_I = "STRATEGIC_STRUCTURE_Air_Field_01"
 
 
+def bombers_stock(src):
+    """Pin stock bomber anti-structure abilities: WeaponAbilityComponent present, spread unset."""
+    xml = src / "xml/Objects/Units"
+    targets = (
+        ("Allies/Unit_AIR_British_HandleyPage_00.xml", "Bomber_Anti_Structure_Attack_Ability"),
+        ("CentralPowers/Unit_AIR_German_GothaGIV_00.xml", "German_Bomber_Anti_Structure_Attack_Ability"),
+    )
+    for rel, ability in targets:
+        tree = ET.parse(xml / rel)
+        (weapon,) = tree.findall(f"ObjectTypeClass[@Name='{ability}']/WeaponAbilityComponent")
+        _stock_xml(weapon, "TypeOfDamage", "<TypeOfDamage>Damage_Explosive</TypeOfDamage>")
+        _stock_xml(weapon, "AoEDamage", "<AoEDamage>200 + SourceAttribute.GenericEffectValue1</AoEDamage>")
+        require(weapon.find("VolleySpreadRandomOffset") is None)
+        require(weapon.find("VolleySpreadRandomDice") is None)
+
+
+BOMBERS_GUIDE = "docs/tests/bombers.md"
+
+
+def bombers_archive(rev, out, validate):
+    """Seal an isolated Skirmish TEST kit carrying only the V2_Bombers.xml spread override."""
+    xml_path = "Data/XML/V2_Bombers.xml"
+    source = snapshot(rev, ["mod/" + META, "mod/" + xml_path])
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalGameObjectXMLFiles"), "Entry").text = "V2_Bombers.xml"
+    files = {META: source["mod/" + META], CONFIG: xml_bytes(links), xml_path: source["mod/" + xml_path]}
+    _test_identity(
+        files,
+        "bombers",
+        "Verify bomber anti-structure spread (900/3) on both sides in Skirmish.",
+        "BOMBER SPREAD",
+        "AIR    /    SKIRMISH",
+    )
+    return _test_archive(rev, out, files, "bombers", validate)
+
+
 def rain_stock(src):
     """A single unlock, price and weather object for both campaign seats."""
     xml = src / "xml"
@@ -2940,6 +2977,7 @@ def _test_archive(rev, out, files, name, validate):
         "dig": GROUND_GUIDE,
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
+        "bombers": BOMBERS_GUIDE,
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

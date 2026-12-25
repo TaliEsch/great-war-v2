@@ -12,6 +12,7 @@ from tools.twwf import package as pkg
 GUIDE = "docs/FRONT.md"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
+BOMBERS = "Data/XML/V2_Bombers.xml"
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
@@ -126,6 +127,15 @@ def check_player(files):
     game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
 
 
+def _bombers(rev, files):
+    pkg.require(BOMBERS.casefold() not in {k.casefold() for k in files})
+    files[BOMBERS] = pkg.snapshot(rev, ["mod/" + BOMBERS])["mod/" + BOMBERS]
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    ET.SubElement(objects, "Entry").text = Path(BOMBERS).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
 def assemble(rev, pair, order, art):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
@@ -147,6 +157,7 @@ def assemble(rev, pair, order, art):
     _register(files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
+    _bombers(rev, files)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
     check_player(files)
@@ -190,6 +201,7 @@ def build(art, validate_pair):
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
     pkg.rain_stock(stock)
+    pkg.bombers_stock(stock)
     pkg.intel_stock(stock)
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
