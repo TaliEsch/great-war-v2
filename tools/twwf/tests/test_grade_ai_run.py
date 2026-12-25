@@ -420,19 +420,50 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertIn("ai_infantry_hits=12", out)
             self.assertIn("Axis coords:         (~-4000, ~-4000), Vanguard@arrival: (~-4000, ~-4000)", out)
 
-        # Stock German A7V tank hardpoint hits also satisfy the mobile-combat contact gate.
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(
-                Path(tmp),
-                [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")],
-                dmg_text=a7v_contact,
+        # Stock German tank hardpoint hits (A7V, captured MkIV Female) and blocks lacking a repeated
+        # 'Avatar (...) notified' line (owner learned from earlier target ID) satisfy the contact gate.
+        mk4_female_contact = _dmg_series("MK4_FEMALE_GERMAN_SIDE_MG_HARDPOINT_UNIT")
+        learned_owner_lines = [
+            _dmg_block(
+                "12-25-2026 12:00:30,000",
+                (500, "UNIT_INF_GERMAN_00"),
+                (9900, "MK4_TANK_MG_HARDPOINT_UNIT"),
+                (100.0, 2.0, 98.0),
+                "HUMANPLAYER",
             )
-            report = grade_ai_run.grade_stage2(ev)
-            self.assertEqual(report.verdict, "PASS")
-            self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
-
-        # Receipts alone or static-turret-only damage MUST fail Stage 2 (P221b regression).
-        for dmg_case in ("", turret_only):
+        ]
+        for i in range(11):
+            ts = f"12-25-2026 12:00:{31 + i:02d},100"
+            learned_owner_lines.extend(
+                [
+                    _dmg_line(
+                        ts,
+                        (501 + i, "UNIT_INF_GERMAN_00"),
+                        (9900, "MK4_TANK_MG_HARDPOINT_UNIT"),
+                        "target health before damage calculations: 98.000000",
+                    ),
+                    _dmg_line(
+                        ts,
+                        (501 + i, "UNIT_INF_GERMAN_00"),
+                        (9900, "MK4_TANK_MG_HARDPOINT_UNIT"),
+                        "Final damage amount: 2.000000",
+                    ),
+                    _dmg_line(
+                        ts,
+                        (501 + i, "UNIT_INF_GERMAN_00"),
+                        (9900, "MK4_TANK_MG_HARDPOINT_UNIT"),
+                        "target health after damage calculations: 96.000000",
+                    ),
+                ]
+            )
+        contact_cases = [
+            (a7v_contact, "PASS", 12),
+            (mk4_female_contact, "PASS", 12),
+            ("\n".join(learned_owner_lines) + "\n", "PASS", 12),
+            ("", "FAIL (stage2)", 0),
+            (turret_only, "FAIL (stage2)", 0),
+        ]
+        for dmg_case, expect_verdict, expect_hits in contact_cases:
             with tempfile.TemporaryDirectory() as tmp:
                 ev = _write_stage2(
                     Path(tmp),
@@ -440,8 +471,10 @@ class GradeAiRunTest(unittest.TestCase):
                     dmg_text=dmg_case,
                 )
                 report = grade_ai_run.grade_stage2(ev)
-                self.assertEqual(report.verdict, "FAIL (stage2)")
-                self.assertIn("missing_ai_infantry_contact(hits=0)", report.reasons)
+                self.assertEqual(report.verdict, expect_verdict)
+                self.assertEqual(report.damage.ai_infantry_hits_on_human, expect_hits)
+                if expect_hits == 0:
+                    self.assertIn("missing_ai_infantry_contact(hits=0)", report.reasons)
 
         # Prep->arrival > 120s fails the Stage 2 timing gate.
         with tempfile.TemporaryDirectory() as tmp:
