@@ -1805,8 +1805,8 @@ local function test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
     confirm(ok_close == true and #calls.fires == 3 and math.abs(calls.fires[3].y - 4000) < 1e-6)
 end
 
-local function make_late_smoke_env(forced_persona, enemies, with_heavy)
-    local lenv, lgd, lcalls, _, lrefs = make_stage2_live_env()
+local function make_late_smoke_env(forced_persona, enemies, with_heavy, inf_count)
+    local lenv, lgd, lcalls, lreceipts, lrefs = make_stage2_live_env()
     if forced_persona ~= nil then
         lenv.V2_BestAI_AttachWitness({ forced_persona = forced_persona })
     end
@@ -1825,7 +1825,7 @@ local function make_late_smoke_env(forced_persona, enemies, with_heavy)
     end
     lgd.Assets.DefensiveCompanies = {}
     lgd.Assets.OffensiveCompanies = {}
-    for i = 1, 6 do
+    for i = 1, (inf_count or 6) do
         local inf = { id = 910 + i, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 100, hp = 400 }
         lgd.Assets.DefensiveCompanies[i] = inf
         lgd.Assets.OffensiveCompanies[i] = inf
@@ -1836,7 +1836,7 @@ local function make_late_smoke_env(forced_persona, enemies, with_heavy)
         lgd.Assets.ARTILLERY_HEAVY =
             { { id = 952, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00', x = 0, y = 0 } }
     end
-    return lenv, lgd, lcalls, lrefs
+    return lenv, lgd, lcalls, lrefs, lreceipts
 end
 
 local function move_infantry_y(gd, y)
@@ -2097,7 +2097,129 @@ test_p221b_phantom_hq_rejection_control_points_and_post_arrival_press()
 test_stage3_calloff_hold_rebuild_and_ground_bought()
 test_stage3_collapse_rebuild_max_and_stall_pullback()
 test_stage3_role_target_matching_wounded_retreat_and_calloff_receipt()
+local function step_attack_n(st, payload, n)
+    for _ = 1, n do
+        st = AttackRule.step(st, { round = 0, payload = payload }, AttackData)
+    end
+    return st
+end
+
+local function make_handover_fixture()
+    local objs = {
+        { id = 10, type_name = 'FIRING_TRENCH_ALLIED', x = 2900, y = -380, visible = true, scouted = true },
+        {
+            id = 20,
+            type_name = 'CAPTURE_POINT_ALLIED_02_000',
+            x = 6740,
+            y = -1970,
+            visible = true,
+            scouted = true,
+        },
+        { id = 30, type_name = 'COMPANY_INF_ALLIED_00', x = -8500, y = -11500, visible = true },
+    }
+    local payload = {
+        era = 'late',
+        hq_x = 0,
+        hq_y = 6000,
+        wave_x = 2900,
+        wave_y = -380,
+        supply = 300,
+        ready_infantry = 12,
+        ready_tanks = 0,
+        dmg_sig_hits = 0,
+        attack_losses = 0,
+        enemy_objects = objs,
+        assets = {},
+    }
+    return objs, payload
+end
+
+local function test_stage3b_empty_trench_handover_to_cp()
+    -- Empty non-CP firing trench hands on after 3 empty ticks -> nearest CP; active combat resets counter.
+    local _, payload = make_handover_fixture()
+    local st = {
+        phase = 'ASSAULT',
+        axis_id = 10,
+        axis_x = 2900,
+        axis_y = -380,
+        axis_kind = 'FIRING_TRENCH',
+        phase_ticks = 10,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 10,
+        empty_axis_ticks = 0,
+    }
+    st = step_attack_n(st, payload, 2)
+    confirm(st.axis_id == 10 and st.empty_axis_ticks == 2 and st.handed_on == false)
+    payload.dmg_sig_hits = 3
+    st = step_attack_n(st, payload, 1)
+    confirm(st.axis_id == 10 and st.empty_axis_ticks == 0)
+    payload.dmg_sig_hits = 0
+    st = step_attack_n(st, payload, 3)
+    confirm(st.handed_on == true and st.axis_id == 20 and st.axis_kind == 'CONTROL_POINT')
+    confirm(st.handed_from_kind == 'FIRING_TRENCH' and st.handed_to_kind == 'CONTROL_POINT')
+    confirm(st.wave_launched == true and st.wave_arrived == false and st.wave_cap == 10)
+end
+
+local function test_stage3b_empty_cp_waits_then_tracks_defender()
+    -- Empty Control Point waits empty_cp_ticks (15) for capture before handing on to nearest spotted defender.
+    local objs, payload = make_handover_fixture()
+    payload.wave_x, payload.wave_y = 6740, -1970
+    payload.cleared_axis_ids = { [10] = true }
+    local st = {
+        phase = 'ASSAULT',
+        axis_id = 20,
+        axis_x = 6740,
+        axis_y = -1970,
+        axis_kind = 'CONTROL_POINT',
+        phase_ticks = 5,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 10,
+        empty_axis_ticks = 0,
+    }
+    st = step_attack_n(st, payload, 5)
+    confirm(st.axis_id == 20 and st.empty_axis_ticks == 5)
+    st = step_attack_n(st, payload, 10)
+    confirm(st.handed_on == true and st.axis_id == 30 and st.axis_kind == 'COMPANY')
+    confirm(st.handed_from_kind == 'CONTROL_POINT' and st.handed_to_kind == 'COMPANY')
+    objs[3].x, objs[3].y = -7200, -10800
+    st = step_attack_n(st, payload, 1)
+    confirm(st.axis_id == 30 and st.axis_x == -7200 and st.axis_y == -10800)
+end
+
+local function test_stage3b_handover_smoke_and_big_wave_receipts()
+    -- Live V2_TESTAiStage2 receipts: atk_tgt_*, atk_axis_next, atk_from_*, atk_to_*, atk_fire_smoke, atk_wave_big.
+    local lenv, lgd, _, lrefs, lreceipts = make_late_smoke_env(nil, {
+        { id = 991, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 4000 },
+        { id = 992, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
+        { id = 993, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 },
+    }, false, 14)
+    lenv.OffenseManager:Init(1, lgd)
+    for tick = 1, 16 do
+        if tick == 4 then
+            move_infantry_y(lgd, 4200)
+        elseif tick == 9 then
+            -- Capture CP 992 + trench 993 -> hands on to trench 991.
+            lrefs.enemy_objs[2] = nil
+            lrefs.enemy_objs[3] = nil
+        end
+        lenv.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_tgt_cp'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_axis_next'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_from_cp'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_to_tr'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_fire_smoke'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_wave_big'))
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
+test_stage3b_empty_trench_handover_to_cp()
+test_stage3b_empty_cp_waits_then_tracks_defender()
+test_stage3b_handover_smoke_and_big_wave_receipts()
 print('test_enemy_commander_stage2: PASS')

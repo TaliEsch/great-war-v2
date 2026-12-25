@@ -44,6 +44,8 @@
 ---@field max_recon_ticks integer
 ---@field max_prep_ticks integer
 ---@field wave_stall_ticks integer
+---@field empty_axis_ticks integer
+---@field empty_cp_ticks integer
 ---@field suppression_ttl_ticks integer
 ---@field smoke_ttl_ticks integer
 ---@field wounded_retreat_hp_frac number
@@ -227,6 +229,9 @@ return {
     max_recon_ticks = 3,
     max_prep_ticks = 8,
     wave_stall_ticks = 60,
+    -- Non-CP axis reached with zero enemies within contact range hands on after 3 ticks; CPs allow capture time.
+    empty_axis_ticks = 3,
+    empty_cp_ticks = 15,
     -- Light suppression lasts 20 s; 12 ticks (24 s) re-suppresses active threats without double-firing.
     suppression_ttl_ticks = 12,
     -- Smoke lasts 60 s; 28 ticks (56 s) keeps continuous cover over crossings without double-smoking.
