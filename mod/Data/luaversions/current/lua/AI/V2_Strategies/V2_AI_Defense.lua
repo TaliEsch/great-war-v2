@@ -7,6 +7,7 @@ local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
 local TANK_THREAT_RADIUS_SQ = 1100 * 1100
 local CONTEST_RADIUS_SQ = 900 * 900
+local ARTY_ENEMY_RADIUS_SQ = 1800 * 1800
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -393,22 +394,88 @@ local function defensive_companies(game, data, limit)
     return out
 end
 
----Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
+---Read live on-field defensive company count, aggregate HP, and per-ID health map.
 ---@param game table
 ---@param data table?
----@return integer, number
-function M.read_field_strength(game, data)
+---@return integer, number, table<integer, number>
+function M.read_company_health_map(game, data)
     local refs = defensive_companies(game, data, 64)
     local total_hp = 0
+    local hp_map = {}
     if type(game.Get_Company_Health) == 'function' then
         for i = 1, #refs do
             local ok_h, hp = pcall(game.Get_Company_Health, refs[i])
             if ok_h and type(hp) == 'number' and hp > 0 then
                 total_hp = total_hp + hp
+                local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(refs[i]) or nil
+                if type(id) == 'number' then
+                    hp_map[id] = hp
+                end
             end
         end
     end
-    return #refs, total_hp
+    return #refs, total_hp, hp_map
+end
+
+---Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
+---@param game table
+---@param data table?
+---@return integer, number
+function M.read_field_strength(game, data)
+    local count, total_hp = M.read_company_health_map(game, data)
+    return count, total_hp
+end
+
+---Compute real HP attrition strictly across companies still present in both snapshots (ignores transfers).
+---@param prev_map table<integer, number>?
+---@param cur_map table<integer, number>?
+---@return number
+function M.compute_present_hp_loss(prev_map, cur_map)
+    if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
+        return 0
+    end
+    local delta = 0
+    for id, cur_hp in pairs(cur_map) do
+        local prev_hp = prev_map[id]
+        if type(prev_hp) == 'number' and prev_hp > 0 and cur_hp < prev_hp - 0.01 then
+            delta = delta + ((prev_hp - cur_hp) / math.max(100, prev_hp)) * 3.0
+        end
+    end
+    return delta
+end
+
+---Extract combat loss from an ObjectHealthChanged event (ignores 0-damage heals and friendly fire).
+---@param game table
+---@param data table?
+---@param ev_data table?
+---@return number
+function M.extract_damage_loss(game, data, ev_data)
+    if type(ev_data) ~= 'table' then
+        return 0
+    end
+    local old_hp, new_hp = ev_data.OldHealth, ev_data.NewHealth
+    if type(old_hp) ~= 'number' or type(new_hp) ~= 'number' or old_hp <= new_hp + 0.01 then
+        return 0
+    end
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    if ai_player ~= nil then
+        local victim = ev_data.Object
+        if victim ~= nil and game.Is_Object_Valid(victim) == true then
+            if game.Get_Object_Owner_Player(victim) ~= ai_player then
+                return 0
+            end
+        end
+        local attacker = ev_data.Attacker
+        if attacker ~= nil and game.Is_Object_Valid(attacker) == true then
+            if game.Get_Object_Owner_Player(attacker) == ai_player then
+                return 0
+            end
+        end
+    end
+    if new_hp <= 0 then
+        return 1.5
+    end
+    return ((old_hp - new_hp) / math.max(100, old_hp)) * 3.0
 end
 
 ---Order forward trench defenders to withdraw to the prepared rear trench via comm trench routing.
@@ -508,7 +575,48 @@ local function try_fire_battery(ctx, firing, ability, tx, ty)
     return ok and fired == true
 end
 
----Fire defensive artillery onto the yielded or contested forward sector (fails closed).
+local function find_nearest_visible_enemy(ctx, tx, ty)
+    local data = ctx.data
+    if
+        type(data) ~= 'table'
+        or data.AIPlayer == nil
+        or type(data.SpottedEnemyCompanies) ~= 'table'
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Can_See_Position) ~= 'function'
+    then
+        return nil, nil
+    end
+    local best_x, best_y, best_d = nil, nil, ARTY_ENEMY_RADIUS_SQ + 1
+    for ref, spotted in pairs(data.SpottedEnemyCompanies) do
+        if spotted == true then
+            local ex, ey = is_visible_enemy(ctx.game, ctx.server, data, ref)
+            if ex ~= nil and ey ~= nil then
+                local d2 = dist_sq(ex, ey, tx, ty)
+                if d2 <= ARTY_ENEMY_RADIUS_SQ and d2 < best_d then
+                    best_x, best_y, best_d = ex, ey, d2
+                end
+            end
+        end
+    end
+    return best_x, best_y
+end
+
+local function select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
+    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
+    if tx == nil or ty == nil then
+        return nil, nil
+    end
+    local ex, ey = find_nearest_visible_enemy(ctx, tx, ty)
+    if ex ~= nil and ey ~= nil then
+        return ex, ey
+    end
+    if target_obj ~= nil and #collect_occupants(ctx.game, ctx.data, target_obj) > 0 then
+        return nil, nil
+    end
+    return tx, ty
+end
+
+---Fire defensive artillery onto assaulting enemies or a cleared yielded sector (fails closed).
 ---@param ctx table
 ---@param target_obj any
 ---@param fallback_x number?
@@ -519,7 +627,7 @@ function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
     if type(list) ~= 'table' then
         return false
     end
-    local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
+    local tx, ty = select_arty_aim_point(ctx, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil then
         return false
     end

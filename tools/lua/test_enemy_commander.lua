@@ -468,7 +468,7 @@ local function make_live_env(opts)
             return {}
         end,
         Get_Companies_Occupying_Trench = function(tr, set)
-            if tr == fwd then
+            if tr == fwd and fwd.owner == 1 then
                 set[1] = c1
             elseif tr == rear and rear ~= nil then
                 set[1] = c1
@@ -603,6 +603,9 @@ local function make_live_env(opts)
             orders.alloc[#orders.alloc + 1] = list
             return true
         end,
+        ObjectDamaged = function(_, _)
+            return true
+        end,
     }
     env.AbilityManager = {
         LaunchAirMission = function(_, _, mission)
@@ -658,15 +661,15 @@ local function assert_receipts(receipts, expected)
 end
 
 local function run_post_yield_retake(env, orders, objs, tank)
-    -- Enemy captures yielded forward trench; post-yield ticks must target fwd (y=1200), never rear.
+    -- Enemy captures yielded forward trench; post-yield ticks must target enemy/fwd, never rear.
     objs.fwd.owner = 2
 
-    -- Tick 3: spotted enemy tank still present => HOLD_REAR_KILLBOX shells captured fwd, not own rear.
+    -- Tick 4: spotted enemy tank still present => HOLD_REAR_KILLBOX shells assaulting tank.
     env.V2_BestAI_DefenseTick()
     confirm(#orders.attacks == 0)
-    confirm(#orders.arty == 2 and orders.arty[2].y == objs.fwd.y)
+    confirm(#orders.arty == 2 and orders.arty[2].y == tank.y)
 
-    -- Tick 4: enemy tank gone, delay met + arty_prep_done => COUNTERATTACK onto captured fwd, reset prep.
+    -- Tick 5: enemy tank gone, delay met + arty_prep_done => COUNTERATTACK onto captured fwd, reset prep.
     objs.spotted[tank] = nil
     env.V2_BestAI_DefenseTick()
     confirm(#orders.attacks == 2 and orders.attacks[1].y == objs.fwd.y and orders.attacks[2].y == objs.fwd.y)
@@ -678,17 +681,17 @@ end
 
 local function run_live_defense_sequence(env, orders, objs)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Tick 1: parked distant tank (d=2200) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
+    -- Ticks 1-2: parked distant tank (d=2200) + off-map pool drop (8->5) must HOLD quietly at pressure=0.
     local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3400 }
     objs.spotted[far_tank] = true
     env.V2_BestAI_DefenseTick()
     objs.pool.infantry = 5
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 0 and #orders.arty == 0)
-    confirm(#orders.logs == 2 and orders.hud.hidden == false)
+    confirm(#orders.logs == 2)
     objs.spotted[far_tank] = nil
 
-    -- Tick 3: real spotted enemy tank advances within assault range => yield + heavy arty on fwd.
+    -- Tick 3: real spotted enemy tank advances within assault range => yield + heavy arty on assaulting tank.
     local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
     objs.spotted[tank] = true
     env.V2_BestAI_DefenseTick()
@@ -699,7 +702,7 @@ local function run_live_defense_sequence(env, orders, objs)
     confirm(
         #orders.arty == 1
             and orders.arty[1].b == objs.bat_co.id
-            and orders.arty[1].y == objs.fwd.y
+            and orders.arty[1].y == tank.y
             and orders.arty[1].ability == 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
     )
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.arty_prep_done == true)
@@ -720,7 +723,7 @@ local function test_full_lifecycle()
     if dir then
         assert_receipts(receipts, { 'AI.V2_TEST_delegate_ok' })
     else
-        confirm(env.V2_BestAI_AttachWitness(Witness.create(env.require, env.PGServer, env.Misc)))
+        confirm(env.V2_BestAI_AttachWitness(Witness.create(env.require, env.PGServer)))
     end
 
     env.LoadGameplayData('AI.data.DefaultData')
@@ -752,6 +755,9 @@ local function test_full_lifecycle()
         'AI.V2_TEST_hold_quiet',
         'AI.V2_TEST_yield_fallback',
         'AI.V2_TEST_def_arty',
+        'AI.V2_TEST_read_p60',
+        'AI.V2_TEST_read_r_mid',
+        'AI.V2_TEST_read_l0',
         'AI.V2_TEST_trigger_tank',
         'AI.V2_TEST_trigger_contest',
         'AI.V2_TEST_hold_killbox',
@@ -819,39 +825,113 @@ local function test_failure_and_rollback_branches()
     confirm(objs3.gd.Currency_CampaignMinimumSupplement == 0)
 end
 
-local function test_combat_loss_attrition_and_decay()
-    local env, orders, receipts, _, objs = make_live_env()
+local function has_receipt(receipts, name)
+    for i = 1, #receipts do
+        if receipts[i] == name then
+            return true
+        end
+    end
+    return false
+end
+
+local function boot_live_defense_env(opts, total_companies)
+    local env, orders, receipts, timers, objs = make_live_env(opts)
+    for i = 3, total_companies or 2 do
+        objs.def_companies[i] = { id = 10 + i, owner = 1, hp = 100 }
+    end
     load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
     if not dir then
-        env.V2_BestAI_AttachWitness(Witness.create(env.require, env.PGServer, env.Misc))
+        env.V2_BestAI_AttachWitness(Witness.create(env.require, env.PGServer))
     end
     env.LoadGameplayData('AI.data.DefaultData')
     env.OffenseManager:Init(1, objs.gd)
     objs.gd.GamePhase = 'GAME_PHASE_TACTICAL_BATTLE'
-    -- Baseline tick establishes field_count=2, field_hp=200.
+    return env, orders, receipts, timers, objs
+end
+
+local function test_combat_loss_attrition_and_decay()
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 2)
+    -- Ticks 1-2 settle baseline (ignore deployment HP jitter).
+    env.V2_BestAI_DefenseTick()
+    objs.c1.hp = 96
     env.V2_BestAI_DefenseTick()
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min == 0)
 
-    -- Minor HP scratch raises losses_per_min via field_hp < prev_hp, then quiet ticks snap residual < 0.01 to 0.
-    objs.c1.hp = 99
+    -- Tick 3: minor real HP drop on surviving company raises losses_per_min, then decays < 0.01 to 0.
+    objs.c1.hp = 95
     env.V2_BestAI_DefenseTick()
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min > 0)
-    for _ = 1, 10 do
+    for _ = 1, 12 do
         env.V2_BestAI_DefenseTick()
     end
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min == 0)
 
-    -- Losing a live company (field_count 2 -> 1) trips real yield + trigger_losses without any enemy tank.
+    -- Transferring a company out of DefensiveCompanies without damage (ScoutCheck) MUST stay HOLD.
     objs.def_companies[2] = nil
     env.V2_BestAI_DefenseTick()
+    confirm(#orders.garrisons == 0)
+    confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min == 0)
+
+    -- Real enemy damage event via DefenseManager.ObjectDamaged trips yield + trigger_losses + read_dmg_ev.
+    local enemy = { id = 88, owner = 2, kind = 'COMPANY_INF_BRITISH' }
+    env.DefenseManager.ObjectDamaged({ Object = objs.c1, Attacker = enemy, OldHealth = 95, NewHealth = 45 }, {})
+    env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 1)
-    local saw_losses = false
-    for i = 1, #receipts do
-        if receipts[i] == 'AI.V2_TEST_trigger_losses' then
-            saw_losses = true
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_dmg_ev'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+end
+
+local function test_p220b_quiet_start_holds_60s()
+    -- Replay a full 60 s (30 ticks) P220b quiet start: settle jitter, ScoutCheck transfers,
+    -- spawns, 0.0 construction heals, friendly-fire events, and parked distant enemy tank.
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 10)
+    local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3600 }
+    objs.spotted[far_tank] = true
+
+    for tick = 1, 30 do
+        if tick == 2 then
+            objs.def_companies[1].hp = 92
+        elseif tick == 8 then
+            -- Stock OffenseManager:ScoutCheck moves 3 living companies out of DefensiveCompanies.
+            objs.def_companies[10] = nil
+            objs.def_companies[9] = nil
+            objs.def_companies[8] = nil
+            -- Zero-damage construction heal + friendly fire must both be ignored.
+            env.DefenseManager.ObjectDamaged({ Object = objs.c1, OldHealth = 800, NewHealth = 800 }, {})
+            env.DefenseManager.ObjectDamaged(
+                { Object = objs.c1, Attacker = objs.c2, OldHealth = 92, NewHealth = 80 },
+                {}
+            )
+        elseif tick == 12 then
+            objs.def_companies[8] = { id = 31, owner = 1, hp = 100 }
+            objs.def_companies[9] = { id = 32, owner = 1, hp = 100 }
+        elseif tick == 15 then
+            objs.def_companies[9] = nil
         end
+        env.V2_BestAI_DefenseTick()
+        local st = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+        confirm(st.last_action == 'HOLD' and st.last_pressure == 0 and st.losses_per_min == 0)
     end
-    confirm(saw_losses)
+    confirm(#orders.garrisons == 0 and #orders.arty == 0 and #orders.attacks == 0)
+    confirm(has_receipt(receipts, 'AI.V2_TEST_hold_quiet'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_hold_20s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_hold_40s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_hold_56s'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_yield_fallback'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+
+    -- Tick 31: real enemy contact + real damage trips yield + def_arty onto assaulting tank (no friendly fire).
+    local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
+    objs.spotted[tank] = true
+    env.DefenseManager.ObjectDamaged({ Object = objs.c1, Attacker = tank, OldHealth = 92, NewHealth = 52 }, {})
+    env.V2_BestAI_DefenseTick()
+    confirm(#orders.garrisons == 1 and #orders.arty == 1 and orders.arty[1].y == tank.y)
+    confirm(has_receipt(receipts, 'AI.V2_TEST_yield_fallback'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_def_arty'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_dmg_ev'))
 end
 
 local function test_non_forced_persona_locks_across_battle()
@@ -927,6 +1007,7 @@ local function test_stock_tgwai_replay()
             end,
             AllocateDefenses = function() end,
             AllocateTrenches = function() end,
+            ObjectDamaged = function() end,
             LaunchAirMission = function() end,
         }
     end
@@ -974,6 +1055,7 @@ test_live_threat_and_artillery_guards()
 test_full_lifecycle()
 test_failure_and_rollback_branches()
 test_combat_loss_attrition_and_decay()
+test_p220b_quiet_start_holds_60s()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')
