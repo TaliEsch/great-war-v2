@@ -102,9 +102,10 @@ _AI_MOBILE_ATTACKER_PREFIXES = (
     "COMPANY_INFANTRY_",
     "UNIT_VEH_",
     "TANK_",
-    "MK1_TANK_",
-    "MK4_TANK_",
-    "MK5_TANK_",
+    "MK1_",
+    "MK4_",
+    "MK5_",
+    "FRENCH_HEAVY_TANK_",
     "STURMPANZER",
     "FLAKPANZER",
     "WHIPPET",
@@ -291,9 +292,9 @@ def _classify_target(target_type: str) -> str | None:
 
 def _is_mobile_combat_attacker(attacker_type: str) -> bool:
     upper = attacker_type.upper()
-    if any(tok in upper for tok in _IGNORED_SUBSTRINGS):
+    if any(tok in upper for tok in _IGNORED_SUBSTRINGS) or upper.startswith(_STRUCTURE_PREFIXES):
         return False
-    return upper.startswith(_AI_MOBILE_ATTACKER_PREFIXES)
+    return upper.startswith(_AI_MOBILE_ATTACKER_PREFIXES) or upper.endswith("_HARDPOINT_UNIT")
 
 
 @dataclass
@@ -304,17 +305,32 @@ class _DamageCollector:
     summary: DamageSummary = field(default_factory=DamageSummary)
     unit_counts: Counter[str] = field(default_factory=Counter)
     ai_owners: set[str] = field(default_factory=set)
-    pending: dict[tuple[str, str], dict[str, float | None]] = field(default_factory=dict)
+    known_owners: dict[str, str] = field(default_factory=dict)
+    pending: dict[tuple[str, str], dict[str, object]] = field(default_factory=dict)
+
+    def _flush_pending_key(self, key: tuple[str, str]) -> None:
+        block = self.pending.pop(key, None)
+        if not block or block.get("final") is None:
+            return
+        owner = self.known_owners.get(key[1])
+        ts = block.get("ts")
+        if owner and isinstance(ts, datetime):
+            self.record(block, ts, str(block.get("attacker", "")), str(block.get("target", "")), owner)
+
+    def flush_all(self) -> None:
+        for key in list(self.pending):
+            self._flush_pending_key(key)
 
     def record(
         self,
-        block: dict[str, float | None],
+        block: dict[str, object],
         ts: datetime,
         attacker_type: str,
         target_type: str,
         owner: str,
     ) -> None:
-        final_dmg = float(block.get("final") or 0.0)
+        final_val = block.get("final")
+        final_dmg = float(final_val) if isinstance(final_val, (int, float)) else 0.0
         if final_dmg <= 0.0 or final_dmg >= CLEANUP_DAMAGE_THRESHOLD:
             return
         kind = _classify_target(target_type)
@@ -340,8 +356,10 @@ class _DamageCollector:
                 ):
                     self.summary.first_ai_infantry_hit_utc = ts_str
             return
-        before_hp = block.get("before")
-        after_hp = block.get("after")
+        before_raw = block.get("before")
+        after_raw = block.get("after")
+        before_hp = float(before_raw) if isinstance(before_raw, (int, float)) else None
+        after_hp = float(after_raw) if isinstance(after_raw, (int, float)) else None
         actual = max(0.0, before_hp - after_hp) if before_hp is not None and after_hp is not None else final_dmg
         self.summary.ai_unit_hits += 1
         self.summary.ai_unit_hp_final += final_dmg
@@ -371,21 +389,38 @@ class _DamageCollector:
                 target_type = match.group(5)
                 body = match.group(6)
                 if body.startswith("target health before damage calculations:"):
+                    self._flush_pending_key(key)
                     self.pending[key] = {
                         "before": float(body.rsplit(":", 1)[1].strip()),
                         "final": None,
                         "after": None,
+                        "ts": ts,
+                        "attacker": attacker_type,
+                        "target": target_type,
                     }
                     continue
-                block = self.pending.setdefault(key, {"before": None, "final": None, "after": None})
+                block = self.pending.setdefault(
+                    key,
+                    {
+                        "before": None,
+                        "final": None,
+                        "after": None,
+                        "ts": ts,
+                        "attacker": attacker_type,
+                        "target": target_type,
+                    },
+                )
                 if body.startswith("Final damage amount:"):
                     block["final"] = float(body.rsplit(":", 1)[1].strip())
+                    block["ts"] = ts
                 elif body.startswith("target health after damage calculations:"):
                     block["after"] = float(body.rsplit(":", 1)[1].strip())
                 else:
                     av = _AVATAR_RE.search(body)
                     if av:
-                        self.record(block, ts, attacker_type, target_type, av.group(1))
+                        owner = av.group(1)
+                        self.known_owners[key[1]] = owner
+                        self.record(block, ts, attacker_type, target_type, owner)
                         self.pending.pop(key, None)
 
 
@@ -400,6 +435,7 @@ def parse_damage_logs(
     for path in _chronological_logs(log_dir, "InstanceLog_Damage_16000.txt"):
         collector.summary.files_read.append(path.name)
         collector.scan_file(path)
+    collector.flush_all()
     summary = collector.summary
     summary.ai_owners = sorted(collector.ai_owners)
     summary.ai_unit_types = dict(collector.unit_counts.most_common())
