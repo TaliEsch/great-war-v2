@@ -232,6 +232,7 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "front_stock"),
             patch.object(package, "intel_stock") as intel,
             patch.object(package, "rain_stock") as rain,
+            patch.object(package, "bombers_stock") as bombers,
             patch.object(package, "railheads_stock") as rails,
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
@@ -241,7 +242,7 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
-            for guard in (intel, rails, rain):
+            for guard in (bombers, intel, rails, rain):
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
             archive = package.WORK / path
@@ -3206,3 +3207,49 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(tooltip.findtext("state"), token)
         keys = {e.text for e in region.iter() if e.tag.endswith("TextID")}
         self.assertEqual(keys | {tooltip.findtext("text_id")}, set(package.REBUILD_TEXT))
+
+
+class BombersStockTest(unittest.TestCase):
+    def _write_stock(self, root: Path, extra_weapon: str = "") -> None:
+        files = {
+            "xml/Objects/Units/Allies/Unit_AIR_British_HandleyPage_00.xml": "Bomber_Anti_Structure_Attack_Ability",
+            "xml/Objects/Units/CentralPowers/Unit_AIR_German_GothaGIV_00.xml": (
+                "German_Bomber_Anti_Structure_Attack_Ability"
+            ),
+        }
+        for rel, ability in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                f"<ObjectTypeList><ObjectTypeClass Name='{ability}'><WeaponAbilityComponent>"
+                f"<TypeOfDamage>Damage_Explosive</TypeOfDamage>"
+                f"<AoEDamage>200 + SourceAttribute.GenericEffectValue1</AoEDamage>"
+                f"{extra_weapon}</WeaponAbilityComponent></ObjectTypeClass></ObjectTypeList>",
+                encoding="utf-8",
+            )
+
+    def test_bombers_stock_passes_on_unset_spread_and_rejects_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_stock(root)
+            package.bombers_stock(root)
+            self._write_stock(root, "<VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>")
+            with self.assertRaises(ValueError):
+                package.bombers_stock(root)
+
+    def test_bombers_archive_seals_isolated_override(self):
+        with tempfile.TemporaryDirectory(dir=package.WORK) as tmp:
+            seen: dict[str, bytes] = {}
+            out = Path(tmp)
+
+            def validate(root: Path) -> None:
+                seen.update(package.readback(root))
+
+            rel, digest_hex = package.bombers_archive("HEAD", out, validate)
+            self.assertTrue((package.WORK / rel).is_file())
+            self.assertEqual(len(digest_hex), 64)
+            self.assertEqual(
+                [e.text for e in ET.fromstring(seen[package.CONFIG]).findall("ModConfig/*/Entry")],
+                ["V2_Bombers.xml"],
+            )
+            self.assertIn("Data/XML/V2_Bombers.xml", seen)

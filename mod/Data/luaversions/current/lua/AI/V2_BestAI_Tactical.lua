@@ -200,13 +200,13 @@ local function update_peak_hp(hp_map)
     return HOST.company_peak_hp
 end
 
-local function compute_combat_losses(st, hp_map, next_ticks)
+local function compute_combat_losses(st, hp_map, alive_ids, next_ticks)
     local peaks = update_peak_hp(hp_map)
     if next_ticks <= SETTLE_TICKS then
         HOST.company_hp = hp_map
         return 0
     end
-    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map, peaks)
+    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map, peaks, alive_ids)
     HOST.company_hp = hp_map
     local losses = st.losses_per_min or 0
     if hp_loss > 0 then
@@ -218,11 +218,11 @@ end
 
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
-    local field_count, field_hp, hp_map = HOST.Defense.read_company_health_map(ctx.game, ctx.data)
+    local field_count, field_hp, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
     local next_ticks = (st.live_ticks or 0) + 1
-    local losses = compute_combat_losses(st, hp_map, next_ticks)
+    local losses = compute_combat_losses(st, hp_map, alive_ids, next_ticks)
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
     return {

@@ -4,8 +4,5 @@
     <AdditionalInstancesXMLFiles>
       <Entry>V2_Fields.xml</Entry>
     </AdditionalInstancesXMLFiles>
-    <AdditionalGameObjectXMLFiles>
-      <Entry>V2_Bombers.xml</Entry>
-    </AdditionalGameObjectXMLFiles>
   </ModConfig>
 </ModConfigs>

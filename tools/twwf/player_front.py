@@ -201,6 +201,7 @@ def build(art, validate_pair):
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
     pkg.rain_stock(stock)
+    pkg.bombers_stock(stock)
     pkg.intel_stock(stock)
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
