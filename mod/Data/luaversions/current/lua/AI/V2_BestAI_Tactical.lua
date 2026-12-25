@@ -491,14 +491,14 @@ function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
     end
     local target = HOST.Commander.comm_trench_target(HOST.CommanderData, persona)
     local ctx = build_ctx()
-    local spent, built =
+    local spent, built, exhausted =
         HOST.Fortify.run(ctx, self, HOST.orig_purchase_trenches, player, supply, layout, AIData, target)
     if spent == nil then
         V2_BestAI_Rollback()
         notify_witness('on_fortify_fault', persona, built, ctx.spawn_attempted)
         return nil
     end
-    notify_witness('on_fortify', persona, AIData, built, target)
+    notify_witness('on_fortify', persona, AIData, built, target, exhausted)
     return spent
 end
 

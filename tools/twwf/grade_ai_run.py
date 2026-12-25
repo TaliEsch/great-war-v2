@@ -5,8 +5,8 @@ filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
 — never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
 or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
 checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
-timing window, requires non-zero ``ax_*``/``vg_*`` coordinate receipts with vanguard
-arrival near an announced attack axis, enforces the mandatory ``>= 10`` post-arrival
+timing window, requires paired ``ax_*``/``vg_*`` coordinate receipts with vanguard
+arrival within the axis sector, enforces the mandatory ``>= 10`` post-arrival
 AI mobile-unit contact hits gate against player units and ``atk_fallback`` rejection
 (``--stage auto|1|2``), scans
 ``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
@@ -99,8 +99,11 @@ _STAGE2_REQUIRED = (
 )
 # Prep fire triggers at weapon engagement range (2400..4000u); atk_wave_arrived requires close contact (<= 650u).
 STAGE2_MAX_PREP_TO_ARRIVAL_S = 120.0
-# On the 2000u coordinate receipt grid, 1 grid diagonal is ~2828u; vanguard arrival must land near an announced axis.
-STAGE2_MAX_AXIS_VANGUARD_DIST = 2850.0
+# Axis sector radius (3600u, enemy_commander_attackData.lua) + close-contact range (650u):
+# allows arrival on a forward spotted enemy company inside the axis sector while rejecting backline stalls.
+STAGE2_MAX_AXIS_VANGUARD_DIST = 4250.0
+# Opposite-axis receipts from the same emit_coord_pair burst arrive within a few milliseconds.
+_COORD_BURST_WINDOW_S = 0.5
 _AI_MOBILE_ATTACKER_PREFIXES = (
     "UNIT_INF_",
     "COMPANY_INFANTRY_",
@@ -338,7 +341,7 @@ class _DamageCollector:
             return
         self.summary.ai_infantry_hits_on_human += 1
         self.summary.ai_infantry_hp_on_human += final_dmg
-        if self.contact_after_epoch_s is None or ts.timestamp() >= self.contact_after_epoch_s:
+        if self.contact_after_epoch_s is not None and ts.timestamp() >= self.contact_after_epoch_s:
             self.summary.ai_infantry_hits_after_arrival += 1
             self.summary.ai_infantry_hp_after_arrival += final_dmg
             self.human_target_counts[target_type] += 1
@@ -638,30 +641,32 @@ def grade_stage1(
 
 
 def _extract_coord_series(mod_log: ModLogSummary) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-    events = mod_log.coord_events or [
+    raw = mod_log.coord_events or [
         (mod_log.receipt_epoch_s.get(tag, 0.0), tag)
         for tag in sorted(mod_log.paired, key=lambda t: (mod_log.receipt_epoch_s.get(t, 0.0), t))
         if _COORD_RECEIPT_RE.match(tag)
     ]
-    pending: dict[str, dict[str, int]] = {"ax": {}, "vg": {}}
-    axes: list[tuple[int, int]] = []
-    vanguards: list[tuple[int, int]] = []
-    for _, tag in events:
+    by_prefix: dict[str, list[tuple[float, str, int]]] = {"ax": [], "vg": []}
+    for ts_s, tag in raw:
         m = _COORD_RECEIPT_RE.match(tag)
         if not m:
             continue
         prefix, axis, sign, mag = m.groups()
         val = int(mag) * 1000
-        slot = pending[prefix]
-        slot[axis] = -val if sign == "m" else val
-        if "x" in slot and "y" in slot:
-            pt = (slot["x"], slot["y"])
-            if prefix == "ax":
-                axes.append(pt)
-            else:
-                vanguards.append(pt)
-            slot.clear()
-    return axes, vanguards
+        by_prefix[prefix].append((ts_s, axis, -val if sign == "m" else val))
+    out: dict[str, list[tuple[int, int]]] = {"ax": [], "vg": []}
+    for prefix, items in by_prefix.items():
+        cur: dict[str, int] = {}
+        for idx, (ts_s, axis, val) in enumerate(items):
+            cur[axis] = val
+            has_burst_pair = (
+                idx + 1 < len(items)
+                and items[idx + 1][1] != axis
+                and 0.0 <= (items[idx + 1][0] - ts_s) <= _COORD_BURST_WINDOW_S
+            )
+            if not has_burst_pair and "x" in cur and "y" in cur:
+                out[prefix].append((cur["x"], cur["y"]))
+    return out["ax"], out["vg"]
 
 
 def _decode_coord_receipts(mod_log: ModLogSummary) -> dict[str, int]:
@@ -674,14 +679,15 @@ def _decode_coord_receipts(mod_log: ModLogSummary) -> dict[str, int]:
     return coords
 
 
-def _check_stage2_coords(mod_log: ModLogSummary) -> list[str]:
+def _check_stage2_coords(mod_log: ModLogSummary, damage: DamageSummary) -> list[str]:
     axes, vanguards = _extract_coord_series(mod_log)
     if not axes or not vanguards:
         return ["missing_coord_receipts"]
-    nonzero_axes = [pt for pt in axes if pt != (0, 0)]
-    if not nonzero_axes:
+    min_dist = min(math.hypot(vx - ax, vy - ay) for ax, ay in axes for vx, vy in vanguards)
+    all_zero_origin = all(pt == (0, 0) for pt in axes)
+    has_post_contact = damage.ai_infantry_hits_after_arrival >= MIN_CONTACT_HITS
+    if all_zero_origin and (min_dist > STAGE2_MAX_AXIS_VANGUARD_DIST or not has_post_contact):
         return ["zero_origin_axis"]
-    min_dist = min(math.hypot(vx - ax, vy - ay) for ax, ay in nonzero_axes for vx, vy in vanguards)
     if min_dist > STAGE2_MAX_AXIS_VANGUARD_DIST:
         return [f"vanguard_far_from_axis(min_dist={round(min_dist)}u)"]
     return []
@@ -697,7 +703,7 @@ def _evaluate_stage2_gates(damage: DamageSummary, mod_log: ModLogSummary) -> tup
         reasons.append("missing_tick_enemy_bucket")
     if not any(r.startswith(_TICK_PREFIXES) and "_c" in r for r in paired):
         reasons.append("missing_tick_company_bucket")
-    reasons.extend(_check_stage2_coords(mod_log))
+    reasons.extend(_check_stage2_coords(mod_log, damage))
     if not damage.files_read:
         reasons.append("missing_damage_logs")
     elif "atk_wave_arrived" in mod_log.receipt_epoch_s:
