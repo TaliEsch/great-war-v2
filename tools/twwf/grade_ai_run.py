@@ -1,8 +1,9 @@
 """Objective Stage 1 & Stage 2 AI run grader across all rotated damage, error, and mod logs.
 
 Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological order,
-filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
-— never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
+filters strictly to the run's UTC window and AI owner avatar (Skirmish ``TEXT_AI_NAME_*``
+or Campaign ``AIPLAYER`` / ``AIPLAYER_*`` — never by faction name string), pairs
+``Found file`` ``V2_TEST_*.lua`` (Stage 1)
 or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
 checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
 timing window, requires paired ``ax_*``/``vg_*`` coordinate receipts with vanguard

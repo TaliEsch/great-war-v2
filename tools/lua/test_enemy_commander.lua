@@ -1827,6 +1827,33 @@ local function test_missing_hp_callback_and_missing_get_object_by_id_no_fake_los
     confirm(pending.hits == 25)
     confirm(pending.sector_loss == 0 and pending.far_loss == 0)
 
+    -- Explicit heal or no-op ObjectHealthChanged (NewHealth >= OldHealth) must NOT count as a combat hit.
+    confirm(
+        not Defense.record_damage_event(
+            game,
+            { AIPlayer = 1 },
+            pending,
+            { Object = c1, OldHealth = 200, NewHealth = 225 },
+            nil,
+            nil,
+            {},
+            peaks
+        )
+    )
+    confirm(
+        not Defense.record_damage_event(
+            game,
+            { AIPlayer = 1 },
+            pending,
+            { Object = c1, OldHealth = 200, NewHealth = 200 },
+            nil,
+            nil,
+            {},
+            peaks
+        )
+    )
+    confirm(pending.hits == 25 and pending.sector_loss == 0)
+
     -- Company c1 shifts out of hp_map while still alive & valid -> zero fake wipe (no Get_Object_By_ID on game).
     local prev_hp = { [501] = 225, [502] = 225 }
     local cur_hp = { [502] = 225 }

@@ -1128,6 +1128,10 @@ local function try_storm_occupied_trench(ctx, ref, tgt, d2, attacker_role)
     if not ok_t or trench == nil or ctx.game.Is_Object_Valid(trench) ~= true then
         return false
     end
+    local ok_cur, cur_tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, ref)
+    if ok_cur and cur_tr == trench then
+        return true
+    end
     ungarrison_company(ctx, ref)
     local ok_g, res_g = pcall(ctx.server.Order_Company_Garrison_Trench, ref, trench)
     return ok_g and res_g ~= false

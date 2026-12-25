@@ -1198,6 +1198,15 @@ local function resolve_damage_sector(game, data, obj, id, line_points, company_s
     return assign_company_sector(game, obj, line_points, is_def)
 end
 
+local function is_non_damage_health_event(dmg_data)
+    if type(dmg_data) ~= 'table' then
+        return false
+    end
+    local old_hp = tonumber(dmg_data.OldHealth)
+    local new_hp = tonumber(dmg_data.NewHealth)
+    return old_hp ~= nil and new_hp ~= nil and new_hp >= old_hp
+end
+
 ---Accumulate an engine `ObjectHealthChanged` callback (`V2_BestAI_ObjectDamaged`) into plain pending state.
 ---@param game table
 ---@param data table?
@@ -1209,7 +1218,7 @@ end
 ---@param dmg_peaks table<integer, number>?
 ---@return boolean
 function M.record_damage_event(game, data, pending, dmg_data, params, line_points, company_sector, dmg_peaks)
-    if type(pending) ~= 'table' then
+    if type(pending) ~= 'table' or is_non_damage_health_event(dmg_data) then
         return false
     end
     local obj = damage_event_object(dmg_data, params)

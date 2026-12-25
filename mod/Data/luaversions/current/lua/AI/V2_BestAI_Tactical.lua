@@ -1049,14 +1049,16 @@ local function axis_distance(wx, wy, axis)
     return math.sqrt(dx * dx + dy * dy)
 end
 
-local function reset_attack_tracking_state(s)
+local function reset_attack_tracking_state(s, clear_axis)
     s.scouted_ids = {}
     s.suppressed_ids = {}
     s.failed_fire_ids = {}
     s.cleared_axis_ids = {}
     s.smoke_until_tick = 0
-    s.last_axis_x = nil
-    s.last_axis_y = nil
+    if clear_axis == true then
+        s.last_axis_x = nil
+        s.last_axis_y = nil
+    end
     s.active_wave_ids = {}
     s.wave_start_dist = nil
 end
@@ -1064,9 +1066,8 @@ end
 local function reset_stalled_wave_state(s, atk_st)
     local stall = HOST.AttackData.wave_stall_ticks or 60
     if atk_st.wave_launched == true and (atk_st.phase_ticks or 0) >= stall then
-        reset_attack_tracking_state(s)
+        reset_attack_tracking_state(s, false)
     end
-    HOST.company_refs = {}
 end
 
 -- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
@@ -1327,7 +1328,7 @@ function V2_BestAI_AttachWitness(witness)
     if s.mode == 'pending' then
         s.attack_ticks = 0
         s.attack_fallback = false
-        reset_attack_tracking_state(s)
+        reset_attack_tracking_state(s, true)
     end
     HOST.company_refs = {}
     if
