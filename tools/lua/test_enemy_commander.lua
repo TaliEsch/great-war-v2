@@ -536,8 +536,8 @@ local function make_live_env(opts)
         Get_Company_Health = function(o)
             return o.hp or 100
         end,
-        Get_Object_Classification = function()
-            return 'Trench'
+        Get_Object_Classification = function(o)
+            return o and o.class or 'Building'
         end,
         Get_Player_Currency = function()
             return 500
@@ -1284,6 +1284,16 @@ local function test_p220d_log_replay()
     confirm(has_receipt(receipts, 'AI.V2_TEST_in_see_y') and has_receipt(receipts, 'AI.V2_TEST_t040_e1'))
 end
 
+local function make_french_woods_sector_trenches()
+    local hq = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
+    local tr_x = { id = 500, owner = 1, kind = 'TRENCH_BASIC', x = -5000, y = 2820 }
+    local tr_y = { id = 504, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 2820 }
+    local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
+    local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
+    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
+    return hq, tr_x, tr_y, tr_w, tr_e, tr_r
+end
+
 local function test_p220e_real_map_scale_replay()
     -- Offline replay of the exact P220e French Woods world coordinates (25 Dec 10:50:15..10:51:13 UTC):
     -- German front trenches at Z: (3860, 2820) & (7700, 2820), rear (6740, 4420), HQ (-8620, 10820).
@@ -1297,14 +1307,10 @@ local function test_p220e_real_map_scale_replay()
     -- Stock ScoutCheck is switched off on defence (never pulls defenders off Z).
     env.OffenseManager:ScoutCheck()
     confirm((orders.scouts or 0) == 0)
-    objs.gd.MyHQTrench = { id = 499, owner = 1, kind = 'TRENCH_HQ', x = -8620, y = 10820 }
     -- Include Sector X/Y front-line trenches (radially closer to NW HQ) to verify they are
     -- never misclassified as rear trenches behind Sector Z's front line.
-    local tr_x = { id = 500, owner = 1, kind = 'TRENCH_BASIC', x = -5000, y = 2820 }
-    local tr_y = { id = 504, owner = 1, kind = 'TRENCH_BASIC', x = 0, y = 2820 }
-    local tr_w = { id = 501, owner = 1, kind = 'TRENCH_BASIC', x = 3860, y = 2820 }
-    local tr_e = { id = 502, owner = 1, kind = 'TRENCH_BASIC', x = 7700, y = 2820 }
-    local tr_r = { id = 503, owner = 1, kind = 'TRENCH_BASIC', x = 6740, y = 4420 }
+    local hq, tr_x, tr_y, tr_w, tr_e, tr_r = make_french_woods_sector_trenches()
+    objs.gd.MyHQTrench = hq
     objs.gd.Assets.DefensiveTrenches = { tr_x, tr_y, tr_w, tr_e, tr_r }
     local elite_6164 = { id = 6164, owner = 1, hp = 450, x = 5700, y = -200 }
     objs.def_companies[1] = nil
@@ -1369,6 +1375,218 @@ local function test_p220e_real_map_scale_replay()
     atk_env.OffenseManager:Init(1, atk_objs.gd)
     atk_env.OffenseManager:ScoutCheck()
     confirm(atk_orders.scouts == 1)
+
+    -- Historical Battles (IsNotHistorical = false) and Tutorials (TutorialActive = true) delegate to stock.
+    local hist_env, hist_orders, _, _, hist_objs = make_live_env()
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', hist_env)
+    hist_objs.gd.OffensiveMode = false
+    hist_objs.gd.IsNotHistorical = false
+    hist_env.OffenseManager:Init(1, hist_objs.gd)
+    hist_env.OffenseManager:ScoutCheck()
+    confirm(hist_orders.scouts == 1)
+    hist_objs.gd.IsNotHistorical = true
+    hist_objs.gd.TutorialActive = true
+    hist_env.OffenseManager:ScoutCheck()
+    confirm(hist_orders.scouts == 2)
+end
+
+local function test_whole_army_watch_and_nearest_segment()
+    -- Verifies whole-army watch, real build 17044257 barbed wire/spurs, perpendicular firing-trench
+    -- segment geometry, far-sector move classification, aircraft sortie exclusion, and role mapping.
+    local env, orders, receipts, _, objs = boot_live_defense_env(nil, 4)
+    local hq, tr_x, _, tr_w, _, tr_r = make_french_woods_sector_trenches()
+    objs.gd.MyHQTrench = hq
+    local spur_z = { id = 510, owner = 1, kind = 'TRENCH_SPUR_MG_CONCRETE_GERMAN_04', x = 5300, y = 1200 }
+    local wire_z = { id = 511, owner = 1, kind = 'GRID_PLACE_BARBWIRE_00', x = 5400, y = 900 }
+    local aa_z = { id = 512, owner = 1, kind = 'TRENCH_SPUR_ANTIAIR_GERMAN_00', x = 5100, y = 1400 }
+    local non_bldg =
+        { id = 513, owner = 1, kind = 'GRID_PLACE_BARBWIRE_00', class = 'Company', x = 5400, y = -2600 }
+    objs.gd.Assets.DefensiveTrenches = { tr_x, tr_w, tr_r }
+    objs.def_companies[1] = nil
+    objs.def_companies[2] = nil
+    objs.def_companies[3] = nil
+
+    -- Two AI companies NOT in DefensiveCompanies or OwnedForces (only visible via whole-army engine scan).
+    local far_scout = { id = 7001, owner = 1, hp = 450, x = 5300, y = -6500 }
+    local wire_guard = { id = 7002, owner = 1, hp = 450, x = 5400, y = 700 }
+    local fighter =
+        { id = 7003, owner = 1, kind = 'COMPANY_AIRCRAFT_GERMAN_FIGHTER', hp = 450, x = 3860, y = 2820 }
+    local enemy_co = { id = 7099, owner = 2, hp = 450, x = 5400, y = -6600 }
+    local engine_companies = { far_scout, wire_guard, fighter, enemy_co }
+    env.PGGame.Collect_Objects_By_Classification = function(set, kind)
+        if kind == 'Company' then
+            for i = 1, #engine_companies do
+                set[#set + 1] = engine_companies[i]
+            end
+        end
+    end
+    local player_scans = 0
+    env.PGGame.Collect_Player_Objects = function(set, player)
+        if player == objs.gd.AIPlayer then
+            player_scans = player_scans + 1
+            set[#set + 1] = tr_x
+            set[#set + 1] = tr_w
+            set[#set + 1] = tr_r
+            set[#set + 1] = spur_z
+            set[#set + 1] = wire_z
+            set[#set + 1] = aa_z
+            set[#set + 1] = non_bldg
+        end
+    end
+
+    -- Quiet settle ticks: zero losses anywhere; each tick performs only 1 Collect_Player_Objects scan.
+    for _ = 1, 10 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(player_scans == 10)
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_in_bleed_far'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+
+    -- Friendly aircraft taking AA damage over front trench and despawning at sortie end must NOT count
+    -- as front-line sector attrition or trigger a false yield.
+    fighter.hp = 300
+    env.V2_BestAI_DefenseTick()
+    engine_companies = { far_scout, wire_guard, enemy_co }
+    env.V2_BestAI_DefenseTick()
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+
+    -- Far-off scout across the river takes heavy losses: tracked as bleeding_elsewhere (in_bleed_far),
+    -- NEVER drops silently, and NEVER causes a false trench yield (still act_hold, no read_l1/trigger_losses).
+    far_scout.hp = 200
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_bleed_far'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_read_l1'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(not has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    for _ = 14, 20 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(has_receipt(receipts, 'AI.V2_TEST_t040_bf1'))
+
+    -- Verify resolve_company_sector handles in-sector -> out-of-sector move (`cur_sector[id] == false`)
+    -- both when `prev_sector` held a trench ID and when `prev_sector == nil`.
+    local s_move, f_move, by_move = Defense.compute_classified_hp_loss(
+        { [7100] = 450 },
+        { [7100] = 250 },
+        { [7100] = 450 },
+        { [7100] = true },
+        { [7100] = 501 },
+        { [7100] = false }
+    )
+    confirm(s_move == 0 and f_move > 0 and by_move[501] == nil)
+    local s_nil, f_nil = Defense.compute_classified_hp_loss(
+        { [7100] = 450 },
+        { [7100] = 250 },
+        { [7100] = 450 },
+        { [7100] = true },
+        nil,
+        { [7100] = false }
+    )
+    confirm(s_nil == 0 and f_nil > 0)
+
+    -- Now enemy tank advances to (5377, -2500): d_hub(tr_w)=5533 > 4200, but d_spur(5300,1200)=3701 <= 4200!
+    -- Place a friendly fighter right over the tank to verify airborne support does NOT block defensive artillery.
+    local mk4 = { id = 14301, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 5377, y = -2500 }
+    local flyover =
+        { id = 7004, owner = 1, kind = 'COMPANY_AIRCRAFT_GERMAN_FIGHTER', hp = 450, x = 5377, y = -2500 }
+    engine_companies = { far_scout, wire_guard, flyover, enemy_co }
+    objs.gd.EnemyForces = {
+        GetList = function()
+            return { { gameReference = mk4 } }
+        end,
+    }
+    env.PGServer.Can_See_Position = function()
+        return true
+    end
+    wire_guard.hp = 200
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1') and has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank') and has_receipt(receipts, 'AI.V2_TEST_act_yield'))
+    confirm(#orders.garrisons >= 1 and orders.garrisons[1].tr == tr_r.id)
+    confirm(#orders.arty >= 1)
+end
+
+local function test_trench_segment_facing_and_roles()
+    -- 1. 1,920-unit firing-trench segment geometry (perpendicular to Get_Object_Facing):
+    --    In build 17044257, east-west firing trenches face 270 deg (south) or 90 deg (north).
+    --    Tank at (8800, 2820) is d_hub=4940 > 4200 from (3860, 2820), yet d_seg=3980 <= 4200 from
+    --    the east endpoint (4820, 2820); negative control south at (3860, -1800) is d=4620 > 4200.
+    local env, _, receipts, _, objs = boot_live_defense_env(nil, 4)
+    local hq, _, _, tr_w, _, tr_r = make_french_woods_sector_trenches()
+    objs.gd.MyHQTrench = hq
+    objs.gd.Assets.DefensiveTrenches = { tr_w, tr_r }
+    local mk4 = { id = 14301, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 8800, y = 2820 }
+    objs.gd.EnemyForces = {
+        GetList = function()
+            return { { gameReference = mk4 } }
+        end,
+    }
+    env.PGServer.Can_See_Position = function()
+        return true
+    end
+    ---@type integer?
+    local cur_facing = 270
+    env.PGGame.Get_Object_Facing = function()
+        return cur_facing
+    end
+    local function senses_tank(x, y)
+        mk4.x, mk4.y = x, y
+        local tank_threat = Defense.observe_threat({
+            game = env.PGGame,
+            server = env.PGServer,
+            data = objs.gd,
+        }, tr_w)
+        return tank_threat
+    end
+    for _, ew_deg in ipairs({ 270, 90 }) do
+        cur_facing = ew_deg
+        confirm(senses_tank(8800, 2820) == true)
+        confirm(senses_tank(3860, -1800) == false)
+    end
+    -- North-south trench facing east (0 deg): south tank at (3860, -1800) has d_seg=3660 <= 4200,
+    -- while east tank at (8800, 2820) has d_seg=4940 > 4200.
+    cur_facing = 0
+    confirm(senses_tank(3860, -1800) == true)
+    confirm(senses_tank(8800, 2820) == false)
+    -- Oblique trench (facing 45 deg -> span runs NW-SE): SE point (4539, 2141) reaches tank at (7400, -700).
+    cur_facing = 45
+    confirm(senses_tank(7400, -700) == true)
+    -- Without facing (hub fallback), the east tank at d_hub=4940 is outside 4200.
+    cur_facing = nil
+    confirm(senses_tank(8800, 2820) == false)
+
+    -- 2. Mod/DLC unknown type, stock ObjectsToTrack categories, and antitank infantry ordering.
+    objs.gd.ObjectsToTrack.COMPANY_WHIPPET_MOD = 'TANK_LIGHT'
+    objs.gd.ObjectsToTrack.COMPANY_STORM_MOD = 'INFANTRY_STORMTROOPER'
+    objs.gd.ObjectsToTrack.COMPANY_HOW_MOD = 'ARTILLERY_HEAVY'
+    local flyover =
+        { id = 7004, owner = 1, kind = 'COMPANY_AIRCRAFT_GERMAN_FIGHTER', hp = 450, x = 5377, y = -2500 }
+    local r_lt, k_lt = Defense.classify_company_role(env.PGGame, objs.gd, { kind = 'COMPANY_WHIPPET_MOD' })
+    local r_st, k_st = Defense.classify_company_role(env.PGGame, objs.gd, { kind = 'COMPANY_STORM_MOD' })
+    local r_ah, k_ah = Defense.classify_company_role(env.PGGame, objs.gd, { kind = 'COMPANY_HOW_MOD' })
+    local r_at, k_at =
+        Defense.classify_company_role(env.PGGame, objs.gd, { kind = 'COMPANY_ANTITANK_INFANTRY' })
+    local r_fl, k_fl = Defense.classify_company_role(env.PGGame, objs.gd, { kind = 'COMPANY_FLAMETHROWER_01' })
+    local r_air, k_air = Defense.classify_company_role(env.PGGame, objs.gd, flyover)
+    confirm(r_lt == 'tank' and k_lt == true)
+    confirm(r_st == 'infantry' and k_st == true)
+    confirm(r_ah == 'artillery' and k_ah == true)
+    confirm(r_at == 'infantry' and k_at == true)
+    confirm(r_fl == 'infantry' and k_fl == true)
+    confirm(r_air == 'support' and k_air == true)
+    local mod_co = { id = 7050, owner = 1, kind = 'COMPANY_MOD_CYCLE_SQUAD_01', hp = 450, x = 5400, y = 700 }
+    local role_unk, known_unk = Defense.classify_company_role(env.PGGame, objs.gd, mod_co)
+    confirm(role_unk == 'infantry' and known_unk == false)
+    local role_tk, known_tk = Defense.classify_company_role(env.PGGame, objs.gd, mk4)
+    confirm(role_tk == 'tank' and known_tk == true)
+    env.PGGame.Collect_Objects_By_Classification = function(set, kind)
+        if kind == 'Company' then
+            set[#set + 1] = mod_co
+        end
+    end
+    env.V2_BestAI_DefenseTick()
+    confirm(has_receipt(receipts, 'AI.V2_TEST_in_role_unknown'))
 end
 
 test_personas()
@@ -1383,6 +1601,8 @@ test_p220b_quiet_start_holds_60s()
 test_flank_sector_threat_and_post_tick28()
 test_p220d_log_replay()
 test_p220e_real_map_scale_replay()
+test_whole_army_watch_and_nearest_segment()
+test_trench_segment_facing_and_roles()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 print('test_enemy_commander: PASS')

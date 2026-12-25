@@ -1430,10 +1430,28 @@ STAGE1_AI_RECEIPTS = (
     "counterattack_fault",
     "in_see_y",
     "in_see_n",
+    "in_bleed_far",
+    "in_role_unknown",
     *(
         f"{tick}_{tag}"
         for tick in ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
-        for tag in ("p00", "p20", "p40", "p60", "l0", "l1", "e0", "e1", "e4", "c0", "c1", "c4", "tank", "contest")
+        for tag in (
+            "p00",
+            "p20",
+            "p40",
+            "p60",
+            "l0",
+            "l1",
+            "e0",
+            "e1",
+            "e4",
+            "c0",
+            "c1",
+            "c4",
+            "tank",
+            "contest",
+            "bf1",
+        )
     ),
 )
 

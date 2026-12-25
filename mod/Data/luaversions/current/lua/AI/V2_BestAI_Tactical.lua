@@ -65,6 +65,8 @@ local HOST = {
     tick_timer = nil,
     company_hp = nil,
     company_peak_hp = nil,
+    company_sector = nil,
+    bleeding_elsewhere = 0,
     root = nil,
     runtime = nil,
     orig_load_gameplay_data = nil,
@@ -201,48 +203,64 @@ local function update_peak_hp(hp_map)
     return HOST.company_peak_hp
 end
 
-local function compute_combat_losses(st, hp_map, alive_ids, next_ticks)
-    local peaks = update_peak_hp(hp_map)
-    if next_ticks <= SETTLE_TICKS then
-        HOST.company_hp = hp_map
-        return 0
+local function decay_or_add(prev_val, delta)
+    local base = prev_val or 0
+    if delta > 0 then
+        return base + delta
     end
-    local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map, peaks, alive_ids)
-    HOST.company_hp = hp_map
-    local losses = st.losses_per_min or 0
-    if hp_loss > 0 then
-        return losses + hp_loss
-    end
-    local decayed = losses * 0.85
+    local decayed = base * 0.85
     return decayed < 0.01 and 0 or decayed
 end
 
-local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
+local function compute_combat_losses(st, hp_map, alive_ids, sector_map, next_ticks)
+    local peaks = update_peak_hp(hp_map)
+    if next_ticks <= SETTLE_TICKS then
+        HOST.company_hp = hp_map
+        HOST.company_sector = sector_map
+        HOST.bleeding_elsewhere = 0
+        return 0, 0, {}
+    end
+    local sec_loss, far_loss, by_sector = HOST.Defense.compute_classified_hp_loss(
+        HOST.company_hp,
+        hp_map,
+        peaks,
+        alive_ids,
+        HOST.company_sector,
+        sector_map
+    )
+    HOST.company_hp = hp_map
+    HOST.company_sector = sector_map
+    local losses = decay_or_add(st.losses_per_min, sec_loss)
+    local far = decay_or_add(HOST.bleeding_elsewhere, far_loss)
+    HOST.bleeding_elsewhere = far
+    return losses, far, by_sector
+end
+
+local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_read)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
-    local field_count, field_hp, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested, visible_enemies = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
-    local next_ticks = (st.live_ticks or 0) + 1
-    local losses = compute_combat_losses(st, hp_map, alive_ids, next_ticks)
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
     return {
-        losses_per_min = losses,
+        losses_per_min = army_read.losses,
+        bleeding_elsewhere = army_read.far_losses,
+        has_unknown_role = army_read.unknown_role == true,
         tank_threat = tank_threat,
         forward_contested = forward_contested,
         visible_enemies = visible_enemies,
         has_can_see = has_can_see,
         has_prepared_rear = rear ~= nil,
         reserves = reserves,
-        field_count = field_count,
-        field_hp = field_hp,
+        field_count = army_read.field_count,
+        field_hp = army_read.field_hp,
         supply = supply,
         yielded = st.yielded == true,
         arty_ready = bat ~= nil,
         arty_prep_done = st.arty_prep_done == true,
-        live_ticks = next_ticks,
-        elapsed_since_yield = st.yielded and ((next_ticks - (st.yield_tick or 0)) * 2) or 0,
+        live_ticks = army_read.next_ticks,
+        elapsed_since_yield = st.yielded and ((army_read.next_ticks - (st.yield_tick or 0)) * 2) or 0,
         fwd_id = fwd_id,
         fwd_x = tx,
         fwd_y = ty,
@@ -394,11 +412,14 @@ function V2_BestAI_OffenseInit(self, player, gd)
 end
 
 ---Switch off stock OffenseManager:ScoutCheck on defence (stops suicide scouts pulled off Z).
+---Preserves Historical Battles and Tutorials untouched per the Stock AI Authority Table.
 ---@param self table
 ---@param ... any
 ---@return any
 function V2_BestAI_ScoutCheck(self, ...)
-    if not HOST.disabled and HOST.mode == 'defend' then
+    local normal_battle = type(AIData) ~= 'table'
+        or (AIData.IsNotHistorical ~= false and AIData.TutorialActive ~= true)
+    if not HOST.disabled and HOST.mode == 'defend' and normal_battle then
         return nil
     end
     return HOST.orig_scout_check(self, ...)
@@ -453,14 +474,14 @@ function V2_BestAI_LaunchAirMission(self, pos, mission)
     return HOST.orig_launch_air(self, pos, mission)
 end
 
-local function resolve_defense_targets(ctx, st)
+local function resolve_defense_targets(ctx, st, bleeding_sectors)
     if st.yielded == true then
         local target_obj, tx, ty =
             HOST.Defense.resolve_yielded_target(ctx.game, st.yielded_trench_id, st.yielded_x, st.yielded_y)
         local rear = HOST.Defense.find_staging_rear(ctx.game, ctx.data, st.yielded_trench_id, tx, ty)
         return target_obj, tx, ty, rear
     end
-    local fwd, rear = HOST.Defense.find_threatened_forward_and_rear(ctx)
+    local fwd, rear = HOST.Defense.find_threatened_forward_and_rear(ctx, bleeding_sectors)
     if fwd == nil then
         return nil, nil, nil, nil
     end
@@ -508,11 +529,23 @@ function V2_BestAI_DefenseTick()
         return
     end
     local ctx = build_ctx()
-    local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st)
+    ctx.line_points = HOST.Defense.load_line_points(ctx.game, ctx.data)
+    local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role =
+        HOST.Defense.read_company_health_map(ctx.game, ctx.data, ctx.line_points)
+    local next_ticks = (st.live_ticks or 0) + 1
+    local losses, far_losses, by_sector = compute_combat_losses(st, hp_map, alive_ids, sector_map, next_ticks)
+    local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st, by_sector)
     if tx == nil or ty == nil then
         return
     end
-    local snap = build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
+    local snap = build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, {
+        field_count = field_count,
+        field_hp = field_hp,
+        losses = losses,
+        far_losses = far_losses,
+        unknown_role = unknown_role,
+        next_ticks = next_ticks,
+    })
     HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
         kind = 'ai_defense',
         round = 0,
@@ -578,6 +611,8 @@ function V2_BestAI_AttachWitness(witness)
         HOST.root = Store.start(HOST.runtime, 0, nil, false)
         HOST.company_hp = nil
         HOST.company_peak_hp = nil
+        HOST.company_sector = nil
+        HOST.bleeding_elsewhere = 0
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
