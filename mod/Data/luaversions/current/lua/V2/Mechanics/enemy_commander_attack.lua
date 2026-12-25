@@ -661,19 +661,26 @@ local function resolve_axis(cfg, state, works, payload)
 end
 
 local function init_next_state(state, axis, reset)
-    return {
+    local next_state = {
         phase = reset and 'IDLE' or (state.phase or 'IDLE'),
         axis_id = axis and axis.id or nil,
         axis_x = axis and axis.x or nil,
         axis_y = axis and axis.y or nil,
         axis_kind = axis and axis.kind or nil,
         phase_ticks = reset and 1 or ((state.phase_ticks or 0) + 1),
-        recon_done = (not reset) and state.recon_done == true,
-        wave_launched = (not reset) and state.wave_launched == true,
-        wave_arrived = (not reset) and state.wave_arrived == true,
-        wave_cap = (not reset) and state.wave_cap or nil,
+        recon_done = false,
+        wave_launched = false,
+        wave_arrived = false,
+        wave_cap = nil,
         last_order = 'HOLD',
     }
+    if not reset then
+        next_state.recon_done = state.recon_done == true
+        next_state.wave_launched = state.wave_launched == true
+        next_state.wave_arrived = state.wave_arrived == true
+        next_state.wave_cap = state.wave_cap
+    end
+    return next_state
 end
 
 local function step_attack(state, payload, cfg)

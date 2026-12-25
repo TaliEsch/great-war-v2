@@ -1410,36 +1410,49 @@ def _ai_receipts(files, prefix, names):
         files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
-def stage1_ai_archive(rev, out, validate):
-    """Seal the repo-native Stage 1 tactical AI Skirmish test kit (no DLL, stock difficulty & strategic AI)."""
-    witness = "tools/lua/V2_TESTAiStage1.lua"
+def _tactical_ai_archive(rev, out, validate, spec):
+    witness = f"tools/lua/{spec['witness']}.lua"
     mod_paths = [
         "mod/" + META,
         "mod/" + AI_ENTRY,
         *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
-        *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data")),
-        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense")),
+        *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
     kit = snapshot(rev, [witness, *mod_paths])
     files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
     player_only(files)
-    files[LUA + "AI/V2_TESTAiStage1.lua"] = kit[witness]
-    files[AI_ENTRY] = (
-        files[AI_ENTRY].rstrip(b"\n") + b"\nV2_BestAI_AttachWitness(require('AI.V2_TESTAiStage1').create(require))\n"
-    )
+    files[f"{LUA}AI/{spec['witness']}.lua"] = kit[witness]
+    attach = f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n".encode()
+    files[AI_ENTRY] = files[AI_ENTRY].rstrip(b"\n") + attach
     _bind_tactical_ai(files, {})
-    _ai_receipts(files, "V2_TEST", STAGE1_AI_RECEIPTS)
-    _test_identity(
-        files,
-        "ai-stage1",
-        "Stage 1 tactical AI Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
-        "TACTICAL   /   AI STAGE 1",
-        "STAGE 1    /    NORMAL",
+    _ai_receipts(files, spec["prefix"], spec["receipts"])
+    _test_identity(files, spec["family"], spec["summary"], spec["card"], spec["subcard"])
+    return _test_archive(rev, out, files, spec["family"], validate)
+
+
+def stage1_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 1 tactical AI Skirmish test kit (no DLL, stock difficulty & strategic AI)."""
+    return _tactical_ai_archive(
+        rev,
+        out,
+        validate,
+        {
+            "family": "ai-stage1",
+            "witness": "V2_TESTAiStage1",
+            "mechanics": ("", "Data"),
+            "strategies": ("Fortify", "Defense"),
+            "prefix": "V2_TEST",
+            "receipts": STAGE1_AI_RECEIPTS,
+            "summary": "Stage 1 tactical AI Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
+            "card": "TACTICAL   /   AI STAGE 1",
+            "subcard": "STAGE 1    /    NORMAL",
+        },
     )
-    return _test_archive(rev, out, files, "ai-stage1", validate)
 
 
 STAGE2_AI_GUIDE = "docs/tests/ai-stage2.md"
+_STAGE2_TICKS = tuple(range(20, 301, 20))
 STAGE2_AI_RECEIPTS = (
     "atk_delegate_ok",
     "delegate_fault",
@@ -1459,42 +1472,29 @@ STAGE2_AI_RECEIPTS = (
     "atk_wave_arrived",
     "in_see_y",
     "in_see_n",
-    *(f"atk_tick_{s}s" for s in (20, 40, 60, 80, 100, 120, 140)),
-    *(
-        f"{tick}_{tag}"
-        for tick in ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
-        for tag in ("e0", "e1", "e4", "c0", "c1", "c4")
-    ),
+    *(f"atk_tick_{s}s" for s in _STAGE2_TICKS),
+    *(f"t{s:03d}_{tag}" for s in _STAGE2_TICKS for tag in ("e0", "e1", "e4", "c0", "c1", "c4")),
 )
 
 
 def stage2_ai_archive(rev, out, validate):
     """Seal the repo-native Stage 2 tactical AI ATTACKING Skirmish test kit (no DLL, stock difficulty)."""
-    witness = "tools/lua/V2_TESTAiStage2.lua"
-    mod_paths = [
-        "mod/" + META,
-        "mod/" + AI_ENTRY,
-        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
-        *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
-        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack")),
-    ]
-    kit = snapshot(rev, [witness, *mod_paths])
-    files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
-    player_only(files)
-    files[LUA + "AI/V2_TESTAiStage2.lua"] = kit[witness]
-    files[AI_ENTRY] = (
-        files[AI_ENTRY].rstrip(b"\n") + b"\nV2_BestAI_AttachWitness(require('AI.V2_TESTAiStage2').create(require))\n"
+    return _tactical_ai_archive(
+        rev,
+        out,
+        validate,
+        {
+            "family": "ai-stage2",
+            "witness": "V2_TESTAiStage2",
+            "mechanics": ("", "Data", "_attack", "_attackData"),
+            "strategies": ("Fortify", "Defense", "Attack"),
+            "prefix": "V2_TEST2",
+            "receipts": STAGE2_AI_RECEIPTS,
+            "summary": "Stage 2 tactical AI ATTACKING Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
+            "card": "TACTICAL   /   AI STAGE 2",
+            "subcard": "STAGE 2    /    ATTACKING",
+        },
     )
-    _bind_tactical_ai(files, {})
-    _ai_receipts(files, "V2_TEST2", STAGE2_AI_RECEIPTS)
-    _test_identity(
-        files,
-        "ai-stage2",
-        "Stage 2 tactical AI ATTACKING Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
-        "TACTICAL   /   AI STAGE 2",
-        "STAGE 2    /    ATTACKING",
-    )
-    return _test_archive(rev, out, files, "ai-stage2", validate)
 
 
 def entry_archive(rev, out, validate):

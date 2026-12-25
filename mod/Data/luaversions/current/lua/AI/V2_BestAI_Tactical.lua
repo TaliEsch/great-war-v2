@@ -14,16 +14,14 @@ local stock_ok = ok_stock
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local deps_ok = stock_ok
+
 local function load_dep(loader)
     if not deps_ok then
         return nil
     end
     local ok, mod = pcall(loader)
     deps_ok = ok and type(mod) == 'table'
-    if deps_ok then
-        return mod
-    end
-    return nil
+    return deps_ok and mod or nil
 end
 
 local function load_optional_dep(loader)
@@ -31,48 +29,49 @@ local function load_optional_dep(loader)
         return nil
     end
     local ok, mod = pcall(loader)
-    if ok and type(mod) == 'table' then
-        return mod
-    end
-    return nil
+    return (ok and type(mod) == 'table') and mod or nil
 end
 
-Core = load_dep(function()
-    return require('V2.Core')
-end)
-Store = load_dep(function()
-    return require('V2.Store')
-end)
-Util = load_dep(function()
-    return require('V2.Util')
-end)
-CommanderData = load_dep(function()
-    return require('V2.Mechanics.enemy_commanderData')
-end)
-Commander = load_dep(function()
-    return require('V2.Mechanics.enemy_commander')
-end)
-Fortify = load_dep(function()
-    return require('AI.V2_Strategies.V2_AI_Fortify')
-end)
-Defense = load_dep(function()
-    return require('AI.V2_Strategies.V2_AI_Defense')
-end)
-AttackData = load_optional_dep(function()
-    return require('V2.Mechanics.enemy_commander_attackData')
-end)
-AttackRule = load_optional_dep(function()
-    return require('V2.Mechanics.enemy_commander_attack')
-end)
-AttackAdapter = load_optional_dep(function()
-    return require('AI.V2_Strategies.V2_AI_Attack')
-end)
-if not (AttackData and AttackRule and AttackAdapter) then
-    AttackData, AttackRule, AttackAdapter = nil, nil, nil
+local function load_modules()
+    Core = load_dep(function()
+        return require('V2.Core')
+    end)
+    Store = load_dep(function()
+        return require('V2.Store')
+    end)
+    Util = load_dep(function()
+        return require('V2.Util')
+    end)
+    CommanderData = load_dep(function()
+        return require('V2.Mechanics.enemy_commanderData')
+    end)
+    Commander = load_dep(function()
+        return require('V2.Mechanics.enemy_commander')
+    end)
+    Fortify = load_dep(function()
+        return require('AI.V2_Strategies.V2_AI_Fortify')
+    end)
+    Defense = load_dep(function()
+        return require('AI.V2_Strategies.V2_AI_Defense')
+    end)
+    AttackData = load_optional_dep(function()
+        return require('V2.Mechanics.enemy_commander_attackData')
+    end)
+    AttackRule = load_optional_dep(function()
+        return require('V2.Mechanics.enemy_commander_attack')
+    end)
+    AttackAdapter = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_Attack')
+    end)
+    if not (AttackData and AttackRule and AttackAdapter) then
+        AttackData, AttackRule, AttackAdapter = nil, nil, nil
+    end
+    if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
+        deps_ok = false
+    end
 end
-if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
-    deps_ok = false
-end
+
+load_modules()
 
 local HOST = {
     stock_ok = stock_ok,
@@ -635,6 +634,7 @@ local function build_attack_ctx()
         server = PGServer,
         misc = Misc,
         data = AIData,
+        defense = HOST.Defense,
         ability_mgr = type(AbilityManager) == 'table' and AbilityManager or nil,
         attack_rule = HOST.AttackRule,
         scouted_ids = HOST.scouted_ids,
@@ -712,7 +712,7 @@ local function run_attack_tick_body()
     HOST.attack_ticks = HOST.attack_ticks + 1
     local ctx = build_attack_ctx()
     local enemies = HOST.AttackAdapter.collect_enemy_snapshot(ctx)
-    local forces = HOST.AttackAdapter.collect_attack_forces(ctx.game, ctx.data)
+    local forces = HOST.AttackAdapter.collect_attack_forces(ctx.game, ctx.data, HOST.Defense)
     if #enemies == 0 and #forces.infantry == 0 and #forces.tanks == 0 then
         trigger_attack_fallback('empty_snapshot')
         return

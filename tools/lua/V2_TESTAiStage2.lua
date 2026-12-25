@@ -1,24 +1,33 @@
 -- TEST-only Stage 2 witness: forces AI ATTACKING in Skirmish (Normal 1.0x, Vision OFF)
--- and emits paired require/_ack receipts matching STAGE2-SPEC.md: passiveness suppression,
--- fog-honest axis selection, directed recon, timed fire support, coordinated multi-company
--- waves, wave arrival timing, per-tick input telemetry, and automatic stock fallback.
+-- and emits paired require/_ack receipts matching STAGE2-SPEC.md through t300 (5 min).
 local M = {}
 
-local function supplements_zero(gd)
-    return type(gd) == 'table'
-        and gd.Currency_CampaignMinimumSupplement == 0
-        and gd.Currency_SpurPurchaseMinimumSupplement == 0
-        and gd.Currency_TrenchPurchaseMinimumSupplement == 0
-        and gd.Currency_CommunicationsTrenchPurchaseMinimumSupplement == 0
+local SUPP_KEYS = {
+    'Currency_CampaignMinimumSupplement',
+    'Currency_SpurPurchaseMinimumSupplement',
+    'Currency_TrenchPurchaseMinimumSupplement',
+    'Currency_CommunicationsTrenchPurchaseMinimumSupplement',
+}
+
+local function no_supplements(gd)
+    if type(gd) ~= 'table' then
+        return false
+    end
+    for i = 1, #SUPP_KEYS do
+        if gd[SUPP_KEYS[i]] ~= 0 then
+            return false
+        end
+    end
+    return true
 end
 
-local function emit_pair(emit, emitted, name)
-    if emitted[name] then
+local function emit_ack(emit, seen, tag)
+    if seen[tag] then
         return true
     end
-    local ok, ack = pcall(emit, 'AI.V2_TEST2_' .. name)
-    if ok and ack == true then
-        emitted[name] = true
+    local ok, res = pcall(emit, 'AI.V2_TEST2_' .. tag)
+    if ok and res == true then
+        seen[tag] = true
         return true
     end
     return false
@@ -32,47 +41,48 @@ local TICK_MARKS = {
     { 50, 't100', 'atk_tick_100s' },
     { 60, 't120', 'atk_tick_120s' },
     { 70, 't140', 'atk_tick_140s' },
+    { 80, 't160', 'atk_tick_160s' },
+    { 90, 't180', 'atk_tick_180s' },
+    { 100, 't200', 'atk_tick_200s' },
+    { 110, 't220', 'atk_tick_220s' },
+    { 120, 't240', 'atk_tick_240s' },
+    { 130, 't260', 'atk_tick_260s' },
+    { 140, 't280', 'atk_tick_280s' },
+    { 150, 't300', 'atk_tick_300s' },
 }
 
-local function enemy_bucket(n)
+local function bucket_tag(n, prefix)
     if type(n) ~= 'number' or n <= 0 then
-        return 'e0'
+        return prefix .. '0'
     end
-    return n >= 4 and 'e4' or 'e1'
+    return n >= 4 and (prefix .. '4') or (prefix .. '1')
 end
 
-local function company_bucket(n)
-    if type(n) ~= 'number' or n <= 0 then
-        return 'c0'
-    end
-    return n >= 4 and 'c4' or 'c1'
-end
-
-local function emit_ticks(emit, emitted, payload, ticks)
+local function emit_ticks(emit, seen, payload, ticks)
     if type(payload) == 'table' then
-        emit_pair(emit, emitted, payload.has_can_see == true and 'in_see_y' or 'in_see_n')
+        emit_ack(emit, seen, payload.has_can_see == true and 'in_see_y' or 'in_see_n')
     end
     for i = 1, #TICK_MARKS do
         local mark = TICK_MARKS[i]
-        if ticks >= mark[1] and not emitted[mark[3]] then
-            emit_pair(emit, emitted, mark[3])
+        if ticks >= mark[1] and not seen[mark[3]] then
+            emit_ack(emit, seen, mark[3])
             if type(payload) == 'table' then
                 local total_co = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
-                emit_pair(emit, emitted, mark[2] .. '_' .. enemy_bucket(payload.visible_enemies))
-                emit_pair(emit, emitted, mark[2] .. '_' .. company_bucket(total_co))
+                emit_ack(emit, seen, mark[2] .. '_' .. bucket_tag(payload.visible_enemies, 'e'))
+                emit_ack(emit, seen, mark[2] .. '_' .. bucket_tag(total_co, 'c'))
             end
         end
     end
 end
 
-local function emit_fire_receipt(emit, emitted, support)
-    emit_pair(emit, emitted, 'atk_prep_fired')
+local function emit_fire_receipt(emit, seen, support)
+    emit_ack(emit, seen, 'atk_prep_fired')
     if support == 'light_suppress' then
-        emit_pair(emit, emitted, 'atk_fire_light')
+        emit_ack(emit, seen, 'atk_fire_light')
     elseif support == 'heavy_area' then
-        emit_pair(emit, emitted, 'atk_fire_heavy')
+        emit_ack(emit, seen, 'atk_fire_heavy')
     else
-        emit_pair(emit, emitted, 'atk_fire_other')
+        emit_ack(emit, seen, 'atk_fire_other')
     end
 end
 
@@ -80,22 +90,22 @@ end
 ---@param emit fun(name: string): any
 ---@return table
 function M.create(emit)
-    local emitted = {}
+    local seen = {}
     return {
         forced_persona = 'ELASTIC_COUNTERPUNCHER',
         force_attack = true,
         on_delegate = function(stock_ok, deps_ok)
-            emit_pair(emit, emitted, (stock_ok and deps_ok) and 'atk_delegate_ok' or 'delegate_fault')
+            emit_ack(emit, seen, (stock_ok and deps_ok) and 'atk_delegate_ok' or 'delegate_fault')
         end,
         on_fortify = function(persona, gd, built, target)
             local ok = type(persona) == 'table'
-                and supplements_zero(gd)
+                and no_supplements(gd)
                 and type(built) == 'number'
                 and built >= target
-            emit_pair(emit, emitted, ok and 'fortify_ok' or 'fortify_fault')
+            emit_ack(emit, seen, ok and 'fortify_ok' or 'fortify_fault')
         end,
         on_fortify_fault = function()
-            emit_pair(emit, emitted, 'fortify_fault')
+            emit_ack(emit, seen, 'fortify_fault')
         end,
         on_activate = function(persona, host_state, gd)
             local ok = type(persona) == 'table'
@@ -103,37 +113,37 @@ function M.create(emit)
                 and host_state.mode == 'attack'
                 and host_state.free_vision == false
                 and host_state.fog_honest == true
-                and supplements_zero(gd)
+                and no_supplements(gd)
                 and (type(gd) ~= 'table' or (gd.DefenseAmbushDelay or 0) == 0)
-            emit_pair(emit, emitted, ok and 'atk_mode_on' or 'attack_fault')
+            emit_ack(emit, seen, ok and 'atk_mode_on' or 'attack_fault')
         end,
         on_scout_suppressed = function()
-            emit_pair(emit, emitted, 'scout_suppressed')
+            emit_ack(emit, seen, 'scout_suppressed')
         end,
         on_attack_fallback = function()
-            emit_pair(emit, emitted, 'atk_fallback')
+            emit_ack(emit, seen, 'atk_fallback')
         end,
         on_attack_decision = function(payload, st, exec, ticks)
-            emit_ticks(emit, emitted, payload, ticks or 0)
+            emit_ticks(emit, seen, payload, ticks or 0)
             if type(st) ~= 'table' then
                 return
             end
             if st.axis_x ~= nil and st.axis_y ~= nil then
-                emit_pair(emit, emitted, 'atk_axis_picked')
+                emit_ack(emit, seen, 'atk_axis_picked')
             end
             local ok = type(exec) == 'table' and exec.executed == true
             if st.last_order == 'RECON' and ok then
-                emit_pair(emit, emitted, 'atk_recon_sent')
+                emit_ack(emit, seen, 'atk_recon_sent')
             elseif st.last_order == 'FIRE_SUPPORT' and ok then
-                emit_fire_receipt(emit, emitted, st.last_support)
+                emit_fire_receipt(emit, seen, st.last_support)
             elseif st.last_order == 'ADVANCE_WAVE' and ok then
-                emit_pair(emit, emitted, 'atk_wave_launched')
+                emit_ack(emit, seen, 'atk_wave_launched')
             elseif st.last_order == 'WAVE_ARRIVED' or st.wave_arrived == true then
-                emit_pair(emit, emitted, 'atk_wave_arrived')
+                emit_ack(emit, seen, 'atk_wave_arrived')
             end
         end,
         on_fault = function()
-            emit_pair(emit, emitted, 'attack_fault')
+            emit_ack(emit, seen, 'attack_fault')
         end,
     }
 end

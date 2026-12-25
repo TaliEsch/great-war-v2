@@ -144,6 +144,13 @@ local function extract_company_refs(container)
     return out
 end
 
+---Extract live company references from a stock Assets container (`GetObjects` or `GetList`).
+---@param container table?
+---@return table[]
+function M.extract_company_refs(container)
+    return extract_company_refs(container)
+end
+
 local function is_tank_object(game, data, ref)
     local name = game.Get_Object_Type_Name(ref)
     local kind = type(data.ObjectsToTrack) == 'table' and name ~= nil and data.ObjectsToTrack[name] or nil

@@ -17,14 +17,7 @@ local AttackRule = load_pure('V2/Mechanics/enemy_commander_attack.lua')
 local CommanderData = load_pure('V2/Mechanics/enemy_commanderData.lua')
 local Commander = load_pure('V2/Mechanics/enemy_commander.lua')
 local Defense = load_pure('AI/V2_Strategies/V2_AI_Defense.lua')
-local adapter_env = make_env()
-adapter_env.require = function(name)
-    if name == 'AI.V2_Strategies.V2_AI_Defense' then
-        return Defense
-    end
-    error('unexpected require: ' .. tostring(name))
-end
-local AttackAdapter = load_mod(root_lua .. 'AI/V2_Strategies/V2_AI_Attack.lua', adapter_env)
+local AttackAdapter = load_pure('AI/V2_Strategies/V2_AI_Attack.lua')
 local confirm = check
 
 local function make_runtime()
@@ -73,7 +66,9 @@ local function test_stock_passiveness_bug_fixes()
     local c_ready = { id = 2816, State = 'STATE_DEFEND' }
     local filtered = AttackRule.filter_unallocated_spawns({ c_spawn, c_alloc, c_ready }, { [2815] = true })
     confirm(#filtered == 2 and filtered[1].id == 2815 and filtered[2].id == 2816)
+end
 
+local function test_threat_based_hq_rebalance()
     -- 4. Dead ADJUST_DEFENSE replaced + Threat-Based HQ Defence (0 idle HQ guards, strict cap 2).
     local rel = AttackRule.select_reactive_rebalance(AttackData, {
         hq_garrison = 2,
@@ -172,6 +167,12 @@ local function test_timing_and_supply_economy()
     local active_siege =
         AttackRule.check_barrage_timing(AttackData, 0, 5000, conc_mg, AttackData.fire_support.siege)
     confirm(active_heavy and eta_zero == 0 and active_siege)
+end
+
+local function test_supply_economy_and_era_gates()
+    local open_mg = { id = 601, kind = 'SPUR_MG', x = 0, y = 8000 }
+    local conc_mg = { id = 602, kind = 'SPUR_MG_CONCRETE', x = 0, y = 8000 }
+    local trench = { id = 603, kind = 'FIRING_TRENCH', x = 0, y = 8000 }
 
     -- Era gates: siege requires Mid/Late (has_siege); bombers require Late (has_bombers);
     -- 300-Supply bomber_offense NEVER beats 6-Supply light_suppress for pinning even with plentiful Supply.
@@ -438,6 +439,7 @@ local function test_live_adapter_fog_gate_and_execution()
     local ctx = {
         game = game,
         server = server,
+        defense = Defense,
         ability_mgr = ability_mgr,
         attack_rule = AttackRule,
         data = {
@@ -636,28 +638,23 @@ local function make_stage2_live_env()
             return true
         end,
     }
+    local function field_of(key)
+        return function(obj)
+            return obj and obj[key]
+        end
+    end
     env.PGGame = {
         Get_Is_Campaign = function()
             return false
         end,
-        Is_Object_Valid = function(o)
-            return o ~= nil
+        Is_Object_Valid = function(obj)
+            return obj ~= nil
         end,
-        Get_Object_ID = function(o)
-            return o.id
-        end,
-        Get_Object_Owner_Player = function(o)
-            return o.owner
-        end,
-        Get_Object_Type_Name = function(o)
-            return o.kind
-        end,
-        Get_Object_X = function(o)
-            return o.x
-        end,
-        Get_Object_Y = function(o)
-            return o.y
-        end,
+        Get_Object_ID = field_of('id'),
+        Get_Object_Owner_Player = field_of('owner'),
+        Get_Object_Type_Name = field_of('kind'),
+        Get_Object_X = field_of('x'),
+        Get_Object_Y = field_of('y'),
         Get_Player_Currency = function()
             return 220
         end,
@@ -783,13 +780,13 @@ local function test_stage2_live_wrappers_fallback_and_witness()
         env.V2_BestAI_DefenseTick()
     end
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived'))
-    confirm(
-        has_receipt(receipts, 'AI.V2_TEST2_in_see_y')
-            and has_receipt(receipts, 'AI.V2_TEST2_atk_tick_20s')
-            and has_receipt(receipts, 'AI.V2_TEST2_t020_e1')
-            and has_receipt(receipts, 'AI.V2_TEST2_t020_c4')
-    )
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_in_see_y') and has_receipt(receipts, 'AI.V2_TEST2_atk_tick_20s'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST2_t020_e1') and has_receipt(receipts, 'AI.V2_TEST2_t020_c4'))
+end
 
+local function test_stage2_guards_and_stock_fallback()
+    local env, gd, calls, receipts, refs = make_stage2_live_env()
+    env.OffenseManager:Init(1, gd)
     -- Historical Battle and Tutorial keep Director/ScoutCheck/CoordinateAttackers on stock.
     gd.IsNotHistorical = false
     env.OffenseManager:Director()
@@ -814,10 +811,13 @@ local function test_stage2_live_wrappers_fallback_and_witness()
 end
 
 test_stock_passiveness_bug_fixes()
+test_threat_based_hq_rebalance()
 test_fog_honest_works_recon_and_prep_fire()
 test_timing_and_supply_economy()
+test_supply_economy_and_era_gates()
 test_persona_fire_support_margin_and_mix()
 test_three_era_matrix()
 test_live_adapter_fog_gate_and_execution()
 test_stage2_live_wrappers_fallback_and_witness()
+test_stage2_guards_and_stock_fallback()
 print('test_enemy_commander_stage2: PASS')

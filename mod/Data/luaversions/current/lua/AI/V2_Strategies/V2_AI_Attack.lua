@@ -1,13 +1,45 @@
 -- Thin live Stage 2 Enemy Commander tactical attack & passiveness-fix adapter.
--- Zero forked stock files, Fog-of-War honest (StartsPreviouslyRevealed works readable in fog;
--- troops and Turret_* strictly gated on PGServer.Can_See_Position == true and IsInBrush ~= true).
+-- Zero forked stock files, pure policy (no host globals or top-level require; receives
+-- `Defense` helper table via `ctx.defense` or parameter), Fog-of-War honest
+-- (`StartsPreviouslyRevealed` works readable in fog; troops and `Turret_*` strictly gated
+-- on `PGServer.Can_See_Position == true` and `IsInBrush ~= true`).
 -- Emits plain ID/coordinate/boolean snapshots only (zero engine userdata handles in V2/Core state).
-
-local Defense = require('AI.V2_Strategies.V2_AI_Defense')
 
 local M = {}
 
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
+
+local function obj_pos(game, ref, defense)
+    if type(defense) == 'table' and type(defense.target_pos) == 'function' then
+        return defense.target_pos(game, ref)
+    end
+    if not ref or game.Is_Object_Valid(ref) ~= true then
+        return nil, nil
+    end
+    local x, y = game.Get_Object_X(ref), game.Get_Object_Y(ref)
+    if type(x) ~= 'number' or type(y) ~= 'number' then
+        return nil, nil
+    end
+    return x, y
+end
+
+local function company_role(game, data, ref, defense)
+    if type(defense) == 'table' and type(defense.classify_company_role) == 'function' then
+        return defense.classify_company_role(game, data, ref)
+    end
+    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or ''
+    local upper = type(name) == 'string' and string.upper(name) or ''
+    if string.find(upper, 'AIRCRAFT', 1, true) or string.find(upper, 'BALLOON', 1, true) then
+        return 'support', true
+    end
+    if string.find(upper, 'TANK', 1, true) and not string.find(upper, 'ANTITANK', 1, true) then
+        return 'tank', true
+    end
+    if string.find(upper, 'ARTILLERY', 1, true) or string.find(upper, 'ARTY', 1, true) then
+        return 'artillery', true
+    end
+    return 'infantry', true
+end
 
 local function can_see(server, ai_player, x, y)
     if type(server) ~= 'table' or type(server.Can_See_Position) ~= 'function' or ai_player == nil then
@@ -80,7 +112,7 @@ local function append_enemy_obj(ctx, ref, seen, out)
     if id == nil or seen[id] then
         return
     end
-    local x, y = Defense.target_pos(game, ref)
+    local x, y = obj_pos(game, ref, ctx.defense)
     if x == nil or y == nil then
         return
     end
@@ -91,47 +123,46 @@ local function append_enemy_obj(ctx, ref, seen, out)
     end
 end
 
+local function scan_human_player_objects(ctx, seen, out)
+    local game, data = ctx.game, ctx.data
+    if
+        data.HumanPlayer == nil
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Player_Objects) ~= 'function'
+        or type(game.ObjectSet_Values) ~= 'function'
+    then
+        return
+    end
+    local ok_set, set = pcall(game.Create_ObjectSet)
+    if ok_set and set and pcall(game.Collect_Player_Objects, set, data.HumanPlayer) then
+        for ref in game.ObjectSet_Values(set) do
+            append_enemy_obj(ctx, ref, seen, out)
+        end
+    end
+end
+
+local function scan_spotted_map(ctx, map, seen, out)
+    if type(map) ~= 'table' then
+        return
+    end
+    for ref, spotted in pairs(map) do
+        if spotted == true then
+            append_enemy_obj(ctx, ref, seen, out)
+        end
+    end
+end
+
 ---Collect fog-legal enemy works (StartsPreviouslyRevealed) and LOS-spotted units as plain tables.
 ---@param ctx table
 ---@return table[]
 function M.collect_enemy_snapshot(ctx)
-    local out = {}
-    local seen = {}
-    local game = ctx.game
-    local data = ctx.data
-    if type(game) ~= 'table' or type(data) ~= 'table' then
+    local out, seen = {}, {}
+    if type(ctx.game) ~= 'table' or type(ctx.data) ~= 'table' then
         return out
     end
-    if
-        data.HumanPlayer ~= nil
-        and type(game.Create_ObjectSet) == 'function'
-        and type(game.Collect_Player_Objects) == 'function'
-        and type(game.ObjectSet_Values) == 'function'
-    then
-        local ok_set, set = pcall(game.Create_ObjectSet)
-        if ok_set and set then
-            local ok_col = pcall(game.Collect_Player_Objects, set, data.HumanPlayer)
-            if ok_col then
-                for ref in game.ObjectSet_Values(set) do
-                    append_enemy_obj(ctx, ref, seen, out)
-                end
-            end
-        end
-    end
-    if type(data.SpottedEnemyCompanies) == 'table' then
-        for ref, spotted in pairs(data.SpottedEnemyCompanies) do
-            if spotted == true then
-                append_enemy_obj(ctx, ref, seen, out)
-            end
-        end
-    end
-    if type(data.SpottedEnemyEmplacements) == 'table' then
-        for ref, spotted in pairs(data.SpottedEnemyEmplacements) do
-            if spotted == true then
-                append_enemy_obj(ctx, ref, seen, out)
-            end
-        end
-    end
+    scan_human_player_objects(ctx, seen, out)
+    scan_spotted_map(ctx, ctx.data.SpottedEnemyCompanies, seen, out)
+    scan_spotted_map(ctx, ctx.data.SpottedEnemyEmplacements, seen, out)
     return out
 end
 
@@ -216,31 +247,30 @@ function M.execute_recon(ctx, target, asset, scout_company)
     return false
 end
 
-local function near_friendly_company(game, data, tx, ty)
-    if type(game) ~= 'table' or type(data) ~= 'table' then
+local function list_has_near_friendly(game, data, list, tx, ty, defense)
+    if type(list) ~= 'table' then
         return false
     end
-    local lists = {
-        type(data.Assets) == 'table' and data.Assets.DefensiveCompanies or nil,
-        type(data.Assets) == 'table' and data.Assets.OffensiveCompanies or nil,
-    }
-    for l = 1, #lists do
-        local list = lists[l]
-        if type(list) == 'table' then
-            for _, ref in pairs(list) do
-                if Defense.classify_company_role(game, data, ref) ~= 'support' then
-                    local fx, fy = Defense.target_pos(game, ref)
-                    if fx ~= nil and fy ~= nil then
-                        local dx, dy = fx - tx, fy - ty
-                        if dx * dx + dy * dy <= ARTY_FF_CLEARANCE_SQ then
-                            return true
-                        end
-                    end
+    for _, ref in pairs(list) do
+        if company_role(game, data, ref, defense) ~= 'support' then
+            local fx, fy = obj_pos(game, ref, defense)
+            if fx ~= nil and fy ~= nil then
+                local dx, dy = fx - tx, fy - ty
+                if dx * dx + dy * dy <= ARTY_FF_CLEARANCE_SQ then
+                    return true
                 end
             end
         end
     end
     return false
+end
+
+local function near_friendly_company(game, data, tx, ty, defense)
+    if type(game) ~= 'table' or type(data) ~= 'table' or type(data.Assets) ~= 'table' then
+        return false
+    end
+    return list_has_near_friendly(game, data, data.Assets.DefensiveCompanies, tx, ty, defense)
+        or list_has_near_friendly(game, data, data.Assets.OffensiveCompanies, tx, ty, defense)
 end
 
 local function resolve_firing_battery(game, battery)
@@ -253,28 +283,20 @@ local function resolve_firing_battery(game, battery)
     return battery
 end
 
----Dispatch the selected fire-support spec (bomber via LaunchAirMission; artillery with FF clearance).
----@param ctx table
----@param battery any
----@param support V2FireSupportSpec
----@param target table
----@return boolean
-function M.execute_fire_support(ctx, battery, support, target)
-    if type(support) ~= 'table' or type(target) ~= 'table' then
+local function dispatch_bomber_strike(ctx, support, target)
+    if type(ctx.ability_mgr) ~= 'table' or type(ctx.ability_mgr.LaunchAirMission) ~= 'function' then
         return false
     end
-    if support.role == 'bomber' then
-        if type(ctx.ability_mgr) ~= 'table' or type(ctx.ability_mgr.LaunchAirMission) ~= 'function' then
-            return false
-        end
-        local ok, launched = pcall(
-            ctx.ability_mgr.LaunchAirMission,
-            ctx.ability_mgr,
-            { x = target.x, y = target.y },
-            support.ability
-        )
-        return ok and launched == true
-    end
+    local ok, launched = pcall(
+        ctx.ability_mgr.LaunchAirMission,
+        ctx.ability_mgr,
+        { x = target.x, y = target.y },
+        support.ability
+    )
+    return ok and launched == true
+end
+
+local function dispatch_artillery_strike(ctx, battery, support, target)
     if
         battery == nil
         or type(ctx.server) ~= 'table'
@@ -282,7 +304,9 @@ function M.execute_fire_support(ctx, battery, support, target)
     then
         return false
     end
-    if support.role ~= 'smoke' and near_friendly_company(ctx.game, ctx.data, target.x, target.y) then
+    if
+        support.role ~= 'smoke' and near_friendly_company(ctx.game, ctx.data, target.x, target.y, ctx.defense)
+    then
         return false
     end
     local firing = resolve_firing_battery(ctx.game, battery)
@@ -298,34 +322,37 @@ function M.execute_fire_support(ctx, battery, support, target)
     return ok and fired == true
 end
 
-local function extract_refs(container)
-    local out = {}
+---Dispatch the selected fire-support spec (bomber via LaunchAirMission; artillery with FF clearance).
+---@param ctx table
+---@param battery any
+---@param support V2FireSupportSpec
+---@param target table
+---@return boolean
+function M.execute_fire_support(ctx, battery, support, target)
+    if type(support) ~= 'table' or type(target) ~= 'table' then
+        return false
+    end
+    if support.role == 'bomber' then
+        return dispatch_bomber_strike(ctx, support, target)
+    end
+    return dispatch_artillery_strike(ctx, battery, support, target)
+end
+
+local function list_from_container(container, defense)
     if type(container) ~= 'table' then
-        return out
+        return {}
     end
-    if type(container.GetObjects) == 'function' then
-        local ok, objs = pcall(container.GetObjects, container)
-        if ok and type(objs) == 'table' then
-            for _, ref in pairs(objs) do
-                out[#out + 1] = ref
-            end
-            return out
+    if type(defense) == 'table' and type(defense.extract_company_refs) == 'function' then
+        local got = defense.extract_company_refs(container)
+        if #got > 0 then
+            return got
         end
     end
-    if type(container.GetList) == 'function' then
-        local ok, items = pcall(container.GetList, container)
-        if ok and type(items) == 'table' then
-            for _, entry in pairs(items) do
-                local ref = type(entry) == 'table' and entry.gameReference or entry
-                if ref ~= nil then
-                    out[#out + 1] = ref
-                end
-            end
-            return out
-        end
-    end
+    local out = {}
     for _, ref in pairs(container) do
-        out[#out + 1] = ref
+        if type(ref) ~= 'function' then
+            out[#out + 1] = ref
+        end
     end
     return out
 end
@@ -343,25 +370,30 @@ local function is_stormtrooper_name(game, data, ref)
     return string.find(upper, 'STORM', 1, true) ~= nil or string.find(upper, 'RAIDER', 1, true) ~= nil
 end
 
-local function append_attack_company(game, data, ref, seen, out)
+local function is_owned_live_company(game, data, ref)
     if not ref or game.Is_Object_Valid(ref) ~= true or in_state(game, ref, 'Dead') then
-        return
+        return false
     end
     if data.AIPlayer ~= nil and type(game.Get_Object_Owner_Player) == 'function' then
-        if game.Get_Object_Owner_Player(ref) ~= data.AIPlayer then
-            return
-        end
+        return game.Get_Object_Owner_Player(ref) == data.AIPlayer
+    end
+    return true
+end
+
+local function append_attack_company(game, data, ref, seen, out, defense)
+    if not is_owned_live_company(game, data, ref) then
+        return
     end
     local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
     if id == nil or seen[id] then
         return
     end
-    local role = Defense.classify_company_role(game, data, ref)
+    local role = company_role(game, data, ref, defense)
     if role ~= 'infantry' and role ~= 'tank' then
         return
     end
     seen[id] = true
-    local x, y = Defense.target_pos(game, ref)
+    local x, y = obj_pos(game, ref, defense)
     if x ~= nil and y ~= nil then
         out.sum_x, out.sum_y, out.pos_n = out.sum_x + x, out.sum_y + y, out.pos_n + 1
     end
@@ -378,28 +410,29 @@ end
 ---Collect ready offensive ground companies (excluding airborne/support) and wave/HQ positions.
 ---@param game table
 ---@param data table?
+---@param defense table?
 ---@return table
-function M.collect_attack_forces(game, data)
+function M.collect_attack_forces(game, data, defense)
     local out =
         { infantry = {}, tanks = {}, stormtroopers = 0, hq_x = 0, hq_y = 0, sum_x = 0, sum_y = 0, pos_n = 0 }
     if type(game) ~= 'table' or type(data) ~= 'table' then
         return out
     end
-    local hqx, hqy = Defense.target_pos(game, data.MyHQTrench)
+    local hqx, hqy = obj_pos(game, data.MyHQTrench, defense)
     if hqx ~= nil and hqy ~= nil then
         out.hq_x, out.hq_y = hqx, hqy
     end
     local seen = {}
     local assets = type(data.Assets) == 'table' and data.Assets or nil
     local sources = {
-        extract_refs(assets and assets.OffensiveCompanies),
-        extract_refs(data.OwnedForces),
-        extract_refs(assets and assets.DefensiveCompanies),
+        list_from_container(assets and assets.OffensiveCompanies, defense),
+        list_from_container(data.OwnedForces, defense),
+        list_from_container(assets and assets.DefensiveCompanies, defense),
     }
     for s = 1, #sources do
         local list = sources[s]
         for i = 1, #list do
-            append_attack_company(game, data, list[i], seen, out)
+            append_attack_company(game, data, list[i], seen, out, defense)
         end
     end
     if out.pos_n > 0 then
