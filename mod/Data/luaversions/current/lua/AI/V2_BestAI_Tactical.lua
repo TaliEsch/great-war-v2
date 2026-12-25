@@ -107,6 +107,8 @@ local HOST = {
 
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
+-- 50 world units distinguishes true vanguard advance across no-man's-land from spawn/ungarrison jitter.
+local WAVE_MOVING_DELTA = 50.0
 
 local function empty_pending_damage()
     return { sector_loss = 0, far_loss = 0, hits = 0, by_sector = {} }
@@ -868,7 +870,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap)
     if sent >= min_w then
         s.active_wave_ids = sent_ids
-        if order == 'ADVANCE_WAVE' and type(ctx.wave_dist) == 'number' then
+        if (order == 'ADVANCE_WAVE' or s.wave_start_dist == nil) and type(ctx.wave_dist) == 'number' then
             s.wave_start_dist = ctx.wave_dist
         end
     else
@@ -1007,7 +1009,7 @@ local function run_attack_tick_body()
     local wave_moving = atk_st.wave_launched == true
         and type(s.wave_start_dist) == 'number'
         and type(wave_dist) == 'number'
-        and wave_dist <= s.wave_start_dist - 50.0
+        and wave_dist <= s.wave_start_dist - WAVE_MOVING_DELTA
     local assets, bats = HOST.AttackAdapter.collect_attack_assets(
         ctx.game,
         ctx.data,

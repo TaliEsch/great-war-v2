@@ -15,5 +15,5 @@ Verify the Stage 2 active-attack loop and passiveness bug fixes in one forced **
 
 ## Pass criteria (`grade_ai_run.py` + Claude independent grade)
 - Zero Lua or Save/Load errors across `InstanceErrorLog_16000.txt*` and `Mod_Log_16000.txt*`.
-- Paired `_ack` receipts in `Mod_Log_16000.txt*`: `atk_delegate_ok`, `atk_mode_on`, `atk_axis_picked`, `atk_prep_fired`, `atk_wave_launched` (`>= min_wave_size` moving together), and `atk_wave_arrived`, with `atk_prep_fired` landing `0–25 s` before `atk_wave_arrived`.
-- `in_see_y` and `t0xx_e*`/`t0xx_c*` receipts confirm live sensing; zero `atk_fallback` or `*_fault` receipts; clean mid-battle save/reload with zero errors. Trench capture is recorded (not required to pass).
+- Paired `_ack` receipts in `Mod_Log_16000.txt*`: `atk_delegate_ok`, `atk_mode_on`, `atk_axis_picked`, `atk_prep_fired`, `atk_wave_launched` (`>= min_wave_size` moving together), `atk_wave_moving` (lead wave distance to axis shrinking), and `atk_wave_arrived`, with `atk_prep_fired` landing `0–25 s` before `atk_wave_arrived`.
+- `in_see_y` and `t0xx_e*`/`t0xx_c*` receipts confirm live sensing; zero `atk_fallback` or `*_fault` receipts; mid-battle save/reload is tested in a Campaign battle (Skirmish Esc menu has no Save Game button). Trench capture is recorded (not required to pass).
