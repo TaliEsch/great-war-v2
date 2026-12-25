@@ -120,18 +120,44 @@ local function emit_ticks(emit, seen, payload, ticks)
     end
 end
 
+local TARGET_KIND_TAG = {
+    CONTROL_POINT = 'cp',
+    FIRING_TRENCH = 'tr',
+    SPUR_MG = 'mg',
+    SPUR_MG_CONCRETE = 'mg',
+    SPUR_MORTAR = 'mt',
+    SPUR_MORTAR_CONCRETE = 'mt',
+    FORT_TURRET = 'ft',
+    COMPANY = 'co',
+    HQ = 'hq',
+}
+
+local function kind_tag(kind)
+    return (type(kind) == 'string' and TARGET_KIND_TAG[kind]) or 'ot'
+end
+
 local function emit_fire_receipt(emit, seen, support)
     emit_ack(emit, seen, 'atk_prep_fired')
     if support == 'light_suppress' then
         emit_ack(emit, seen, 'atk_fire_light')
     elseif support == 'heavy_area' then
         emit_ack(emit, seen, 'atk_fire_heavy')
+    elseif support == 'smoke' then
+        emit_ack(emit, seen, 'atk_fire_smoke')
     else
         emit_ack(emit, seen, 'atk_fire_other')
     end
 end
 
-local function emit_order_receipt(emit, seen, payload, st, ok)
+local function emit_wave_size_receipt(emit, seen, exec)
+    if type(exec) == 'table' and exec.executed == true and (exec.sent or 0) >= 8 then
+        emit_ack(emit, seen, 'atk_wave_big')
+    end
+end
+
+local function emit_order_receipt(emit, seen, payload, st, exec)
+    local ok = type(exec) == 'table' and exec.executed == true
+    emit_wave_size_receipt(emit, seen, exec)
     if st.last_order == 'CALL_OFF_HOLD' or st.called_off == true then
         emit_ack(emit, seen, 'atk_called_off')
     elseif st.last_order == 'RECON' and ok then
@@ -195,9 +221,15 @@ function M.create(emit)
             end
             if st.axis_x ~= nil and st.axis_y ~= nil then
                 emit_ack(emit, seen, 'atk_axis_picked')
+                emit_ack(emit, seen, 'atk_tgt_' .. kind_tag(st.axis_kind))
                 emit_coord_pair(emit, seen, 'ax', st.axis_x, st.axis_y)
             end
-            emit_order_receipt(emit, seen, payload, st, type(exec) == 'table' and exec.executed == true)
+            if st.handed_on == true then
+                emit_ack(emit, seen, 'atk_axis_next')
+                emit_ack(emit, seen, 'atk_from_' .. kind_tag(st.handed_from_kind))
+                emit_ack(emit, seen, 'atk_to_' .. kind_tag(st.handed_to_kind))
+            end
+            emit_order_receipt(emit, seen, payload, st, exec)
         end,
         on_fault = function()
             emit_ack(emit, seen, 'attack_fault')

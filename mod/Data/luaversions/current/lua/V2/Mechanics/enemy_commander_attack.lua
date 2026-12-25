@@ -15,6 +15,11 @@
 ---@field wave_launched? boolean
 ---@field wave_arrived? boolean
 ---@field wave_cap? integer
+---@field empty_axis_ticks? integer
+---@field handed_on? boolean
+---@field empty_handover? boolean
+---@field handed_from_kind? string
+---@field handed_to_kind? string
 ---@field axis_losses? number
 ---@field stalled_waves? integer
 ---@field hold_ticks? integer
@@ -47,6 +52,11 @@ local STATE_KEYS = {
     wave_launched = 'boolean',
     wave_arrived = 'boolean',
     wave_cap = 'number',
+    empty_axis_ticks = 'number',
+    handed_on = 'boolean',
+    empty_handover = 'boolean',
+    handed_from_kind = 'string',
+    handed_to_kind = 'string',
     axis_losses = 'number',
     stalled_waves = 'number',
     hold_ticks = 'number',
@@ -660,6 +670,9 @@ function M.valid(state, cfg, round, util)
     if state.phase_ticks ~= nil and not util.integer(state.phase_ticks, 0, 1000000) then
         return false
     end
+    if state.empty_axis_ticks ~= nil and not util.integer(state.empty_axis_ticks, 0, 1000000) then
+        return false
+    end
     return true
 end
 
@@ -737,31 +750,201 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
     return try_wave_launch(cfg, next_state, payload, works, axis, era)
 end
 
-local function axis_still_active(state, works)
+local function find_active_axis(state, works, spotted)
     if state.axis_id == nil then
-        return true
+        return nil
     end
     for i = 1, #works do
-        if works[i].id == state.axis_id and works[i].destroyed ~= true then
-            return true
+        local w = works[i]
+        if w.id == state.axis_id and w.destroyed ~= true then
+            return { id = w.id, x = w.x, y = w.y, kind = w.kind or state.axis_kind }
+        end
+    end
+    for i = 1, #spotted do
+        local s = spotted[i]
+        if s.id == state.axis_id and s.visible == true and s.destroyed ~= true then
+            return { id = s.id, x = s.x, y = s.y, kind = s.kind or state.axis_kind }
+        end
+    end
+    return nil
+end
+
+local function nearest_matching(list, rx, ry, excluded, match_fn)
+    local best, best_d = nil, math.huge
+    for i = 1, #list do
+        local item = list[i]
+        if item.destroyed ~= true and not excluded[item.id] and match_fn(item) then
+            local d = dist(item.x, item.y, rx, ry)
+            if d < best_d then
+                best, best_d = item, d
+            end
+        end
+    end
+    return best and { id = best.id, x = best.x, y = best.y, kind = best.kind } or nil
+end
+
+local function is_enemy_cp(item)
+    return item.kind == 'CONTROL_POINT'
+end
+
+local function is_visible_defender(item)
+    return item.visible == true
+end
+
+local function is_enemy_hq(item)
+    return item.kind == 'HQ'
+end
+
+local function filter_remaining_works(works, excluded)
+    local out = {}
+    for i = 1, #works do
+        local w = works[i]
+        if w.destroyed ~= true and not excluded[w.id] then
+            out[#out + 1] = w
+        end
+    end
+    return out
+end
+
+---Pick the next objective when handing on from an empty or captured axis:
+---(1) nearest remaining enemy Control Point, (2) nearest spotted live defenders,
+---(3) enemy HQ or best remaining un-cleared work (sweeping all works except current if exhausted).
+---@param cfg V2AttackCommanderData
+---@param works table[]
+---@param spotted table[]
+---@param rx number
+---@param ry number
+---@param excluded table<any, boolean>
+---@return table?
+function M.plan_next_axis(cfg, works, spotted, rx, ry, excluded)
+    local excl = type(excluded) == 'table' and excluded or {}
+    local cp = nearest_matching(works, rx, ry, excl, is_enemy_cp)
+    if cp then
+        return cp
+    end
+    local def = nearest_matching(spotted, rx, ry, excl, is_visible_defender)
+    if def then
+        return def
+    end
+    local hq = nearest_matching(works, rx, ry, excl, is_enemy_hq)
+    if hq then
+        return hq
+    end
+    local rem = filter_remaining_works(works, excl)
+    if #rem > 0 then
+        return M.plan_axis(cfg, rem, rx, ry, spotted)
+    end
+    return nil
+end
+
+local function axis_has_enemy_contact(cfg, axis, wx, wy, spotted, payload)
+    if (payload.dmg_sig_hits or 0) > 0 or (tonumber(payload.attack_losses) or 0) > 0 then
+        return true
+    end
+    local cr = cfg.contact_range or 650.0
+    for i = 1, #spotted do
+        local s = spotted[i]
+        if s.visible == true and s.destroyed ~= true then
+            if dist(s.x, s.y, axis.x, axis.y) <= cr or dist(s.x, s.y, wx, wy) <= cr then
+                return true
+            end
         end
     end
     return false
 end
 
+local function build_excluded_axes(payload, current_id)
+    local excl = {}
+    if type(payload.cleared_axis_ids) == 'table' then
+        for k, v in pairs(payload.cleared_axis_ids) do
+            if v == true then
+                excl[k] = true
+            end
+        end
+    end
+    if current_id ~= nil then
+        excl[current_id] = true
+    end
+    return excl
+end
+
+local function pick_handover_target(cfg, active, works, spotted, wx, wy, payload)
+    local excl = build_excluded_axes(payload, active.id)
+    local fresh = M.plan_next_axis(cfg, works, spotted, wx, wy, excl)
+    if fresh == nil then
+        -- All works were previously swept; retry excluding only the current axis so we never stall forever.
+        fresh = M.plan_next_axis(cfg, works, spotted, wx, wy, { [active.id] = true })
+    end
+    return (fresh ~= nil and fresh.id ~= active.id) and fresh or nil
+end
+
+local function empty_axis_limit(cfg, kind)
+    if kind == 'CONTROL_POINT' then
+        return cfg.empty_cp_ticks or 15
+    end
+    return cfg.empty_axis_ticks or 3
+end
+
+local function try_empty_handover(cfg, state, active, works, spotted, payload)
+    if state.wave_arrived ~= true or active == nil then
+        return nil, 0
+    end
+    local wx = payload.wave_x or payload.hq_x or 0
+    local wy = payload.wave_y or payload.hq_y or 0
+    if dist(wx, wy, active.x, active.y) > (cfg.contact_range or 650.0) then
+        return nil, 0
+    end
+    if axis_has_enemy_contact(cfg, active, wx, wy, spotted, payload) then
+        return nil, 0
+    end
+    local next_empty = (state.empty_axis_ticks or 0) + 1
+    if next_empty < empty_axis_limit(cfg, active.kind) then
+        return nil, next_empty
+    end
+    local fresh = pick_handover_target(cfg, active, works, spotted, wx, wy, payload)
+    return fresh, fresh ~= nil and 0 or next_empty
+end
+
+local function axis_result(axis, reset, captured, stalled, handed_on, empty_ticks)
+    return {
+        axis = axis,
+        reset = reset,
+        captured = captured,
+        stalled = stalled,
+        handed_on = handed_on,
+        empty_ticks = empty_ticks,
+    }
+end
+
+local function replan_stale_axis(cfg, state, works, spotted, payload, captured, stalled)
+    local rx = payload.hq_x or 0
+    local ry = payload.hq_y or 0
+    local fresh = nil
+    if captured then
+        rx = payload.wave_x or rx
+        ry = payload.wave_y or ry
+        fresh = M.plan_next_axis(cfg, works, spotted, rx, ry, build_excluded_axes(payload, state.axis_id))
+    end
+    if fresh == nil then
+        fresh = M.plan_axis(cfg, works, rx, ry, spotted)
+    end
+    local handed = captured and fresh ~= nil and state.axis_id ~= nil and fresh.id ~= state.axis_id
+    return axis_result(fresh, captured or stalled, captured, stalled, handed, 0)
+end
+
 local function resolve_axis(cfg, state, works, spotted, payload)
     local stall_limit = cfg.wave_stall_ticks or 60
-    local captured = state.axis_id ~= nil and not axis_still_active(state, works)
+    local active = find_active_axis(state, works, spotted)
+    local captured = state.axis_id ~= nil and active == nil
     local stalled = state.wave_launched == true and (state.phase_ticks or 0) >= stall_limit
-    local stale = captured or stalled
-    if not stale and state.axis_x ~= nil and state.axis_y ~= nil then
-        return { id = state.axis_id, x = state.axis_x, y = state.axis_y, kind = state.axis_kind },
-            false,
-            false,
-            false
+    if not captured and not stalled and active ~= nil then
+        local handover_axis, empty_ticks = try_empty_handover(cfg, state, active, works, spotted, payload)
+        if handover_axis ~= nil then
+            return axis_result(handover_axis, true, false, false, true, 0)
+        end
+        return axis_result(active, false, false, false, false, empty_ticks)
     end
-    local fresh = M.plan_axis(cfg, works, payload.hq_x or 0, payload.hq_y or 0, spotted)
-    return fresh, stale, captured, stalled
+    return replan_stale_axis(cfg, state, works, spotted, payload, captured, stalled)
 end
 
 local function is_hold_rebuilt(cfg, hold_ticks, payload)
@@ -842,8 +1025,16 @@ local function axis_reached_contact(cfg, wx, wy, axis, spotted)
     return false
 end
 
-local function carry_prev_progress(next_state, state, reset)
-    if reset then
+local function carry_prev_progress(next_state, state, res)
+    if res.handed_on == true and not res.captured then
+        -- Empty-axis handover: keep the deployed wave advancing immediately to the new objective.
+        next_state.recon_done = true
+        next_state.wave_launched = true
+        next_state.wave_arrived = false
+        next_state.wave_cap = state.wave_cap
+        return
+    end
+    if res.reset then
         return
     end
     next_state.prep_attempts = state.prep_attempts or 0
@@ -853,26 +1044,30 @@ local function carry_prev_progress(next_state, state, reset)
     next_state.wave_cap = state.wave_cap
 end
 
-local function compute_axis_counters(state, captured, stalled, payload)
-    if captured then
+local function compute_axis_counters(state, res, payload)
+    if res.captured or res.handed_on then
         return 0, 0
     end
     local prev_losses = state.axis_losses or 0
     local prev_stalls = state.stalled_waves or 0
     local delta_loss = math.max(0, tonumber(payload.attack_losses) or 0)
-    return prev_losses + delta_loss, prev_stalls + (stalled and 1 or 0)
+    return prev_losses + delta_loss, prev_stalls + (res.stalled and 1 or 0)
 end
 
-local function init_next_state(state, axis, reset, captured, stalled, payload)
-    local losses, stalls = compute_axis_counters(state, captured, stalled, payload)
+local function init_next_state(state, res, payload)
+    local losses, stalls = compute_axis_counters(state, res, payload)
+    local axis = res.axis
     local next_state = {
-        phase = reset and 'IDLE' or (state.phase or 'IDLE'),
-        phase_ticks = reset and 1 or ((state.phase_ticks or 0) + 1),
+        phase = res.reset and 'IDLE' or (state.phase or 'IDLE'),
+        phase_ticks = res.reset and 1 or ((state.phase_ticks or 0) + 1),
         prep_attempts = 0,
         recon_done = false,
         wave_launched = false,
         wave_arrived = false,
         wave_cap = nil,
+        empty_axis_ticks = res.empty_ticks or 0,
+        handed_on = res.handed_on == true,
+        empty_handover = res.handed_on == true and not res.captured,
         axis_losses = losses,
         stalled_waves = stalls,
         hold_ticks = 0,
@@ -885,7 +1080,11 @@ local function init_next_state(state, axis, reset, captured, stalled, payload)
         next_state.axis_y = axis.y
         next_state.axis_kind = axis.kind
     end
-    carry_prev_progress(next_state, state, reset)
+    if res.handed_on == true and axis then
+        next_state.handed_from_kind = state.axis_kind or 'OTHER'
+        next_state.handed_to_kind = axis.kind or 'OTHER'
+    end
+    carry_prev_progress(next_state, state, res)
     return next_state
 end
 
@@ -925,10 +1124,13 @@ local function step_attack(state, payload, cfg)
     end
     local era = resolve_era(cfg, payload.era)
     local works, spotted = M.filter_fog_legal(payload.enemy_objects)
-    local axis, reset, captured, stalled = resolve_axis(cfg, state, works, spotted, payload)
-    local next_state = init_next_state(state, axis, reset, captured, stalled, payload)
+    local res = resolve_axis(cfg, state, works, spotted, payload)
+    local axis = res.axis
+    local next_state = init_next_state(state, res, payload)
     apply_rebalance_status(cfg, next_state, payload)
-    if should_call_off(cfg, next_state, payload, captured, stalled, state.wave_cap) then
+    if
+        should_call_off(cfg, next_state, payload, res.captured or res.handed_on, res.stalled, state.wave_cap)
+    then
         return make_hold_rebuild_state(cfg, 1, payload), {}
     end
     if not axis then

@@ -125,6 +125,7 @@ local function make_plain_state(disabled, root)
         scouted_ids = {},
         suppressed_ids = {},
         failed_fire_ids = {},
+        cleared_axis_ids = {},
         smoke_until_tick = 0,
         active_wave_ids = {},
         wave_start_dist = nil,
@@ -904,6 +905,7 @@ local function execute_call_off_order(ctx, s, prev_active_ids, forces)
     s.wave_start_dist = nil
     s.suppressed_ids = {}
     s.failed_fire_ids = {}
+    s.cleared_axis_ids = {}
     s.smoke_until_tick = 0
     return { order = 'CALL_OFF_HOLD', executed = true, called_off = true, pulled = pulled }
 end
@@ -1017,6 +1019,7 @@ local function reset_stalled_wave_state(s, atk_st)
         s.scouted_ids = {}
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
+        s.cleared_axis_ids = {}
         s.smoke_until_tick = 0
         s.active_wave_ids = {}
         s.wave_start_dist = nil
@@ -1074,6 +1077,7 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         ready_stormtroopers = forces.stormtroopers,
         attack_losses = compute_attack_tick_losses(s, ctx, pend),
         enemy_objects = enemies,
+        cleared_axis_ids = s.cleared_axis_ids,
         assets = assets,
         hq_status = hq_status,
         hp_probe = hp_probe,
@@ -1081,6 +1085,25 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         visible_enemies = count_visible_enemies(enemies),
         has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function',
     }
+end
+
+local function handle_axis_transition(ctx, s, prev_axis_id, next_st)
+    if prev_axis_id == nil or next_st.axis_id == prev_axis_id then
+        return
+    end
+    if type(s.cleared_axis_ids) ~= 'table' then
+        s.cleared_axis_ids = {}
+    end
+    s.smoke_until_tick = 0
+    s.wave_start_dist = nil
+    s.active_wave_ids = {}
+    ctx.wave_dist = axis_distance(ctx.wave_x, ctx.wave_y, { x = next_st.axis_x, y = next_st.axis_y })
+    if next_st.empty_handover == true then
+        if s.cleared_axis_ids[next_st.axis_id] == true then
+            s.cleared_axis_ids = {}
+        end
+        s.cleared_axis_ids[prev_axis_id] = true
+    end
 end
 
 local function run_attack_tick_body()
@@ -1130,9 +1153,7 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
-        if prev_axis_id ~= nil and next_st.axis_id ~= prev_axis_id then
-            s.smoke_until_tick = 0
-        end
+        handle_axis_transition(ctx, s, prev_axis_id, next_st)
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
@@ -1258,6 +1279,7 @@ function V2_BestAI_AttachWitness(witness)
         s.scouted_ids = {}
         s.suppressed_ids = {}
         s.failed_fire_ids = {}
+        s.cleared_axis_ids = {}
         s.smoke_until_tick = 0
         s.active_wave_ids = {}
         s.wave_start_dist = nil
