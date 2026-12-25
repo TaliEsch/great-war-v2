@@ -521,11 +521,12 @@ class GradeAiRunTest(unittest.TestCase):
                 if expect_post == 0:
                     self.assertTrue(any(r.startswith("missing_post_arrival_contact(") for r in report.reasons))
 
-        # Missing ax/vg coord receipts (P221b regression), (0,0) phantom axis, and far vanguard all FAIL.
+        # Missing ax/vg coord receipts (P221b regression), (0,0) phantom axis without post-arrival contact,
+        # and vanguard stuck far from axis all FAIL.
         inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00")
         no_coord_base = [pair for pair in base if not pair[1].startswith("ax_")]
         coord_fail_cases = [
-            ([*no_coord_base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")], "missing_coord_receipts"),
+            ([*no_coord_base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")], inf_contact, "missing_coord_receipts"),
             (
                 [
                     *no_coord_base,
@@ -535,6 +536,7 @@ class GradeAiRunTest(unittest.TestCase):
                     ("12-25-2026 12:00:50,001", "vg_x_p00"),
                     ("12-25-2026 12:00:50,002", "vg_y_p00"),
                 ],
+                "",
                 "zero_origin_axis",
             ),
             (
@@ -544,15 +546,63 @@ class GradeAiRunTest(unittest.TestCase):
                     ("12-25-2026 12:00:50,001", "vg_x_m06"),
                     ("12-25-2026 12:00:50,002", "vg_y_p06"),
                 ],
+                inf_contact,
                 "vanguard_far_from_axis",
             ),
         ]
-        for tags, expect_reason in coord_fail_cases:
+        for tags, dmg_text, expect_reason in coord_fail_cases:
             with tempfile.TemporaryDirectory() as tmp:
-                ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+                ev = self._write_stage2(Path(tmp), tags, dmg_text=dmg_text)
                 report = grade_ai_run.grade_stage2(ev)
                 self.assertEqual(report.verdict, "FAIL (stage2)")
                 self.assertTrue(any(r.startswith(expect_reason) for r in report.reasons), report.reasons)
+
+    def test_stage2_single_axis_replan_center_map_objective_and_missing_arrival(self):
+        base = self._stage2_base_tags()
+        inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00")
+        # Single-axis replan (x shifts from +6000 to -4000 while y stays -2000 so ax_y_m02 is not re-emitted):
+        # retained y preserves (-4000, -2000) so vanguard (-4000, -2000) passes cleanly.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp),
+                [
+                    *base,
+                    ("12-25-2026 12:00:25,000", "ax_x_m04"),
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_m04"),
+                    ("12-25-2026 12:00:50,002", "vg_y_m02"),
+                ],
+                dmg_text=inf_contact,
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "PASS")
+            self.assertIn("Axis coords:         (~-4000, ~-2000)", grade_ai_run.format_report(report))
+
+        # Legitimate center-map objective in [-1000, +1000)^2 with matching vanguard and post-arrival combat PASSES.
+        no_coord_base = [pair for pair in base if not pair[1].startswith("ax_")]
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp),
+                [
+                    *no_coord_base,
+                    ("12-25-2026 12:00:10,001", "ax_x_p00"),
+                    ("12-25-2026 12:00:10,002", "ax_y_p00"),
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_p00"),
+                    ("12-25-2026 12:00:50,002", "vg_y_p00"),
+                ],
+                dmg_text=inf_contact,
+            )
+            self.assertEqual(grade_ai_run.grade_stage2(ev).verdict, "PASS")
+
+        # Missing atk_wave_arrived reports 0 post-arrival hits even when earlier combat hits occurred.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), base, dmg_text=inf_contact)
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertIn("missing_atk_wave_arrived", report.reasons)
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
+            self.assertEqual(report.damage.ai_infantry_hits_after_arrival, 0)
 
 
 if __name__ == "__main__":
