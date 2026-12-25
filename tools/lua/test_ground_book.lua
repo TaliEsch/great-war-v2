@@ -65,7 +65,11 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     if shape then
         local rows = assert(project())
         confirm(rows[13].side == 'F1' and rows[13].rawY == 12600 and rows[6].side == 'F2')
-        env = setmetatable({ depthData = run.depthData }, { __index = env })
+        local shaped = { depthData = run.depthData }
+        for key, value in pairs(env) do
+            shaped[key] = shaped[key] or value
+        end
+        env = shaped
     end
     local session = book.open(env)
     session.record(run.here, run.first)

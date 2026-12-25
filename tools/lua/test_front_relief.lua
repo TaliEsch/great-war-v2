@@ -58,7 +58,7 @@ local function placement(t)
     function h.preview(name, id, x, y, angle)
         t.probes = t.probes + 1
         assert(name == t.name and id == t.player.id and angle == t.angle, 'wrong seat or pose')
-        assert(t.german == (y > 0) and math.abs(x) < 5000, 'wrong flank')
+        assert(t.north == (y > 0) and math.abs(x) < 5000, 'wrong flank')
         if t.refuse and t.refuse(x, y, t.probes) then
             return false, 'No\nspace', 1
         end
@@ -79,8 +79,10 @@ local function setup(env, make, german, region, depth, count)
     local t = { host = make(german, map), log = '', probes = 0, writes = 0, german = german }
     t.field = env.carry.battle(env.carryData, map, 18, count, env.util)
     t.player, t.other = t.host.sides()
-    t.angle = german and 269.97802734375 or 90.022003173828125
-    t.name = 'FIRING_TRENCH_BASIC' .. (german and '' or '_03')
+    -- The player's own surveyed command decides the bank, never the faction.
+    t.north = (german and map.awayY or map.homeY) > 0
+    t.angle = t.north and 269.97802734375 or 90.022003173828125
+    t.name = 'FIRING_TRENCH_BASIC' .. (t.north and '' or '_03')
     ports(t)
     placement(t)
     t.adapter = assert(env.landing.bind(true, env, t.host, t.field, 'both'))
@@ -132,6 +134,54 @@ local function fields(confirm, fresh)
         t.add('Communication_Trench_Triangle_Test', t.player, -6200, 200)
         land(confirm, t, 2)
         confirm(hq.peer == enemy.id and enemy.peer == hq.id and enemy.occupied)
+    end
+end
+
+local function copy(source)
+    local result = {}
+    for key, value in pairs(source) do
+        result[key] = value
+    end
+    return result
+end
+
+-- The same surveyed fields, optionally with the French command on the north
+-- bank, in a given frame.
+local function variant(env, flip, frame)
+    local data, sign = copy(env.depthData), flip and -1 or 1
+    data.sites, data.routes = {}, {}
+    for name, site in pairs(env.depthData.sites) do
+        local s = copy(site)
+        s.homeY, s.awayY = sign * site.homeY, sign * site.awayY
+        data.sites[name] = s
+    end
+    for region, route in pairs(env.depthData.routes) do
+        data.routes[region] = copy(route)
+        data.routes[region].frame = frame
+    end
+    local e = copy(env)
+    e.depthData = data
+    return e
+end
+
+-- Either army on either bank, and the narrower frame: the rows follow the
+-- player's own command and face the enemy across the river.
+local function banks(confirm, env, make)
+    for _, case in ipairs({ { true }, { true, 'compact' }, { false, 'compact' } }) do
+        local e = variant(env, case[1], case[2])
+        for _, german in ipairs({ false, true }) do
+            for _, field in ipairs({ { 32, 1, 0 }, { 32, 3, 5 }, { 19, 2, 0 } }) do
+                local t = setup(e, make, german, field[1], field[2], field[3])
+                confirm(t.north == (case[1] ~= german) and t.field.frame == (case[2] or 'wide'))
+                land(confirm, t, 2)
+                local rear, front = t.north and 10820 or -9980, t.north and 9220 or -8380
+                confirm(
+                    t.log:find('try -3820,' .. rear .. '\n', 1, true)
+                        and t.log:find('try 980,' .. front .. '\n', 1, true)
+                )
+                confirm(t.probes == 4 and t.writes == 2)
+            end
+        end
     end
 end
 
@@ -330,6 +380,7 @@ return function(confirm, fixture, source, make)
     confirm(not t.plan() and t.probes == 0)
     rt.config.enabled = true
     fields(confirm, fresh)
+    banks(confirm, env, make)
     alternatives(confirm, fresh)
     refusals(confirm, fresh)
     outOfOrder(confirm, fresh, env)

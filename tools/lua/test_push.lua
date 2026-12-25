@@ -420,6 +420,14 @@ local function natives(rule, f, fault)
     return t, host
 end
 
+-- The captured trench alone, detached and moved to one point.
+local function moved(rule, f, point)
+    local report = layout(rule, f)
+    report.rows[3] = rule.row(3, 'B03', 'F2', '011', false, point[1], point[2], north, 401.5, 800) .. '#'
+    report.rows[4] = report.rows[4]:gsub('0:3:1,', '')
+    return report
+end
+
 local function invalid(confirm, push, env, f)
     local t, host = natives(env.carry, f)
     local function reject(report)
@@ -444,11 +452,7 @@ local function invalid(confirm, push, env, f)
         reject(report)
     end
     for _, point in ipairs({ { 11900, 10 }, { 0, -14300 }, { 0, 14300 }, { f.homeX + 0.03, f.homeY } }) do
-        local report = layout(env.carry, f)
-        report.rows[3] = env.carry.row(3, 'B03', 'F2', '011', false, point[1], point[2], north, 401.5, 800)
-            .. '#'
-        report.rows[4] = report.rows[4]:gsub('0:3:1,', '')
-        reject(report)
+        reject(moved(env.carry, f, point))
     end
     local far = layout(env.carry, f)
     far.rows[3] = env.carry.row(3, 'B03', 'F2', '011', false, f.awayX + 2885, f.awayY, north, 401.5, 800)
@@ -520,10 +524,7 @@ local function limits(confirm, push, env, fixture, source, setup)
         })
         local t, host = natives(env.carry, f)
         for index, point in ipairs(positions) do
-            local report = layout(env.carry, f)
-            report.rows[3] = env.carry.row(3, 'B03', 'F2', '011', false, point[1], point[2], north, 401.5, 800)
-                .. '#'
-            report.rows[4] = report.rows[4]:gsub('0:3:1,', '')
+            local report = moved(env.carry, f, point)
             local n, why = push.check(env, f, report)
             if frame == (index == 1 and 'standard' or 'compact') then
                 local tick, reason = push.back(true, env, host, f, report)
