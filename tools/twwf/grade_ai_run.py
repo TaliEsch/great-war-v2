@@ -1,10 +1,11 @@
-"""Objective Stage 1 AI run grader across all rotated damage and mod logs.
+"""Objective Stage 1 AI run grader across all rotated damage, error, and mod logs.
 
-Parses every ``InstanceLog_Damage_16000.txt*`` file in an evidence folder,
+Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological order,
 filters strictly to the run's UTC window and AI owner avatar (``TEXT_AI_NAME_*``
-— never by faction name string), pairs ``V2_TEST_*.lua`` / ``*_ack.lua`` receipts
-from ``Mod_Log_16000.txt``, checks engine Lua errors, and produces a repeatable
-PASS/FAIL verdict with evidence counts.
+— never by faction name string), pairs ``Found file`` ``V2_TEST_*.lua`` / ``*_ack.lua``
+receipts from ``Mod_Log_16000.txt*``, scans ``InstanceErrorLog_16000.txt*`` and
+``InstanceLog_16000.txt*`` for Lua errors and bad-state assertions, and emits a
+repeatable PASS/FAIL/INCONCLUSIVE verdict with raw evidence counts.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 AI_OWNER_PREFIX = "TEXT_AI_NAME_"
+# Engine logs 1,000,000+ HP damage on despawn/cleanup kills; exclude from combat attrition.
 CLEANUP_DAMAGE_THRESHOLD = 1_000_000.0
+# Minimum AI unit hits or actual HP lost inside the run window to count as real contact.
 MIN_CONTACT_HITS = 10
 MIN_CONTACT_HP = 50.0
 
@@ -30,10 +33,11 @@ _DAMAGE_RE = re.compile(
     r"\[(\d+) \(([^)]+)\) -> (\d+) \(([^)]+)\)\]\s+"
     r"Process_Take_Damage_As_Damage:\s+(.*)"
 )
-_RECEIPT_RE = re.compile(r"V2_TEST_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
-_TACTICAL_BOOT_RE = re.compile(r"V2_BESTAI_TACTICAL\.LUA|V2_TEST_delegate_ok\.lua", re.IGNORECASE)
+_RECEIPT_RE = re.compile(r"Found file\b.*V2_TEST_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
+_TACTICAL_BOOT_RE = re.compile(r"Found file\b.*(?:V2_BESTAI_TACTICAL|V2_TEST_delegate_ok)\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
-    r"(?:Lua error|LUA_ERROR|Script error|attempt to (?:index|call|perform))",
+    r"(?:Lua error|LUA_ERROR|Script error|stack traceback|attempt to (?:index|call|perform)|"
+    r"BAD DATA|InWire|invalid state)",
     re.IGNORECASE,
 )
 _AVATAR_RE = re.compile(r"Avatar \(([^)]+)\) notified of owned object damage")
@@ -47,9 +51,31 @@ _STRUCTURE_PREFIXES = (
     "GRID_PLACE_RAZORWIRE_",
 )
 _IGNORED_SUBSTRINGS = ("_DESTROYABLE", "INVISIBLE_")
-_SENSING_EXACT = frozenset({"read_l1", "trigger_losses", "trigger_tank", "trigger_contest", "in_bleed_far"})
-_SENSING_SUFFIXES = ("_l1", "_tank", "_bf1", "_p20", "_p40", "_p60", "_p80", "_e1", "_e4")
-_FAULT_TOKENS = ("fallback", "fault", "error")
+# Aligned with tools/twwf/package.py STAGE1_AI_RECEIPTS and tools/lua/V2_TESTAiStage1.lua.
+_TICK_PREFIXES = ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
+_SENSING_EXACT = frozenset(
+    {"read_l1", "read_p20", "read_p40", "read_p60", "trigger_losses", "trigger_tank", "trigger_contest"}
+)
+_SENSING_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60", "_e1", "_e4")
+_QUIET_FORBIDDEN_EXACT = frozenset(
+    {
+        "read_l1",
+        "read_p20",
+        "read_p40",
+        "read_p60",
+        "trigger_losses",
+        "trigger_tank",
+        "trigger_contest",
+        "act_stop_feed",
+        "act_yield",
+        "yield_fallback",
+        "def_arty",
+        "act_killbox",
+        "act_retake",
+    }
+)
+_QUIET_FORBIDDEN_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
+_EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback"})
 
 
 @dataclass
@@ -73,7 +99,7 @@ class DamageSummary:
 
 @dataclass
 class ModLogSummary:
-    """Paired receipts and engine Lua error counts in the run window."""
+    """Paired receipts and engine Lua/assertion error counts in the run window."""
 
     paired: list[str] = field(default_factory=list)
     unpaired: list[str] = field(default_factory=list)
@@ -120,6 +146,21 @@ def fmt_utc(dt: datetime | None) -> str | None:
     return dt.strftime("%Y-%m-%d %H:%M:%SZ") if dt is not None else None
 
 
+def _rotation_sort_key(path: Path, base_name: str) -> tuple[int, str]:
+    """Order rotated logs chronologically: highest numeric suffix (oldest) down to base file (newest)."""
+    if path.name == base_name:
+        return (0, path.name)
+    suffix = path.name[len(base_name) + 1 :] if path.name.startswith(base_name + ".") else ""
+    if suffix.isdigit():
+        return (-int(suffix), path.name)
+    return (1, path.name)
+
+
+def _chronological_logs(log_dir: Path, base_name: str) -> list[Path]:
+    matches = [p for p in log_dir.glob(f"{base_name}*") if p.is_file()]
+    return sorted(matches, key=lambda p: _rotation_sort_key(p, base_name))
+
+
 def _parse_phase_log(phase_path: Path) -> tuple[datetime | None, datetime | None, datetime | None]:
     if not phase_path.is_file():
         return None, None, None
@@ -139,34 +180,58 @@ def _parse_phase_log(phase_path: Path) -> tuple[datetime | None, datetime | None
     return first_ts, last_ts, first_move
 
 
+def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime | None, datetime | None]:
+    boots: list[datetime] = []
+    last_ts: datetime | None = None
+    for path in _chronological_logs(log_dir, "Mod_Log_16000.txt"):
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                ts = parse_log_ts(line)
+                if ts is None:
+                    continue
+                if _TACTICAL_BOOT_RE.search(line):
+                    boots.append(ts)
+                last_ts = ts if last_ts is None else max(last_ts, ts)
+    if not boots:
+        return None, last_ts
+    if floor_ts is not None:
+        in_run = [b for b in boots if b >= floor_ts]
+        return (in_run[0] if in_run else boots[-1]), last_ts
+    return boots[-1], last_ts
+
+
+def _last_instance_ts(log_dir: Path, start: datetime) -> datetime | None:
+    best: datetime | None = None
+    for path in _chronological_logs(log_dir, "InstanceLog_16000.txt"):
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                ts = parse_log_ts(line)
+                if ts is not None and ts >= start:
+                    best = ts if best is None else max(best, ts)
+    return best
+
+
 def resolve_window(
     ev_dir: Path,
     start_override: str | None = None,
     end_override: str | None = None,
 ) -> tuple[datetime, datetime, datetime | None]:
-    """Infer the run UTC window from Mod_Log_16000.txt and phase.log."""
+    """Infer the run UTC window anchored to phase.log and latest tactical boot."""
     p_start, p_end, first_move = _parse_phase_log(ev_dir / "phase.log")
-    m_start: datetime | None = None
-    m_end: datetime | None = None
-    mod_log = ev_dir / "log" / "Mod_Log_16000.txt"
-    if mod_log.is_file():
-        with mod_log.open("r", encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                ts = parse_log_ts(line)
-                if ts is None:
-                    continue
-                if m_start is None and _TACTICAL_BOOT_RE.search(line):
-                    m_start = ts
-                if m_start is not None:
-                    m_end = ts if m_end is None else max(m_end, ts)
+    log_dir = ev_dir / "log"
+    m_start, m_end = _scan_mod_boots(log_dir, p_start)
     start = parse_iso_utc(start_override) if start_override else (m_start or p_start)
-    end = (
-        parse_iso_utc(end_override)
-        if end_override
-        else (max(t for t in (m_end, p_end) if t is not None) if (m_end or p_end) else None)
-    )
-    if start is None or end is None:
-        raise ValueError(f"Could not determine run UTC window in {ev_dir}")
+    if start is None:
+        raise ValueError(f"Could not determine run start UTC in {ev_dir}")
+    if end_override:
+        end = parse_iso_utc(end_override)
+    else:
+        candidates = [t for t in (m_end, p_end) if t is not None and t >= start]
+        if p_end is None:
+            inst_end = _last_instance_ts(log_dir, start)
+            if inst_end is not None:
+                candidates.append(inst_end)
+        end = max(candidates) if candidates else start
     return start, end, first_move
 
 
@@ -189,6 +254,7 @@ class _DamageCollector:
     summary: DamageSummary = field(default_factory=DamageSummary)
     unit_counts: Counter[str] = field(default_factory=Counter)
     ai_owners: set[str] = field(default_factory=set)
+    pending: dict[tuple[str, str], dict[str, float | None]] = field(default_factory=dict)
 
     def record(self, block: dict[str, float | None], ts: datetime, target_type: str, owner: str) -> None:
         final_dmg = float(block.get("final") or 0.0)
@@ -215,7 +281,7 @@ class _DamageCollector:
         self.summary.ai_unit_hits += 1
         self.summary.ai_unit_hp_final += final_dmg
         self.summary.ai_unit_hp_actual += actual
-        if after_hp is not None and after_hp <= 0.0:
+        if after_hp is not None and after_hp <= 0.0 and (before_hp is None or before_hp > 0.0):
             self.summary.ai_unit_kills += 1
         self.unit_counts[target_type] += 1
         ts_str = fmt_utc(ts)
@@ -225,7 +291,6 @@ class _DamageCollector:
             self.summary.last_ai_hit_utc = ts_str
 
     def scan_file(self, path: Path) -> None:
-        pending: dict[tuple[str, str, str], dict[str, float | None]] = {}
         with path.open("r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 if "Process_Take_Damage_As_Damage:" not in line:
@@ -236,13 +301,18 @@ class _DamageCollector:
                 ts = parse_log_ts(match.group(1) + "|")
                 if ts is None or ts < self.window_start or ts > self.window_end:
                     continue
-                key = (match.group(1), match.group(2), match.group(4))
+                key = (match.group(2), match.group(4))
                 target_type = match.group(5)
                 body = match.group(6)
-                block = pending.setdefault(key, {"before": None, "final": None, "after": None})
                 if body.startswith("target health before damage calculations:"):
-                    block["before"] = float(body.rsplit(":", 1)[1].strip())
-                elif body.startswith("Final damage amount:"):
+                    self.pending[key] = {
+                        "before": float(body.rsplit(":", 1)[1].strip()),
+                        "final": None,
+                        "after": None,
+                    }
+                    continue
+                block = self.pending.setdefault(key, {"before": None, "final": None, "after": None})
+                if body.startswith("Final damage amount:"):
                     block["final"] = float(body.rsplit(":", 1)[1].strip())
                 elif body.startswith("target health after damage calculations:"):
                     block["after"] = float(body.rsplit(":", 1)[1].strip())
@@ -250,7 +320,7 @@ class _DamageCollector:
                     av = _AVATAR_RE.search(body)
                     if av:
                         self.record(block, ts, target_type, av.group(1))
-                        pending.pop(key, None)
+                        self.pending.pop(key, None)
 
 
 def parse_damage_logs(
@@ -259,11 +329,9 @@ def parse_damage_logs(
     window_end: datetime,
     ai_owner_prefix: str = AI_OWNER_PREFIX,
 ) -> DamageSummary:
-    """Scan all ``InstanceLog_Damage_16000.txt*`` files inside ``[window_start, window_end]``."""
+    """Scan all rotated ``InstanceLog_Damage_16000.txt*`` files chronologically inside the run window."""
     collector = _DamageCollector(window_start=window_start, window_end=window_end, ai_prefix=ai_owner_prefix)
-    for path in sorted(log_dir.glob("InstanceLog_Damage_16000.txt*")):
-        if not path.is_file():
-            continue
+    for path in _chronological_logs(log_dir, "InstanceLog_Damage_16000.txt"):
         collector.summary.files_read.append(path.name)
         collector.scan_file(path)
     summary = collector.summary
@@ -276,51 +344,68 @@ def parse_damage_logs(
     return summary
 
 
-def _scan_lua_errors(path: Path, window_start: datetime, window_end: datetime, out: list[str]) -> None:
-    if not path.is_file():
-        return
-    with path.open("r", encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            if not _LUA_ERROR_RE.search(line):
-                continue
-            ts = parse_log_ts(line)
-            if ts is None or window_start <= ts <= window_end:
-                out.append(line.strip())
+def _iter_window_lines(log_dir: Path, base_name: str, window: tuple[datetime, datetime]):
+    window_start, window_end = window
+    last_ts: datetime | None = None
+    for path in _chronological_logs(log_dir, base_name):
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                ts = parse_log_ts(line)
+                if ts is not None:
+                    last_ts = ts
+                if last_ts is not None and window_start <= last_ts <= window_end:
+                    yield last_ts, line
+
+
+def _scan_error_series(log_dir: Path, base_name: str, window: tuple[datetime, datetime], out: list[str]) -> None:
+    for _, line in _iter_window_lines(log_dir, base_name, window):
+        if _LUA_ERROR_RE.search(line):
+            out.append(line.strip())
+
+
+def _is_fault_receipt(name: str) -> bool:
+    return name in _EXPLICIT_FAULTS or name.endswith(("_fault", "_error"))
 
 
 def parse_mod_log(log_dir: Path, window_start: datetime, window_end: datetime) -> ModLogSummary:
-    """Extract paired ``V2_TEST_*`` receipts and Lua error lines in the run window."""
+    """Extract paired ``Found file`` ``V2_TEST_*`` receipts and engine Lua/assertion errors."""
     summary = ModLogSummary()
     base_seen: dict[str, str] = {}
     acks: set[str] = set()
-    mod_log = log_dir / "Mod_Log_16000.txt"
-    if mod_log.is_file():
-        with mod_log.open("r", encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                ts = parse_log_ts(line)
-                if ts is not None and (ts < window_start or ts > window_end):
-                    continue
-                if _LUA_ERROR_RE.search(line):
-                    summary.lua_error_lines.append(line.strip())
-                m = _RECEIPT_RE.search(line)
-                if not m:
-                    continue
-                tag = m.group(1).lower()
-                if tag.endswith("_ack"):
-                    acks.add(tag[:-4])
-                elif tag not in base_seen:
-                    base_seen[tag] = fmt_utc(ts) or ""
-    _scan_lua_errors(log_dir / "InstanceLog_16000.txt", window_start, window_end, summary.lua_error_lines)
+    window = (window_start, window_end)
+    for last_ts, line in _iter_window_lines(log_dir, "Mod_Log_16000.txt", window):
+        if _LUA_ERROR_RE.search(line):
+            summary.lua_error_lines.append(line.strip())
+        m = _RECEIPT_RE.search(line)
+        if not m:
+            continue
+        tag = m.group(1).lower()
+        if tag.endswith("_ack"):
+            acks.add(tag[:-4])
+        elif tag not in base_seen:
+            base_seen[tag] = fmt_utc(last_ts) or ""
+    _scan_error_series(log_dir, "InstanceLog_16000.txt", window, summary.lua_error_lines)
+    _scan_error_series(log_dir, "InstanceErrorLog_16000.txt", window, summary.lua_error_lines)
     summary.paired = sorted(name for name in base_seen if name in acks)
-    summary.unpaired = sorted(name for name in base_seen if name not in acks)
-    summary.faults = sorted(name for name in base_seen if any(tok in name for tok in _FAULT_TOKENS))
+    orphan_base = [name for name in base_seen if name not in acks]
+    orphan_ack = [f"{name}_ack" for name in acks if name not in base_seen]
+    summary.unpaired = sorted(orphan_base + orphan_ack)
+    summary.faults = sorted(name for name in base_seen if _is_fault_receipt(name))
     summary.receipt_times = {name: base_seen[name] for name in summary.paired}
     summary.lua_errors = len(summary.lua_error_lines)
     return summary
 
 
 def _is_sensing_receipt(name: str) -> bool:
-    return name in _SENSING_EXACT or (name.startswith("t") and any(name.endswith(sfx) for sfx in _SENSING_SUFFIXES))
+    return name in _SENSING_EXACT or (
+        name.startswith(_TICK_PREFIXES) and any(name.endswith(tag) for tag in _SENSING_TICK_TAGS)
+    )
+
+
+def _is_quiet_false_trigger(name: str) -> bool:
+    return name in _QUIET_FORBIDDEN_EXACT or (
+        name.startswith(_TICK_PREFIXES) and any(name.endswith(tag) for tag in _QUIET_FORBIDDEN_TICK_TAGS)
+    )
 
 
 def _collect_base_failures(mod_log: ModLogSummary) -> list[str]:
@@ -351,7 +436,7 @@ def _evaluate_gates(
 ) -> tuple[str, list[str]]:
     reasons = _collect_base_failures(mod_log)
     if mode == "quiet":
-        false_triggers = sorted(r for r in mod_log.paired if r == "read_l1" or r.startswith("trigger_"))
+        false_triggers = sorted(r for r in mod_log.paired if _is_quiet_false_trigger(r))
         if false_triggers:
             reasons.append(f"quiet_false_triggers={','.join(false_triggers)}")
         return ("PASS" if not reasons else "FAIL (quiet)"), reasons
@@ -361,9 +446,10 @@ def _evaluate_gates(
     if real_ai_damage and not sensing:
         reasons.append(f"unnoticed_ai_combat_losses(hits={damage.ai_unit_hits},actual_hp={damage.ai_unit_hp_actual})")
         return "FAIL (sensing)", reasons
-    if not reasons:
-        return ("PASS" if sensing else "PASS (no_ai_unit_damage)"), reasons
-    return "FAIL", reasons
+    if not reasons and not sensing:
+        reasons.append("no_contact_evidence")
+        return "INCONCLUSIVE (no_contact_evidence)", reasons
+    return ("PASS" if not reasons else "FAIL"), reasons
 
 
 def grade_stage1(
@@ -441,7 +527,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, default=lambda obj: obj.__dict__, indent=2))
     else:
         print(format_report(report))
-    return 0 if report.verdict.startswith("PASS") else 1
+    return 0 if report.verdict == "PASS" else 1
 
 
 if __name__ == "__main__":

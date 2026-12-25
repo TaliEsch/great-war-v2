@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from tools.twwf import grade_ai_run
+
+
+def _dmg_line(ts: str, attacker: tuple[int, str], target: tuple[int, str], msg: str) -> str:
+    att_id, att_type = attacker
+    tgt_id, tgt_type = target
+    return f"[0x000001d4]:{ts}|  [{att_id} ({att_type}) -> {tgt_id} ({tgt_type})] Process_Take_Damage_As_Damage: {msg}"
 
 
 def _dmg_block(
@@ -16,16 +25,13 @@ def _dmg_block(
     hp: tuple[float, float, float],
     owner: str,
 ) -> str:
-    att_id, att_type = attacker
-    tgt_id, tgt_type = target
     before, final, after = hp
-    prefix = f"[0x000001d4]:{ts}|  [{att_id} ({att_type}) -> {tgt_id} ({tgt_type})] Process_Take_Damage_As_Damage:"
     return "\n".join(
         [
-            f"{prefix} target health before damage calculations: {before:.6f}",
-            f"{prefix} Final damage amount: {final:.6f}",
-            f"{prefix} target health after damage calculations: {after:.6f}",
-            f"{prefix} Avatar ({owner}) notified of owned object damage",
+            _dmg_line(ts, attacker, target, f"target health before damage calculations: {before:.6f}"),
+            _dmg_line(ts, attacker, target, f"Final damage amount: {final:.6f}"),
+            _dmg_line(ts, attacker, target, f"target health after damage calculations: {after:.6f}"),
+            _dmg_line(ts, attacker, target, f"Avatar ({owner}) notified of owned object damage"),
         ]
     )
 
@@ -92,9 +98,12 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.verdict, "FAIL (sensing)")
             self.assertEqual(report.damage.ai_unit_hits, 12)
             self.assertEqual(report.damage.ai_owners, ["TEXT_AI_NAME_5"])
-            self.assertIn("InstanceLog_Damage_16000.txt.1", report.damage.files_read)
+            self.assertEqual(
+                report.damage.files_read,
+                ["InstanceLog_Damage_16000.txt.1", "InstanceLog_Damage_16000.txt"],
+            )
 
-    def test_contact_pass_when_sensing_receipts_and_damage_match(self):
+    def test_contact_pass_allows_yield_fallback_and_handles_split_ms_and_rotations(self):
         with tempfile.TemporaryDirectory() as tmp:
             blocks = [
                 _dmg_block(
@@ -104,8 +113,38 @@ class GradeAiRunTest(unittest.TestCase):
                     (6.0, 4.0, 2.0),
                     "TEXT_AI_NAME_2",
                 )
-                for i in range(15)
+                for i in range(13)
             ]
+            # 1 ms split inside one block (must NOT be dropped) + already-dead hit (before=0 -> not counted as kill).
+            cannon = (14300, "MK4_TANK_CANNON_HARDPOINT_UNIT")
+            t7050 = (7050, "UNIT_INF_GERMAN_ELITE_00")
+            blocks.append(
+                "\n".join(
+                    [
+                        _dmg_line(
+                            "12-25-2026 10:50:48,999",
+                            cannon,
+                            t7050,
+                            "target health before damage calculations: 4.000000",
+                        ),
+                        _dmg_line("12-25-2026 10:50:48,999", cannon, t7050, "Final damage amount: 4.000000"),
+                        _dmg_line(
+                            "12-25-2026 10:50:49,000",
+                            cannon,
+                            t7050,
+                            "target health after damage calculations: 0.000000",
+                        ),
+                        _dmg_line(
+                            "12-25-2026 10:50:49,000",
+                            cannon,
+                            t7050,
+                            "Avatar (TEXT_AI_NAME_2) notified of owned object damage",
+                        ),
+                    ]
+                )
+            )
+            blocks.append(_dmg_block("12-25-2026 10:50:50,000", cannon, t7050, (0.0, 2.0, 0.0), "TEXT_AI_NAME_2"))
+            # Cleanup >= 1,000,000 and DESTROYABLE props must be ignored.
             blocks.append(
                 _dmg_block(
                     "12-25-2026 10:50:55,000",
@@ -124,6 +163,29 @@ class GradeAiRunTest(unittest.TestCase):
                     "TEXT_AI_NAME_2",
                 )
             )
+            # Cross-rotation split: first two lines in .txt.1, last two in .txt.
+            t7099 = (7099, "UNIT_INF_GERMAN_ELITE_00")
+            rot_tail = "\n".join(
+                [
+                    _dmg_line(
+                        "12-25-2026 10:50:29,500", cannon, t7099, "target health before damage calculations: 6.000000"
+                    ),
+                    _dmg_line("12-25-2026 10:50:29,500", cannon, t7099, "Final damage amount: 4.000000"),
+                ]
+            )
+            main_head = "\n".join(
+                [
+                    _dmg_line(
+                        "12-25-2026 10:50:29,501", cannon, t7099, "target health after damage calculations: 2.000000"
+                    ),
+                    _dmg_line(
+                        "12-25-2026 10:50:29,501",
+                        cannon,
+                        t7099,
+                        "Avatar (TEXT_AI_NAME_2) notified of owned object damage",
+                    ),
+                ]
+            )
             phase = "2026-12-25 10:50:15Z FIRST MOVE ORDER ISSUED\n2026-12-25 10:52:30Z Completed contact window\n"
             ev = self._make_run(
                 Path(tmp),
@@ -138,19 +200,26 @@ class GradeAiRunTest(unittest.TestCase):
                     "trigger_tank",
                     "t040_e1",
                     "t040_l1",
+                    "t040_contest",
                     "act_yield",
+                    "yield_fallback",
+                    "def_arty",
                 ],
-                dmg_main="\n".join(blocks) + "\n",
+                dmg_main=main_head + "\n" + "\n".join(blocks) + "\n",
+                dmg_rot=rot_tail + "\n",
                 phase=phase,
             )
             report = grade_ai_run.grade_stage1(ev)
             self.assertEqual(report.verdict, "PASS")
-            self.assertEqual(report.damage.ai_unit_hits, 15)
-            self.assertEqual(report.damage.ai_unit_types, {"UNIT_INF_GERMAN_ELITE_00": 15})
+            self.assertEqual(report.mod_log.faults, [])
+            self.assertEqual(report.damage.ai_unit_hits, 16)
+            self.assertEqual(report.damage.ai_unit_kills, 1)
+            self.assertEqual(report.damage.ai_unit_types, {"UNIT_INF_GERMAN_ELITE_00": 16})
             self.assertAlmostEqual(report.damage.ai_unit_hp_actual, 60.0)
             self.assertIn("trigger_tank", report.sensing_receipts)
+            self.assertIn("t040_contest", report.sensing_receipts)
             self.assertIn("delegate_ok", report.mod_log.receipt_times)
-            self.assertIn("UNIT_INF_GERMAN_ELITE_00=15", grade_ai_run.format_report(report))
+            self.assertIn("UNIT_INF_GERMAN_ELITE_00=16", grade_ai_run.format_report(report))
 
     def test_quiet_mode_passes_clean_hold_and_rejects_false_triggers(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,47 +232,67 @@ class GradeAiRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._make_run(
                 Path(tmp),
-                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "read_l1", "trigger_losses"],
+                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "t020_tank", "act_yield"],
             )
             report = grade_ai_run.grade_stage1(ev, mode="quiet")
             self.assertEqual(report.verdict, "FAIL (quiet)")
-            self.assertTrue(any("quiet_false_triggers" in r for r in report.reasons))
+            self.assertTrue(any("t020_tank" in r and "act_yield" in r for r in report.reasons))
 
-    def test_lua_error_or_unpaired_receipt_fails_run(self):
+    def test_error_logs_orphan_ack_and_inconclusive_contact(self):
+        # InstanceErrorLog_16000.txt catches in-window BAD DATA / stack traceback while ignoring pre-window errors.
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._make_run(
                 Path(tmp),
                 ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "trigger_tank"],
                 phase="2026-12-25 10:50:15Z Start\n2026-12-25 10:52:00Z Done\n",
             )
-            (ev / "log" / "InstanceLog_16000.txt").write_text(
-                "[0x000001d4]:12-25-2026 10:50:40,100|  Lua error: attempt to index nil value\n",
+            (ev / "log" / "InstanceErrorLog_16000.txt").write_text(
+                "[0x000001d4]:12-25-2026 09:00:00,000|  Lua error: old run\n"
+                "stack traceback:\n"
+                "[0x000001d4]:12-25-2026 10:50:40,100|  BAD DATA: InWire state invalid\n",
                 encoding="utf-8",
             )
             report = grade_ai_run.grade_stage1(ev, mode="contact")
             self.assertEqual(report.verdict, "FAIL")
             self.assertEqual(report.mod_log.lua_errors, 1)
 
+        # Orphan _ack and non-'Found file' lines are handled strictly.
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._make_run(
                 Path(tmp),
                 ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s"],
             )
             with (ev / "log" / "Mod_Log_16000.txt").open("a", encoding="utf-8") as handle:
-                handle.write("[0x000001d4]:12-25-2026 10:50:15,000|  Found file AI/V2_TEST_orphan.lua in X\n")
+                handle.write("[0x000001d4]:12-25-2026 10:50:15,000|  Missing file AI/V2_TEST_fake.lua\n")
+                handle.write("[0x000001d4]:12-25-2026 10:50:15,000|  Found file AI/V2_TEST_stray_ack.lua in X\n")
             report = grade_ai_run.grade_stage1(ev, mode="quiet")
             self.assertEqual(report.verdict, "FAIL (quiet)")
-            self.assertEqual(report.mod_log.unpaired, ["orphan"])
+            self.assertEqual(report.mod_log.unpaired, ["stray_ack"])
 
+        # Contact mode with zero AI unit damage and zero sensing receipts is INCONCLUSIVE (exit 1).
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._make_run(
                 Path(tmp),
-                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "trigger_tank"],
+                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "act_hold"],
+                phase="2026-12-25 10:50:15Z FIRST MOVE ORDER ISSUED\n2026-12-25 10:52:00Z Done\n",
             )
-            (ev / "log" / "InstanceLog_Damage_16000.txt").unlink()
-            report = grade_ai_run.grade_stage1(ev, mode="contact")
-            self.assertEqual(report.verdict, "FAIL")
-            self.assertIn("missing_damage_logs", report.reasons)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = grade_ai_run.main(
+                    [
+                        str(ev),
+                        "--mode",
+                        "contact",
+                        "--start",
+                        "2026-12-25 10:50:15Z",
+                        "--end",
+                        "2026-12-25 10:52:00Z",
+                        "--json",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(payload["verdict"], "INCONCLUSIVE (no_contact_evidence)")
 
 
 if __name__ == "__main__":
