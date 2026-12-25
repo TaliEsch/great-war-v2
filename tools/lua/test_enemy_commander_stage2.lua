@@ -2288,6 +2288,263 @@ local function test_stage3b_live_empty_handover_legacy_save_and_redirect()
     confirm(lenv.V2_BestAI_State.wave_start_dist == nil or lenv.V2_BestAI_State.wave_start_dist >= 4500)
 end
 
+local function test_p222c_combat_engage_storm_and_fog()
+    -- (1) Fog honesty + real engagement when SpottedEnemyCompanies == {} + individual UNIT_INF ignored +
+    -- close-assault trench storming vs flamethrower standoff.
+    local enemy_trench = { id = 8100, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 4000 }
+    local hidden_co = { id = 8101, owner = 2, kind = 'COMPANY_INF_FRENCH_00', x = 0, y = 2600, visible = false }
+    local brush_co =
+        { id = 8102, owner = 2, kind = 'COMPANY_INF_FRENCH_00', x = 0, y = 2700, visible = true, brush = true }
+    local soldier_obj = { id = 8103, owner = 2, kind = 'UNIT_INF_FRENCH_00', x = 0, y = 2800, visible = true }
+    local open_co = { id = 8104, owner = 2, kind = 'COMPANY_INF_FRENCH_00', x = 0, y = 3400, visible = true }
+    local entrenched_co = {
+        id = 8105,
+        owner = 2,
+        kind = 'COMPANY_INF_FRENCH_00',
+        x = 0,
+        y = 4000,
+        visible = true,
+        trench = enemy_trench,
+    }
+    local human_objs = { hidden_co, brush_co, soldier_obj, open_co, entrenched_co }
+    local attacks, storms, moves = {}, {}, {}
+    local can_see_players = {}
+    local mock_game = {
+        Get_Object_ID = function(o)
+            return o and o.id or nil
+        end,
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Is_Object_In_State = function(o, st)
+            if st == 'IsInBrush' then
+                return o.brush == true
+            end
+            return false
+        end,
+        Get_Object_Type_Name = function(o)
+            return o and o.kind or ''
+        end,
+        Get_Object_X = function(o)
+            return o and o.x or nil
+        end,
+        Get_Object_Y = function(o)
+            return o and o.y or nil
+        end,
+        Get_Object_Position = function(o)
+            return o.x, o.y
+        end,
+        Get_Company_Health = function(o)
+            return o.hp or 225, 225
+        end,
+        Get_Trench_Occupied_By_Company = function(o)
+            return o and o.trench or nil
+        end,
+        Create_ObjectSet = function()
+            return {}
+        end,
+        Collect_Player_Objects = function(set, player)
+            if player == 2 then
+                for i = 1, #human_objs do
+                    set[i] = human_objs[i]
+                end
+            end
+            return true
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set[i]
+            end
+        end,
+    }
+    local mock_server = {
+        Can_See_Position = function(player, x, y)
+            can_see_players[#can_see_players + 1] = player
+            if player ~= 1 then
+                return false
+            end
+            for i = 1, #human_objs do
+                if human_objs[i].x == x and human_objs[i].y == y then
+                    return human_objs[i].visible == true
+                end
+            end
+            return false
+        end,
+        Order_Company_With_Target_Object = function(co, order, tgt)
+            attacks[#attacks + 1] = { co = co.id, order = order, tgt = tgt.id }
+            return true
+        end,
+        Order_Company_Garrison_Trench = function(co, tr)
+            storms[#storms + 1] = { co = co.id, tr = tr.id }
+            return true
+        end,
+        Order_Company_With_Target_Position = function(co, order, x, y)
+            moves[#moves + 1] = { co = co.id, order = order, x = x, y = y }
+            return true
+        end,
+    }
+    local hq_tr = { id = 8000, owner = 1, kind = 'TRENCH_HQ', x = 0, y = 0 }
+    local ctx = {
+        game = mock_game,
+        server = mock_server,
+        data = {
+            AIPlayer = 1,
+            HumanPlayer = 2,
+            SpottedEnemyCompanies = {},
+            EnemyForces = {},
+            MyHQTrench = hq_tr,
+        },
+        defense = Defense,
+    }
+    local vis = AttackAdapter.collect_visible_enemy_refs(ctx)
+    confirm(#vis == 2)
+    for i = 1, #can_see_players do
+        confirm(can_see_players[i] == 1)
+    end
+    for i = 1, #vis do
+        confirm(vis[i].ref.id ~= 8101 and vis[i].ref.id ~= 8102 and vis[i].ref.id ~= 8103)
+    end
+
+    -- Mid-range infantry at y=1000 (2400u from open_co) engages with Attack (outside old 1400u, inside 2800u);
+    -- close regular infantry at y=3800 (200u from entrenched_co at y=4000) storms enemy_trench;
+    -- close flamethrower at y=3800 attacks entrenched_co without storming.
+    local mid_inf = { id = 7001, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 1000, hp = 225 }
+    local close_inf = { id = 7002, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 3800, hp = 225 }
+    local close_flame =
+        { id = 7003, owner = 1, kind = 'COMPANY_INF_FLAMETHROWER_00', x = 0, y = 3800, hp = 225 }
+    local sent, _, engaged, stormed = AttackAdapter.execute_wave(
+        ctx,
+        { mid_inf, close_inf, close_flame },
+        { id = 8100, x = 0, y = 4000, kind = 'FIRING_TRENCH' },
+        3,
+        6,
+        vis,
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent == 3 and engaged == 3 and stormed == 1)
+    confirm(#storms == 1 and storms[1].co == 7002 and storms[1].tr == 8100)
+    confirm(#attacks == 2 and #moves == 0)
+
+    -- (2) Sustained HOLD_REBUILD pullback pulls both active_ids and forward-exposed survivors toward HQ/MyHQTrench.
+    storms = {}
+    local exposed = { id = 7004, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 3000, hp = 200 }
+    local rear_safe =
+        { id = 7005, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 200, hp = 225, trench = hq_tr }
+    local pulled = AttackAdapter.execute_call_off_hold(
+        ctx,
+        { hq_x = 0, hq_y = 0, infantry = { exposed, rear_safe }, tanks = {} },
+        {},
+        { x = 0, y = 4000 }
+    )
+    confirm(pulled == 1 and #storms == 1 and storms[1].co == 7004 and storms[1].tr == 8000)
+end
+
+local function test_p222c_calloff_reasons_and_nil_hp_guard()
+    -- (3) call_off_reason branches ('loss', 'stall', 'collapse') + M.valid check.
+    confirm(AttackRule.valid({ phase = 'HOLD_REBUILD', call_off_reason = 'loss' }, AttackData, 0, Util) == true)
+    confirm(
+        AttackRule.valid({ phase = 'HOLD_REBUILD', call_off_reason = 'stall' }, AttackData, 0, Util) == true
+    )
+    confirm(
+        AttackRule.valid({ phase = 'HOLD_REBUILD', call_off_reason = 'collapse' }, AttackData, 0, Util) == true
+    )
+    confirm(
+        AttackRule.valid({ phase = 'HOLD_REBUILD', call_off_reason = 'bogus' }, AttackData, 0, Util) == false
+    )
+
+    local base_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 1500,
+        supply = 300,
+        ready_infantry = 6,
+        ready_tanks = 0,
+        attack_losses = 6.0,
+        enemy_objects = { { id = 8100, type_name = 'FIRING_TRENCH_ALLIED', x = 0, y = 6000, visible = true } },
+        assets = {},
+    }
+    local st_loss = step_attack_n({
+        phase = 'CLOSING',
+        axis_id = 8100,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'FIRING_TRENCH',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        axis_losses = 0,
+    }, base_p, 1)
+    confirm(st_loss.phase == 'HOLD_REBUILD' and st_loss.call_off_reason == 'loss')
+    -- Reason persists across HOLD_REBUILD ticks.
+    st_loss = step_attack_n(st_loss, base_p, 1)
+    confirm(st_loss.phase == 'HOLD_REBUILD' and st_loss.call_off_reason == 'loss')
+
+    base_p.attack_losses = 0
+    base_p.ready_infantry = 1
+    local st_col = step_attack_n({
+        phase = 'ASSAULT',
+        axis_id = 8100,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'FIRING_TRENCH',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 6,
+        axis_losses = 3.0,
+    }, base_p, 1)
+    confirm(st_col.phase == 'HOLD_REBUILD' and st_col.call_off_reason == 'collapse')
+
+    base_p.ready_infantry = 6
+    local st_stall = step_attack_n({
+        phase = 'CLOSING',
+        phase_ticks = 60,
+        axis_id = 8100,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'FIRING_TRENCH',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        stalled_waves = 1,
+    }, base_p, 1)
+    confirm(st_stall.phase == 'HOLD_REBUILD' and st_stall.call_off_reason == 'stall')
+
+    -- (4) Live Stage 2 tick: 25 nil-HP ObjectHealthChanged callbacks MUST NOT trigger premature atk_called_off.
+    local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, {
+        { id = 8201, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6500 },
+        { id = 8202, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 6500 },
+    }, false, 8)
+    lenv.PGGame.Get_Object_By_ID = nil
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 5 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    for _ = 1, 25 do
+        Defense.record_damage_event(
+            lenv.PGGame,
+            lgd,
+            lenv.V2_BestAI_State.pending_damage,
+            { Object = lgd.Assets.DefensiveCompanies[1] },
+            nil,
+            nil,
+            {},
+            lenv.V2_BestAI_State.dmg_peaks
+        )
+    end
+    lenv.V2_BestAI_DefenseTick()
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_dmg_sig'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_called_off'))
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_co_loss'))
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
@@ -2296,4 +2553,6 @@ test_stage3b_empty_cp_waits_then_tracks_defender()
 test_stage3b_handover_smoke_and_big_wave_receipts()
 test_stage3b_handover_safety_guards_and_valid()
 test_stage3b_live_empty_handover_legacy_save_and_redirect()
+test_p222c_combat_engage_storm_and_fog()
+test_p222c_calloff_reasons_and_nil_hp_guard()
 print('test_enemy_commander_stage2: PASS')

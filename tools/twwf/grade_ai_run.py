@@ -366,7 +366,9 @@ class _DamageCollector:
         kind = _classify_target(target_type)
         if kind is None:
             return
-        is_ai = owner.startswith(self.ai_prefix)
+        is_ai = owner.startswith(self.ai_prefix) or (
+            self.ai_prefix == AI_OWNER_PREFIX and (owner == "AIPLAYER" or owner.startswith("AIPLAYER_"))
+        )
         if is_ai:
             self.ai_owners.add(owner)
         if kind == "structure":
