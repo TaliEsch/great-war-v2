@@ -11,5 +11,6 @@ paths: tools/runner/**, workers/P*, docs/tests/**, ../real-game-run
 - A retest covers only the part that failed. What has passed is not played or graded again. In a longer run keep a named save before each part that can fail, and start the retest from it.
 - No warm-ups: skip any separate test the next real test proves anyway. No test may depend on winning a battle; one side in play proves a rule.
 - Check the game's own logs before building markers.
+- Never wait on a run (Tali, 25 Dec): while a tester plays, everyone else keeps working offline on their next task.
 
 Read: [SANITY new runs](../SANITY.md#new-runs), [runner README](../../tools/runner/README.md), [worker rules](../../workers/README.md), `../RUNNER-SAFETY.md`.
