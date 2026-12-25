@@ -1112,6 +1112,24 @@ local function is_heavy_battery(game, data, firing, base)
     return false
 end
 
+---Resolve an artillery emplacement or battery reference to its firing company object.
+---@param game table
+---@param bat any
+---@return any
+function M.resolve_artillery_company(game, bat)
+    return resolve_artillery_company(game, bat)
+end
+
+---Return true when an artillery battery is heavy (`ARTILLERY_HEAVY` / `TRENCH_ARTILLERY_HEAVY`).
+---@param game table
+---@param data table?
+---@param firing any
+---@param base any
+---@return boolean
+function M.is_heavy_battery(game, data, firing, base)
+    return is_heavy_battery(game, data, firing, base)
+end
+
 local function is_battery_ready(game, firing)
     if not firing or game.Is_Object_Valid(firing) ~= true then
         return false

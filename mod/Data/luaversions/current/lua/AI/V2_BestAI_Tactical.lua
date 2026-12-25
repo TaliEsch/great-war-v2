@@ -1,7 +1,8 @@
 -- Thin additive tactical AI entrypoint wrapping unmodified stock `AI.TGWAI`.
--- Zero forked stock files, zero `PGServer` mutations; routes persona selection and
--- yield-ground defence decisions through `V2/Core.lua` and `V2/Store.lua` validated
--- plain-data slots in a fresh tactical VM.
+-- Zero forked stock files, zero `PGServer` mutations; routes persona selection,
+-- Stage 1 yield-ground defence, and Stage 2 attack decisions through `V2/Core.lua`
+-- and `V2/Store.lua` validated plain-data slots stored in Save/Load-safe global
+-- `V2_BestAI_State` (re-hydrated via `Store.start(..., saved, true)` after reload).
 
 local ok_stock, stock_res = pcall(function()
     return require('AI.TGWAI')
@@ -73,10 +74,11 @@ end
 
 load_modules()
 
+-- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
+-- only serializes plain battle data in `V2_BestAI_State` and never trips on witness closures).
 local HOST = {
     stock_ok = stock_ok,
     deps_ok = deps_ok,
-    disabled = not deps_ok,
     CommanderData = CommanderData,
     Commander = Commander,
     Fortify = Fortify,
@@ -85,20 +87,9 @@ local HOST = {
     AttackRule = AttackRule,
     AttackAdapter = AttackAdapter,
     witness = nil,
-    mode = 'pending',
-    free_vision = false,
-    fog_honest = true,
     tick_timer = nil,
-    attack_ticks = 0,
-    attack_fallback = false,
-    scouted_ids = {},
-    suppressed_ids = {},
-    company_hp = nil,
-    company_peak_hp = nil,
-    company_sector = nil,
-    bleeding_elsewhere = 0,
-    root = nil,
     runtime = nil,
+    hydrated_root = nil,
     orig_load_gameplay_data = nil,
     orig_purchase_trenches = nil,
     orig_supplement = nil,
@@ -113,6 +104,24 @@ local HOST = {
 
 -- Skip first 2 live ticks (4 s) so initial deployment/spawn HP jitter settles before tracking losses.
 local SETTLE_TICKS = 2
+
+local function make_plain_state(disabled, root)
+    return {
+        disabled = disabled == true,
+        mode = 'pending',
+        free_vision = false,
+        fog_honest = true,
+        attack_ticks = 0,
+        attack_fallback = false,
+        scouted_ids = {},
+        suppressed_ids = {},
+        company_hp = nil,
+        company_peak_hp = nil,
+        company_sector = nil,
+        bleeding_elsewhere = 0,
+        root = root,
+    }
+end
 
 local function build_runtime_cfg(base, overrides)
     if type(overrides) ~= 'table' or not Util then
@@ -164,20 +173,54 @@ local function make_runtime(cfg)
     }
 end
 
-if deps_ok and Core and Store and Util and Commander and CommanderData then
-    HOST.runtime = make_runtime(CommanderData)
-    HOST.root = Store.start(HOST.runtime, 0, nil, false)
+local function init_fresh_state()
+    local root = nil
+    if deps_ok and Core and Store and Util and Commander and CommanderData then
+        HOST.runtime = make_runtime(CommanderData)
+        root = Store.start(HOST.runtime, 0, nil, false)
+        HOST.hydrated_root = root
+    end
+    V2_BestAI_State = make_plain_state(not deps_ok, root)
+end
+
+init_fresh_state()
+
+---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
+---@return table
+local function ensure_state()
+    if type(V2_BestAI_State) ~= 'table' then
+        V2_BestAI_State = make_plain_state(not deps_ok, nil)
+    end
+    local s = V2_BestAI_State
+    if not HOST.runtime or not Store then
+        return s
+    end
+    if s.root == nil then
+        s.root = Store.start(HOST.runtime, 0, nil, false)
+        HOST.hydrated_root = s.root
+    elseif s.root ~= HOST.hydrated_root then
+        -- Table identity changed (e.g. restored from a mid-battle save by SaveLoad.lua):
+        -- re-validate plain saved state through V2/Store (`is_load = true`).
+        local ok, loaded = pcall(Store.start, HOST.runtime, 0, s.root, true)
+        if ok and type(loaded) == 'table' then
+            s.root = loaded
+            HOST.hydrated_root = loaded
+        else
+            s.root = Store.start(HOST.runtime, 0, nil, false)
+            HOST.hydrated_root = s.root
+            s.attack_fallback = true
+        end
+    end
+    return s
 end
 
 local function slot_data()
-    ---@type table?
-    local root = HOST.root
+    local root = ensure_state().root
     return root and root.slots and root.slots.enemy_commander and root.slots.enemy_commander.data or nil
 end
 
 local function attack_slot_data()
-    ---@type table?
-    local root = HOST.root
+    local root = ensure_state().root
     return root and root.slots and root.slots.enemy_commander_attack and root.slots.enemy_commander_attack.data
         or nil
 end
@@ -217,7 +260,8 @@ local function select_persona()
     if forced == nil and cur and cur.persona_id ~= nil then
         return HOST.Commander.get_persona(HOST.CommanderData, cur.persona_id)
     end
-    HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
+    local s = ensure_state()
+    HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_select',
         round = 0,
         payload = { seed = 1916 + battle_count() * 97, forced_persona = forced },
@@ -243,19 +287,19 @@ local function is_live_battle()
     return type(DefenseManager) == 'table' and DefenseManager.GamePhaseStarted == true
 end
 
-local function update_peak_hp(hp_map)
-    if type(HOST.company_peak_hp) ~= 'table' then
-        HOST.company_peak_hp = {}
+local function update_peak_hp(s, hp_map)
+    if type(s.company_peak_hp) ~= 'table' then
+        s.company_peak_hp = {}
     end
     if type(hp_map) ~= 'table' then
-        return HOST.company_peak_hp
+        return s.company_peak_hp
     end
     for id, hp in pairs(hp_map) do
-        if type(hp) == 'number' and hp > (HOST.company_peak_hp[id] or 0) then
-            HOST.company_peak_hp[id] = hp
+        if type(hp) == 'number' and hp > (s.company_peak_hp[id] or 0) then
+            s.company_peak_hp[id] = hp
         end
     end
-    return HOST.company_peak_hp
+    return s.company_peak_hp
 end
 
 local function decay_or_add(prev_val, delta)
@@ -267,27 +311,27 @@ local function decay_or_add(prev_val, delta)
     return decayed < 0.01 and 0 or decayed
 end
 
-local function compute_combat_losses(st, hp_map, alive_ids, sector_map, next_ticks)
-    local peaks = update_peak_hp(hp_map)
+local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
+    local peaks = update_peak_hp(s, hp_map)
     if next_ticks <= SETTLE_TICKS then
-        HOST.company_hp = hp_map
-        HOST.company_sector = sector_map
-        HOST.bleeding_elsewhere = 0
+        s.company_hp = hp_map
+        s.company_sector = sector_map
+        s.bleeding_elsewhere = 0
         return 0, 0, {}
     end
     local sec_loss, far_loss, by_sector = HOST.Defense.compute_classified_hp_loss(
-        HOST.company_hp,
+        s.company_hp,
         hp_map,
         peaks,
         alive_ids,
-        HOST.company_sector,
+        s.company_sector,
         sector_map
     )
-    HOST.company_hp = hp_map
-    HOST.company_sector = sector_map
+    s.company_hp = hp_map
+    s.company_sector = sector_map
     local losses = decay_or_add(st.losses_per_min, sec_loss)
-    local far = decay_or_add(HOST.bleeding_elsewhere, far_loss)
-    HOST.bleeding_elsewhere = far
+    local far = decay_or_add(s.bleeding_elsewhere, far_loss)
+    s.bleeding_elsewhere = far
     return losses, far, by_sector
 end
 
@@ -336,7 +380,7 @@ end
 
 ---Restore every wrapped stock callback, stop any active V2 timer, and disable V2 hooks on error.
 function V2_BestAI_Rollback()
-    HOST.disabled = true
+    ensure_state().disabled = true
     stop_defense_timer()
     if HOST.orig_load_gameplay_data then
         LoadGameplayData = HOST.orig_load_gameplay_data
@@ -386,7 +430,7 @@ end
 ---@param data_name string
 function V2_BestAI_LoadGameplayData(data_name)
     HOST.orig_load_gameplay_data(data_name)
-    if HOST.disabled then
+    if ensure_state().disabled then
         return
     end
     HOST.Fortify.zero_supplements(AIData)
@@ -402,7 +446,7 @@ end
 ---@param layout table
 ---@return number?
 function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
-    if HOST.disabled then
+    if ensure_state().disabled then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
     end
@@ -443,14 +487,15 @@ local function arm_defense_timer()
 end
 
 local function activate_mode()
+    local s = ensure_state()
     local persona = select_persona()
     assert(persona ~= nil, 'persona selection failed')
     HOST.Fortify.zero_supplements(AIData)
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
-    HOST.free_vision = false
-    HOST.fog_honest = true
+    s.free_vision = false
+    s.fog_honest = true
     local force_def = HOST.witness and HOST.witness.force_defense == true
     local force_atk = HOST.witness and HOST.witness.force_attack == true
     if force_def and type(AIData) == 'table' then
@@ -459,15 +504,16 @@ local function activate_mode()
         AIData.OffensiveMode = true
     end
     local is_off = type(AIData) == 'table' and AIData.OffensiveMode == true
-    HOST.mode = is_off and 'attack' or 'defend'
+    s.mode = is_off and 'attack' or 'defend'
     arm_defense_timer()
-    notify_witness('on_activate', persona, HOST, AIData)
+    notify_witness('on_activate', persona, s, AIData)
 end
 
 local function v2_attack_active()
-    return not HOST.disabled
-        and not HOST.attack_fallback
-        and HOST.mode == 'attack'
+    local s = ensure_state()
+    return not s.disabled
+        and not s.attack_fallback
+        and s.mode == 'attack'
         and HOST.AttackRule ~= nil
         and HOST.AttackAdapter ~= nil
         and HOST.AttackData ~= nil
@@ -482,7 +528,7 @@ end
 ---@return any
 function V2_BestAI_OffenseInit(self, player, gd)
     local res = HOST.orig_offense_init(self, player, gd)
-    if not HOST.disabled then
+    if not ensure_state().disabled then
         local ok = pcall(activate_mode)
         if not ok then
             V2_BestAI_Rollback()
@@ -510,28 +556,59 @@ end
 ---@param ... any
 ---@return any
 function V2_BestAI_ScoutCheck(self, ...)
-    if not HOST.disabled and is_normal_battle() and (HOST.mode == 'defend' or v2_attack_active()) then
-        notify_witness('on_scout_suppressed', HOST.mode)
+    local s = ensure_state()
+    if not s.disabled and is_normal_battle() and (s.mode == 'defend' or v2_attack_active()) then
+        notify_witness('on_scout_suppressed', s.mode)
         return nil
     end
     return HOST.orig_scout_check(self, ...)
 end
 
----Wrap stock OffenseManager:CoordinateAttackers to block unallocated STATE_SPAWN trickles.
----Automatically falls back to stock on V2 error, Historical, or Tutorial battles.
+local function collect_allocated_ids(companies)
+    local alloc = {}
+    if type(PGGame) ~= 'table' or type(PGGame.Get_Trench_Occupied_By_Company) ~= 'function' then
+        return alloc
+    end
+    for i = 1, #companies do
+        local c = companies[i]
+        local ref = type(c) == 'table' and c.gameReference or nil
+        if ref ~= nil and type(c.id) == 'number' then
+            local ok, tr = pcall(PGGame.Get_Trench_Occupied_By_Company, ref)
+            if ok and tr ~= nil then
+                alloc[c.id] = true
+            end
+        end
+    end
+    return alloc
+end
+
+---Wrap stock OffenseManager:CoordinateAttackers (`data = { Companies, Targets, ManualAttackers, FireArtillery }`)
+---to keep unallocated STATE_SPAWN offensive reserves from trickling in while preserving defensive micro.
 ---@param self table
----@param companies table?
+---@param data table?
 ---@param ... any
 ---@return any
-function V2_BestAI_CoordinateAttackers(self, companies, ...)
-    if not v2_attack_active() or type(companies) ~= 'table' then
-        return HOST.orig_coordinate_attackers(self, companies, ...)
+function V2_BestAI_CoordinateAttackers(self, data, ...)
+    if
+        not v2_attack_active()
+        or type(data) ~= 'table'
+        or type(data.Companies) ~= 'table'
+        or data.ManualAttackers == true
+        or HOST.AttackAdapter.is_defensive_companies_list(AIData, data.Companies)
+    then
+        return HOST.orig_coordinate_attackers(self, data, ...)
     end
-    local filtered = HOST.AttackRule.filter_unallocated_spawns(companies, nil)
-    if #filtered < HOST.AttackData.min_wave_size then
+    local filtered =
+        HOST.AttackRule.filter_unallocated_spawns(data.Companies, collect_allocated_ids(data.Companies))
+    if #data.Companies > 0 and #filtered == 0 then
         return nil
     end
-    return HOST.orig_coordinate_attackers(self, filtered, ...)
+    local next_data = {}
+    for k, v in pairs(data) do
+        next_data[k] = v
+    end
+    next_data.Companies = filtered
+    return HOST.orig_coordinate_attackers(self, next_data, ...)
 end
 
 ---Wrap DefenseManager:AllocateDefenses, filtering out any yielded forward trench.
@@ -539,10 +616,11 @@ end
 ---@param trench_list table
 ---@return any
 function V2_BestAI_AllocateDefenses(self, trench_list)
-    if HOST.disabled then
+    local s = ensure_state()
+    if s.disabled then
         return HOST.orig_allocate_defenses(self, trench_list)
     end
-    if HOST.mode == 'pending' then
+    if s.mode == 'pending' then
         pcall(activate_mode)
     end
     local st = slot_data()
@@ -560,7 +638,7 @@ end
 ---@param focus_rally boolean?
 ---@return any
 function V2_BestAI_AllocateTrenches(self, list, trenches, focus_rally)
-    if HOST.disabled then
+    if ensure_state().disabled then
         return HOST.orig_allocate_trenches(self, list, trenches, focus_rally)
     end
     local st = slot_data()
@@ -577,7 +655,8 @@ end
 ---@param mission string
 ---@return any
 function V2_BestAI_LaunchAirMission(self, pos, mission)
-    if not HOST.disabled and HOST.mode == 'defend' and HOST.Defense.is_bomber_mission(mission) then
+    local s = ensure_state()
+    if not s.disabled and s.mode == 'defend' and HOST.Defense.is_bomber_mission(mission) then
         return nil
     end
     return HOST.orig_launch_air(self, pos, mission)
@@ -598,7 +677,7 @@ local function resolve_defense_targets(ctx, st, bleeding_sectors)
     return fwd, tx, ty, rear
 end
 
-local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
+local function apply_defense_decision(ctx, s, st, target_obj, tx, ty, rear)
     if st.last_action == 'YIELD_TO_NEXT_LINE' and rear ~= nil then
         local moved = HOST.Defense.withdraw_to_rear(ctx, target_obj, rear)
         HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, -1)
@@ -608,7 +687,7 @@ local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
         local fired = HOST.Defense.fire_defensive_artillery(ctx, target_obj, tx, ty)
         if fired then
             if st.yielded == true then
-                HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
+                HOST.runtime.core.dispatch(HOST.runtime, s.root, {
                     kind = 'ai_arty_fired',
                     round = 0,
                 })
@@ -628,7 +707,7 @@ local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
     end
 end
 
-local function build_attack_ctx()
+local function build_attack_ctx(s)
     return {
         game = PGGame,
         server = PGServer,
@@ -637,8 +716,8 @@ local function build_attack_ctx()
         defense = HOST.Defense,
         ability_mgr = type(AbilityManager) == 'table' and AbilityManager or nil,
         attack_rule = HOST.AttackRule,
-        scouted_ids = HOST.scouted_ids,
-        suppressed_ids = HOST.suppressed_ids,
+        scouted_ids = s.scouted_ids,
+        suppressed_ids = s.suppressed_ids,
     }
 end
 
@@ -653,7 +732,8 @@ local function combine_wave_units(forces)
     return wave
 end
 
-local function execute_attack_order(ctx, next_st, forces, bats)
+local function execute_attack_order(ctx, s, next_st, forces, bats)
+    HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     local tgt = { id = next_st.last_target_id, x = next_st.last_target_x, y = next_st.last_target_y }
     if order == 'RECON' then
@@ -664,7 +744,7 @@ local function execute_attack_order(ctx, next_st, forces, bats)
             forces.infantry[1]
         )
         if ok and tgt.id ~= nil then
-            HOST.scouted_ids[tgt.id] = true
+            s.scouted_ids[tgt.id] = true
         end
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'FIRE_SUPPORT' then
@@ -672,7 +752,7 @@ local function execute_attack_order(ctx, next_st, forces, bats)
         local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
         local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
         if ok and tgt.id ~= nil then
-            HOST.suppressed_ids[tgt.id] = true
+            s.suppressed_ids[tgt.id] = true
         end
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
@@ -699,25 +779,28 @@ local function count_visible_enemies(enemies)
 end
 
 local function trigger_attack_fallback(reason)
-    HOST.attack_fallback = true
+    ensure_state().attack_fallback = true
     notify_witness('on_attack_fallback', reason)
 end
 
 local function run_attack_tick_body()
+    local s = ensure_state()
     local atk_st = attack_slot_data()
     if not atk_st then
         trigger_attack_fallback('missing_slot')
         return
     end
-    HOST.attack_ticks = HOST.attack_ticks + 1
-    local ctx = build_attack_ctx()
+    s.attack_ticks = (s.attack_ticks or 0) + 1
+    local ctx = build_attack_ctx(s)
     local enemies = HOST.AttackAdapter.collect_enemy_snapshot(ctx)
     local forces = HOST.AttackAdapter.collect_attack_forces(ctx.game, ctx.data, HOST.Defense)
     if #enemies == 0 and #forces.infantry == 0 and #forces.tanks == 0 then
         trigger_attack_fallback('empty_snapshot')
         return
     end
-    local assets, bats = HOST.AttackAdapter.collect_attack_assets(ctx.game, ctx.data, atk_st.wave_launched)
+    local assets, bats =
+        HOST.AttackAdapter.collect_attack_assets(ctx.game, ctx.data, atk_st.wave_launched, HOST.Defense)
+    local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
     local persona_st = slot_data()
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local payload = {
@@ -733,18 +816,19 @@ local function run_attack_tick_body()
         ready_stormtroopers = forces.stormtroopers,
         enemy_objects = enemies,
         assets = assets,
+        hq_status = hq_status,
         visible_enemies = count_visible_enemies(enemies),
         has_can_see = has_can_see,
     }
-    HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
+    HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_attack_tick',
         round = 0,
         payload = payload,
     })
     local next_st = attack_slot_data()
     if next_st then
-        local exec = execute_attack_order(ctx, next_st, forces, bats)
-        notify_witness('on_attack_decision', payload, next_st, exec, HOST.attack_ticks)
+        local exec = execute_attack_order(ctx, s, next_st, forces, bats)
+        notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
 end
 
@@ -760,14 +844,15 @@ end
 
 ---Periodic live tactical AI tick (Stage 1 defence in defend mode, Stage 2 attack in attack mode).
 function V2_BestAI_DefenseTick()
-    if HOST.disabled or not is_live_battle() then
+    local s = ensure_state()
+    if s.disabled or not is_live_battle() then
         return
     end
-    if HOST.mode == 'attack' then
+    if s.mode == 'attack' then
         run_attack_tick()
         return
     end
-    if HOST.mode ~= 'defend' then
+    if s.mode ~= 'defend' then
         return
     end
     local st = slot_data()
@@ -779,7 +864,8 @@ function V2_BestAI_DefenseTick()
     local field_count, field_hp, hp_map, alive_ids, sector_map, unknown_role =
         HOST.Defense.read_company_health_map(ctx.game, ctx.data, ctx.line_points)
     local next_ticks = (st.live_ticks or 0) + 1
-    local losses, far_losses, by_sector = compute_combat_losses(st, hp_map, alive_ids, sector_map, next_ticks)
+    local losses, far_losses, by_sector =
+        compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_ticks)
     local target_obj, tx, ty, rear = resolve_defense_targets(ctx, st, by_sector)
     if tx == nil or ty == nil then
         return
@@ -792,20 +878,20 @@ function V2_BestAI_DefenseTick()
         unknown_role = unknown_role,
         next_ticks = next_ticks,
     })
-    HOST.runtime.core.dispatch(HOST.runtime, HOST.root, {
+    HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_defense',
         round = 0,
         payload = snap,
     })
     local next_st = slot_data()
     if next_st then
-        apply_defense_decision(ctx, next_st, target_obj, tx, ty, rear)
+        apply_defense_decision(ctx, s, next_st, target_obj, tx, ty, rear)
         notify_witness('on_decision', snap, slot_data() or next_st)
     end
 end
 
 local function install_hooks()
-    if HOST.disabled then
+    if ensure_state().disabled then
         return
     end
     HOST.orig_load_gameplay_data = LoadGameplayData
@@ -851,10 +937,13 @@ end
 ---@return boolean
 function V2_BestAI_AttachWitness(witness)
     HOST.witness = witness
-    HOST.attack_ticks = 0
-    HOST.attack_fallback = false
-    HOST.scouted_ids = {}
-    HOST.suppressed_ids = {}
+    local s = ensure_state()
+    if s.mode == 'pending' then
+        s.attack_ticks = 0
+        s.attack_fallback = false
+        s.scouted_ids = {}
+        s.suppressed_ids = {}
+    end
     if
         deps_ok
         and Core
@@ -866,11 +955,12 @@ function V2_BestAI_AttachWitness(witness)
         and type(witness.threshold_overrides) == 'table'
     then
         HOST.runtime = make_runtime(build_runtime_cfg(CommanderData, witness.threshold_overrides))
-        HOST.root = Store.start(HOST.runtime, 0, nil, false)
-        HOST.company_hp = nil
-        HOST.company_peak_hp = nil
-        HOST.company_sector = nil
-        HOST.bleeding_elsewhere = 0
+        s.root = Store.start(HOST.runtime, 0, nil, false)
+        HOST.hydrated_root = s.root
+        s.company_hp = nil
+        s.company_peak_hp = nil
+        s.company_sector = nil
+        s.bleeding_elsewhere = 0
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
@@ -879,7 +969,7 @@ end
 ---Expose validated Store root for offline Store reload/persistence tests.
 ---@return table?
 function V2_BestAI_StoreRoot()
-    return HOST.root
+    return ensure_state().root
 end
 
 install_hooks()

@@ -438,7 +438,15 @@ local function test_live_adapter_fog_gate_and_execution()
     local ability_mgr = {
         LaunchAirMission = function(_, pos, mission)
             air_missions[#air_missions + 1] = { x = pos.x, y = pos.y, mission = mission }
-            return air_should_succeed
+            if air_should_succeed then
+                return { id = 999 }, {}
+            end
+            return nil, { [0] = 'Not enough supply.' }
+        end,
+    }
+    local def_list = {
+        GetList = function()
+            return { { gameReference = own_inf, id = 701 } }
         end,
     }
     local ctx = {
@@ -450,7 +458,8 @@ local function test_live_adapter_fog_gate_and_execution()
         data = {
             AIPlayer = 1,
             HumanPlayer = 2,
-            Assets = { DefensiveCompanies = { own_inf } },
+            PlayerFaction = 'Faction2',
+            Assets = { DefensiveCompanies = def_list },
         },
     }
     local snap = AttackAdapter.collect_enemy_snapshot(ctx)
@@ -473,14 +482,15 @@ local function test_live_adapter_fog_gate_and_execution()
     confirm(st.last_order == 'RECON' and st.last_target_id == 802)
 
     confirm(AttackAdapter.detect_era(game, 1) == 'mid')
-    -- Recon aircraft returning false must NOT report true; returning true succeeds.
+    -- Stock LaunchAirMission returns (objOrNil, fail_reason), never boolean true; mission names are faction-specific.
     confirm(not AttackAdapter.execute_recon(ctx, snap[1], 'recon_aircraft', nil))
     air_should_succeed = true
     confirm(AttackAdapter.execute_recon(ctx, snap[1], 'recon_aircraft', nil))
-    -- Bomber fire support routes through LaunchAirMission, NOT artillery battery.
+    confirm(air_missions[2].mission == 'COMPANY_AIRCRAFT_GERMAN_RECON')
+    -- Bomber fire support routes through LaunchAirMission with stock faction reinforcement name.
     confirm(AttackAdapter.execute_fire_support(ctx, nil, AttackData.fire_support.bomber_offense, snap[1]))
-    confirm(#air_missions == 3 and air_missions[3].mission == 'COMPANY_AIRCRAFT_BOMBER')
-    -- Friendly-fire clearance (350u) blocks artillery on own_inf at (100, 3700) while allowing clear spur (100, 4200).
+    confirm(#air_missions == 3 and air_missions[3].mission == 'COMPANY_AIRCRAFT_GERMAN_BOMBING_RUN')
+    -- Friendly-fire clearance (350u) unwraps stock ObjectList (GetList) and blocks artillery on own_inf at (100, 3700).
     confirm(
         not AttackAdapter.execute_fire_support(
             ctx,
@@ -493,6 +503,53 @@ local function test_live_adapter_fog_gate_and_execution()
     confirm(#fired == 1 and fired[1].x == 100 and fired[1].y == 4200)
     confirm(AttackAdapter.execute_wave(ctx, { 'c1', 'c2' }, snap[1], 3, 6) == 0)
     confirm(AttackAdapter.execute_wave(ctx, { 'c1', 'c2', 'c3', 'c4' }, snap[1], 3, 6) == 4 and #moved == 4)
+end
+
+local function test_live_attack_assets_air_balloon_heavy_and_siege()
+    local heavy_bat = { id = 31, kind = 'TRENCH_ARTY_CUSTOM_00' }
+    local balloon = { id = 41, kind = 'STRUCTURE_OBSERVATION_BALLOON_CP' }
+    local raining = false
+    local wings = 2
+    local game = {
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_Type_Name = function(o)
+            return o and o.kind
+        end,
+        Get_Player_Currency = function()
+            return 350
+        end,
+        Get_Object_Attribute_Value = function(_, attr)
+            return attr == 'AircraftWingGermanCount' and wings or 0
+        end,
+        Is_Object_In_State = function(o, st)
+            if o == 1 and st == 'TECH_MECH_AdvArtillery_1' then
+                return true
+            end
+            return o == 1 and st == 'Weather_Rain' and raining
+        end,
+    }
+    local gd = {
+        AIPlayer = 1,
+        Currency_AirSupportMinimum = 300,
+        AllMyArtillery = { heavy_bat },
+        Assets = { ARTILLERY_HEAVY = { heavy_bat } },
+        AirMissions = { MyBalloonObjects = { balloon } },
+    }
+    local flags, bats = AttackAdapter.collect_attack_assets(game, gd, false, Defense)
+    confirm(flags.heavy_ready and bats.heavy == heavy_bat)
+    confirm(flags.siege_ready and bats.siege == heavy_bat)
+    confirm(flags.recon_air_ready and flags.bomber_ready and flags.balloon_ready)
+    confirm(AttackAdapter.resolve_air_mission(game, gd, 'RECON') == 'COMPANY_AIRCRAFT_GERMAN_RECON')
+    raining = true
+    local rain_flags = AttackAdapter.collect_attack_assets(game, gd, false, Defense)
+    confirm(not rain_flags.recon_air_ready and not rain_flags.bomber_ready and rain_flags.balloon_ready)
+    wings = 0
+    gd.PlayerFaction = 'Faction1'
+    confirm(
+        AttackAdapter.resolve_air_mission(game, gd, 'BOMBING_RUN') == 'COMPANY_AIRCRAFT_BRITISH_BOMBING_RUN'
+    )
 end
 
 local function collect_persona_mix(pid, eras, supplies, targets, full_assets)
@@ -572,12 +629,19 @@ local function make_stage2_live_env()
     local c4 = { id = 14, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 300, y = 1200, state = 'STATE_IDLE' }
     local bat = { id = 21, owner = 1, kind = 'TRENCH_ARTILLERY_LIGHT_00', x = 0, y = 200 }
     local spur = { id = 901, owner = 2, kind = 'TRENCH_SPUR_MG_00', x = 100, y = 3600 }
-    local trench = { id = 902, owner = 2, kind = 'TRENCH_BASIC_00', x = 100, y = 4200 }
+    local trench = { id = 902, owner = 2, kind = 'FIRING_TRENCH_BASIC', x = 100, y = 4200 }
     local enemy_objs = { spur, trench }
     local off_cos = { c1, c2, c3, c4 }
+    local def_raw_list = { { id = 51, gameReference = c1, behaviors = { State = 'STATE_SPAWN' } } }
+    local def_list = {
+        GetList = function()
+            return def_raw_list
+        end,
+    }
     local gd = {
         AIPlayer = 1,
         HumanPlayer = 2,
+        PlayerFaction = 'Faction2',
         OffensiveMode = true,
         IsNotHistorical = true,
         TutorialActive = false,
@@ -591,10 +655,10 @@ local function make_stage2_live_env()
         Currency_SpurPurchaseMinimumSupplement = 100,
         Currency_TrenchPurchaseMinimumSupplement = 50,
         Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50,
-        ObjectsToTrack = { COMPANY_INF_GERMAN_00 = 'INFANTRY', TRENCH_BASIC_00 = 'TRENCH' },
+        ObjectsToTrack = { COMPANY_INF_GERMAN_00 = 'INFANTRY', FIRING_TRENCH_BASIC = 'TRENCH' },
         Assets = {
             DefensiveTrenches = {},
-            DefensiveCompanies = {},
+            DefensiveCompanies = def_list,
             OffensiveCompanies = off_cos,
         },
     }
@@ -621,8 +685,12 @@ local function make_stage2_live_env()
             calls.scouts = calls.scouts + 1
             return 'stock_scout'
         end,
-        CoordinateAttackers = function(_, list)
-            calls.coords[#calls.coords + 1] = #list
+        CoordinateAttackers = function(_, data)
+            calls.coords[#calls.coords + 1] = {
+                count = type(data) == 'table' and type(data.Companies) == 'table' and #data.Companies or -1,
+                fire = type(data) == 'table' and data.FireArtillery == true,
+                targets = type(data) == 'table' and data.Targets or nil,
+            }
             return 'stock_coord'
         end,
     }
@@ -634,7 +702,7 @@ local function make_stage2_live_env()
     env.AbilityManager = {
         LaunchAirMission = function(_, pos, mission)
             calls.air[#calls.air + 1] = { x = pos.x, y = pos.y, mission = mission }
-            return true
+            return { id = 777 }, {}
         end,
     }
     env.Misc = {
@@ -741,7 +809,7 @@ local function make_stage2_live_env()
     return env, gd, calls, receipts, { off_cos = off_cos, enemy_objs = enemy_objs }
 end
 
-local function test_stage2_live_wrappers_fallback_and_witness()
+local function test_stage2_coordinate_attackers_wrapper()
     local env, gd, calls, receipts, refs = make_stage2_live_env()
     env.OffenseManager:Init(1, gd)
     confirm(gd.DefenseAmbushDelay == 0 and gd.CeaseFire == false)
@@ -749,21 +817,49 @@ local function test_stage2_live_wrappers_fallback_and_witness()
         has_receipt(receipts, 'AI.V2_TEST2_atk_delegate_ok')
             and has_receipt(receipts, 'AI.V2_TEST2_atk_mode_on')
     )
-
-    -- Paired switch-offs in normal attack mode: Director/ScoutCheck off; CoordinateAttackers gates < min_wave.
     env.OffenseManager:Director()
     env.OffenseManager:ScoutCheck()
     confirm(
         calls.directors == 0 and calls.scouts == 0 and has_receipt(receipts, 'AI.V2_TEST2_scout_suppressed')
     )
-    env.OffenseManager:CoordinateAttackers({ { state = 'STATE_SPAWN' }, { state = 'STATE_IDLE' } })
+    -- Pure unallocated STATE_SPAWN offensive list is suppressed; DefensiveCompanies passes through intact!
+    local targets = { refs.enemy_objs[1] }
+    env.OffenseManager:CoordinateAttackers({
+        Companies = { { id = 81, behaviors = { State = 'STATE_SPAWN' } } },
+        Targets = targets,
+        FireArtillery = true,
+    })
     confirm(#calls.coords == 0)
     env.OffenseManager:CoordinateAttackers({
-        { state = 'STATE_IDLE' },
-        { state = 'STATE_IDLE' },
-        { state = 'STATE_IDLE' },
+        Companies = gd.Assets.DefensiveCompanies:GetList(),
+        Targets = targets,
+        FireArtillery = true,
     })
-    confirm(#calls.coords == 1 and calls.coords[1] == 3)
+    confirm(#calls.coords == 1 and calls.coords[1].count == 1 and calls.coords[1].fire)
+    env.OffenseManager:CoordinateAttackers({
+        Companies = {
+            { id = 82, behaviors = { State = 'STATE_SPAWN' } },
+            { id = 83, behaviors = { State = 'STATE_IDLE' } },
+            { id = 84, behaviors = { State = 'STATE_IDLE' } },
+        },
+        Targets = targets,
+        FireArtillery = true,
+    })
+    confirm(#calls.coords == 2 and calls.coords[2].count == 2 and calls.coords[2].targets == targets)
+end
+
+local function test_stage2_live_wrappers_fallback_and_witness()
+    local env, gd, _, receipts, refs = make_stage2_live_env()
+    env.OffenseManager:Init(1, gd)
+    -- Confirm FIRING_TRENCH_BASIC is collected alongside the MG spur in live snapshots.
+    local live_snap = AttackAdapter.collect_enemy_snapshot({
+        game = env.PGGame,
+        server = env.PGServer,
+        defense = Defense,
+        attack_rule = AttackRule,
+        data = gd,
+    })
+    confirm(#live_snap == 2 and live_snap[2].type_name == 'FIRING_TRENCH_BASIC')
 
     -- Live attack ticks: recon -> prep fire -> wave launch -> move into range -> wave arrived + tick receipts.
     for _ = 1, 5 do
@@ -789,6 +885,47 @@ local function test_stage2_live_wrappers_fallback_and_witness()
     confirm(has_receipt(receipts, 'AI.V2_TEST2_t020_e1') and has_receipt(receipts, 'AI.V2_TEST2_t020_c4'))
 end
 
+local function clone_plain_only(val)
+    local t = type(val)
+    if t == 'nil' or t == 'boolean' or t == 'number' or t == 'string' then
+        return val
+    end
+    confirm(t == 'table', 'non-plain value in V2_BestAI_State: ' .. t)
+    local out = {}
+    for k, v in pairs(val) do
+        out[clone_plain_only(k)] = clone_plain_only(v)
+    end
+    return out
+end
+
+local function test_stage2_mid_battle_save_reload()
+    local env1 = make_stage2_live_env()
+    env1.OffenseManager:Init(1, env1.AIData)
+    for _ = 1, 5 do
+        env1.V2_BestAI_DefenseTick()
+    end
+    local saved = clone_plain_only(env1.V2_BestAI_State)
+    confirm(saved.mode == 'attack' and saved.attack_ticks == 5)
+    local saved_atk = saved.root.slots.enemy_commander_attack.data
+    local saved_axis = saved_atk.axis_id
+    confirm(type(saved_axis) == 'number' and saved_atk.wave_launched == true)
+
+    -- Simulate SaveLoad.lua reload into a brand-new VM: local HOST is fresh, only plain V2_BestAI_State restored.
+    local env2, _, calls2, receipts2, refs2 = make_stage2_live_env()
+    env2.V2_BestAI_State = saved
+    env2.OffenseManager:Director()
+    confirm(calls2.directors == 0)
+    for i = 1, #refs2.off_cos do
+        refs2.off_cos[i].y = 3200
+    end
+    env2.V2_BestAI_DefenseTick()
+    confirm(env2.V2_BestAI_State.attack_ticks == 6)
+    local post = env2.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(post.axis_id == saved_axis and post.wave_arrived == true)
+    confirm(has_receipt(receipts2, 'AI.V2_TEST2_atk_wave_arrived'))
+    confirm(not has_receipt(receipts2, 'AI.V2_TEST2_atk_fallback'))
+end
+
 local function test_stage2_guards_and_stock_fallback()
     local env, gd, calls, receipts, refs = make_stage2_live_env()
     env.OffenseManager:Init(1, gd)
@@ -805,6 +942,7 @@ local function test_stage2_guards_and_stock_fallback()
 
     -- Automatic stock fallback on missing/empty snapshot: emits atk_fallback and returns Director/ScoutCheck to stock!
     refs.enemy_objs[1], refs.enemy_objs[2] = nil, nil
+    gd.Assets.DefensiveCompanies = nil
     for i = 1, #refs.off_cos do
         refs.off_cos[i] = nil
     end
@@ -823,6 +961,9 @@ test_supply_economy_and_era_gates()
 test_persona_fire_support_margin_and_mix()
 test_three_era_matrix()
 test_live_adapter_fog_gate_and_execution()
+test_live_attack_assets_air_balloon_heavy_and_siege()
+test_stage2_coordinate_attackers_wrapper()
 test_stage2_live_wrappers_fallback_and_witness()
+test_stage2_mid_battle_save_reload()
 test_stage2_guards_and_stock_fallback()
 print('test_enemy_commander_stage2: PASS')

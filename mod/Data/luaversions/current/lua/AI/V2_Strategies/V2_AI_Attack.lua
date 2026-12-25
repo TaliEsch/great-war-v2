@@ -8,37 +8,28 @@
 local M = {}
 
 local ARTY_FF_CLEARANCE_SQ = 350 * 350
+local HQ_THREAT_RADIUS_SQ = 3600 * 3600
+local BAD_WEATHER_STATES = { 'Weather_Rain', 'Weather_Fog', 'Weather_Storm', 'Rain', 'Fog' }
 
 local function obj_pos(game, ref, defense)
     if type(defense) == 'table' and type(defense.target_pos) == 'function' then
         return defense.target_pos(game, ref)
     end
-    if not ref or game.Is_Object_Valid(ref) ~= true then
-        return nil, nil
-    end
-    local x, y = game.Get_Object_X(ref), game.Get_Object_Y(ref)
-    if type(x) ~= 'number' or type(y) ~= 'number' then
-        return nil, nil
-    end
-    return x, y
+    return nil, nil
 end
 
 local function company_role(game, data, ref, defense)
     if type(defense) == 'table' and type(defense.classify_company_role) == 'function' then
         return defense.classify_company_role(game, data, ref)
     end
-    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or ''
-    local upper = type(name) == 'string' and string.upper(name) or ''
-    if string.find(upper, 'AIRCRAFT', 1, true) or string.find(upper, 'BALLOON', 1, true) then
-        return 'support', true
-    end
-    if string.find(upper, 'TANK', 1, true) and not string.find(upper, 'ANTITANK', 1, true) then
-        return 'tank', true
-    end
-    if string.find(upper, 'ARTILLERY', 1, true) or string.find(upper, 'ARTY', 1, true) then
-        return 'artillery', true
-    end
     return 'infantry', true
+end
+
+local function resolve_firing_battery(game, battery, defense)
+    if type(defense) == 'table' and type(defense.resolve_artillery_company) == 'function' then
+        return defense.resolve_artillery_company(game, battery)
+    end
+    return battery
 end
 
 local function can_see(server, ai_player, x, y)
@@ -55,6 +46,14 @@ local function in_state(game, ref, state_name)
     end
     local ok, res = pcall(game.Is_Object_In_State, ref, state_name)
     return ok and res == true
+end
+
+local function read_attr(game, player, attr)
+    if type(game) ~= 'table' or player == nil or type(game.Get_Object_Attribute_Value) ~= 'function' then
+        return 0
+    end
+    local ok, val = pcall(game.Get_Object_Attribute_Value, player, attr)
+    return (ok and type(val) == 'number') and val or 0
 end
 
 local function flag_set(tbl, id)
@@ -213,6 +212,46 @@ function M.detect_era(game, ai_player)
     return 'early'
 end
 
+local function detect_air_nation(game, data)
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    if read_attr(game, ai_player, 'AircraftWingGermanCount') > 0 then
+        return 'GERMAN'
+    end
+    if read_attr(game, ai_player, 'AircraftWingBritishCount') > 0 then
+        return 'BRITISH'
+    end
+    if read_attr(game, ai_player, 'AircraftWingFrenchCount') > 0 then
+        return 'FRENCH'
+    end
+    local faction = type(data) == 'table' and data.PlayerFaction or nil
+    if faction == nil and ai_player ~= nil and type(game.Get_Player_Faction) == 'function' then
+        local ok_f, fac = pcall(game.Get_Player_Faction, ai_player)
+        if ok_f and type(fac) == 'string' then
+            faction = fac
+        end
+    end
+    return faction == 'Faction1' and 'BRITISH' or 'GERMAN'
+end
+
+---Resolve the exact stock faction-specific reinforcement object name for an air mission role.
+---@param game table
+---@param data table?
+---@param role 'RECON'|'BOMBING_RUN'
+---@return string
+function M.resolve_air_mission(game, data, role)
+    return 'COMPANY_AIRCRAFT_' .. detect_air_nation(game, data) .. '_' .. role
+end
+
+local function launch_air_mission(ctx, target, mission)
+    if type(ctx.ability_mgr) ~= 'table' or type(ctx.ability_mgr.LaunchAirMission) ~= 'function' then
+        return false
+    end
+    -- Stock AbilityManager:LaunchAirMission returns (objOrNil, fail_reason), never boolean true.
+    local ok, launched =
+        pcall(ctx.ability_mgr.LaunchAirMission, ctx.ability_mgr, { x = target.x, y = target.y }, mission)
+    return ok and launched ~= nil and launched ~= false
+end
+
 ---Dispatch directed recon along the planned attack axis (replaces stock blind ScoutCheck).
 ---@param ctx table
 ---@param target table
@@ -223,15 +262,9 @@ function M.execute_recon(ctx, target, asset, scout_company)
     if type(target) ~= 'table' or type(target.x) ~= 'number' or type(target.y) ~= 'number' then
         return false
     end
-    if
-        asset == 'recon_aircraft'
-        and type(ctx.ability_mgr) == 'table'
-        and type(ctx.ability_mgr.LaunchAirMission) == 'function'
-    then
-        local mission = ctx.recon_mission or 'COMPANY_AIRCRAFT_RECON'
-        local ok, launched =
-            pcall(ctx.ability_mgr.LaunchAirMission, ctx.ability_mgr, { x = target.x, y = target.y }, mission)
-        if ok and launched == true then
+    if asset == 'recon_aircraft' then
+        local mission = ctx.recon_mission or M.resolve_air_mission(ctx.game, ctx.data, 'RECON')
+        if launch_air_mission(ctx, target, mission) then
             return true
         end
     end
@@ -247,11 +280,32 @@ function M.execute_recon(ctx, target, asset, scout_company)
     return false
 end
 
-local function list_has_near_friendly(game, data, list, tx, ty, defense)
-    if type(list) ~= 'table' then
-        return false
+local function list_from_container(container, defense)
+    if type(container) ~= 'table' then
+        return {}
     end
-    for _, ref in pairs(list) do
+    if type(defense) == 'table' and type(defense.extract_company_refs) == 'function' then
+        local got = defense.extract_company_refs(container)
+        if #got > 0 then
+            return got
+        end
+    end
+    if type(container.GetObjects) == 'function' or type(container.GetList) == 'function' then
+        return {}
+    end
+    local out = {}
+    for _, ref in pairs(container) do
+        if type(ref) ~= 'function' then
+            out[#out + 1] = ref
+        end
+    end
+    return out
+end
+
+local function list_has_near_friendly(game, data, container, tx, ty, defense)
+    local refs = list_from_container(container, defense)
+    for i = 1, #refs do
+        local ref = refs[i]
         if company_role(game, data, ref, defense) ~= 'support' then
             local fx, fy = obj_pos(game, ref, defense)
             if fx ~= nil and fy ~= nil then
@@ -266,34 +320,22 @@ local function list_has_near_friendly(game, data, list, tx, ty, defense)
 end
 
 local function near_friendly_company(game, data, tx, ty, defense)
-    if type(game) ~= 'table' or type(data) ~= 'table' or type(data.Assets) ~= 'table' then
+    if type(game) ~= 'table' or type(data) ~= 'table' then
         return false
     end
-    return list_has_near_friendly(game, data, data.Assets.DefensiveCompanies, tx, ty, defense)
-        or list_has_near_friendly(game, data, data.Assets.OffensiveCompanies, tx, ty, defense)
-end
-
-local function resolve_firing_battery(game, battery)
-    if type(game) == 'table' and type(game.Get_Company_From_Object) == 'function' then
-        local ok, company = pcall(game.Get_Company_From_Object, battery)
-        if ok and company ~= nil and game.Is_Object_Valid(company) == true then
-            return company
-        end
-    end
-    return battery
+    local assets = type(data.Assets) == 'table' and data.Assets or nil
+    return list_has_near_friendly(game, data, assets and assets.DefensiveCompanies, tx, ty, defense)
+        or list_has_near_friendly(game, data, assets and assets.OffensiveCompanies, tx, ty, defense)
+        or list_has_near_friendly(game, data, data.OwnedForces, tx, ty, defense)
 end
 
 local function dispatch_bomber_strike(ctx, support, target)
-    if type(ctx.ability_mgr) ~= 'table' or type(ctx.ability_mgr.LaunchAirMission) ~= 'function' then
-        return false
-    end
-    local ok, launched = pcall(
-        ctx.ability_mgr.LaunchAirMission,
-        ctx.ability_mgr,
-        { x = target.x, y = target.y },
-        support.ability
+    local mission = (
+        type(support.ability) == 'string' and string.find(support.ability, 'COMPANY_AIRCRAFT_', 1, true)
     )
-    return ok and launched == true
+            and support.ability
+        or M.resolve_air_mission(ctx.game, ctx.data, 'BOMBING_RUN')
+    return launch_air_mission(ctx, target, mission)
 end
 
 local function dispatch_artillery_strike(ctx, battery, support, target)
@@ -309,7 +351,7 @@ local function dispatch_artillery_strike(ctx, battery, support, target)
     then
         return false
     end
-    local firing = resolve_firing_battery(ctx.game, battery)
+    local firing = resolve_firing_battery(ctx.game, battery, ctx.defense)
     if type(ctx.server.Can_Ability_Target_Position) == 'function' then
         local ok_can, can =
             pcall(ctx.server.Can_Ability_Target_Position, firing, support.ability, target.x, target.y)
@@ -336,25 +378,6 @@ function M.execute_fire_support(ctx, battery, support, target)
         return dispatch_bomber_strike(ctx, support, target)
     end
     return dispatch_artillery_strike(ctx, battery, support, target)
-end
-
-local function list_from_container(container, defense)
-    if type(container) ~= 'table' then
-        return {}
-    end
-    if type(defense) == 'table' and type(defense.extract_company_refs) == 'function' then
-        local got = defense.extract_company_refs(container)
-        if #got > 0 then
-            return got
-        end
-    end
-    local out = {}
-    for _, ref in pairs(container) do
-        if type(ref) ~= 'function' then
-            out[#out + 1] = ref
-        end
-    end
-    return out
 end
 
 local function is_stormtrooper_name(game, data, ref)
@@ -443,26 +466,37 @@ function M.collect_attack_forces(game, data, defense)
     return out
 end
 
-local function classify_battery(game, data, bat)
-    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(bat) or ''
-    local kind = type(data.ObjectsToTrack) == 'table' and data.ObjectsToTrack[name] or nil
-    local upper = type(name) == 'string' and string.upper(name) or ''
-    if kind == 'ARTILLERY_SIEGE' or string.find(upper, 'SIEGE', 1, true) then
+local function is_siege_battery(game, data, firing, raw)
+    for _, obj in ipairs({ firing, raw }) do
+        local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(obj) or ''
+        local kind = type(data.ObjectsToTrack) == 'table' and data.ObjectsToTrack[name] or nil
+        local upper = type(name) == 'string' and string.upper(name) or ''
+        if kind == 'ARTILLERY_SIEGE' or string.find(upper, 'SIEGE', 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function classify_battery(game, data, firing, raw, defense)
+    if is_siege_battery(game, data, firing, raw) then
         return 'siege'
     end
-    if
-        kind == 'ARTILLERY_HEAVY'
-        or kind == 'TRENCH_ARTILLERY_HEAVY'
-        or string.find(upper, 'HOWITZER', 1, true)
-        or string.find(upper, 'HEAVY', 1, true)
-    then
+    if type(defense) == 'table' and type(defense.is_heavy_battery) == 'function' then
+        if defense.is_heavy_battery(game, data, firing, raw) then
+            return 'heavy'
+        end
+    end
+    local name = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(firing) or ''
+    local upper = type(name) == 'string' and string.upper(name) or ''
+    if string.find(upper, 'HOWITZER', 1, true) or string.find(upper, 'HEAVY', 1, true) then
         return 'heavy'
     end
     return 'light'
 end
 
-local function resolve_ready_battery(game, bat)
-    local firing = resolve_firing_battery(game, bat)
+local function resolve_ready_battery(game, bat, defense)
+    local firing = resolve_firing_battery(game, bat, defense)
     if not firing or game.Is_Object_Valid(firing) ~= true then
         return nil
     end
@@ -470,12 +504,74 @@ local function resolve_ready_battery(game, bat)
     return busy and nil or firing
 end
 
----Collect ready artillery asset flags and battery handles for Stage 2 fire-support selection.
+local function is_bad_air_weather(game, ai_player)
+    for i = 1, #BAD_WEATHER_STATES do
+        if in_state(game, ai_player, BAD_WEATHER_STATES[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function has_live_balloon(game, data)
+    local am = type(data.AirMissions) == 'table' and data.AirMissions or nil
+    local list = am and type(am.MyBalloonObjects) == 'table' and am.MyBalloonObjects or nil
+    if not list then
+        return false
+    end
+    for _, b in pairs(list) do
+        if b and game.Is_Object_Valid(b) == true and not in_state(game, b, 'Dead') then
+            return true
+        end
+    end
+    return false
+end
+
+local function has_ready_air_wing(game, data, defense)
+    local ai_player = data.AIPlayer
+    if ai_player == nil or is_bad_air_weather(game, ai_player) then
+        return false
+    end
+    local wings = read_attr(game, ai_player, 'AircraftWingGermanCount')
+        + read_attr(game, ai_player, 'AircraftWingBritishCount')
+        + read_attr(game, ai_player, 'AircraftWingFrenchCount')
+    if wings <= 0 then
+        return false
+    end
+    local min_sup = type(data.Currency_AirSupportMinimum) == 'number' and data.Currency_AirSupportMinimum or 300
+    local supply = (type(defense) == 'table' and type(defense.read_supply) == 'function')
+            and defense.read_supply(game, data)
+        or (type(game.Get_Player_Currency) == 'function' and game.Get_Player_Currency(ai_player) or 0)
+    return supply >= min_sup
+end
+
+local function scan_artillery_assets(game, data, defense, flags, bats)
+    local list = type(data.AllMyArtillery) == 'table' and data.AllMyArtillery or {}
+    for _, raw in pairs(list) do
+        local firing = resolve_ready_battery(game, raw, defense)
+        if firing then
+            local cls = classify_battery(game, data, firing, raw, defense)
+            if cls == 'siege' then
+                flags.siege_ready = true
+                bats.siege = bats.siege or firing
+            elseif cls == 'heavy' then
+                flags.heavy_ready, flags.gas_ready, flags.airburst_ready = true, true, true
+                bats.heavy = bats.heavy or firing
+            else
+                flags.light_ready, flags.rolling_ready, flags.smoke_ready = true, true, true
+                bats.light = bats.light or firing
+            end
+        end
+    end
+end
+
+---Collect ready artillery, siege, air wing, and balloon readiness flags for Stage 2 fire-support selection.
 ---@param game table
 ---@param data table?
 ---@param wave_launched boolean
+---@param defense table?
 ---@return table, table
-function M.collect_attack_assets(game, data, wave_launched)
+function M.collect_attack_assets(game, data, wave_launched, defense)
     local flags = {
         light_ready = false,
         heavy_ready = false,
@@ -493,23 +589,19 @@ function M.collect_attack_assets(game, data, wave_launched)
     if type(game) ~= 'table' or type(data) ~= 'table' then
         return flags, bats
     end
-    local list = type(data.AllMyArtillery) == 'table' and data.AllMyArtillery or {}
-    for _, raw in pairs(list) do
-        local firing = resolve_ready_battery(game, raw)
-        if firing then
-            local cls = classify_battery(game, data, firing)
-            if cls == 'siege' then
-                flags.siege_ready = true
-                bats.siege = bats.siege or firing
-            elseif cls == 'heavy' then
-                flags.heavy_ready, flags.gas_ready, flags.airburst_ready = true, true, true
-                bats.heavy = bats.heavy or firing
-            else
-                flags.light_ready, flags.rolling_ready, flags.smoke_ready = true, true, true
-                bats.light = bats.light or firing
-            end
+    scan_artillery_assets(game, data, defense, flags, bats)
+    if not flags.siege_ready and in_state(game, data.AIPlayer, 'TECH_MECH_AdvArtillery_1') then
+        local cast_bat = bats.heavy or bats.light
+        if cast_bat ~= nil then
+            flags.siege_ready = true
+            bats.siege = cast_bat
         end
     end
+    if has_ready_air_wing(game, data, defense) then
+        flags.recon_air_ready = true
+        flags.bomber_ready = true
+    end
+    flags.balloon_ready = has_live_balloon(game, data)
     return flags, bats
 end
 
@@ -528,6 +620,90 @@ function M.select_battery_for_support(bats, support_id)
         return bats.light or bats.heavy
     end
     return bats.heavy or bats.light
+end
+
+local function count_hq_garrison(game, data)
+    if
+        type(data) ~= 'table'
+        or data.MyHQTrench == nil
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Get_Companies_Occupying_Trench) ~= 'function'
+        or type(game.ObjectSet_Values) ~= 'function'
+    then
+        return 0
+    end
+    local ok_s, set = pcall(game.Create_ObjectSet)
+    if not ok_s or not set or not pcall(game.Get_Companies_Occupying_Trench, data.MyHQTrench, set) then
+        return 0
+    end
+    local count = 0
+    for _ in game.ObjectSet_Values(set) do
+        count = count + 1
+    end
+    return count
+end
+
+local function is_hq_threatened(enemies, forces)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if e.visible == true and e.destroyed ~= true then
+            local dx, dy = (e.x or 0) - forces.hq_x, (e.y or 0) - forces.hq_y
+            if dx * dx + dy * dy <= HQ_THREAT_RADIUS_SQ then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+---Return true when `companies` is the live `DefensiveCompanies:GetList()` reference.
+---@param data table?
+---@param companies table?
+---@return boolean
+function M.is_defensive_companies_list(data, companies)
+    local dc = type(data) == 'table' and type(data.Assets) == 'table' and data.Assets.DefensiveCompanies
+    if type(dc) == 'table' and type(dc.GetList) == 'function' then
+        local ok, list = pcall(dc.GetList, dc)
+        return ok and list == companies
+    end
+    return false
+end
+
+---Collect plain Threat-Based HQ Defence status for reactive rebalance evaluation.
+---@param game table
+---@param data table?
+---@param enemies table[]
+---@param forces table
+---@return table
+function M.collect_hq_status(game, data, enemies, forces)
+    local hq_threatened = is_hq_threatened(enemies, forces)
+    return {
+        hq_garrison = count_hq_garrison(game, data),
+        hq_threatened = hq_threatened,
+        front_screens_approaches = not hq_threatened,
+        available_reserves = #forces.infantry,
+    }
+end
+
+---Execute a reactive HQ scramble when Threat-Based HQ Defence requests garrisoning.
+---@param ctx table
+---@param action string?
+---@param forces table
+---@return boolean
+function M.execute_rebalance(ctx, action, forces)
+    if
+        action ~= 'SCRAMBLE_HQ'
+        or type(ctx.data) ~= 'table'
+        or ctx.data.MyHQTrench == nil
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Order_Company_Garrison_Trench) ~= 'function'
+        or #forces.infantry == 0
+    then
+        return false
+    end
+    local ok =
+        pcall(ctx.server.Order_Company_Garrison_Trench, forces.infantry[#forces.infantry], ctx.data.MyHQTrench)
+    return ok
 end
 
 ---Launch a synchronized multi-company assault wave (refuses 1-by-1 trickles).

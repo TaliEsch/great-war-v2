@@ -130,7 +130,7 @@ return {
         },
         bomber_offense = {
             id = 'bomber_offense',
-            ability = 'COMPANY_AIRCRAFT_BOMBER',
+            ability = 'BOMBING_RUN',
             cost = 300,
             cooldown_s = 140.0,
             delay_s = 4.0,

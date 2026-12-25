@@ -776,6 +776,7 @@ AI_TACTICAL_CALLS = {
     "PGGame.Is_Object_Valid",
     "PGGame.Get_Object_ID",
     "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Player_Faction",
     "PGGame.Get_Object_Type_Name",
     "PGGame.Get_Object_Classification",
     "PGGame.Get_Object_By_ID",
@@ -789,6 +790,7 @@ AI_TACTICAL_CALLS = {
     "PGGame.Create_ObjectSet",
     "PGGame.ObjectSet_Values",
     "PGGame.Get_Companies_Occupying_Trench",
+    "PGGame.Get_Trench_Occupied_By_Company",
     "PGServer.Get_Current_Front_Battle_Count",
     "PGServer.Can_See_Position",
     "PGServer.Order_Company_Garrison_Trench",
@@ -804,6 +806,7 @@ AI_TACTICAL_CALLS = {
 }
 AI_TACTICAL_WRITES = {
     "LoadGameplayData",
+    "V2_BestAI_State",
     "PreBattleManager.PurchaseTrenches",
     "PreBattleManager.Supplement",
     "OffenseManager.Init",
@@ -826,6 +829,7 @@ AI_TACTICAL_READS = {
     "AIData.IsNotHistorical",
     "AIData.TutorialActive",
     "AIData.OffensiveMode",
+    "V2_BestAI_State",
     "PreBattleManager",
     "PreBattleManager.PurchaseTrenches",
     "PreBattleManager.Supplement",

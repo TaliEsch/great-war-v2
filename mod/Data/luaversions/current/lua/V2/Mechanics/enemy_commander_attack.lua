@@ -19,6 +19,7 @@
 ---@field last_target_id? integer
 ---@field last_target_x? number
 ---@field last_target_y? number
+---@field rebalance_action? string
 
 ---@class V2AttackEvent: V2Event
 ---@field payload? table
@@ -45,6 +46,7 @@ local STATE_KEYS = {
     last_target_id = 'number',
     last_target_x = 'number',
     last_target_y = 'number',
+    rebalance_action = 'string',
 }
 
 local function dist(ax, ay, bx, by)
@@ -497,6 +499,13 @@ function M.evaluate_coordinated_rush(targets, available_infantry, min_wave)
     return total, can_coordinate
 end
 
+local function company_state(c)
+    if type(c.State) == 'string' then
+        return c.State
+    end
+    return type(c.behaviors) == 'table' and c.behaviors.State or nil
+end
+
 ---Fix P77e OffenseUpdate/AllocateToTrenches race: keep newly spawned unallocated reserves out of CoordinateAttackers.
 ---@param companies table[]?
 ---@param allocated_ids table<integer, boolean>?
@@ -510,7 +519,7 @@ function M.filter_unallocated_spawns(companies, allocated_ids)
     for i = 1, #companies do
         local c = companies[i]
         if type(c) == 'table' then
-            local spawning = c.State == 'STATE_SPAWN' and alloc[c.id] ~= true
+            local spawning = company_state(c) == 'STATE_SPAWN' and alloc[c.id] ~= true
             if not spawning then
                 out[#out + 1] = c
             end
@@ -601,8 +610,9 @@ local function try_recon_step(cfg, next_state, works, axis, era, assets)
     return false
 end
 
-local function try_wave_launch(cfg, next_state, payload, axis, era)
-    if next_state.wave_launched or (payload.ready_infantry or 0) < cfg.min_wave_size then
+local function try_wave_launch(cfg, next_state, payload, works, axis, era)
+    local _, can_coord = M.evaluate_coordinated_rush(works, payload.ready_infantry or 0, cfg.min_wave_size)
+    if next_state.wave_launched or not can_coord then
         return false
     end
     local kind = 'infantry_wave'
@@ -634,7 +644,7 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
         return true
     end
     -- Infantry still outside firing range: start closing so timed suppression lands right on range entry.
-    return try_wave_launch(cfg, next_state, payload, axis, era)
+    return try_wave_launch(cfg, next_state, payload, works, axis, era)
 end
 
 local function axis_still_active(state, works)
@@ -685,12 +695,20 @@ local function init_next_state(state, axis, reset)
     return next_state
 end
 
+local function apply_rebalance_status(cfg, next_state, payload)
+    if type(payload.hq_status) == 'table' then
+        local reb = M.select_reactive_rebalance(cfg, payload.hq_status)
+        next_state.rebalance_action = reb.action
+    end
+end
+
 local function step_attack(state, payload, cfg)
     assert(type(payload) == 'table', 'missing attack snapshot')
     local era = resolve_era(cfg, payload.era)
     local works, spotted = M.filter_fog_legal(payload.enemy_objects)
     local axis, reset = resolve_axis(cfg, state, works, payload)
     local next_state = init_next_state(state, axis, reset)
+    apply_rebalance_status(cfg, next_state, payload)
     if not axis then
         return next_state, {}
     end
@@ -698,7 +716,7 @@ local function step_attack(state, payload, cfg)
     if
         try_recon_step(cfg, next_state, works, axis, era, assets)
         or try_prep_fire_step(cfg, next_state, payload, works, spotted, axis, era, assets)
-        or try_wave_launch(cfg, next_state, payload, axis, era)
+        or try_wave_launch(cfg, next_state, payload, works, axis, era)
     then
         return next_state, {}
     end

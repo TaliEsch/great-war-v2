@@ -533,7 +533,7 @@ files['tools/lua/V2_TEST_June_Frame.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     globals = {
-        'LoadGameplayData', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
+        'LoadGameplayData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_LaunchAirMission',
@@ -555,10 +555,11 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
         PGGame = {fields = {
             'Get_Is_Campaign', 'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
-            'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
+            'Get_Player_Faction', 'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
             'Get_Player_Currency', 'Get_Object_Attribute_Value', 'Get_Company_From_Object',
             'Get_Company_Health', 'Is_Object_In_State', 'Create_ObjectSet', 'ObjectSet_Values',
-            'Get_Companies_Occupying_Trench', 'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
+            'Get_Companies_Occupying_Trench', 'Get_Trench_Occupied_By_Company',
+            'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
         }},
         PGServer = {fields = {
             'Get_Current_Front_Battle_Count', 'Can_See_Position',
