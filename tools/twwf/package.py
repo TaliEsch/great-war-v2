@@ -1482,6 +1482,7 @@ STAGE2_AI_RECEIPTS = (
     "atk_wave_launched",
     "atk_wave_moving",
     "atk_wave_arrived",
+    "atk_called_off",
     "in_see_y",
     "in_see_n",
     *(f"{axis}_{b}" for axis in ("ax_x", "ax_y", "vg_x", "vg_y") for b in _STAGE2_COORD_BUCKETS),

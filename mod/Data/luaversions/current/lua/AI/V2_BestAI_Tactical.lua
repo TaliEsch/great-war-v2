@@ -847,7 +847,8 @@ local function record_fire_outcome(s, tgt_id, ok)
         return
     end
     if ok then
-        s.suppressed_ids[tgt_id] = true
+        local ttl = HOST.AttackData and HOST.AttackData.suppression_ttl_ticks or 12
+        s.suppressed_ids[tgt_id] = (s.attack_ticks or 0) + ttl
         return
     end
     if type(s.failed_fire_ids) ~= 'table' then
@@ -857,10 +858,14 @@ local function record_fire_outcome(s, tgt_id, ok)
     s.failed_fire_ids[tgt_id] = (s.attack_ticks or 0) + 3
 end
 
+local function wave_throttle_skip(s, order)
+    local has_active = type(s.active_wave_ids) == 'table' and next(s.active_wave_ids) ~= nil
+    return order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and has_active
+end
+
 local function dispatch_wave_order(ctx, s, next_st, forces, order)
     -- Throttle CLOSING_WAVE refreshes to every 4 ticks (8 s) so 2 s ticks do not reset pathing.
-    local has_active = type(s.active_wave_ids) == 'table' and next(s.active_wave_ids) ~= nil
-    if order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 4 ~= 0 and has_active then
+    if wave_throttle_skip(s, order) then
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
@@ -868,7 +873,10 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
-    local sent, sent_ids = HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap, visible_refs)
+    local hq_pos = { x = forces.hq_x or 0, y = forces.hq_y or 0 }
+    local retreat_frac = HOST.AttackData.wounded_retreat_hp_frac or 0.25
+    local sent, sent_ids =
+        HOST.AttackAdapter.execute_wave(ctx, wave, axis, min_w, cap, visible_refs, hq_pos, retreat_frac)
     if sent >= min_w then
         s.active_wave_ids = sent_ids
         if (order == 'ADVANCE_WAVE' or s.wave_start_dist == nil) and type(ctx.wave_dist) == 'number' then
@@ -881,8 +889,19 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     return { order = order, executed = sent >= min_w, sent = sent, support = next_st.last_support }
 end
 
-local function execute_attack_order(ctx, s, next_st, forces, bats)
+local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
+    local order = next_st.last_order
+    if order == 'CALL_OFF_HOLD' then
+        local active = (type(prev_active_ids) == 'table' and next(prev_active_ids) ~= nil) and prev_active_ids
+            or s.active_wave_ids
+        local pulled = HOST.AttackAdapter.execute_call_off_hold(ctx, forces, active)
+        s.active_wave_ids = {}
+        s.wave_start_dist = nil
+        s.suppressed_ids = {}
+        s.failed_fire_ids = {}
+        return { order = order, executed = true, called_off = true, pulled = pulled }
+    end
     if next_st.wave_launched ~= true then
         s.active_wave_ids = {}
         s.wave_start_dist = nil
@@ -891,7 +910,6 @@ local function execute_attack_order(ctx, s, next_st, forces, bats)
             s.failed_fire_ids = {}
         end
     end
-    local order = next_st.last_order
     local tgt = { id = next_st.last_target_id, x = next_st.last_target_x, y = next_st.last_target_y }
     if order == 'RECON' then
         local ok = HOST.AttackAdapter.execute_recon(
@@ -984,6 +1002,34 @@ local function reset_stalled_wave_state(s, atk_st)
     end
 end
 
+-- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
+local LOSS_UNITS_PER_COMPANY = 3.0
+
+local function compute_attack_tick_losses(s, ctx, pend)
+    local _, _, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data, nil)
+    local peaks = update_peak_hp(s, hp_map)
+    local signaled = (pend.sector_loss or 0) + (pend.far_loss or 0)
+    if type(s.company_hp) ~= 'table' then
+        s.company_hp = hp_map
+        s.company_alive_ids = alive_ids
+        return math.max(0, signaled) / LOSS_UNITS_PER_COMPANY
+    end
+    local sec_loss, far_loss = HOST.Defense.compute_classified_hp_loss(
+        s.company_hp,
+        hp_map,
+        peaks,
+        alive_ids,
+        nil,
+        nil,
+        s.company_alive_ids,
+        ctx.game
+    )
+    s.company_hp = hp_map
+    s.company_alive_ids = alive_ids
+    local polled = (sec_loss or 0) + (far_loss or 0)
+    return math.max(0, polled, signaled) / LOSS_UNITS_PER_COMPANY
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -991,6 +1037,8 @@ local function run_attack_tick_body()
         trigger_attack_fallback('missing_slot')
         return
     end
+    -- Snapshot active wave IDs before stall reset so a stall-triggered CALL_OFF_HOLD pulls them back.
+    local prev_active_ids = s.active_wave_ids
     reset_stalled_wave_state(s, atk_st)
     s.attack_ticks = (s.attack_ticks or 0) + 1
     local ctx = build_attack_ctx(s)
@@ -1025,6 +1073,7 @@ local function run_attack_tick_body()
     local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
     local hp_probe = refresh_damage_probe(ctx, s, nil)
     local pend = drain_pending_damage(s)
+    local attack_losses = compute_attack_tick_losses(s, ctx, pend)
     local persona_st = slot_data()
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local payload = {
@@ -1039,6 +1088,7 @@ local function run_attack_tick_body()
         ready_infantry = #forces.infantry,
         ready_tanks = #forces.tanks,
         ready_stormtroopers = forces.stormtroopers,
+        attack_losses = attack_losses,
         enemy_objects = enemies,
         assets = assets,
         hq_status = hq_status,
@@ -1054,7 +1104,7 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
-        local exec = execute_attack_order(ctx, s, next_st, forces, bats)
+        local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
 end
