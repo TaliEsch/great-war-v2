@@ -6,7 +6,7 @@ One guarded plain `--mod` Skirmish run (no DLL, no fixture, no campaign, no mid-
 
 On clean reviewed master: `python3 -B -m tools.finish --TEST ai-stage1`. General **V2_TEST ai-stage1**, TACTICAL / AI STAGE 1.
 
-- Repo-native additive files only: generated `V2_BestAI_Difficulty.xml` (205× strict `1.0` across all 5 tiers × 3 modes, zero stat or Supply cheats), `V2_BestAI_Difficulty.tsv`, `V2/{Core,Store,Util}.lua`, `V2/Mechanics/enemy_commander{,Data}.lua`, `AI/V2_BestAI_Tactical.lua`, `AI/V2_Strategies/V2_AI_{Fortify,Defense}.lua`, flat `Data/XML/AIDefaultPersonalities.xml` (`Balanced` → `V2_BestAI_Tactical.lua`, `BalancedStrategic` stays stock `TGWStrategicAI.lua`), TEST-only `AI/V2_TESTAiStage1.lua`, and paired receipt `_ack` modules.
+- Repo-native additive files only: `V2/{Core,Store,Util}.lua`, `V2/Mechanics/enemy_commander{,Data}.lua`, `AI/V2_BestAI_Tactical.lua`, `AI/V2_Strategies/V2_AI_{Fortify,Defense}.lua`, flat `Data/XML/AIDefaultPersonalities.xml` (`Balanced` → `V2_BestAI_Tactical.lua`, `BalancedStrategic` stays stock `TGWStrategicAI.lua`), TEST-only `AI/V2_TESTAiStage1.lua`, and paired receipt `_ack` modules (stock difficulty presets untouched; Normal/Soldier is `1.0x`).
 - **Disclosed TEST-only controls (never in `mod/` or player builds):** forces persona **`ELASTIC_COUNTERPUNCHER`** (`elastic`) in defence mode and lowers decision thresholds (`withdraw_pressure = 0.20`, `stop_feed_pressure = 0.10`, `retake_delay_s = 4`, `retake_min_reserves = 1`) **without fabricating any perception readings**, so ordinary forward contact on `SpottedEnemyCompanies` + `PGServer.Can_See_Position` / `MyControlPoints` trips the real `V2/Core` yield-ground decision, comm-trench withdrawal, defensive artillery killbox, and anti-armor hold or counterattack without depending on winning the battle. All 4 personas, all reducer branches (including the no-prepared-rear guard), and `V2/Store` reload validation are verified offline in `tools/lua/test_enemy_commander.lua`.
 
 ## One Skirmish Run (Tester2 on Copy 2, hidden)
@@ -19,7 +19,7 @@ On clean reviewed master: `python3 -B -m tools.finish --TEST ai-stage1`. General
 
 ## Exact Proving Log Lines & Pass Criteria
 
-- **`Mod_Log_Client0.txt`:** indexes `V2_BestAI_Difficulty.xml` and resolves flat `AIDefaultPersonalities.xml` (`Balanced` → `V2_BestAI_Tactical.lua`; `BalancedStrategic` stock).
+- **`Mod_Log_Client0.txt`:** resolves flat `AIDefaultPersonalities.xml` (`Balanced` → `V2_BestAI_Tactical.lua`; `BalancedStrategic` stock).
 - **`InstanceLog_16000.txt` + `InstanceErrorLog_16000.txt`:** binary open of `V2_BestAI_Tactical.lua` on `FAR_20X22_MAP_04`; **0** `InWire`, invalid state/type, Lua, or timer errors; AI pre-battle creations include firing trenches, spurs, wire, and **≥ 4 communication trenches**; live defensive artillery barrage fired; **0** AI bomber missions.
 - **`Mod_Log_16000.txt` (ordered paired `require` receipts, each followed by its `_ack`, `0` `fallback`/`fault`):**
   1. `AI/V2_TEST_delegate_ok` + `_ack`

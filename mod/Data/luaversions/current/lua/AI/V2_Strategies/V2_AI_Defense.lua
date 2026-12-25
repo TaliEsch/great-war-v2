@@ -144,6 +144,13 @@ local function extract_company_refs(container)
     return out
 end
 
+---Extract live company references from a stock Assets container (`GetObjects` or `GetList`).
+---@param container table?
+---@return table[]
+function M.extract_company_refs(container)
+    return extract_company_refs(container)
+end
+
 local function is_tank_object(game, data, ref)
     local name = game.Get_Object_Type_Name(ref)
     local kind = type(data.ObjectsToTrack) == 'table' and name ~= nil and data.ObjectsToTrack[name] or nil
@@ -780,7 +787,8 @@ end
 
 local function append_engine_ai_companies(game, ai_player, out, seen, limit)
     if
-        #out >= limit
+        ai_player == nil
+        or #out >= limit
         or type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Objects_By_Classification) ~= 'function'
         or type(game.ObjectSet_Values) ~= 'function'
@@ -1102,6 +1110,24 @@ local function is_heavy_battery(game, data, firing, base)
         end
     end
     return false
+end
+
+---Resolve an artillery emplacement or battery reference to its firing company object.
+---@param game table
+---@param bat any
+---@return any
+function M.resolve_artillery_company(game, bat)
+    return resolve_artillery_company(game, bat)
+end
+
+---Return true when an artillery battery is heavy (`ARTILLERY_HEAVY` / `TRENCH_ARTILLERY_HEAVY`).
+---@param game table
+---@param data table?
+---@param firing any
+---@param base any
+---@return boolean
+function M.is_heavy_battery(game, data, firing, base)
+    return is_heavy_battery(game, data, firing, base)
 end
 
 local function is_battery_ready(game, firing)

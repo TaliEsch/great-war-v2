@@ -64,6 +64,7 @@ def build(*, winner, scale):
         "c5": (pkg.LINE_GUIDE, partial(pkg.advance_archive, mode="c5"), "front_memory"),
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "ai-stage1": (pkg.STAGE1_AI_GUIDE, pkg.stage1_ai_archive, "test_enemy_commander"),
+        "ai-stage2": (pkg.STAGE2_AI_GUIDE, pkg.stage2_ai_archive, "test_enemy_commander_stage2"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
         "holdline": (pkg.HOLDLINE_GUIDE, pkg.holdline_archive, "test_verdun"),
