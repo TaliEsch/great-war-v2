@@ -796,6 +796,7 @@ AI_TACTICAL_CALLS = {
     "PGServer.Get_Current_Front_Battle_Count",
     "PGServer.Can_See_Position",
     "PGServer.Order_Company_Garrison_Trench",
+    "PGServer.Order_Company_Ungarrison",
     "PGServer.Order_Company_With_Target_Position",
     "PGServer.Can_Ability_Target_Position",
     "PGServer.Use_Ability_Item_With_Target_Position",
@@ -818,6 +819,7 @@ AI_TACTICAL_WRITES = {
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
     "AbilityManager.LaunchAirMission",
+    "AbilityManager.RequestArtillery",
     "AIData.OffensiveMode",
 }
 AI_TACTICAL_READS = {
@@ -846,6 +848,7 @@ AI_TACTICAL_READS = {
     "DefenseManager.AllocateTrenches",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
+    "AbilityManager.RequestArtillery",
 }
 LIBRARIES = {
     "Libs.PGGame": "PGGame",

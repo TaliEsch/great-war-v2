@@ -1522,7 +1522,17 @@ function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     end
     local sent = 0
     for i = 1, math.min(2, #companies) do
-        local ok = pcall(ctx.server.Order_Company_With_Target_Position, companies[i], 'Attack', tx, ty)
+        local ref = companies[i]
+        if
+            type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
+            and type(ctx.server.Order_Company_Ungarrison) == 'function'
+        then
+            local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, ref)
+            if ok_occ and tr ~= nil then
+                pcall(ctx.server.Order_Company_Ungarrison, ref)
+            end
+        end
+        local ok = pcall(ctx.server.Order_Company_With_Target_Position, ref, 'MoveToLocation', tx, ty)
         if ok then
             sent = sent + 1
         end

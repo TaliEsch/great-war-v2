@@ -537,8 +537,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
-        'V2_BestAI_LaunchAirMission', 'V2_BestAI_DefenseTick', 'V2_BestAI_AttachWitness',
-        'V2_BestAI_StoreRoot'
+        'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
+        'V2_BestAI_AttachWitness', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
         'require', 'InitializeAI',
@@ -552,7 +552,9 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             'GamePhaseStarted', 'TrenchManager',
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
         }},
-        AbilityManager = {fields = {LaunchAirMission = {read_only = false}}},
+        AbilityManager = {fields = {
+            LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false}
+        }},
         Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
         PGGame = {fields = {
             'Get_Is_Campaign', 'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
@@ -565,7 +567,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         }},
         PGServer = {fields = {
             'Get_Current_Front_Battle_Count', 'Can_See_Position',
-            'Order_Company_Garrison_Trench', 'Order_Company_With_Target_Position',
+            'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
+            'Order_Company_With_Target_Position',
             'Can_Ability_Target_Position', 'Use_Ability_Item_With_Target_Position'
         }}
     }

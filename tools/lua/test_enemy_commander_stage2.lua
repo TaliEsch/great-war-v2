@@ -742,12 +742,19 @@ local function make_stage2_live_env()
     env.DefenseManager = {
         GamePhaseStarted = true,
         AllocateDefenses = function() end,
-        AllocateTrenches = function() end,
+        AllocateTrenches = function(_, list, _, _)
+            calls.alloc_trenches = calls.alloc_trenches or {}
+            calls.alloc_trenches[#calls.alloc_trenches + 1] = list
+        end,
     }
     env.AbilityManager = {
         LaunchAirMission = function(_, pos, mission)
             calls.air[#calls.air + 1] = { x = pos.x, y = pos.y, mission = mission }
             return { id = 777 }, {}
+        end,
+        RequestArtillery = function(_, _)
+            calls.req_arty = (calls.req_arty or 0) + 1
+            return true
         end,
     }
     env.Misc = {
@@ -827,8 +834,13 @@ local function make_stage2_live_env()
         Can_Ability_Target_Position = function()
             return true
         end,
-        Use_Ability_Item_With_Target_Position = function(_, ab, x, y)
-            calls.fires[#calls.fires + 1] = { ab = ab, x = x, y = y }
+        Use_Ability_Item_With_Target_Position = function(_, ab, x, y, facing)
+            calls.fires[#calls.fires + 1] = { ab = ab, x = x, y = y, facing = facing }
+            return true
+        end,
+        Order_Company_Ungarrison = function(c)
+            calls.ungarrisons = calls.ungarrisons or {}
+            calls.ungarrisons[#calls.ungarrisons + 1] = c.id
             return true
         end,
         Order_Company_With_Target_Position = function(c, act, x, y)
@@ -892,12 +904,16 @@ local function test_stage2_coordinate_attackers_wrapper()
         FireArtillery = true,
     })
     confirm(#calls.coords == 0)
+    -- DefensiveCompanies passes through intact for defensive micro, but with FireArtillery forced false
+    -- while Stage 2 owns attack fire support (and stock AbilityManager:RequestArtillery is suppressed!).
     env.OffenseManager:CoordinateAttackers({
         Companies = gd.Assets.DefensiveCompanies:GetList(),
         Targets = targets,
         FireArtillery = true,
     })
-    confirm(#calls.coords == 1 and calls.coords[1].count == 1 and calls.coords[1].fire)
+    confirm(#calls.coords == 1 and calls.coords[1].count == 1 and calls.coords[1].fire == false)
+    env.AbilityManager:RequestArtillery({ Target = targets[1] })
+    confirm((calls.req_arty or 0) == 0)
     env.OffenseManager:CoordinateAttackers({
         Companies = {
             { id = 82, behaviors = { State = 'STATE_SPAWN' } },
@@ -1094,7 +1110,106 @@ local function test_stage2_guards_and_stock_fallback()
     env_dis.OffenseManager:Init(1, gd_dis)
     env_dis.V2_BestAI_StoreRoot().slots.enemy_commander_attack.disabled = true
     env_dis.OffenseManager:Director()
-    confirm(calls_dis.directors == 1)
+    env_dis.AbilityManager:RequestArtillery({})
+    confirm(calls_dis.directors == 1 and calls_dis.req_arty == 1)
+end
+
+local function make_p221a_french_woods_env()
+    local env, gd, calls, receipts, refs = make_stage2_live_env()
+    -- 14 rear German defenders sitting at y=1000 + 6 front assault companies starting at y=2200 -> 8000u axis!
+    local def_entries = {}
+    local cleared = {}
+    for i = 1, 14 do
+        local rear_co =
+            { id = 500 + i, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = -2000 + i * 250, y = 1000 }
+        def_entries[#def_entries + 1] = {
+            id = rear_co.id,
+            gameReference = rear_co,
+            behaviors = { State = 'STATE_IDLE', Behaviors = { 'ControlArea' } },
+        }
+    end
+    refs.off_cos = {}
+    for i = 1, 6 do
+        local atk_co = { id = 600 + i, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = -300 + i * 100, y = 2200 }
+        refs.off_cos[i] = atk_co
+        def_entries[#def_entries + 1] = {
+            id = atk_co.id,
+            gameReference = atk_co,
+            behaviors = { State = 'STATE_IDLE', Behaviors = { 'ControlArea' } },
+        }
+    end
+    gd.Assets.DefensiveCompanies = {
+        GetList = function()
+            return def_entries
+        end,
+        GetObjects = function()
+            local objs = {}
+            for i = 1, #def_entries do
+                objs[i] = def_entries[i].gameReference
+            end
+            return objs
+        end,
+        FindObject = function(_, ref)
+            for i = 1, #def_entries do
+                if def_entries[i].gameReference == ref then
+                    return def_entries[i]
+                end
+            end
+            return nil
+        end,
+        ClearBehaviors = function(entry)
+            cleared[entry.id] = true
+            entry.behaviors.Behaviors = {}
+        end,
+    }
+    gd.Assets.OffensiveCompanies = {
+        GetObjects = function()
+            return {}
+        end,
+    }
+    refs.enemy_objs[1] = { id = 901, owner = 2, kind = 'TRENCH_SPUR_MG_00', x = 0, y = 10000 }
+    refs.enemy_objs[2] = { id = 902, owner = 2, kind = 'FIRING_TRENCH_BASIC_00', x = 0, y = 10000 }
+    env.PGGame.Get_Trench_Occupied_By_Company = function(c)
+        return c.y <= 2200 and { id = 99 } or nil
+    end
+    return env, gd, calls, receipts, refs, def_entries, cleared
+end
+
+local function advance_p221a_wave(refs)
+    for i = 1, #refs.off_cos do
+        refs.off_cos[i].y = math.min(10000, refs.off_cos[i].y + 350)
+    end
+end
+
+local function test_p221a_french_woods_vanguard_move_and_artillery_takeover()
+    local env, gd, calls, receipts, refs, def_entries, cleared = make_p221a_french_woods_env()
+    env.OffenseManager:Init(1, gd)
+    local prep_tick, arrived_tick = nil, nil
+    for tick = 1, 28 do
+        env.V2_BestAI_DefenseTick()
+        if not prep_tick and has_receipt(receipts, 'AI.V2_TEST2_atk_prep_fired') then
+            prep_tick = tick
+        end
+        if not arrived_tick and has_receipt(receipts, 'AI.V2_TEST2_atk_wave_arrived') then
+            arrived_tick = tick
+            break
+        end
+        if has_receipt(receipts, 'AI.V2_TEST2_atk_wave_launched') then
+            advance_p221a_wave(refs)
+        end
+    end
+    -- Every ground move order uses stock 'MoveToLocation' (not 'Attack') + ungarrison + ClearBehaviors.
+    confirm(#calls.moves >= 6 and calls.ungarrisons and #calls.ungarrisons >= 6)
+    for i = 1, #calls.moves do
+        confirm(calls.moves[i].act == 'MoveToLocation')
+    end
+    confirm(cleared[601] == true and cleared[606] == true)
+    -- Stock AllocateTrenches must NOT pull active wave companies (601..606) back into rear trenches.
+    env.DefenseManager:AllocateTrenches(def_entries, {}, false)
+    confirm(calls.alloc_trenches and #calls.alloc_trenches == 1 and #calls.alloc_trenches[1] == 14)
+    confirm(prep_tick ~= nil and arrived_tick ~= nil)
+    confirm(arrived_tick >= prep_tick and (arrived_tick - prep_tick) * 2 <= 25)
+    confirm(not has_receipt(receipts, 'AI.V2_TEST2_atk_fallback'))
 end
 
 test_stock_passiveness_bug_fixes()
@@ -1111,4 +1226,5 @@ test_stage2_live_wrappers_fallback_and_witness()
 test_stage2_mid_battle_save_reload()
 test_stage2_prep_fire_refusal_and_hq_scramble_isolation()
 test_stage2_guards_and_stock_fallback()
+test_p221a_french_woods_vanguard_move_and_artillery_takeover()
 print('test_enemy_commander_stage2: PASS')

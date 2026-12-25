@@ -290,6 +290,48 @@ local function execute_balloon_recon(ctx)
     return true
 end
 
+local function clear_company_behaviors(data, ref)
+    if type(data) ~= 'table' or type(data.Assets) ~= 'table' then
+        return
+    end
+    local containers = {
+        data.Assets.DefensiveCompanies,
+        data.Assets.AttackForce,
+        data.Assets.RallyForce,
+    }
+    for i = 1, #containers do
+        local c = containers[i]
+        if type(c) == 'table' and type(c.FindObject) == 'function' and type(c.ClearBehaviors) == 'function' then
+            local ok_f, entry = pcall(c.FindObject, c, ref)
+            if ok_f and type(entry) == 'table' and type(entry.behaviors) == 'table' then
+                pcall(c.ClearBehaviors, entry)
+            end
+        end
+    end
+end
+
+local function issue_ground_move(ctx, company, x, y)
+    if
+        company == nil
+        or type(ctx.server) ~= 'table'
+        or type(ctx.server.Order_Company_With_Target_Position) ~= 'function'
+    then
+        return false
+    end
+    if
+        type(ctx.game) == 'table'
+        and type(ctx.game.Get_Trench_Occupied_By_Company) == 'function'
+        and type(ctx.server.Order_Company_Ungarrison) == 'function'
+    then
+        local ok_occ, tr = pcall(ctx.game.Get_Trench_Occupied_By_Company, company)
+        if ok_occ and tr ~= nil then
+            pcall(ctx.server.Order_Company_Ungarrison, company)
+        end
+    end
+    local ok, ordered = pcall(ctx.server.Order_Company_With_Target_Position, company, 'MoveToLocation', x, y)
+    return ok and ordered ~= false
+end
+
 ---Dispatch directed recon along the planned attack axis (replaces stock blind ScoutCheck).
 ---@param ctx table
 ---@param target table
@@ -309,14 +351,9 @@ function M.execute_recon(ctx, target, asset, scout_company)
             return true
         end
     end
-    if
-        scout_company ~= nil
-        and type(ctx.server) == 'table'
-        and type(ctx.server.Order_Company_With_Target_Position) == 'function'
-    then
-        local ok, ordered =
-            pcall(ctx.server.Order_Company_With_Target_Position, scout_company, 'Attack', target.x, target.y)
-        return ok and ordered ~= false
+    if scout_company ~= nil then
+        clear_company_behaviors(ctx.data, scout_company)
+        return issue_ground_move(ctx, scout_company, target.x, target.y)
     end
     return false
 end
@@ -400,8 +437,22 @@ local function dispatch_artillery_strike(ctx, battery, support, target)
             return false
         end
     end
-    local ok, fired =
-        pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, support.ability, target.x, target.y)
+    local ok, fired
+    if support.role == 'rolling' then
+        local hqy = type(ctx.hq_y) == 'number' and ctx.hq_y or 0
+        local facing = (hqy < target.y) and 0 or 180
+        ok, fired = pcall(
+            ctx.server.Use_Ability_Item_With_Target_Position,
+            firing,
+            support.ability,
+            target.x,
+            target.y,
+            facing
+        )
+    else
+        ok, fired =
+            pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, support.ability, target.x, target.y)
+    end
     return ok and fired == true
 end
 
@@ -583,12 +634,88 @@ local function resolve_siege_caster(game, data)
     return spawner
 end
 
-local function scan_artillery_assets(game, data, defense, flags, bats)
-    local ai_player = data.AIPlayer
-    local list = type(data.AllMyArtillery) == 'table' and data.AllMyArtillery or {}
-    for _, raw in pairs(list) do
+local function sort_companies_by_axis(game, companies, axis, defense)
+    local scored = {}
+    local ax, ay = axis.x, axis.y
+    for i = 1, #companies do
+        local ref = companies[i]
+        local cx, cy = obj_pos(game, ref, defense)
+        local d2 = math.huge
+        if cx ~= nil and cy ~= nil then
+            local dx, dy = cx - ax, cy - ay
+            d2 = dx * dx + dy * dy
+        end
+        scored[#scored + 1] = { ref = ref, x = cx, y = cy, d2 = d2, idx = i }
+    end
+    table.sort(scored, function(a, b)
+        if a.d2 == b.d2 then
+            return a.idx < b.idx
+        end
+        return a.d2 < b.d2
+    end)
+    return scored
+end
+
+local function collect_ground_refs(forces)
+    local all = {}
+    local tanks = forces.tanks or {}
+    local inf = forces.infantry or {}
+    for i = 1, #tanks do
+        all[#all + 1] = tanks[i]
+    end
+    for i = 1, #inf do
+        all[#all + 1] = inf[i]
+    end
+    return all
+end
+
+local function mean_scored_pos(scored, count)
+    local k = math.min(math.max(1, count or 3), #scored)
+    local sx, sy, n = 0, 0, 0
+    for i = 1, k do
+        if scored[i].x ~= nil and scored[i].y ~= nil then
+            sx, sy, n = sx + scored[i].x, sy + scored[i].y, n + 1
+        end
+    end
+    if n > 0 then
+        return sx / n, sy / n
+    end
+    return nil, nil
+end
+
+---Compute the leading vanguard position (closest `count` ground companies to `axis`) so rear trench
+---garrisons never anchor `(wave_x, wave_y)` far behind the advancing assault spearhead.
+---@param game table
+---@param forces table
+---@param axis table?
+---@param count integer
+---@param defense table?
+---@return number, number
+function M.compute_vanguard_pos(game, forces, axis, count, defense)
+    local fallback_x = forces.wave_x or forces.hq_x or 0
+    local fallback_y = forces.wave_y or forces.hq_y or 0
+    if type(axis) ~= 'table' or type(axis.x) ~= 'number' or type(axis.y) ~= 'number' then
+        return fallback_x, fallback_y
+    end
+    local all = collect_ground_refs(forces)
+    if #all == 0 then
+        return forces.hq_x or 0, forces.hq_y or 0
+    end
+    local mx, my = mean_scored_pos(sort_companies_by_axis(game, all, axis, defense), count)
+    if mx ~= nil and my ~= nil then
+        return mx, my
+    end
+    return fallback_x, fallback_y
+end
+
+local function scan_battery_source(game, data, source, defense, flags, bats, seen)
+    if type(source) ~= 'table' then
+        return
+    end
+    for _, raw in pairs(source) do
         local firing = resolve_ready_battery(game, raw, defense)
-        if firing then
+        if firing and not seen[firing] then
+            seen[firing] = true
             local cls = classify_battery(game, data, firing, raw, defense)
             if cls == 'siege' then
                 flags.siege_ready = true
@@ -602,6 +729,15 @@ local function scan_artillery_assets(game, data, defense, flags, bats)
             end
         end
     end
+end
+
+local function scan_artillery_assets(game, data, defense, flags, bats)
+    local ai_player = data.AIPlayer
+    local seen = {}
+    local assets = type(data.Assets) == 'table' and data.Assets or nil
+    scan_battery_source(game, data, data.AllMyArtillery, defense, flags, bats, seen)
+    scan_battery_source(game, data, assets and assets.ARTILLERY_LIGHT, defense, flags, bats, seen)
+    scan_battery_source(game, data, assets and assets.ARTILLERY_HEAVY, defense, flags, bats, seen)
     flags.gas_ready = flags.heavy_ready and in_state(game, ai_player, 'TECH_MECH_GasShells')
     flags.airburst_ready = flags.heavy_ready and in_state(game, ai_player, 'TECH_MECH_TimedExplShells')
     flags.rolling_ready = flags.light_ready and in_state(game, ai_player, 'TECH_MECH_OrdersRollingBarrage')
@@ -754,32 +890,45 @@ function M.execute_rebalance(ctx, action, forces)
     return ok
 end
 
----Launch a synchronized multi-company assault wave (refuses 1-by-1 trickles).
+---Launch a synchronized multi-company assault wave using the closest companies to `axis`
+---(clears stock ControlArea trench-sitting behaviors, ungarrisons, and orders `MoveToLocation`).
 ---@param ctx table
 ---@param companies table[]
 ---@param axis table
 ---@param min_wave integer
 ---@param max_wave integer
----@return integer
+---@return integer, table<integer, boolean>
 function M.execute_wave(ctx, companies, axis, min_wave, max_wave)
+    local sent_ids = {}
     if
         type(companies) ~= 'table'
         or #companies < min_wave
         or type(axis) ~= 'table'
+        or type(axis.x) ~= 'number'
+        or type(axis.y) ~= 'number'
         or type(ctx.server) ~= 'table'
         or type(ctx.server.Order_Company_With_Target_Position) ~= 'function'
     then
-        return 0
+        return 0, sent_ids
     end
+    local scored = sort_companies_by_axis(ctx.game, companies, axis, ctx.defense)
     local sent = 0
-    local cap = math.min(#companies, max_wave)
+    local cap = math.min(#scored, max_wave)
     for i = 1, cap do
-        local ok = pcall(ctx.server.Order_Company_With_Target_Position, companies[i], 'Attack', axis.x, axis.y)
-        if ok then
+        local ref = scored[i].ref
+        clear_company_behaviors(ctx.data, ref)
+        if issue_ground_move(ctx, ref, axis.x, axis.y) then
             sent = sent + 1
+            local id = type(ctx.game) == 'table'
+                    and type(ctx.game.Get_Object_ID) == 'function'
+                    and ctx.game.Get_Object_ID(ref)
+                or nil
+            if type(id) == 'number' then
+                sent_ids[id] = true
+            end
         end
     end
-    return sent
+    return sent, sent_ids
 end
 
 return M

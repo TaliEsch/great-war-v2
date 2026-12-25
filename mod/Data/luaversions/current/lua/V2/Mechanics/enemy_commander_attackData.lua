@@ -41,6 +41,7 @@
 ---@field persona_fire_prefs table<string, string[]>
 ---@field max_recon_ticks integer
 ---@field max_prep_ticks integer
+---@field wave_stall_ticks integer
 
 ---@type V2AttackCommanderData
 return {
@@ -193,7 +194,7 @@ return {
         HQ = 2600,
     },
     infantry_speed = 200.0,
-    timing_lead_window_s = 6.0,
+    timing_lead_window_s = 8.0,
     timing_min_before_range_s = -2.0,
     axis_radius = 3600.0,
     min_wave_size = 3,
@@ -210,4 +211,5 @@ return {
     },
     max_recon_ticks = 3,
     max_prep_ticks = 4,
+    wave_stall_ticks = 60,
 }
