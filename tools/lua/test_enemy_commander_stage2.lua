@@ -849,7 +849,10 @@ local function make_stage2_live_env()
         ['AI.V2_Strategies.V2_AI_Fortify'] = Fortify,
         ['AI.V2_Strategies.V2_AI_Defense'] = Defense,
         ['AI.V2_Strategies.V2_AI_Attack'] = AttackAdapter,
-        ['AI.V2_TESTAiStage2'] = load_mod('tools/lua/V2_TESTAiStage2.lua', make_env()),
+        ['AI.V2_TESTAiStage2'] = load_mod(
+            (arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua',
+            make_env()
+        ),
     }
     env.require = function(name)
         if mods[name] ~= nil then
@@ -862,7 +865,9 @@ local function make_stage2_live_env()
         error('unexpected require: ' .. tostring(name))
     end
     load_mod(root_lua .. 'AI/V2_BestAI_Tactical.lua', env)
-    env.V2_BestAI_AttachWitness(mods['AI.V2_TESTAiStage2'].create(env.require))
+    if not arg[1] then
+        env.V2_BestAI_AttachWitness(mods['AI.V2_TESTAiStage2'].create(env.require))
+    end
     return env, gd, calls, receipts, { off_cos = off_cos, enemy_objs = enemy_objs }
 end
 

@@ -1150,7 +1150,7 @@ local function resolve_damage_sector(game, data, obj, id, line_points, company_s
     if type(company_sector) == 'table' and id ~= nil and company_sector[id] ~= nil then
         return company_sector[id]
     end
-    if obj == nil then
+    if obj == nil or type(line_points) ~= 'table' or #line_points == 0 then
         return 0
     end
     local def_ids = collect_def_ids(game, data)
