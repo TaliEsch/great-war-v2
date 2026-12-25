@@ -77,6 +77,31 @@ function M.create(emit)
                 emit_pair(emit, emitted, 'defend_fault')
             end
         end,
+        on_decision = function(snap, st)
+            if type(snap) ~= 'table' or type(st) ~= 'table' then
+                return
+            end
+            if
+                st.last_action == 'HOLD'
+                and (st.last_pressure or 0) == 0
+                and snap.tank_threat ~= true
+                and snap.forward_contested ~= true
+                and (snap.losses_per_min or 0) == 0
+            then
+                emit_pair(emit, emitted, 'hold_quiet')
+            end
+            if st.last_action == 'YIELD_TO_NEXT_LINE' then
+                if snap.tank_threat == true then
+                    emit_pair(emit, emitted, 'trigger_tank')
+                end
+                if snap.forward_contested == true then
+                    emit_pair(emit, emitted, 'trigger_contest')
+                end
+                if (snap.losses_per_min or 0) > 0 then
+                    emit_pair(emit, emitted, 'trigger_losses')
+                end
+            end
+        end,
         on_yield_fallback = function(moved, trench_id)
             if type(moved) == 'number' and moved >= 1 and trench_id ~= nil then
                 emit_pair(emit, emitted, 'yield_fallback')

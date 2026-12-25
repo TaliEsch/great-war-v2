@@ -180,17 +180,25 @@ local function is_live_battle()
     return type(DefenseManager) == 'table' and DefenseManager.GamePhaseStarted == true
 end
 
+local function compute_combat_losses(st, field_count, field_hp)
+    local losses = st.losses_per_min or 0
+    local prev_count = st.last_field_count or -1
+    local prev_hp = st.last_field_hp or -1
+    if prev_count >= 0 and field_count < prev_count then
+        return losses + (prev_count - field_count) * 1.5
+    end
+    if prev_count >= 0 and field_count == prev_count and prev_hp > 0 and field_hp < prev_hp then
+        return losses + ((prev_hp - field_hp) / math.max(100, prev_hp)) * 3.0
+    end
+    return math.max(0, losses * 0.85)
+end
+
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
+    local field_count, field_hp = HOST.Defense.read_field_strength(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
-    local last_res = st.last_reserves or -1
-    local losses = st.losses_per_min or 0
-    if last_res >= 0 and reserves < last_res then
-        losses = losses + (last_res - reserves) * 1.5
-    else
-        losses = math.max(0, losses * 0.85)
-    end
+    local losses = compute_combat_losses(st, field_count, field_hp)
     local next_ticks = (st.live_ticks or 0) + 1
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
@@ -200,6 +208,8 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
         forward_contested = forward_contested,
         has_prepared_rear = rear ~= nil,
         reserves = reserves,
+        field_count = field_count,
+        field_hp = field_hp,
         supply = supply,
         yielded = st.yielded == true,
         arty_ready = bat ~= nil,
@@ -445,6 +455,49 @@ local function apply_defense_decision(ctx, st, target_obj, tx, ty, rear)
     end
 end
 
+local function bit(flag)
+    return flag and 1 or 0
+end
+
+local function format_telemetry_lines(snap, st)
+    local line1 = string.format(
+        'AI1 T%d %s p=%.2f w=%.2f',
+        st.live_ticks or 0,
+        st.last_action or 'NONE',
+        st.last_pressure or 0,
+        st.last_willingness or 0
+    )
+    local line2 = string.format(
+        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
+        snap.reserves or 0,
+        snap.field_count or 0,
+        snap.losses_per_min or 0,
+        bit(snap.tank_threat),
+        bit(snap.forward_contested),
+        bit(snap.arty_ready),
+        bit(st.arty_prep_done)
+    )
+    return line1, line2
+end
+
+local function emit_decision_telemetry(snap, st)
+    if HOST.witness == nil then
+        return
+    end
+    local line1, line2 = format_telemetry_lines(snap, st)
+    if type(PGServer) == 'table' and type(PGServer.Console_Log) == 'function' then
+        pcall(PGServer.Console_Log, line1 .. ' ' .. line2)
+    end
+    if type(Misc) == 'table' and type(Misc.ListBoxText_Set_Text) == 'function' then
+        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow1', line1, false)
+        pcall(Misc.ListBoxText_Set_Text, 'designerTextListBox', 'designerTextListBoxrow2', line2, false)
+        if type(Misc.ListBoxText_Set_Hidden) == 'function' then
+            pcall(Misc.ListBoxText_Set_Hidden, 'designerTextGroup', false)
+        end
+    end
+    notify_witness('on_decision', snap, st)
+end
+
 ---Periodic live tactical defence tick dispatching normalized facts through V2/Core.
 function V2_BestAI_DefenseTick()
     if HOST.disabled or not is_live_battle() or HOST.mode ~= 'defend' then
@@ -468,6 +521,7 @@ function V2_BestAI_DefenseTick()
     local next_st = slot_data()
     if next_st then
         apply_defense_decision(ctx, next_st, target_obj, tx, ty, rear)
+        emit_decision_telemetry(snap, slot_data() or next_st)
     end
 end
 

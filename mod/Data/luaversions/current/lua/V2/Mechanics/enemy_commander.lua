@@ -11,7 +11,11 @@
 ---@field live_ticks? integer
 ---@field yield_tick? integer
 ---@field last_reserves? integer
+---@field last_field_count? integer
+---@field last_field_hp? number
 ---@field losses_per_min? number
+---@field last_pressure? number
+---@field last_willingness? number
 ---@field last_action? string
 ---@field fire_arty? boolean
 ---@field stop_feeding? boolean
@@ -57,7 +61,11 @@ local STATE_KEYS = {
     live_ticks = 'number',
     yield_tick = 'number',
     last_reserves = 'number',
+    last_field_count = 'number',
+    last_field_hp = 'number',
     losses_per_min = 'number',
+    last_pressure = 'number',
+    last_willingness = 'number',
     last_action = 'string',
     fire_arty = 'boolean',
     stop_feeding = 'boolean',
@@ -272,6 +280,30 @@ function M.valid(state, cfg, round, util)
     return true
 end
 
+local function fallback_num(v, default)
+    return v ~= nil and v or default
+end
+
+local function base_state(state, persona_id, willingness)
+    return {
+        persona_id = persona_id,
+        yielded = state.yielded == true,
+        yielded_trench_id = state.yielded_trench_id,
+        yielded_x = state.yielded_x,
+        yielded_y = state.yielded_y,
+        arty_prep_done = state.arty_prep_done == true,
+        live_ticks = fallback_num(state.live_ticks, 0),
+        yield_tick = fallback_num(state.yield_tick, 0),
+        last_reserves = fallback_num(state.last_reserves, -1),
+        last_field_count = fallback_num(state.last_field_count, -1),
+        last_field_hp = fallback_num(state.last_field_hp, -1),
+        losses_per_min = fallback_num(state.losses_per_min, 0),
+        last_pressure = fallback_num(state.last_pressure, 0),
+        last_willingness = fallback_num(state.last_willingness, willingness),
+        allow_bomber = false,
+    }
+end
+
 local function step_select(state, payload, cfg)
     local forced = type(payload) == 'table' and payload.forced_persona or nil
     local reselect = type(payload) == 'table' and payload.reselect == true
@@ -283,19 +315,7 @@ local function step_select(state, payload, cfg)
         local seed = math.floor(type(payload) == 'table' and tonumber(payload.seed) or 1916)
         spec = M.select_persona(cfg, seed, state.persona_id)
     end
-    return {
-        persona_id = spec.id,
-        yielded = state.yielded == true,
-        yielded_trench_id = state.yielded_trench_id,
-        yielded_x = state.yielded_x,
-        yielded_y = state.yielded_y,
-        arty_prep_done = state.arty_prep_done == true,
-        live_ticks = state.live_ticks or 0,
-        yield_tick = state.yield_tick or 0,
-        last_reserves = state.last_reserves or -1,
-        losses_per_min = state.losses_per_min or 0,
-        allow_bomber = false,
-    }, {}
+    return base_state(state, spec.id, spec.yield_willingness), {}
 end
 
 local function step_arty_fired(state)
@@ -309,26 +329,7 @@ local function step_arty_fired(state)
     return next_state, {}
 end
 
-local function step_defense(state, payload, cfg)
-    assert(type(payload) == 'table', 'missing defense snapshot')
-    local persona = M.get_persona(cfg, state.persona_id) or M.select_persona(cfg, 1916, nil)
-    local decision = M.decide_defense(cfg, persona, payload)
-    local next_state = {
-        persona_id = persona.id,
-        yielded = payload.yielded == true,
-        yielded_trench_id = state.yielded_trench_id,
-        yielded_x = state.yielded_x,
-        yielded_y = state.yielded_y,
-        arty_prep_done = payload.arty_prep_done == true,
-        live_ticks = payload.live_ticks or ((state.live_ticks or 0) + 1),
-        yield_tick = state.yield_tick or 0,
-        last_reserves = payload.reserves or (state.last_reserves or -1),
-        losses_per_min = payload.losses_per_min or 0,
-        last_action = decision.action,
-        fire_arty = decision.fire_arty,
-        stop_feeding = decision.stop_feeding,
-        allow_bomber = false,
-    }
+local function apply_yield_transition(next_state, decision, payload)
     if
         decision.action == 'YIELD_TO_NEXT_LINE'
         and type(payload.fwd_id) == 'number'
@@ -348,6 +349,26 @@ local function step_defense(state, payload, cfg)
         next_state.yielded_y = nil
         next_state.arty_prep_done = false
     end
+end
+
+local function step_defense(state, payload, cfg)
+    assert(type(payload) == 'table', 'missing defense snapshot')
+    local persona = M.get_persona(cfg, state.persona_id) or M.select_persona(cfg, 1916, nil)
+    local decision = M.decide_defense(cfg, persona, payload)
+    local next_state = base_state(state, persona.id, decision.willingness)
+    next_state.yielded = payload.yielded == true
+    next_state.arty_prep_done = payload.arty_prep_done == true
+    next_state.live_ticks = fallback_num(payload.live_ticks, next_state.live_ticks + 1)
+    next_state.last_reserves = fallback_num(payload.reserves, next_state.last_reserves)
+    next_state.last_field_count = fallback_num(payload.field_count, next_state.last_field_count)
+    next_state.last_field_hp = fallback_num(payload.field_hp, next_state.last_field_hp)
+    next_state.losses_per_min = fallback_num(payload.losses_per_min, 0)
+    next_state.last_pressure = decision.pressure
+    next_state.last_willingness = decision.willingness
+    next_state.last_action = decision.action
+    next_state.fire_arty = decision.fire_arty
+    next_state.stop_feeding = decision.stop_feeding
+    apply_yield_transition(next_state, decision, payload)
     return next_state, {}
 end
 

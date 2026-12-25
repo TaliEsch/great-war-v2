@@ -3,10 +3,10 @@
 -- killbox (fail-closed), zero defensive bombers, and reserve-gated counterattack.
 local M = {}
 
-local LIGHT_SUPPRESSION = 'UNIVERSAL_Light_Artillery_Suppression_Barrage_Ability_Item'
-local HEAVY_AREA = 'UNIVERSAL_Artillery_Area_Barrage_Ability_Item'
-local TANK_THREAT_RADIUS_SQ = 2800 * 2800
-local CONTEST_RADIUS_SQ = 1400 * 1400
+local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
+local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
+local TANK_THREAT_RADIUS_SQ = 1100 * 1100
+local CONTEST_RADIUS_SQ = 900 * 900
 
 local function dist_sq(ax, ay, bx, by)
     local dx = ax - bx
@@ -113,11 +113,11 @@ local function is_tank_object(game, data, ref)
 end
 
 local function has_lost_control_point(game, data)
-    if type(data.MyControlPoints) ~= 'table' or data.AIPlayer == nil then
+    if type(data.MyControlPoints) ~= 'table' or data.HumanPlayer == nil then
         return false
     end
     for _, cp in pairs(data.MyControlPoints) do
-        if cp and game.Is_Object_Valid(cp) == true and game.Get_Object_Owner_Player(cp) ~= data.AIPlayer then
+        if cp and game.Is_Object_Valid(cp) == true and game.Get_Object_Owner_Player(cp) == data.HumanPlayer then
             return true
         end
     end
@@ -393,6 +393,24 @@ local function defensive_companies(game, data, limit)
     return out
 end
 
+---Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
+---@param game table
+---@param data table?
+---@return integer, number
+function M.read_field_strength(game, data)
+    local refs = defensive_companies(game, data, 64)
+    local total_hp = 0
+    if type(game.Get_Company_Health) == 'function' then
+        for i = 1, #refs do
+            local ok_h, hp = pcall(game.Get_Company_Health, refs[i])
+            if ok_h and type(hp) == 'number' and hp > 0 then
+                total_hp = total_hp + hp
+            end
+        end
+    end
+    return #refs, total_hp
+end
+
 ---Order forward trench defenders to withdraw to the prepared rear trench via comm trench routing.
 ---@param ctx table
 ---@param fwd any
@@ -416,20 +434,34 @@ function M.withdraw_to_rear(ctx, fwd, rear)
     return moved
 end
 
-local function is_heavy_battery(game, data, bat)
-    local name = game.Get_Object_Type_Name(bat)
+local function resolve_artillery_company(game, bat)
+    if type(game.Get_Company_From_Object) == 'function' then
+        local ok, company = pcall(game.Get_Company_From_Object, bat)
+        if ok and company ~= nil and game.Is_Object_Valid(company) == true then
+            return company
+        end
+    end
+    return bat
+end
+
+local function is_heavy_obj(game, data, obj)
+    local name = obj and game.Get_Object_Type_Name(obj) or nil
     local kind = type(data) == 'table'
             and type(data.ObjectsToTrack) == 'table'
             and name ~= nil
             and data.ObjectsToTrack[name]
         or nil
-    if kind == 'ARTILLERY_HEAVY' or kind == 'TRENCH_ARTILLERY_HEAVY' then
+    return kind == 'ARTILLERY_HEAVY' or kind == 'TRENCH_ARTILLERY_HEAVY'
+end
+
+local function is_heavy_battery(game, data, firing, base)
+    if is_heavy_obj(game, data, firing) or is_heavy_obj(game, data, base) then
         return true
     end
     local heavies = type(data) == 'table' and type(data.Assets) == 'table' and data.Assets.ARTILLERY_HEAVY
     if type(heavies) == 'table' then
         for _, item in pairs(heavies) do
-            if item == bat then
+            if item == base or item == firing then
                 return true
             end
         end
@@ -437,7 +469,15 @@ local function is_heavy_battery(game, data, bat)
     return false
 end
 
----Find a ready artillery battery not currently executing a barrage.
+local function is_battery_ready(game, firing)
+    if not firing or game.Is_Object_Valid(firing) ~= true then
+        return false
+    end
+    return game.Is_Object_In_State(firing, 'BarrageInProgress') ~= true
+        and game.Is_Object_In_State(firing, 'CombatAbilityInUse') ~= true
+end
+
+---Find a ready artillery company not currently executing a barrage.
 ---@param game table
 ---@param data table?
 ---@return any, string?
@@ -446,16 +486,26 @@ function M.find_ready_artillery(game, data)
     if type(list) ~= 'table' then
         return nil, nil
     end
-    for _, bat in pairs(list) do
-        if bat and game.Is_Object_Valid(bat) == true then
-            local busy = game.Is_Object_In_State(bat, 'BarrageInProgress') == true
-                or game.Is_Object_In_State(bat, 'CombatAbilityInUse') == true
-            if not busy then
-                return bat, is_heavy_battery(game, data, bat) and HEAVY_AREA or LIGHT_SUPPRESSION
+    for _, base in pairs(list) do
+        if base and game.Is_Object_Valid(base) == true then
+            local firing = resolve_artillery_company(game, base)
+            if is_battery_ready(game, firing) then
+                return firing, is_heavy_battery(game, data, firing, base) and HEAVY_AREA or LIGHT_SUPPRESSION
             end
         end
     end
     return nil, nil
+end
+
+local function try_fire_battery(ctx, firing, ability, tx, ty)
+    if type(ctx.server.Can_Ability_Target_Position) == 'function' then
+        local ok_can, can = pcall(ctx.server.Can_Ability_Target_Position, firing, ability, tx, ty)
+        if not ok_can or can ~= true then
+            return false
+        end
+    end
+    local ok, fired = pcall(ctx.server.Use_Ability_Item_With_Target_Position, firing, ability, tx, ty)
+    return ok and fired == true
 end
 
 ---Fire defensive artillery onto the yielded or contested forward sector (fails closed).
@@ -465,22 +515,27 @@ end
 ---@param fallback_y number?
 ---@return boolean
 function M.fire_defensive_artillery(ctx, target_obj, fallback_x, fallback_y)
-    local bat, ability = M.find_ready_artillery(ctx.game, ctx.data)
-    if not bat or not ability then
+    local list = type(ctx.data) == 'table' and ctx.data.AllMyArtillery
+    if type(list) ~= 'table' then
         return false
     end
     local tx, ty = resolve_target_pos(ctx.game, target_obj, fallback_x, fallback_y)
     if tx == nil or ty == nil then
         return false
     end
-    if type(ctx.server.Can_Ability_Target_Position) == 'function' then
-        local ok_can, can = pcall(ctx.server.Can_Ability_Target_Position, bat, ability, tx, ty)
-        if not ok_can or can ~= true then
-            return false
+    for _, base in pairs(list) do
+        if base and ctx.game.Is_Object_Valid(base) == true then
+            local firing = resolve_artillery_company(ctx.game, base)
+            if is_battery_ready(ctx.game, firing) then
+                local ability = is_heavy_battery(ctx.game, ctx.data, firing, base) and HEAVY_AREA
+                    or LIGHT_SUPPRESSION
+                if try_fire_battery(ctx, firing, ability, tx, ty) then
+                    return true
+                end
+            end
         end
     end
-    local ok, fired = pcall(ctx.server.Use_Ability_Item_With_Target_Position, bat, ability, tx, ty)
-    return ok and fired == true
+    return false
 end
 
 ---Order available reserves to counterattack the yielded forward sector.
