@@ -349,40 +349,44 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(grade_ai_run.fmt_utc(start), "2026-12-25 11:00:00Z")
             self.assertEqual(grade_ai_run.fmt_utc(end), "2026-12-25 11:05:00Z")
 
-    def test_stage2_auto_detect_timing_window_and_fallback_rejection(self):
-        def _write_stage2(root: Path, timed_tags: list[tuple[str, str]], dmg_text: str = "") -> Path:
-            log_dir = root / "log"
-            log_dir.mkdir(parents=True, exist_ok=True)
-            lines = [
-                "[0x000001d4]:12-25-2026 12:00:00,000|  "
-                "Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_TACTICAL.LUA in X"
-            ]
-            for ts, name in timed_tags:
-                lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}.lua in X")
-                lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}_ack.lua in X")
-            (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-            (log_dir / "InstanceLog_Damage_16000.txt").write_text(dmg_text, encoding="utf-8")
-            return root
+    @staticmethod
+    def _write_stage2(root: Path, timed_tags: list[tuple[str, str]], dmg_text: str = "") -> Path:
+        log_dir = root / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "[0x000001d4]:12-25-2026 12:00:00,000|  "
+            "Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_TACTICAL.LUA in X"
+        ]
+        for ts, name in timed_tags:
+            lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}.lua in X")
+            lines.append(f"[0x000001d4]:{ts}|  Found file AI/V2_TEST2_{name}_ack.lua in X")
+        (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (log_dir / "InstanceLog_16000.txt").write_text(
+            "[0x000001d4]:12-25-2026 12:03:00,000|  Battle tick\n", encoding="utf-8"
+        )
+        (log_dir / "InstanceLog_Damage_16000.txt").write_text(dmg_text, encoding="utf-8")
+        return root
 
-        def _dmg_series(attacker_type: str) -> str:
-            return (
-                "\n".join(
-                    _dmg_block(
-                        f"12-25-2026 12:00:{30 + i:02d},100",
-                        (500 + i, attacker_type),
-                        (800 + i, "UNIT_INF_BRITISH_00"),
-                        (6.0, 2.0, 4.0),
-                        "HUMANPLAYER",
-                    )
-                    for i in range(12)
+    @staticmethod
+    def _stage2_dmg_series(attacker_type: str, start_sec: int = 51) -> str:
+        mins_per_hour = 60
+        return (
+            "\n".join(
+                _dmg_block(
+                    f"12-25-2026 12:{(start_sec + i) // mins_per_hour:02d}:{(start_sec + i) % mins_per_hour:02d},100",
+                    (500 + i, attacker_type),
+                    (800 + i, "UNIT_INF_BRITISH_00"),
+                    (6.0, 2.0, 4.0),
+                    "HUMANPLAYER",
                 )
-                + "\n"
+                for i in range(12)
             )
+            + "\n"
+        )
 
-        inf_contact = _dmg_series("UNIT_INF_GERMAN_00")
-        a7v_contact = _dmg_series("SturmpanzerwagenA7V_Cannon_Hardpoint_Unit")
-        turret_only = _dmg_series("TURRET_MORTAR_CONCRETE_GERMAN")
-        base = [
+    @staticmethod
+    def _stage2_base_tags() -> list[tuple[str, str]]:
+        return [
             ("12-25-2026 12:00:01,000", "atk_delegate_ok"),
             ("12-25-2026 12:00:02,000", "atk_mode_on"),
             ("12-25-2026 12:00:10,000", "atk_axis_picked"),
@@ -396,9 +400,22 @@ class GradeAiRunTest(unittest.TestCase):
             ("12-25-2026 12:00:20,000", "t020_c4"),
             ("12-25-2026 12:00:20,000", "hp_raw"),
         ]
-        # Clean Stage 2 PASS with 35.5s prep->arrival, >=10 AI infantry hits, and chronological coord replan.
+
+    @staticmethod
+    def _stage2_arrival_tags() -> list[tuple[str, str]]:
+        return [
+            ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+            ("12-25-2026 12:00:50,001", "vg_x_p06"),
+            ("12-25-2026 12:00:50,002", "vg_y_m02"),
+        ]
+
+    def test_stage2_auto_detect_timing_window_and_fallback_rejection(self):
+        inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00")
+        base = self._stage2_base_tags()
+        arrival = self._stage2_arrival_tags()
+        # Clean Stage 2 PASS with 35.5s prep->arrival, >=10 post-arrival AI hits, and chronological coord replan.
         with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(
+            ev = self._write_stage2(
                 Path(tmp),
                 [
                     *base,
@@ -418,14 +435,43 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertIn("VERDICT: PASS (mode=stage2)", out)
             self.assertIn("Prep->arrival timing: 35.500s", out)
             self.assertIn("ai_infantry_hits=12", out)
+            self.assertIn("post_arrival_hits=12 (UNIT_INF_BRITISH_00=12)", out)
             self.assertIn("Axis coords:         (~-4000, ~-4000), Vanguard@arrival: (~-4000, ~-4000)", out)
 
-        # Stock German tank hardpoint hits (A7V, captured MkIV Female) and blocks lacking a repeated
-        # 'Avatar (...) notified' line (owner learned from earlier target ID) satisfy the contact gate.
-        mk4_female_contact = _dmg_series("MK4_FEMALE_GERMAN_SIDE_MG_HARDPOINT_UNIT")
+        # Prep->arrival > 120s fails the Stage 2 timing gate.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp),
+                [
+                    *base,
+                    ("12-25-2026 12:02:20,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:02:20,001", "vg_x_p06"),
+                    ("12-25-2026 12:02:20,002", "vg_y_m02"),
+                ],
+                dmg_text=self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=145),
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertTrue(any("prep_to_arrival_out_of_window" in r for r in report.reasons))
+
+        # atk_fallback is rejected as a fault receipt.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp),
+                [*base, *arrival, ("12-25-2026 12:00:52,000", "atk_fallback")],
+                dmg_text=inf_contact,
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertIn("atk_fallback", report.mod_log.faults)
+
+    def test_stage2_contact_hardpoints_post_arrival_and_coord_gates(self):
+        base = self._stage2_base_tags()
+        arrival = self._stage2_arrival_tags()
+        sec_per_min = 60
         learned_owner_lines = [
             _dmg_block(
-                "12-25-2026 12:00:30,000",
+                "12-25-2026 12:00:51,000",
                 (500, "UNIT_INF_GERMAN_00"),
                 (9900, "MK4_TANK_MG_HARDPOINT_UNIT"),
                 (100.0, 2.0, 98.0),
@@ -433,7 +479,8 @@ class GradeAiRunTest(unittest.TestCase):
             )
         ]
         for i in range(11):
-            ts = f"12-25-2026 12:00:{31 + i:02d},100"
+            m, s = divmod(52 + i, sec_per_min)
+            ts = f"12-25-2026 12:{m:02d}:{s:02d},100"
             learned_owner_lines.extend(
                 [
                     _dmg_line(
@@ -457,46 +504,55 @@ class GradeAiRunTest(unittest.TestCase):
                 ]
             )
         contact_cases = [
-            (a7v_contact, "PASS", 12),
-            (mk4_female_contact, "PASS", 12),
-            ("\n".join(learned_owner_lines) + "\n", "PASS", 12),
-            ("", "FAIL (stage2)", 0),
-            (turret_only, "FAIL (stage2)", 0),
+            (self._stage2_dmg_series("SturmpanzerwagenA7V_Cannon_Hardpoint_Unit"), "PASS", 12, 12),
+            (self._stage2_dmg_series("MK4_FEMALE_GERMAN_SIDE_MG_HARDPOINT_UNIT"), "PASS", 12, 12),
+            ("\n".join(learned_owner_lines) + "\n", "PASS", 12, 12),
+            (self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=30), "FAIL (stage2)", 12, 0),
+            ("", "FAIL (stage2)", 0, 0),
+            (self._stage2_dmg_series("TURRET_MORTAR_CONCRETE_GERMAN"), "FAIL (stage2)", 0, 0),
         ]
-        for dmg_case, expect_verdict, expect_hits in contact_cases:
+        for dmg_case, expect_verdict, expect_total, expect_post in contact_cases:
             with tempfile.TemporaryDirectory() as tmp:
-                ev = _write_stage2(
-                    Path(tmp),
-                    [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")],
-                    dmg_text=dmg_case,
-                )
+                ev = self._write_stage2(Path(tmp), [*base, *arrival], dmg_text=dmg_case)
                 report = grade_ai_run.grade_stage2(ev)
                 self.assertEqual(report.verdict, expect_verdict)
-                self.assertEqual(report.damage.ai_infantry_hits_on_human, expect_hits)
-                if expect_hits == 0:
-                    self.assertIn("missing_ai_infantry_contact(hits=0)", report.reasons)
+                self.assertEqual(report.damage.ai_infantry_hits_on_human, expect_total)
+                self.assertEqual(report.damage.ai_infantry_hits_after_arrival, expect_post)
+                if expect_post == 0:
+                    self.assertTrue(any(r.startswith("missing_post_arrival_contact(") for r in report.reasons))
 
-        # Prep->arrival > 120s fails the Stage 2 timing gate.
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(
-                Path(tmp),
-                [*base, ("12-25-2026 12:02:20,000", "atk_wave_arrived")],
-                dmg_text=inf_contact,
-            )
-            report = grade_ai_run.grade_stage2(ev)
-            self.assertEqual(report.verdict, "FAIL (stage2)")
-            self.assertTrue(any("prep_to_arrival_out_of_window" in r for r in report.reasons))
-
-        # atk_fallback is rejected as a fault receipt.
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = _write_stage2(
-                Path(tmp),
-                [*base, ("12-25-2026 12:00:50,000", "atk_wave_arrived"), ("12-25-2026 12:00:52,000", "atk_fallback")],
-                dmg_text=inf_contact,
-            )
-            report = grade_ai_run.grade_stage2(ev)
-            self.assertEqual(report.verdict, "FAIL (stage2)")
-            self.assertIn("atk_fallback", report.mod_log.faults)
+        # Missing ax/vg coord receipts (P221b regression), (0,0) phantom axis, and far vanguard all FAIL.
+        inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00")
+        no_coord_base = [pair for pair in base if not pair[1].startswith("ax_")]
+        coord_fail_cases = [
+            ([*no_coord_base, ("12-25-2026 12:00:50,000", "atk_wave_arrived")], "missing_coord_receipts"),
+            (
+                [
+                    *no_coord_base,
+                    ("12-25-2026 12:00:10,001", "ax_x_p00"),
+                    ("12-25-2026 12:00:10,002", "ax_y_p00"),
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_p00"),
+                    ("12-25-2026 12:00:50,002", "vg_y_p00"),
+                ],
+                "zero_origin_axis",
+            ),
+            (
+                [
+                    *base,
+                    ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+                    ("12-25-2026 12:00:50,001", "vg_x_m06"),
+                    ("12-25-2026 12:00:50,002", "vg_y_p06"),
+                ],
+                "vanguard_far_from_axis",
+            ),
+        ]
+        for tags, expect_reason in coord_fail_cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+                report = grade_ai_run.grade_stage2(ev)
+                self.assertEqual(report.verdict, "FAIL (stage2)")
+                self.assertTrue(any(r.startswith(expect_reason) for r in report.reasons), report.reasons)
 
 
 if __name__ == "__main__":
