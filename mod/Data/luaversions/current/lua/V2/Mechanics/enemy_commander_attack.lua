@@ -17,6 +17,7 @@
 ---@field wave_cap? integer
 ---@field empty_axis_ticks? integer
 ---@field handed_on? boolean
+---@field empty_handover? boolean
 ---@field handed_from_kind? string
 ---@field handed_to_kind? string
 ---@field axis_losses? number
@@ -53,6 +54,7 @@ local STATE_KEYS = {
     wave_cap = 'number',
     empty_axis_ticks = 'number',
     handed_on = 'boolean',
+    empty_handover = 'boolean',
     handed_from_kind = 'string',
     handed_to_kind = 'string',
     axis_losses = 'number',
@@ -889,6 +891,9 @@ local function try_empty_handover(cfg, state, active, works, spotted, payload)
     end
     local wx = payload.wave_x or payload.hq_x or 0
     local wy = payload.wave_y or payload.hq_y or 0
+    if dist(wx, wy, active.x, active.y) > (cfg.contact_range or 650.0) then
+        return nil, 0
+    end
     if axis_has_enemy_contact(cfg, active, wx, wy, spotted, payload) then
         return nil, 0
     end
@@ -1062,6 +1067,7 @@ local function init_next_state(state, res, payload)
         wave_cap = nil,
         empty_axis_ticks = res.empty_ticks or 0,
         handed_on = res.handed_on == true,
+        empty_handover = res.handed_on == true and not res.captured,
         axis_losses = losses,
         stalled_waves = stalls,
         hold_ticks = 0,

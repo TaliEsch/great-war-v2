@@ -2214,6 +2214,78 @@ local function test_stage3b_handover_smoke_and_big_wave_receipts()
     confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_to_tr'))
     confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_fire_smoke'))
     confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_wave_big'))
+    -- Capture handover (CP 992 disappeared) must NOT blacklist CP 992 in cleared_axis_ids.
+    confirm(lenv.V2_BestAI_State.cleared_axis_ids[992] == nil)
+end
+
+local function test_stage3b_handover_safety_guards_and_valid()
+    -- (1) Mid-march skirmish: wave_arrived == true while still far from distant objective MUST NOT hand off.
+    local _, payload = make_handover_fixture()
+    payload.wave_x, payload.wave_y = 0, 2000
+    local distant = {
+        phase = 'CLOSING',
+        axis_id = 10,
+        axis_x = 2900,
+        axis_y = -380,
+        axis_kind = 'FIRING_TRENCH',
+        phase_ticks = 8,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 10,
+        empty_axis_ticks = 0,
+    }
+    distant = step_attack_n(distant, payload, 5)
+    confirm(distant.axis_id == 10 and distant.empty_axis_ticks == 0 and distant.handed_on == false)
+
+    -- (2) AttackRule.valid bounds/type checks for empty_axis_ticks and handover state fields.
+    local good = {
+        phase = 'CLOSING',
+        phase_ticks = 4,
+        empty_axis_ticks = 2,
+        handed_on = true,
+        empty_handover = true,
+        handed_from_kind = 'FIRING_TRENCH',
+        handed_to_kind = 'CONTROL_POINT',
+    }
+    confirm(AttackRule.valid(good, AttackData, 0, Util) == true)
+    good.empty_axis_ticks = -1
+    confirm(AttackRule.valid(good, AttackData, 0, Util) == false)
+    good.empty_axis_ticks = 1.5
+    confirm(AttackRule.valid(good, AttackData, 0, Util) == false)
+    good.empty_axis_ticks = 1
+    good.empty_handover = 'yes'
+    confirm(AttackRule.valid(good, AttackData, 0, Util) == false)
+end
+
+local function test_stage3b_live_empty_handover_legacy_save_and_redirect()
+    -- Live V2_BestAI_DefenseTick empty-axis handover: legacy save with cleared_axis_ids = nil must not crash,
+    -- redirect fires immediately (bypassing throttle), wave_start_dist refreshes, and cleared_axis_ids records old id.
+    local lenv, lgd, lcalls, _, lreceipts = make_late_smoke_env(nil, {
+        { id = 995, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 4000 },
+        { id = 996, owner = 2, kind = 'FIRING_TRENCH_ALLIED', x = 0, y = 9000 },
+    }, false, 6)
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 4 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    -- Move wave onto empty trench 995 and simulate loading a pre-patch save lacking cleared_axis_ids.
+    move_infantry_y(lgd, 4000)
+    lenv.V2_BestAI_State.cleared_axis_ids = nil
+    local redirected_on_handover = false
+    for _ = 1, 6 do
+        local prev_m = #lcalls.moves
+        local had_next = has_receipt(lreceipts, 'AI.V2_TEST2_atk_axis_next')
+        lenv.V2_BestAI_DefenseTick()
+        if not had_next and has_receipt(lreceipts, 'AI.V2_TEST2_atk_axis_next') then
+            redirected_on_handover = (#lcalls.moves > prev_m) and (lcalls.moves[#lcalls.moves].y == 9000)
+            break
+        end
+    end
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+    confirm(redirected_on_handover == true)
+    confirm(lenv.V2_BestAI_State.cleared_axis_ids[995] == true)
+    confirm(lenv.V2_BestAI_State.wave_start_dist == nil or lenv.V2_BestAI_State.wave_start_dist >= 4500)
 end
 
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
@@ -2222,4 +2294,6 @@ test_stage3b_chained_cp_clears_smoke_ttl()
 test_stage3b_empty_trench_handover_to_cp()
 test_stage3b_empty_cp_waits_then_tracks_defender()
 test_stage3b_handover_smoke_and_big_wave_receipts()
+test_stage3b_handover_safety_guards_and_valid()
+test_stage3b_live_empty_handover_legacy_save_and_redirect()
 print('test_enemy_commander_stage2: PASS')

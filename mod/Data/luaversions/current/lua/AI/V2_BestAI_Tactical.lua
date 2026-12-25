@@ -1087,13 +1087,18 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
     }
 end
 
-local function handle_axis_transition(s, prev_axis_id, next_st)
+local function handle_axis_transition(ctx, s, prev_axis_id, next_st)
     if prev_axis_id == nil or next_st.axis_id == prev_axis_id then
         return
     end
+    if type(s.cleared_axis_ids) ~= 'table' then
+        s.cleared_axis_ids = {}
+    end
     s.smoke_until_tick = 0
     s.wave_start_dist = nil
-    if next_st.handed_on == true then
+    s.active_wave_ids = {}
+    ctx.wave_dist = axis_distance(ctx.wave_x, ctx.wave_y, { x = next_st.axis_x, y = next_st.axis_y })
+    if next_st.empty_handover == true then
         if s.cleared_axis_ids[next_st.axis_id] == true then
             s.cleared_axis_ids = {}
         end
@@ -1148,7 +1153,7 @@ local function run_attack_tick_body()
     })
     local next_st = attack_slot_data()
     if next_st then
-        handle_axis_transition(s, prev_axis_id, next_st)
+        handle_axis_transition(ctx, s, prev_axis_id, next_st)
         local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
         notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks)
     end
