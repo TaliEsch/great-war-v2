@@ -71,11 +71,8 @@ local HOST = {
     orig_offense_init = nil,
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
-    orig_object_damaged = nil,
     orig_launch_air = nil,
     company_hp = nil,
-    pending_damage_loss = 0,
-    damage_events = 0,
 }
 
 local SETTLE_TICKS = 2
@@ -187,18 +184,15 @@ local function is_live_battle()
 end
 
 local function compute_combat_losses(st, hp_map, next_ticks)
-    local ev_loss = HOST.pending_damage_loss or 0
-    HOST.pending_damage_loss = 0
     if next_ticks <= SETTLE_TICKS then
         HOST.company_hp = hp_map
         return 0
     end
     local hp_loss = HOST.Defense.compute_present_hp_loss(HOST.company_hp, hp_map)
     HOST.company_hp = hp_map
-    local step_loss = math.max(ev_loss, hp_loss)
     local losses = st.losses_per_min or 0
-    if step_loss > 0 then
-        return losses + step_loss
+    if hp_loss > 0 then
+        return losses + hp_loss
     end
     local decayed = losses * 0.85
     return decayed < 0.01 and 0 or decayed
@@ -215,7 +209,6 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
     return {
         losses_per_min = losses,
-        damage_events = HOST.damage_events or 0,
         tank_threat = tank_threat,
         forward_contested = forward_contested,
         has_prepared_rear = rear ~= nil,
@@ -270,9 +263,6 @@ function V2_BestAI_Rollback()
         end
         if HOST.orig_allocate_trenches then
             DefenseManager.AllocateTrenches = HOST.orig_allocate_trenches
-        end
-        if HOST.orig_object_damaged then
-            DefenseManager.ObjectDamaged = HOST.orig_object_damaged
         end
     end
     if type(AbilityManager) == 'table' and HOST.orig_launch_air then
@@ -413,22 +403,6 @@ function V2_BestAI_AllocateTrenches(self, list, trenches, focus_rally)
     return HOST.orig_allocate_trenches(self, list, filtered, focus_rally)
 end
 
----Wrap DefenseManager.ObjectDamaged to record real live enemy damage events (ignores heals/FF).
----@param ev_data table?
----@param params table?
----@return any
-function V2_BestAI_ObjectDamaged(ev_data, params)
-    local res = HOST.orig_object_damaged and HOST.orig_object_damaged(ev_data, params) or nil
-    if not HOST.disabled and is_live_battle() and HOST.mode == 'defend' then
-        local delta = HOST.Defense.extract_damage_loss(PGGame, AIData, ev_data)
-        if delta > 0 then
-            HOST.pending_damage_loss = (HOST.pending_damage_loss or 0) + delta
-            HOST.damage_events = (HOST.damage_events or 0) + 1
-        end
-    end
-    return res
-end
-
 ---Block defensive bomber sorties while allowing recon and fighter missions.
 ---@param self table
 ---@param pos table
@@ -536,10 +510,6 @@ local function install_hooks()
             HOST.orig_allocate_trenches = DefenseManager.AllocateTrenches
             DefenseManager.AllocateTrenches = V2_BestAI_AllocateTrenches
         end
-        if type(DefenseManager.ObjectDamaged) == 'function' then
-            HOST.orig_object_damaged = DefenseManager.ObjectDamaged
-            DefenseManager.ObjectDamaged = V2_BestAI_ObjectDamaged
-        end
     end
     if type(AbilityManager) == 'table' then
         HOST.orig_launch_air = AbilityManager.LaunchAirMission
@@ -565,8 +535,6 @@ function V2_BestAI_AttachWitness(witness)
         HOST.runtime = make_runtime(build_runtime_cfg(CommanderData, witness.threshold_overrides))
         HOST.root = Store.start(HOST.runtime, 0, nil, false)
         HOST.company_hp = nil
-        HOST.pending_damage_loss = 0
-        HOST.damage_events = 0
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok

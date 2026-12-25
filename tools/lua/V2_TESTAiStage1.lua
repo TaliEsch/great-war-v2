@@ -36,11 +36,10 @@ local function format_lines(snap, st)
         st.last_willingness or 0
     )
     local line2 = string.format(
-        'r=%d fc=%d l=%.2f de=%d tk=%d ct=%d ar=%d ap=%d',
+        'r=%d fc=%d l=%.2f tk=%d ct=%d ar=%d ap=%d',
         snap.reserves or 0,
         snap.field_count or 0,
         snap.losses_per_min or 0,
-        snap.damage_events or 0,
         bit(snap.tank_threat),
         bit(snap.forward_contested),
         bit(snap.arty_ready),
@@ -91,9 +90,6 @@ local function emit_yield_readings(emit, emitted, snap, st)
         emit_pair(emit, emitted, 'trigger_losses')
     else
         emit_pair(emit, emitted, 'read_l0')
-    end
-    if (snap.damage_events or 0) > 0 then
-        emit_pair(emit, emitted, 'read_dmg_ev')
     end
     if snap.tank_threat == true then
         emit_pair(emit, emitted, 'trigger_tank')

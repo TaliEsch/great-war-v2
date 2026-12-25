@@ -804,7 +804,6 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.Init",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
-    "DefenseManager.ObjectDamaged",
     "AbilityManager.LaunchAirMission",
     "AIData.OffensiveMode",
 }
@@ -826,7 +825,6 @@ AI_TACTICAL_READS = {
     "DefenseManager.GamePhaseStarted",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
-    "DefenseManager.ObjectDamaged",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
 }

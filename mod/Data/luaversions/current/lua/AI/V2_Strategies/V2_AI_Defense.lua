@@ -374,47 +374,64 @@ local function collect_occupants(game, data, trench)
     return out
 end
 
-local function defensive_companies(game, data, limit)
-    local out = {}
-    local ai_player = type(data) == 'table' and data.AIPlayer or nil
-    local container = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+local function append_ai_companies(game, ai_player, container, out, seen, limit)
     local refs = extract_company_refs(container)
     for i = 1, #refs do
+        if #out >= limit then
+            break
+        end
+        local ref = refs[i]
         if
-            refs[i]
-            and game.Is_Object_Valid(refs[i]) == true
-            and (ai_player == nil or game.Get_Object_Owner_Player(refs[i]) == ai_player)
+            ref
+            and game.Is_Object_Valid(ref) == true
+            and (ai_player == nil or game.Get_Object_Owner_Player(ref) == ai_player)
         then
-            out[#out + 1] = refs[i]
-            if #out >= limit then
-                break
+            local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or nil
+            local key = id ~= nil and id or ref
+            if not seen[key] then
+                seen[key] = true
+                out[#out + 1] = ref
             end
         end
     end
+end
+
+local function defensive_companies(game, data, limit)
+    local out = {}
+    local seen = {}
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+    append_ai_companies(game, ai_player, dc, out, seen, limit)
     return out
 end
 
----Read live on-field defensive company count, aggregate HP, and per-ID health map.
+---Read live on-field AI company count, aggregate HP, and per-ID health map (DefensiveCompanies + OwnedForces).
 ---@param game table
 ---@param data table?
 ---@return integer, number, table<integer, number>
 function M.read_company_health_map(game, data)
-    local refs = defensive_companies(game, data, 64)
+    local out = {}
+    local seen = {}
+    local ai_player = type(data) == 'table' and data.AIPlayer or nil
+    local dc = type(data) == 'table' and data.Assets and data.Assets.DefensiveCompanies
+    local owned = type(data) == 'table' and data.OwnedForces
+    append_ai_companies(game, ai_player, dc, out, seen, 64)
+    append_ai_companies(game, ai_player, owned, out, seen, 64)
     local total_hp = 0
     local hp_map = {}
     if type(game.Get_Company_Health) == 'function' then
-        for i = 1, #refs do
-            local ok_h, hp = pcall(game.Get_Company_Health, refs[i])
+        for i = 1, #out do
+            local ok_h, hp = pcall(game.Get_Company_Health, out[i])
             if ok_h and type(hp) == 'number' and hp > 0 then
                 total_hp = total_hp + hp
-                local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(refs[i]) or nil
+                local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(out[i]) or nil
                 if type(id) == 'number' then
                     hp_map[id] = hp
                 end
             end
         end
     end
-    return #refs, total_hp, hp_map
+    return #out, total_hp, hp_map
 end
 
 ---Read live on-field defensive company count and aggregate HP (distinct from off-map reserves).
@@ -442,40 +459,6 @@ function M.compute_present_hp_loss(prev_map, cur_map)
         end
     end
     return delta
-end
-
----Extract combat loss from an ObjectHealthChanged event (ignores 0-damage heals and friendly fire).
----@param game table
----@param data table?
----@param ev_data table?
----@return number
-function M.extract_damage_loss(game, data, ev_data)
-    if type(ev_data) ~= 'table' then
-        return 0
-    end
-    local old_hp, new_hp = ev_data.OldHealth, ev_data.NewHealth
-    if type(old_hp) ~= 'number' or type(new_hp) ~= 'number' or old_hp <= new_hp + 0.01 then
-        return 0
-    end
-    local ai_player = type(data) == 'table' and data.AIPlayer or nil
-    if ai_player ~= nil then
-        local victim = ev_data.Object
-        if victim ~= nil and game.Is_Object_Valid(victim) == true then
-            if game.Get_Object_Owner_Player(victim) ~= ai_player then
-                return 0
-            end
-        end
-        local attacker = ev_data.Attacker
-        if attacker ~= nil and game.Is_Object_Valid(attacker) == true then
-            if game.Get_Object_Owner_Player(attacker) == ai_player then
-                return 0
-            end
-        end
-    end
-    if new_hp <= 0 then
-        return 1.5
-    end
-    return ((old_hp - new_hp) / math.max(100, old_hp)) * 3.0
 end
 
 ---Order forward trench defenders to withdraw to the prepared rear trench via comm trench routing.

@@ -872,19 +872,17 @@ local function test_combat_loss_attrition_and_decay()
     confirm(#orders.garrisons == 0)
     confirm(env.V2_BestAI_StoreRoot().slots.enemy_commander.data.losses_per_min == 0)
 
-    -- Real enemy damage event via DefenseManager.ObjectDamaged trips yield + trigger_losses + read_dmg_ev.
-    local enemy = { id = 88, owner = 2, kind = 'COMPANY_INF_BRITISH' }
-    env.DefenseManager.ObjectDamaged({ Object = objs.c1, Attacker = enemy, OldHealth = 95, NewHealth = 45 }, {})
+    -- Real HP drop on surviving company (95 -> 45) trips yield + trigger_losses + read_l1.
+    objs.c1.hp = 45
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 1)
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
-    confirm(has_receipt(receipts, 'AI.V2_TEST_read_dmg_ev'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
 end
 
 local function test_p220b_quiet_start_holds_60s()
     -- Replay a full 60 s (30 ticks) P220b quiet start: settle jitter, ScoutCheck transfers,
-    -- spawns, 0.0 construction heals, friendly-fire events, and parked distant enemy tank.
+    -- spawns, count drops with zero damage, and parked distant enemy tank.
     local env, orders, receipts, _, objs = boot_live_defense_env(nil, 10)
     local far_tank = { id = 90, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 3600 }
     objs.spotted[far_tank] = true
@@ -897,12 +895,6 @@ local function test_p220b_quiet_start_holds_60s()
             objs.def_companies[10] = nil
             objs.def_companies[9] = nil
             objs.def_companies[8] = nil
-            -- Zero-damage construction heal + friendly fire must both be ignored.
-            env.DefenseManager.ObjectDamaged({ Object = objs.c1, OldHealth = 800, NewHealth = 800 }, {})
-            env.DefenseManager.ObjectDamaged(
-                { Object = objs.c1, Attacker = objs.c2, OldHealth = 92, NewHealth = 80 },
-                {}
-            )
         elseif tick == 12 then
             objs.def_companies[8] = { id = 31, owner = 1, hp = 100 }
             objs.def_companies[9] = { id = 32, owner = 1, hp = 100 }
@@ -921,17 +913,17 @@ local function test_p220b_quiet_start_holds_60s()
     confirm(not has_receipt(receipts, 'AI.V2_TEST_yield_fallback'))
     confirm(not has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
 
-    -- Tick 31: real enemy contact + real damage trips yield + def_arty onto assaulting tank (no friendly fire).
+    -- Tick 31: real enemy contact + real HP drop trips yield + def_arty onto assaulting tank (no friendly fire).
     local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 50, y = 1800 }
     objs.spotted[tank] = true
-    env.DefenseManager.ObjectDamaged({ Object = objs.c1, Attacker = tank, OldHealth = 92, NewHealth = 52 }, {})
+    objs.c1.hp = 52
     env.V2_BestAI_DefenseTick()
     confirm(#orders.garrisons == 1 and #orders.arty == 1 and orders.arty[1].y == tank.y)
     confirm(has_receipt(receipts, 'AI.V2_TEST_yield_fallback'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_def_arty'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_tank'))
     confirm(has_receipt(receipts, 'AI.V2_TEST_trigger_losses'))
-    confirm(has_receipt(receipts, 'AI.V2_TEST_read_dmg_ev'))
+    confirm(has_receipt(receipts, 'AI.V2_TEST_read_l1'))
 end
 
 local function test_non_forced_persona_locks_across_battle()

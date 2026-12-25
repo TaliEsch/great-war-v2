@@ -1403,7 +1403,6 @@ STAGE1_AI_RECEIPTS = (
     "read_p60",
     "read_l0",
     "read_l1",
-    "read_dmg_ev",
     "read_r_low",
     "read_r_mid",
     "read_r_high",

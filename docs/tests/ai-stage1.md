@@ -26,7 +26,7 @@ On clean reviewed master: `python3 -B -m tools.finish --TEST ai-stage1`. General
   2. `AI/V2_TEST_fortify_elastic` + `_ack`
   3. `AI/V2_TEST_defend_elastic` + `_ack`
   4. Quiet-start hold milestones BEFORE first move order: `hold_quiet` (~2 s), `hold_20s` (~20 s, after stock `ScoutCheck`), `hold_40s` (~40 s), `hold_56s` (~56 s), with ZERO `yield_fallback`/`trigger_*`/`def_arty` before first contact
-  5. AFTER real forward contact: `AI/V2_TEST_yield_fallback` + `_ack`, `AI/V2_TEST_def_arty` + `_ack` (real engine `Use_Ability_Item_With_Target_Position` on unwrapped artillery company), and saved decision reading buckets (`read_p{20,40,60}`, `read_l{0,1}`, `read_r_{low,mid,high}`, `read_dmg_ev` if `ObjectDamaged` fired, and `trigger_{tank,contest,losses}`)
+  5. AFTER real forward contact: `AI/V2_TEST_yield_fallback` + `_ack`, `AI/V2_TEST_def_arty` + `_ack` (real engine `Use_Ability_Item_With_Target_Position` on unwrapped artillery company), and saved decision reading buckets (`read_p{20,40,60}`, `read_l{0,1}`, `read_r_{low,mid,high}`, and `trigger_{tank,contest,losses}`)
   6. `AI/V2_TEST_hold_killbox` + `_ack` (while enemy armor threatens) and/or `AI/V2_TEST_counterattack` + `_ack` (when clear of armor + prep done)
 - **`runner.log`:** `shutdown requested (status 0)`, `removed: V2_TEST`, `guard: restoration confirmed`, thermal within limits.
 - **No promotion or balance claim** from this single Skirmish.
