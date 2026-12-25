@@ -11,6 +11,21 @@ from tools.twwf import breach, game_data
 from tools.twwf import package as pkg
 
 
+def _build_standalone(winner, scale):
+    if winner == "layers":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.LAYERS_GUIDE)
+        return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
+    if winner == "bombers":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.BOMBERS_GUIDE)
+        src = pkg.WORK / "game/ModTools/src"
+        pkg.bombers_stock(src)
+        out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+        return pkg.bombers_archive(rev, out, lambda root: game_data.check_xml(root, src))
+    return None
+
+
 def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
@@ -40,10 +55,9 @@ def build(*, winner, scale):
                 pkg.rain_buyer(lua, root, src)
 
         return pkg.campaign_archive(rev, out, check_campaign, kit=winner)
-    if winner == "layers":
-        pkg.require(scale is None)
-        rev = pkg.revision(pkg.LAYERS_GUIDE)
-        return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
+    standalone = _build_standalone(winner, scale)
+    if standalone is not None:
+        return standalone
     readers = {
         "deepfront": (pkg.ENTRENCH_GUIDE, partial(pkg.advance_archive, mode="deepfront"), "front_memory"),
         "recreate": (pkg.HELD_GUIDE, pkg.recreate_archive, "front_memory"),
@@ -289,6 +303,7 @@ if __name__ == "__main__":
             "dig",
             *pkg.CAMPAIGN_GUIDES,
             "layers",
+            "bombers",
             "entry",
             "route",
             "march",

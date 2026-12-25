@@ -424,7 +424,7 @@
         "LoadGameplayData": "fun(data: string)",
         "AIData": "{GamePhase?: string, OffensiveMode?: boolean, AIPlayer?: any, HumanPlayer?: any, MyHQTrench?: any, MyControlPoints?: table, SpottedEnemyCompanies?: table, AllMyArtillery?: table, ObjectsToTrack?: table, Assets?: table}?",
         "PreBattleManager": "{PurchaseTrenches: (fun(self: table, player: any, supply: number, layout: table): number?), Supplement: (fun(self: table, amount: number, threshold: number): number)}",
-        "OffenseManager": "{Init: (fun(self: table, player: any, gd: table): any)}",
+        "OffenseManager": "{Init: (fun(self: table, player: any, gd: table): any), ScoutCheck: (fun(self: table, ...: any): any)}",
         "DefenseManager": "{GamePhaseStarted?: boolean, TrenchManager?: table, AllocateDefenses: (fun(self: table, trenches: table): any), AllocateTrenches?: (fun(self: table, list: table, trenches?: table, focus_rally?: boolean): any)}",
         "AbilityManager": "{LaunchAirMission: (fun(self: table, pos: table, mission: string): any)}",
         "Misc": "{GetObjectsInRadius: (fun(pos: table, radius: number): table?), IsObjectValid: (fun(obj: any): boolean)}",

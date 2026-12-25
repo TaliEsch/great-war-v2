@@ -71,6 +71,7 @@ local HOST = {
     orig_purchase_trenches = nil,
     orig_supplement = nil,
     orig_offense_init = nil,
+    orig_scout_check = nil,
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
@@ -220,7 +221,8 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
     local field_count, field_hp, hp_map, alive_ids = HOST.Defense.read_company_health_map(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
-    local tank_threat, forward_contested = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
+    local tank_threat, forward_contested, visible_enemies = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
+    local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local next_ticks = (st.live_ticks or 0) + 1
     local losses = compute_combat_losses(st, hp_map, alive_ids, next_ticks)
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
@@ -229,6 +231,8 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear)
         losses_per_min = losses,
         tank_threat = tank_threat,
         forward_contested = forward_contested,
+        visible_enemies = visible_enemies,
+        has_can_see = has_can_see,
         has_prepared_rear = rear ~= nil,
         reserves = reserves,
         field_count = field_count,
@@ -272,8 +276,13 @@ function V2_BestAI_Rollback()
             PreBattleManager.Supplement = HOST.orig_supplement
         end
     end
-    if type(OffenseManager) == 'table' and HOST.orig_offense_init then
-        OffenseManager.Init = HOST.orig_offense_init
+    if type(OffenseManager) == 'table' then
+        if HOST.orig_offense_init then
+            OffenseManager.Init = HOST.orig_offense_init
+        end
+        if HOST.orig_scout_check then
+            OffenseManager.ScoutCheck = HOST.orig_scout_check
+        end
     end
     if type(DefenseManager) == 'table' then
         if HOST.orig_allocate_defenses then
@@ -382,6 +391,17 @@ function V2_BestAI_OffenseInit(self, player, gd)
         end
     end
     return res
+end
+
+---Switch off stock OffenseManager:ScoutCheck on defence (stops suicide scouts pulled off Z).
+---@param self table
+---@param ... any
+---@return any
+function V2_BestAI_ScoutCheck(self, ...)
+    if not HOST.disabled and HOST.mode == 'defend' then
+        return nil
+    end
+    return HOST.orig_scout_check(self, ...)
 end
 
 ---Wrap DefenseManager:AllocateDefenses, filtering out any yielded forward trench.
@@ -520,6 +540,10 @@ local function install_hooks()
     if type(OffenseManager) == 'table' then
         HOST.orig_offense_init = OffenseManager.Init
         OffenseManager.Init = V2_BestAI_OffenseInit
+        if type(OffenseManager.ScoutCheck) == 'function' then
+            HOST.orig_scout_check = OffenseManager.ScoutCheck
+            OffenseManager.ScoutCheck = V2_BestAI_ScoutCheck
+        end
     end
     if type(DefenseManager) == 'table' then
         HOST.orig_allocate_defenses = DefenseManager.AllocateDefenses
