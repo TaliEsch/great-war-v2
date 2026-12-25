@@ -82,6 +82,7 @@ class ProductionTest(unittest.TestCase):
 
             render = Mock(old=old, roads=final, stats={}, open=~patch, woods=~patch, wet=~patch, channel=~patch)
             render.formation.surface.return_value = np.zeros_like(mask)
+            render.formation.centre.return_value = np.zeros_like(mask)
             render.profile.road_soil_slot = 3
             render.profile.road_soil_bgra = 4
             render._bed.side_effect = [bed(1), bed(2)]
@@ -92,6 +93,11 @@ class ProductionTest(unittest.TestCase):
             self.assertEqual(material[:, 3].tolist(), [2, 2, 3, 3] + [2] * 8)
             np.testing.assert_array_equal(finish.seen(record["bgra"], south)[2:4, 3], 4)
             render.open[0, 4] = True  # shoulder only, not the centreline
+            render._bed.side_effect = [bed(1)]
+            with self.assertRaisesRegex(ValueError, "blocked approach"):
+                production.Render.colours(render)
+            final.surface.return_value = mask  # captured apron lies outside the centre line
+            final.centre.return_value = patch
             render._bed.side_effect = [bed(1)]
             with self.assertRaisesRegex(ValueError, "blocked approach"):
                 production.Render.colours(render)
