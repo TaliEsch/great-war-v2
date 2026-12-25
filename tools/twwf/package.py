@@ -2611,7 +2611,6 @@ def modsettings_archive(rev, out, validate):
     inst = ET.SubElement(inst_root, "Instance", Name="V2_TEST_MODSETTINGS", Variant="FAR_20X22_MAP_03")
     for tag, value in (
         ("IsDeveloper", "false"),
-        ("IsSkirmishMap", "true"),
         ("IsMultiplayerMap", "false"),
         ("LocationNameTextID", "TEXT_V2_TEST_MODSETTINGS"),
         ("LocationDescriptionTextID", "TEXT_V2_TEST_MODSETTINGS_DESC"),
