@@ -43,6 +43,15 @@
 ---@field max_recon_ticks integer
 ---@field max_prep_ticks integer
 ---@field wave_stall_ticks integer
+---@field suppression_ttl_ticks integer
+---@field wounded_retreat_hp_frac number
+---@field call_off_loss_threshold number
+---@field call_off_max_stalls integer
+---@field call_off_collapse_losses number
+---@field rebuild_min_ticks integer
+---@field rebuild_max_ticks integer
+---@field rebuild_min_infantry integer
+---@field rebuild_min_supply integer
 
 ---@type V2AttackCommanderData
 return {
@@ -213,6 +222,17 @@ return {
         ELASTIC_COUNTERPUNCHER = { 'rolling', 'bomber_offense', 'light_suppress', 'heavy_area' },
     },
     max_recon_ticks = 3,
-    max_prep_ticks = 4,
+    max_prep_ticks = 8,
     wave_stall_ticks = 60,
+    -- Light suppression lasts 20 s; 12 ticks (24 s) re-suppresses active threats without double-firing.
+    suppression_ttl_ticks = 12,
+    wounded_retreat_hp_frac = 0.25,
+    -- Tali #794 ruling (25 Dec): losses that buy ground are fine; call off failing pushes that buy nothing.
+    call_off_loss_threshold = 4.0,
+    call_off_max_stalls = 2,
+    call_off_collapse_losses = 2.0,
+    rebuild_min_ticks = 20,
+    rebuild_max_ticks = 60,
+    rebuild_min_infantry = 5,
+    rebuild_min_supply = 150,
 }

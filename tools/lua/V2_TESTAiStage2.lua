@@ -131,6 +131,23 @@ local function emit_fire_receipt(emit, seen, support)
     end
 end
 
+local function emit_order_receipt(emit, seen, payload, st, ok)
+    if st.last_order == 'CALL_OFF_HOLD' or st.called_off == true then
+        emit_ack(emit, seen, 'atk_called_off')
+    elseif st.last_order == 'RECON' and ok then
+        emit_ack(emit, seen, 'atk_recon_sent')
+    elseif st.last_order == 'FIRE_SUPPORT' and ok then
+        emit_fire_receipt(emit, seen, st.last_support)
+    elseif st.last_order == 'ADVANCE_WAVE' and ok then
+        emit_ack(emit, seen, 'atk_wave_launched')
+    elseif st.last_order == 'WAVE_ARRIVED' or st.wave_arrived == true then
+        emit_ack(emit, seen, 'atk_wave_arrived')
+        if type(payload) == 'table' then
+            emit_coord_pair(emit, seen, 'vg', payload.wave_x, payload.wave_y)
+        end
+    end
+end
+
 ---Create a TEST-only witness for the Stage 2 forced AI ATTACKING Skirmish run.
 ---@param emit fun(name: string): any
 ---@return table
@@ -177,19 +194,7 @@ function M.create(emit)
                 emit_ack(emit, seen, 'atk_axis_picked')
                 emit_coord_pair(emit, seen, 'ax', st.axis_x, st.axis_y)
             end
-            local ok = type(exec) == 'table' and exec.executed == true
-            if st.last_order == 'RECON' and ok then
-                emit_ack(emit, seen, 'atk_recon_sent')
-            elseif st.last_order == 'FIRE_SUPPORT' and ok then
-                emit_fire_receipt(emit, seen, st.last_support)
-            elseif st.last_order == 'ADVANCE_WAVE' and ok then
-                emit_ack(emit, seen, 'atk_wave_launched')
-            elseif st.last_order == 'WAVE_ARRIVED' or st.wave_arrived == true then
-                emit_ack(emit, seen, 'atk_wave_arrived')
-                if type(payload) == 'table' then
-                    emit_coord_pair(emit, seen, 'vg', payload.wave_x, payload.wave_y)
-                end
-            end
+            emit_order_receipt(emit, seen, payload, st, type(exec) == 'table' and exec.executed == true)
         end,
         on_fault = function()
             emit_ack(emit, seen, 'attack_fault')

@@ -205,6 +205,34 @@ function M.collect_enemy_snapshot(ctx)
     return out
 end
 
+local TANK_TYPE_NEEDLES =
+    { 'TANK', 'MK1', 'MK4', 'MK5', 'A7V', 'FLAKPANZER', 'WHIPPET', 'FT17', 'STCHAMOND', 'STURMPANZER' }
+
+local function is_tank_type_name(type_name)
+    if type(type_name) ~= 'string' then
+        return false
+    end
+    local upper = string.upper(type_name)
+    for i = 1, #TANK_TYPE_NEEDLES do
+        if string.find(upper, TANK_TYPE_NEEDLES[i], 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function build_visible_enemy_entry(game, ref, x, y)
+    local tname = type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or ''
+    local upper = type(tname) == 'string' and string.upper(tname) or ''
+    return {
+        ref = ref,
+        x = x,
+        y = y,
+        is_tank = is_tank_type_name(tname),
+        is_turret = string.find(upper, 'TURRET', 1, true) ~= nil,
+    }
+end
+
 local function append_visible_enemy_ref(ctx, ref, seen, out)
     local game, data = ctx.game, ctx.data
     if not ref or game.Is_Object_Valid(ref) ~= true or is_own_object(game, data, ref) then
@@ -217,7 +245,7 @@ local function append_visible_enemy_ref(ctx, ref, seen, out)
     local x, y = obj_pos(game, ref, ctx.defense)
     if x ~= nil and y ~= nil and can_see(ctx.server, data.AIPlayer, x, y) then
         seen[id] = true
-        out[#out + 1] = { ref = ref, x = x, y = y }
+        out[#out + 1] = build_visible_enemy_entry(game, ref, x, y)
     end
 end
 
@@ -964,19 +992,36 @@ local ENGAGE_OBJECT_RANGE_SQ = 1400 * 1400
 -- Matches enemy_commander_attackData.lua `axis_radius = 3600.0` so waves only engage defenders on the planned axis.
 local AXIS_SECTOR_RADIUS_SQ = HQ_THREAT_RADIUS_SQ
 
-local function nearest_visible_enemy(cx, cy, axis, visible_refs)
+local function target_role_priority(enemy, attacker_role)
+    if attacker_role == 'tank' then
+        if enemy.is_tank then
+            return 1
+        end
+        return enemy.is_turret and 2 or 3
+    end
+    -- Infantry prioritize enemy infantry over tanks so rifles target trenches instead of bouncing off armor.
+    if not enemy.is_tank and not enemy.is_turret then
+        return 1
+    end
+    return enemy.is_turret and 2 or 3
+end
+
+local function nearest_visible_enemy(cx, cy, axis, visible_refs, attacker_role)
     if cx == nil or cy == nil or type(visible_refs) ~= 'table' or #visible_refs == 0 then
         return nil
     end
-    local best, best_d2 = nil, ENGAGE_OBJECT_RANGE_SQ
+    local best, best_prio, best_d2 = nil, 99, ENGAGE_OBJECT_RANGE_SQ
     for i = 1, #visible_refs do
         local e = visible_refs[i]
         local dx, dy = cx - e.x, cy - e.y
         local d2 = dx * dx + dy * dy
-        if d2 <= best_d2 then
+        if d2 <= ENGAGE_OBJECT_RANGE_SQ then
             local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
             if ax_dx * ax_dx + ax_dy * ax_dy <= AXIS_SECTOR_RADIUS_SQ then
-                best, best_d2 = e.ref, d2
+                local prio = target_role_priority(e, attacker_role)
+                if prio < best_prio or (prio == best_prio and d2 < best_d2) then
+                    best, best_prio, best_d2 = e.ref, prio, d2
+                end
             end
         end
     end
@@ -989,10 +1034,22 @@ local function ungarrison_company(ctx, ref)
     end
 end
 
-local function order_wave_company(ctx, entry, axis, visible_refs)
+local function is_shattered_infantry(ctx, ref, role, retreat_frac)
+    if role == 'tank' or type(ctx.game) ~= 'table' or type(ctx.game.Get_Company_Health) ~= 'function' then
+        return false
+    end
+    local ok_h, hp = pcall(ctx.game.Get_Company_Health, ref)
+    if not ok_h or type(hp) ~= 'number' or hp <= 0 then
+        return false
+    end
+    local frac = hp <= 1.0 and hp or (hp / 100.0)
+    return frac < (retreat_frac or 0.25)
+end
+
+local function order_wave_company(ctx, entry, axis, visible_refs, attacker_role)
     local ref = entry.ref
     clear_company_behaviors(ctx.data, ref)
-    local tgt = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs)
+    local tgt = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs, attacker_role)
     if tgt ~= nil and type(ctx.server.Order_Company_With_Target_Object) == 'function' then
         ungarrison_company(ctx, ref)
         local ok_a, res_a = pcall(ctx.server.Order_Company_With_Target_Object, ref, 'Attack', tgt)
@@ -1003,39 +1060,93 @@ local function order_wave_company(ctx, entry, axis, visible_refs)
     return issue_ground_move(ctx, ref, axis.x, axis.y)
 end
 
----Launch a synchronized multi-company assault wave using the closest companies to `axis`
----(clears stock ControlArea trench-sitting behaviors, ungarrisons, engages nearby spotted enemies,
----and orders `MoveToLocation` to the nearest passable ground point).
+---Pull back surviving active-wave companies toward rear lines when an offensive is called off.
+---@param ctx table
+---@param forces table
+---@param active_ids table<integer, boolean>?
+---@return integer
+function M.execute_call_off_hold(ctx, forces, active_ids)
+    if type(active_ids) ~= 'table' or next(active_ids) == nil then
+        return 0
+    end
+    local pulled = 0
+    local hqx, hqy = forces.hq_x or 0, forces.hq_y or 0
+    local all = collect_ground_refs(forces)
+    for i = 1, #all do
+        local ref = all[i]
+        local id = type(ctx.game) == 'table'
+                and type(ctx.game.Get_Object_ID) == 'function'
+                and ctx.game.Get_Object_ID(ref)
+            or nil
+        if type(id) == 'number' and active_ids[id] == true then
+            clear_company_behaviors(ctx.data, ref)
+            if issue_ground_move(ctx, ref, hqx, hqy) then
+                pulled = pulled + 1
+            end
+        end
+    end
+    return pulled
+end
+
+local function valid_wave_inputs(ctx, companies, axis, min_wave)
+    return type(companies) == 'table'
+        and #companies >= min_wave
+        and type(axis) == 'table'
+        and type(axis.x) == 'number'
+        and type(axis.y) == 'number'
+        and type(ctx.server) == 'table'
+        and type(ctx.server.Order_Company_With_Target_Position) == 'function'
+end
+
+local function safe_object_id(game, ref)
+    if type(game) == 'table' and type(game.Get_Object_ID) == 'function' then
+        return game.Get_Object_ID(ref)
+    end
+    return nil
+end
+
+local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retreat_frac)
+    local ref = entry.ref
+    local role = company_role(ctx.game, ctx.data, ref, ctx.defense)
+    if is_shattered_infantry(ctx, ref, role, retreat_frac) then
+        if type(hq_pos) == 'table' then
+            clear_company_behaviors(ctx.data, ref)
+            issue_ground_move(ctx, ref, hq_pos.x, hq_pos.y)
+        end
+        return false, nil
+    end
+    if not order_wave_company(ctx, entry, axis, visible_refs, role) then
+        return false, nil
+    end
+    return true, safe_object_id(ctx.game, ref)
+end
+
+---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`
+---(pulls back shattered infantry below `retreat_frac`, clears stock ControlArea trench-sitting
+---behaviors, ungarrisons, engages role-matched spotted enemies, and orders `MoveToLocation`).
 ---@param ctx table
 ---@param companies table[]
 ---@param axis table
 ---@param min_wave integer
 ---@param max_wave integer
 ---@param visible_refs table[]?
+---@param hq_pos table?
+---@param retreat_frac number?
 ---@return integer, table<integer, boolean>
-function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs)
+function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs, hq_pos, retreat_frac)
     local sent_ids = {}
-    if
-        type(companies) ~= 'table'
-        or #companies < min_wave
-        or type(axis) ~= 'table'
-        or type(axis.x) ~= 'number'
-        or type(axis.y) ~= 'number'
-        or type(ctx.server) ~= 'table'
-        or type(ctx.server.Order_Company_With_Target_Position) ~= 'function'
-    then
+    if not valid_wave_inputs(ctx, companies, axis, min_wave) then
         return 0, sent_ids
     end
     local scored = sort_companies_by_axis(ctx.game, companies, axis, ctx.defense)
     local sent = 0
-    local cap = math.min(#scored, max_wave)
-    for i = 1, cap do
-        if order_wave_company(ctx, scored[i], axis, visible_refs) then
+    for i = 1, #scored do
+        if sent >= max_wave then
+            break
+        end
+        local ok_send, id = dispatch_wave_member(ctx, scored[i], axis, visible_refs, hq_pos, retreat_frac)
+        if ok_send then
             sent = sent + 1
-            local id = type(ctx.game) == 'table'
-                    and type(ctx.game.Get_Object_ID) == 'function'
-                    and ctx.game.Get_Object_ID(scored[i].ref)
-                or nil
             if type(id) == 'number' then
                 sent_ids[id] = true
             end
