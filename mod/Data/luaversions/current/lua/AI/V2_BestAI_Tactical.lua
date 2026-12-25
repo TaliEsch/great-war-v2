@@ -498,7 +498,8 @@ function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
         notify_witness('on_fortify_fault', persona, built, ctx.spawn_attempted)
         return nil
     end
-    notify_witness('on_fortify', persona, AIData, built, target)
+    local remaining = math.max(0, math.floor(tonumber(supply) or 0) - spent)
+    notify_witness('on_fortify', persona, AIData, built, target, remaining)
     return spent
 end
 

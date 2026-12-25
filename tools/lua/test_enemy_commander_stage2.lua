@@ -1626,15 +1626,43 @@ local function test_stage3_role_target_matching_wounded_retreat_and_calloff_rece
     end
     local st_ok = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
     confirm(st_ok.wave_launched == true and (st_ok.axis_losses or 0) == 0)
-    -- Drive real ObjectHealthChanged signal losses across 6 companies (6.0 company-equivalents >= 5.0).
+    -- Drive real ObjectHealthChanged signal losses across 6 companies (6.0 company-equivalents >= 5.0)
+    -- without simultaneously mutating c.hp to 0 so signal-driven accumulation is exercised independently.
     for i = 1, 6 do
         local c = refs.off_cos[i]
-        env.V2_BestAI_ObjectDamaged({ ObjectID = c.id, OldHealth = 400, NewHealth = 0 }, { company = c })
-        c.hp = 0
+        env.V2_BestAI_ObjectDamaged({ Object = c, OldHealth = 400, NewHealth = 0 }, { object = c })
     end
     env.V2_BestAI_DefenseTick()
     confirm(has_receipt(receipts, 'AI.V2_TEST2_atk_called_off'))
     confirm(next(env.V2_BestAI_State.active_wave_ids) == nil)
+
+    -- P222a regression: tight Campaign pre-battle budget (built < 4, remaining == 0, zero supplements)
+    -- emits fortify_ok rather than a false fortify_fault; non-zero supplements still emit fortify_fault.
+    local camp_recs = {}
+    local w_mod = load_mod((arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua', env)
+    local w_camp = w_mod.create(function(name)
+        camp_recs[#camp_recs + 1] = name
+        return true
+    end)
+    local clean_gd = {
+        OffensiveMode = true,
+        Currency_CampaignMinimumSupplement = 0,
+        Currency_SpurPurchaseMinimumSupplement = 0,
+        Currency_TrenchPurchaseMinimumSupplement = 0,
+        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
+    }
+    w_camp.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, clean_gd, 2, 4, 0)
+    confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_ok'))
+    confirm(not has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
+    local dirty_gd = {
+        OffensiveMode = true,
+        Currency_CampaignMinimumSupplement = 100,
+        Currency_SpurPurchaseMinimumSupplement = 0,
+        Currency_TrenchPurchaseMinimumSupplement = 0,
+        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 0,
+    }
+    w_camp.on_fortify({ id = 'ELASTIC_COUNTERPUNCHER' }, dirty_gd, 4, 4, 100)
+    confirm(has_receipt(camp_recs, 'AI.V2_TEST2_fortify_fault'))
 end
 
 test_stock_passiveness_bug_fixes()
