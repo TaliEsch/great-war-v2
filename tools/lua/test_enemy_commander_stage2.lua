@@ -1215,7 +1215,7 @@ end
 
 local function test_stage2_review_edge_cases_assets_rolling_and_stall_release()
     -- (1) Assets.ARTILLERY_LIGHT / ARTILLERY_HEAVY fallback when AllMyArtillery is empty, plus rolling facing 0 vs 180.
-    local env, gd, calls, _, refs = make_stage2_live_env()
+    local env, gd, calls = make_stage2_live_env()
     local light_bat = { id = 711, owner = 1, kind = 'COMPANY_ARTY_GERMAN_FIELD_GUN_00' }
     local heavy_bat = { id = 712, owner = 1, kind = 'COMPANY_ARTY_GERMAN_HOWITZER_00' }
     gd.AllMyArtillery = {}
@@ -1247,29 +1247,50 @@ local function test_stage2_review_edge_cases_assets_rolling_and_stall_release()
     )
     confirm(#calls.fires == 2 and calls.fires[2].facing == 180)
 
-    -- (2) Axis stall reset at wave_stall_ticks (60) releases active_wave_ids back to stock AllocateTrenches.
-    env.OffenseManager:Init(1, gd)
+    -- (2) Axis stall reset at wave_stall_ticks (60) releases active_wave_ids back to stock AllocateTrenches,
+    -- and a stationary wave must NOT emit atk_wave_moving.
+    local env_st, gd_st, calls_st, rec_st, refs_st = make_stage2_live_env()
+    env_st.OffenseManager:Init(1, gd_st)
     local def_list = {
-        { id = refs.off_cos[1].id, gameReference = refs.off_cos[1] },
+        { id = refs_st.off_cos[1].id, gameReference = refs_st.off_cos[1] },
         { id = 999, gameReference = { id = 999 } },
     }
     for _ = 1, 6 do
-        env.V2_BestAI_DefenseTick()
+        env_st.V2_BestAI_DefenseTick()
     end
-    confirm(next(env.V2_BestAI_State.active_wave_ids) ~= nil)
+    confirm(next(env_st.V2_BestAI_State.active_wave_ids) ~= nil)
+    confirm(not has_receipt(rec_st, 'AI.V2_TEST2_atk_wave_moving'))
     -- Drive stationary wave until resolve_axis stalls at wave_stall_ticks (60) and releases active_wave_ids.
     local released = false
     for _ = 1, AttackData.wave_stall_ticks + 4 do
-        env.V2_BestAI_DefenseTick()
-        if next(env.V2_BestAI_State.active_wave_ids) == nil then
-            env.DefenseManager:AllocateTrenches(def_list, {}, false)
-            if calls.alloc_trenches and #calls.alloc_trenches[#calls.alloc_trenches] == 2 then
+        env_st.V2_BestAI_DefenseTick()
+        if next(env_st.V2_BestAI_State.active_wave_ids) == nil then
+            env_st.DefenseManager:AllocateTrenches(def_list, {}, false)
+            if calls_st.alloc_trenches and #calls_st.alloc_trenches[#calls_st.alloc_trenches] == 2 then
                 released = true
                 break
             end
         end
     end
-    confirm(released)
+    confirm(released and not has_receipt(rec_st, 'AI.V2_TEST2_atk_wave_moving'))
+
+    -- (3) failed_fire_ids 3-tick TTL: after Can_Ability_Target_Position flips false -> true, prep fire retries!
+    local env_rt, gd_rt, calls_rt, rec_rt, refs_rt = make_stage2_live_env()
+    local allow_fire = false
+    env_rt.PGServer.Can_Ability_Target_Position = function()
+        return allow_fire
+    end
+    refs_rt.enemy_objs[2] = nil
+    env_rt.OffenseManager:Init(1, gd_rt)
+    -- Tick 1: recon, Tick 2: prep fire refused -> recorded in failed_fire_ids with 3-tick TTL.
+    env_rt.V2_BestAI_DefenseTick()
+    env_rt.V2_BestAI_DefenseTick()
+    confirm(#calls_rt.fires == 0 and not has_receipt(rec_rt, 'AI.V2_TEST2_atk_prep_fired'))
+    allow_fire = true
+    for _ = 1, 5 do
+        env_rt.V2_BestAI_DefenseTick()
+    end
+    confirm(#calls_rt.fires >= 1 and has_receipt(rec_rt, 'AI.V2_TEST2_atk_prep_fired'))
 end
 
 test_stock_passiveness_bug_fixes()
