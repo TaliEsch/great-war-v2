@@ -34,7 +34,8 @@ _DAMAGE_RE = re.compile(
     r"Process_Take_Damage_As_Damage:\s+(.*)"
 )
 _RECEIPT_RE = re.compile(r"Found file\b.*V2_TEST_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
-_TACTICAL_BOOT_RE = re.compile(r"Found file\b.*(?:V2_BESTAI_TACTICAL|V2_TEST_delegate_ok)\.lua\b", re.IGNORECASE)
+_TACTICAL_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_TACTICAL\.lua\b", re.IGNORECASE)
+_DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST_delegate_ok\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
     r"(?:Lua error|LUA_ERROR|Script error|stack traceback|attempt to (?:index|call|perform)|"
     r"BAD DATA|InWire|invalid state)",
@@ -56,7 +57,7 @@ _TICK_PREFIXES = ("t020", "t040", "t060", "t080", "t100", "t120", "t140")
 _SENSING_EXACT = frozenset(
     {"read_l1", "read_p20", "read_p40", "read_p60", "trigger_losses", "trigger_tank", "trigger_contest"}
 )
-_SENSING_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60", "_e1", "_e4")
+_SENSING_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
 _QUIET_FORBIDDEN_EXACT = frozenset(
     {
         "read_l1",
@@ -71,7 +72,9 @@ _QUIET_FORBIDDEN_EXACT = frozenset(
         "yield_fallback",
         "def_arty",
         "act_killbox",
+        "hold_killbox",
         "act_retake",
+        "counterattack",
     }
 )
 _QUIET_FORBIDDEN_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
@@ -181,7 +184,8 @@ def _parse_phase_log(phase_path: Path) -> tuple[datetime | None, datetime | None
 
 
 def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime | None, datetime | None]:
-    boots: list[datetime] = []
+    script_boots: list[datetime] = []
+    delegate_boots: list[datetime] = []
     last_ts: datetime | None = None
     for path in _chronological_logs(log_dir, "Mod_Log_16000.txt"):
         with path.open("r", encoding="utf-8", errors="replace") as handle:
@@ -189,9 +193,12 @@ def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime 
                 ts = parse_log_ts(line)
                 if ts is None:
                     continue
-                if _TACTICAL_BOOT_RE.search(line):
-                    boots.append(ts)
+                if _TACTICAL_SCRIPT_RE.search(line):
+                    script_boots.append(ts)
+                elif _DELEGATE_BOOT_RE.search(line):
+                    delegate_boots.append(ts)
                 last_ts = ts if last_ts is None else max(last_ts, ts)
+    boots = script_boots or delegate_boots
     if not boots:
         return None, last_ts
     if floor_ts is not None:
@@ -226,11 +233,8 @@ def resolve_window(
     if end_override:
         end = parse_iso_utc(end_override)
     else:
-        candidates = [t for t in (m_end, p_end) if t is not None and t >= start]
-        if p_end is None:
-            inst_end = _last_instance_ts(log_dir, start)
-            if inst_end is not None:
-                candidates.append(inst_end)
+        inst_end = _last_instance_ts(log_dir, start)
+        candidates = [t for t in (m_end, p_end, inst_end) if t is not None and t >= start]
         end = max(candidates) if candidates else start
     return start, end, first_move
 

@@ -269,11 +269,11 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.verdict, "FAIL (quiet)")
             self.assertEqual(report.mod_log.unpaired, ["stray_ack"])
 
-        # Contact mode with zero AI unit damage and zero sensing receipts is INCONCLUSIVE (exit 1).
+        # Contact mode with zero AI unit damage and only diagnostic t040_e1 is INCONCLUSIVE (exit 1).
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._make_run(
                 Path(tmp),
-                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "act_hold"],
+                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "t040_e1", "act_hold"],
                 phase="2026-12-25 10:50:15Z FIRST MOVE ORDER ISSUED\n2026-12-25 10:52:00Z Done\n",
             )
             buf = io.StringIO()
@@ -293,6 +293,61 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             payload = json.loads(buf.getvalue())
             self.assertEqual(payload["verdict"], "INCONCLUSIVE (no_contact_evidence)")
+
+        # Diagnostic t040_e1 alone with real AI combat losses MUST still yield FAIL (sensing).
+        with tempfile.TemporaryDirectory() as tmp:
+            blocks = [
+                _dmg_block(
+                    f"12-25-2026 10:50:{20 + i:02d},100",
+                    (10, "MK4_TANK_MG_HARDPOINT_UNIT"),
+                    (200 + i, "UNIT_INF_GERMAN_ELITE_00"),
+                    (6.0, 6.0, 0.0),
+                    "TEXT_AI_NAME_2",
+                )
+                for i in range(12)
+            ]
+            ev = self._make_run(
+                Path(tmp),
+                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "t040_e1", "read_l0", "act_hold"],
+                dmg_main="\n".join(blocks) + "\n",
+                phase="2026-12-25 10:50:15Z FIRST MOVE ORDER ISSUED\n2026-12-25 10:52:00Z Done\n",
+            )
+            self.assertEqual(grade_ai_run.grade_stage1(ev).verdict, "FAIL (sensing)")
+
+        # Missing damage logs and unpaired base receipts (no _ack) are both caught cleanly.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._make_run(
+                Path(tmp),
+                ["delegate_ok", "fortify_elastic", "defend_elastic", "tick_20s", "trigger_tank"],
+            )
+            with (ev / "log" / "Mod_Log_16000.txt").open("a", encoding="utf-8") as handle:
+                handle.write("[0x000001d4]:12-25-2026 10:50:15,000|  Found file AI/V2_TEST_orphan_base.lua in X\n")
+            (ev / "log" / "InstanceLog_Damage_16000.txt").unlink()
+            report = grade_ai_run.grade_stage1(ev, mode="contact")
+            self.assertEqual(report.verdict, "FAIL")
+            self.assertIn("missing_damage_logs", report.reasons)
+            self.assertEqual(report.mod_log.unpaired, ["orphan_base"])
+
+        # Without phase.log, multi-boot Mod_Log anchors to the latest V2_BESTAI_TACTICAL boot
+        # and InstanceLog_16000.txt extends window_end across late combat damage.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log_dir = root / "log"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            mod_text = (
+                _mod_receipts("12-25-2026 09:00:00,000", ["delegate_ok"])
+                + "[0x000001d4]:12-25-2026 11:00:00,000|  Found file AI/V2_BESTAI_TACTICAL.LUA in X\n"
+                + "[0x000001d4]:12-25-2026 11:00:02,000|  Found file AI/V2_TEST_delegate_ok.lua in X\n"
+                + "[0x000001d4]:12-25-2026 11:00:02,001|  Found file AI/V2_TEST_delegate_ok_ack.lua in X\n"
+            )
+            (log_dir / "Mod_Log_16000.txt").write_text(mod_text, encoding="utf-8")
+            (log_dir / "InstanceLog_16000.txt").write_text(
+                "[0x000001d4]:12-25-2026 11:05:00,000|  Battle tick\n",
+                encoding="utf-8",
+            )
+            start, end, _ = grade_ai_run.resolve_window(root)
+            self.assertEqual(grade_ai_run.fmt_utc(start), "2026-12-25 11:00:00Z")
+            self.assertEqual(grade_ai_run.fmt_utc(end), "2026-12-25 11:05:00Z")
 
 
 if __name__ == "__main__":
