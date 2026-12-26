@@ -103,8 +103,6 @@ local function anchored(site)
         and type(site.instance) == 'string'
         and site.instance ~= ''
         and labelled(site)
-        and (site.parent == nil or not site.stock and type(site.parent) == 'string'
-            and site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_%u+_1916$') ~= nil)
         and (site.stock == nil or type(site.stock) == 'boolean')
         and (site.stock and distinct(site.instance, site.late) or not site.stock and site.late == nil)
         and finite(site.homeX)
@@ -129,6 +127,25 @@ local function approach(route, region)
         and distinct(route.attacker, route.defender)
         and type(route.sites) == 'table'
         and next(route.sites) ~= nil
+end
+
+-- A native parent supplies the original templates, never a second route.
+---@param site V2DepthSite
+---@param route V2DepthRoute
+---@param depth integer
+---@return boolean
+local function fits(site, route, depth)
+    if not anchored(site) then
+        return false
+    end
+    if site.parent == nil then
+        return true
+    end
+    local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
+    return depth == 1
+        and not site.stock
+        and type(site.parent) == 'string'
+        and site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '_1916$') ~= nil
 end
 
 -- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
@@ -167,7 +184,7 @@ function rule.field(cfg, region, depth, age, previous)
     end
     local name = route.sites[depth]
     local site = cfg.sites[name]
-    if type(name) ~= 'string' or not anchored(site) then
+    if type(name) ~= 'string' or not fits(site, route, depth) then
         return nil, 'unmapped depth'
     end
     local leaf = surface(site, age, previous)
@@ -380,7 +397,7 @@ local function mapped(cfg)
             return false
         end
         for depth, name in pairs(route.sites) do
-            if not level(depth, route.maximum) or not cfg.sites[name] then
+            if not level(depth, route.maximum) or not fits(cfg.sites[name], route, depth) then
                 return false
             end
         end

@@ -263,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "20")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "21")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -394,6 +394,19 @@ class CombinedTrialTest(DailyPair):
             "verdun": [3, 2, 3, 2],
         }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
+        parents = {
+            "V2_CHATEAU_THIERRY_D0_APPROACH_1916": "FAR_20x22_MAP_03_000_GERMAN_1916",
+            "V2_METZ_D0_APPROACH_1916": "FAR_20x25_MAP_06_000_ALLIED_1916",
+            "V2_SOISSONS_D0_APPROACH_1916": "FAR_20x25_MAP_03_000_GERMAN_1916",
+            "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
+            "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
+        }
+        for entry in [node for node in fields if node.find('MapFileName') is None]:
+            self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
+            self.assertEqual([node.tag for node in entry], ["LuaMapScriptName"])
+            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ApproachOrders.lua")
+        self.assertFalse(parents)
+        fields = [entry for entry in fields if "Variant" not in entry.attrib or entry.find("MapFileName") is not None]
         last = {"thionville": (6740, 12420)}  # Ornes
         for (city, depth, count), entry, call in zip(cases, fields, deploy.call_args_list, strict=True):
             folder, pins, spec, width = call.args

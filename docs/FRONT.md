@@ -1,4 +1,4 @@
-# The Great War V2 0.20 · Deep Front and campaign orders
+# The Great War V2 0.21 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -6,9 +6,9 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes.
 
-At **Metz**, the four-star field stays as it was. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
+At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
-Four more regions still use the game’s own map selection at four stars. As at Metz, do not count on carrying trenches between four and three stars yet. At three, two and one stars, look for these places:
+As at Metz, these four regions each open on one of the game’s original battlefields. The choice is fixed even if you approach from a different town. At three, two and one stars, look for these places:
 
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.

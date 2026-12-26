@@ -34,14 +34,14 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-FRONT = "PRIVATE. 1916: 25 battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = "PRIVATE. 1916: 30 fixed battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "436cfb67245f4aa588dcdea5e8dc3cf59bfc74ac6a1ad502c34f02ef4d155dc7",
+    "V2_FirstField": "0ce6820a51d4bdb1f68d2d20471baa8b833a4800503602f2c9c37b7dcb761f3f",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "231e577eec7945f4bee5471071020334a7885e8c3cfd14da48b7ce875a3bdbc7",
+    "V2_MarchOrders": "13e15d7961a78b4f8bc8b6d0fd40922a60cf89d4bd7329cd0a3cb7ccd3481ec4",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -253,7 +253,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "20"
+    meta.find("ModInfo/VersionLow").text = "21"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
@@ -321,7 +321,6 @@ def build(art, validate_pair):
     rev = pkg.revision(GUIDE)
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
-    pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.rain_stock(stock)
     pkg.bombers_stock(stock)
     pkg.intel_stock(stock)

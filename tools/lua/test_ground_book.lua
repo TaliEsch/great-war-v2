@@ -136,6 +136,9 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
             projection(confirm, fixture, source, observed, env, book, 19, depth, mode, verdun)
         end
         local north = { campaign = true, direction = 1 }
+        for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, north)
+        end
         for depth = 1, 2 do
             projection(confirm, fixture, source, observed, env, book, 91, depth, mode, north)
             for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
@@ -191,8 +194,8 @@ return function(confirm, fixture, source, observed, transport, rules)
     capacity(confirm, book, env, transport, 5)
     local pilot = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    -- 25 replacement fields and the original Thionville opening.
-    local campaign = capacity(confirm, book, env, transport, 26)
+    -- 30 replacement fields and the original Thionville opening.
+    local campaign = capacity(confirm, book, env, transport, 31)
     env.depthData = pilot
     checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)

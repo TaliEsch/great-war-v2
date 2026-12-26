@@ -184,6 +184,13 @@ local function install()
             )
             return
         end
+        if offer.standing and offer.target.depth == 1 then
+            local data = env.depthData
+            local route = data.routes[offer.target.region]
+            if data.sites[route.sites[1]].parent then
+                assert(returning(offer.target.instance, data), 'wrong approach receipt')
+            end
+        end
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
