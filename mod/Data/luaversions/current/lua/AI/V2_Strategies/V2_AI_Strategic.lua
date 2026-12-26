@@ -53,6 +53,18 @@ local function emit_witness(event_name, ...)
     end
 end
 
+local function capture_orig_callbacks(ai)
+    if type(ai) ~= 'table' then
+        return
+    end
+    HOST.orig_on_cleared = HOST.orig_on_cleared or ai.OnAIClearedToStart
+    HOST.orig_end_turn = HOST.orig_end_turn or ai.EndTurn
+    HOST.orig_conduct_move = HOST.orig_conduct_move or ai.ConductMovement
+    HOST.orig_can_move = HOST.orig_can_move or ai.CanMoveCorps
+    HOST.orig_plan_attacks = HOST.orig_plan_attacks or ai.PlanAttacks
+    HOST.orig_espionage = HOST.orig_espionage or ai.ConductEspionage
+end
+
 ---@param deps table
 ---@param orig_init function?
 ---@param orig_update function?
@@ -77,14 +89,7 @@ function M.bootstrap(deps, orig_init, orig_update, ai)
     HOST.core, HOST.store, HOST.util, HOST.data, HOST.rule = core, store, util, data, rule
     HOST.orig_init = HOST.orig_init or orig_init
     HOST.orig_update = HOST.orig_update or orig_update
-    if type(ai) == 'table' then
-        HOST.orig_on_cleared = HOST.orig_on_cleared or ai.OnAIClearedToStart
-        HOST.orig_end_turn = HOST.orig_end_turn or ai.EndTurn
-        HOST.orig_conduct_move = HOST.orig_conduct_move or ai.ConductMovement
-        HOST.orig_can_move = HOST.orig_can_move or ai.CanMoveCorps
-        HOST.orig_plan_attacks = HOST.orig_plan_attacks or ai.PlanAttacks
-        HOST.orig_espionage = HOST.orig_espionage or ai.ConductEspionage
-    end
+    capture_orig_callbacks(ai)
     return true
 end
 
