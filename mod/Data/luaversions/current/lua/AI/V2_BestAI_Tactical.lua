@@ -16,6 +16,7 @@ local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
+local CheatsBridge
 local deps_ok = stock_ok
 
 local function load_dep(loader)
@@ -111,6 +112,12 @@ local function load_modules()
         PersonasData, PersonasRule = nil, nil
     end
     load_siting_modules()
+    CheatsBridge = load_optional_dep(function()
+        return require('ModSettings.AICheatsBridge')
+    end)
+    if not (CheatsBridge and type(CheatsBridge.init_tactical) == 'function') then
+        CheatsBridge = nil
+    end
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
@@ -142,6 +149,10 @@ local HOST = {
     AttackAdapter = AttackAdapter,
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
+    CheatsBridge = CheatsBridge,
+    cheats = {},
+    cheats_data = nil,
+    cheat_vstate = {},
     ---@type table?
     TrenchSiting = default_siting,
     witness = nil,
@@ -158,10 +169,16 @@ local HOST = {
     orig_offense_director = nil,
     orig_scout_check = nil,
     orig_coordinate_attackers = nil,
+    orig_defense_init = nil,
+    orig_spawn_defenders = nil,
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
     orig_launch_air = nil,
     orig_request_artillery = nil,
+    defense_mgr = nil,
+    defense_update_timer = nil,
+    in_burst_spawn = false,
+    burst_extra_companies = nil,
     dmg_signal_handles = {},
 }
 
@@ -390,13 +407,17 @@ local function select_persona()
 end
 
 local function build_ctx()
-    return {
+    local ctx = {
         game = PGGame,
         server = PGServer,
         misc = Misc,
         data = AIData,
         spawn_attempted = false,
     }
+    if HOST.cheats.free_vision == true then
+        ctx.free_vision = true
+    end
+    return ctx
 end
 
 local function is_live_battle()
@@ -571,10 +592,21 @@ local function restore_field(tbl, key, orig)
     end
 end
 
+local sync_aidata_cheats
+local sync_defense_tick_timer
+
 ---Restore every wrapped stock callback, stop any active V2 timer, and disable V2 hooks on error.
 function V2_BestAI_Rollback()
     ensure_state().disabled = true
     stop_defense_timer()
+    if HOST.CheatsBridge and type(HOST.CheatsBridge.deactivate_tactical_effects) == 'function' then
+        pcall(HOST.CheatsBridge.deactivate_tactical_effects, HOST.cheat_vstate)
+    end
+    HOST.cheats = {}
+    sync_aidata_cheats({}, nil)
+    sync_defense_tick_timer(HOST.defense_mgr or DefenseManager)
+    HOST.burst_extra_companies = nil
+    HOST.in_burst_spawn = false
     if HOST.orig_load_gameplay_data then
         LoadGameplayData = HOST.orig_load_gameplay_data
     end
@@ -584,6 +616,8 @@ function V2_BestAI_Rollback()
     restore_field(OffenseManager, 'Director', HOST.orig_offense_director)
     restore_field(OffenseManager, 'ScoutCheck', HOST.orig_scout_check)
     restore_field(OffenseManager, 'CoordinateAttackers', HOST.orig_coordinate_attackers)
+    restore_field(DefenseManager, 'Init', HOST.orig_defense_init)
+    restore_field(DefenseManager, 'SpawnDefenders', HOST.orig_spawn_defenders)
     restore_field(DefenseManager, 'AllocateDefenses', HOST.orig_allocate_defenses)
     restore_field(DefenseManager, 'AllocateTrenches', HOST.orig_allocate_trenches)
     restore_field(AbilityManager, 'LaunchAirMission', HOST.orig_launch_air)
@@ -718,6 +752,20 @@ local function run_trench_siting(siting, self, player, supply, layout, persona)
     return stats.spent
 end
 
+local apply_tactical_cheats
+
+local function apply_prebattle_supply_cheat(s, player, supply)
+    local had_supply = HOST.cheat_vstate.applied_battle_supply == true
+    apply_tactical_cheats(s, player)
+    if not had_supply and HOST.cheat_vstate.applied_battle_supply == true and type(supply) == 'number' then
+        local delta = type(HOST.cheats) == 'table' and HOST.cheats.battle_supply_delta or nil
+        if type(delta) == 'number' and delta > 0 then
+            return math.floor((supply * delta) + 0.5)
+        end
+    end
+    return supply
+end
+
 ---Wrap PreBattleManager:PurchaseTrenches to run Stage 5 Design-C siting natively (or fall back to
 ---V2_AI_Fortify when siting modules are absent), bypassing Historical Battles and Tutorials.
 ---@param self table
@@ -726,26 +774,29 @@ end
 ---@param layout table
 ---@return number?
 function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
-    if ensure_state().disabled or not is_normal_battle() then
+    local s = ensure_state()
+    if s.disabled or not is_normal_battle() then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
     end
+    -- Apply tactical cheats BEFORE fortification spending so battle_supply_delta scales full starting Supply.
+    local eff_supply = apply_prebattle_supply_cheat(s, player, supply)
     local ok_p, persona = pcall(select_persona)
     if not ok_p or not persona then
         V2_BestAI_Rollback()
         notify_witness('on_fortify_fault', nil, 0, false)
-        local fallback_res = HOST.orig_purchase_trenches(self, player, supply, layout)
+        local fallback_res = HOST.orig_purchase_trenches(self, player, eff_supply, layout)
         return fallback_res
     end
     local siting = HOST.TrenchSiting
     if siting ~= nil then
-        local siting_spent = run_trench_siting(siting, self, player, supply, layout, persona)
+        local siting_spent = run_trench_siting(siting, self, player, eff_supply, layout, persona)
         return siting_spent
     end
     local target = HOST.Commander.comm_trench_target(HOST.CommanderData, persona)
     local ctx = build_ctx()
     local spent, built, exhausted =
-        HOST.Fortify.run(ctx, self, HOST.orig_purchase_trenches, player, supply, layout, AIData, target)
+        HOST.Fortify.run(ctx, self, HOST.orig_purchase_trenches, player, eff_supply, layout, AIData, target)
     if spent == nil then
         V2_BestAI_Rollback()
         notify_witness('on_fortify_fault', persona, built, ctx.spawn_attempted)
@@ -771,6 +822,106 @@ local function arm_defense_timer()
     end
 end
 
+local function sync_max_tanks(cheats, cdata)
+    if HOST.cheat_vstate.orig_max_tanks == nil and AIData.MaxActiveTanks ~= nil then
+        HOST.cheat_vstate.orig_max_tanks = AIData.MaxActiveTanks
+    end
+    if cheats.relaxed_limits == true and cdata and cdata.relaxed then
+        local want_tanks = cdata.relaxed.max_active_tanks or 8
+        if (tonumber(AIData.MaxActiveTanks) or 4) < want_tanks then
+            AIData.MaxActiveTanks = want_tanks
+        end
+    elseif HOST.cheat_vstate.orig_max_tanks ~= nil then
+        AIData.MaxActiveTanks = HOST.cheat_vstate.orig_max_tanks
+    end
+end
+
+local function sync_defense_pulse(cheats, cdata)
+    if HOST.cheat_vstate.orig_def_pulse == nil and AIData.DefensePulse ~= nil then
+        HOST.cheat_vstate.orig_def_pulse = AIData.DefensePulse
+    end
+    if cheats.fast_reinforce == true and cdata and cdata.fast_reinforce then
+        AIData.DefensePulse = cdata.fast_reinforce.defense_pulse or 2.5
+    elseif HOST.cheat_vstate.orig_def_pulse ~= nil then
+        AIData.DefensePulse = HOST.cheat_vstate.orig_def_pulse
+    end
+end
+
+function sync_aidata_cheats(cheats, cdata)
+    if type(AIData) ~= 'table' then
+        return
+    end
+    sync_max_tanks(cheats, cdata)
+    sync_defense_pulse(cheats, cdata)
+end
+
+function sync_defense_tick_timer(dm)
+    if type(dm) ~= 'table' then
+        return
+    end
+    if HOST.cheat_vstate.orig_def_tick == nil and dm.DefenseTick ~= nil then
+        HOST.cheat_vstate.orig_def_tick = dm.DefenseTick
+    end
+    local fast = HOST.cheats.fast_reinforce == true
+    local fast_tick = HOST.cheats_data
+            and HOST.cheats_data.fast_reinforce
+            and HOST.cheats_data.fast_reinforce.defense_tick_s
+        or 2.5
+    local want = fast and fast_tick or HOST.cheat_vstate.orig_def_tick
+    if want == nil then
+        return
+    end
+    local prev = dm.DefenseTick
+    dm.DefenseTick = want
+    local ut = HOST.defense_update_timer
+    if
+        prev ~= want
+        and type(ut) == 'table'
+        and type(ut.Stop) == 'function'
+        and type(ut.Start) == 'function'
+        and ut.func ~= nil
+    then
+        pcall(ut.Stop, ut)
+        pcall(ut.Start, ut, true, want, ut.func, ut.data)
+    end
+end
+
+local function sync_tactical_cheat_flags(s, resolved, cdata)
+    HOST.cheats = type(resolved) == 'table' and resolved or {}
+    if type(cdata) == 'table' then
+        HOST.cheats_data = cdata
+    end
+    s.free_vision = HOST.cheats.free_vision == true
+    s.fog_honest = not s.free_vision
+    sync_aidata_cheats(HOST.cheats, HOST.cheats_data)
+    sync_defense_tick_timer(HOST.defense_mgr or DefenseManager)
+end
+
+function apply_tactical_cheats(s, player_override)
+    if HOST.CheatsBridge == nil or not is_normal_battle() then
+        HOST.cheats = {}
+        HOST.cheats_data = nil
+        s.free_vision = false
+        s.fog_honest = true
+        return
+    end
+    local ai_player = player_override or (type(AIData) == 'table' and AIData.AIPlayer or nil)
+    local ok, resolved, cdata = pcall(
+        HOST.CheatsBridge.init_tactical,
+        ai_player,
+        HOST.cheat_vstate,
+        function(upd, data)
+            sync_tactical_cheat_flags(ensure_state(), upd, data)
+        end,
+        HOST.cheat_vstate.kv_bridge
+    )
+    if ok then
+        sync_tactical_cheat_flags(s, resolved, cdata)
+    else
+        sync_tactical_cheat_flags(s, {}, nil)
+    end
+end
+
 local function activate_mode()
     local s = ensure_state()
     local persona = select_persona()
@@ -779,8 +930,7 @@ local function activate_mode()
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
-    s.free_vision = false
-    s.fog_honest = true
+    apply_tactical_cheats(s)
     local force_def = HOST.witness and HOST.witness.force_defense == true
     local force_atk = HOST.witness and HOST.witness.force_attack == true
     if force_def and type(AIData) == 'table' then
@@ -949,6 +1099,109 @@ function V2_BestAI_AllocateDefenses(self, trench_list)
     return HOST.orig_allocate_defenses(self, filtered)
 end
 
+local function should_burst_reinforce(dm)
+    return HOST.cheats.fast_reinforce == true
+        and not ensure_state().disabled
+        and is_normal_battle()
+        and type(dm) == 'table'
+        and dm.GamePhaseStarted == true
+end
+
+local function register_burst_company(dm, company_ref)
+    if company_ref == nil or type(dm.Assets) ~= 'table' or type(dm.Assets.DefensiveCompanies) ~= 'table' then
+        return nil
+    end
+    local def_list = dm.Assets.DefensiveCompanies
+    if type(def_list.Add) ~= 'function' then
+        return nil
+    end
+    local bh = nil
+    if type(CompanyBehaviors) == 'table' and type(CompanyBehaviors.SetBehaviors) == 'function' then
+        local ok_b, handle = pcall(CompanyBehaviors.SetBehaviors, CompanyBehaviors, company_ref, {})
+        if ok_b then
+            bh = handle
+        end
+    end
+    local ok_a, entry = pcall(def_list.Add, def_list, company_ref, bh, dm.GameplayData)
+    return ok_a and entry or nil
+end
+
+---Wrap DefenseManager:Init to apply tactical cheats and reschedule the live DefenseUpdate timer
+---when `fast_reinforce` is enabled (stock DefenseManager:Init hardcodes `self.DefenseTick = 5`
+---and passes its file-local `DefenseManager.DefenseUpdate` into `Timer:Start`).
+---@param self table
+---@param player any
+---@param gd table
+---@param ai_alloc any
+---@return any
+function V2_BestAI_DefenseInit(self, player, gd, ai_alloc)
+    local s = ensure_state()
+    if not s.disabled and is_normal_battle() then
+        apply_tactical_cheats(s, player)
+    end
+    local res = HOST.orig_defense_init(self, player, gd, ai_alloc)
+    if not s.disabled and is_normal_battle() then
+        HOST.defense_mgr = self
+        HOST.defense_update_timer = type(self) == 'table' and self.UpdateTimer or nil
+        if type(self) == 'table' and self.DefenseTick ~= nil then
+            HOST.cheat_vstate.orig_def_tick = self.DefenseTick
+        end
+        sync_defense_tick_timer(self)
+    end
+    return res
+end
+
+---Wrap `self:`-dispatched DefenseManager:SpawnDefenders to spawn a 2-company burst during live
+---battle when `fast_reinforce` is enabled, without re-entering stock DefenseUpdate or leaking
+---additional `Companies:NewList` global signals.
+---@param self table
+---@param space_available number?
+---@param composition table?
+---@param manual_target any
+---@return table?
+function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_target)
+    local first = HOST.orig_spawn_defenders(self, space_available, composition, manual_target)
+    if
+        HOST.in_burst_spawn
+        or space_available ~= 1
+        or composition ~= nil
+        or type(first) ~= 'table'
+        or next(first) == nil
+        or not should_burst_reinforce(self)
+    then
+        return first
+    end
+    HOST.in_burst_spawn = true
+    local ok_e, extra = pcall(HOST.orig_spawn_defenders, self, 1, nil, manual_target)
+    HOST.in_burst_spawn = false
+    if ok_e and type(extra) == 'table' and extra[1] ~= nil then
+        local entry = register_burst_company(self, extra[1])
+        if entry ~= nil then
+            HOST.burst_extra_companies = HOST.burst_extra_companies or {}
+            HOST.burst_extra_companies[#HOST.burst_extra_companies + 1] = entry
+        end
+    end
+    return first
+end
+
+local function drain_burst_companies(list)
+    local extras = HOST.burst_extra_companies
+    if type(extras) ~= 'table' or #extras == 0 then
+        return list
+    end
+    HOST.burst_extra_companies = nil
+    local merged = {}
+    if type(list) == 'table' then
+        for i = 1, #list do
+            merged[i] = list[i]
+        end
+    end
+    for i = 1, #extras do
+        merged[#merged + 1] = extras[i]
+    end
+    return merged
+end
+
 ---Wrap DefenseManager:AllocateTrenches so stock allocation never re-feeds a yielded trench
 ---and never pulls active Stage 2 assault wave companies back into rear trenches.
 ---@param self table
@@ -961,7 +1214,9 @@ function V2_BestAI_AllocateTrenches(self, list, trenches, focus_rally)
     if s.disabled then
         return HOST.orig_allocate_trenches(self, list, trenches, focus_rally)
     end
-    local next_list = v2_attack_active() and filter_active_wave_entries(list, s.active_wave_ids) or list
+    local with_burst = drain_burst_companies(list)
+    local next_list = v2_attack_active() and filter_active_wave_entries(with_burst, s.active_wave_ids)
+        or with_burst
     local st = slot_data()
     local filtered = st
             and st.yielded
@@ -1073,7 +1328,7 @@ local function apply_defense_decision(ctx, s, st, target_obj, tx, ty, rear)
 end
 
 local function build_attack_ctx(s)
-    return {
+    local ctx = {
         game = PGGame,
         server = PGServer,
         misc = Misc,
@@ -1086,6 +1341,10 @@ local function build_attack_ctx(s)
         suppressed_ids = s.suppressed_ids,
         failed_fire_ids = s.failed_fire_ids,
     }
+    if HOST.cheats.free_vision == true then
+        ctx.free_vision = true
+    end
+    return ctx
 end
 
 local function combine_wave_units(forces)
@@ -1147,6 +1406,16 @@ local function wave_throttle_skip(s, order)
     return order == 'CLOSING_WAVE' and (s.attack_ticks or 0) % 2 ~= 0 and has_active
 end
 
+local function effective_wave_cap(base_cap)
+    if HOST.cheats.relaxed_limits == true and HOST.cheats_data and HOST.cheats_data.relaxed then
+        local rel_cap = HOST.cheats_data.relaxed.max_wave_size or 15
+        if base_cap < rel_cap then
+            return rel_cap
+        end
+    end
+    return base_cap
+end
+
 local function dispatch_wave_order(ctx, s, next_st, forces, order)
     -- Refresh CLOSING_WAVE every 2 ticks (4 s) so advancing infantry switch to Attack promptly on contact.
     if wave_throttle_skip(s, order) then
@@ -1155,7 +1424,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
     local wave = combine_wave_units(forces)
     local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
-    local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
+    local cap = effective_wave_cap(next_st.wave_cap or HOST.AttackData.max_wave_size)
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
     local hq_pos = { x = forces.hq_x or 0, y = forces.hq_y or 0 }
     local retreat_frac = HOST.AttackData.wounded_retreat_hp_frac or 0.25
@@ -1727,6 +1996,14 @@ local function install_hooks()
         end
     end
     if type(DefenseManager) == 'table' then
+        if type(DefenseManager.Init) == 'function' then
+            HOST.orig_defense_init = DefenseManager.Init
+            DefenseManager.Init = V2_BestAI_DefenseInit
+        end
+        if type(DefenseManager.SpawnDefenders) == 'function' then
+            HOST.orig_spawn_defenders = DefenseManager.SpawnDefenders
+            DefenseManager.SpawnDefenders = V2_BestAI_SpawnDefenders
+        end
         HOST.orig_allocate_defenses = DefenseManager.AllocateDefenses
         DefenseManager.AllocateDefenses = V2_BestAI_AllocateDefenses
         if type(DefenseManager.AllocateTrenches) == 'function' then
@@ -1749,6 +2026,9 @@ end
 ---@return boolean
 function V2_BestAI_AttachWitness(witness)
     HOST.witness = witness
+    HOST.cheat_vstate.kv_bridge = (type(witness) == 'table' and type(witness.kv_bridge) == 'table')
+            and witness.kv_bridge
+        or nil
     local s = ensure_state()
     if s.mode == 'pending' then
         s.attack_ticks = 0
