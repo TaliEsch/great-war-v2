@@ -69,7 +69,11 @@
   "woods_and_water": {
     "real_1820_1866_wood_pct": 44.74,
     "real_1820_1866_wood_mid_pct": 37.53,
-    "priority": "Break the Bois de Thiescourt into stands along the rides. Leave the chapel summit and valley open."
+    "paper_pct": {
+      "whole": {"blocking":7.0638,"open":5.7936,"canopy":12.8573},
+      "middle": {"blocking":10.0193,"open":2.5250,"canopy":12.5443}
+    },
+    "priority": "Keep a broad stand behind the old crest to shelter the next command post. Split the Bois de Thiescourt along the rides; leave the chapel summit and valley open."
   },
   "front_lines": [
     [-12440,-3040,2720],

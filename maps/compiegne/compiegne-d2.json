@@ -68,7 +68,11 @@
   "woods_and_water": {
     "real_1820_1866_wood_pct": 65.70,
     "real_1820_1866_wood_mid_pct": 86.39,
-    "priority": "Keep the Bois de Thiescourt on the slopes and leave the ridge strips at 160 and 171 open."
+    "paper_pct": {
+      "whole": {"blocking":10.3163,"open":7.7299,"canopy":18.0462},
+      "middle": {"blocking":17.8957,"open":7.1671,"canopy":25.0628}
+    },
+    "priority": "Carry the crest wood forward. Keep larger stands and passable fringe on both slopes of the hollow by ridge 171, with the 160 and 171 ridge ways open."
   },
   "front_lines": [
     [-12440,-2720,3040],

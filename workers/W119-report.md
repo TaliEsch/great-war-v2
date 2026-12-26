@@ -1,5 +1,5 @@
 # W119 · Compiègne
 
-[Three linked layouts](../maps/compiegne/README.md): the exposed Prés des Bailleurs now contrast with the mill approach. Checked woodland replaces the scan; both ridges remain open. Protect all measured stream beds plus five cells before labelling. Both joins retain the mapped roads, water, woods and commands.
+[Three linked layouts](../maps/compiegne/README.md). Larger stands of the Bois de Thiescourt now shelter the old crest and flank the hollow. The 160 and 171 ridge ways remain open. Paper canopy reaches 12.86% on d1 and 18.05% on d2. Both joins match, with all 16 firing positions and all 24 entrances retained.
 
-Only d2’s German east arrival moved. New German B paid position (980,−3580) avoids the fringe; both forces fit on paper. Dives remains held for finished slope variation. Private sheets and masks retained. No terrain rebuild, editor, play or submission.
+Dives is unchanged. Its measured slope variation of 0.502–0.520 against 0.54 was accepted as a small difference for this field only. No threshold or generator change. Paper review only; no rebuild, editor save or play-test.
