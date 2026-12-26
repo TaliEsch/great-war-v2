@@ -420,6 +420,8 @@
     },
     "aistage1": {
         "require": "fun(name: string): any",
+        "print": "fun(...: any)",
+        "ModCompanyData": "table?",
         "InitializeAI": "fun(player: integer)",
         "LoadGameplayData": "fun(data: string)",
         "V2_BestAI_State": "table?",
@@ -468,6 +470,7 @@
     },
     "aistage6": {
         "require": "fun(name: string): any",
+        "print": "fun(...: any)",
         "InitializeAI": "fun(player: integer, faction: any)",
         "V2_BestAI_StratState": "table?",
         "TGWStrategicAI": "{AIPlayer?: any, TotalOwnedRegions?: integer, StrategicGoldBalance?: number, StrategicSupplyBalance?: number, StrategicGoldToSupplyConversionAmount?: number, Supply_PlannedAssaultMinimum?: number, Supply_DesiredMinimumBalance?: number, Supply_DesiredMaximumBalance?: number, Gold_ConvertAbundantSupplyTotal?: number, Defense_CorpsVersusEnemyRatio?: number, AttackPlanning_PrimaryAssaultScoreTarget?: number, Behavior_MinimumAttackCorps?: integer, Behavior_MinimumDefenseCorps?: integer, Behavior_MaximumDefenseCorps?: integer, Behavior_MaximumAttackCorps?: integer, Behavior_MaximumAttacksPlanned?: integer, Behavior_MaximumAttacksPerTurn?: integer, AttackPlanning_MinimumWaitTime?: integer, CorpsInfantryBuildCount?: integer, MaxBuildTanks?: integer, MaxBuildArtillery?: integer, MaxBuildAircraft?: integer, InitialHeatMapDone?: boolean, NationalityFrench?: integer, TYPE_INFANTRY?: any, TYPE_TANK?: any, TYPE_ARTILLERY?: any, TYPE_AIRCRAFT?: any, MOVEMENT_TYPE_AIRCRAFT?: integer, MOVEMENT_TYPE_ARTILLERY?: integer, MOVEMENT_TYPE_TANKS?: integer, ESPIONAGE_TYPE_REGION_INTEL?: integer, ESPIONAGE_TYPE_ARMY_INTEL?: integer, ESPIONAGE_TYPE_COUNTER_INTEL?: integer, ESPIONAGE_TYPE_THEFT?: integer, ESPIONAGE_TYPE_SABOTAGE?: integer, OwnedRegions?: table[], AssaultsPlanned?: table[], HeatMap?: any, HeatMapSize?: integer, GameRound?: integer, CorpsShoppingList?: string[], CorpsShoppingListPrices?: number[], MovementOrders?: table[], UpdateCurrency: (fun(self: table, disable_print?: boolean)), BuildCorpsShoppingList: (fun(self: table)), OnAIClearedToStart?: (fun(data: any, params: any): any), EndTurn?: (fun(self: table): any), ConvertCurrencyToSupply?: (fun(self: table): any), Purchase?: (fun(self: table): any), PurchaseUnits?: (fun(self: table): any), PlanAttacks?: (fun(self: table): any), ConductMovement?: (fun(self: table): any), CanMoveCorps?: (fun(self: table, regions: table[], from_idx: integer, to_idx: integer, move_type: integer, nat_check: integer): integer, string?), ConductEspionage?: (fun(self: table): any), BuildStructures?: (fun(self: table): any)}?",

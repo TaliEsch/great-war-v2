@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <!-- Match Over the Top's StartingHumanPopulation (32) while keeping OTT's MaxPopulationCap (40).
+       Isolated in its own file so toggling StartingAIPopulation (32 vs OTT's 42) is a one-line change. -->
+  <ObjectTypeClass Name="Faction1" Modify=""><AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StartingAIPopulation</Key><Value><OverrideValue>32</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>
+  <ObjectTypeClass Name="Faction1_Strategic" Modify=""><AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StartingAIPopulation</Key><Value><OverrideValue>32</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>
+  <ObjectTypeClass Name="Faction2" Modify=""><AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StartingAIPopulation</Key><Value><OverrideValue>32</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>
+  <ObjectTypeClass Name="Faction2_Strategic" Modify=""><AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StartingAIPopulation</Key><Value><OverrideValue>32</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>
+  <ObjectTypeClass Name="Replay" Modify=""><AttributeDirectoryComponent><DynamicBaseValues><Entry><Key>StartingAIPopulation</Key><Value><OverrideValue>32</OverrideValue></Value></Entry></DynamicBaseValues></AttributeDirectoryComponent></ObjectTypeClass>
+</ObjectTypeList>

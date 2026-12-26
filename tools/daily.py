@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from tools.maps.selector import selector
-from tools.twwf import game, player_front
+from tools.twwf import game, ott_compat, player_front
 from tools.twwf import package as pkg
 
 GUIDE = "docs/DAILY.md"
@@ -148,12 +148,17 @@ def main(argv=None):
     parser.add_argument("--install", action="store_true", help="Install this ZIP in a fresh private prefix; no launch")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--integrated", action="store_true", help="Both campaigns, Relief and both skirmishes")
+    selection.add_argument("--ott", action="store_true", help="Integrated build with Over the Top compatibility")
     selection.add_argument("--trial", action="store_true", help="Rebuild the pre-Deep Front 0.13 control")
     selection.add_argument(
         "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
     )
     args = parser.parse_args(argv)
-    if args.integrated:
+    if args.ott:
+        if args.install:
+            parser.error("the OTT-compat build is archive-only")
+        ott_compat.build(lambda root: validate(root, controls()))
+    elif args.integrated:
         if args.install:
             parser.error("the integrated build is archive-only")
         player_front.build(trial_tile(front=True), lambda root: validate(root, controls()))

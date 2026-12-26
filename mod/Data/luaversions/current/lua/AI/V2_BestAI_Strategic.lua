@@ -16,6 +16,7 @@ local stock_ok = ok_stock
 
 local Core, Store, Util, StratData, StratRule, StratAdapter
 local PersonasData, PersonasRule
+local OTTCompat
 local deps_ok = stock_ok
 
 local function require_table(fn)
@@ -73,6 +74,9 @@ if deps_ok then
     then
         PersonasData, PersonasRule = nil, nil
     end
+    OTTCompat = require_optional_table(function()
+        return require('AI.V2_Strategies.V2_OTT_Compat')
+    end)
 end
 
 local function capture_stock_origs(host)
@@ -99,6 +103,7 @@ local function init_host()
         adapter = StratAdapter,
         personas_data = PersonasData,
         personas_rule = PersonasRule,
+        ott_compat = OTTCompat,
         runtime = nil,
         hydrated_root = nil,
         witness = nil,
@@ -685,6 +690,16 @@ function InitializeAI(player_id, faction_type)
     end
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
         local sd = analyze_front_and_set_limits(TGWStrategicAI)
+        if HOST.ott_compat then
+            local _, ott_msg = HOST.ott_compat.check_startup_data(
+                'strategic',
+                PGGame,
+                TGWStrategicAI,
+                'strategic',
+                HOST.ott_compat.EXPECTED_AI_POP
+            )
+            print(ott_msg)
+        end
         emit_witness('on_init', TGWStrategicAI, sd)
     end
 end

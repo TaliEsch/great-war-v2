@@ -15,6 +15,7 @@ local stock_ok = ok_stock
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
+local OTTCompat
 local deps_ok = stock_ok
 
 local function load_dep(loader)
@@ -87,9 +88,24 @@ local function load_modules()
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
+    OTTCompat = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_OTT_Compat')
+    end)
+    if OTTCompat and Defense then
+        Defense.ott_compat = OTTCompat
+    end
 end
 
 load_modules()
+
+local ott_source = nil
+if OTTCompat then
+    ModCompanyData, ott_source = OTTCompat.load_mod_companies(ModCompanyData, function()
+        return pcall(function()
+            return require('AI.ModCompanyData')
+        end)
+    end)
+end
 
 -- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
 -- only serializes plain battle data in `V2_BestAI_State` and never trips on witness closures).
@@ -105,6 +121,9 @@ local HOST = {
     AttackAdapter = AttackAdapter,
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
+    OTTCompat = OTTCompat,
+    ott_source = ott_source,
+    ott_checked = false,
     ---@type table?
     TrenchSiting = nil,
     witness = nil,
@@ -728,6 +747,17 @@ local function activate_mode()
     end
     local is_off = type(AIData) == 'table' and AIData.OffensiveMode == true
     s.mode = is_off and 'attack' or 'defend'
+    if HOST.OTTCompat and not HOST.ott_checked then
+        HOST.ott_checked = true
+        local _, ott_msg = HOST.OTTCompat.check_startup_data(
+            'tactical',
+            PGGame,
+            AIData,
+            HOST.ott_source,
+            HOST.OTTCompat.EXPECTED_AI_POP
+        )
+        print(ott_msg)
+    end
     arm_defense_timer()
     notify_witness('on_activate', persona, s, AIData)
 end

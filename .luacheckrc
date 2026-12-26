@@ -506,7 +506,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_mod_settings', 'lua/test_ott_compat', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -533,7 +533,7 @@ files['tools/lua/V2_TEST_June_Frame.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
     globals = {
-        'LoadGameplayData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
+        'LoadGameplayData', 'ModCompanyData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
         'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
@@ -541,7 +541,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_AttachWitness', 'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
-        'require', 'InitializeAI',
+        'require', 'print', 'InitializeAI',
         AIData = {fields = {'GamePhase', 'IsNotHistorical', 'TutorialActive', OffensiveMode = {read_only = false}}},
         PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
         OffenseManager = {fields = {
@@ -628,7 +628,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
         'V2_BestAI_Strat_CanMoveCorps', 'V2_BestAI_Strat_BuildStructures'
     },
     read_globals = {
-        'require',
+        'require', 'print',
         TGWStrategicAI = {fields = {
             'AIPlayer', 'TotalOwnedRegions', 'StrategicGoldBalance', 'StrategicSupplyBalance',
             'StrategicGoldToSupplyConversionAmount', 'Supply_PlannedAssaultMinimum',

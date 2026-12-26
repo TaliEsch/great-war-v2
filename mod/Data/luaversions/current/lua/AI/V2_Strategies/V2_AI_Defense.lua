@@ -77,6 +77,10 @@ function M.is_bomber_mission(mission)
         or string.find(upper, 'HARASSMENT', 1, true) ~= nil
 end
 
+local function ott_extra_reserves(game, data)
+    return type(M.ott_compat) == 'table' and M.ott_compat.count_extra_infantry_reserves(game, data) or 0
+end
+
 ---Read live AI infantry company reserve count from the engine attribute (fallback: DefensiveCompanies:Count).
 ---@param game table
 ---@param data table?
@@ -85,11 +89,15 @@ function M.read_reserves(game, data)
     if type(data) ~= 'table' or data.AIPlayer == nil then
         return 0
     end
+    local extra = ott_extra_reserves(game, data)
     if type(game.Get_Object_Attribute_Value) == 'function' then
         local ok, value = pcall(game.Get_Object_Attribute_Value, data.AIPlayer, 'InfantryCompanyCount')
         if ok and type(value) == 'number' and value > 0 then
-            return math.floor(value)
+            return math.max(math.floor(value), extra)
         end
+    end
+    if extra > 0 then
+        return extra
     end
     local dc = type(data.Assets) == 'table' and data.Assets.DefensiveCompanies
     if type(dc) == 'table' and type(dc.Count) == 'function' then
@@ -929,6 +937,14 @@ local ROLE_PATTERNS = {
     },
 }
 
+local function ott_classify_fallback(upper)
+    if type(M.ott_compat) ~= 'table' then
+        return 'infantry', false
+    end
+    local role, known = M.ott_compat.classify_fallback(upper)
+    return (known and role ~= nil) and role or 'infantry', known == true
+end
+
 ---Assign a company role (`infantry`/`tank`/`artillery`/`support`) from engine category/name without
 ---relying on a closed stock name list; unknown mod/DLC types default to `infantry` with `known=false`.
 ---@param game table
@@ -954,7 +970,7 @@ function M.classify_company_role(game, data, ref)
                 end
             end
         end
-        return 'infantry', false
+        return ott_classify_fallback(upper)
     end
     return 'infantry', true
 end
