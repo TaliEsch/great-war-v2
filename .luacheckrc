@@ -506,7 +506,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -576,5 +576,93 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
 files['tools/lua/V2_TESTAiStage1.lua'] = {
     read_globals = {
         PGServer = {fields = {'Console_Log'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
+    globals = {
+        'InitializeAI', 'UpdateAI', 'V2_BestAI_Strat_Dispatch', 'V2_BestAI_Strat_AttachWitness',
+        'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
+        'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
+        'V2_BestAI_Strat_Purchase', 'V2_BestAI_Strat_PurchaseUnits',
+        'V2_BestAI_Strat_PlanAttacks', 'V2_BestAI_Strat_ConductMovement',
+        'V2_BestAI_Strat_CanMoveCorps', 'V2_BestAI_Strat_BuildStructures'
+    },
+    read_globals = {
+        'require',
+        TGWStrategicAI = {fields = {
+            'AIPlayer', 'TotalOwnedRegions', 'StrategicGoldBalance', 'StrategicSupplyBalance',
+            'StrategicGoldToSupplyConversionAmount', 'Supply_PlannedAssaultMinimum',
+            'Supply_DesiredMinimumBalance', 'Supply_DesiredMaximumBalance',
+            'Gold_ConvertAbundantSupplyTotal', 'Defense_CorpsVersusEnemyRatio',
+            'AttackPlanning_PrimaryAssaultScoreTarget', 'Behavior_MinimumAttackCorps',
+            'TYPE_INFANTRY', 'TYPE_TANK', 'TYPE_ARTILLERY', 'TYPE_AIRCRAFT',
+            'MOVEMENT_TYPE_AIRCRAFT', 'MOVEMENT_TYPE_ARTILLERY', 'MOVEMENT_TYPE_TANKS',
+            'OwnedRegions', 'AssaultsPlanned', 'HeatMap', 'HeatMapSize', 'GameRound',
+            'CorpsShoppingList', 'CorpsShoppingListPrices', 'MovementOrders',
+            'UpdateCurrency', 'BuildCorpsShoppingList',
+            Behavior_MinimumDefenseCorps = {read_only = false},
+            Behavior_MaximumDefenseCorps = {read_only = false},
+            Behavior_MaximumAttackCorps = {read_only = false},
+            Behavior_MaximumAttacksPlanned = {read_only = false},
+            Behavior_MaximumAttacksPerTurn = {read_only = false},
+            AttackPlanning_MinimumWaitTime = {read_only = false},
+            CorpsInfantryBuildCount = {read_only = false},
+            MaxBuildTanks = {read_only = false},
+            MaxBuildArtillery = {read_only = false},
+            MaxBuildAircraft = {read_only = false},
+            BuildingPriorities = {read_only = false},
+            InitialHeatMapDone = {read_only = false},
+            OnAIClearedToStart = {read_only = false},
+            EndTurn = {read_only = false},
+            ConvertCurrencyToSupply = {read_only = false},
+            Purchase = {read_only = false},
+            PurchaseUnits = {read_only = false},
+            PlanAttacks = {read_only = false},
+            ConductMovement = {read_only = false},
+            CanMoveCorps = {read_only = false},
+            ConductEspionage = {read_only = false},
+            BuildStructures = {read_only = false},
+            _v2_strat_installed = {read_only = false},
+            _v2_strat_schema = {read_only = false},
+            _v2_s_cpp_refused_stack = {read_only = false},
+            _v2_c_orig_on_cleared = {read_only = false},
+            _v2_c_orig_end_turn = {read_only = false},
+            _v2_c_orig_conduct_move = {read_only = false},
+            _v2_c_orig_can_move = {read_only = false},
+            _v2_c_orig_plan_attacks = {read_only = false},
+            _v2_c_orig_espionage = {read_only = false},
+            _v2_c_gross = {read_only = false},
+            _v2_c_ema_net = {read_only = false},
+            _v2_c_ema_drain = {read_only = false},
+            _v2_c_econ_health = {read_only = false},
+            _v2_c_reserve_inf = {read_only = false},
+            _v2_c_reserve_major = {read_only = false},
+            _v2_c_cashflow_round = {read_only = false},
+            _v2_c_last_end_gold = {read_only = false},
+            _v2_c_front_threat = {read_only = false},
+            _v2_c_front_count = {read_only = false},
+            _v2_c_stack_safety_rail = {read_only = false},
+            _v2_c_cap_tanks = {read_only = false},
+            _v2_c_cap_arty = {read_only = false},
+            _v2_c_cap_air = {read_only = false},
+            _v2_c_targets_ready = {read_only = false},
+            _v2_n_combat_heat = {read_only = false},
+            _v2_n_disable_cash_floor = {read_only = false},
+            _v2_n_one_per_region = {read_only = false},
+            _v2_build_cap = {read_only = false},
+        }},
+        PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString'}},
+        PGAI = {fields = {
+            'AIUtilStrategic_Get_Buildable_Object_List_Count',
+            'AIUtilStrategic_Get_Buildable_Object_List',
+            'AIUtilStrategic_Get_Region_Corps_Type_Count',
+            'AIUtilStrategic_Get_Buildable_Structure_List',
+            'AIUtilStrategic_Get_Buildable_Structure_List_Count',
+            'AIUtilStrategic_Get_Region_Structures',
+            'AIUtilStrategic_Get_Region_Structures_Count',
+            'AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate',
+            'AIUtilStrategic_Convert_Resources_To_Supply',
+            'AIUtilStrategic_Build_Object',
+        }},
     }
 }
