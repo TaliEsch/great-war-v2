@@ -425,54 +425,7 @@ local function stage_trench_return(senv, kv, ticket, region, depth, age, previou
     kv['df.end'] = pkt
 end
 
-local function test_full_roundtrip_and_six_proving_logs()
-    local logs = {}
-    local senv = make_standing_env(logs)
-    local link1 = make_kv_link(2, logs)
-
-    -- Fresh campaign boot -> arms df.in ticket
-    local state, phase = Standing.resume(senv, link1.api, nil, false)
-    check(phase == 'fresh' and state.version == 3, 'fresh campaign standing')
-    Standing.arm(senv, link1.api, state)
-    check(link1.kv['df.in'] == state.ticket and link1.kv['df.hg.19.2'] == nil, 'clean fresh KV')
-
-    -- Battle 1 on Verdun 19:2: F1 takes GERMAN_01, both HQs intact, ceasefire close
-    -- Simulate Survey consuming df.in at tick 10 before Battle 1 closes, passing host.ticket
-    local b1_ticket = link1.kv['df.in']
-    link1.kv['df.in'] = nil
-    local b1 =
-        make_tactical_world(link1.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, true)
-    b1.host.ticket = b1_ticket
-    local d1 = assert(HGRuntime.open(senv, b1.host), 'Battle 1 runtime opens even after Survey consumed df.in')
-    check(not d1.active(), 'Battle 1 has no prior carried flags')
-    d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
-    b1.cp_g1.team = 1
-    d1.on_capture({ CaptureEventType = 'Captured', Object = b1.cp_g1 })
-    d1.on_close()
-    check(
-        has_log(logs, 'HG record 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 hq_fell=false'),
-        'proving log 1: HG record'
-    )
-    check(type(link1.kv['df.hg.end']) == 'string', 'Battle 1 wrote df.hg.end')
-
-    -- Campaign return (accepted Settlement field) -> consumes df.hg.end into durable state.held_ground
-    stage_trench_return(senv, link1.kv, b1_ticket, 19, 2, 17, 0)
-    link1.set_returned(true)
-    local returned, rphase = Standing.resume(senv, link1.api, state, true)
-    check(
-        rphase == 'return' and returned.book.fields['19:2'] ~= nil,
-        'accepted tactical return with trench book'
-    )
-    check(has_log(logs, 'HG store 19:2 count=1 ticket=' .. returned.ticket), 'proving log 2: HG store')
-    check(link1.kv['df.hg.end'] == nil, 'df.hg.end consumed')
-
-    -- Cold reload (simulating named save before Battle 2 + full restart with fresh RAM KV)
-    local link2 = make_kv_link(9, logs)
-    local reloaded, lphase = Standing.resume(senv, link2.api, Util.copy(returned), true)
-    check(lphase == 'load', 'cold reload phase')
-    Standing.arm(senv, link2.api, reloaded)
-    check(type(link2.kv['df.hg.19.2']) == 'string', 'reloaded campaign published df.hg.19.2')
-
+local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
     -- Battle 2 on Verdun 19:2 (previous = 1)
     local b2 =
         make_tactical_world(link2.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
@@ -559,6 +512,57 @@ local function test_full_roundtrip_and_six_proving_logs()
     check(has_log(logs, 'HG store 19:2 count=0 ticket=' .. after_hq.ticket), 'HQ fall cleared store')
     Standing.arm(senv, link2.api, after_hq)
     check(link2.kv['df.hg.19.2'] == nil, 'cleared field absent from KV')
+end
+
+local function test_full_roundtrip_and_six_proving_logs()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link1 = make_kv_link(2, logs)
+
+    -- Fresh campaign boot -> arms df.in ticket
+    local state, phase = Standing.resume(senv, link1.api, nil, false)
+    check(phase == 'fresh' and state.version == 3, 'fresh campaign standing')
+    Standing.arm(senv, link1.api, state)
+    check(link1.kv['df.in'] == state.ticket and link1.kv['df.hg.19.2'] == nil, 'clean fresh KV')
+
+    -- Battle 1 on Verdun 19:2: F1 takes GERMAN_01, both HQs intact, ceasefire close
+    -- Simulate Survey consuming df.in at tick 10 before Battle 1 closes, passing host.ticket
+    local b1_ticket = link1.kv['df.in']
+    link1.kv['df.in'] = nil
+    local b1 =
+        make_tactical_world(link1.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, true)
+    b1.host.ticket = b1_ticket
+    local d1 = assert(HGRuntime.open(senv, b1.host), 'Battle 1 runtime opens even after Survey consumed df.in')
+    check(not d1.active(), 'Battle 1 has no prior carried flags')
+    d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    b1.cp_g1.team = 1
+    d1.on_capture({ CaptureEventType = 'Captured', Object = b1.cp_g1 })
+    d1.on_close()
+    check(
+        has_log(logs, 'HG record 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 hq_fell=false'),
+        'proving log 1: HG record'
+    )
+    check(type(link1.kv['df.hg.end']) == 'string', 'Battle 1 wrote df.hg.end')
+
+    -- Campaign return (accepted Settlement field) -> consumes df.hg.end into durable state.held_ground
+    stage_trench_return(senv, link1.kv, b1_ticket, 19, 2, 17, 0)
+    link1.set_returned(true)
+    local returned, rphase = Standing.resume(senv, link1.api, state, true)
+    check(
+        rphase == 'return' and returned.book.fields['19:2'] ~= nil,
+        'accepted tactical return with trench book'
+    )
+    check(has_log(logs, 'HG store 19:2 count=1 ticket=' .. returned.ticket), 'proving log 2: HG store')
+    check(link1.kv['df.hg.end'] == nil, 'df.hg.end consumed')
+
+    -- Cold reload (simulating named save before Battle 2 + full restart with fresh RAM KV)
+    local link2 = make_kv_link(9, logs)
+    local reloaded, lphase = Standing.resume(senv, link2.api, Util.copy(returned), true)
+    check(lphase == 'load', 'cold reload phase')
+    Standing.arm(senv, link2.api, reloaded)
+    check(type(link2.kv['df.hg.19.2']) == 'string', 'reloaded campaign published df.hg.19.2')
+
+    verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
 end
 
 local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()

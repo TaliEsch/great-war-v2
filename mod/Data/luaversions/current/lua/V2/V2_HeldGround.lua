@@ -472,6 +472,33 @@ local function rear_trench_dist2(host, obj, carried, env, hx, hy)
 end
 
 ---@param host table
+---@param carried table<string, 'F1'|'F2'>
+---@param env table
+---@param own_player any
+---@param enemy_player any
+---@param hx number?
+---@param hy number?
+---@return any
+local function scan_rear_trenches(host, carried, env, own_player, enemy_player, hx, hy)
+    local game = host.game
+    local set = game.Create_ObjectSet()
+    pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    local best, best_d2 = nil, nil
+    for obj in game.ObjectSet_Values(set) do
+        if
+            game.Get_Object_Owner_Player(obj) == own_player
+            and trench_has_room(game, obj, own_player, enemy_player)
+        then
+            local d2 = rear_trench_dist2(host, obj, carried, env, hx, hy)
+            if d2 ~= nil and (best_d2 == nil or d2 < best_d2) then
+                best, best_d2 = obj, d2
+            end
+        end
+    end
+    return best
+end
+
+---@param host table
 ---@param sm table
 ---@param carried table<string, 'F1'|'F2'>
 ---@param env table
@@ -480,7 +507,6 @@ end
 local function find_rear_trench(host, sm, carried, env, side)
     local game = host.game
     local side_info = sm.by_side[side]
-    local enemy_info = sm.by_side[side == 'F1' and 'F2' or 'F1']
     local hq_name = side_hq_name(env.held_groundData, side)
     local hq_ref = hq_name and game.Get_Object_By_Name(hq_name) or nil
     if
@@ -491,23 +517,17 @@ local function find_rear_trench(host, sm, carried, env, side)
     then
         return hq_ref
     end
+    local enemy_info = sm.by_side[side == 'F1' and 'F2' or 'F1']
     local hx, hy = object_xy(host, hq_ref)
-    local set = game.Create_ObjectSet()
-    pcall(game.Collect_Objects_By_Classification, set, 'Building')
-    local best, best_d2 = nil, nil
-    local enemy_player = enemy_info and enemy_info.PlayerRef or nil
-    for obj in game.ObjectSet_Values(set) do
-        if
-            game.Get_Object_Owner_Player(obj) == side_info.PlayerRef
-            and trench_has_room(game, obj, side_info.PlayerRef, enemy_player)
-        then
-            local d2 = rear_trench_dist2(host, obj, carried, env, hx, hy)
-            if d2 ~= nil and (best_d2 == nil or d2 < best_d2) then
-                best, best_d2 = obj, d2
-            end
-        end
-    end
-    return best or hq_ref
+    return scan_rear_trenches(
+        host,
+        carried,
+        env,
+        side_info.PlayerRef,
+        enemy_info and enemy_info.PlayerRef or nil,
+        hx,
+        hy
+    ) or hq_ref
 end
 
 ---@param host table
