@@ -150,25 +150,48 @@ function M.collect_front_stats(ai, def_ratio)
     return stats, front_threat
 end
 
+local function compact_heat_row(e, prev)
+    local rid = e.RegionID
+    local owned = e.AIOwned == true
+    local fat = num(e.Fatigue, 0)
+    local atk = e.AttackedThisTurn == true
+    local cur_s = num(e.CurStars, 0)
+    local max_s = num(e.MaxStars, 0)
+    if not ((owned and (fat > 0 or atk or max_s > cur_s)) or (rid ~= nil and prev[rid] ~= nil)) then
+        return nil
+    end
+    local row = { RegionID = rid }
+    if owned then
+        row.AIOwned = true
+    end
+    if fat > 0 then
+        row.Fatigue = fat
+    end
+    if atk then
+        row.AttackedThisTurn = true
+    end
+    if max_s > cur_s then
+        row.CurStars = cur_s
+        row.MaxStars = max_s
+    end
+    return row
+end
+
 ---@param ai table
+---@param prev_heat table<integer, number>?
 ---@return table[]
-function M.collect_heatmap_rows(ai)
+function M.collect_heatmap_rows(ai, prev_heat)
     local rows = {}
     local hm_size = num(ai.HeatMapSize, 0)
     if hm_size <= 0 or not M.is_indexable(ai.HeatMap) then
         return rows
     end
+    local prev = type(prev_heat) == 'table' and prev_heat or {}
     for i = 0, hm_size - 1 do
         local e = ai.HeatMap[i]
-        if e then
-            rows[#rows + 1] = {
-                RegionID = e.RegionID,
-                AIOwned = e.AIOwned == true,
-                Fatigue = num(e.Fatigue, 0),
-                AttackedThisTurn = e.AttackedThisTurn == true,
-                CurStars = num(e.CurStars, 0),
-                MaxStars = num(e.MaxStars, 0),
-            }
+        local row = e and compact_heat_row(e, prev) or nil
+        if row then
+            rows[#rows + 1] = row
         end
     end
     return rows

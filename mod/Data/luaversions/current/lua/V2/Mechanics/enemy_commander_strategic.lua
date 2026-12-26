@@ -355,7 +355,9 @@ function M.update_combat_heat(prev_heat, rows, cfg)
             else
                 next_h = next_h * cfg.heat_enemy_decay
             end
-            heat[rid] = next_h < cfg.heat_floor and 0 or next_h
+            if next_h >= cfg.heat_floor then
+                heat[rid] = next_h
+            end
         end
     end
     return heat

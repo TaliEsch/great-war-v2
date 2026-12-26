@@ -483,7 +483,7 @@ function V2_BestAI_Strat_BuildStructures(self)
     self:UpdateCurrency(true)
     local cfg = HOST.data
     local sd = ensure_cashflow_for_round(self)
-    local rows = HOST.adapter.collect_heatmap_rows(self)
+    local rows = HOST.adapter.collect_heatmap_rows(self, sd and sd.combat_heat)
     sd = dispatch_event('strat_heat', { rows = rows }) or sd
     local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
     local reserve_major = sd and sd.reserve_major or 1000

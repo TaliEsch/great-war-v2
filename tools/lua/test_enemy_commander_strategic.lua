@@ -1,8 +1,8 @@
 -- Stage 6a + 6b Strategic Enemy Commander offline test suite (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
 -- Verifies V2/Core + V2/Store dispatch & validation, pure rules, FFI cdata/userdata HeatMap proxy + nil
 -- HeatMap handling, maxed-structure rejection, espionage cost gating, nationality pass 1 vs 0,
--- zero Misc.GetDifficulty reads, strictly zero-upvalue globals, PG_Load global restoration, and
--- refused support-move into occupied region witness detection.
+-- zero Misc.GetDifficulty reads, single-loaded non-caching require safety, V2_BestAI_StratState
+-- PG_Load re-hydration, and refused support-move into occupied region witness detection.
 
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local root_lua = (arg[1] and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
@@ -274,9 +274,6 @@ local function make_strat_env(opts)
             end
             return o.proxy_lists and make_non_table_proxy(zero) or zero
         end,
-        AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate = function()
-            return 1.0
-        end,
         AIUtilStrategic_Convert_Resources_To_Supply = function(amt)
             if not state.allow_convert then
                 return false
@@ -448,7 +445,7 @@ local function make_strat_env(opts)
     return env, state
 end
 
-local function test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
+local function test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
     -- Non-table HeatMap & structure list proxies (models real engine LuaJIT FFI cdata!).
     local env, state = make_strat_env({
         gold = 2200,
@@ -547,6 +544,34 @@ local function test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
     env_nil.TGWStrategicAI:BuildStructures()
     env_nil.TGWStrategicAI:ConductMovement()
     confirm(env_nil.V2_BestAI_Strat_StoreRoot() ~= nil)
+
+    -- Full-map 150-region HeatMap (149 stock Strategic_Regions.xml regions + margin) must stay well under
+    -- V2/Util.lua's 2048-node util.copy budget without disabling enemy_commander_strategic, and omit cooled regions.
+    local env_150 = make_strat_env({ gold = 2500, supply = 2000 })
+    env_150.InitializeAI(1, 'CENTRAL_POWERS')
+    local hm150 = {}
+    for i = 0, 149 do
+        hm150[i] = {
+            RegionID = i + 1,
+            AIOwned = (i % 2 == 0),
+            FrontLine = (i < 20),
+            Surrounded = false,
+            Fatigue = (i == 0) and 1 or 0,
+            AttackedThisTurn = (i == 2),
+            CurStars = (i == 4) and 2 or 3,
+            MaxStars = 3,
+            Corps = 3,
+        }
+    end
+    env_150.TGWStrategicAI.HeatMap = hm150
+    env_150.TGWStrategicAI.HeatMapSize = 150
+    env_150.TGWStrategicAI:BuildStructures()
+    local slot150 = env_150.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic
+    confirm(slot150.disabled ~= true)
+    confirm(slot150.data.combat_heat[1] ~= nil and slot150.data.combat_heat[1] > 0)
+    confirm(slot150.data.combat_heat[3] ~= nil and slot150.data.combat_heat[3] > 0)
+    confirm(slot150.data.combat_heat[5] ~= nil and slot150.data.combat_heat[5] > 0)
+    confirm(slot150.data.combat_heat[2] == nil and slot150.data.combat_heat[10] == nil)
 end
 
 local function test_support_stack_refusal_nationality_and_pg_load_restore()
@@ -627,6 +652,6 @@ end
 
 test_pure_core_store_and_rules()
 test_pure_support_nationality_and_building_roi()
-test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
+test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
 test_support_stack_refusal_nationality_and_pg_load_restore()
 print('test_enemy_commander_strategic: PASS')
