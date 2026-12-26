@@ -264,6 +264,10 @@ local function install()
         end
         return opened
     end
+    local function bind_hg(spec)
+        spec.open = open_hg
+        return require('V2.V2_HeldGround').attach(spec)
+    end
     return bind(function(env, host, offer)
         if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
             assert(
@@ -314,7 +318,7 @@ local function install()
                 hide()
             end,
         }
-    end, require('MapScripts.V2_MarchRules'), returning, V2Engine.Get_Native_Recreate_Suppressed, open_hg)
+    end, require('MapScripts.V2_MarchRules'), returning, V2Engine.Get_Native_Recreate_Suppressed, bind_hg)
 end
 local ok, why = pcall(install)
 if not ok then

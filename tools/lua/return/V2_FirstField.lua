@@ -475,7 +475,7 @@ local function install()
             held_ground = held_ground,
         }
         if type(held_ground) == 'function' then
-            hg = require('V2.V2_HeldGround').attach({
+            hg = held_ground({
                 bridge = make_bridge,
                 region = PGServer.Get_Current_Defender_Strategic_Region,
                 depth_data = function()
@@ -491,7 +491,6 @@ local function install()
                         })
                     end
                 end,
-                open = held_ground,
                 register_cache = V2Engine.On_Before_Cache_Tactical,
             })
         end
