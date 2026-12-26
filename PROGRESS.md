@@ -178,7 +178,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
-- #858: the final wood-floor pass still clears its temporary pasture mask after the blend, and a faint edge can brighten before the shade cap. All three Soissons fields rebuilt byte-for-byte. The short-rear test checks successive states together. Leave these low findings until a visible fault justifies reopening map production.
+- #873, two medium and one low. Keep the packager’s army and opening checks independent of the Lua it checks. The live scripts repeat the army names and index parents twice, once for template lookup and once for orders. Share those runtime lookups when the approach rules change, with a replay of both seats. Do not change the pinned entries just to move code. Only the approach entry may rebind `InstanceInfo`; its two members stay read-only. Leave the named lint check in place rather than widen permission to every writable table.
 
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
 
