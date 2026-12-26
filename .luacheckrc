@@ -26,6 +26,16 @@ files['mod/Data/luaversions/current/lua/V2/Log.lua'] = {read_globals = {'print'}
 files['mod/Data/luaversions/current/lua/MapScripts'] = {
     read_globals = {'require', 'print', 'Get_Timer_Remaining_Time'}
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Frost.lua'] = {
+    globals = {'Check_Weather'},
+    read_globals = {
+        MapData = {fields = {SideAInfo = {fields = {'PlayerRef'}}, SideBInfo = {fields = {'PlayerRef'}},
+                             EnvironInfo = {fields = {'PlayerRef'}}}},
+        PGGame = {fields = {'Get_Is_Campaign', 'Is_Player_Human', 'Get_Environment_Player',
+                            'Is_Object_In_State', 'Get_Object_ID', 'Is_Object_Valid'}},
+        PGServer = {fields = {'Add_Object_State'}}
+    }
+}
 local objective = {fields = {'Obj'}}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {
@@ -562,7 +572,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
-        'V2_BestAI_DefenseUpdate', 'V2_BestAI_AttachWitness', 'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
+        'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
+        'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
         'require', 'InitializeAI',
@@ -578,10 +589,12 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             ScoutCheck = {read_only = false}, CoordinateAttackers = {read_only = false}
         }},
         DefenseManager = {fields = {
-            'GamePhaseStarted', 'TrenchManager',
+            'GamePhaseStarted', 'TrenchManager', 'UpdateTimer', 'Assets', 'GameplayData',
+            Init = {read_only = false}, SpawnDefenders = {read_only = false},
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false},
-            DefenseTick = {read_only = false}, DefenseUpdate = {read_only = false}
+            DefenseTick = {read_only = false}
         }},
+        CompanyBehaviors = {fields = {'SetBehaviors'}},
         AbilityManager = {fields = {
             LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false}
         }},
@@ -647,7 +660,9 @@ files['mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'] = {
         PGGame = {fields = {'Get_Object_Attribute_Value', 'Get_Player_Currency'}},
         PGServer = {fields = {
             'Set_Object_Attribute',
+            'Create_EffectApplicationStruct',
             'Activate_Effect_Generator',
+            'Deactivate_Effect_Generator',
             'Modify_Player_Currency'
         }}
     }

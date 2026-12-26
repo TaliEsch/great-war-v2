@@ -235,6 +235,11 @@ local function ensure_state()
             s.root = HOST.store.start(HOST.runtime, 0, nil, false)
         end
         HOST.hydrated_root = s.root
+        HOST.cheat_vstate.server_synced = false
+        HOST.cheat_vstate.orig_gold = nil
+        HOST.cheat_vstate.last_gold_target = nil
+        HOST.cheat_vstate.orig_supply_rate = nil
+        HOST.cheat_vstate.last_supply_target = nil
         emit_witness('on_save_loaded', valid_load)
     end
     s.disabled = false
@@ -413,7 +418,8 @@ local function sync_ai_cheats(ai)
         function(next_cheats)
             HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
             apply_free_tech_policy(ai, HOST.cheats)
-        end
+        end,
+        HOST.cheat_vstate.kv_bridge
     )
     if ok and type(resolved) == 'table' then
         HOST.cheats = resolved
@@ -568,6 +574,7 @@ end
 
 function V2_BestAI_Strat_AttachWitness(w)
     HOST.witness = type(w) == 'table' and w or nil
+    HOST.cheat_vstate.kv_bridge = (type(w) == 'table' and type(w.kv_bridge) == 'table') and w.kv_bridge or nil
 end
 
 function V2_BestAI_Strat_StoreRoot()

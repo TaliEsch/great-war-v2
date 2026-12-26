@@ -394,16 +394,73 @@ local function test_save_lock_in_and_non_compounding_attrs()
     local saved_slot = reloaded2.slots.ai_cheats.data
     expect(approx(saved_slot.applied_supply_delta, 1.0 / 1.10, 1e-4), 'persisted new applied delta')
 
+    -- External economy tech upgrade while gold_bonus='25' is active: toggling back to 'preset' must preserve tech!
+    send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    expect(attrs.StrategicResourcesPerTurn == 125, 'gold_bonus=25 on Hard set 110 * (1.25/1.10) = 125')
+    -- Simulate +25 tech upgrade raising live gold from 125 -> 150 (new effective base = 150 / (1.25/1.10) = 132).
+    attrs.StrategicResourcesPerTurn = 150
+    send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', 'preset'))
+    expect(
+        attrs.StrategicResourcesPerTurn == 132,
+        'returning to preset after economy tech preserved upgraded base 132 instead of stale 110'
+    )
+    -- Restore 110 for the remainder of the reload test.
+    attrs.StrategicResourcesPerTurn = 110
+    vstate.orig_gold = nil
+    vstate.last_gold_target = nil
+
     env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
     Server._reset_for_test()
 end
 
+local function make_effect_server_mock(activated, deactivated, supply_deltas)
+    local next_id = 100
+    return {
+        Create_EffectApplicationStruct = function()
+            local app = { _pg_type = 'CEffectApplicationStruct', setters = {} }
+            local setter_names = {
+                'Set_Source_Object',
+                'Set_Target_Object',
+                'Set_Original_Source_Object',
+                'Set_Original_Target_Object',
+                'Set_Original_Player',
+            }
+            for i = 1, #setter_names do
+                local sname = setter_names[i]
+                app[sname] = function(self, obj)
+                    self.setters[sname] = obj
+                end
+            end
+            return app
+        end,
+        Activate_Effect_Generator = function(name, app)
+            expect(type(name) == 'string', 'Activate_Effect_Generator arg #1 must be string')
+            expect(
+                type(app) == 'table' and app._pg_type == 'CEffectApplicationStruct',
+                'Activate_Effect_Generator arg #2 must be CEffectApplicationStruct'
+            )
+            expect(app.setters.Set_Original_Player ~= nil, 'app struct populated Original_Player')
+            next_id = next_id + 1
+            activated[#activated + 1] = { id = next_id, name = name, player = app.setters.Set_Original_Player }
+            return next_id
+        end,
+        Deactivate_Effect_Generator = function(gen_id)
+            expect(type(gen_id) == 'number', 'Deactivate_Effect_Generator arg #1 must be numeric ID')
+            deactivated[#deactivated + 1] = gen_id
+            return true
+        end,
+        Modify_Player_Currency = function(_, delta)
+            supply_deltas[#supply_deltas + 1] = delta
+        end,
+    }
+end
+
 local function test_tactical_late_sync_fires_effects()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
-    local activated, supply_deltas, upd_count = {}, {}, 0
+    local activated, deactivated, supply_deltas, upd_count = {}, {}, {}, 0
     env.Misc = {
         GetDifficulty = function()
             return 2
@@ -414,14 +471,7 @@ local function test_tactical_late_sync_fires_effects()
             return 1000
         end,
     }
-    env.PGServer = {
-        Activate_Effect_Generator = function(_, name)
-            activated[#activated + 1] = name
-        end,
-        Modify_Player_Currency = function(_, delta)
-            supply_deltas[#supply_deltas + 1] = delta
-        end,
-    }
+    env.PGServer = make_effect_server_mock(activated, deactivated, supply_deltas)
     Server._reset_for_test()
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
@@ -434,8 +484,25 @@ local function test_tactical_late_sync_fires_effects()
     Server.set('v2_ai_cheats', 'health_bonus', '50')
     Server.set('v2_ai_cheats', 'supply_bonus', '50')
     expect(upd_count == 2, 'late Server.set fired tactical on_update')
-    expect(#activated == 1 and activated[1] == 'V2_AI_Cheat_Health_P50', 'late sync activated health generator')
+    expect(
+        #activated == 1 and activated[1].name == 'V2_AI_Cheat_Health_P50',
+        'late sync activated health generator'
+    )
+    expect(activated[1].player == 'AI_LATE', 'app struct bound AI_LATE player')
     expect(#supply_deltas == 1 and supply_deltas[1] == 500, 'late sync applied one-shot +500 battle supply')
+
+    -- Changing health_bonus mid-battle must deactivate previous generator ID before activating the new one.
+    Server.set('v2_ai_cheats', 'health_bonus', '25')
+    expect(#deactivated == 1 and deactivated[1] == activated[1].id, 'changing health deactivated previous ID')
+    expect(
+        #activated == 2 and activated[2].name == 'V2_AI_Cheat_Health_P25',
+        'activated replacement P25 generator'
+    )
+
+    -- Resetting health_bonus back to 'preset' must deactivate the active generator ID (zero leftover buffs).
+    Server.set('v2_ai_cheats', 'health_bonus', 'preset')
+    expect(#deactivated == 2 and deactivated[2] == activated[2].id, 'reset to preset deactivated active ID')
+    expect(#activated == 2, 'reset to preset activated zero new generators')
 
     env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     Server._reset_for_test()
@@ -445,6 +512,7 @@ local function test_tactical_effects_and_fog_bypass()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
     local activated = {}
+    local deactivated = {}
     local supply_deltas = {}
     local kv_mem = {}
     local pkt = CheatsRule.encode_kv({
@@ -483,14 +551,7 @@ local function test_tactical_effects_and_fog_bypass()
             return 1500
         end,
     }
-    env.PGServer = {
-        Activate_Effect_Generator = function(_, name)
-            activated[#activated + 1] = name
-        end,
-        Modify_Player_Currency = function(_, delta)
-            supply_deltas[#supply_deltas + 1] = delta
-        end,
-    }
+    env.PGServer = make_effect_server_mock(activated, deactivated, supply_deltas)
 
     local vstate = {}
     local res = Bridge.init_tactical('AI_P', vstate)
@@ -498,15 +559,18 @@ local function test_tactical_effects_and_fog_bypass()
     expect(res.damage_gen == 'V2_AI_Cheat_Damage_M17', 'VH +25 activated M17 damage')
     expect(
         #activated == 2
-            and activated[1] == 'V2_AI_Cheat_Health_M33'
-            and activated[2] == 'V2_AI_Cheat_Damage_M17',
-        'generators fired once'
+            and activated[1].name == 'V2_AI_Cheat_Health_M33'
+            and activated[2].name == 'V2_AI_Cheat_Damage_M17',
+        'generators fired once with real stock signature'
     )
     expect(#supply_deltas == 1 and supply_deltas[1] == -500, 'VH Off supply delta = -500 from 1500')
 
     -- Second call in same battle must be idempotent (zero duplicate activations/supply grants).
     Bridge.init_tactical('AI_P', vstate)
-    expect(#activated == 2 and #supply_deltas == 1, 'tactical one-shot effects never double-apply')
+    expect(
+        #activated == 2 and #deactivated == 0 and #supply_deltas == 1,
+        'tactical one-shot effects never double-apply'
+    )
 
     -- Verify V2_AI_Attack and V2_AI_Defense honor ctx.free_vision == true vs false.
     local hidden_enemy = { id = 77, owner = 'HUMAN', cls = 'Company', x = 500, y = 600, brush = true }
@@ -692,18 +756,68 @@ local function test_strategic_and_tactical_hook_integration()
     env.TGWStrategicAI:Purchase()
     expect(env.TGWStrategicAI.AttackPlanning_MinimumWaitTime == 0, 'relaxed_limits sets wait_turns=0')
 
-    -- Tactical DefenseUpdate burst + rollback restoration.
+    -- In-session PG_Load (root identity swap without reloading script) must re-sync Server & reset cached bases!
+    local save_b_root = Util.copy(env.V2_BestAI_Strat_StoreRoot())
+    save_b_root.slots.ai_cheats.data.values.free_tech = false
+    save_b_root.slots.ai_cheats.data.values.relaxed_limits = false
+    env.V2_BestAI_StratState.root = save_b_root
+    env.TGWStrategicAI.OnAIClearedToStart(nil, { self = env.TGWStrategicAI })
+    expect(
+        Server.get('v2_ai_cheats', 'free_tech') == false and env.TGWStrategicAI.EnforcedTechProgression == false,
+        'in-session PG_Load re-pushed loaded save values to ModSettings.Server'
+    )
+
+    -- Tactical hook ordering: PurchaseTrenches (pre-fortification battle supply), DefenseManager:Init
+    -- (timer reschedule to 2.5s), self:SpawnDefenders 2-company burst + AllocateTrenches, and Rollback.
     local saved_tgwai = package.preload['AI.TGWAI']
-    local saved_aidata, saved_dm, saved_pm, saved_om, saved_am =
-        env.AIData, env.DefenseManager, env.PreBattleManager, env.OffenseManager, env.AbilityManager
+    local saved_siting_pre = package.preload['AI.V2_Strategies.V2_AI_TrenchSiting']
+    local saved_siting_ld = package.loaded['AI.V2_Strategies.V2_AI_TrenchSiting']
+    local saved_aidata, saved_dm, saved_pm, saved_om, saved_am, saved_cb =
+        env.AIData,
+        env.DefenseManager,
+        env.PreBattleManager,
+        env.OffenseManager,
+        env.AbilityManager,
+        env.CompanyBehaviors
     local saved_load_gd = env.LoadGameplayData
-    local def_update_calls = 0
-    local orig_def_update = function(d)
-        def_update_calls = def_update_calls + 1
-        d.self.GameplayData.EnemyIsAdvancing = d.self.GameplayData.EnemyIsAdvancing - 1
-        d.self.GameplayData.DefenseAmbushDelay = d.self.GameplayData.DefenseAmbushDelay - 1
-        d.self.TrenchCooldownTimer = d.self.TrenchCooldownTimer - 1
-        d.self.TrenchSafetyPulseCount = d.self.TrenchSafetyPulseCount - 1
+    local saved_require = env.require
+    local tac_currency = 1000
+    local fort_currency_seen = nil
+    local timer_stops, timer_starts = 0, {}
+    local file_local_def_update = function() end
+    local spawn_seq, added_def_companies, allocated_list_len = 0, {}, 0
+    package.loaded['AI.V2_Strategies.V2_AI_TrenchSiting'] = nil
+    package.preload['AI.V2_Strategies.V2_AI_TrenchSiting'] = function()
+        return {
+            run = function(_, _, ctx, player)
+                fort_currency_seen = ctx.game.Get_Player_Currency(player)
+                tac_currency = tac_currency - 500
+                return nil, { spent = 500 }, {}
+            end,
+        }
+    end
+    local orig_def_init = function(self, player, gd)
+        self.Player = player
+        self.GameplayData = gd
+        self.DefenseTick = 5.0
+        self.UpdateTimer = {
+            func = file_local_def_update,
+            data = { self = self },
+            Stop = function()
+                timer_stops = timer_stops + 1
+            end,
+            Start = function(_, rec, sec, fn, d)
+                timer_starts[#timer_starts + 1] = { rec = rec, sec = sec, fn = fn, data = d }
+            end,
+        }
+        self.UpdateTimer:Start(true, self.DefenseTick, file_local_def_update, { self = self })
+    end
+    local orig_spawn_def = function()
+        spawn_seq = spawn_seq + 1
+        return { { co_id = spawn_seq } }
+    end
+    local orig_alloc_trenches = function(_, list)
+        allocated_list_len = type(list) == 'table' and #list or 0
     end
     package.preload['AI.TGWAI'] = function()
         env.AIData = {
@@ -714,84 +828,143 @@ local function test_strategic_and_tactical_hook_integration()
             TutorialActive = false,
             MaxActiveTanks = 4,
             DefensePulse = 5.0,
-            EnemyIsAdvancing = 10,
-            DefenseAmbushDelay = 6,
             ObjectsToTrack = {},
-            Assets = {},
+            Assets = {
+                DefensiveCompanies = {
+                    Add = function(_, ref, bh, gd)
+                        local entry = { gameReference = ref, behaviors = bh, GameplayData = gd }
+                        added_def_companies[#added_def_companies + 1] = entry
+                        return entry
+                    end,
+                },
+            },
         }
         env.PreBattleManager = {
-            PurchaseTrenches = function() end,
+            PurchaseTrenches = function()
+                tac_currency = tac_currency - 500
+                return 500
+            end,
             Supplement = function()
                 return 0
             end,
         }
         env.OffenseManager = {
-            Init = function() end,
-            Director = function() end,
-            ScoutCheck = function() end,
-            CoordinateAttackers = function() end,
+            Init = noop_fn,
+            Director = noop_fn,
+            ScoutCheck = noop_fn,
+            CoordinateAttackers = noop_fn,
         }
         env.DefenseManager = {
             GamePhaseStarted = true,
             DefenseTick = 5.0,
-            DefensePulseCount = 5.0,
-            TrenchCooldownTimer = 10,
-            TrenchSafetyPulseCount = 8,
             GameplayData = env.AIData,
+            Assets = env.AIData.Assets,
+            Init = orig_def_init,
+            SpawnDefenders = orig_spawn_def,
             AllocateDefenses = noop_fn,
-            AllocateTrenches = noop_fn,
-            DefenseUpdate = orig_def_update,
+            AllocateTrenches = orig_alloc_trenches,
+        }
+        env.CompanyBehaviors = {
+            SetBehaviors = function(_, co)
+                return { co = co }
+            end,
         }
         env.AbilityManager = { LaunchAirMission = noop_fn, RequestArtillery = noop_fn }
         env.LoadGameplayData = noop_fn
         env.InitializeAI = noop_fn
         return true
     end
-    local kv_tac = {}
-    kv_tac[CheatsData.kv_key] = CheatsRule.encode_kv({
-        schema = 1,
-        initialized = true,
-        difficulty = 2,
-        values = {
-            gold_bonus = 'preset',
-            supply_bonus = 'preset',
-            health_bonus = 'preset',
-            damage_bonus = 'preset',
-            free_vision = false,
-            free_tech = false,
-            relaxed_limits = true,
-            fast_reinforce = true,
-        },
-    }, CheatsData)
-    Bridge.set_kv_bridge({
+    env.PGGame.Get_Player_Currency = function()
+        return tac_currency
+    end
+    local tac_act, tac_deact, tac_sup = {}, {}, {}
+    local tac_srv = make_effect_server_mock(tac_act, tac_deact, tac_sup)
+    local orig_mod_cur = tac_srv.Modify_Player_Currency
+    tac_srv.Modify_Player_Currency = function(p, delta)
+        orig_mod_cur(p, delta)
+        tac_currency = tac_currency + delta
+    end
+    env.PGServer = tac_srv
+
+    -- Simulate build-17044257 non-caching Sandbox:restricted_require for AICheatsBridge across VMs!
+    local kv_shared = {}
+    local shared_kv_bridge = {
         get = function(k)
-            return kv_tac[k]
+            return kv_shared[k]
         end,
-    })
+        set = function(k, v)
+            kv_shared[k] = v
+            return true
+        end,
+    }
+    env.require = function(mod_name)
+        if mod_name == 'ModSettings.AICheatsBridge' then
+            return assert(
+                loadfile('mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'),
+                'load bridge'
+            )()
+        end
+        return saved_require(mod_name)
+    end
+    -- Strategic writes CHEAT1 into shared_kv_bridge via witness (no module-local kv_bridge needed!).
+    env.V2_BestAI_StratState = nil
+    Server._reset_for_test()
+    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    env.V2_BestAI_Strat_AttachWitness({ kv_bridge = shared_kv_bridge })
+    env.Misc = {
+        GetDifficulty = function()
+            return 2
+        end,
+    }
+    env.InitializeAI(1, 1)
+    Server.set('v2_ai_cheats', 'supply_bonus', '50')
+    Server.set('v2_ai_cheats', 'relaxed_limits', true)
+    Server.set('v2_ai_cheats', 'fast_reinforce', true)
+    expect(kv_shared[CheatsData.kv_key] ~= nil, 'Strategic wrote CHEAT1 across non-caching require')
+
+    -- Tactical loads fresh non-cached AICheatsBridge, reads CHEAT1 via witness.kv_bridge.
     env.V2_BestAI_State = nil
     dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua')
+    env.V2_BestAI_AttachWitness({ kv_bridge = shared_kv_bridge })
     env.LoadGameplayData('AI.data.DEFEND')
-    env.DefenseManager.AllocateDefenses(env.DefenseManager, {})
+    -- Step 1: PreBattleManager:PurchaseTrenches scales FULL starting Supply (1000 -> +500 = 1500) BEFORE spending!
+    env.PreBattleManager:PurchaseTrenches('AI_TAC', 500, {})
+    expect(
+        #tac_sup == 1 and tac_sup[1] == 500,
+        'battle_supply_delta scaled full starting 1000 Supply before forts'
+    )
+    expect(fort_currency_seen == 1500, 'TrenchSiting saw boosted 1500 starting Supply before spending')
+    -- Step 2: DefenseManager:Init hardcodes tick=5, wrapper reschedules live UpdateTimer to 2.5s!
+    env.DefenseManager:Init('AI_TAC', env.AIData, {})
+    expect(env.DefenseManager.DefenseTick == 2.5, 'DefenseManager:Init wrapper set DefenseTick=2.5')
+    expect(
+        timer_stops == 1 and #timer_starts == 2 and timer_starts[2].sec == 2.5,
+        'DefenseManager:Init wrapper stopped 5s timer and restarted live timer at 2.5s'
+    )
+    expect(
+        timer_starts[2].fn == file_local_def_update,
+        'restarted timer preserved stock DefenseUpdate callback'
+    )
+    -- Step 3: OffenseManager:Init + AllocateDefenses.
+    env.OffenseManager:Init('AI_TAC', env.AIData)
+    env.DefenseManager:AllocateDefenses({})
     expect(env.AIData.MaxActiveTanks == 8, 'relaxed_limits raised MaxActiveTanks to 8')
-    expect(
-        env.AIData.DefensePulse == 2.5 and env.DefenseManager.DefenseTick == 2.5,
-        'fast_reinforce set 2.5s tick/pulse'
-    )
-    env.AIData.DefenseAmbushDelay = 6
-    env.DefenseManager.DefenseUpdate({ self = env.DefenseManager })
-    expect(def_update_calls == 2, 'fast_reinforce triggers 2-company burst per DefenseUpdate')
-    expect(env.AIData.EnemyIsAdvancing == 9, 'burst did NOT double-decrement EnemyIsAdvancing')
-    expect(
-        env.DefenseManager.TrenchCooldownTimer == 9
-            and env.DefenseManager.TrenchSafetyPulseCount == 7
-            and env.AIData.DefenseAmbushDelay == 5,
-        'burst did NOT double-tick trench cooldowns or ambush delay'
-    )
+    expect(env.AIData.DefensePulse == 2.5, 'fast_reinforce set DefensePulse=2.5')
+    -- Step 4: Live self:SpawnDefenders(1) spawns 2-company burst + AllocateTrenches allocates both!
+    local first_sp = env.DefenseManager:SpawnDefenders(1)
+    expect(spawn_seq == 2, 'self:SpawnDefenders(1) spawned 2-company burst')
+    expect(#first_sp == 1 and #added_def_companies == 1, '2nd burst company registered in DefensiveCompanies')
+    env.DefenseManager:AllocateTrenches({ { gameReference = first_sp[1] } })
+    expect(allocated_list_len == 2, 'AllocateTrenches allocated trenches for BOTH burst companies')
     env.V2_BestAI_Rollback()
     expect(
-        env.DefenseManager.DefenseUpdate == orig_def_update,
-        'Rollback restored DefenseManager.DefenseUpdate'
+        env.DefenseManager.Init == orig_def_init and env.DefenseManager.SpawnDefenders == orig_spawn_def,
+        'Rollback restored DefenseManager.Init and DefenseManager.SpawnDefenders'
     )
+    env.require = saved_require
+    env.CompanyBehaviors = saved_cb
+    package.preload['AI.V2_Strategies.V2_AI_TrenchSiting'] = saved_siting_pre
+    package.loaded['AI.V2_Strategies.V2_AI_TrenchSiting'] = saved_siting_ld
 
     -- Pre-cheats schema=3 save (missing slots.ai_cheats) must load with valid_load=true and preserve persona/habits!
     local StratRule = require('V2.Mechanics.enemy_commander_strategic')
@@ -848,6 +1021,39 @@ local function test_strategic_and_tactical_hook_integration()
     package.preload['AI.TGWAI'] = saved_tgwai
     Bridge.set_kv_bridge(nil)
     Server._reset_for_test()
+end
+
+local function click_button(signals, target)
+    for i = 1, #signals do
+        if signals[i].event == 'Button_Clicked' and signals[i].target == target then
+            signals[i].fn('Button_Clicked', target, nil, signals[i])
+        end
+    end
+end
+
+local function verify_pager_buttons(env, mg, signals, mods_btn)
+    local extra_settings = {}
+    for k = 1, 6 do
+        extra_settings[k] =
+            { key = 'k' .. tostring(k), label = 'K' .. tostring(k), type = 'bool', default = false }
+    end
+    env.ModSettings.Register({
+        mod_id = 'pager_test_mod',
+        title = 'Pager Mod',
+        order = 99,
+        settings = extra_settings,
+    })
+    click_button(signals, mods_btn)
+    local prev_b = mg.children.V2ModPrev_Button
+    local next_b = mg.children.V2ModNext_Button
+    local prev_t = mg.children.V2ModPrev_Text
+    local next_t = mg.children.V2ModNext_Text
+    expect(prev_b ~= nil and prev_b.cloned_from == 'Okay_Button', 'V2ModPrev_Button cloned from Okay_Button')
+    expect(next_b ~= nil and next_b.cloned_from == 'Okay_Button', 'V2ModNext_Button cloned from Okay_Button')
+    expect(
+        prev_t ~= nil and prev_t.hidden == false and next_t ~= nil and next_t.hidden == false,
+        'pager text overlays rendered visibly'
+    )
 end
 
 local function test_ui_renders_all_8_ai_cheat_rows()
@@ -975,7 +1181,9 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     end
     function WidgetMT:Clone(target_parent, cname)
         local b = self.bounds
-        return new_w(cname, target_parent or self.parent, b.x, b.y, b.width, b.height)
+        local clone = new_w(cname, target_parent or self.parent, b.x, b.y, b.width, b.height)
+        clone.cloned_from = self.name
+        return clone
     end
 
     local root = new_w('Root', nil, 0, 0, 1280, 720)
@@ -1020,6 +1228,7 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     local ar = reg('AdapterSelectGroup', comps.Video_Group, 0, 0.08, 1, 0.068)
     reg('AdapterSelectText', ar, 0.02, 0.1, 0.45, 0.85)
     reg('AdapterSelect_ComboBox', ar, 0.50, 0.05, 0.34, 0.9)
+    reg('Okay_Button', mg, 0.60, 0.88, 0.16, 0.05)
     local scene = {
         Is_Valid = function()
             return true
@@ -1034,11 +1243,7 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     expect(UI.attach(scene) == true, 'UI attached cleanly with real Index.lua')
     local mods_btn = menu.children.Mods_Settings_Button
     expect(mods_btn ~= nil, 'Mods_Settings_Button created')
-    for i = 1, #signals do
-        if signals[i].event == 'Button_Clicked' and signals[i].target == mods_btn then
-            signals[i].fn('Button_Clicked', mods_btn, nil, signals[i])
-        end
-    end
+    click_button(signals, mods_btn)
     local hdr = mg.children.V2ModHdr_1
     expect(hdr ~= nil and hdr.hidden == false, 'AI Cheats header rendered')
     for i = 1, 4 do
@@ -1049,6 +1254,7 @@ local function test_ui_renders_all_8_ai_cheat_rows()
         expect(cmb.bounds.y >= 0 and cmb.bounds.y + cmb.bounds.height <= 1.001, 'enum row fits Main_Group')
         expect(chk.bounds.y >= 0 and chk.bounds.y + chk.bounds.height <= 1.001, 'bool row fits Main_Group')
     end
+    verify_pager_buttons(env, mg, signals, mods_btn)
 
     UI._reset_for_test()
     env.PGGame = saved_pggame

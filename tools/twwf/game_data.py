@@ -959,10 +959,11 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
     "OffenseManager.CoordinateAttackers",
+    "DefenseManager.Init",
+    "DefenseManager.SpawnDefenders",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
     "DefenseManager.DefenseTick",
-    "DefenseManager.DefenseUpdate",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
     "AIData.OffensiveMode",
@@ -994,10 +995,13 @@ AI_TACTICAL_READS = {
     "OffenseManager.CoordinateAttackers",
     "DefenseManager",
     "DefenseManager.GamePhaseStarted",
+    "DefenseManager.Init",
+    "DefenseManager.SpawnDefenders",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
     "DefenseManager.DefenseTick",
-    "DefenseManager.DefenseUpdate",
+    "CompanyBehaviors",
+    "CompanyBehaviors.SetBehaviors",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
@@ -1122,6 +1126,26 @@ def documented(stock, manual):
     return calls, fields
 
 
+def _map_callbacks(mod, source, name):
+    """Expose extra stock hooks only to the entry point that calls them."""
+    offered = MAP_IMPORTS[name]
+    if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
+        mod / package.LUA / "MapScripts/V2_Upkeep.lua"
+    ):
+        offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
+    if name == "MapScripts.FAR_20x22_MAP_03":
+        if source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
+            offered = offered | {
+                "CTrenchPauseTimer",
+                "FillTrenchDataByInstance",
+                "SpawnPlayerAssetsCount",
+                "Check_Weather",
+            }
+        elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
+            offered = offered | {"Check_Weather"}
+    return offered
+
+
 def imports(mod, scripts, rows, stock):
     """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
@@ -1142,6 +1166,11 @@ def imports(mod, scripts, rows, stock):
             continue
         if name in modules:
             require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
+            if name == "MapScripts.V2_Ground_Frost":
+                # Check_Weather is captured when the hook loads. A later import is too late.
+                source = loc.rsplit(":", 1)[0]
+                require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
+                callbacks.add((str(mod / package.LUA / "MapScripts/V2_Ground_Frost.lua"), "Check_Weather"))
             continue
         if name in OPTIONAL_AI_CHEATS_IMPORTS:
             ai_callers = {
@@ -1154,13 +1183,7 @@ def imports(mod, scripts, rows, stock):
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
-        offered = MAP_IMPORTS[name]
-        if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
-            mod / package.LUA / "MapScripts/V2_Upkeep.lua"
-        ):
-            offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
-        if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance", "SpawnPlayerAssetsCount"}
+        offered = _map_callbacks(mod, source, name)
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:
@@ -1351,7 +1374,9 @@ MODSETTINGS_AI_CHEATS_READS = {
     "PGGame.Get_Player_Currency",
     "PGServer",
     "PGServer.Set_Object_Attribute",
+    "PGServer.Create_EffectApplicationStruct",
     "PGServer.Activate_Effect_Generator",
+    "PGServer.Deactivate_Effect_Generator",
     "PGServer.Modify_Player_Currency",
 }
 
@@ -1410,6 +1435,16 @@ def _extra_local_calls(mod, calls):
             "Misc.GiveTacticalSupply",
         },
         str(lua / "MapScripts/V2_Craters.lua"): calls | CRATER_CALLS,
+        str(lua / "MapScripts/V2_Ground_Frost.lua"): calls
+        | {
+            "PGGame.Get_Is_Campaign",
+            "PGGame.Is_Player_Human",
+            "PGGame.Get_Environment_Player",
+            "PGGame.Is_Object_In_State",
+            "PGGame.Get_Object_ID",
+            "PGGame.Is_Object_Valid",
+            "PGServer.Add_Object_State",
+        },
         str(lua / "MapScripts/V2_Upkeep.lua"): calls
         | {
             "PGGame.Get_Player_Faction",
@@ -1443,7 +1478,9 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Object_Attribute_Value",
             "PGGame.Get_Player_Currency",
             "PGServer.Set_Object_Attribute",
+            "PGServer.Create_EffectApplicationStruct",
             "PGServer.Activate_Effect_Generator",
+            "PGServer.Deactivate_Effect_Generator",
             "PGServer.Modify_Player_Currency",
         },
     }

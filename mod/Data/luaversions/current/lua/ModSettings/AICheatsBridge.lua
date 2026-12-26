@@ -20,12 +20,28 @@ local MOD_ID = CheatsData.mod_id
 local KV_KEY = CheatsData.kv_key
 
 ---@type {get?: (fun(key: string): string?), set?: (fun(key: string, val: string): boolean?)}?
-local kv_bridge = nil
+local default_kv_bridge = nil
 
 ---Inject or clear an optional cross-VM KV bridge `{ get = fn, set = fn }`.
+---Pass `vstate` (or pass `kv_bridge` directly to `sync_strategic`/`init_tactical`) so the bridge
+---survives build-17044257's non-caching `Sandbox:restricted_require`.
 ---@param bridge table?
-function M.set_kv_bridge(bridge)
-    kv_bridge = type(bridge) == 'table' and bridge or nil
+---@param vstate table?
+function M.set_kv_bridge(bridge, vstate)
+    local valid = type(bridge) == 'table' and bridge or nil
+    if type(vstate) == 'table' then
+        vstate.kv_bridge = valid
+    else
+        default_kv_bridge = valid
+    end
+end
+
+local function active_kv_bridge(vstate)
+    local br = type(vstate) == 'table' and vstate.kv_bridge or nil
+    if type(br) == 'table' then
+        return br
+    end
+    return default_kv_bridge
 end
 
 local function read_difficulty()
@@ -42,19 +58,21 @@ local function read_difficulty()
     return 2
 end
 
-local function kv_write(pkt)
-    if type(kv_bridge) ~= 'table' or type(kv_bridge.set) ~= 'function' or type(pkt) ~= 'string' then
+local function kv_write(vstate, pkt)
+    local br = active_kv_bridge(vstate)
+    if type(br) ~= 'table' or type(br.set) ~= 'function' or type(pkt) ~= 'string' then
         return false
     end
-    local ok, res = pcall(kv_bridge.set, KV_KEY, pkt)
+    local ok, res = pcall(br.set, KV_KEY, pkt)
     return ok and res == true
 end
 
-local function kv_read()
-    if type(kv_bridge) ~= 'table' or type(kv_bridge.get) ~= 'function' then
+local function kv_read(vstate)
+    local br = active_kv_bridge(vstate)
+    if type(br) ~= 'table' or type(br.get) ~= 'function' then
         return nil
     end
-    local ok, raw = pcall(kv_bridge.get, KV_KEY)
+    local ok, raw = pcall(br.get, KV_KEY)
     if ok and type(raw) == 'string' then
         return raw
     end
@@ -104,6 +122,7 @@ end
 local GOLD_ATTR = {
     attr = 'StrategicResourcesPerTurn',
     orig_key = 'orig_gold',
+    last_key = 'last_gold_target',
     slot_key = 'applied_gold_delta',
     payload_key = 'gold_delta',
     round_int = true,
@@ -112,6 +131,7 @@ local GOLD_ATTR = {
 local SUPPLY_ATTR = {
     attr = 'ResourceToSupplyConversionRate',
     orig_key = 'orig_supply_rate',
+    last_key = 'last_supply_target',
     slot_key = 'applied_supply_delta',
     payload_key = 'supply_delta',
     round_int = false,
@@ -123,16 +143,17 @@ local function saved_applied_delta(root, slot_key)
     return (type(v) == 'number' and v > 0) and v or 1.0
 end
 
-local function read_orig_attr(ai_player, attr, vstate, orig_key, prev_delta)
-    if vstate[orig_key] ~= nil then
-        return vstate[orig_key]
-    end
-    local ok_r, cur = pcall(PGGame.Get_Object_Attribute_Value, ai_player, attr)
+local function read_orig_attr(ai_player, vstate, spec, prev_delta)
+    local ok_r, cur = pcall(PGGame.Get_Object_Attribute_Value, ai_player, spec.attr)
     if not ok_r or type(cur) ~= 'number' or cur <= 0 then
         return nil
     end
+    local last = vstate[spec.last_key]
+    if vstate[spec.orig_key] ~= nil and type(last) == 'number' and math.abs(cur - last) < 1e-4 then
+        return vstate[spec.orig_key]
+    end
     local orig = cur / (prev_delta > 0 and prev_delta or 1.0)
-    vstate[orig_key] = orig
+    vstate[spec.orig_key] = orig
     return orig
 end
 
@@ -145,7 +166,7 @@ local function apply_attr_delta(rt, root, ai_player, delta, vstate, spec)
     if math.abs(want - prev) < 1e-6 then
         return
     end
-    local orig = read_orig_attr(ai_player, spec.attr, vstate, spec.orig_key, prev)
+    local orig = read_orig_attr(ai_player, vstate, spec, prev)
     if orig == nil then
         return
     end
@@ -154,6 +175,7 @@ local function apply_attr_delta(rt, root, ai_player, delta, vstate, spec)
         target = math.floor(target + 0.5)
     end
     if pcall(PGServer.Set_Object_Attribute, ai_player, spec.attr, target) then
+        vstate[spec.last_key] = target
         local payload = {}
         payload[spec.payload_key] = want
         rt.core.dispatch(rt, root, { kind = 'cheat_applied', round = 0, payload = payload })
@@ -208,7 +230,7 @@ local function bind_server_listeners(rt, root, ai, vstate, on_update)
             })
             local updated = get_cheat_slot(vstate.root or root)
             if updated then
-                kv_write(CheatsRule.encode_kv(updated, CheatsData))
+                kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData))
                 local resolved = resolve_from_slot(updated)
                 apply_strategic_effects(rt, vstate.root or root, vstate.ai or ai, resolved, vstate)
                 if type(on_update) == 'function' then
@@ -252,13 +274,17 @@ end
 ---@param ai table?
 ---@param vstate table
 ---@param on_update (fun(cheats: table, data: table))?
+---@param kv_bridge table?
 ---@return table, table
-function M.sync_strategic(rt, root, ai, vstate, on_update)
+function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     if type(rt) ~= 'table' or type(root) ~= 'table' or type(vstate) ~= 'table' then
         return {}, CheatsData
     end
     vstate.root = root
     vstate.ai = ai
+    if type(kv_bridge) == 'table' then
+        vstate.kv_bridge = kv_bridge
+    end
     if not vstate.registered then
         Server.register(Spec)
         vstate.registered = true
@@ -270,20 +296,68 @@ function M.sync_strategic(rt, root, ai, vstate, on_update)
     if st == nil then
         return {}, CheatsData
     end
-    kv_write(CheatsRule.encode_kv(st, CheatsData))
+    kv_write(vstate, CheatsRule.encode_kv(st, CheatsData))
     local resolved = resolve_from_slot(st)
     apply_strategic_effects(rt, root, ai, resolved, vstate)
     return resolved, CheatsData
 end
 
-local function activate_generator_once(ai_player, gen_name, vstate, key)
-    if type(gen_name) ~= 'string' or #gen_name == 0 or vstate[key] == gen_name then
+local APP_OBJECT_SETTERS = {
+    'Set_Source_Object',
+    'Set_Target_Object',
+    'Set_Original_Source_Object',
+    'Set_Original_Target_Object',
+    'Set_Original_Player',
+}
+
+local function build_player_app_struct(ai_player)
+    if type(PGServer) ~= 'table' or type(PGServer.Create_EffectApplicationStruct) ~= 'function' then
+        return nil
+    end
+    local ok, app = pcall(PGServer.Create_EffectApplicationStruct)
+    if not ok or type(app) ~= 'table' then
+        return nil
+    end
+    for i = 1, #APP_OBJECT_SETTERS do
+        local fn = app[APP_OBJECT_SETTERS[i]]
+        if type(fn) == 'function' then
+            pcall(fn, app, ai_player)
+        end
+    end
+    return app
+end
+
+local function deactivate_prev_generator(vstate, name_key, id_key)
+    local prev_id = vstate[id_key]
+    if type(prev_id) == 'number' and type(PGServer) == 'table' then
+        if type(PGServer.Deactivate_Effect_Generator) == 'function' then
+            pcall(PGServer.Deactivate_Effect_Generator, prev_id)
+        end
+    end
+    vstate[id_key] = nil
+    vstate[name_key] = nil
+end
+
+local function sync_effect_generator(ai_player, gen_name, vstate, name_key, id_key)
+    local want = (type(gen_name) == 'string' and #gen_name > 0) and gen_name or nil
+    if vstate[name_key] == want then
         return
     end
-    if type(PGServer) == 'table' and type(PGServer.Activate_Effect_Generator) == 'function' then
-        local ok = pcall(PGServer.Activate_Effect_Generator, ai_player, gen_name)
-        if ok then
-            vstate[key] = gen_name
+    if vstate[name_key] ~= nil or vstate[id_key] ~= nil then
+        deactivate_prev_generator(vstate, name_key, id_key)
+    end
+    if want == nil or type(PGServer) ~= 'table' or type(PGServer.Activate_Effect_Generator) ~= 'function' then
+        return
+    end
+    local app = build_player_app_struct(ai_player)
+    if app == nil then
+        return
+    end
+    local ok, gen_id = pcall(PGServer.Activate_Effect_Generator, want, app)
+    if ok then
+        vstate[name_key] = want
+        if type(gen_id) == 'number' then
+            vstate[id_key] = gen_id
         end
     end
 end
@@ -315,7 +389,7 @@ local function apply_battle_supply_once(ai_player, delta, vstate)
 end
 
 local function load_tactical_state(vstate)
-    local raw = kv_read()
+    local raw = kv_read(vstate)
     if raw ~= nil then
         local decoded = CheatsRule.decode_kv(raw, CheatsData)
         if decoded ~= nil then
@@ -334,8 +408,8 @@ local function apply_tactical_effects(ai_player, resolved, vstate)
     if ai_player == nil or type(resolved) ~= 'table' then
         return
     end
-    activate_generator_once(ai_player, resolved.health_gen, vstate, 'applied_health_gen')
-    activate_generator_once(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen')
+    sync_effect_generator(ai_player, resolved.health_gen, vstate, 'applied_health_gen', 'applied_health_gen_id')
+    sync_effect_generator(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen', 'applied_damage_gen_id')
     apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
 end
 
@@ -365,12 +439,16 @@ end
 ---@param ai_player any
 ---@param vstate table
 ---@param on_update (fun(cheats: table, data: table))?
+---@param kv_bridge table?
 ---@return table, table
-function M.init_tactical(ai_player, vstate, on_update)
+function M.init_tactical(ai_player, vstate, on_update, kv_bridge)
     if type(vstate) ~= 'table' then
         return {}, CheatsData
     end
     vstate.ai_player = ai_player
+    if type(kv_bridge) == 'table' then
+        vstate.kv_bridge = kv_bridge
+    end
     local st, from_kv = load_tactical_state(vstate)
     if not from_kv then
         bind_tactical_listeners(vstate, on_update)

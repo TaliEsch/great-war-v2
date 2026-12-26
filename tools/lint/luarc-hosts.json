@@ -1,4 +1,13 @@
 {
+    "frost": {
+        "Check_Weather": "fun(...: any): ...any",
+        "MapData": "{SideAInfo: {PlayerRef: userdata}, SideBInfo: {PlayerRef: userdata}, EnvironInfo: {PlayerRef: userdata}}",
+        "PGGame": "{Get_Is_Campaign: (fun(): boolean), Is_Player_Human: (fun(ref: userdata): boolean), Get_Environment_Player: (fun(): userdata?), Is_Object_In_State: (fun(ref: userdata, state: 'StrategicWeatherSeasonWinter'): boolean?), Get_Object_ID: (fun(ref: userdata): integer?), Is_Object_Valid: (fun(ref: userdata): boolean)}",
+        "PGServer": "{Add_Object_State: (fun(ref: userdata, state: 'StrategicWeatherSeasonWinter'))}"
+    },
+    "painted": {
+        "require": "fun(name: 'MapScripts.FAR_20x22_MAP_03'|'MapScripts.V2_Ground_Frost'): any"
+    },
     "craters": {
         "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer), Get_Current_Front_Age: (fun(): integer), Get_Current_Front_Battle_Count: (fun(): integer), Create_Object: (fun(owner: userdata, mesh: V2CraterMesh, x: number, y: number, facing: number, population: false): userdata?)}",
         "PGGame": "{Get_Is_Campaign: (fun(): boolean), Get_Instance_Name: (fun(): string), Get_Environment_Player: (fun(): userdata?), Create_ObjectSet: (fun(): userdata), ObjectSet_Values: (fun(set: userdata): (fun(): userdata?)), Collect_Objects_In_Range_Of_Point: (fun(set: userdata, x: number, y: number, radius: number): nil), Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Type_Name: (fun(ref: userdata): string?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Object_Owner_Player: (fun(ref: userdata): userdata?), Get_Object_X: (fun(ref: userdata): number?), Get_Object_Y: (fun(ref: userdata): number?), Get_Object_Facing: (fun(ref: userdata): number?)}"
@@ -448,7 +457,8 @@
         "AIData": "{GamePhase?: string, OffensiveMode?: boolean, IsNotHistorical?: boolean, TutorialActive?: boolean, MaxActiveTanks?: number, DefensePulse?: number, AIPlayer?: any, HumanPlayer?: any, MyHQTrench?: any, MyControlPoints?: table, SpottedEnemyCompanies?: table, AllMyArtillery?: table, ObjectsToTrack?: table, Assets?: table}?",
         "PreBattleManager": "{PurchaseTrenches: (fun(self: table, player: any, supply: number, layout: table): number?), Supplement: (fun(self: table, amount: number, threshold: number): number)}",
         "OffenseManager": "{Init: (fun(self: table, player: any, gd: table): any), Director?: (fun(self: table, ...: any): any), ScoutCheck: (fun(self: table, ...: any): any), CoordinateAttackers?: (fun(self: table, data: table?, ...: any): any)}",
-        "DefenseManager": "{GamePhaseStarted?: boolean, TrenchManager?: table, DefenseTick?: number, DefenseUpdate?: (fun(data: table?): any), AllocateDefenses: (fun(self: table, trenches: table): any), AllocateTrenches?: (fun(self: table, list: table, trenches?: table, focus_rally?: boolean): any)}",
+        "DefenseManager": "{GamePhaseStarted?: boolean, TrenchManager?: table, UpdateTimer?: table, Assets?: table, GameplayData?: table, DefenseTick?: number, Init?: (fun(self: table, player: any, gd: table, ai_alloc: any): any), SpawnDefenders?: (fun(self: table, space?: number, comp?: table, target?: any): table?), AllocateDefenses: (fun(self: table, trenches: table): any), AllocateTrenches?: (fun(self: table, list: table, trenches?: table, focus_rally?: boolean): any)}",
+        "CompanyBehaviors": "{SetBehaviors?: (fun(self: table, company: any, behaviors: table): any)}?",
         "AbilityManager": "{LaunchAirMission: (fun(self: table, pos: table, mission: string): any), RequestArtillery?: (fun(self: table, data: table?, ...: any): any)}",
         "Misc": "{GetObjectsInRadius: (fun(pos: table, radius: number): table?), IsObjectValid: (fun(obj: any): boolean)}",
         "PGGame": "{Get_Is_Campaign?: (fun(): boolean), Is_Object_Valid: (fun(ref: any): boolean), Get_Object_ID: (fun(ref: any): integer?), Get_Object_By_ID: (fun(id: integer): any), Get_Object_Owner_Player: (fun(ref: any): any), Get_Player_Faction?: (fun(player: any): string?), Get_Object_Type_Name: (fun(ref: any): string?), Get_Object_Classification: (fun(ref: any): string?), Get_Object_X: (fun(ref: any): number?), Get_Object_Y: (fun(ref: any): number?), Get_Object_Facing: (fun(ref: any): number?), Get_Player_Currency: (fun(player: any): number?), Get_Object_Attribute_Value: (fun(player: any, attr: string): number?), Get_Company_From_Object: (fun(obj: any): any), Get_Company_Health: (fun(company: any): number?), Is_Object_In_State: (fun(ref: any, state: string): boolean?), Register_Object_Signal?: (fun(obj: any, sig: string, fn: fun(data: table?, params: table?), user_data?: any): any), Unregister_Object_Signal?: (fun(handle: any)), Create_ObjectSet: (fun(): any), ObjectSet_Values: (fun(set: any): (fun(): any)), Collect_Objects_By_Classification: (fun(set: any, kind: string)), Collect_Player_Objects: (fun(set: any, player: any)), Get_Companies_Occupying_Trench: (fun(trench: any, set: any)), Get_Trench_Occupied_By_Company?: (fun(company: any): any), Create_Timer: (fun(): userdata?), Start_Timer: (fun(handle: userdata, repeat_flag: boolean, seconds: number, fn: fun())), Is_Timer_Active: (fun(handle: userdata): boolean), Stop_Timer: (fun(handle: userdata))}",
@@ -477,7 +487,7 @@
         "require": "fun(name: string): any",
         "Misc": "{GetDifficulty?: (fun(index?: integer): number?)}?",
         "PGGame": "{Get_Object_Attribute_Value?: (fun(player: any, attr: string): number?), Get_Player_Currency?: (fun(player: any): number?)}?",
-        "PGServer": "{Set_Object_Attribute?: (fun(player: any, attr: string, value: number)), Activate_Effect_Generator?: (fun(player: any, name: string)), Modify_Player_Currency?: (fun(player: any, delta: number))}?"
+        "PGServer": "{Set_Object_Attribute?: (fun(player: any, attr: string, value: number)), Create_EffectApplicationStruct?: (fun(): table), Activate_Effect_Generator?: (fun(name: string, app: table): integer?), Deactivate_Effect_Generator?: (fun(id: integer): boolean?), Modify_Player_Currency?: (fun(player: any, delta: number))}?"
     },
     "modsettings_ui_common": {
         "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",

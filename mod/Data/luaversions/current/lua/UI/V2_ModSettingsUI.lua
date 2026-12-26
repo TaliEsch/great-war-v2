@@ -657,14 +657,11 @@ local function set_pager_hidden(state, hidden)
     if not pager then
         return
     end
-    if pager.prev_btn then
-        pager.prev_btn:Set_Hidden(hidden)
-    end
-    if pager.page_lbl then
-        pager.page_lbl:Set_Hidden(hidden)
-    end
-    if pager.next_btn then
-        pager.next_btn:Set_Hidden(hidden)
+    local nodes = { pager.prev_btn, pager.prev_lbl, pager.page_lbl, pager.next_btn, pager.next_lbl }
+    for i = 1, #nodes do
+        if nodes[i] then
+            nodes[i]:Set_Hidden(hidden)
+        end
     end
 end
 
@@ -1027,13 +1024,26 @@ local function ensure_pager(state)
     if state.pager then
         return state.pager
     end
-    local btn_tpl = state.scene:Get_Local_Component('ConstrainCursorButton')
+    -- Clone a real stock push button (Okay/Cancel/tab) rather than the narrow ConstrainCursorButton
+    -- checkbox toggle; fall back to ConstrainCursorButton only for minimal mock scenes.
+    local btn_tpl = state.scene:Get_Local_Component('Okay_Button')
+        or state.scene:Get_Local_Component('Cancel_Button')
+        or state.scene:Get_Local_Component('Game_Settings_Button')
+        or state.scene:Get_Local_Component('ConstrainCursorButton')
     local lbl_tpl = state.scene:Get_Local_Component('ConstrainCursorText')
     local pager = {
         prev_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModPrev_Button'),
+        prev_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModPrev_Text'),
         page_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModPage_Text'),
         next_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModNext_Button'),
+        next_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModNext_Text'),
     }
+    if pager.prev_lbl then
+        pager.prev_lbl:Enable_Mouse_Collision(false)
+    end
+    if pager.next_lbl then
+        pager.next_lbl:Enable_Mouse_Collision(false)
+    end
     if pager.prev_btn then
         pager.prev_btn:Enable_Mouse_Collision(true)
         pager.prev_btn:Set_Is_Event_Source(true)
@@ -1060,6 +1070,36 @@ local function ensure_pager(state)
     return pager
 end
 
+---@param btn any
+---@param lbl any
+---@param x number
+---@param y number
+---@param w number
+---@param h number
+---@param lbl_dy number
+---@param lbl_h number
+---@param text string
+---@param enabled boolean
+local function place_pager_button(btn, lbl, x, y, w, h, lbl_dy, lbl_h, text, enabled)
+    if btn then
+        btn:Set_Bounds(x, y, w, h)
+        set_text_label(btn, text)
+        btn:Enable(enabled)
+        btn:Set_Hidden(false)
+    end
+    if lbl then
+        lbl:Set_Bounds(x, y + lbl_dy, w, lbl_h)
+        set_text_label(lbl, text)
+        lbl:Set_Tint(
+            enabled and ACTIVE_R or INACTIVE_R,
+            enabled and ACTIVE_G or INACTIVE_G,
+            enabled and ACTIVE_B or INACTIVE_B,
+            1.0
+        )
+        lbl:Set_Hidden(false)
+    end
+end
+
 ---@param state ModSettingsUIState
 ---@param row_idx integer
 ---@param page integer
@@ -1070,23 +1110,35 @@ local function place_pager(state, row_idx, page, total_pages)
     local y = lo.start_y + (row_idx - 1) * lo.stride
     local btn_w = math.min(0.14, lo.row_w * 0.18)
     local lbl_w = math.min(0.24, lo.row_w * 0.30)
-    if pager.prev_btn then
-        pager.prev_btn:Set_Bounds(lo.row_x, y, btn_w, lo.row_h)
-        set_text_label(pager.prev_btn, '< Prev')
-        pager.prev_btn:Enable(page > 1)
-        pager.prev_btn:Set_Hidden(false)
-    end
+    place_pager_button(
+        pager.prev_btn,
+        pager.prev_lbl,
+        lo.row_x,
+        y,
+        btn_w,
+        lo.row_h,
+        lo.lbl_dy,
+        lo.lbl_h,
+        '< Prev',
+        page > 1
+    )
     if pager.page_lbl then
         pager.page_lbl:Set_Bounds(lo.row_x + btn_w + 0.01, y + lo.lbl_dy, lbl_w, lo.lbl_h)
         set_text_label(pager.page_lbl, 'Page ' .. tostring(page) .. ' / ' .. tostring(total_pages))
         pager.page_lbl:Set_Hidden(false)
     end
-    if pager.next_btn then
-        pager.next_btn:Set_Bounds(lo.row_x + btn_w + lbl_w + 0.02, y, btn_w, lo.row_h)
-        set_text_label(pager.next_btn, 'Next >')
-        pager.next_btn:Enable(page < total_pages)
-        pager.next_btn:Set_Hidden(false)
-    end
+    place_pager_button(
+        pager.next_btn,
+        pager.next_lbl,
+        lo.row_x + btn_w + lbl_w + 0.02,
+        y,
+        btn_w,
+        lo.row_h,
+        lo.lbl_dy,
+        lo.lbl_h,
+        'Next >',
+        page < total_pages
+    )
 end
 
 ---@param state ModSettingsUIState
