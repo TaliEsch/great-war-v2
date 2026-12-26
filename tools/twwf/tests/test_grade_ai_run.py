@@ -803,7 +803,6 @@ class GradeAiRunTest(unittest.TestCase):
             "strat_end_turn",
             "strat_built_depot",
             "strat_built_cap2",
-            "strat_sup_stack_refused",
             "strat_reload_ok",
         ]
         with tempfile.TemporaryDirectory() as tmp:
@@ -814,7 +813,7 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             out = buf.getvalue()
             self.assertIn("VERDICT: PASS (mode=stage6)", out)
-            self.assertIn("strat_sup_stack_refused", out)
+            self.assertIn("strat_built_depot", out)
             self.assertIn("strat_reload_ok", out)
 
         # Overcap (>2 buildings/turn) or missing required receipt MUST FAIL stage6.
@@ -885,6 +884,41 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(no_build.verdict, "FAIL (stage6)")
             self.assertIn("missing_strat_built", no_build.reasons)
             self.assertIn("missing_strat_built_cap2", no_build.reasons)
+
+    def test_stage6_known_engine_bad_data_counted_and_printed(self):
+        # Known stock engine 4294967295 StrategicStructureCategoryType BAD DATA assert is counted and printed,
+        # not failed as a Lua error; any other BAD DATA line still fails.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(
+                Path(tmp),
+                [
+                    "strat_init",
+                    "strat_turn_1",
+                    "strat_floor_ok",
+                    "strat_atk_cap_ok",
+                    "strat_built_depot",
+                    "strat_built_cap2",
+                    "strat_end_turn",
+                ],
+            )
+            (ev / "log" / "InstanceErrorLog_16000.txt").write_text(
+                "[0x1]:12-26-2026 03:00:04,000|  *** BAD DATA ***\n"
+                "[0x1]:12-26-2026 03:00:04,000|  Expr = Dbg_Print_Internal_And_Assert\n"
+                "Problem = EnumConverterClass::Parse_Single_Enum_Value - "
+                "Failed to find value 4294967295 in enum StrategicStructureCategoryType.\n",
+                encoding="utf-8",
+            )
+            ok_rep = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(ok_rep.verdict, "PASS", ok_rep.reasons)
+            self.assertEqual(ok_rep.mod_log.lua_errors, 0)
+            self.assertEqual(ok_rep.mod_log.known_engine_bad_data, 1)
+            self.assertIn("known engine BAD DATA: 1", grade_ai_run.format_report(ok_rep))
+            with (ev / "log" / "InstanceErrorLog_16000.txt").open("a", encoding="utf-8") as fh:
+                fh.write("[0x1]:12-26-2026 03:00:05,000|  *** BAD DATA ***\nProblem = Unexpected real error\n")
+            fail_rep = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(fail_rep.verdict, "FAIL (stage6)")
+            self.assertEqual(fail_rep.mod_log.lua_errors, 1)
+            self.assertEqual(fail_rep.mod_log.known_engine_bad_data, 1)
 
 
 if __name__ == "__main__":

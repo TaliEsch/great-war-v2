@@ -1,6 +1,5 @@
 -- Stateless game-API strategic adapter helpers for Stage 6a + 6b Enemy Commander.
--- Reads TGWStrategicAI / PGGame / PGAI into plain tables (supporting LuaJIT FFI cdata HeatMap)
--- and detects whether C++ accepts or refuses stacking >1 support corps per type/hex.
+-- Reads TGWStrategicAI / PGGame / PGAI into plain tables (supporting LuaJIT FFI cdata HeatMap).
 -- Holds zero module-level state so build-17044257 non-caching Sandbox:restricted_require is safe.
 
 local M = {}
@@ -309,7 +308,7 @@ local function offer_is_upgrade_or_new(b_name, b_cat, next_lvl, existing, comple
     return ex_names[b_cat] ~= b_name and next_lvl > cur_lvl
 end
 
-local function append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl)
+local function append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl, persona_mult_fn)
     local rid = entry.RegionID
     -- Build-17044257 C++ FFI: _List MUST be called before _Count (matching TGWStrategicAI.lua:1904-1905).
     local blist = pgai.AIUtilStrategic_Get_Buildable_Structure_List(rid)
@@ -331,6 +330,7 @@ local function append_region_candidates(candidates, ai, pgai, game, entry, rule,
                 ctx.cost = b_cost
                 ctx.cur_lvl = num(existing[b_cat], 0)
                 ctx.next_lvl = next_lvl
+                ctx.persona_mult = type(persona_mult_fn) == 'function' and persona_mult_fn(b_cat) or nil
                 local score, essential = rule.score_building_candidate(ctx, cfg)
                 if score > 0 then
                     candidates[#candidates + 1] = {
@@ -355,8 +355,9 @@ end
 ---@param rule table
 ---@param cfg table
 ---@param heat_tbl table<integer, number>?
+---@param persona_mult_fn (fun(category: string): number)?
 ---@return table[]
-function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl)
+function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl, persona_mult_fn)
     local candidates = {}
     local hm_size = num(ai.HeatMapSize, 0)
     if hm_size <= 0 or not M.is_indexable(ai.HeatMap) then
@@ -365,86 +366,10 @@ function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl)
     for i = 0, hm_size - 1 do
         local entry = ai.HeatMap[i]
         if entry and entry.AIOwned and entry.FrontLine and not entry.Surrounded then
-            append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl)
+            append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl, persona_mult_fn)
         end
     end
     return candidates
-end
-
----@param ai table
----@param pgai table
----@return table<integer, table>
-function M.snapshot_support_counts(ai, pgai)
-    local snap = {}
-    local hm_size = num(ai.HeatMapSize, 0)
-    if hm_size <= 0 or not M.is_indexable(ai.HeatMap) then
-        return snap
-    end
-    local types = { ai.TYPE_TANK, ai.TYPE_ARTILLERY, ai.TYPE_AIRCRAFT }
-    for i = 0, hm_size - 1 do
-        local e = ai.HeatMap[i]
-        if e and e.AIOwned then
-            local rid = e.RegionID
-            local row = {}
-            for t = 1, #types do
-                local cat = types[t]
-                if cat ~= nil then
-                    row[cat] = M.live_corps(pgai, rid, cat, 0)
-                end
-            end
-            snap[rid] = row
-        end
-    end
-    return snap
-end
-
-local function support_order_tally(orders, inf_type)
-    local inbound, outbound = {}, {}
-    for i = 1, #orders do
-        local ord = orders[i]
-        if ord and ord.Type ~= nil and ord.Type ~= inf_type then
-            local ikey = tostring(ord.To) .. ':' .. tostring(ord.Type)
-            inbound[ikey] = (inbound[ikey] or 0) + 1
-            local okey = tostring(ord.From) .. ':' .. tostring(ord.Type)
-            outbound[okey] = (outbound[okey] or 0) + 1
-        end
-    end
-    return inbound, outbound
-end
-
----@param ai table
----@param pgai table
----@param before_snap table<integer, table>
----@return table[]
-function M.inspect_support_stack_moves(ai, pgai, before_snap)
-    local events = {}
-    if type(ai.MovementOrders) ~= 'table' or #ai.MovementOrders == 0 then
-        return events
-    end
-    local inbound, outbound = support_order_tally(ai.MovementOrders, ai.TYPE_INFANTRY)
-    local seen = {}
-    for i = 1, #ai.MovementOrders do
-        local ord = ai.MovementOrders[i]
-        if ord and ord.Type ~= nil and ord.Type ~= ai.TYPE_INFANTRY then
-            local key = tostring(ord.To) .. ':' .. tostring(ord.Type)
-            if not seen[key] and (outbound[key] or 0) == 0 and (inbound[key] or 0) > 0 then
-                seen[key] = true
-                local row = before_snap[ord.To]
-                local before_cnt = row and num(row[ord.Type], 0) or 0
-                if before_cnt >= 1 then
-                    local after_cnt = M.live_corps(pgai, ord.To, ord.Type, before_cnt)
-                    events[#events + 1] = {
-                        region = ord.To,
-                        corps_type = ord.Type,
-                        before = before_cnt,
-                        after = after_cnt,
-                        accepted = after_cnt > before_cnt,
-                    }
-                end
-            end
-        end
-    end
-    return events
 end
 
 return M

@@ -1423,6 +1423,7 @@ def _tactical_ai_archive(rev, out, validate, spec):
         "mod/" + AI_ENTRY,
         *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
     files = _stage_ai_base(rev, spec["witness"], mod_paths)
@@ -1558,13 +1559,18 @@ STAGE6_AI_RECEIPTS = (
     "strat_built_other",
     "strat_built_cap2",
     "strat_built_overcap",
-    "strat_sup_stack_ok",
-    "strat_sup_stack_refused",
+    "strat_persona_iron_bastion",
+    "strat_persona_elastic",
+    "strat_persona_opportunist",
+    "strat_persona_siege",
+    "strat_persona_signature_pick",
+    "strat_habit_observed",
+    "strat_sup_stack_cap3",
 )
 
 
 def stage6_ai_archive(rev, out, validate):
-    """Seal the repo-native Stage 6a+6b Strategic Campaign AI test kit (no DLL, stock difficulty & weather)."""
+    """Seal the repo-native Stage 6a+6b + Stage 4 Campaign AI test kit (no DLL, stock difficulty & weather)."""
     mod_paths = [
         "mod/" + META,
         "mod/" + AI_ENTRY,
@@ -1574,11 +1580,12 @@ def stage6_ai_archive(rev, out, validate):
             f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua"
             for s in ("", "Data", "_attack", "_attackData", "_strategic", "_strategicData")
         ),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "Strategic")),
     ]
     files = _stage_ai_base(rev, "V2_TESTAiStage6", mod_paths)
-    attach = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
-    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach
+    attach_w = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
+    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach_w
     pers = _personalities(silent=False)
     require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
     files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(
@@ -1589,7 +1596,7 @@ def stage6_ai_archive(rev, out, validate):
     _test_identity(
         files,
         "ai-stage6",
-        "Stage 6a+6b strategic AI Campaign test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
+        "Stage 6a+6b + Stage 4 Campaign AI test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
         "STRATEGIC  /  AI STAGE 6",
         "STAGE 6    /    CAMPAIGN",
     )

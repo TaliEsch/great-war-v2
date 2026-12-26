@@ -66,6 +66,7 @@ local function placement(t)
     end
     function h.place(player, name, x, y, angle, charge, persist)
         assert(name == t.name and player == t.player and charge == false and persist == true, 'wrong placement')
+        assert(angle == t.angle, 'wrong heading')
         t.writes = t.writes + 1
         local ref = t.add(name, player, x, y, angle)
         if not t.uncertain then
@@ -355,6 +356,125 @@ local function uncertain(confirm, fresh)
     confirm(not t.plan() and t.probes == 4)
 end
 
+-- Only the anchors are real. Use both lattice phases and distinct ordered
+-- offers so wrong army, swapped axes and pilot reuse cannot pass by count.
+local south = { { 3860, -6780 }, { -2380, -7580 }, { 20, -5180 } }
+local north = { { -3340, 6820 }, { 2900, 7620 } }
+
+local function delivered(confirm, t, expected)
+    land(confirm, t, #expected)
+    for i, pair in ipairs(expected) do
+        local unit = t.host.units[i + 2]
+        confirm(unit.x == pair[1] and unit.y == pair[2] and unit.player == t.player)
+    end
+end
+
+local function unavailable(confirm, t)
+    local report, why, kept = t.plan()
+    confirm(not report and why and not kept and t.probes == 0 and t.writes == 0, t.log)
+    confirm(t.log:find('stop reason=relief', 1, true), t.log)
+end
+
+local function damaged(confirm, fresh, site)
+    for _, bad in ipairs({
+        false,
+        {},
+        { F1 = south },
+        { F1 = south, F2 = north, F3 = {} },
+        { F1 = north, F2 = south },
+        { F1 = south, F2 = { north[1], { 20, -5180 } } },
+    }) do
+        site.relief = bad
+        unavailable(confirm, fresh())
+    end
+    for _, bad in ipairs({
+        {},
+        'missing',
+        { [2] = south[1] },
+        { south[1], south[2], south[3], { 20, -8380 } },
+        { south[1], { 20, -5180, 0 } },
+        { south[1], { 20 } },
+        { south[1], { '20', -5180 } },
+        { south[1], { 20, -5180.5 } },
+        { south[1], { 20, -7580 } },
+        { south[1], { 12500, -5180 } },
+        { south[1], { 20, -14780 } },
+        { south[1], north[1] },
+        { south[1], south[1] },
+    }) do
+        site.relief = { F1 = bad, F2 = north }
+        unavailable(confirm, fresh())
+    end
+end
+
+local function surveyed(confirm, fresh, site)
+    -- Explicit survey replaces even a pilot, including an empty side.
+    local original = site.relief
+    site.relief = { F1 = south, F2 = {} }
+    unavailable(confirm, fresh(true))
+    delivered(confirm, fresh(), south)
+    site.relief.F2 = north
+    delivered(confirm, fresh(true), north)
+    local t = fresh()
+    t.refuse = function(x)
+        return x ~= south[2][1]
+    end
+    delivered(confirm, t, { south[2] })
+    confirm(t.probes == 4)
+    local denied = fresh(true)
+    denied.refuse = function()
+        return true
+    end
+    confirm(not denied.plan() and denied.probes == 2 and denied.writes == 0)
+    t = fresh(true)
+    t.add('Supply Dump', t.other, north[2][1], north[2][2])
+    land(confirm, t, 1)
+    confirm(t.probes == 2 and t.log:find('blocked 2900,7620 building 3', 1, true))
+    t = fresh()
+    t.field.chain.north = 90
+    unavailable(confirm, t)
+    t = fresh()
+    t.uncertain = true
+    local step = t.push(assert(t.plan()))
+    confirm(step() == 'stopped' and step() == 'stopped' and t.writes == 1)
+    damaged(confirm, fresh, site)
+    site.relief = original
+end
+
+local function newFields(confirm, fresh, env)
+    local route, sites = env.depthData.routes[19], env.depthData.sites
+    local original, frame = route.sites[2], route.frame
+    local site = env.util.copy(sites[original])
+    local function visit(german)
+        return fresh(german, 19, 2)
+    end
+    route.sites[2], sites.unfamiliar = 'unfamiliar', site
+    unavailable(confirm, visit()) -- even the same leaf under another site key
+    site.instance = 'V2_OTHER_FIELD'
+    unavailable(confirm, visit(true))
+    surveyed(confirm, visit, site)
+    unavailable(confirm, visit())
+    -- Étrépilly and Monthiers, with the Allied command on the north bank.
+    for _, shape in ipairs({
+        { 'standard', 7220, 11620, -9100, -10780, 'V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916' },
+        { 'compact', -6700, 10820, 1460, -9180, 'V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916' },
+    }) do
+        route.frame, site.homeX, site.homeY, site.awayX, site.awayY, site.instance = unpack(shape)
+        site.relief = { F1 = north, F2 = south }
+        local map = assert(env.depth.field(env.depthData, 19, 2))
+        confirm(map.frame == shape[1])
+        delivered(confirm, visit(), north)
+        delivered(confirm, visit(true), south)
+        -- Both centres lie inside the terrain; the first socket or
+        -- second rear edge crosses the no-build strip on its frame.
+        site.relief.F1 = map.frame == 'standard' and { { 10580, 7620 } } or { { 500, 13220 } }
+        unavailable(confirm, visit())
+        site.relief = nil
+        unavailable(confirm, visit(true))
+    end
+    route.sites[2], route.frame, sites.unfamiliar = original, frame, nil
+end
+
 return function(confirm, fixture, source, make)
     local carry, base, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
@@ -364,7 +484,7 @@ return function(confirm, fixture, source, make)
         carry = carry,
         carryData = base,
         depth = lib('Mechanics/depth'),
-        depthData = lib('Mechanics/depthData'),
+        depthData = rt.util.copy(lib('Mechanics/depthData')),
         roster = lib('Roster'),
         landing = lib('Landing'),
         push = lib('Push'),
@@ -385,6 +505,8 @@ return function(confirm, fixture, source, make)
     refusals(confirm, fresh)
     outOfOrder(confirm, fresh, env)
     uncertain(confirm, fresh)
+    surveyed(confirm, fresh, env.depthData.sites.bezonvaux)
+    newFields(confirm, fresh, env)
     env.reliefLine = env.relief
     return fresh, env
 end

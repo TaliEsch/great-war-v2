@@ -15,6 +15,7 @@ local stock_ok = ok_stock
     and type(InitializeAI) == 'function'
 
 local Core, Store, Util, StratData, StratRule, StratAdapter
+local PersonasData, PersonasRule
 local deps_ok = stock_ok
 
 local function require_table(fn)
@@ -27,6 +28,14 @@ local function require_table(fn)
     end
     deps_ok = false
     return nil
+end
+
+local function require_optional_table(fn)
+    if not deps_ok then
+        return nil
+    end
+    local ok, mod = pcall(fn)
+    return (ok and type(mod) == 'table') and mod or nil
 end
 
 if deps_ok then
@@ -48,6 +57,22 @@ if deps_ok then
     Util = require_table(function()
         return require('V2.Util')
     end)
+    PersonasData = require_optional_table(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = require_optional_table(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
 end
 
 local function capture_stock_origs(host)
@@ -72,6 +97,8 @@ local function init_host()
         data = StratData,
         rule = StratRule,
         adapter = StratAdapter,
+        personas_data = PersonasData,
+        personas_rule = PersonasRule,
         runtime = nil,
         hydrated_root = nil,
         witness = nil,
@@ -106,6 +133,10 @@ end
 
 local function make_runtime()
     local noop = function() end
+    local mods = { { rule = HOST.rule, data = HOST.data } }
+    if HOST.personas_rule and HOST.personas_data then
+        mods[#mods + 1] = { rule = HOST.personas_rule, data = HOST.personas_data }
+    end
     return {
         config = {
             schema = 3,
@@ -113,14 +144,14 @@ local function make_runtime()
             enabled = true,
             effects = false,
             receipt = false,
-            max_active = 2,
+            max_active = 3,
             max_round = 1000,
         },
         core = HOST.core,
         store = HOST.store,
         util = HOST.util,
         log = { result = noop, candidate = noop, ignored = noop, event = noop },
-        modules = { { rule = HOST.rule, data = HOST.data } },
+        modules = mods,
     }
 end
 
@@ -169,6 +200,102 @@ local function slot_data()
         return slot.data
     end
     return nil
+end
+
+local function persona_slot_data()
+    local root = ensure_state().root
+    local slot = root and root.slots and root.slots.general_personas or nil
+    if type(slot) == 'table' and slot.disabled ~= true and type(slot.data) == 'table' then
+        return slot.data
+    end
+    return nil
+end
+
+local function ensure_campaign_persona(ai)
+    if not (HOST.personas_rule and HOST.personas_data) then
+        return nil
+    end
+    local s = ensure_state()
+    if not (HOST.runtime and s.root and s.root.slots and s.root.slots.general_personas) then
+        return nil
+    end
+    local pst = persona_slot_data()
+    if pst and type(pst.persona_id) == 'string' then
+        emit_witness('on_persona_active', pst)
+        return pst
+    end
+    local round = math.max(0, math.floor(num(ai.GameRound, 0)))
+    local gold_mix = math.floor(math.max(0, num(ai.StrategicGoldBalance, 0)))
+    local reg_mix = math.floor(math.max(0, num(ai.TotalOwnedRegions, 0)))
+    HOST.core.dispatch(HOST.runtime, s.root, {
+        kind = 'persona_select',
+        round = 0,
+        payload = {
+            seed = 1916 + gold_mix * 7 + reg_mix * 17,
+            turn_index = round,
+            scope = 'adaptive_campaign',
+            exclude_prev = false,
+        },
+    })
+    HOST.hydrated_root = s.root
+    pst = persona_slot_data()
+    if pst and type(pst.persona_id) == 'string' then
+        emit_witness('on_persona_active', pst)
+    end
+    return pst
+end
+
+local function classify_heatmap_habit(ai)
+    local hm_size = num(ai.HeatMapSize, 0)
+    if hm_size <= 0 or not HOST.adapter.is_indexable(ai.HeatMap) then
+        return 'balanced'
+    end
+    local attacked, front, high_fat = 0, 0, 0
+    for i = 0, hm_size - 1 do
+        local e = ai.HeatMap[i]
+        if e and e.AIOwned then
+            if e.FrontLine then
+                front = front + 1
+            end
+            if e.AttackedThisTurn then
+                attacked = attacked + 1
+            end
+            if num(e.Fatigue, 0) >= 2 then
+                high_fat = high_fat + 1
+            end
+        end
+    end
+    return HOST.personas_rule.classify_strategic_habit({
+        attacked_regions = attacked,
+        front_count = front,
+        high_fatigue_regions = high_fat,
+    })
+end
+
+local function update_campaign_persona_habits(ai)
+    local pst = ensure_campaign_persona(ai)
+    if not pst then
+        return
+    end
+    local s = ensure_state()
+    local round = math.floor(num(ai.GameRound, 0))
+    if s.last_habit_round == round then
+        return
+    end
+    s.last_habit_round = round
+    local tag = classify_heatmap_habit(ai)
+    if tag ~= 'balanced' then
+        -- habit_observe applies the per-turn 0.85 decay inside blend_value, avoiding double decay.
+        HOST.core.dispatch(HOST.runtime, s.root, {
+            kind = 'habit_observe',
+            round = 0,
+            payload = { habit = tag },
+        })
+        emit_witness('on_habit_observed', tag)
+    else
+        HOST.core.dispatch(HOST.runtime, s.root, { kind = 'habit_decay', round = 0, payload = {} })
+    end
+    HOST.hydrated_root = s.root
 end
 
 local function dispatch_event(ev_kind, payload)
@@ -237,14 +364,18 @@ end
 
 local function build_support_targets(ai)
     local cfg = HOST.data
-    local sd = slot_data()
     local regions = type(ai.OwnedRegions) == 'table' and ai.OwnedRegions or {}
     local planned = HOST.adapter.planned_attack_set(ai)
     local pri_mult = num(ai.AttackPlanning_PrimaryAssaultScoreTarget, cfg.default_pri_mult)
     local def_ratio = num(ai.Defense_CorpsVersusEnemyRatio, cfg.default_def_ratio)
-    local rail = (sd and sd.cpp_refused_stack == true) and 1 or cfg.rail_default_support_stack
-    local caps =
-        HOST.rule.compute_support_targets(regions, HOST.front_threat, planned, pri_mult, def_ratio, rail)
+    local caps = HOST.rule.compute_support_targets(
+        regions,
+        HOST.front_threat,
+        planned,
+        pri_mult,
+        def_ratio,
+        cfg.rail_default_support_stack
+    )
     HOST.cap_tanks, HOST.cap_arty, HOST.cap_air = caps.tanks, caps.arty, caps.air
 end
 
@@ -284,7 +415,7 @@ local function desired_supply_target(ai)
     return num(ai.Supply_DesiredMinimumBalance, 1500)
 end
 
-local function execute_building_selection(ai, sorted, reserve_inf, reserve_major, cap)
+local function execute_building_selection(ai, sorted, reserve_inf, reserve_major, cap, pst)
     local cfg = HOST.data
     local built_count = 0
     local built_region = {}
@@ -306,7 +437,15 @@ local function execute_building_selection(ai, sorted, reserve_inf, reserve_major
                     built_region[c.RegionID] = true
                     built_cat[rkey] = true
                     ai:UpdateCurrency(true)
-                    emit_witness('on_structure_built', c, built_count)
+                    local sig_pick = HOST.personas_rule ~= nil
+                        and HOST.personas_data ~= nil
+                        and pst ~= nil
+                        and HOST.personas_rule.is_unique_building_signature(
+                            HOST.personas_data,
+                            pst.persona_id,
+                            c.Category
+                        )
+                    emit_witness('on_structure_built', c, built_count, sig_pick)
                 end
             end
         end
@@ -341,6 +480,7 @@ function V2_BestAI_Strat_OnAIClearedToStart(data, params)
     end
     ai:UpdateCurrency(true)
     local sd = ensure_cashflow_for_round(ai)
+    update_campaign_persona_habits(ai)
     emit_witness('on_turn_cleared', ai, sd)
     if type(HOST.orig_on_cleared) == 'function' then
         return HOST.orig_on_cleared(data, params)
@@ -433,17 +573,9 @@ end
 function V2_BestAI_Strat_ConductMovement(self)
     analyze_front_and_set_limits(self)
     HOST.targets_ready = false
-    local before_snap = HOST.adapter.snapshot_support_counts(self, PGAI)
-    local res = type(HOST.orig_conduct_move) == 'function' and HOST.orig_conduct_move(self) or nil
-    local stack_events = HOST.adapter.inspect_support_stack_moves(self, PGAI, before_snap)
-    for i = 1, #stack_events do
-        local ev = stack_events[i]
-        if not ev.accepted then
-            dispatch_event('strat_stack_refused', {})
-        end
-        emit_witness('on_support_stack_check', ev)
+    if type(HOST.orig_conduct_move) == 'function' then
+        return HOST.orig_conduct_move(self)
     end
-    return res
 end
 
 function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type, nat_check)
@@ -471,7 +603,7 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
         cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_tanks, dst.Tanks, src.Tanks, src.MovableTanks
     end
     local planned = HOST.adapter.planned_attack_set(self)
-    return HOST.rule.can_move_support(
+    local res, reason = HOST.rule.can_move_support(
         src,
         dst,
         cap_tbl,
@@ -482,6 +614,19 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
         nat_check,
         self.NationalityFrench
     )
+    if res == 1 and num(cur_dst, 0) >= 1 then
+        emit_witness('on_support_stack_cap3', dst.Region, move_type, cur_dst)
+    end
+    return res, reason
+end
+
+local function build_persona_mult_fn(pst)
+    if not (HOST.personas_rule and HOST.personas_data and pst) then
+        return nil
+    end
+    return function(cat)
+        return HOST.personas_rule.get_strategic_building_mult(HOST.personas_data, pst, cat)
+    end
 end
 
 function V2_BestAI_Strat_BuildStructures(self)
@@ -499,12 +644,15 @@ function V2_BestAI_Strat_BuildStructures(self)
         return
     end
     local heat_tbl = sd and sd.combat_heat or {}
-    local candidates = HOST.adapter.gather_building_candidates(self, PGAI, PGGame, HOST.rule, cfg, heat_tbl)
+    local pst = ensure_campaign_persona(self)
+    local mult_fn = build_persona_mult_fn(pst)
+    local candidates =
+        HOST.adapter.gather_building_candidates(self, PGAI, PGGame, HOST.rule, cfg, heat_tbl, mult_fn)
     if #candidates == 0 then
         return
     end
     local sorted = HOST.rule.sort_building_candidates(candidates)
-    execute_building_selection(self, sorted, reserve_inf, reserve_major, cfg.rail_default_build_cap)
+    execute_building_selection(self, sorted, reserve_inf, reserve_major, cfg.rail_default_build_cap, pst)
 end
 
 local function install_hooks(ai)
