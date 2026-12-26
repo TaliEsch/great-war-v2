@@ -181,8 +181,6 @@ def meadow(render, material, colour, playable, pavement):
     free = playable & ~(render.woods | render.wet | render.stream | render.channel | pavement)
     grass = [profile.base_slot, *profile.alt_grass_slots]
     pasture = free[::step] & np.isin(tiles, grass)
-    if old.count and old.stock:
-        undergrowth((tiles, tint), pasture, free[::step], (profile.wood_slot, profile.moss_slot), old.count)
     rows, cols = np.indices(material.shape)
     side = -1 if render.spec.depth % 2 else 1
     first = max(old.count, render.spec.rim_cells)
@@ -212,6 +210,10 @@ def meadow(render, material, colour, playable, pavement):
         gain = _unit((span - np.arange(span)) / (span / 2))[:, None, None]
         mix = np.rint(near * gain + far * (1 - gain)).astype(far.dtype)
         far[neutral] = mix[neutral]
+        # Apply the shadow last: brighter inherited pasture must not fill
+        # in the dimmer outer fringe of a clearing behind the trees.
+        if old.stock:
+            undergrowth((tiles, tint), pasture, free[::step], (profile.wood_slot, profile.moss_slot), edge)
 
 
 def scallop(reserve, join, *, copied_is_south):
