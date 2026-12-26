@@ -1232,6 +1232,24 @@ local function test_baseline_failure_latches_removal_and_protects_non_trench()
     d2.on_work({ Object = old2 })
     check(#w2.removed_works == 0, 'skipped baseline id latches removal off')
 
+    -- Case 2b: explicit false return from Collect_Objects_By_Classification also latches removal OFF
+    local w2b =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local old2b = w2b.add_building(615, w2b.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local real_collect2b = w2b.host.game.Collect_Objects_By_Classification
+    local ret_false = true
+    w2b.host.game.Collect_Objects_By_Classification = function(set, cls)
+        if cls == 'Building' and ret_false then
+            return false
+        end
+        return real_collect2b(set, cls)
+    end
+    local d2b = assert(HGRuntime.open(senv, w2b.host), 'runtime opens on explicit false collect')
+    ret_false = false
+    d2b.on_tick(1)
+    d2b.on_work({ Object = old2b })
+    check(#w2b.removed_works == 0, 'explicit false collect latches removal off')
+
     -- Case 3: healthy baseline still protects non-trench Buildings & logs removal ONLY when remove_work returns true
     local logs3 = {}
     local senv3 = make_standing_env(logs3, true)

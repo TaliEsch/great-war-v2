@@ -736,9 +736,9 @@ local function collect_building_ids(game)
     if not ok_s or not set then
         return false, nil, 'create objectset failed'
     end
-    local ok_c, err_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
-    if not ok_c then
-        return false, nil, tostring(err_c)
+    local ok_c, res_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    if not ok_c or res_c == false then
+        return false, nil, ok_c and 'collect returned false' or tostring(res_c)
     end
     local captured, skipped = {}, false
     local ok_loop, err_loop = pcall(function()
@@ -921,9 +921,9 @@ local function audit_new_works(env, host, state)
         return
     end
     local set = game.Create_ObjectSet()
-    local ok_c, err_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
-    if not ok_c then
-        log_fault_once(host, state, 'nobuild', err_c)
+    local ok_c, res_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    if not ok_c or res_c == false then
+        log_fault_once(host, state, 'nobuild', ok_c and 'collect returned false' or res_c)
         return
     end
     for obj in game.ObjectSet_Values(set) do
