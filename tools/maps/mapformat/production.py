@@ -300,9 +300,10 @@ def tree_source(style):
     return ted.Terrain(ted_container.encode(groups))
 
 
-def _with_roads(style, nodes):
+def _with_roads(style, nodes, bounds):
     groups = list(style.groups)
     grid = ted_container.tree(*groups[1])
+    grid = scene.play_rectangle(grid, bounds)
     # Terrain 257 holds the ordered spline array in child 9.
     terrain = 257, scene._child(grid, 257)
     groups[1] = ted_container.streams(scene._replace(grid, 257, scene._replace(terrain, 9, nodes)[1]))
@@ -492,7 +493,7 @@ class Render:
         # All splines were projected onto the quantized field. Do not resample
         # the bounds or translate paths a second time when writing the TED.
         data = g.btf.rebuild_ted_bytes(
-            _with_roads(self.style, nodes),
+            _with_roads(self.style, nodes, self.spec.playable_bounds),
             heights_by_plane=self.planes,
             new_props_nodes=objects,
             z_grid_f32=self.z.astype("<f4"),

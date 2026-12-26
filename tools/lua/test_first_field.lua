@@ -146,7 +146,7 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
         end
         local host = visit(fixture, source, region, depth, data)
         local map = lib('Mechanics/depth').field(data, region, depth)
-        local h = roster(region == 19, map)
+        local h = roster(host.facts.attacker == 'Faction2_Strategic', map)
         host.game, host.sides, host.calls, host.units = h.game, h.sides, 0, h.units
         for k, v in pairs(h.link) do
             if k ~= 'Log' then

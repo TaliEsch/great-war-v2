@@ -30,6 +30,8 @@ Stock `FAR_20X25_MAP_01`: SHARED and dated SOB bounds ±12,440 × ±15,736; CPD 
 10. Road overlays inspected against all three projected sheets. Independent picture review still required.
 
 ### Offline measurements · [ground review](../ground-review.md)
+The first editor trial restored the stock ±15,736 rear from TED group 1/259 despite the shorter SOB. Generate both corners at ±15,520 before staging; never crop an editor export. The original trial remains quarantined pending a fresh save and bounds and navigation checks.
+
 Measurements below predate the D1 road correction. Layout-only rebuild with stock-edge support (`b83ccc34`, before scenery): seam rows 253 / 247 / 247; TED SHA-256 prefixes `edc259a88b0c`, `c1ee04517bb2`, `c90c5d07a972`.
 All six HQs and 14 flags match their control markers and declared regions; all 24 arrival magnets sit on reserve in friendly territory. All 20 objectives have both approaches and are reachable from all eight entrances on their respective fields. The movement check uses joined CPDs, not saved paths. Period and blocking shares are whole / middle band in percent; blocking includes brush. Middle-band canopy / canopy with floor: 13.60 / 17.08%, 13.10 / 16.83%, 8.52 / 11.26%. Largest blocking stands in depth order: 8.90, 13.92 and 11.06 ha. Approach examples give tank / foot X at midfield.
 
