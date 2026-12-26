@@ -19,7 +19,7 @@ Both HQs sit on the east side. Unlike Bezonvaux, the south holds the highest gro
 
 ## Period woods on the campaign route
 
-The early field put blocking woods in the wet meadows of the Orne. Leave that [played pair](../played-land.md) alone as a control. Use [canopy.json](canopy.json) to make a separate candidate from the **pre-editor** survey. Do not replace any `land.json` or campaign selection until a new Save As passes readback.
+The early field put blocking woods in the wet meadows of the Orne. Leave that [played pair](../played-land.md) alone as a control. Use [canopy.json](canopy.json) and the [new front lines](revised-lines.json) to make a separate candidate from the **pre-editor** survey. Do not replace any `land.json` or campaign selection until a new Save As passes readback.
 
 1. Authenticate all four dry layers and the old layout at `976bcb7a`. The editor rewrote the shared objects, not the terrain or movement. Verify the separate six-file control with `advance.baked`. Keep both sets. The current rules apply to the new candidate.
 2. Use the two full-size period masks from `gq-woods-built`. Read the game grid south first. Join on the 560-row advance before `copse.select`, padding the far end only for the three-field frame. On the receiving field take the first 247 rows and every old Brush group unchanged from the dry survey. The new canopy may not enter `woods.corridors`, the water region and its five-cell bank, the reinforcement strips, or the clearings for the four paid lines, six sites and eight entrances.
