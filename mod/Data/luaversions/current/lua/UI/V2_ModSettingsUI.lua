@@ -10,6 +10,7 @@ local Registry = require('ModSettings.Registry')
 ---@field net_window_count integer
 ---@field net_window_dropped boolean
 ---@field net_clock_warned boolean
+---@field trace_fn (fun(tag: string))?
 
 ---@class ModSettingsUIState
 ---@field scene any
@@ -104,6 +105,7 @@ local function get_store()
             net_window_count = 0,
             net_window_dropped = false,
             net_clock_warned = false,
+            trace_fn = nil,
         }
     end
     if type(ModSettings) ~= 'table' then
@@ -144,6 +146,43 @@ local function now_second(store)
 end
 
 ---@param store ModSettingsSharedStore
+---@param tag string
+local function emit_trace(store, tag)
+    if type(store.trace_fn) == 'function' then
+        pcall(store.trace_fn, tag)
+    end
+end
+
+---@param store ModSettingsSharedStore
+---@param msg string
+---@return boolean
+local function allow_net_send(store, msg)
+    local sec = now_second(store)
+    if sec == nil then
+        if not store.net_clock_warned then
+            store.net_clock_warned = true
+            print('[ModSettings] clock unavailable; bypassing per-second rate window')
+        end
+        return true
+    end
+    if store.net_window_sec ~= sec then
+        store.net_window_sec = sec
+        store.net_window_count = 0
+        store.net_window_dropped = false
+    end
+    if store.net_window_count >= MAX_NET_SENDS_PER_SEC then
+        if not store.net_window_dropped then
+            store.net_window_dropped = true
+            print('[ModSettings] rate-limit drop msg=' .. tostring(msg))
+        end
+        emit_trace(store, 'net_rate_drop')
+        return false
+    end
+    store.net_window_count = store.net_window_count + 1
+    return true
+end
+
+---@param store ModSettingsSharedStore
 ---@param msg string
 ---@param payload string
 ---@return boolean
@@ -151,26 +190,14 @@ local function send_server_message(store, msg, payload)
     local api = (PGGame and type(PGGame.Server_Send_Network_Message) == 'function' and PGGame)
         or (store.net_api and type(store.net_api.Server_Send_Network_Message) == 'function' and store.net_api)
     if not api then
+        emit_trace(store, 'net_no_api')
         return false
     end
-    local sec = now_second(store)
-    if sec ~= nil then
-        if store.net_window_sec ~= sec then
-            store.net_window_sec = sec
-            store.net_window_count = 0
-            store.net_window_dropped = false
-        end
-        if store.net_window_count >= MAX_NET_SENDS_PER_SEC then
-            if not store.net_window_dropped then
-                store.net_window_dropped = true
-                print('[ModSettings] rate-limit drop msg=' .. tostring(msg))
-            end
-            return false
-        end
-        store.net_window_count = store.net_window_count + 1
-    elseif not store.net_clock_warned then
-        store.net_clock_warned = true
-        print('[ModSettings] clock unavailable; bypassing per-second rate window')
+    if not allow_net_send(store, msg) then
+        return false
+    end
+    if msg == 'MODSETTINGS_SET' then
+        emit_trace(store, 'before_net_set')
     end
     api.Server_Send_Network_Message(msg, payload)
     return true
@@ -696,11 +723,26 @@ end
 
 ---@param state ModSettingsUIState
 ---@param slot table
-local function invoke_slot_change(state, slot)
-    if not scene_alive(state) or state.rebuilding or slot.in_change then
-        return
+---@return string?
+local function slot_block_reason(state, slot)
+    if not scene_alive(state) then
+        return 'slot_early_scene'
+    elseif state.rebuilding then
+        return 'slot_early_rebuilding'
+    elseif slot.in_change then
+        return 'slot_early_in_change'
+    elseif type(slot.on_change) ~= 'function' then
+        return 'slot_early_no_fn'
     end
-    if type(slot.on_change) ~= 'function' then
+    return nil
+end
+
+---@param state ModSettingsUIState
+---@param slot table
+local function invoke_slot_change(state, slot)
+    local reason = slot_block_reason(state, slot)
+    if reason then
+        emit_trace(get_store(), reason)
         return
     end
     slot.in_change = true
@@ -734,9 +776,13 @@ local function get_bool_slot(state, idx, row_idx)
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
             if type(slot.ctrl.Set_Is_Automated) == 'function' then
-                slot.ctrl:Set_Is_Automated(false)
+                slot.ctrl:Set_Is_Automated(true)
             end
+            bind_signal('Mouse_On', slot.ctrl, function()
+                emit_trace(get_store(), 'bool_btn_mouse_on')
+            end)
             bind_signal('Button_Clicked', slot.ctrl, function()
+                emit_trace(get_store(), 'bool_btn_signal')
                 invoke_slot_change(state, slot)
             end)
         end
@@ -886,6 +932,7 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
     end
     set_checkbox_silent(slot.ctrl, Registry.get(store.reg, mod_id, item.key) == true)
     slot.on_change = function()
+        emit_trace(store, 'bool_on_change')
         local cur = Registry.get(store.reg, mod_id, item.key) == true
         local updated = apply_setting(store, mod_id, item.key, not cur, true)
         if updated ~= nil then
@@ -1247,6 +1294,13 @@ function M.attach(scene)
     store.active_state = state
     print('[ModSettings] hooked UI_GameOptionsConsolidated')
     return true
+end
+
+---Attach an optional trace callback for TEST kits and offline tests.
+---@param fn (fun(tag: string))?
+function M.attach_trace(fn)
+    local store = get_store()
+    store.trace_fn = type(fn) == 'function' and fn or nil
 end
 
 ---Reset client UI state (used by offline tests).
