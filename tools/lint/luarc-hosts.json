@@ -487,7 +487,7 @@
         "require": "fun(name: string): any",
         "Misc": "{GetDifficulty?: (fun(index?: integer): number?)}?",
         "PGGame": "{Get_Object_Attribute_Value?: (fun(player: any, attr: string): number?), Get_Player_Currency?: (fun(player: any): number?)}?",
-        "PGServer": "{Set_Object_Attribute?: (fun(player: any, attr: string, value: number)), Create_EffectApplicationStruct?: (fun(): table), Activate_Effect_Generator?: (fun(name: string, app: table): integer?), Deactivate_Effect_Generator?: (fun(id: integer): boolean?), Modify_Player_Currency?: (fun(player: any, delta: number))}?"
+        "PGServer": "{Set_Object_Attribute?: (fun(player: any, attr: string, value: number)), Create_EffectApplicationStruct?: (fun(): any), Activate_Effect_Generator?: (fun(name: string, app: any): integer?), Deactivate_Effect_Generator?: (fun(id: integer): boolean?), Modify_Player_Currency?: (fun(player: any, delta: number))}?"
     },
     "modsettings_ui_common": {
         "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",

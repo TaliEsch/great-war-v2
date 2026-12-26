@@ -415,35 +415,60 @@ local function test_save_lock_in_and_non_compounding_attrs()
     Server._reset_for_test()
 end
 
-local function make_effect_server_mock(activated, deactivated, supply_deltas)
+local function make_effect_server_mock(activated, deactivated, supply_deltas, opts)
     local next_id = 100
+    local use_userdata = type(opts) == 'table' and opts.use_userdata == true
+    local fail_activation = type(opts) == 'table' and opts.fail_activation == true
+    local app_records = {}
+    local setter_names = {
+        'Set_Source_Object',
+        'Set_Target_Object',
+        'Set_Original_Source_Object',
+        'Set_Original_Target_Object',
+        'Set_Original_Player',
+    }
     return {
         Create_EffectApplicationStruct = function()
-            local app = { _pg_type = 'CEffectApplicationStruct', setters = {} }
-            local setter_names = {
-                'Set_Source_Object',
-                'Set_Target_Object',
-                'Set_Original_Source_Object',
-                'Set_Original_Target_Object',
-                'Set_Original_Player',
-            }
+            local setters = {}
+            local methods = {}
             for i = 1, #setter_names do
                 local sname = setter_names[i]
-                app[sname] = function(self, obj)
-                    self.setters[sname] = obj
+                methods[sname] = function(_, obj)
+                    setters[sname] = obj
                 end
             end
+            if use_userdata and type(newproxy) == 'function' then
+                local ud = newproxy(true)
+                local mt = getmetatable(ud)
+                mt.__index = methods
+                app_records[ud] = { _pg_type = 'CEffectApplicationStruct', setters = setters }
+                return ud
+            end
+            local app = { _pg_type = 'CEffectApplicationStruct', setters = setters }
+            for k, fn in pairs(methods) do
+                app[k] = fn
+            end
+            app_records[app] = app
             return app
         end,
         Activate_Effect_Generator = function(name, app)
             expect(type(name) == 'string', 'Activate_Effect_Generator arg #1 must be string')
+            local rec = app_records[app]
             expect(
-                type(app) == 'table' and app._pg_type == 'CEffectApplicationStruct',
+                rec ~= nil and rec._pg_type == 'CEffectApplicationStruct',
                 'Activate_Effect_Generator arg #2 must be CEffectApplicationStruct'
             )
-            expect(app.setters.Set_Original_Player ~= nil, 'app struct populated Original_Player')
+            expect(rec.setters.Set_Original_Player ~= nil, 'app struct populated Original_Player')
+            if fail_activation then
+                return 0
+            end
             next_id = next_id + 1
-            activated[#activated + 1] = { id = next_id, name = name, player = app.setters.Set_Original_Player }
+            activated[#activated + 1] = {
+                id = next_id,
+                name = name,
+                player = rec.setters.Set_Original_Player,
+                app_type = type(app),
+            }
             return next_id
         end,
         Deactivate_Effect_Generator = function(gen_id)
@@ -503,6 +528,32 @@ local function test_tactical_late_sync_fires_effects()
     Server.set('v2_ai_cheats', 'health_bonus', 'preset')
     expect(#deactivated == 2 and deactivated[2] == activated[2].id, 'reset to preset deactivated active ID')
     expect(#activated == 2, 'reset to preset activated zero new generators')
+
+    -- Real build-17044257 CEffectApplicationStruct userdata (newproxy) + failed activation (gen_id=0) never latches.
+    local ud_act, ud_deact, ud_sup = {}, {}, {}
+    env.PGServer =
+        make_effect_server_mock(ud_act, ud_deact, ud_sup, { use_userdata = true, fail_activation = true })
+    local fail_vstate = {}
+    Server.set('v2_ai_cheats', 'health_bonus', '50')
+    Bridge.init_tactical('AI_UD', fail_vstate)
+    expect(
+        fail_vstate.applied_health_gen == nil and fail_vstate.applied_health_gen_id == nil,
+        'failed activation (gen_id=0) must NOT latch applied_health_gen'
+    )
+    env.PGServer = make_effect_server_mock(ud_act, ud_deact, ud_sup, { use_userdata = true })
+    Bridge.init_tactical('AI_UD', fail_vstate)
+    expect(
+        #ud_act == 1 and ud_act[1].name == 'V2_AI_Cheat_Health_P50' and ud_act[1].app_type == 'userdata',
+        'CEffectApplicationStruct userdata accepted and activated cleanly'
+    )
+    Bridge.deactivate_tactical_effects(fail_vstate)
+    expect(
+        #ud_deact == 1
+            and ud_deact[1] == ud_act[1].id
+            and fail_vstate.applied_health_gen == nil
+            and fail_vstate.applied_health_gen_id == nil,
+        'deactivate_tactical_effects cleanly deactivated userdata generator ID'
+    )
 
     env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     Server._reset_for_test()
@@ -917,6 +968,7 @@ local function test_strategic_and_tactical_hook_integration()
         end,
     }
     env.InitializeAI(1, 1)
+    Server.set('v2_ai_cheats', 'health_bonus', '50')
     Server.set('v2_ai_cheats', 'supply_bonus', '50')
     Server.set('v2_ai_cheats', 'relaxed_limits', true)
     Server.set('v2_ai_cheats', 'fast_reinforce', true)
@@ -960,6 +1012,21 @@ local function test_strategic_and_tactical_hook_integration()
     expect(
         env.DefenseManager.Init == orig_def_init and env.DefenseManager.SpawnDefenders == orig_spawn_def,
         'Rollback restored DefenseManager.Init and DefenseManager.SpawnDefenders'
+    )
+    expect(
+        #tac_act == 1 and #tac_deact == 1 and tac_deact[1] == tac_act[1].id,
+        'Rollback deactivated active tactical cheat EffectGenerator ID'
+    )
+    expect(
+        env.DefenseManager.DefenseTick == 5.0
+            and timer_stops == 2
+            and #timer_starts == 3
+            and timer_starts[3].sec == 5.0,
+        'Rollback restored DefenseManager.DefenseTick=5.0 and restarted UpdateTimer at 5.0s'
+    )
+    expect(
+        env.AIData.MaxActiveTanks == 4 and env.AIData.DefensePulse == 5.0,
+        'Rollback restored stock AIData.MaxActiveTanks and DefensePulse'
     )
     env.require = saved_require
     env.CompanyBehaviors = saved_cb

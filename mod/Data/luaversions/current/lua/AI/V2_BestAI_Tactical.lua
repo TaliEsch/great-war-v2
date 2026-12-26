@@ -169,11 +169,16 @@ local HOST = {
     orig_offense_director = nil,
     orig_scout_check = nil,
     orig_coordinate_attackers = nil,
+    orig_defense_init = nil,
+    orig_spawn_defenders = nil,
     orig_allocate_defenses = nil,
     orig_allocate_trenches = nil,
-    orig_defense_update = nil,
     orig_launch_air = nil,
     orig_request_artillery = nil,
+    defense_mgr = nil,
+    defense_update_timer = nil,
+    in_burst_spawn = false,
+    burst_extra_companies = nil,
     dmg_signal_handles = {},
 }
 
@@ -587,10 +592,21 @@ local function restore_field(tbl, key, orig)
     end
 end
 
+local sync_aidata_cheats
+local sync_defense_tick_timer
+
 ---Restore every wrapped stock callback, stop any active V2 timer, and disable V2 hooks on error.
 function V2_BestAI_Rollback()
     ensure_state().disabled = true
     stop_defense_timer()
+    if HOST.CheatsBridge and type(HOST.CheatsBridge.deactivate_tactical_effects) == 'function' then
+        pcall(HOST.CheatsBridge.deactivate_tactical_effects, HOST.cheat_vstate)
+    end
+    HOST.cheats = {}
+    sync_aidata_cheats({}, nil)
+    sync_defense_tick_timer(HOST.defense_mgr or DefenseManager)
+    HOST.burst_extra_companies = nil
+    HOST.in_burst_spawn = false
     if HOST.orig_load_gameplay_data then
         LoadGameplayData = HOST.orig_load_gameplay_data
     end
@@ -831,7 +847,7 @@ local function sync_defense_pulse(cheats, cdata)
     end
 end
 
-local function sync_aidata_cheats(cheats, cdata)
+function sync_aidata_cheats(cheats, cdata)
     if type(AIData) ~= 'table' then
         return
     end
@@ -839,7 +855,7 @@ local function sync_aidata_cheats(cheats, cdata)
     sync_defense_pulse(cheats, cdata)
 end
 
-local function sync_defense_tick_timer(dm)
+function sync_defense_tick_timer(dm)
     if type(dm) ~= 'table' then
         return
     end

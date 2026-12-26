@@ -315,12 +315,15 @@ local function build_player_app_struct(ai_player)
         return nil
     end
     local ok, app = pcall(PGServer.Create_EffectApplicationStruct)
-    if not ok or type(app) ~= 'table' then
+    if not ok or (type(app) ~= 'table' and type(app) ~= 'userdata') then
         return nil
     end
     for i = 1, #APP_OBJECT_SETTERS do
-        local fn = app[APP_OBJECT_SETTERS[i]]
-        if type(fn) == 'function' then
+        local setter = APP_OBJECT_SETTERS[i]
+        local ok_get, fn = pcall(function()
+            return app[setter]
+        end)
+        if ok_get and type(fn) == 'function' then
             pcall(fn, app, ai_player)
         end
     end
@@ -354,12 +357,20 @@ local function sync_effect_generator(ai_player, gen_name, vstate, name_key, id_k
         return
     end
     local ok, gen_id = pcall(PGServer.Activate_Effect_Generator, want, app)
-    if ok then
+    if ok and type(gen_id) == 'number' and gen_id > 0 then
         vstate[name_key] = want
-        if type(gen_id) == 'number' then
-            vstate[id_key] = gen_id
-        end
+        vstate[id_key] = gen_id
     end
+end
+
+---Deactivate any live tactical cheat EffectGenerators recorded in `vstate` (e.g. on AI rollback).
+---@param vstate table?
+function M.deactivate_tactical_effects(vstate)
+    if type(vstate) ~= 'table' then
+        return
+    end
+    deactivate_prev_generator(vstate, 'applied_health_gen', 'applied_health_gen_id')
+    deactivate_prev_generator(vstate, 'applied_damage_gen', 'applied_damage_gen_id')
 end
 
 local function apply_battle_supply_once(ai_player, delta, vstate)
