@@ -7,37 +7,22 @@
 ---@class V2PrebattleCosts
 ---@field light_arty integer
 ---@field heavy_arty integer
----@field siege_barrage integer
----@field rolling integer
----@field smoke integer
----@field gas integer
----@field airburst integer
----@field light_suppress integer
----@field heavy_area integer
----@field bombardment_day integer
 
 ---@class V2PrebattleInvariants
 ---@field free_supply_supplement integer
 ---@field persona_tilt_max number
----@field siege_cooldown_s number
----@field enemy_arty_target_priority integer
----@field stock_arty_target_priority integer
 
 ---@class V2PrebattleEraSpec
 ---@field id 'early'|'mid'|'late'
 ---@field has_light_arty boolean
 ---@field has_heavy_arty boolean
 ---@field has_siege boolean
----@field has_rolling boolean
----@field has_smoke boolean
----@field has_gas boolean
----@field has_airburst boolean
----@field has_stormtroopers boolean
 ---@field max_light integer
 ---@field max_heavy integer
 ---@field max_bombardment_days integer
 
 ---@class V2PrebattlePlanTuning
+---@field bombardment_day_cost integer
 ---@field live_reserve_floor_offense integer
 ---@field live_reserve_floor_defense integer
 ---@field live_reserve_fraction_offense number
@@ -80,6 +65,8 @@
 ---@field enemy_arty_target_priority integer
 ---@field stock_arty_target_priority integer
 ---@field assault_patterns string[]
+---@field antitank_patterns string[]
+---@field tank_patterns string[]
 ---@field defender_patterns string[]
 ---@field non_defender_patterns string[]
 
@@ -107,35 +94,19 @@ return {
     invariants = {
         free_supply_supplement = 0,
         persona_tilt_max = 0.15,
-        siege_cooldown_s = 200.0,
-        enemy_arty_target_priority = 3,
-        stock_arty_target_priority = 7,
     },
-    -- Verified stock TacticalPrice / fire-support Supply costs (zero free supplements).
+    -- Verified stock XML TacticalPrice battery costs (zero free Supply supplements).
     costs = {
         light_arty = 70,
         heavy_arty = 90,
-        siege_barrage = 200,
-        rolling = 14,
-        smoke = 10,
-        gas = 80,
-        airburst = 70,
-        light_suppress = 6,
-        heavy_area = 8,
-        bombardment_day = 60,
     },
-    -- Era-true availability matrix (1914-15 Early, 1916 Mid, 1917-18 Late).
+    -- Era-true artillery & siege availability matrix (1914-15 Early, 1916 Mid, 1917-18 Late).
     eras = {
         early = {
             id = 'early',
             has_light_arty = true,
             has_heavy_arty = true,
             has_siege = false,
-            has_rolling = false,
-            has_smoke = false,
-            has_gas = false,
-            has_airburst = false,
-            has_stormtroopers = false,
             max_light = 3,
             max_heavy = 2,
             max_bombardment_days = 2,
@@ -145,11 +116,6 @@ return {
             has_light_arty = true,
             has_heavy_arty = true,
             has_siege = true,
-            has_rolling = true,
-            has_smoke = false,
-            has_gas = true,
-            has_airburst = false,
-            has_stormtroopers = false,
             max_light = 4,
             max_heavy = 3,
             max_bombardment_days = 4,
@@ -159,18 +125,15 @@ return {
             has_light_arty = true,
             has_heavy_arty = true,
             has_siege = true,
-            has_rolling = true,
-            has_smoke = true,
-            has_gas = true,
-            has_airburst = true,
-            has_stormtroopers = true,
             max_light = 4,
             max_heavy = 4,
             max_bombardment_days = 4,
         },
     },
-    -- Honest Supply-scored pre-battle planning parameters (replaces stock 3/3/1 + 75% 4-day roll).
+    -- Design tuning constants for honest Supply-scored pre-battle planning
+    -- (replaces stock 3/3/1 caps and flat 75% 4-day roll; bombardment_day_cost is a tuning budget weight).
     prebattle = {
+        bombardment_day_cost = 60,
         live_reserve_floor_offense = 180,
         live_reserve_floor_defense = 220,
         live_reserve_fraction_offense = 0.30,
@@ -193,7 +156,7 @@ return {
         min_efficiency_defense = 0.62,
         bombardment_min_batteries = 1,
     },
-    -- Fog-legal siege-fire target scoring (gated solely by Supply >= 200 and cooldown == 0).
+    -- Fog-legal siege-fire target scoring (single source for verified stock 200-Supply siege cost & 200 s cooldown).
     siege = {
         cost = 200,
         cooldown_s = 200.0,
@@ -226,6 +189,8 @@ return {
         enemy_arty_target_priority = 3,
         stock_arty_target_priority = 7,
         assault_patterns = { 'STORM', 'GRENADIER', 'RAIDER', 'STOSS', 'ASSAULT' },
+        antitank_patterns = { 'ANTITANK', 'ANTI_TANK', 'ANTI-TANK', 'AT_INF' },
+        tank_patterns = { 'TANK', 'ARMOR' },
         defender_patterns = { 'INF', 'RIFLE', 'MG', 'MACHINEGUN', 'GARRISON', 'TRENCH_GUARD' },
         non_defender_patterns = { 'TANK', 'ARMOR', 'ARTY', 'ARTILLERY', 'HOWITZER', 'BALLOON', 'AIR', 'PLANE' },
     },

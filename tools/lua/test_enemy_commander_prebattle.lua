@@ -29,6 +29,7 @@ end
 local Core = load_isolated('V2/Core.lua')
 local Store = load_isolated('V2/Store.lua')
 local Util = load_isolated('V2/Util.lua')
+local AttackRule = load_isolated('V2/Mechanics/enemy_commander_attack.lua')
 local Data = load_isolated('V2/Mechanics/enemy_commander_prebattleData.lua')
 local Rule = load_isolated('V2/Mechanics/enemy_commander_prebattle.lua')
 
@@ -65,18 +66,16 @@ local function test_data_invariants_and_costs()
     check(Data.schema == 1, 'prebattleData schema == 1')
     check(Data.invariants.free_supply_supplement == 0, 'zero free Supply supplements')
     check(Data.invariants.persona_tilt_max == 0.15, 'persona tilt max locked at 15%')
-    check(Data.invariants.siege_cooldown_s == 200.0, 'siege cooldown == 200s')
-    check(Data.invariants.enemy_arty_target_priority == 3, 'enemy arty priority raised to 3')
-    check(Data.invariants.stock_arty_target_priority == 7, 'stock arty priority recorded as 7')
+    check(Data.siege.cost == 200, 'single source siege cost == 200')
+    check(Data.siege.cooldown_s == 200.0, 'siege cooldown == 200s')
+    check(Data.partition.enemy_arty_target_priority == 3, 'enemy arty priority raised to 3')
+    check(Data.partition.stock_arty_target_priority == 7, 'stock arty priority recorded as 7')
 
-    -- Verified stock TacticalPrice / fire-support Supply costs.
+    -- Verified stock XML TacticalPrice battery costs & separate tuning bombardment weight.
     check(Data.costs.light_arty == 70, 'light arty cost == 70')
     check(Data.costs.heavy_arty == 90, 'heavy arty cost == 90')
-    check(Data.costs.siege_barrage == 200, 'siege barrage cost == 200')
-    check(Data.costs.rolling == 14, 'rolling barrage cost == 14')
-    check(Data.costs.smoke == 10, 'smoke cost == 10')
-    check(Data.costs.gas == 80, 'gas cost == 80')
-    check(Data.costs.airburst == 70, 'airburst cost == 70')
+    check(Data.costs.siege_barrage == nil and Data.costs.bombardment_day == nil, 'no dead/duplicated costs')
+    check(Data.prebattle.bombardment_day_cost == 60, 'tuning bombardment day weight == 60')
 
     -- All 4 Stage 4 personas present with multipliers strictly within [0.85, 1.15].
     check(#Data.persona_order == 4, 'exactly 4 Stage 4 personas configured')
@@ -102,7 +101,6 @@ end
 local function test_prebattle_supply_reserve_and_eras()
     local axis = { id = 101, x = 1200, y = 4800, kind = 'CONTROL_POINT' }
 
-    -- Low Supply never bankrupts live-battle Supply reserve floor.
     local low_off = Rule.plan_prebattle_artillery({
         supply = 150,
         mode = 'offense',
@@ -116,7 +114,15 @@ local function test_prebattle_supply_reserve_and_eras()
     )
     check(low_off.total_cost == 0 and low_off.remaining_supply == 150, 'low supply preserves 100% live Supply')
 
-    -- Exact cost accounting & era caps across Early / Mid / Late at high Supply.
+    -- Non-finite planned_axis coordinates rejected cleanly.
+    local nan_axis = Rule.plan_prebattle_artillery({
+        supply = 1200,
+        mode = 'offense',
+        era = 'mid',
+        planned_axis = { id = 999, x = 0 / 0, y = 100, kind = 'HQ' },
+    }, Data)
+    check(nan_axis.bombardment_target == nil, 'NaN planned_axis rejected cleanly')
+
     local eras = { 'early', 'mid', 'late' }
     local plans = {}
     for i = 1, #eras do
@@ -155,8 +161,6 @@ local function test_prebattle_offense_vs_defense_and_personas()
         { id = 2, kind = 'SPUR_MORTAR_CONCRETE', x = -850, y = 3400, hp = 600 },
     }
 
-    -- Defence: low Supply spends 0; high Supply scales batteries & modest counter-prep bombardment while
-    -- keeping a larger live-battle Supply reserve than offense.
     local def_low = Rule.plan_prebattle_artillery({
         supply = 210,
         mode = 'defense',
@@ -198,8 +202,6 @@ local function test_prebattle_offense_vs_defense_and_personas()
         'offense runs >= bombardment days than defence'
     )
 
-    -- All 4 personas at moderate offensive Supply produce valid bounded plans,
-    -- with Siege Breaker investing more in heavy/bombardment than Opportunist.
     local by_persona = {}
     for i = 1, #Data.persona_order do
         local pid = Data.persona_order[i]
@@ -225,7 +227,6 @@ local function test_prebattle_offense_vs_defense_and_personas()
         'OPERATIONAL_OPPORTUNIST invests >= light batteries vs SIEGE_BREAKER'
     )
 
-    -- Existing batteries count toward diminishing returns & enable bombardment without buying new batteries.
     local carry_plan = Rule.plan_prebattle_artillery({
         supply = 320,
         mode = 'offense',
@@ -240,7 +241,6 @@ local function test_prebattle_offense_vs_defense_and_personas()
     )
     check(carry_plan.bombardment_days >= 1, 'existing batteries allow bombardment immediately')
 
-    -- Tampered persona tilt outside +/-15% is strictly clamped by rule.
     local tampered = deep_copy(Data)
     tampered.personas.SIEGE_BREAKER.heavy_mult = 5.0
     local clamped = Rule.plan_prebattle_artillery({
@@ -265,7 +265,6 @@ local function test_siege_target_gates_and_fog_honesty()
         { id = 13, kind = 'HQ', x = 0, y = 5200, hp = 1000 },
     }
 
-    -- Early era has no siege artillery.
     local early_res = Rule.score_siege_target({
         supply = 600,
         cooldown_s = 0,
@@ -274,13 +273,42 @@ local function test_siege_target_gates_and_fog_honesty()
     }, works, {}, Data)
     check(not early_res.eligible and early_res.reason == 'era_unavailable', 'early era rejects siege fire')
 
-    -- Supply < 200 gated out; cooldown > 0 gated out.
     local low_sup = Rule.score_siege_target({ supply = 199, cooldown_s = 0, era = 'mid' }, works, {}, Data)
     check(not low_sup.eligible and low_sup.reason == 'insufficient_supply', 'siege requires Supply >= 200')
     local on_cd = Rule.score_siege_target({ supply = 500, cooldown_s = 12, era = 'mid' }, works, {}, Data)
     check(not on_cd.eligible and on_cd.reason == 'on_cooldown', 'siege requires cooldown == 0')
 
-    -- Exact Supply == 200, cooldown == 0, even after 10 previous uses (no per-battle cap, no tank requirement).
+    -- Non-finite cooldown_s (NaN / +inf) MUST fail closed as on_cooldown.
+    local nan_cd = Rule.score_siege_target({ supply = 500, cooldown_s = 0 / 0, era = 'mid' }, works, {}, Data)
+    local inf_cd = Rule.score_siege_target(
+        { supply = 500, cooldown_s = math.huge, era = 'mid' },
+        works,
+        {},
+        Data
+    )
+    check(not nan_cd.eligible and nan_cd.reason == 'on_cooldown', 'NaN cooldown fails closed')
+    check(not inf_cd.eligible and inf_cd.reason == 'on_cooldown', '+inf cooldown fails closed')
+
+    -- Shared classifier rejects NON_COMBAT_NEEDLES, dead/0-HP works, and NaN coords, and matches COMMAND_TRENCH.
+    local dirty_works = {
+        { id = 90, type_name = 'TRENCH_HQ_SPAWNER_DUMMY', x = 0, y = 0, hp = 9999 },
+        { id = 91, kind = 'HQ', x = 0, y = 100, hp = 0 },
+        { id = 92, kind = 'HQ', x = 0, y = 100, alive = false, hp = 800 },
+        { id = 93, kind = 'HQ', x = 0 / 0, y = 100, hp = 1000 },
+        { id = 94, type_name = 'COMMAND_TRENCH_ALLIES', x = 250, y = 4100, hp = 900 },
+    }
+    local shared_res = Rule.score_siege_target(
+        { supply = 600, cooldown_s = 0, era = 'late', classify_object = AttackRule.classify_object },
+        dirty_works,
+        {},
+        Data
+    )
+    check(
+        shared_res.eligible and shared_res.target.id == 94 and shared_res.target.kind == 'HQ',
+        'shared classifier targets COMMAND_TRENCH HQ while rejecting dummy, 0-HP, dead, and NaN works'
+    )
+
+    -- Exact Supply == 200, cooldown == 0, even after 10 previous uses.
     local exact_ok = Rule.score_siege_target({
         supply = 200,
         cooldown_s = 0,
@@ -291,7 +319,6 @@ local function test_siege_target_gates_and_fog_honesty()
     check(exact_ok.eligible and exact_ok.reason == 'ok', 'siege fires at Supply == 200 and uses_so_far == 10')
     check(exact_ok.target.target_type == 'work' and exact_ok.target.id == 13, 'selects highest-value HQ work')
 
-    -- Concrete MG outscores open firing trench near axis when HQ is absent.
     local no_hq = { works[1], works[2], works[3] }
     local conc_res = Rule.score_siege_target({
         supply = 400,
@@ -301,7 +328,6 @@ local function test_siege_target_gates_and_fog_honesty()
     }, no_hq, {}, Data)
     check(conc_res.eligible and conc_res.target.id == 12, 'prefers Concrete MG over open trench')
 
-    -- Low-value WIRE alone is rejected (never waste 200 Supply on bare wire).
     local wire_only = Rule.score_siege_target(
         { supply = 400, cooldown_s = 0, era = 'late' },
         { works[1] },
@@ -310,49 +336,6 @@ local function test_siege_target_gates_and_fog_honesty()
     )
     check(not wire_only.eligible and wire_only.reason == 'no_valid_target', 'rejects bare wire for siege fire')
 
-    -- FOG HONESTY: 5 hidden unspotted enemy companies MUST be completely rejected (never leaked).
-    local hidden_inf = {
-        { id = 501, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 4000, visible = false },
-        { id = 502, type_name = 'COMPANY_INF_ALLIED_00', x = 100, y = 4050, visible = false },
-        { id = 503, type_name = 'COMPANY_INF_ALLIED_00', x = 150, y = 3980, visible = false },
-        { id = 504, type_name = 'COMPANY_INF_ALLIED_00', x = 50, y = 4100 },
-        { id = 505, type_name = 'COMPANY_INF_ALLIED_00', x = -80, y = 4020, visible = false },
-    }
-    local fog_res =
-        Rule.score_siege_target({ supply = 600, cooldown_s = 0, era = 'late' }, hidden_inf, hidden_inf, Data)
-    check(
-        not fog_res.eligible and fog_res.reason == 'no_valid_target',
-        'rejects hidden unspotted troops in fog'
-    )
-
-    -- Only 2 LOS-spotted companies is below >= 3 massed infantry threshold.
-    local two_vis = {
-        { id = 601, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 4000, visible = true },
-        { id = 602, type_name = 'COMPANY_INF_ALLIED_00', x = 100, y = 4020, visible = true },
-    }
-    local too_few = Rule.score_siege_target({ supply = 600, cooldown_s = 0, era = 'late' }, {}, two_vis, Data)
-    check(not too_few.eligible and too_few.reason == 'no_valid_target', 'rejects < 3 visible companies')
-
-    -- 4 LOS-spotted massed infantry companies ARE targeted at cluster centroid.
-    local four_vis = {
-        { id = 601, type_name = 'COMPANY_INF_ALLIED_00', x = 1000, y = 3000, visible = true },
-        { id = 602, type_name = 'COMPANY_INF_ALLIED_00', x = 1200, y = 3000, visible = true },
-        { id = 603, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 3200, visible = true },
-        { id = 604, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 2800, visible = true },
-        { id = 605, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 3000, visible = false },
-    }
-    local mass_res = Rule.score_siege_target({ supply = 600, cooldown_s = 0, era = 'late' }, {}, four_vis, Data)
-    check(
-        mass_res.eligible and mass_res.target.target_type == 'massed_infantry',
-        'targets massed LOS-spotted infantry'
-    )
-    check(mass_res.target.company_count == 4, 'hidden 5th company excluded from cluster count')
-    check(
-        math.abs(mass_res.target.x - 1100) < 1e-6 and math.abs(mass_res.target.y - 3000) < 1e-6,
-        'aims at visible cluster centroid'
-    )
-
-    -- Persona work-score tilt bounded within 15%: SIEGE_BREAKER > OPERATIONAL_OPPORTUNIST.
     local sb_s = Rule.score_siege_target(
         { supply = 500, cooldown_s = 0, era = 'late', persona_id = 'SIEGE_BREAKER' },
         { works[3] },
@@ -366,6 +349,61 @@ local function test_siege_target_gates_and_fog_honesty()
         Data
     )
     check(sb_s.score > op_s.score, 'SIEGE_BREAKER scores siege work higher than OPERATIONAL_OPPORTUNIST')
+end
+
+local function test_siege_fog_honesty_and_massed_infantry()
+    -- FOG HONESTY: 5 hidden unspotted enemy companies MUST be completely rejected.
+    local hidden_inf = {
+        { id = 501, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 4000, visible = false },
+        { id = 502, type_name = 'COMPANY_INF_ALLIED_00', x = 100, y = 4050, visible = false },
+        { id = 503, type_name = 'COMPANY_INF_ALLIED_00', x = 150, y = 3980, visible = false },
+        { id = 504, type_name = 'COMPANY_INF_ALLIED_00', x = 50, y = 4100 },
+        { id = 505, type_name = 'COMPANY_INF_ALLIED_00', x = -80, y = 4020, visible = false },
+    }
+    local fog_res = Rule.score_siege_target(
+        { supply = 600, cooldown_s = 0, era = 'late', classify_object = AttackRule.classify_object },
+        hidden_inf,
+        hidden_inf,
+        Data
+    )
+    check(
+        not fog_res.eligible and fog_res.reason == 'no_valid_target',
+        'rejects hidden unspotted troops in fog'
+    )
+
+    -- Dead / 0-HP / NaN visible companies are excluded from massed infantry clusters.
+    local dead_and_two = {
+        { id = 601, x = 0, y = 4000, visible = true, hp = 1.0 },
+        { id = 602, x = 100, y = 4020, visible = true, hp = 1.0 },
+        { id = 603, x = 50, y = 4010, visible = true, hp = 0.0 },
+        { id = 604, x = 60, y = 4015, visible = true, alive = false, hp = 1.0 },
+        { id = 605, x = 0 / 0, y = 4015, visible = true, hp = 1.0 },
+    }
+    local too_few = Rule.score_siege_target(
+        { supply = 600, cooldown_s = 0, era = 'late' },
+        {},
+        dead_and_two,
+        Data
+    )
+    check(not too_few.eligible and too_few.reason == 'no_valid_target', 'rejects dead/0-HP/NaN companies')
+
+    local four_vis = {
+        { id = 601, type_name = 'COMPANY_INF_ALLIED_00', x = 1000, y = 3000, visible = true, hp = 1.0 },
+        { id = 602, type_name = 'COMPANY_INF_ALLIED_00', x = 1200, y = 3000, visible = true, hp = 1.0 },
+        { id = 603, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 3200, visible = true, hp = 1.0 },
+        { id = 604, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 2800, visible = true, hp = 1.0 },
+        { id = 605, type_name = 'COMPANY_INF_ALLIED_00', x = 1100, y = 3000, visible = false, hp = 1.0 },
+    }
+    local mass_res = Rule.score_siege_target({ supply = 600, cooldown_s = 0, era = 'late' }, {}, four_vis, Data)
+    check(
+        mass_res.eligible and mass_res.target.target_type == 'massed_infantry',
+        'targets massed LOS-spotted infantry'
+    )
+    check(mass_res.target.company_count == 4, 'hidden 5th company excluded from cluster count')
+    check(
+        math.abs(mass_res.target.x - 1100) < 1e-6 and math.abs(mass_res.target.y - 3000) < 1e-6,
+        'aims at visible cluster centroid'
+    )
 end
 
 local function test_partition_sector_reserves_and_arty_priority()
@@ -388,7 +426,7 @@ local function test_partition_sector_reserves_and_arty_priority()
             sector_id = 'S2',
             hp = 1.0,
         },
-        { id = 3, role = 'infantry', type_name = 'COMPANY_INF_GERMAN_00', x = 500, y = 200, hp = 0.9 },
+        { id = 3, type_name = 'COMPANY_INF_ANTITANK_00', x = 500, y = 200, hp = 0.9 },
         {
             id = 4,
             role = 'stormtrooper',
@@ -398,24 +436,27 @@ local function test_partition_sector_reserves_and_arty_priority()
             hp = 1.0,
         },
         { id = 5, role = 'infantry', type_name = 'COMPANY_ALLIED_GRENADIER_00', x = 200, y = 50, hp = 1.0 },
-        { id = 6, role = 'tank', type_name = 'COMPANY_TANK_A7V', x = 300, y = 0, hp = 1.0 },
+        { id = 6, type_name = 'COMPANY_TANK_A7V', x = 300, y = 0, hp = 1.0 },
         { id = 7, role = 'artillery', type_name = 'ARTILLERY_LIGHT_00', x = 0, y = -2000, hp = 1.0 },
         { id = 8, role = 'infantry', type_name = 'COMPANY_INF_GERMAN_00', x = 0, y = 0, hp = 0.0 },
     }
+    -- Include duplicate S1 entry to verify deduplication merges without overwriting defenders.
     local sectors = {
         { id = 'S1', threatened = true, threat_level = 2.0, x = 0, y = 0 },
+        { id = 'S1', threatened = true, threat_level = 2.5, min_defenders = 1, x = 0, y = 0 },
         { id = 'S2', threatened = true, threat_level = 1.5, x = 2000, y = 0 },
         { id = 'S3', threatened = false, threat_level = 0.0, x = 4000, y = 0 },
     }
     local part = Rule.partition_sector_reserves(companies, sectors, Data)
     check(
         #part.sector_assignments.S1 == 1 and part.sector_assignments.S1[1].id == 1,
-        'S1 keeps its local defender'
+        'duplicate S1 merged cleanly and keeps local defender'
     )
     check(
         #part.sector_assignments.S2 == 1 and part.sector_assignments.S2[1].id == 2,
         'S2 keeps its MG defender'
     )
+    check(#part.defenders == 2, 'deduplicated threatened sectors allocate exact defender count')
     check(part.sector_assignments.S3 == nil, 'unthreatened S3 does not lock static defenders')
     check(#part.unmet_sectors == 0, 'all threatened sector floors met')
     check(#part.assault_reserve == 2, 'stormtrooper + grenadier both reserved for assault')
@@ -430,15 +471,25 @@ local function test_partition_sector_reserves_and_arty_priority()
     check(not has_id(part.defenders, 8) and not has_id(part.offensive_pool, 8), 'dead company excluded')
     check(
         has_id(part.offensive_pool, 3) and has_id(part.offensive_pool, 6),
-        'surplus inf + tank in offensive pool'
+        'anti-tank inf without role + tank without role routed to offensive_pool (not support)'
     )
-    check(#part.support_units == 1 and part.support_units[1].id == 7, 'artillery routed to support_units')
+    check(#part.support_units == 1 and part.support_units[1].id == 7, 'only artillery in support_units')
     check(part.enemy_arty_target_priority == 3, 'enemy artillery targeting priority raised to 3')
     check(part.stock_arty_target_priority == 7, 'stock artillery priority reference preserved as 7')
     check(part.target_priorities.enemy_artillery == 3, 'target_priorities exposes enemy_artillery = 3')
 
+    -- Anti-tank infantry without role fills a threatened sector defence floor.
+    local at_part = Rule.partition_sector_reserves(
+        { { id = 31, type_name = 'COMPANY_INF_ANTITANK_00', x = 10, y = 10, hp = 1.0 } },
+        { { id = 'AT', threatened = true, threat_level = 2.0, x = 0, y = 0 } },
+        Data
+    )
+    check(
+        #at_part.sector_assignments.AT == 1 and at_part.sector_assignments.AT[1].id == 31,
+        'anti-tank infantry classified as line_defender without role'
+    )
+
     -- Scarcity test: 3 threatened sectors, only 1 line infantry + 2 stormtroopers.
-    -- Stormtroopers MUST stay reserved for assault; remaining 2 sectors reported in unmet_sectors.
     local scarce_cos = {
         { id = 21, role = 'infantry', x = 0, y = 0, hp = 1.0 },
         { id = 22, role = 'stormtrooper', x = 0, y = 0, hp = 1.0 },
@@ -478,7 +529,6 @@ local function test_detect_stock_override()
         },
     }
 
-    -- List mode: intact stock passes cleanly.
     local ok_list = Rule.detect_stock_override({
         'InitializeAI',
         'PreBattleManager.PurchaseArtillery',
@@ -487,18 +537,27 @@ local function test_detect_stock_override()
     check(not ok_list.overridden and #ok_list.missing == 0, 'intact stock list check reports not overridden')
     check(ok_list.receipt == 'stock_intact' and ok_list.checked == 3, 'intact receipt and checked count')
 
-    -- List mode: missing symbol detected.
     local miss_list = Rule.detect_stock_override({
         'InitializeAI',
         'DefenseManager',
         'PreBattleManager.MissingMethod',
     }, stock_env)
-    check(miss_list.overridden, 'missing stock symbol sets overridden = true')
-    check(#miss_list.missing == 2, 'reports both missing symbols')
+    check(miss_list.overridden and #miss_list.missing == 2, 'reports both missing symbols')
     check(has_value(miss_list.missing, 'DefenseManager'), 'missing contains DefenseManager')
     check(has_value(miss_list.missing, 'PreBattleManager.MissingMethod'), 'missing contains dotted symbol')
 
-    -- Map mode: another user mod replaces stock function reference -> detected via replaced.
+    -- Mixed list + map table checks BOTH list and map entries, and flags unsupported spec types.
+    local mixed_spec = { 'InitializeAI' }
+    mixed_spec['OffenseManager.ScoutCheck'] = false
+    mixed_spec['PreBattleManager.PurchaseArtillery'] = 42
+    local mixed_res = Rule.detect_stock_override(mixed_spec, stock_env)
+    check(mixed_res.overridden and mixed_res.checked == 3, 'mixed list+map checks all 3 entries')
+    check(
+        has_value(mixed_res.type_mismatch, 'OffenseManager.ScoutCheck')
+            and has_value(mixed_res.type_mismatch, 'PreBattleManager.PurchaseArtillery'),
+        'unsupported false/number specs flagged as type_mismatch'
+    )
+
     local modded_env = {
         InitializeAI = function() end,
         PreBattleManager = {
@@ -522,7 +581,6 @@ local function test_detect_stock_override()
         'structured override receipt emitted'
     )
 
-    -- Nil actual_table handled cleanly without error.
     local nil_res = Rule.detect_stock_override({ 'InitializeAI', 'OffenseManager' }, nil)
     check(nil_res.overridden and #nil_res.missing == 2, 'nil actual_table reports all expected symbols missing')
 end
@@ -544,18 +602,32 @@ local function test_core_store_contract_and_reload()
     Core.dispatch(runtime, root, {
         kind = 'prebattle_plan',
         round = 0,
-        payload = { supply = 1000, mode = 'offense', era = 'late', persona_id = 'SIEGE_BREAKER' },
-    })
-    Core.dispatch(runtime, root, {
-        kind = 'siege_decide',
-        round = 0,
         payload = {
-            ctx = { supply = 900, cooldown_s = 0, era = 'late', persona_id = 'SIEGE_BREAKER' },
-            enemy_works = {
-                { id = 'mg1', type_name = 'TRENCH_SPUR_MG_CONCRETE_ALLIES', x = 0, y = 0, revealed = true },
-            },
+            supply = 1000,
+            mode = 'offense',
+            era = 'late',
+            persona_id = 'SIEGE_BREAKER',
+            planned_axis = { id = 77, x = 500, y = 4200, kind = 'CONTROL_POINT' },
         },
     })
+    -- Polling siege_decide repeatedly MUST NOT increment siege_uses without confirmed siege_fired.
+    for _ = 1, 3 do
+        Core.dispatch(runtime, root, {
+            kind = 'siege_decide',
+            round = 0,
+            payload = {
+                ctx = { supply = 900, cooldown_s = 0, era = 'late', persona_id = 'SIEGE_BREAKER' },
+                enemy_works = { { id = 'mg1', kind = 'SPUR_MG_CONCRETE', x = 0, y = 0, hp = 600 } },
+            },
+        })
+    end
+    local slot = root.slots.enemy_commander_prebattle
+    check(slot.data.siege_uses == 0, 'siege_decide never mutates siege_uses before confirmed receipt')
+    Core.dispatch(runtime, root, { kind = 'siege_fired', round = 0, payload = { confirmed = false } })
+    check(slot.data.siege_uses == 0, 'unconfirmed siege_fired does not increment siege_uses')
+    Core.dispatch(runtime, root, { kind = 'siege_fired', round = 0, payload = { confirmed = true } })
+    check(slot.data.siege_uses == 1, 'confirmed siege_fired increments siege_uses once')
+
     Core.dispatch(runtime, root, {
         kind = 'reserve_partition',
         round = 0,
@@ -567,24 +639,57 @@ local function test_core_store_contract_and_reload()
             sectors = { { id = 'S1', threatened = true, threat_level = 2.0, x = 0, y = 0 } },
         },
     })
-    local slot = root.slots.enemy_commander_prebattle
     check(slot and not slot.disabled, 'Core dispatch keeps slot valid')
     check(
-        slot.data.last_plan.mode == 'offense' and slot.data.last_siege.eligible == true,
-        'plan + siege stored'
+        slot.data.last_plan.mode == 'offense'
+            and slot.data.last_plan.bombardment_target ~= nil
+            and slot.data.last_plan.bombardment_target.id == 77,
+        'plan + actionable bombardment_target persisted in V2/Store'
     )
     check(
-        slot.data.siege_uses == 1 and slot.data.last_partition.assault_reserve == 1,
-        'siege count + partition'
+        slot.data.last_siege.eligible == true and slot.data.last_siege.target_id == 'mg1',
+        'actionable siege target persisted in V2/Store'
     )
+    check(
+        slot.data.last_partition.sector_assignments.S1[1] == 1
+            and slot.data.last_partition.defenders[1] == 1
+            and slot.data.last_partition.assault_reserve[1] == 2
+            and slot.data.last_partition.offensive_pool[1] == 2,
+        'actionable partition ID lists persisted in V2/Store'
+    )
+
     local reloaded = Store.start(runtime, 0, Util.copy(root), true)
     check(reloaded.slots.enemy_commander_prebattle.data.siege_uses == 1, 'Store reload preserves state')
+
+    -- Negative M.valid & corrupt-reload tests.
+    check(Rule.valid({ siege_uses = false }, Data, 0, Util) == false, 'rejects boolean siege_uses')
+    check(Rule.valid({ siege_uses = 1001 }, Data, 0, Util) == false, 'rejects siege_uses > 1000')
+    check(Rule.valid({
+        last_plan = {
+            mode = 'offense',
+            era = 'mid',
+            light_batteries = 1,
+            heavy_batteries = 0,
+            bombardment_days = 0,
+            total_cost = 70,
+            reserve_floor = 180,
+            remaining_supply = -1,
+        },
+    }, Data, 0, Util) == false, 'rejects negative remaining_supply')
+    check(Rule.valid({
+        last_siege = { eligible = true, reason = 'ok', cost = 200, target_id = 'mg1', target_x = 0 / 0 },
+    }, Data, 0, Util) == false, 'rejects NaN / incomplete siege target coordinates')
+    local corrupt = Util.copy(root)
+    corrupt.slots.enemy_commander_prebattle.data.siege_uses = false
+    local ok_bad = pcall(Store.start, runtime, 0, corrupt, true)
+    check(not ok_bad, 'corrupt reload rejected fail-closed by Store.start')
 end
 
 test_data_invariants_and_costs()
 test_prebattle_supply_reserve_and_eras()
 test_prebattle_offense_vs_defense_and_personas()
 test_siege_target_gates_and_fog_honesty()
+test_siege_fog_honesty_and_massed_infantry()
 test_partition_sector_reserves_and_arty_priority()
 test_detect_stock_override()
 test_core_store_contract_and_reload()

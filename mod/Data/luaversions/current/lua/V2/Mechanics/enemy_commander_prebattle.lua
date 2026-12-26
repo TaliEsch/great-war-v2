@@ -1,6 +1,6 @@
 -- Pure deterministic Stage 2/M3 Enemy Commander pre-battle artillery planner,
 -- fog-legal siege-fire target scorer, sector reserve partitioner, and stock-override detector.
--- Pure Lua 5.1: zero globals, zero engine calls, zero free Supply supplements,
+-- Pure Lua 5.1: zero globals, zero engine calls, zero sibling imports, zero free Supply supplements,
 -- zero level-scaled caps, bounded 15% persona tilt.
 
 ---@class V2PrebattleContext
@@ -14,6 +14,7 @@
 ---@field concrete_count? integer
 ---@field existing_light? integer
 ---@field existing_heavy? integer
+---@field classify_object? fun(type_name: string?): string?, boolean
 
 ---@class V2PrebattlePlan
 ---@field mode 'offense'|'defense'
@@ -40,6 +41,7 @@
 ---@field persona_id? string
 ---@field planned_axis? table
 ---@field uses_so_far? integer
+---@field classify_object? fun(type_name: string?): string?, boolean
 
 ---@class V2SiegeDecision
 ---@field eligible boolean
@@ -67,12 +69,16 @@
 ---@field checked integer
 ---@field receipt string
 
+local MAX_SIEGE_USES = 1000
+local MAX_STORED_IDS = 128
+
 local M = {
     id = 'enemy_commander_prebattle',
     version = 1,
     events = {
         prebattle_plan = true,
         siege_decide = true,
+        siege_fired = true,
         reserve_partition = true,
     },
 }
@@ -90,20 +96,28 @@ local REVEALED_WORK_KINDS = {
     WIRE = true,
 }
 
-local WORK_TYPE_PATTERNS = {
-    { needle = 'TRENCH_SPUR_MG', concrete = 'SPUR_MG_CONCRETE', kind = 'SPUR_MG' },
-    { needle = 'TRENCH_SPUR_MORTAR', concrete = 'SPUR_MORTAR_CONCRETE', kind = 'SPUR_MORTAR' },
-    { needle = 'FORT_', kind = 'FORT_TURRET' },
-    { needle = 'CAPTURE_POINT', kind = 'CONTROL_POINT' },
-    { needle = 'CONTROL_POINT', kind = 'CONTROL_POINT' },
-    { needle = 'FIRING_TRENCH', kind = 'FIRING_TRENCH' },
-    { needle = 'TRENCH_FIRING', kind = 'FIRING_TRENCH' },
-    { needle = 'RESERVE_BUNKER', kind = 'BUNKER' },
-    { needle = 'BARBWIRE', kind = 'WIRE' },
-    { needle = 'RAZORWIRE', kind = 'WIRE' },
-    { needle = 'TRENCH_HQ', kind = 'HQ' },
-    { needle = 'HQ_TRENCH', kind = 'HQ' },
-    { needle = 'HQ_0', kind = 'HQ' },
+local HARD_WORK_KINDS = {
+    SPUR_MG_CONCRETE = true,
+    SPUR_MORTAR_CONCRETE = true,
+    FORT_TURRET = true,
+}
+
+local ASSAULT_ROLES = {
+    stormtrooper = true,
+    grenadier = true,
+    raider = true,
+    assault = true,
+}
+
+local DEFENDER_ROLES = {
+    infantry = true,
+    mg = true,
+    garrison = true,
+}
+
+local SUPPORT_ROLES = {
+    artillery = true,
+    support = true,
 }
 
 local function clamp(value, lo, hi)
@@ -124,6 +138,22 @@ local function num(value, fallback)
     return n
 end
 
+local function is_finite_number(value)
+    return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function finite_xy(tbl)
+    if type(tbl) ~= 'table' then
+        return nil, nil
+    end
+    local x = num(tbl.x, nil)
+    local y = num(tbl.y, nil)
+    if x == nil or y == nil then
+        return nil, nil
+    end
+    return x, y
+end
+
 local function dist(ax, ay, bx, by)
     local dx = ax - bx
     local dy = ay - by
@@ -131,12 +161,28 @@ local function dist(ax, ay, bx, by)
 end
 
 local function contains_any(upper, patterns)
+    if upper == '' or type(patterns) ~= 'table' then
+        return false
+    end
     for i = 1, #patterns do
         if string.find(upper, patterns[i], 1, true) ~= nil then
             return true
         end
     end
     return false
+end
+
+local function is_alive_entry(entry)
+    if type(entry) ~= 'table' or entry.destroyed == true or entry.alive == false then
+        return false
+    end
+    if entry.hp ~= nil then
+        local hp = num(entry.hp, nil)
+        if hp == nil or hp <= 0 then
+            return false
+        end
+    end
+    return true
 end
 
 local function resolve_era(cfg, era_id)
@@ -151,7 +197,7 @@ local function resolve_tilt(cfg, persona_id, field)
     local raw = 1.0
     if type(persona_id) == 'string' and type(cfg.personas) == 'table' then
         local spec = cfg.personas[persona_id]
-        if type(spec) == 'table' and type(spec[field]) == 'number' then
+        if type(spec) == 'table' and is_finite_number(spec[field]) then
             raw = spec[field]
         end
     end
@@ -165,55 +211,35 @@ local function resolve_mode(ctx)
     return 'offense'
 end
 
-local HARD_WORK_KINDS = {
-    SPUR_MG_CONCRETE = true,
-    SPUR_MORTAR_CONCRETE = true,
-    FORT_TURRET = true,
-}
-
-local function match_work_type_name(type_name)
-    if type(type_name) ~= 'string' or type_name == '' then
+local function classify_work_kind(work, classify_fn)
+    if not is_alive_entry(work) then
         return nil
     end
-    local u = string.upper(type_name)
-    if string.find(u, 'COMPANY_', 1, true) ~= nil or string.find(u, 'TURRET_', 1, true) ~= nil then
-        return nil
+    if type(work.kind) == 'string' then
+        return REVEALED_WORK_KINDS[work.kind] and work.kind or nil
     end
-    local is_concrete = string.find(u, 'CONCRETE', 1, true) ~= nil
-    for i = 1, #WORK_TYPE_PATTERNS do
-        local p = WORK_TYPE_PATTERNS[i]
-        if string.find(u, p.needle, 1, true) ~= nil then
-            if is_concrete and p.concrete then
-                return p.concrete
-            end
-            return p.kind
+    if type(classify_fn) == 'function' and type(work.type_name) == 'string' then
+        local kind, revealed = classify_fn(work.type_name)
+        if revealed == true and type(kind) == 'string' and REVEALED_WORK_KINDS[kind] then
+            return kind
         end
     end
     return nil
 end
 
-local function classify_work_kind(work)
-    if type(work) ~= 'table' or work.destroyed == true then
-        return nil
-    end
-    if type(work.kind) == 'string' then
-        if REVEALED_WORK_KINDS[work.kind] then
-            return work.kind
-        end
-        return nil
-    end
-    return match_work_type_name(work.type_name)
-end
-
-local function is_hard_work_near_axis(w, axis, radius)
-    local kind = classify_work_kind(w)
+local function is_hard_work_near_axis(w, axis, radius, classify_fn)
+    local kind = classify_work_kind(w, classify_fn)
     if not kind or not HARD_WORK_KINDS[kind] then
+        return false
+    end
+    local wx, wy = finite_xy(w)
+    if wx == nil or wy == nil then
         return false
     end
     if not axis then
         return true
     end
-    return type(w.x) == 'number' and type(w.y) == 'number' and dist(w.x, w.y, axis.x, axis.y) <= radius
+    return dist(wx, wy, axis.x, axis.y) <= radius
 end
 
 local function count_concrete_near_axis(ctx, radius, axis)
@@ -223,7 +249,7 @@ local function count_concrete_near_axis(ctx, radius, axis)
     end
     local counted = 0
     for i = 1, #ctx.enemy_works do
-        if is_hard_work_near_axis(ctx.enemy_works[i], axis, radius) then
+        if is_hard_work_near_axis(ctx.enemy_works[i], axis, radius, ctx.classify_object) then
             counted = counted + 1
         end
     end
@@ -270,12 +296,13 @@ local function score_heavy_step(state, ctx_info, pre, costs)
     return value / costs.heavy_arty
 end
 
-local function score_bombardment_step(state, ctx_info, pre, costs)
+local function score_bombardment_step(state, ctx_info, pre)
     local total_bat = state.total_light + state.total_heavy
     if total_bat < pre.bombardment_min_batteries or state.days >= ctx_info.max_days then
         return -1
     end
-    if state.budget < costs.bombardment_day then
+    local day_cost = pre.bombardment_day_cost
+    if state.budget < day_cost then
         return -1
     end
     local base = ctx_info.mode == 'defense' and pre.defense_bombardment_base or pre.offense_bombardment_base
@@ -284,14 +311,14 @@ local function score_bombardment_step(state, ctx_info, pre, costs)
     local hard_mult = 1.0 + ctx_info.hard_bomb_bonus
     local denom = 1.0 + pre.bombardment_diminishing * state.days
     local value = base * axis_mult * heavy_synergy * hard_mult * ctx_info.tilt_bomb / denom
-    return value / costs.bombardment_day
+    return value / day_cost
 end
 
 local function pick_best_purchase(state, ctx_info, pre, costs)
     local min_eff = ctx_info.mode == 'defense' and pre.min_efficiency_defense or pre.min_efficiency_offense
     local l_eff = score_light_step(state, ctx_info, pre, costs)
     local h_eff = score_heavy_step(state, ctx_info, pre, costs)
-    local b_eff = score_bombardment_step(state, ctx_info, pre, costs)
+    local b_eff = score_bombardment_step(state, ctx_info, pre)
     local best_kind = nil
     local best_eff = min_eff
     if l_eff >= best_eff then
@@ -306,7 +333,7 @@ local function pick_best_purchase(state, ctx_info, pre, costs)
     return best_kind
 end
 
-local function apply_purchase(state, kind, costs)
+local function apply_purchase(state, kind, pre, costs)
     if kind == 'light' then
         state.light = state.light + 1
         state.total_light = state.total_light + 1
@@ -317,34 +344,23 @@ local function apply_purchase(state, kind, costs)
         state.budget = state.budget - costs.heavy_arty
     elseif kind == 'bombard' then
         state.days = state.days + 1
-        state.budget = state.budget - costs.bombardment_day
+        state.budget = state.budget - pre.bombardment_day_cost
     end
+end
+
+local function is_plain_id(v)
+    return type(v) == 'string' or is_finite_number(v)
 end
 
 local function sanitize_axis(axis)
-    if type(axis) ~= 'table' or type(axis.x) ~= 'number' or type(axis.y) ~= 'number' then
+    local ax, ay = finite_xy(axis)
+    if ax == nil or ay == nil then
         return nil
     end
-    return { id = axis.id, x = axis.x, y = axis.y, kind = axis.kind }
+    local clean_id = is_plain_id(axis.id) and axis.id or nil
+    local clean_kind = type(axis.kind) == 'string' and axis.kind or nil
+    return { id = clean_id, x = ax, y = ay, kind = clean_kind }
 end
-
-local ASSAULT_ROLES = {
-    stormtrooper = true,
-    grenadier = true,
-    raider = true,
-    assault = true,
-}
-
-local DEFENDER_ROLES = {
-    infantry = true,
-    mg = true,
-    garrison = true,
-}
-
-local SUPPORT_ROLES = {
-    artillery = true,
-    support = true,
-}
 
 local function build_plan_context(c, cfg, mode, era, axis)
     local pre = cfg.prebattle
@@ -394,20 +410,14 @@ function M.plan_prebattle_artillery(ctx, cfg)
         if not choice then
             break
         end
-        apply_purchase(state, choice, costs)
+        apply_purchase(state, choice, pre, costs)
     end
     local cost_light = state.light * costs.light_arty
     local cost_heavy = state.heavy * costs.heavy_arty
-    local cost_bombardment = state.days * costs.bombardment_day
+    local cost_bombardment = state.days * pre.bombardment_day_cost
     local total_cost = cost_light + cost_heavy + cost_bombardment
-    local persona_id = nil
-    if type(c.persona_id) == 'string' then
-        persona_id = c.persona_id
-    end
-    local bombard_target = nil
-    if state.days > 0 then
-        bombard_target = axis
-    end
+    local persona_id = type(c.persona_id) == 'string' and c.persona_id or nil
+    local bombard_target = state.days > 0 and axis or nil
     return {
         mode = mode,
         era = era.id,
@@ -435,14 +445,11 @@ local function collect_visible_companies(spotted)
     end
     for i = 1, #spotted do
         local s = spotted[i]
-        if
-            type(s) == 'table'
-            and s.visible == true
-            and s.destroyed ~= true
-            and type(s.x) == 'number'
-            and type(s.y) == 'number'
-        then
-            out[#out + 1] = s
+        if is_alive_entry(s) and s.visible == true then
+            local sx, sy = finite_xy(s)
+            if sx ~= nil and sy ~= nil then
+                out[#out + 1] = { id = s.id, x = sx, y = sy }
+            end
         end
     end
     return out
@@ -483,9 +490,13 @@ local function better_candidate(cand, best)
     return cand.y < best.y
 end
 
-local function score_single_work(w, visible, axis, siege_cfg, work_mult)
-    local kind = classify_work_kind(w)
-    if not kind or type(w.x) ~= 'number' or type(w.y) ~= 'number' then
+local function score_single_work(w, visible, axis, siege_cfg, work_mult, classify_fn)
+    local kind = classify_work_kind(w, classify_fn)
+    if not kind then
+        return nil
+    end
+    local wx, wy = finite_xy(w)
+    if wx == nil or wy == nil then
         return nil
     end
     local base = siege_cfg.work_scores[kind]
@@ -494,29 +505,29 @@ local function score_single_work(w, visible, axis, siege_cfg, work_mult)
     end
     local hp_term = math.max(0, num(w.hp, 0)) * siege_cfg.hp_weight
     local near_vis =
-        math.min(siege_cfg.work_spotted_cap, count_nearby_visible(visible, w.x, w.y, siege_cfg.cluster_radius))
+        math.min(siege_cfg.work_spotted_cap, count_nearby_visible(visible, wx, wy, siege_cfg.cluster_radius))
     local raw = (base + hp_term + near_vis * siege_cfg.work_spotted_bonus) * work_mult
-        + axis_bonus_for(axis, w.x, w.y, siege_cfg)
+        + axis_bonus_for(axis, wx, wy, siege_cfg)
     if raw < siege_cfg.min_score then
         return nil
     end
     return {
-        id = w.id,
-        x = w.x,
-        y = w.y,
+        id = is_plain_id(w.id) and w.id or nil,
+        x = wx,
+        y = wy,
         kind = kind,
         target_type = 'work',
         score = raw,
     }
 end
 
-local function best_work_candidate(works, visible, axis, siege_cfg, work_mult)
+local function best_work_candidate(works, visible, axis, siege_cfg, work_mult, classify_fn)
     if type(works) ~= 'table' then
         return nil
     end
     local best = nil
     for i = 1, #works do
-        local cand = score_single_work(works[i], visible, axis, siege_cfg, work_mult)
+        local cand = score_single_work(works[i], visible, axis, siege_cfg, work_mult, classify_fn)
         if cand and better_candidate(cand, best) then
             best = cand
         end
@@ -542,7 +553,7 @@ local function best_massed_infantry_candidate(visible, axis, siege_cfg)
                 + (cnt - min_cnt) * siege_cfg.massed_infantry_per_company
                 + axis_bonus_for(axis, cx, cy, siege_cfg)
             local cand = {
-                id = anchor.id,
+                id = is_plain_id(anchor.id) and anchor.id or nil,
                 x = cx,
                 y = cy,
                 kind = 'MASSED_INFANTRY',
@@ -558,8 +569,16 @@ local function best_massed_infantry_candidate(visible, axis, siege_cfg)
     return best
 end
 
+local function is_cooldown_blocked(raw_cd)
+    if raw_cd == nil then
+        return false
+    end
+    local cd = num(raw_cd, nil)
+    return cd == nil or cd > 0
+end
+
 ---Select the best fog-legal siege-fire target (high-HP revealed works or LOS-spotted massed infantry >= 3)
----gated solely by era availability, Supply >= cost, and cooldown == 0 (zero hidden-unit leaks, zero battle-use caps).
+---gated solely by era availability, Supply >= cost, and finite cooldown <= 0 (zero hidden-unit leaks).
 ---@param ctx V2SiegeContext?
 ---@param works table[]?
 ---@param spotted table[]?
@@ -576,13 +595,13 @@ function M.score_siege_target(ctx, works, spotted, cfg)
     if num(c.supply, 0) < cost then
         return { eligible = false, reason = 'insufficient_supply', target = nil, score = 0, cost = cost }
     end
-    if num(c.cooldown_s, 0) > 0 then
+    if is_cooldown_blocked(c.cooldown_s) then
         return { eligible = false, reason = 'on_cooldown', target = nil, score = 0, cost = cost }
     end
     local axis = sanitize_axis(c.planned_axis)
     local visible = collect_visible_companies(spotted)
     local work_mult = resolve_tilt(cfg, c.persona_id, 'siege_work_mult')
-    local best = best_work_candidate(works, visible, axis, siege_cfg, work_mult)
+    local best = best_work_candidate(works, visible, axis, siege_cfg, work_mult, c.classify_object)
     local massed = best_massed_infantry_candidate(visible, axis, siege_cfg)
     if massed and better_candidate(massed, best) then
         best = massed
@@ -593,16 +612,6 @@ function M.score_siege_target(ctx, works, spotted, cfg)
     return { eligible = true, reason = 'ok', target = best, score = best.score, cost = cost }
 end
 
-local function is_alive_company(co)
-    if type(co) ~= 'table' or co.destroyed == true or co.alive == false then
-        return false
-    end
-    if type(co.hp) == 'number' and co.hp <= 0 then
-        return false
-    end
-    return true
-end
-
 local function is_assault_specialist(co, role, upper, part_cfg)
     if co.is_assault == true then
         return true
@@ -610,7 +619,7 @@ local function is_assault_specialist(co, role, upper, part_cfg)
     if role and ASSAULT_ROLES[role] then
         return true
     end
-    return upper ~= '' and contains_any(upper, part_cfg.assault_patterns)
+    return contains_any(upper, part_cfg.assault_patterns)
 end
 
 local function is_name_defender(upper, part_cfg)
@@ -621,21 +630,18 @@ local function is_name_defender(upper, part_cfg)
 end
 
 local function classify_company(co, part_cfg)
-    local role = nil
-    if type(co.role) == 'string' then
-        role = string.lower(co.role)
-    end
-    local upper = ''
-    if type(co.type_name) == 'string' then
-        upper = string.upper(co.type_name)
-    end
+    local role = type(co.role) == 'string' and string.lower(co.role) or nil
+    local upper = type(co.type_name) == 'string' and string.upper(co.type_name) or ''
     if is_assault_specialist(co, role, upper, part_cfg) then
         return 'assault_specialist'
     end
     if role and SUPPORT_ROLES[role] then
         return 'support'
     end
-    if role == 'tank' then
+    if contains_any(upper, part_cfg.antitank_patterns) then
+        return 'line_defender'
+    end
+    if role == 'tank' or contains_any(upper, part_cfg.tank_patterns) then
         return 'tank'
     end
     if (role and DEFENDER_ROLES[role]) or is_name_defender(upper, part_cfg) then
@@ -644,21 +650,37 @@ local function classify_company(co, part_cfg)
     return 'support'
 end
 
+local function merge_sector_entry(by_id, list, s, default_floor)
+    local sx, sy = finite_xy(s)
+    local tl = num(s.threat_level, 1.0)
+    local needed = math.max(default_floor, math.floor(num(s.min_defenders, default_floor)))
+    local prev = by_id[s.id]
+    if prev then
+        if tl > prev.threat_level then
+            prev.threat_level = tl
+        end
+        if needed > prev.needed then
+            prev.needed = needed
+        end
+        if prev.x == nil and sx ~= nil and sy ~= nil then
+            prev.x, prev.y = sx, sy
+        end
+        return
+    end
+    local entry = { id = s.id, x = sx, y = sy, threat_level = tl, needed = needed }
+    by_id[s.id] = entry
+    list[#list + 1] = entry
+end
+
 local function collect_threatened_sectors(sectors, default_floor)
-    local list = {}
+    local list, by_id = {}, {}
     if type(sectors) ~= 'table' then
         return list
     end
     for i = 1, #sectors do
         local s = sectors[i]
         if type(s) == 'table' and s.id ~= nil and (s.threatened == true or num(s.threat_level, 0) > 0) then
-            list[#list + 1] = {
-                id = s.id,
-                x = type(s.x) == 'number' and s.x or nil,
-                y = type(s.y) == 'number' and s.y or nil,
-                threat_level = num(s.threat_level, 1.0),
-                needed = math.max(default_floor, math.floor(num(s.min_defenders, default_floor))),
-            }
+            merge_sector_entry(by_id, list, s, default_floor)
         end
     end
     table.sort(list, function(a, b)
@@ -673,8 +695,9 @@ end
 local function defender_rank(co, sector)
     local same = (co.sector_id ~= nil and co.sector_id == sector.id) and 0 or 1
     local d = 1e9
-    if sector.x ~= nil and sector.y ~= nil and type(co.x) == 'number' and type(co.y) == 'number' then
-        d = dist(co.x, co.y, sector.x, sector.y)
+    local cx, cy = finite_xy(co)
+    if sector.x ~= nil and sector.y ~= nil and cx ~= nil and cy ~= nil then
+        d = dist(cx, cy, sector.x, sector.y)
     end
     return same, d, tostring(co.id or '')
 end
@@ -710,7 +733,7 @@ local function bucket_companies(companies, part_cfg)
     end
     for i = 1, #companies do
         local co = companies[i]
-        if is_alive_company(co) then
+        if is_alive_entry(co) then
             local bucket = classify_company(co, part_cfg)
             if bucket == 'assault_specialist' then
                 assault_reserve[#assault_reserve + 1] = co
@@ -726,9 +749,9 @@ local function bucket_companies(companies, part_cfg)
     return line_pool, assault_reserve, tanks, support_units
 end
 
----Enforce per-sector defence floors (>= 1 infantry/MG per threatened sector when available) while
----reserving stormtroopers/grenadiers strictly for offensive assault waves, and raise enemy artillery
----targeting priority from stock 7 to 3.
+---Enforce per-sector defence floors (>= 1 infantry/MG/anti-tank per threatened sector when available)
+---while reserving stormtroopers/grenadiers strictly for offensive assault waves, routing tanks to
+---`offensive_pool`, and raising enemy artillery targeting priority from stock 7 to 3.
 ---@param companies table[]?
 ---@param sectors table[]?
 ---@param cfg V2PrebattleData
@@ -847,10 +870,12 @@ local function check_single_symbol(sym, spec, actual_table, diag)
         end
     elseif st == 'table' then
         check_table_spec(sym, val, spec, diag)
+    else
+        diag.type_mismatch[#diag.type_mismatch + 1] = sym
     end
 end
 
-local function sorted_keys(tbl)
+local function sorted_string_keys(tbl)
     local keys = {}
     for k in pairs(tbl) do
         if type(k) == 'string' then
@@ -874,7 +899,7 @@ local function build_override_receipt(diag)
 end
 
 ---Detect when another user mod replaced or removed an expected stock AI function/table,
----returning a structured diagnostic rather than failing silently.
+---returning a structured diagnostic rather than failing silently. Supports list, map, or mixed specs.
 ---@param expected_symbols table?
 ---@param actual_table table?
 ---@return V2OverrideDiagnostic
@@ -890,23 +915,35 @@ function M.detect_stock_override(expected_symbols, actual_table)
     if type(expected_symbols) ~= 'table' then
         return diag
     end
-    if #expected_symbols > 0 then
-        for i = 1, #expected_symbols do
-            local sym = expected_symbols[i]
-            if type(sym) == 'string' then
-                check_single_symbol(sym, nil, actual_table, diag)
-            end
+    for i = 1, #expected_symbols do
+        local sym = expected_symbols[i]
+        if type(sym) == 'string' then
+            check_single_symbol(sym, nil, actual_table, diag)
+        else
+            diag.type_mismatch[#diag.type_mismatch + 1] = tostring(i)
+            diag.checked = diag.checked + 1
         end
-    else
-        local keys = sorted_keys(expected_symbols)
-        for i = 1, #keys do
-            local sym = keys[i]
-            check_single_symbol(sym, expected_symbols[sym], actual_table, diag)
-        end
+    end
+    local keys = sorted_string_keys(expected_symbols)
+    for i = 1, #keys do
+        local sym = keys[i]
+        check_single_symbol(sym, expected_symbols[sym], actual_table, diag)
     end
     diag.overridden = (#diag.missing > 0) or (#diag.replaced > 0) or (#diag.type_mismatch > 0)
     diag.receipt = build_override_receipt(diag)
     return diag
+end
+
+local function extract_ids(list)
+    local out = {}
+    local limit = math.min(#list, MAX_STORED_IDS)
+    for i = 1, limit do
+        local id = list[i] and list[i].id or nil
+        if is_plain_id(id) then
+            out[#out + 1] = id
+        end
+    end
+    return out
 end
 
 local function compact_plan_summary(plan)
@@ -916,6 +953,7 @@ local function compact_plan_summary(plan)
         light_batteries = plan.light_batteries,
         heavy_batteries = plan.heavy_batteries,
         bombardment_days = plan.bombardment_days,
+        bombardment_target = plan.bombardment_target,
         total_cost = plan.total_cost,
         reserve_floor = plan.reserve_floor,
         remaining_supply = plan.remaining_supply,
@@ -935,13 +973,57 @@ local function compact_siege_summary(dec)
 end
 
 local function compact_partition_summary(part)
+    local sec_ids = {}
+    for sec_id, assigned in pairs(part.sector_assignments) do
+        if is_plain_id(sec_id) then
+            sec_ids[sec_id] = extract_ids(assigned)
+        end
+    end
+    local unmet = {}
+    for i = 1, math.min(#part.unmet_sectors, MAX_STORED_IDS) do
+        if is_plain_id(part.unmet_sectors[i]) then
+            unmet[#unmet + 1] = part.unmet_sectors[i]
+        end
+    end
     return {
-        defenders = #part.defenders,
-        assault_reserve = #part.assault_reserve,
-        offensive_pool = #part.offensive_pool,
-        unmet = #part.unmet_sectors,
+        sector_assignments = sec_ids,
+        defenders = extract_ids(part.defenders),
+        assault_reserve = extract_ids(part.assault_reserve),
+        offensive_pool = extract_ids(part.offensive_pool),
+        support_units = extract_ids(part.support_units),
+        unmet_sectors = unmet,
         enemy_arty_target_priority = part.enemy_arty_target_priority,
     }
+end
+
+local function valid_id_list(list)
+    if type(list) ~= 'table' or #list > MAX_STORED_IDS then
+        return false
+    end
+    local n = 0
+    for k, v in pairs(list) do
+        if type(k) ~= 'number' or k < 1 or k > #list or math.floor(k) ~= k or not is_plain_id(v) then
+            return false
+        end
+        n = n + 1
+    end
+    return n == #list
+end
+
+local function valid_target_point(t)
+    if t == nil then
+        return true
+    end
+    if type(t) ~= 'table' then
+        return false
+    end
+    if t.id ~= nil and not is_plain_id(t.id) then
+        return false
+    end
+    if t.kind ~= nil and type(t.kind) ~= 'string' then
+        return false
+    end
+    return is_finite_number(t.x) and is_finite_number(t.y)
 end
 
 local function valid_plan_summary(p, util)
@@ -954,19 +1036,46 @@ local function valid_plan_summary(p, util)
         and util.integer(p.light_batteries, 0, 100)
         and util.integer(p.heavy_batteries, 0, 100)
         and util.integer(p.bombardment_days, 0, 10)
+        and valid_target_point(p.bombardment_target)
         and util.integer(p.total_cost, 0, 1000000)
         and util.integer(p.reserve_floor, 0, 1000000)
-        and type(p.remaining_supply) == 'number'
+        and is_finite_number(p.remaining_supply)
+        and p.remaining_supply >= 0
 end
 
 local function valid_siege_summary(s, util)
     if s == nil then
         return true
     end
-    return type(s) == 'table'
-        and type(s.eligible) == 'boolean'
-        and type(s.reason) == 'string'
-        and util.integer(s.cost, 0, 100000)
+    if type(s) ~= 'table' or type(s.eligible) ~= 'boolean' or type(s.reason) ~= 'string' then
+        return false
+    end
+    if not util.integer(s.cost, 0, 100000) then
+        return false
+    end
+    if s.target_id ~= nil and not is_plain_id(s.target_id) then
+        return false
+    end
+    if s.eligible then
+        return is_finite_number(s.target_x) and is_finite_number(s.target_y)
+    end
+    local x_ok = s.target_x == nil or is_finite_number(s.target_x)
+    local y_ok = s.target_y == nil or is_finite_number(s.target_y)
+    return x_ok and y_ok
+end
+
+local function valid_sector_assignments(tbl)
+    if type(tbl) ~= 'table' then
+        return false
+    end
+    local count = 0
+    for sec_id, ids in pairs(tbl) do
+        count = count + 1
+        if count > MAX_STORED_IDS or not is_plain_id(sec_id) or not valid_id_list(ids) then
+            return false
+        end
+    end
+    return true
 end
 
 local function valid_partition_summary(part, util)
@@ -974,10 +1083,12 @@ local function valid_partition_summary(part, util)
         return true
     end
     return type(part) == 'table'
-        and util.integer(part.defenders, 0, 500)
-        and util.integer(part.assault_reserve, 0, 500)
-        and util.integer(part.offensive_pool, 0, 500)
-        and util.integer(part.unmet, 0, 100)
+        and valid_sector_assignments(part.sector_assignments)
+        and valid_id_list(part.defenders)
+        and valid_id_list(part.assault_reserve)
+        and valid_id_list(part.offensive_pool)
+        and valid_id_list(part.support_units)
+        and valid_id_list(part.unmet_sectors)
         and util.integer(part.enemy_arty_target_priority, 1, 10)
 end
 
@@ -995,7 +1106,7 @@ function M.valid(state, cfg, round, util)
     if next(state) == nil then
         return true
     end
-    local uses_ok = util.integer(state.siege_uses or 0, 0, 1000)
+    local uses_ok = state.siege_uses == nil or util.integer(state.siege_uses, 0, MAX_SIEGE_USES)
     return uses_ok
         and valid_plan_summary(state.last_plan, util)
         and valid_siege_summary(state.last_siege, util)
@@ -1003,6 +1114,7 @@ function M.valid(state, cfg, round, util)
 end
 
 ---Pure `V2/Core` reducer for Stage 2/M3 pre-battle artillery, siege fire, and reserve partitioning.
+---Persists actionable plain outputs; `siege_uses` increments only on confirmed `siege_fired` receipts.
 ---@param state table
 ---@param event table
 ---@param cfg V2PrebattleData
@@ -1017,7 +1129,16 @@ function M.step(state, event, cfg)
     if event.kind == 'siege_decide' then
         local dec = M.score_siege_target(p.ctx or p, p.enemy_works, p.spotted, cfg)
         state.last_siege = compact_siege_summary(dec)
-        state.siege_uses = (state.siege_uses or 0) + (dec.eligible and 1 or 0)
+        state.siege_uses = state.siege_uses or 0
+        return state, {}
+    end
+    if event.kind == 'siege_fired' then
+        local cur = state.siege_uses or 0
+        if p.confirmed == true and cur < MAX_SIEGE_USES then
+            state.siege_uses = cur + 1
+        else
+            state.siege_uses = cur
+        end
         return state, {}
     end
     if event.kind == 'reserve_partition' then
