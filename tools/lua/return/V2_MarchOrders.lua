@@ -138,9 +138,20 @@ local function deploy(host, offer, env, seat)
         end,
     }
 end
-local function returning(leaf)
+local function returning(leaf, routes)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
-    return live == true and region == 32 and depth == 1 and side == 'ALLIED' and name == leaf
+    if live ~= true or depth ~= 1 then
+        return false
+    end
+    if routes then
+        -- An overridden opening has no stock-leaf receipt. Match the exact
+        -- region, mapped alias and attacking army before reserving a line.
+        local route = routes.routes[region]
+        local site = route and routes.sites[route.sites[1]]
+        local army = route and (route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN')
+        return name == nil and side == army and site and site.parent and site.instance == leaf
+    end
+    return region == 32 and side == 'ALLIED' and name == leaf
 end
 local function install()
     if type(bind) ~= 'function' then

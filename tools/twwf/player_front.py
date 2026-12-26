@@ -101,7 +101,7 @@ local function centres(points)
     return table.concat(list, ';')
 end
 for _, route in pairs(data.routes) do
-    for _, name in pairs(route.sites) do
+    for level, name in pairs(route.sites) do
         local site = assert(data.sites[name])
         if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
             assert(site.relief and not site.stock, 'missing campaign survey')
@@ -109,7 +109,13 @@ for _, route in pairs(data.routes) do
             assert(#home > 0 and #away > 0, 'both armies need reserve sites')
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
-            print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY, centres(home), centres(away))
+            if site.parent then
+                local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
+                assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
+                assert(site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '_1916$'))
+            end
+            print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
+                centres(home), centres(away), site.parent or '-')
         end
     end
 end
@@ -120,12 +126,13 @@ end
         return [list(map(int, pair.split(","))) for pair in text.split(";") if pair]
 
     for row in sorted(raw.decode("ascii").splitlines()):
-        name, leaf, x, y, u, v, south, north = row.split("\t")
+        name, leaf, x, y, u, v, south, north, parent = row.split("\t")
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
             {
                 "leaf": leaf,
+                **({"parent": parent} if parent != "-" else {}),
                 "home": [int(x), int(y)],
                 "away": [int(u), int(v)],
                 "starts": {"SOUTH": line(south), "NORTH": line(north)},
@@ -140,6 +147,12 @@ def _sectors(rev, files):
     files[ROUTES] = base.replace(b"return {", b"return require('V2.Mechanics.V2_CampaignFields') {")
     entries = ET.Element("Instances")
     for name, spec in _surveys(files):
+        if "parent" in spec:
+            # The dated stock variant supplies its own control, art and movement files.
+            parent = spec["parent"].replace("X", "x", 1)
+            entry = ET.SubElement(entries, "Instance", Name=spec["leaf"], Variant=parent)
+            ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
+            continue
         path = f"maps/{name}/land.json"
         pins = pkg.snapshot(rev, [path])[path]
         layers = defence.baked(pkg.WORK / "baked" / name, pins, spec, defence.fort_grid.PERIOD[0])
@@ -245,7 +258,7 @@ def assemble(rev, pair, order, art):
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
     targets = {"mod/" + name: name for name in names}
-    targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in march.ENTRIES})
+    targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")})
     pkg.require(files.keys() & set(targets.values()) == FRESH)
     files.update({targets[k]: data for k, data in pkg.snapshot(rev, targets).items()})
     pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)
@@ -308,6 +321,7 @@ def build(art, validate_pair):
     rev = pkg.revision(GUIDE)
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
+    pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.rain_stock(stock)
     pkg.bombers_stock(stock)
     pkg.intel_stock(stock)

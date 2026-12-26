@@ -105,6 +105,10 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
         V2Engine = {fields = {'Get_Native_Recreate_Suppressed','Check_Structure_Placement',
                               'Remove_Structure','Set_Object_Health'}}}
 }
+files['tools/lua/return/V2_ApproachOrders.lua'] = {
+    read_globals = {'require'},
+    globals = {InstanceInfo={fields={GetBaseInstance={read_only=true}, GetTxtTagInstance={read_only=true}}}}
+}
 files['tools/lua/return/V2_FirstField.lua'] = {
     globals = {'GamePhaseStarted_Handler','SetObjectiveText','CTrenchPauseTimer','FillTrenchDataByInstance','SpawnPlayerAssetsCount'},
     read_globals = {'print','require',

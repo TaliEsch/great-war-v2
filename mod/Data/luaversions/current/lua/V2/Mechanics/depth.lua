@@ -103,6 +103,8 @@ local function anchored(site)
         and type(site.instance) == 'string'
         and site.instance ~= ''
         and labelled(site)
+        and (site.parent == nil or not site.stock and type(site.parent) == 'string'
+            and site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_%u+_1916$') ~= nil)
         and (site.stock == nil or type(site.stock) == 'boolean')
         and (site.stock and distinct(site.instance, site.late) or not site.stock and site.late == nil)
         and finite(site.homeX)
