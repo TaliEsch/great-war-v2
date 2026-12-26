@@ -794,17 +794,20 @@ local function bind_capture_signals(env, host, on_capture)
     if type(host.register_capture) ~= 'function' then
         return
     end
+    local function safe_capture(event_data)
+        pcall(on_capture, event_data)
+    end
     local data = env.held_groundData
     for _, cp_name in ipairs(data.cp_order) do
         local ref = host.game.Get_Object_By_Name(cp_name)
         if ref then
-            pcall(host.register_capture, ref, on_capture)
+            pcall(host.register_capture, ref, safe_capture)
         end
     end
     for hq_name in pairs(data.hq_objects) do
         local ref = host.game.Get_Object_By_Name(hq_name)
         if ref then
-            pcall(host.register_capture, ref, on_capture)
+            pcall(host.register_capture, ref, safe_capture)
         end
     end
 end
@@ -919,7 +922,7 @@ function runtime.open(env, host)
                 sync_hud(env, host, state)
                 if host.timers and type(host.timers.start_battle_tick) == 'function' then
                     state.battle_timer = host.timers.start_battle_tick(function()
-                        driver.on_tick(1)
+                        pcall(driver.on_tick, 1)
                     end)
                 end
             end

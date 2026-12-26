@@ -434,8 +434,8 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
     local m_home = b2.add_magnet(502, 2000, 9500, 2, b2.p_f2) -- bit 1 = Capturable_Region_German_Home
     local d2 = assert(HGRuntime.open(senv, b2.host), 'Battle 2 runtime opens')
     check(d2.active(), 'Battle 2 activated carried flag')
-    check(b2.capture_handlers[b2.cp_g1] == d2.on_capture, 'per-object capture signal bound to CP')
-    check(b2.capture_handlers[b2.hq2] == d2.on_capture, 'per-object capture signal bound to HQ')
+    check(type(b2.capture_handlers[b2.cp_g1]) == 'function', 'per-object capture signal bound to CP')
+    check(type(b2.capture_handlers[b2.hq2]) == 'function', 'per-object capture signal bound to HQ')
     check(
         has_log(logs, 'HG restore 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 score_zeroed=true'),
         'proving log 3: HG restore'
