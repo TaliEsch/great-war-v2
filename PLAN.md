@@ -1,6 +1,6 @@
-# V2 plan · 24 December 2026
+# V2 plan · 26 December 2026
 
-> **[20 Dec afternoon](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon).** No 22 Dec trial. P106b verified a stock terrain substitution, not a persistent front. Gemini owns the guarded DLL runs. Lead owns the Lua/XML rules, map data and ordinary play-tests. No native switch retries, changes to Steam or manual installation.
+> **[26 Dec · active rules](OWNER-DECISIONS.md#active-rules).** Lead owns campaign rules and map production. Gemini owns the enemy commander, engine and pins. Neon owns settings and the loader. Only testers launch games. No native switch retries, manual installation or publication.
 
 **Make a campaign feel like a fight for ground, not the same reset battle for each star.** A returning player should recognize the ground they took, face different decisions and play against an opponent subject to the same rules.
 
@@ -8,7 +8,14 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · persistent ground and a measurable campaign choice
 
-**Before play:** prepare the engine before sealing. Rehearse the chain with recorded data, including per-work omissions. [Keep named saves and retest only the missing part](docs/SANITY.md#new-runs). Preflight is not launch authority.
+**Before play:** Any agent can book a free tester. Agree criteria before launch, prepare engine files before sealing and rehearse with recorded data, including partial refusals. Claude alone checks the kit. Send only an actual job to its tester, not kit checks or grades. Separate loads, retain the two-copy limit and [retest only what is missing](docs/SANITY.md#new-runs). A passed check is not permission to launch.
+
+**26 Dec · next for the lead.** Keep fighting on recognisable ground. The [eight verified mechanics](PROGRESS.md) include Deep Front, not a finished map set. Do not replay P218. The full campaign, not another isolated drill, is the goal.
+
+1. **Join the water before another editor save.** [Checklist 11](docs/designs/map-layout.md#checklist-before-the-map-editor) applies retrospectively. Check both banks, the whole inherited course and all endpoints on the period overlay alongside roads. Follow the same line and width, out to the play edge, another watercourse or a documented source. Review the Clignon, Orne, Soissons brooks and L’Anelle first. Compare with actual stock or saved water, not just the blue minimap. Keep captured works fixed. No hand repairs.
+2. **Clear production holds.** Resolve the Soissons paint band and the Péronne bounds and Brush readback. Rebuild changed fields and affected descendants, verify unchanged exports by hash, then get Claude’s visual review and a fresh serial editor window. Preserve the old exports. Fourteen [first saves](maps/first-saves.md) and nine western candidates are not campaign registrations.
+3. **Connect the fields.** Start with a custom first field at Verdun. Bind the same region, depth, army, anchors and measured deployment sites to both engine selection and Lua recovery. Test both seats, both directions, every seam, both Lua hosts and the extracted archive. Keep the existing pilot as a regression control. No new game per map. Check arrival and deployment at Verdun and the Metz join on relevant visits. Then continue the fixed regional set, leaving the last 59 maps until last.
+4. **Play the combination.** Check the campaign choices below with the new commander; finish with an unscripted full campaign. Neither map bakes nor adding a tested component to the archive proves combined play. Keep the Day 10 control distinct.
 
 **24 Dec · Deep Front for players.** Gemini and Claude passed the [Allied chain](docs/tests/march.md) through recapture. The [player build](docs/FRONT.md) adds it for both 1916 campaigns. Day 10 stays unchanged. No new run for this chain or the second victory. No deadline or release authority.
 
@@ -20,13 +27,13 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 6. **Fit the improved land.** Use the [checked Bezonvaux and Ornes layers](maps/played-land.md) from `gq-land-fix`. Both field layouts and 52 recorded works fit offline. This does not prove placement or AI routes in the game.
 7. **Normal build.** `tools.daily --integrated` binds both seats on attack and defence, HQ Relief and both skirmishes. Check the extracted ZIP offline. This does not install it or count as play. Include no scripted results, TEST helpers, scripted craters, extra seasonal maps or DLLs in the mod ZIP. Keep engine delivery separately reviewed. No weakened player-package checks. Wire, ruins and seasons wait.
 
-**[Parallel work (24 Dec)](OWNER-DECISIONS.md#active-rules).** The `carry.lua` split is complete. Lead now makes the full set from accepted layouts without hand repairs. The [first fourteen](maps/first-saves.md) have saved navigation. Connect them to the campaign, starting with a custom depth 1 at Verdun. Keep the play gate separate from production. G5–G7 were visual checks on Verdun, Meaux and two Metz depths. The AI crossed at Meaux, not the player. Still to see: the Metz join and a campaign arrival and deployment on our first Verdun field. Survey the last 59 maps last. Gemini owns the enemy commander and engine: plan now, implement the commander after the resets. Lead supplies campaign hooks.
+**[Parallel work](OWNER-DECISIONS.md#active-rules).** Lead makes the maps and supplies campaign hooks. G5–G7 cleared production by eye; at Meaux the AI crossed, not the player. Gemini builds and tests the [campaign commander](#better-ai-and-fair-difficulty). Neon’s stock Options page and per-mod DLL loader are approved work now. Simfix completed the simulator calibration handoff. No extra campaign experiment in place of these priorities.
 
 **Campaign work starts now too.** The 0.15 archive adds [Bread for Amiens](docs/tests/bread.md) on the Allied side. Carts returned 50 Supply. Stores returned 100 Gold after a May reload. The [0.16 archive](docs/FRONT.md) combines scouting with Volunteer railheads and Field Trials. 0.17 adds wet-ground siting. Check the combined research screen, mission choices and stock objective pool during ordinary play, not by repeating the isolated purchases. Batch game checks while tester time is limited. One unscripted full play-through follows the planned mechanics. Unit experience stays later.
 
 **Landing check.** Check actual region, depth, side and map before building. Log the count; it is not a gate. Check both native commands and each returned work directly. A candidate cut is not a result. After a blocked site, try another part of the line. Never move the site or place a communication trench without a live neighbour.
 
-**[19 Dec priorities](OWNER-DECISIONS.md#19-dec--campaign-first) supersede the [earlier AI order](OWNER-DECISIONS.md#18-dec--ai-and-ground-studies-released).**
+**Earlier campaign checks (19–24 Dec).** The closed P124b reserve sample below is not the current commander programme. Earlier package orders are history, not dispatch authority.
 
 1. [Deep Front](#1-deep-front--load-the-battlefield-the-players-earned) first. The [first-return rule](ARCHITECTURE.md#deep-front) distinguishes a hold from a push offline. [P104c](OWNER-DECISIONS.md#20-dec--owner-rulings-afternoon) confirmed server loading after #447. Keep the proven loader entry frozen. The first earned advance placed one Basic on the old site. The captured trench now keeps its damage, facing and connections on one advance. The return after fighting at Ornes is proved. The [opposite push](docs/tests/verdun.md#23-dec--result) is proved. The [paid turn](docs/tests/about-face.md#23-dec--result) completes the five milestones by owner decision. M5 guard exceptions removed. [P211b](docs/tests/holdline.md#24-dec--p211b) kept damage on the manned turn but lost HQ. No cold return. The player version comes first. No P202c or new drill. P217a proved the isolated start.
 2. [P124b](workers/P124-contract.md#p124b-start) reached June after a forced defence without the depot changes. Three German companies appeared during combat, but we could not tie a reserve order to an arrival. Stop the AI sample. No matched games, study loop, reload or Supply clamp. [Depot commissioning](#commissioning-a-depot) stays closed. Keep ordinary depots. [Day 8](workers/P125-contract.md) reached live play but did not test the crossing. Slot 2 is closed. [Upkeep](docs/tests/longwy.md) showed the price before an attack but did not prove what the player could do about it. U1 doubled the notices. U2 showed one correct May bill. P127b opened the wrong town. [P127c](workers/P127-contract.md#p127c--settle-the-target-before-the-first-click) could not confirm the arrow before clicking. No attack or payment. Stop after two packages.
@@ -77,7 +84,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ### 1. Deep Front · load the battlefield the players earned
 
-**[Generic engine hooks](OWNER-DECISIONS.md#21-dec--generic-engine-hooks).** Put map choices and restoration rules in Lua and data. Do not extend the pilot’s engine exceptions for each new region. Keep the played selector pinned until an independently checked replacement can choose the same ground before the tactical scripts start. The third Thionville field is assigned separately for offline work only. No duplicate bake or editor booking.
+**[Generic engine hooks](OWNER-DECISIONS.md#21-dec--generic-engine-hooks).** Keep choices and restoration rules in Lua and data. No per-region engine exceptions. The third Thionville advance has a private editor export, not a new campaign binding. Retain the pilot until a replacement matches both selectors and live deployment.
 
 **Region + depth, then season.** Fix one battlefield per native capture level in each region for **both armies and every campaign**. Date and season select variants of that same ground. Crossing into winter changes its appearance, not the ground or its history. No draw from a map pool on a new attack. Thionville needs four maps; a ten-level region needs ten. Only matching scenery and persistent ground make them feel continuous. Start on 19 → 32. Keep the campaign in charge of armies, settlement and capture. [The selector evidence](docs/tests/deep-front.md#one-battlefield-per-capture-level) originally qualified only that missing operation for end-of-project engine work. [19 Dec, 18:45 UTC](OWNER-DECISIONS.md#19-dec--deep-front-engine-condition): the full feature can move to a guarded module early if engine work is necessary. Claude checked the study. The [20 Dec decision](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge) closed the native route after P103b lost the opponent. Gemini owns the engine work and guarded extension runs. P104c passed the entry check. Leave it frozen. For every cut, Claude will review a Gemini study, sending useful native routes first. Once the Lua bridge passes in game, cut features may use it. Keep the three-layer rule and no sandbox escape. Only player releases need signing; an owner-only build may use the guarded local installation. For separate modules, wait until Claude verifies engine work is the only route and specifically directs a small module in the [shared guarded host](ARCHITECTURE.md#conditional-engine-fallback). With the substitution verified, implement carry-over between **different files**: distinguish what the engine carries before either side builds from what can only be reconstructed. [P71b/E61](docs/tests/E61.md) tracked a paid trench from December 1914 to January 1915. The engine recreated it at the same coordinates on a different terrain file; the player could garrison it again without repurchase. The files share a controller. No translated position, independent depth or seasonal change. The full run failed on server assertions. [E62](docs/tests/E62.md) found three marked points and 74 removal messages after a sweep. The total stayed at 144. [P79 and P79b](docs/tests/E69.md) both closed before campaign play. [P81b/E71](docs/tests/E71.md) settled the push but lost turn records and stopped before June’s battle. Neither Y nor A has a return result. End the observation-only sweep test here.
 
@@ -125,11 +132,11 @@ Build an airfield before the rains, wait for the ground to dry, or move your air
 
 ### Commissioning a depot
 
-Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished history, read only when asked).
+Earlier controls are recorded in [PLAN-archive.md](docs/archive/PLAN-archive.md); they grant no new launch authority.
 
 ### Integration check · relieve the HQ garrison
 
-Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished history, read only when asked).
+Earlier controls are recorded in [PLAN-archive.md](docs/archive/PLAN-archive.md); they grant no new launch authority.
 
 ### Deep Front · flagship persistence, date method cut
 
@@ -150,13 +157,19 @@ Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished his
 - **No third Ground package.** [E20](docs/tests/E20.md) and [E24](docs/tests/E24.md) never reached the second window. The [readback and pilot wiring](ARCHITECTURE.md#deep-front) remain for a different selection method. Require a real shifted return, facing and condition, both directions and roles, AI play and extra construction Supply for a defender displaced onto undug ground. [A rebuild can look identical](docs/research/front-memory.md#a-rebuilt-trench-can-look-like-a-survivor).
 - **Keep the pilot active.** [W77](workers/W77-report.md) found no supported pre-launch choice from settled stars. Neither scripted visits nor changing a build line is a movement rule. The [guard](ARCHITECTURE.md#conditional-engine-fallback) was exercised, not the map choice.
 
-### Better AI · one conditional test
+### Better AI and fair difficulty
 
-Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished history, read only when asked).
+**Gemini owns stock replacements and records the reason for each.** Tackle passivity in campaign battles the AI **starts**. When attacked it may defend, fall back or recapture. Use scouting and visible works to time affordable suppression; no knowledge through fog by default. Losses buying ground are acceptable. Call off stalled, costly attacks, hold and rebuild. Skirmish is a quick test bed, not the goal. Use calibrated simulator comparisons across eras plus actual campaign evidence. The earlier P124b sample stays closed.
+
+**[Integrated 0.17](docs/FRONT.md)** includes tactical Stages 1+2 with call-off, strategic 6a+6b and the two bomber scatter changes (900, three dice; no change to damage, cost, fuel or AA). Verify only missing persona evidence after P226a. Stage 4 and trench siting are not promoted by having source on a branch.
+
+**Difficulty and settings.** Every difficulty uses full-strength decisions. Only stock difficulty bonuses change by preset, none on Normal. Allow explicit per-bonus overrides including health and damage in Mod Settings. Extra Supply and full vision default off at all levels. No independent difficulty tuning ahead of that UI. Neon uses stock widgets, including the per-mod DLL switches. The signed installer is the master switch. Per-mod loads default off and require restart. Follow Keel for unknown details; no in-game master switch or standalone panel.
+
+Earlier controls are recorded in [PLAN-archive.md](docs/archive/PLAN-archive.md); they grant no new launch authority.
 
 ## Supply and research · prior cuts and parity requirements
 
-Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished history, read only when asked).
+Earlier controls are recorded in [PLAN-archive.md](docs/archive/PLAN-archive.md); they grant no new launch authority.
 
 ### Home Front
 
@@ -164,7 +177,7 @@ Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished his
 
 ## Queue · not authorized to start
 
-1. **Fair difficulty.** After measuring decision quality, map menu labels to actual settings before editing. Keep damage, health and resistance equal. At campaign start offer two independent, default-off options: a percentage AI Supply bonus and full AI vision. Test each separately so Hard and Very Hard stay challenging. [AI boundaries](ARCHITECTURE.md#better-ai-and-fair-difficulty) apply. Full independent review before AI implementation.
+1. **Beyond the current settings work.** Do not introduce new difficulty scales or alter the stock presets. See [the active plan](#better-ai-and-fair-difficulty).
 2. **Parked backlog.** Preserve the [eight campaign themes](docs/designs/campaign-v2.md) and maps. No new work on orders, other crises, commitment fixtures, other seasonal rules or map dressing while both slots are occupied. Keep scenery behind campaign mechanics. Historical maps require sources and testing on both sides; no owner hand-painting.
 
 ## Evidence and maps · 19 Dec checkpoint
@@ -191,7 +204,9 @@ Use [SANITY §4](docs/SANITY.md) for the clock and the [owner’s 22 Dec milesto
 
 ## Runner ownership
 
-Moved unchanged to [PLAN-archive.md](docs/archive/PLAN-archive.md) (finished history, read only when asked).
+Lead owns the guards; testers own the controls. The 25 Dec startup ruling permits the game’s own CommandLine.txt and NOSTEAM switch in guarded game copies, not program edits or bypassing licence checks. Keep Steam offline. Remove temporary copy-1 startup settings after the batch through the approved runner. Permission to design this does not authorize manual access. See [runner boundaries](ARCHITECTURE.md#runner-ownership-and-migration).
+
+Earlier controls are recorded in [PLAN-archive.md](docs/archive/PLAN-archive.md); they grant no new launch authority.
 
 ## Parallel tooling · not mechanic slots
 
