@@ -333,6 +333,7 @@ local function test_save_lock_in_and_non_compounding_attrs()
     expect(on_upd_hits == 1, 'on_update fired on live override')
 
     -- Snapshot saved campaign root, then simulate player changing Main Menu ModStore to +50 gold before reload.
+    -- Engine saves mutated attributes too (supply rate stays 1.5 across reload -> must NOT compound).
     local saved_root = Util.copy(root)
     mock_modstore.json = ModStore.json_encode({
         schema = 1,
@@ -340,8 +341,9 @@ local function test_save_lock_in_and_non_compounding_attrs()
         mods = { v2_ai_cheats = { gold_bonus = '50', supply_bonus = 'off', free_tech = false } },
     })
     local writes_before_reload = mock_modstore.writes
+    local attr_writes_before_reload = attr_writes
     Server._reset_for_test()
-    attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.1 }
+    attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.5 }
     local reloaded = Store.start(rt, 0, saved_root, true)
     local vstate2 = {}
     local res2 = Bridge.sync_strategic(rt, reloaded, ai, vstate2)
@@ -349,11 +351,74 @@ local function test_save_lock_in_and_non_compounding_attrs()
     expect(approx(res2.strat_supply_delta, 1.50 / 1.10), 'reloaded campaign kept saved supply_bonus=50')
     expect(res2.free_tech == true, 'reloaded campaign kept saved free_tech=true')
     expect(mock_modstore.writes == writes_before_reload, 'reloading save did NOT clobber global ModStore JSON')
+    expect(attr_writes == attr_writes_before_reload, 'reload performed ZERO compounding attribute writes')
+    expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-4), 'supply rate stayed exact 1.5 after reload')
     expect(kv_mem[CheatsData.kv_key] ~= nil, 'reloaded campaign refreshed CHEAT1 KV packet')
+
+    -- Second fresh reload with empty volatile state must still stay exact 1.5 with 0 writes.
+    local saved_root2 = Util.copy(reloaded)
+    Server._reset_for_test()
+    local reloaded2 = Store.start(rt, 0, saved_root2, true)
+    local vstate3 = {}
+    Bridge.sync_strategic(rt, reloaded2, ai, vstate3)
+    expect(attr_writes == attr_writes_before_reload, '2nd reload still performed ZERO attribute writes')
+    expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-4), 'supply rate stayed 1.5 after 2nd reload')
+
+    -- Post-reload live change ('50' -> 'off' on Hard) recovers stock 1.1 from 1.5/applied_delta -> exact 1.0!
+    srv_handler('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'off'))
+    expect(
+        approx(attrs.ResourceToSupplyConversionRate, 1.0, 1e-4),
+        'post-reload override recovered exact base 1.1 -> 1.0'
+    )
+    expect(
+        approx(reloaded2.slots.ai_cheats.data.applied_supply_delta, 1.0 / 1.10, 1e-4),
+        'persisted new applied delta'
+    )
 
     env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
+    Server._reset_for_test()
+end
+
+local function test_tactical_late_sync_fires_effects()
+    local env = getfenv(0)
+    local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
+    local activated, supply_deltas, upd_count = {}, {}, 0
+    env.Misc = {
+        GetDifficulty = function()
+            return 2
+        end,
+    }
+    env.PGGame = {
+        Get_Player_Currency = function()
+            return 1000
+        end,
+    }
+    env.PGServer = {
+        Activate_Effect_Generator = function(_, name)
+            activated[#activated + 1] = name
+        end,
+        Modify_Player_Currency = function(_, delta)
+            supply_deltas[#supply_deltas + 1] = delta
+        end,
+    }
+    Server._reset_for_test()
+    ModStore.set_bridge(nil)
+    Bridge.set_kv_bridge(nil)
+
+    local vstate = {}
+    local res0 = Bridge.init_tactical('AI_LATE', vstate, function()
+        upd_count = upd_count + 1
+    end)
+    expect(next(res0) == nil and #activated == 0 and #supply_deltas == 0, 'default late-sync starts inert')
+    Server.set('v2_ai_cheats', 'health_bonus', '50')
+    Server.set('v2_ai_cheats', 'supply_bonus', '50')
+    expect(upd_count == 2, 'late Server.set fired tactical on_update')
+    expect(#activated == 1 and activated[1] == 'V2_AI_Cheat_Health_P50', 'late sync activated health generator')
+    expect(#supply_deltas == 1 and supply_deltas[1] == 500, 'late sync applied one-shot +500 battle supply')
+
+    env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     Server._reset_for_test()
 end
 
@@ -617,6 +682,9 @@ local function test_strategic_and_tactical_hook_integration()
     local orig_def_update = function(d)
         def_update_calls = def_update_calls + 1
         d.self.GameplayData.EnemyIsAdvancing = d.self.GameplayData.EnemyIsAdvancing - 1
+        d.self.TrenchCooldownTimer = d.self.TrenchCooldownTimer - 1
+        d.self.TrenchSafetyPulseCount = d.self.TrenchSafetyPulseCount - 1
+        d.self.DefenseAmbushDelay = d.self.DefenseAmbushDelay - 1
     end
     package.preload['AI.TGWAI'] = function()
         env.AIData = {
@@ -647,6 +715,9 @@ local function test_strategic_and_tactical_hook_integration()
             GamePhaseStarted = true,
             DefenseTick = 5.0,
             DefensePulseCount = 5.0,
+            TrenchCooldownTimer = 10,
+            TrenchSafetyPulseCount = 8,
+            DefenseAmbushDelay = 6,
             GameplayData = env.AIData,
             AllocateDefenses = function() end,
             AllocateTrenches = function() end,
@@ -690,11 +761,80 @@ local function test_strategic_and_tactical_hook_integration()
     env.DefenseManager.DefenseUpdate({ self = env.DefenseManager })
     expect(def_update_calls == 2, 'fast_reinforce triggers 2-company burst per DefenseUpdate')
     expect(env.AIData.EnemyIsAdvancing == 9, 'burst did NOT double-decrement EnemyIsAdvancing')
+    expect(
+        env.DefenseManager.TrenchCooldownTimer == 9
+            and env.DefenseManager.TrenchSafetyPulseCount == 7
+            and env.DefenseManager.DefenseAmbushDelay == 5,
+        'burst did NOT double-tick trench cooldowns or ambush delay'
+    )
     env.V2_BestAI_Rollback()
     expect(
         env.DefenseManager.DefenseUpdate == orig_def_update,
         'Rollback restored DefenseManager.DefenseUpdate'
     )
+
+    -- Pre-cheats schema=3 save (missing slots.ai_cheats) must load with valid_load=true and preserve persona/habits!
+    local StratRule = require('V2.Mechanics.enemy_commander_strategic')
+    local StratData = require('V2.Mechanics.enemy_commander_strategicData')
+    local PersRule = require('V2.Mechanics.general_personas')
+    local PersData = require('V2.Mechanics.general_personasData')
+    local legacy_rt = {
+        config = {
+            schema = 3,
+            log_prefix = 'V2 ',
+            enabled = true,
+            effects = false,
+            receipt = false,
+            max_active = 2,
+            max_round = 1000,
+        },
+        core = Core,
+        store = Store,
+        util = Util,
+        log = {
+            result = function() end,
+            candidate = function() end,
+            ignored = function() end,
+            event = function() end,
+        },
+        modules = {
+            { rule = StratRule, data = StratData },
+            { rule = PersRule, data = PersData },
+        },
+    }
+    local legacy_root = Store.start(legacy_rt, 0, nil, false)
+    Core.dispatch(legacy_rt, legacy_root, {
+        kind = 'persona_select',
+        round = 0,
+        payload = { seed = 1916, turn_index = 1, scope = 'adaptive_campaign', exclude_prev = false },
+    })
+    Core.dispatch(legacy_rt, legacy_root, {
+        kind = 'habit_observe',
+        round = 0,
+        payload = { habit = 'infantry_spam' },
+    })
+    local saved_persona_id = legacy_root.slots.general_personas.data.persona_id
+    expect(
+        type(saved_persona_id) == 'string' and legacy_root.slots.ai_cheats == nil,
+        'legacy save lacks ai_cheats'
+    )
+    local load_flag = nil
+    env.V2_BestAI_StratState = nil
+    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    env.V2_BestAI_Strat_AttachWitness({
+        on_save_loaded = function(ok_flag)
+            load_flag = ok_flag
+        end,
+    })
+    env.V2_BestAI_StratState.root = Util.copy(legacy_root)
+    env.InitializeAI(1, 1)
+    expect(load_flag == true, 'pre-cheats schema=3 save loaded with valid_load=true')
+    local migrated = env.V2_BestAI_Strat_StoreRoot()
+    expect(
+        migrated.slots.general_personas.data.persona_id == saved_persona_id,
+        'pre-cheats save preserved active persona across migration'
+    )
+    expect(migrated.slots.ai_cheats ~= nil, 'pre-cheats save backfilled ai_cheats slot')
 
     env.TGWStrategicAI = saved_strat_ai
     env.InitializeAI = saved_init
@@ -951,6 +1091,7 @@ test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
 test_zero_calls_under_defaults()
 test_save_lock_in_and_non_compounding_attrs()
+test_tactical_late_sync_fires_effects()
 test_tactical_effects_and_fog_bypass()
 test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()

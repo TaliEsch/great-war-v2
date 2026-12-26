@@ -1052,6 +1052,30 @@ local function should_burst_reinforce(data)
         and data.self.GamePhaseStarted == true
 end
 
+local function snapshot_burst_timers(dm, gd)
+    return {
+        adv = gd and gd.EnemyIsAdvancing or nil,
+        trench_cd = dm.TrenchCooldownTimer,
+        trench_safe = dm.TrenchSafetyPulseCount,
+        ambush = dm.DefenseAmbushDelay,
+    }
+end
+
+local function restore_burst_timers(dm, gd, snap)
+    if gd and snap.adv ~= nil then
+        gd.EnemyIsAdvancing = snap.adv
+    end
+    if snap.trench_cd ~= nil then
+        dm.TrenchCooldownTimer = snap.trench_cd
+    end
+    if snap.trench_safe ~= nil then
+        dm.TrenchSafetyPulseCount = snap.trench_safe
+    end
+    if snap.ambush ~= nil then
+        dm.DefenseAmbushDelay = snap.ambush
+    end
+end
+
 ---Wrap DefenseManager.DefenseUpdate to allow 2-company bursts only when `fast_reinforce` is enabled.
 ---@param data table?
 ---@return any
@@ -1065,12 +1089,10 @@ function V2_BestAI_DefenseUpdate(data)
     end
     local dm = data.self
     local gd = type(dm.GameplayData) == 'table' and dm.GameplayData or nil
-    local saved_adv = gd and gd.EnemyIsAdvancing or nil
+    local snap = snapshot_burst_timers(dm, gd)
     dm.DefensePulseCount = (gd and tonumber(gd.DefensePulse)) or 2.5
     HOST.orig_defense_update(data)
-    if gd and saved_adv ~= nil then
-        gd.EnemyIsAdvancing = saved_adv
-    end
+    restore_burst_timers(dm, gd, snap)
     return res
 end
 

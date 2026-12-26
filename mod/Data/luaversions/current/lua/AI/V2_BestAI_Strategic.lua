@@ -184,6 +184,29 @@ local function make_runtime()
     }
 end
 
+local function backfill_cheats_slot(saved)
+    if
+        not (HOST.cheats_rule and HOST.cheats_data)
+        or type(saved) ~= 'table'
+        or saved.version ~= 3
+        or type(saved.slots) ~= 'table'
+        or saved.slots.ai_cheats ~= nil
+    then
+        return saved
+    end
+    local copy = {}
+    for k, v in pairs(saved) do
+        copy[k] = v
+    end
+    local slots = {}
+    for k, v in pairs(saved.slots) do
+        slots[k] = v
+    end
+    slots.ai_cheats = { version = HOST.cheats_rule.version, data = {} }
+    copy.slots = slots
+    return copy
+end
+
 local function ensure_state()
     if type(V2_BestAI_StratState) ~= 'table' then
         V2_BestAI_StratState = { disabled = not HOST.deps_ok, root = nil }
@@ -201,8 +224,10 @@ local function ensure_state()
         HOST.hydrated_root = s.root
     elseif s.root ~= HOST.hydrated_root then
         -- Table identity changed (restored from a V2 campaign save by PG_Load):
-        -- re-validate plain saved state through V2/Store (`is_load = true`).
-        local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, s.root, true)
+        -- re-validate plain saved state through V2/Store (`is_load = true`), backfilling
+        -- `slots.ai_cheats` on pre-cheats schema=3 saves so persona/habits survive intact.
+        local candidate = backfill_cheats_slot(s.root)
+        local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, candidate, true)
         local valid_load = ok and type(loaded) == 'table'
         if valid_load then
             s.root = loaded
@@ -352,6 +377,8 @@ local function ensure_cashflow_for_round(ai)
     })
 end
 
+local function noop_update_supply() end
+
 local function apply_free_tech_policy(ai, cheats)
     if type(ai) ~= 'table' or HOST.cheats_bridge == nil then
         return
@@ -364,7 +391,7 @@ local function apply_free_tech_policy(ai, cheats)
     else
         ai.EnforcedTechProgression = false
         if type(HOST.orig_update_supply) == 'function' then
-            ai.UpdateSupply = function() end
+            ai.UpdateSupply = noop_update_supply
         end
     end
 end

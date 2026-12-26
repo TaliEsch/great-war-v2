@@ -5,6 +5,9 @@
 -- Stock GameConstants.xml stays untouched: on `'preset'` nothing acts, and failure of
 -- this bridge leaves stock Hard/VeryHard behavior 100% intact.
 -- Strictly `player_only`-clean (zero direct engine bridge globals).
+-- Foundation scope: Strategic/UI/XML/Tactical-hook wiring; per-campaign Tactical KV
+-- handoff via `set_kv_bridge` and `ModConfig.xml`/`player_front.py` XML wiring land
+-- in the post-P232 DLL/packaging integration follow-up.
 
 local Spec = require('ModSettings.Specs.V2_AICheatsSpec')
 local Server = require('ModSettings.Server')
@@ -98,7 +101,29 @@ local function can_patch_attr()
         and type(PGServer.Set_Object_Attribute) == 'function'
 end
 
-local function read_orig_attr(ai_player, attr, vstate, orig_key)
+local GOLD_ATTR = {
+    attr = 'StrategicResourcesPerTurn',
+    orig_key = 'orig_gold',
+    slot_key = 'applied_gold_delta',
+    payload_key = 'gold_delta',
+    round_int = true,
+}
+
+local SUPPLY_ATTR = {
+    attr = 'ResourceToSupplyConversionRate',
+    orig_key = 'orig_supply_rate',
+    slot_key = 'applied_supply_delta',
+    payload_key = 'supply_delta',
+    round_int = false,
+}
+
+local function saved_applied_delta(root, slot_key)
+    local slot = get_cheat_slot(root)
+    local v = type(slot) == 'table' and slot[slot_key] or nil
+    return (type(v) == 'number' and v > 0) and v or 1.0
+end
+
+local function read_orig_attr(ai_player, attr, vstate, orig_key, prev_delta)
     if vstate[orig_key] ~= nil then
         return vstate[orig_key]
     end
@@ -106,54 +131,42 @@ local function read_orig_attr(ai_player, attr, vstate, orig_key)
     if not ok_r or type(cur) ~= 'number' or cur <= 0 then
         return nil
     end
-    vstate[orig_key] = cur
-    return cur
+    local orig = cur / (prev_delta > 0 and prev_delta or 1.0)
+    vstate[orig_key] = orig
+    return orig
 end
 
-local function apply_attr_delta(ai_player, attr, delta, vstate, orig_key, delta_key, round_int)
+local function apply_attr_delta(rt, root, ai_player, delta, vstate, spec)
     if ai_player == nil or not can_patch_attr() then
         return
     end
     local want = type(delta) == 'number' and delta or 1.0
-    if math.abs(want - (vstate[delta_key] or 1.0)) < 1e-6 then
+    local prev = saved_applied_delta(root, spec.slot_key)
+    if math.abs(want - prev) < 1e-6 then
         return
     end
-    local orig = read_orig_attr(ai_player, attr, vstate, orig_key)
+    local orig = read_orig_attr(ai_player, spec.attr, vstate, spec.orig_key, prev)
     if orig == nil then
         return
     end
     local target = orig * want
-    if round_int then
+    if spec.round_int then
         target = math.floor(target + 0.5)
     end
-    if pcall(PGServer.Set_Object_Attribute, ai_player, attr, target) then
-        vstate[delta_key] = want
+    if pcall(PGServer.Set_Object_Attribute, ai_player, spec.attr, target) then
+        local payload = {}
+        payload[spec.payload_key] = want
+        rt.core.dispatch(rt, root, { kind = 'cheat_applied', round = 0, payload = payload })
     end
 end
 
-local function apply_strategic_effects(ai, cheats, vstate)
+local function apply_strategic_effects(rt, root, ai, cheats, vstate)
     local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
     if ai_player == nil then
         return
     end
-    apply_attr_delta(
-        ai_player,
-        'StrategicResourcesPerTurn',
-        cheats.gold_delta,
-        vstate,
-        'orig_gold',
-        'applied_gold_delta',
-        true
-    )
-    apply_attr_delta(
-        ai_player,
-        'ResourceToSupplyConversionRate',
-        cheats.strat_supply_delta,
-        vstate,
-        'orig_supply_rate',
-        'applied_supply_delta',
-        false
-    )
+    apply_attr_delta(rt, root, ai_player, cheats.gold_delta, vstate, GOLD_ATTR)
+    apply_attr_delta(rt, root, ai_player, cheats.strat_supply_delta, vstate, SUPPLY_ATTR)
 end
 
 local function resolve_from_slot(slot_data)
@@ -197,7 +210,7 @@ local function bind_server_listeners(rt, root, ai, vstate, on_update)
             if updated then
                 kv_write(CheatsRule.encode_kv(updated, CheatsData))
                 local resolved = resolve_from_slot(updated)
-                apply_strategic_effects(vstate.ai or ai, resolved, vstate)
+                apply_strategic_effects(rt, vstate.root or root, vstate.ai or ai, resolved, vstate)
                 if type(on_update) == 'function' then
                     pcall(on_update, resolved, CheatsData)
                 end
@@ -259,7 +272,7 @@ function M.sync_strategic(rt, root, ai, vstate, on_update)
     end
     kv_write(CheatsRule.encode_kv(st, CheatsData))
     local resolved = resolve_from_slot(st)
-    apply_strategic_effects(ai, resolved, vstate)
+    apply_strategic_effects(rt, root, ai, resolved, vstate)
     return resolved, CheatsData
 end
 
@@ -317,8 +330,17 @@ local function load_tactical_state(vstate)
     return { schema = CheatsData.schema, initialized = true, difficulty = 2, values = vals }, false
 end
 
+local function apply_tactical_effects(ai_player, resolved, vstate)
+    if ai_player == nil or type(resolved) ~= 'table' then
+        return
+    end
+    activate_generator_once(ai_player, resolved.health_gen, vstate, 'applied_health_gen')
+    activate_generator_once(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen')
+    apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
+end
+
 local function bind_tactical_listeners(vstate, on_update)
-    if vstate.tactical_listeners_bound or type(on_update) ~= 'function' then
+    if vstate.tactical_listeners_bound then
         return
     end
     vstate.tactical_listeners_bound = true
@@ -330,7 +352,10 @@ local function bind_tactical_listeners(vstate, on_update)
             local st = { schema = CheatsData.schema, initialized = true, difficulty = 2, values = vals }
             local diff = CheatsRule.has_stock_override(st, CheatsData) and read_difficulty() or 2
             local resolved = CheatsRule.resolve(st, diff, CheatsData)
-            pcall(on_update, resolved, CheatsData)
+            apply_tactical_effects(vstate.ai_player, resolved, vstate)
+            if type(on_update) == 'function' then
+                pcall(on_update, resolved, CheatsData)
+            end
         end)
     end
 end
@@ -345,6 +370,7 @@ function M.init_tactical(ai_player, vstate, on_update)
     if type(vstate) ~= 'table' then
         return {}, CheatsData
     end
+    vstate.ai_player = ai_player
     local st, from_kv = load_tactical_state(vstate)
     if not from_kv then
         bind_tactical_listeners(vstate, on_update)
@@ -355,11 +381,7 @@ function M.init_tactical(ai_player, vstate, on_update)
         diff = (from_kv and type(st.difficulty) == 'number') and st.difficulty or read_difficulty()
     end
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
-    if ai_player ~= nil then
-        activate_generator_once(ai_player, resolved.health_gen, vstate, 'applied_health_gen')
-        activate_generator_once(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen')
-        apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
-    end
+    apply_tactical_effects(ai_player, resolved, vstate)
     return resolved, CheatsData
 end
 

@@ -28,8 +28,8 @@ return {
         {
             key = 'supply_bonus',
             label = 'AI Extra Supply',
-            tooltip = 'Extra campaign and battle Supply for the AI. Difficulty Default leaves base game '
-                .. 'campaign bonuses untouched and extra battle Supply Off.',
+            tooltip = 'Adjusts AI campaign Gold-to-Supply conversion and battle Supply. Difficulty Default '
+                .. 'leaves base game levels untouched and extra battle Supply Off.',
             type = 'enum',
             default = 'preset',
             scope = 'campaign',

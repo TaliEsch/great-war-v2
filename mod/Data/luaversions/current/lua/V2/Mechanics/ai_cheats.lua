@@ -10,6 +10,7 @@ local M = {
     events = {
         cheat_init = true,
         cheat_set = true,
+        cheat_applied = true,
     },
 }
 
@@ -78,12 +79,23 @@ local function copy_values(src, cfg)
     return out
 end
 
+local function is_valid_applied_delta(n)
+    return type(n) == 'number' and n == n and n >= 0.25 and n <= 4.0
+end
+
+local function default_applied_delta(st, key)
+    local v = type(st) == 'table' and st[key] or nil
+    return is_valid_applied_delta(v) and v or 1.0
+end
+
 local function clone_state(st, cfg)
     local has = type(st) == 'table'
     return {
         schema = (has and st.schema) or (cfg and cfg.schema) or 1,
         initialized = has and st.initialized == true or false,
         difficulty = clamp_difficulty(has and st.difficulty or 2),
+        applied_gold_delta = default_applied_delta(st, 'applied_gold_delta'),
+        applied_supply_delta = default_applied_delta(st, 'applied_supply_delta'),
         values = copy_values(has and st.values or nil, cfg),
     }
 end
@@ -131,6 +143,10 @@ local function valid_values_table(values, cfg)
     return true
 end
 
+local function valid_optional_delta(v)
+    return v == nil or is_valid_applied_delta(v)
+end
+
 ---Validate persisted plain state on every step and save reload (`V2/Store.lua` contract).
 ---@param state table
 ---@param cfg table
@@ -150,10 +166,25 @@ function M.valid(state, cfg, round, util)
     if state.schema ~= cfg.schema or type(state.initialized) ~= 'boolean' then
         return false
     end
+    if
+        not valid_optional_delta(state.applied_gold_delta)
+        or not valid_optional_delta(state.applied_supply_delta)
+    then
+        return false
+    end
     return is_valid_int_range(state.difficulty, 0, 4) and valid_values_table(state.values, cfg)
 end
 
----Pure state transition for `cheat_init` (new campaign lock-in) and `cheat_set` (player override).
+local function apply_applied_deltas(next_st, p)
+    if is_valid_applied_delta(p.gold_delta) then
+        next_st.applied_gold_delta = p.gold_delta
+    end
+    if is_valid_applied_delta(p.supply_delta) then
+        next_st.applied_supply_delta = p.supply_delta
+    end
+end
+
+---Pure state transition for `cheat_init`, `cheat_set`, and `cheat_applied` (persisted delta tracking).
 ---@param state table
 ---@param event table
 ---@param cfg table
@@ -185,6 +216,9 @@ function M.step(state, event, cfg)
             next_st.values[p.key] = p.value
             next_st.initialized = true
         end
+        return next_st, {}
+    elseif event.kind == 'cheat_applied' then
+        apply_applied_deltas(next_st, p)
         return next_st, {}
     end
     return next_st, {}
