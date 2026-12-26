@@ -190,6 +190,8 @@ local function make_plain_state(disabled, root)
         last_axis_y = nil,
         active_wave_ids = {},
         wave_start_dist = nil,
+        flank_pin_axis_id = nil,
+        flank_pin_fired = false,
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -497,6 +499,18 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
     return losses, far, by_sector, pend.hits or 0
 end
 
+local function has_other_sector_bleeding(st, army_read)
+    if st.yielded ~= true or type(army_read.by_sector) ~= 'table' then
+        return false
+    end
+    for sid, loss in pairs(army_read.by_sector) do
+        if sid ~= st.yielded_trench_id and (tonumber(loss) or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_read)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
@@ -524,6 +538,7 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_re
         arty_prep_done = st.arty_prep_done == true,
         live_ticks = army_read.next_ticks,
         elapsed_since_yield = st.yielded and ((army_read.next_ticks - (st.yield_tick or 0)) * 2) or 0,
+        other_sector_bleeding = has_other_sector_bleeding(st, army_read),
         fwd_id = fwd_id,
         fwd_x = tx,
         fwd_y = ty,
@@ -1075,6 +1090,52 @@ local function combine_wave_units(forces)
     return wave
 end
 
+local function find_flank_pin_cp(enemies, next_st)
+    local best, best_d2 = nil, 0
+    for i = 1, #(enemies or {}) do
+        local e = enemies[i]
+        if
+            e
+            and e.destroyed ~= true
+            and e.id ~= next_st.axis_id
+            and HOST.AttackRule.classify_object(e.type_name) == 'CONTROL_POINT'
+            and type(e.x) == 'number'
+            and type(e.y) == 'number'
+        then
+            local d2 = (e.x - next_st.axis_x) ^ 2 + (e.y - next_st.axis_y) ^ 2
+            -- Pin a secondary CP >= 3500u off-axis with cheap 6-Sup fire so flanking defenders stay fixed.
+            if d2 >= 3500 * 3500 and d2 > best_d2 then
+                best, best_d2 = e, d2
+            end
+        end
+    end
+    return best
+end
+
+local function run_flank_pin_barrage(ctx, s, next_st, enemies, bats)
+    if next_st.axis_id == nil or type(next_st.axis_x) ~= 'number' or type(next_st.axis_y) ~= 'number' then
+        return false
+    end
+    if s.flank_pin_axis_id ~= next_st.axis_id then
+        s.flank_pin_axis_id = next_st.axis_id
+        s.flank_pin_fired = false
+    end
+    if s.flank_pin_fired == true or HOST.Defense.read_supply(ctx.game, ctx.data) < 80 then
+        return false
+    end
+    local spec = HOST.AttackData.fire_support.light_suppress
+    local bat = HOST.AttackAdapter.select_battery_for_support(bats, 'light_suppress')
+    if not (spec and bat) then
+        return false
+    end
+    local best = find_flank_pin_cp(enemies, next_st)
+    if best and HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, best) then
+        s.flank_pin_fired = true
+        return true
+    end
+    return false
+end
+
 local function record_fire_outcome(s, tgt_id, ok, support_id)
     if support_id == 'smoke' then
         -- Success sets full smoke TTL; failure backs off briefly without poisoning HE fire on tgt_id.
@@ -1108,7 +1169,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
-    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
+    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
@@ -1399,7 +1460,11 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         wave_y = wave_y,
         wave_moving = wave_moving,
         supply = HOST.Defense.read_supply(ctx.game, ctx.data),
-        ready_infantry = #forces.infantry,
+        ready_infantry = HOST.AttackAdapter.count_healthy_infantry(
+            ctx,
+            forces,
+            HOST.AttackData.wounded_retreat_hp_frac or 0.25
+        ),
         ready_tanks = #forces.tanks,
         ready_stormtroopers = forces.stormtroopers,
         attack_losses = attack_losses,
@@ -1487,6 +1552,9 @@ local function run_attack_tick_body()
         s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
     end
     handle_axis_transition(ctx, s, prev_axis_id, next_st)
+    if next_st.phase ~= 'HOLD_REBUILD' and next_st.last_order ~= 'CALL_OFF_HOLD' then
+        run_flank_pin_barrage(ctx, s, next_st, enemies, bats)
+    end
     local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
     if HOST.witness ~= nil then
         payload.polled_hp = s.company_hp
@@ -1544,6 +1612,7 @@ function V2_BestAI_DefenseTick()
         hp_probe = hp_probe,
         unknown_role = unknown_role,
         next_ticks = next_ticks,
+        by_sector = by_sector,
     })
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_defense',
@@ -1552,6 +1621,14 @@ function V2_BestAI_DefenseTick()
     })
     local next_st = slot_data()
     if next_st then
+        if
+            st.yielded == true
+            and next_st.yielded ~= true
+            and next_st.last_action == 'HOLD'
+            and target_obj ~= nil
+        then
+            HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, 0)
+        end
         apply_defense_decision(ctx, s, next_st, target_obj, tx, ty, rear)
         notify_witness('on_decision', snap, slot_data() or next_st)
     end

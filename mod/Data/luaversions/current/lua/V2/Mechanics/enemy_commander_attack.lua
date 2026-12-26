@@ -33,6 +33,9 @@
 ---@field last_target_x? number
 ---@field last_target_y? number
 ---@field rebalance_action? string
+---@field hq_push_active? boolean
+---@field initial_enemy_cps? integer
+---@field failed_axis_id? integer
 
 ---@class V2AttackEvent: V2Event
 ---@field payload? table
@@ -73,6 +76,9 @@ local STATE_KEYS = {
     last_target_x = 'number',
     last_target_y = 'number',
     rebalance_action = 'string',
+    hq_push_active = 'boolean',
+    initial_enemy_cps = 'number',
+    failed_axis_id = 'number',
 }
 
 local function dist(ax, ay, bx, by)
@@ -233,12 +239,18 @@ local function neighbor_work_bonus(kind, conc_mult)
         return 120.0
     end
     if kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MORTAR_CONCRETE' then
-        return -60.0 * conc_mult
+        return -280.0 * conc_mult
+    end
+    if kind == 'FORT_TURRET' then
+        return -320.0 * conc_mult
+    end
+    if kind == 'WIRE' then
+        return -140.0
     end
     return kind == 'FIRING_TRENCH' and 80.0 or 0.0
 end
 
-local function axis_priority_score(work, works, hqx, hqy, radius, spotted, persona_mods)
+local function axis_priority_score(work, works, hqx, hqy, radius, spotted, persona_mods, failed_axis_id)
     local pm = type(persona_mods) == 'table' and persona_mods or nil
     local cp_mult = (pm and tonumber(pm.axis_cp_mult)) or 1.0
     local conc_mult = (pm and tonumber(pm.axis_concrete_avoid_mult)) or 1.0
@@ -251,6 +263,10 @@ local function axis_priority_score(work, works, hqx, hqy, radius, spotted, perso
         score = score + 400.0
     end
     score = score + spotted_defender_bonus(work, spotted, radius)
+    if failed_axis_id ~= nil and work.id == failed_axis_id then
+        -- Strongly penalize a recently called-off axis so the next wave probes a different sector first.
+        score = score - 2800.0
+    end
     for j = 1, #works do
         local other = works[j]
         if dist(work.x, work.y, other.x, other.y) <= radius then
@@ -268,14 +284,16 @@ end
 ---@param hqy number
 ---@param spotted table[]?
 ---@param persona_mods table?
+---@param failed_axis_id integer?
 ---@return table?
-function M.plan_axis(cfg, works, hqx, hqy, spotted, persona_mods)
+function M.plan_axis(cfg, works, hqx, hqy, spotted, persona_mods, failed_axis_id)
     local best = nil
     local best_score = -math.huge
     for i = 1, #works do
         local w = works[i]
         if is_anchor_work(w.kind) then
-            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted, persona_mods)
+            local sc =
+                axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted, persona_mods, failed_axis_id)
             if sc > best_score then
                 best_score = sc
                 best = w
@@ -373,7 +391,9 @@ function M.select_prep_target(cfg, works, spotted, axis, persona_mods)
             local item = list[i]
             local prio = prep_priority(item.kind, wire_w)
             local d = dist(item.x, item.y, axis.x, axis.y)
-            if not item.suppressed and not item.destroyed and prio < 9 and d <= cfg.axis_radius then
+            -- HQ pushes need a wider prep envelope (4800u) to suppress rear defenses shielding the HQ.
+            local rad = (axis.kind == 'HQ') and 4800.0 or cfg.axis_radius
+            if not item.suppressed and not item.destroyed and prio < 9 and d <= rad then
                 if prio < best_prio or (prio == best_prio and d < best_d) then
                     best, best_prio, best_d = item, prio, d
                 end
@@ -735,24 +755,28 @@ local function try_recon_step(cfg, next_state, works, axis, era, assets)
     return false
 end
 
+local function select_wave_kind(era, payload)
+    if era.has_stormtroopers and (payload.ready_stormtroopers or 0) > 0 then
+        return 'stormtrooper_assault'
+    end
+    if era.has_tanks and (payload.ready_tanks or 0) > 0 then
+        return 'combined_arms'
+    end
+    return 'infantry_wave'
+end
+
 local function try_wave_launch(cfg, next_state, payload, works, axis, era)
     local _, can_coord = M.evaluate_coordinated_rush(works, payload.ready_infantry or 0, cfg.min_wave_size)
     if next_state.wave_launched or not can_coord then
         return false
     end
-    local kind = 'infantry_wave'
-    if era.has_stormtroopers and (payload.ready_stormtroopers or 0) > 0 then
-        kind = 'stormtrooper_assault'
-    elseif era.has_tanks and (payload.ready_tanks or 0) > 0 then
-        kind = 'combined_arms'
-    end
     next_state.wave_launched = true
     next_state.wave_arrived = false
     local total_mobile = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
-    local reserve = cfg.wave_reserve_floor or 4
+    local reserve = (next_state.hq_push_active == true) and 2 or (cfg.wave_reserve_floor or 4)
     local scaled = math.max(cfg.min_wave_size or 3, total_mobile - reserve)
     next_state.wave_cap = math.min(total_mobile, cfg.max_wave_size or 12, scaled)
-    assign_target(next_state, 'LAUNCH_WAVE', 'ADVANCE_WAVE', kind, axis)
+    assign_target(next_state, 'LAUNCH_WAVE', 'ADVANCE_WAVE', select_wave_kind(era, payload), axis)
     return true
 end
 
@@ -810,6 +834,70 @@ local function nearest_matching(list, rx, ry, excluded, match_fn)
         end
     end
     return best and { id = best.id, x = best.x, y = best.y, kind = best.kind } or nil
+end
+
+local function count_enemy_cps(works)
+    local n, hq = 0, nil
+    for i = 1, #works do
+        local w = works[i]
+        if w.destroyed ~= true then
+            if w.kind == 'CONTROL_POINT' then
+                n = n + 1
+            elseif w.kind == 'HQ' and hq == nil then
+                hq = { id = w.id, x = w.x, y = w.y, kind = 'HQ' }
+            end
+        end
+    end
+    return n, hq
+end
+
+local function count_hq_blockers(spotted, payload, hq)
+    if type(spotted) ~= 'table' then
+        return 0
+    end
+    local wx = payload.wave_x or payload.hq_x or 0
+    local wy = payload.wave_y or payload.hq_y or 0
+    local mx, my = (wx + hq.x) * 0.5, (wy + hq.y) * 0.5
+    local half = dist(wx, wy, hq.x, hq.y) * 0.5 + 1000.0
+    local blockers = 0
+    for i = 1, #spotted do
+        local s = spotted[i]
+        if
+            s.visible == true
+            and s.destroyed ~= true
+            and (dist(s.x, s.y, hq.x, hq.y) <= 3200.0 or dist(s.x, s.y, mx, my) <= half)
+        then
+            blockers = blockers + 1
+        end
+    end
+    return blockers
+end
+
+local function can_start_hq_push(cur_cps, init_cps, mob, payload, losses)
+    local captured = math.max(0, (init_cps or cur_cps) - cur_cps)
+    local breakthrough = cur_cps == 0 or (captured >= 2 and cur_cps <= 1)
+    if not breakthrough or losses >= 3.0 then
+        return false
+    end
+    return mob >= 6 or (mob >= 5 and (payload.ready_tanks or 0) >= 1)
+end
+
+local function hq_push_odds_good(state, works, spotted, payload, init_cps)
+    local cur_cps, hq = count_enemy_cps(works)
+    local hq_threat = type(payload.hq_status) == 'table' and payload.hq_status.hq_threatened == true
+    if not hq or hq_threat then
+        return nil
+    end
+    local mob = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
+    local losses = state.axis_losses or 0
+    if state.hq_push_active == true then
+        return (mob >= 4 and losses < 5.0) and hq or nil
+    end
+    if not can_start_hq_push(cur_cps, init_cps, mob, payload, losses) then
+        return nil
+    end
+    local blockers = count_hq_blockers(spotted, payload, hq)
+    return (mob >= math.max(5, blockers * 2)) and hq or nil
 end
 
 local function is_enemy_cp(item)
@@ -955,7 +1043,7 @@ local function replan_stale_axis(cfg, state, works, spotted, payload, captured, 
         fresh = M.plan_next_axis(cfg, works, spotted, rx, ry, build_excluded_axes(payload, state.axis_id))
     end
     if fresh == nil then
-        fresh = M.plan_axis(cfg, works, rx, ry, spotted, payload.persona_mods)
+        fresh = M.plan_axis(cfg, works, rx, ry, spotted, payload.persona_mods, state.failed_axis_id)
     end
     local handed = captured and fresh ~= nil and state.axis_id ~= nil and fresh.id ~= state.axis_id
     return axis_result(fresh, captured or stalled, captured, stalled, handed, 0)
@@ -992,7 +1080,16 @@ local function is_hold_rebuilt(cfg, hold_ticks, payload)
     return hold_ticks >= max_t and inf >= (cfg.min_wave_size or 3)
 end
 
-local function make_hold_rebuild_state(cfg, hold_ticks, payload, reason, co_losses, co_threshold)
+local function make_hold_rebuild_state(
+    cfg,
+    hold_ticks,
+    payload,
+    reason,
+    co_losses,
+    co_threshold,
+    failed_id,
+    init_cps
+)
     local next_state = {
         phase = 'HOLD_REBUILD',
         phase_ticks = hold_ticks,
@@ -1009,6 +1106,8 @@ local function make_hold_rebuild_state(cfg, hold_ticks, payload, reason, co_loss
         call_off_losses = co_losses or 0,
         call_off_threshold = co_threshold or (cfg.call_off_loss_threshold or 5.0),
         last_order = 'CALL_OFF_HOLD',
+        initial_enemy_cps = init_cps,
+        failed_axis_id = failed_id,
     }
     if type(payload.hq_status) == 'table' then
         local reb = M.select_reactive_rebalance(cfg, payload.hq_status)
@@ -1045,8 +1144,9 @@ local function should_call_off(cfg, next_state, payload, captured, stalled, prev
         return 'stall', losses, max_stalls
     end
     local scaled_thr = scaled_loss_threshold(cfg, next_state, prev_wave_cap, payload.persona_mods)
-    if next_state.wave_arrived ~= true and losses >= scaled_thr then
-        return 'loss', losses, scaled_thr
+    local eff_thr = next_state.wave_arrived == true and (scaled_thr * 1.5) or scaled_thr
+    if losses >= eff_thr then
+        return 'loss', losses, eff_thr
     end
     if wave_collapsed_on_axis(cfg, next_state, payload, losses) then
         return 'collapse', losses, cfg.call_off_collapse_losses or 2.0
@@ -1054,20 +1154,9 @@ local function should_call_off(cfg, next_state, payload, captured, stalled, prev
     return nil, 0, 0
 end
 
-local function axis_reached_contact(cfg, wx, wy, axis, spotted)
-    local cr = cfg.contact_range or 650.0
-    if dist(wx, wy, axis.x, axis.y) <= cr then
-        return true
-    end
-    if type(spotted) == 'table' then
-        for i = 1, #spotted do
-            local s = spotted[i]
-            if s.visible == true and s.destroyed ~= true and dist(wx, wy, s.x, s.y) <= cr then
-                return true
-            end
-        end
-    end
-    return false
+local function axis_reached_contact(cfg, wx, wy, axis)
+    -- Require true objective contact so a cheap 1-company forward picket cannot lock wave_arrived.
+    return dist(wx, wy, axis.x, axis.y) <= (cfg.contact_range or 650.0)
 end
 
 local function carry_prev_progress(next_state, state, res)
@@ -1099,9 +1188,23 @@ local function compute_axis_counters(state, res, payload)
     return prev_losses + delta_loss, prev_stalls + (res.stalled and 1 or 0)
 end
 
+local function attach_axis_fields(next_state, state, res)
+    local axis = res.axis
+    if not axis then
+        return
+    end
+    next_state.axis_id = axis.id
+    next_state.axis_x = axis.x
+    next_state.axis_y = axis.y
+    next_state.axis_kind = axis.kind
+    if res.handed_on == true then
+        next_state.handed_from_kind = state.axis_kind or 'OTHER'
+        next_state.handed_to_kind = axis.kind or 'OTHER'
+    end
+end
+
 local function init_next_state(state, res, payload)
     local losses, stalls = compute_axis_counters(state, res, payload)
-    local axis = res.axis
     local next_state = {
         phase = res.reset and 'IDLE' or (state.phase or 'IDLE'),
         phase_ticks = res.reset and 1 or ((state.phase_ticks or 0) + 1),
@@ -1118,17 +1221,9 @@ local function init_next_state(state, res, payload)
         hold_ticks = 0,
         called_off = false,
         last_order = 'HOLD',
+        failed_axis_id = (not res.captured) and state.failed_axis_id or nil,
     }
-    if axis then
-        next_state.axis_id = axis.id
-        next_state.axis_x = axis.x
-        next_state.axis_y = axis.y
-        next_state.axis_kind = axis.kind
-    end
-    if res.handed_on == true and axis then
-        next_state.handed_from_kind = state.axis_kind or 'OTHER'
-        next_state.handed_to_kind = axis.kind or 'OTHER'
-    end
+    attach_axis_fields(next_state, state, res)
     carry_prev_progress(next_state, state, res)
     return next_state
 end
@@ -1140,7 +1235,7 @@ local function apply_rebalance_status(cfg, next_state, payload)
     end
 end
 
-local function step_launched_wave(cfg, next_state, payload, axis, spotted)
+local function step_launched_wave(cfg, next_state, payload, axis)
     if not next_state.wave_launched then
         next_state.phase = 'PREP_FIRE'
         next_state.last_order = 'WAIT_WAVE'
@@ -1148,7 +1243,7 @@ local function step_launched_wave(cfg, next_state, payload, axis, spotted)
     end
     local wx = payload.wave_x or payload.hq_x or 0
     local wy = payload.wave_y or payload.hq_y or 0
-    if axis_reached_contact(cfg, wx, wy, axis, spotted) then
+    if axis_reached_contact(cfg, wx, wy, axis) then
         next_state.wave_arrived = true
         next_state.phase = 'ASSAULT'
         next_state.last_order = 'WAVE_ARRIVED'
@@ -1158,33 +1253,73 @@ local function step_launched_wave(cfg, next_state, payload, axis, spotted)
     end
 end
 
-local function step_attack(state, payload, cfg)
-    assert(type(payload) == 'table', 'missing attack snapshot')
-    if state.phase == 'HOLD_REBUILD' then
-        local next_hold = (state.hold_ticks or 0) + 1
-        if not is_hold_rebuilt(cfg, next_hold, payload) then
-            return make_hold_rebuild_state(
+local function resolve_attack_axis(cfg, state, works, spotted, payload, init_cps)
+    local hq_opp = hq_push_odds_good(state, works, spotted, payload, init_cps)
+    local res = resolve_axis(cfg, state, works, spotted, payload)
+    if hq_opp ~= nil and (res.axis == nil or res.axis.id ~= hq_opp.id) then
+        res = axis_result(hq_opp, true, false, false, true, 0)
+    end
+    return res, hq_opp ~= nil
+end
+
+local function step_hold_rebuild(state, payload, cfg)
+    local next_hold = (state.hold_ticks or 0) + 1
+    if not is_hold_rebuilt(cfg, next_hold, payload) then
+        return true,
+            make_hold_rebuild_state(
                 cfg,
                 next_hold,
                 payload,
                 state.call_off_reason,
                 state.call_off_losses,
-                state.call_off_threshold
-            ),
-                {}
+                state.call_off_threshold,
+                state.failed_axis_id,
+                state.initial_enemy_cps
+            )
+    end
+    return false, { failed_axis_id = state.failed_axis_id, initial_enemy_cps = state.initial_enemy_cps }
+end
+
+local function apply_hq_push_state(next_state, payload, cfg, init_cps, hq_push_now)
+    next_state.initial_enemy_cps = init_cps
+    next_state.hq_push_active = hq_push_now
+    if hq_push_now and next_state.axis_kind == 'HQ' then
+        local mob = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
+        next_state.wave_cap = math.min(mob, cfg.max_wave_size or 12)
+    end
+end
+
+local function step_attack(state, payload, cfg)
+    assert(type(payload) == 'table', 'missing attack snapshot')
+    if state.phase == 'HOLD_REBUILD' then
+        local staying, next_or_reset = step_hold_rebuild(state, payload, cfg)
+        if staying then
+            return next_or_reset, {}
         end
-        state = {}
+        state = next_or_reset
     end
     local era = resolve_era(cfg, payload.era)
     local works, spotted = M.filter_fog_legal(payload.enemy_objects)
-    local res = resolve_axis(cfg, state, works, spotted, payload)
+    local init_cps = state.initial_enemy_cps or (count_enemy_cps(works))
+    local res, hq_push_now = resolve_attack_axis(cfg, state, works, spotted, payload, init_cps)
     local axis = res.axis
     local next_state = init_next_state(state, res, payload)
+    apply_hq_push_state(next_state, payload, cfg, init_cps, hq_push_now)
     apply_rebalance_status(cfg, next_state, payload)
     local co_reason, co_losses, co_thr =
         should_call_off(cfg, next_state, payload, res.captured or res.handed_on, res.stalled, state.wave_cap)
     if co_reason ~= nil then
-        return make_hold_rebuild_state(cfg, 1, payload, co_reason, co_losses, co_thr), {}
+        return make_hold_rebuild_state(
+            cfg,
+            1,
+            payload,
+            co_reason,
+            co_losses,
+            co_thr,
+            next_state.axis_id,
+            init_cps
+        ),
+            {}
     end
     if not axis then
         return next_state, {}
@@ -1197,7 +1332,7 @@ local function step_attack(state, payload, cfg)
     then
         return next_state, {}
     end
-    step_launched_wave(cfg, next_state, payload, axis, spotted)
+    step_launched_wave(cfg, next_state, payload, axis)
     return next_state, {}
 end
 

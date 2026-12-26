@@ -1130,7 +1130,9 @@ local function candidate_target_priority(e, axis, d2, attacker_role)
     end
     local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
     local on_axis = (ax_dx * ax_dx + ax_dy * ax_dy) <= AXIS_SECTOR_RADIUS_SQ
-    if not on_axis and d2 > SELF_DEFENSE_ENGAGE_RANGE_SQ then
+    -- Narrow self-defense diversion on HQ pushes (1800u) so breakthrough infantry keep driving to the HQ.
+    local sd_r2 = (axis.kind == 'HQ') and (1800 * 1800) or SELF_DEFENSE_ENGAGE_RANGE_SQ
+    if not on_axis and d2 > sd_r2 then
         return nil
     end
     local base = target_role_priority(e, attacker_role)
@@ -1209,10 +1211,21 @@ local function try_storm_occupied_trench(ctx, ref, tgt, d2, attacker_role)
     return ok_g and res_g ~= false
 end
 
+local function is_hq_turret_skip(ctx, axis, attacker_role, tgt)
+    if axis.kind ~= 'HQ' or attacker_role ~= 'infantry' or tgt == nil then
+        return false
+    end
+    local tn = type(ctx.game.Get_Object_Type_Name) == 'function' and ctx.game.Get_Object_Type_Name(tgt) or ''
+    return string.find(string.upper(tostring(tn)), 'TURRET', 1, true) ~= nil
+end
+
 local function order_wave_company(ctx, entry, axis, visible_refs, attacker_role)
     local ref = entry.ref
     clear_company_behaviors(ctx.data, ref)
     local tgt, d2 = nearest_visible_enemy(entry.x, entry.y, axis, visible_refs, attacker_role)
+    if is_hq_turret_skip(ctx, axis, attacker_role, tgt) then
+        tgt = nil
+    end
     if tgt ~= nil then
         if try_storm_occupied_trench(ctx, ref, tgt, d2, attacker_role) then
             return true, true, true
@@ -1328,12 +1341,33 @@ local function safe_object_id(game, ref)
     return nil
 end
 
+---Count healthy (non-shattered) infantry companies so zombie <25% companies cannot trigger
+---false HOLD_REBUILD exits or stall attacks while awaiting Retreat_Company pop release.
+---@param ctx table
+---@param forces table
+---@param retreat_frac number?
+---@return integer
+function M.count_healthy_infantry(ctx, forces, retreat_frac)
+    local n = 0
+    local inf = type(forces) == 'table' and forces.infantry or {}
+    for i = 1, #inf do
+        if not is_shattered_infantry(ctx, inf[i], 'infantry', retreat_frac) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
 local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retreat_frac)
     local ref = entry.ref
     local role = company_role(ctx.game, ctx.data, ref, ctx.defense)
     if is_shattered_infantry(ctx, ref, role, retreat_frac) then
-        if type(hq_pos) == 'table' then
-            clear_company_behaviors(ctx.data, ref)
+        clear_company_behaviors(ctx.data, ref)
+        if type(ctx.server) == 'table' and type(ctx.server.Retreat_Company) == 'function' then
+            -- Match stock OffenseManager: exit any occupied trench before releasing pop via Retreat_Company.
+            ungarrison_company(ctx, ref)
+            pcall(ctx.server.Retreat_Company, ref)
+        elseif type(hq_pos) == 'table' then
             issue_ground_move(ctx, ref, hq_pos.x, hq_pos.y)
         end
         return false, nil, false, false

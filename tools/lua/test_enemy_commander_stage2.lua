@@ -3135,4 +3135,154 @@ local function test_patch01_arty_target_filter()
 end
 
 test_patch01_arty_target_filter()
+
+local function test_patch04_failed_axis_memory_and_fort_penalty()
+    local works = {
+        { id = 9201, kind = 'CONTROL_POINT', x = -2000, y = 5000 },
+        { id = 9202, kind = 'CONTROL_POINT', x = 2000, y = 5500 },
+        { id = 9203, kind = 'WIRE', x = -2000, y = 4800 },
+        { id = 9204, kind = 'SPUR_MG_CONCRETE', x = -2000, y = 5100 },
+    }
+    local ax_fort = AttackRule.plan_axis(AttackData, works, 0, 0, {}, nil, nil)
+    confirm(ax_fort ~= nil and ax_fort.id == 9202)
+    local ax_mem = AttackRule.plan_axis(AttackData, {
+        { id = 9201, kind = 'CONTROL_POINT', x = -2000, y = 5000 },
+        { id = 9202, kind = 'CONTROL_POINT', x = 2000, y = 5500 },
+    }, 0, 0, {}, nil, 9201)
+    confirm(ax_mem ~= nil and ax_mem.id == 9202)
+    confirm(AttackRule.valid({ phase = 'HOLD_REBUILD', failed_axis_id = 9201 }, AttackData, 0, Util) == true)
+end
+
+local function test_patch03_picket_call_off()
+    local picket_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 3000,
+        supply = 300,
+        ready_infantry = 6,
+        attack_losses = 0,
+        enemy_objects = {
+            { id = 9101, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, visible = false },
+            { id = 9102, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 3100, visible = true },
+        },
+        assets = {},
+    }
+    local st1 = step_attack_n({
+        phase = 'CLOSING',
+        axis_id = 9101,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        axis_losses = 0,
+    }, picket_p, 1)
+    confirm(st1.wave_arrived == false and st1.phase == 'CLOSING')
+    picket_p.attack_losses = 5.5
+    local st2 = step_attack_n(st1, picket_p, 1)
+    confirm(st2.phase == 'HOLD_REBUILD' and st2.call_off_reason == 'loss')
+end
+
+local function test_patch02_shattered_infantry_release()
+    local retreated, moved = 0, 0
+    local c_ok = { id = 1, hp = 0.80, x = 0, y = 1000 }
+    local c_sh = { id = 2, hp = 0.15, x = 0, y = 1200 }
+    local ctx = {
+        game = {
+            Get_Object_ID = function(o)
+                return o.id
+            end,
+            Get_Object_X = function(o)
+                return o.x
+            end,
+            Get_Object_Y = function(o)
+                return o.y
+            end,
+            Get_Object_Type_Name = function()
+                return 'COMPANY_INF_GERMAN_00'
+            end,
+            Get_Company_Health = function(o)
+                return o.hp
+            end,
+            Get_Company_Max_Health = function()
+                return 1.0
+            end,
+        },
+        server = {
+            Retreat_Company = function(o)
+                confirm(o.id == 2)
+                retreated = retreated + 1
+            end,
+            Order_Company_With_Target_Position = function()
+                moved = moved + 1
+                return true
+            end,
+        },
+        data = {},
+    }
+    confirm(AttackAdapter.count_healthy_infantry(ctx, { infantry = { c_ok, c_sh } }, 0.25) == 1)
+    local sent = AttackAdapter.execute_wave(
+        ctx,
+        { c_ok, c_sh },
+        { x = 0, y = 5000 },
+        1,
+        4,
+        {},
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent == 1 and retreated == 1 and moved == 1)
+end
+
+local function test_patch05_breakthrough_hq_push()
+    local base_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 5000,
+        supply = 300,
+        ready_infantry = 8,
+        ready_tanks = 1,
+        attack_losses = 0,
+        assets = {},
+        enemy_objects = {
+            { id = 9301, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = -2000, y = 5000, visible = false },
+            { id = 9302, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 2000, y = 5000, visible = false },
+            { id = 9309, type_name = 'TRENCH_HQ_ALLIED', x = 0, y = 9000, visible = false },
+        },
+    }
+    -- Only 1 of 3 CPs captured (2 left): must NOT dive HQ yet.
+    local st1 = step_attack_n({ initial_enemy_cps = 3 }, base_p, 1)
+    confirm(st1.hq_push_active == false and st1.axis_kind == 'CONTROL_POINT')
+    -- 2 of 3 CPs captured (1 left) with 9 mobile & 0 blockers: commits to HQ push!
+    base_p.enemy_objects = {
+        { id = 9302, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 2000, y = 5000, visible = false },
+        { id = 9309, type_name = 'TRENCH_HQ_ALLIED', x = 0, y = 9000, visible = false },
+    }
+    local st2 = step_attack_n({ initial_enemy_cps = 3 }, base_p, 1)
+    confirm(st2.hq_push_active == true and st2.axis_id == 9309 and st2.axis_kind == 'HQ')
+end
+
+local function test_patch06_flank_pin_barrage()
+    local env, gd = make_late_smoke_env(nil, {
+        { id = 9401, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -3000, y = 6000 },
+        { id = 9402, owner = 2, kind = 'CAPTURE_POINT_ALLIED_02_000', x = 3000, y = 6000 },
+    }, false, 6)
+    env.OffenseManager:Init(1, gd)
+    for _ = 1, 4 do
+        env.V2_BestAI_DefenseTick()
+    end
+    confirm(env.V2_BestAI_State.flank_pin_axis_id ~= nil and env.V2_BestAI_State.flank_pin_fired == true)
+end
+
+test_patch04_failed_axis_memory_and_fort_penalty()
+test_patch03_picket_call_off()
+test_patch02_shattered_infantry_release()
+test_patch05_breakthrough_hq_push()
+test_patch06_flank_pin_barrage()
 print('test_enemy_commander_stage2: PASS')
