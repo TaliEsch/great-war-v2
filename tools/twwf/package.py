@@ -1408,12 +1408,15 @@ def _ai_receipts(files, prefix, names):
         files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
-def _stage_ai_base(rev, witness_name, mod_paths):
+def _stage_ai_base(rev, witness_name, mod_paths, extra_test_files=()):
     witness = f"tools/lua/{witness_name}.lua"
-    kit = snapshot(rev, [witness, *mod_paths])
+    extra_src = [src for src, _ in extra_test_files]
+    kit = snapshot(rev, [witness, *extra_src, *mod_paths])
     files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
     player_only(files)
     files[f"{LUA}AI/{witness_name}.lua"] = kit[witness]
+    for src, dst in extra_test_files:
+        files[dst] = kit[src]
     return files
 
 
@@ -1424,10 +1427,14 @@ def _tactical_ai_archive(rev, out, validate, spec):
         *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
         *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
+        *spec.get("extra_mod_paths", ()),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
-    files = _stage_ai_base(rev, spec["witness"], mod_paths)
-    attach = f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n".encode()
+    files = _stage_ai_base(rev, spec["witness"], mod_paths, spec.get("extra_test_files", ()))
+    attach = spec.get(
+        "attach",
+        f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n",
+    ).encode()
     files[AI_ENTRY] = files[AI_ENTRY].rstrip(b"\n") + attach
     _bind_tactical_ai(files, {})
     _ai_receipts(files, spec["prefix"], spec["receipts"])
@@ -1535,6 +1542,57 @@ def stage2_ai_archive(rev, out, validate):
             "summary": "Stage 2 tactical AI ATTACKING Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
             "card": "TACTICAL   /   AI STAGE 2",
             "subcard": "STAGE 2    /    ATTACKING",
+        },
+    )
+
+
+STAGE5_AI_GUIDE = "docs/tests/ai-stage5.md"
+STAGE5_AI_RECEIPTS = (
+    "siting_init",
+    "siting_no_sup_ok",
+    "siting_sup_fault",
+    "siting_e1_zero_cost",
+    "siting_e1_cost_fault",
+    "siting_e2_no_snap_ok",
+    "siting_snap_fault",
+    "siting_accept_90_ok",
+    "siting_comm_ok",
+    "siting_done",
+)
+
+
+def stage5_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 5 Design-C tactical trench siting Skirmish test kit (no DLL, stock difficulty)."""
+    attach = (
+        "\nV2_BestAI_AttachTrenchSiting("
+        "require('V2.Mechanics.trench_sitingData'), "
+        "require('V2.Mechanics.trench_siting'), "
+        "require('AI.V2_Strategies.V2_AI_TrenchSiting'), "
+        "require('AI.V2_TESTAiStage5').create(require), "
+        "{ run_e1_probe = true })\n"
+    )
+    return _tactical_ai_archive(
+        rev,
+        out,
+        validate,
+        {
+            "family": "ai-stage5",
+            "witness": "V2_TESTAiStage5",
+            "mechanics": ("", "Data"),
+            "extra_mod_paths": (
+                f"mod/{LUA}V2/Mechanics/trench_siting.lua",
+                f"mod/{LUA}V2/Mechanics/trench_sitingData.lua",
+            ),
+            "extra_test_files": (
+                ("tools/lua/V2_TESTTrenchSiting.lua", f"{LUA}AI/V2_Strategies/V2_AI_TrenchSiting.lua"),
+            ),
+            "strategies": ("Fortify", "Defense"),
+            "prefix": "V2_TEST5",
+            "receipts": STAGE5_AI_RECEIPTS,
+            "attach": attach,
+            "summary": "Stage 5 Design-C tactical trench siting Skirmish test (E1/E2 check, Normal 1.0x, Vision OFF).",
+            "card": "TACTICAL   /   AI STAGE 5",
+            "subcard": "STAGE 5    /    SITING",
         },
     )
 
@@ -3166,6 +3224,7 @@ def _test_archive(rev, out, files, name, validate):
         "ai": MEASURE_GUIDE,
         "ai-stage1": STAGE1_AI_GUIDE,
         "ai-stage2": STAGE2_AI_GUIDE,
+        "ai-stage5": STAGE5_AI_GUIDE,
         "ai-stage6": STAGE6_AI_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,

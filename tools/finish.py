@@ -71,6 +71,7 @@ def build(*, winner, scale):
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
         "ai-stage1": (pkg.STAGE1_AI_GUIDE, pkg.stage1_ai_archive, "test_enemy_commander"),
         "ai-stage2": (pkg.STAGE2_AI_GUIDE, pkg.stage2_ai_archive, "test_enemy_commander_stage2"),
+        "ai-stage5": (pkg.STAGE5_AI_GUIDE, pkg.stage5_ai_archive, "test_trench_siting"),
         "ai-stage6": (pkg.STAGE6_AI_GUIDE, pkg.stage6_ai_archive, "test_enemy_commander_strategic"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
@@ -230,6 +231,7 @@ def _replay(root, reader, winner, scale, lua):
         "c2",
         "ai-stage1",
         "ai-stage2",
+        "ai-stage5",
         "ai-stage6",
     }:
         game_data.check_xml(root, src)
@@ -281,6 +283,7 @@ if __name__ == "__main__":
             "ai",
             "ai-stage1",
             "ai-stage2",
+            "ai-stage5",
             "ai-stage6",
             "approach",
             "attacker",

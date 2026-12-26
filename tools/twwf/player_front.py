@@ -1,15 +1,20 @@
 """Private single-player assembly: both campaign seats, HQ Relief and the two skirmishes."""
 
 import os
+import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from importlib import import_module
 from pathlib import Path
 
 from tools.twwf import game_data, march, pilot
 from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
+SECTORS = "Data/XML/V2_CampaignFields.xml"
+ROUTES = pkg.LUA + "V2/Mechanics/depthData.lua"
+SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
@@ -28,7 +33,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-FRONT = "PRIVATE. Deep Front 1916. Allied Relief and Bread for Amiens. Belleau and Bellicourt. New games only."
+FRONT = "PRIVATE. Deep Front 1916: Verdun and Thionville. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
@@ -76,9 +81,74 @@ def _register(files):
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
     files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
     links = ET.fromstring(files[pkg.CONFIG])
-    for path in (ORNES, pkg.FIELDS):
+    for path in (ORNES, SECTORS, pkg.FIELDS):
         ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(path).name
     files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
+def _surveys(files):
+    # Read the same Lua that will ship. Pilot fields have no surveyed reserve
+    # line and retain their original, separately pinned deployment recipes.
+    lua, _ = pilot.replay_inputs(pkg.ROOT, None)
+    script = b"package.preload['V2.Mechanics.V2_CampaignFields'] = function()\n" + files[SURVEY] + b"\nend\n"
+    script += b"local function routes()\n" + files[ROUTES] + b"\nend\n"
+    script += b"""
+local data = routes()
+local function centres(points)
+    local list = {}
+    for i, xy in ipairs(points) do list[i] = table.concat(xy, ',') end
+    return table.concat(list, ';')
+end
+for _, route in pairs(data.routes) do
+    for _, name in pairs(route.sites) do
+        local site = assert(data.sites[name])
+        if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
+            assert(site.relief and not site.stock, 'missing campaign survey')
+            local home, away = site.relief.F1, site.relief.F2
+            assert(#home > 0 and #away > 0, 'both armies need reserve sites')
+            assert(site.homeY * site.awayY < 0)
+            if site.homeY > 0 then home, away = away, home end
+            print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY, centres(home), centres(away))
+        end
+    end
+end
+"""
+    raw = subprocess.run([lua, "-"], input=script, capture_output=True, check=True).stdout
+
+    def line(text):
+        return [list(map(int, pair.split(","))) for pair in text.split(";") if pair]
+
+    for row in sorted(raw.decode("ascii").splitlines()):
+        name, leaf, x, y, u, v, south, north = row.split("\t")
+        pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
+        yield (
+            name,
+            {
+                "leaf": leaf,
+                "home": [int(x), int(y)],
+                "away": [int(u), int(v)],
+                "starts": {"SOUTH": line(south), "NORTH": line(north)},
+            },
+        )
+
+
+def _sectors(rev, files):
+    defence = import_module("tools.maps.mapformat.defence")
+    base = files[ROUTES]
+    pkg.require(base.count(b"return {") == 1 and SECTORS not in files)
+    files[ROUTES] = base.replace(b"return {", b"return require('V2.Mechanics.V2_CampaignFields') {")
+    entries = ET.Element("Instances")
+    for name, spec in _surveys(files):
+        path = f"maps/{name}/land.json"
+        pins = pkg.snapshot(rev, [path])[path]
+        layers = defence.baked(pkg.WORK / "baked" / name, pins, spec, defence.fort_grid.PERIOD[0])
+        pkg.require(files.keys().isdisjoint(layers))
+        files.update(layers)
+        field = files[pilot.FIELDS].replace(march.TARGET, spec["leaf"].encode("ascii"))
+        (entry,) = ET.fromstring(field)
+        entries.append(entry)
+    pkg.require(len(entries) > 0)
+    files[SECTORS] = pkg.xml_bytes(entries)
 
 
 def _captions(rev, files):
@@ -169,10 +239,10 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "17"
+    meta.find("ModInfo/VersionLow").text = "18"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
-    names = {pilot.FIELDS, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
+    names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
     targets = {"mod/" + name: name for name in names}
     targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in march.ENTRIES})
     pkg.require(files.keys() & set(targets.values()) == FRESH)
@@ -182,6 +252,7 @@ def assemble(rev, pair, order, art):
     _entries(files)
     _allied(rev, files)
     _register(files)
+    _sectors(rev, files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _bombers(rev, files)
