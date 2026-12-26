@@ -1,0 +1,15 @@
+{
+  "streams": [
+    {"name":"Ailette","kind":"river","movement":"Pit","width_u":160,
+     "pts_xy":[[-13660,1240],[-12960,1320],[-11960,1800],[-11600,1810],[-11280,1160],[-10520,520],[-9720,-160],[-9480,-1480],[-8840,-3360],[-7960,-4480],[-7280,-5020],[-6600,-5330],[-6080,-5490],[-5610,-5510],[-5320,-5440],[-5080,-5300],[-5040,-5110]],
+     "crossings":[{"road":"R03","xy":[-11600,1810],"width_u":1040}]},
+    {"name":"Canal de l’Oise à l’Aisne","kind":"canal","movement":"Pit","width_u":240,
+     "pts_xy":[[-13660,3800],[-12400,3320],[-11280,2480],[-10040,1400],[-7720,-1600],[-5400,-4600],[-5160,-4910],[-5040,-5110]],
+     "crossings":[{"road":"R03","xy":[-11280,2480],"width_u":1040}]},
+    {"name":"Rû des Près Béras","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[-8200,12800],[-9080,11040],[-10040,9360],[-10920,7400],[-11760,5760],[-12800,4600],[-13660,4280]]}
+  ],
+  "sources": [
+    {"xy":[-8200,12800],"kind":"marsh","evidence":"IGN État-major 1820–66: wet meadow above Pargny-Filain, draining past the mill road. OSM way 1089823468 starts a little lower in the same hollow."}
+  ]
+}
