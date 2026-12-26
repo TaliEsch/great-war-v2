@@ -510,6 +510,21 @@ local function lateOffer(confirm, open, exercise, lost)
     confirm(trace:find(lost and 'lost lookup' or 'changed offer', 1, true), trace)
 end
 
+local function regionalRoles(confirm, open, exercise, fixture, source)
+    local _, _, _, lib = fixture.mechanic('depth', source)
+    local configure = lib('Mechanics/V2_CampaignFields')
+    local data = configure(lib('Mechanics/depthData'))
+    local lookup = lib('Mechanics/depth').field
+    confirm(not lookup(data, 20, 1) and not lookup(data, 91, 4))
+    local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 2, 3, 4 }, [91] = { 1, 2, 3 } }
+    for region, depths in pairs(levels) do
+        for _, level in ipairs(depths) do
+            roles(confirm, open, exercise, region, true, nil, level, configure)
+            roles(confirm, open, exercise, region, false, nil, level, configure)
+        end
+    end
+end
+
 return function(confirm, host, source, dir, transport, open, campaign, exercise, push, fixture, returning)
     lateOffer(confirm, open, exercise, false)
     lateOffer(confirm, open, exercise, true)
@@ -550,17 +565,7 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         roles(confirm, open, exercise, region, false)
         roles(confirm, open, exercise, region, false, 'missing')
     end
-    local _, _, _, lib = fixture.mechanic('depth', source)
-    local configure = lib('Mechanics/V2_CampaignFields')
-    local data = configure(lib('Mechanics/depthData'))
-    local lookup = lib('Mechanics/depth').field
-    confirm(not lookup(data, 20, 1) and not lookup(data, 91, 4))
-    for _, region in ipairs({ 19, 20, 91 }) do
-        for level = region == 20 and 2 or 1, region == 91 and 3 or 4 do
-            roles(confirm, open, exercise, region, true, nil, level, configure)
-            roles(confirm, open, exercise, region, false, nil, level, configure)
-        end
-    end
+    regionalRoles(confirm, open, exercise, fixture, source)
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)
     ctx.german = true
