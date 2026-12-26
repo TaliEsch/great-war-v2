@@ -12,6 +12,18 @@ from tools.twwf import package as pkg
 GUIDE = "docs/FRONT.md"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
+BOMBERS = "Data/XML/V2_Bombers.xml"
+TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
+TACTICAL_AI_FILES = (
+    pkg.AI_ENTRY,
+    *(f"{pkg.LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
+    *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack")),
+)
+STRATEGIC_AI_FILES = (
+    pkg.AI_STRATEGIC_ENTRY,
+    *(f"{pkg.LUA}V2/Mechanics/enemy_commander_strategic{s}.lua" for s in ("", "Data")),
+    f"{pkg.LUA}AI/V2_Strategies/V2_AI_Strategic.lua",
+)
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
@@ -126,6 +138,30 @@ def check_player(files):
     game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
 
 
+def _bombers(rev, files):
+    pkg.require(BOMBERS.casefold() not in {k.casefold() for k in files})
+    files[BOMBERS] = pkg.snapshot(rev, ["mod/" + BOMBERS])["mod/" + BOMBERS]
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    ET.SubElement(objects, "Entry").text = Path(BOMBERS).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
+def _tactical_ai(rev, files):
+    # Promote tested Stage 1+2(+3b) tactical and Stage 6a+6b strategic AI verbatim:
+    # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
+    ai_files = (*TACTICAL_AI_FILES, *STRATEGIC_AI_FILES)
+    names = (TACTICAL_AI_XML, *ai_files)
+    pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
+    blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
+    files.update({name: blobs["mod/" + name] for name in ai_files})
+    pers = pkg._personalities(silent=False)
+    pkg.require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
+    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
+        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+    )
+
+
 def assemble(rev, pair, order, art):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
@@ -147,6 +183,8 @@ def assemble(rev, pair, order, art):
     _register(files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
+    _bombers(rev, files)
+    _tactical_ai(rev, files)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
     check_player(files)
@@ -160,7 +198,13 @@ def replay(root, stock=None):
         paths.append("")
     else:
         pkg.rain_buyer(lua, root, stock)
-    for script in ("march", "handover", "front_memory"):
+    for script in (
+        "march",
+        "handover",
+        "front_memory",
+        "test_enemy_commander_stage2",
+        "test_enemy_commander_strategic",
+    ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 
@@ -190,6 +234,7 @@ def build(art, validate_pair):
     stock = pkg.WORK / "game/ModTools/src"
     pkg.front_stock(stock)
     pkg.rain_stock(stock)
+    pkg.bombers_stock(stock)
     pkg.intel_stock(stock)
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):

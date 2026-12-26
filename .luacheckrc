@@ -506,7 +506,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -530,4 +530,152 @@ files['tools/lua/V2_TEST_June.lua'] = {
 }
 files['tools/lua/V2_TEST_June_Frame.lua'] = {
     read_globals = {'require', V2Engine = {fields = {'Clear_Native_Recreate_Rules','Set_Native_Recreate_Rule'}}}
+}
+files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
+    globals = {
+        'LoadGameplayData', 'V2_BestAI_State', 'V2_BestAI_Rollback', 'V2_BestAI_NoOpSupplement',
+        'V2_BestAI_LoadGameplayData', 'V2_BestAI_PurchaseTrenches', 'V2_BestAI_OffenseInit',
+        'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
+        'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
+        'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
+        'V2_BestAI_AttachWitness', 'V2_BestAI_AttachPersonas', 'V2_BestAI_StoreRoot'
+    },
+    read_globals = {
+        'require', 'InitializeAI',
+        AIData = {fields = {'GamePhase', 'IsNotHistorical', 'TutorialActive', OffensiveMode = {read_only = false}}},
+        PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
+        OffenseManager = {fields = {
+            Init = {read_only = false}, Director = {read_only = false},
+            ScoutCheck = {read_only = false}, CoordinateAttackers = {read_only = false}
+        }},
+        DefenseManager = {fields = {
+            'GamePhaseStarted', 'TrenchManager',
+            AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
+        }},
+        AbilityManager = {fields = {
+            LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false}
+        }},
+        Misc = {fields = {'GetObjectsInRadius', 'IsObjectValid'}},
+        PGGame = {fields = {
+            'Get_Is_Campaign', 'Is_Object_Valid', 'Get_Object_ID', 'Get_Object_By_ID', 'Get_Object_Owner_Player',
+            'Get_Player_Faction', 'Get_Object_Type_Name', 'Get_Object_Classification', 'Get_Object_X', 'Get_Object_Y',
+            'Get_Player_Currency', 'Get_Object_Attribute_Value', 'Get_Company_From_Object',
+            'Get_Company_Health', 'Is_Object_In_State', 'Register_Object_Signal', 'Unregister_Object_Signal',
+            'Create_ObjectSet', 'ObjectSet_Values',
+            'Get_Companies_Occupying_Trench', 'Get_Trench_Occupied_By_Company',
+            'Create_Timer', 'Start_Timer', 'Is_Timer_Active', 'Stop_Timer'
+        }},
+        PGServer = {fields = {
+            'Get_Current_Front_Battle_Count', 'Can_See_Position',
+            'Order_Company_Garrison_Trench', 'Order_Company_Ungarrison',
+            'Order_Company_With_Target_Position',
+            'Can_Ability_Target_Position', 'Use_Ability_Item_With_Target_Position'
+        }}
+    }
+}
+files['tools/lua/V2_TESTAiStage1.lua'] = {
+    read_globals = {
+        PGServer = {fields = {'Console_Log'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/SetupEmptyUI.lua'] = {
+    globals = {'Lazy', 'Load_User_UI_File', 'SaveLoad_Init', 'Main_NoLoad', 'Main_Load', 'Main_Common', 'Main'},
+    read_globals = {
+        'PG_Import', 'ScriptRootPath', 'loadfile', 'print', 'require',
+        PG = {fields = {'IsLoad'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
+    globals = {'ModSettingsServer'},
+    read_globals = {
+        'require', 'print',
+        PGGame = {fields = {
+            'Register_Network_Message_Handler',
+            'Client_Send_Network_Message'
+        }}
+    }
+}
+files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
+    globals = {'ModSettings', 'ModSettingsPending'},
+    read_globals = {
+        'require', 'print',
+        'Register_GUI_Event_Signal',
+        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box',
+        PGGame = {fields = {
+            'Register_Network_Message_Handler',
+            'Server_Send_Network_Message'
+        }}
+    }
+}
+files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {
+    globals = {'ModSettingsPending'},
+    read_globals = {
+        ModSettings = {fields = {'Register', 'Set'}}
+    }
+}
+files['tools/lua/V2_TESTModSettingsProbeB.lua'] = {
+    globals = {'V2_TESTProbeBStockCommon', 'Main_Common'},
+    read_globals = {'require'}
+}
+files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
+    globals = {
+        'InitializeAI', 'V2_BestAI_StratState',
+        'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_AttachPersonas', 'V2_BestAI_Strat_StoreRoot',
+        'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
+        'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
+        'V2_BestAI_Strat_Purchase', 'V2_BestAI_Strat_PurchaseUnits',
+        'V2_BestAI_Strat_PlanAttacks', 'V2_BestAI_Strat_ConductMovement',
+        'V2_BestAI_Strat_CanMoveCorps', 'V2_BestAI_Strat_BuildStructures'
+    },
+    read_globals = {
+        'require',
+        TGWStrategicAI = {fields = {
+            'AIPlayer', 'TotalOwnedRegions', 'StrategicGoldBalance', 'StrategicSupplyBalance',
+            'StrategicGoldToSupplyConversionAmount', 'Supply_PlannedAssaultMinimum',
+            'Supply_DesiredMinimumBalance', 'Supply_DesiredMaximumBalance',
+            'Gold_ConvertAbundantSupplyTotal', 'Defense_CorpsVersusEnemyRatio',
+            'AttackPlanning_PrimaryAssaultScoreTarget', 'Behavior_MinimumAttackCorps',
+            'NationalityFrench', 'TYPE_INFANTRY', 'TYPE_TANK', 'TYPE_ARTILLERY', 'TYPE_AIRCRAFT',
+            'MOVEMENT_TYPE_AIRCRAFT', 'MOVEMENT_TYPE_ARTILLERY', 'MOVEMENT_TYPE_TANKS',
+            'ESPIONAGE_TYPE_REGION_INTEL', 'ESPIONAGE_TYPE_ARMY_INTEL',
+            'ESPIONAGE_TYPE_COUNTER_INTEL', 'ESPIONAGE_TYPE_THEFT', 'ESPIONAGE_TYPE_SABOTAGE',
+            'OwnedRegions', 'AssaultsPlanned', 'HeatMap', 'HeatMapSize', 'GameRound',
+            'CorpsShoppingList', 'CorpsShoppingListPrices', 'MovementOrders',
+            'UpdateCurrency', 'BuildCorpsShoppingList',
+            Behavior_MinimumDefenseCorps = {read_only = false},
+            Behavior_MaximumDefenseCorps = {read_only = false},
+            Behavior_MaximumAttackCorps = {read_only = false},
+            Behavior_MaximumAttacksPlanned = {read_only = false},
+            Behavior_MaximumAttacksPerTurn = {read_only = false},
+            AttackPlanning_MinimumWaitTime = {read_only = false},
+            CorpsInfantryBuildCount = {read_only = false},
+            MaxBuildTanks = {read_only = false},
+            MaxBuildArtillery = {read_only = false},
+            MaxBuildAircraft = {read_only = false},
+            InitialHeatMapDone = {read_only = false},
+            OnAIClearedToStart = {read_only = false},
+            EndTurn = {read_only = false},
+            ConvertCurrencyToSupply = {read_only = false},
+            Purchase = {read_only = false},
+            PurchaseUnits = {read_only = false},
+            PlanAttacks = {read_only = false},
+            ConductMovement = {read_only = false},
+            CanMoveCorps = {read_only = false},
+            ConductEspionage = {read_only = false},
+            BuildStructures = {read_only = false},
+        }},
+        PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString'}},
+        PGAI = {fields = {
+            'AIUtilStrategic_Get_Buildable_Object_List_Count',
+            'AIUtilStrategic_Get_Buildable_Object_List',
+            'AIUtilStrategic_Get_Region_Corps_Type_Count',
+            'AIUtilStrategic_Get_Buildable_Structure_List',
+            'AIUtilStrategic_Get_Buildable_Structure_List_Count',
+            'AIUtilStrategic_Get_Region_Structures',
+            'AIUtilStrategic_Get_Region_Structures_Count',
+            'AIUtilStrategic_Get_Espionage_Mission_Resource_Cost',
+            'AIUtilStrategic_Convert_Resources_To_Supply',
+            'AIUtilStrategic_Build_Object',
+        }},
+    }
 }
