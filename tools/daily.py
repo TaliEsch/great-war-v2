@@ -149,15 +149,21 @@ def main(argv=None):
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--integrated", action="store_true", help="Both campaigns, Relief and both skirmishes")
     selection.add_argument("--ott", action="store_true", help="Integrated build with Over the Top compatibility")
+    selection.add_argument(
+        "--ott-lite", action="store_true", help="Standalone AI + rules Over the Top compatibility archive"
+    )
     selection.add_argument("--trial", action="store_true", help="Rebuild the pre-Deep Front 0.13 control")
     selection.add_argument(
         "--relief", action="store_true", help="Build only the campaign HQ assignment instead of the two skirmishes"
     )
     args = parser.parse_args(argv)
-    if args.ott:
+    if args.ott or args.ott_lite:
         if args.install:
             parser.error("the OTT-compat build is archive-only")
-        ott_compat.build(lambda root: validate(root, controls()))
+        if args.ott_lite:
+            ott_compat.build_standalone()
+        else:
+            ott_compat.build(lambda root: validate(root, controls()))
     elif args.integrated:
         if args.install:
             parser.error("the integrated build is archive-only")

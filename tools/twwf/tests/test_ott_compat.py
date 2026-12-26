@@ -120,14 +120,43 @@ class OttCompatTests(unittest.TestCase):
                 ott_compat.assemble("HEAD", {}, {}, art=b"jpeg")
 
     def test_daily_ott_cannot_install(self):
-        """tools.daily --ott --install is refused as archive-only."""
+        """tools.daily --ott / --ott-lite --install are refused as archive-only."""
         self.assertGreater(len(ott_compat.ott_tile()), 1024)
-        with mock.patch.object(daily.game, "install") as install, mock.patch.object(ott_compat, "build") as build:
-            with self.assertRaises(SystemExit) as caught:
-                daily.main(["--ott", "--install"])
-            self.assertEqual(caught.exception.code, 2)
+        with (
+            mock.patch.object(daily.game, "install") as install,
+            mock.patch.object(ott_compat, "build") as build,
+            mock.patch.object(ott_compat, "build_standalone") as build_lite,
+        ):
+            for flag in ("--ott", "--ott-lite"):
+                with self.assertRaises(SystemExit) as caught:
+                    daily.main([flag, "--install"])
+                self.assertEqual(caught.exception.code, 2)
             install.assert_not_called()
             build.assert_not_called()
+            build_lite.assert_not_called()
+
+    def test_assemble_standalone_packages_ai_and_rules(self):
+        """assemble_standalone() includes AI entries, V2_OTT_Compat, FairPop, and native XML rules."""
+        pers = (
+            b"<AI_Personalities>"
+            b"<AIPersonalityTypeClass name='Balanced'><LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='BalancedStrategic'><LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"</AI_Personalities>"
+        )
+        with (
+            mock.patch.object(pkg, "_personalities", return_value=pers),
+            mock.patch.object(
+                pkg, "snapshot", side_effect=lambda _r, names: {n: (ROOT / n).read_bytes() for n in names}
+            ),
+        ):
+            out = ott_compat.assemble_standalone("HEAD", art=b"jpeg")
+            self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
+            self.assertIn(ott_compat.FAIR_POP_XML, out)
+            self.assertIn(player_front.TACTICAL_AI_XML, out)
+            self.assertIn(pkg.AI_ENTRY, out)
+            self.assertIn(pkg.AI_STRATEGIC_ENTRY, out)
+            self.assertIn("Data/XML/V2_Trials.xml", out)
+            self.assertIn("Data/XML/V2_Bombers.xml", out)
 
 
 if __name__ == "__main__":

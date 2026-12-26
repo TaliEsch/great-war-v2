@@ -6,12 +6,17 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from tools.twwf import march, pilot, player_front
+from tools.twwf import game_data, march, pilot, player_front
 from tools.twwf import package as pkg
 
 GUIDE = "docs/OTT-COMPAT.md"
 OTT_COMPAT_LUA = pkg.LUA + "AI/V2_Strategies/V2_OTT_Compat.lua"
 FAIR_POP_XML = "Data/XML/V2_OTT_FairPop.xml"
+STANDALONE_EXTRA_LUA = (
+    *sorted(player_front.FRESH),
+    pkg.LUA + "V2/Mechanics/bread.lua",
+    pkg.LUA + "V2/Mechanics/breadData.lua",
+)
 # Single-line toggle for StartingAIPopulation (True = 32 matching OTT human pop; False = keep OTT's 42).
 INCLUDE_FAIR_POP = True
 MOD_NAME = "The Great War V2 (Over the Top Compat)"
@@ -55,21 +60,88 @@ def _register_fair_pop(rev, files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
-def assemble(rev, pair, order, art=None):
-    """Layer Over the Top compatibility files on top of the integrated player archive."""
-    tile = ott_tile() if art is None else art
-    files = player_front.assemble(rev, pair, order, tile)
-    pkg.require(OTT_COMPAT_LUA.casefold() not in {k.casefold() for k in files})
-    files[OTT_COMPAT_LUA] = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA])["mod/" + OTT_COMPAT_LUA]
-    _register_fair_pop(rev, files)
-    _apply_metadata(files)
-    # Reject any copied OTT content (never ship OTT_*.xml or OTT Lua files).
+def _reject_ott_copies(files):
+    """Fail closed if any Over the Top XML or Lua file is copied into our archive."""
     for key in files:
         base = Path(key).name.upper()
         pkg.require(not base.startswith("OTT_") and base != "MODCOMPANYDATA.LUA")
         pkg.require(base != "FAR_STRATEGIC_EVENTS_FACTION_01.LUA")
+
+
+def _apply_ott_layer(rev, files):
+    """Attach V2_OTT_Compat.lua, optional V2_OTT_FairPop.xml, and OTT-compat ModInfo."""
+    pkg.require(OTT_COMPAT_LUA.casefold() not in {k.casefold() for k in files})
+    files[OTT_COMPAT_LUA] = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA])["mod/" + OTT_COMPAT_LUA]
+    _register_fair_pop(rev, files)
+    _apply_metadata(files)
+    _reject_ott_copies(files)
+
+
+def assemble(rev, pair, order, art=None):
+    """Layer Over the Top compatibility files on top of the integrated player archive."""
+    tile = ott_tile() if art is None else art
+    files = player_front.assemble(rev, pair, order, tile)
+    _apply_ott_layer(rev, files)
     player_front.check_player(files)
     return files
+
+
+def assemble_standalone(rev, art=None):
+    """Build a standalone AI + balance OTT-compat archive without baked Deep Front map layers."""
+    tile = ott_tile() if art is None else art
+    snaps = pkg.snapshot(rev, [f"mod/{pkg.META}", f"mod/{pkg.CSV}", *(f"mod/{p}" for p in STANDALONE_EXTRA_LUA)])
+    files = {
+        pkg.META: snaps["mod/" + pkg.META],
+        pkg.ART: tile,
+        pkg.CSV: snaps["mod/" + pkg.CSV],
+        pkg.CONFIG: (
+            b'<?xml version="1.0" encoding="utf-8"?>\n'
+            b"<ModConfigs><ModConfig><AdditionalGameObjectXMLFiles/></ModConfig></ModConfigs>\n"
+        ),
+        **{p: snaps["mod/" + p] for p in STANDALONE_EXTRA_LUA},
+    }
+    meta = ET.fromstring(files[pkg.META])
+    meta.find("ModInfo/VersionLow").text = "18"
+    meta.find("ModInfo/ModTypeText").text = pkg.GENERAL
+    files[pkg.META] = pkg.xml_bytes(meta)
+    pkg.add_campaign_rules(rev, files, player_front.NATIVE)
+    player_front._bombers(rev, files)
+    player_front._tactical_ai(rev, files)
+    _apply_ott_layer(rev, files)
+    pkg.player_only(files)
+    pkg.require(len({key.casefold() for key in files}) == len(files))
+    game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
+    return files
+
+
+def validate_standalone(root, stock):
+    """Validate an extracted standalone OTT-compat archive against stock XML, Lua, and AI replays."""
+    files = pkg.readback(root)
+    pkg.player_only(files)
+    pkg.require(OTT_COMPAT_LUA in files and (FAIR_POP_XML in files) == INCLUDE_FAIR_POP)
+    game_data.check_xml(root, stock)
+    pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
+    game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
+    lua, paths = pilot.replay_inputs(root, stock)
+    for script in (
+        "test_ott_compat",
+        "test_enemy_commander_stage2",
+        "test_enemy_commander_strategic",
+        "test_general_personas",
+    ):
+        subprocess.run([lua, f"tools/lua/{script}.lua", *paths], cwd=pkg.ROOT, check=True)
+
+
+def build_standalone():
+    """Build and validate a standalone OTT-compat archive (AI + native rules, no baked maps)."""
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev, stock = pkg.revision(GUIDE), pkg.WORK / "game/ModTools/src"
+    for check_stock in (pkg.rain_stock, pkg.bombers_stock, pkg.intel_stock, pkg.railheads_stock):
+        check_stock(stock)
+    payload = pkg._manifest(pkg.payload(assemble_standalone(rev)), rev, GUIDE)
+    out = Path(tempfile.mkdtemp(prefix="ott-lite-", dir=pkg.WORK))
+    return pkg._seal(payload, out, f"V2-ott-lite-{rev[:12]}.zip", lambda root: validate_standalone(root, stock), "V2")
 
 
 def validate(root, pair, stock, validate_pair):
