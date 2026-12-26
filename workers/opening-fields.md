@@ -1,0 +1,13 @@
+# Three linked fields starting on new ground
+
+The same road that brings the Germans to a village must take them out of it on the next battlefield. Give both armies useful covered approaches and sound command sites. Layout data and short notes only. No tooling development, downloads, game, editor, package, terrain build or new study.
+
+Read `docs/rules/{maps,new-package,merge}.md`, `docs/designs/map-layout.md` (eleven checks and stock limits), `docs/NAMING.md`, `maps/production.md` (inputs), `maps/meaux/README.md` and `../MAP-PRODUCTION-PLAN.md` lines 69–96 and 114–126. Use read-only inputs:
+
+- `../gq-region-facts/work/region-facts.csv` locks your first field and bearing. A former random draw means **build D0**. German south, Allied north. Raster 838×683, playable 776×621, advance +22400. D1 and D2 inherit `[591:807]` as `[31:247]` (subtract 560 rows). Never inherit a stock field, pooled shape or provisional donor. Use `../gq-layout-meaux-2/work/layout/meaux-d{0,1,2}.json` for the schema and chain, not sites or art.
+- `../gq-land-survey-2/work/survey/SLUG-d{1,2}.json` for footprint and bearing. Project D0 back one shift from D1. **Use `../production-24/firstfields/geodata`** (manifest, IGN relief and period sheet cover all three). The old OSM extract is for modern exclusions only and may not cover the approach. State any gaps. One period sheet is enough; keep the main roads, villages and large woods recognisable. Keep all arms at each retained fork and match the actual water line and width through both joins. A brook may rise at its source. Do not straighten to the seam.
+- Read `../gq-proof-maps-4/work/layout_io.py`, `../gq-layout-meaux-2/work/src/embankment_check.py` as needed. Use the proof study's private venv with `-B`, one maths thread, nice 19 and `openchamber-heavy`. No shared writes. Private physical `../production-24/ID` only for scratch (0700, umask 077, 350 MB max, keep 150 GB free). No heavy work during load or serial editor windows; ask lead for timing.
+
+Send D0 orientation, style compatibility and period overlay first. Then D1 and D2 in order. Check both deployments, HQs, entrances, exits, banks, legal flags, the real and kept wood shares and all eleven points as observable on paper. Keep private overlay sheets and survey masks for lead. No credit for later terrain, navigation or play. Raise missing common operations with an example; no per-field Python, hand fixes or lowered gates.
+
+Commit original layout JSON with local game coordinates, reasons, sources and reproducible notes only under `maps/SLUG/` plus `workers/ID-report.md`. No stock records, third-party datasets, art, binaries or private paths. Hold PR until lead reviews the overlays and clears submission. Then follow the merge card.
