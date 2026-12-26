@@ -3,8 +3,8 @@
 -- AI.ModCompanyData at runtime via normal pcall(require) supplied by the caller.
 local M = {}
 
--- Match V2_OTT_FairPop.xml (32). Set to nil if Tali chooses to keep OTT's 42 AI pop.
-M.EXPECTED_AI_POP = 32
+-- Owner ruling (26 Dec): keep Over the Top's 42 AI pop / 32 human pop / 40 MaxPopulationCap untouched.
+M.EXPECTED_AI_POP = 42
 M.OTT_HUMAN_POP = 32
 
 local function has_company_entries(tbl)
@@ -112,7 +112,9 @@ function M.check_startup(mode, game, ai_player, human_player, mod_source, expect
     local src = type(mod_source) == 'string' and mod_source or 'unknown'
     local human_pop = read_pop_attr(game, human_player or ai_player, 'StartingHumanPopulation')
     local ai_pop = read_pop_attr(game, ai_player, 'StartingAIPopulation')
-    local ott_present = (src == 'stock_path' or src == 'ott_fallback') or (human_pop == M.OTT_HUMAN_POP)
+    local ott_present = (src == 'stock_path' or src == 'ott_fallback')
+        or (human_pop == M.OTT_HUMAN_POP)
+        or (ai_pop == M.EXPECTED_AI_POP)
     if not ott_present then
         return false,
             'V2-OTT warning ['
@@ -121,13 +123,15 @@ function M.check_startup(mode, game, ai_player, human_player, mod_source, expect
                 .. src
                 .. ' human_pop='
                 .. tostring(human_pop)
+                .. ' ai_pop='
+                .. tostring(ai_pop)
                 .. ')'
     end
     if expected_ai_pop ~= nil and ai_pop ~= nil and ai_pop ~= expected_ai_pop then
         return false,
             'V2-OTT warning ['
                 .. tag
-                .. ']: wrong Mod Manager order — place V2-OTT ABOVE OvertheTop (ai_pop='
+                .. ']: unexpected OTT ai_pop (ai_pop='
                 .. tostring(ai_pop)
                 .. ' expected='
                 .. tostring(expected_ai_pop)

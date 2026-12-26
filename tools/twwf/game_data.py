@@ -206,8 +206,7 @@ STRUCTURE = {
     "entry",
 }
 EXTERNAL = {
-    OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Replay Discipline_Default AI_Avatar "
-    "Firing_Trench_Basic "
+    OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
     "Strategic_Region_35 Strategic_Region_61 "
     "CORPS_Allied_Siege_Artillery_Base CORPS_CP_Siege_Artillery_Base "
@@ -220,7 +219,7 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
     "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability",
-    "StandardAttribute": "TacticalPrice StrategicPrice StartingAIPopulation",
+    "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
@@ -280,7 +279,7 @@ def stock_symbols(stock):
         root = parse(path)
         if root.tag == "Attributes":
             for node in root.findall("AttributeDefinitionClass[@Name]"):
-                if node.get("Type") in {"Standard", "RegisterAdditive"}:
+                if node.get("Type") == "Standard":
                     names.add(symbol("StandardAttribute", node.get("Name")))
                 if node.findtext("Settable", "").strip().casefold() == "true":
                     names.add(symbol("SettableAttribute", node.get("Name")))
@@ -450,15 +449,8 @@ def check_xml(mod, stock):
         require(works <= set(paths), "missing depot source")
         upkeep = folder / "V2_Quartermaster.xml"
         require(upkeep in paths, "missing upkeep source")
-        ott_pop = folder / "V2_OTT_FairPop.xml"
-        require(ott_pop in paths, "missing OTT fair-pop source")
-        shared = [p for p in paths if p not in works and p not in {upkeep, ott_pop}]
-        return (
-            _xml_group(shared, names.copy())
-            + _xml_group(sorted(works), names.copy())
-            + _xml_group([upkeep], names.copy())
-            + _xml_group([ott_pop], names)
-        )
+        shared = [p for p in paths if p not in works and p != upkeep]
+        return _xml_group(shared, names.copy()) + _xml_group(sorted(works), names.copy()) + _xml_group([upkeep], names)
     return _xml_group(paths, names)
 
 

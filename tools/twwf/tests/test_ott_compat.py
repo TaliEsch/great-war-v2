@@ -29,33 +29,12 @@ class OttCompatTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("test_ott_compat: OK", res.stdout)
 
-    def test_fair_pop_xml_shape(self):
-        """V2_OTT_FairPop.xml overrides StartingAIPopulation=32 for all 5 stock faction objects."""
-        xml_path = ROOT / "mod" / ott_compat.FAIR_POP_XML
-        self.assertTrue(xml_path.is_file())
-        root = ET.parse(xml_path).getroot()
-        self.assertEqual(root.tag, "ObjectTypeList")
-        seen = {}
-        for cls in root.findall("ObjectTypeClass"):
-            name = cls.attrib["Name"]
-            self.assertIn("Modify", cls.attrib)
-            entries = cls.findall("AttributeDirectoryComponent/DynamicBaseValues/Entry")
-            self.assertEqual(len(entries), 1)
-            self.assertEqual(entries[0].findtext("Key"), "StartingAIPopulation")
-            seen[name] = entries[0].findtext("Value/OverrideValue")
-        self.assertEqual(
-            seen,
-            {
-                "Faction1": "32",
-                "Faction1_Strategic": "32",
-                "Faction2": "32",
-                "Faction2_Strategic": "32",
-                "Replay": "32",
-            },
-        )
+    def test_no_starting_ai_pop_override(self):
+        """Per owner ruling, no V2_OTT_FairPop.xml or StartingAIPopulation override ships."""
+        self.assertFalse((ROOT / "mod/Data/XML/V2_OTT_FairPop.xml").exists())
 
-    def test_assemble_layers_ott_compat_and_toggle(self):
-        """assemble() adds V2_OTT_Compat, sets ModInfo, toggles FairPop, and rejects OTT copies."""
+    def test_assemble_layers_ott_compat(self):
+        """assemble() adds V2_OTT_Compat, sets ModInfo, and keeps OTT's StartingAIPopulation untouched."""
         base_files = {
             pkg.META: (ROOT / "mod" / pkg.META).read_bytes(),
             pkg.CONFIG: (
@@ -67,7 +46,6 @@ class OttCompatTests(unittest.TestCase):
         }
         snaps = {
             "mod/" + ott_compat.OTT_COMPAT_LUA: (ROOT / "mod" / ott_compat.OTT_COMPAT_LUA).read_bytes(),
-            "mod/" + ott_compat.FAIR_POP_XML: (ROOT / "mod" / ott_compat.FAIR_POP_XML).read_bytes(),
         }
         with (
             mock.patch.object(player_front, "assemble", side_effect=lambda *_: dict(base_files)),
@@ -76,27 +54,16 @@ class OttCompatTests(unittest.TestCase):
         ):
             out = ott_compat.assemble("HEAD", {}, {}, art=b"jpeg")
             self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
-            self.assertIn(ott_compat.FAIR_POP_XML, out)
-            cfg = ET.fromstring(out[pkg.CONFIG])
-            entries = [e.text for e in cfg.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")]
-            self.assertIn("V2_OTT_FairPop.xml", entries)
+            self.assertNotIn("Data/XML/V2_OTT_FairPop.xml", out)
             meta = ET.fromstring(out[pkg.META])
             self.assertEqual(meta.findtext("ModInfo/Name"), ott_compat.MOD_NAME)
             self.assertIn("2993435986", meta.findtext("ModInfo/Description"))
             self.assertIn("BELOW", meta.findtext("ModInfo/Description"))
 
-            with mock.patch.object(ott_compat, "INCLUDE_FAIR_POP", False):
-                out_no_pop = ott_compat.assemble("HEAD", {}, {}, art=b"jpeg")
-                self.assertNotIn(ott_compat.FAIR_POP_XML, out_no_pop)
-                cfg2 = ET.fromstring(out_no_pop[pkg.CONFIG])
-                entries2 = [e.text for e in cfg2.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")]
-                self.assertNotIn("V2_OTT_FairPop.xml", entries2)
-
     def test_assemble_rejects_copied_ott_files(self):
         """assemble() fails closed if any OTT_* or ModCompanyData/campaign intro file sneaks in."""
         snaps = {
             "mod/" + ott_compat.OTT_COMPAT_LUA: (ROOT / "mod" / ott_compat.OTT_COMPAT_LUA).read_bytes(),
-            "mod/" + ott_compat.FAIR_POP_XML: (ROOT / "mod" / ott_compat.FAIR_POP_XML).read_bytes(),
         }
         for bad_path in (
             "Data/XML/OTT_Factions.xml",
@@ -153,7 +120,7 @@ class OttCompatTests(unittest.TestCase):
         ):
             out = ott_compat.assemble_standalone("HEAD", art=b"jpeg")
             self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
-            self.assertIn(ott_compat.FAIR_POP_XML, out)
+            self.assertNotIn("Data/XML/V2_OTT_FairPop.xml", out)
             self.assertIn(player_front.TACTICAL_AI_XML, out)
             self.assertIn(pkg.AI_ENTRY, out)
             self.assertIn(pkg.AI_STRATEGIC_ENTRY, out)

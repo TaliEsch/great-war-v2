@@ -20,7 +20,7 @@ At tactical and strategic AI start-up, `V2_OTT_Compat.lua` logs either `V2-OTT o
 | AI entry (`AIDefaultPersonalities.xml`, `V2_BestAI_Tactical.lua`, `V2_BestAI_Strategic.lua`) | **Ours** | Our AI wraps stock `TGWAI`/`TGWStrategicAI` and reads OTT's installed `AI.ModCompanyData` at runtime via normal `pcall(require)` so `COMPANY_Weapons_*` register natively. |
 | `MapScripts/FAR_STRATEGIC_EVENTS_FACTION_01.lua` | **Theirs** | Never copied or replaced. `bread.lua`/`breadData.lua` accepts `OTT_CAMPAIGN_INTRO` so Bread for Amiens still triggers. |
 | `EVENT_OBJ_F1_200`, `EVENT_OBJ_F2_201` (`V2_Trials.xml` vs `OTT_Events_Objective.xml`) | **Ours** | V2 Field Trials (2 built companies, +1 TechPoint); OTT's other 34 tech-point events remain untouched. |
-| `StartingAIPopulation` (`V2_OTT_FairPop.xml` vs `OTT_Factions.xml`) | **Configurable** | Isolated in `mod/Data/XML/V2_OTT_FairPop.xml` (`INCLUDE_FAIR_POP` in `tools/twwf/ott_compat.py` + `EXPECTED_AI_POP` in `V2_OTT_Compat.lua`). Default equalizes AI to 32 while keeping OTT's `MaxPopulationCap=40` and `StartingHumanPopulation=32`. |
+| `StartingAIPopulation` (`OTT_Factions.xml`: AI 42, Human 32, `MaxPopulationCap` 40) | **Theirs** | Owner ruling (26 Dec): keep Over the Top's 42/32/40 balance untouched. |
 | OTT combat & balance XMLs (weapons companies, raiders, grenadiers, rifle ranges, damage, trench cover/prices, gas/barrage, fatigue, corps) | **Theirs** | Zero overlap; applies untouched. |
 
 ## Build (Offline)

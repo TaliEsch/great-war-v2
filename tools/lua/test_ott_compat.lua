@@ -126,19 +126,19 @@ local function test_startup_order_check()
         }
     end
 
-    local ok1, msg1 = OTTCompat.check_startup('tactical', fake_game(32, 32), 'ai', 'hu', 'ott_fallback', 32)
+    local ok1, msg1 = OTTCompat.check_startup('tactical', fake_game(32, 42), 'ai', 'hu', 'ott_fallback', 42)
     assert_ok(
         ok1 == true and msg1:find('V2-OTT ok [tactical]', 1, true) ~= nil,
-        'ok when OTT present and ai_pop=32'
+        'ok when OTT present with 32/42 pop'
     )
 
-    local ok2, msg2 = OTTCompat.check_startup('tactical', fake_game(30, 30), 'ai', 'hu', 'missing', 32)
+    local ok2, msg2 = OTTCompat.check_startup('tactical', fake_game(30, 30), 'ai', 'hu', 'missing', 42)
     assert_ok(ok2 == false and msg2:find('not detected', 1, true) ~= nil, 'warns when OTT missing')
 
-    local ok3, msg3 = OTTCompat.check_startup('strategic', fake_game(32, 42), 'ai', nil, 'strategic', 32)
+    local ok3, msg3 = OTTCompat.check_startup('strategic', fake_game(32, 30), 'ai', nil, 'strategic', 42)
     assert_ok(
-        ok3 == false and msg3:find('wrong Mod Manager order', 1, true) ~= nil,
-        'warns when OTT overwrote ai_pop'
+        ok3 == false and msg3:find('unexpected OTT ai_pop', 1, true) ~= nil,
+        'warns when ai_pop differs from expected 42'
     )
 
     local ok4, msg4 = OTTCompat.check_startup('strategic', fake_game(32, 42), 'ai', nil, 'strategic', nil)

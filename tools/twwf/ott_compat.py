@@ -11,14 +11,11 @@ from tools.twwf import package as pkg
 
 GUIDE = "docs/OTT-COMPAT.md"
 OTT_COMPAT_LUA = pkg.LUA + "AI/V2_Strategies/V2_OTT_Compat.lua"
-FAIR_POP_XML = "Data/XML/V2_OTT_FairPop.xml"
 STANDALONE_EXTRA_LUA = (
     *sorted(player_front.FRESH),
     pkg.LUA + "V2/Mechanics/bread.lua",
     pkg.LUA + "V2/Mechanics/breadData.lua",
 )
-# Single-line toggle for StartingAIPopulation (True = 32 matching OTT human pop; False = keep OTT's 42).
-INCLUDE_FAIR_POP = True
 MOD_NAME = "The Great War V2 (Over the Top Compat)"
 MOD_DESCRIPTION = (
     "Over the Top (Workshop 2993435986) compatibility build. "
@@ -48,16 +45,12 @@ def _apply_metadata(files):
     files[pkg.META] = pkg.xml_bytes(meta)
 
 
-def _register_fair_pop(rev, files):
-    """Add V2_OTT_FairPop.xml to AdditionalGameObjectXMLFiles when fair-pop override is enabled."""
-    if not INCLUDE_FAIR_POP:
-        return
-    pkg.require(FAIR_POP_XML.casefold() not in {k.casefold() for k in files})
-    files[FAIR_POP_XML] = pkg.snapshot(rev, ["mod/" + FAIR_POP_XML])["mod/" + FAIR_POP_XML]
-    links = ET.fromstring(files[pkg.CONFIG])
-    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
-    ET.SubElement(objects, "Entry").text = Path(FAIR_POP_XML).name
-    files[pkg.CONFIG] = pkg.xml_bytes(links)
+def _apply_ott_layer(rev, files):
+    """Attach V2_OTT_Compat.lua and OTT-compat ModInfo (no StartingAIPopulation override)."""
+    pkg.require(OTT_COMPAT_LUA.casefold() not in {k.casefold() for k in files})
+    files[OTT_COMPAT_LUA] = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA])["mod/" + OTT_COMPAT_LUA]
+    _apply_metadata(files)
+    _reject_ott_copies(files)
 
 
 def _reject_ott_copies(files):
@@ -66,15 +59,6 @@ def _reject_ott_copies(files):
         base = Path(key).name.upper()
         pkg.require(not base.startswith("OTT_") and base != "MODCOMPANYDATA.LUA")
         pkg.require(base != "FAR_STRATEGIC_EVENTS_FACTION_01.LUA")
-
-
-def _apply_ott_layer(rev, files):
-    """Attach V2_OTT_Compat.lua, optional V2_OTT_FairPop.xml, and OTT-compat ModInfo."""
-    pkg.require(OTT_COMPAT_LUA.casefold() not in {k.casefold() for k in files})
-    files[OTT_COMPAT_LUA] = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA])["mod/" + OTT_COMPAT_LUA]
-    _register_fair_pop(rev, files)
-    _apply_metadata(files)
-    _reject_ott_copies(files)
 
 
 def assemble(rev, pair, order, art=None):
@@ -118,7 +102,7 @@ def validate_standalone(root, stock):
     """Validate an extracted standalone OTT-compat archive against stock XML, Lua, and AI replays."""
     files = pkg.readback(root)
     pkg.player_only(files)
-    pkg.require(OTT_COMPAT_LUA in files and (FAIR_POP_XML in files) == INCLUDE_FAIR_POP)
+    pkg.require(OTT_COMPAT_LUA in files)
     game_data.check_xml(root, stock)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
@@ -143,7 +127,7 @@ def build_standalone():
 def validate(root, pair, stock, validate_pair):
     """Validate the unpacked OTT-compat archive and replay all player and OTT-compat scripts."""
     files = pkg.readback(root)
-    pkg.require(OTT_COMPAT_LUA in files and (FAIR_POP_XML in files) == INCLUDE_FAIR_POP)
+    pkg.require(OTT_COMPAT_LUA in files)
     player_front.validate(root, pair, stock, validate_pair)
     lua, paths = pilot.replay_inputs(root, stock)
     subprocess.run([lua, "tools/lua/test_ott_compat.lua", *paths], cwd=pkg.ROOT, check=True)
