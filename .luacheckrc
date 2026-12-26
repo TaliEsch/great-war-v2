@@ -350,10 +350,10 @@ files['tools/lua/V2_TESTHeldGround.lua'] = {
         MapData = {fields = {'CurrentModeStringCheck', SideAInfo = breach_side, SideBInfo = breach_side}},
         Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {main_timer_count = {read_only = false}}}}},
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',
-        V2Engine = {fields = {'Log'}},
+        'Create_Timer','Start_Timer','Stop_Timer',
+        V2Engine = {fields = {'Log', 'KV_Get'}},
         PGGame = {fields = {'Get_Object_By_Name'}},
-        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Get_Current_Front_Battle_Count',
-                              'Set_Capture_Point_Owning_Team'}}}
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Set_Capture_Point_Owning_Team'}}}
 }
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
