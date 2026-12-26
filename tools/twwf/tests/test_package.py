@@ -290,6 +290,11 @@ class CombinedTrialTest(DailyPair):
         ):
             player_front._tactical_ai(rev, {})
 
+    def _assert_held_ground(self, files, localized):
+        self.assertEqual(files[player_front.HELD_GROUND_XML], (Path("mod") / player_front.HELD_GROUND_XML).read_bytes())
+        hg_captions = package.fallback_labels(Path(player_front.HELD_GROUND_TEXT).read_bytes())
+        self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with (
             daily_workspace() as (rev, _),
@@ -314,7 +319,8 @@ class CombinedTrialTest(DailyPair):
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
-                [node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"]
+                [node.text for node in objects],
+                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_HeldGround.xml"],
             )
             bombers = ET.fromstring(files[player_front.BOMBERS])
             self.assertEqual(
@@ -343,6 +349,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            self._assert_held_ground(files, localized)
             hooks = package.LUA + "V2/Hooks.lua"
             corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
             with self.assertRaises(ValueError):
@@ -2508,7 +2515,9 @@ class FinishTest(unittest.TestCase):
             self.assertNotIn(b"V2_TEST", files[pilot.FIELDS])
             self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.SETUP))
             self.assertIn(b"V2_REVERSE_PARAPET", files["Data/XML/V2_Reverse.xml"])
+            self.assertIn(b"V2_HeldGround_NoBuild_Zone", files[march.HELD_GROUND_XML])
             self.assertIn("Turn it: 1 Supply", files[CSV].decode("utf-16"))
+            self.assertIn("Held Ground Forward Position", files[CSV].decode("utf-16"))
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
             game_data.check_xml.assert_called_once()
