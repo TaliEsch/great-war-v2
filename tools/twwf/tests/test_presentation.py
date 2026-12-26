@@ -9,7 +9,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-from tools.twwf import game_data, march, pilot, presentation
+from PIL import Image
+
+from tools.twwf import build_assets, game_data, march, pilot, presentation
 from tools.twwf import package as pkg
 
 SAMPLE_MARCH_XML = b"""<?xml version="1.0" encoding="utf-8"?>
@@ -37,6 +39,17 @@ SAMPLE_CONFIG_XML = b"""<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+MINIMAL_CONFIG_XML = b"""<?xml version="1.0" encoding="utf-8"?>
+<ModConfigs>
+  <ModConfig>
+    <AdditionalInstancesXMLFiles>
+      <Entry>V2_March.xml</Entry>
+    </AdditionalInstancesXMLFiles>
+  </ModConfig>
+</ModConfigs>
+"""
+
+
 def _make_manifest(items: dict[str, bytes]) -> bytes:
     lines = ["mod_path,bytes,sha256"]
     for mod_path, blob in sorted(items.items()):
@@ -49,6 +62,45 @@ def _stage_media(root: Path, items: dict[str, bytes]) -> None:
         dst = root / mod_path
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(blob)
+
+
+def _sample_repo_blobs(media: dict[str, bytes]) -> dict[str, bytes]:
+    return {
+        presentation.MANIFEST_CSV: _make_manifest(media),
+        presentation.CREDITS: b"# Credits\n",
+        presentation.TEXT_TSV: b"TEXT_V2_LOAD_HINT_01\tDeep Front\n",
+        "mod/" + presentation.INTRO_XML: b"<ObjectTypeList/>",
+        "mod/" + presentation.LOADING_XML: b"<GameConstants/>",
+    }
+
+
+def _sample_files(
+    *,
+    config: bytes = SAMPLE_CONFIG_XML,
+    texts: dict[str, str] | None = None,
+    extra: dict[str, bytes] | None = None,
+) -> dict[str, bytes]:
+    result = {
+        march.CAMPAIGN: SAMPLE_MARCH_XML,
+        pkg.CONFIG: config,
+        pkg.CSV: pkg.english_table(texts or {"TEXT_EXISTING": "Existing"}),
+    }
+    if extra:
+        result.update(extra)
+    return result
+
+
+def _attach_with_snapshot(
+    files: dict[str, bytes],
+    media: dict[str, bytes],
+    repo_blobs: dict[str, bytes],
+    rev: str = "rev123",
+) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        _stage_media(root, media)
+        with mock.patch.object(pkg, "snapshot", return_value=repo_blobs):
+            presentation.attach(rev, files, root)
 
 
 class PresentationTests(unittest.TestCase):
@@ -139,23 +191,9 @@ class PresentationTests(unittest.TestCase):
     def test_attach_end_to_end_with_mocked_snapshot(self) -> None:
         """End-to-end attach updates V2_March.xml, ModConfig.xml, V2.csv, CREDITS.md, and media."""
         media = {"Data/Audio/Music/V2_Menu_Desperation.wav": b"wav-bytes"}
-        repo_blobs = {
-            presentation.MANIFEST_CSV: _make_manifest(media),
-            presentation.CREDITS: b"# Credits\n",
-            presentation.TEXT_TSV: b"TEXT_V2_LOAD_HINT_01\tDeep Front\n",
-            "mod/" + presentation.INTRO_XML: b"<ObjectTypeList/>",
-            "mod/" + presentation.LOADING_XML: b"<GameConstants/>",
-        }
-        files = {
-            march.CAMPAIGN: SAMPLE_MARCH_XML,
-            pkg.CONFIG: SAMPLE_CONFIG_XML,
-            pkg.CSV: pkg.english_table({"TEXT_EXISTING": "Existing"}),
-        }
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _stage_media(root, media)
-            with mock.patch.object(pkg, "snapshot", return_value=repo_blobs):
-                presentation.attach("rev123", files, root)
+        repo_blobs = _sample_repo_blobs(media)
+        files = _sample_files()
+        _attach_with_snapshot(files, media, repo_blobs)
         self.assertIn("CREDITS.md", files)
         self.assertIn("Data/Audio/Music/V2_Menu_Desperation.wav", files)
         self.assertIn(presentation.MUSIC_XML, files)
@@ -171,6 +209,102 @@ class PresentationTests(unittest.TestCase):
             ext_root = Path(ext_tmp) / "extracted"
             pkg.stage(ext_root, files)
             presentation.validate_extracted(ext_root, repo_blobs[presentation.MANIFEST_CSV])
+
+    def test_attach_rejects_basename_collision_and_leaves_files_unmutated_on_error(self) -> None:
+        """Case-insensitive basename collisions and late XML/CSV errors leave files untouched."""
+        media = {"Data/Audio/Music/V2_Menu_Desperation.wav": b"wav-bytes"}
+        repo_blobs = _sample_repo_blobs(media)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _stage_media(root, media)
+
+            colliding = _sample_files(extra={"Data/Other/v2_menu_desperation.WAV": b"other"})
+            before_col = colliding.copy()
+            with mock.patch.object(pkg, "snapshot", return_value=repo_blobs), self.assertRaises(ValueError):
+                presentation.attach("rev123", colliding, root)
+            self.assertEqual(colliding, before_col)
+
+            dup_text = _sample_files(texts={"TEXT_V2_LOAD_HINT_01": "Already Present"})
+            before_dup = dup_text.copy()
+            with mock.patch.object(pkg, "snapshot", return_value=repo_blobs), self.assertRaises(ValueError):
+                presentation.attach("rev123", dup_text, root)
+            self.assertEqual(dup_text, before_dup)
+
+    def test_validate_extracted_requires_presentation_xmls_and_modconfig_bindings(self) -> None:
+        """validate_extracted must reject missing presentation XMLs or missing ModConfig entries."""
+        media = {"Data/Audio/Music/V2_Menu_Desperation.wav": b"wav-bytes"}
+        repo_blobs = _sample_repo_blobs(media)
+        manifest = repo_blobs[presentation.MANIFEST_CSV]
+        files = _sample_files()
+        _attach_with_snapshot(files, media, repo_blobs)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ext_root = root / "extracted"
+            pkg.stage(ext_root, files)
+            presentation.validate_extracted(ext_root, manifest)
+
+            (ext_root / presentation.INTRO_XML).unlink()
+            with self.assertRaises(ValueError):
+                presentation.validate_extracted(ext_root, manifest)
+
+            unbound_root = root / "extracted_unbound"
+            pkg.stage(unbound_root, {**files, pkg.CONFIG: SAMPLE_CONFIG_XML})
+            with self.assertRaises(ValueError):
+                presentation.validate_extracted(unbound_root, manifest)
+
+    def test_real_committed_files_attach_and_check_xml(self) -> None:
+        """Real committed SHIP_MANIFEST.csv, XMLs, TSV, and CREDITS.md attach and pass game_data.check_xml."""
+        ship_raw = Path(presentation.MANIFEST_CSV).read_bytes()
+        self.assertNotIn(b"\r\n", ship_raw, "SHIP_MANIFEST.csv must use LF line endings")
+        ship_entries = presentation.parse_ship_manifest(ship_raw)
+
+        intro_bytes = Path("mod/" + presentation.INTRO_XML).read_bytes()
+        loading_bytes = Path("mod/" + presentation.LOADING_XML).read_bytes()
+        music_bytes = presentation.build_music_xml()
+
+        referenced_names = {img for _, img, _ in presentation.STRATEGIC_SEATS}
+        for elem in ET.fromstring(intro_bytes).findall(".//GUIImageName"):
+            referenced_names.add((elem.text or "").strip())
+        for elem in ET.fromstring(loading_bytes).findall(".//LoadingScreenHintTextIDs/Entry/ImageName"):
+            name = (elem.text or "").strip()
+            if name.startswith("V2_"):
+                referenced_names.add(name)
+        for elem in ET.fromstring(music_bytes).findall(".//PlayList/list_entry"):
+            name = (elem.text or "").strip()
+            if name.startswith("V2_"):
+                referenced_names.add(name)
+        ship_names = {Path(p).name for p in ship_entries}
+        self.assertEqual(referenced_names, ship_names)
+
+        # Attach real committed XMLs/TSV/CREDITS with synthetic payloads for the exact 19 real paths.
+        synth_media = {p: f"payload:{p}".encode() for p in sorted(ship_entries)}
+        synth_manifest = _make_manifest(synth_media)
+        repo_blobs = {
+            presentation.MANIFEST_CSV: synth_manifest,
+            presentation.CREDITS: Path(presentation.CREDITS).read_bytes(),
+            presentation.TEXT_TSV: Path(presentation.TEXT_TSV).read_bytes(),
+            "mod/" + presentation.INTRO_XML: intro_bytes,
+            "mod/" + presentation.LOADING_XML: loading_bytes,
+        }
+        files = {
+            march.CAMPAIGN: SAMPLE_MARCH_XML,
+            pkg.CONFIG: MINIMAL_CONFIG_XML,
+            pkg.CSV: pkg.english_table({"TEXT_EXISTING": "Existing"}),
+            "Data/luaversions/current/lua/MapScripts/V2_Bread.lua": b"-- stub\n",
+            "Data/luaversions/current/lua/MapScripts/V2_MarchLaunch.lua": b"-- stub\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _stage_media(root, synth_media)
+            with mock.patch.object(pkg, "snapshot", return_value=repo_blobs):
+                presentation.attach("rev-real", files, root)
+            ext_root = root / "extracted"
+            pkg.stage(ext_root, files)
+            presentation.validate_extracted(ext_root, synth_manifest)
+            game_data.check_xml(ext_root, None)
+            stock_src = Path("work/game/ModTools/src")
+            if (stock_src / "xml/GameConstants.xml").is_file():
+                game_data.check_xml(ext_root, stock_src)
 
     def test_loading_screens_preserve_all_stock_entries_and_skip_quotes(self) -> None:
         """V2_LoadingScreens.xml must keep all 16 active stock tips first and leave InspirationalQuoteImages intact."""
@@ -241,6 +375,101 @@ class PresentationTests(unittest.TestCase):
                     live_base = [(e.text or "").strip() for e in sev.findall(".//PlayList/list_entry")]
                     got = [(e.text or "").strip() for e in events[name].findall("PlayList/list_entry")]
                     self.assertEqual(got[: len(live_base)], live_base)
+
+
+class BuildAssetsTests(unittest.TestCase):
+    """Offline tests for MEDIA_MANIFEST.csv SHA-256 verification and asset building."""
+
+    def test_specs_match_media_and_ship_manifests(self) -> None:
+        """Every build_assets input/output matches committed MEDIA_MANIFEST.csv and SHIP_MANIFEST.csv."""
+        media_pins = build_assets.load_media_manifest()
+        spec_raws = {spec[1] for spec in build_assets.MUSIC_SPECS} | {spec[1] for spec in build_assets.IMAGE_SPECS}
+        self.assertEqual(spec_raws, set(media_pins))
+
+        ship_entries = presentation.parse_ship_manifest(Path(presentation.MANIFEST_CSV).read_bytes())
+        spec_outs = {spec[0].removeprefix("out/") for spec in build_assets.MUSIC_SPECS} | {
+            spec[0].removeprefix("out/") for spec in build_assets.IMAGE_SPECS
+        }
+        self.assertEqual(spec_outs, set(ship_entries))
+
+    def test_build_images_verifies_sha256_and_renders_exact_dimensions(self) -> None:
+        """build_images verifies raw SHA-256 first, crops/grades cleanly, and rejects tampered inputs."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pins: dict[str, str] = {}
+            for _, raw_rel, *_ in build_assets.IMAGE_SPECS:
+                if raw_rel in pins:
+                    continue
+                src = root / raw_rel
+                src.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (64, 48), color=(120, 110, 100)).save(src, "JPEG", quality=85)
+                pins[raw_rel] = build_assets.sha256(src)
+
+            build_assets.build_images(root, manifest=pins)
+            for out_rel, _, width, height, *_ in build_assets.IMAGE_SPECS:
+                dst = root / out_rel
+                self.assertTrue(dst.is_file(), f"missing built image {out_rel}")
+                with Image.open(dst) as rendered:
+                    self.assertEqual(rendered.size, (width, height))
+
+            # Tampering one raw source fails SHA-256 verification before Pillow opens it.
+            first_raw = build_assets.IMAGE_SPECS[0][1]
+            (root / first_raw).write_bytes(b"corrupted")
+            with self.assertRaises(ValueError):
+                build_assets.build_images(root, manifest=pins)
+
+    def test_build_music_verifies_sha256_before_ffmpeg(self) -> None:
+        """build_music rejects tampered raw audio before invoking ffmpeg and pins single-core flags."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pins: dict[str, str] = {}
+            for _, raw_rel, *_ in build_assets.MUSIC_SPECS:
+                src = root / raw_rel
+                src.parent.mkdir(parents=True, exist_ok=True)
+                src.write_bytes(f"mp3:{raw_rel}".encode())
+                pins[raw_rel] = build_assets.sha256(src)
+
+            with mock.patch.object(build_assets.subprocess, "run") as run_mock:
+                build_assets.build_music(root, cpu=0, manifest=pins)
+                self.assertEqual(run_mock.call_count, len(build_assets.MUSIC_SPECS))
+                first_cmd = run_mock.call_args_list[0].args[0]
+                self.assertEqual(first_cmd[:6], ["taskset", "-c", "0", "nice", "-n", "19"])
+
+            # Tampered raw audio must raise BEFORE subprocess.run is called.
+            bad_pins = {**pins, build_assets.MUSIC_SPECS[0][1]: "0" * 64}
+            with mock.patch.object(build_assets.subprocess, "run") as run_mock, self.assertRaises(ValueError):
+                build_assets.build_music(root, cpu=0, manifest=bad_pins)
+            run_mock.assert_not_called()
+
+    def test_write_output_manifest_writes_lf_and_parses(self) -> None:
+        """write_output_manifest emits LF-only CSV parseable by presentation.parse_ship_manifest."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wav = root / "out/Data/Audio/Music/V2_Menu_Desperation.wav"
+            jpg = root / "out/Data/Art/Textures/V2_Load_Allies_1916.jpg"
+            wav.parent.mkdir(parents=True, exist_ok=True)
+            jpg.parent.mkdir(parents=True, exist_ok=True)
+            wav.write_bytes(b"wav-data")
+            jpg.write_bytes(b"jpg-data-123")
+
+            ship_csv = build_assets.write_output_manifest(root)
+            raw = ship_csv.read_bytes()
+            self.assertNotIn(b"\r\n", raw)
+            parsed = presentation.parse_ship_manifest(raw)
+            self.assertEqual(
+                parsed,
+                {
+                    "Data/Art/Textures/V2_Load_Allies_1916.jpg": (12, build_assets.sha256(jpg)),
+                    "Data/Audio/Music/V2_Menu_Desperation.wav": (8, build_assets.sha256(wav)),
+                },
+            )
+
+    def test_cli_requires_explicit_media_dir(self) -> None:
+        """build_assets CLI requires explicit --media-dir with no hardcoded personal path."""
+        self.assertFalse(hasattr(build_assets, "DEFAULT_MEDIA_DIR"))
+        with self.assertRaises(SystemExit) as exc:
+            build_assets.main([])
+        self.assertEqual(exc.exception.code, 2)
 
 
 if __name__ == "__main__":
