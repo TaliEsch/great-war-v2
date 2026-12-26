@@ -36,6 +36,11 @@
 ---@field hq_push_active? boolean
 ---@field initial_enemy_cps? integer
 ---@field failed_axis_id? integer
+---@field flank_pin_axis_id? integer
+---@field flank_pin_target_id? integer
+---@field flank_pin_target_x? number
+---@field flank_pin_target_y? number
+---@field flank_pin_support? string
 
 ---@class V2AttackEvent: V2Event
 ---@field payload? table
@@ -79,6 +84,11 @@ local STATE_KEYS = {
     hq_push_active = 'boolean',
     initial_enemy_cps = 'number',
     failed_axis_id = 'number',
+    flank_pin_axis_id = 'number',
+    flank_pin_target_id = 'number',
+    flank_pin_target_x = 'number',
+    flank_pin_target_y = 'number',
+    flank_pin_support = 'string',
 }
 
 local function dist(ax, ay, bx, by)
@@ -885,7 +895,7 @@ end
 local function hq_push_odds_good(state, works, spotted, payload, init_cps)
     local cur_cps, hq = count_enemy_cps(works)
     local hq_threat = type(payload.hq_status) == 'table' and payload.hq_status.hq_threatened == true
-    if not hq or hq_threat then
+    if not hq or hq_threat or state.failed_axis_id == hq.id then
         return nil
     end
     local mob = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
@@ -898,6 +908,30 @@ local function hq_push_odds_good(state, works, spotted, payload, init_cps)
     end
     local blockers = count_hq_blockers(spotted, payload, hq)
     return (mob >= math.max(5, blockers * 2)) and hq or nil
+end
+
+---Select the farthest non-destroyed enemy Control Point at least `cfg.flank_pin_min_dist` away from
+---the active attack axis for a cheap 6-Supply off-axis pinning barrage.
+---@param cfg V2AttackCommanderData
+---@param works table[]
+---@param axis table?
+---@return table?
+function M.select_flank_pin_target(cfg, works, axis)
+    if type(axis) ~= 'table' or type(axis.x) ~= 'number' or type(axis.y) ~= 'number' then
+        return nil
+    end
+    local min_d = cfg.flank_pin_min_dist or 3500.0
+    local best, best_d = nil, 0
+    for i = 1, #(works or {}) do
+        local w = works[i]
+        if w.destroyed ~= true and w.kind == 'CONTROL_POINT' and w.id ~= axis.id then
+            local d = dist(w.x, w.y, axis.x, axis.y)
+            if d >= min_d and d > best_d then
+                best, best_d = w, d
+            end
+        end
+    end
+    return best
 end
 
 local function is_enemy_cp(item)
@@ -1022,7 +1056,7 @@ local function try_empty_handover(cfg, state, active, works, spotted, payload)
     return fresh, fresh ~= nil and 0 or next_empty
 end
 
-local function axis_result(axis, reset, captured, stalled, handed_on, empty_ticks)
+local function axis_result(axis, reset, captured, stalled, handed_on, empty_ticks, hq_switch)
     return {
         axis = axis,
         reset = reset,
@@ -1030,6 +1064,7 @@ local function axis_result(axis, reset, captured, stalled, handed_on, empty_tick
         stalled = stalled,
         handed_on = handed_on,
         empty_ticks = empty_ticks,
+        hq_switch = hq_switch == true,
     }
 end
 
@@ -1160,6 +1195,14 @@ local function axis_reached_contact(cfg, wx, wy, axis)
 end
 
 local function carry_prev_progress(next_state, state, res)
+    if res.hq_switch == true then
+        -- Breakthrough HQ switch: preserve already-launched momentum without faking a wave or empty handover.
+        next_state.recon_done = true
+        next_state.wave_launched = state.wave_launched == true
+        next_state.wave_arrived = false
+        next_state.wave_cap = state.wave_cap
+        return
+    end
     if res.handed_on == true and not res.captured then
         -- Empty-axis handover: keep the deployed wave advancing immediately to the new objective.
         next_state.recon_done = true
@@ -1179,7 +1222,7 @@ local function carry_prev_progress(next_state, state, res)
 end
 
 local function compute_axis_counters(state, res, payload)
-    if res.captured or res.handed_on then
+    if res.captured or res.handed_on or res.hq_switch then
         return 0, 0
     end
     local prev_losses = state.axis_losses or 0
@@ -1253,12 +1296,39 @@ local function step_launched_wave(cfg, next_state, payload, axis)
     end
 end
 
+local function filter_non_hq_works(works)
+    local out = {}
+    for i = 1, #works do
+        if works[i].kind ~= 'HQ' then
+            out[#out + 1] = works[i]
+        end
+    end
+    return out
+end
+
 local function resolve_attack_axis(cfg, state, works, spotted, payload, init_cps)
     local hq_opp = hq_push_odds_good(state, works, spotted, payload, init_cps)
-    local res = resolve_axis(cfg, state, works, spotted, payload)
-    if hq_opp ~= nil and (res.axis == nil or res.axis.id ~= hq_opp.id) then
-        res = axis_result(hq_opp, true, false, false, true, 0)
+    if hq_opp ~= nil and state.axis_id ~= hq_opp.id then
+        return axis_result(hq_opp, true, false, false, false, 0, true), true
     end
+    if hq_opp == nil and state.hq_push_active == true and state.axis_kind == 'HQ' then
+        local non_hq = filter_non_hq_works(works)
+        local fallback = #non_hq > 0
+                and M.plan_axis(
+                    cfg,
+                    non_hq,
+                    payload.hq_x or 0,
+                    payload.hq_y or 0,
+                    spotted,
+                    payload.persona_mods,
+                    state.failed_axis_id
+                )
+            or nil
+        if fallback ~= nil then
+            return axis_result(fallback, true, false, false, false, 0, false), false
+        end
+    end
+    local res = resolve_axis(cfg, state, works, spotted, payload)
     return res, hq_opp ~= nil
 end
 
@@ -1285,8 +1355,36 @@ local function apply_hq_push_state(next_state, payload, cfg, init_cps, hq_push_n
     next_state.hq_push_active = hq_push_now
     if hq_push_now and next_state.axis_kind == 'HQ' then
         local mob = (payload.ready_infantry or 0) + (payload.ready_tanks or 0)
-        next_state.wave_cap = math.min(mob, cfg.max_wave_size or 12)
+        local scaled = math.max(cfg.min_wave_size or 3, mob - 2)
+        next_state.wave_cap = math.min(mob, cfg.max_wave_size or 12, scaled)
     end
+end
+
+local function is_wave_motion_order(order)
+    return order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' or order == 'WAVE_ARRIVED'
+end
+
+local function apply_flank_pin_order(cfg, state, next_state, payload, works, axis, assets)
+    if state.flank_pin_axis_id == axis.id then
+        next_state.flank_pin_axis_id = axis.id
+        return
+    end
+    if
+        not is_wave_motion_order(next_state.last_order)
+        or assets.light_ready ~= true
+        or (payload.supply or 0) < (cfg.flank_pin_min_supply or 80)
+    then
+        return
+    end
+    local pin_cp = M.select_flank_pin_target(cfg, works, axis)
+    if not pin_cp then
+        return
+    end
+    next_state.flank_pin_axis_id = axis.id
+    next_state.flank_pin_target_id = pin_cp.id
+    next_state.flank_pin_target_x = pin_cp.x
+    next_state.flank_pin_target_y = pin_cp.y
+    next_state.flank_pin_support = 'light_suppress'
 end
 
 local function step_attack(state, payload, cfg)
@@ -1330,9 +1428,11 @@ local function step_attack(state, payload, cfg)
         or try_prep_fire_step(cfg, next_state, payload, works, spotted, axis, era, assets)
         or try_wave_launch(cfg, next_state, payload, works, axis, era)
     then
+        apply_flank_pin_order(cfg, state, next_state, payload, works, axis, assets)
         return next_state, {}
     end
     step_launched_wave(cfg, next_state, payload, axis)
+    apply_flank_pin_order(cfg, state, next_state, payload, works, axis, assets)
     return next_state, {}
 end
 

@@ -56,6 +56,8 @@
 ---@field rebuild_max_ticks integer
 ---@field rebuild_min_infantry integer
 ---@field rebuild_min_supply integer
+---@field flank_pin_min_dist number
+---@field flank_pin_min_supply integer
 
 ---@type V2AttackCommanderData
 return {
@@ -245,4 +247,6 @@ return {
     rebuild_max_ticks = 60,
     rebuild_min_infantry = 5,
     rebuild_min_supply = 150,
+    flank_pin_min_dist = 3500.0,
+    flank_pin_min_supply = 80,
 }
