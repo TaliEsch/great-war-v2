@@ -1736,6 +1736,36 @@ local function test_decision_freeze_late_retake_duplicate_early_and_fallback()
     )
 end
 
+local function test_unpackable_freeze_leaves_close_fallback()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(65, logs)
+    link.kv['df.in'] = 'DF_65_1'
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }
+    local w = make_tactical_world(link.api, field, false)
+    local d = assert(HGRuntime.open(senv, w.host), 'unpackable freeze test opens')
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    w.cp_g1.team = w.p_f1.team
+    field.previous = -1 -- invalid_previous at decision -> pkt == nil
+    d.on_decision('timer_complete')
+    d.on_decision('timer_complete')
+    local skip_hits = 0
+    for _, line in ipairs(logs) do
+        if line == 'HG freeze skip 19:2 reason=unpackable phase=BATTLE' then
+            skip_hits = skip_hits + 1
+        end
+    end
+    check(skip_hits == 1, 'unpackable freeze logs skip once and leaves frozen=false')
+    check(link.kv['df.hg.end'] == nil, 'unpackable freeze writes no empty/corrupt packet')
+    field.previous = 0
+    d.on_close()
+    check(
+        has_log(logs, 'HG close 19:2 frozen=false fallback=true count=1'),
+        'on_close fallback saves owners after unpackable decision'
+    )
+    check(type(link.kv['df.hg.end']) == 'string', 'close fallback writes valid df.hg.end')
+end
+
 local function test_march_orders_decision_wrapper_and_same_vm_cleanup()
     local logs, senv, link, ticket, w = make_verdun_g1_case(64, false)
     local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
@@ -1808,5 +1838,6 @@ test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
 test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
+test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 print('test_held_ground_runtime: PASS')

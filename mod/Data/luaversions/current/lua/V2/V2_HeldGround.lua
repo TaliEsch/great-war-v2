@@ -175,7 +175,7 @@ local function encode_eval_packet(env, field, ticket, eval)
     then
         return nil
     end
-    return hg.encode_packet(ticket, {
+    local ok, pkt = pcall(hg.encode_packet, ticket, {
         region = field.region,
         depth = field.depth,
         instance = field.instance,
@@ -184,6 +184,10 @@ local function encode_eval_packet(env, field, ticket, eval)
         hq_fell = eval.hq_fell,
         flags = eval.carried,
     }, data)
+    if not ok or type(pkt) ~= 'string' or #pkt == 0 then
+        return nil
+    end
+    return pkt
 end
 
 ---@param env table
@@ -246,7 +250,10 @@ local function write_end_packet(env, host, sm, field, ticket, emit_logs)
     if not pkt then
         return nil, eval
     end
-    pcall(host.link.KV_Set, data.kv_prefix .. '.end', pkt)
+    local ok_kv, written, kv_err = pcall(host.link.KV_Set, data.kv_prefix .. '.end', pkt)
+    if not ok_kv or written ~= true or kv_err ~= nil then
+        return nil, eval
+    end
     if emit_logs then
         emit_record_logs(env, host, field, eval)
     end
@@ -1291,11 +1298,18 @@ end
 ---@param reason string
 local function freeze_decision(env, host, sm, state, reason)
     local hg = env.held_ground
+    local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, false)
+    if not pkt then
+        if not state.logged_freeze_fail then
+            state.logged_freeze_fail = true
+            log_line(host, hg.log_freeze_skip(state.field.region, state.field.depth, 'unpackable', state.phase))
+        end
+        return
+    end
     state.frozen = true
     state.frozen_reason = reason
     stop_battle_timer(host, state)
     cleanup_markers(host, state)
-    local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, false)
     state.frozen_packet = pkt
     state.frozen_eval = eval
     log_line(
@@ -1309,7 +1323,7 @@ local function freeze_decision(env, host, sm, state, reason)
             remaining_seconds(host)
         )
     )
-    if pkt and eval then
+    if eval then
         emit_record_logs(env, host, state.field, eval)
     end
 end
