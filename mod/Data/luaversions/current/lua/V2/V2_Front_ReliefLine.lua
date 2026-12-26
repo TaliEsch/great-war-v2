@@ -1,17 +1,36 @@
 -- Last resort after stock fill, never evidence for the campaign ledger.
 local relief = {}
 local armies = {
-    ALLIED = { side = 'F1', faction = 'Faction1', command = 'homeY' },
-    GERMAN = { side = 'F2', faction = 'Faction2', command = 'awayY' },
+    ALLIED = { side = 'F1', faction = 'Faction1' },
+    GERMAN = { side = 'F2', faction = 'Faction2' },
 }
-local northBank = { tag = 'B', heading = 'south', angle = 269.97802734375 }
-local southBank = { tag = 'B03', heading = 'north', angle = 90.022003173828125 }
 local pilots = {
     FAR_20X25_MAP_02_000_ALLIED_1916 = 'opening',
     FAR_20X25_MAP_02_000_ALLIED_1918 = 'opening',
     V2_THIONVILLE_EXT_SLICE2_ALLIED_1916 = 'bezonvaux',
     V2_THIONVILLE_EXT_SLICE3_ALLIED_1916 = 'ornes',
 }
+-- Either army may hold either bank. The surveyed commands decide, never the
+-- faction: P132b grid rows per bank, facing the enemy across the river.
+local banks = {
+    south = { tag = 'B03', heading = 'north', angle = 90.022003173828125, rear = -9980, front = -8380 },
+    north = { tag = 'B', heading = 'south', angle = 269.97802734375, rear = 10820, front = 9220 },
+}
+
+local function bank(command)
+    return banks[command > 0 and 'north' or 'south']
+end
+
+local function facing(f, side)
+    local own, enemy = f.homeY, f.awayY
+    if side == 'F2' then
+        own, enemy = enemy, own
+    end
+    assert(type(own) == 'number' and type(enemy) == 'number' and own * enemy < 0, 'unknown bank')
+    local b = bank(own)
+    assert(f.chain[b.heading] == b.angle, 'wrong relief heading')
+    return b
+end
 
 local function log(t, text)
     assert(t.adapter.log('DF relief ' .. text) == true, 'missing relief log')
@@ -30,6 +49,7 @@ end
 local function field(env, f)
     assert(env.rt.config.enabled == true and env.carry.ordinary(f, env.util), 'disabled or trial')
     local map = assert(env.depth.field(env.depthData, f.region, f.depth, f.age, f.previous))
+    assert(f.frame == (map.frame or 'wide'), 'wrong field frame')
     for key, value in pairs(map) do
         assert(f[key] == value, 'wrong field ' .. key)
     end
@@ -120,12 +140,10 @@ end
 
 local function pilot(t, rows, name)
     local f = t.field
-    assert(pilots[f.instance] == name and f.homeY < 0 and f.awayY > 0, 'no relief survey')
+    assert(pilots[f.instance] == name, 'no relief survey')
     -- P132b columns. Only the original fields have an alternate rank.
-    local rear, front = -9980, -8380
-    if t.pose == northBank then
-        rear, front = 10820, 9220
-    end
+    local rear, front, limit = t.pose.rear, t.pose.front, math.abs(f.clearY)
+    assert(math.abs(rear) < limit and math.abs(front) < limit, 'rows outside field')
     if not offer(t, rows, -3820, rear) then
         offer(t, rows, -3820, front)
     end
@@ -152,7 +170,7 @@ end
 local function checked(t, list, command)
     local f, integer = t.field, t.env.util.integer
     local bounds = { shift = 0, clearX = f.clearX, clearY = 0, height = -f.clearY }
-    local pose = command > 0 and northBank or southBank
+    local pose = bank(command)
     local points = {}
     for i = 1, length(list, 3, integer) do
         local pair = list[i]
@@ -197,8 +215,7 @@ local function plan(t, player)
         log(t, 'player line present')
         return nil
     end
-    t.pose = f[t.army.command] > 0 and northBank or southBank
-    assert(f.chain[t.pose.heading] == t.pose.angle, 'wrong relief heading')
+    t.pose = facing(f, t.army.side)
     if survey == nil then
         pilot(t, rows, name)
     else

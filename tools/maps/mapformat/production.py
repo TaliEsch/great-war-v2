@@ -374,7 +374,7 @@ class Render:
             **old.options,
         )
         if self.cfg.get("corridor"):
-            edge = grading.scallop(self.shape, self.spec.rim_cells, old.count, copied_is_south=old.south)
+            edge = grading.scallop(self.reserve, old.count, copied_is_south=old.south)
             self.stats["reserved_wood_cells"] = int((self.woods & edge).sum())
             self.woods[edge] = False
             self.brush[edge] = 0
@@ -459,6 +459,8 @@ class Render:
             return original
         patch = self.roads.tie_area(self.formation)
         added = self.roads.surface() & ~self.formation.surface()
+        apron = self.roads.centre(GRAVEL_APRON, TRACK_APRON)
+        added |= apron & ~self.formation.centre(GRAVEL_APRON, TRACK_APRON)
         require(not (added & (self.wet | self.woods | self.open | self.channel)).any(), "blocked approach")
         final = self._bed(self.roads)
         for key in ("material", "bgra"):
@@ -467,7 +469,7 @@ class Render:
             # The stock editor wall has its own repair mask. A road continued
             # across it must keep its painted width up to the actual seam.
             start, end = self.old.paint, self.old.count
-            stripe = finish.seen(patch & self.roads.centre(GRAVEL_APRON, TRACK_APRON), self.old.south)[start:end]
+            stripe = finish.seen(patch & apron, self.old.south)[start:end]
             finish.seen(original["material"], self.old.south)[start:end][stripe] = self.profile.road_soil_slot
             finish.seen(original["bgra"], self.old.south)[start:end][stripe] = self.profile.road_soil_bgra
         self.stats["tie_cells"] = int(patch.sum())

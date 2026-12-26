@@ -28,7 +28,10 @@ ROOTS = {
     "ModConfigs": {"ModConfig"},
     "GreatWarMods": {"ModInfo"},
     "GameConstants": {"GameConstantsClass"},
+    "AI_Personalities": {"AIPersonalityTypeClass"},
 }
+DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
+DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
 SCALARS = {
     "Key": "StandardAttribute",
     "attribute": "SettableAttribute",
@@ -58,6 +61,7 @@ SCALARS = {
     "BattleLoadStrategicTitleTextID": "text",
     "BattleLoadStrategicDescriptionTextID": "text",
     "LuaMapScriptName": "script",
+    "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
 }
 LISTS = {
@@ -88,6 +92,8 @@ STRUCTURE = {
     "VersionLow",
     "ModTypeText",
     "IsDeveloper",
+    "AvailableInSkirmish",
+    "Personality",
     "IsMultiplayerMap",
     "MapFileName",
     "ServerObjectFileName",
@@ -170,6 +176,32 @@ STRUCTURE = {
     "StrategicPurchaseSupplyCostResources",
     "StrategicPurchaseCarePackageCostResources",
     "StrategicPurchaseCarePackageBonusCorpsMovements",
+    "ProgressiveCampaignDifficultyInfo",
+    "SkirmishDifficultyInfo",
+    "HistoricDifficultyInfo",
+    "Key",
+    "HumanVsAIDamageMultiplier",
+    "HumanVsAIAutoResolveDamageMultiplier",
+    "HumanStrategicResourceMultiplier",
+    "HumanStrategicSupplyCorpsMultiplier",
+    "HumanStrategicSupplyBaseMultiplier",
+    "HumanStrategicSupplyConvertMultiplier",
+    "HumanStrategicSupplyDepotMultiplier",
+    "HumanMaxHealthMultiplier",
+    "AIVsHumanDamageMultiplier",
+    "AIStrategicResourceMultiplier",
+    "AIStrategicSupplyCorpsMultiplier",
+    "AIStrategicSupplyBaseMultiplier",
+    "AIStrategicSupplyConvertMultiplier",
+    "AIStrategicSupplyDepotMultiplier",
+    "AIMaxHealthMultiplier",
+    "AITacticalSkirmishSupplyMultiplier",
+    "HumanTacticalSkirmishSupplyMultiplier",
+    "HumanTacticalHistoricalSupplyMultiplier",
+    "NumObjectivesCanAchieve",
+    "WeaponAbilityComponent",
+    "VolleySpreadRandomOffset",
+    "VolleySpreadRandomDice",
     "Entry",
     "entry",
 }
@@ -185,7 +217,8 @@ EXTERNAL = {
     "TECH_NODE_Controlled_Sobriety_1 STRATEGIC_STRUCTURE_Canteen_01 STRATEGIC_STRUCTURE_Canteen_02 "
     "STRATEGIC_STRUCTURE_Supply_Depot_02 STRATEGIC_STRUCTURE_Supply_Depot_03 "
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
-    "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1",
+    "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
+    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability",
     "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
@@ -196,6 +229,7 @@ EXTERNAL = {
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
+    "script": "AI/TGWStrategicAI.lua",
 }
 
 
@@ -226,6 +260,13 @@ def add_definition(names, node, name):
         names.add(symbol("Faction", name))
 
 
+def _stock_scripts(stock):
+    stock_lua = stock / "lua/lua"
+    if not stock_lua.is_dir():
+        return set()
+    return {symbol("script", p.relative_to(stock_lua).as_posix()) for p in files(stock_lua, ".lua", required=False)}
+
+
 def stock_symbols(stock):
     """Index private definitions or declared project dependencies."""
     if stock is None:
@@ -251,6 +292,7 @@ def stock_symbols(stock):
                 add_definition(names, node, name)
         for kind in ("ComponentTypes", "GeneratorEntryTypes"):
             names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
+    names.update(_stock_scripts(stock))
     require(names, f"{stock}/xml: no stock IDs")
     return names
 
@@ -258,6 +300,8 @@ def stock_symbols(stock):
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
+    if node.tag == "AIPersonalityTypeClass" and parent is None:
+        allowed = {"name"}
     if node.tag in {
         "FactionBuildableTypesUnlocked",
         "FactionCorpsTypesSpawned",
@@ -268,7 +312,7 @@ def attributes(node, path, parent):
         "UpgradesIntoList",
     }:
         allowed.add("overwrite")
-    if parent is None:
+    if parent is None and node.tag != "AIPersonalityTypeClass":
         allowed.update(("Name", "Variant", "Modify"))
     if node.tag == OBJECT:
         allowed.add("Classification")
@@ -301,13 +345,22 @@ def references(node, path, parent=None):
         if node.tag in LISTS:
             require(tag.lower() == "entry", f"{path}: expected Entry in {node.tag}: {tag}")
             kind = LISTS[node.tag]
+        elif parent in DIFFICULTY_GROUPS and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in DIFFICULTY_KEYS,
+                f"{path}: invalid difficulty Key {child.text!r}",
+            )
+            kind = None
         else:
             kind = SCALARS.get(tag)
         if kind:
             require(not len(child), f"{path}: expected literal {tag}")
             yield kind, (child.text or "").strip()
         else:
-            require(tag in STRUCTURE or tag in LISTS, f"{path}: unsupported tag {tag}")
+            require(
+                tag in STRUCTURE or tag in LISTS or (parent in DIFFICULTY_GROUPS and tag == "Key"),
+                f"{path}: unsupported tag {tag}",
+            )
         yield from references(child, path, node.tag)
 
 
@@ -315,9 +368,19 @@ def records(path, root):
     """Validate the root and yield each top-level record with its optional ID."""
     require(root.tag in ROOTS and len(root), f"{path}: unknown/empty root {root.tag}")
     require(not root.attrib, f"{path}: unsupported attributes on {root.tag}")
+    personalities = set()
     for node in root:
         require(node.tag in ROOTS[root.tag], f"{path}: unexpected {node.tag}")
-        if node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
+        if node.tag == "AIPersonalityTypeClass":
+            require(set(node.attrib) == {"name"}, f"{path}: unsupported attributes on {node.tag}")
+            name = node.get("name", "")
+            require(
+                name.strip() and name == name.strip() and name.casefold() not in personalities,
+                f"{path}: missing/duplicate {node.tag} name {name!r}",
+            )
+            personalities.add(name.casefold())
+            yield node, None
+        elif node.tag not in {"ModInfo", "ModConfig", "GameConstantsClass"}:
             name = node.get("Name", "")
             require(
                 name.strip() and name == name.strip(),
@@ -509,7 +572,7 @@ local function origin(n,seen)
         for _,v in ipairs(n.var.values) do
             local name=origin(v.node,seen)
             if name and (name:match('^PG') or name:match('^Misc') or name=='require'
-                or name:match('^@frames')
+                or name:match('^@frames') or name:match('^@lazy')
                 or name:match('^V2Engine') or name=='pcall' or name=='xpcall') then
                 if #n.var.values~=1 then return name..'.?' end
                 result=name
@@ -517,7 +580,7 @@ local function origin(n,seen)
         end
         return result
     elseif n.tag=='Call' and n[1].tag=='Id' and not n[1].var and n[1][1]=='PG_Import' then
-        return '@frames'
+        return (#n==2 and literal(n[2])=='Utils.LazyAPI') and '@lazy' or '@frames'
     elseif n.tag=='Index' or n.tag=='Invoke' then
         local base=origin(n[1],seen)
         if base then
@@ -567,8 +630,9 @@ local function inspect(path,node,mode)
         if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
         if callee=='PG_Import' then
             local plain=node[1].tag=='Id' and not node[1].var and #node==2
-            emit(path,node,'library',plain and literal(node[2]) or '?')
-            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
+            local lib=plain and literal(node[2]) or '?'
+            emit(path,node,'library',lib)
+            if mode~='alias' then emit(path,node,mode or 'read',lib=='Utils.LazyAPI' and '@lazy' or '@frames') end
         else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
@@ -708,7 +772,103 @@ HANDOVER_CALLS = {
     "PGGame.Create_ObjectSet",
     "PGGame.ObjectSet_Values",
 }
+AI_TACTICAL_CALLS = {
+    "PGGame.Get_Is_Campaign",
+    "PGGame.Is_Object_Valid",
+    "PGGame.Get_Object_ID",
+    "PGGame.Get_Object_Owner_Player",
+    "PGGame.Get_Player_Faction",
+    "PGGame.Get_Object_Type_Name",
+    "PGGame.Get_Object_Classification",
+    "PGGame.Get_Object_By_ID",
+    "PGGame.Get_Object_X",
+    "PGGame.Get_Object_Y",
+    "PGGame.Get_Player_Currency",
+    "PGGame.Get_Object_Attribute_Value",
+    "PGGame.Get_Company_From_Object",
+    "PGGame.Get_Company_Health",
+    "PGGame.Is_Object_In_State",
+    "PGGame.Register_Object_Signal",
+    "PGGame.Unregister_Object_Signal",
+    "PGGame.Create_ObjectSet",
+    "PGGame.ObjectSet_Values",
+    "PGGame.Get_Companies_Occupying_Trench",
+    "PGGame.Get_Trench_Occupied_By_Company",
+    "PGServer.Get_Current_Front_Battle_Count",
+    "PGServer.Can_See_Position",
+    "PGServer.Order_Company_Garrison_Trench",
+    "PGServer.Order_Company_Ungarrison",
+    "PGServer.Order_Company_With_Target_Position",
+    "PGServer.Can_Ability_Target_Position",
+    "PGServer.Use_Ability_Item_With_Target_Position",
+    "Misc.GetObjectsInRadius",
+    "Misc.IsObjectValid",
+    "PGGame.Create_Timer",
+    "PGGame.Start_Timer",
+    "PGGame.Is_Timer_Active",
+    "PGGame.Stop_Timer",
+}
+AI_TACTICAL_WRITES = {
+    "LoadGameplayData",
+    "V2_BestAI_State",
+    "PreBattleManager.PurchaseTrenches",
+    "PreBattleManager.Supplement",
+    "OffenseManager.Init",
+    "OffenseManager.Director",
+    "OffenseManager.ScoutCheck",
+    "OffenseManager.CoordinateAttackers",
+    "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
+    "AbilityManager.LaunchAirMission",
+    "AbilityManager.RequestArtillery",
+    "AIData.OffensiveMode",
+}
+AI_TACTICAL_READS = {
+    "PGGame",
+    "PGServer",
+    "Misc",
+    "InitializeAI",
+    "LoadGameplayData",
+    "AIData",
+    "AIData.GamePhase",
+    "AIData.IsNotHistorical",
+    "AIData.TutorialActive",
+    "AIData.OffensiveMode",
+    "V2_BestAI_State",
+    "PreBattleManager",
+    "PreBattleManager.PurchaseTrenches",
+    "PreBattleManager.Supplement",
+    "OffenseManager",
+    "OffenseManager.Init",
+    "OffenseManager.Director",
+    "OffenseManager.ScoutCheck",
+    "OffenseManager.CoordinateAttackers",
+    "DefenseManager",
+    "DefenseManager.GamePhaseStarted",
+    "DefenseManager.AllocateDefenses",
+    "DefenseManager.AllocateTrenches",
+    "AbilityManager",
+    "AbilityManager.LaunchAirMission",
+    "AbilityManager.RequestArtillery",
+}
+AI_STRATEGIC_CALLS = {
+    "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
+    "PGAI.AIUtilStrategic_Build_Object",
+    "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
+}
+AI_STRATEGIC_WRITES = {
+    "InitializeAI",
+    "V2_BestAI_StratState",
+}
+AI_STRATEGIC_READS = {
+    "PGGame",
+    "PGAI",
+    "TGWStrategicAI",
+    "InitializeAI",
+    "V2_BestAI_StratState",
+}
 LIBRARIES = {
+    "Libs.AI.PGAI": "PGAI",
     "Libs.PGGame": "PGGame",
     "Libs.PGServer": "PGServer",
     "Libs.PGClient": "PGClient",
@@ -741,6 +901,7 @@ MAP_DATA = {
     "Faction1Control",
     "Faction2Control",
     "TGWStrategicEventManager",
+    "TGWStrategicAI",
 }
 FORT_IMPORTS = {
     f"TrenchTemplates.FAR_20x25_MAP_{family}_0{variant}"
@@ -748,6 +909,8 @@ FORT_IMPORTS = {
     for variant in (1, 2)
 }
 MAP_IMPORTS = {
+    "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
+    "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
     "MapScripts.FAR_20x22_MAP_03": {
         "Main",
@@ -922,9 +1085,13 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Set_Object_Health",
     }
     frames = set()
+    setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
+    allowed[setup_ui] = {"PG_Import", "@lazy"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
+            if path == setup_ui and name == "Utils.LazyAPI":
+                continue
             require(path == campaign and name == "Libs.FrameUpdate", f"{loc}: unexpected library {name}")
             frames.add(path)
     if frames:
@@ -945,26 +1112,76 @@ def unique_scripts(scripts):
         require(other == script, f"{script}: ambiguous Lua filename, also {other}")
 
 
-def check_lua(mod, stock, manual):
-    """Verify engine references and count distinct API symbols in mod Lua."""
-    calls, fields = documented(stock, manual)
-    scripts = files(mod, ".lua")
-    unique_scripts(scripts)
-    rows = facts(scripts, "mod")
-    callbacks = imports(mod, scripts, rows, stock)
-    handover = str(mod / package.LUA / "MapScripts/V2_Handover.lua")
-    bread = str(mod / package.LUA / "MapScripts/V2_Bread.lua")
-    joints = str(mod / package.LUA / "MapScripts/V2_Joints.lua")
-    commission = str(mod / package.LUA / "MapScripts/V2_Commission.lua")
-    upkeep = str(mod / package.LUA / "MapScripts/V2_Upkeep.lua")
-    craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
-    if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
-        _check_craters(rows, stock)
-    local_calls = {}
-    if stock is None:
-        local_calls = {handover: calls | HANDOVER_CALLS, bread: calls | BREAD_CALLS, joints: calls | JOINT_CALLS}
-        local_calls[str(mod / package.LUA / "MapScripts/V2_FirstField.lua")] = calls | FIELD_CALLS
-        local_calls[str(mod / package.LUA / "MapScripts/V2_MarchOrders.lua")] = calls | {
+def _is_ai_entry_ref(path, ai_entries, kind, name):
+    spec = ai_entries.get(path)
+    if spec is None:
+        return False
+    reads, writes = spec
+    return name in (writes if kind == "write" else reads)
+
+
+SETUP_UI_WRITES = {"Lazy", "Load_User_UI_File", "SaveLoad_Init", "Main_NoLoad", "Main_Load", "Main_Common", "Main"}
+SETUP_UI_READS = {
+    "Lazy",
+    "loadfile",
+    "ScriptRootPath",
+    "PG.IsLoad",
+    "Main_NoLoad",
+    "Main_Load",
+    "Main_Common",
+}
+MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
+MODSETTINGS_UI_READS = {
+    "ModSettings",
+    "ModSettings._store",
+    "ModSettingsPending",
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_SRV_WRITES = {
+    "ModSettingsServer",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
+}
+MODSETTINGS_SRV_READS = {
+    "ModSettingsServer",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Client_Send_Network_Message",
+}
+
+
+def _is_modsettings_ref(mod, path, kind, name):
+    lua = mod / package.LUA
+    if path == str(lua / "SetupEmptyUI.lua"):
+        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
+    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
+        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
+    if path == str(lua / "ModSettings/Server.lua"):
+        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
+    return False
+
+
+def _extra_local_calls(mod, calls):
+    lua = mod / package.LUA
+    return {
+        str(lua / "MapScripts/V2_Handover.lua"): calls | HANDOVER_CALLS,
+        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS,
+        str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
+        str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
+        str(lua / "MapScripts/V2_MarchOrders.lua"): calls
+        | {
             "PGGame.Get_Object_By_ID",
             "PGGame.Get_Object_Classification",
             "PGGame.Get_Player_Currency",
@@ -974,9 +1191,10 @@ def check_lua(mod, stock, manual):
             "Is_Player_Human",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
-        }
-        local_calls[str(craters)] = calls | CRATER_CALLS
-        local_calls[upkeep] = calls | {
+        },
+        str(lua / "MapScripts/V2_Craters.lua"): calls | CRATER_CALLS,
+        str(lua / "MapScripts/V2_Upkeep.lua"): calls
+        | {
             "PGGame.Get_Player_Faction",
             "PGGame.Get_Campaign_Date_Year",
             "PGGame.Get_Campaign_Date_Month",
@@ -994,11 +1212,32 @@ def check_lua(mod, stock, manual):
             "PGServer.Modify_Player_Currency",
             "PGServer.Server_Register_Strategic_Event_Closed",
             "PGServer.Server_Register_Strategic_Event_Popped_Up",
-        }
-        local_calls[commission] = calls | {
+        },
+        str(lua / "MapScripts/V2_Commission.lua"): calls
+        | {
             "PGServer.Add_Strategic_Region_Effect",
             "PGServer.Remove_Strategic_Region_Effect",
-        }
+        },
+        str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
+        str(lua / "AI/V2_BestAI_Strategic.lua"): calls | AI_STRATEGIC_CALLS,
+    }
+
+
+def check_lua(mod, stock, manual):
+    """Verify engine references and count distinct API symbols in mod Lua."""
+    calls, fields = documented(stock, manual)
+    scripts = files(mod, ".lua")
+    unique_scripts(scripts)
+    rows = facts(scripts, "mod")
+    callbacks = imports(mod, scripts, rows, stock)
+    ai_entries = {
+        str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"): (AI_TACTICAL_READS, AI_TACTICAL_WRITES),
+        str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"): (AI_STRATEGIC_READS, AI_STRATEGIC_WRITES),
+    }
+    craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
+    if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
+        _check_craters(rows, stock)
+    local_calls = _extra_local_calls(mod, calls) if stock is None else {}
     own = {
         (loc.rsplit(":", 1)[0], name)
         for loc, kind, name in rows
@@ -1009,15 +1248,15 @@ def check_lua(mod, stock, manual):
     for loc, kind, name in rows:
         if kind in {"import", "crater", "library"}:
             continue
+        path = loc.rsplit(":", 1)[0]
         root = name.partition(".")[0]
-        if root in {"PG_Import", "V2Engine", "@frames"}:
-            path = loc.rsplit(":", 1)[0]
+        if root in {"PG_Import", "V2Engine", "@frames", "@lazy"}:
             require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
             checked.add(name)
             continue
         if root == "require":
             require(kind in {"alias", "call"} and name == root, f"{loc}: unresolved require use {name}")
-        if root in BUILTINS or (loc.rsplit(":", 1)[0], name) in callbacks or (loc.rsplit(":", 1)[0], root) in own:
+        if root in BUILTINS or (path, name) in callbacks or (path, root) in own:
             continue
         if root in MAP_DATA and kind != "call":
             continue
@@ -1025,10 +1264,13 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
+        if _is_ai_entry_ref(path, ai_entries, kind, name) or _is_modsettings_ref(mod, path, kind, name):
+            checked.add(name)
+            continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")
         if kind not in {"call", "write"} and name in fields:
             continue
-        require(name in local_calls.get(loc.rsplit(":", 1)[0], calls), f"{loc}: undocumented Lua {kind} {name}")
+        require(name in local_calls.get(path, calls), f"{loc}: undocumented Lua {kind} {name}")
         checked.add(name)
     return len(checked)
 

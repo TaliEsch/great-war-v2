@@ -210,6 +210,12 @@ local function fixed(confirm, export, cfg, rule, rt, header)
         confirm(export(same, rule) == expected)
     end
     confirm(export(cfg, rule) == expected)
+    local changed = rt.util.copy(cfg)
+    for _, invalid in ipairs({ 'Standard', 'small', 1, false, {} }) do
+        changed.routes[19].frame = invalid
+        confirm(not rule.valid({}, changed, 0, rt.util) and not rule.field(changed, 19, 2))
+        confirm(not pcall(export, changed, rule))
+    end
     local fourth = rt.util.copy(cfg)
     fourth.routes[19].sites[1] = 'ornes'
     fourth.routes[32].sites[4] = 'ornes'

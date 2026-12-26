@@ -6,7 +6,7 @@ The game sees one flat list of names, so the name itself says where a file belon
 
 **Game files** (`mod/`, test kits, maps, textures)
 - `V2_<Area>_<Part>[_<Variant>].lua`: area is the mechanic, part its job, variant a side or case. Example: `V2_Carry_Data`, `V2_Front_Allied`. CamelCase words, single underscores, no dots.
-- Never the same name twice, ignoring capitals and folder, across the mod, its kits and the base game. In P218a a request for `Mechanics/history.lua` got `V2/History.lua`. A file that replaces a base game file on purpose is listed here: none today.
+- Never the same name twice, ignoring capitals and folder, across the mod, its kits and the base game. In P218a a request for `Mechanics/history.lua` got `V2/History.lua`. A file that replaces a base game file on purpose is listed here: `SetupEmptyUI.lua` (thin UI boot hook for the 5th Options `MODS` tab).
 - Test kits `V2_TEST_<Area>_<Subject>.lua`. Drivers that are never packed: `test_<area>_<subject>.lua`.
 - Maps `V2_<REGION>_D<depth>_<PLACES>_<YEAR>`, plus `_ALLIED` or `_GERMAN` only if the map belongs to one side.
 

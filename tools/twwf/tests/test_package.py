@@ -220,6 +220,15 @@ class CombinedTrialTest(DailyPair):
             install.assert_not_called()
             build.assert_not_called()
 
+    _FRONT_PERS = (
+        b"<AI_Personalities>"
+        b"<AIPersonalityTypeClass name='Balanced'>"
+        b"<LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+        b"<LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"</AI_Personalities>"
+    )
+
     def test_seal_front_and_validate_unpacked_payload(self):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
         check, replay = game_data.check_lua, player_front.replay
@@ -232,7 +241,9 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "front_stock"),
             patch.object(package, "intel_stock") as intel,
             patch.object(package, "rain_stock") as rain,
+            patch.object(package, "bombers_stock") as bombers,
             patch.object(package, "railheads_stock") as rails,
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS) as pers,
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
             patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
@@ -241,7 +252,8 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
-            for guard in (intel, rails, rain):
+            pers.assert_called_once_with(silent=False)
+            for guard in (bombers, intel, rails, rain):
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
             archive = package.WORK / path
@@ -257,21 +269,61 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projected, [self.pair | {package.ART: tile}])
 
+    def _assert_front_ai_files(self, rev, files):
+        self.assertEqual(
+            files[player_front.TACTICAL_AI_XML],
+            self._FRONT_PERS.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
+                b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+            ),
+        )
+        self.assertNotIn("Data/" + package.AI_FAIR, files)
+        self.assertEqual(ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), [])
+        for ai_path in (*player_front.TACTICAL_AI_FILES, *player_front.STRATEGIC_AI_FILES):
+            self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
+        self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
+        self.assertNotIn(b"V2_BestAI_Strat_AttachWitness(require", files[package.AI_STRATEGIC_ENTRY])
+        self.assertFalse(any("V2_TEST" in k for k in files))
+        with (
+            patch.object(package, "_personalities", return_value=b"<AI_Personalities/>"),
+            self.assertRaises(ValueError),
+        ):
+            player_front._tactical_ai(rev, {})
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with (
             daily_workspace() as (rev, _),
             patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
         ):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
+            self._assert_front_ai_files(rev, files)
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
-            self.assertEqual([node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions])
+            self.assertEqual(
+                [node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"]
+            )
+            bombers = ET.fromstring(files[player_front.BOMBERS])
+            self.assertEqual(
+                [
+                    (
+                        n.attrib.get("Name"),
+                        n.attrib.get("Modify"),
+                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
+                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
+                    )
+                    for n in bombers
+                ],
+                [
+                    ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                    ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                ],
+            )
             localized = {r[0]: r[3] for r in rows(files)}
             self.assertEqual(len(localized), len(rows(files)))
             for leaf in additions:
@@ -1705,11 +1757,7 @@ class FinishTest(unittest.TestCase):
                 patch.object(package, "_study_files", return_value=files),
             ):
                 package.measure_archive("HEAD", out, lambda _: None)
-            kit = package.readback(out / "V2_TEST")
-            self.assertEqual(
-                kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
-            )
-            self.assertEqual(ET.fromstring(kit[package.CONFIG])[0][0][0].text, Path(package.AI_FAIR).name)
+            kit = self._assert_ai_tactical_kit(out, raw)
             self.assertEqual(kit["Data/" + package.AI_FAIR].count(b">1.0<"), 15)
             self.assertNotIn("cheats", rows(kit)[1][3])
             self.assertIn(b"U.perception.enemy_wire(ctx, ref, kind, U)", kit[prefix + "attack_utils.lua"])
@@ -1721,6 +1769,14 @@ class FinishTest(unittest.TestCase):
             self._check_delivery(kit, prefix)
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(kit)
+
+    def _assert_ai_tactical_kit(self, out, raw):
+        kit = package.readback(out / "V2_TEST")
+        self.assertEqual(
+            kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
+        )
+        self.assertEqual(ET.fromstring(kit[package.CONFIG])[0][0][0].text, Path(package.AI_FAIR).name)
+        return kit
 
     def _check_delivery(self, kit, prefix):
         script = kit[package.AI_ENTRY]
@@ -1748,6 +1804,77 @@ class FinishTest(unittest.TestCase):
                 ack = Path(name).stem + "_ack"
                 self.assertIn(package.LUA + f"AI/{ack}.lua", markers)
                 self.assertEqual(kit[name], f"return require('AI.{ack}') == true\n".encode())
+
+    def _assert_stage_ai_kit(self, kit, raw, witness, prefix, receipts):
+        self.assertEqual(
+            kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
+        )
+        self.assertNotIn("Data/" + package.AI_FAIR, kit)
+        self.assertNotIn(package.CONFIG, kit)
+        self.assertIn(
+            f"V2_BestAI_AttachWitness(require('AI.{witness}').create(require))".encode(), kit[package.AI_ENTRY]
+        )
+        for name, data in kit.items():
+            if name.endswith(".lua"):
+                self.assertNotIn(b"V2Engine", data)
+                self.assertNotIn(b"InWire", data)
+        markers = {name for name in kit if f"/AI/{prefix}_" in name}
+        self.assertEqual(len(markers), len(receipts) * 2)
+        for name in receipts:
+            self.assertEqual(
+                kit[f"{package.LUA}AI/{prefix}_{name}.lua"],
+                f"return require('AI.{prefix}_{name}_ack') == true\n".encode(),
+            )
+            self.assertEqual(kit[f"{package.LUA}AI/{prefix}_{name}_ack.lua"], b"return true\n")
+        with self.assertRaisesRegex(ValueError, "TEST content"):
+            package.player_only(kit)
+
+    def test_stage1_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                package.stage1_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            kit = package.readback(out / "V2_TEST")
+            self._assert_stage_ai_kit(kit, raw, "V2_TESTAiStage1", "V2_TEST", package.STAGE1_AI_RECEIPTS)
+
+    def test_stage2_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                package.stage2_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            kit = package.readback(out / "V2_TEST")
+            self._assert_stage_ai_kit(kit, raw, "V2_TESTAiStage2", "V2_TEST2", package.STAGE2_AI_RECEIPTS)
+            self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Attack.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_attack.lua", kit)
+
+    def test_stage6_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                pin = package.stage6_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            with ZipFile(package.WORK / pin[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.STAGE6_AI_GUIDE).read_bytes())
+            kit = package.readback(out / "V2_TEST")
+            self.assertNotIn(package.ENTRY_XML, kit)
+            self.assertEqual(
+                kit["Data/XML/AIDefaultPersonalities.xml"],
+                raw.replace(b"TGWAI", b"V2_BestAI_Tactical").replace(b"TGWStrategicAI", b"V2_BestAI_Strategic"),
+            )
+            self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
+            self.assertIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
+            self.assertIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
+            self.assertIn(
+                b"V2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))",
+                kit[package.AI_STRATEGIC_ENTRY],
+            )
+            self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Strategic.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_strategic.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
+            markers = {name for name in kit if "/AI/V2_TEST6_" in name}
+            self.assertEqual(len(markers), len(package.STAGE6_AI_RECEIPTS) * 2)
+            with self.assertRaisesRegex(ValueError, "TEST content"):
+                package.player_only(kit)
 
     def test_entry_seals_only_two_personalities_and_passive_scripts(self):
         raw = self._personalities()
@@ -3155,3 +3282,50 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(tooltip.findtext("state"), token)
         keys = {e.text for e in region.iter() if e.tag.endswith("TextID")}
         self.assertEqual(keys | {tooltip.findtext("text_id")}, set(package.REBUILD_TEXT))
+
+
+class BombersStockTest(unittest.TestCase):
+    def _write_stock(self, root: Path, extra_weapon: str = "") -> None:
+        files = {
+            "xml/Objects/Units/Allies/Unit_AIR_British_HandleyPage_00.xml": "Bomber_Anti_Structure_Attack_Ability",
+            "xml/Objects/Units/CentralPowers/Unit_AIR_German_GothaGIV_00.xml": (
+                "German_Bomber_Anti_Structure_Attack_Ability"
+            ),
+        }
+        for rel, ability in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                f"<ObjectTypeList><ObjectTypeClass Name='{ability}'><WeaponAbilityComponent>"
+                f"<TypeOfDamage>Damage_Explosive</TypeOfDamage>"
+                f"<AoEDamage>200 + SourceAttribute.GenericEffectValue1</AoEDamage>"
+                f"{extra_weapon}</WeaponAbilityComponent></ObjectTypeClass></ObjectTypeList>",
+                encoding="utf-8",
+            )
+
+    def test_bombers_stock_passes_on_unset_spread_and_rejects_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_stock(root)
+            package.bombers_stock(root)
+            self._write_stock(root, "<VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>")
+            with self.assertRaises(ValueError):
+                package.bombers_stock(root)
+
+    def test_bombers_archive_seals_isolated_override(self):
+        with daily_workspace() as (rev, _):
+            seen: dict[str, bytes] = {}
+            out = package.WORK / "TEST"
+            out.mkdir()
+
+            def validate(root: Path) -> None:
+                seen.update(package.readback(root))
+
+            rel, digest_hex = package.bombers_archive(rev, out, validate)
+            self.assertTrue((package.WORK / rel).is_file())
+            self.assertEqual(len(digest_hex), 64)
+            self.assertEqual(
+                [e.text for e in ET.fromstring(seen[package.CONFIG]).findall("ModConfig/*/Entry")],
+                ["V2_Bombers.xml"],
+            )
+            self.assertIn("Data/XML/V2_Bombers.xml", seen)

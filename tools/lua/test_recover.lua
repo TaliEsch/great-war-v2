@@ -154,7 +154,7 @@ local function returning(confirm, fixture, source, region, option)
 end
 
 -- No result or quiet month. Use the mapped deployments and their two censuses.
-local function observed(fixture, source, region, level, option)
+local function observed(fixture, source, region, level, option, shape)
     local env, _, history = start(fixture, source)
     local _, _, _, lib = fixture.mechanic('carry', source)
     local recover = lib('Recover')
@@ -163,7 +163,8 @@ local function observed(fixture, source, region, level, option)
     env.log = function(message)
         logs[#logs + 1] = message
     end
-    local _, visit, _, _, rule, dir, side = push(fixture, source, region)
+    local _, visit, _, _, rule, dir, side, data = push(fixture, source, region, shape)
+    env.depthData = data
     local function field(depth, age, previous)
         local map = assert(env.depth.field(env.depthData, region, depth, age, previous))
         return rule.battle(env.carryData, map, age, previous, env.rt.util)
@@ -216,6 +217,7 @@ local function observed(fixture, source, region, level, option)
     return project,
         {
             side = side,
+            depthData = env.depthData,
             here = here,
             there = there,
             target = target,
