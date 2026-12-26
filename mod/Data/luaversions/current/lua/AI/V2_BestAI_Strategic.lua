@@ -220,6 +220,33 @@ local function ensure_campaign_persona(ai)
     return pst
 end
 
+local function classify_heatmap_habit(ai)
+    local hm_size = num(ai.HeatMapSize, 0)
+    if hm_size <= 0 or not HOST.adapter.is_indexable(ai.HeatMap) then
+        return 'balanced'
+    end
+    local attacked, front, high_fat = 0, 0, 0
+    for i = 0, hm_size - 1 do
+        local e = ai.HeatMap[i]
+        if e and e.AIOwned then
+            if e.FrontLine then
+                front = front + 1
+            end
+            if e.AttackedThisTurn then
+                attacked = attacked + 1
+            end
+            if num(e.Fatigue, 0) >= 2 then
+                high_fat = high_fat + 1
+            end
+        end
+    end
+    return HOST.personas_rule.classify_strategic_habit({
+        attacked_regions = attacked,
+        front_count = front,
+        high_fatigue_regions = high_fat,
+    })
+end
+
 local function update_campaign_persona_habits(ai)
     local pst = ensure_campaign_persona(ai)
     if not pst then
@@ -231,37 +258,17 @@ local function update_campaign_persona_habits(ai)
         return
     end
     s.last_habit_round = round
-    HOST.core.dispatch(HOST.runtime, s.root, { kind = 'habit_decay', round = 0, payload = {} })
-    local hm_size = num(ai.HeatMapSize, 0)
-    if hm_size > 0 and HOST.adapter.is_indexable(ai.HeatMap) then
-        local attacked, front, high_fat = 0, 0, 0
-        for i = 0, hm_size - 1 do
-            local e = ai.HeatMap[i]
-            if e and e.AIOwned then
-                if e.FrontLine then
-                    front = front + 1
-                end
-                if e.AttackedThisTurn then
-                    attacked = attacked + 1
-                end
-                if num(e.Fatigue, 0) >= 2 then
-                    high_fat = high_fat + 1
-                end
-            end
-        end
-        local tag = HOST.personas_rule.classify_strategic_habit({
-            attacked_regions = attacked,
-            front_count = front,
-            high_fatigue_regions = high_fat,
+    local tag = classify_heatmap_habit(ai)
+    if tag ~= 'balanced' then
+        -- habit_observe applies the per-turn 0.85 decay inside blend_value, avoiding double decay.
+        HOST.core.dispatch(HOST.runtime, s.root, {
+            kind = 'habit_observe',
+            round = 0,
+            payload = { habit = tag },
         })
-        if tag ~= 'balanced' then
-            HOST.core.dispatch(HOST.runtime, s.root, {
-                kind = 'habit_observe',
-                round = 0,
-                payload = { habit = tag },
-            })
-            emit_witness('on_habit_observed', tag)
-        end
+        emit_witness('on_habit_observed', tag)
+    else
+        HOST.core.dispatch(HOST.runtime, s.root, { kind = 'habit_decay', round = 0, payload = {} })
     end
     HOST.hydrated_root = s.root
 end
@@ -598,7 +605,7 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
         self.NationalityFrench
     )
     if res == 1 and num(cur_dst, 0) >= 1 then
-        emit_witness('on_support_stack_cap3', dst.RegionID, move_type, cur_dst)
+        emit_witness('on_support_stack_cap3', dst.Region, move_type, cur_dst)
     end
     return res, reason
 end

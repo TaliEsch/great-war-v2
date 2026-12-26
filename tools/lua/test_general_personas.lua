@@ -212,7 +212,10 @@ local function test_bounded_15pct_fire_margin_and_attack_modifiers()
         -- Confirm persona_fire_prefs in AttackData matches general_personasData verbatim.
         local a_prefs = AttackData.persona_fire_prefs[pid]
         local p_prefs = Personas.get_fire_prefs(PersonasData, pid)
-        check(a_prefs and p_prefs and a_prefs[1] == p_prefs[1], 'fire_prefs synced for ' .. pid)
+        check(a_prefs and p_prefs and #a_prefs == #p_prefs, 'fire_prefs length synced for ' .. pid)
+        for pi = 1, #p_prefs do
+            check(a_prefs[pi] == p_prefs[pi], 'fire_prefs[' .. pi .. '] synced for ' .. pid)
+        end
         for ti = 1, #targets do
             local spec, sc, best =
                 AttackRule.select_fire_support(AttackData, targets[ti], late, 700, assets, pid)
@@ -302,6 +305,53 @@ local function noop_mock(...)
     return select('#', ...) >= 0
 end
 
+local function make_strategic_env(hm_size, hm)
+    local senv = make_env()
+    senv.PGGame = {}
+    senv.PGAI = {}
+    senv.require = function(key)
+        if key == 'AI.TGWStrategicAI' then
+            senv.TGWStrategicAI = {
+                GameRound = hm_size > 0 and 2 or 3,
+                StrategicGoldBalance = 2200,
+                TotalOwnedRegions = 40,
+                HeatMapSize = hm_size,
+                HeatMap = hm,
+                UpdateCurrency = noop_mock,
+                OnAIClearedToStart = noop_mock,
+            }
+            senv.InitializeAI = noop_mock
+            return true
+        end
+        return load_mod(lua_root .. key:gsub('%.', '/') .. '.lua', senv)
+    end
+    load_mod(lua_root .. 'AI/V2_BestAI_Strategic.lua', senv)
+    check(
+        senv.V2_BestAI_Strat_AttachPersonas(PersonasData, Personas) == true,
+        'strategic AttachPersonas succeeds'
+    )
+    return senv
+end
+
+local function test_strategic_persona_pg_load_reload(saved_strat, saved_persona_id)
+    local reload_seen = {}
+    local senv2 = make_strategic_env(0, nil)
+    senv2.V2_BestAI_Strat_AttachWitness({
+        on_save_loaded = function(ok)
+            reload_seen.ok = ok
+        end,
+    })
+    senv2.V2_BestAI_StratState = saved_strat
+    senv2.TGWStrategicAI.OnAIClearedToStart(nil, { self = senv2.TGWStrategicAI })
+    local rroot = senv2.V2_BestAI_Strat_StoreRoot()
+    local rpst = rroot and rroot.slots and rroot.slots.general_personas and rroot.slots.general_personas.data
+    check(reload_seen.ok == true, 'strategic PG_Load with personas attached validated cleanly')
+    check(
+        rpst and rpst.persona_id == saved_persona_id and (rpst.observations or 0) == 1,
+        'persisted persona reloaded'
+    )
+end
+
 local function test_tactical_and_strategic_wrapper_wiring()
     -- Tactical wrapper loads general_personas optionally, registers its slot, and syncs persona_id.
     local tenv = make_env()
@@ -344,45 +394,22 @@ local function test_tactical_and_strategic_wrapper_wiring()
     check(cslot and cslot.persona_id == gslot.persona_id, 'tactical enemy_commander synced to persona_id')
 
     -- Strategic wrapper loads general_personas optionally, registers its slot, and runs per-turn habit updates.
-    local senv = make_env()
-    senv.PGGame = {}
-    senv.PGAI = {}
-    senv.require = function(key)
-        if key == 'AI.TGWStrategicAI' then
-            senv.TGWStrategicAI = {
-                GameRound = 2,
-                StrategicGoldBalance = 2200,
-                TotalOwnedRegions = 40,
-                HeatMapSize = 2,
-                HeatMap = {
-                    [0] = {
-                        RegionID = 10,
-                        AIOwned = true,
-                        FrontLine = true,
-                        AttackedThisTurn = true,
-                        Fatigue = 1,
-                    },
-                    [1] = {
-                        RegionID = 11,
-                        AIOwned = true,
-                        FrontLine = true,
-                        AttackedThisTurn = true,
-                        Fatigue = 2,
-                    },
-                },
-                UpdateCurrency = noop_mock,
-                OnAIClearedToStart = noop_mock,
-            }
-            senv.InitializeAI = noop_mock
-            return true
-        end
-        return load_mod(lua_root .. key:gsub('%.', '/') .. '.lua', senv)
-    end
-    load_mod(lua_root .. 'AI/V2_BestAI_Strategic.lua', senv)
-    check(
-        senv.V2_BestAI_Strat_AttachPersonas(PersonasData, Personas) == true,
-        'strategic AttachPersonas succeeds'
-    )
+    local senv = make_strategic_env(2, {
+        [0] = {
+            RegionID = 10,
+            AIOwned = true,
+            FrontLine = true,
+            AttackedThisTurn = true,
+            Fatigue = 1,
+        },
+        [1] = {
+            RegionID = 11,
+            AIOwned = true,
+            FrontLine = true,
+            AttackedThisTurn = true,
+            Fatigue = 2,
+        },
+    })
     local sroot = senv.V2_BestAI_Strat_StoreRoot()
     check(
         sroot and sroot.slots and sroot.slots.general_personas ~= nil,
@@ -395,6 +422,7 @@ local function test_tactical_and_strategic_wrapper_wiring()
         spst and spst.habit_tag == 'reckless_flank_rush' and (spst.observations or 0) == 1,
         'strategic habit observed'
     )
+    test_strategic_persona_pg_load_reload(Util.copy(senv.V2_BestAI_StratState), spst.persona_id)
 
     -- Pure habit classifiers (fog-legal inputs only).
     check(

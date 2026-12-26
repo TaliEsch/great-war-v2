@@ -1569,7 +1569,7 @@ STAGE6_AI_RECEIPTS = (
 
 
 def stage6_ai_archive(rev, out, validate):
-    """Seal the repo-native Stage 6a+6b Strategic Campaign AI test kit (no DLL, stock difficulty & weather)."""
+    """Seal the repo-native Stage 6a+6b + Stage 4 Campaign AI test kit (no DLL, stock difficulty & weather)."""
     mod_paths = [
         "mod/" + META,
         "mod/" + AI_ENTRY,
@@ -1604,7 +1604,7 @@ def stage6_ai_archive(rev, out, validate):
     _test_identity(
         files,
         "ai-stage6",
-        "Stage 6a+6b strategic AI Campaign test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
+        "Stage 6a+6b + Stage 4 Campaign AI test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
         "STRATEGIC  /  AI STAGE 6",
         "STAGE 6    /    CAMPAIGN",
     )
