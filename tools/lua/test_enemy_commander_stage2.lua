@@ -2,8 +2,155 @@
 -- planner, exact XML fire-support economy & persona margin, and Early/Mid/Late eras.
 
 local fixture, check = dofile('tools/lua/harness.lua')
-local root_lua = arg[1] or 'mod/Data/luaversions/current/lua/'
-local load_mod, make_env = fixture(arg[2])
+local root_lua = (arg[1] and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
+local load_mod, make_env = fixture((arg[2] or ''):match('.+'))
+
+if arg[3] == 'front' then
+    local function front_field(field, fallback)
+        return function(o)
+            return type(o) == 'table' and o[field] or fallback
+        end
+    end
+    local function run_front_mode(offensive)
+        local env = make_env()
+        local stock_loaded = false
+        local cp = { id = 9001, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, owner = 2 }
+        local co = { id = 7001, kind = 'COMPANY_INF_GERMAN_00', x = 0, y = 1000, hp = 1.0, owner = 1 }
+        env.PGGame = {
+            Get_Is_Campaign = function()
+                return true
+            end,
+            Is_Object_Valid = function(o)
+                return type(o) == 'table'
+            end,
+            Get_Object_ID = front_field('id', nil),
+            Get_Object_X = front_field('x', 0),
+            Get_Object_Y = front_field('y', 0),
+            Get_Object_Type_Name = front_field('kind', ''),
+            Get_Object_Owner_Player = front_field('owner', nil),
+            Is_Object_In_State = function()
+                return false
+            end,
+            Get_Company_Health = front_field('hp', 1.0),
+            Get_Player_Currency = function()
+                return 400
+            end,
+            Get_Player_Supply = function()
+                return 400
+            end,
+            Create_ObjectSet = function()
+                return {}
+            end,
+            Collect_Player_Objects = function(set, player)
+                set[1] = player == 1 and co or cp
+            end,
+            ObjectSet_Values = function(set)
+                local i = 0
+                return function()
+                    i = i + 1
+                    return set[i]
+                end
+            end,
+            Create_Timer = function()
+                return { active = false }
+            end,
+            Start_Timer = function(t)
+                t.active = true
+            end,
+            Is_Timer_Active = function(t)
+                return type(t) == 'table' and t.active == true
+            end,
+            Stop_Timer = function(t)
+                if type(t) == 'table' then
+                    t.active = false
+                end
+            end,
+        }
+        env.PGServer = {
+            Can_See_Position = function()
+                return true
+            end,
+            Get_Current_Front_Battle_Count = function()
+                return 1
+            end,
+            Order_Company_With_Target_Position = function()
+                return true
+            end,
+        }
+        env.Misc = {}
+        env.AIData = {
+            AIPlayer = 1,
+            HumanPlayer = 2,
+            GamePhase = 'GAME_PHASE_TACTICAL_BATTLE',
+            OffensiveMode = offensive,
+            Assets = {
+                DefensiveCompanies = {
+                    GetObjects = function()
+                        return { co }
+                    end,
+                },
+                OffensiveCompanies = {
+                    GetObjects = function()
+                        return { co }
+                    end,
+                },
+            },
+            AttackTargets = { Targets = { cp } },
+            AllMyArtillery = {},
+        }
+        env.InitializeAI = function() end
+        env.LoadGameplayData = function()
+            stock_loaded = true
+        end
+        env.PreBattleManager = {
+            PurchaseTrenches = function()
+                return 0
+            end,
+            Supplement = function()
+                return 50
+            end,
+        }
+        env.OffenseManager = {
+            Init = function(_, _, _) end,
+            Director = function() end,
+            ScoutCheck = function() end,
+            CoordinateAttackers = function() end,
+        }
+        env.DefenseManager = {
+            AllocateDefenses = function() end,
+            AllocateTrenches = function() end,
+        }
+        env.AbilityManager = {
+            LaunchAirMission = function() end,
+            RequestArtillery = function() end,
+        }
+        env.require = function(name)
+            check(not string.find(name, 'V2_TEST', 1, true), 'unexpected TEST dependency: ' .. tostring(name))
+            if name == 'AI.TGWAI' then
+                stock_loaded = true
+                return true
+            end
+            return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
+        end
+        load_mod(root_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+        check(stock_loaded == true)
+        check(type(env.V2_BestAI_State) == 'table' and env.V2_BestAI_State.disabled == false)
+        local root = env.V2_BestAI_StoreRoot()
+        check(type(root) == 'table' and type(root.slots) == 'table')
+        check(root.slots.enemy_commander ~= nil and root.slots.enemy_commander.disabled ~= true)
+        check(root.slots.enemy_commander_attack ~= nil and root.slots.enemy_commander_attack.disabled ~= true)
+        env.OffenseManager:Init(1, env.AIData)
+        check(env.V2_BestAI_State.mode == (offensive and 'attack' or 'defend'))
+        env.V2_BestAI_DefenseTick()
+        check(env.V2_BestAI_State.disabled == false)
+        check(env.V2_BestAI_State.attack_fallback ~= true)
+        check(root.slots.enemy_commander_attack.disabled ~= true)
+    end
+    run_front_mode(false)
+    run_front_mode(true)
+    print('Tactical AI front: witness-free extracted boot and defend/attack tick (offline)')
+    return
+end
 
 local function load_pure(rel_path)
     return load_mod(root_lua .. rel_path, make_env())

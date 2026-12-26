@@ -148,7 +148,9 @@ def _tactical_ai(rev, files):
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
     blobs = pkg.snapshot(rev, ["mod/" + name for name in TACTICAL_AI_FILES])
     files.update({name: blobs["mod/" + name] for name in TACTICAL_AI_FILES})
-    files[TACTICAL_AI_XML] = pkg._personalities(silent=True).replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua")
+    pers = pkg._personalities(silent=True)
+    pkg.require(pers.count(b"V2_TESTSilent.lua") == 1)
+    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua")
 
 
 def assemble(rev, pair, order, art):
@@ -187,7 +189,7 @@ def replay(root, stock=None):
         paths.append("")
     else:
         pkg.rain_buyer(lua, root, stock)
-    for script in ("march", "handover", "front_memory"):
+    for script in ("march", "handover", "front_memory", "test_enemy_commander_stage2"):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 

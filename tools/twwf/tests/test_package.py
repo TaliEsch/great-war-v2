@@ -291,6 +291,11 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
             self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
             self.assertFalse(any("V2_TEST" in k for k in files))
+            with (
+                patch.object(package, "_personalities", return_value=b"<AI_Personalities/>"),
+                self.assertRaises(ValueError),
+            ):
+                player_front._tactical_ai(rev, {})
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
