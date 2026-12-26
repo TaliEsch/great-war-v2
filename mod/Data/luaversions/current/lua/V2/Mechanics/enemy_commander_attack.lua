@@ -207,6 +207,9 @@ function M.filter_fog_legal(raw_objects)
                 scouted = obj.scouted == true,
                 suppressed = obj.suppressed == true,
                 destroyed = obj.destroyed == true,
+                in_cover = obj.in_cover == true or nil,
+                approach_water_frac = tonumber(obj.approach_water_frac),
+                approach_cover_frac = tonumber(obj.approach_cover_frac),
                 is_concrete = kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MORTAR_CONCRETE',
             }
             if kind == 'COMPANY' or kind == 'TURRET_GUN' then
@@ -260,12 +263,23 @@ local function neighbor_work_bonus(kind, conc_mult)
     return kind == 'FIRING_TRENCH' and 80.0 or 0.0
 end
 
-local function axis_priority_score(work, works, hqx, hqy, radius, spotted, persona_mods, failed_axis_id)
+local function approach_ground_bonus(work, cfg)
+    local wf = tonumber(work.approach_water_frac) or 0
+    local cf = tonumber(work.approach_cover_frac) or 0
+    if wf <= 0 and cf <= 0 then
+        return 0
+    end
+    local w_pen = (type(cfg) == 'table' and tonumber(cfg.water_axis_penalty)) or 900.0
+    local c_bon = (type(cfg) == 'table' and tonumber(cfg.cover_axis_bonus)) or 250.0
+    return cf * c_bon - wf * w_pen
+end
+
+local function axis_priority_score(work, works, hqx, hqy, radius, spotted, persona_mods, failed_axis_id, cfg)
     local pm = type(persona_mods) == 'table' and persona_mods or nil
     local cp_mult = (pm and tonumber(pm.axis_cp_mult)) or 1.0
     local conc_mult = (pm and tonumber(pm.axis_concrete_avoid_mult)) or 1.0
     local d = dist(work.x, work.y, hqx, hqy)
-    local score = 10000.0 - d * 0.25
+    local score = 10000.0 - d * 0.25 + approach_ground_bonus(work, cfg)
     if work.kind == 'CONTROL_POINT' then
         -- Prioritize uncaptured Control Points over peripheral trenches so breakthroughs chain CP1 -> CP2.
         score = score + 3500.0 * cp_mult
@@ -287,7 +301,7 @@ local function axis_priority_score(work, works, hqx, hqy, radius, spotted, perso
 end
 
 ---Choose one coherent attack axis from fog-revealed enemy works (prefers Control Points,
----exposed firing trenches, and fog-legal spotted defender clusters).
+---exposed firing trenches, dry approaches, cover staging pockets, and fog-legal spotted defender clusters).
 ---@param cfg V2AttackCommanderData
 ---@param works table[]
 ---@param hqx number
@@ -302,8 +316,17 @@ function M.plan_axis(cfg, works, hqx, hqy, spotted, persona_mods, failed_axis_id
     for i = 1, #works do
         local w = works[i]
         if is_anchor_work(w.kind) then
-            local sc =
-                axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted, persona_mods, failed_axis_id)
+            local sc = axis_priority_score(
+                w,
+                works,
+                hqx,
+                hqy,
+                cfg.axis_radius,
+                spotted,
+                persona_mods,
+                failed_axis_id,
+                cfg
+            )
             if sc > best_score then
                 best_score = sc
                 best = w
@@ -413,6 +436,48 @@ function M.select_prep_target(cfg, works, spotted, axis, persona_mods)
     return best
 end
 
+---Compute effective infantry advance speed and multiplier under painted water/mud and rain.
+---Returns `(speed_u_per_s, mult)`.
+---@param cfg V2AttackCommanderData
+---@param ground table?
+---@return number, number
+function M.effective_infantry_speed(cfg, ground)
+    local base = math.max(1.0, cfg.infantry_speed)
+    if type(ground) ~= 'table' then
+        return base, 1.0
+    end
+    local wf = tonumber(ground.water_frac) or 0
+    if wf < 0 then
+        wf = 0
+    elseif wf > 1 then
+        wf = 1
+    end
+    if ground.wave_slowed == true then
+        wf = 1.0
+    end
+    local water_m = 1.0 - wf * (1.0 - (cfg.water_speed_mult or 0.50))
+    local rain_m = ground.rain == true and (cfg.rain_speed_mult or 0.75) or 1.0
+    local min_m = cfg.min_speed_mult or 0.25
+    local mult = math.max(min_m, water_m * rain_m)
+    return base * mult, mult
+end
+
+---Scale the wave-stall tick limit inversely with ground/rain speed so wading waves are not
+---falsely called off while crossing wide shallow water or rainy mud.
+---@param cfg V2AttackCommanderData
+---@param ground table?
+---@return integer
+function M.effective_stall_limit(cfg, ground)
+    local base = cfg.wave_stall_ticks or 60
+    local _, mult = M.effective_infantry_speed(cfg, ground)
+    if mult >= 0.999 then
+        return base
+    end
+    local max_scale = cfg.max_stall_scale or 2.0
+    local scale = math.min(max_scale, 1.0 / math.max(0.25, mult))
+    return math.floor(base * scale + 0.5)
+end
+
 ---Check whether a suppression barrage will land in time for advancing infantry entering target range.
 ---Returns `(should_fire, eta_to_range_s, impact_lead_s)`.
 ---@param cfg V2AttackCommanderData
@@ -420,12 +485,13 @@ end
 ---@param wave_y number
 ---@param target table
 ---@param support V2FireSupportSpec
+---@param ground table?
 ---@return boolean, number, number
-function M.check_barrage_timing(cfg, wave_x, wave_y, target, support)
+function M.check_barrage_timing(cfg, wave_x, wave_y, target, support, ground)
     local eng_range = cfg.work_ranges[target.kind] or 2400
     local d_target = dist(wave_x, wave_y, target.x, target.y)
     local d_to_range = math.max(0, d_target - eng_range)
-    local speed = math.max(1.0, cfg.infantry_speed)
+    local speed = M.effective_infantry_speed(cfg, ground)
     local eta_to_range_s = d_to_range / speed
     -- Impact lands at t = delay_s; positive impact_lead_s means shells land right before infantry cross into range.
     local impact_lead_s = eta_to_range_s - support.delay_s
@@ -539,6 +605,26 @@ local function score_pin_option(opt, target, supply, assets, cfg)
     return fn(target, supply >= cfg.heavy_plentiful_supply, assets)
 end
 
+local function apply_cover_fire_adjustment(opt_id, target, sc)
+    -- Region_Cover_00 cuts HE/rifle/mortar damage by 25% on infantry but does NOT mitigate gas or suppression.
+    if target.in_cover ~= true or target.kind ~= 'COMPANY' or sc <= 0 then
+        return sc
+    end
+    if opt_id == 'heavy_area' then
+        return sc * 0.80
+    end
+    if opt_id == 'airburst' or opt_id == 'bomber_offense' then
+        return sc * 0.85
+    end
+    if opt_id == 'light_suppress' then
+        return sc + 0.12
+    end
+    if opt_id == 'gas' then
+        return sc + 0.25
+    end
+    return sc
+end
+
 ---Score every affordable, ready, era-legal fire-support option by job-done vs Supply cost.
 ---@param cfg V2AttackCommanderData
 ---@param target table
@@ -560,6 +646,7 @@ function M.score_fire_options(cfg, target, era, supply, assets)
         if opt and option_available(opt, era, supply, assets) then
             local sc = needs_kill and score_kill_option(opt, target, supply, assets, cfg)
                 or score_pin_option(opt, target, supply, assets, cfg)
+            sc = apply_cover_fire_adjustment(opt.id, target, sc)
             if
                 not needs_kill
                 and opt.id == 'heavy_area'
@@ -804,7 +891,7 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
     end
     local wx = payload.wave_x or payload.hq_x or 0
     local wy = payload.wave_y or payload.hq_y or 0
-    if M.check_barrage_timing(cfg, wx, wy, prep_tgt, support) then
+    if M.check_barrage_timing(cfg, wx, wy, prep_tgt, support, payload.ground) then
         next_state.prep_attempts = (next_state.prep_attempts or 0) + 1
         assign_target(next_state, 'PREP_FIRE', 'FIRE_SUPPORT', support.id, prep_tgt)
         return true
@@ -1097,7 +1184,7 @@ local function replan_stale_axis(cfg, state, works, spotted, payload, captured, 
 end
 
 local function resolve_axis(cfg, state, works, spotted, payload)
-    local stall_limit = cfg.wave_stall_ticks or 60
+    local stall_limit = M.effective_stall_limit(cfg, payload.ground)
     local active = find_active_axis(state, works, spotted)
     local captured = state.axis_id ~= nil and active == nil
     local stalled = state.wave_launched == true and (state.phase_ticks or 0) >= stall_limit

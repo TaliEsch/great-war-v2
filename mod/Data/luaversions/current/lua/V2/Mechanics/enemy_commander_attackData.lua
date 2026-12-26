@@ -58,6 +58,12 @@
 ---@field rebuild_min_supply integer
 ---@field flank_pin_min_dist number
 ---@field flank_pin_min_supply integer
+---@field water_speed_mult number
+---@field rain_speed_mult number
+---@field min_speed_mult number
+---@field water_axis_penalty number
+---@field cover_axis_bonus number
+---@field max_stall_scale number
 
 ---@type V2AttackCommanderData
 return {
@@ -249,4 +255,11 @@ return {
     rebuild_min_supply = 150,
     flank_pin_min_dist = 3500.0,
     flank_pin_min_supply = 80,
+    -- Stock Region_Water_00 (-50% MaxSpeed) and Rainy Season (-25% MaxSpeed) terrain/weather scaling.
+    water_speed_mult = 0.50,
+    rain_speed_mult = 0.75,
+    min_speed_mult = 0.25,
+    water_axis_penalty = 900.0,
+    cover_axis_bonus = 250.0,
+    max_stall_scale = 2.0,
 }

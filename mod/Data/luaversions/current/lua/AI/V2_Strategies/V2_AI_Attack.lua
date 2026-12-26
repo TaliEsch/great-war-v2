@@ -11,6 +11,8 @@ local ARTY_FF_CLEARANCE_SQ = 350 * 350
 local HQ_THREAT_RADIUS_SQ = 3600 * 3600
 -- Exact stock ObjectStates.xml weather lockout states (Heavy Fog also blocks Observation Balloons).
 local AIR_LOCKOUT_STATES = { 'TacticalRainAircraftLockout', 'TacticalHeavyFogLockout' }
+local RAIN_SLOW_STATES =
+    { 'TacticalMovementSpeedDecrease', 'RegionEventRainySeason', 'TacticalRainAircraftLockout' }
 local BALLOON_LOCKOUT_STATE = 'TacticalHeavyFogLockout'
 
 local function obj_pos(game, ref, defense)
@@ -171,6 +173,9 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     if is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective) then
         return nil
     end
+    local in_cover = visible
+        and kind == 'COMPANY'
+        and (in_state(game, ref, 'CoverRegionDamageReduction') or in_state(game, ref, 'InCoverRegion'))
     return {
         id = id,
         type_name = type_name,
@@ -180,6 +185,7 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
         destroyed = true_or_nil(dead),
         scouted = true_or_nil(flag_set(ctx.scouted_ids, id)),
         suppressed = true_or_nil(is_target_suppressed(ctx, id)),
+        in_cover = true_or_nil(in_cover),
     }
 end
 
@@ -1407,6 +1413,186 @@ local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retr
         return false, nil, false, false
     end
     return true, safe_object_id(ctx.game, ref), engaged, stormed
+end
+
+local function has_region_bit(mask, bit_index)
+    if type(mask) ~= 'number' or type(bit_index) ~= 'number' or bit_index < 0 or bit_index > 31 then
+        return false
+    end
+    local u = mask < 0 and (mask + 4294967296) or mask
+    return (math.floor(u / (2 ^ bit_index)) % 2) == 1
+end
+
+---Discover terrain region bit indices for `Region_Water_00` and `Region_Cover_00` once per battle.
+---@param game table?
+---@return { water: integer?, cover: integer? }
+function M.discover_ground_bits(game)
+    local bits = {}
+    if type(game) ~= 'table' or type(game.Get_Terrain_Region_Name) ~= 'function' then
+        return bits
+    end
+    for i = 0, 31 do
+        local ok, name = pcall(game.Get_Terrain_Region_Name, i)
+        if ok and name == 'Region_Water_00' then
+            bits.water = i
+        elseif ok and name == 'Region_Cover_00' then
+            bits.cover = i
+        end
+    end
+    return bits
+end
+
+local function has_ground_bits(bits)
+    return type(bits) == 'table' and (bits.water ~= nil or bits.cover ~= nil)
+end
+
+local function valid_segment_coords(x1, y1, x2, y2)
+    return type(x1) == 'number' and type(y1) == 'number' and type(x2) == 'number' and type(y2) == 'number'
+end
+
+local function count_point_ground(game, bits, sx, sy)
+    local ok, mask = pcall(game.Get_Terrain_Region_Bits_At_Location, sx, sy)
+    if not ok or type(mask) ~= 'number' then
+        return 0, 0
+    end
+    local w = (bits.water ~= nil and has_region_bit(mask, bits.water)) and 1 or 0
+    local c = (bits.cover ~= nil and has_region_bit(mask, bits.cover)) and 1 or 0
+    return w, c
+end
+
+---Sample 5 interior points along `(x1, y1) -> (x2, y2)` and return `(water_frac, cover_frac)` in `[0, 1]`.
+---@param game table?
+---@param bits table?
+---@param x1 number?
+---@param y1 number?
+---@param x2 number?
+---@param y2 number?
+---@return number, number
+function M.sample_segment_ground(game, bits, x1, y1, x2, y2)
+    if
+        type(game) ~= 'table'
+        or not has_ground_bits(bits)
+        or type(game.Get_Terrain_Region_Bits_At_Location) ~= 'function'
+        or not valid_segment_coords(x1, y1, x2, y2)
+    then
+        return 0, 0
+    end
+    local water_n, cover_n = 0, 0
+    for s = 1, 5 do
+        local t = s / 6.0
+        local dw, dc = count_point_ground(game, bits, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+        water_n, cover_n = water_n + dw, cover_n + dc
+    end
+    return water_n / 5.0, cover_n / 5.0
+end
+
+local ANCHOR_KINDS = {
+    CONTROL_POINT = true,
+    FIRING_TRENCH = true,
+    SPUR_MG = true,
+    SPUR_MG_CONCRETE = true,
+    HQ = true,
+}
+
+local function is_revealed_anchor(e, rule)
+    if not e or e.destroyed == true then
+        return false
+    end
+    local kind, revealed = rule.classify_object(e.type_name)
+    return revealed == true and kind ~= nil and ANCHOR_KINDS[kind] == true
+end
+
+---Annotate revealed anchor works with approach water/cover fractions (no-op on maps without painted regions).
+---@param game table?
+---@param bits table?
+---@param enemies table[]
+---@param from_x number?
+---@param from_y number?
+---@param rule table?
+function M.annotate_work_ground(game, bits, enemies, from_x, from_y, rule)
+    if not has_ground_bits(bits) or type(rule) ~= 'table' or type(enemies) ~= 'table' then
+        return
+    end
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if is_revealed_anchor(e, rule) then
+            local wf, cf = M.sample_segment_ground(game, bits, from_x, from_y, e.x, e.y)
+            e.approach_water_frac = wf > 0 and wf or nil
+            e.approach_cover_frac = cf > 0 and cf or nil
+        end
+    end
+end
+
+local function is_rain_slow_active(game, ai_player)
+    if ai_player == nil then
+        return false
+    end
+    for i = 1, #RAIN_SLOW_STATES do
+        if in_state(game, ai_player, RAIN_SLOW_STATES[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function is_vanguard_mud_slowed(game, forces, axis, defense)
+    if type(forces) ~= 'table' then
+        return false
+    end
+    local all = collect_ground_refs(forces)
+    if #all == 0 then
+        return false
+    end
+    local list = (type(axis) == 'table' and type(axis.x) == 'number' and type(axis.y) == 'number')
+            and sort_companies_by_axis(game, all, axis, defense)
+        or nil
+    local sample_n = math.min(3, #all)
+    local slowed = 0
+    for i = 1, sample_n do
+        local ref = list and list[i].ref or all[i]
+        if in_state(game, ref, 'MuddyGroundSlow') then
+            slowed = slowed + 1
+        end
+    end
+    return slowed > 0 and slowed * 2 >= sample_n
+end
+
+local function sample_axis_ground(game, bits, forces, axis, wave_x, wave_y)
+    if type(axis) ~= 'table' then
+        return 0, 0
+    end
+    local sx = wave_x or (type(forces) == 'table' and forces.hq_x) or nil
+    local sy = wave_y or (type(forces) == 'table' and forces.hq_y) or nil
+    return M.sample_segment_ground(game, bits, sx, sy, axis.x, axis.y)
+end
+
+---Collect plain ground/weather movement context (`rain`, `wave_slowed`, `water_frac`, `cover_frac`)
+---for speed-aware barrage timing and stall budgets (returns `nil` when dry and clear).
+---@param game table?
+---@param data table?
+---@param forces table?
+---@param axis table?
+---@param bits table?
+---@param defense table?
+---@param wave_x number?
+---@param wave_y number?
+---@return table?
+function M.collect_ground_context(game, data, forces, axis, bits, defense, wave_x, wave_y)
+    if type(game) ~= 'table' or type(data) ~= 'table' then
+        return nil
+    end
+    local rain = is_rain_slow_active(game, data.AIPlayer)
+    local wave_slowed = is_vanguard_mud_slowed(game, forces, axis, defense)
+    local wf, cf = sample_axis_ground(game, bits, forces, axis, wave_x, wave_y)
+    if not rain and not wave_slowed and wf <= 0 and cf <= 0 then
+        return nil
+    end
+    return {
+        rain = true_or_nil(rain),
+        wave_slowed = true_or_nil(wave_slowed),
+        water_frac = wf > 0 and wf or nil,
+        cover_frac = cf > 0 and cf or nil,
+    }
 end
 
 ---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`

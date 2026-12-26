@@ -3589,9 +3589,159 @@ local function test_patch06_flank_pin_barrage()
     confirm(atk.flank_pin_axis_id ~= nil and #orders.fires >= 1)
 end
 
+local function test_ground_aware_speed_timing_and_axis()
+    -- 1. Effective speed & stall limit scaling across dry, rain, water, and rain+water.
+    local spd_dry, m_dry = AttackRule.effective_infantry_speed(AttackData, nil)
+    confirm(spd_dry == 200.0)
+    confirm(m_dry == 1.0)
+    confirm(AttackRule.effective_stall_limit(AttackData, nil) == 60)
+    local spd_rain, m_rain = AttackRule.effective_infantry_speed(AttackData, { rain = true })
+    confirm(spd_rain == 150.0)
+    confirm(m_rain == 0.75)
+    confirm(AttackRule.effective_stall_limit(AttackData, { rain = true }) == 80)
+    local spd_wat, m_wat = AttackRule.effective_infantry_speed(AttackData, { water_frac = 1.0 })
+    confirm(spd_wat == 100.0)
+    confirm(m_wat == 0.50)
+    confirm(AttackRule.effective_stall_limit(AttackData, { water_frac = 1.0 }) == 120)
+    local spd_both, m_both =
+        AttackRule.effective_infantry_speed(AttackData, { wave_slowed = true, rain = true })
+    confirm(spd_both == 75.0)
+    confirm(m_both == 0.375)
+    confirm(AttackRule.effective_stall_limit(AttackData, { wave_slowed = true, rain = true }) == 120)
+
+    -- 2. Barrage timing holds early fire when wading through water, fires once wading infantry close in.
+    local light = AttackData.fire_support.light_suppress
+    local trench = { id = 9601, kind = 'FIRING_TRENCH', x = 0, y = 4200 }
+    local ok_dry, eta_dry = AttackRule.check_barrage_timing(AttackData, 0, 0, trench, light, nil)
+    local ok_wat, eta_wat =
+        AttackRule.check_barrage_timing(AttackData, 0, 0, trench, light, { water_frac = 1.0 })
+    confirm(ok_dry == true)
+    confirm(math.abs(eta_dry - 9.0) < 0.01)
+    confirm(ok_wat == false)
+    confirm(math.abs(eta_wat - 18.0) < 0.01)
+    local ok_wat_close =
+        AttackRule.check_barrage_timing(AttackData, 0, 900, trench, light, { water_frac = 1.0 })
+    confirm(ok_wat_close == true)
+
+    -- 3. Axis selection avoids flooded approaches and favours cover staging pockets.
+    local dry_vs_wet = AttackRule.plan_axis(AttackData, {
+        { id = 9611, kind = 'CONTROL_POINT', x = -1500, y = 5000, approach_water_frac = 0.8 },
+        { id = 9612, kind = 'CONTROL_POINT', x = 1500, y = 5500, approach_water_frac = 0.0 },
+    }, 0, 0)
+    confirm(dry_vs_wet ~= nil and dry_vs_wet.id == 9612)
+    local cover_vs_bare = AttackRule.plan_axis(AttackData, {
+        { id = 9613, kind = 'CONTROL_POINT', x = -1500, y = 5000, approach_cover_frac = 0.0 },
+        { id = 9614, kind = 'CONTROL_POINT', x = 1500, y = 5200, approach_cover_frac = 0.6 },
+    }, 0, 0)
+    confirm(cover_vs_bare ~= nil and cover_vs_bare.id == 9614)
+end
+
+local function score_by_option_id(list, id)
+    for i = 1, #list do
+        if list[i].spec.id == id then
+            return list[i].score
+        end
+    end
+    return 0
+end
+
+local function test_ground_aware_cover_and_adapter()
+    -- 4. Cover-aware fire support down-weights pure HE and boosts gas/suppression on Region_Cover_00 infantry.
+    local bare_inf = { id = 9621, kind = 'COMPANY', x = 0, y = 4000 }
+    local cov_inf = { id = 9622, kind = 'COMPANY', x = 0, y = 4000, in_cover = true }
+    local assets = { light_ready = true, heavy_ready = true, gas_ready = true }
+    local sc_bare = AttackRule.score_fire_options(AttackData, bare_inf, AttackData.eras.late, 500, assets)
+    local sc_cov = AttackRule.score_fire_options(AttackData, cov_inf, AttackData.eras.late, 500, assets)
+    confirm(score_by_option_id(sc_cov, 'heavy_area') < score_by_option_id(sc_bare, 'heavy_area'))
+    confirm(score_by_option_id(sc_cov, 'light_suppress') > score_by_option_id(sc_bare, 'light_suppress'))
+    confirm(score_by_option_id(sc_cov, 'gas') > score_by_option_id(sc_bare, 'gas'))
+
+    -- 5. Adapter signed-32-bit region discovery (incl. bit 31 negative int) + segment sampling + rain/mud context.
+    local mock_game = {
+        Get_Terrain_Region_Name = function(bit)
+            if bit == 31 then
+                return 'Region_Water_00'
+            end
+            if bit == 10 then
+                return 'Region_Cover_00'
+            end
+            return nil
+        end,
+        Get_Terrain_Region_Bits_At_Location = function(x, _)
+            if x < 0 then
+                return -2147483648 -- signed 32-bit bit 31 = Region_Water_00
+            end
+            return 1024 -- bit 10 = Region_Cover_00
+        end,
+        Is_Object_In_State = function(o, st)
+            if o == 1 and st == 'TacticalMovementSpeedDecrease' then
+                return true
+            end
+            return type(o) == 'table' and o.mud == true and st == 'MuddyGroundSlow'
+        end,
+    }
+    local bits = AttackAdapter.discover_ground_bits(mock_game)
+    confirm(bits.water == 31)
+    confirm(bits.cover == 10)
+    local wf, cf = AttackAdapter.sample_segment_ground(mock_game, bits, -2000, 0, -2000, 6000)
+    confirm(wf == 1.0)
+    confirm(cf == 0.0)
+    local wf2, cf2 = AttackAdapter.sample_segment_ground(mock_game, bits, 2000, 0, 2000, 6000)
+    confirm(wf2 == 0.0)
+    confirm(cf2 == 1.0)
+    local gctx = AttackAdapter.collect_ground_context(
+        mock_game,
+        { AIPlayer = 1 },
+        { infantry = { { id = 1, mud = true } }, tanks = {}, hq_x = -2000, hq_y = 0 },
+        { x = -2000, y = 6000 },
+        bits,
+        nil,
+        -2000,
+        1000
+    )
+    confirm(gctx ~= nil)
+    confirm(gctx.rain == true)
+    confirm(gctx.wave_slowed == true)
+    confirm(gctx.water_frac == 1.0)
+
+    -- 6. Flooded/rainy approach does NOT falsely stall at tick 60 (scales stall budget to 120 ticks).
+    local st_wade = step_attack_n({
+        phase = 'CLOSING',
+        phase_ticks = 65,
+        axis_id = 9631,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        stalled_waves = 1,
+    }, {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 2500,
+        supply = 300,
+        ready_infantry = 6,
+        attack_losses = 0,
+        ground = { water_frac = 1.0, rain = true },
+        enemy_objects = {
+            { id = 9631, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, visible = false },
+        },
+        assets = {},
+    }, 1)
+    confirm(st_wade.phase == 'CLOSING')
+    confirm(st_wade.called_off == false)
+    confirm(st_wade.stalled_waves == 1)
+end
+
 test_patch04_failed_axis_memory_and_fort_penalty()
 test_patch03_picket_call_off()
 test_patch02_shattered_infantry_release()
 test_patch05_breakthrough_hq_push()
 test_patch06_flank_pin_barrage()
+test_ground_aware_speed_timing_and_axis()
+test_ground_aware_cover_and_adapter()
 print('test_enemy_commander_stage2: PASS')
