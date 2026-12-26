@@ -23,6 +23,7 @@ while IFS= read -r -d '' file; do
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
         mod/*/AI/V2_Strategies/*.lua) vm=pure ;;
         mod/*/AI/V2_BestAI_Tactical.lua) vm=aistage1 ;;
+        mod/*/AI/V2_BestAI_Strategic.lua) vm=aistage6 ;;
         mod/*/V2/*.lua) vm=core ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Handover.lua) vm=handover ;;
         mod/Data/luaversions/current/lua/MapScripts/V2_Joints.lua) vm=joints ;;
@@ -134,9 +135,9 @@ config = json.loads(Path('tools/lint/luarc.json').read_text())
 hosts = json.loads(Path('tools/lint/luarc-hosts.json').read_text())
 # Each library is checked as source in its own restricted VM. Never import
 # the campaign entry, host bindings or offline harness globals into pure rules.
-if root.name in ('approach', 'aistage1', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
+if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report', 'pure', 'offline'):
     config['workspace.library'] = [str(root.parent / 'core/mod')]
-if root.name in ('approach', 'aistage1', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
+if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
@@ -232,6 +233,7 @@ check strategic strategic
 check tactical tactical
 check aistage1 aistage1
 check aistage1test aistage1test
+check aistage6 aistage6
 check approach load approach
 check entry load entry
 check route map objectives load route

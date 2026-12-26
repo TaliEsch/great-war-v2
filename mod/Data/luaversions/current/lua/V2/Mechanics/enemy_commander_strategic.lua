@@ -1,10 +1,43 @@
 -- Stage 6a + 6b Strategic Enemy Commander pure rules (gq-ai-desk-3 Arm C + gq-ai-desk-4 Arm N).
 -- Pure deterministic Lua 5.1: zero engine calls, zero RNG, zero difficulty reads.
+---@class V2StrategicState: V2RuleState
+---@field schema? integer
+---@field gross? number
+---@field ema_net? number
+---@field ema_drain? number
+---@field econ_health? number
+---@field reserve_inf? number
+---@field reserve_major? number
+---@field last_end_gold? number
+---@field cashflow_round? integer
+---@field cpp_refused_stack? boolean
+---@field combat_heat? table<integer, number>
+
+---@class V2StrategicEvent: V2Event
+---@field payload? table
 
 local M = {
     id = 'enemy_commander_strategic',
     version = 1,
-    events = {},
+    events = {
+        strat_cashflow = true,
+        strat_heat = true,
+        strat_stack_refused = true,
+    },
+}
+
+local STATE_KEYS = {
+    schema = 'number',
+    gross = 'number',
+    ema_net = 'number',
+    ema_drain = 'number',
+    econ_health = 'number',
+    reserve_inf = 'number',
+    reserve_major = 'number',
+    last_end_gold = 'number',
+    cashflow_round = 'number',
+    cpp_refused_stack = 'boolean',
+    combat_heat = 'table',
 }
 
 local function num(v, fallback)
@@ -25,14 +58,51 @@ local function clamp(v, lo, hi)
     return v
 end
 
-function M.valid(state, cfg)
-    return type(state) == 'table' and type(cfg) == 'table'
+local function is_finite_num(v)
+    return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge
 end
 
-function M.step(state)
-    return state, {}
+local function valid_heat_table(tbl)
+    for k, v in pairs(tbl) do
+        if type(k) ~= 'number' or k < 0 or math.floor(k) ~= k then
+            return false
+        end
+        if not is_finite_num(v) or v < 0 then
+            return false
+        end
+    end
+    return true
 end
 
+---@param state V2StrategicState
+---@param cfg table
+---@param round integer
+---@param util table
+---@return boolean
+function M.valid(state, cfg, round, util)
+    if type(state) ~= 'table' or type(cfg) ~= 'table' or type(util) ~= 'table' then
+        return false
+    end
+    if type(round) ~= 'number' or round < 0 or math.floor(round) ~= round then
+        return false
+    end
+    for k, v in pairs(state) do
+        local expect = STATE_KEYS[k]
+        if expect == nil or type(v) ~= expect then
+            return false
+        end
+        if expect == 'number' and not is_finite_num(v) then
+            return false
+        end
+        if k == 'combat_heat' and not valid_heat_table(v) then
+            return false
+        end
+    end
+    return true
+end
+
+---@param name any
+---@return number
 function M.parse_structure_level(name)
     if type(name) ~= 'string' then
         return 1
@@ -41,6 +111,14 @@ function M.parse_structure_level(name)
     return tonumber(d) or 1
 end
 
+---@param gross number
+---@param cur_gold number
+---@param last_end_gold number?
+---@param prev_net number?
+---@param prev_drain number?
+---@param chunk number?
+---@param cfg table
+---@return table
 function M.compute_cashflow(gross, cur_gold, last_end_gold, prev_net, prev_drain, chunk, cfg)
     local g = math.max(1, num(gross, cfg.default_base_income))
     local gold = num(cur_gold, 0)
@@ -79,6 +157,13 @@ local function compute_support_build_caps(inf_total, inf_deficit, max_planned, c
     return tanks, arty, air
 end
 
+---@param stats table
+---@param supply table
+---@param costs table
+---@param ratios table
+---@param econ_health number?
+---@param cfg table
+---@return table
 function M.compute_dynamic_limits(stats, supply, costs, ratios, econ_health, cfg)
     local front_count = stats.front_count > 0 and stats.front_count or cfg.default_front_count
     local inf_total = stats.inf_total > 0 and stats.inf_total or cfg.default_inf_total
@@ -152,6 +237,13 @@ local function scale_support_share(total, weight, sum_w, is_atk, rail_cap)
     return raw
 end
 
+---@param regions table[]
+---@param front_threat table<integer, number>?
+---@param planned_set table<integer, boolean>?
+---@param pri_mult number
+---@param def_ratio number
+---@param rail_cap number?
+---@return table
 function M.compute_support_targets(regions, front_threat, planned_set, pri_mult, def_ratio, rail_cap)
     local weights = {}
     local sum_w = 0
@@ -190,7 +282,27 @@ function M.compute_support_targets(regions, front_threat, planned_set, pri_mult,
     return { tanks = cap_tanks, arty = cap_arty, air = cap_air }
 end
 
-function M.can_move_support(src, dst, cap_tbl, planned_set, cur_src, cur_dst, mov_src)
+local function same_nationality(src, dst, nat_french)
+    local ref = num(nat_french, 0)
+    local from_n = math.max(0, ref - num(src.Nationality, 0)) > 0 and 1 or 0
+    local to_n = math.max(0, ref - num(dst.Nationality, 0)) > 0 and 1 or 0
+    return from_n == to_n
+end
+
+---@param src table
+---@param dst table
+---@param cap_tbl table<integer, integer>
+---@param planned_set table<integer, boolean>?
+---@param cur_src number
+---@param cur_dst number
+---@param mov_src number
+---@param nat_check integer?
+---@param nat_french integer?
+---@return integer, string?
+function M.can_move_support(src, dst, cap_tbl, planned_set, cur_src, cur_dst, mov_src, nat_check, nat_french)
+    if nat_check == 1 and not same_nationality(src, dst, nat_french) then
+        return 0, 'region nationalities do not match.'
+    end
     if not dst.FrontLine then
         return 0, 'not frontline'
     end
@@ -216,29 +328,35 @@ function M.can_move_support(src, dst, cap_tbl, planned_set, cur_src, cur_dst, mo
     return 1, nil
 end
 
+---@param prev_heat table<integer, number>?
+---@param rows table[]
+---@param cfg table
+---@return table<integer, number>
 function M.update_combat_heat(prev_heat, rows, cfg)
     local heat = {}
     local old = prev_heat or {}
     for i = 1, #rows do
         local e = rows[i]
         local rid = e.RegionID
-        local next_h = num(old[rid], 0) * cfg.heat_decay
-        if e.AIOwned then
-            local fat = num(e.Fatigue, 0)
-            if fat > 0 then
-                next_h = next_h + fat
+        if type(rid) == 'number' and rid >= 0 and math.floor(rid) == rid then
+            local next_h = num(old[rid], 0) * cfg.heat_decay
+            if e.AIOwned then
+                local fat = num(e.Fatigue, 0)
+                if fat > 0 then
+                    next_h = next_h + fat
+                end
+                if e.AttackedThisTurn then
+                    next_h = next_h + cfg.heat_attacked_bonus
+                end
+                local lost_stars = math.max(0, num(e.MaxStars, 0) - num(e.CurStars, 0))
+                if lost_stars > 0 then
+                    next_h = next_h + cfg.heat_star_loss_weight * lost_stars
+                end
+            else
+                next_h = next_h * cfg.heat_enemy_decay
             end
-            if e.AttackedThisTurn then
-                next_h = next_h + cfg.heat_attacked_bonus
-            end
-            local lost_stars = math.max(0, num(e.MaxStars, 0) - num(e.CurStars, 0))
-            if lost_stars > 0 then
-                next_h = next_h + cfg.heat_star_loss_weight * lost_stars
-            end
-        else
-            next_h = next_h * cfg.heat_enemy_decay
+            heat[rid] = next_h < cfg.heat_floor and 0 or next_h
         end
-        heat[rid] = next_h < cfg.heat_floor and 0 or next_h
     end
     return heat
 end
@@ -376,8 +494,11 @@ local CATEGORY_SCORERS = {
     end,
 }
 
+---@param ctx table
+---@param cfg table
+---@return number, boolean
 function M.score_building_candidate(ctx, cfg)
-    if ctx.surrounded or not ctx.frontline then
+    if ctx.surrounded or not ctx.frontline or num(ctx.next_lvl, 0) <= num(ctx.cur_lvl, 0) then
         return -1, false
     end
     local scorer = CATEGORY_SCORERS[ctx.category]
@@ -397,6 +518,11 @@ function M.score_building_candidate(ctx, cfg)
     return benefit - ctx.cost, essential == true
 end
 
+---@param cand table
+---@param reserve_inf number
+---@param reserve_major number
+---@param cfg table
+---@return number
 function M.required_build_floor(cand, reserve_inf, reserve_major, cfg)
     if cand.IsEssential then
         return reserve_inf
@@ -407,6 +533,8 @@ function M.required_build_floor(cand, reserve_inf, reserve_major, cfg)
     return reserve_major
 end
 
+---@param candidates table[]
+---@return table[]
 function M.sort_building_candidates(candidates)
     local list = {}
     for i = 1, #candidates do
@@ -422,6 +550,70 @@ function M.sort_building_candidates(candidates)
         return a.Name < b.Name
     end)
     return list
+end
+
+local function clone_state(state)
+    local next_st = {}
+    for k, v in pairs(state) do
+        if k == 'combat_heat' and type(v) == 'table' then
+            local h = {}
+            for rk, rv in pairs(v) do
+                h[rk] = rv
+            end
+            next_st.combat_heat = h
+        else
+            next_st[k] = v
+        end
+    end
+    return next_st
+end
+
+local function step_cashflow(next_st, p, cfg)
+    if p.end_turn == true then
+        next_st.last_end_gold = num(p.gold, 0)
+        next_st.cashflow_round = nil
+        return next_st
+    end
+    local cf = M.compute_cashflow(
+        p.gross,
+        p.gold,
+        next_st.last_end_gold,
+        next_st.ema_net,
+        next_st.ema_drain,
+        p.chunk,
+        cfg
+    )
+    next_st.schema = cfg.schema
+    next_st.gross = cf.gross
+    next_st.ema_net = cf.ema_net
+    next_st.ema_drain = cf.ema_drain
+    next_st.econ_health = cf.econ_health
+    next_st.reserve_inf = cf.reserve_inf
+    next_st.reserve_major = cf.reserve_major
+    next_st.cashflow_round = math.floor(num(p.round, 0))
+    return next_st
+end
+
+---@param state V2StrategicState
+---@param event V2StrategicEvent
+---@param cfg table
+---@return V2StrategicState, table[]
+function M.step(state, event, cfg)
+    local next_st = clone_state(state)
+    local p = type(event.payload) == 'table' and event.payload or {}
+    if event.kind == 'strat_cashflow' then
+        return step_cashflow(next_st, p, cfg), {}
+    elseif event.kind == 'strat_heat' then
+        next_st.schema = cfg.schema
+        next_st.combat_heat =
+            M.update_combat_heat(next_st.combat_heat, type(p.rows) == 'table' and p.rows or {}, cfg)
+        return next_st, {}
+    elseif event.kind == 'strat_stack_refused' then
+        next_st.schema = cfg.schema
+        next_st.cpp_refused_stack = true
+        return next_st, {}
+    end
+    return next_st, {}
 end
 
 return M

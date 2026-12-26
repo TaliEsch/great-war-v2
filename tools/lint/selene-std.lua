@@ -132,6 +132,7 @@ local signatures = {
     ['PGAI.AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate'] = '',
     ['PGAI.AIUtilStrategic_Convert_Resources_To_Supply'] = 'number',
     ['PGAI.AIUtilStrategic_Build_Object'] = 'string number',
+    ['PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost'] = 'number',
     ['PGGame.Get_Is_Campaign'] = '',
     ['PGGame.Get_Is_Human_Attacker'] = '',
     ['PGGame.Get_First_Player_Of_Faction'] = 'number',
