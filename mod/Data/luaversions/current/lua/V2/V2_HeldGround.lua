@@ -221,21 +221,6 @@ local function remaining_seconds(host)
     return nil
 end
 
----@param host table
----@param sm table
----@param ref any
----@return string
-local function object_owner_side(host, sm, ref)
-    if not ref or type(host.game.Get_Capture_Point_Owning_Team) ~= 'function' then
-        return 'UNKNOWN'
-    end
-    local ok, team = pcall(host.game.Get_Capture_Point_Owning_Team, ref)
-    if not ok or team == nil then
-        return 'UNKNOWN'
-    end
-    return sm.by_team[team] or 'UNKNOWN'
-end
-
 ---@param env table
 ---@param host table
 ---@param sm table
@@ -1509,7 +1494,7 @@ function runtime.open(env, host)
                 cp_name = raw_name
             end
         end
-        local owner = object_owner_side(host, sm, event_data.Object)
+        local owner = cp_owner_side(host, sm, event_data.Object) or 'UNKNOWN'
         log_line(
             host,
             hg.log_capture(
@@ -1581,10 +1566,16 @@ function runtime.open(env, host)
             )
             return
         end
-        local _, eval = write_end_packet(env, host, sm, state.field, state.ticket, true)
+        local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, true)
         log_line(
             host,
-            hg.log_close(state.field.region, state.field.depth, false, true, eval_carried_count(eval))
+            hg.log_close(
+                state.field.region,
+                state.field.depth,
+                false,
+                true,
+                pkt and eval_carried_count(eval) or 0
+            )
         )
     end
 

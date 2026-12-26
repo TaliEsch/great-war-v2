@@ -1792,10 +1792,11 @@ local function test_march_orders_decision_wrapper_and_same_vm_cleanup()
     chunk()
     assert(captured_spec ~= nil, 'V2_MarchOrders captured HG spec')
 
-    -- Open Battle 1 driver, advance to BATTLE, trigger wrapped MainObjectiveTimerComplete
+    -- Open Battle 1 driver, advance to BATTLE, deactivate MainTimer as stock does before callback
     local d1 = assert(captured_spec.open(senv, link.api, w.host.game, w.host.locate, ticket))
     d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     d1.on_tick(45)
+    clock.stop(main_timer)
     local r1, r2 = env.MainObjectiveTimerComplete('arg1', 6)
     check(
         stock_calls == 1

@@ -1318,9 +1318,11 @@ def imports(mod, scripts, rows, stock):
         kind == "import" and name == "MapScripts.V2_FirstField" and loc.rsplit(":", 1)[0] == orders
         for loc, kind, name in rows
     ):
-        for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete"):
-            if (observer, signal) in callbacks:
-                callbacks.add((orders, signal))
+        callbacks.update(
+            (orders, signal)
+            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            if (observer, signal) in callbacks
+        )
     # The Allied entry starts March through its real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}

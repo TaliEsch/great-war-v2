@@ -233,9 +233,6 @@ local function hg_host(link, base_game, locate, ticket, remove_work, is_restorin
             if not timer or type(Get_Timer_Remaining_Time) ~= 'function' then
                 return nil
             end
-            if type(Is_Timer_Active) == 'function' and Is_Timer_Active(timer) ~= true then
-                return nil
-            end
             local ok, rem = pcall(Get_Timer_Remaining_Time, timer)
             return ok and type(rem) == 'number' and rem or nil
         end,
