@@ -4,7 +4,7 @@
 
 26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
 
-26 Dec · **[Nancy](docs/tests/nancy.md), setup only.** P232a stopped in Mod Manager before activation. Hold further runs until the guard confirms cleanup. The French defence and the wet crossing remain untested.
+26 Dec · **[Nancy](docs/tests/nancy.md), setup only.** P232a stopped in Mod Manager before activation. Claude confirmed cleanup at 18:24 UTC. The French defence and the wet crossing remain untested.
 
 26 Dec · **[River fronts](docs/FRONT.md), offline.** The player table now continues Thionville beyond Ornes and adds three levels each at Château-Thierry, Soissons, Stenay and Péronne. The compact Clignon rehearsal carries a third trench that stays behind on a longer advance. This is not play evidence.
 

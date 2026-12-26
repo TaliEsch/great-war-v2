@@ -14,4 +14,6 @@ Normal 0.22, `V2-integrated-2541c34bbd73.zip` (`32ab9665…98117b1`), build 1704
 
 Mod Manager showed both V2 and Over the Top unchecked, with no warnings. The first brief did not allow activation. At 18:19:11 UTC the tester recorded a stop while asking about it. That word in the phase record orders shutdown, even in a question. The client exited before the clarification reached the tester. No settings changed, no save was made and there was no campaign or battle to grade.
 
-The runner confirmed client drain, withdrawal of the extension and removal of V2. It did **not** confirm restoration (exit 75). The guard expects a sealed save for every listed name. `P232-NANCY` was reserved before launch but the run ended before capture. This requires a separate guard check, not a second launch to make the missing save.
+The runner confirmed client drain, withdrawal of the extension and removal of V2. It did **not** confirm restoration (exit 75). The guard expects a sealed save for every listed name. `P232-NANCY` was listed before launch but the run ended before capture.
+
+At 18:24 UTC Claude checked the snapshot, withdrawal, locks and client exit. The only permitted file difference was the remote cache. Removing the unmade reservation let the guard confirm the match. Claude retained the old list and markers. Never list a new checkpoint before a run. The runner registers the name after sealing the manual save. Write `paused` for a question, never the stop signal.
