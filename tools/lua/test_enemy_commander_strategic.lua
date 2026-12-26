@@ -765,17 +765,27 @@ local function test_patch14_supply_1000g_fallback()
         return true
     end
     env.TGWStrategicAI:ConvertCurrencyToSupply()
-    confirm(calls[1] == 500 and calls[2] == 1000 and state.supply >= 1000)
+    confirm(calls[1] == 500 and calls[2] == 1000 and calls[3] == 1000 and state.supply >= 1800)
+    -- Verify floor_g still blocks the 1000g fallback when gold - 1000 < floor_g.
+    local env2, state2 = make_strat_env({ gold = 1400, supply = 200 })
+    local calls2 = {}
+    env2.PGAI.AIUtilStrategic_Convert_Resources_To_Supply = function(amt)
+        calls2[#calls2 + 1] = amt
+        return amt >= 1000
+    end
+    env2.TGWStrategicAI:ConvertCurrencyToSupply()
+    confirm(#calls2 == 1 and calls2[1] == 500 and state2.supply == 200)
 end
 
 local function test_patch08_phantom_priority_assault()
     local env = make_strat_env({ gold = 5000, supply = 2000 })
     local ai = env.TGWStrategicAI
+    local fronts_map = { [70] = { 28 } }
     ai.EnemyRegions = { { Region = 62, Priority = 0.01 }, { Region = 70, Priority = 0.5 } }
     ai.AssaultsPlanned = {}
     ai.PriorityAssaultPlanned = true
     ai.Get_Region_Fronts = function(_, r)
-        return r == 70 and { 28 } or {}
+        return fronts_map[r] or {}
     end
     ai.CanConductAssault = function()
         return true
@@ -783,6 +793,26 @@ local function test_patch08_phantom_priority_assault()
     ai:PlanAttacks()
     confirm(#ai.AssaultsPlanned == 1 and ai.AssaultsPlanned[1].DefendingRegion == 70)
     confirm(ai.PriorityAssaultPlanned == false)
+    -- All-unreachable case still clears PriorityAssaultPlanned with zero planned assaults.
+    ai.AssaultsPlanned = {}
+    ai.PriorityAssaultPlanned = true
+    fronts_map = {}
+    ai:PlanAttacks()
+    confirm(#ai.AssaultsPlanned == 0 and ai.PriorityAssaultPlanned == false)
+    -- AssaultPause > 0 with PreviousPriorityTarget == 0 blocks fallback planning.
+    ai.AssaultsPlanned = {}
+    ai.PriorityAssaultPlanned = true
+    ai.AssaultPause = 1
+    ai.PreviousPriorityTarget = 0
+    fronts_map = { [70] = { 28 } }
+    ai:PlanAttacks()
+    confirm(#ai.AssaultsPlanned == 0 and ai.PriorityAssaultPlanned == false)
+    -- Non-empty AssaultsPlanned still clears stale PriorityAssaultPlanned before orig_plan_attacks.
+    ai.AssaultPause = 0
+    ai.AssaultsPlanned = { { AttackingRegion = 28, DefendingRegion = 70 } }
+    ai.PriorityAssaultPlanned = true
+    ai:PlanAttacks()
+    confirm(#ai.AssaultsPlanned == 1 and ai.PriorityAssaultPlanned == false)
 end
 
 local function test_patch09_bare_launchpad_depot()
@@ -822,4 +852,87 @@ test_patch13_victory_signal_hook()
 test_patch14_supply_1000g_fallback()
 test_patch08_phantom_priority_assault()
 test_patch09_bare_launchpad_depot()
+
+local function test_patch10_can_move_corps_friendly_path()
+    local env = make_strat_env({ gold = 5000, supply = 2000 })
+    -- Region 99 is an unowned enemy bridge between 30 and 154; 154 -> 155 -> 156 is a 2-hop friendly chain.
+    env.TGWStrategicAI.RegionConnections = {
+        [28] = { 30 },
+        [30] = { 28, 99 },
+        [99] = { 30, 154 },
+        [154] = { 99, 155 },
+        [155] = { 154, 156 },
+        [156] = { 155 },
+    }
+    local regs = {
+        [1] = { Region = 28, FrontLine = true, Surrounded = false, Infantry = 4, MovableInfantry = 2 },
+        [2] = { Region = 30, FrontLine = true, Surrounded = false, Infantry = 2, MovableInfantry = 1 },
+        [3] = { Region = 154, FrontLine = true, Surrounded = false, Infantry = 0, MovableInfantry = 0 },
+        [4] = { Region = 155, FrontLine = true, Surrounded = false, Infantry = 1, MovableInfantry = 0 },
+        [5] = { Region = 156, FrontLine = true, Surrounded = false, Infantry = 1, MovableInfantry = 0 },
+    }
+    local ok, why = env.TGWStrategicAI:CanMoveCorps(regs, 1, 3, env.TGWStrategicAI.MOVEMENT_TYPE_INFANTRY, 0)
+    confirm(ok == 0 and why == 'no friendly path')
+    confirm(StratRule.has_friendly_path(regs, env.TGWStrategicAI.RegionConnections, 28, 154) == false)
+    confirm(StratRule.has_friendly_path(regs, env.TGWStrategicAI.RegionConnections, 154, 156) == true)
+end
+
+local function test_patch11_global_inf_deficit()
+    local lim = StratRule.compute_dynamic_limits(
+        {
+            front_count = 10,
+            inf_total = 25,
+            max_enemy_front = 4,
+            sum_enemy_front = 20,
+            front_def_need = 15,
+            empty_fronts = 1,
+        },
+        { balance = 2000, assault_min = 400, desired_min = 1500 },
+        { inf = 300, tank = 600, arty = 500, air = 500 },
+        { def_ratio = 0.5, pri_mult = 2.5, min_attack_corps = 3 },
+        1.0,
+        StratData
+    )
+    confirm(lim.max_tanks > 0 and lim.max_arty > 0 and lim.max_air > 0)
+end
+
+local function test_patch12_hamilton_support_apportionment()
+    local regs =
+        { { Region = 1, FrontLine = false, Surrounded = false, Tanks = 7, Artillery = 6, Aircraft = 6 } }
+    local threat = {}
+    for i = 2, 19 do
+        regs[#regs + 1] =
+            { Region = i, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 }
+        threat[i] = (i % 3) + 1
+    end
+    local caps =
+        StratRule.compute_support_targets(regs, threat, { [2] = true, [3] = true, [4] = true }, 2.5, 0.5, 3)
+    local st, sa, sf = 0, 0, 0
+    for i = 2, 19 do
+        confirm(caps.tanks[i] <= 3 and caps.arty[i] <= 3 and caps.air[i] <= 3)
+        st, sa, sf = st + caps.tanks[i], sa + caps.arty[i], sf + caps.air[i]
+    end
+    confirm(st == 7 and sa == 6 and sf == 6)
+    -- Also exercise assigned > total trim branch with unequal weights.
+    local caps_trim = StratRule.compute_support_targets({
+        { Region = 1, FrontLine = false, Surrounded = false, Tanks = 1, Artillery = 0, Aircraft = 0 },
+        { Region = 2, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 3, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 4, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+    }, { [2] = 1, [3] = 3, [4] = 2 }, { [2] = true, [3] = true, [4] = true }, 2.5, 0.5, 3)
+    confirm((caps_trim.tanks[2] + caps_trim.tanks[3] + caps_trim.tanks[4]) == 1)
+    confirm(caps_trim.tanks[3] == 1)
+    -- Verify rounded-up attacker (exact<1, rem<0) does not outrank heavier attacker (exact>1, rem>0).
+    local caps_rem = StratRule.compute_support_targets({
+        { Region = 1, FrontLine = false, Surrounded = false, Tanks = 3, Artillery = 0, Aircraft = 0 },
+        { Region = 2, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 3, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 4, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+    }, { [2] = 2, [3] = 4, [4] = 1 }, { [2] = true, [3] = true }, 2.5, 0.5, 3)
+    confirm(caps_rem.tanks[3] == 2 and caps_rem.tanks[2] == 1 and caps_rem.tanks[4] == 0)
+end
+
+test_patch10_can_move_corps_friendly_path()
+test_patch11_global_inf_deficit()
+test_patch12_hamilton_support_apportionment()
 print('test_enemy_commander_strategic: PASS')
