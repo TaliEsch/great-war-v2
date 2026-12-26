@@ -303,17 +303,59 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
-            [19] = { 'Ville-devant-Chaumont', 'Bois des Caures', 'Beaumont', 'Louvemont' },
-            [20] = { 'Metz', 'Vionville', 'Rezonville', 'Gravelotte' },
-            [16] = { 'Chateau-Thierry', 'Monthiers', 'Givry', 'Bois de Belleau' },
-            [23] = { 'Soissons', 'Pargny', 'Chemin des Dames', 'Aizy-Jouy' },
-            [32] = { [4] = 'Gremilly-Azannes' },
-            [33] = { 'Stenay', 'Chassogne', 'Villers-devant-Dun', 'Bois de Tailly' },
-            [40] = { 'Peronne', 'Hardecourt', 'Maurepas', 'Combles' },
-            [14] = { 'Cheppy', 'Butte de Vauquois' },
-            [37] = { 'Bois du Sart', 'Bayonvillers', 'Lamotte-en-Santerre' },
-            [105] = { 'Loos-en-Gohelle', 'Double Crassier' },
-            [91] = { 'Trocy-en-Multien', 'Etrepilly', 'Barcy-Chambry' },
+            [14] = { 'Ste-Menehould D0 Cheppy', 'Ste-Menehould D1 Vauquois' },
+            [16] = {
+                'Chateau-Thierry D0',
+                'Chateau-Thierry D1 Monthiers',
+                'Chateau-Thierry D2 Givry',
+                'Chateau-Thierry D3 Belleau',
+            },
+            [19] = {
+                'Verdun D0 Ville-dvt-Chaumont',
+                'Verdun D1 Bois des Caures',
+                'Verdun D2 Beaumont',
+                'Verdun D3 Louvemont',
+            },
+            [20] = {
+                'Metz D0',
+                'Metz D1 Vionville',
+                'Metz D2 Rezonville',
+                'Metz D3 Gravelotte',
+            },
+            [23] = {
+                'Soissons D0',
+                'Soissons D1 Pargny',
+                'Soissons D2 Chemin des Dames',
+                'Soissons D3 Aizy-Jouy',
+            },
+            [32] = {
+                [2] = 'Thionville D1 Bezonvaux',
+                [3] = 'Thionville D2 Ornes',
+                [4] = 'Thionville D3 Gremilly',
+            },
+            [33] = {
+                'Stenay D0',
+                'Stenay D1 Chassogne',
+                'Stenay D2 Villers-devant-Dun',
+                'Stenay D3 Bois de Tailly',
+            },
+            [37] = {
+                'Villers-B. D0 Bois du Sart',
+                'Villers-B. D1 Bayonvillers',
+                'Villers-B. D2 Lamotte',
+            },
+            [40] = {
+                'Peronne D0',
+                'Peronne D1 Hardecourt',
+                'Peronne D2 Maurepas',
+                'Peronne D3 Combles',
+            },
+            [91] = {
+                'Meaux D0 Trocy-en-Multien',
+                'Meaux D1 Etrepilly',
+                'Meaux D2 Barcy-Chambry',
+            },
+            [105] = { 'Labuissiere D0 Loos', 'Labuissiere D1 Crassier' },
         })[region]
     end
     local approach = level == 1
@@ -409,7 +451,7 @@ local function checkFill(confirm, env, h, fault, configure, seen, gun, counts)
             or (
                 h.text == 'Checked'
                 and h.visible
-                and (configure and h.heading == 'Attacking Metz' or not configure and not h.heading)
+                and (configure and h.heading == 'Attacking Metz D0' or not configure and not h.heading)
             )
     )
 end
@@ -431,7 +473,7 @@ local function fill(confirm, open, values, fault, configure)
     local function bind(env, h)
         signals(env, h)
         if configure then
-            h.expected, h.checked = 'Attacking Metz', true
+            h.expected, h.checked = 'Attacking Metz D0', true
         end
         for k, v in pairs(values) do
             h.values[k] = v
@@ -620,7 +662,7 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end
-    levels[32] = { 4 }
+    levels[32] = { 2, 3, 4 }
     for _, region in ipairs({ 16, 23, 33, 40 }) do
         confirm(lookup(data, region, 1) and not lookup(data, region, 5))
         levels[region] = { 1, 2, 3, 4 }
