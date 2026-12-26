@@ -676,16 +676,16 @@ for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAss
     forbid 80 "return $bad"
 done
 
-accept 80 'function Check_Weather()
+accept 81 'function Check_Weather()
     PGServer.Add_Object_State(PGGame.Get_Environment_Player(), "StrategicWeatherSeasonWinter")
 end'
 for bad in PGServer.Create_Object PGServer.Remove_Object_State PGGame.Get_Player_Supply MapData.SideAInfo.TeamRef V2Engine TGWV2 debug io; do
-    forbid 80 "return $bad"
+    forbid 81 "return $bad"
 done
-for i in 60 63 79 81; do forbid "$i" 'return Check_Weather'; done
-forbid 81 'return PGServer'
-forbid 81 'return TGWV2'
-accept 81 'return require("MapScripts.V2_Ground_Frost")'
+for i in 60 63 79 80 82; do forbid "$i" 'return Check_Weather'; done
+forbid 82 'return PGServer'
+forbid 82 'return TGWV2'
+accept 82 'return require("MapScripts.V2_Ground_Frost")'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
