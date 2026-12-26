@@ -1558,8 +1558,6 @@ STAGE6_AI_RECEIPTS = (
     "strat_built_other",
     "strat_built_cap2",
     "strat_built_overcap",
-    "strat_sup_stack_ok",
-    "strat_sup_stack_refused",
 )
 
 

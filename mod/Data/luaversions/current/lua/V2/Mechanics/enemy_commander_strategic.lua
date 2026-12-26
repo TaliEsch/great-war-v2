@@ -10,7 +10,7 @@
 ---@field reserve_major? number
 ---@field last_end_gold? number
 ---@field cashflow_round? integer
----@field cpp_refused_stack? boolean
+---@field cpp_refused_stack? boolean -- legacy read-only field kept for save compatibility
 ---@field combat_heat? table<integer, number>
 
 ---@class V2StrategicEvent: V2Event
@@ -22,7 +22,6 @@ local M = {
     events = {
         strat_cashflow = true,
         strat_heat = true,
-        strat_stack_refused = true,
     },
 }
 
@@ -609,10 +608,6 @@ function M.step(state, event, cfg)
         next_st.schema = cfg.schema
         next_st.combat_heat =
             M.update_combat_heat(next_st.combat_heat, type(p.rows) == 'table' and p.rows or {}, cfg)
-        return next_st, {}
-    elseif event.kind == 'strat_stack_refused' then
-        next_st.schema = cfg.schema
-        next_st.cpp_refused_stack = true
         return next_st, {}
     end
     return next_st, {}

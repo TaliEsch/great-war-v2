@@ -2,7 +2,7 @@
 -- Verifies V2/Core + V2/Store dispatch & validation, pure rules, FFI cdata/userdata HeatMap proxy + nil
 -- HeatMap handling, maxed-structure rejection, espionage cost gating, nationality pass 1 vs 0,
 -- zero Misc.GetDifficulty reads, single-loaded non-caching require safety, V2_BestAI_StratState
--- PG_Load re-hydration, and refused support-move into occupied region witness detection.
+-- PG_Load re-hydration, async support-move non-latching, and legacy cpp_refused_stack save compatibility.
 
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local root_lua = (arg[1] and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
@@ -94,9 +94,6 @@ local function test_pure_core_store_and_rules()
         },
     })
     confirm(rt.root.slots.enemy_commander_strategic.data.combat_heat[19] > 2.0)
-
-    Core.dispatch(rt, rt.root, { kind = 'strat_stack_refused', round = 0, payload = {} })
-    confirm(rt.root.slots.enemy_commander_strategic.data.cpp_refused_stack == true)
 
     -- Dynamic limit rails: max_atk <= 12, min_def in [1, 2], infantry deficit zeroes luxury support builds.
     local costs = { inf = 100, tank = 800, arty = 900, air = 600 }
@@ -608,53 +605,24 @@ local function test_full_map_150_region_heatmap_budget()
     confirm(slot150.data.combat_heat[2] == nil and slot150.data.combat_heat[10] == nil)
 end
 
-local function test_support_stack_refusal_nationality_and_pg_load_restore()
-    -- Case A: C++ accepts 2nd Aircraft on occupied region 19 -> witness reports accepted=true.
-    local env_ok = make_strat_env({ cpp_allow_stack = true, proxy_heatmap = true })
-    env_ok.InitializeAI(1, 'CENTRAL_POWERS')
-    local events_ok = {}
-    env_ok.V2_BestAI_Strat_AttachWitness({
-        on_support_stack_check = function(ev)
-            events_ok[#events_ok + 1] = ev
-        end,
-    })
-    env_ok.TGWStrategicAI:ConductMovement()
-    confirm(
-        #events_ok == 1
-            and events_ok[1].accepted == true
-            and events_ok[1].before == 1
-            and events_ok[1].after == 2
-    )
-
-    -- Case B: C++ refuses 2nd Aircraft on occupied region 19 -> dispatches strat_stack_refused into V2/Store
-    -- and auto-clamps per-hex support rail to 1 on the next ConductMovement pass.
-    local env_ref = make_strat_env({ cpp_allow_stack = false, proxy_heatmap = true })
-    env_ref.InitializeAI(1, 'CENTRAL_POWERS')
-    local events_ref = {}
-    env_ref.V2_BestAI_Strat_AttachWitness({
-        on_support_stack_check = function(ev)
-            events_ref[#events_ref + 1] = ev
-        end,
-    })
-    env_ref.TGWStrategicAI:ConductMovement()
-    confirm(
-        #events_ref == 1
-            and events_ref[1].accepted == false
-            and events_ref[1].before == 1
-            and events_ref[1].after == 1
-    )
-    confirm(env_ref.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.cpp_refused_stack == true)
-    -- Next ConductMovement resets targets_ready and enforces rail = 1, so CanMoveCorps returns 0 on region 19.
-    env_ref.TGWStrategicAI:ConductMovement()
-    confirm(#env_ref.TGWStrategicAI.MovementOrders == 0)
-    local m = env_ref.TGWStrategicAI:CanMoveCorps(
-        env_ref.TGWStrategicAI.OwnedRegions,
+local function test_support_stack_async_nationality_and_pg_load_restore()
+    -- Case A: Async Move_Corps leaves live_corps unchanged at +0ms (build 17044257 queues moves ~170ms later).
+    -- ConductMovement must NOT latch rail down to 1; subsequent turns keep rail = 3/type/region.
+    local env_async = make_strat_env({ cpp_allow_stack = false, proxy_heatmap = true })
+    env_async.InitializeAI(1, 'CENTRAL_POWERS')
+    env_async.TGWStrategicAI:ConductMovement()
+    confirm(#env_async.TGWStrategicAI.MovementOrders == 1)
+    confirm(env_async.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.cpp_refused_stack == nil)
+    env_async.TGWStrategicAI:ConductMovement()
+    confirm(#env_async.TGWStrategicAI.MovementOrders == 1)
+    local m = env_async.TGWStrategicAI:CanMoveCorps(
+        env_async.TGWStrategicAI.OwnedRegions,
         2,
         1,
-        env_ref.TGWStrategicAI.MOVEMENT_TYPE_AIRCRAFT,
+        env_async.TGWStrategicAI.MOVEMENT_TYPE_AIRCRAFT,
         0
     )
-    confirm(m == 0)
+    confirm(m == 1)
 
     -- Nationality pass 1 vs pass 0 on wrapper CanMoveCorps (region 20 nat=1 -> region 19 nat=0, French=1).
     local env_nat = make_strat_env({ src_nat = 1 })
@@ -675,13 +643,19 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
     )
     confirm(m1 == 0 and m0 == 1)
 
-    -- PG_Load-style global restoration: copy plain V2_BestAI_StratState via Util.copy into a brand-new VM
-    -- and confirm Store.start(..., saved, true) re-hydrates cpp_refused_stack and cashflow on next access!
-    local saved_plain = Util.copy(env_ref.V2_BestAI_StratState)
+    -- PG_Load-style global restoration: copy plain V2_BestAI_StratState via Util.copy (plus legacy
+    -- cpp_refused_stack = true from pre-fix saves) into a brand-new VM and confirm Store.start(..., saved, true)
+    -- re-hydrates cashflow cleanly and still allows rail = 3 support stacking.
+    local saved_plain = Util.copy(env_async.V2_BestAI_StratState)
+    saved_plain.root.slots.enemy_commander_strategic.data.cpp_refused_stack = true
     local env_reload = make_strat_env({ proxy_heatmap = true })
     env_reload.V2_BestAI_StratState = saved_plain
     local restored_sd = env_reload.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data
-    confirm(restored_sd.cpp_refused_stack == true and restored_sd.reserve_major == 780)
+    confirm(restored_sd.reserve_major == 780)
+    env_reload.InitializeAI(1, 'CENTRAL_POWERS')
+    env_reload.V2_BestAI_StratState = saved_plain
+    env_reload.TGWStrategicAI:ConductMovement()
+    confirm(#env_reload.TGWStrategicAI.MovementOrders == 1)
 end
 
 local function test_stage6_witness_receipts()
@@ -738,7 +712,6 @@ local function test_stage6_witness_receipts()
         'AI.V2_TEST6_strat_atk_cap_ok',
         'AI.V2_TEST6_strat_built_depot',
         'AI.V2_TEST6_strat_built_cap2',
-        'AI.V2_TEST6_strat_sup_stack_refused',
         'AI.V2_TEST6_strat_reload_ok',
     }
     for i = 1, #expected do
@@ -768,7 +741,7 @@ test_pure_core_store_and_rules()
 test_pure_support_nationality_and_building_roi()
 test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
 test_full_map_150_region_heatmap_budget()
-test_support_stack_refusal_nationality_and_pg_load_restore()
+test_support_stack_async_nationality_and_pg_load_restore()
 if arg[3] ~= 'front' then
     test_stage6_witness_receipts()
 end
