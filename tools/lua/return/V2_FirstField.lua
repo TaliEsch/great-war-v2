@@ -95,7 +95,7 @@ local function deploy(march, env, host, offer)
     end
 end
 
-local function make_bridge(on_cache_extra)
+local function make_bridge(wrap_cache)
     local link = {
         Log = V2Engine.Log,
         KV_Get = V2Engine.KV_Get,
@@ -106,14 +106,8 @@ local function make_bridge(on_cache_extra)
         Get_Trench_Links = V2Engine.Get_Trench_Links,
         Get_Trench_Occupied = V2Engine.Get_Trench_Occupied,
     }
-    if type(on_cache_extra) == 'function' then
-        local raw_cache = link.On_Before_Cache_Tactical
-        link.On_Before_Cache_Tactical = function(cb)
-            return raw_cache(function()
-                cb()
-                pcall(on_cache_extra)
-            end)
-        end
+    if type(wrap_cache) == 'function' then
+        link.On_Before_Cache_Tactical = wrap_cache(link.On_Before_Cache_Tactical)
     end
     local game = {
         Is_Object_Valid = PGGame.Is_Object_Valid,
@@ -133,26 +127,8 @@ local function make_bridge(on_cache_extra)
     return link, game
 end
 
-local function has_hg_packet(link)
-    local ok_r, region = pcall(PGServer.Get_Current_Defender_Strategic_Region)
-    if not ok_r or type(region) ~= 'number' then
-        return false
-    end
-    local route = require('V2.Mechanics.depthData').routes[region]
-    if not route then
-        return false
-    end
-    for depth in pairs(route.sites) do
-        local ok_v, val = pcall(link.KV_Get, 'df.hg.' .. tostring(region) .. '.' .. tostring(depth))
-        if ok_v and type(val) == 'string' and #val > 0 then
-            return true
-        end
-    end
-    return false
-end
-
-local function observe(march, current, entry, cached_env, on_cache_extra)
-    local link, game = make_bridge(on_cache_extra)
+local function observe(march, current, entry, cached_env, wrap_cache)
+    local link, game = make_bridge(wrap_cache)
     local env = cached_env
         or (march and march.rules(link))
         or {
@@ -323,48 +299,15 @@ local function install()
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',
         'missing callback'
     )
-    local extension, driver, hg_driver, cached_env, battle_ticket, changing, epoch =
-        nil, nil, nil, nil, nil, false, 0
-    local function peek_ticket()
-        if not battle_ticket then
-            local ok_t, val = pcall(V2Engine.KV_Get, 'df.in')
-            if ok_t and type(val) == 'string' and #val > 0 then
-                battle_ticket = val
-            end
-        end
-    end
-    local function hg_close()
-        if hg_driver then
-            pcall(hg_driver.on_close)
-        end
-    end
-    local function open_held_ground(force)
-        if hg_driver or not extension or type(extension.held_ground) ~= 'function' then
-            return
-        end
-        peek_ticket()
-        local link, game = make_bridge()
-        if not force and not has_hg_packet(link) then
-            return
-        end
+    local extension, driver, hg, cached_env, changing, epoch = nil, nil, nil, nil, false, 0
+    local function ensure_env(link)
         if not cached_env then
             local ok_env, env = pcall(extension.rules, link)
-            if not ok_env or type(env) ~= 'table' then
-                return
+            if ok_env and type(env) == 'table' then
+                cached_env = env
             end
-            cached_env = env
         end
-        local locate = function()
-            return cached_env.survey.locate(cached_env, {
-                field = function()
-                    return location(cached_env, extension)
-                end,
-            })
-        end
-        local ok_hg, opened = pcall(extension.held_ground, cached_env, link, game, locate, battle_ticket)
-        if ok_hg and type(opened) == 'table' then
-            hg_driver = opened
-        end
+        return cached_env
     end
     local function close()
         if driver then
@@ -412,8 +355,11 @@ local function install()
             return not changing and (state == 'fresh' or state == 'deploy')
         end
         filling, taken = true, true
-        peek_ticket()
-        local success, sample, opened = pcall(observe, extension, current, entry, cached_env, hg_close)
+        if hg then
+            hg.peek()
+        end
+        local success, sample, opened =
+            pcall(observe, extension, current, entry, cached_env, hg and hg.wrap_cache)
         filling = false
         if entry.started then
             claim = true
@@ -428,17 +374,6 @@ local function install()
         return decision(entry)
     end
     templates(early)
-    local function hg_battle_phase(name)
-        if not hg_driver then
-            open_held_ground(true)
-        end
-        if hg_driver then
-            pcall(hg_driver.on_phase, name)
-            if not armed and type(V2Engine.On_Before_Cache_Tactical) == 'function' then
-                pcall(V2Engine.On_Before_Cache_Tactical, hg_close)
-            end
-        end
-    end
     local function entered(data)
         changing = false
         local name = data.PhaseName
@@ -449,8 +384,8 @@ local function install()
             state = 'deploy'
         elseif state == 'deploy' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' then
             state = 'events'
-            if hg_driver then
-                pcall(hg_driver.on_phase, name)
+            if hg then
+                hg.on_phase(name, armed)
             end
         else
             local active, start = state == 'deploy' or state == 'events', begin
@@ -458,15 +393,17 @@ local function install()
             if active and start and name == 'GAME_PHASE_TACTICAL_BATTLE' then
                 armed = start() == true
             end
-            if name == 'GAME_PHASE_TACTICAL_BATTLE' then
-                hg_battle_phase(name)
+            if hg and name == 'GAME_PHASE_TACTICAL_BATTLE' then
+                hg.on_phase(name, armed)
             end
         end
     end
     local function objective()
         if state == 'deploy' and not ticks then
             ticks = 0
-            open_held_ground()
+            if hg then
+                hg.on_objective()
+            end
         else
             error('unexpected objective')
         end
@@ -475,8 +412,8 @@ local function install()
         if changing then
             return
         end
-        if state == 'deploy' and hg_driver then
-            pcall(hg_driver.on_tick, 1)
+        if state == 'deploy' and hg then
+            hg.on_tick()
         end
         if state == 'deploy' and ticks and driver then
             driver.tick()
@@ -487,7 +424,7 @@ local function install()
                 local function current()
                     return stamp == epoch and not changing and state == 'deploy'
                 end
-                local sample, opened = observe(extension, current, nil, cached_env, hg_close)
+                local sample, opened = observe(extension, current, nil, cached_env, hg and hg.wrap_cache)
                 if current() then
                     begin, driver = sample, opened
                 elseif opened then
@@ -537,6 +474,27 @@ local function install()
             suppressed = suppressed,
             held_ground = held_ground,
         }
+        if type(held_ground) == 'function' then
+            hg = require('V2.V2_HeldGround').attach({
+                bridge = make_bridge,
+                region = PGServer.Get_Current_Defender_Strategic_Region,
+                depth_data = function()
+                    return require('V2.Mechanics.depthData')
+                end,
+                env = ensure_env,
+                locate = function(env)
+                    return function()
+                        return env.survey.locate(env, {
+                            field = function()
+                                return location(env, extension)
+                            end,
+                        })
+                    end
+                end,
+                open = held_ground,
+                register_cache = V2Engine.On_Before_Cache_Tactical,
+            })
+        end
         return function()
             return armed and not changing
         end

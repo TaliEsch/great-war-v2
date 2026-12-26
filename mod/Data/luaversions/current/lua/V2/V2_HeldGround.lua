@@ -776,4 +776,232 @@ function runtime.open(env, host)
     return driver
 end
 
+---@param link table
+---@param name string
+local function kv_del_checked(link, name)
+    local removed, why = link.KV_Del(name)
+    assert(type(removed) == 'boolean' and not why, 'kv delete failed')
+end
+
+---@param link table
+---@param name string
+---@param text string
+local function kv_put_checked(link, name, text)
+    assert(link.KV_Set(name, text) == true, 'kv write failed')
+    local got, why = link.KV_Get(name)
+    assert(not why and got == text, 'kv verify failed')
+end
+
+---@param env table
+---@param saved table?
+---@return table
+local function restored_hg_book(env, saved)
+    local hg, data = env.held_ground, env.held_groundData
+    local empty = { version = 1, serial = 0, fields = {} }
+    if type(saved) ~= 'table' or type(saved.held_ground) ~= 'table' then
+        return empty
+    end
+    if hg.valid(saved.held_ground, data, 0, env.rt.util) then
+        return env.rt.util.copy(saved.held_ground)
+    end
+    env.log('HG invalid saved book; reset')
+    return empty
+end
+
+---@param pkt table
+---@param field table
+---@return boolean
+local function packet_matches_field(pkt, field)
+    local f_inst = type(field.instance) == 'string' and field.instance:upper() or nil
+    return f_inst ~= nil
+        and pkt.region == field.region
+        and pkt.depth == field.depth
+        and pkt.instance == f_inst
+        and pkt.previous == field.previous
+end
+
+-- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
+-- packet matches Settlement's accepted field (region, depth, instance, previous).
+-- Preserves prior valid state on any mismatch, refusal, or corrupt packet.
+---@param env table
+---@param link table
+---@param saved table?
+---@param prior string?
+---@param ticket string
+---@param field table?
+---@param phase string
+---@return table?
+function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
+    local hg, data = env.held_ground, env.held_groundData
+    if not hg or not data then
+        return nil
+    end
+    local hg_book = restored_hg_book(env, saved)
+    local end_key = data.kv_prefix .. '.end'
+    local raw, read_err = link.KV_Get(end_key)
+    if read_err ~= nil then
+        error('hg mailbox unreadable: ' .. tostring(read_err))
+    end
+    if raw ~= nil then
+        kv_del_checked(link, end_key)
+    end
+    if phase ~= 'return' or type(field) ~= 'table' or type(raw) ~= 'string' or type(prior) ~= 'string' then
+        return hg_book
+    end
+    local pkt = hg.decode_packet(raw, prior, data)
+    if not pkt then
+        env.log('HG ignored unreadable closing packet')
+        return hg_book
+    end
+    if not packet_matches_field(pkt, field) then
+        env.log('HG ignored mismatched closing packet')
+        return hg_book
+    end
+    if pkt.hq_fell or pkt.count == 0 then
+        hg_book = hg.clear_field(hg_book, pkt.region, pkt.depth, env.rt.util)
+        env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
+        return hg_book
+    end
+    hg_book = hg.apply_snapshot(hg_book, {
+        region = pkt.region,
+        depth = pkt.depth,
+        instance = pkt.instance,
+        previous = pkt.previous,
+        hq_owners = data.hq_objects,
+        cp_owners = pkt.flags,
+    }, data, env.rt.util)
+    env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
+    return hg_book
+end
+
+-- Strategic Standing hook: publish ticket-signed df.hg.<region>.<depth> packets dynamically
+-- across all routes in env.depthData.routes, clearing absent slots and stale df.hg.end.
+---@param env table
+---@param link table
+---@param ticket string
+---@param hg_book table?
+function runtime.standing_publish(env, link, ticket, hg_book)
+    local hg, data = env.held_ground, env.held_groundData
+    if not hg or not data then
+        return
+    end
+    kv_del_checked(link, data.kv_prefix .. '.end')
+    local fields = type(hg_book) == 'table' and hg_book.fields or nil
+    for region, route in pairs(env.depthData.routes) do
+        for depth in pairs(route.sites) do
+            local name = hg.kv_key(region, depth, data)
+            local rec = fields and fields[hg.address(region, depth)] or nil
+            if rec then
+                local text = hg.encode_packet(ticket, {
+                    region = rec.region,
+                    depth = rec.depth,
+                    instance = rec.instance,
+                    previous = rec.previous,
+                    hq_fell = false,
+                    flags = rec.flags,
+                }, data)
+                kv_put_checked(link, name, text)
+            else
+                kv_del_checked(link, name)
+            end
+        end
+    end
+end
+
+---@param link table
+---@param depth_data table
+---@param get_region fun():integer?
+---@return boolean
+local function has_region_packet(link, depth_data, get_region)
+    local ok_r, region = pcall(get_region)
+    if not ok_r or type(region) ~= 'number' then
+        return false
+    end
+    local route = type(depth_data) == 'table'
+        and type(depth_data.routes) == 'table'
+        and depth_data.routes[region]
+    if not route then
+        return false
+    end
+    for depth in pairs(route.sites) do
+        local ok_v, val = pcall(link.KV_Get, 'df.hg.' .. tostring(region) .. '.' .. tostring(depth))
+        if ok_v and type(val) == 'string' and #val > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Thin tactical lifecycle controller for V2_FirstField so the return adapter owns zero HG logic.
+---@param spec table
+---@return table
+function runtime.attach(spec)
+    local driver, ticket = nil, nil
+    local function peek()
+        if ticket then
+            return
+        end
+        local link = spec.bridge()
+        local ok_t, val = pcall(link.KV_Get, 'df.in')
+        if ok_t and type(val) == 'string' and #val > 0 then
+            ticket = val
+        end
+    end
+    local function close_cb()
+        if driver then
+            pcall(driver.on_close)
+        end
+    end
+    local function open_driver(force)
+        if driver then
+            return
+        end
+        peek()
+        local link, game = spec.bridge()
+        if not force and not has_region_packet(link, spec.depth_data(), spec.region) then
+            return
+        end
+        local env = spec.env(link)
+        if not env then
+            return
+        end
+        local ok_hg, opened = pcall(spec.open, env, link, game, spec.locate(env), ticket)
+        if ok_hg and type(opened) == 'table' then
+            driver = opened
+        end
+    end
+    return {
+        peek = peek,
+        wrap_cache = function(raw_cache)
+            return function(cb)
+                return raw_cache(function()
+                    cb()
+                    close_cb()
+                end)
+            end
+        end,
+        on_objective = function()
+            open_driver(false)
+        end,
+        on_tick = function()
+            if driver then
+                pcall(driver.on_tick, 1)
+            end
+        end,
+        on_phase = function(name, armed)
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' and driver then
+                pcall(driver.on_phase, name)
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' then
+                open_driver(true)
+                if driver then
+                    pcall(driver.on_phase, name)
+                    if not armed and type(spec.register_cache) == 'function' then
+                        pcall(spec.register_cache, close_cb)
+                    end
+                end
+            end
+        end,
+    }
+end
+
 return runtime

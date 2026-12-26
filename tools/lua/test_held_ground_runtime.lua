@@ -23,6 +23,7 @@ local Depth = load_mod('V2/Mechanics/depth.lua')
 local DepthData = load_mod('V2/Mechanics/depthData.lua')
 local CampaignFields = load_mod('V2/Mechanics/V2_CampaignFields.lua')
 local GroundBook = load_mod('V2/V2_Front_GroundBook.lua')
+local Frontier = load_mod('V2/Frontier.lua')
 local Standing = load_mod('V2/V2_Front_Standing.lua')
 local Settlement = load_mod('V2/Settlement.lua')
 local HGData = load_mod('V2/Mechanics/held_groundData.lua')
@@ -42,10 +43,12 @@ local function make_standing_env(logs)
         depthData = ddata,
         carry = Carry,
         carryData = CarryData,
+        frontier = Frontier,
         ground = GroundBook,
         settlement = Settlement,
         held_ground = HG,
         held_groundData = HGData,
+        held_ground_rt = HGRuntime,
         log = function(msg)
             logs[#logs + 1] = msg
             return true
@@ -357,6 +360,29 @@ local function has_log(logs, needle)
     return false
 end
 
+local function stage_trench_return(senv, kv, ticket, region, depth, age, previous)
+    local map = assert(Depth.field(senv.depthData, region, depth, age, previous))
+    local field = Carry.battle(CarryData, map, age, previous, Util)
+    local north = 90.022003173828125
+    local rows = {
+        Carry.row(1, 'H', 'F1', '001', false, field.homeX, field.homeY, north, 2000, 2000) .. '#',
+        Carry.row(2, 'H', 'F2', '001', false, field.awayX, field.awayY, north, 2000, 2000) .. '#',
+    }
+    local report = {
+        region = field.region,
+        depth = field.depth,
+        instance = field.instance,
+        age = field.age,
+        previous = field.previous,
+        count = 2,
+        rows = rows,
+    }
+    local pkt = Carry.encode(report, ticket, field, Util)
+    kv['df.field'] = table.concat({ region, depth, age, previous }, ':')
+    kv['df.begin'] = pkt
+    kv['df.end'] = pkt
+end
+
 local function test_full_roundtrip_and_six_proving_logs()
     local logs = {}
     local senv = make_standing_env(logs)
@@ -387,11 +413,14 @@ local function test_full_roundtrip_and_six_proving_logs()
     )
     check(type(link1.kv['df.hg.end']) == 'string', 'Battle 1 wrote df.hg.end')
 
-    -- Campaign return -> consumes df.hg.end into durable state.held_ground
-    link1.kv['df.in'] = nil
+    -- Campaign return (accepted Settlement field) -> consumes df.hg.end into durable state.held_ground
+    stage_trench_return(senv, link1.kv, b1_ticket, 19, 2, 17, 0)
     link1.set_returned(true)
     local returned, rphase = Standing.resume(senv, link1.api, state, true)
-    check(rphase ~= 'load' and rphase ~= 'fresh', 'tactical return detected')
+    check(
+        rphase == 'return' and returned.book.fields['19:2'] ~= nil,
+        'accepted tactical return with trench book'
+    )
     check(has_log(logs, 'HG store 19:2 count=1 ticket=' .. returned.ticket), 'proving log 2: HG store')
     check(link1.kv['df.hg.end'] == nil, 'df.hg.end consumed')
 
@@ -465,11 +494,12 @@ local function test_full_roundtrip_and_six_proving_logs()
     )
     check(m_g1.states.ReinforcementSpawnMagnet == true and m_g1.owner == b2.p_f1, 'magnet unlocked for F1')
 
-    -- HQ falls at end of Battle 2 -> clears 19:2 on return
+    -- HQ falls at end of Battle 2 -> clears 19:2 on accepted return
     b2.hq2.team = 1
     d2.on_close()
     check(has_log(logs, 'HG record 19:2 cp=NONE owner=NONE hq_fell=true'), 'HQ fall recorded')
     link2.kv['df.in'] = nil
+    stage_trench_return(senv, link2.kv, reloaded.ticket, 19, 2, 18, 1)
     link2.set_returned(true)
     local after_hq = Standing.resume(senv, link2.api, reloaded, true)
     check(has_log(logs, 'HG store 19:2 count=0 ticket=' .. after_hq.ticket), 'HQ fall cleared store')
@@ -546,6 +576,121 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     check(m_a1.states.ReinforcementSpawnMagnet == true and m_a1.owner == w.p_f1, 'A1 magnet unlocked for F1')
 end
 
+local function seed_flag_and_trenches(senv)
+    local link = make_kv_link(3, {})
+    local state = Standing.resume(senv, link.api, nil, false)
+    Standing.arm(senv, link.api, state)
+    local t1 = state.ticket
+    link.kv['df.in'] = nil
+    stage_trench_return(senv, link.kv, t1, 19, 2, 17, 0)
+    link.kv['df.hg.end'] = HG.encode_packet(t1, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+    link.set_returned(true)
+    local seeded = Standing.resume(senv, link.api, state, true)
+    check(seeded.book.fields['19:2'] ~= nil and seeded.held_ground.fields['19:2'] ~= nil, 'seeded book + flag')
+    return seeded
+end
+
+local function test_standing_refusal_and_mismatch()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local seeded = seed_flag_and_trenches(senv)
+
+    -- Settlement refusal with valid ticket + hq_fell=true must NOT clear stored flag
+    local link_ref = make_kv_link(4, logs)
+    link_ref.kv['df.hg.end'] = HG.encode_packet(seeded.ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 1,
+        hq_fell = true,
+        flags = {},
+    }, HGData)
+    link_ref.set_returned(true)
+    local after_ref, ref_phase = Standing.resume(senv, link_ref.api, Util.copy(seeded), true)
+    check(ref_phase ~= 'return', 'Settlement refused closing')
+    check(
+        after_ref.book.fields['19:2'] ~= nil and after_ref.held_ground.fields['19:2'] ~= nil,
+        'refusal preserved'
+    )
+
+    -- Valid ticket + accepted return on 19:2 (previous=1), mismatched df.hg.end must be ignored
+    for _, bad in ipairs({
+        { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 },
+        { region = 19, depth = 2, instance = VERDUN_D0, previous = 1 },
+        { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 },
+    }) do
+        local lm = make_kv_link(6, logs)
+        stage_trench_return(senv, lm.kv, seeded.ticket, 19, 2, 18, 1)
+        lm.kv['df.hg.end'] = HG.encode_packet(seeded.ticket, {
+            region = bad.region,
+            depth = bad.depth,
+            instance = bad.instance,
+            previous = bad.previous,
+            hq_fell = true,
+            flags = {},
+        }, HGData)
+        lm.set_returned(true)
+        local after_m, mp = Standing.resume(senv, lm.api, Util.copy(seeded), true)
+        check(mp == 'return' and after_m.book.fields['19:2'].previous == 1, 'trench history updated')
+        check(after_m.held_ground.fields['19:2'] ~= nil, 'mismatched df.hg.end preserved 19:2')
+    end
+end
+
+local function test_standing_kv_fault_isolation()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local seeded = seed_flag_and_trenches(senv)
+
+    -- Corrupt df.hg.end packet on accepted return must keep trench history and prior flag
+    local lc = make_kv_link(7, logs)
+    stage_trench_return(senv, lc.kv, seeded.ticket, 19, 2, 18, 1)
+    lc.kv['df.hg.end'] = 'not-a-valid-hg-packet'
+    lc.set_returned(true)
+    local after_c, cp = Standing.resume(senv, lc.api, Util.copy(seeded), true)
+    check(cp == 'return' and after_c.book.fields['19:2'].previous == 1, 'corrupt HG kept trenches')
+    check(after_c.held_ground.fields['19:2'] ~= nil, 'corrupt HG preserved prior flag')
+
+    -- KV failure on df.hg.end during return and load must never discard trench history
+    for _, is_ret in ipairs({ true, false }) do
+        local lf = make_kv_link(8, logs)
+        if is_ret then
+            stage_trench_return(senv, lf.kv, seeded.ticket, 19, 2, 18, 1)
+            lf.set_returned(true)
+        end
+        local raw_get = lf.api.KV_Get
+        lf.api.KV_Get = function(k)
+            if k == 'df.hg.end' then
+                return nil, 'ERR_IO'
+            end
+            return raw_get(k)
+        end
+        local after_f = Standing.resume(senv, lf.api, Util.copy(seeded), true)
+        check(after_f.book.fields['19:2'] ~= nil, 'KV error on HG kept trenches')
+        check(after_f.held_ground.fields['19:2'] ~= nil, 'KV error on HG preserved prior flag')
+    end
+
+    -- KV failure on df.hg.* during arm must never disarm Deep Front trenches
+    local lp = make_kv_link(10, logs)
+    local raw_set = lp.api.KV_Set
+    lp.api.KV_Set = function(k, v)
+        if k:match('^df%.hg%.') then
+            return nil, 'ERR_FULL'
+        end
+        return raw_set(k, v)
+    end
+    Standing.arm(senv, lp.api, seeded)
+    check(lp.kv['df.g'] ~= nil and lp.kv['df.in'] == seeded.ticket, 'HG publish fault kept DF armed')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
+test_standing_refusal_and_mismatch()
+test_standing_kv_fault_isolation()
 print('test_held_ground_runtime: PASS')

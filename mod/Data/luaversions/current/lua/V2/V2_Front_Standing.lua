@@ -22,45 +22,6 @@ local function key(region, depth)
     return 'df.g.' .. region .. '.' .. depth
 end
 
----@param link table
----@param name string
-local function del(link, name)
-    local removed, why = link.KV_Del(name)
-    assert(type(removed) == 'boolean' and not why and not get(link, name), 'stale field packet')
-end
-
----@param env table
----@param link table
----@param ticket string
----@param hg_book table?
-local function publish_held_ground(env, link, ticket, hg_book)
-    local hg, data = env.held_ground, env.held_groundData
-    if not hg or not data then
-        return
-    end
-    del(link, data.kv_prefix .. '.end')
-    local fields = type(hg_book) == 'table' and hg_book.fields or nil
-    for region, route in pairs(env.depthData.routes) do
-        for depth in pairs(route.sites) do
-            local name = hg.kv_key(region, depth, data)
-            local rec = fields and fields[hg.address(region, depth)] or nil
-            if rec then
-                local text = hg.encode_packet(ticket, {
-                    region = rec.region,
-                    depth = rec.depth,
-                    instance = rec.instance,
-                    previous = rec.previous,
-                    hq_fell = false,
-                    flags = rec.flags,
-                }, data)
-                put(link, name, text)
-            else
-                del(link, name)
-            end
-        end
-    end
-end
-
 -- Keep the small ordering index separate. A maximum-size C2 packet still
 -- fits a single value. Bind its header, including the body sum, to its slot.
 local function publish(env, link, session, ticket, hg_book)
@@ -75,13 +36,19 @@ local function publish(env, link, session, ticket, hg_book)
                 local header = text:match('^[^\n]+')
                 lines[#lines + 1] = table.concat({ name, visit.serial, env.carry.checksum(header) }, ':')
             else
-                del(link, name)
+                local removed, why = link.KV_Del(name)
+                assert(type(removed) == 'boolean' and not why and not get(link, name), 'stale field packet')
             end
         end
     end
     local index = table.concat(lines, '\n')
     put(link, 'df.g', env.carry.checksum(index) .. '\n' .. index)
-    publish_held_ground(env, link, ticket, hg_book)
+    if env.held_ground_rt and env.held_ground_rt.standing_publish then
+        local ok, why = pcall(env.held_ground_rt.standing_publish, env, link, ticket, hg_book)
+        if not ok then
+            env.log('HG publish skipped: ' .. tostring(why):sub(1, 120))
+        end
+    end
     put(link, 'df.in', ticket)
 end
 
@@ -139,54 +106,6 @@ local function arm(env, link, state)
     publish(env, link, session, state.ticket, state.held_ground)
 end
 
----@param env table
----@param link table
----@param saved table?
----@param prior string?
----@param ticket string
----@param phase string
----@return table?
-local function resume_held_ground(env, link, saved, prior, ticket, phase)
-    local hg, data = env.held_ground, env.held_groundData
-    if not hg or not data then
-        return nil
-    end
-    local hg_book = { version = 1, serial = 0, fields = {} }
-    if type(saved) == 'table' and type(saved.held_ground) == 'table' then
-        if hg.valid(saved.held_ground, data, 0, env.rt.util) then
-            hg_book = env.rt.util.copy(saved.held_ground)
-        else
-            env.log('HG invalid saved book; reset')
-        end
-    end
-    local end_key = data.kv_prefix .. '.end'
-    local raw = get(link, end_key)
-    if raw ~= nil then
-        del(link, end_key)
-    end
-    local is_return = phase ~= 'load' and phase ~= 'fresh'
-    if is_return and type(raw) == 'string' and type(prior) == 'string' then
-        local pkt = hg.decode_packet(raw, prior, data)
-        if pkt then
-            if pkt.hq_fell or pkt.count == 0 then
-                hg_book = hg.clear_field(hg_book, pkt.region, pkt.depth, env.rt.util)
-                env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
-            else
-                hg_book = hg.apply_snapshot(hg_book, {
-                    region = pkt.region,
-                    depth = pkt.depth,
-                    instance = pkt.instance,
-                    previous = pkt.previous,
-                    hq_owners = data.hq_objects,
-                    cp_owners = pkt.flags,
-                }, data, env.rt.util)
-                env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
-            end
-        end
-    end
-    return hg_book
-end
-
 -- Save the returned plain data BEFORE attempting to arm native rules. A
 -- transport failure must not make the next campaign save forget the war.
 ---@param env table
@@ -213,10 +132,23 @@ function standing.resume(env, link, saved, loading)
             env.log('DF ' .. phase .. ': ' .. tostring(why):sub(1, 150))
         end
     end
-    local hg_book = resume_held_ground(env, link, saved, prior, ticket, phase)
     local out = { version = 3, ticket = ticket, book = session.save() }
-    if hg_book ~= nil then
-        out.held_ground = hg_book
+    if env.held_ground_rt and env.held_ground_rt.standing_resume then
+        local ok, hg_book =
+            pcall(env.held_ground_rt.standing_resume, env, link, saved, prior, ticket, field, phase)
+        if ok and type(hg_book) == 'table' then
+            out.held_ground = hg_book
+        else
+            if not ok then
+                env.log('HG resume skipped: ' .. tostring(hg_book):sub(1, 120))
+            end
+            if type(saved) == 'table' and type(saved.held_ground) == 'table' then
+                local copied, copy_val = pcall(env.rt.util.copy, saved.held_ground)
+                if copied then
+                    out.held_ground = copy_val
+                end
+            end
+        end
     end
     return out, phase
 end
