@@ -16,57 +16,75 @@ local function has_log(logs, needle)
     return false
 end
 
-local function run_case(opts)
-    local logs, flips, phases, scheduled, stopped = {}, {}, {}, {}, {}
+local function make_kv_getter(opts)
+    if opts.missing_kv_get then
+        return nil
+    end
+    return function(key)
+        if opts.kv_error then
+            error('kv_unavailable', 0)
+        end
+        if opts.kv_err_ret then
+            return nil, 'ERR_KV_LOCKED'
+        end
+        if key == 'df.hg.19.2' then
+            return opts.saved_hg
+        end
+        return nil
+    end
+end
+
+local function make_timer_api(opts, scheduled)
+    if opts.missing_timer_api then
+        return nil, nil
+    end
+    local function create_t()
+        return not opts.nil_timer_handle and { kind = 'timer' } or nil
+    end
+    local function start_t(handle, repeating, seconds, cb)
+        scheduled[#scheduled + 1] = { handle = handle, repeating = repeating, seconds = seconds, cb = cb }
+    end
+    return create_t, start_t
+end
+
+local function make_factions(opts)
     local p_allied = { name = 'allied', human = opts.allied_human == true }
     local p_german = { name = 'german', human = opts.german_human ~= false }
+    local side_a = { FactionRef = 'Faction1', PlayerRef = p_allied }
+    local side_b = { FactionRef = 'Faction2', PlayerRef = p_german }
+    if opts.german_side_a then
+        side_a, side_b = side_b, side_a
+    end
+    return side_a, side_b
+end
+
+local function run_case(opts)
+    local logs, flips, phases, scheduled, stopped = {}, {}, {}, {}, {}
     local cp_a1 = not opts.missing_a1 and { name = 'CAPTURE_POINT_ALLIED_01_000' } or nil
     local cp_g1 = not opts.missing_g1 and { name = 'CAPTURE_POINT_GERMAN_01_000' } or nil
     local armed_flag = false
-    local side_a = opts.german_side_a and { FactionRef = 'Faction2', PlayerRef = p_german }
-        or { FactionRef = 'Faction1', PlayerRef = p_allied }
-    local side_b = opts.german_side_a and { FactionRef = 'Faction1', PlayerRef = p_allied }
-        or { FactionRef = 'Faction2', PlayerRef = p_german }
+    local side_a, side_b = make_factions(opts)
+    local create_t, start_t = make_timer_api(opts, scheduled)
     local env = {
         type = type,
         pcall = pcall,
         tostring = tostring,
         PG = { IsLoad = opts.is_load == true },
-        MapData = {
-            CurrentModeStringCheck = opts.mode or 'CAMPAIGN',
-            SideAInfo = side_a,
-            SideBInfo = side_b,
-        },
-        Phase01_ObjectiveObjects = {
-            MainObjective = { main_timer_count = opts.timer or 1800 },
-        },
+        MapData = { CurrentModeStringCheck = opts.mode or 'CAMPAIGN', SideAInfo = side_a, SideBInfo = side_b },
+        Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = opts.timer or 1800 } },
         V2Engine = {
             Log = function(_, text)
                 logs[#logs + 1] = text
                 return true
             end,
-            KV_Get = not opts.missing_kv_get and function(key)
-                if opts.kv_error then
-                    error('kv_unavailable', 0)
-                end
-                if opts.kv_err_ret then
-                    return nil, 'ERR_KV_LOCKED'
-                end
-                if key == 'df.hg.19.2' then
-                    return opts.saved_hg
-                end
-                return nil
-            end or nil,
+            KV_Get = make_kv_getter(opts),
         },
         PGGame = {
             Get_Object_By_Name = function(name)
                 if name == 'CAPTURE_POINT_ALLIED_01_000' then
                     return cp_a1
                 end
-                if name == 'CAPTURE_POINT_GERMAN_01_000' then
-                    return cp_g1
-                end
-                return nil
+                return name == 'CAPTURE_POINT_GERMAN_01_000' and cp_g1 or nil
             end,
         },
         PGServer = {
@@ -80,17 +98,8 @@ local function run_case(opts)
                 flips[#flips + 1] = { cp = ref.name, player = player.name }
             end,
         },
-        Create_Timer = not opts.missing_timer_api and function()
-            return opts.nil_timer_handle and nil or { kind = 'timer' }
-        end or nil,
-        Start_Timer = not opts.missing_timer_api and function(handle, repeating, seconds, cb)
-            scheduled[#scheduled + 1] = {
-                handle = handle,
-                repeating = repeating,
-                seconds = seconds,
-                cb = cb,
-            }
-        end or nil,
+        Create_Timer = create_t,
+        Start_Timer = start_t,
         Stop_Timer = function(handle)
             stopped[#stopped + 1] = handle
         end,
@@ -145,58 +154,52 @@ local function run_case(opts)
     }
 end
 
-local function test_battle1_and_battle2()
+local function test_battle1_setup()
     -- 1a. Battle 1 (no saved df.hg.19.2; never calls Get_Current_Front_Battle_Count)
     local b1 = run_case({})
     check(b1.r1 == 'stock_ok' and b1.r2 == 'stock_ok', 'forwards stock phase handler return values')
     check(b1.timer == 45, 'Battle 1 shortens timer to 45 s')
     check(
-        b1.flips_before_timer == 0
-            and #b1.scheduled == 1
-            and b1.scheduled[1].repeating == false
-            and b1.scheduled[1].seconds == 41,
+        b1.flips_before_timer == 0 and #b1.scheduled == 1 and b1.scheduled[1].seconds == 41,
         'Battle 1 schedules one-shot live timer at 41 s (4 s positive stock time before 00:00)'
     )
+    check(b1.scheduled[1].repeating == false, 'Battle 1 flip timer is one-shot')
+    check(#b1.flips == 2, 'Battle 1 flips both flank CPs')
     check(
-        #b1.flips == 2
-            and b1.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000'
-            and b1.flips[1].player == 'german'
-            and b1.flips[2].cp == 'CAPTURE_POINT_GERMAN_01_000'
-            and b1.flips[2].player == 'allied',
-        'Battle 1 flips A1->german and G1->allied at 41 s (3-3 draw, HQs untouched)'
+        b1.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and b1.flips[1].player == 'german',
+        'Battle 1 flips A1->german'
+    )
+    check(
+        b1.flips[2].cp == 'CAPTURE_POINT_GERMAN_01_000' and b1.flips[2].player == 'allied',
+        'Battle 1 flips G1->allied'
     )
 
     -- 1b. Battle 1 real Central Powers layout (human SideA=Faction2, AI SideB=Faction1)
     local b1_cp = run_case({ german_side_a = true })
+    check(b1_cp.timer == 45 and b1_cp.flips_before_timer == 0, 'CP SideA delays flip to 41 s')
     check(
-        b1_cp.timer == 45 and b1_cp.flips_before_timer == 0 and #b1_cp.flips == 2,
-        'Central Powers SideA=Faction2 layout flips both flank CPs at 41 s'
+        #b1_cp.flips == 2 and b1_cp.flips[1].player == 'german',
+        'CP SideA layout flips both flank CPs with A1->german'
     )
-    check(
-        b1_cp.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and b1_cp.flips[1].player == 'german',
-        'CP SideA layout assigns A1 to german'
-    )
+end
 
+local function test_battle2_and_early_exit()
     -- 2. Battle 2 (df.hg.19.2 exists — whether same border or Metz->Verdun): 100% silent pass-through
     local b2 = run_case({ german_side_a = true, saved_hg = 'HG1:DF_7_2:19:2:...' })
-    check(
-        b2.timer == 1800 and #b2.scheduled == 0 and #b2.flips == 0 and #b2.logs == 0,
-        'Battle 2 with df.hg.19.2 present stays 100% silent regardless of border count'
-    )
+    check(b2.timer == 1800 and #b2.scheduled == 0, 'Battle 2 leaves timer untouched')
+    check(#b2.flips == 0 and #b2.logs == 0, 'Battle 2 with df.hg.19.2 stays 100% silent')
 
     -- 2b. Early battle exit disarms timer via Stop_Timer and delayed callback never flips
     local early = run_case({ german_side_a = true, early_exit = true })
+    check(#early.scheduled == 1 and #early.stopped == 1, 'early exit calls Stop_Timer once')
     check(
-        #early.scheduled == 1
-            and #early.stopped == 1
-            and early.stopped[1] == early.scheduled[1].handle
-            and #early.flips == 0,
+        early.stopped[1] == early.scheduled[1].handle and #early.flips == 0,
         'early exit disarms timer and delayed callback never flips'
     )
 end
 
-local function test_refusals_and_ineligible()
-    -- 3. Refusal stop logs: unarmed Begin, missing CP, seat mismatch, non-1800 timer, timer API, KV fault
+local function test_refusals()
+    -- 3. Refusal stop logs: unarmed Begin, missing CP, seat mismatch, non-1800 timer, timer API
     local unarmed = run_case({ armed = false })
     check(
         #unarmed.flips == 0
@@ -229,37 +232,36 @@ local function test_refusals_and_ineligible()
             ),
         'missing timer API fails closed'
     )
+end
+
+local function test_kv_faults_and_ineligible()
     local kv_fault = run_case({ kv_error = true })
+    check(kv_fault.timer == 1800 and #kv_fault.flips == 0, 'KV throw leaves Battle 1 unarmed')
     check(
-        kv_fault.timer == 1800
-            and #kv_fault.flips == 0
-            and has_log(kv_fault.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=kv_unavailable'),
-        'KV read throw fails closed without arming Battle 1'
+        has_log(kv_fault.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=kv_unavailable'),
+        'KV read throw logs kv_read'
     )
     local kv_err = run_case({ kv_err_ret = true })
+    check(kv_err.timer == 1800 and #kv_err.flips == 0, 'KV error return leaves Battle 1 unarmed')
     check(
-        kv_err.timer == 1800
-            and #kv_err.flips == 0
-            and has_log(kv_err.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=ERR_KV_LOCKED'),
-        'KV read error return fails closed without arming Battle 1'
+        has_log(kv_err.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=ERR_KV_LOCKED'),
+        'KV read error return logs kv_read'
     )
     local no_kv = run_case({ missing_kv_get = true })
+    check(no_kv.timer == 1800 and #no_kv.flips == 0, 'missing KV_Get leaves Battle 1 unarmed')
     check(
-        no_kv.timer == 1800
-            and #no_kv.flips == 0
-            and has_log(no_kv.logs, 'HG TEST stop reason=kv_api need=V2Engine.KV_Get got=nil'),
-        'missing V2Engine.KV_Get fails closed without arming Battle 1'
+        has_log(no_kv.logs, 'HG TEST stop reason=kv_api need=V2Engine.KV_Get got=nil'),
+        'missing V2Engine.KV_Get logs kv_api'
     )
     for _, bad_val in ipairs({ '', 123, false }) do
         local bad_kv = run_case({ saved_hg = bad_val })
+        check(bad_kv.timer == 1800 and #bad_kv.flips == 0, 'malformed KV_Get leaves Battle 1 unarmed')
         check(
-            bad_kv.timer == 1800
-                and #bad_kv.flips == 0
-                and has_log(
-                    bad_kv.logs,
-                    'HG TEST stop reason=kv_value need=nil_or_nonempty_string got=' .. type(bad_val)
-                ),
-            'malformed KV_Get value fails closed without arming Battle 1'
+            has_log(
+                bad_kv.logs,
+                'HG TEST stop reason=kv_value need=nil_or_nonempty_string got=' .. type(bad_val)
+            ),
+            'malformed KV_Get value logs kv_value'
         )
     end
 
@@ -274,6 +276,8 @@ local function test_refusals_and_ineligible()
     end
 end
 
-test_battle1_and_battle2()
-test_refusals_and_ineligible()
+test_battle1_setup()
+test_battle2_and_early_exit()
+test_refusals()
+test_kv_faults_and_ineligible()
 print('test_held_ground_kit: PASS')

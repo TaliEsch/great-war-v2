@@ -367,7 +367,9 @@ local function test_identity_matching()
         HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = -1 }, HGData)
     check(not m_bad_prev.matched and m_bad_prev.reason == 'bad_previous', 'negative count fails closed')
     check(HG.log_skip(19, 2, 'bad_packet') == 'HG skip 19:2 reason=bad_packet', 'log_skip formatter exact')
+end
 
+local function test_stars_shift_and_reconcile_regions()
     -- Stars change (19:2 -> 19:3 -> 19:2): moving to another depth permanently clears 19:2,
     -- while unrelated region 20:2 stays intact.
     local b1 = HG.apply_snapshot(nil, {
@@ -938,6 +940,7 @@ test_core_hg_clear_and_malformed_preservation()
 test_max_fields_eviction_and_config_guards()
 test_wire_packets_and_identity_matching()
 test_identity_matching()
+test_stars_shift_and_reconcile_regions()
 test_signed_32bit_region_bitmask()
 test_forward_cap_per_flag_and_symmetry()
 test_antitank_enemy_home_and_infinite_dt()

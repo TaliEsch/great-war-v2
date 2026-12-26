@@ -707,13 +707,51 @@ end
 ---@field previous? integer
 ---@field saved_previous? integer
 
+---@class HeldGroundBattleField
+---@field region integer
+---@field depth integer
+---@field instance string
+---@field previous integer
+---@field holder? string
+---@field defender? string
+
+---@param record HeldGroundFieldRecord
+---@param field HeldGroundBattleField
+---@return boolean
+local function holder_mismatched(record, field)
+    local rec_holder = norm_holder(record.holder)
+    local fld_holder = norm_holder(field.holder or field.defender)
+    return rec_holder ~= nil and fld_holder ~= nil and rec_holder ~= fld_holder
+end
+
+---@param record HeldGroundFieldRecord
+---@param field HeldGroundBattleField
+---@return string?
+local function check_battle_identity(record, field)
+    local f_inst = norm_instance(field.instance)
+    local r_inst = norm_instance(record.instance)
+    if not f_inst or not r_inst then
+        return 'bad_instance'
+    end
+    if record.region ~= field.region or record.depth ~= field.depth or r_inst ~= f_inst then
+        return 'field_mismatch'
+    end
+    if not is_int(record.previous, 0, MAX_INT) or not is_int(field.previous, 0, MAX_INT) then
+        return 'bad_previous'
+    end
+    if holder_mismatched(record, field) then
+        return 'holder_mismatch'
+    end
+    return nil
+end
+
 -- Check whether a saved/published field record applies to the entering battle.
 -- Requires exact (region, depth, instance) match and valid integer battle counts.
 -- Per OWNER-DECISIONS (24 Dec 13:35), never refuse a validated closing record because native
 -- border battle_count differs (e.g. differing attack origin or swapped attacker/defender roles);
 -- return both counts so callers log them while keeping field/ticket/HQ/custody checks intact.
 ---@param record HeldGroundFieldRecord?
----@param field {region:integer,depth:integer,instance:string,previous:integer}
+---@param field HeldGroundBattleField
 ---@param data HeldGroundData
 ---@return HeldGroundMatchResult
 function rule.match_for_battle(record, field, data)
@@ -721,21 +759,9 @@ function rule.match_for_battle(record, field, data)
     if type(record) ~= 'table' or type(field) ~= 'table' then
         return { matched = false, carried = {}, count = 0, reason = 'missing' }
     end
-    local f_inst = norm_instance(field.instance)
-    local r_inst = norm_instance(record.instance)
-    if not f_inst or not r_inst then
-        return { matched = false, carried = {}, count = 0, reason = 'bad_instance' }
-    end
-    if record.region ~= field.region or record.depth ~= field.depth or r_inst ~= f_inst then
-        return { matched = false, carried = {}, count = 0, reason = 'field_mismatch' }
-    end
-    if not is_int(record.previous, 0, MAX_INT) or not is_int(field.previous, 0, MAX_INT) then
-        return { matched = false, carried = {}, count = 0, reason = 'bad_previous' }
-    end
-    local rec_holder = norm_holder(record.holder)
-    local fld_holder = norm_holder(field.holder or field.defender)
-    if rec_holder ~= nil and fld_holder ~= nil and rec_holder ~= fld_holder then
-        return { matched = false, carried = {}, count = 0, reason = 'holder_mismatch' }
+    local err = check_battle_identity(record, field)
+    if err then
+        return { matched = false, carried = {}, count = 0, reason = err }
     end
     local ok, count = valid_flags(record.flags, data)
     if not ok or count == 0 then
