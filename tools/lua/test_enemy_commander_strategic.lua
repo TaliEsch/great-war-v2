@@ -745,4 +745,81 @@ test_support_stack_async_nationality_and_pg_load_restore()
 if arg[3] ~= 'front' then
     test_stage6_witness_receipts()
 end
+local function test_patch13_victory_signal_hook()
+    local env = make_strat_env({ gold = 5000, supply = 2000 })
+    env.TGWStrategicAI.GameOver = false
+    env.TGWStrategicAI.OnStrategicVictoryDetected({ winner = 1 }, { self = env.TGWStrategicAI })
+    confirm(env.TGWStrategicAI.GameOver == true)
+end
+
+local function test_patch14_supply_1000g_fallback()
+    local env, state = make_strat_env({ gold = 5000, supply = 200 })
+    local calls = {}
+    env.PGAI.AIUtilStrategic_Convert_Resources_To_Supply = function(amt)
+        calls[#calls + 1] = amt
+        if amt < 1000 then
+            return false
+        end
+        state.gold = state.gold - amt
+        state.supply = state.supply + 800
+        return true
+    end
+    env.TGWStrategicAI:ConvertCurrencyToSupply()
+    confirm(calls[1] == 500 and calls[2] == 1000 and state.supply >= 1000)
+end
+
+local function test_patch08_phantom_priority_assault()
+    local env = make_strat_env({ gold = 5000, supply = 2000 })
+    local ai = env.TGWStrategicAI
+    ai.EnemyRegions = { { Region = 62, Priority = 0.01 }, { Region = 70, Priority = 0.5 } }
+    ai.AssaultsPlanned = {}
+    ai.PriorityAssaultPlanned = true
+    ai.Get_Region_Fronts = function(_, r)
+        return r == 70 and { 28 } or {}
+    end
+    ai.CanConductAssault = function()
+        return true
+    end
+    ai:PlanAttacks()
+    confirm(#ai.AssaultsPlanned == 1 and ai.AssaultsPlanned[1].DefendingRegion == 70)
+    confirm(ai.PriorityAssaultPlanned == false)
+end
+
+local function test_patch09_bare_launchpad_depot()
+    local bare = {
+        category = 'SupplyDepot',
+        frontline = true,
+        surrounded = false,
+        is_planned_atk = true,
+        cur_lvl = 0,
+        next_lvl = 1,
+        existing_count = 0,
+        cost = 600,
+        my_inf = 10,
+        my_tanks = 0,
+        my_arty = 0,
+        my_air = 0,
+        total_corps = 10,
+        planned_target_corps = 2,
+        enemy_max_inf = 2,
+        enemy_air = 0,
+        sup_bank = 2000,
+        heat = 0,
+        fatigue = 0,
+        stars_lost = 0,
+        game_round = 10,
+        depot_lvl = 0,
+        conn_cnt = 4,
+    }
+    local sc, ess = StratRule.score_building_candidate(bare, StratData)
+    confirm(sc > 0 and ess == false)
+    bare.existing_count = 1
+    local sc2 = StratRule.score_building_candidate(bare, StratData)
+    confirm(sc2 < 0)
+end
+
+test_patch13_victory_signal_hook()
+test_patch14_supply_1000g_fallback()
+test_patch08_phantom_priority_assault()
+test_patch09_bare_launchpad_depot()
 print('test_enemy_commander_strategic: PASS')
