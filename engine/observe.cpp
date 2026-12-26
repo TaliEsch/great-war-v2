@@ -860,4 +860,52 @@ DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const 
     return install_detour(host, layout, hook_err);
 }
 
+CarryErr query_region_state(DWORD region_id, RegionStateOut* out) {
+    if (out == nullptr) {
+        return CarryErr::kUnavailable;
+    }
+    *out = {};
+    const ObserveState& s = observe_state();
+    if (s.original_raw == nullptr || s.host.image_base == nullptr) {
+        return CarryErr::kUnavailable;
+    }
+    if (region_id == 0UL || region_id >= kInvalidObjectId) {
+        return CarryErr::kBadRange;
+    }
+    std::uint16_t comp_id = kInvalidSlot;
+    if (!read_comp_type_id(s, comp_id)) {
+        return CarryErr::kUnavailable;
+    }
+    std::uint32_t obj_id = kInvalidObjectId;
+    if (!lookup_defender_obj_id(s, static_cast<std::uint32_t>(region_id), obj_id)) {
+        return CarryErr::kBadObject;
+    }
+    const void* obj = find_game_object(s, obj_id);
+    if (obj == nullptr) {
+        return CarryErr::kBadObject;
+    }
+    const void* comp = find_component_readonly(s, obj, comp_id);
+    if (comp == nullptr || !valid_region_vtables(s, comp)) {
+        return CarryErr::kBadComponent;
+    }
+    BattleRead probe{};
+    probe.region = static_cast<std::int32_t>(region_id);
+    if (!read_defender_fields(s, comp, probe)) {
+        return CarryErr::kBadComponent;
+    }
+    std::uint32_t owner_raw = 0xFFFFFFFFU;
+    if (!read_at({.base = comp, .offset = s.layout.off_reg_owner}, owner_raw)) {
+        return CarryErr::kBadComponent;
+    }
+    decode_owner_faction(owner_raw, probe);
+    *out = {
+        .region = region_id,
+        .cur_stars = probe.cur_stars,
+        .max_stars = probe.max_stars,
+        .depth = probe.depth,
+        .owner = probe.faction_key,
+    };
+    return CarryErr::kOk;
+}
+
 } // namespace tgwv2

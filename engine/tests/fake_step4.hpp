@@ -581,14 +581,15 @@ inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
     guard[2] = 4019U;
     Step4World& w = world4();
     if (query_buf == nullptr) {
-        const auto probe = reinterpret_cast<std::uintptr_t>(result);
-        const auto ra = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
-        if (probe == 1U) {
-            w.ret_build_impl_addr = ra;
-        } else if (probe == 2U) {
-            w.ret_build_ai_addr = ra;
-        } else if (probe == 3U) {
-            w.ret_build_alt_addr = ra;
+        if (result != nullptr) {
+            const auto ra = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+            if (result->reason == 1U) {
+                w.ret_build_impl_addr = ra;
+            } else if (result->reason == 2U) {
+                w.ret_build_ai_addr = ra;
+            } else if (result->reason == 3U) {
+                w.ret_build_alt_addr = ra;
+            }
         }
         return false;
     }
@@ -721,23 +722,23 @@ inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
     return ok && anchor == 22;
 }
 
-[[gnu::noinline]] inline std::uint32_t __fastcall fake_upgrade_structure(void* grid, const void* target_type,
-                                                                         void* builder_obj, void* old_struct_obj,
-                                                                         void* payer, std::uint8_t check_cost,
-                                                                         float build_time) {
+template <typename... Args> [[gnu::noinline]] inline std::uint32_t __fastcall fake_upgrade_structure(Args... args) {
+    const auto tup = std::make_tuple(args...);
     std::array<volatile std::uint64_t, 4> guard{};
-    guard[0] = reinterpret_cast<std::uintptr_t>(grid);
-    guard[1] = reinterpret_cast<std::uintptr_t>(target_type);
-    guard[2] = reinterpret_cast<std::uintptr_t>(builder_obj);
-    guard[3] = reinterpret_cast<std::uintptr_t>(old_struct_obj);
-    static_cast<void>(payer);
-    static_cast<void>(check_cost);
-    static_cast<void>(build_time);
-    if (old_struct_obj == nullptr) {
+    guard[0] = reinterpret_cast<std::uintptr_t>(std::get<0>(tup));
+    guard[1] = reinterpret_cast<std::uintptr_t>(std::get<1>(tup));
+    guard[2] = reinterpret_cast<std::uintptr_t>(std::get<2>(tup));
+    guard[3] = reinterpret_cast<std::uintptr_t>(std::get<3>(tup));
+    if (std::get<3>(tup) == nullptr) {
         return 0U;
     }
     world4().upgrade_calls += 1;
     return 777U;
+}
+
+inline std::uint32_t call_fake_upgrade(void* old_struct_obj) {
+    return fake_upgrade_structure<void*, const void*, void*, void*, void*, std::uint8_t, float>(
+        nullptr, nullptr, nullptr, old_struct_obj, nullptr, 1U, 0.0F);
 }
 
 [[gnu::noinline]] inline void __fastcall fake_recreate_front_state(void* self) {
@@ -787,6 +788,47 @@ inline FakeMsvcVec make_vec1(const auto* elem) {
         .last = reinterpret_cast<std::uintptr_t>(elem + 1U),
         .end = reinterpret_cast<std::uintptr_t>(elem + 1U),
     };
+}
+
+inline void init_world4_objs(Step4World& w) {
+    w.struct10 = {.owner = &w.obj10};
+    w.struct20 = {.owner = &w.obj20};
+    w.struct30 = {.owner = &w.obj30};
+    w.struct40 = {.owner = &w.obj40};
+    w.pos10 = {.owner = &w.obj10, .x = 100.0F, .y = 200.0F};
+    w.pos20 = {.owner = &w.obj20, .x = 500.0F, .y = 500.0F};
+    w.pos40 = {.owner = &w.obj40, .x = 120.0F, .y = 200.0F};
+    w.obj10 = {
+        .vtable = &w.go_vt,
+        .id = 10UL,
+        .dmg = &w.dmg10,
+        .trench = &w.trench10,
+        .structure = &w.struct10,
+        .pos = &w.pos10,
+    };
+    w.obj20 = {
+        .vtable = &w.go_vt,
+        .id = 20UL,
+        .dmg = &w.dmg20,
+        .trench = &w.trench20,
+        .structure = &w.struct20,
+        .pos = &w.pos20,
+    };
+    w.obj30 = {.vtable = &w.go_vt, .id = 30UL, .dmg = &w.dmg30, .trench = &w.trench30, .structure = &w.struct30};
+    w.obj40 = {
+        .vtable = &w.go_vt,
+        .id = 40UL,
+        .dmg = &w.dmg40,
+        .trench = nullptr,
+        .structure = &w.struct40,
+        .pos = &w.pos40,
+    };
+    w.obj50 = {.vtable = &w.go_vt, .id = 50UL, .trench = &w.trench50};
+    w.obj60 = {.vtable = &w.go_vt, .id = 60UL, .flags = 1ULL << 59U, .trench = &w.trench60};
+    w.obj70 = {.vtable = &w.go_vt, .id = 70UL, .trench = &w.trench70};
+    w.obj80 = {.vtable = &w.go_vt, .id = 80UL, .trench = &w.trench80};
+    w.obj155 = {.vtable = &w.player_go_vt, .id = 155UL};
+    w.obj156 = {.vtable = &w.player_go_vt, .id = 156UL, .flags = 1ULL << 59U};
 }
 
 inline void init_world4_grid_and_objs(Step4World& w) {
@@ -852,34 +894,7 @@ inline void init_world4_grid_and_objs(Step4World& w) {
         .pts = w.pts80.data(),
         .pt_count = w.pts80.size(),
     };
-    w.struct10 = {.owner = &w.obj10};
-    w.struct20 = {.owner = &w.obj20};
-    w.struct30 = {.owner = &w.obj30};
-    w.struct40 = {.owner = &w.obj40};
-    w.pos10 = {.owner = &w.obj10, .x = 100.0F, .y = 200.0F};
-    w.pos20 = {.owner = &w.obj20, .x = 500.0F, .y = 500.0F};
-    w.pos40 = {.owner = &w.obj40, .x = 120.0F, .y = 200.0F};
-    w.obj10 = {.vtable = &w.go_vt,
-               .id = 10UL,
-               .dmg = &w.dmg10,
-               .trench = &w.trench10,
-               .structure = &w.struct10,
-               .pos = &w.pos10};
-    w.obj20 = {.vtable = &w.go_vt,
-               .id = 20UL,
-               .dmg = &w.dmg20,
-               .trench = &w.trench20,
-               .structure = &w.struct20,
-               .pos = &w.pos20};
-    w.obj30 = {.vtable = &w.go_vt, .id = 30UL, .dmg = &w.dmg30, .trench = &w.trench30, .structure = &w.struct30};
-    w.obj40 = {
-        .vtable = &w.go_vt, .id = 40UL, .dmg = &w.dmg40, .trench = nullptr, .structure = &w.struct40, .pos = &w.pos40};
-    w.obj50 = {.vtable = &w.go_vt, .id = 50UL, .trench = &w.trench50};
-    w.obj60 = {.vtable = &w.go_vt, .id = 60UL, .flags = 1ULL << 59U, .trench = &w.trench60};
-    w.obj70 = {.vtable = &w.go_vt, .id = 70UL, .trench = &w.trench70};
-    w.obj80 = {.vtable = &w.go_vt, .id = 80UL, .trench = &w.trench80};
-    w.obj155 = {.vtable = &w.player_go_vt, .id = 155UL};
-    w.obj156 = {.vtable = &w.player_go_vt, .id = 156UL, .flags = 1ULL << 59U};
+    init_world4_objs(w);
 }
 
 inline void init_world4() {
@@ -906,12 +921,12 @@ inline void init_world4() {
     w.instance = {.pad0 = 0U, .obj_mgr = &w.obj_mgr, .settings = &w.settings};
     static_cast<void>(call_load_tactical_return(nullptr));
     static_cast<void>(call_sell_setup_occ(nullptr, false));
-    static_cast<void>(
-        call_validate_build_impl(nullptr, reinterpret_cast<FakePlaceRawResult*>(static_cast<std::uintptr_t>(1U))));
-    static_cast<void>(
-        call_validate_build_ai(nullptr, reinterpret_cast<FakePlaceRawResult*>(static_cast<std::uintptr_t>(2U))));
-    static_cast<void>(
-        call_validate_build_alt(nullptr, reinterpret_cast<FakePlaceRawResult*>(static_cast<std::uintptr_t>(3U))));
+    FakePlaceRawResult probe_impl{.reason = 1U};
+    FakePlaceRawResult probe_ai{.reason = 2U};
+    FakePlaceRawResult probe_alt{.reason = 3U};
+    static_cast<void>(call_validate_build_impl(nullptr, &probe_impl));
+    static_cast<void>(call_validate_build_ai(nullptr, &probe_ai));
+    static_cast<void>(call_validate_build_alt(nullptr, &probe_alt));
 }
 
 struct SpecBuf {
@@ -1054,7 +1069,8 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     const auto* cache_fn = reinterpret_cast<const unsigned char*>(&fake_cache_data);
     const auto* load_fn = reinterpret_cast<const unsigned char*>(&fake_load_save);
     const auto* sell_fn = reinterpret_cast<const unsigned char*>(&fake_sell_structure);
-    const auto* upg_fn = reinterpret_cast<const unsigned char*>(&fake_upgrade_structure);
+    const auto* upg_fn = reinterpret_cast<const unsigned char*>(
+        &fake_upgrade_structure<void*, const void*, void*, void*, void*, std::uint8_t, float>);
     const auto* val_fn = reinterpret_cast<const unsigned char*>(&fake_validate_place);
     const unsigned long rec_patch = fake_step1::detect_patch_len(rec_fn);
     const unsigned long cache_patch = fake_step1::detect_patch_len(cache_fn);
@@ -1345,6 +1361,89 @@ inline int verify_step4_placement_check(fake_step3::FakeVm& vm) {
     return untouched ? 0 : 108;
 }
 
+struct RegionExpect {
+    double region = 0.0;
+    double cur_stars = 0.0;
+    double max_stars = 0.0;
+    double depth = 0.0;
+    std::string_view faction;
+    std::string_view holder;
+};
+
+inline bool expect_region_state(fake_step3::FakeVm& vm, RegionExpect exp) {
+    const fake_step3::FakeVal arg{.type = bridge::kLuaTNumber, .num_val = exp.region};
+    if (fake_step3::invoke_prim(vm, "Get_Region_State", &arg, 1, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
+        return false;
+    }
+    const fake_step3::FakeVal tbl = fake_step3::read_slot(&vm, -1);
+    vm.top -= 1;
+    if (tbl.type != bridge::kLuaTTable) {
+        return false;
+    }
+    const auto reg = fake_step3::table_get_str(&vm, tbl.table_id, "region");
+    const auto cur = fake_step3::table_get_str(&vm, tbl.table_id, "cur_stars");
+    const auto mx = fake_step3::table_get_str(&vm, tbl.table_id, "max_stars");
+    const auto dep = fake_step3::table_get_str(&vm, tbl.table_id, "depth");
+    const auto fac = fake_step3::table_get_str(&vm, tbl.table_id, "faction");
+    const auto hld = fake_step3::table_get_str(&vm, tbl.table_id, "holder");
+    return reg.type == bridge::kLuaTNumber && reg.num_val == exp.region && cur.type == bridge::kLuaTNumber &&
+           cur.num_val == exp.cur_stars && mx.type == bridge::kLuaTNumber && mx.num_val == exp.max_stars &&
+           dep.type == bridge::kLuaTNumber && dep.num_val == exp.depth && fac.type == bridge::kLuaTString &&
+           std::string_view(fac.str.data(), fac.str_len) == exp.faction && hld.type == bridge::kLuaTString &&
+           std::string_view(hld.str.data(), hld.str_len) == exp.holder;
+}
+
+inline int verify_step4_region_state(fake_step3::FakeVm& vm) {
+    using fake_step3::FakeVal;
+    if (!expect_region_state(
+            vm,
+            {.region = 19.0, .cur_stars = 3.0, .max_stars = 4.0, .depth = 2.0, .faction = "ALLIED", .holder = "F1"}) ||
+        !expect_region_state(
+            vm,
+            {.region = 32.0, .cur_stars = 4.0, .max_stars = 4.0, .depth = 1.0, .faction = "GERMAN", .holder = "F2"}) ||
+        !expect_region_state(
+            vm,
+            {.region = 20.0, .cur_stars = 3.0, .max_stars = 4.0, .depth = 2.0, .faction = "GERMAN", .holder = "F2"})) {
+        return 178;
+    }
+    // Live owner/star change (e.g. auto-resolve or holder flip) is immediately reflected.
+    fake_step1::FakeWorld& w1 = fake_step1::globals().world;
+    const std::uint32_t saved_owner = w1.att_comp.owner_id;
+    const std::int32_t saved_stars = w1.att_comp.cur_stars;
+    w1.att_comp.owner_id = 12U;
+    w1.att_comp.cur_stars = 2;
+    const bool bounced = expect_region_state(
+        vm, {.region = 19.0, .cur_stars = 2.0, .max_stars = 4.0, .depth = 3.0, .faction = "GERMAN", .holder = "F2"});
+    w1.att_comp.owner_id = saved_owner;
+    w1.att_comp.cur_stars = saved_stars;
+    if (!bounced) {
+        return 179;
+    }
+    // Refusals: missing region, out-of-range IDs, wrong arg count/type, and corrupt component vtable.
+    const std::array<FakeVal, 2> two_args = {
+        FakeVal{.type = bridge::kLuaTNumber, .num_val = 19.0},
+        FakeVal{.type = bridge::kLuaTNumber, .num_val = 20.0},
+    };
+    const FakeVal bad_zero{.type = bridge::kLuaTNumber, .num_val = 0.0};
+    const FakeVal bad_hi{.type = bridge::kLuaTNumber, .num_val = 32767.0};
+    const FakeVal bad_missing{.type = bridge::kLuaTNumber, .num_val = 999.0};
+    const FakeVal bad_str = fake_step3::make_str("19");
+    if (!expect_err_prefix(vm, "Get_Region_State", nullptr, 0, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Get_Region_State", two_args.data(), 2, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Get_Region_State", &bad_str, 1, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Get_Region_State", &bad_zero, 1, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Get_Region_State", &bad_hi, 1, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Get_Region_State", &bad_missing, 1, "ERR_BAD_OBJECT")) {
+        return 180;
+    }
+    const std::uint64_t saved_vt = w1.att_comp.vtable;
+    w1.att_comp.vtable = 0U;
+    const FakeVal r19{.type = bridge::kLuaTNumber, .num_val = 19.0};
+    const bool bad_vt_refused = expect_err_prefix(vm, "Get_Region_State", &r19, 1, "ERR_BAD_COMPONENT");
+    w1.att_comp.vtable = saved_vt;
+    return bad_vt_refused ? 0 : 181;
+}
+
 inline int verify_step4_reads(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
     if (fake_step3::invoke_prim(vm, "Get_Info", nullptr, 0, fake_step3::LuaNResults::kOne) != bridge::kLuaOk) {
@@ -1376,6 +1475,9 @@ inline int verify_step4_reads(fake_step3::FakeVm& vm) {
     }
     if (const int links_rc = verify_step4_trench_links(vm); links_rc != 0) {
         return links_rc;
+    }
+    if (const int reg_rc = verify_step4_region_state(vm); reg_rc != 0) {
+        return reg_rc;
     }
     return verify_step4_placement_check(vm);
 }
@@ -1486,18 +1588,24 @@ inline bool expect_suppressed_res(fake_step3::FakeVm& vm, SuppressedExpect want)
            leaf_ok;
 }
 
-inline std::array<fake_step3::FakeVal, 3> make_veto_args(double x, double y, double r) {
+struct VetoCircleArg {
+    double x = 0.0;
+    double y = 0.0;
+    double r = 0.0;
+};
+
+inline std::array<fake_step3::FakeVal, 3> make_veto_args(VetoCircleArg c) {
     return {
         {
-            {.type = bridge::kLuaTNumber, .num_val = x},
-            {.type = bridge::kLuaTNumber, .num_val = y},
-            {.type = bridge::kLuaTNumber, .num_val = r},
+            {.type = bridge::kLuaTNumber, .num_val = c.x},
+            {.type = bridge::kLuaTNumber, .num_val = c.y},
+            {.type = bridge::kLuaTNumber, .num_val = c.r},
         },
     };
 }
 
-inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, double x, double y, double r, double want_count) {
-    const auto args = make_veto_args(x, y, r);
+inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, VetoCircleArg c, double want_count) {
+    const auto args = make_veto_args(c);
     if (fake_step3::invoke_prim(vm, "Add_Work_Veto_Circle", args.data(), 3, fake_step3::LuaNResults::kTwo) !=
         bridge::kLuaOk) {
         return false;
@@ -1509,12 +1617,17 @@ inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, double x, double y, doubl
            cnt.num_val == want_count;
 }
 
-inline std::array<unsigned char, (4U * sizeof(FakePlaceEntity)) + 16U> make_synth_place_query(float x, float y) {
+struct SynthPos {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+inline std::array<unsigned char, (4U * sizeof(FakePlaceEntity)) + 16U> make_synth_place_query(SynthPos pos) {
     std::array<unsigned char, (4U * sizeof(FakePlaceEntity)) + 16U> buf{};
     auto* slot0 = reinterpret_cast<FakePlaceEntity*>(buf.data());
     slot0->player = &world4().obj155;
-    slot0->x = x;
-    slot0->y = y;
+    slot0->x = pos.x;
+    slot0->y = pos.y;
     const std::size_t flags_off = 4U * sizeof(FakePlaceEntity);
     buf[flags_off] = 1U;
     buf[flags_off + 1U] = 1U;
@@ -1523,14 +1636,18 @@ inline std::array<unsigned char, (4U * sizeof(FakePlaceEntity)) + 16U> make_synt
 
 inline void free_place_result_eff(FakePlaceRawResult& res) {
     if (res.eff.first != 0U) {
-        fake_engine_free(reinterpret_cast<void*>(res.eff.first));
+        void* ptr = nullptr;
+        std::memcpy(static_cast<void*>(&ptr), &res.eff.first, sizeof(ptr));
+        fake_engine_free(ptr);
         res.eff = {};
     }
 }
 
+inline void cycle_vm1_sandbox();
+
 inline int verify_step4_work_veto_log_only(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
-    if (!expect_add_veto_ok(vm, 100.0, 200.0, 150.0, 1.0)) {
+    if (!expect_add_veto_ok(vm, {.x = 100.0, .y = 200.0, .r = 150.0}, 1.0)) {
         return 160;
     }
     // In log_only=1, all three hooks observe and log dry_run=1 refused=0 without blocking the callee.
@@ -1540,11 +1657,10 @@ inline int verify_step4_work_veto_log_only(fake_step3::FakeVm& vm) {
     if (!call_sell_user(&w.struct10, false) || w.struct10.sell_count != sell_before + 1) {
         return 161;
     }
-    if (fake_upgrade_structure(nullptr, nullptr, nullptr, &w.obj10, nullptr, 1U, 0.0F) != 777U ||
-        w.upgrade_calls != upg_before + 1) {
+    if (call_fake_upgrade(&w.obj10) != 777U || w.upgrade_calls != upg_before + 1) {
         return 162;
     }
-    const auto q_in = make_synth_place_query(100.0F, 200.0F);
+    const auto q_in = make_synth_place_query({.x = 100.0F, .y = 200.0F});
     FakePlaceRawResult res{};
     const bool build_ok = call_validate_build_impl(q_in.data(), &res);
     free_place_result_eff(res);
@@ -1560,13 +1676,13 @@ inline int verify_step4_work_veto_log_only(fake_step3::FakeVm& vm) {
 inline int verify_step4_work_veto_args_and_cap(fake_step3::FakeVm& vm) {
     Step4World& w = world4();
     const fake_step3::FakeVal one_arg{.type = bridge::kLuaTNumber, .num_val = 1.0};
-    const auto ok_args = make_veto_args(100.0, 200.0, 150.0);
+    const auto ok_args = make_veto_args({.x = 100.0, .y = 200.0, .r = 150.0});
     std::array<fake_step3::FakeVal, 3> bad_type = ok_args;
     bad_type[0] = fake_step3::make_str("x");
-    const auto bad_r0 = make_veto_args(100.0, 200.0, 0.0);
-    const auto bad_rneg = make_veto_args(100.0, 200.0, -5.0);
-    const auto bad_rbig = make_veto_args(100.0, 200.0, 200000.0);
-    const auto bad_nan = make_veto_args(std::numeric_limits<double>::quiet_NaN(), 200.0, 100.0);
+    const auto bad_r0 = make_veto_args({.x = 100.0, .y = 200.0, .r = 0.0});
+    const auto bad_rneg = make_veto_args({.x = 100.0, .y = 200.0, .r = -5.0});
+    const auto bad_rbig = make_veto_args({.x = 100.0, .y = 200.0, .r = 200000.0});
+    const auto bad_nan = make_veto_args({.x = std::numeric_limits<double>::quiet_NaN(), .y = 200.0, .r = 100.0});
     if (!expect_err_prefix(vm, "Clear_Work_Veto_Circles", &one_arg, 1, "ERR_ARG_COUNT") ||
         !expect_err_prefix(vm, "Add_Work_Veto_Circle", ok_args.data(), 2, "ERR_ARG_COUNT") ||
         !expect_err_prefix(vm, "Add_Work_Veto_Circle", bad_type.data(), 3, "ERR_ARG_VALUE") ||
@@ -1584,7 +1700,8 @@ inline int verify_step4_work_veto_args_and_cap(fake_step3::FakeVm& vm) {
         return 166;
     }
     for (std::uint32_t i = 0U; i < kMaxVetoCircles; ++i) {
-        if (!expect_add_veto_ok(vm, static_cast<double>(i * 10U), 0.0, 50.0, static_cast<double>(i + 1U))) {
+        if (!expect_add_veto_ok(vm, {.x = static_cast<double>(i * 10U), .y = 0.0, .r = 50.0},
+                                static_cast<double>(i + 1U))) {
             return 167;
         }
     }
@@ -1595,35 +1712,30 @@ inline int verify_step4_work_veto_args_and_cap(fake_step3::FakeVm& vm) {
     return 0;
 }
 
-inline int verify_step4_work_veto_live(fake_step3::FakeVm& vm) {
-    if (const int arg_rc = verify_step4_work_veto_args_and_cap(vm); arg_rc != 0) {
-        return arg_rc;
-    }
-    Step4World& w = world4();
-    if (!expect_add_veto_ok(vm, 100.0, 200.0, 150.0, 1.0)) {
-        return 169;
-    }
+inline int verify_step4_veto_sell_and_upgrade(Step4World& w) {
     // 1) Sell: user sell inside circle refused; outside allowed; setup-occ caller & force_sell=true exempt.
-    int sell10 = w.struct10.sell_count;
-    int sell20 = w.struct20.sell_count;
-    if (call_sell_user(&w.struct10, false) || w.struct10.sell_count != sell10 || !call_sell_user(&w.struct20, false) ||
-        w.struct20.sell_count != ++sell20 || !call_sell_setup_occ(&w.struct10, false) ||
-        w.struct10.sell_count != ++sell10 || !call_sell_user(&w.struct10, true) || w.struct10.sell_count != ++sell10) {
+    const int sell10 = w.struct10.sell_count;
+    const int sell20 = w.struct20.sell_count;
+    const bool sell_in_refused = !call_sell_user(&w.struct10, false) && w.struct10.sell_count == sell10;
+    const bool sell_out_ok = call_sell_user(&w.struct20, false) && w.struct20.sell_count == sell20 + 1;
+    const bool sell_occ_ok = call_sell_setup_occ(&w.struct10, false) && w.struct10.sell_count == sell10 + 1;
+    const bool sell_force_ok = call_sell_user(&w.struct10, true) && w.struct10.sell_count == sell10 + 2;
+    if (!sell_in_refused || !sell_out_ok || !sell_occ_ok || !sell_force_ok) {
         return 170;
     }
     // 2) Upgrade: inside circle refused (returns 0xFFFF invalid sentinel); outside allowed (returns 777).
-    int upg = w.upgrade_calls;
-    if (fake_upgrade_structure(nullptr, nullptr, nullptr, &w.obj10, nullptr, 1U, 0.0F) != 0xFFFFU ||
-        w.upgrade_calls != upg ||
-        fake_upgrade_structure(nullptr, nullptr, nullptr, &w.obj20, nullptr, 1U, 0.0F) != 777U ||
-        w.upgrade_calls != ++upg) {
-        return 171;
-    }
+    const int upg = w.upgrade_calls;
+    const bool upg_in_refused = call_fake_upgrade(&w.obj10) == 0xFFFFU && w.upgrade_calls == upg;
+    const bool upg_out_ok = call_fake_upgrade(&w.obj20) == 777U && w.upgrade_calls == upg + 1;
+    return (upg_in_refused && upg_out_ok) ? 0 : 171;
+}
+
+inline int verify_step4_veto_build(fake_step3::FakeVm& vm, const Step4World& w) {
     // 3) Build: all 3 build callers refused inside circle with reason=13; non-build caller, outside circle, and
     // Lua Check_Structure_Placement (which calls orig_validate_place directly) all succeed.
-    const auto q_in = make_synth_place_query(100.0F, 200.0F);
-    const auto q_out = make_synth_place_query(100.0F, 600.0F);
-    int val_calls = w.validate_place_calls;
+    const auto q_in = make_synth_place_query({.x = 100.0F, .y = 200.0F});
+    const auto q_out = make_synth_place_query({.x = 100.0F, .y = 600.0F});
+    const int val_calls = w.validate_place_calls;
     FakePlaceRawResult r_impl{};
     FakePlaceRawResult r_ai{};
     FakePlaceRawResult r_alt{};
@@ -1638,36 +1750,59 @@ inline int verify_step4_work_veto_live(fake_step3::FakeVm& vm) {
     FakePlaceRawResult r_outside{};
     const bool out_ok = call_validate_build_impl(q_out.data(), &r_outside);
     free_place_result_eff(r_outside);
+    const bool lua_ok = expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
+                                         {.ok = true, .reason = "Success", .code = 0.0});
     if (!nb_ok || r_nonbuild.reason != 0U || !out_ok || r_outside.reason != 0U ||
-        w.validate_place_calls != val_calls + 2 ||
-        !expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
-                          {.ok = true, .reason = "Success", .code = 0.0})) {
+        w.validate_place_calls != val_calls + 3 || !lua_ok) {
         return 173;
     }
+    return 0;
+}
+
+inline bool expect_sell10_allowed(Step4World& w) {
+    const int before = w.struct10.sell_count;
+    return call_sell_user(&w.struct10, false) && w.struct10.sell_count == before + 1;
+}
+
+inline int verify_step4_veto_auto_clear(fake_step3::FakeVm& vm, Step4World& w) {
+    constexpr VetoCircleArg kCircle{.x = 100.0, .y = 200.0, .r = 150.0};
     // 4) Auto-clear on Cache_Data, Load_Save, Recreate, and all-VMs-closed.
     fake_cache_data(&w.instance);
-    if (!call_sell_user(&w.struct10, false) || w.struct10.sell_count != ++sell10) {
+    if (!expect_sell10_allowed(w)) {
         return 174;
     }
-    if (!expect_add_veto_ok(vm, 100.0, 200.0, 150.0, 1.0) || !call_load_manual(&w.obj_mgr) ||
-        !call_sell_user(&w.struct10, false) || w.struct10.sell_count != ++sell10) {
+    if (!expect_add_veto_ok(vm, kCircle, 1.0) || !call_load_manual(&w.obj_mgr) || !expect_sell10_allowed(w)) {
         return 175;
     }
-    if (!expect_add_veto_ok(vm, 100.0, 200.0, 150.0, 1.0)) {
+    if (!expect_add_veto_ok(vm, kCircle, 1.0)) {
         return 176;
     }
     fake_recreate_front_state(&w.instance);
-    if (!call_sell_user(&w.struct10, false) || w.struct10.sell_count != ++sell10) {
+    if (!expect_sell10_allowed(w)) {
         return 176;
     }
-    if (!expect_add_veto_ok(vm, 100.0, 200.0, 150.0, 1.0)) {
+    if (!expect_add_veto_ok(vm, kCircle, 1.0)) {
         return 177;
     }
     cycle_vm1_sandbox();
-    if (!call_sell_user(&w.struct10, false) || w.struct10.sell_count != ++sell10 || w.engine_alloc_balance != 0) {
-        return 177;
+    return (expect_sell10_allowed(w) && w.engine_alloc_balance == 0) ? 0 : 177;
+}
+
+inline int verify_step4_work_veto_live(fake_step3::FakeVm& vm) {
+    if (const int arg_rc = verify_step4_work_veto_args_and_cap(vm); arg_rc != 0) {
+        return arg_rc;
     }
-    return 0;
+    Step4World& w = world4();
+    if (!expect_add_veto_ok(vm, {.x = 100.0, .y = 200.0, .r = 150.0}, 1.0)) {
+        return 169;
+    }
+    if (const int su_rc = verify_step4_veto_sell_and_upgrade(w); su_rc != 0) {
+        return su_rc;
+    }
+    if (const int b_rc = verify_step4_veto_build(vm, w); b_rc != 0) {
+        return b_rc;
+    }
+    return verify_step4_veto_auto_clear(vm, w);
 }
 
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {

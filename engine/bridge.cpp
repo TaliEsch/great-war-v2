@@ -74,6 +74,7 @@ enum class PrimId : std::uint8_t {
     kRequestRestart = 26,
     kClearWorkVetoCircles = 27,
     kAddWorkVetoCircle = 28,
+    kGetRegionState = 29,
 };
 
 struct PrimEntry {
@@ -94,7 +95,7 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 15> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 16> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
         {.name = "Clear_Native_Recreate_Rules", .id = PrimId::kClearNativeRecreateRules},
@@ -104,6 +105,7 @@ constexpr std::array<PrimEntry, 15> kCarryoverPrimitives = {
         {.name = "Get_Trench_Occupied", .id = PrimId::kGetTrenchOccupied},
         {.name = "Get_Trench_Links", .id = PrimId::kGetTrenchLinks},
         {.name = "Check_Structure_Placement", .id = PrimId::kCheckStructurePlacement},
+        {.name = "Get_Region_State", .id = PrimId::kGetRegionState},
         {.name = "On_Before_Cache_Tactical", .id = PrimId::kOnBeforeCacheTactical},
         {.name = "Set_Object_Health", .id = PrimId::kSetObjectHealth},
         {.name = "Remove_Structure", .id = PrimId::kRemoveStructure},
@@ -1165,6 +1167,61 @@ int handle_store_write(const BridgeState& st, LuaState* state, bool is_dll_list)
     return 2;
 }
 
+const char* region_faction_name(maps::FactionKey key) {
+    if (key == maps::FactionKey::kAllied) {
+        return "ALLIED";
+    }
+    if (key == maps::FactionKey::kGerman) {
+        return "GERMAN";
+    }
+    return "UNKNOWN";
+}
+
+const char* region_holder_token(maps::FactionKey key) {
+    if (key == maps::FactionKey::kAllied) {
+        return "F1";
+    }
+    if (key == maps::FactionKey::kGerman) {
+        return "F2";
+    }
+    return "UNKNOWN";
+}
+
+int handle_get_region_state(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->get_region_state == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 1) {
+        return push_err(api, state, "ERR_ARG_COUNT: Get_Region_State expects single positive integer region_id");
+    }
+    DWORD region_id = 0;
+    if (!read_obj_id_arg(api, state, region_id)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Get_Region_State expects positive integer region_id");
+    }
+    RegionStateOut res{};
+    if (const CarryErr err = st.host.ext->get_region_state(region_id, &res); err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    if (api.checkstack(state, 4) == 0) {
+        return push_err(api, state, "ERR_STACK: Lua stack overflow");
+    }
+    api.createtable(state, 0, 6);
+    api.pushinteger(state, static_cast<LuaInteger>(res.region));
+    api.setfield(state, -2, "region");
+    api.pushinteger(state, static_cast<LuaInteger>(res.cur_stars));
+    api.setfield(state, -2, "cur_stars");
+    api.pushinteger(state, static_cast<LuaInteger>(res.max_stars));
+    api.setfield(state, -2, "max_stars");
+    api.pushinteger(state, static_cast<LuaInteger>(res.depth));
+    api.setfield(state, -2, "depth");
+    api.pushstring(state, region_faction_name(res.owner));
+    api.setfield(state, -2, "faction");
+    api.pushstring(state, region_holder_token(res.owner));
+    api.setfield(state, -2, "holder");
+    return 1;
+}
+
 int handle_clear_work_veto_circles(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_carryover(st) || st.host.ext->clear_work_veto_circles == nullptr) {
@@ -1279,6 +1336,8 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_get_trench_links(*st, state);
     case PrimId::kCheckStructurePlacement:
         return handle_check_structure_placement(*st, state);
+    case PrimId::kGetRegionState:
+        return handle_get_region_state(*st, state);
     case PrimId::kOnBeforeCacheTactical:
         return handle_on_before_cache_tactical(*st, state);
     case PrimId::kSetObjectHealth:
