@@ -104,10 +104,11 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
         'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules'}}}
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
-    globals = {'ServerTacticalStrategicScriptEvent_Handler'},
+    globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete'},
     read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
-        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Faction1Control','Faction2Control',
-        MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo'}},
+        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',
+        'Faction1Control','Faction2Control',
+        MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo','MainTimer'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02={fields={'Obj'}}}},
         Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden',
                           'GiveTacticalSupply','StartTacticalStrategicGameEvent'}},

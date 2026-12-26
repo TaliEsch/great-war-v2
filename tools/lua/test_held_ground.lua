@@ -930,6 +930,23 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
         HG.log_marker_spawn('V2_HeldGround_SpawnNotice', 'CAPTURE_POINT_GERMAN_01_000', 2000.4, 4000.2)
             == 'HG marker spawn kind=V2_HeldGround_SpawnNotice cp=CAPTURE_POINT_GERMAN_01_000 x=2000 y=4000'
     )
+    check(
+        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F2', 41.2, 3.8, false)
+            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false'
+    )
+    check(
+        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F1', 45, nil, true)
+            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F1 t=45 rem=na frozen=true'
+    )
+    check(
+        HG.log_freeze(19, 2, 'timer_complete', 2, 45, 0)
+            == 'HG freeze 19:2 reason=timer_complete count=2 t=45 rem=0'
+    )
+    check(
+        HG.log_freeze_skip(19, 2, 'early', 'PRE_BATTLE') == 'HG freeze skip 19:2 reason=early phase=PRE_BATTLE'
+    )
+    check(HG.log_close(19, 2, true, false, 2) == 'HG close 19:2 frozen=true fallback=false count=2')
+    check(HG.log_close(19, 2, false, true, 1) == 'HG close 19:2 frozen=false fallback=true count=1')
 end
 
 test_defaults_and_config_validation()

@@ -223,6 +223,22 @@ local function hg_host(link, base_game, locate, ticket, remove_work, is_restorin
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
             end
         end,
+        register_state = function(ref, fn)
+            if type(Register_Object_Signal) == 'function' then
+                pcall(Register_Object_Signal, ref, 'ObjectStateChanged', fn)
+            end
+        end,
+        remaining_time = function()
+            local timer = type(MapData) == 'table' and MapData.MainTimer or nil
+            if not timer or type(Get_Timer_Remaining_Time) ~= 'function' then
+                return nil
+            end
+            if type(Is_Timer_Active) == 'function' and Is_Timer_Active(timer) ~= true then
+                return nil
+            end
+            local ok, rem = pcall(Get_Timer_Remaining_Time, timer)
+            return ok and type(rem) == 'number' and rem or nil
+        end,
         server = {
             Set_Capture_Point_Owning_Team = PGServer.Set_Capture_Point_Owning_Team,
             Set_Object_Attribute = PGServer.Set_Object_Attribute,
@@ -284,6 +300,15 @@ local function install()
         end
         return stock(data, ...)
     end
+    local stock_complete = MainObjectiveTimerComplete
+    if type(stock_complete) == 'function' then
+        function MainObjectiveTimerComplete(...)
+            if hg_driver and type(hg_driver.on_decision) == 'function' then
+                pcall(hg_driver.on_decision, 'timer_complete')
+            end
+            return stock_complete(...)
+        end
+    end
     local function select(data)
         if driver then
             driver.selection(data, true)
@@ -308,6 +333,10 @@ local function install()
         if not env.held_ground_rt then
             return nil
         end
+        if hg_driver and type(hg_driver.on_close) == 'function' then
+            pcall(hg_driver.on_close)
+        end
+        hg_driver = nil
         local opened =
             env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work, is_restoring))
         if opened then

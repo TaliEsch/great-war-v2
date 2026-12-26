@@ -220,8 +220,9 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     end
     set_pos_mask(500, -9000, 1)
     set_pos_mask(500, 9000, 2)
-    local capture_handlers, timer_state = {}, { started = 0, stopped = 0, active = false }
+    local capture_handlers, state_handlers, timer_state = {}, {}, { started = 0, stopped = 0, active = false }
     local spawned_markers, removed_works, next_marker_id = {}, {}, 9000
+    local clock_rem = { value = nil }
 
     local host = {
         link = kv_api,
@@ -257,6 +258,12 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         end,
         register_capture = function(ref, fn)
             capture_handlers[ref] = fn
+        end,
+        register_state = function(ref, fn)
+            state_handlers[ref] = fn
+        end,
+        remaining_time = function()
+            return clock_rem.value
         end,
         timers = {
             start_battle_tick = function(fn)
@@ -394,6 +401,8 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         ai_calls = ai_calls,
         attr_history = attr_history,
         capture_handlers = capture_handlers,
+        state_handlers = state_handlers,
+        clock_rem = clock_rem,
         timer_state = timer_state,
         spawned_markers = spawned_markers,
         removed_works = removed_works,
@@ -529,12 +538,15 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
         has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
         'proving log 6: HG spawn unlock'
     )
-    check(m_g1.states.ReinforcementSpawnMagnet == true and m_g1.owner == b2.p_f1, 'magnet unlocked for F1')
-    check(b2.timer_state.active == false and b2.timer_state.stopped == 1, 'battle_timer stopped on unlock')
+    check(m_g1.states.ReinforcementSpawnMagnet == true, 'magnet unlocked')
+    check(m_g1.owner == b2.p_f1, 'magnet owned by F1')
+    check(b2.timer_state.active == true, 'battle_timer stays active until close')
 
     -- HQ falls at end of Battle 2 -> clears 19:2 on accepted return
     b2.hq2.team = 1
     d2.on_close()
+    check(b2.timer_state.active == false, 'battle_timer inactive after close')
+    check(b2.timer_state.stopped == 1, 'battle_timer stopped once on close')
     check(has_log(logs, 'HG record 19:2 cp=NONE owner=NONE hq_fell=true'), 'HQ fall recorded')
     link2.kv['df.in'] = nil
     stage_trench_return(senv, link2.kv, reloaded.ticket, 19, 2, 18, 1)
@@ -943,13 +955,15 @@ local function test_march_orders_stock_timer_and_fault_logging()
         clock.fire_tick(true)
     end
     check(m_g1.states.ReinforcementSpawnMagnet == false, 'duplicate ticks ignored')
-    -- 179 real ticks (Is_Timer_Active == false) keep magnet locked; 180th real tick unlocks & stops timer
+    -- 179 real ticks (Is_Timer_Active == false) keep magnet locked; 180th real tick unlocks; close stops timer
     for _ = 1, 179 do
         clock.fire_tick(false)
     end
     check(m_g1.states.ReinforcementSpawnMagnet == false and clock.stopped == 0, 'still locked at 179 real s')
     clock.fire_tick(false)
-    check(m_g1.states.ReinforcementSpawnMagnet == true and clock.stopped == 1, 'real 180th tick unlocked')
+    check(m_g1.states.ReinforcementSpawnMagnet == true and clock.stopped == 0, 'real 180th tick unlocked')
+    driver.on_close()
+    check(clock.stopped == 1, 'battle timer stopped on close')
     check(
         has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
         'V2_MarchOrders synthetic pending-clock timer unlocked at 180 s'
@@ -1347,7 +1361,7 @@ local function test_baseline_failure_latches_removal_and_protects_non_trench()
 end
 
 local function test_differing_approach_swapped_roles_and_tank_passable_fallback()
-    -- Rehearses OWNER-DECISIONS (24 Dec 13:35) + Claude/lead 20:47/20:50:
+    -- Exercises cross-approach Held Ground returns and fault isolation:
     -- (1) Battle 1 closes on 19:2 from Thionville (prev=0) with A1=F2 & G1=F1 -> cold save/reload ->
     --     Battle 2 enters 19:2 from Metz (prev=0, differing border) -> restores BOTH flags + HG match,
     --     plus tank Get_Nearest_Passable_Point throw fallback + Battle-2 recapture early unlock.
@@ -1513,9 +1527,8 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
 end
 
 local function test_autoresolve_holder_and_quiet_star_retirement()
-    -- Rehearses Claude 21:02 + lead 21:03: saved book itself permanently retires stale entries on
-    -- auto win & back, auto loss, quiet star change, and holder change (never resurrected after
-    -- save/load, independent trench history preserved), while auto tie keeps carried flags.
+    -- Exercises saved-book retirement on auto-resolve depth shifts, quiet star shifts, and holder
+    -- changes (never resurrected after save/load, trench history preserved) while ties keep flags.
     local logs = {}
     local senv = make_standing_env(logs)
     local seeded = seed_flag_and_trenches(senv)
@@ -1602,6 +1615,181 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
     )
 end
 
+local function test_decision_freeze_late_retake_duplicate_early_and_fallback()
+    -- 1. Decision-time freeze protects against late post-decision recapture + duplicate/early callbacks
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(61, logs)
+    local fresh_state = Standing.resume(senv, link.api, nil, false)
+    Standing.arm(senv, link.api, fresh_state)
+    local ticket = fresh_state.ticket
+    link.kv['df.in'] = nil
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, false)
+    w.host.ticket = ticket
+    w.clock_rem.value = 4
+    local d = assert(HGRuntime.open(senv, w.host), 'Battle 1 opens for decision freeze test')
+
+    -- Early callback during PRE_BATTLE must be ignored and logged
+    d.on_decision('timer_complete')
+    check(
+        has_log(logs, 'HG freeze skip 19:2 reason=early phase=PRE_BATTLE') and link.kv['df.hg.end'] == nil,
+        'early pre-battle decision callback is skipped without freezing'
+    )
+
+    -- Live battle: flip A1->F2 and G1->F1 at t=41, rem=4; freeze at t=45, rem=0
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    d.on_tick(41)
+    w.cp_a1.team = w.p_f2.team
+    w.cp_g1.team = w.p_f1.team
+    d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_a1 })
+    d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_g1 })
+    check(
+        has_log(logs, 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false')
+            and has_log(logs, 'HG capture 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 t=41 rem=4 frozen=false')
+            and link.kv['df.hg.end'] == nil,
+        'live captures log battle/remaining time and wait for decision before writing df.hg.end'
+    )
+    d.on_tick(4)
+    w.clock_rem.value = 0
+    d.on_decision('timer_complete')
+    check(
+        has_log(logs, 'HG freeze 19:2 reason=timer_complete count=2 t=45 rem=0')
+            and w.timer_state.active == false
+            and w.timer_state.stopped == 1,
+        'decision freezes count=2 at 00:00 and stops battle_timer'
+    )
+    local frozen_pkt = link.kv['df.hg.end']
+    check(type(frozen_pkt) == 'string', 'decision writes frozen df.hg.end')
+
+    -- Late hostile recapture of A1 during post-decision cease-fire/results screen + duplicate callback
+    w.cp_a1.team = w.p_f1.team
+    w.clock_rem.value = nil
+    d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_a1 })
+    d.on_decision('player_state:PlayerLost')
+    check(
+        has_log(logs, 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F1 t=45 rem=na frozen=true')
+            and link.kv['df.hg.end'] == frozen_pkt,
+        'late post-decision recapture is logged frozen=true and never overwrites df.hg.end'
+    )
+
+    -- on_close persists ONLY frozen snapshot without re-reading live CPs; Strategic stores count=2
+    d.on_close()
+    check(
+        has_log(logs, 'HG close 19:2 frozen=true fallback=false count=2') and link.kv['df.hg.end'] == frozen_pkt,
+        'on_close preserves frozen snapshot instead of re-reading late live CPs'
+    )
+    stage_trench_return(senv, link.kv, ticket, 19, 2, 17, 0)
+    link.set_returned(true)
+    local saved_after = Standing.resume(senv, link.api, fresh_state, true)
+    check(
+        has_log(logs, 'HG store 19:2 count=2 ticket=' .. saved_after.ticket)
+            and saved_after.held_ground.fields['19:2'].flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
+            and saved_after.held_ground.fields['19:2'].flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
+        'Strategic stores both decision-time flags despite post-decision A1 recapture'
+    )
+
+    -- 2. Unobserved ending (e.g. human Cease Fire without state signal): honest fallback=true
+    local logs_fb = {}
+    local senv_fb = make_standing_env(logs_fb)
+    local link_fb = make_kv_link(62, logs_fb)
+    link_fb.kv['df.in'] = 'DF_62_1'
+    local w_fb =
+        make_tactical_world(link_fb.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, false)
+    local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'unobserved fallback opens')
+    d_fb.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    w_fb.cp_g1.team = w_fb.p_f1.team
+    d_fb.on_close()
+    check(
+        has_log(logs_fb, 'HG close 19:2 frozen=false fallback=true count=1')
+            and has_log(logs_fb, 'HG record 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 hq_fell=false')
+            and type(link_fb.kv['df.hg.end']) == 'string',
+        'unobserved ending falls back honestly with fallback=true without dropping flags'
+    )
+
+    -- 3. Terminal player states (ObjectStateChanged): WaitingForCeaseFire / Removed ignored; Added freezes
+    local logs_ps = {}
+    local senv_ps = make_standing_env(logs_ps)
+    local link_ps = make_kv_link(63, logs_ps)
+    link_ps.kv['df.in'] = 'DF_63_1'
+    local w_ps =
+        make_tactical_world(link_ps.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, false)
+    local d_ps = assert(HGRuntime.open(senv_ps, w_ps.host), 'player state test opens')
+    d_ps.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    w_ps.cp_a1.team = w_ps.p_f2.team
+    local on_p = assert(w_ps.state_handlers[w_ps.p_f2], 'ObjectStateChanged bound on player')
+    on_p({ Object = w_ps.p_f2, State = 'WaitingForCeaseFire', ChangeType = 'Added' })
+    on_p({ Object = w_ps.p_f2, State = 'PlayerSurrendered', ChangeType = 'Removed' })
+    check(link_ps.kv['df.hg.end'] == nil, 'non-terminal and Removed player state signals do not freeze')
+    on_p({ Object = w_ps.p_f2, State = 'PlayerSurrendered', ChangeType = 'Added' })
+    w_ps.cp_a1.team = w_ps.p_f1.team
+    d_ps.on_close()
+    check(
+        has_log(logs_ps, 'HG freeze 19:2 reason=player_state:PlayerSurrendered count=1 t=0 rem=na')
+            and has_log(logs_ps, 'HG close 19:2 frozen=true fallback=false count=1'),
+        'PlayerSurrendered Added freezes immediately and protects against late recapture'
+    )
+end
+
+local function test_march_orders_decision_wrapper_and_same_vm_cleanup()
+    local logs, senv, link, ticket, w = make_verdun_g1_case(64, false)
+    local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
+    local stock_calls, stock_args, freeze_before_stock = 0, nil, false
+    local main_timer = clock.create()
+    clock.start(main_timer, false, 45, function() end)
+    ---@type table?
+    local captured_spec = nil
+    local env = make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, function(spec)
+        captured_spec = spec
+    end)
+    env.MapData.MainTimer = main_timer
+    env.Get_Timer_Remaining_Time = function(t)
+        return t == main_timer and 0 or nil
+    end
+    env.MainObjectiveTimerComplete = function(a, b)
+        stock_calls = stock_calls + 1
+        stock_args = { a, b }
+        freeze_before_stock = has_log(logs, 'HG freeze 19:2 reason=timer_complete count=1 t=45 rem=0')
+        return 'done', (b or 0) + 1
+    end
+    local chunk = assert(loadfile('tools/lua/return/V2_MarchOrders.lua'))
+    setfenv(chunk, env)
+    chunk()
+    assert(captured_spec ~= nil, 'V2_MarchOrders captured HG spec')
+
+    -- Open Battle 1 driver, advance to BATTLE, trigger wrapped MainObjectiveTimerComplete
+    local d1 = assert(captured_spec.open(senv, link.api, w.host.game, w.host.locate, ticket))
+    d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    d1.on_tick(45)
+    local r1, r2 = env.MainObjectiveTimerComplete('arg1', 6)
+    check(
+        stock_calls == 1
+            and stock_args[1] == 'arg1'
+            and stock_args[2] == 6
+            and r1 == 'done'
+            and r2 == 7
+            and freeze_before_stock
+            and env.MapData.MainTimer == main_timer,
+        'MainObjectiveTimerComplete freezes before stock, forwards args/returns, and makes zero writes'
+    )
+
+    -- Even if observer throws, stock MainObjectiveTimerComplete is still called exactly once
+    local d2 = assert(captured_spec.open(senv, link.api, w.host.game, w.host.locate, ticket))
+    check(
+        has_log(logs, 'HG close 19:2 frozen=true fallback=false count=1'),
+        'reopen closes prior same-VM driver'
+    )
+    d2.on_decision = function()
+        error('simulated observer fault')
+    end
+    local r3, r4 = env.MainObjectiveTimerComplete('arg2', 9)
+    check(
+        stock_calls == 2 and stock_args[1] == 'arg2' and r3 == 'done' and r4 == 10,
+        'observer error still calls stock MainObjectiveTimerComplete exactly once'
+    )
+    d2.on_close()
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
@@ -1614,4 +1802,6 @@ test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
 test_autoresolve_holder_and_quiet_star_retirement()
+test_decision_freeze_late_retake_duplicate_early_and_fallback()
+test_march_orders_decision_wrapper_and_same_vm_cleanup()
 print('test_held_ground_runtime: PASS')
