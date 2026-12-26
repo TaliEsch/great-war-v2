@@ -149,6 +149,7 @@ local HOST = {
     runtime = nil,
     hydrated_root = nil,
     last_line_points = nil,
+    ground_bits = nil,
     company_refs = {},
     orig_load_gameplay_data = nil,
     orig_purchase_trenches = nil,
@@ -190,6 +191,7 @@ local function make_plain_state(disabled, root)
         last_axis_y = nil,
         active_wave_ids = {},
         wave_start_dist = nil,
+        yield_rear_id = nil,
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -497,13 +499,33 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
     return losses, far, by_sector, pend.hits or 0
 end
 
-local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_read)
+local function has_other_sector_bleeding(s, st, army_read, rear_id)
+    if st.yielded ~= true or type(army_read.by_sector) ~= 'table' then
+        return false
+    end
+    local min_loss = (HOST.CommanderData and HOST.CommanderData.other_sector_bleed_min) or 1.5
+    local saved_rear = type(s) == 'table' and s.yield_rear_id or nil
+    for sid, loss in pairs(army_read.by_sector) do
+        if
+            sid ~= st.yielded_trench_id
+            and sid ~= rear_id
+            and sid ~= saved_rear
+            and (tonumber(loss) or 0) >= min_loss
+        then
+            return true
+        end
+    end
+    return false
+end
+
+local function build_defense_snapshot(ctx, s, st, target_obj, tx, ty, rear, army_read)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested, visible_enemies = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
+    local rear_id = rear ~= nil and PGGame.Get_Object_ID(rear) or nil
     return {
         losses_per_min = army_read.losses,
         bleeding_elsewhere = army_read.far_losses,
@@ -524,6 +546,7 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_re
         arty_prep_done = st.arty_prep_done == true,
         live_ticks = army_read.next_ticks,
         elapsed_since_yield = st.yielded and ((army_read.next_ticks - (st.yield_tick or 0)) * 2) or 0,
+        other_sector_bleeding = has_other_sector_bleeding(s, st, army_read, rear_id),
         fwd_id = fwd_id,
         fwd_x = tx,
         fwd_y = ty,
@@ -569,6 +592,7 @@ function V2_BestAI_Rollback()
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
     HOST.company_refs = {}
+    HOST.ground_bits = nil
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -1075,6 +1099,27 @@ local function combine_wave_units(forces)
     return wave
 end
 
+local function dispatch_flank_pin_order(ctx, next_st, bats)
+    if
+        next_st.flank_pin_target_id == nil
+        or type(bats) ~= 'table'
+        or bats.light == nil
+        or type(next_st.flank_pin_support) ~= 'string'
+    then
+        return false
+    end
+    local spec = HOST.AttackData.fire_support[next_st.flank_pin_support]
+    if not spec then
+        return false
+    end
+    local pin_tgt = {
+        id = next_st.flank_pin_target_id,
+        x = next_st.flank_pin_target_x,
+        y = next_st.flank_pin_target_y,
+    }
+    return HOST.AttackAdapter.execute_fire_support(ctx, bats.light, spec, pin_tgt)
+end
+
 local function record_fire_outcome(s, tgt_id, ok, support_id)
     if support_id == 'smoke' then
         -- Success sets full smoke TTL; failure backs off briefly without poisoning HE fire on tgt_id.
@@ -1108,7 +1153,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
-    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
+    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
@@ -1166,6 +1211,8 @@ local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
 end
 
 local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+    -- Filter shattered (<25%) infantry before HQ scramble so SCRAMBLE_HQ always picks a healthy company.
+    HOST.AttackAdapter.retreat_shattered_infantry(ctx, forces, HOST.AttackData.wounded_retreat_hp_frac or 0.25)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
@@ -1195,10 +1242,13 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
     elseif order == 'FIRE_SUPPORT' then
         return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
-        return dispatch_wave_order(ctx, s, next_st, forces, order)
+        local res = dispatch_wave_order(ctx, s, next_st, forces, order)
+        res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
+        return res
     elseif order == 'WAVE_ARRIVED' then
         -- Keep pressing into contact after arrival so wave companies engage defenders instead of stalling.
         local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         res.order = order
         res.arrived = true
         return res
@@ -1271,11 +1321,29 @@ local function reset_attack_tracking_state(s, clear_axis)
     s.wave_start_dist = nil
 end
 
-local function reset_stalled_wave_state(s, atk_st)
-    local stall = HOST.AttackData.wave_stall_ticks or 60
+local function clear_stale_enemy_flags(enemies)
+    for i = 1, #(enemies or {}) do
+        local e = enemies[i]
+        if type(e) == 'table' then
+            e.scouted = nil
+            e.suppressed = nil
+        end
+    end
+end
+
+local function reset_stalled_wave_state(s, atk_st, ground, ctx, enemies)
+    local stall = HOST.AttackRule.effective_stall_limit(HOST.AttackData, ground)
     if atk_st.wave_launched == true and (atk_st.phase_ticks or 0) >= stall then
         reset_attack_tracking_state(s, false)
+        if type(ctx) == 'table' then
+            ctx.scouted_ids = s.scouted_ids
+            ctx.suppressed_ids = s.suppressed_ids
+            ctx.failed_fire_ids = s.failed_fire_ids
+        end
+        clear_stale_enemy_flags(enemies)
+        return true
     end
+    return false
 end
 
 -- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
@@ -1373,12 +1441,14 @@ local function maybe_observe_tactical_habit(s, enemies, forces, atk_st)
     end
 end
 
-local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
+local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist, ground)
     maybe_observe_tactical_habit(s, enemies, forces, atk_st)
+    local _, speed_mult = HOST.AttackRule.effective_infantry_speed(HOST.AttackData, ground)
+    local moving_delta = math.max(15.0, WAVE_MOVING_DELTA * speed_mult)
     local wave_moving = atk_st.wave_launched == true
         and type(s.wave_start_dist) == 'number'
         and type(wave_dist) == 'number'
-        and wave_dist <= s.wave_start_dist - WAVE_MOVING_DELTA
+        and wave_dist <= s.wave_start_dist - moving_delta
     local hq_status = HOST.AttackAdapter.collect_hq_status(ctx.game, ctx.data, enemies, forces)
     local hp_probe = refresh_damage_probe(ctx, s, nil)
     local pend = drain_pending_damage(s)
@@ -1399,13 +1469,18 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         wave_y = wave_y,
         wave_moving = wave_moving,
         supply = HOST.Defense.read_supply(ctx.game, ctx.data),
-        ready_infantry = #forces.infantry,
+        ready_infantry = HOST.AttackAdapter.count_healthy_infantry(
+            ctx,
+            forces,
+            HOST.AttackData.wounded_retreat_hp_frac or 0.25
+        ),
         ready_tanks = #forces.tanks,
         ready_stormtroopers = forces.stormtroopers,
         attack_losses = attack_losses,
         enemy_objects = enemies,
         cleared_axis_ids = s.cleared_axis_ids,
         assets = assets,
+        ground = ground,
         hq_status = hq_status,
         hp_probe = hp_probe,
         dmg_sig_hits = pend.hits or 0,
@@ -1433,6 +1508,32 @@ local function handle_axis_transition(ctx, s, prev_axis_id, next_st)
     end
 end
 
+local function ensure_ground_bits(game)
+    if HOST.ground_bits == nil then
+        HOST.ground_bits = HOST.AttackAdapter.discover_ground_bits(game)
+    end
+    return HOST.ground_bits
+end
+
+local function axis_missing_from_enemies(axis_id, enemies)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if e.id == axis_id and e.destroyed ~= true then
+            return false
+        end
+    end
+    return true
+end
+
+local function should_annotate_ground(atk_st, enemies, stalled)
+    return stalled == true
+        or atk_st.axis_id == nil
+        or atk_st.phase == 'HOLD_REBUILD'
+        or atk_st.hq_push_active == true
+        or (atk_st.empty_axis_ticks or 0) >= 2
+        or axis_missing_from_enemies(atk_st.axis_id, enemies)
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -1442,7 +1543,6 @@ local function run_attack_tick_body()
     end
     -- Snapshot active wave IDs before stall reset so a stall-triggered CALL_OFF_HOLD pulls them back.
     local prev_active_ids = s.active_wave_ids
-    reset_stalled_wave_state(s, atk_st)
     s.attack_ticks = (s.attack_ticks or 0) + 1
     local ctx = build_attack_ctx(s)
     local enemies = HOST.AttackAdapter.collect_enemy_snapshot(ctx)
@@ -1451,6 +1551,7 @@ local function run_attack_tick_body()
         trigger_attack_fallback('empty_snapshot')
         return
     end
+    local gbits = ensure_ground_bits(ctx.game)
     ctx.hq_y = forces.hq_y
     local axis_hint = resolve_vanguard_axis(atk_st, enemies, forces)
     local wave_x, wave_y = HOST.AttackAdapter.compute_vanguard_pos(
@@ -1460,6 +1561,27 @@ local function run_attack_tick_body()
         HOST.AttackData.min_wave_size,
         HOST.Defense
     )
+    local ground = HOST.AttackAdapter.collect_ground_context(
+        ctx.game,
+        ctx.data,
+        forces,
+        axis_hint,
+        gbits,
+        HOST.Defense,
+        wave_x,
+        wave_y
+    )
+    local stalled = reset_stalled_wave_state(s, atk_st, ground, ctx, enemies)
+    if should_annotate_ground(atk_st, enemies, stalled) then
+        HOST.AttackAdapter.annotate_work_ground(
+            ctx.game,
+            gbits,
+            enemies,
+            forces.hq_x,
+            forces.hq_y,
+            HOST.AttackRule
+        )
+    end
     ctx.wave_x, ctx.wave_y = wave_x, wave_y
     local wave_dist = axis_distance(wave_x, wave_y, axis_hint)
     ctx.wave_dist = wave_dist
@@ -1472,7 +1594,8 @@ local function run_attack_tick_body()
     )
     assets.smoke_active = (s.attack_ticks or 0) < (s.smoke_until_tick or 0)
     local prev_axis_id = atk_st.axis_id
-    local payload = build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
+    local payload =
+        build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist, ground)
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_attack_tick',
         round = 0,
@@ -1502,6 +1625,22 @@ local function run_attack_tick()
     local ok = pcall(run_attack_tick_body)
     if not ok then
         trigger_attack_fallback('runtime_error')
+    end
+end
+
+local function sync_yield_release_state(s, st, next_st, target_obj, rear)
+    if next_st.last_action == 'YIELD_TO_NEXT_LINE' then
+        s.yield_rear_id = rear ~= nil and PGGame.Get_Object_ID(rear) or nil
+    elseif next_st.yielded ~= true then
+        s.yield_rear_id = nil
+    end
+    if
+        st.yielded == true
+        and next_st.yielded ~= true
+        and next_st.last_action == 'HOLD'
+        and target_obj ~= nil
+    then
+        HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, 0)
     end
 end
 
@@ -1535,7 +1674,7 @@ function V2_BestAI_DefenseTick()
     if tx == nil or ty == nil then
         return
     end
-    local snap = build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, {
+    local snap = build_defense_snapshot(ctx, s, st, target_obj, tx, ty, rear, {
         field_count = field_count,
         field_hp = field_hp,
         losses = losses,
@@ -1544,6 +1683,7 @@ function V2_BestAI_DefenseTick()
         hp_probe = hp_probe,
         unknown_role = unknown_role,
         next_ticks = next_ticks,
+        by_sector = by_sector,
     })
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_defense',
@@ -1552,6 +1692,7 @@ function V2_BestAI_DefenseTick()
     })
     local next_st = slot_data()
     if next_st then
+        sync_yield_release_state(s, st, next_st, target_obj, rear)
         apply_defense_decision(ctx, s, next_st, target_obj, tx, ty, rear)
         notify_witness('on_decision', snap, slot_data() or next_st)
     end

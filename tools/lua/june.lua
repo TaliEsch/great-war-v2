@@ -25,7 +25,7 @@ old.vm = 2
 local state = assert(env.settlement.frame(env, old.api, nil, false))
 local function fight(vmid, level)
     old.vm = vmid
-    deliver(env, old, 32, 16 + level, level - 1, 8, level)
+    deliver(env, old, 32, 16 + level, level - 1, 8, level, 90)
     local map = assert(env.depth.field(env.depthData, 32, level, 16 + level, level - 1))
     local field = env.carry.battle(env.carryData, map, 16 + level, level - 1, env.util)
     for _, key in ipairs({ 'df.begin', 'df.end' }) do

@@ -18,7 +18,7 @@ local function setup(fixture, source, region, shape)
         return rule.battle(base, map, 15, level, rt.util)
     end
     local from, target = field(2), field(3)
-    local allied = region == 32 or region == 20
+    local allied = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
     local dir, side, other = allied and 1 or -1, allied and 'F2' or 'F1', allied and 'F1' or 'F2'
     if shape then
         dir = shape.direction
@@ -156,8 +156,8 @@ local function frames(confirm, fixture, source)
             direction = 1,
             margin = 11580,
             anchors = {
-                { -6700, 10820, 1460, -9180 },
-                { 6260, 10020, -6700, -8380 },
+                { -9580, 10820, 1460, -9180 },
+                { 6260, 10020, -9580, -8380 },
             },
         },
     }

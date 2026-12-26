@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "step.hpp"
+#include "workshop_loader.hpp"
+#include "workshop_spec.hpp"
 
 namespace tgwv2 {
 namespace {
@@ -15,11 +17,17 @@ constexpr DWORD kMaxHooks = 8UL;
 
 struct HostState {
     SRWLOCK lock = SRWLOCK_INIT;
+    SRWLOCK store_lock = SRWLOCK_INIT;
     HANDLE log = INVALID_HANDLE_VALUE;
     const unsigned char* image_base = nullptr;
     DWORD image_size = 0;
     DWORD hook_count = 0;
     CarryoverOps carryover_ops{};
+    WorkshopSpec workshop_spec{};
+    bool workshop_spec_ok = false;
+    bool workshop_dry_run = true;
+    bool workshop_has_marker = true;
+    bool core_dll_enabled = true;
 };
 
 struct KvSlot {
@@ -248,7 +256,150 @@ void write_armed_header(const ObserveArgs& args, DWORD hooks) {
     }
 }
 
+StoreBridgeErr map_store_err(StoreErr err) {
+    switch (err) {
+    case StoreErr::kOk:
+        return StoreBridgeErr::kOk;
+    case StoreErr::kNotFound:
+        return StoreBridgeErr::kNotFound;
+    case StoreErr::kTooLarge:
+        return StoreBridgeErr::kTooLarge;
+    case StoreErr::kInvalidJson:
+        return StoreBridgeErr::kInvalidJson;
+    case StoreErr::kNoBaseDir:
+    case StoreErr::kReparseRefused:
+    case StoreErr::kIoFailed:
+        return StoreBridgeErr::kIoError;
+    }
+    return StoreBridgeErr::kIoError;
+}
+
+constexpr unsigned long kWorkshopGameBuild = 17044257UL;
+
+WorkshopConfig make_workshop_cfg(const WorkshopSpec& spec, bool dry_run) {
+    return WorkshopConfig{
+        .store_dir = spec_store_dir(spec),
+        .workshop_root = spec_workshop_root(spec),
+        .game_build = kWorkshopGameBuild,
+        .loader_abi = kAbi,
+        .dry_run = dry_run,
+    };
+}
+
+StoreBridgeErr copy_buf_to_out(const JsonBuffer& buf, StoreOut* out) {
+    if (out == nullptr || out->data == nullptr || buf.len > out->cap) {
+        return StoreBridgeErr::kTooLarge;
+    }
+    if (buf.len > 0U) {
+        std::memcpy(out->data, buf.data.data(), buf.len);
+    }
+    out->length = static_cast<DWORD>(buf.len);
+    return StoreBridgeErr::kOk;
+}
+
+bool is_test_kit_mode(const HostState& state) {
+    return !state.workshop_spec.allow_steam_restart || state.workshop_dry_run || state.workshop_has_marker;
+}
+
+template <typename ReadFn> StoreBridgeErr with_store_read(StoreOut* out, const ReadFn& read_fn) {
+    if (out == nullptr) {
+        return StoreBridgeErr::kUnavailable;
+    }
+    out->length = 0;
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    StoreBridgeErr res = StoreBridgeErr::kUnavailable;
+    if (state.workshop_spec_ok) {
+        static JsonBuffer buf{};
+        res = read_fn(state, buf);
+        if (res == StoreBridgeErr::kOk) {
+            res = copy_buf_to_out(buf, out);
+        }
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return res;
+}
+
+template <typename WriteFn> StoreBridgeErr with_store_write(const char* json, DWORD length, const WriteFn& write_fn) {
+    if (json == nullptr && length != 0UL) {
+        return StoreBridgeErr::kInvalidJson;
+    }
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    StoreBridgeErr res = StoreBridgeErr::kUnavailable;
+    if (state.workshop_spec_ok && !state.workshop_dry_run) {
+        res = map_store_err(write_fn(state.workshop_spec, std::string_view(json, length)));
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return res;
+}
+
+StoreBridgeErr host_settings_read(StoreOut* out) {
+    return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
+        return map_store_err(read_store_file(spec_store_dir(st.workshop_spec), StoreFile::kModSettings, buf));
+    });
+}
+
+StoreBridgeErr host_settings_write(const char* json, DWORD length) {
+    return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
+        return write_store_json(spec_store_dir(spec), StoreFile::kModSettings, view);
+    });
+}
+
+StoreBridgeErr host_dll_state_read(StoreOut* out) {
+    return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
+        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st),
+                                    st.core_dll_enabled, buf)
+                   ? StoreBridgeErr::kOk
+                   : StoreBridgeErr::kTooLarge;
+    });
+}
+
+StoreBridgeErr host_dll_list_write(const char* json, DWORD length) {
+    return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
+        return write_validated_enabled_dlls(spec_store_dir(spec), view);
+    });
+}
+
+bool host_request_restart() {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    const bool allow = state.workshop_spec_ok && !is_test_kit_mode(state);
+    ReleaseSRWLockExclusive(&state.store_lock);
+    if (!allow) {
+        return false;
+    }
+    // Load shell32.dll dynamically so static PE imports stay strictly KERNEL32/NTDLL/ADVAPI32.
+    HMODULE shell = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (shell == nullptr) {
+        return false;
+    }
+    using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
+    auto* exec_fn = reinterpret_cast<ShellExecFn>(GetProcAddress(shell, "ShellExecuteW"));
+    bool launched = false;
+    if (exec_fn != nullptr) {
+        HINSTANCE ret = exec_fn(nullptr, L"open", L"steam://rungameid/2109370", nullptr, nullptr, SW_SHOWNORMAL);
+        launched = reinterpret_cast<std::uintptr_t>(ret) > 32U;
+    }
+    static_cast<void>(FreeLibrary(shell));
+    return launched;
+}
+
+const WorkshopBridgeOps* workshop_bridge_ops() {
+    static constexpr WorkshopBridgeOps kOps{
+        .abi = kAbi,
+        .size = sizeof(WorkshopBridgeOps),
+        .settings_read = &host_settings_read,
+        .settings_write = &host_settings_write,
+        .dll_state_read = &host_dll_state_read,
+        .dll_list_write = &host_dll_list_write,
+        .request_restart = &host_request_restart,
+    };
+    return &kOps;
+}
+
 ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext) {
+    const HostState& state = host_state();
     return {
         .abi = kAbi,
         .size = sizeof(ObserveHost),
@@ -262,6 +413,7 @@ ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, cons
         .kv_del = &host_kv_del,
         .kv_clear = &host_kv_clear,
         .ext = ext,
+        .workshop_ext = state.workshop_spec_ok ? workshop_bridge_ops() : nullptr,
     };
 }
 
@@ -435,6 +587,94 @@ DWORD expected_image_size(const ObserveArgs& args) {
     return args.layout != nullptr ? args.layout->image_size : 0UL;
 }
 
+bool is_workshop_dry_run(const ObserveArgs& args) {
+    if (args.mode == RunMode::kObserve) {
+        return true;
+    }
+    if (args.mode == RunMode::kBridge) {
+        return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
+    }
+    if (args.mode == RunMode::kCarryover) {
+        return args.carryover_layout == nullptr || args.carryover_layout->log_only != 0UL;
+    }
+    return false;
+}
+
+void init_workshop_state(const ObserveArgs& args) {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    state.workshop_spec = {};
+    state.workshop_spec_ok = false;
+    state.workshop_dry_run = is_workshop_dry_run(args);
+    state.workshop_has_marker = true;
+    state.core_dll_enabled = true;
+    HMODULE host = nullptr;
+    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&init_workshop_state), &host) != 0) {
+        state.workshop_has_marker = has_sibling_run_marker(host);
+        if (load_sibling_workshop_spec(host, state.workshop_spec)) {
+            state.workshop_spec_ok = true;
+            state.core_dll_enabled = is_core_dll_enabled(spec_store_dir(state.workshop_spec));
+        }
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+}
+
+void maybe_run_workshop_loader(const ObserveArgs& args) {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    if (!state.workshop_spec_ok) {
+        ReleaseSRWLockExclusive(&state.store_lock);
+        return;
+    }
+    const bool dry_run = is_workshop_dry_run(args);
+    const WorkshopSummary sum = run_workshop_loader(make_workshop_cfg(state.workshop_spec, dry_run));
+    ReleaseSRWLockExclusive(&state.store_lock);
+    std::array<char, 224> body{};
+    const int n = _snprintf(
+        body.data(), body.size(),
+        "event=workshop_loader dry_run=%u discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u",
+        dry_run ? 1U : 0U, sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
+    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
+ObserveResult arm_bridge_only_for_disabled_core(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
+    ObserveArgs bridge_only = args;
+    bridge_only.mode = RunMode::kBridge;
+    HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
+    if (br == nullptr) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    }
+    const ObserveResult res = arm_loaded_module(br, bridge_only, base, image_size);
+    if (res.armed == 1UL) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, "event=core_dll enabled=0");
+    }
+    return res;
+}
+
+ObserveResult arm_requested_mode(const ObserveArgs& args, bool core_enabled, const unsigned char* base,
+                                 DWORD image_size) {
+    if (!core_enabled && args.mode == RunMode::kCarryover) {
+        return arm_bridge_only_for_disabled_core(args, base, image_size);
+    }
+    if (!core_enabled && args.mode != RunMode::kBridge) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
+    }
+    if (args.mode == RunMode::kCarryover) {
+        return arm_carryover_modules(args, base, image_size);
+    }
+    const std::wstring_view leaf = args.mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+    HMODULE feature = load_feature_module(leaf);
+    if (feature == nullptr) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    }
+    return arm_loaded_module(feature, args, base, image_size);
+}
+
 ObserveResult observe(const ObserveArgs* args) {
     if (args == nullptr || args->log == INVALID_HANDLE_VALUE || args->line1 == nullptr || args->line1_len == 0UL) {
         return {};
@@ -448,15 +688,12 @@ ObserveResult observe(const ObserveArgs* args) {
     if (image_size == 0UL || image_size != expected_size) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
-    if (args->mode == RunMode::kCarryover) {
-        return arm_carryover_modules(*args, base, image_size);
+    init_workshop_state(*args);
+    const ObserveResult res = arm_requested_mode(*args, host_state().core_dll_enabled, base, image_size);
+    if (res.armed == 1UL) {
+        maybe_run_workshop_loader(*args);
     }
-    const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
-    HMODULE feature = load_feature_module(leaf);
-    if (feature == nullptr) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
-    }
-    return arm_loaded_module(feature, *args, base, image_size);
+    return res;
 }
 
 } // namespace

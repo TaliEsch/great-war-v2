@@ -263,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "19")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "20")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -290,6 +290,11 @@ class CombinedTrialTest(DailyPair):
         ):
             player_front._tactical_ai(rev, {})
 
+    def _assert_held_ground(self, files, localized):
+        self.assertEqual(files[player_front.HELD_GROUND_XML], (Path("mod") / player_front.HELD_GROUND_XML).read_bytes())
+        hg_captions = package.fallback_labels(Path(player_front.HELD_GROUND_TEXT).read_bytes())
+        self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with (
             daily_workspace() as (rev, _),
@@ -314,7 +319,8 @@ class CombinedTrialTest(DailyPair):
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
-                [node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"]
+                [node.text for node in objects],
+                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_HeldGround.xml"],
             )
             bombers = ET.fromstring(files[player_front.BOMBERS])
             self.assertEqual(
@@ -343,6 +349,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            self._assert_held_ground(files, localized)
             hooks = package.LUA + "V2/Hooks.lua"
             corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
             with self.assertRaises(ValueError):
@@ -383,16 +390,26 @@ class CombinedTrialTest(DailyPair):
 
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
-        counts = {"meaux": [3, 2, 3], "metz": [0, 2, 3, 2], "verdun": [3, 2, 3, 2]}
+        counts = {
+            "chateauthierry": [0, 2, 3, 2],
+            "meaux": [3, 2, 3],
+            "metz": [0, 2, 3, 2],
+            "peronne": [0, 2, 2, 3],
+            "soissons": [0, 2, 2, 3],
+            "stenay": [0, 2, 2, 3],
+            "thionville": [0, 0, 0, 2],
+            "verdun": [3, 2, 3, 2],
+        }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
-        last = {}
+        last = {"thionville": (6740, 12420)}  # Ornes
         for (city, depth, count), entry, call in zip(cases, fields, deploy.call_args_list, strict=True):
             folder, pins, spec, width = call.args
             name = city + "abcd"[depth]
             self.assertEqual(folder, package.WORK / "baked" / name)
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
-            self.assertTrue(leaf.startswith(f"V2_{city.upper()}_D{depth}_"))
+            slug = "CHATEAU_THIERRY" if city == "chateauthierry" else city.upper()
+            self.assertTrue(leaf.startswith(f"V2_{slug}_D{depth}_"))
             self.assertEqual(spec["leaf"], leaf)
             self.assertEqual(entry.findtext("MapFileName"), leaf + ".ted")
             self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchOrders.lua")
@@ -400,9 +417,10 @@ class CombinedTrialTest(DailyPair):
                 starts = spec["starts"][bank]
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
-            self.assertEqual(spec["home"][1] > 0, city == "meaux")
-            advance = -22400 if city == "verdun" else 22400
-            rear, far = ("away", "home") if city != "metz" else ("home", "away")
+            north = city in {"chateauthierry", "meaux", "soissons"}
+            self.assertEqual(spec["home"][1] > 0, north)
+            advance = {"verdun": -22400, "chateauthierry": 19200}.get(city, 22400)
+            rear, far = ("away", "home") if north or advance < 0 else ("home", "away")
             if city in last:
                 x, y = last[city]
                 self.assertEqual(spec[rear], [x, y - advance])
@@ -2508,7 +2526,9 @@ class FinishTest(unittest.TestCase):
             self.assertNotIn(b"V2_TEST", files[pilot.FIELDS])
             self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.SETUP))
             self.assertIn(b"V2_REVERSE_PARAPET", files["Data/XML/V2_Reverse.xml"])
+            self.assertIn(b"V2_HeldGround_NoBuild_Zone", files[march.HELD_GROUND_XML])
             self.assertIn("Turn it: 1 Supply", files[CSV].decode("utf-16"))
+            self.assertIn("Held Ground Forward Position", files[CSV].decode("utf-16"))
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
             game_data.check_xml.assert_called_once()

@@ -107,7 +107,7 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
                             'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
                             'Collect_Objects_By_Type','Get_Nearest_Passable_Point',
                             'Get_Trench_Occupation','Get_Trench_Max_Occupation'}},
-        PGServer = {fields = {'Request_Create_Structure','Set_Capture_Point_Owning_Team',
+        PGServer = {fields = {'Request_Create_Structure','Create_Object','Set_Capture_Point_Owning_Team',
                               'Set_Object_Attribute','Remove_Object_State','Add_Object_State',
                               'Set_Owner_Player','Order_Company_Garrison_Trench',
                               'Order_Company_With_Target_Position','Send_AI_Function_Call'}},
@@ -515,7 +515,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -594,6 +594,18 @@ files['mod/Data/luaversions/current/lua/SetupEmptyUI.lua'] = {
         PG = {fields = {'IsLoad'}}
     }
 }
+files['mod/Data/luaversions/current/lua/ModSettings/ModStore.lua'] = {
+    read_globals = {
+        'require',
+        TGWV2 = {fields = {
+            'Settings_Read',
+            'Settings_Write',
+            'DLL_State_Read',
+            'DLL_List_Write',
+            'Request_Restart'
+        }}
+    }
+}
 files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
     globals = {'ModSettingsServer'},
     read_globals = {
@@ -604,16 +616,26 @@ files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
         }}
     }
 }
+files['mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua'] = {
+    read_globals = {
+        'Register_GUI_Event_Signal',
+        'Client_Start_SFX_Event_2D'
+    }
+}
 files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
     globals = {'ModSettings', 'ModSettingsPending'},
     read_globals = {
         'require', 'print',
-        'Register_GUI_Event_Signal',
-        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box',
         PGGame = {fields = {
             'Register_Network_Message_Handler',
             'Server_Send_Network_Message'
         }}
+    }
+}
+files['mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua'] = {
+    read_globals = {
+        'require', 'print',
+        'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box'
     }
 }
 files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {
