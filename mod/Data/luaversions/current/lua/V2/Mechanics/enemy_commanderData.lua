@@ -17,6 +17,8 @@
 ---@field reserve_high integer
 ---@field def_arty_min_supply integer
 ---@field min_comm_floor integer
+---@field yield_decay_s integer
+---@field other_sector_bleed_min number
 
 ---@type V2EnemyCommanderData
 return {
@@ -70,4 +72,6 @@ return {
     reserve_high = 6,
     def_arty_min_supply = 120,
     min_comm_floor = 4,
+    yield_decay_s = 60,
+    other_sector_bleed_min = 1.5,
 }
