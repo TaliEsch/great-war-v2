@@ -18,7 +18,9 @@ Start with the matching `SLUG.md` in `../gq-map-cards-a/work/cards/` (Colmar onl
 
 ## Belgian sheets
 
-For W123–124 only: read `../production-24/striking/metric1/sheets/SLUG_stock_chain/manifest.json`. Use its `alignment` in the layout. The files in the survey slots are **not IGN**: Digitaal Vlaanderen DHMVI relief and the Vandermaelen map (1846–54), Modellicentie Gratis Hergebruik v1.0, resampled from Lambert 72 to Lambert 93. Check the original file hashes in `../production-24/striking/geodata/manifest.json`. State modern exclusion gaps on d0. For survey 5 features convert samples **back** to EPSG:31370 before calling the unmodified study routines. Use the same corridor for all three windows. Return the ordinary masks under `masks/` in your private scratch.
+For W123–124 only: `../gq-land-survey-14/work/survey/SLUG-d0.json` and its `geodata/manifest.json` replace the card’s missing first field and partial modern exclusions. Verify the 216 playable rows shared with survey 5 against both sources. The regional woodland verdict still controls: check both masks on the join before selecting the corridor.
+
+For production coordinates read `../production-24/striking/metric1/sheets/SLUG_stock_chain/manifest.json`. Use its `alignment` in the layout. The files in the survey slots are **not IGN**: Digitaal Vlaanderen DHMVI relief and the Vandermaelen map (1846–54), Modellicentie Gratis Hergebruik v1.0, resampled from Lambert 72 to Lambert 93. Check the original file hashes in `../production-24/striking/geodata/manifest.json`. Report any remaining gaps. For survey 5 features convert samples **back** to EPSG:31370 before calling the unmodified study routines. Use the same corridor for all three windows. Return the ordinary masks under `masks/` in your private scratch.
 
 ## Later batches · surveys 10–12
 
