@@ -97,12 +97,12 @@ def _saved_radius(kind, item):
     header = fields(scene._child(item, scenery.HEADER))
     require(set(header) == {3, 30, 32} and _name(header[32]) == "HUMANPLAYER", "unverified decoration")
     scenery.uid(item)
-    actor, name, _ = scenery.components(item)
-    require(fields(actor)[6] == fields(name)[4], "inconsistent saved scales")
     # _instance rejects non-positive or non-finite scales and returns
     # the largest component. A tilted or offset model has no proven XY bound.
     scale = farmstead._instance(item)
     require(scale is not None, "unverified decoration transform")
+    actor, name, _ = scenery.components(item)
+    require(fields(actor)[6] == fields(name)[4], "inconsistent saved scales")
     return max(BANK, frontage.COMMAND * scale + cpd.CELL_SIZE)
 
 

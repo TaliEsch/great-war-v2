@@ -158,11 +158,15 @@ class Defence(unittest.TestCase):
         if south == "German":
             home, away = away, home
         self.spec = dict(leaf=LEAF, home=home, away=away, starts=starts)
-        self.saved = self.folder / "saved"
+        self.stage(LEAF)
+
+    def stage(self, leaf):
+        self.spec["leaf"] = leaf
+        self.saved = self.folder / leaf
         self.saved.mkdir(mode=0o700, exist_ok=True)
         self.pins = {}
         for suffix in (".ted", ".tga", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd", "_SHARED.gpd"):
-            path = self.saved / (LEAF + suffix)
+            path = self.saved / (leaf + suffix)
             path.write_bytes(suffix.encode())
             path.chmod(0o600)
             self.pins[path.name] = sha256(suffix.encode()).hexdigest()
@@ -323,6 +327,17 @@ class Defence(unittest.TestCase):
         i, j = zones.cell(SHAPE[::-1], (1600, 0))
         self.assertTrue(defence._blocked(terrain, plane, -10)[j, i])
         self.assertFalse(defence._blocked(terrain, plane, -10, structure_floor=defence.BANK)[j, i])
+
+    def test_saved_new_tile_and_advance_bounds(self):
+        self.export()
+        x, y = self.spec["starts"]["SOUTH"][0]
+        item = _model("P_FARMS_HOUSE_04", (0.5, 0.5, 0.5))
+        self.props.return_value = [(1, (x, y + 1800, 0), item, None)]
+        self.stage("V2_TEST_D0_FIELD_1916")
+        self.assertEqual(len(self.pack()), 10)
+        self.stage("V2_TEST_D1_FIELD_1916")
+        with self.assertRaisesRegex(ValueError, "unsafe"):
+            self.pack()
 
     def test_both_orientations_and_numbered_order(self):
         for count in (2, 3):
