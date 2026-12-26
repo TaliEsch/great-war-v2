@@ -101,6 +101,7 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua
     tools/lua/V2_TESTModSettingsProbeA.lua
     tools/lua/V2_TESTModSettingsProbeB.lua
+    tools/lua/return/V2_ApproachOrders.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -632,6 +633,16 @@ done
 accept 75 'return require("ModSettings.Server")'
 for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 75 "return $bad"
+done
+
+accept 76 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
+accept 76 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
+forbid 76 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
+forbid 76 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
+forbid 60 'return InstanceInfo'
+forbid 63 'return InstanceInfo'
+for bad in os io PG_Import V2Engine PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
+    forbid 76 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

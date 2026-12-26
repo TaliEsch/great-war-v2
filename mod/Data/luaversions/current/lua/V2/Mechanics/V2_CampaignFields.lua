@@ -54,7 +54,7 @@ return function(data)
         },
     }
     -- Strategic_Regions.xml: Nancy (2) → Metz (4), Château-Thierry (4) → Meaux (3).
-    -- Metz retains its stock opening. Both attacks run north, but at Meaux
+    -- Both attacks run north, but at Meaux
     -- it is the German army that approaches from the south.
     data.routes[20] = {
         source = 13,
@@ -149,7 +149,7 @@ return function(data)
         },
     }
     -- Rethel → Château-Thierry, Laon → Soissons, Verdun → Stenay,
-    -- Villers-Bretonneux → Péronne. The stock opening remains in place.
+    -- Villers-Bretonneux → Péronne. Each has a fixed stock approach.
     -- All four advances run north; only the first two are German.
     data.routes[16] = {
         source = 62,
@@ -346,6 +346,80 @@ return function(data)
         relief = {
             F1 = { { -5260, -4380 }, { 2420, -2780 }, { 8660, -5180 } },
             F2 = { { -5740, 4420 }, { 500, 8420 }, { 8180, 8420 } },
+        },
+    }
+    -- At four stars keep the dated stock field whose northern command
+    -- opens the next slice. Reserve centres follow the actual template
+    -- banks, not the English labels embedded in the terrain regions.
+    data.routes[16].sites[1] = 'chateauthierrya'
+    data.sites.chateauthierrya = {
+        title = 'Chateau-Thierry',
+        instance = 'V2_CHATEAU_THIERRY_D0_APPROACH_1916',
+        parent = 'FAR_20X22_MAP_03_000_GERMAN_1916',
+        homeX = 1460,
+        homeY = 10020,
+        awayX = -2860,
+        awayY = -11580,
+        relief = {
+            F1 = { { -9100, 6820 }, { 6740, 4420 } },
+            F2 = { { -8140, -9180 }, { 6740, -5180 } },
+        },
+    }
+    data.routes[20].sites[1] = 'metza'
+    data.sites.metza = {
+        title = 'Metz',
+        instance = 'V2_METZ_D0_APPROACH_1916',
+        parent = 'FAR_20X25_MAP_06_000_ALLIED_1916',
+        homeX = -8620,
+        homeY = -9980,
+        awayX = -1420,
+        awayY = 11620,
+        relief = {
+            F1 = { { -3340, -10780 }, { 6260, -5980 } },
+            F2 = { { 8180, 6820 }, { -7660, 6020 } },
+        },
+    }
+    data.routes[23].sites[1] = 'soissonsa'
+    data.sites.soissonsa = {
+        title = 'Soissons',
+        instance = 'V2_SOISSONS_D0_APPROACH_1916',
+        parent = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
+        homeX = 9620,
+        homeY = 12420,
+        awayX = -7180,
+        awayY = -12380,
+        relief = {
+            -- Both north templates offer the same narrow shoulder. Two Basics would overlap.
+            F1 = { { 8180, 3620 } },
+            F2 = { { 6740, -8380 }, { 8660, -9980 } },
+        },
+    }
+    data.routes[33].sites[1] = 'stenaya'
+    data.sites.stenaya = {
+        title = 'Stenay',
+        instance = 'V2_STENAY_D0_APPROACH_1916',
+        parent = 'FAR_22X25_MAP_01_000_ALLIED_1916',
+        homeX = -2860,
+        homeY = -13180,
+        awayX = 2420,
+        awayY = 13220,
+        relief = {
+            F1 = { { -9100, -9180 }, { 500, -5980 }, { 7700, -8380 } },
+            F2 = { { -10540, 7620 }, { -1900, 6020 }, { 4820, 4420 } },
+        },
+    }
+    data.routes[40].sites[1] = 'peronnea'
+    data.sites.peronnea = {
+        title = 'Peronne',
+        instance = 'V2_PERONNE_D0_APPROACH_1916',
+        parent = 'FAR_20X25_MAP_01_000_ALLIED_1916',
+        homeX = 500,
+        homeY = -13980,
+        awayX = 5780,
+        awayY = 12420,
+        relief = {
+            F1 = { { -6220, -10780 }, { -3820, -11580 } },
+            F2 = { { -7660, 7620 }, { 2420, 5220 } },
         },
     }
     return data

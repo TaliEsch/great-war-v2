@@ -77,6 +77,7 @@ LISTS = {
     "IncludedStates": STATE,
     "ExcludedStates": STATE,
     "StartingGeneratorSet": GENERATOR,
+    "AuraGenerators": GENERATOR,
     "StrategicMapList": "Instance",
     "RandomLoadingTextIDs": "text",
     "AdditionalInstancesXMLFiles": "file:Instances",
@@ -147,6 +148,7 @@ STRUCTURE = {
     "TurnsToBuild",
     "Level",
     "RegionSupplyCapModifier",
+    "RegionEffectGenerators",
     "EnemyEspionageTheftSupplyReduction",
     "FactionComponent",
     "TechTreeNodeComponent",
@@ -249,7 +251,28 @@ STRUCTURE = {
     "Entry",
     "entry",
 }
+# Build 17044257: only these three campaign families have painted ground.
+# Include the undated defaults, the dated leaves and both directions of each alias.
+PAINTED = (
+    *(
+        f"FAR_20x25_MAP_0{number}_000_{army}{year}"
+        for number in (4, 5, 6)
+        for army in ("ALLIED", "GERMAN")
+        for year in ("", "_1916", "_1918")
+    ),
+    *(f"FAR_MAP_{letter}_{order}_SIDE_{side}" for letter in "KLM" for order in ("NORMAL", "REVERSED") for side in "AB"),
+)
+GROUND_AURAS = {
+    **{
+        f"Capturable_Region_{army}_{flag}": f"Capture_Point_{army}_01_Aura_Effect_Generator"
+        for army in ("Allied", "German")
+        for flag in ("Home", "01", "02", "03")
+    },
+    "Region_Cover_00": "Add_Cover_Bonus_Terrain_Region_Aura_Effect_Generator",
+    "Region_Water_00": "Muddy_Terrain_Region_Aura_Effect_Generator",
+}
 EXTERNAL = {
+    GENERATOR: " ".join(set(GROUND_AURAS.values())),
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
     "Strategic_Region_35 Strategic_Region_61 "
@@ -269,8 +292,10 @@ EXTERNAL = {
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
+    "FAR_20x22_MAP_03_000_GERMAN_1916 FAR_20x25_MAP_06_000_ALLIED_1916 FAR_20x25_MAP_03_V1_000_GERMAN_1916 "
+    "FAR_22x25_MAP_01_000_ALLIED_1916 FAR_20x25_MAP_01_000_ALLIED_1916 "
     "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
-    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01",
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(PAINTED),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
@@ -343,6 +368,24 @@ def stock_symbols(stock):
     return names
 
 
+def check_ground(node, path):
+    """Require one complete server replacement, not a partial or doubled capture list."""
+    require(node.attrib == {"network": "server", "overwrite": ""}, f"{path}: server region replacement required")
+    expected = GROUND_AURAS.copy()
+    for row in node:
+        require(
+            row.tag == "Entry" and [item.tag for item in row] == ["Name", "AuraGenerators"],
+            f"{path}: invalid region entry",
+        )
+        name, auras = row
+        require(not len(name) and name.text in expected, f"{path}: invalid or repeated region {name.text}")
+        require(
+            len(auras) == 1 and auras[0].tag == "Entry" and auras[0].text == expected.pop(name.text),
+            f"{path}: wrong aura for {name.text}",
+        )
+    require(not expected, f"{path}: missing ground regions {list(expected)}")
+
+
 def attributes(node, path, parent):
     """Yield typed attribute references and reject unknown attributes."""
     allowed = {"append", "network"}
@@ -360,6 +403,16 @@ def attributes(node, path, parent):
         allowed.add("overwrite")
     if parent is None and node.tag != "AIPersonalityTypeClass":
         allowed.update(("Name", "Variant", "Modify"))
+    if node.tag == "Instance" and "CanInstantiate" in node.attrib:
+        require(
+            parent is None and node.get("CanInstantiate") == "false" and "Variant" in node.attrib,
+            f"{path}: expected abstract instance variant",
+        )
+        allowed.add("CanInstantiate")
+    if node.tag == "RegionEffectGenerators":
+        require(parent == "Instance", f"{path}: invalid region list parent")
+        check_ground(node, path)
+        allowed.add("overwrite")
     if node.tag == OBJECT:
         allowed.add("Classification")
         if "Classification" in node.attrib:
