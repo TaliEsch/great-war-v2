@@ -989,6 +989,13 @@ def imports(mod, scripts, rows, stock):
             tactical = mod / package.LUA / "AI/V2_BestAI_Tactical.lua"
             require(name not in modules and loc.rsplit(":", 1)[0] == str(tactical), f"{loc}: unexpected OTT {name}")
             continue
+        if name == "AI.V2_Strategies.V2_OTT_Compat" and name not in modules:
+            ai_files = {
+                str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"),
+                str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"),
+            }
+            require(loc.rsplit(":", 1)[0] in ai_files, f"{loc}: unexpected optional OTT {name}")
+            continue
         if name in FORT_IMPORTS:
             observer = mod / package.LUA / "MapScripts/V2_FirstField.lua"
             require(name not in modules and loc.rsplit(":", 1)[0] == str(observer), f"{loc}: unexpected fort {name}")
