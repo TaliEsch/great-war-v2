@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "bridge_spec.hpp"
+#include "settings_store.hpp"
 #include "step.hpp"
 
 namespace tgwv2 {
@@ -66,6 +67,11 @@ enum class PrimId : std::uint8_t {
     kGetNativeRecreateSuppressed = 19,
     kClearNativeRecreateRules = 20,
     kSetNativeRecreateRule = 21,
+    kSettingsRead = 22,
+    kSettingsWrite = 23,
+    kDllStateRead = 24,
+    kDllListWrite = 25,
+    kRequestRestart = 26,
 };
 
 struct PrimEntry {
@@ -104,6 +110,16 @@ constexpr std::array<PrimEntry, 13> kCarryoverPrimitives = {
     },
 };
 
+constexpr std::array<PrimEntry, 5> kStorePrimitives = {
+    {
+        {.name = "Settings_Read", .id = PrimId::kSettingsRead},
+        {.name = "Settings_Write", .id = PrimId::kSettingsWrite},
+        {.name = "DLL_State_Read", .id = PrimId::kDllStateRead},
+        {.name = "DLL_List_Write", .id = PrimId::kDllListWrite},
+        {.name = "Request_Restart", .id = PrimId::kRequestRestart},
+    },
+};
+
 constexpr const char* kBeforeCacheRegKey = "__tgwv2_before_cache_tactical";
 
 struct VmSlot {
@@ -128,6 +144,11 @@ struct BridgeState {
 
 bool has_carryover(const BridgeState& st) {
     return st.host.ext != nullptr && st.host.ext->abi == kAbi && st.host.ext->size == sizeof(CarryoverOps);
+}
+
+bool has_workshop_bridge(const BridgeState& st) {
+    return st.host.workshop_ext != nullptr && st.host.workshop_ext->abi == kAbi &&
+           st.host.workshop_ext->size == sizeof(WorkshopBridgeOps);
 }
 
 BridgeState& bridge_state() {
@@ -1062,6 +1083,92 @@ int handle_tactical_return(const BridgeState& st, LuaState* state, bool consume)
     return 1;
 }
 
+const char* store_err_code(StoreBridgeErr err) {
+    switch (err) {
+    case StoreBridgeErr::kOk:
+        return "ok";
+    case StoreBridgeErr::kUnavailable:
+        return "ERR_STORE_UNAVAILABLE";
+    case StoreBridgeErr::kNotFound:
+        return "ERR_STORE_NOT_FOUND";
+    case StoreBridgeErr::kInvalidJson:
+        return "ERR_STORE_INVALID_JSON";
+    case StoreBridgeErr::kTooLarge:
+        return "ERR_STORE_TOO_LARGE";
+    case StoreBridgeErr::kIoError:
+        return "ERR_STORE_IO";
+    }
+    return "ERR_STORE_IO";
+}
+
+int handle_store_read(const BridgeState& st, LuaState* state, bool is_dll_state) {
+    const LuaApi& api = st.api;
+    if (!has_workshop_bridge(st)) {
+        api.pushnil(state);
+        return 1;
+    }
+    auto* fn = is_dll_state ? st.host.workshop_ext->dll_state_read : st.host.workshop_ext->settings_read;
+    if (fn == nullptr) {
+        api.pushnil(state);
+        return 1;
+    }
+    static SRWLOCK read_lock = SRWLOCK_INIT;
+    static std::array<char, kMaxStoreJsonBytes> scratch{};
+    AcquireSRWLockExclusive(&read_lock);
+    StoreOut out{.data = scratch.data(), .cap = static_cast<DWORD>(scratch.size()), .length = 0};
+    const StoreBridgeErr err = fn(&out);
+    if (err == StoreBridgeErr::kOk) {
+        api.pushlstring(state, scratch.data(), out.length);
+    } else {
+        api.pushnil(state);
+    }
+    ReleaseSRWLockExclusive(&read_lock);
+    return 1;
+}
+
+int handle_store_write(const BridgeState& st, LuaState* state, bool is_dll_list) {
+    const LuaApi& api = st.api;
+    if (!has_workshop_bridge(st)) {
+        api.pushboolean(state, 0);
+        api.pushstring(state, store_err_code(StoreBridgeErr::kUnavailable));
+        return 2;
+    }
+    auto* fn = is_dll_list ? st.host.workshop_ext->dll_list_write : st.host.workshop_ext->settings_write;
+    if (fn == nullptr) {
+        api.pushboolean(state, 0);
+        api.pushstring(state, store_err_code(StoreBridgeErr::kUnavailable));
+        return 2;
+    }
+    if (api.gettop(state) < 1 || api.type(state, 1) != kLuaTString) {
+        api.pushboolean(state, 0);
+        api.pushstring(state, "ERR_ARG_TYPE");
+        return 2;
+    }
+    std::size_t len = 0;
+    const char* raw = api.tolstring(state, 1, &len);
+    if (raw == nullptr || len > kMaxStoreJsonBytes) {
+        api.pushboolean(state, 0);
+        api.pushstring(state, store_err_code(StoreBridgeErr::kTooLarge));
+        return 2;
+    }
+    const StoreBridgeErr err = fn(raw, static_cast<DWORD>(len));
+    if (err == StoreBridgeErr::kOk) {
+        api.pushboolean(state, 1);
+        return 1;
+    }
+    api.pushboolean(state, 0);
+    api.pushstring(state, store_err_code(err));
+    return 2;
+}
+
+int handle_request_restart(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    const bool ok = has_workshop_bridge(st) && st.host.workshop_ext->request_restart != nullptr &&
+                    st.host.workshop_ext->request_restart();
+    api.pushboolean(state, ok ? 1 : 0);
+    return 1;
+}
+
 void on_before_cache_notify() {
     const BridgeState& st = bridge_state();
     LuaState* cb_vm = st.before_cache_vm.load(std::memory_order_acquire);
@@ -1139,6 +1246,16 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_tactical_return(*st, state, false);
     case PrimId::kConsumeTacticalReturn:
         return handle_tactical_return(*st, state, true);
+    case PrimId::kSettingsRead:
+        return handle_store_read(*st, state, false);
+    case PrimId::kSettingsWrite:
+        return handle_store_write(*st, state, false);
+    case PrimId::kDllStateRead:
+        return handle_store_read(*st, state, true);
+    case PrimId::kDllListWrite:
+        return handle_store_write(*st, state, true);
+    case PrimId::kRequestRestart:
+        return handle_request_restart(*st, state);
     }
     return push_err(api, state, "ERR_UNKNOWN_PRIMITIVE: unrecognized primitive");
 }
@@ -1245,6 +1362,23 @@ bool bind_primitive_list(const LuaApi& api, LuaState* state, BindSlots slots, co
     });
 }
 
+bool wrap_readonly_proxy(const LuaApi& api, LuaState* state, BindSlots slots, const char* mt_name) {
+    api.createtable(state, 0, 0);
+    api.createtable(state, 0, 3);
+    api.pushvalue(state, slots.backing);
+    api.setfield(state, -2, "__index");
+    api.pushcclosure(state, &v2_readonly_newindex, 0);
+    if (!blacklist_top_fn(api, state, slots.blacklist, api.gettop(state))) {
+        return false;
+    }
+    api.setfield(state, -2, "__newindex");
+    api.pushstring(state, mt_name);
+    api.setfield(state, -2, "__metatable");
+    api.setmetatable(state, -2);
+    api.remove(state, slots.backing);
+    return true;
+}
+
 bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
     const LuaApi& api = st.api;
     if (api.checkstack(state, 12) == 0) {
@@ -1259,20 +1393,20 @@ bool push_v2engine_proxy(const BridgeState& st, LuaState* state, int blacklist_i
     if (has_carryover(st) && !bind_primitive_list(api, state, slots, kCarryoverPrimitives)) {
         return false;
     }
-    api.createtable(state, 0, 0);
-    api.createtable(state, 0, 3);
-    api.pushvalue(state, slots.backing);
-    api.setfield(state, -2, "__index");
-    api.pushcclosure(state, &v2_readonly_newindex, 0);
-    if (!blacklist_top_fn(api, state, blacklist_idx, api.gettop(state))) {
+    return wrap_readonly_proxy(api, state, slots, "V2Engine");
+}
+
+bool push_tgwv2_store_proxy(const BridgeState& st, LuaState* state, int blacklist_idx) {
+    const LuaApi& api = st.api;
+    if (api.checkstack(state, 12) == 0) {
         return false;
     }
-    api.setfield(state, -2, "__newindex");
-    api.pushstring(state, "V2Engine");
-    api.setfield(state, -2, "__metatable");
-    api.setmetatable(state, -2);
-    api.remove(state, slots.backing);
-    return true;
+    api.createtable(state, 0, static_cast<int>(kStorePrimitives.size()));
+    const BindSlots slots{.backing = api.gettop(state), .blacklist = blacklist_idx};
+    if (!bind_primitive_list(api, state, slots, kStorePrimitives)) {
+        return false;
+    }
+    return wrap_readonly_proxy(api, state, slots, "TGWV2");
 }
 
 struct SandboxSlots {
@@ -1305,11 +1439,17 @@ SandboxSlots require_sandbox_table(const LuaApi& api, LuaState* state) {
 bool build_and_bind_sandbox(const BridgeState& st, LuaState* state, SandboxSlots slots, int blacklist_idx) {
     const LuaApi& api = st.api;
     api.createtable(state, 0, 1);
-    api.createtable(state, 0, 1);
+    api.createtable(state, 0, has_workshop_bridge(st) ? 2 : 1);
     if (!push_v2engine_proxy(st, state, blacklist_idx)) {
         return false;
     }
     api.setfield(state, -2, "V2Engine");
+    if (has_workshop_bridge(st)) {
+        if (!push_tgwv2_store_proxy(st, state, blacklist_idx)) {
+            return false;
+        }
+        api.setfield(state, -2, "TGWV2");
+    }
     api.setfield(state, -2, "__index");
     const int env_mt_idx = api.gettop(state);
     api.pushvalue(state, slots.orig_setup_idx);

@@ -460,20 +460,29 @@
         "require": "fun(name: string): any",
         "PG": "{IsLoad: boolean}"
     },
+    "modsettings_store": {
+        "require": "fun(name: string): any",
+        "TGWV2": "{Settings_Read?: (fun(): string?), Settings_Write?: (fun(payload: string): boolean?), DLL_State_Read?: (fun(): string?), DLL_List_Write?: (fun(payload: string): boolean?), Request_Restart?: (fun(): boolean?)}?"
+    },
     "modsettings_srv": {
         "require": "fun(name: string): any",
         "ModSettingsServer": "table?",
         "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Client_Send_Network_Message: (fun(broadcast: boolean, msg: string, param: string))}?"
     },
+    "modsettings_ui_common": {
+        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
+        "Client_Start_SFX_Event_2D": "(fun(name: string))?"
+    },
     "modsettings_ui": {
         "require": "fun(name: string): any",
         "ModSettings": "table?",
         "ModSettingsPending": "table?",
-        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
-        "Client_Start_SFX_Event_2D": "(fun(name: string))?",
-        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
-        "GUI_Display_Dialog_Box": "(fun(params: table))?",
         "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Server_Send_Network_Message: (fun(msg: string, param: string))}?"
+    },
+    "modsettings_dll_ui": {
+        "require": "fun(name: string): any",
+        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
+        "GUI_Display_Dialog_Box": "(fun(params: table))?"
     },
     "modsettings_probe_a": {
         "ModSettings": "{Register: (fun(spec: table): boolean, string), Set: (fun(mod_id: string, key: string, val: any): any)}?",
