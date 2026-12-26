@@ -578,6 +578,7 @@ def front_stock(src):
         and [(int(e.findtext("BattleAge")), int(e.findtext("Year"))) for e in table]
         == [(11, 1914), (36, 1915), (999999, 1917)]
     )
+    require(digest((src / "xml/Instances.xml").read_bytes()) == UPKEEP_INSTANCES)
     instances = ET.parse(src / "xml/Instances.xml")
     (base,) = instances.findall(f"Instance[@Name='{FRONT_FAMILY}']")
     (route,) = instances.findall("Instance[@Name='FAR_MAP_I_NORMAL_SIDE_A']")
