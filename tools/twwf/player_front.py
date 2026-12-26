@@ -45,7 +45,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "846d5969929716584c359e35783132e9bc505adf073b91da09398fcb136da395",
+    "V2_FirstField": "380e85083adf1dd834986d8badc5bfb1e53445af626817c4a3f27f3ee0ad62c4",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
     "V2_MarchOrders": "4700435a39eb21cf2d65ef2f901a240083dc01b0701225a9a946f2888c780da9",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
@@ -66,7 +66,8 @@ if not ok or type(leaf) ~= 'string' or leaf:upper() == 'FAR_20X25_MAP_02_000_ALL
     require('MapScripts.V2_Handover')
 else
     require('MapScripts.FAR_20x22_MAP_03')
-end""",
+end
+require('MapScripts.V2_Ground_Frost')""",
     )
     # Only the private rehearsal accepts an old bridge. Refuse a count request
     # here even on load; the original campaign Main still runs exactly once.
@@ -110,7 +111,9 @@ def _ground(files):
     pkg.require(regions.tag == "RegionEffectGenerators")
     game_data.check_ground(regions, GROUND)
     for name in game_data.PAINTED:
-        ET.SubElement(root, "Instance", Name=name, Modify="").append(copy.deepcopy(regions))
+        entry = ET.SubElement(root, "Instance", Name=name, Modify="")
+        entry.append(copy.deepcopy(regions))
+        ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_Ground_Painted.lua"
     files[GROUND] = pkg.xml_bytes(root)
     for path in (pilot.FIELDS, ORNES, SECTORS):
         fields = ET.fromstring(files[path])
@@ -308,6 +311,7 @@ def assemble(rev, pair, order, art):
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
+    names.update(march.SCRIPTS + script for script in ("V2_Ground_Frost.lua", "V2_Ground_Painted.lua"))
     targets = {"mod/" + name: name for name in names}
     targets.update(
         {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
