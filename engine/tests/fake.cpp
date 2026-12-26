@@ -390,6 +390,44 @@ int handle_write_carryover_spec(std::string_view mode) {
                                                             .bad_hook = mode == "step4-write-spec-bad-hook",
                                                         });
 }
+int wait_for_workshop_log_line() {
+    tgwv2::Path log_path{};
+    if (!tgwv2::module_path(nullptr, log_path)) {
+        return 40;
+    }
+    std::array<wchar_t, 96> rel{};
+    const int n =
+        _snwprintf(rel.data(), rel.size(), L"play-evidence\\P107w\\loader\\step3-%lu.log", GetCurrentProcessId());
+    if (n <= 0 || static_cast<std::size_t>(n) >= rel.size() || !tgwv2::sibling(log_path, rel.data())) {
+        return 41;
+    }
+    std::array<char, 4096> buf{};
+    for (int attempt = 0; attempt < 250; ++attempt) {
+        HANDLE f = CreateFileW(log_path.data(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f != INVALID_HANDLE_VALUE) {
+            DWORD got = 0;
+            const BOOL ok = ReadFile(f, buf.data(), static_cast<DWORD>(buf.size()), &got, nullptr);
+            static_cast<void>(CloseHandle(f));
+            if (ok != 0 && std::string_view(buf.data(), got).find("event=workshop_loader ") != std::string_view::npos) {
+                return 0;
+            }
+        }
+        Sleep(20UL);
+    }
+    return 42;
+}
+
+bool is_step3_only_mode(std::string_view mode) {
+    return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host";
+}
+
+int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
+    const int rc =
+        tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, mode != "step3-writes");
+    return (rc == 0 && mode == "step3-workshop-host") ? wait_for_workshop_log_line() : rc;
+}
+
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
                  const tgwv2::fake_step1::BaselineBatch& baseline, const Step3Baseline& step3_base) {
     if (mode != "nocall") {
@@ -403,8 +441,8 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
     if (is_step2_armed_mode(mode)) {
         return tgwv2::fake_step1::verify_step2_swap(baseline, mode);
     }
-    if (mode == "step3-positive" || mode == "step3-writes") {
-        return tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, mode == "step3-positive");
+    if (is_step3_only_mode(mode)) {
+        return run_step3_mode(mode, step3_base);
     }
     if (mode == "step4-positive" || mode == "step4-writes") {
         return tgwv2::fake_step4::exercise_step4(mode, baseline, step3_base.orig_cg, step3_base.orig_lc);
@@ -435,7 +473,8 @@ RunBaselines prepare_baselines(std::string_view mode) {
     const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
     const bool armed_mode =
         mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
-    const bool step3_mode = mode == "step3-positive" || mode == "step3-writes" || step4_mode;
+    const bool step3_mode =
+        mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" || step4_mode;
     if (step4_mode) {
         tgwv2::fake_step4::init_world4();
     }
