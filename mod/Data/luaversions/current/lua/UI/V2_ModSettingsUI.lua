@@ -563,6 +563,9 @@ local function clone_leaf(tpl, parent, name, rect)
     if type(obj.Clear_User_ID) == 'function' then
         obj:Clear_User_ID()
     end
+    if type(obj.Enable) == 'function' then
+        obj:Enable(true)
+    end
     if type(obj.Set_Tooltip_Preformatted_Text) == 'function' then
         obj:Set_Tooltip_Preformatted_Text('', false)
     end
@@ -739,14 +742,15 @@ end
 
 ---@param state ModSettingsUIState
 ---@param slot table
-local function invoke_slot_change(state, slot)
+---@param arg any
+local function invoke_slot_change(state, slot, arg)
     local reason = slot_block_reason(state, slot)
     if reason then
         emit_trace(get_store(), reason)
         return
     end
     slot.in_change = true
-    local ok, err = pcall(slot.on_change)
+    local ok, err = pcall(slot.on_change, arg)
     slot.in_change = false
     if not ok then
         print('[ModSettings] ui callback error: ' .. tostring(err))
@@ -764,7 +768,8 @@ local function get_bool_slot(state, idx, row_idx)
         local bg_tpl =
             scene:Get_Local_Component(row_idx % 2 == 0 and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad')
         local lbl_tpl = scene:Get_Local_Component('ConstrainCursorText')
-        local btn_tpl = scene:Get_Local_Component('ConstrainCursorButton')
+        local btn_tpl = scene:Get_Local_Component('ProfanityFilterButton')
+            or scene:Get_Local_Component('ConstrainCursorButton')
         slot = {
             bg = clone_leaf(bg_tpl, state.main_group, 'V2ModBoolBG_' .. tostring(idx)),
             lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModBoolLbl_' .. tostring(idx)),
@@ -781,9 +786,17 @@ local function get_bool_slot(state, idx, row_idx)
             bind_signal('Mouse_On', slot.ctrl, function()
                 emit_trace(get_store(), 'bool_btn_mouse_on')
             end)
+            bind_signal('Button_Set_Checked', slot.ctrl, function()
+                emit_trace(get_store(), 'bool_btn_signal')
+                invoke_slot_change(state, slot, true)
+            end)
+            bind_signal('Button_Set_Unchecked', slot.ctrl, function()
+                emit_trace(get_store(), 'bool_btn_signal')
+                invoke_slot_change(state, slot, false)
+            end)
             bind_signal('Button_Clicked', slot.ctrl, function()
                 emit_trace(get_store(), 'bool_btn_signal')
-                invoke_slot_change(state, slot)
+                invoke_slot_change(state, slot, nil)
             end)
         end
         state.pool.bools[idx] = slot
@@ -931,10 +944,21 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
         return
     end
     set_checkbox_silent(slot.ctrl, Registry.get(store.reg, mod_id, item.key) == true)
-    slot.on_change = function()
+    slot.on_change = function(forced_val)
         emit_trace(store, 'bool_on_change')
         local cur = Registry.get(store.reg, mod_id, item.key) == true
-        local updated = apply_setting(store, mod_id, item.key, not cur, true)
+        local next_val
+        if forced_val ~= nil then
+            next_val = forced_val == true
+        elseif slot.ctrl and type(slot.ctrl.Get_Check_State) == 'function' then
+            next_val = slot.ctrl:Get_Check_State() == 1
+        else
+            next_val = not cur
+        end
+        if next_val == cur then
+            return
+        end
+        local updated = apply_setting(store, mod_id, item.key, next_val, true)
         if updated ~= nil then
             set_checkbox_silent(slot.ctrl, updated == true)
             play_sfx(store, SFX_CHECK)
