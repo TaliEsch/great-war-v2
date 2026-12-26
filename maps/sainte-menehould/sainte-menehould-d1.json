@@ -24,7 +24,7 @@
     },
     "N": {
       "xy": [-7180,11620],
-      "reason": "Behind the eastern ascent on the reverse side of the hill, short of the southern woods."
+      "reason": "In the clearing behind the eastern ascent, with the broken wood screening the approach from the lower lane."
     }
   },
   "flags": {
@@ -303,7 +303,18 @@
     }
   ],
   "woods_and_water_summary": {
-    "real_etatmajor_woodland_pct": 5.91,
-    "note": "Survey 5 period copses sampled on the paired field grid. Exclude wet meadows and modern plantation; keep the summit open."
+    "real_etatmajor_woodland_pct": 22.79,
+    "period_wood_addition_xy": [
+      [-14400,16200],[-5400,16200],[-5630,14700],[-6100,13200],
+      [-6070,12500],[-5090,12930],[-3880,13590],[-2820,13780],
+      [-1910,13540],[-230,13450],[820,13200],[1600,12850],
+      [2140,12020],[1990,11300],[1490,10620],[420,9710],
+      [-410,9210],[-220,7780],[-790,6480],[-1260,5090],
+      [-2130,3680],[-3180,3170],[-4100,3350],[-5560,3800],
+      [-6960,3980],[-7460,3010],[-9200,2400],[-10900,2530],
+      [-12200,2840],[-13500,3960],[-13930,5510],[-13510,7650],
+      [-12670,8670],[-11680,9660],[-11650,10080],[-14400,9900]
+    ],
+    "note": "Survey 5 plus the olive spur from the Allied seat down to the lower lane on the IGN staff sheet. Select broken stands on the addition only; keep the blue meadow and summit open."
   }
 }
