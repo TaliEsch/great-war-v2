@@ -654,7 +654,41 @@ local function lifecycle()
     f.tick()
     f.expect(unavailable, 1)
 end
+-- Play the real stock callback through each combined entry in the extraction.
+-- A spring rainstorm must still set rain without freezing the next battlefield.
+local function crossing(late, frozen)
+    local f = fixture(false, false, late)
+    local env, owner = f.env, { id = 9, valid = true }
+    local game, human = env.PGGame, f.objects[1]
+    local winter, paints, grants = 'StrategicWeatherSeasonWinter', 0, 0
+    human.flag = frozen and winter or 'RegionEventRainySeason'
+    env.MapData.EnvironInfo = { PlayerRef = owner }
+    env.Misc.MSPrint = noop
+    env.Is_Object_In_State = game.Is_Object_In_State
+    game.Is_Player_Human = env.Is_Player_Human
+    game.Get_Is_Campaign = env.Get_Is_Campaign
+    game.Get_Environment_Player = function()
+        return owner
+    end
+    env.Set_Map_Environment = function(weather, season)
+        check(weather == (frozen and 'ice' or 'rain') and season == (frozen and 'winter' or 'summer'))
+        paints = paints + 1
+    end
+    env.PGServer.Add_Object_State = function(player, state)
+        check(paints == 1 and player == owner and state == winter)
+        grants, player.flag = grants + 1, state
+    end
+    env.Check_Weather()
+    check(paints == 1 and grants == (frozen and 1 or 0) and game.Is_Object_In_State(owner, winter) == frozen)
+end
+
 if combined then
+    if source then
+        for _, late in ipairs({ false, true }) do
+            crossing(late, true)
+            crossing(late, false)
+        end
+    end
     -- Missing bridge and late instance name: the map and Relief must still start once.
     begin(true)
     fixture(false, false, true)
