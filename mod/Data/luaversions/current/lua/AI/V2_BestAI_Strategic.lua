@@ -142,12 +142,14 @@ local function ensure_state()
         -- Table identity changed (restored from a V2 campaign save by PG_Load):
         -- re-validate plain saved state through V2/Store (`is_load = true`).
         local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, s.root, true)
-        if ok and type(loaded) == 'table' then
+        local valid_load = ok and type(loaded) == 'table'
+        if valid_load then
             s.root = loaded
         else
             s.root = HOST.store.start(HOST.runtime, 0, nil, false)
         end
         HOST.hydrated_root = s.root
+        emit_witness('on_save_loaded', valid_load)
     end
     s.disabled = false
     return s
@@ -336,8 +338,8 @@ function V2_BestAI_Strat_OnAIClearedToStart(data, params)
         return nil
     end
     ai:UpdateCurrency(true)
-    ensure_cashflow_for_round(ai)
-    emit_witness('on_turn_cleared', ai)
+    local sd = ensure_cashflow_for_round(ai)
+    emit_witness('on_turn_cleared', ai, sd)
     if type(HOST.orig_on_cleared) == 'function' then
         return HOST.orig_on_cleared(data, params)
     end
@@ -345,10 +347,11 @@ end
 
 function V2_BestAI_Strat_EndTurn(self)
     self:UpdateCurrency(true)
-    dispatch_event('strat_cashflow', {
+    local sd = dispatch_event('strat_cashflow', {
         end_turn = true,
         gold = num(self.StrategicGoldBalance, 0),
     })
+    emit_witness('on_end_turn', self, sd)
     if type(HOST.orig_end_turn) == 'function' then
         return HOST.orig_end_turn(self)
     end
@@ -483,6 +486,9 @@ function V2_BestAI_Strat_BuildStructures(self)
     self:UpdateCurrency(true)
     local cfg = HOST.data
     local sd = ensure_cashflow_for_round(self)
+    if not HOST.adapter.is_indexable(self.HeatMap) or num(self.HeatMapSize, 0) <= 0 then
+        return
+    end
     local rows = HOST.adapter.collect_heatmap_rows(self, sd and sd.combat_heat)
     sd = dispatch_event('strat_heat', { rows = rows }) or sd
     local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
@@ -516,6 +522,10 @@ local function install_hooks(ai)
     return true
 end
 
+if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
+    install_hooks(TGWStrategicAI)
+end
+
 function InitializeAI(player_id, faction_type)
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
         install_hooks(TGWStrategicAI)
@@ -524,7 +534,7 @@ function InitializeAI(player_id, faction_type)
         HOST.orig_init(player_id, faction_type)
     end
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
-        analyze_front_and_set_limits(TGWStrategicAI)
-        emit_witness('on_init', TGWStrategicAI)
+        local sd = analyze_front_and_set_limits(TGWStrategicAI)
+        emit_witness('on_init', TGWStrategicAI, sd)
     end
 end
