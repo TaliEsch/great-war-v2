@@ -1720,7 +1720,12 @@ local function test_decision_freeze_late_retake_duplicate_early_and_fallback()
     local on_p = assert(w_ps.state_handlers[w_ps.p_f2], 'ObjectStateChanged bound on player')
     on_p({ Object = w_ps.p_f2, State = 'WaitingForCeaseFire', ChangeType = 'Added' })
     on_p({ Object = w_ps.p_f2, State = 'PlayerSurrendered', ChangeType = 'Removed' })
-    check(link_ps.kv['df.hg.end'] == nil, 'non-terminal and Removed player state signals do not freeze')
+    on_p({ Object = w_ps.p_env, State = 'PlayerSurrendered', ChangeType = 'Added' })
+    on_p({ Object = { id = 99999 }, State = 'PlayerLost', ChangeType = 'Added' })
+    check(
+        link_ps.kv['df.hg.end'] == nil,
+        'non-terminal, Removed, and non-combatant player states do not freeze'
+    )
     on_p({ Object = w_ps.p_f2, State = 'PlayerSurrendered', ChangeType = 'Added' })
     w_ps.cp_a1.team = w_ps.p_f1.team
     d_ps.on_close()

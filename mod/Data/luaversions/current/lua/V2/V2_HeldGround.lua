@@ -1201,6 +1201,36 @@ local TERMINAL_PLAYER_STATES = {
 
 ---@param host table
 ---@param sm table
+---@param obj any
+---@return boolean
+local function is_combatant_player(host, sm, obj)
+    if not obj then
+        return false
+    end
+    local get_id = host.game and host.game.Get_Object_ID
+    local ok_o, obj_id = false, nil
+    if type(get_id) == 'function' then
+        ok_o, obj_id = pcall(get_id, obj)
+    end
+    for _, side in ipairs({ sm.side_a, sm.side_b }) do
+        local ref = type(side) == 'table' and side.PlayerRef or nil
+        if ref then
+            if obj == ref then
+                return true
+            end
+            if ok_o and obj_id ~= nil then
+                local ok_r, ref_id = pcall(get_id, ref)
+                if ok_r and ref_id == obj_id then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+---@param host table
+---@param sm table
 ---@param state table
 ---@param on_decision fun(reason: string)
 local function bind_player_state_signals(host, sm, state, on_decision)
@@ -1212,6 +1242,9 @@ local function bind_player_state_signals(host, sm, state, on_decision)
             return
         end
         if TERMINAL_PLAYER_STATES[event_data.State] ~= true then
+            return
+        end
+        if not is_combatant_player(host, sm, event_data.Object) then
             return
         end
         local ok, err = pcall(on_decision, 'player_state:' .. event_data.State)
