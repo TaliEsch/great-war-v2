@@ -308,7 +308,7 @@ local function offer_is_upgrade_or_new(b_name, b_cat, next_lvl, existing, comple
     return ex_names[b_cat] ~= b_name and next_lvl > cur_lvl
 end
 
-local function append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl)
+local function append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl, persona_mult_fn)
     local rid = entry.RegionID
     -- Build-17044257 C++ FFI: _List MUST be called before _Count (matching TGWStrategicAI.lua:1904-1905).
     local blist = pgai.AIUtilStrategic_Get_Buildable_Structure_List(rid)
@@ -330,6 +330,7 @@ local function append_region_candidates(candidates, ai, pgai, game, entry, rule,
                 ctx.cost = b_cost
                 ctx.cur_lvl = num(existing[b_cat], 0)
                 ctx.next_lvl = next_lvl
+                ctx.persona_mult = type(persona_mult_fn) == 'function' and persona_mult_fn(b_cat) or nil
                 local score, essential = rule.score_building_candidate(ctx, cfg)
                 if score > 0 then
                     candidates[#candidates + 1] = {
@@ -354,8 +355,9 @@ end
 ---@param rule table
 ---@param cfg table
 ---@param heat_tbl table<integer, number>?
+---@param persona_mult_fn (fun(category: string): number)?
 ---@return table[]
-function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl)
+function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl, persona_mult_fn)
     local candidates = {}
     local hm_size = num(ai.HeatMapSize, 0)
     if hm_size <= 0 or not M.is_indexable(ai.HeatMap) then
@@ -364,7 +366,7 @@ function M.gather_building_candidates(ai, pgai, game, rule, cfg, heat_tbl)
     for i = 0, hm_size - 1 do
         local entry = ai.HeatMap[i]
         if entry and entry.AIOwned and entry.FrontLine and not entry.Surrounded then
-            append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl)
+            append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl, persona_mult_fn)
         end
     end
     return candidates

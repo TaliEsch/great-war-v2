@@ -516,7 +516,8 @@ function M.score_building_candidate(ctx, cfg)
     if benefit < 0 then
         return -1, false
     end
-    return benefit - ctx.cost, essential == true
+    local pmult = ctx.persona_mult ~= nil and clamp(num(ctx.persona_mult, 1.0), 0.85, 1.30) or 1.0
+    return benefit * pmult - ctx.cost, essential == true
 end
 
 ---@param cand table

@@ -86,6 +86,8 @@ local HOST = {
     AttackData = AttackData,
     AttackRule = AttackRule,
     AttackAdapter = AttackAdapter,
+    PersonasData = nil,
+    PersonasRule = nil,
     witness = nil,
     tick_timer = nil,
     runtime = nil,
@@ -173,6 +175,9 @@ local function make_runtime(cfg)
     if AttackRule and AttackData then
         mods[#mods + 1] = { rule = AttackRule, data = AttackData }
     end
+    if HOST.PersonasRule and HOST.PersonasData then
+        mods[#mods + 1] = { rule = HOST.PersonasRule, data = HOST.PersonasData }
+    end
     return {
         config = {
             schema = 3,
@@ -180,7 +185,7 @@ local function make_runtime(cfg)
             enabled = true,
             effects = false,
             receipt = false,
-            max_active = 3,
+            max_active = 4,
             max_round = 500,
         },
         core = Core,
@@ -207,6 +212,31 @@ local function init_fresh_state()
 end
 
 init_fresh_state()
+
+---Attach Stage 4 general personas data and rule modules (opt-in until promoted to normal build).
+---@param data table?
+---@param rule table?
+function V2_BestAI_AttachPersonas(data, rule)
+    local ok = type(data) == 'table'
+        and type(rule) == 'table'
+        and type(rule.valid_personas) == 'function'
+        and rule.valid_personas(data)
+    if not ok then
+        return false
+    end
+    HOST.PersonasData = data
+    HOST.PersonasRule = rule
+    if not HOST.deps_ok then
+        return false
+    end
+    HOST.runtime = make_runtime(CommanderData)
+    local s = V2_BestAI_State
+    if type(s) == 'table' and s.root == HOST.hydrated_root then
+        s.root = Store.start(HOST.runtime, 0, nil, false)
+        HOST.hydrated_root = s.root
+    end
+    return true
+end
 
 ---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
 ---@return table
@@ -249,6 +279,12 @@ local function attack_slot_data()
     return (slot and slot.disabled ~= true) and slot.data or nil
 end
 
+local function persona_slot_data()
+    local root = ensure_state().root
+    local slot = root and root.slots and root.slots.general_personas or nil
+    return (slot and slot.disabled ~= true) and slot.data or nil
+end
+
 local function is_normal_battle()
     return type(AIData) ~= 'table' or (AIData.IsNotHistorical ~= false and AIData.TutorialActive ~= true)
 end
@@ -285,10 +321,33 @@ local function select_persona()
         return HOST.Commander.get_persona(HOST.CommanderData, cur.persona_id)
     end
     local s = ensure_state()
+    local chosen_forced = forced
+    if
+        HOST.PersonasRule
+        and HOST.PersonasData
+        and s.root
+        and s.root.slots
+        and s.root.slots.general_personas
+    then
+        HOST.runtime.core.dispatch(HOST.runtime, s.root, {
+            kind = 'persona_select',
+            round = 0,
+            payload = {
+                seed = 1916 + battle_count() * 97,
+                battle_index = math.max(1, battle_count() + 1),
+                scope = 'adaptive',
+                force_persona = forced,
+            },
+        })
+        local pst = persona_slot_data()
+        if pst and type(pst.persona_id) == 'string' then
+            chosen_forced = pst.persona_id
+        end
+    end
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_select',
         round = 0,
-        payload = { seed = 1916 + battle_count() * 97, forced_persona = forced },
+        payload = { seed = 1916 + battle_count() * 97, forced_persona = chosen_forced },
     })
     local st = slot_data()
     return HOST.Commander.get_persona(HOST.CommanderData, st and st.persona_id)
@@ -1109,7 +1168,67 @@ local function compute_attack_tick_losses(s, ctx)
     return math.max(0, polled) / LOSS_UNITS_PER_COMPANY
 end
 
+local function count_habit_works(works)
+    local wire_n, conc_n = 0, 0
+    for i = 1, #works do
+        local k = works[i].kind
+        if k == 'WIRE' then
+            wire_n = wire_n + 1
+        elseif k == 'SPUR_MG_CONCRETE' or k == 'SPUR_MORTAR_CONCRETE' or k == 'FORT_TURRET' then
+            conc_n = conc_n + 1
+        end
+    end
+    return wire_n, conc_n
+end
+
+local function count_close_spotted(spotted, hqx, hqy)
+    local close_n = 0
+    for i = 1, #spotted do
+        local sp = spotted[i]
+        local dx = (sp.x or 0) - hqx
+        local dy = (sp.y or 0) - hqy
+        if dx * dx + dy * dy <= 4200 * 4200 then
+            close_n = close_n + 1
+        end
+    end
+    return close_n
+end
+
+local function can_observe_habit(s)
+    if s.habit_observed == true or (s.attack_ticks or 0) < 2 then
+        return false
+    end
+    local has_deps = HOST.PersonasRule ~= nil and HOST.PersonasData ~= nil and HOST.AttackRule ~= nil
+    local has_slot = HOST.runtime ~= nil
+        and s.root ~= nil
+        and s.root.slots ~= nil
+        and s.root.slots.general_personas ~= nil
+    return has_deps and has_slot
+end
+
+local function maybe_observe_tactical_habit(s, enemies, forces, atk_st)
+    if not can_observe_habit(s) then
+        return
+    end
+    local works, spotted = HOST.AttackRule.filter_fog_legal(enemies)
+    local wire_n, conc_n = count_habit_works(works)
+    local close_n = count_close_spotted(spotted, forces.hq_x or 0, forces.hq_y or 0)
+    local tag = HOST.PersonasRule.classify_tactical_habit({
+        wire_count = wire_n,
+        concrete_count = conc_n,
+        close_spotted = close_n,
+        battle_losses = atk_st and atk_st.axis_losses or 0,
+    })
+    HOST.runtime.core.dispatch(HOST.runtime, s.root, {
+        kind = 'habit_observe',
+        round = 0,
+        payload = { habit = tag },
+    })
+    s.habit_observed = true
+end
+
 local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
+    maybe_observe_tactical_habit(s, enemies, forces, atk_st)
     local wave_moving = atk_st.wave_launched == true
         and type(s.wave_start_dist) == 'number'
         and type(wave_dist) == 'number'
@@ -1118,10 +1237,16 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
     local hp_probe = refresh_damage_probe(ctx, s, nil)
     local pend = drain_pending_damage(s)
     local persona_st = slot_data()
+    local gp_st = persona_slot_data()
+    local persona_mods = nil
+    if HOST.PersonasRule and HOST.PersonasData and gp_st then
+        persona_mods = HOST.PersonasRule.get_attack_modifiers(HOST.PersonasData, gp_st)
+    end
     local attack_losses = compute_attack_tick_losses(s, ctx)
     return {
         era = HOST.AttackAdapter.detect_era(ctx.game, ctx.data and ctx.data.AIPlayer),
         persona_id = persona_st and persona_st.persona_id or nil,
+        persona_mods = persona_mods,
         hq_x = forces.hq_x,
         hq_y = forces.hq_y,
         wave_x = wave_x,

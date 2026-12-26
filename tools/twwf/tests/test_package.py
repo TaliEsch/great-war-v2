@@ -1861,12 +1861,16 @@ class FinishTest(unittest.TestCase):
                 raw.replace(b"TGWAI", b"V2_BestAI_Tactical").replace(b"TGWStrategicAI", b"V2_BestAI_Strategic"),
             )
             self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
+            self.assertIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
+            self.assertIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
             self.assertIn(
                 b"V2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))",
                 kit[package.AI_STRATEGIC_ENTRY],
             )
             self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Strategic.lua", kit)
             self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_strategic.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
             markers = {name for name in kit if "/AI/V2_TEST6_" in name}
             self.assertEqual(len(markers), len(package.STAGE6_AI_RECEIPTS) * 2)
             with self.assertRaisesRegex(ValueError, "TEST content"):
