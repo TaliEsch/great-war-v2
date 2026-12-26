@@ -10,12 +10,16 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import re
 import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
 
-DEFAULT_MEDIA_DIR = Path.home() / "Tali/AI/GreatWar/reel/work/media"
+from tools.twwf.validation import require
+
+DEFAULT_MEDIA_MANIFEST = Path(__file__).resolve().parent / "data" / "MEDIA_MANIFEST.csv"
+HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 MUSIC_SPECS = (
     ("out/Data/Audio/Music/V2_Menu_Desperation.wav", "raw/audio/ScottBuckley_Desperation.mp3", 0.0, 130.9, 3.5, -17.0),
@@ -153,10 +157,44 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def build_music(media_dir: Path, *, cpu: int = 0) -> None:
-    """Convert CC BY 4.0 music tracks to 44.1 kHz stereo MS-ADPCM WAVs on one CPU core."""
+def load_media_manifest(manifest_path: Path | None = None) -> dict[str, str]:
+    """Load raw-source SHA-256 pins from MEDIA_MANIFEST.csv into {raw_rel: sha256}."""
+    path = DEFAULT_MEDIA_MANIFEST if manifest_path is None else manifest_path
+    with path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = reader.fieldnames or []
+        require("file" in fields and "sha256" in fields, f"invalid MEDIA_MANIFEST header: {fields!r}")
+        entries: dict[str, str] = {}
+        seen_lower: set[str] = set()
+        for row in reader:
+            raw_rel = (row["file"] or "").strip()
+            digest = (row["sha256"] or "").strip()
+            require(bool(raw_rel), "empty file entry in MEDIA_MANIFEST.csv")
+            require(bool(HEX_SHA256.fullmatch(digest)), f"invalid sha256 in MEDIA_MANIFEST.csv for {raw_rel}")
+            key_lower = raw_rel.casefold()
+            require(key_lower not in seen_lower, f"duplicate MEDIA_MANIFEST.csv entry: {raw_rel}")
+            seen_lower.add(key_lower)
+            entries[raw_rel] = digest
+    require(bool(entries), "empty MEDIA_MANIFEST.csv")
+    return entries
+
+
+def verify_source_sha256(media_dir: Path, raw_rel: str, manifest: dict[str, str]) -> Path:
+    """Resolve raw_rel under media_dir and require its SHA-256 to match MEDIA_MANIFEST.csv."""
+    require(raw_rel in manifest, f"raw source missing from MEDIA_MANIFEST.csv: {raw_rel}")
+    src = media_dir / raw_rel
+    require(src.is_file() and not src.is_symlink(), f"missing or symlinked raw source: {src}")
+    actual = sha256(src)
+    expected = manifest[raw_rel]
+    require(actual == expected, f"raw source sha256 mismatch for {raw_rel}: {actual} != {expected}")
+    return src
+
+
+def build_music(media_dir: Path, *, cpu: int = 0, manifest: dict[str, str] | None = None) -> None:
+    """Convert verified CC BY 4.0 music tracks to 44.1 kHz stereo MS-ADPCM WAVs on one CPU core."""
+    pins = load_media_manifest() if manifest is None else manifest
     for out_rel, raw_rel, start_s, dur_s, fade_out, lufs in MUSIC_SPECS:
-        src = media_dir / raw_rel
+        src = verify_source_sha256(media_dir, raw_rel, pins)
         dst = media_dir / out_rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         af = (
@@ -215,12 +253,13 @@ def apply_archival_plate_grade(img: Image.Image) -> Image.Image:
     return Image.composite(rgb, Image.new("RGB", rgb.size, (10, 9, 8)), vign)
 
 
-def build_images(media_dir: Path) -> None:
-    """Crop, grade, and save archival loading screens (1920x1080) and Turn-1 popups (1024x768)."""
+def build_images(media_dir: Path, *, manifest: dict[str, str] | None = None) -> None:
+    """Crop, grade, and save verified archival loading screens (1920x1080) and Turn-1 popups (1024x768)."""
+    pins = load_media_manifest() if manifest is None else manifest
     for spec in IMAGE_SPECS:
         out_rel, raw_rel, width, height, centering, *rest = spec
         trim = rest[0] if rest else None
-        src = media_dir / raw_rel
+        src = verify_source_sha256(media_dir, raw_rel, pins)
         dst = media_dir / out_rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(src) as im:
@@ -243,20 +282,20 @@ def write_output_manifest(media_dir: Path) -> Path:
         if p.is_file() and p != ship_csv and p.relative_to(out_root).as_posix().startswith("Data/")
     ]
     with ship_csv.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
+        writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["mod_path", "bytes", "sha256"])
         writer.writerows(rows)
     return ship_csv
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """CLI entry point for converting Tier 3 music and Tier 2/4 archival images."""
     parser = argparse.ArgumentParser(description="Build Tier 3 WAVs and Tier 2/4 archival JPGs.")
-    parser.add_argument("--media-dir", type=Path, default=DEFAULT_MEDIA_DIR)
+    parser.add_argument("--media-dir", type=Path, required=True, help="Private media directory holding raw/ and out/.")
     parser.add_argument("--cpu", type=int, default=0)
     parser.add_argument("--skip-music", action="store_true")
     parser.add_argument("--skip-images", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not args.skip_music:
         build_music(args.media_dir, cpu=args.cpu)
     if not args.skip_images:
