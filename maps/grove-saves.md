@@ -2,10 +2,10 @@
 
 Use the [isolated procedure](first-saves.md) with the [eleven checks](../docs/designs/map-layout.md#checklist-before-the-map-editor) for each field. These are dry inputs, not played ground. The four approaches start at D0, not at a copy of the old random field. On every advance, match all 13 terrain layers and Brush context on rows 591–806 of the old field and 31–246 of the new field. The rest of the old field stays behind. Do not generate a second version for the return journey.
 
-- **Villers-Bretonneux.** [Bois du Sart](villersbretonneuxa/README.md) → [Bayonvillers](villersbretonneuxb/README.md) → [D2](villersbretonneuxc/README.md). The screen breaks at the road. The orchard track ends in the field, as on the period map. There is no river to cross.
+- **Villers-Bretonneux.** [Bois du Sart](villersbretonneuxa/README.md) → [Bayonvillers](villersbretonneuxb/README.md) → [Lamotte-en-Santerre](villersbretonneuxc/README.md). The screen breaks at the road. The orchard track ends in the field, as on the period map. There is no river to cross.
 - **Sainte-Menehould.** [Cheppy](saintemenehoulda/README.md) → [Vauquois](saintemenehouldb/README.md). Leave the supply lane behind the village open. The Buante and the hollow both continue across the join. A company can cross the hollow without using a road.
-- **Labuissière.** [D0](labuissierea/README.md) → [Loos](labuissiereb/README.md). Follow the gap between the spoil banks. The two low ridges on the 1915 sheet are not the modern cones.
-- **Compiègne.** [Dives](compiegnea/README.md) → [Thiescourt](compiegneb/README.md) → [D2](compiegnec/README.md). The mill branch and the brook continue up the hollow. Leave two ways to the crest through the wooded shoulders.
+- **Labuissière.** [Loos-en-Gohelle](labuissierea/README.md) → [Double Crassier](labuissiereb/README.md). Follow the gap between the spoil banks. The two low ridges on the 1915 sheet are not the modern cones.
+- **Compiègne.** [Dives](compiegnea/README.md) → [Thiescourt](compiegneb/README.md) → [the crest](compiegnec/README.md). The mill branch and the brook continue up the hollow. Leave two ways to the crest through the wooded shoulders.
 
 ## Before the editor
 
