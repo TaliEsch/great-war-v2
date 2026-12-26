@@ -1,15 +1,16 @@
-# Lead handoff · 26 Dec 2026 · 07:12 UTC
+# Lead handoff · 26 Dec 2026 · 07:18 UTC
 - [Ledger](PROGRESS.md): 8/14, 0/8 systems. E218 promoted Deep Front. No repeat of P216 or P218.
 - [Player archive](docs/FRONT.md) 0.17: both seats, improved pilot, orders, rain, bombers and commander. Day 10 unchanged.
 - Lead owns campaign and maps. Water review blocks further saves: seven flags across 14 saved and nine western fields.
 - No lead launch, switch, pin or editor clearance. Péronne d1 closed; preserve the isolated room.
-- Gemini owns AI/engine/pins, Neon settings/loader. P226a partial. Check the board for current bookings.
+- Gemini owns AI/engine/pins, Neon settings/loader. P226a partial; Tester1 started P226b at 07:15. Check the board.
 
 ## Decisions since 24 Dec
 - [Active rules](OWNER-DECISIONS.md#active-rules): fixed region/depth for both sides, season changes appearance. No hand fixes or scripted craters.
 - [Checklist 11](docs/designs/map-layout.md#checklist-before-the-map-editor) applies retroactively: match water like roads. Claude reviews batches. No game per field.
 - Campaign AI at full strength, stock bonus presets. Signed setup is the master switch; stock UI for per-mod DLLs. [Plan](PLAN.md).
 - Anyone can book free testers. Claude alone checks kits. Address testers only with their own jobs; keep loads apart.
+- Before campaign risk, name the save (letters/digits/dashes) in plan and GO. List it in `kept-saves.txt` **before launch** or cleanup removes it.
 
 ## Workers
 - W72 `w/W72` formats and W83 `w/W83` consolidation stay stopped. Preserve both.

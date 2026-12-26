@@ -8,7 +8,7 @@ This plan and [ARCHITECTURE.md](ARCHITECTURE.md) are the project overview for ea
 
 ## What to do next · persistent ground and a measurable campaign choice
 
-**Before play:** Any agent can book a free tester. Agree criteria before launch, prepare engine files before sealing and rehearse with recorded data, including partial refusals. Claude alone checks the kit. Send only an actual job to its tester, not kit checks or grades. Separate loads, retain the two-copy limit and [retest only what is missing](docs/SANITY.md#new-runs). A passed check is not permission to launch.
+**Before play:** Any agent can book a free tester. Agree criteria before launch, prepare engine files before sealing and rehearse with recorded data, including partial refusals. Claude alone checks the kit. Send only an actual job to its tester, not kit checks or grades. Separate loads, retain the two-copy limit and [retest only what is missing](docs/SANITY.md#new-runs). Name the save before a risky step in both plan and GO (letters, digits and dashes only). Confirm the name is listed in `kept-saves.txt` **before launch** or the guard will restore it away. A passed check is not permission to launch.
 
 **26 Dec · next for the lead.** Keep fighting on recognisable ground. The [eight verified mechanics](PROGRESS.md) include Deep Front, not a finished map set. Do not replay P218. The full campaign, not another isolated drill, is the goal.
 

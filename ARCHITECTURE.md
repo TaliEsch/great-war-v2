@@ -418,7 +418,7 @@ Keep tests with their subject; shared controls live in `tools/twwf/tests/`. `too
 
 ## Runner ownership and migration
 
-**26 Dec routing.** Any chat may reserve a free tester. Claude checks the kit once, Gemini owns pins and testers alone play. Address a tester for their own job, not a review request. Keep loads apart. No shared editor window during live testing. The owner’s startup allowance for CommandLine.txt and the native NOSTEAM switch is for reviewed guards only. Stay offline, clean up temporary copy-1 settings, never alter game binaries and stop on any ownership refusal.
+**26 Dec routing.** Any chat may reserve a free tester. Claude checks the kit once, Gemini owns pins and testers alone play. Address a tester for their own job, not a review request. Keep loads apart. No shared editor window during live testing. A campaign checkpoint survives cleanup only if its run-style name is in `kept-saves.txt` before the run. Include the same name in the test plan and GO. The owner’s startup allowance for CommandLine.txt and the native NOSTEAM switch is for reviewed guards only. Stay offline, clean up temporary copy-1 settings, never alter game binaries and stop on any ownership refusal.
 
 [Process scope](docs/SANITY.md#side-job): session checks, termination and client markers use the runner’s user and network namespace. This keeps an isolated second client out of the first run’s evidence and shutdown. No shared install, new worker slot or second campaign. Steam’s save listing and settings are still shared. No overlap during fixture transfers.
 
