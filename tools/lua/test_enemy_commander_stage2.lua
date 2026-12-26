@@ -3074,4 +3074,17 @@ test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
 test_p223c_util_copy_budget_and_slot_disabled_fallback()
+
+local function test_patch01_arty_target_filter()
+    local k1, r1 = AttackRule.classify_object('COMPANY_ARTY_ALLIED_00')
+    local k2, r2 = AttackRule.classify_object('ARTILLERY_BATTERY_GERMAN_01')
+    confirm(k1 == nil and r1 == false and k2 == nil and r2 == false)
+    local works, spotted = AttackRule.filter_fog_legal({
+        { id = 1, type_name = 'COMPANY_ARTY_ALLIED_00', x = 0, y = 8000, visible = true },
+        { id = 2, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 6000, visible = true },
+    })
+    confirm(#works == 0 and #spotted == 1 and spotted[1].id == 2)
+end
+
+test_patch01_arty_target_filter()
 print('test_enemy_commander_stage2: PASS')
