@@ -674,9 +674,9 @@ Misc.Show()"""
             "require('AI.TGWStrategicAI')\n"
             "V2_BestAI_StratState = type(V2_BestAI_StratState) == 'table' and V2_BestAI_StratState or {}\n"
             "function InitializeAI()\n"
-            "    return type(TGWStrategicAI) == 'table' and PGAI.AIUtilStrategic_Build_Object('X', 0)\n"
+            "    local ok = type(TGWStrategicAI) == 'table' and PGGame ~= nil\n"
+            "    return ok and PGAI.AIUtilStrategic_Build_Object('X', 0)\n"
             "end\n"
-            "function UpdateAI() return PGGame ~= nil end\n"
         )
         self.assertGreaterEqual(data.check_lua(self.mod, None, self.manual), 1)
         self.assertGreaterEqual(data.check_lua(self.mod, self.stock, self.manual), 1)

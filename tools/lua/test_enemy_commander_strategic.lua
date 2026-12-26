@@ -207,13 +207,14 @@ end
 local function make_strat_env(opts)
     local o = opts or {}
     local env = make_env()
-    local adapter_mod = load_mod(root_lua .. 'AI/V2_Strategies/V2_AI_Strategic.lua', make_env())
     local state = {
         gold = o.gold or 2500,
         supply = o.supply or 1600,
         built = {},
         espionage_calls = 0,
         conversions = 0,
+        allow_convert = o.allow_convert ~= false,
+        require_counts = {},
         corps_counts = o.corps_counts or {
             [19] = { Infantry = 5, Tank = 1, Artillery = 1, Aircraft = 1 },
             [20] = { Infantry = 4, Tank = 0, Artillery = 0, Aircraft = 2 },
@@ -277,9 +278,13 @@ local function make_strat_env(opts)
             return 1.0
         end,
         AIUtilStrategic_Convert_Resources_To_Supply = function(amt)
+            if not state.allow_convert then
+                return false
+            end
             state.gold = state.gold - amt
             state.supply = state.supply + amt
             state.conversions = state.conversions + 1
+            return true
         end,
         AIUtilStrategic_Get_Espionage_Mission_Resource_Cost = function()
             return state.espionage_cost
@@ -427,27 +432,20 @@ local function make_strat_env(opts)
             end
         end,
     }
+    local orig_update = function() end
     env.InitializeAI = function(_, _) end
-    env.UpdateAI = function() end
-    local cache = {
-        ['V2.Core'] = Core,
-        ['V2.Store'] = Store,
-        ['V2.Util'] = Util,
-        ['V2.Mechanics.enemy_commander_strategicData'] = StratData,
-        ['V2.Mechanics.enemy_commander_strategic'] = StratRule,
-        ['AI.V2_Strategies.V2_AI_Strategic'] = adapter_mod,
-    }
+    env.UpdateAI = orig_update
+    state.orig_update = orig_update
+    -- Match build-17044257 Sandbox:restricted_require: NEVER cache module tables, always re-execute load_mod!
     env.require = function(name)
+        state.require_counts[name] = (state.require_counts[name] or 0) + 1
         if name == 'AI.TGWStrategicAI' then
             return true
         end
-        if cache[name] then
-            return cache[name]
-        end
-        return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
+        return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', make_env())
     end
     load_mod(root_lua .. 'AI/V2_BestAI_Strategic.lua', env)
-    return env, state, adapter_mod
+    return env, state
 end
 
 local function test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
@@ -486,32 +484,9 @@ local function test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
     local ai = env.TGWStrategicAI
     confirm(type(ai.HeatMap) == 'userdata')
 
-    -- EVERY single global function in V2_BestAI_Strategic.lua MUST have 0 upvalues (nups == 0)!
-    local all_globals = {
-        'InitializeAI',
-        'UpdateAI',
-        'V2_BestAI_Strat_Hooks',
-        'V2_BestAI_Strat_AttachWitness',
-        'V2_BestAI_Strat_StoreRoot',
-        'V2_BestAI_Strat_ConductEspionage',
-        'V2_BestAI_Strat_OnAIClearedToStart',
-        'V2_BestAI_Strat_EndTurn',
-        'V2_BestAI_Strat_ConvertCurrency',
-        'V2_BestAI_Strat_Purchase',
-        'V2_BestAI_Strat_PurchaseUnits',
-        'V2_BestAI_Strat_PlanAttacks',
-        'V2_BestAI_Strat_ConductMovement',
-        'V2_BestAI_Strat_CanMoveCorps',
-        'V2_BestAI_Strat_BuildStructures',
-    }
-    for i = 1, #all_globals do
-        local fn = env[all_globals[i]]
-        confirm(type(fn) == 'function', 'missing global ' .. all_globals[i])
-        if type(debug) == 'table' and type(debug.getinfo) == 'function' then
-            local info = debug.getinfo(fn, 'u')
-            confirm(info and info.nups == 0, 'non-zero upvalues on global ' .. all_globals[i])
-        end
-    end
+    -- Stock UpdateAI must remain untouched (zero per-frame override) and every dependency loaded ONCE only.
+    confirm(env.UpdateAI == state.orig_update)
+    confirm(state.require_counts['AI.V2_Strategies.V2_AI_Strategic'] == 1)
 
     -- Verify V2/Store slot holds validated cashflow (gross=1560 -> reserve_inf=500, reserve_major=780).
     local root = env.V2_BestAI_Strat_StoreRoot()
@@ -548,11 +523,23 @@ local function test_cdata_proxy_maxed_structures_espionage_and_zero_upvalues()
     ai:PurchaseUnits()
     confirm(state.gold == 1300 and #state.built == 2)
 
-    -- ConvertCurrencyToSupply respects low-supply reserve_inf (500).
+    -- ConvertCurrencyToSupply checks return value: refused conversion leaves gold & supply untouched!
+    state.allow_convert = false
     state.gold = 1100
     state.supply = 400
     ai:ConvertCurrencyToSupply()
+    confirm(state.conversions == 0 and state.gold == 1100 and state.supply == 400)
+    confirm(ai.StrategicGoldBalance == 1100 and ai.StrategicSupplyBalance == 400)
+
+    -- Confirmed conversion respects low-supply reserve_inf (500) and resyncs via UpdateCurrency.
+    state.allow_convert = true
+    ai:ConvertCurrencyToSupply()
     confirm(state.conversions == 1 and state.gold == 600 and state.supply == 900)
+    confirm(ai.StrategicGoldBalance == 600 and ai.StrategicSupplyBalance == 900)
+
+    -- Confirm NO module was re-required during any runtime callback (build-17044257 non-caching safety).
+    confirm(state.require_counts['AI.V2_Strategies.V2_AI_Strategic'] == 1)
+    confirm(state.require_counts['V2.Core'] == 1)
 
     -- Nil HeatMap with nonzero HeatMapSize (post-reload before first heatmap) must NOT error!
     local env_nil = make_strat_env({ nil_heatmap = true })
@@ -581,8 +568,8 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
     )
 
     -- Case B: C++ refuses 2nd Aircraft on occupied region 19 -> dispatches strat_stack_refused into V2/Store
-    -- and auto-clamps per-hex support rail to 1.
-    local env_ref, _, adapter_ref = make_strat_env({ cpp_allow_stack = false, proxy_heatmap = true })
+    -- and auto-clamps per-hex support rail to 1 on the next ConductMovement pass.
+    local env_ref = make_strat_env({ cpp_allow_stack = false, proxy_heatmap = true })
     env_ref.InitializeAI(1, 'CENTRAL_POWERS')
     local events_ref = {}
     env_ref.V2_BestAI_Strat_AttachWitness({
@@ -598,7 +585,9 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
             and events_ref[1].after == 1
     )
     confirm(env_ref.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.cpp_refused_stack == true)
-    adapter_ref.set_targets_ready(false)
+    -- Next ConductMovement resets targets_ready and enforces rail = 1, so CanMoveCorps returns 0 for occupied region 19.
+    env_ref.TGWStrategicAI:ConductMovement()
+    confirm(#env_ref.TGWStrategicAI.MovementOrders == 0)
     local m = env_ref.TGWStrategicAI:CanMoveCorps(
         env_ref.TGWStrategicAI.OwnedRegions,
         2,
@@ -627,13 +616,11 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
     )
     confirm(m1 == 0 and m0 == 1)
 
-    -- PG_Load-style global restoration: serialize plain V2_BestAI_StratState via Util.copy into a brand-new VM
-    -- (mimicking PG_Load wiping localg and restoring saved plain state + zero-upvalue globals) and confirm
-    -- Store.start(..., saved, true) re-hydrates cpp_refused_stack and cashflow cleanly!
+    -- PG_Load-style global restoration: copy plain V2_BestAI_StratState via Util.copy into a brand-new VM
+    -- and confirm Store.start(..., saved, true) re-hydrates cpp_refused_stack and cashflow on next access!
     local saved_plain = Util.copy(env_ref.V2_BestAI_StratState)
     local env_reload = make_strat_env({ proxy_heatmap = true })
     env_reload.V2_BestAI_StratState = saved_plain
-    env_reload.UpdateAI()
     local restored_sd = env_reload.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data
     confirm(restored_sd.cpp_refused_stack == true and restored_sd.reserve_major == 780)
 end

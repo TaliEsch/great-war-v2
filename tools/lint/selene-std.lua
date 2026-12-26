@@ -129,7 +129,6 @@ local signatures = {
     ['PGGame.Get_Campaign_Date_Month'] = '',
     V2_EntryRead = '',
     ['PGAI.Get_Local_Player'] = '',
-    ['PGAI.AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate'] = '',
     ['PGAI.AIUtilStrategic_Convert_Resources_To_Supply'] = 'number',
     ['PGAI.AIUtilStrategic_Build_Object'] = 'string number',
     ['PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost'] = 'number',

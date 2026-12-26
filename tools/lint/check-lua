@@ -578,7 +578,11 @@ for bad in V2Engine io os debug Misc Misc.ListBoxText_Set_Text PGGame PGServer.O
     forbid 69 "return $bad"
 done
 
-accept 70 'return require("AI.TGWStrategicAI"), TGWStrategicAI, PGGame, PGAI'
+accept 70 'return PGAI.AIUtilStrategic_Convert_Resources_To_Supply(500), PGAI.AIUtilStrategic_Build_Object("X", 0)'
+accept 70 'return PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost(1)'
+reject incorrect_standard_library_use 'return PGAI.AIUtilStrategic_Build_Object("X")' check_selene 70 -
+reject incorrect_standard_library_use 'return PGAI.AIUtilStrategic_Convert_Resources_To_Supply("bad")' check_selene 70 -
+forbid 70 'PGAI.AIUtilStrategic_Build_Object = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug Misc Misc.GetDifficulty PGServer Force_Team_Win; do
     forbid 70 "return $bad"
 done

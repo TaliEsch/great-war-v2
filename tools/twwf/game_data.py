@@ -851,14 +851,12 @@ AI_TACTICAL_READS = {
     "AbilityManager.RequestArtillery",
 }
 AI_STRATEGIC_CALLS = {
-    "PGAI.AIUtilStrategic_Get_Strategic_Resource_To_Supply_Conversion_Rate",
     "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
     "PGAI.AIUtilStrategic_Build_Object",
     "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
 }
 AI_STRATEGIC_WRITES = {
     "InitializeAI",
-    "UpdateAI",
     "V2_BestAI_StratState",
 }
 AI_STRATEGIC_READS = {
@@ -866,7 +864,6 @@ AI_STRATEGIC_READS = {
     "PGAI",
     "TGWStrategicAI",
     "InitializeAI",
-    "UpdateAI",
     "V2_BestAI_StratState",
 }
 LIBRARIES = {
