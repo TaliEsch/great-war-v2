@@ -759,9 +759,9 @@ local function test_standing_kv_fault_isolation()
     check(lp.kv['df.g'] ~= nil and lp.kv['df.in'] == seeded.ticket, 'HG publish fault kept DF armed')
 end
 
--- Drive the REAL V2_MarchOrders.lua adapter timer + object-signal wiring against stock
--- Libs.Timers semantics (bridge.lua:83: pending cleared before callback, so Is_Timer_Active
--- is false on every real tick and true only on a duplicate delivered after rearming).
+-- Drive the real V2_MarchOrders.lua adapter timer + object-signal wiring against a synthetic
+-- pending-flag clock matching build-17044257 Libs/Timers.lua semantics (pending cleared before
+-- callback, so Is_Timer_Active is false on real ticks and true only on rearmed duplicates).
 local function make_stock_timer_clock()
     local next_id, active_timers = 0, {}
     local clock = { stopped = 0, timers = active_timers }
@@ -905,7 +905,7 @@ local function test_march_orders_stock_timer_and_fault_logging()
     check(m_g1.states.ReinforcementSpawnMagnet == true and clock.stopped == 1, 'real 180th tick unlocked')
     check(
         has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
-        'V2_MarchOrders real timer replay unlocked at 180 s'
+        'V2_MarchOrders synthetic pending-clock timer unlocked at 180 s'
     )
 
     -- Fault logging once when a callback throws during audit
