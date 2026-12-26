@@ -572,7 +572,7 @@ local function origin(n,seen)
         for _,v in ipairs(n.var.values) do
             local name=origin(v.node,seen)
             if name and (name:match('^PG') or name:match('^Misc') or name=='require'
-                or name:match('^@frames')
+                or name:match('^@frames') or name:match('^@lazy')
                 or name:match('^V2Engine') or name=='pcall' or name=='xpcall') then
                 if #n.var.values~=1 then return name..'.?' end
                 result=name
@@ -580,7 +580,7 @@ local function origin(n,seen)
         end
         return result
     elseif n.tag=='Call' and n[1].tag=='Id' and not n[1].var and n[1][1]=='PG_Import' then
-        return '@frames'
+        return (#n==2 and literal(n[2])=='Utils.LazyAPI') and '@lazy' or '@frames'
     elseif n.tag=='Index' or n.tag=='Invoke' then
         local base=origin(n[1],seen)
         if base then
@@ -630,8 +630,9 @@ local function inspect(path,node,mode)
         if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
         if callee=='PG_Import' then
             local plain=node[1].tag=='Id' and not node[1].var and #node==2
-            emit(path,node,'library',plain and literal(node[2]) or '?')
-            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
+            local lib=plain and literal(node[2]) or '?'
+            emit(path,node,'library',lib)
+            if mode~='alias' then emit(path,node,mode or 'read',lib=='Utils.LazyAPI' and '@lazy' or '@frames') end
         else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
@@ -1085,7 +1086,7 @@ def _observer_calls(mod, stock, rows):
     }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
-    allowed[setup_ui] = {"PG_Import"}
+    allowed[setup_ui] = {"PG_Import", "@lazy"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
@@ -1240,7 +1241,7 @@ def check_lua(mod, stock, manual):
             continue
         path = loc.rsplit(":", 1)[0]
         root = name.partition(".")[0]
-        if root in {"PG_Import", "V2Engine", "@frames"}:
+        if root in {"PG_Import", "V2Engine", "@frames", "@lazy"}:
             require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
             checked.add(name)
             continue

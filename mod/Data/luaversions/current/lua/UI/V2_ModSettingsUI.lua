@@ -75,6 +75,8 @@ local fallback_store = nil
 
 local apply_setting
 local build_global_facade
+local scene_alive
+local rebuild_rows
 
 -- Store client state on a shared VM global because Sandbox:restricted_require re-runs files without caching.
 ---@return ModSettingsSharedStore
@@ -270,7 +272,7 @@ end
 
 ---@param state ModSettingsUIState?
 ---@return boolean
-local function scene_alive(state)
+scene_alive = function(state)
     if not state or state.closed or not state.scene then
         return false
     end
@@ -283,8 +285,6 @@ local function scene_alive(state)
     end
     return true
 end
-
-local rebuild_rows
 
 ---@param msg any
 ---@param param any
@@ -585,7 +585,7 @@ local function hide_slot_list(list)
     end
 end
 
--- Reuse pooled leaf widgets toggled via Set_Hidden: Remove_All_Children and Unregister_GUI_Event_Signal crash stock Options on Esc.
+-- Reuse pooled leaf widgets via Set_Hidden: Remove_All_Children and Unregister_GUI_Event_Signal crash Options on Esc.
 ---@param state ModSettingsUIState
 local function hide_all_pool(state)
     hide_slot_list(state.pool.headers)
@@ -732,8 +732,12 @@ end
 ---@param slot table
 ---@param row_idx integer
 ---@param item ModSettingsItemSpec
----@return number
-local function place_row_chrome(state, slot, row_idx, item)
+---@param ctrl_x number
+---@param ctrl_dy number
+---@param ctrl_w number
+---@param ctrl_h number
+---@return number, ModSettingsSharedStore
+local function place_row_chrome(state, slot, row_idx, item, ctrl_x, ctrl_dy, ctrl_w, ctrl_h)
     local lo = state.layout
     local y = lo.start_y + ((row_idx - 1) * lo.stride)
     if slot.bg then
@@ -746,7 +750,12 @@ local function place_row_chrome(state, slot, row_idx, item)
         set_tooltip(slot.lbl, item.tooltip)
         slot.lbl:Set_Hidden(false)
     end
-    return y
+    if slot.ctrl then
+        slot.ctrl:Set_Bounds(ctrl_x, y + ctrl_dy, ctrl_w, ctrl_h)
+        set_tooltip(slot.ctrl, item.tooltip)
+        slot.ctrl:Set_Hidden(false)
+    end
+    return y, get_store()
 end
 
 ---@param state ModSettingsUIState
@@ -755,16 +764,12 @@ end
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
 local function place_bool_row(state, slot, row_idx, mod_id, item)
-    local store = get_store()
     local lo = state.layout
-    local y = place_row_chrome(state, slot, row_idx, item)
+    local _, store = place_row_chrome(state, slot, row_idx, item, lo.chk_x, lo.chk_dy, lo.chk_w, lo.chk_h)
     if not slot.ctrl then
         return
     end
-    slot.ctrl:Set_Bounds(lo.chk_x, y + lo.chk_dy, lo.chk_w, lo.chk_h)
     slot.ctrl:Set_Check_State(Registry.get(store.reg, mod_id, item.key) == true and 1 or 0)
-    set_tooltip(slot.ctrl, item.tooltip)
-    slot.ctrl:Set_Hidden(false)
     slot.on_change = function()
         local cur = Registry.get(store.reg, mod_id, item.key) == true
         local updated = apply_setting(store, mod_id, item.key, not cur, true)
@@ -779,9 +784,8 @@ end
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
 local function place_slider_row(state, slot, row_idx, mod_id, item)
-    local store = get_store()
     local lo = state.layout
-    local y = place_row_chrome(state, slot, row_idx, item)
+    local y, store = place_row_chrome(state, slot, row_idx, item, lo.sld_x, lo.sld_dy, lo.sld_w, lo.sld_h)
     local cur = tonumber(Registry.get(store.reg, mod_id, item.key)) or tonumber(item.default) or 0
     if slot.val then
         slot.val:Set_Bounds(lo.sval_x, y + lo.sval_dy, lo.sval_w, lo.sval_h)
@@ -791,10 +795,7 @@ local function place_slider_row(state, slot, row_idx, mod_id, item)
     if not slot.ctrl then
         return
     end
-    slot.ctrl:Set_Bounds(lo.sld_x, y + lo.sld_dy, lo.sld_w, lo.sld_h)
     slot.ctrl:Set_Value(item.min or 0, item.max or 100, item.step or 1, cur, false)
-    set_tooltip(slot.ctrl, item.tooltip)
-    slot.ctrl:Set_Hidden(false)
     slot.on_change = function()
         local raw = slot.ctrl:Get_Value(item.min or 0, item.max or 100)
         local updated = apply_setting(store, mod_id, item.key, raw, true)
@@ -811,13 +812,11 @@ end
 ---@param mod_id string
 ---@param item ModSettingsItemSpec
 local function place_enum_row(state, slot, row_idx, mod_id, item)
-    local store = get_store()
     local lo = state.layout
-    local y = place_row_chrome(state, slot, row_idx, item)
+    local _, store = place_row_chrome(state, slot, row_idx, item, lo.cmb_x, lo.cmb_dy, lo.cmb_w, lo.cmb_h)
     if not slot.ctrl then
         return
     end
-    slot.ctrl:Set_Bounds(lo.cmb_x, y + lo.cmb_dy, lo.cmb_w, lo.cmb_h)
     slot.ctrl:Clear()
     local choices = item.choices or {}
     local cur = Registry.get(store.reg, mod_id, item.key)

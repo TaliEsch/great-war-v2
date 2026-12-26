@@ -2,8 +2,11 @@
 
 import os
 import subprocess
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from tools.twwf import package as pkg
 
@@ -79,18 +82,32 @@ class ModSettingsTests(unittest.TestCase):
 
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
-        files = pkg.modsettings_archive("deadbeef1234")
-        self.assertIn("Data/XML/ModConfig.xml", files)
-        self.assertIn("Data/XML/V2_TEST_ModSettings.xml", files)
-        self.assertIn("Data/Text/V2.csv", files)
-        self.assertIn(f"{pkg.LUA}/SetupEmptyUI.lua", files)
-        self.assertIn(f"{pkg.LUA}/ModSettings/Registry.lua", files)
-        self.assertIn(f"{pkg.LUA}/ModSettings/Server.lua", files)
-        self.assertIn(f"{pkg.LUA}/UI/V2_ModSettingsUI.lua", files)
-        self.assertIn(f"{pkg.LUA}/MapScripts/V2_TESTModSettingsProbeB.lua", files)
-        index_src = files[f"{pkg.LUA}/ModSettings/Specs/Index.lua"].decode("utf-8")
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        pkg.WORK.mkdir(exist_ok=True)
+        validated = []
+
+        def check_extracted(folder):
+            validated.append(folder)
+            for xml_path in sorted((folder / "Data/XML").glob("*.xml")):
+                ET.parse(xml_path)
+
+        with tempfile.TemporaryDirectory(dir=pkg.WORK) as tmp:
+            archive, _ = pkg.modsettings_archive(rev, Path(tmp), check_extracted)
+            zip_path = archive if archive.is_absolute() else pkg.WORK / archive
+            with zipfile.ZipFile(zip_path) as zf:
+                files = {name: zf.read(name) for name in zf.namelist() if not name.endswith("/")}
+        self.assertEqual(len(validated), 1)
+        self.assertIn("V2_TEST/Data/XML/ModConfig.xml", files)
+        self.assertIn("V2_TEST/Data/XML/V2_TEST_ModSettings.xml", files)
+        self.assertIn("V2_TEST/Data/Text/V2.csv", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}SetupEmptyUI.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Registry.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Server.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_ModSettingsUI.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}MapScripts/V2_TESTModSettingsProbeB.lua", files)
+        index_src = files[f"V2_TEST/{pkg.LUA}ModSettings/Specs/Index.lua"].decode("utf-8")
         self.assertIn("probe_a", index_src)
-        map_xml = files["Data/XML/V2_TEST_ModSettings.xml"].decode("utf-8")
+        map_xml = files["V2_TEST/Data/XML/V2_TEST_ModSettings.xml"].decode("utf-8")
         self.assertIn("V2_TEST_MODSETTINGS", map_xml)
         self.assertIn("V2_TESTModSettingsProbeB.lua", map_xml)
         self.assertNotIn("IsSkirmishMap", map_xml)
