@@ -17,3 +17,11 @@ Mod Manager showed both V2 and Over the Top unchecked, with no warnings. The fir
 The runner confirmed client drain, withdrawal of the extension and removal of V2. It did **not** confirm restoration (exit 75). The guard expects a sealed save for every listed name. `P232-NANCY` was listed before launch but the run ended before capture.
 
 At 18:24 UTC Claude checked the snapshot, withdrawal, locks and client exit. The only permitted file difference was the remote cache. Removing the unmade reservation let the guard confirm the match. Claude retained the old list and markers. Never list a new checkpoint before a run. The runner registers the name after sealing the manual save. Write `paused` for a question, never the stop signal.
+
+## P232b · campaign start only
+
+Tester1 selected V2 alone, accepted one automatic restart and recorded V2 loaded with no warnings. Over the Top stayed off. At 18:34:54 UTC the tester selected **Begin Campaign** (Central Powers, May 1916, Trainee). That was the last recorded action. The operator stopped reporting progress during a service interruption. After 225 seconds without a new record the guard stopped play. It confirmed client exit at 18:38:42 UTC, withdrew the extension, removed V2 and confirmed restoration. Exit 75, peak 72.4°C. No manual save, order or tactical measurement.
+
+Gemini’s audit found the ground XML without parser errors, all 30 map choices armed and a fresh campaign. The save check was inconclusive and the exit was not clean. Evidence: `P232b/phase.log`, `mods_loaded.png`, `runner.log`, both Step 4 logs and the host and client mod logs. No movement or commander result.
+
+Offline, the guard accepted the thirteen recorded setup intervals. It refused a 225-second silence, an explicit stop and a replaced log. In a separate synthetic tree the save check accepted a sealed row and rejected an unmade reservation and changed files. These checks do not establish operator availability. Resume only with a responsive tester, the unchanged guard and a fresh dispatch. No automatic progress messages.
