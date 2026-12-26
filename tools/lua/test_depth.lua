@@ -274,6 +274,12 @@ local function regional(confirm, rt, integrated)
             advance(from, to, french, stars, 4, 5 - stars, limit)
         end
     end
+    for _, road in ipairs({ { 33, 14, 4, 2 }, { 40, 37, 4, 3 }, { 57, 105, 3, 2 } }) do
+        local from, to, limit, maximum = unpack(road)
+        for stars = maximum, 1, -1 do
+            advance(from, to, false, stars, maximum, maximum + 1 - stars, limit)
+        end
+    end
     advance(19, 32, true, 1, 4, 4, 4)
     first.data = previous
 end
@@ -298,6 +304,10 @@ return function(confirm, fixture, source, export)
     rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
     rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
     local rows = { header }
+    rows[#rows + 1] = '105,1,ANY,V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916,-1\n'
+    rows[#rows + 1] = '105,2,ANY,V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916,-1\n'
+    rows[#rows + 1] = '14,1,ANY,V2_SAINTE_MENEHOULD_D0_CHEPPY_1916,-1\n'
+    rows[#rows + 1] = '14,2,ANY,V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916,-1\n'
     rows[#rows + 1] = '16,1,ANY,V2_CHATEAU_THIERRY_D0_APPROACH_1916,-1\n'
     rows[#rows + 1] = '16,2,ANY,V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916,-1\n'
     rows[#rows + 1] = '16,3,ANY,V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916,-1\n'
@@ -320,6 +330,9 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '33,2,ANY,V2_STENAY_D1_CHASSOGNE_1916,-1\n'
     rows[#rows + 1] = '33,3,ANY,V2_STENAY_D2_VILLERS_1916,-1\n'
     rows[#rows + 1] = '33,4,ANY,V2_STENAY_D3_TAILLY_1916,-1\n'
+    rows[#rows + 1] = '37,1,ANY,V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916,-1\n'
+    rows[#rows + 1] = '37,2,ANY,V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916,-1\n'
+    rows[#rows + 1] = '37,3,ANY,V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916,-1\n'
     rows[#rows + 1] = '40,1,ANY,V2_PERONNE_D0_APPROACH_1916,-1\n'
     rows[#rows + 1] = '40,2,ANY,V2_PERONNE_D1_HARDECOURT_1916,-1\n'
     rows[#rows + 1] = '40,3,ANY,V2_PERONNE_D2_MAUREPAS_1916,-1\n'

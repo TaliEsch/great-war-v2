@@ -310,10 +310,14 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
             [32] = { [4] = 'Gremilly-Azannes' },
             [33] = { 'Stenay', 'Chassogne', 'Villers-devant-Dun', 'Bois de Tailly' },
             [40] = { 'Peronne', 'Hardecourt', 'Maurepas', 'Combles' },
+            [14] = { 'Cheppy', 'Butte de Vauquois' },
+            [37] = { 'Bois du Sart', 'Bayonvillers', 'Lamotte-en-Santerre' },
+            [105] = { 'Loos-en-Gohelle', 'Double Crassier' },
             [91] = { 'Trocy-en-Multien', 'Etrepilly', 'Barcy-Chambry' },
         })[region]
     end
-    local approach = level == 1 and not ({ [19] = true, [91] = true })[region]
+    local approach = level == 1
+        and ({ [16] = true, [20] = true, [23] = true, [33] = true, [40] = true })[region]
     local attacking = not defending
     local function bind(env, h)
         signals(env, h)
@@ -610,6 +614,12 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
+    confirm(lookup(data, 37, 3) and not lookup(data, 37, 4))
+    levels[37] = { 1, 2, 3 }
+    for _, region in ipairs({ 14, 105 }) do
+        confirm(lookup(data, region, 2) and not lookup(data, region, 3))
+        levels[region] = { 1, 2 }
+    end
     levels[32] = { 4 }
     for _, region in ipairs({ 16, 23, 33, 40 }) do
         confirm(lookup(data, region, 1) and not lookup(data, region, 5))

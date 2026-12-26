@@ -178,7 +178,8 @@ local function observed(fixture, source, region, level, option, shape)
     env.log = function(message)
         logs[#logs + 1] = message
     end
-    local _, visit, _, _, rule, dir, side, data = push(fixture, source, region, shape)
+    local first = shape and shape.campaign and level
+    local _, visit, _, _, rule, dir, side, data = push(fixture, source, region, shape, first)
     env.depthData = data
     local function field(depth, age, previous)
         local map = assert(env.depth.field(env.depthData, region, depth, age, previous))
@@ -186,7 +187,7 @@ local function observed(fixture, source, region, level, option, shape)
     end
     local here, there, target = field(level, 15, 2), field(level + 1, 16, 3), field(level, 18, 4)
     for _, report in pairs(visit.pair) do
-        report.instance, report.depth = here.instance, level
+        report.instance, report.depth, report.previous = here.instance, level, here.previous
         local rows = report.rows
         rows[1] = rule.row(1, 'H', 'F1', '001', false, here.homeX, here.homeY, 90, 2000, 2000) .. '#'
         rows[2] = rule.row(2, 'H', 'F2', '001', false, here.awayX, here.awayY, 90, 2000, 2000) .. '#'

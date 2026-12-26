@@ -1,5 +1,5 @@
 -- Stand-in orders and receipts; only the two public field descriptions supply coordinates.
-local function setup(fixture, source, region, shape)
+local function setup(fixture, source, region, shape, first)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local depth, data = lib('Mechanics/depth'), lib('Mechanics/depthData')
     if shape and shape.campaign then
@@ -17,7 +17,8 @@ local function setup(fixture, source, region, shape)
         local map = assert(depth.field(data, region, level))
         return rule.battle(base, map, 15, level, rt.util)
     end
-    local from, target = field(2), field(3)
+    first = first or 2
+    local from, target = field(first), field(first + 1)
     local allied = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
     local dir, side, other = allied and 1 or -1, allied and 'F2' or 'F1', allied and 'F1' or 'F2'
     if shape then
@@ -78,11 +79,11 @@ local function setup(fixture, source, region, shape)
         dest = region,
         defender = from.defender,
         attacker = facts.holder,
-        stars = from.maximum - 1,
+        stars = from.maximum + 1 - first,
         maximum = from.maximum,
     }
     facts.settled = rt.util.copy(facts.before)
-    facts.settled.stars = from.maximum - 2
+    facts.settled.stars = from.maximum - first
     local visit = {
         pair = { opening = roster(false), report = roster(true) },
         battle = facts,

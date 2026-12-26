@@ -15,10 +15,9 @@ As at Metz, these four regions each open on one of the game’s original battlef
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In three more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
-- **Compiègne (three stars):** cross the Divette at Dives and take the heights above Thiescourt, then fight beyond the crest.
-- **Villers-Bretonneux (three):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
+- **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
 
