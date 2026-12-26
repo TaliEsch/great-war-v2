@@ -142,6 +142,7 @@ local function centres(points)
     for i, xy in ipairs(points) do list[i] = table.concat(xy, ',') end
     return table.concat(list, ';')
 end
+local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 for _, route in pairs(data.routes) do
     for level, name in pairs(route.sites) do
         local site = assert(data.sites[name])
@@ -152,7 +153,7 @@ for _, route in pairs(data.routes) do
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
             if site.parent then
-                local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
+                local side = assert(armies[route.attacker], 'unknown approach army')
                 assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
                 local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
                 assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
