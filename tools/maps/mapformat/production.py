@@ -26,6 +26,7 @@ from . import (
     scenery,
     ted,
     ted_container,
+    water_region,
 )
 from .ted_content import _name, fields
 
@@ -299,9 +300,10 @@ def tree_source(style):
     return ted.Terrain(ted_container.encode(groups))
 
 
-def _with_roads(style, nodes):
+def _with_roads(style, nodes, bounds):
     groups = list(style.groups)
     grid = ted_container.tree(*groups[1])
+    grid = scene.play_rectangle(grid, bounds)
     # Terrain 257 holds the ordered spline array in child 9.
     terrain = 257, scene._child(grid, 257)
     groups[1] = ted_container.streams(scene._replace(grid, 257, scene._replace(terrain, 9, nodes)[1]))
@@ -491,7 +493,7 @@ class Render:
         # All splines were projected onto the quantized field. Do not resample
         # the bounds or translate paths a second time when writing the TED.
         data = g.btf.rebuild_ted_bytes(
-            _with_roads(self.style, nodes),
+            _with_roads(self.style, nodes, self.spec.playable_bounds),
             heights_by_plane=self.planes,
             new_props_nodes=objects,
             z_grid_f32=self.z.astype("<f4"),
@@ -534,7 +536,7 @@ class Render:
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
             ("_CTRL.sob", g.build_ctrl_sob, ()),
-            ("_SHARED.sob", g.build_shared_sob, (self.wet,)),
+            ("_SHARED.sob", g.build_shared_sob, (water_region.surface(self.spec.raw_json, self.old, self.wet),)),
         ):
             template = min(templates.glob("*" + suffix))
             base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))
@@ -623,6 +625,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads", "--join"):
         parser.add_argument(option, type=Path)
+    parser.add_argument("--water", type=Path)
     parser.add_argument("--geodata", type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
     parser.add_argument("--places", nargs=4, type=Path, metavar=("ANCHORS", "STOCK", "PROPS", "BOUNDS"))

@@ -26,3 +26,11 @@
 ## 23 Dec · result
 
 **M4 passed.** Gemini graded P135a/d, Claude independently confirmed. Germany won at Ornes (Verdun 3 → 2). Both paid French digs and the command survived among six saved rows. The retained manual save appeared and loaded. One German suppression at Bezonvaux. Exactly those three works crossed as German, Y +22,400, first placement error at most 0.02734375, no repeat charge. Both digs kept their facing and 800 and 317.5 health through live tick 60. The French built two Advanced trenches and moved troops. The damaged model still looked intact. One observation gap exceeded 60 s (up to 64 s); recorded, no repeat. Normal cleanup. Not a paid turn or a full-system result.
+
+## 26 Dec · P227a on the player field
+
+**Gemini independently confirmed arrival, paid placement and campaign return.** Unlike P135, this was a fresh Central Powers Trainee campaign on the ordinary 0.18 archive. The agreed question was whether the real three-star field loaded and played. No advance, restart, recovery of trenches or new mechanic claimed.
+
+- Build 17044257, `V2-integrated-1292b59c6abe.zip` (`c32a3b5b…3b149d`), matching six-row Step 4 selector. Tester1 made the listed `P227-VERDUN` fixture before the sole May attack, Thionville 32 → Verdun 19. At 3/4, age 17 and count 0, preview, bind and launch all selected `V2_VERDUN_D1_BOIS_DES_CAURES_1916` at **19:2**. The client saw the surveyed ground, not Ornes. German HQ (8180, 11620), Allied HQ (−5740, −11580).
+- German tactical Supply fell from 1,125 to 1,123 for a firing trench, then 1,118 for its company, with 375 in reserve. Begin and End agreed on both commands, the manned 800/800 trench and two Allied works. Live clock 29:59 to 29:29 before Cease Fire. Stalemate on the field, Minor Loss on the campaign map: 2,000 → 1,900 national Supply, 579 against 581 National Will. The campaign recorded a hold at 19:2.
+- Independent check: `dllcheck.py --step 4 --expected-log-only 0` on private P227a evidence, six criteria met. Frames 13, 14b and 19c show the trench, garrison and settlement. Runner confirmed the fixture, no engine Lua errors and withdrawal of all additions. This result does not cover the 12-row 0.19 archive.

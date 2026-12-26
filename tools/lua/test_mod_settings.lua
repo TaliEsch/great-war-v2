@@ -434,26 +434,41 @@ local function verify_bool_toggle_and_live_sync(
         flag_btn.check_state == 0,
         'flag starts unchecked even when cloned from checked ConstrainCursorButton'
     )
-    check(flag_btn.automated == false, 'bool checkbox uses explicit Lua toggle (Set_Is_Automated(false))')
+    check(
+        flag_btn.automated == true,
+        'bool checkbox keeps Set_Is_Automated(true) so mouse clicks fire Button_Clicked'
+    )
     check(flag_btn.user_id == nil, 'cloned bool checkbox cleared stock C++ User ID')
     local sends_before_toggle = get_sends()
     set_reentrant(function()
         -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
         dispatch_one('Button_Clicked', flag_btn)
     end)
-    fire('Button_Clicked', flag_btn)
+    local traces = {}
+    UI.attach_trace(function(tag)
+        traces[tag] = (traces[tag] or 0) + 1
+    end)
+    -- Simulate real ClientG64 ConstrainCursorButton where Button_Clicked fires WITHOUT auto-flipping check_state.
+    fire('Mouse_On', flag_btn)
+    fire('Button_Clicked', flag_btn, { skip_auto_flip = true })
+    check(traces.bool_btn_mouse_on == 1, 'trace captured Mouse_On on bool checkbox')
+    check(traces.bool_btn_signal == 2, 'trace captured both real and re-entrant Button_Clicked entry')
+    check(traces.slot_early_in_change == 1, 'trace captured re-entrant early return')
+    check(traces.bool_on_change == 1, 'trace captured bool on_change entry')
+    check(traces.before_net_set == 1, 'trace captured before_net_set right before Server_Send_Network_Message')
+    UI.attach_trace(nil)
     check(flag_btn.check_state == 1, 'flag checked via Set_Checked(true, false, true)')
     check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
     check(Server.get('probe_b', 'flag') == true, 'server received flag')
     check(get_sends() == sends_before_toggle + 1, 'checkbox click ON sent exactly one MODSETTINGS_SET')
     check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
 
-    -- Clicking again explicitly toggles OFF -> ON with 1 RPC per click and zero Set_Check_State calls.
+    -- Clicking again works BOTH when engine auto-flips check_state and when it leaves check_state unchanged.
     fire('Button_Clicked', flag_btn)
     check(flag_btn.check_state == 0 and env.ModSettings.Get('probe_b', 'flag') == false, 'flag toggled OFF')
     check(Server.get('probe_b', 'flag') == false, 'server received flag=false')
     check(get_sends() == sends_before_toggle + 2, 'checkbox click OFF sent exactly one MODSETTINGS_SET')
-    fire('Button_Clicked', flag_btn)
+    fire('Button_Clicked', flag_btn, { skip_auto_flip = true })
     check(flag_btn.check_state == 1 and env.ModSettings.Get('probe_b', 'flag') == true, 'flag toggled back ON')
     check(get_sends() == sends_before_toggle + 3, 'checkbox re-check sent exactly one MODSETTINGS_SET')
     check(set_check_state_calls == 0, 'repeated checkbox toggles never called Set_Check_State')
@@ -567,7 +582,8 @@ local function run_ui_and_rpc_tests()
 
     -- Emulate GameSignals.lua's 'while has_signal do' pending-signal queue so self-retriggering loops fail loudly.
     local function fire(ev, target, data)
-        if ev == 'Button_Clicked' and target and target.automated then
+        local skip_flip = type(data) == 'table' and data.skip_auto_flip == true
+        if ev == 'Button_Clicked' and target and target.automated and not skip_flip then
             target.check_state = (target.check_state == 1) and 0 or 1
         end
         local q = { { event = ev, target = target, data = data } }

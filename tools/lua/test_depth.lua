@@ -226,6 +226,45 @@ local function fixed(confirm, export, cfg, rule, rt, header)
     end
 end
 
+-- Nancy has only two stars. The first Metz battle stays on its stock map.
+-- Meaux has three stars and swaps at full strength, even for the same order.
+local function regional(confirm, rt, integrated)
+    local function advance(origin, dest, french, stars, maximum, depth)
+        local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
+        local start = {
+            source = origin,
+            dest = dest,
+            attacker = french and allied or german,
+            defender = french and german or allied,
+            origin = french and 2 or 4,
+            originMaximum = french and 2 or 4,
+            stars = stars,
+            maximum = maximum,
+        }
+        local history = { confirmed = true, continuous = true, year = 1916, before = start }
+        local root = rt.store.start(rt, 0)
+        local event = { kind = 'depth_progress', result = 'order', round = 0, payload = history }
+        rt.core.dispatch(rt, root, event)
+        local saved = rt.store.start(rt, 0, root, true).slots.depth
+        local value = saved.data.progress
+        confirm(not saved.disabled and value.depth == depth)
+        if depth then
+            confirm(value.region == dest and not value.reason)
+        else
+            confirm(not value.region and value.reason == 'unmapped depth')
+        end
+    end
+    local first = rt.modules[1]
+    local previous = first.data
+    first.data = integrated
+    advance(13, 20, true, 4, 4, nil)
+    for stars = 3, 1, -1 do
+        advance(13, 20, true, stars, 4, 5 - stars)
+        advance(16, 91, false, stars, 3, 4 - stars)
+    end
+    first.data = previous
+end
+
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
 return function(confirm, fixture, source, export)
     local rule, cfg, rt, lib = fixture.mechanic('depth', source)
@@ -240,9 +279,16 @@ return function(confirm, fixture, source, export)
     for level, name in ipairs({ 'VILLE_DEVANT_CHAUMONT', 'BOIS_DES_CAURES', 'BEAUMONT', 'LOUVEMONT' }) do
         rows[#rows + 1] = '19,' .. level .. ',ANY,V2_VERDUN_D' .. (level - 1) .. '_' .. name .. '_1916,-1\n'
     end
+    for i, name in ipairs({ 'VIONVILLE_FLAVIGNY', 'REZONVILLE', 'REZONVILLE_GRAVELOTTE' }) do
+        rows[#rows + 1] = '20,' .. (i + 1) .. ',ANY,V2_METZ_D' .. i .. '_' .. name .. '_1916,-1\n'
+    end
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
+    for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
+        rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
+    end
     confirm(export(integrated, rule) == table.concat(rows))
+    regional(confirm, rt, integrated)
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({
         source = cfg.dest,

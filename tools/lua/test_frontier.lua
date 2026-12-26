@@ -18,8 +18,8 @@ local function setup(fixture, source, region, shape)
         return rule.battle(base, map, 15, level, rt.util)
     end
     local from, target = field(2), field(3)
-    local north = region == 32
-    local dir, side, other = north and 1 or -1, north and 'F2' or 'F1', north and 'F1' or 'F2'
+    local allied = region == 32 or region == 20
+    local dir, side, other = allied and 1 or -1, allied and 'F2' or 'F1', allied and 'F1' or 'F2'
     if shape then
         dir = shape.direction
     end
@@ -72,11 +72,17 @@ local function setup(fixture, source, region, shape)
         continuous = true,
         age = 15,
         previous = 2,
-        holder = north and 'Faction1_Strategic' or 'Faction2_Strategic',
+        holder = allied and 'Faction1_Strategic' or 'Faction2_Strategic',
     }
-    facts.before = { dest = region, defender = from.defender, attacker = facts.holder, stars = 3, maximum = 4 }
+    facts.before = {
+        dest = region,
+        defender = from.defender,
+        attacker = facts.holder,
+        stars = from.maximum - 1,
+        maximum = from.maximum,
+    }
     facts.settled = rt.util.copy(facts.before)
-    facts.settled.stars = 2
+    facts.settled.stars = from.maximum - 2
     local visit = {
         pair = { opening = roster(false), report = roster(true) },
         battle = facts,
@@ -316,6 +322,16 @@ return function(confirm, fixture, source)
     for _, region in ipairs({ 32, 19 }) do
         crossing(confirm, fixture, source, region)
         forecast(confirm, fixture, source, region)
+    end
+    -- A confirmed win on the second field transfers the command at the
+    -- north edge to different armies. Meaux has three stars, not four.
+    for _, region in ipairs({ 20, 91 }) do
+        local cross, visit = setup(fixture, source, region, { campaign = true, direction = 1 })
+        local plan = assert(cross())
+        confirm(plan.side == (region == 91 and 'F2' or 'F1'))
+        confirm(plan.sites.command == (region == 91 and 1 or 2))
+        confirm(visit.battle.settled.stars == (region == 91 and 1 or 2))
+        confirm(plan.order[1].y == 9100 - 22400)
     end
     frames(confirm, fixture, source)
     errors(confirm, fixture, source)

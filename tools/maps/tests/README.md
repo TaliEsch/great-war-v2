@@ -4,11 +4,11 @@
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.
 - `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, invalid input refusal and batch exit status.
 - `test_crater_rows` includes one changed height at each extreme of a reflected window and a one-row straddle.
-- `test_ford.py` checks the dry crossing and wet banks after encoding. `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, rear zones and farm exclusions. `test_grading.py` covers protected surfaces, mirrored advances, meadow lighting and the edge of a wood.
+- `test_ford.py` checks the dry crossing and wet banks after encoding. `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, TED rear bounds, rear zones and farm exclusions. `test_grading.py` covers protected surfaces, mirrored advances, meadow lighting and the edge of a wood.
 - `test_hamlet.py` checks synthetic visual links and scale, both movement grids, whole-row transfer, bilinear height, protected margins, repeat placement, trunks and foundation support.
 - `test_scenery.py` round-trips both UID copies and rejects ambiguous or incomplete component layouts.
 - `test_crossings.py` checks both ends of the captured strip, reversed wheel marks, fades, surveyed forks, repeated crossings, loose ends and cuts near a knot.
-- `test_bank_review.py` checks pond paint, jumps in colour and mirrored road positions. `test_ground_review.py` checks authenticated fields, stock ranges, batch failure, road cuts, seam partners, ridge repetition and both orientations.
+- `test_streams.py` covers bends in both directions, inland sources, stock grids and shallow mouths. `test_bank_review.py` checks pond paint, jumps in colour and mirrored road positions. `test_ground_review.py` checks authenticated fields, stock ranges, batch failure, road cuts, seam partners, ridge repetition and both orientations.
 - `test_scene.py` checks the strip boundary, splines and prop elevations. `test_finish.py` covers template decals, inherited masks in both directions, stock walls and input hashes. `test_advance.py` checks layer assembly, ownership, control sockets, reserved side approaches and paid layout offers.
 - `test_route.py` checks one four-claim TEST recipe, typed starts, XML and text, exact copies, transposed room/ownership lookups, offer gaps and a synthetic TEST-only seal.
 - `tools/check` discovers the map suites, including [format tests](../mapformat/README.md), under a heavy claim.
