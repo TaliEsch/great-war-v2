@@ -43,10 +43,12 @@ local function capacity(confirm, book, env, transport, fields)
             confirm(visit.report.count == 192 and visit.field.region == region and visit.field.depth == depth)
         end
     end
+    local intact = restored.save()
     saved.fields['32:2'].rows[4] = string.rep('x', 254)
     local partial = book.open(env, saved)
     confirm(partial.visit(32, 2).report.count == 191 and partial.visit(19, 2).report.count == 192)
     confirm(partial.save().fields['32:2'].count == 191)
+    return intact
 end
 
 local function checkProjection(confirm, env, plan, run, option)
@@ -190,14 +192,14 @@ return function(confirm, fixture, source, observed, transport, rules)
     local pilot = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     -- 25 replacement fields and the original Thionville opening.
-    capacity(confirm, book, env, transport, 26)
+    local campaign = capacity(confirm, book, env, transport, 26)
     env.depthData = pilot
     checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
     local _, deep = observed(fixture, source, 32, 2, 'upgrade')
-    rules(confirm, env, transport, lib, north, south, deep)
+    rules(confirm, env, transport, lib, north, south, deep, campaign)
     newPose(confirm, env, book, north)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)
