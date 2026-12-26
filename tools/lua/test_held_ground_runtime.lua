@@ -879,14 +879,17 @@ local function test_march_orders_stock_timer_and_fault_logging()
     local w =
         make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
     local m_g1 = w.add_magnet(701, 2000, 4000, 16, w.p_f2)
-    local clock, captured_spec, obj_sigs, global_sigs = make_stock_timer_clock(), nil, {}, {}
+    local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
+    ---@type table?
+    local captured_spec = nil
     local env = make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, function(spec)
         captured_spec = spec
     end)
 
     loader('tools/lua/return/V2_MarchOrders.lua', env)
-    check(captured_spec ~= nil and type(captured_spec.open) == 'function', 'V2_MarchOrders bound HG open')
-    local driver = assert(captured_spec.open(senv, link.api, w.host.game, w.host.locate, ticket), 'open ok')
+    local spec = assert(captured_spec, 'V2_MarchOrders bound HG spec')
+    check(type(spec.open) == 'function', 'V2_MarchOrders bound HG open')
+    local driver = assert(spec.open(senv, link.api, w.host.game, w.host.locate, ticket), 'open ok')
     check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.ObjectEnteredTerrainRegion == nil, 'signals')
     check(obj_sigs[w.cp_g1] and obj_sigs[w.cp_g1].sig == 'ObjectCaptureEvent', 'per-object capture signal')
 
