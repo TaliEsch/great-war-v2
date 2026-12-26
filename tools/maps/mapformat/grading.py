@@ -9,6 +9,7 @@ CELL = 40
 RASTER_DIMENSIONS = 2
 # The ground-detail gate compares two thirty-row samples clear of the join.
 SAMPLE, GAP = 30, 2
+SHADE_SKIRT = 6
 # Leave the copied strip, the outer wall and the first dry bank untouched.
 RAMP, SHORE = 16, 2
 PAD_SLOPE = 0.07
@@ -157,13 +158,15 @@ def undergrowth(paint, pasture, clear, floor, join):
         # Keep alpha, darker scars, the first obstruction and everything beyond.
         rgb = tint[target][:, :, :3]
         shade = tint[join - 1, left:right, :3].astype(float)
-        along = (np.arange(len(band))[:, None] + 1) / (length + GAP * 3)
+        along = (np.arange(len(band))[:, None] + 1) / (length + SHADE_SKIRT)
+        # Keep full shade through the first third, then taper into open grass.
         fade = spread * _unit(1.5 - 1.5 * along)
         cap = np.rint(255 - (255 - shade) * fade[:, :, None])
         dry = np.logical_and.accumulate(clear[target], axis=0)
+        shaded = dry & (cap < rgb).any(axis=2)
         rgb[dry] = np.minimum(rgb[dry], cap[dry])
         band[use] = wood
-        grass[use] = False
+        grass[use | shaded] = False
 
 
 def meadow(render, material, colour, playable, pavement):
