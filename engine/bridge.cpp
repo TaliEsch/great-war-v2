@@ -72,6 +72,8 @@ enum class PrimId : std::uint8_t {
     kDllStateRead = 24,
     kDllListWrite = 25,
     kRequestRestart = 26,
+    kClearWorkVetoCircles = 27,
+    kAddWorkVetoCircle = 28,
 };
 
 struct PrimEntry {
@@ -92,7 +94,7 @@ constexpr std::array<PrimEntry, 8> kPrimitives = {
     },
 };
 
-constexpr std::array<PrimEntry, 13> kCarryoverPrimitives = {
+constexpr std::array<PrimEntry, 15> kCarryoverPrimitives = {
     {
         {.name = "Set_Native_Recreate", .id = PrimId::kSetNativeRecreate},
         {.name = "Clear_Native_Recreate_Rules", .id = PrimId::kClearNativeRecreateRules},
@@ -105,6 +107,8 @@ constexpr std::array<PrimEntry, 13> kCarryoverPrimitives = {
         {.name = "On_Before_Cache_Tactical", .id = PrimId::kOnBeforeCacheTactical},
         {.name = "Set_Object_Health", .id = PrimId::kSetObjectHealth},
         {.name = "Remove_Structure", .id = PrimId::kRemoveStructure},
+        {.name = "Clear_Work_Veto_Circles", .id = PrimId::kClearWorkVetoCircles},
+        {.name = "Add_Work_Veto_Circle", .id = PrimId::kAddWorkVetoCircle},
         {.name = "Is_Tactical_Return", .id = PrimId::kIsTacticalReturn},
         {.name = "Consume_Tactical_Return", .id = PrimId::kConsumeTacticalReturn},
     },
@@ -1161,6 +1165,45 @@ int handle_store_write(const BridgeState& st, LuaState* state, bool is_dll_list)
     return 2;
 }
 
+int handle_clear_work_veto_circles(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->clear_work_veto_circles == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 0) {
+        return push_err(api, state, "ERR_ARG_COUNT: Clear_Work_Veto_Circles takes no arguments");
+    }
+    const CarryErr err = st.host.ext->clear_work_veto_circles();
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    return 1;
+}
+
+int handle_add_work_veto_circle(const BridgeState& st, LuaState* state) {
+    const LuaApi& api = st.api;
+    if (!has_carryover(st) || st.host.ext->add_work_veto_circle == nullptr) {
+        return push_carry_err(api, state, CarryErr::kUnavailable);
+    }
+    if (api.gettop(state) != 3) {
+        return push_err(api, state, "ERR_ARG_COUNT: Add_Work_Veto_Circle expects (x, y, r)");
+    }
+    VetoCircle circle{};
+    if (!read_finite_float_arg(api, state, 1, circle.x) || !read_finite_float_arg(api, state, 2, circle.y) ||
+        !read_finite_float_arg(api, state, 3, circle.r)) {
+        return push_err(api, state, "ERR_ARG_VALUE: Add_Work_Veto_Circle expects finite numbers (x, y, r)");
+    }
+    DWORD count = 0UL;
+    const CarryErr err = st.host.ext->add_work_veto_circle(circle, &count);
+    if (err != CarryErr::kOk) {
+        return push_carry_err(api, state, err);
+    }
+    api.pushboolean(state, 1);
+    api.pushinteger(state, static_cast<LuaInteger>(count));
+    return 2;
+}
+
 int handle_request_restart(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     const bool ok = has_workshop_bridge(st) && st.host.workshop_ext->request_restart != nullptr &&
@@ -1242,6 +1285,10 @@ int v2_primitive_entry(LuaState* state) noexcept {
         return handle_set_object_health(*st, state);
     case PrimId::kRemoveStructure:
         return handle_remove_structure(*st, state);
+    case PrimId::kClearWorkVetoCircles:
+        return handle_clear_work_veto_circles(*st, state);
+    case PrimId::kAddWorkVetoCircle:
+        return handle_add_work_veto_circle(*st, state);
     case PrimId::kIsTacticalReturn:
         return handle_tactical_return(*st, state, false);
     case PrimId::kConsumeTacticalReturn:

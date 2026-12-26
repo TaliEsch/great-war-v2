@@ -43,7 +43,7 @@ MIN_PATCH_LEN = 5
 MAX_PATCH_LEN = 8
 MAX_STEP2_BYTES = 2048
 MAX_BRIDGE_BYTES = 4096
-MAX_CARRYOVER_BYTES = 6144
+MAX_CARRYOVER_BYTES = 8192
 MAX_OFFSET_BOUND = 0x10000
 MAX_BRIDGE_OFFSET = 0x1000
 MAX_VSLOT_OFFSET = 0x400
@@ -77,6 +77,7 @@ CARRYOVER_ALIGN8_OFFSETS = (
     "off_go_get_type_vslot",
     "off_place_ent_set",
     "off_place_ent_size",
+    "off_comp_owner",
 )
 CARRYOVER_ALIGN4_OFFSETS = (
     "off_dmg_cur_hp",
@@ -84,6 +85,11 @@ CARRYOVER_ALIGN4_OFFSETS = (
     "off_dmg_ctx_flags",
     "off_go_id",
     "off_place_flags",
+    "off_pos_x",
+    "off_pos_y",
+    "off_place_x",
+    "off_place_y",
+    "off_place_reason",
 )
 CARRYOVER_UPPER_LIMITS: dict[str, int] = {
     "off_inst_obj_mgr": 0x1000,
@@ -105,6 +111,12 @@ CARRYOVER_UPPER_LIMITS: dict[str, int] = {
     "off_place_ent_set": 0x400,
     "off_place_ent_size": 0x4001,
     "off_place_flags": 0x10001,
+    "off_comp_owner": 0x100,
+    "off_pos_x": 0x400,
+    "off_pos_y": 0x400,
+    "off_place_x": 0x40,
+    "off_place_y": 0x40,
+    "off_place_reason": 0x100,
 }
 CALL_REL32_OPCODE = 0xE8
 CALL_REL32_SIZE = 5
@@ -120,6 +132,8 @@ ENT_INIT_SCAN_BYTES = 0x80
 PIN_REQUIRED_MODE = 0o400
 SCHEMA_CARRYOVER_V4 = 4
 SCHEMA_CARRYOVER_V5 = 5
+SCHEMA_CARRYOVER_V6 = 6
+MIN_PLACE_REASON_OFF = 0x18
 
 STEP2_REQUIRED_KEYS = (
     "schema",
@@ -247,6 +261,17 @@ CARRYOVER_HOOK_KEYS = (
     "load_save_patch_len",
     "load_save_prologue",
 )
+CARRYOVER_V6_EXTRA_HOOK_KEYS = (
+    "sell_structure_rva",
+    "sell_structure_patch_len",
+    "sell_structure_prologue",
+    "upgrade_structure_rva",
+    "upgrade_structure_patch_len",
+    "upgrade_structure_prologue",
+    "validate_place_rva",
+    "validate_place_patch_len",
+    "validate_place_prologue",
+)
 CARRYOVER_V4_HELPERS = (
     "fn_get_current_instance",
     "fn_get_comp_by_type_id",
@@ -270,6 +295,11 @@ CARRYOVER_V5_EXTRA_HELPERS = (
     "fn_engine_alloc",
     "fn_set_clear",
 )
+CARRYOVER_V6_HELPERS = tuple(
+    k
+    for k in (CARRYOVER_V4_HELPERS + CARRYOVER_V5_EXTRA_HELPERS)
+    if k not in {"fn_sell_structure", "fn_validate_place"}
+)
 CARRYOVER_V4_ADDRS = (
     "rva_tactical_region_id",
     "rva_comp_id_damageable",
@@ -285,6 +315,22 @@ CARRYOVER_V5_EXTRA_ADDRS = (
     "rva_rtti_player",
     "rva_type_comp_id_struct",
     "rva_type_comp_id_snap",
+)
+CARRYOVER_V6_EXTRA_ADDRS = (
+    "rva_comp_id_position",
+    "rva_ret_sell_setup_occ",
+    "rva_ret_build_impl",
+    "rva_ret_build_ai",
+    "rva_ret_build_alt",
+)
+CARRYOVER_RET_EXEC_ADDRS = frozenset(
+    {
+        "rva_ret_tactical_return",
+        "rva_ret_sell_setup_occ",
+        "rva_ret_build_impl",
+        "rva_ret_build_ai",
+        "rva_ret_build_alt",
+    }
 )
 CARRYOVER_V4_OFFSETS = (
     "off_inst_obj_mgr",
@@ -308,6 +354,14 @@ CARRYOVER_V5_EXTRA_OFFSETS = (
     "off_place_ent_set",
     "off_place_ent_size",
     "off_place_flags",
+)
+CARRYOVER_V6_EXTRA_OFFSETS = (
+    "off_comp_owner",
+    "off_pos_x",
+    "off_pos_y",
+    "off_place_x",
+    "off_place_y",
+    "off_place_reason",
 )
 
 STEP4_PIN_ORDER = (
@@ -777,6 +831,31 @@ def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) ->
     return rep
 
 
+def _check_carryover_schema_bounds(
+    off_vals: dict[str, int],
+    expected_schema: int,
+    errors: list[str],
+) -> None:
+    if expected_schema >= SCHEMA_CARRYOVER_V5:
+        ent_set = off_vals["off_place_ent_set"]
+        ent_sz = off_vals["off_place_ent_size"]
+        pflags = off_vals["off_place_flags"]
+        if ent_set < MIN_PLACE_ENT_SET or ent_sz < ent_set + MIN_PLACE_ENT_SET_SPAN:
+            errors.append("carryover:place_ent_bounds_invalid")
+        if pflags != ent_sz * PLACE_SLOT_COUNT:
+            errors.append("carryover:place_flags_bounds_invalid")
+
+    if expected_schema >= SCHEMA_CARRYOVER_V6 and (
+        off_vals["off_comp_owner"] < PTR_ALIGN
+        or off_vals["off_pos_x"] < PTR_ALIGN
+        or off_vals["off_pos_y"] != off_vals["off_pos_x"] + WORD_ALIGN
+        or off_vals["off_place_x"] < PTR_ALIGN
+        or off_vals["off_place_y"] != off_vals["off_place_x"] + WORD_ALIGN
+        or off_vals["off_place_reason"] < MIN_PLACE_REASON_OFF
+    ):
+        errors.append("carryover:veto_offset_bounds_invalid")
+
+
 def check_carryover_offset_bounds(
     off_vals: dict[str, int],
     expected_schema: int,
@@ -802,14 +881,7 @@ def check_carryover_offset_bounds(
     ):
         errors.append("carryover:min_offset_invalid")
 
-    if expected_schema == SCHEMA_CARRYOVER_V5:
-        ent_set = off_vals["off_place_ent_set"]
-        ent_sz = off_vals["off_place_ent_size"]
-        pflags = off_vals["off_place_flags"]
-        if ent_set < MIN_PLACE_ENT_SET or ent_sz < ent_set + MIN_PLACE_ENT_SET_SPAN:
-            errors.append("carryover:place_ent_bounds_invalid")
-        if pflags != ent_sz * PLACE_SLOT_COUNT:
-            errors.append("carryover:place_flags_bounds_invalid")
+    _check_carryover_schema_bounds(off_vals, expected_schema, errors)
 
 
 def _check_derived_match(
@@ -828,7 +900,7 @@ def _check_derived_match(
 
 
 def _verify_v5_validate_derived(pe: PEImage, parsed: CarryoverParsed, derived_ok: set[str], errors: list[str]) -> None:
-    val_rva = parsed.helpers.get("fn_validate_place")
+    val_rva = parsed.hooks.get("validate_place") or parsed.helpers.get("fn_validate_place")
     gtc_rva = parsed.helpers.get("fn_get_type_comp")
     if val_rva is None or gtc_rva is None:
         return
@@ -844,6 +916,25 @@ def _verify_v5_validate_derived(pe: PEImage, parsed: CarryoverParsed, derived_ok
                 derived_ok.add(k)
             else:
                 errors.append(f"carryover.{k}:code_derivation_mismatch")
+
+
+def _verify_v6_veto_derived(pe: PEImage, parsed: CarryoverParsed, derived_ok: set[str], errors: list[str]) -> None:
+    sell_rva = parsed.hooks.get("sell_structure")
+    sell_ret = parsed.addrs.get("rva_ret_sell_setup_occ")
+    if sell_rva is not None and sell_ret is not None:
+        if check_call_return_site(pe, sell_ret, sell_rva):
+            derived_ok.add("rva_ret_sell_setup_occ")
+        else:
+            errors.append("carryover.rva_ret_sell_setup_occ:code_derivation_mismatch")
+    val_rva = parsed.hooks.get("validate_place")
+    if val_rva is not None:
+        for key in ("rva_ret_build_impl", "rva_ret_build_ai", "rva_ret_build_alt"):
+            ret_rva = parsed.addrs.get(key)
+            if ret_rva is not None:
+                if check_call_return_site(pe, ret_rva, val_rva):
+                    derived_ok.add(key)
+                else:
+                    errors.append(f"carryover.{key}:code_derivation_mismatch")
 
 
 def verify_carryover_derived(
@@ -862,7 +953,7 @@ def verify_carryover_derived(
         else:
             errors.append("carryover.rva_ret_tactical_return:code_derivation_mismatch")
 
-    if expected_schema != SCHEMA_CARRYOVER_V5:
+    if expected_schema < SCHEMA_CARRYOVER_V5:
         return derived_ok
 
     if "rva_rtti_player" in parsed.addrs:
@@ -877,30 +968,45 @@ def verify_carryover_derived(
     if def_rva is not None and init_rva is not None:
         ent_set = derive_place_ent_set_offset(pe, def_rva, init_rva)
         _check_derived_match("off_place_ent_set", parsed.offsets, ent_set, derived_ok, errors)
+    if expected_schema >= SCHEMA_CARRYOVER_V6:
+        _verify_v6_veto_derived(pe, parsed, derived_ok, errors)
     return derived_ok
 
 
-def _carryover_schema_sets(expected_schema: int) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+def _carryover_schema_sets(
+    expected_schema: int,
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
+    base_hooks = ("recreate", "cache_data", "load_save")
+    if expected_schema == SCHEMA_CARRYOVER_V6:
+        return (
+            (*base_hooks, "sell_structure", "upgrade_structure", "validate_place"),
+            CARRYOVER_HOOK_KEYS + CARRYOVER_V6_EXTRA_HOOK_KEYS,
+            CARRYOVER_V6_HELPERS,
+            CARRYOVER_V4_ADDRS + CARRYOVER_V5_EXTRA_ADDRS + CARRYOVER_V6_EXTRA_ADDRS,
+            CARRYOVER_V4_OFFSETS + CARRYOVER_V5_EXTRA_OFFSETS + CARRYOVER_V6_EXTRA_OFFSETS,
+        )
     if expected_schema == SCHEMA_CARRYOVER_V5:
         return (
+            base_hooks,
+            CARRYOVER_HOOK_KEYS,
             CARRYOVER_V4_HELPERS + CARRYOVER_V5_EXTRA_HELPERS,
             CARRYOVER_V4_ADDRS + CARRYOVER_V5_EXTRA_ADDRS,
             CARRYOVER_V4_OFFSETS + CARRYOVER_V5_EXTRA_OFFSETS,
         )
     if expected_schema == SCHEMA_CARRYOVER_V4:
-        return CARRYOVER_V4_HELPERS, CARRYOVER_V4_ADDRS, CARRYOVER_V4_OFFSETS
+        return base_hooks, CARRYOVER_HOOK_KEYS, CARRYOVER_V4_HELPERS, CARRYOVER_V4_ADDRS, CARRYOVER_V4_OFFSETS
     return None
 
 
 def _parse_carryover_entries(
     pe: PEImage,
     kv: dict[str, str],
-    sets: tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]],
+    sets: tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]],
     rep: SpecReport,
 ) -> CarryoverParsed:
-    helpers, addrs, offsets = sets
+    hook_names, _, helpers, addrs, offsets = sets
     hook_rvas: dict[str, int] = {}
-    for h in ("recreate", "cache_data", "load_save"):
+    for h in hook_names:
         rva = _check_hook_entry(pe, "carryover", kv, h, rep)
         if rva is not None:
             hook_rvas[h] = rva
@@ -915,7 +1021,7 @@ def _parse_carryover_entries(
     addr_vals: dict[str, int] = {}
     for k in addrs:
         rva = parse_hex(kv[k])
-        if rva is None or not pe.rva_in_image(rva, require_exec=(k == "rva_ret_tactical_return")):
+        if rva is None or not pe.rva_in_image(rva, require_exec=(k in CARRYOVER_RET_EXEC_ADDRS)):
             rep.errors.append(f"carryover.{k}:rva_invalid")
         else:
             addr_vals[k] = rva
@@ -946,8 +1052,8 @@ def verify_carryover_spec(
     if sets is None:
         rep.errors.append("carryover:unsupported_expected_schema")
         return rep
-    helpers, addrs, offsets = sets
-    expected_keys = ("schema", "build", "image_size", "log_only", *CARRYOVER_HOOK_KEYS, *helpers, *addrs, *offsets)
+    _, hook_keys, helpers, addrs, offsets = sets
+    expected_keys = ("schema", "build", "image_size", "log_only", *hook_keys, *helpers, *addrs, *offsets)
     if tuple(order) != expected_keys:
         rep.errors.append("carryover:key_order_or_set_mismatch")
         return rep
@@ -1053,12 +1159,16 @@ def _mutate_line(text: str, key: str, mode: str) -> str:
 def run_self_test(pe: PEImage, co_text: str, schema: int, expected_log_only: int | None) -> list[str]:
     """Verify 1-byte mutations fail cleanly on both a prologue entry and a code-derived entry."""
     errors: list[str] = []
-    pro_key = "fn_place_ent_dtor" if schema == SCHEMA_CARRYOVER_V5 else "fn_engine_free"
+    pro_key = "fn_place_ent_dtor" if schema >= SCHEMA_CARRYOVER_V5 else "fn_engine_free"
     rep_pro = verify_carryover_spec(pe, _mutate_line(co_text, pro_key, "prologue"), schema, expected_log_only)
     if not any("prologue_mismatch" in e for e in rep_pro.errors):
         errors.append("self_test:failed_to_catch_1byte_prologue_mutation")
 
-    der_key = "off_snap_required" if schema == SCHEMA_CARRYOVER_V5 else "rva_ret_tactical_return"
+    der_key = (
+        "rva_ret_build_impl"
+        if schema >= SCHEMA_CARRYOVER_V6
+        else ("off_snap_required" if schema == SCHEMA_CARRYOVER_V5 else "rva_ret_tactical_return")
+    )
     rep_der = verify_carryover_spec(pe, _mutate_line(co_text, der_key, "derived"), schema, expected_log_only)
     if not any("code_derivation_mismatch" in e for e in rep_der.errors):
         errors.append(f"self_test:failed_to_catch_derived_mutation({der_key})")
@@ -1101,8 +1211,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--expected-carryover-schema",
         type=int,
-        choices=(SCHEMA_CARRYOVER_V4, SCHEMA_CARRYOVER_V5),
-        default=SCHEMA_CARRYOVER_V5,
+        choices=(SCHEMA_CARRYOVER_V4, SCHEMA_CARRYOVER_V5, SCHEMA_CARRYOVER_V6),
+        default=SCHEMA_CARRYOVER_V6,
     )
     ap.add_argument("--expected-log-only", type=int, choices=(0, 1), default=None)
     ap.add_argument("--check-pin", action="store_true", help="Also verify bundle-dir/pin hashes and mode 0400")

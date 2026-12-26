@@ -200,6 +200,12 @@ struct TrenchLinksResult {
     std::array<TrenchPointLinks, kMaxTrenchPoints> points{};
 };
 inline constexpr std::size_t kMaxTypeNameBytes = 128U;
+inline constexpr std::size_t kMaxVetoCircles = 32U;
+struct VetoCircle {
+    float x = 0.0F;
+    float y = 0.0F;
+    float r = 0.0F;
+};
 struct PlacementReq {
     const char* type_name = nullptr;
     DWORD owner_id = 0;
@@ -241,6 +247,8 @@ struct CarryoverOps {
     CarryErr (*check_structure_placement)(PlacementReq req, PlacementCheckResult* out) = nullptr;
     CarryErr (*set_object_health)(SetHealthReq req) = nullptr;
     CarryErr (*remove_structure)(DWORD obj_id) = nullptr;
+    CarryErr (*clear_work_veto_circles)() = nullptr;
+    CarryErr (*add_work_veto_circle)(VetoCircle circle, DWORD* out_count) = nullptr;
     bool (*is_tactical_return)() = nullptr;
     bool (*consume_tactical_return)() = nullptr;
     void (*on_all_vms_closed)() = nullptr;

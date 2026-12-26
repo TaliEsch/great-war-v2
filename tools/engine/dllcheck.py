@@ -38,7 +38,8 @@ EXPECTED_HOOK_ID = "region_get_instance_data"
 EXPECTED_BRIDGE_HOOK_ID = "lua_bridge_hooks"
 EXPECTED_CARRYOVER_HOOK_ID = "carryover_combined_hooks"
 EXPECTED_BRIDGE_HOOKS = 2
-EXPECTED_CARRYOVER_HOOKS = 6
+EXPECTED_CARRYOVER_HOOKS = 9
+EXPECTED_CARRYOVER_HOOK_COUNTS = frozenset({6, 9})
 
 STEP_LOAD_ONLY = 0
 STEP_WATCH_ONLY = 1
@@ -1659,8 +1660,10 @@ def _translate_w90_step3_or_4(
     f2 = hdr.f2
     mod_name = EXPECTED_BRIDGE_MODULE_NAME if step == STEP_LUA_BRIDGE else EXPECTED_MODULE_NAME
     hook_id = EXPECTED_BRIDGE_HOOK_ID if step == STEP_LUA_BRIDGE else EXPECTED_CARRYOVER_HOOK_ID
-    expected_hooks = EXPECTED_BRIDGE_HOOKS if step == STEP_LUA_BRIDGE else EXPECTED_CARRYOVER_HOOKS
     hooks_int = _parse_int(f2.get("hooks")) or 0
+    hooks_match = (
+        hooks_int == EXPECTED_BRIDGE_HOOKS if step == STEP_LUA_BRIDGE else hooks_int in EXPECTED_CARRYOVER_HOOK_COUNTS
+    )
     out = _w90_start_events(hdr, {"log_only": f2["log_only"]})
     if step == STEP_CARRYOVER:
         out.append(_w90_map_table_event(hdr))
@@ -1670,9 +1673,9 @@ def _translate_w90_step3_or_4(
         "log_only": f2["log_only"],
         "hooks": f2["hooks"],
         "armed": f2["armed"],
-        "engine_binding": "ready" if (f2["spec"] == "1" and hooks_int == expected_hooks) else f2["spec_err"],
+        "engine_binding": "ready" if (f2["spec"] == "1" and hooks_match) else f2["spec_err"],
     }
-    hook_ok = f2["armed"] == "1" and hooks_int == expected_hooks and f2["hook_err"] == "none"
+    hook_ok = f2["armed"] == "1" and hooks_match and f2["hook_err"] == "none"
     hook_fields = {
         "hook_id": hook_id,
         "status": "installed" if hook_ok else "refused",
@@ -3439,12 +3442,16 @@ def eval_s4_c2_carryover_armed(bundle: RunBundle) -> CriterionResult:
     for ce in lf.carryover_events[:2]:
         _add_evidence(ev, ce.line)
     lo_str = "log_only=1" if lf.log_only_declared else "log_only=0"
+    obs_hooks = next(
+        (h.fields.get("hooks") for h in lf.hooks_installed if h.fields.get("hook_id") == EXPECTED_CARRYOVER_HOOK_ID),
+        str(EXPECTED_CARRYOVER_HOOKS),
+    )
     return CriterionResult(
         "C2",
         name,
         "PASS",
         "OK",
-        f"Armed (hooks={EXPECTED_CARRYOVER_HOOKS}, {lo_str}), attached {len(lf.bridge_attaches)} VM(s), "
+        f"Armed (hooks={obs_hooks}, {lo_str}), attached {len(lf.bridge_attaches)} VM(s), "
         f"swaps={len(lf.hook_calls)}, carryover_events={len(lf.carryover_events)}, logs={len(lf.bridge_logs)}",
         ev,
     )
