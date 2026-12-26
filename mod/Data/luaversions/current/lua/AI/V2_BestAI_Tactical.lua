@@ -14,6 +14,7 @@ local stock_ok = ok_stock
 
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
+local PersonasData, PersonasRule
 local deps_ok = stock_ok
 
 local function load_dep(loader)
@@ -67,6 +68,22 @@ local function load_modules()
     if not (AttackData and AttackRule and AttackAdapter) then
         AttackData, AttackRule, AttackAdapter = nil, nil, nil
     end
+    PersonasData = load_optional_dep(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = load_optional_dep(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
@@ -86,8 +103,8 @@ local HOST = {
     AttackData = AttackData,
     AttackRule = AttackRule,
     AttackAdapter = AttackAdapter,
-    PersonasData = nil,
-    PersonasRule = nil,
+    PersonasData = PersonasData,
+    PersonasRule = PersonasRule,
     witness = nil,
     tick_timer = nil,
     runtime = nil,
@@ -212,31 +229,6 @@ local function init_fresh_state()
 end
 
 init_fresh_state()
-
----Attach Stage 4 general personas data and rule modules (opt-in until promoted to normal build).
----@param data table?
----@param rule table?
-function V2_BestAI_AttachPersonas(data, rule)
-    local ok = type(data) == 'table'
-        and type(rule) == 'table'
-        and type(rule.valid_personas) == 'function'
-        and rule.valid_personas(data)
-    if not ok then
-        return false
-    end
-    HOST.PersonasData = data
-    HOST.PersonasRule = rule
-    if not HOST.deps_ok then
-        return false
-    end
-    HOST.runtime = make_runtime(CommanderData)
-    local s = V2_BestAI_State
-    if type(s) == 'table' and s.root == HOST.hydrated_root then
-        s.root = Store.start(HOST.runtime, 0, nil, false)
-        HOST.hydrated_root = s.root
-    end
-    return true
-end
 
 ---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
 ---@return table

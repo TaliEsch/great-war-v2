@@ -1814,6 +1814,8 @@ class FinishTest(unittest.TestCase):
         self.assertIn(
             f"V2_BestAI_AttachWitness(require('AI.{witness}').create(require))".encode(), kit[package.AI_ENTRY]
         )
+        self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
+        self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
         for name, data in kit.items():
             if name.endswith(".lua"):
                 self.assertNotIn(b"V2Engine", data)
@@ -1861,8 +1863,8 @@ class FinishTest(unittest.TestCase):
                 raw.replace(b"TGWAI", b"V2_BestAI_Tactical").replace(b"TGWStrategicAI", b"V2_BestAI_Strategic"),
             )
             self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
-            self.assertIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
-            self.assertIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
+            self.assertNotIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
+            self.assertNotIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
             self.assertIn(
                 b"V2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))",
                 kit[package.AI_STRATEGIC_ENTRY],
