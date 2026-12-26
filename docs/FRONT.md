@@ -1,4 +1,4 @@
-# The Great War V2 0.22 · Deep Front and campaign orders
+# The Great War V2 0.23 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -14,6 +14,13 @@ As at Metz, these four regions each open on one of the game’s original battlef
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
+
+In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+
+- **Compiègne (three stars):** cross the Divette at Dives and take the heights above Thiescourt, then fight beyond the crest.
+- **Villers-Bretonneux (three):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
+- **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
+- **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
