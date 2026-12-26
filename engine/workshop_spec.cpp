@@ -22,6 +22,7 @@ struct SpecSeen {
     bool schema = false;
     bool store = false;
     bool root = false;
+    bool steam_restart = false;
 };
 
 bool assign_spec_path(std::string_view val, bool& seen_flag, StorePath& dst, std::size_t& dst_len) {
@@ -29,6 +30,15 @@ bool assign_spec_path(std::string_view val, bool& seen_flag, StorePath& dst, std
         return false;
     }
     copy_ascii_to_wide(val, dst, dst_len);
+    seen_flag = true;
+    return true;
+}
+
+bool assign_spec_bool(bool& seen_flag, std::string_view val, bool& dst) {
+    if (seen_flag || (val != "0" && val != "1")) {
+        return false;
+    }
+    dst = (val == "1");
     seen_flag = true;
     return true;
 }
@@ -41,11 +51,8 @@ bool parse_spec_line(std::string_view line, SpecSeen& seen, WorkshopSpec& out) {
     const std::string_view key = sv_slice(line, {.pos = 0U, .count = eq});
     const std::string_view val = sv_slice(line, {.pos = eq + 1U});
     if (key == "schema") {
-        if (seen.schema || val != "1") {
-            return false;
-        }
-        seen.schema = true;
-        return true;
+        bool ignored = false;
+        return val == "1" && assign_spec_bool(seen.schema, "1", ignored);
     }
     if (key == "store_dir") {
         return assign_spec_path(val, seen.store, out.store_dir, out.store_dir_len);
@@ -53,30 +60,40 @@ bool parse_spec_line(std::string_view line, SpecSeen& seen, WorkshopSpec& out) {
     if (key == "workshop_root") {
         return assign_spec_path(val, seen.root, out.workshop_root, out.workshop_root_len);
     }
+    if (key == "allow_steam_restart") {
+        return assign_spec_bool(seen.steam_restart, val, out.allow_steam_restart);
+    }
     return false;
 }
 
-bool build_sibling_spec_path(HMODULE module_handle, StorePath& out) {
+DWORD strip_last_component(const StorePath& path, DWORD end) {
+    DWORD slash = end;
+    while (slash > 0UL && path[slash - 1UL] != L'\\' && path[slash - 1UL] != L'/') {
+        --slash;
+    }
+    return slash;
+}
+
+bool build_relative_module_path(HMODULE module_handle, bool parent_dir, std::wstring_view leaf, StorePath& out) {
     StorePath mod_path{};
     const DWORD len = GetModuleFileNameW(module_handle, mod_path.data(), static_cast<DWORD>(mod_path.size()));
     if (len == 0UL || len >= mod_path.size()) {
         return false;
     }
-    DWORD slash = len;
-    while (slash > 0UL && mod_path[slash - 1UL] != L'\\' && mod_path[slash - 1UL] != L'/') {
-        --slash;
+    DWORD slash = strip_last_component(mod_path, len);
+    if (parent_dir && slash > 1UL) {
+        slash = strip_last_component(mod_path, slash - 1UL);
     }
-    constexpr std::wstring_view kLeaf = L"workshop.spec";
-    if (slash == 0UL || static_cast<std::size_t>(slash) + kLeaf.size() >= out.size()) {
+    if (slash == 0UL || static_cast<std::size_t>(slash) + leaf.size() >= out.size()) {
         return false;
     }
     for (DWORD i = 0; i < slash; ++i) {
         out[i] = mod_path[i];
     }
-    for (std::size_t i = 0; i < kLeaf.size(); ++i) {
-        out[static_cast<std::size_t>(slash) + i] = kLeaf[i];
+    for (std::size_t i = 0; i < leaf.size(); ++i) {
+        out[static_cast<std::size_t>(slash) + i] = leaf[i];
     }
-    out[static_cast<std::size_t>(slash) + kLeaf.size()] = L'\0';
+    out[static_cast<std::size_t>(slash) + leaf.size()] = L'\0';
     return true;
 }
 
@@ -114,7 +131,7 @@ bool parse_workshop_spec(std::string_view text, WorkshopSpec& out) {
 bool load_sibling_workshop_spec(HMODULE module_handle, WorkshopSpec& out) {
     out = {};
     StorePath path{};
-    if (!build_sibling_spec_path(module_handle, path)) {
+    if (!build_relative_module_path(module_handle, false, L"workshop.spec", path)) {
         return false;
     }
     HANDLE file = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -137,6 +154,17 @@ bool load_sibling_workshop_spec(HMODULE module_handle, WorkshopSpec& out) {
     const bool read_ok = ReadFile(file, raw.data(), want, &got, nullptr) != 0 && got == want;
     static_cast<void>(CloseHandle(file));
     return read_ok && parse_workshop_spec(std::string_view(raw.data(), got), out);
+}
+
+bool has_sibling_run_marker(HMODULE module_handle) {
+    StorePath same_dir{};
+    if (build_relative_module_path(module_handle, false, L"tgwv2_run.marker", same_dir) &&
+        GetFileAttributesW(same_dir.data()) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+    StorePath parent_dir{};
+    return build_relative_module_path(module_handle, true, L"tgwv2_run.marker", parent_dir) &&
+           GetFileAttributesW(parent_dir.data()) != INVALID_FILE_ATTRIBUTES;
 }
 
 } // namespace tgwv2
