@@ -52,7 +52,7 @@
       "Z": {"xy":[5200,7080],"reason":"Hold the cross lane before the road drops to the mill houses."}
     }
   },
-  "sector_splits": {"attacker_x":[-4880,2720],"defender_x":[-3540,3920]},
+  "sector_splits": {"attacker_x":[-6300,2720],"defender_x":[-3540,3920]},
   "water_sources": [
     {
       "kind": "spring",
@@ -321,9 +321,9 @@
     {
       "id": "R65",
       "name": "Village and mill road",
-      "surface": "track",
-      "width_u": 140,
-      "source": "IGN État-Major 1820–66",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-Major 1820–66: lane from the houses via the mill fork to the ridge; minor gravel road inferred from its role, not a surveyed surface.",
       "pts_xy": [
         [13660,13280],
         [12680,14040],

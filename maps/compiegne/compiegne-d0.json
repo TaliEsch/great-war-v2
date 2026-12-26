@@ -58,7 +58,7 @@
       "Z": {"xy":[5040,6440],"reason":"Keep the orchard high road open above the brook."}
     }
   },
-  "sector_splits": {"attacker_x":[-2900,3100],"defender_x":[-5400,1400]},
+  "sector_splits": {"attacker_x":[-2900,3500],"defender_x":[-5400,1400]},
   "woods_and_water": {
     "real_1820_1866_wood_pct": 9.21,
     "real_1820_1866_wood_mid_pct": 10.93,
