@@ -170,6 +170,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
+- #858: the final wood-floor pass still clears its temporary pasture mask after the blend, and a faint edge can brighten before the shade cap. All three Soissons fields rebuilt byte-for-byte. The short-rear test checks successive states together. Leave these low findings until a visible fault justifies reopening map production.
+
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
 
 - #838, medium. The shallow-mouth check assumes every water-region bit at a wet join belongs to a measured open reach. A mixed join (wet hollow, Pit or unmeasured channel alongside a shallow course) could reject a valid bank or continue a dry channel. None of the 23 fields has one: only the Ornes → Thionville join has region water there, all seven cells on the surveyed shallows. Before admitting a mixed join, distinguish its water sources and test its actual widths. Do not loosen the existing gate.
