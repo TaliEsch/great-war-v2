@@ -12,6 +12,7 @@ if dir == '--depth-table' or dir == '--player-maps' then
     return
 end
 local load, _, restricted, _, field = host_fixture(source)
+dofile('tools/lua/test_ground_frost.lua')
 local stock = 'MapScripts.FAR_20x22_MAP_03'
 local function trial(entry, raw, count, age, defender, fault)
     local env = restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })

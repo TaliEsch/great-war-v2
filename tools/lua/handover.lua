@@ -306,6 +306,7 @@ local function fixture(loading, absent, late)
             combined
             and (
                 name == 'MapScripts.V2_FirstField'
+                or name == 'MapScripts.V2_Ground_Frost'
                 or name == 'MapScripts.V2_Handover'
                 or name == 'MapScripts.V2_MarchRules'
             )
@@ -320,7 +321,7 @@ local function fixture(loading, absent, late)
     if combined then
         local bound = read(dir .. 'MapScripts/V2_MarchOrders.lua', env)
         check(absent and bound == nil or not absent and type(bound) == 'function')
-        check(loaded['MapScripts.V2_FirstField'])
+        check(loaded['MapScripts.V2_FirstField'] and loaded['MapScripts.V2_Ground_Frost'])
         if late then
             check(loaded['MapScripts.FAR_20x22_MAP_03'] and not loaded['MapScripts.V2_Handover'])
             return f

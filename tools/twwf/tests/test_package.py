@@ -417,7 +417,8 @@ class CombinedTrialTest(DailyPair):
         for target in targets:
             expected.remove(target.attrib["Name"])
             self.assertEqual(target.attrib, {"Name": target.attrib["Name"], "Modify": ""})
-            self.assertEqual([part.tag for part in target], ["RegionEffectGenerators"])
+            self.assertEqual([part.tag for part in target], ["RegionEffectGenerators", "LuaMapScriptName"])
+            self.assertEqual(target.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_Ground_Painted.lua")
         self.assertFalse(expected)
         for path in (pilot.FIELDS, player_front.ORNES, player_front.SECTORS):
             for entry in ET.fromstring(files[path]):

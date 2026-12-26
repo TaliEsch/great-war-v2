@@ -1063,6 +1063,26 @@ def documented(stock, manual):
     return calls, fields
 
 
+def _map_callbacks(mod, source, name):
+    """Expose extra stock hooks only to the entry point that calls them."""
+    offered = MAP_IMPORTS[name]
+    if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
+        mod / package.LUA / "MapScripts/V2_Upkeep.lua"
+    ):
+        offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
+    if name == "MapScripts.FAR_20x22_MAP_03":
+        if source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
+            offered = offered | {
+                "CTrenchPauseTimer",
+                "FillTrenchDataByInstance",
+                "SpawnPlayerAssetsCount",
+                "Check_Weather",
+            }
+        elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
+            offered = offered | {"Check_Weather"}
+    return offered
+
+
 def imports(mod, scripts, rows, stock):
     """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
@@ -1086,13 +1106,7 @@ def imports(mod, scripts, rows, stock):
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
-        offered = MAP_IMPORTS[name]
-        if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
-            mod / package.LUA / "MapScripts/V2_Upkeep.lua"
-        ):
-            offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
-        if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance", "SpawnPlayerAssetsCount"}
+        offered = _map_callbacks(mod, source, name)
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:
@@ -1108,6 +1122,12 @@ def imports(mod, scripts, rows, stock):
         for loc, kind, name in rows
     ):
         callbacks.add((orders, signal))
+    frost = str(folder / "V2_Ground_Frost.lua")
+    for loc, kind, name in rows:
+        if kind == "import" and name == "MapScripts.V2_Ground_Frost":
+            source = loc.rsplit(":", 1)[0]
+            require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
+            callbacks.add((frost, "Check_Weather"))
     # The Allied entry starts March through its real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
@@ -1311,6 +1331,16 @@ def _extra_local_calls(mod, calls):
             "Misc.GiveTacticalSupply",
         },
         str(lua / "MapScripts/V2_Craters.lua"): calls | CRATER_CALLS,
+        str(lua / "MapScripts/V2_Ground_Frost.lua"): calls
+        | {
+            "PGGame.Get_Is_Campaign",
+            "PGGame.Is_Player_Human",
+            "PGGame.Get_Environment_Player",
+            "PGGame.Is_Object_In_State",
+            "PGGame.Get_Object_ID",
+            "PGGame.Is_Object_Valid",
+            "PGServer.Add_Object_State",
+        },
         str(lua / "MapScripts/V2_Upkeep.lua"): calls
         | {
             "PGGame.Get_Player_Faction",
