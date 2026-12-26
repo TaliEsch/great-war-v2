@@ -51,17 +51,21 @@ local function capacity(confirm, book, env, transport, fields)
     return intact
 end
 
-local function checkProjection(confirm, env, plan, run, option)
-    local rows = {}
-    for _, work in ipairs(env.carry.census(plan.report, run.target, env.rt.util)) do
-        rows[work.id] = work
-    end
+local function checkStrip(confirm, rows, run, plan)
     confirm(rows[5].tag == 'A' and rows[6].side == run.side)
     if run.there.frame == 'compact' then
         confirm(rows[5].side ~= run.side and plan.captured[5] == rows[5].side)
     else
         confirm(not plan.captured[5])
     end
+end
+
+local function checkProjection(confirm, env, plan, run, option)
+    local rows = {}
+    for _, work in ipairs(env.carry.census(plan.report, run.target, env.rt.util)) do
+        rows[work.id] = work
+    end
+    checkStrip(confirm, rows, run, plan)
     if option == 'dead' then
         confirm(not rows[3] and not rows[4] and rows[5].connections == '')
     else
