@@ -1,9 +1,16 @@
 -- Stage 2/M3 Enemy Commander pre-battle artillery, fog-legal siege-fire targeting,
 -- sector defence-floor / stormtrooper assault reservation, and stock-override detection tests.
 
-local make_fixture, check = dofile('tools/lua/harness.lua')
-local lua_root = (type(arg[1]) == 'string' and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
-local stock_root = type(arg[2]) == 'string' and arg[2]:match('.+') or nil
+local harness = { dofile('tools/lua/harness.lua') }
+local make_fixture, check = harness[1], harness[2]
+local lua_root = 'mod/Data/luaversions/current/lua/'
+if type(arg[1]) == 'string' and arg[1] ~= '' then
+    lua_root = arg[1]
+end
+local stock_root = nil
+if type(arg[2]) == 'string' and arg[2] ~= '' then
+    stock_root = arg[2]
+end
 local load_mod, make_env = make_fixture(stock_root)
 
 local function load_isolated(subpath)
@@ -19,6 +26,9 @@ local function load_isolated(subpath)
     return mod
 end
 
+local Core = load_isolated('V2/Core.lua')
+local Store = load_isolated('V2/Store.lua')
+local Util = load_isolated('V2/Util.lua')
 local Data = load_isolated('V2/Mechanics/enemy_commander_prebattleData.lua')
 local Rule = load_isolated('V2/Mechanics/enemy_commander_prebattle.lua')
 
@@ -517,11 +527,66 @@ local function test_detect_stock_override()
     check(nil_res.overridden and #nil_res.missing == 2, 'nil actual_table reports all expected symbols missing')
 end
 
+local function test_core_store_contract_and_reload()
+    local silent = function() end
+    local cfg = { schema = 3, log_prefix = 'M3 ', enabled = true, effects = false, receipt = false }
+    cfg.max_active, cfg.max_round = 1, 50
+    local runtime = {
+        modules = { { rule = Rule, data = Data } },
+        log = { result = silent, candidate = silent, ignored = silent, event = silent },
+        config = cfg,
+        core = Core,
+        store = Store,
+        util = Util,
+    }
+    local root = Store.start(runtime, 0, nil, false)
+    check(Rule.id == 'enemy_commander_prebattle' and Rule.version == 1, 'V2/Core rule metadata')
+    Core.dispatch(runtime, root, {
+        kind = 'prebattle_plan',
+        round = 0,
+        payload = { supply = 1000, mode = 'offense', era = 'late', persona_id = 'SIEGE_BREAKER' },
+    })
+    Core.dispatch(runtime, root, {
+        kind = 'siege_decide',
+        round = 0,
+        payload = {
+            ctx = { supply = 900, cooldown_s = 0, era = 'late', persona_id = 'SIEGE_BREAKER' },
+            enemy_works = {
+                { id = 'mg1', type_name = 'TRENCH_SPUR_MG_CONCRETE_ALLIES', x = 0, y = 0, revealed = true },
+            },
+        },
+    })
+    Core.dispatch(runtime, root, {
+        kind = 'reserve_partition',
+        round = 0,
+        payload = {
+            companies = {
+                { id = 1, role = 'infantry', alive = true, x = 0, y = 0 },
+                { id = 2, role = 'stormtrooper', alive = true, x = 0, y = 0 },
+            },
+            sectors = { { id = 'S1', threatened = true, threat_level = 2.0, x = 0, y = 0 } },
+        },
+    })
+    local slot = root.slots.enemy_commander_prebattle
+    check(slot and not slot.disabled, 'Core dispatch keeps slot valid')
+    check(
+        slot.data.last_plan.mode == 'offense' and slot.data.last_siege.eligible == true,
+        'plan + siege stored'
+    )
+    check(
+        slot.data.siege_uses == 1 and slot.data.last_partition.assault_reserve == 1,
+        'siege count + partition'
+    )
+    local reloaded = Store.start(runtime, 0, Util.copy(root), true)
+    check(reloaded.slots.enemy_commander_prebattle.data.siege_uses == 1, 'Store reload preserves state')
+end
+
 test_data_invariants_and_costs()
 test_prebattle_supply_reserve_and_eras()
 test_prebattle_offense_vs_defense_and_personas()
 test_siege_target_gates_and_fog_honesty()
 test_partition_sector_reserves_and_arty_priority()
 test_detect_stock_override()
+test_core_store_contract_and_reload()
 
 print('test_enemy_commander_prebattle: ALL PASSED')

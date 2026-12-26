@@ -70,6 +70,11 @@
 local M = {
     id = 'enemy_commander_prebattle',
     version = 1,
+    events = {
+        prebattle_plan = true,
+        siege_decide = true,
+        reserve_partition = true,
+    },
 }
 
 local REVEALED_WORK_KINDS = {
@@ -98,7 +103,6 @@ local WORK_TYPE_PATTERNS = {
     { needle = 'RAZORWIRE', kind = 'WIRE' },
     { needle = 'TRENCH_HQ', kind = 'HQ' },
     { needle = 'HQ_TRENCH', kind = 'HQ' },
-    { needle = 'COMMAND_TRENCH', kind = 'HQ' },
     { needle = 'HQ_0', kind = 'HQ' },
 }
 
@@ -903,6 +907,126 @@ function M.detect_stock_override(expected_symbols, actual_table)
     diag.overridden = (#diag.missing > 0) or (#diag.replaced > 0) or (#diag.type_mismatch > 0)
     diag.receipt = build_override_receipt(diag)
     return diag
+end
+
+local function compact_plan_summary(plan)
+    return {
+        mode = plan.mode,
+        era = plan.era,
+        light_batteries = plan.light_batteries,
+        heavy_batteries = plan.heavy_batteries,
+        bombardment_days = plan.bombardment_days,
+        total_cost = plan.total_cost,
+        reserve_floor = plan.reserve_floor,
+        remaining_supply = plan.remaining_supply,
+    }
+end
+
+local function compact_siege_summary(dec)
+    local t = type(dec.target) == 'table' and dec.target or nil
+    return {
+        eligible = dec.eligible == true,
+        reason = dec.reason,
+        cost = dec.cost,
+        target_id = t and t.id or nil,
+        target_x = t and t.x or nil,
+        target_y = t and t.y or nil,
+    }
+end
+
+local function compact_partition_summary(part)
+    return {
+        defenders = #part.defenders,
+        assault_reserve = #part.assault_reserve,
+        offensive_pool = #part.offensive_pool,
+        unmet = #part.unmet_sectors,
+        enemy_arty_target_priority = part.enemy_arty_target_priority,
+    }
+end
+
+local function valid_plan_summary(p, util)
+    if p == nil then
+        return true
+    end
+    return type(p) == 'table'
+        and (p.mode == 'offense' or p.mode == 'defense')
+        and type(p.era) == 'string'
+        and util.integer(p.light_batteries, 0, 100)
+        and util.integer(p.heavy_batteries, 0, 100)
+        and util.integer(p.bombardment_days, 0, 10)
+        and util.integer(p.total_cost, 0, 1000000)
+        and util.integer(p.reserve_floor, 0, 1000000)
+        and type(p.remaining_supply) == 'number'
+end
+
+local function valid_siege_summary(s, util)
+    if s == nil then
+        return true
+    end
+    return type(s) == 'table'
+        and type(s.eligible) == 'boolean'
+        and type(s.reason) == 'string'
+        and util.integer(s.cost, 0, 100000)
+end
+
+local function valid_partition_summary(part, util)
+    if part == nil then
+        return true
+    end
+    return type(part) == 'table'
+        and util.integer(part.defenders, 0, 500)
+        and util.integer(part.assault_reserve, 0, 500)
+        and util.integer(part.offensive_pool, 0, 500)
+        and util.integer(part.unmet, 0, 100)
+        and util.integer(part.enemy_arty_target_priority, 1, 10)
+end
+
+---Validate persisted plain `enemy_commander_prebattle` slot state (`V2/Core` + `V2/Store`).
+---@param state table
+---@param cfg V2PrebattleData
+---@param round integer
+---@param util V2Util
+---@return boolean
+function M.valid(state, cfg, round, util)
+    local ok_hdr = type(state) == 'table' and type(cfg) == 'table' and util.integer(round, 0, 500)
+    if not ok_hdr then
+        return false
+    end
+    if next(state) == nil then
+        return true
+    end
+    local uses_ok = util.integer(state.siege_uses or 0, 0, 1000)
+    return uses_ok
+        and valid_plan_summary(state.last_plan, util)
+        and valid_siege_summary(state.last_siege, util)
+        and valid_partition_summary(state.last_partition, util)
+end
+
+---Pure `V2/Core` reducer for Stage 2/M3 pre-battle artillery, siege fire, and reserve partitioning.
+---@param state table
+---@param event table
+---@param cfg V2PrebattleData
+---@return table, table
+function M.step(state, event, cfg)
+    local p = type(event) == 'table' and type(event.payload) == 'table' and event.payload or {}
+    if event.kind == 'prebattle_plan' then
+        state.last_plan = compact_plan_summary(M.plan_prebattle_artillery(p, cfg))
+        state.siege_uses = state.siege_uses or 0
+        return state, {}
+    end
+    if event.kind == 'siege_decide' then
+        local dec = M.score_siege_target(p.ctx or p, p.enemy_works, p.spotted, cfg)
+        state.last_siege = compact_siege_summary(dec)
+        state.siege_uses = (state.siege_uses or 0) + (dec.eligible and 1 or 0)
+        return state, {}
+    end
+    if event.kind == 'reserve_partition' then
+        local part = M.partition_sector_reserves(p.companies, p.sectors, cfg)
+        state.last_partition = compact_partition_summary(part)
+        state.siege_uses = state.siege_uses or 0
+        return state, {}
+    end
+    return state, {}
 end
 
 return M
