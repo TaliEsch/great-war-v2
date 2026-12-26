@@ -220,6 +220,15 @@ class CombinedTrialTest(DailyPair):
             install.assert_not_called()
             build.assert_not_called()
 
+    _FRONT_PERS = (
+        b"<AI_Personalities>"
+        b"<AIPersonalityTypeClass name='Balanced'>"
+        b"<LuaFilename>lua\\AI\\V2_TESTSilent.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+        b"<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"</AI_Personalities>"
+    )
+
     def test_seal_front_and_validate_unpacked_payload(self):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
         check, replay = game_data.check_lua, player_front.replay
@@ -234,6 +243,7 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "rain_stock") as rain,
             patch.object(package, "bombers_stock") as bombers,
             patch.object(package, "railheads_stock") as rails,
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS) as pers,
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
             patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
@@ -242,6 +252,7 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
+            pers.assert_called_once_with(silent=True)
             for guard in (bombers, intel, rails, rain):
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
@@ -262,11 +273,24 @@ class CombinedTrialTest(DailyPair):
         with (
             daily_workspace() as (rev, _),
             patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
         ):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
+            self.assertEqual(
+                files[player_front.TACTICAL_AI_XML],
+                self._FRONT_PERS.replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"),
+            )
+            self.assertNotIn("Data/" + package.AI_FAIR, files)
+            self.assertEqual(
+                ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), []
+            )
+            for ai_path in player_front.TACTICAL_AI_FILES:
+                self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
+            self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
+            self.assertFalse(any("V2_TEST" in k for k in files))
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))

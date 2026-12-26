@@ -13,6 +13,12 @@ GUIDE = "docs/FRONT.md"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
+TACTICAL_AI_FILES = (
+    pkg.AI_ENTRY,
+    *(f"{pkg.LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
+    *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack")),
+)
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
@@ -136,6 +142,15 @@ def _bombers(rev, files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
+def _tactical_ai(rev, files):
+    # Promote tested Stage 1+2(+3b) tactical AI verbatim: zero TEST scripts/receipts, stock difficulty untouched.
+    names = (TACTICAL_AI_XML, *TACTICAL_AI_FILES)
+    pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
+    blobs = pkg.snapshot(rev, ["mod/" + name for name in TACTICAL_AI_FILES])
+    files.update({name: blobs["mod/" + name] for name in TACTICAL_AI_FILES})
+    files[TACTICAL_AI_XML] = pkg._personalities(silent=True).replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua")
+
+
 def assemble(rev, pair, order, art):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
@@ -158,6 +173,7 @@ def assemble(rev, pair, order, art):
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _bombers(rev, files)
+    _tactical_ai(rev, files)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
     check_player(files)
