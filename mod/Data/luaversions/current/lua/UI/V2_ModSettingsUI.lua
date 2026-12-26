@@ -76,6 +76,7 @@ local fallback_store = nil
 local apply_setting
 local build_global_facade
 
+-- Store client state on a shared VM global because Sandbox:restricted_require re-runs files without caching.
 ---@return ModSettingsSharedStore
 local function get_store()
     if type(ModSettings) == 'table' and type(ModSettings._store) == 'table' then
@@ -197,6 +198,41 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
 end
 
 ---@param store ModSettingsSharedStore
+---@param mod_id string
+---@return integer
+local function reset_mod_and_sync(store, mod_id)
+    local rec = store.reg.mods[mod_id]
+    if not rec then
+        return 0
+    end
+    local count = 0
+    for i = 1, #rec.settings do
+        local item = rec.settings[i]
+        local old_val = Registry.get(store.reg, mod_id, item.key)
+        apply_setting(store, mod_id, item.key, item.default, true)
+        if old_val ~= item.default then
+            count = count + 1
+        end
+    end
+    local st = store.active_state
+    if st and st.active and scene_alive(st) then
+        pcall(rebuild_rows, st)
+    end
+    return count
+end
+
+---@param store ModSettingsSharedStore
+---@return integer
+local function reset_all_and_sync(store)
+    local list = Registry.list(store.reg)
+    local total = 0
+    for i = 1, #list do
+        total = total + reset_mod_and_sync(store, list[i].mod_id)
+    end
+    return total
+end
+
+---@param store ModSettingsSharedStore
 ---@return table
 build_global_facade = function(store)
     return {
@@ -217,10 +253,10 @@ build_global_facade = function(store)
             return Registry.list(store.reg)
         end,
         ResetMod = function(mod_id)
-            return Registry.reset_mod(store.reg, mod_id)
+            return reset_mod_and_sync(store, mod_id)
         end,
         ResetAll = function()
-            return Registry.reset_all(store.reg)
+            return reset_all_and_sync(store)
         end,
         DrainPending = function()
             return Registry.drain_pending(store.reg, ModSettingsPending)
@@ -253,17 +289,26 @@ local rebuild_rows
 ---@param msg any
 ---@param param any
 local function on_client_network_message(msg, param)
-    if msg ~= 'MODSETTINGS_REGISTER' then
-        return
-    end
-    local spec = Registry.decode_spec(param)
-    if not spec then
-        return
-    end
     local store = get_store()
-    local ok, mod_id = Registry.register(store.reg, spec)
-    if ok then
-        print('[ModSettings] net register mod=' .. mod_id)
+    if msg == 'MODSETTINGS_REGISTER' then
+        local spec = Registry.decode_spec(param)
+        if not spec then
+            return
+        end
+        local ok, mod_id = Registry.register(store.reg, spec)
+        if ok then
+            print('[ModSettings] net register mod=' .. mod_id)
+            local st = store.active_state
+            if st and st.active and scene_alive(st) then
+                pcall(rebuild_rows, st)
+            end
+        end
+    elseif msg == 'MODSETTINGS_SYNC_VALUE' then
+        local mod_id, key, raw_val = Registry.decode_set(param)
+        if not mod_id or not key then
+            return
+        end
+        apply_setting(store, mod_id, key, raw_val, false)
         local st = store.active_state
         if st and st.active and scene_alive(st) then
             pcall(rebuild_rows, st)
@@ -444,12 +489,19 @@ local function measure_row_layout(scene, main_group)
     if not cmb or cmb.width <= 0 or cmb.height <= 0 then
         cmb = { x = sld.x, y = q1.y, width = sld.width, height = q1.height * 0.9 }
     end
+    local bottom_limit = 0.84
+    local ok_btn = to_parent_local(get_world_rect(scene:Get_Local_Component('Okay_Button')), mw)
+    if ok_btn and ok_btn.y > q1.y + (stride * 2) then
+        bottom_limit = ok_btn.y - (stride * 0.5)
+    end
+    local max_rows = math.max(4, math.floor((bottom_limit - q1.y) / stride))
     return {
         row_x = q1.x,
         start_y = q1.y,
         row_w = q1.width,
         row_h = q1.height,
         stride = stride,
+        max_rows = max_rows,
         lbl_x = lbl.x,
         lbl_w = lbl.width,
         lbl_dy = math.max(0, lbl.y - q1.y),
@@ -533,6 +585,7 @@ local function hide_slot_list(list)
     end
 end
 
+-- Reuse pooled leaf widgets toggled via Set_Hidden: Remove_All_Children and Unregister_GUI_Event_Signal crash stock Options on Esc.
 ---@param state ModSettingsUIState
 local function hide_all_pool(state)
     hide_slot_list(state.pool.headers)
@@ -648,13 +701,11 @@ local function get_enum_slot(state, idx, row_idx)
         if slot.ctrl then
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
-            local function fire()
+            bind_signal('List_Selected_Index_Changed', slot.ctrl, function()
                 if scene_alive(state) and type(slot.on_change) == 'function' then
                     slot.on_change()
                 end
-            end
-            bind_signal('Combo_Box_Selection_Changed', slot.ctrl, fire)
-            bind_signal('List_Box_Selection_Changed', slot.ctrl, fire)
+            end)
         end
         state.pool.enums[idx] = slot
     end
@@ -680,10 +731,9 @@ end
 ---@param state ModSettingsUIState
 ---@param slot table
 ---@param row_idx integer
----@param mod_id string
 ---@param item ModSettingsItemSpec
-local function place_bool_row(state, slot, row_idx, mod_id, item)
-    local store = get_store()
+---@return number
+local function place_row_chrome(state, slot, row_idx, item)
     local lo = state.layout
     local y = lo.start_y + ((row_idx - 1) * lo.stride)
     if slot.bg then
@@ -696,6 +746,18 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
         set_tooltip(slot.lbl, item.tooltip)
         slot.lbl:Set_Hidden(false)
     end
+    return y
+end
+
+---@param state ModSettingsUIState
+---@param slot table
+---@param row_idx integer
+---@param mod_id string
+---@param item ModSettingsItemSpec
+local function place_bool_row(state, slot, row_idx, mod_id, item)
+    local store = get_store()
+    local lo = state.layout
+    local y = place_row_chrome(state, slot, row_idx, item)
     if not slot.ctrl then
         return
     end
@@ -719,17 +781,7 @@ end
 local function place_slider_row(state, slot, row_idx, mod_id, item)
     local store = get_store()
     local lo = state.layout
-    local y = lo.start_y + ((row_idx - 1) * lo.stride)
-    if slot.bg then
-        slot.bg:Set_Bounds(lo.row_x, y, lo.row_w, lo.row_h)
-        slot.bg:Set_Hidden(false)
-    end
-    if slot.lbl then
-        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.lbl_w, lo.lbl_h)
-        set_text_label(slot.lbl, item.label)
-        set_tooltip(slot.lbl, item.tooltip)
-        slot.lbl:Set_Hidden(false)
-    end
+    local y = place_row_chrome(state, slot, row_idx, item)
     local cur = tonumber(Registry.get(store.reg, mod_id, item.key)) or tonumber(item.default) or 0
     if slot.val then
         slot.val:Set_Bounds(lo.sval_x, y + lo.sval_dy, lo.sval_w, lo.sval_h)
@@ -761,17 +813,7 @@ end
 local function place_enum_row(state, slot, row_idx, mod_id, item)
     local store = get_store()
     local lo = state.layout
-    local y = lo.start_y + ((row_idx - 1) * lo.stride)
-    if slot.bg then
-        slot.bg:Set_Bounds(lo.row_x, y, lo.row_w, lo.row_h)
-        slot.bg:Set_Hidden(false)
-    end
-    if slot.lbl then
-        slot.lbl:Set_Bounds(lo.lbl_x, y + lo.lbl_dy, lo.lbl_w, lo.lbl_h)
-        set_text_label(slot.lbl, item.label)
-        set_tooltip(slot.lbl, item.tooltip)
-        slot.lbl:Set_Hidden(false)
-    end
+    local y = place_row_chrome(state, slot, row_idx, item)
     if not slot.ctrl then
         return
     end
@@ -830,6 +872,7 @@ rebuild_rows = function(state)
     local store = get_store()
     local mods = Registry.list(store.reg)
     local counts = { headers = 0, bools = 0, sliders = 0, enums = 0 }
+    local max_rows = state.layout.max_rows or 12
     local row_idx = 1
     if #mods == 0 then
         counts.headers = counts.headers + 1
@@ -837,21 +880,33 @@ rebuild_rows = function(state)
         row_idx = row_idx + 1
     else
         for m = 1, #mods do
+            if row_idx > max_rows - 2 then
+                break
+            end
             local rec = mods[m]
             counts.headers = counts.headers + 1
             place_header(state, get_header_slot(state, counts.headers), row_idx, rec.title)
             row_idx = row_idx + 1
             for s = 1, #rec.settings do
+                if row_idx > max_rows - 2 then
+                    break
+                end
                 render_setting_item(state, counts, row_idx, rec.mod_id, rec.settings[s])
                 row_idx = row_idx + 1
             end
         end
     end
-    row_idx = row_idx + 1
-    counts.headers = counts.headers + 1
-    place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_DLL_HEADER')
-    counts.headers = counts.headers + 1
-    place_header(state, get_header_slot(state, counts.headers), row_idx + 1, 'TEXT_V2_MODS_DLL_EMPTY')
+    if row_idx < max_rows - 1 then
+        row_idx = row_idx + 1
+    end
+    if row_idx <= max_rows then
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_DLL_HEADER')
+    end
+    if row_idx + 1 <= max_rows then
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx + 1, 'TEXT_V2_MODS_DLL_EMPTY')
+    end
 end
 
 ---@param state ModSettingsUIState

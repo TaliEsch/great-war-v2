@@ -129,6 +129,9 @@ local signatures = {
     ['PGGame.Get_Campaign_Date_Month'] = '',
     V2_EntryRead = '',
     ['PGAI.Get_Local_Player'] = '',
+    ['PGAI.AIUtilStrategic_Convert_Resources_To_Supply'] = 'number',
+    ['PGAI.AIUtilStrategic_Build_Object'] = 'string number',
+    ['PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost'] = 'number',
     ['PGGame.Get_Is_Campaign'] = '',
     ['PGGame.Get_Is_Human_Attacker'] = '',
     ['PGGame.Get_First_Player_Of_Faction'] = 'number',
@@ -187,7 +190,6 @@ local signatures = {
     ['PGServer.Get_Current_Front_Age'] = '',
     loadfile = 'string',
     Register_GUI_Event_Signal = 'string any function table?',
-    Unregister_GUI_Event_Signal = 'any',
     Client_Start_SFX_Event_2D = 'string',
     GUI_Construct_Dialog_Params = 'string string function',
     GUI_Display_Dialog_Box = 'table',
@@ -282,18 +284,10 @@ for i = 2, #arg do
         std = std == '' and name or std .. '+' .. name
     end
     assert(std ~= '', 'empty Selene standard for ' .. arg[i])
-    local extra_lints = arg[i] == 'mod/Data/luaversions/current/lua/SetupEmptyUI.lua'
-            and 'global_usage = "allow"\n'
-        or ''
-    save(
-        (i - 2) .. '.toml',
-        'std = "'
-            .. std
-            .. '"\n'
-            .. '[lints]\n'
-            .. extra_lints
-            .. 'high_cyclomatic_complexity = "deny"\n'
-            .. '[config.high_cyclomatic_complexity]\n'
-            .. 'maximum_complexity = 15\n'
-    )
+    save((i - 2) .. '.toml', 'std = "' .. std .. '"\n' .. [[
+[lints]
+high_cyclomatic_complexity = "deny"
+[config.high_cyclomatic_complexity]
+maximum_complexity = 15
+]])
 end

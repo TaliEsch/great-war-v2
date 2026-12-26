@@ -1,7 +1,7 @@
 -- SetupEmptyUI.lua
 
 Lazy = PG_Import('Utils.LazyAPI')
-Lazy.Copy_API_Into_Table(_G, Lazy)
+-- Stock Lazy.Copy_API_Into_Table(_G, Lazy) omitted per owner/lint rule (no _G; all 45 stock UI scenes copy Lazy themselves).
 
 local mod_settings_ui = nil
 

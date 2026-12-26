@@ -289,12 +289,25 @@ local function run_registry_tests()
         'alpha'
     )
 
+    -- Regression: default=true boolean set to false must survive re-registration (false or nil bug).
+    local bool_spec = {
+        mod_id = 'bool_keep',
+        title = 'Bool Keep',
+        order = 150,
+        settings = { { key = 'enabled', label = 'Enabled', type = 'bool', default = true } },
+    }
+    check(Registry.register(reg, bool_spec), 'register default-true bool')
+    check(Registry.set(reg, 'bool_keep', 'enabled', false) == false, 'toggle default-true bool to false')
+    check(Registry.register(reg, bool_spec), 're-register default-true bool')
+    check(Registry.get(reg, 'bool_keep', 'enabled') == false, 'false preserved across re-registration')
+
     local list = Registry.list(reg)
     check(
-        #list == 3
+        #list == 4
             and list[1].mod_id == 'alpha_mod'
             and list[2].mod_id == 'probe_a'
-            and list[3].mod_id == 'probe_b',
+            and list[3].mod_id == 'bool_keep'
+            and list[4].mod_id == 'probe_b',
         'deterministic order'
     )
 
@@ -429,21 +442,43 @@ local function run_ui_and_rpc_tests()
     check(env.ModSettings.Set('probe_a', 'timer', 999) == 300, 'probe_a clamp')
     check(env.ModSettings.Set('probe_a', 'timer', 90) == 90, 'probe_a restore')
 
-    -- Simulate Petroglyph Sandbox.lua non-caching restricted_require: reload module fresh
+    -- Simulate Petroglyph Sandbox.lua non-caching restricted_require on BOTH UI and Server.
     local ui_reload = dofile('mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua')
-    check(
-        Server.register({
-            mod_id = 'probe_b',
-            title = 'Probe B Server',
-            version = '0.1',
-            order = 200,
-            settings = {
-                { key = 'flag', label = 'Server Probe Flag', type = 'bool', default = false },
-            },
-        }),
-        'server register probe_b'
-    )
+    local srv_reload = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    local probe_b_spec = {
+        mod_id = 'probe_b',
+        title = 'Probe B Server',
+        version = '0.1',
+        order = 200,
+        settings = {
+            { key = 'flag', label = 'Server Probe Flag', type = 'bool', default = false },
+            { key = 'keep_on', label = 'Keep On', type = 'bool', default = true },
+        },
+    }
+    check(Server.register(probe_b_spec), 'server register probe_b')
+    check(srv_reload.get('probe_b', 'flag') == false, 'reloaded server shares singleton registry')
     check(env.ModSettings.Get('probe_b', 'flag') == false, 'probe_b synced to client')
+
+    -- Simulate save/load where engine clears network handlers; rebind() restores RPC and sync_all() pushes values.
+    net_handlers = {}
+    env.PGGame.Register_Network_Message_Handler(function(msg, param)
+        -- Re-attach client handler for simulated reload check
+        if msg == 'MODSETTINGS_REGISTER' then
+            local dec = Registry.decode_spec(param)
+            if dec then
+                env.ModSettings.Register(dec)
+            end
+        elseif msg == 'MODSETTINGS_SYNC_VALUE' then
+            local m, k, v = Registry.decode_set(param)
+            if m and k then
+                env.ModSettings.Set(m, k, v)
+            end
+        end
+    end)
+    srv_reload.rebind()
+    check(srv_reload.set('probe_b', 'keep_on', false) == false, 'server toggles keep_on=false')
+    srv_reload.sync_all()
+    check(env.ModSettings.Get('probe_b', 'keep_on') == false, 'sync_all pushed false value to client')
 
     local scene = make_mock_options_scene()
     check(ui_reload.attach(scene), 'attach options tab from reloaded module')
@@ -497,8 +532,21 @@ local function run_ui_and_rpc_tests()
     check(sld_val.text == 'TEXT_V2_MODS_RAW:300', 'slider value text')
 
     cmb.combo_selected = 2
-    fire('Combo_Box_Selection_Changed', cmb)
-    check(env.ModSettings.Get('probe_a', 'mode') == 'strict', 'combo updated')
+    fire('List_Selected_Index_Changed', cmb)
+    check(env.ModSettings.Get('probe_a', 'mode') == 'strict', 'combo updated via List_Selected_Index_Changed')
+
+    -- ResetMod and ResetAll route through apply_setting so server receives defaults and UI refreshes.
+    check(env.ModSettings.ResetMod('probe_b') == 2, 'reset probe_b resets both changed flags')
+    check(
+        Server.get('probe_b', 'flag') == false and Server.get('probe_b', 'keep_on') == true,
+        'reset synced to server'
+    )
+    check(flag_btn.check_state == 0, 'open MODS tab checkbox refreshed on reset')
+    check(env.ModSettings.ResetAll() >= 2, 'reset all restores probe_a slider and combo')
+    check(
+        env.ModSettings.Get('probe_a', 'timer') == 90 and env.ModSettings.Get('probe_a', 'mode') == 'normal',
+        'probe_a reset'
+    )
 
     fire('Button_Clicked', scene.comps.Key_Bindings_Button)
     check(mods_on.hidden == true, 'mods highlight hidden on controls click')

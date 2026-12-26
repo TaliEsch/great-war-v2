@@ -319,7 +319,10 @@ local function build_values(items, prev)
     local vals = {}
     for i = 1, #items do
         local item = items[i]
-        local existing = prev and prev[item.key] or nil
+        local existing = nil
+        if prev then
+            existing = prev[item.key]
+        end
         if existing ~= nil then
             vals[item.key] = coerce_value(item, existing)
         else

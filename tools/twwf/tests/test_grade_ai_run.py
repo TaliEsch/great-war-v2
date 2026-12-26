@@ -648,6 +648,137 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.damage.ai_infantry_hits_on_human, 12)
             self.assertEqual(report.damage.ai_infantry_hits_after_arrival, 0)
 
+    def test_stage2_campaign_aiplayer_owner_and_zero_infantry_contact(self):
+        # Campaign battles log `Avatar (AIPLAYER)` instead of `Avatar (TEXT_AI_NAME_*)`: French rifle kills on
+        # German AIPLAYER infantry MUST count as AI losses (not human losses / AI infantry contact).
+        base = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:00:50,000", "atk_wave_arrived"),
+            ("12-25-2026 12:00:50,001", "vg_x_p06"),
+            ("12-25-2026 12:00:50,002", "vg_y_m02"),
+        ]
+        blocks = [
+            _dmg_block(
+                f"12-25-2026 12:00:{51 + i:02d},000",
+                (200 + i, "UNIT_INF_FRENCH_00"),
+                (300 + i, "UNIT_INF_GERMAN_00"),
+                (5.0, 5.0, 0.0),
+                "AIPLAYER",
+            )
+            for i in range(6)
+        ]
+        blocks.append(
+            _dmg_block(
+                "12-25-2026 12:01:02,000",
+                (400, "SPELL_LIGHT_ARTILLERY_SUPPRESSION_EXPLOSION"),
+                (201, "UNIT_INF_FRENCH_00"),
+                (5.0, 2.5, 2.5),
+                "LOCALPLAYER",
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), base, dmg_text="\n".join(blocks) + "\n")
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertEqual(report.damage.ai_owners, ["AIPLAYER"])
+            self.assertEqual(report.damage.ai_unit_hits, 6)
+            self.assertEqual(report.damage.ai_unit_kills, 6)
+            self.assertEqual(report.damage.human_unit_hits, 1)
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 0)
+            self.assertEqual(report.damage.ai_rifle_hits_on_human, 0)
+            self.assertIn("missing_post_arrival_contact(hits=0,total=0)", report.reasons)
+
+        # Tank MG hardpoints count in ai_infantry_hits_on_human (mobile combat) while ai_rifle_hits_on_human stays 0.
+        tank_only = _dmg_block(
+            "12-25-2026 12:00:55,000",
+            (500, "MK4_FEMALE_GERMAN_SIDE_MG_HARDPOINT_UNIT"),
+            (201, "UNIT_INF_BRITISH_00"),
+            (4.0, 0.4, 3.6),
+            "LOCALPLAYER",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), base, dmg_text=tank_only + "\n")
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.damage.ai_infantry_hits_on_human, 1)
+            self.assertEqual(report.damage.ai_rifle_hits_on_human, 0)
+            self.assertIn("ai_rifle_hits=0", grade_ai_run.format_report(report))
+
+    def test_stage2_ignores_clickscript_and_allows_called_off_rebuild_window(self):
+        # Stock Skirmish ClickScript map-load lines are NOT Lua errors, and an intervening atk_called_off
+        # switches to the bounded 0..240s post-call-off arrival window (Wave 1 call-off -> HOLD_REBUILD -> Wave 2).
+        tags = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:01:10,000", "atk_called_off"),
+            ("12-25-2026 12:03:50,000", "atk_wave_arrived"),
+            ("12-25-2026 12:03:50,001", "vg_x_p06"),
+            ("12-25-2026 12:03:50,002", "vg_y_m02"),
+        ]
+        inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=235)
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+            (ev / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x1]:12-25-2026 12:00:05,000|  ### ClickScript Error: failed to open source file: MAP.cls\n"
+                "[0x1]:12-25-2026 12:05:00,000|  Battle tick\n",
+                encoding="utf-8",
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "PASS", report.reasons)
+            self.assertEqual(report.mod_log.lua_errors, 0)
+            self.assertEqual(report.prep_to_arrival_s, 215.5)
+            self.assertEqual(report.post_calloff_arrival_s, 160.0)
+            self.assertIn("post-call-off arrival 160.000s, window 0..240s", grade_ai_run.format_report(report))
+
+        # Genuine standalone `Script error:` MUST still fail with lua_errors=1.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+            (ev / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x1]:12-25-2026 12:00:05,000|  Script error: nil value in V2_BestAI_Tactical.lua\n"
+                "[0x1]:12-25-2026 12:05:00,000|  Battle tick\n",
+                encoding="utf-8",
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertEqual(report.mod_log.lua_errors, 1)
+            self.assertIn("lua_errors=1", report.reasons)
+
+        # Excessive post-call-off stall (>240s after atk_called_off) MUST fail post_calloff_arrival_out_of_window.
+        stall_tags = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:01:00,000", "atk_called_off"),
+            ("12-25-2026 12:05:30,000", "atk_wave_arrived"),
+            ("12-25-2026 12:05:30,001", "vg_x_p06"),
+            ("12-25-2026 12:05:30,002", "vg_y_m02"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp), stall_tags, dmg_text=self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=335)
+            )
+            (ev / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x1]:12-25-2026 12:06:30,000|  Battle tick\n", encoding="utf-8"
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertIn("post_calloff_arrival_out_of_window(270.0s)", report.reasons)
+
+        # atk_called_off AFTER atk_wave_arrived MUST NOT relax the 120s prep->arrival window.
+        late_co_tags = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:03:00,000", "atk_wave_arrived"),
+            ("12-25-2026 12:03:00,001", "vg_x_p06"),
+            ("12-25-2026 12:03:00,002", "vg_y_m02"),
+            ("12-25-2026 12:03:20,000", "atk_called_off"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(
+                Path(tmp), late_co_tags, dmg_text=self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=185)
+            )
+            (ev / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x1]:12-25-2026 12:04:30,000|  Battle tick\n", encoding="utf-8"
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "FAIL (stage2)")
+            self.assertIn("prep_to_arrival_out_of_window(165.5s)", report.reasons)
+
 
 if __name__ == "__main__":
     unittest.main()

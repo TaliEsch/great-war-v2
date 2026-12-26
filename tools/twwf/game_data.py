@@ -850,7 +850,24 @@ AI_TACTICAL_READS = {
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
 }
+AI_STRATEGIC_CALLS = {
+    "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
+    "PGAI.AIUtilStrategic_Build_Object",
+    "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
+}
+AI_STRATEGIC_WRITES = {
+    "InitializeAI",
+    "V2_BestAI_StratState",
+}
+AI_STRATEGIC_READS = {
+    "PGGame",
+    "PGAI",
+    "TGWStrategicAI",
+    "InitializeAI",
+    "V2_BestAI_StratState",
+}
 LIBRARIES = {
+    "Libs.AI.PGAI": "PGAI",
     "Libs.PGGame": "PGGame",
     "Libs.PGServer": "PGServer",
     "Libs.PGClient": "PGClient",
@@ -883,6 +900,7 @@ MAP_DATA = {
     "Faction1Control",
     "Faction2Control",
     "TGWStrategicEventManager",
+    "TGWStrategicAI",
 }
 FORT_IMPORTS = {
     f"TrenchTemplates.FAR_20x25_MAP_{family}_0{variant}"
@@ -891,6 +909,7 @@ FORT_IMPORTS = {
 }
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
+    "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
     "MapScripts.FAR_20x22_MAP_03": {
         "Main",
@@ -1066,7 +1085,7 @@ def _observer_calls(mod, stock, rows):
     }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
-    allowed[setup_ui] = {"PG_Import", "Lazy.Copy_API_Into_Table", "@frames"}
+    allowed[setup_ui] = {"PG_Import"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
@@ -1092,19 +1111,17 @@ def unique_scripts(scripts):
         require(other == script, f"{script}: ambiguous Lua filename, also {other}")
 
 
-def _is_ai_tactical_ref(path, ai_tactical, kind, name):
-    if path != ai_tactical:
+def _is_ai_entry_ref(path, ai_entries, kind, name):
+    spec = ai_entries.get(path)
+    if spec is None:
         return False
-    if kind == "write":
-        return name in AI_TACTICAL_WRITES
-    return name in AI_TACTICAL_READS
+    reads, writes = spec
+    return name in (writes if kind == "write" else reads)
 
 
 SETUP_UI_WRITES = {"Lazy", "Load_User_UI_File", "SaveLoad_Init", "Main_NoLoad", "Main_Load", "Main_Common", "Main"}
 SETUP_UI_READS = {
-    "_G",
     "Lazy",
-    "Lazy.Copy_API_Into_Table",
     "loadfile",
     "ScriptRootPath",
     "PG.IsLoad",
@@ -1125,7 +1142,10 @@ MODSETTINGS_UI_READS = {
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
 }
+MODSETTINGS_SRV_WRITES = {"ModSettingsServer", "ModSettingsServer._store"}
 MODSETTINGS_SRV_READS = {
+    "ModSettingsServer",
+    "ModSettingsServer._store",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
@@ -1139,7 +1159,7 @@ def _is_modsettings_ref(mod, path, kind, name):
     if path == str(lua / "UI/V2_ModSettingsUI.lua"):
         return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
     if path == str(lua / "ModSettings/Server.lua"):
-        return kind != "write" and name in MODSETTINGS_SRV_READS
+        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
     return False
 
 
@@ -1189,6 +1209,7 @@ def _extra_local_calls(mod, calls):
             "PGServer.Remove_Strategic_Region_Effect",
         },
         str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
+        str(lua / "AI/V2_BestAI_Strategic.lua"): calls | AI_STRATEGIC_CALLS,
     }
 
 
@@ -1199,7 +1220,10 @@ def check_lua(mod, stock, manual):
     unique_scripts(scripts)
     rows = facts(scripts, "mod")
     callbacks = imports(mod, scripts, rows, stock)
-    ai_tactical = str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua")
+    ai_entries = {
+        str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"): (AI_TACTICAL_READS, AI_TACTICAL_WRITES),
+        str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"): (AI_STRATEGIC_READS, AI_STRATEGIC_WRITES),
+    }
     craters = mod / package.LUA / "MapScripts/V2_Craters.lua"
     if craters in scripts or mod / package.LUA / "V2/Mechanics/cratersData.lua" in scripts:
         _check_craters(rows, stock)
@@ -1230,7 +1254,7 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
-        if _is_ai_tactical_ref(path, ai_tactical, kind, name) or _is_modsettings_ref(mod, path, kind, name):
+        if _is_ai_entry_ref(path, ai_entries, kind, name) or _is_modsettings_ref(mod, path, kind, name):
             checked.add(name)
             continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")

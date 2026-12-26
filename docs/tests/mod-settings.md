@@ -17,6 +17,7 @@ The kit (`V2-TEST-modsettings-<rev>.zip`) contains only the Mod Settings framewo
 3. **Main Menu → Options**:
    - Verify the 4 stock tabs (`GENERAL`, `VIDEO`, `AUDIO`, `CONTROLS`) and the dedicated 5th **`MODS`** tab sit side-by-side in the top tab bar with **zero overlap**.
    - Click **`MODS`** → take a screenshot confirming `Probe A Settings` (`Relief Timer (s)` slider, `Probe Mode` dropdown) plus the `DLL MODS` section render cleanly at stock row spacing with no clipping.
+   - Drag/adjust the **`Relief Timer (s)`** slider and change the **`Probe Mode`** dropdown to confirm both controls respond cleanly.
    - Click **`CONTROLS`** and **`GENERAL`** to confirm both stock tabs restore cleanly.
    - Press **Esc** to close Options (verify clean close with no crash).
 4. **Main Menu → Skirmish → `V2 TEST: Mod Settings`**:

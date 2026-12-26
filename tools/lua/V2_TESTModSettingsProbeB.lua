@@ -26,5 +26,6 @@ function Main_Common()
     if type(V2_TESTProbeBStockCommon) == 'function' then
         V2_TESTProbeBStockCommon()
     end
+    Server.rebind()
     Server.register(probe_b_spec)
 end

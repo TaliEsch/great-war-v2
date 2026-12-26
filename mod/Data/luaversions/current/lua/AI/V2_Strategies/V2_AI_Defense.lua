@@ -999,12 +999,8 @@ function M.read_company_health_map(game, data, cached_line_points)
     return count, total_hp, hp_map, alive_ids, sector_map, unknown_role, all
 end
 
-local function is_company_alive_in_engine(game, id)
-    if type(game) ~= 'table' or type(game.Get_Object_By_ID) ~= 'function' then
-        return false
-    end
-    local ok, ref = pcall(game.Get_Object_By_ID, id)
-    if not ok or ref == nil or game.Is_Object_Valid(ref) ~= true then
+local function ref_is_alive(game, ref)
+    if ref == nil or game.Is_Object_Valid(ref) ~= true then
         return false
     end
     if type(game.Is_Object_In_State) == 'function' then
@@ -1013,6 +1009,21 @@ local function is_company_alive_in_engine(game, id)
             return false
         end
     end
+    return true
+end
+
+local function is_company_alive_in_engine(game, id, prev_refs)
+    if type(game) ~= 'table' then
+        return false
+    end
+    if type(prev_refs) == 'table' and prev_refs[id] ~= nil and not ref_is_alive(game, prev_refs[id]) then
+        return false
+    end
+    if type(game.Get_Object_By_ID) == 'function' then
+        local ok, ref = pcall(game.Get_Object_By_ID, id)
+        return ok and ref_is_alive(game, ref)
+    end
+    -- Stock build 17044257 lacks Get_Object_By_ID: trust live prev_refs handle and never fabricate a wipe.
     return true
 end
 
@@ -1054,14 +1065,15 @@ local function accumulate_sector_loss(sec, amount, sector_loss, far_loss, by_sec
     return sector_loss + amount, far_loss
 end
 
-local function sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sec, cur_sec, game, by_sector)
+local function sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sec, cur_sec, game, by_sector, prev_refs)
     local sector_loss, far_loss = 0, 0
     local counted = {}
     if type(prev_map) ~= 'table' or type(cur_map) ~= 'table' then
         return sector_loss, far_loss, counted
     end
     for id, prev_hp in pairs(prev_map) do
-        local still_alive = (alive ~= nil and alive[id] == true) or is_company_alive_in_engine(game, id)
+        local still_alive = (alive ~= nil and alive[id] == true)
+            or is_company_alive_in_engine(game, id, prev_refs)
         local drop = company_hp_drop(prev_hp, cur_map[id], peaks[id], still_alive)
         if drop > 0 then
             counted[id] = true
@@ -1072,7 +1084,17 @@ local function sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sec, cur_
     return sector_loss, far_loss, counted
 end
 
-local function sum_deleted_company_losses(prev_alive, alive, counted, peaks, prev_sec, cur_sec, game, by_sector)
+local function sum_deleted_company_losses(
+    prev_alive,
+    alive,
+    counted,
+    peaks,
+    prev_sec,
+    cur_sec,
+    game,
+    by_sector,
+    prev_refs
+)
     local sector_loss, far_loss = 0, 0
     if type(prev_alive) ~= 'table' or alive == nil then
         return sector_loss, far_loss
@@ -1083,7 +1105,7 @@ local function sum_deleted_company_losses(prev_alive, alive, counted, peaks, pre
             not alive[id]
             and not counted[id]
             and not had_positive_hp
-            and not is_company_alive_in_engine(game, id)
+            and not is_company_alive_in_engine(game, id, prev_refs)
         then
             local sec = resolve_company_sector(id, prev_sec, cur_sec)
             sector_loss, far_loss = accumulate_sector_loss(sec, 3.0, sector_loss, far_loss, by_sector)
@@ -1094,7 +1116,8 @@ end
 
 ---Compute scale-agnostic HP attrition across ALL watched AI ground companies, splitting losses into
 ---defensive-sector attrition (per nearest trench sector) vs `far_loss` (bleeding elsewhere).
----Also counts engine-deleted ground companies from `prev_alive_ids` when `Get_Company_Health` returned nil/0.
+---Also counts engine-deleted ground companies from `prev_alive_ids` when verified dead
+---via `prev_refs` or `Get_Object_By_ID`.
 ---@param prev_map table<integer, number>?
 ---@param cur_map table<integer, number>?
 ---@param peak_map table<integer, number>?
@@ -1103,6 +1126,7 @@ end
 ---@param cur_sector table<integer, integer|boolean>?
 ---@param prev_alive_ids table<integer, boolean>?
 ---@param game table?
+---@param prev_refs table<integer, any>?
 ---@return number, number, table<integer, number>
 function M.compute_classified_hp_loss(
     prev_map,
@@ -1112,13 +1136,14 @@ function M.compute_classified_hp_loss(
     prev_sector,
     cur_sector,
     prev_alive_ids,
-    game
+    game,
+    prev_refs
 )
     local by_sector = {}
     local peaks = type(peak_map) == 'table' and peak_map or (type(prev_map) == 'table' and prev_map or {})
     local alive = type(alive_ids) == 'table' and alive_ids or nil
     local sec_a, far_a, counted =
-        sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sector, cur_sector, game, by_sector)
+        sum_hp_map_losses(prev_map, cur_map, peaks, alive, prev_sector, cur_sector, game, by_sector, prev_refs)
     local sec_b, far_b = sum_deleted_company_losses(
         prev_alive_ids,
         alive,
@@ -1127,30 +1152,44 @@ function M.compute_classified_hp_loss(
         prev_sector,
         cur_sector,
         game,
-        by_sector
+        by_sector,
+        prev_refs
     )
     return sec_a + sec_b, far_a + far_b, by_sector
 end
 
-local function compute_damage_scale(dmg_data, id, dmg_peaks)
-    if type(dmg_data) ~= 'table' then
-        return 0.25
+-- Individual soldier HP in stock XML sits in [3..12], whereas company totals are [225..1400] (or 0..1 fraction).
+-- Scaling per-soldier ObjectHealthChanged drops by 75 soldiers and hard-capping cumulative loss per company ID
+-- at 3.0 loss units (1.0 company-equivalent) prevents 1 company taking rifle fire from fabricating 8+ lost companies.
+local SOLDIER_HP_MAX = 15.0
+local SOLDIER_COMPANY_SIZE = 75.0
+local MAX_COMPANY_LOSS_UNITS = 3.0
+
+local function compute_damage_scale(dmg_data, id, dmg_peaks, dmg_totals)
+    if type(dmg_data) ~= 'table' or type(id) ~= 'number' then
+        return 0
     end
     local old_hp = tonumber(dmg_data.OldHealth)
     local new_hp = tonumber(dmg_data.NewHealth)
-    if old_hp == nil or new_hp == nil then
-        return 0.25
-    end
-    if new_hp >= old_hp then
+    if old_hp == nil or new_hp == nil or new_hp >= old_hp then
         return 0
     end
     local peak = old_hp
-    if type(dmg_peaks) == 'table' and type(id) == 'number' then
-        local prev = tonumber(dmg_peaks[id]) or 0
-        peak = math.max(prev, old_hp)
+    if type(dmg_peaks) == 'table' then
+        peak = math.max(tonumber(dmg_peaks[id]) or 0, old_hp)
         dmg_peaks[id] = peak
     end
-    return ((old_hp - new_hp) / math.max(peak, 1.0)) * 3.0
+    local denom = (peak > 1.0 and peak <= SOLDIER_HP_MAX) and (peak * SOLDIER_COMPANY_SIZE)
+        or math.max(peak, 1.0)
+    local raw = math.min(MAX_COMPANY_LOSS_UNITS, ((old_hp - new_hp) / denom) * MAX_COMPANY_LOSS_UNITS)
+    if type(dmg_totals) ~= 'table' then
+        return raw
+    end
+    local used = tonumber(dmg_totals[id]) or 0
+    local room = math.max(0, MAX_COMPANY_LOSS_UNITS - used)
+    local clamped = math.min(raw, room)
+    dmg_totals[id] = used + clamped
+    return clamped
 end
 
 local function damage_event_object(dmg_data, params)
@@ -1175,6 +1214,15 @@ local function resolve_damage_sector(game, data, obj, id, line_points, company_s
     return assign_company_sector(game, obj, line_points, is_def)
 end
 
+local function is_non_damage_health_event(dmg_data)
+    if type(dmg_data) ~= 'table' then
+        return false
+    end
+    local old_hp = tonumber(dmg_data.OldHealth)
+    local new_hp = tonumber(dmg_data.NewHealth)
+    return old_hp ~= nil and new_hp ~= nil and new_hp >= old_hp
+end
+
 ---Accumulate an engine `ObjectHealthChanged` callback (`V2_BestAI_ObjectDamaged`) into plain pending state.
 ---@param game table
 ---@param data table?
@@ -1184,9 +1232,20 @@ end
 ---@param line_points table?
 ---@param company_sector table<integer, integer|boolean>?
 ---@param dmg_peaks table<integer, number>?
+---@param dmg_totals table<integer, number>?
 ---@return boolean
-function M.record_damage_event(game, data, pending, dmg_data, params, line_points, company_sector, dmg_peaks)
-    if type(pending) ~= 'table' then
+function M.record_damage_event(
+    game,
+    data,
+    pending,
+    dmg_data,
+    params,
+    line_points,
+    company_sector,
+    dmg_peaks,
+    dmg_totals
+)
+    if type(pending) ~= 'table' or is_non_damage_health_event(dmg_data) then
         return false
     end
     local obj = damage_event_object(dmg_data, params)
@@ -1194,15 +1253,15 @@ function M.record_damage_event(game, data, pending, dmg_data, params, line_point
         return false
     end
     local id = obj ~= nil and object_id(game, obj) or nil
-    local scaled = compute_damage_scale(dmg_data, id, dmg_peaks)
+    pending.hits = (pending.hits or 0) + 1
+    local scaled = compute_damage_scale(dmg_data, id, dmg_peaks, dmg_totals)
     if scaled <= 0 then
-        return false
+        return true
     end
     local sec = resolve_damage_sector(game, data, obj, id, line_points, company_sector)
     pending.by_sector = type(pending.by_sector) == 'table' and pending.by_sector or {}
     pending.sector_loss, pending.far_loss =
         accumulate_sector_loss(sec, scaled, pending.sector_loss or 0, pending.far_loss or 0, pending.by_sector)
-    pending.hits = (pending.hits or 0) + 1
     return true
 end
 

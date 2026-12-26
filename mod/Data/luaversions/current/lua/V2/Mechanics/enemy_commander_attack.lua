@@ -24,6 +24,9 @@
 ---@field stalled_waves? integer
 ---@field hold_ticks? integer
 ---@field called_off? boolean
+---@field call_off_reason? string
+---@field call_off_losses? number
+---@field call_off_threshold? number
 ---@field last_order? string
 ---@field last_support? string
 ---@field last_target_id? integer
@@ -61,6 +64,9 @@ local STATE_KEYS = {
     stalled_waves = 'number',
     hold_ticks = 'number',
     called_off = 'boolean',
+    call_off_reason = 'string',
+    call_off_losses = 'number',
+    call_off_threshold = 'number',
     last_order = 'string',
     last_support = 'string',
     last_target_id = 'number',
@@ -673,6 +679,14 @@ function M.valid(state, cfg, round, util)
     if state.empty_axis_ticks ~= nil and not util.integer(state.empty_axis_ticks, 0, 1000000) then
         return false
     end
+    if
+        state.call_off_reason ~= nil
+        and state.call_off_reason ~= 'loss'
+        and state.call_off_reason ~= 'stall'
+        and state.call_off_reason ~= 'collapse'
+    then
+        return false
+    end
     return true
 end
 
@@ -963,7 +977,7 @@ local function is_hold_rebuilt(cfg, hold_ticks, payload)
     return hold_ticks >= max_t and inf >= (cfg.min_wave_size or 3)
 end
 
-local function make_hold_rebuild_state(cfg, hold_ticks, payload)
+local function make_hold_rebuild_state(cfg, hold_ticks, payload, reason, co_losses, co_threshold)
     local next_state = {
         phase = 'HOLD_REBUILD',
         phase_ticks = hold_ticks,
@@ -976,6 +990,9 @@ local function make_hold_rebuild_state(cfg, hold_ticks, payload)
         stalled_waves = 0,
         hold_ticks = hold_ticks,
         called_off = true,
+        call_off_reason = reason or 'loss',
+        call_off_losses = co_losses or 0,
+        call_off_threshold = co_threshold or (cfg.call_off_loss_threshold or 5.0),
         last_order = 'CALL_OFF_HOLD',
     }
     if type(payload.hq_status) == 'table' then
@@ -991,22 +1008,29 @@ local function wave_collapsed_on_axis(cfg, next_state, payload, losses)
     return next_state.wave_launched == true and (payload.ready_infantry or 0) < min_w and losses >= col_loss
 end
 
-local function should_call_off(cfg, next_state, payload, captured, stalled, prev_wave_cap)
-    if captured or (next_state.wave_launched ~= true and not stalled) then
-        return false
-    end
-    local losses = next_state.axis_losses or 0
-    local stalls = next_state.stalled_waves or 0
-    if stalled and stalls >= (cfg.call_off_max_stalls or 2) then
-        return true
-    end
+local function scaled_loss_threshold(cfg, next_state, prev_wave_cap)
     local base_thr = cfg.call_off_loss_threshold or 5.0
     local cap = next_state.wave_cap or prev_wave_cap or 6
-    local scaled_thr = math.max(base_thr, cap * 0.70)
-    if next_state.wave_arrived ~= true and losses >= scaled_thr then
-        return true
+    return math.max(base_thr, cap * 0.70)
+end
+
+local function should_call_off(cfg, next_state, payload, captured, stalled, prev_wave_cap)
+    if captured or (next_state.wave_launched ~= true and not stalled) then
+        return nil, 0, 0
     end
-    return wave_collapsed_on_axis(cfg, next_state, payload, losses)
+    local losses = next_state.axis_losses or 0
+    local max_stalls = cfg.call_off_max_stalls or 2
+    if stalled and (next_state.stalled_waves or 0) >= max_stalls then
+        return 'stall', losses, max_stalls
+    end
+    local scaled_thr = scaled_loss_threshold(cfg, next_state, prev_wave_cap)
+    if next_state.wave_arrived ~= true and losses >= scaled_thr then
+        return 'loss', losses, scaled_thr
+    end
+    if wave_collapsed_on_axis(cfg, next_state, payload, losses) then
+        return 'collapse', losses, cfg.call_off_collapse_losses or 2.0
+    end
+    return nil, 0, 0
 end
 
 local function axis_reached_contact(cfg, wx, wy, axis, spotted)
@@ -1118,7 +1142,15 @@ local function step_attack(state, payload, cfg)
     if state.phase == 'HOLD_REBUILD' then
         local next_hold = (state.hold_ticks or 0) + 1
         if not is_hold_rebuilt(cfg, next_hold, payload) then
-            return make_hold_rebuild_state(cfg, next_hold, payload), {}
+            return make_hold_rebuild_state(
+                cfg,
+                next_hold,
+                payload,
+                state.call_off_reason,
+                state.call_off_losses,
+                state.call_off_threshold
+            ),
+                {}
         end
         state = {}
     end
@@ -1128,10 +1160,10 @@ local function step_attack(state, payload, cfg)
     local axis = res.axis
     local next_state = init_next_state(state, res, payload)
     apply_rebalance_status(cfg, next_state, payload)
-    if
+    local co_reason, co_losses, co_thr =
         should_call_off(cfg, next_state, payload, res.captured or res.handed_on, res.stalled, state.wave_cap)
-    then
-        return make_hold_rebuild_state(cfg, 1, payload), {}
+    if co_reason ~= nil then
+        return make_hold_rebuild_state(cfg, 1, payload, co_reason, co_losses, co_thr), {}
     end
     if not axis then
         return next_state, {}

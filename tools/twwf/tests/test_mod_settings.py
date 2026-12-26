@@ -77,6 +77,26 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("TEXT_V2_MODS_DLL_HEADER", labels)
         self.assertIn("TEXT_V2_MODS_RESTART_PROMPT", labels)
 
+    def test_modsettings_archive(self):
+        """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
+        files = pkg.modsettings_archive("deadbeef1234")
+        self.assertIn("Data/XML/ModConfig.xml", files)
+        self.assertIn("Data/XML/V2_TEST_ModSettings.xml", files)
+        self.assertIn("Data/Text/V2.csv", files)
+        self.assertIn(f"{pkg.LUA}/SetupEmptyUI.lua", files)
+        self.assertIn(f"{pkg.LUA}/ModSettings/Registry.lua", files)
+        self.assertIn(f"{pkg.LUA}/ModSettings/Server.lua", files)
+        self.assertIn(f"{pkg.LUA}/UI/V2_ModSettingsUI.lua", files)
+        self.assertIn(f"{pkg.LUA}/MapScripts/V2_TESTModSettingsProbeB.lua", files)
+        index_src = files[f"{pkg.LUA}/ModSettings/Specs/Index.lua"].decode("utf-8")
+        self.assertIn("probe_a", index_src)
+        map_xml = files["Data/XML/V2_TEST_ModSettings.xml"].decode("utf-8")
+        self.assertIn("V2_TEST_MODSETTINGS", map_xml)
+        self.assertIn("V2_TESTModSettingsProbeB.lua", map_xml)
+        self.assertNotIn("IsSkirmishMap", map_xml)
+        with self.assertRaises(ValueError):
+            pkg.player_only(files)
+
 
 if __name__ == "__main__":
     unittest.main()
