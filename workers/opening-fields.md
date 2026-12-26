@@ -12,6 +12,10 @@ Send D0 orientation, style compatibility and period overlay first. Then D1 and, 
 
 Commit original layout JSON with local game coordinates, reasons, sources and reproducible notes only under `maps/SLUG/` plus `workers/ID-report.md`. No stock records, third-party datasets, art, binaries or private paths. Hold PR until lead reviews the overlays and clears submission. Then follow the merge card.
 
+## Regional cards · W123–127
+
+Start with the matching `SLUG.md` in `../gq-map-cards-a/work/cards/` (Colmar only: `../gq-map-cards-b/work/cards/`). Check the overview JPG against the first and last deployments. Use its JSON to check raw source hashes and the study’s forest verdicts. Work from survey coordinates, not pixels in the overview. Stick to the ordinary limits even in the Vosges. A closed way through the unthinned forest is a warning to inspect the selected corridor, not permission to erase trees by hand. Show the actual paths and retained outline before committing. No separate play requests.
+
 ## Belgian sheets
 
 For W123–124 only: read `../production-24/striking/metric1/sheets/SLUG_stock_chain/manifest.json`. Use its `alignment` in the layout. The files in the survey slots are **not IGN**: Digitaal Vlaanderen DHMVI relief and the Vandermaelen map (1846–54), Modellicentie Gratis Hergebruik v1.0, resampled from Lambert 72 to Lambert 93. Check the original file hashes in `../production-24/striking/geodata/manifest.json`. State modern exclusion gaps on d0. For survey 5 features convert samples **back** to EPSG:31370 before calling the unmodified study routines. Use the same corridor for all three windows. Return the ordinary masks under `masks/` in your private scratch.
