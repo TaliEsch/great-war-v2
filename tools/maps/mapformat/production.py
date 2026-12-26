@@ -26,6 +26,7 @@ from . import (
     scenery,
     ted,
     ted_container,
+    water_region,
 )
 from .ted_content import _name, fields
 
@@ -535,7 +536,7 @@ class Render:
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
             ("_CTRL.sob", g.build_ctrl_sob, ()),
-            ("_SHARED.sob", g.build_shared_sob, (self.wet,)),
+            ("_SHARED.sob", g.build_shared_sob, (water_region.surface(self.spec.raw_json, self.old, self.wet),)),
         ):
             template = min(templates.glob("*" + suffix))
             base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))
@@ -624,6 +625,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("layout", "facts", "masks", "destination", "--parent", "--fades", "--roads", "--join"):
         parser.add_argument(option, type=Path)
+    parser.add_argument("--water", type=Path)
     parser.add_argument("--geodata", type=Path)
     parser.add_argument("--baked", nargs=2, type=Path, metavar=("LAYERS", "RECIPE"))
     parser.add_argument("--places", nargs=4, type=Path, metavar=("ANCHORS", "STOCK", "PROPS", "BOUNDS"))
