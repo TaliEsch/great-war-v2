@@ -25,3 +25,7 @@ Tester1 selected V2 alone, accepted one automatic restart and recorded V2 loaded
 Gemini’s audit found the ground XML without parser errors, all 30 map choices armed and a fresh campaign. The save check was inconclusive and the exit was not clean. Evidence: `P232b/phase.log`, `mods_loaded.png`, `runner.log`, both Step 4 logs and the host and client mod logs. No movement or commander result.
 
 Offline, the guard accepted the thirteen recorded setup intervals. It refused a 225-second silence, an explicit stop and a replaced log. In a separate synthetic tree the save check accepted a sealed row and rejected an unmade reservation and changed files. These checks do not establish operator availability. Resume only with a responsive tester, the unchanged guard and a fresh dispatch. No automatic progress messages.
+
+## P232c · Fort Overlook
+
+At 19:42 UTC Tester1 reported deployment after attacking Nancy from Morhange. Nancy had two of two stars, native depth 1. The game picked `FAR_20X25_MAP_06_000_GERMAN_1916`. The Germans started in the south in clear weather, with 579 + 175 supply, a 30-minute clock and firing trenches at two supply. The map did not need a Step 4 override. Deployment alone does not show whether the slow applies.
