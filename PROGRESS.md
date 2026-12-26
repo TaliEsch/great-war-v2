@@ -1,6 +1,12 @@
-# V2 feature ledger · 24 December 2026 · day 10
+# V2 feature ledger · 26 December 2026 · day 10
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
+
+26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. These are findings, not corrected exports. Hold further editor work. Péronne d1 closed on 24 Dec; its bounds and open Brush readback remain unresolved.
+
+26 Dec · **[Enemy Commander](docs/tests/ai-stage6.md).** P223d: both graders confirmed tactical control through the captures in skirmish. P225c: both confirmed completed hospitals at regions 40 and 43 after reload. Integrated switches #810 and #816. P226a partial: opportunist and habit after reload; turn 2 timed out before signature and support-stack checks. No ledger promotion.
+
+26 Dec · **[Settings](docs/tests/mod-settings.md).** P224b displayed the main-menu tab but failed the combined route. P224c failed in pause Options; repeated widget callbacks exhausted memory. No loader or release credit.
 
 24 Dec · **[First fourteen fields](maps/first-saves.md), offline.** Saved navigation on four Verdun fields, three each for Meaux, Château-Thierry and Metz, and one for Thionville. Replaced three after the road review. No player build change, arrival or crossing.
 
@@ -70,9 +76,9 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
-2. **Closed.** [Frontline upkeep](docs/tests/longwy.md) failed after two packages. [Campaign defence](workers/P124-contract.md) ended without a reserve order matched to an arrival. N1 depot commissioning closed 22 Dec. The old AI clock is historical. No promotion.
+2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. No new verification count.
 
-**Player archive:** 0.17 adds rain after offline parity. [0.16](docs/FRONT.md) brings Agent Housing, Volunteer railheads and Field Trials into the same archive. Combined play is untested. Trench record split complete. [Player build 0.15](docs/FRONT.md) adds Allied Bread for Amiens and a June consequence. The two routes have distinct June payments. The preceding 0.14 archive includes both armies, the [improved terrain](maps/played-land.md), HQ Relief and both skirmishes. Checked offline, not a new play result. No second-win run or change to Day 10.
+**Player archive:** [0.17](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, both seats on the improved pilot, Relief and both skirmishes. The regional saves and settings are not active. Combined campaign unverified. No second-win drill or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 
