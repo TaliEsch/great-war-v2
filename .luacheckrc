@@ -540,7 +540,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -572,20 +572,29 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
-        'V2_BestAI_AttachWitness', 'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
+        'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
+        'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
         'require', 'InitializeAI',
-        AIData = {fields = {'GamePhase', 'IsNotHistorical', 'TutorialActive', OffensiveMode = {read_only = false}}},
+        AIData = {fields = {
+            'AIPlayer', 'GamePhase', 'IsNotHistorical', 'TutorialActive',
+            OffensiveMode = {read_only = false},
+            MaxActiveTanks = {read_only = false},
+            DefensePulse = {read_only = false},
+        }},
         PreBattleManager = {fields = {PurchaseTrenches = {read_only = false}, Supplement = {read_only = false}}},
         OffenseManager = {fields = {
             Init = {read_only = false}, Director = {read_only = false},
             ScoutCheck = {read_only = false}, CoordinateAttackers = {read_only = false}
         }},
         DefenseManager = {fields = {
-            'GamePhaseStarted', 'TrenchManager',
-            AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false}
+            'GamePhaseStarted', 'TrenchManager', 'UpdateTimer', 'Assets', 'GameplayData',
+            Init = {read_only = false}, SpawnDefenders = {read_only = false},
+            AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false},
+            DefenseTick = {read_only = false}
         }},
+        CompanyBehaviors = {fields = {'SetBehaviors'}},
         AbilityManager = {fields = {
             LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false}
         }},
@@ -638,6 +647,23 @@ files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
         PGGame = {fields = {
             'Register_Network_Message_Handler',
             'Client_Send_Network_Message'
+        }}
+    }
+}
+files['mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua'] = {
+    read_globals = {'require'}
+}
+files['mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'] = {
+    read_globals = {
+        'require',
+        Misc = {fields = {'GetDifficulty'}},
+        PGGame = {fields = {'Get_Object_Attribute_Value', 'Get_Player_Currency'}},
+        PGServer = {fields = {
+            'Set_Object_Attribute',
+            'Create_EffectApplicationStruct',
+            'Activate_Effect_Generator',
+            'Deactivate_Effect_Generator',
+            'Modify_Player_Currency'
         }}
     }
 }
@@ -724,6 +750,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             CanMoveCorps = {read_only = false},
             ConductEspionage = {read_only = false},
             BuildStructures = {read_only = false},
+            EnforcedTechProgression = {read_only = false},
+            UpdateSupply = {read_only = false},
         }},
         PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString'}},
         PGAI = {fields = {

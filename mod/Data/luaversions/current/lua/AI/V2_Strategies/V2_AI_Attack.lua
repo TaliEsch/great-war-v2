@@ -82,9 +82,12 @@ local function is_suppressed_now(map, id, cur_tick)
     return type(val) == 'number' and val > (cur_tick or 0)
 end
 
-local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective)
+local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective, free_vision)
     if x == 0 and y == 0 and not explicit_objective and not visible then
         return true
+    end
+    if free_vision == true then
+        return false
     end
     return not revealed and (not visible or in_state(game, ref, 'IsInBrush'))
 end
@@ -180,8 +183,9 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
         return nil
     end
     local ai_player = type(ctx.data) == 'table' and ctx.data.AIPlayer or nil
-    local visible = (not dead) and can_see(ctx.server, ai_player, x, y)
-    if is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective) then
+    local free_vision = ctx.free_vision == true
+    local visible = (not dead) and (free_vision or can_see(ctx.server, ai_player, x, y))
+    if is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, explicit_objective, free_vision) then
         return nil
     end
     return {
@@ -325,12 +329,15 @@ local function build_visible_enemy_entry(ctx, ref, x, y, upper)
     }
 end
 
-local function visible_enemy_id(game, data, ref, seen)
+local function visible_enemy_id(game, data, ref, seen, free_vision)
     if not ref or game.Is_Object_Valid(ref) ~= true or is_own_object(game, data, ref) then
         return nil
     end
     local id = type(game.Get_Object_ID) == 'function' and game.Get_Object_ID(ref) or ref
-    if id == nil or seen[id] or in_state(game, ref, 'Dead') or in_state(game, ref, 'IsInBrush') then
+    if id == nil or seen[id] or in_state(game, ref, 'Dead') then
+        return nil
+    end
+    if free_vision ~= true and in_state(game, ref, 'IsInBrush') then
         return nil
     end
     return id
@@ -338,7 +345,8 @@ end
 
 local function append_visible_enemy_ref(ctx, ref, seen, out)
     local game, data = ctx.game, ctx.data
-    local id = visible_enemy_id(game, data, ref, seen)
+    local free_vision = ctx.free_vision == true
+    local id = visible_enemy_id(game, data, ref, seen, free_vision)
     if id == nil then
         return
     end
@@ -348,7 +356,7 @@ local function append_visible_enemy_ref(ctx, ref, seen, out)
         return
     end
     local x, y = obj_pos(game, ref, ctx.defense)
-    if x ~= nil and y ~= nil and can_see(ctx.server, data.AIPlayer, x, y) then
+    if x ~= nil and y ~= nil and (free_vision or can_see(ctx.server, data.AIPlayer, x, y)) then
         seen[id] = true
         out[#out + 1] = build_visible_enemy_entry(ctx, ref, x, y, upper)
     end
