@@ -58,7 +58,13 @@ local function placement(t)
     function h.preview(name, id, x, y, angle)
         t.probes = t.probes + 1
         assert(name == t.name and id == t.player.id and angle == t.angle, 'wrong seat or pose')
-        assert(t.north == (y > 0) and math.abs(x) < 5000, 'wrong flank')
+        assert(t.north == (y > 0), 'wrong bank')
+        if t.survey then
+            local point = t.survey[(t.probes - 1) % #t.survey + 1]
+            assert(x == point[1] and y == point[2], 'wrong surveyed centre')
+        else
+            assert(math.abs(x) < 5000, 'wrong flank')
+        end
         if t.refuse and t.refuse(x, y, t.probes) then
             return false, 'No\nspace', 1
         end
@@ -511,8 +517,11 @@ return function(confirm, fixture, source, make)
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     for level = 1, 4 do
         local site = env.depthData.sites[env.depthData.routes[19].sites[level]]
-        delivered(confirm, fresh(false, 19, level), site.relief.F1)
-        delivered(confirm, fresh(true, 19, level), site.relief.F2)
+        for _, german in ipairs({ false, true }) do
+            local t = fresh(german, 19, level)
+            t.survey = german and site.relief.F2 or site.relief.F1
+            delivered(confirm, t, t.survey)
+        end
     end
     env.depthData = old
     env.reliefLine = env.relief
