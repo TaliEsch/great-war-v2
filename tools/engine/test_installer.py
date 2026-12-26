@@ -869,28 +869,38 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(res_high.returncode, EXIT_OK, res_high.stdout + res_high.stderr)
             self.assertIn("MATCH", res_high.stdout)
 
+    def _install_with_payload(
+        self,
+        env: dict[str, Path],
+        payload_dir: Path,
+        *,
+        use_steam_root: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
+        target_flag = "--steam-root" if use_steam_root else "--game-dir"
+        target_val = str(env["steam_root"] if use_steam_root else env["game_dir"])
+        return self._run_linux(
+            [
+                "install",
+                target_flag,
+                target_val,
+                "--payload-dir",
+                str(payload_dir),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+        )
+
     def test_refuses_missing_spec_file_in_payload(self) -> None:
         self._require_built()
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             env = _create_fake_steam_layout(base)
-            game_dir = env["game_dir"]
-            before = _snapshot_tree(game_dir)
+            before = _snapshot_tree(env["game_dir"])
             bad_payload = _create_fake_payload(base / "incomplete_payload", omit="tgwv2_modules/carryover.spec")
-            res = self._run_linux(
-                [
-                    "install",
-                    "--game-dir",
-                    str(game_dir),
-                    "--payload-dir",
-                    str(bad_payload),
-                    "--build-spec",
-                    str(env["spec_path"]),
-                ]
-            )
+            res = self._install_with_payload(env, bad_payload)
             self.assertEqual(res.returncode, EXIT_PAYLOAD_OR_JOURNAL, res.stdout + res.stderr)
             self.assertIn("carryover.spec", res.stdout.lower())
-            self.assertEqual(_snapshot_tree(game_dir), before)
+            self.assertEqual(_snapshot_tree(env["game_dir"]), before)
 
     def test_refuses_missing_build_spec(self) -> None:
         self._require_built()
@@ -1032,17 +1042,7 @@ class InstallerTests(unittest.TestCase):
                 base / "bad_ws_payload",
                 extra_files={"tgwv2_modules/workshop.spec": b"schema=1\nstore_dir=/x\nworkshop_root=/y\n"},
             )
-            bad = self._run_linux(
-                [
-                    "install",
-                    "--steam-root",
-                    str(env["steam_root"]),
-                    "--payload-dir",
-                    str(bad_payload),
-                    "--build-spec",
-                    str(env["spec_path"]),
-                ]
-            )
+            bad = self._install_with_payload(env, bad_payload, use_steam_root=True)
             self.assertEqual(bad.returncode, EXIT_PAYLOAD_OR_JOURNAL)
             self.assertEqual(_snapshot_tree(game_dir), before)
 

@@ -1,24 +1,14 @@
 #include "workshop_spec.hpp"
 
-#include <algorithm>
 #include <array>
-#include <ranges>
 #include <utility>
+
+#include "workshop_spec_path.hpp"
 
 namespace tgwv2 {
 namespace {
 
 constexpr std::size_t kMaxWorkshopSpecBytes = 2048U;
-
-bool is_safe_spec_path(std::string_view val) {
-    if (val.size() < 3U || val.size() >= kStorePathCap || val.find("..") != std::string_view::npos) {
-        return false;
-    }
-    return std::ranges::all_of(val, [](char c) {
-        const auto u = static_cast<unsigned char>(c);
-        return u >= 0x20U && u < 0x7FU;
-    });
-}
 
 void copy_ascii_to_wide(std::string_view src, StorePath& dst, std::size_t& out_len) {
     out_len = 0;
@@ -35,7 +25,7 @@ struct SpecSeen {
 };
 
 bool assign_spec_path(std::string_view val, bool& seen_flag, StorePath& dst, std::size_t& dst_len) {
-    if (seen_flag || !is_safe_spec_path(val)) {
+    if (seen_flag || !is_safe_workshop_spec_path(val, kStorePathCap)) {
         return false;
     }
     copy_ascii_to_wide(val, dst, dst_len);

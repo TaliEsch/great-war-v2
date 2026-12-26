@@ -59,23 +59,13 @@ bool is_safe_dll_leaf(std::string_view leaf) {
     });
 }
 
-bool append_chars(char* dst, std::size_t cap, std::size_t& pos, std::string_view src) {
-    if (pos + src.size() > cap) {
-        return false;
-    }
-    for (const char c : src) {
-        dst[pos++] = c;
-    }
-    return true;
-}
-
-bool append_escaped_chars(char* dst, std::size_t cap, std::size_t& pos, std::string_view src) {
+bool append_chars(char* dst, std::size_t cap, std::size_t& pos, std::string_view src, bool escape = false) {
     if (pos + src.size() > cap) {
         return false;
     }
     for (const char c : src) {
         const auto u = static_cast<unsigned char>(c);
-        dst[pos++] = (u < 0x20U || c == '"' || c == '\\') ? '_' : c;
+        dst[pos++] = (escape && (u < 0x20U || c == '"' || c == '\\')) ? '_' : c;
     }
     return true;
 }
@@ -310,16 +300,7 @@ void log_mod_event(std::wstring_view store_dir, const ModLogEvent& ev) {
     static_cast<void>(append_loader_report(store_dir, std::string_view(line.data(), pos)));
 }
 
-int find_manifest_idx(const WorkshopManifestList& list, std::string_view mod_id) {
-    for (std::size_t i = 0; i < list.count; ++i) {
-        if (str_view(list.items[i].mod_id) == mod_id) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
-}
-
-int find_entry_idx(const EnabledDllList& list, std::string_view mod_id) {
+template <typename List> int find_mod_id_idx(const List& list, std::string_view mod_id) {
     for (std::size_t i = 0; i < list.count; ++i) {
         if (str_view(list.items[i].mod_id) == mod_id) {
             return static_cast<int>(i);
@@ -494,7 +475,7 @@ void try_collect_workshop_item(std::wstring_view workshop_root, const WIN32_FIND
 bool deps_satisfied(const WorkshopManifest& man, const WorkshopManifestList& input,
                     const std::array<std::uint8_t, kMaxWorkshopMods>& state) {
     for (std::size_t d = 0; d < man.requires_count; ++d) {
-        const int idx = find_manifest_idx(input, str_view(man.requires_ids[d]));
+        const int idx = find_mod_id_idx(input, str_view(man.requires_ids[d]));
         if (idx < 0 || state[static_cast<std::size_t>(idx)] != 2U) {
             return false;
         }
@@ -526,7 +507,7 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
             continue;
         }
         summary.enabled += 1UL;
-        const int idx = find_manifest_idx(discovered, str_view(e.mod_id));
+        const int idx = find_mod_id_idx(discovered, str_view(e.mod_id));
         if (idx < 0) {
             e.enabled = false;
             str_assign(e.status, "removed_auto_disabled");
@@ -544,7 +525,7 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
 void execute_ordered_loads(const WorkshopConfig& cfg, const WorkshopManifestList& ordered, EnabledDllList& entries,
                            WorkshopSummary& summary) {
     for (std::size_t i = 0; i < ordered.count; ++i) {
-        const int idx = find_entry_idx(entries, str_view(ordered.items[i].mod_id));
+        const int idx = find_mod_id_idx(entries, str_view(ordered.items[i].mod_id));
         if (idx < 0) {
             continue;
         }
@@ -560,15 +541,15 @@ bool serialize_one_entry(const EnabledDllEntry& e, JsonBuffer& out_buf) {
     auto* d = out_buf.data.data();
     const std::size_t cap = out_buf.data.size();
     return append_chars(d, cap, out_buf.len, R"({"mod_id":")") &&
-           append_escaped_chars(d, cap, out_buf.len, str_view(e.mod_id)) &&
+           append_chars(d, cap, out_buf.len, str_view(e.mod_id), true) &&
            append_chars(d, cap, out_buf.len, R"(","workshop_id":")") &&
-           append_escaped_chars(d, cap, out_buf.len, str_view(e.workshop_id)) &&
+           append_chars(d, cap, out_buf.len, str_view(e.workshop_id), true) &&
            append_chars(d, cap, out_buf.len, R"(","enabled":)") &&
            append_chars(d, cap, out_buf.len, e.enabled ? "true" : "false") &&
            append_chars(d, cap, out_buf.len, R"(,"sha256":")") &&
-           append_escaped_chars(d, cap, out_buf.len, str_view(e.sha256)) &&
+           append_chars(d, cap, out_buf.len, str_view(e.sha256), true) &&
            append_chars(d, cap, out_buf.len, R"(","status":")") &&
-           append_escaped_chars(d, cap, out_buf.len, str_view(e.status)) && append_chars(d, cap, out_buf.len, R"("})");
+           append_chars(d, cap, out_buf.len, str_view(e.status), true) && append_chars(d, cap, out_buf.len, R"("})");
 }
 
 } // namespace
@@ -701,7 +682,7 @@ void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifest
         const auto& man = input.items[i];
         bool missing = false;
         for (std::size_t d = 0; d < man.requires_count; ++d) {
-            if (find_manifest_idx(input, str_view(man.requires_ids[d])) < 0) {
+            if (find_mod_id_idx(input, str_view(man.requires_ids[d])) < 0) {
                 missing = true;
                 break;
             }
@@ -748,7 +729,7 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
     sort_workshop_manifests(verified, ordered, dep_failed);
     for (std::size_t i = 0; i < dep_failed.count; ++i) {
         const auto& fail = dep_failed.items[i];
-        const int idx = find_entry_idx(entries, str_view(fail.mod_id));
+        const int idx = find_mod_id_idx(entries, str_view(fail.mod_id));
         if (idx >= 0) {
             entries.items[static_cast<std::size_t>(idx)].status = fail.reason;
         }

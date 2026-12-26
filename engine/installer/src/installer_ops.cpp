@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../workshop_spec_path.hpp"
 #include "journal.h"
 #include "sha256.h"
 #include "steam_detect.h"
@@ -168,20 +169,11 @@ std::string workshop_spec_rel_path() {
     return std::string(kModulesDir) + "/workshop.spec";
 }
 
-bool is_safe_workshop_spec_value(std::string_view val) {
-    constexpr std::size_t kMaxSpecPathLen = 500U;
-    if (val.size() < 3U || val.size() >= kMaxSpecPathLen || val.find("..") != std::string_view::npos) {
-        return false;
-    }
-    return std::ranges::all_of(val, [](char c) {
-        const auto u = static_cast<unsigned char>(c);
-        return u >= 0x20U && u < 0x7FU;
-    });
-}
-
 std::string build_workshop_spec_content(const GameDetectionResult& det, const InstallerOptions& opts) {
+    constexpr std::size_t kMaxSpecPathLen = 500U;
     const WorkshopSpecPaths paths = resolve_workshop_spec_paths(det, opts.workshop_dir);
-    if (!is_safe_workshop_spec_value(paths.store_dir) || !is_safe_workshop_spec_value(paths.workshop_root)) {
+    if (!tgwv2::is_safe_workshop_spec_path(paths.store_dir, kMaxSpecPathLen) ||
+        !tgwv2::is_safe_workshop_spec_path(paths.workshop_root, kMaxSpecPathLen)) {
         return {};
     }
     return "schema=1\nstore_dir=" + paths.store_dir + "\nworkshop_root=" + paths.workshop_root + "\n";
