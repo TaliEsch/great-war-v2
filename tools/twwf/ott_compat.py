@@ -11,10 +11,15 @@ from tools.twwf import package as pkg
 
 GUIDE = "docs/OTT-COMPAT.md"
 OTT_COMPAT_LUA = pkg.LUA + "AI/V2_Strategies/V2_OTT_Compat.lua"
+BREAD_SCRIPT = march.SCRIPTS + "V2_Bread.lua"
+BREAD_TEXT = "mod/Data/Text/V2_Bread.tsv"
+CAMPAIGN_XML = "Data/XML/V2_OTT_Campaign.xml"
 STANDALONE_EXTRA_LUA = (
     *sorted(player_front.FRESH),
+    pkg.LUA + "V2/Hooks.lua",
     pkg.LUA + "V2/Mechanics/bread.lua",
     pkg.LUA + "V2/Mechanics/breadData.lua",
+    BREAD_SCRIPT,
 )
 MOD_NAME = "The Great War V2 (Over the Top Compat)"
 MOD_DESCRIPTION = (
@@ -70,8 +75,32 @@ def assemble(rev, pair, order, art=None):
     return files
 
 
+def _attach_standalone_bread(rev, files):
+    """Bind Allied 1916 strategic map to V2_Bread.lua and attach Bread event XML and labels."""
+    snaps = pkg.snapshot(rev, ["mod/" + player_front.BREAD, BREAD_TEXT])
+    files[player_front.BREAD] = snaps["mod/" + player_front.BREAD]
+    entries = ET.Element("Instances")
+    seat = ET.SubElement(entries, "Instance", Name=march.ALLIES, Modify="")
+    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_Bread.lua"
+    files[CAMPAIGN_XML] = pkg.xml_bytes(entries)
+    links = ET.fromstring(files[pkg.CONFIG])
+    config = links.find("ModConfig")
+    ET.SubElement(config.find("AdditionalGameObjectXMLFiles"), "Entry").text = Path(player_front.BREAD).name
+    instances = config.find("AdditionalInstancesXMLFiles")
+    if instances is None:
+        instances = ET.SubElement(config, "AdditionalInstancesXMLFiles")
+    ET.SubElement(instances, "Entry").text = Path(CAMPAIGN_XML).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+    labels = pkg.rows(files)
+    extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(snaps[BREAD_TEXT]))})
+    pkg.require(extra[0] == labels[0])
+    combined = labels + extra[1:]
+    pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
+    files[pkg.CSV] = pkg.encode_rows(combined)
+
+
 def assemble_standalone(rev, art=None):
-    """Build a standalone AI + balance OTT-compat archive without baked Deep Front map layers."""
+    """Build a standalone AI + balance + Bread OTT-compat archive without baked Deep Front maps."""
     tile = ott_tile() if art is None else art
     snaps = pkg.snapshot(rev, [f"mod/{pkg.META}", f"mod/{pkg.CSV}", *(f"mod/{p}" for p in STANDALONE_EXTRA_LUA)])
     files = {
@@ -91,6 +120,7 @@ def assemble_standalone(rev, art=None):
     pkg.add_campaign_rules(rev, files, player_front.NATIVE)
     player_front._bombers(rev, files)
     player_front._tactical_ai(rev, files)
+    _attach_standalone_bread(rev, files)
     _apply_ott_layer(rev, files)
     pkg.player_only(files)
     pkg.require(len({key.casefold() for key in files}) == len(files))
@@ -102,7 +132,7 @@ def validate_standalone(root, stock):
     """Validate an extracted standalone OTT-compat archive against stock XML, Lua, and AI replays."""
     files = pkg.readback(root)
     pkg.player_only(files)
-    pkg.require(OTT_COMPAT_LUA in files)
+    pkg.require(OTT_COMPAT_LUA in files and BREAD_SCRIPT in files and CAMPAIGN_XML in files)
     game_data.check_xml(root, stock)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")

@@ -103,7 +103,7 @@ class OttCompatTests(unittest.TestCase):
             build_lite.assert_not_called()
 
     def test_assemble_standalone_packages_ai_and_rules(self):
-        """assemble_standalone() includes AI entries, V2_OTT_Compat, FairPop, and native XML rules."""
+        """assemble_standalone() includes AI entries, V2_OTT_Compat, V2_Bread, and native XML rules."""
         pers = (
             b"<AI_Personalities>"
             b"<AIPersonalityTypeClass name='Balanced'>"
@@ -120,6 +120,10 @@ class OttCompatTests(unittest.TestCase):
         ):
             out = ott_compat.assemble_standalone("HEAD", art=b"jpeg")
             self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
+            self.assertIn(ott_compat.BREAD_SCRIPT, out)
+            self.assertIn(player_front.BREAD, out)
+            self.assertIn(ott_compat.CAMPAIGN_XML, out)
+            self.assertIn("TEXT_V2_BREAD_TITLE", out[pkg.CSV].decode("utf-16"))
             self.assertNotIn("Data/XML/V2_OTT_FairPop.xml", out)
             self.assertIn(player_front.TACTICAL_AI_XML, out)
             self.assertIn(pkg.AI_ENTRY, out)
