@@ -93,7 +93,8 @@ _QUIET_FORBIDDEN_EXACT = frozenset(
 )
 _QUIET_FORBIDDEN_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
 _EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback", "atk_fallback", "strat_built_overcap"})
-_STAGE6_REQUIRED = ("strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok")
+_STAGE6_REQUIRED = ("strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok", "strat_built_cap2")
+_STAGE6_BUILD_ANY = frozenset({"strat_built_depot", "strat_built_hospital", "strat_built_other"})
 _STAGE2_REQUIRED = (
     "atk_delegate_ok",
     "atk_mode_on",
@@ -818,6 +819,8 @@ def _evaluate_stage6_gates(mod_log: ModLogSummary) -> tuple[str, list[str]]:
     for req in _STAGE6_REQUIRED:
         if req not in paired:
             reasons.append(f"missing_{req}")
+    if not (paired & _STAGE6_BUILD_ANY):
+        reasons.append("missing_strat_built")
     return ("PASS" if not reasons else "FAIL (stage6)"), reasons
 
 

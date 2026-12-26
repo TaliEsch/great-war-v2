@@ -223,6 +223,11 @@ local function make_strat_env(opts)
         structures = o.structures or { [19] = {}, [20] = {} },
         buildable_structures = o.buildable_structures or {},
         espionage_cost = o.espionage_cost or 300,
+        -- Model real build-17044257 C++ static-buffer FFI semantics (proven by P225a):
+        -- _Count returns 0 unless the matching _List call populated the buffer first.
+        buf_obj_cat = nil,
+        buf_struct_rid = nil,
+        buf_reg_struct_rid = nil,
     }
 
     env.Misc = {
@@ -239,10 +244,11 @@ local function make_strat_env(opts)
         end,
     }
     env.PGAI = {
-        AIUtilStrategic_Get_Buildable_Object_List_Count = function()
-            return 1
+        AIUtilStrategic_Get_Buildable_Object_List_Count = function(cat)
+            return state.buf_obj_cat == cat and 1 or 0
         end,
         AIUtilStrategic_Get_Buildable_Object_List = function(cat)
+            state.buf_obj_cat = cat
             local costs = { Infantry = 100, Tank = 800, Artillery = 900, Aircraft = 600 }
             return { [0] = { BuildCost = costs[cat] or 100 } }
         end,
@@ -251,10 +257,14 @@ local function make_strat_env(opts)
             return row and row[cat] or 0
         end,
         AIUtilStrategic_Get_Buildable_Structure_List_Count = function(rid)
+            if state.buf_struct_rid ~= rid then
+                return 0
+            end
             local list = state.buildable_structures[rid]
             return list and #list or 0
         end,
         AIUtilStrategic_Get_Buildable_Structure_List = function(rid)
+            state.buf_struct_rid = rid
             local list = state.buildable_structures[rid] or {}
             local zero = {}
             for i = 1, #list do
@@ -263,10 +273,14 @@ local function make_strat_env(opts)
             return o.proxy_lists and make_non_table_proxy(zero) or zero
         end,
         AIUtilStrategic_Get_Region_Structures_Count = function(rid)
+            if state.buf_reg_struct_rid ~= rid then
+                return 0
+            end
             local list = state.structures[rid]
             return list and #list or 0
         end,
         AIUtilStrategic_Get_Region_Structures = function(rid)
+            state.buf_reg_struct_rid = rid
             local list = state.structures[rid] or {}
             local zero = {}
             for i = 1, #list do
@@ -493,6 +507,10 @@ local function test_cdata_proxy_maxed_structures_espionage_and_noncaching_requir
     confirm(sd.reserve_inf == 500 and sd.reserve_major == 780)
     -- Verify ZERO _v2_c_* fields polluted stock TGWStrategicAI.
     confirm(ai._v2_c_reserve_major == nil and ai._v2_n_combat_heat == nil)
+
+    -- Confirm build-17044257 stateful-buffer stand-in returns 0 if _Count is queried before _List!
+    confirm(env.PGAI.AIUtilStrategic_Get_Buildable_Structure_List_Count(19) == 0)
+    confirm(env.PGAI.AIUtilStrategic_Get_Region_Structures_Count(19) == 0)
 
     -- BuildStructures over userdata HeatMap proxy: builds Depot I on 19, SKIPS already-built Hospital_03 on 19!
     ai:BuildStructures()

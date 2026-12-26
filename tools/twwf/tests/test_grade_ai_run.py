@@ -836,7 +836,15 @@ class GradeAiRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ev = self._write_stage6(
                 Path(tmp),
-                ["strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok", "strat_end_turn"],
+                [
+                    "strat_init",
+                    "strat_turn_1",
+                    "strat_floor_ok",
+                    "strat_atk_cap_ok",
+                    "strat_built_depot",
+                    "strat_built_cap2",
+                    "strat_end_turn",
+                ],
             )
             with (ev / "log" / "Mod_Log_16000.txt").open("a", encoding="utf-8") as handle:
                 handle.write(
@@ -859,6 +867,24 @@ class GradeAiRunTest(unittest.TestCase):
             err_report = grade_ai_run.grade_stage6(ev)
             self.assertEqual(err_report.verdict, "FAIL (stage6)")
             self.assertEqual(err_report.mod_log.lua_errors, 1)
+
+        # P225a regression: zero Stage 6b structure builds MUST FAIL even when Stage 6a receipts pass.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(
+                Path(tmp),
+                [
+                    "strat_init",
+                    "strat_turn_1",
+                    "strat_floor_ok",
+                    "strat_atk_cap_ok",
+                    "strat_reload_ok",
+                    "strat_end_turn",
+                ],
+            )
+            no_build = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(no_build.verdict, "FAIL (stage6)")
+            self.assertIn("missing_strat_built", no_build.reasons)
+            self.assertIn("missing_strat_built_cap2", no_build.reasons)
 
 
 if __name__ == "__main__":
