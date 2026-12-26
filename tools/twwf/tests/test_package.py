@@ -372,6 +372,10 @@ class CombinedTrialTest(DailyPair):
                 bad = files[player_front.SURVEY].replace(survey, replacement, 1)
                 with self.subTest(survey=survey), self.assertRaises(subprocess.CalledProcessError):
                     list(player_front._surveys(files | {player_front.SURVEY: bad}))
+            bad = files[player_front.SURVEY].replace(b"attacker = 'Faction2_Strategic'", b"attacker = 'Unknown'")
+            with self.assertRaises(subprocess.CalledProcessError) as unknown:
+                list(player_front._surveys(files | {player_front.SURVEY: bad}))
+            self.assertIn(b"unknown approach army", unknown.exception.stderr)
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
