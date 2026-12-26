@@ -152,23 +152,25 @@ class GradeTest(unittest.TestCase):
             wet=empty,
         )
         for south in (True, False):
-            with self.subTest(south=south):
-                render.old = SimpleNamespace(stock=True, south=south, count=80)
-                tiles = np.zeros(shape, dtype=int)
-                tint = light.copy()
-                step = 1 if south else -1
-                floor, shade = tiles[::step], tint[::step]
-                floor[79, 5:95] = 4
-                shade[79, 5:95, :3] = [170, 180, 190]
-                meadow(render, tiles, tint, ~empty, empty)
-                np.testing.assert_array_equal(shade[80, 50], shade[79, 50])
-                self.assertEqual(floor[80, 50], 4)
-                end = 80 + np.count_nonzero(floor[80:, 50] == profile.wood_slot)
-                tail = shade[end : end + 7, 50, 0].astype(int)
-                self.assertTrue(np.all(np.diff(tail) >= 0))
-                self.assertGreater(np.count_nonzero((tail >= NEUTRAL) & (tail < light[0, 0, 0])), 2)
-                self.assertEqual(tail[-1], 255)
-                np.testing.assert_array_equal(tint[:, :, 3], light[:, :, 3])
+            for fresh in (255, 240):
+                with self.subTest(south=south, fresh=fresh):
+                    render.old = SimpleNamespace(stock=True, south=south, count=80)
+                    tiles = np.zeros(shape, dtype=int)
+                    tint = light.copy()
+                    step = 1 if south else -1
+                    floor, shade = tiles[::step], tint[::step]
+                    shade[80:, :, :3] = fresh
+                    floor[79, 5:95] = 4
+                    shade[79, 5:95, :3] = [170, 180, 190]
+                    meadow(render, tiles, tint, ~empty, empty)
+                    np.testing.assert_array_equal(shade[80, 50], shade[79, 50])
+                    self.assertEqual(floor[80, 50], 4)
+                    end = 80 + np.count_nonzero(floor[80:, 50] == profile.wood_slot)
+                    tail = shade[end : end + 7, 50, 0].astype(int)
+                    self.assertTrue(np.all(np.diff(tail) >= 0))
+                    self.assertGreater(np.count_nonzero((tail >= NEUTRAL) & (tail < light[0, 0, 0])), 2)
+                    self.assertEqual(tail[-1], 255)
+                    np.testing.assert_array_equal(tint[:, :, 3], light[:, :, 3])
 
     def test_grass_only(self):
         shape = (420, 14)
