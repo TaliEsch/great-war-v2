@@ -1055,9 +1055,9 @@ end
 local function snapshot_burst_timers(dm, gd)
     return {
         adv = gd and gd.EnemyIsAdvancing or nil,
+        ambush = gd and gd.DefenseAmbushDelay or nil,
         trench_cd = dm.TrenchCooldownTimer,
         trench_safe = dm.TrenchSafetyPulseCount,
-        ambush = dm.DefenseAmbushDelay,
     }
 end
 
@@ -1065,14 +1065,14 @@ local function restore_burst_timers(dm, gd, snap)
     if gd and snap.adv ~= nil then
         gd.EnemyIsAdvancing = snap.adv
     end
+    if gd and snap.ambush ~= nil then
+        gd.DefenseAmbushDelay = snap.ambush
+    end
     if snap.trench_cd ~= nil then
         dm.TrenchCooldownTimer = snap.trench_cd
     end
     if snap.trench_safe ~= nil then
         dm.TrenchSafetyPulseCount = snap.trench_safe
-    end
-    if snap.ambush ~= nil then
-        dm.DefenseAmbushDelay = snap.ambush
     end
 end
 

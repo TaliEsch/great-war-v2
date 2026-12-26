@@ -682,9 +682,9 @@ local function test_strategic_and_tactical_hook_integration()
     local orig_def_update = function(d)
         def_update_calls = def_update_calls + 1
         d.self.GameplayData.EnemyIsAdvancing = d.self.GameplayData.EnemyIsAdvancing - 1
+        d.self.GameplayData.DefenseAmbushDelay = d.self.GameplayData.DefenseAmbushDelay - 1
         d.self.TrenchCooldownTimer = d.self.TrenchCooldownTimer - 1
         d.self.TrenchSafetyPulseCount = d.self.TrenchSafetyPulseCount - 1
-        d.self.DefenseAmbushDelay = d.self.DefenseAmbushDelay - 1
     end
     package.preload['AI.TGWAI'] = function()
         env.AIData = {
@@ -696,6 +696,7 @@ local function test_strategic_and_tactical_hook_integration()
             MaxActiveTanks = 4,
             DefensePulse = 5.0,
             EnemyIsAdvancing = 10,
+            DefenseAmbushDelay = 6,
             ObjectsToTrack = {},
             Assets = {},
         }
@@ -717,7 +718,6 @@ local function test_strategic_and_tactical_hook_integration()
             DefensePulseCount = 5.0,
             TrenchCooldownTimer = 10,
             TrenchSafetyPulseCount = 8,
-            DefenseAmbushDelay = 6,
             GameplayData = env.AIData,
             AllocateDefenses = function() end,
             AllocateTrenches = function() end,
@@ -758,13 +758,14 @@ local function test_strategic_and_tactical_hook_integration()
         env.AIData.DefensePulse == 2.5 and env.DefenseManager.DefenseTick == 2.5,
         'fast_reinforce set 2.5s tick/pulse'
     )
+    env.AIData.DefenseAmbushDelay = 6
     env.DefenseManager.DefenseUpdate({ self = env.DefenseManager })
     expect(def_update_calls == 2, 'fast_reinforce triggers 2-company burst per DefenseUpdate')
     expect(env.AIData.EnemyIsAdvancing == 9, 'burst did NOT double-decrement EnemyIsAdvancing')
     expect(
         env.DefenseManager.TrenchCooldownTimer == 9
             and env.DefenseManager.TrenchSafetyPulseCount == 7
-            and env.DefenseManager.DefenseAmbushDelay == 5,
+            and env.AIData.DefenseAmbushDelay == 5,
         'burst did NOT double-tick trench cooldowns or ambush delay'
     )
     env.V2_BestAI_Rollback()
