@@ -11,7 +11,7 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import integer, number, require, unique
 
-from . import finish, grading, junctions, route
+from . import finish, grading, junctions, route, streams
 
 # Survey Two stores all corridors under one index, with different extents
 # for the IGN height grid and the period sheet. Modern OSM is exclusion only.
@@ -43,7 +43,7 @@ def _baked(layout, options, folder):
     require(pins.keys() == {leaf + s for s in (*parts, ".tga", "_SHARED.gpd")}, "wrong baked layers")
     data = route.art(assets, pins)
     folder.mkdir(mode=0o700)
-    for suffix in (".ted", "_SHARED.cpd"):
+    for suffix in (".ted", "_SHARED.cpd", "_SHARED.sob"):
         (folder / (leaf + suffix)).write_bytes(data[mapio.asset(leaf + suffix)])
     (folder / finish.META).write_text(json.dumps(dict(binding, map_id=leaf)))
 
@@ -238,6 +238,10 @@ def prepare(engine, args, work):
         _baked(raw, args.baked, parent)
     prior = _previous(raw, parent, Path(cfg["stock_dir"]))
     links = _approaches(raw, cfg, args.roads, work) if args.roads else []
+    if args.water:
+        data = args.water.read_bytes()
+        streams.replace(raw, json.loads(data, object_pairs_hook=unique))
+        (work / "water.json").write_bytes(data)
     layout = work / src.name
     layout.write_text(json.dumps(raw, indent=2))
     spec = engine.load_layout_spec(layout, facts, cfg)

@@ -12,10 +12,11 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from tools.maps.mapformat import ch, finish, production, ted
+from tools.maps.mapformat import ch, finish, production, ted, woods
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
+from .test_streams import region
 from .test_ted import _sample
 
 
@@ -67,7 +68,10 @@ def _candidate(base, meta, art):
 
 def _scene(maximum):
     bounds = finish.BOUNDS.pack(145, 12, -10000, -maximum, 0, 146, 12, 10000, maximum, 0)
-    part = zlib.compress(ch.PAIR.pack(0, 0) + ch.PAIR.pack(2, len(bounds)) + bounds)
+    cells = np.zeros((12, 4), dtype="<u4")
+    cells[2, 1] = 4
+    header = ch.PAIR.pack(0, 0) + ch.PAIR.pack(2, len(bounds)) + bounds
+    part = zlib.compress(header + region(8032013, 2, cells, woods.WATER))
     directory = ch.DIRECTORY.pack(8, len(part), 0, 0)
     checksum = zlib.crc32(directory, zlib.crc32(part))
     return pack("<3I", ch.MAGIC, finish.SOB_MODE, checksum) + directory + bytes(8) + part
@@ -194,6 +198,9 @@ class FinishTest(unittest.TestCase):
         )
         production.Render.controls(render, lambda suffix: base / ("new" + suffix))
         self.assertEqual((base / "new_SHARED.cpd").read_bytes(), b"new")
+        water = engine.build_shared_sob.call_args.args[3]
+        self.assertEqual(np.argwhere(water).tolist(), [[9, 1]])
+        self.assertFalse(mask.any())
 
     def test_both_ends(self):
         prior = ted.Terrain(_art(range(48), bytes(range(48))))

@@ -446,6 +446,7 @@ class ProductionTest(unittest.TestCase):
                 field_recipe._baked(layout | {"depth": 2}, (assets, recipe), folder)
             field_recipe._baked(layout, (assets, recipe), folder)
             self.assertEqual((folder / (leaf + ".ted")).read_bytes(), b".ted")
+            self.assertEqual((folder / (leaf + "_SHARED.sob")).read_bytes(), b"_SHARED.sob")
             (assets / (leaf + ".tga")).write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "sample drift"):
                 field_recipe._baked(layout, (assets, recipe), root / "other")
