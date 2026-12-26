@@ -120,11 +120,53 @@ local function deeper(confirm, env, transport, standing, north, deep)
     confirm(back(north.here).returning)
 end
 
-return function(confirm, env, transport, lib, north, south, deep)
+-- After a cold restart, every old battlefield must be available at once.
+-- The one native hold per region is the latest tactical visit, not a fixed depth.
+local function fullFront(confirm, env, transport, standing, saved)
+    local box = bridge(transport)
+    local state = { version = 3, ticket = 'DF_1_9', book = saved }
+    local loaded, phase = standing.resume(env, box.api, state, true)
+    confirm(phase == 'load' and loaded.ticket ~= state.ticket)
+    standing.arm(env, box.api, loaded)
+    local session = env.ground.open(env, loaded.book)
+    local returns = 0
+    for region, route in pairs(env.depthData.routes) do
+        local hold = session.latest(region)
+        local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
+        for depth, name in pairs(route.sites) do
+            local site = env.depthData.sites[name]
+            local slot = 'df.g.' .. region .. '.' .. depth
+            local visit = assert(session.visit(region, depth))
+            local report = env.carry.decode(box.values[slot], loaded.ticket, visit.field, env.rt.util)
+            confirm(report.count == 192 and report.instance == visit.field.instance)
+            local prefix = table.concat({ region, depth, side, '' }, ':')
+            local leaves = site.stock and { site.instance, site.late } or { 'override' }
+            for _, leaf in ipairs(leaves) do
+                confirm(
+                    (box.rules[prefix .. leaf] == true) == (depth ~= hold),
+                    prefix .. leaf .. ' hold=' .. hold
+                )
+                box.rules[prefix .. leaf] = nil
+            end
+            if depth ~= hold then
+                local plan = standing.plan(env, box.api, loaded.ticket, visit.field)
+                confirm(plan.returning and plan.count > 0 and plan.report.instance == visit.field.instance)
+                returns = returns + 1
+            end
+        end
+    end
+    confirm(returns == 18 and not next(box.rules))
+end
+
+return function(confirm, env, transport, lib, north, south, deep, campaign)
     local standing = lib('V2_Front_Standing')
     env.rt.config.enabled = true
     env.settlement = lib('Settlement')
     env.ground = lib('V2_Front_GroundBook')
+    local original = env.depthData
+    env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    fullFront(confirm, env, transport, standing, campaign)
+    env.depthData = original
     returnTrip(confirm, env, transport, standing)
     refusals(confirm, env, transport, standing, north)
     deeper(confirm, env, transport, standing, north, deep)
