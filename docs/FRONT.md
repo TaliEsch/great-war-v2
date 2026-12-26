@@ -14,7 +14,7 @@ Look for the enemy’s old line on your side of the field. Take care where you d
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-The six Metz and Meaux fields are new in this archive. Their campaign deployment has not been tested in the game. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. The six Metz and Meaux fields are new in this archive. Their campaign deployment has not been tested in the game. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
 
 ## Campaign · Bread for Amiens
 
