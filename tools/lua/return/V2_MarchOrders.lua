@@ -162,7 +162,9 @@ local function hg_host(link, base_game, locate, ticket)
             start_battle_tick = function(fn)
                 local t = Create_Timer()
                 Start_Timer(t, true, 1.0, function()
-                    if type(Is_Timer_Active) == 'function' and not Is_Timer_Active(t) then
+                    -- Match V2_Handover: engine clears pending timer before firing, so
+                    -- Is_Timer_Active(t) == true only on a duplicate delivered after rearm.
+                    if type(Is_Timer_Active) == 'function' and Is_Timer_Active(t) == true then
                         return
                     end
                     fn()
@@ -247,7 +249,6 @@ local function install()
             hg_driver = opened
             if opened.active() and type(Register_Global_Signal) == 'function' then
                 pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
-                pcall(Register_Global_Signal, 'ObjectEnteredTerrainRegion', on_company)
             end
         end
         return opened

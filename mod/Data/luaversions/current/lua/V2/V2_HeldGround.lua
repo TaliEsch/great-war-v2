@@ -112,25 +112,6 @@ local function side_hq_name(data, side)
     return nil
 end
 
----@param host table
----@param sm table
----@return boolean
-local function any_player_surrendered(host, sm)
-    if type(host.game.Is_Object_In_State) ~= 'function' then
-        return false
-    end
-    for _, side in ipairs({ 'F1', 'F2' }) do
-        local info = sm.by_side[side]
-        if info and info.PlayerRef then
-            local ok, surr = pcall(host.game.Is_Object_In_State, info.PlayerRef, 'PlayerSurrendered')
-            if ok and surr == true then
-                return true
-            end
-        end
-    end
-    return false
-end
-
 ---@param env table
 ---@param host table
 ---@param sm table
@@ -153,6 +134,8 @@ local function read_snapshot(env, host, sm, field)
             cp_owners[cp_name] = owner
         end
     end
+    -- Stock surrender (FAR_20x22_MAP_03.lua:2783-2810) transfers all CPs and HQs to the victor,
+    -- which evaluate_end detects cleanly through hq_owners -> hq_fell.
     local snap = {
         region = field.region,
         depth = field.depth,
@@ -160,7 +143,7 @@ local function read_snapshot(env, host, sm, field)
         previous = field.previous,
         hq_owners = hq_owners,
         cp_owners = cp_owners,
-        surrender = any_player_surrendered(host, sm),
+        surrender = false,
     }
     return snap, hg.evaluate_end(snap, data)
 end
@@ -556,7 +539,8 @@ end
 ---@param env table
 ---@param rel table
 ---@param comp any
-local function relocate_company(host, sm, carried, env, rel, comp)
+---@param should_log boolean
+local function relocate_company(host, sm, carried, env, rel, comp, should_log)
     local hg, game, srv = env.held_ground, host.game, host.server
     local side_info = sm.by_side[rel.side]
     if not comp or not side_info or not side_info.PlayerRef then
@@ -571,7 +555,9 @@ local function relocate_company(host, sm, carried, env, rel, comp)
             pcall(srv.Order_Company_Garrison_Trench, comp, trench)
         end
     end
-    log_line(host, hg.log_cap_relocate(rel.id, rel.unit_type, rel.reason, rel.kept, rel.cap))
+    if should_log then
+        log_line(host, hg.log_cap_relocate(rel.id, rel.unit_type, rel.reason, rel.kept, rel.cap))
+    end
 end
 
 ---@param host table
@@ -589,6 +575,8 @@ local function company_is_tank(host, env, obj, unit_type)
     return env.held_ground.is_tank_type(unit_type, env.held_groundData)
 end
 
+-- 10 s gives an infantry company (~200 u/s) time to walk clear of a ~2200 u carried region
+-- without spamming repeat move orders every 1 Hz Pre-Battle tick; log only the first trigger.
 local RELOCATE_COOLDOWN_TICKS = 10
 
 ---@param state table
@@ -604,15 +592,30 @@ local function apply_relocations(state, plan, host, sm, env, refs)
         active_rel[key] = true
         local last = state.relocated[key]
         if last == nil or (state.pre_ticks - last) >= RELOCATE_COOLDOWN_TICKS then
+            local first_log = not state.logged_relocate[key]
             state.relocated[key] = state.pre_ticks
-            relocate_company(host, sm, state.carried, env, rel, refs[rel.id])
+            state.logged_relocate[key] = true
+            relocate_company(host, sm, state.carried, env, rel, refs[rel.id], first_log)
         end
     end
     for key in pairs(state.relocated) do
         if not active_rel[key] then
             state.relocated[key] = nil
+            state.logged_relocate[key] = nil
         end
     end
+end
+
+---@param host table
+---@param state table
+---@param tag string
+---@param err any
+local function log_fault_once(host, state, tag, err)
+    if state.faults[tag] then
+        return
+    end
+    state.faults[tag] = true
+    log_line(host, 'HG fault ' .. tag .. ': ' .. tostring(err):sub(1, 140))
 end
 
 ---@param env table
@@ -669,8 +672,11 @@ local function audit_forward_cap(env, host, sm, state)
         return
     end
     state.auditing = true
-    pcall(run_forward_audit, env, host, sm, state)
+    local ok, err = pcall(run_forward_audit, env, host, sm, state)
     state.auditing = false
+    if not ok then
+        log_fault_once(host, state, 'audit', err)
+    end
 end
 
 ---@param env table
@@ -679,8 +685,11 @@ end
 ---@param state table
 local function push_ai_context(env, host, sm, state)
     local send = host.server and host.server.Send_AI_Function_Call
-    local enabled = env.held_groundData.ai_context_enabled == true or host.ai_context_enabled == true
-    if not enabled or type(send) ~= 'function' or type(host.human) ~= 'function' then
+    if
+        env.held_groundData.ai_context_enabled ~= true
+        or type(send) ~= 'function'
+        or type(host.human) ~= 'function'
+    then
         return
     end
     local ai_side, ai_player = nil, nil
@@ -697,42 +706,6 @@ local function push_ai_context(env, host, sm, state)
     local ctx =
         env.held_ground.ai_context(state.carried, state.lock, state.by_flag, ai_side, env.held_groundData)
     pcall(send, ai_player, 'V2_SetHeldGroundContext', ctx)
-end
-
----@param env table
----@param host table
----@param state table
-local function sync_hud(env, host, state)
-    local hud = host.hud
-    if not hud or not state.active then
-        return
-    end
-    local hg, data = env.held_ground, env.held_groundData
-    local text
-    if state.phase == 'PRE_BATTLE' then
-        local parts = {}
-        for _, cp_name in ipairs(data.cp_order) do
-            local meta = data.control_points[cp_name]
-            local cap = state.by_flag and state.by_flag[cp_name]
-            if meta and state.carried[cp_name] then
-                parts[#parts + 1] = meta.code
-                    .. ' '
-                    .. (cap and cap.text or ('0/' .. tostring(data.forward_cap_per_flag)))
-            end
-        end
-        text = 'Held: ' .. table.concat(parts, ' ') .. ' | Lock ' .. hg.format_mmss(state.lock.remaining_s)
-    elseif state.lock.unlocked_all then
-        text = 'Held spawns open'
-    else
-        text = 'Held spawn lock: ' .. hg.format_mmss(state.lock.remaining_s)
-    end
-    if not state.hud_row then
-        state.hud_row = hud.add(text)
-    elseif state.hud_text ~= text then
-        hud.set(state.hud_row, text)
-    end
-    state.hud_text = text
-    hud.show(true)
 end
 
 ---@param host table
@@ -775,7 +748,6 @@ local function activate_if_carried(env, host, sm, state)
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
-    sync_hud(env, host, state)
 end
 
 ---@param host table
@@ -789,13 +761,17 @@ end
 
 ---@param env table
 ---@param host table
+---@param state table
 ---@param on_capture fun(event_data: table)
-local function bind_capture_signals(env, host, on_capture)
+local function bind_capture_signals(env, host, state, on_capture)
     if type(host.register_capture) ~= 'function' then
         return
     end
     local function safe_capture(event_data)
-        pcall(on_capture, event_data)
+        local ok, err = pcall(on_capture, event_data)
+        if not ok then
+            log_fault_once(host, state, 'capture', err)
+        end
     end
     local data = env.held_groundData
     for _, cp_name in ipairs(data.cp_order) do
@@ -840,6 +816,8 @@ function runtime.open(env, host)
         by_flag = {},
         seq = {},
         relocated = {},
+        logged_relocate = {},
+        faults = {},
         pre_ticks = 0,
         next_seq = 0,
     }
@@ -853,7 +831,6 @@ function runtime.open(env, host)
         end
         audit_forward_cap(env, host, sm, state)
         push_ai_context(env, host, sm, state)
-        sync_hud(env, host, state)
     end
 
     function driver.on_tick(dt)
@@ -863,7 +840,6 @@ function runtime.open(env, host)
         if state.phase == 'PRE_BATTLE' then
             state.pre_ticks = state.pre_ticks + (dt or 1)
             audit_forward_cap(env, host, sm, state)
-            sync_hud(env, host, state)
             return
         end
         if state.phase == 'BATTLE' and state.lock and not state.lock.unlocked_all then
@@ -875,7 +851,6 @@ function runtime.open(env, host)
             if state.lock.unlocked_all then
                 stop_battle_timer(host, state)
             end
-            sync_hud(env, host, state)
         end
     end
 
@@ -896,7 +871,6 @@ function runtime.open(env, host)
                     if state.lock.unlocked_all then
                         stop_battle_timer(host, state)
                     end
-                    sync_hud(env, host, state)
                 end
             end
         end
@@ -919,10 +893,12 @@ function runtime.open(env, host)
             state.phase = 'BATTLE'
             if state.active then
                 restore_cp_scores(env, host, state.carried)
-                sync_hud(env, host, state)
                 if host.timers and type(host.timers.start_battle_tick) == 'function' then
                     state.battle_timer = host.timers.start_battle_tick(function()
-                        pcall(driver.on_tick, 1)
+                        local ok, err = pcall(driver.on_tick, 1)
+                        if not ok then
+                            log_fault_once(host, state, 'tick', err)
+                        end
                     end)
                 end
             end
@@ -943,7 +919,7 @@ function runtime.open(env, host)
         return state.active
     end
 
-    bind_capture_signals(env, host, driver.on_capture)
+    bind_capture_signals(env, host, state, driver.on_capture)
 
     return driver
 end

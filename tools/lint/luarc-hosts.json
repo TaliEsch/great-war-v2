@@ -54,7 +54,7 @@
     },
     "marchorders": {
         "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'|'V2.V2_HeldGround'): any",
-        "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected'|'CompanyObjectCreated'|'ObjectEnteredTerrainRegion', fn: function): userdata?",
+        "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected'|'CompanyObjectCreated', fn: function): userdata?",
         "Register_Object_Signal": "fun(obj: userdata, kind: 'ObjectCaptureEvent', fn: function): userdata?",
         "Is_Player_Human": "fun(ref: userdata): boolean",
         "Create_Timer": "fun(): userdata",

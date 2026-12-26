@@ -33,10 +33,14 @@ local HGRuntime = load_mod('V2/V2_HeldGround.lua')
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D0 = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916'
 
-local function make_standing_env(logs)
+local function make_standing_env(logs, ai_enabled)
     local cfg = Util.copy(Config)
     cfg.enabled = true
     local ddata = CampaignFields(Util.copy(DepthData))
+    local hdata = Util.copy(HGData)
+    if ai_enabled == true then
+        hdata.ai_context_enabled = true
+    end
     return {
         rt = { config = cfg, core = Core, store = Store, util = Util, log = Log },
         depth = Depth,
@@ -47,7 +51,7 @@ local function make_standing_env(logs)
         ground = GroundBook,
         settlement = Settlement,
         held_ground = HG,
-        held_groundData = HGData,
+        held_groundData = hdata,
         held_ground_rt = HGRuntime,
         log = function(msg)
             logs[#logs + 1] = msg
@@ -120,7 +124,7 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         { faction = 'Faction1', team = 1 }, { faction = 'Faction2', team = 2 }, { faction = 'Env' }
     local objects_by_name, objects_by_id = {}, {}
     local magnets, companies = {}, {}
-    local orders, ai_calls, hud_lines, attr_history = {}, {}, {}, {}
+    local orders, ai_calls, attr_history = {}, {}, {}
 
     local function reg_obj(o)
         if o.name then
@@ -242,16 +246,6 @@ local function make_tactical_world(kv_api, field, human_is_f1)
                 end
             end,
         },
-        hud = {
-            add = function(text)
-                hud_lines[#hud_lines + 1] = text
-                return 'row3'
-            end,
-            set = function(_, text)
-                hud_lines[#hud_lines + 1] = text
-            end,
-            show = function() end,
-        },
         game = {
             Get_Player_Faction = function(p)
                 return p.faction
@@ -372,7 +366,6 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         f2_ctrl = f2_ctrl,
         orders = orders,
         ai_calls = ai_calls,
-        hud_lines = hud_lines,
         attr_history = attr_history,
         capture_handlers = capture_handlers,
         timer_state = timer_state,
@@ -393,13 +386,18 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     }
 end
 
-local function has_log(logs, needle)
+local function count_log(logs, needle)
+    local n = 0
     for _, line in ipairs(logs) do
         if line == needle then
-            return true
+            n = n + 1
         end
     end
-    return false
+    return n
+end
+
+local function has_log(logs, needle)
+    return count_log(logs, needle) > 0
 end
 
 local function stage_trench_return(senv, kv, ticket, region, depth, age, previous)
@@ -429,7 +427,6 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
     -- Battle 2 on Verdun 19:2 (previous = 1)
     local b2 =
         make_tactical_world(link2.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
-    b2.host.ai_context_enabled = true
     local m_g1 = b2.add_magnet(501, 2000, 4000, 16, b2.p_f2) -- bit 4 = Capturable_Region_German_01
     local m_home = b2.add_magnet(502, 2000, 9500, 2, b2.p_f2) -- bit 1 = Capturable_Region_German_Home
     local d2 = assert(HGRuntime.open(senv, b2.host), 'Battle 2 runtime opens')
@@ -466,23 +463,23 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
     end
     b2.add_company(106, b2.p_f1, 'COMPANY_BRITISH_TANK_MARK_IV', 2200, 4000, 16, { Armor_Tank = true })
     d2.on_company()
-    -- Consecutive 1 Hz Pre-Battle ticks must NOT spam repeat relocation orders while units walk out
-    for _ = 1, 5 do
+    -- Consecutive 1 Hz Pre-Battle ticks must NOT spam repeat relocation orders; after 10 s cooldown,
+    -- reminder order fires at most once more while HG cap relocate is still logged ONLY ONCE per company.
+    for _ = 1, 12 do
         d2.on_tick(1)
     end
     check(
-        has_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4'),
-        'proving log 4a: 5th infantry cap relocate'
+        count_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4') == 1,
+        'proving log 4a: 5th infantry cap relocate logged once'
     )
     check(
-        has_log(logs, 'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4'),
-        'proving log 4b: tank relocate'
+        count_log(logs, 'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4') == 1,
+        'proving log 4b: tank relocate logged once'
     )
     check(
-        #b2.orders == 2 and b2.orders[1].kind == 'MoveToLocation' and b2.orders[2].kind == 'garrison',
-        'zero-loss moves without 1 Hz spam'
+        #b2.orders == 4 and b2.orders[1].kind == 'MoveToLocation' and b2.orders[2].kind == 'garrison',
+        'zero-loss moves respect 10 s cooldown without 1 Hz spam'
     )
-    check(b2.hud_lines[#b2.hud_lines]:find('G1 4/4', 1, true), 'HUD displays per-flag 4/4')
 
     -- Battle 2 live start restores ScorePointValue = 800; 180 ticks unlocks flank magnet & stops battle_timer
     d2.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS')
@@ -516,7 +513,7 @@ end
 
 local function test_full_roundtrip_and_six_proving_logs()
     local logs = {}
-    local senv = make_standing_env(logs)
+    local senv = make_standing_env(logs, true)
     local link1 = make_kv_link(2, logs)
 
     -- Fresh campaign boot -> arms df.in ticket
@@ -567,7 +564,8 @@ end
 
 local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     local logs = {}
-    local senv = make_standing_env(logs)
+    local senv = make_standing_env(logs, true)
+    local senv_default = make_standing_env(logs, false)
     local link = make_kv_link(5, logs)
 
     -- Legacy v3 save without held_ground field loads seamlessly
@@ -595,7 +593,6 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 
     local w =
         make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
-    w.host.ai_context_enabled = true
     local m_a1 = w.add_magnet(601, -2000, -4000, 4, w.p_f1) -- bit 2 = Capturable_Region_Allied_01
     local d = assert(HGRuntime.open(senv, w.host), 'AI carried runtime opens')
     check(has_log(logs, 'HG spawn lock cp=CAPTURE_POINT_ALLIED_01_000 magnets=1 dur=180'), 'AI outer A1 locked')
@@ -637,15 +634,15 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     )
     check(m_a1.states.ReinforcementSpawnMagnet == true and m_a1.owner == w.p_f1, 'A1 magnet unlocked for F1')
 
-    -- Human surrender (PlayerSurrendered state) clears carried flags even with both HQs intact
-    w.p_f1.states = { PlayerSurrendered = true }
+    -- Stock surrender (FAR_20x22_MAP_03.lua:2783-2810) flips all CPs and HQs to the victor -> clears flags
+    w.hq2.team, w.cp_g1.team, w.cp_g2.team, w.cp_a2.team = 1, 1, 1, 1
     d.on_close()
-    check(has_log(logs, 'HG record 19:1 cp=NONE owner=NONE hq_fell=true'), 'PlayerSurrendered clears flags')
+    check(has_log(logs, 'HG record 19:1 cp=NONE owner=NONE hq_fell=true'), 'stock surrender HQ flip clears')
 
     -- Default ai_context_enabled=false emits zero AI RPC calls before AI handler lands
     local w_off =
         make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
-    local d_off = assert(HGRuntime.open(senv, w_off.host), 'default AI-off runtime opens')
+    local d_off = assert(HGRuntime.open(senv_default, w_off.host), 'default AI-off runtime opens')
     check(d_off.active() and #w_off.ai_calls == 0, 'no AI RPC when ai_context_enabled=false')
 end
 
@@ -762,8 +759,175 @@ local function test_standing_kv_fault_isolation()
     check(lp.kv['df.g'] ~= nil and lp.kv['df.in'] == seeded.ticket, 'HG publish fault kept DF armed')
 end
 
+-- Drive the REAL V2_MarchOrders.lua adapter timer + object-signal wiring against stock
+-- Libs.Timers semantics (bridge.lua:83: pending cleared before callback, so Is_Timer_Active
+-- is false on every real tick and true only on a duplicate delivered after rearming).
+local function make_stock_timer_clock()
+    local next_id, active_timers = 0, {}
+    local clock = { stopped = 0, timers = active_timers }
+    function clock.create()
+        next_id = next_id + 1
+        return { id = next_id }
+    end
+    function clock.start(t, rep, sec, fn)
+        active_timers[t] = { rep = rep, sec = sec, fn = fn, pending = true }
+    end
+    function clock.stop(t)
+        if active_timers[t] then
+            active_timers[t] = nil
+            clock.stopped = clock.stopped + 1
+        end
+    end
+    function clock.is_active(t)
+        return active_timers[t] ~= nil and active_timers[t].pending == true
+    end
+    function clock.fire_tick(duplicate)
+        for handle, entry in pairs(active_timers) do
+            -- Stock engine clears pending entry before callback on a real tick; rearmed duplicate sees pending=true.
+            entry.pending = duplicate == true
+            entry.fn()
+            if active_timers[handle] then
+                entry.pending = entry.rep == true
+            end
+        end
+    end
+    return clock
+end
+
+local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, on_attach)
+    local env = sandbox()
+    env.require = function(name)
+        if name == 'MapScripts.V2_FirstField' then
+            return function(_, _, _, _, bind_hg)
+                bind_hg({
+                    bridge = function()
+                        return link.api, w.host.game
+                    end,
+                    region = function()
+                        return 19
+                    end,
+                    depth_data = function()
+                        return senv.depthData
+                    end,
+                    env = function()
+                        return senv
+                    end,
+                    locate = function()
+                        return w.host.locate
+                    end,
+                })
+                return function()
+                    return true
+                end
+            end
+        elseif name == 'MapScripts.V2_MarchRules' then
+            return function()
+                return senv
+            end
+        elseif name == 'V2.V2_HeldGround' then
+            return {
+                attach = function(spec)
+                    on_attach(spec)
+                    return HGRuntime.attach(spec)
+                end,
+            }
+        end
+        error('unexpected require: ' .. tostring(name))
+    end
+    env.ServerTacticalStrategicScriptEvent_Handler = function() end
+    env.Is_Player_Human = w.host.human
+    env.Register_Global_Signal = function(sig, fn)
+        global_sigs[sig] = fn
+        return true
+    end
+    env.Register_Object_Signal = function(ref, sig, fn)
+        obj_sigs[ref] = { sig = sig, fn = fn }
+        return true
+    end
+    env.Create_Timer, env.Start_Timer = clock.create, clock.start
+    env.Stop_Timer, env.Is_Timer_Active = clock.stop, clock.is_active
+    env.MapData = { SideAInfo = w.side_a, SideBInfo = w.side_b, EnvironInfo = { PlayerRef = w.p_env } }
+    local ctrls = w.host.sides_info().controls
+    env.Faction1Control, env.Faction2Control = ctrls[1], ctrls[2]
+    env.PGGame = w.host.game
+    env.PGServer = setmetatable({ Set_Owner_Player = w.host.set_owner }, { __index = w.host.server })
+    env.V2Engine = {
+        Get_Native_Recreate_Suppressed = function()
+            return false
+        end,
+    }
+    env.Misc = { ListBoxText_Set_Text = function() end, ListBoxText_Set_Hidden = function() end }
+    env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
+    return env
+end
+
+local function test_march_orders_stock_timer_and_fault_logging()
+    local logs = {}
+    local senv = make_standing_env(logs, false)
+    local link = make_kv_link(11, logs)
+    local ticket = 'DF_11_1'
+    link.kv['df.in'] = ticket
+    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local m_g1 = w.add_magnet(701, 2000, 4000, 16, w.p_f2)
+    local clock, captured_spec, obj_sigs, global_sigs = make_stock_timer_clock(), nil, {}, {}
+    local env = make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, function(spec)
+        captured_spec = spec
+    end)
+
+    loader('tools/lua/return/V2_MarchOrders.lua', env)
+    check(captured_spec ~= nil and type(captured_spec.open) == 'function', 'V2_MarchOrders bound HG open')
+    local driver = assert(captured_spec.open(senv, link.api, w.host.game, w.host.locate, ticket), 'open ok')
+    check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.ObjectEnteredTerrainRegion == nil, 'signals')
+    check(obj_sigs[w.cp_g1] and obj_sigs[w.cp_g1].sig == 'ObjectCaptureEvent', 'per-object capture signal')
+
+    driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    -- Duplicate rearm callback (Is_Timer_Active == true) must be ignored
+    for _ = 1, 5 do
+        clock.fire_tick(true)
+    end
+    check(m_g1.states.ReinforcementSpawnMagnet == false, 'duplicate ticks ignored')
+    -- 179 real ticks (Is_Timer_Active == false) keep magnet locked; 180th real tick unlocks & stops timer
+    for _ = 1, 179 do
+        clock.fire_tick(false)
+    end
+    check(m_g1.states.ReinforcementSpawnMagnet == false and clock.stopped == 0, 'still locked at 179 real s')
+    clock.fire_tick(false)
+    check(m_g1.states.ReinforcementSpawnMagnet == true and clock.stopped == 1, 'real 180th tick unlocked')
+    check(
+        has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
+        'V2_MarchOrders real timer replay unlocked at 180 s'
+    )
+
+    -- Fault logging once when a callback throws during audit
+    local w_err =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    w_err.host.game.ObjectSet_Values = function()
+        error('boom_audit')
+    end
+    local d_err = assert(HGRuntime.open(senv, w_err.host), 'runtime survives audit fault')
+    d_err.on_company()
+    local fault_hits = 0
+    for _, line in ipairs(logs) do
+        if line:find('HG fault audit:', 1, true) then
+            fault_hits = fault_hits + 1
+        end
+    end
+    check(fault_hits == 1, 'persistent audit fault logged once')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()
+test_march_orders_stock_timer_and_fault_logging()
 print('test_held_ground_runtime: PASS')
