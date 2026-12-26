@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class ModSettingsTests(unittest.TestCase):
     """Verify Mod Settings Lua behavior and strict separation of TEST probes."""
 
-    def test_lua_suite(self):
-        """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
+    def _lua51(self):
         env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
         lua = env / "usr/bin/lua5.1"
         if not lua.is_file():
@@ -28,8 +27,12 @@ class ModSettingsTests(unittest.TestCase):
                 text=True,
             ).strip()
             lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
+        return lua
+
+    def test_lua_suite(self):
+        """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
         res = subprocess.run(
-            [str(lua), "tools/lua/test_mod_settings.lua"],
+            [str(self._lua51()), "tools/lua/test_mod_settings.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -41,15 +44,31 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("[ModSettings] srv set mod=probe_b key=flag val=true", res.stdout)
         self.assertIn("test_mod_settings: OK", res.stdout)
 
+    def test_dll_mods_lua_suite(self):
+        """Run the offline Lua 5.1 suite covering ModStore, Server persistence, and Mod Manager DLL tab."""
+        res = subprocess.run(
+            [str(self._lua51()), "tools/lua/test_dll_mods.lua"],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("[ModSettings] hooked UI_ModManager_Scene", res.stdout)
+        self.assertIn("test_dll_mods: OK", res.stdout)
+
     def test_player_only_boundary(self):
         """Shipped Mod Settings files pass player_only while TEST probes stay excluded."""
         shipped = {}
         for rel in (
             "mod/Data/luaversions/current/lua/SetupEmptyUI.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Registry.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/ModStore.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua",
             "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua",
             "mod/Data/Text/V2_ModSettings.tsv",
         ):
             path = ROOT / rel
@@ -73,13 +92,27 @@ class ModSettingsTests(unittest.TestCase):
             )
 
     def test_tsv_labels(self):
-        """Mod Settings TSV defines all required stock-style UI strings including ##0 raw formatter."""
+        """Mod Settings TSV defines all required stock-style UI and approved DLL warning strings."""
         raw = (ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes()
         labels = pkg.fallback_labels(raw)
         self.assertEqual(labels["TEXT_V2_MODS_TAB"], "MODS")
         self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
-        self.assertIn("TEXT_V2_MODS_DLL_HEADER", labels)
-        self.assertIn("TEXT_V2_MODS_RESTART_PROMPT", labels)
+        self.assertEqual(labels["TEXT_V2_DLL_TAB_MODS"], "MODS")
+        self.assertEqual(labels["TEXT_V2_DLL_TAB_DLLS"], "DLL MODS")
+        self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY & RESTART")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_TITLE"], "ENABLE DLL MOD?")
+        self.assertEqual(
+            labels["TEXT_V2_DLL_WARN_BODY"],
+            "DLL mods run native code with full access to your PC. Only enable DLL mods from authors you trust"
+            " — a bad or broken DLL can crash the game or harm your files.",
+        )
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not show this again")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
+        self.assertIn("TEXT_V2_DLL_QUIT_NOTICE", labels)
+        self.assertIn("TEXT_V2_DLL_SAVE_FAILED", labels)
+        self.assertIn("TEXT_V2_DLL_PAGE_PREV", labels)
+        self.assertIn("TEXT_V2_DLL_PAGE_NEXT", labels)
 
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
@@ -114,8 +147,11 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn("V2_TEST/Data/Text/V2.csv", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}SetupEmptyUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Registry.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/ModStore.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Server.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_UiCommon.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_ModSettingsUI.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_DllModsUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}MapScripts/V2_TESTModSettingsProbeB.lua", files)
         for tag in (
             "bool_btn_mouse_on",

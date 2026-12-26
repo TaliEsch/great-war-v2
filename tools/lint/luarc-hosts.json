@@ -52,9 +52,13 @@
         "require": "fun(name: 'MapScripts.V2_MarchRules'|'MapScripts.V2_Return'): any",
         "V2Engine": "{Clear_Native_Recreate_Rules: (fun(): boolean?, string?)?, Set_Native_Recreate_Rule: (fun(region: integer, depth: integer, side: string, leaf?: string): boolean?, string?)?, Set_Native_Recreate: (fun(allow: true): boolean?, string?), Get_Native_Recreate_Suppressed: (fun(): boolean?, integer|string?, integer?, string?, integer?, string?)}"
     },
+    "approachorders": {
+        "require": "fun(name: 'MapScripts.V2_MarchOrders'|'V2.Mechanics.depthData'): any",
+        "InstanceInfo": "{GetBaseInstance: (fun(name: string): string?), GetTxtTagInstance: (fun(name: string): string?)}"
+    },
     "marchorders": {
         "require": "fun(name: 'MapScripts.V2_FirstField'|'MapScripts.V2_MarchRules'|'V2.V2_HeldGround'): any",
-        "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected'|'CompanyObjectCreated', fn: function): userdata?",
+        "Register_Global_Signal": "fun(kind: 'ObjectSelected'|'ObjectUnselected'|'CompanyObjectCreated'|'TrenchObjectCreated', fn: function): userdata?",
         "Register_Object_Signal": "fun(obj: userdata, kind: 'ObjectCaptureEvent', fn: function): userdata?",
         "Is_Player_Human": "fun(ref: userdata): boolean",
         "Create_Timer": "fun(): userdata",
@@ -65,7 +69,7 @@
         "Faction1Control": "table?",
         "Faction2Control": "table?",
         "Phase01_ObjectiveObjects": "{Bonus_02: {Obj: 'designerTextListBoxrow2'}}",
-        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: string, x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?), Set_Capture_Point_Owning_Team: (fun(obj: userdata, player: userdata))?, Set_Object_Attribute: (fun(obj: userdata, attr: string, value: number))?, Remove_Object_State: (fun(obj: userdata, state: string))?, Add_Object_State: (fun(obj: userdata, state: string))?, Set_Owner_Player: (fun(obj: userdata, player: userdata))?, Order_Company_Garrison_Trench: (fun(comp: userdata, trench: userdata))?, Order_Company_With_Target_Position: (fun(comp: userdata, order: string, x: number, y: number))?, Send_AI_Function_Call: (fun(player: userdata, fn: string, ...: any))?}",
+        "PGServer": "{Request_Create_Structure: (fun(player: userdata, kind: string, x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?), Create_Object: (fun(owner: userdata, kind: 'V2_HeldGround_NoBuild_Zone'|'V2_HeldGround_SpawnNotice', x: number, y: number, facing: number, population: false): userdata?)?, Set_Capture_Point_Owning_Team: (fun(obj: userdata, player: userdata))?, Set_Object_Attribute: (fun(obj: userdata, attr: string, value: number))?, Remove_Object_State: (fun(obj: userdata, state: string))?, Add_Object_State: (fun(obj: userdata, state: string))?, Set_Owner_Player: (fun(obj: userdata, player: userdata))?, Order_Company_Garrison_Trench: (fun(comp: userdata, trench: userdata))?, Order_Company_With_Target_Position: (fun(comp: userdata, order: string, x: number, y: number))?, Send_AI_Function_Call: (fun(player: userdata, fn: string, ...: any))?}",
         "Misc": "{ListBoxText_Set_Text: (fun(group: 'designerTextListBox', row: string, text: string, translate: false)), ListBoxText_Set_Hidden: (fun(group: 'designerTextGroup', hidden: false|true)), StartTacticalStrategicGameEvent: (fun(name: 'V2_REVERSE_PARAPET')), GiveTacticalSupply: (fun(player: userdata, price: -1))}",
         "PGGame": "{Get_Object_By_ID: (fun(id: integer): userdata?), Get_Object_Classification: (fun(ref: userdata): string?), Get_Player_Currency: (fun(player: userdata): integer?), Get_Player_Supply: (fun(player: userdata): integer?), Collect_Objects_In_Range_Of_Point: (fun(set: userdata, x: number, y: number, radius: number)), Get_Capture_Point_Owning_Team: (fun(obj: userdata): integer?)?, Get_Object_Name: (fun(obj: userdata): string?)?, Get_Terrain_Region_Bits_At_Location: (fun(x: number, y: number): integer?)?, Get_Terrain_Region_Name: (fun(bit: integer): string?)?, Collect_Objects_By_Type: (fun(set: userdata, kind: string))?, Get_Nearest_Passable_Point: (fun(player: userdata, move_class: string, x: number, y: number): boolean?, number?, number?)?, Get_Trench_Occupation: (fun(obj: userdata, player: userdata): integer?)?, Get_Trench_Max_Occupation: (fun(obj: userdata): integer?)?}",
         "V2Engine": "{Get_Native_Recreate_Suppressed: (fun(): boolean?, integer|string?, integer?, string?, integer?, string?), Check_Structure_Placement: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?), Remove_Structure: (fun(id: integer): boolean?, string?), Set_Object_Health: (fun(id: integer, hp: number): boolean?, string?)}"
@@ -262,6 +266,16 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
+    "hgsetup": {
+        "require": "fun(name: 'MapScripts.V2_MarchOrders'): any",
+        "V2Engine": "{Log: (fun(level: 'INFO', text: string): boolean?)}",
+        "PGGame": "{Get_Object_By_Name: (fun(name: string): userdata?)}",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer?), Get_Current_Front_Battle_Count: (fun(): integer?), Set_Capture_Point_Owning_Team: (fun(ref: userdata, player: userdata))}",
+        "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Is_Human_Attacker": "fun(): boolean",
+        "Is_Player_Human": "fun(ref: userdata): boolean"
+    },
     "finish": {
         "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
         "Get_Is_Campaign": "fun(): boolean",
@@ -450,20 +464,29 @@
         "require": "fun(name: string): any",
         "PG": "{IsLoad: boolean}"
     },
+    "modsettings_store": {
+        "require": "fun(name: string): any",
+        "TGWV2": "{Settings_Read?: (fun(): string?), Settings_Write?: (fun(payload: string): boolean?), DLL_State_Read?: (fun(): string?), DLL_List_Write?: (fun(payload: string): boolean?), Request_Restart?: (fun(): boolean?)}?"
+    },
     "modsettings_srv": {
         "require": "fun(name: string): any",
         "ModSettingsServer": "table?",
         "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Client_Send_Network_Message: (fun(broadcast: boolean, msg: string, param: string))}?"
     },
+    "modsettings_ui_common": {
+        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
+        "Client_Start_SFX_Event_2D": "(fun(name: string))?"
+    },
     "modsettings_ui": {
         "require": "fun(name: string): any",
         "ModSettings": "table?",
         "ModSettingsPending": "table?",
-        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
-        "Client_Start_SFX_Event_2D": "(fun(name: string))?",
-        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
-        "GUI_Display_Dialog_Box": "(fun(params: table))?",
         "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Server_Send_Network_Message: (fun(msg: string, param: string))}?"
+    },
+    "modsettings_dll_ui": {
+        "require": "fun(name: string): any",
+        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
+        "GUI_Display_Dialog_Box": "(fun(params: table))?"
     },
     "modsettings_probe_a": {
         "ModSettings": "{Register: (fun(spec: table): boolean, string), Set: (fun(mod_id: string, key: string, val: any): any)}?",

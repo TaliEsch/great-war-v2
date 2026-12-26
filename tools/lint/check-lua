@@ -101,6 +101,11 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua
     tools/lua/V2_TESTModSettingsProbeA.lua
     tools/lua/V2_TESTModSettingsProbeB.lua
+    mod/Data/luaversions/current/lua/ModSettings/ModStore.lua
+    mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua
+    mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
+    tools/lua/V2_TESTHeldGround.lua
+    tools/lua/return/V2_ApproachOrders.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -141,6 +146,7 @@ accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
 accept 63 'return require("V2.V2_HeldGround"), Register_Object_Signal(nil, "ObjectCaptureEvent", function() end)'
 accept 63 'return Is_Timer_Active(Create_Timer()), PGGame.Get_Trench_Occupation(nil, nil), PGServer.Set_Owner_Player(nil, nil)'
 accept 63 'return PGServer.Set_Capture_Point_Owning_Team(nil, nil), PGServer.Set_Object_Attribute(nil, "ScorePointValue", 0)'
+accept 63 'return PGServer.Create_Object(nil, "V2_HeldGround_NoBuild_Zone", 0, 0, 0, false)'
 reject incorrect_standard_library_use 'V2Engine.Get_Native_Recreate_Suppressed(1)' check_selene 63 -
 reject incorrect_standard_library_use 'return PGGame.Get_Trench_Occupation(nil)' check_selene 63 -
 reject incorrect_standard_library_use 'Register_Object_Signal(nil, "ObjectCaptureEvent")' check_selene 63 -
@@ -148,6 +154,7 @@ reject incorrect_standard_library_use 'PGServer.Set_Object_Attribute(nil, "Score
 for i in 59 60 61 63; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done
 for i in 59 60 61 62; do
     forbid "$i" 'return V2Engine.Remove_Structure'
+    forbid "$i" 'return PGServer.Create_Object'
     forbid "$i" 'return PGServer.Set_Owner_Player'
     forbid "$i" 'return PGServer.Set_Capture_Point_Owning_Team'
 done
@@ -615,7 +622,6 @@ for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
 done
 
 accept 73 'PGGame.Server_Send_Network_Message("M", "P")'
-accept 73 'Client_Start_SFX_Event_2D("S")'
 reject incorrect_standard_library_use 'PGGame.Server_Send_Network_Message("M")' check_selene 73 -
 forbid 73 'PGGame.Server_Send_Network_Message = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
@@ -630,6 +636,42 @@ done
 accept 75 'return require("ModSettings.Server")'
 for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 75 "return $bad"
+done
+
+accept 76 'return TGWV2.Settings_Read(), TGWV2.Settings_Write("{}"), TGWV2.Request_Restart()'
+accept 76 'return TGWV2.DLL_State_Read(), TGWV2.DLL_List_Write("{}")'
+reject incorrect_standard_library_use 'TGWV2.Settings_Write(1)' check_selene 76 -
+forbid 76 'TGWV2.Settings_Write = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
+    forbid 76 "return $bad"
+done
+for i in 0 71 72 73 74 75 77 78 79; do forbid "$i" 'return TGWV2'; done
+
+accept 77 'GUI_Display_Dialog_Box(GUI_Construct_Dialog_Params("N", "T", function() end))'
+for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
+    forbid 77 "return $bad"
+done
+
+accept 78 'Client_Start_SFX_Event_2D("S")'
+for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
+    forbid 78 "return $bad"
+done
+
+accept 79 'PGServer.Set_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A"), MapData.SideAInfo.PlayerRef)'
+accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
+accept 79 'return V2Engine.Log("INFO", "ok")'
+for bad in io os debug Force_Team_Win PGServer.Create_Object V2Engine.Remove_Structure Misc; do
+    forbid 79 "return $bad"
+done
+
+accept 80 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
+accept 80 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
+forbid 80 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
+forbid 80 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
+forbid 60 'return InstanceInfo'
+forbid 63 'return InstanceInfo'
+for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
+    forbid 80 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

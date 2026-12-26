@@ -18,6 +18,8 @@ SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+HELD_GROUND_XML = "Data/XML/V2_HeldGround.xml"
+HELD_GROUND_TEXT = "mod/Data/Text/V2_HeldGround.tsv"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
@@ -34,14 +36,16 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-FRONT = "PRIVATE. 1916: Verdun, Thionville, Metz and Meaux. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = (
+    "PRIVATE. 1916: 30 fixed battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
+)
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "b56ea525676c4cb980f81103da98a17a7be739867073ef99d906e194b7743dbb",
+    "V2_FirstField": "846d5969929716584c359e35783132e9bc505adf073b91da09398fcb136da395",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "eedaf53f72f08313e7158a8d99dbae8326dad99960adeb1ca76f1975bcc13297",
+    "V2_MarchOrders": "4700435a39eb21cf2d65ef2f901a240083dc01b0701225a9a946f2888c780da9",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -100,8 +104,9 @@ local function centres(points)
     for i, xy in ipairs(points) do list[i] = table.concat(xy, ',') end
     return table.concat(list, ';')
 end
+local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 for _, route in pairs(data.routes) do
-    for _, name in pairs(route.sites) do
+    for level, name in pairs(route.sites) do
         local site = assert(data.sites[name])
         if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
             assert(site.relief and not site.stock, 'missing campaign survey')
@@ -109,7 +114,14 @@ for _, route in pairs(data.routes) do
             assert(#home > 0 and #away > 0, 'both armies need reserve sites')
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
-            print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY, centres(home), centres(away))
+            if site.parent then
+                local side = assert(armies[route.attacker], 'unknown approach army')
+                assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
+                local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
+                assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
+            end
+            print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
+                centres(home), centres(away), site.parent or '-')
         end
     end
 end
@@ -120,12 +132,13 @@ end
         return [list(map(int, pair.split(","))) for pair in text.split(";") if pair]
 
     for row in sorted(raw.decode("ascii").splitlines()):
-        name, leaf, x, y, u, v, south, north = row.split("\t")
+        name, leaf, x, y, u, v, south, north, parent = row.split("\t")
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
             {
                 "leaf": leaf,
+                **({"parent": parent} if parent != "-" else {}),
                 "home": [int(x), int(y)],
                 "away": [int(u), int(v)],
                 "starts": {"SOUTH": line(south), "NORTH": line(north)},
@@ -140,6 +153,12 @@ def _sectors(rev, files):
     files[ROUTES] = base.replace(b"return {", b"return require('V2.Mechanics.V2_CampaignFields') {")
     entries = ET.Element("Instances")
     for name, spec in _surveys(files):
+        if "parent" in spec:
+            # The dated stock variant supplies its own control, art and movement files.
+            parent = spec["parent"].replace("X", "x", 1)
+            entry = ET.SubElement(entries, "Instance", Name=spec["leaf"], Variant=parent)
+            ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
+            continue
         path = f"maps/{name}/land.json"
         pins = pkg.snapshot(rev, [path])[path]
         layers = defence.baked(pkg.WORK / "baked" / name, pins, spec, defence.fort_grid.PERIOD[0])
@@ -156,7 +175,7 @@ def _captions(rev, files):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
-    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread, HELD_GROUND_TEXT])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
@@ -166,7 +185,9 @@ def _captions(rev, files):
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
     pkg.require(extra[0] == labels[0])
-    combined = labels + card[1:] + extra[1:]
+    hg_text = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[HELD_GROUND_TEXT]))})
+    pkg.require(hg_text[0] == labels[0])
+    combined = labels + card[1:] + extra[1:] + hg_text[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
 
@@ -210,12 +231,17 @@ def check_player(files):
     game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
 
 
-def _bombers(rev, files):
-    pkg.require(BOMBERS.casefold() not in {k.casefold() for k in files})
-    files[BOMBERS] = pkg.snapshot(rev, ["mod/" + BOMBERS])["mod/" + BOMBERS]
+def _tactical_objects(rev, files):
+    xml_paths = (BOMBERS, HELD_GROUND_XML)
+    existing = {k.casefold() for k in files}
+    for xml_path in xml_paths:
+        pkg.require(xml_path.casefold() not in existing)
+    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in xml_paths])
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
-    ET.SubElement(objects, "Entry").text = Path(BOMBERS).name
+    for xml_path in xml_paths:
+        files[xml_path] = blobs["mod/" + xml_path]
+        ET.SubElement(objects, "Entry").text = Path(xml_path).name
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
@@ -240,12 +266,14 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "19"
+    meta.find("ModInfo/VersionLow").text = "21"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
     targets = {"mod/" + name: name for name in names}
-    targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in march.ENTRIES})
+    targets.update(
+        {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
+    )
     pkg.require(files.keys() & set(targets.values()) == FRESH)
     files.update({targets[k]: data for k, data in pkg.snapshot(rev, targets).items()})
     pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)
@@ -256,7 +284,7 @@ def assemble(rev, pair, order, art):
     _sectors(rev, files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
-    _bombers(rev, files)
+    _tactical_objects(rev, files)
     _tactical_ai(rev, files)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)
@@ -301,12 +329,11 @@ def validate(root, pair, stock, validate_pair):
     replay(root, stock)
 
 
-def build(art, validate_pair):
-    """One clean revision and one checked extraction. No installer or launch path."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
+def checked_stock():
+    """Authenticate the same campaign inputs for the player build and its test overlays."""
     stock = pkg.WORK / "game/ModTools/src"
+    # The five approaches inherit their control and movement files from dated parents.
+    pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.front_stock(stock)
     pkg.rain_stock(stock)
     pkg.bombers_stock(stock)
@@ -314,6 +341,15 @@ def build(art, validate_pair):
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
+    return stock
+
+
+def build(art, validate_pair):
+    """One clean revision and one checked extraction. No installer or launch path."""
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev = pkg.revision(GUIDE)
+    stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art)
     bundle = pkg._manifest(pkg.payload(files), rev, GUIDE)

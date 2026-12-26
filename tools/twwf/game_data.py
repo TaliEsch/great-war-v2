@@ -73,6 +73,7 @@ LISTS = {
     "AffectsFactions": "Faction",
     "AffectsFactionTypes": "Faction",
     "PlayerTacticalModifierStates": STATE,
+    "DefaultProperties": STATE,
     "IncludedStates": STATE,
     "ExcludedStates": STATE,
     "StartingGeneratorSet": GENERATOR,
@@ -202,6 +203,49 @@ STRUCTURE = {
     "WeaponAbilityComponent",
     "VolleySpreadRandomOffset",
     "VolleySpreadRandomDice",
+    "ObjectStateComponent",
+    "PositionComponent",
+    "Extent",
+    "Z",
+    "PlaceableByEditor",
+    "TrackPassability",
+    "TrackInBrush",
+    "ActorAnimationComponent",
+    "AssetName",
+    "Scale",
+    "IsOpaqueNonOccluding",
+    "RendersWhenOccluded",
+    "AllowAllyStatusColor",
+    "AnimTemplateName",
+    "UpdateFOWVisibilityDuringPreBattle",
+    "SelectComponent",
+    "IsSelectable",
+    "ObjectTooltipProviderComponent",
+    "FogOfWarComponent",
+    "StartsPreviouslyRevealed",
+    "ShowLastSeenState",
+    "AllowFoggedModelCollision",
+    "RadarMapComponent",
+    "ShowMode",
+    "ShowTooltip",
+    "ShowTooltipWhenFogged",
+    "IconName",
+    "IconSize",
+    "AffectsPassability",
+    "AffectsDirectFireTargeting",
+    "AffectsDirectFireTargetingForAllTeams",
+    "CanBeSoldFlags",
+    "CanBeRepaired",
+    "IsPowerSource",
+    "RequiresPower",
+    "PlaceableOnRollouts",
+    "RolloutData",
+    "RolloutRegionOriginOffset",
+    "RolloutCircleRadius",
+    "UseRolloutType",
+    "ChecksTerrain",
+    "RolloutAppliesOnlyAfterPlacement",
+    "StartingHealthPercentage",
     "Entry",
     "entry",
 }
@@ -218,14 +262,18 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_02 STRATEGIC_STRUCTURE_Supply_Depot_03 "
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
-    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability",
+    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability "
+    "Base_Structure_Object",
+    STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
     "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
+    "FAR_20x22_MAP_03_000_GERMAN_1916 FAR_20x25_MAP_06_000_ALLIED_1916 FAR_20x25_MAP_03_V1_000_GERMAN_1916 "
+    "FAR_22x25_MAP_01_000_ALLIED_1916 FAR_20x25_MAP_01_000_ALLIED_1916 "
     "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01",
-    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
@@ -1130,18 +1178,30 @@ SETUP_UI_READS = {
     "Main_Load",
     "Main_Common",
 }
+MODSETTINGS_UI_COMMON_READS = {
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+}
 MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
 MODSETTINGS_UI_READS = {
     "ModSettings",
     "ModSettings._store",
     "ModSettingsPending",
-    "Register_GUI_Event_Signal",
-    "Client_Start_SFX_Event_2D",
-    "GUI_Construct_Dialog_Params",
-    "GUI_Display_Dialog_Box",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_DLL_UI_READS = {
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+}
+MODSETTINGS_STORE_READS = {
+    "TGWV2",
+    "TGWV2.Settings_Read",
+    "TGWV2.Settings_Write",
+    "TGWV2.DLL_State_Read",
+    "TGWV2.DLL_List_Write",
+    "TGWV2.Request_Restart",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",
@@ -1164,13 +1224,16 @@ MODSETTINGS_SRV_READS = {
 
 def _is_modsettings_ref(mod, path, kind, name):
     lua = mod / package.LUA
-    if path == str(lua / "SetupEmptyUI.lua"):
-        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
-    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
-        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
-    if path == str(lua / "ModSettings/Server.lua"):
-        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
-    return False
+    rules = {
+        str(lua / "SetupEmptyUI.lua"): (SETUP_UI_WRITES, SETUP_UI_READS),
+        str(lua / "UI/V2_UiCommon.lua"): ((), MODSETTINGS_UI_COMMON_READS),
+        str(lua / "UI/V2_ModSettingsUI.lua"): (MODSETTINGS_UI_WRITES, MODSETTINGS_UI_READS),
+        str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
+        str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
+        str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+    }
+    pair = rules.get(path)
+    return pair is not None and name in pair[0 if kind == "write" else 1]
 
 
 def _extra_local_calls(mod, calls):
@@ -1196,6 +1259,7 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
             "PGServer.Request_Create_Structure",
+            "PGServer.Create_Object",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
             "PGServer.Remove_Object_State",

@@ -11,6 +11,8 @@ local ARTY_FF_CLEARANCE_SQ = 350 * 350
 local HQ_THREAT_RADIUS_SQ = 3600 * 3600
 -- Exact stock ObjectStates.xml weather lockout states (Heavy Fog also blocks Observation Balloons).
 local AIR_LOCKOUT_STATES = { 'TacticalRainAircraftLockout', 'TacticalHeavyFogLockout' }
+local RAIN_SLOW_STATES =
+    { 'TacticalMovementSpeedDecrease', 'RegionEventRainySeason', 'TacticalRainAircraftLockout' }
 local BALLOON_LOCKOUT_STATE = 'TacticalHeavyFogLockout'
 
 local function obj_pos(game, ref, defense)
@@ -87,9 +89,10 @@ local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, e
     return not revealed and (not visible or in_state(game, ref, 'IsInBrush'))
 end
 
--- Keep enemy snapshot bounded for V2/Util.lua's 2048-node util.copy cap: skip unused work classes,
--- omit falsy boolean flags, and prioritize objectives/firing works/spotted units ahead of excess wire.
-local MAX_ENEMY_SNAPSHOT = 120
+-- Keep enemy snapshot bounded for V2/Util.lua's 2048-node util.copy cap (even with painted-ground
+-- annotations): skip unused work classes, omit falsy flags, and prioritize objectives/units ahead of wire.
+local MAX_ENEMY_SNAPSHOT = 88
+local MAX_ANNOTATED_ANCHORS = 36
 local SKIP_SNAPSHOT_KINDS = {
     CONNECTOR = true,
     SPUR_SUPPORT = true,
@@ -148,6 +151,16 @@ local function is_target_suppressed(ctx, id)
         or is_suppressed_now(ctx.failed_fire_ids, id, ctx.attack_ticks)
 end
 
+local function company_in_cover(ctx, ref, visible, kind)
+    if not visible or kind ~= 'COMPANY' then
+        return false
+    end
+    if company_role(ctx.game, ctx.data, ref, ctx.defense) == 'tank' then
+        return false
+    end
+    return in_state(ctx.game, ref, 'CoverRegionDamageReduction') or in_state(ctx.game, ref, 'InCoverRegion')
+end
+
 local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     local rule = ctx.attack_rule
     if type(rule) ~= 'table' or type(rule.classify_object) ~= 'function' then
@@ -180,6 +193,7 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
         destroyed = true_or_nil(dead),
         scouted = true_or_nil(flag_set(ctx.scouted_ids, id)),
         suppressed = true_or_nil(is_target_suppressed(ctx, id)),
+        in_cover = true_or_nil(company_in_cover(ctx, ref, visible, kind)),
     }
 end
 
@@ -1128,9 +1142,15 @@ local function candidate_target_priority(e, axis, d2, attacker_role)
     if d2 > ENGAGE_OBJECT_RANGE_SQ then
         return nil
     end
+    -- During breakthrough HQ pushes, infantry ignore turrets/spurs so rifles keep advancing or engage troops.
+    if axis.kind == 'HQ' and attacker_role == 'infantry' and e.is_turret then
+        return nil
+    end
     local ax_dx, ax_dy = e.x - axis.x, e.y - axis.y
     local on_axis = (ax_dx * ax_dx + ax_dy * ax_dy) <= AXIS_SECTOR_RADIUS_SQ
-    if not on_axis and d2 > SELF_DEFENSE_ENGAGE_RANGE_SQ then
+    -- Narrow self-defense diversion on HQ pushes (1800u) so breakthrough infantry keep driving to the HQ.
+    local sd_r2 = (axis.kind == 'HQ') and (1800 * 1800) or SELF_DEFENSE_ENGAGE_RANGE_SQ
+    if not on_axis and d2 > sd_r2 then
         return nil
     end
     local base = target_role_priority(e, attacker_role)
@@ -1328,14 +1348,72 @@ local function safe_object_id(game, ref)
     return nil
 end
 
+---Count healthy (non-shattered) infantry companies so zombie <25% companies cannot trigger
+---false HOLD_REBUILD exits or stall attacks while awaiting Retreat_Company pop release.
+---@param ctx table
+---@param forces table
+---@param retreat_frac number?
+---@return integer
+function M.count_healthy_infantry(ctx, forces, retreat_frac)
+    local n = 0
+    local inf = type(forces) == 'table' and forces.infantry or {}
+    for i = 1, #inf do
+        if not is_shattered_infantry(ctx, inf[i], 'infantry', retreat_frac) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function retreat_shattered_company(ctx, ref, hq_pos)
+    clear_company_behaviors(ctx.data, ref)
+    if type(ctx.server) == 'table' and type(ctx.server.Retreat_Company) == 'function' then
+        -- Match stock OffenseManager: exit any occupied trench before releasing pop via Retreat_Company.
+        ungarrison_company(ctx, ref)
+        local ok = pcall(ctx.server.Retreat_Company, ref)
+        return ok
+    elseif type(hq_pos) == 'table' then
+        return issue_ground_move(ctx, ref, hq_pos.x, hq_pos.y)
+    end
+    return false
+end
+
+---Retreat shattered (<retreat_frac) infantry companies across all attack phases (including HOLD_REBUILD
+---and WAIT_WAVE) and remove them from `forces.infantry` so subsequent call-off or wave orders in the
+---same tick never overwrite `Retreat_Company`.
+---@param ctx table
+---@param forces table
+---@param retreat_frac number?
+---@return integer
+function M.retreat_shattered_infantry(ctx, forces, retreat_frac)
+    local retreated = 0
+    local inf = type(forces) == 'table' and forces.infantry or nil
+    if type(inf) ~= 'table' then
+        return 0
+    end
+    local hq_pos = { x = forces.hq_x or 0, y = forces.hq_y or 0 }
+    local kept = {}
+    for i = 1, #inf do
+        local ref = inf[i]
+        if is_shattered_infantry(ctx, ref, 'infantry', retreat_frac) then
+            if retreat_shattered_company(ctx, ref, hq_pos) then
+                retreated = retreated + 1
+            else
+                kept[#kept + 1] = ref
+            end
+        else
+            kept[#kept + 1] = ref
+        end
+    end
+    forces.infantry = kept
+    return retreated
+end
+
 local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retreat_frac)
     local ref = entry.ref
     local role = company_role(ctx.game, ctx.data, ref, ctx.defense)
     if is_shattered_infantry(ctx, ref, role, retreat_frac) then
-        if type(hq_pos) == 'table' then
-            clear_company_behaviors(ctx.data, ref)
-            issue_ground_move(ctx, ref, hq_pos.x, hq_pos.y)
-        end
+        retreat_shattered_company(ctx, ref, hq_pos)
         return false, nil, false, false
     end
     local ok_send, engaged, stormed = order_wave_company(ctx, entry, axis, visible_refs, role)
@@ -1343,6 +1421,232 @@ local function dispatch_wave_member(ctx, entry, axis, visible_refs, hq_pos, retr
         return false, nil, false, false
     end
     return true, safe_object_id(ctx.game, ref), engaged, stormed
+end
+
+local function has_region_bit(mask, bit_index)
+    if type(mask) ~= 'number' or type(bit_index) ~= 'number' or bit_index < 0 or bit_index > 31 then
+        return false
+    end
+    local u = mask < 0 and (mask + 4294967296) or mask
+    return (math.floor(u / (2 ^ bit_index)) % 2) == 1
+end
+
+---Discover terrain region bit indices for `Region_Water_00` and `Region_Cover_00` once per battle.
+---@param game table?
+---@return { water: integer?, cover: integer? }
+function M.discover_ground_bits(game)
+    local bits = {}
+    if type(game) ~= 'table' or type(game.Get_Terrain_Region_Name) ~= 'function' then
+        return bits
+    end
+    for i = 0, 31 do
+        local ok, name = pcall(game.Get_Terrain_Region_Name, i)
+        if ok and name == 'Region_Water_00' then
+            bits.water = i
+        elseif ok and name == 'Region_Cover_00' then
+            bits.cover = i
+        end
+    end
+    return bits
+end
+
+local function has_ground_bits(bits)
+    return type(bits) == 'table' and (bits.water ~= nil or bits.cover ~= nil)
+end
+
+local function valid_segment_coords(x1, y1, x2, y2)
+    return type(x1) == 'number' and type(y1) == 'number' and type(x2) == 'number' and type(y2) == 'number'
+end
+
+local function count_point_ground(game, bits, sx, sy)
+    local ok, mask = pcall(game.Get_Terrain_Region_Bits_At_Location, sx, sy)
+    if not ok or type(mask) ~= 'number' then
+        return 0, 0
+    end
+    local w = (bits.water ~= nil and has_region_bit(mask, bits.water)) and 1 or 0
+    local c = (bits.cover ~= nil and has_region_bit(mask, bits.cover)) and 1 or 0
+    return w, c
+end
+
+---Sample 5 interior points along `(x1, y1) -> (x2, y2)` and return `(water_frac, cover_frac)` in `[0, 1]`.
+---@param game table?
+---@param bits table?
+---@param x1 number?
+---@param y1 number?
+---@param x2 number?
+---@param y2 number?
+---@return number, number
+function M.sample_segment_ground(game, bits, x1, y1, x2, y2)
+    if
+        type(game) ~= 'table'
+        or not has_ground_bits(bits)
+        or type(game.Get_Terrain_Region_Bits_At_Location) ~= 'function'
+        or not valid_segment_coords(x1, y1, x2, y2)
+    then
+        return 0, 0
+    end
+    local water_n, cover_n = 0, 0
+    for s = 1, 5 do
+        local t = s / 6.0
+        local dw, dc = count_point_ground(game, bits, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+        water_n, cover_n = water_n + dw, cover_n + dc
+    end
+    return water_n / 5.0, cover_n / 5.0
+end
+
+local function is_revealed_anchor(e, rule)
+    if not e or e.destroyed == true or type(rule.is_anchor_work) ~= 'function' then
+        return false
+    end
+    local kind, revealed = rule.classify_object(e.type_name)
+    return revealed == true and rule.is_anchor_work(kind)
+end
+
+-- Stock Muddy_Terrain_Region_Aura_Effect_Generator checks ExcludedStates on SourcePlayer
+-- (EnvironmentPlayer), which never receives StrategicWeatherSeasonWinter in stock/0.22
+-- (only Human/Skirmish players do), so winter water still slows until winter-ground XML lands.
+local function is_water_frozen(game)
+    if type(game) ~= 'table' or type(game.Get_Environment_Player) ~= 'function' then
+        return false
+    end
+    local ok, env_player = pcall(game.Get_Environment_Player)
+    return ok and env_player ~= nil and in_state(game, env_player, 'StrategicWeatherSeasonWinter')
+end
+
+---Annotate up to `MAX_ANNOTATED_ANCHORS` revealed anchor works with approach water/cover fractions
+---(zeroes water only when EnvironmentPlayer freezes the mud aura; keeps cover; no-op on dry maps).
+---@param game table?
+---@param bits table?
+---@param enemies table[]
+---@param from_x number?
+---@param from_y number?
+---@param rule table?
+function M.annotate_work_ground(game, bits, enemies, from_x, from_y, rule)
+    if not has_ground_bits(bits) or type(rule) ~= 'table' or type(enemies) ~= 'table' then
+        return
+    end
+    local frozen = is_water_frozen(game)
+    local annotated = 0
+    for i = 1, #enemies do
+        if annotated >= MAX_ANNOTATED_ANCHORS then
+            break
+        end
+        local e = enemies[i]
+        if is_revealed_anchor(e, rule) then
+            local wf, cf = M.sample_segment_ground(game, bits, from_x, from_y, e.x, e.y)
+            e.approach_water_frac = (not frozen and wf > 0) and wf or nil
+            e.approach_cover_frac = cf > 0 and cf or nil
+            annotated = annotated + 1
+        end
+    end
+end
+
+local function is_rain_slow_active(game, ai_player)
+    if ai_player == nil then
+        return false
+    end
+    for i = 1, #RAIN_SLOW_STATES do
+        if in_state(game, ai_player, RAIN_SLOW_STATES[i]) then
+            return true
+        end
+    end
+    return false
+end
+
+local function point_in_water(game, bits, ref, defense)
+    if
+        type(bits) ~= 'table'
+        or bits.water == nil
+        or type(game.Get_Terrain_Region_Bits_At_Location) ~= 'function'
+    then
+        return false
+    end
+    local cx, cy = obj_pos(game, ref, defense)
+    if cx == nil or cy == nil then
+        return false
+    end
+    local ok, mask = pcall(game.Get_Terrain_Region_Bits_At_Location, cx, cy)
+    return ok and type(mask) == 'number' and has_region_bit(mask, bits.water)
+end
+
+local function count_vanguard_water(game, list, all, sample_n, bits, defense, rain)
+    local in_wat, mud_n = 0, 0
+    for i = 1, sample_n do
+        local ref = list and list[i].ref or all[i]
+        if point_in_water(game, bits, ref, defense) then
+            in_wat = in_wat + 1
+        end
+        if not rain and in_state(game, ref, 'MuddyGroundSlow') then
+            mud_n = mud_n + 1
+        end
+    end
+    return in_wat, mud_n
+end
+
+local function check_vanguard_water_state(game, forces, axis, bits, defense, rain)
+    if type(forces) ~= 'table' then
+        return false, false
+    end
+    local all = collect_ground_refs(forces)
+    if #all == 0 then
+        return false, false
+    end
+    local list = (type(axis) == 'table' and type(axis.x) == 'number' and type(axis.y) == 'number')
+            and sort_companies_by_axis(game, all, axis, defense)
+        or nil
+    local sample_n = math.min(3, #all)
+    local in_wat, mud_n = count_vanguard_water(game, list, all, sample_n, bits, defense, rain)
+    local van_wat = in_wat > 0 and in_wat * 2 >= sample_n
+    local slowed = van_wat or (mud_n > 0 and mud_n * 2 >= sample_n)
+    return van_wat, slowed
+end
+
+local function sample_axis_ground(game, bits, forces, axis, wave_x, wave_y)
+    if type(axis) ~= 'table' then
+        return 0, 0
+    end
+    local sx = wave_x or (type(forces) == 'table' and forces.hq_x) or nil
+    local sy = wave_y or (type(forces) == 'table' and forces.hq_y) or nil
+    return M.sample_segment_ground(game, bits, sx, sy, axis.x, axis.y)
+end
+
+---Collect plain ground/weather movement context (`rain`, `wave_slowed`, `vanguard_in_water`,
+---`water_frac`, `cover_frac`) for speed-aware barrage timing and stall budgets (returns `nil`
+---when dry and clear; zeroes water during Winter freeze while keeping cover; never promotes
+---dry-ground Rainy Season `MuddyGroundSlow` to `Region_Water_00`).
+---@param game table?
+---@param data table?
+---@param forces table?
+---@param axis table?
+---@param bits table?
+---@param defense table?
+---@param wave_x number?
+---@param wave_y number?
+---@return table?
+function M.collect_ground_context(game, data, forces, axis, bits, defense, wave_x, wave_y)
+    if type(game) ~= 'table' or type(data) ~= 'table' then
+        return nil
+    end
+    local frozen = is_water_frozen(game)
+    local rain = is_rain_slow_active(game, data.AIPlayer)
+    local van_wat, wave_slowed = false, false
+    if not frozen then
+        van_wat, wave_slowed = check_vanguard_water_state(game, forces, axis, bits, defense, rain)
+    end
+    local wf, cf = sample_axis_ground(game, bits, forces, axis, wave_x, wave_y)
+    if frozen then
+        wf = 0
+    end
+    if not rain and not wave_slowed and wf <= 0 and cf <= 0 then
+        return nil
+    end
+    return {
+        rain = true_or_nil(rain),
+        wave_slowed = true_or_nil(wave_slowed),
+        vanguard_in_water = true_or_nil(van_wat),
+        water_frac = wf > 0 and wf or nil,
+        cover_frac = cf > 0 and cf or nil,
+    }
 end
 
 ---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`

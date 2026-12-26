@@ -105,7 +105,7 @@ end
 
 local function land(confirm, t, count)
     local report = assert(t.plan())
-    confirm(report.count == count + 2 and t.probes >= count and t.writes == 0)
+    confirm(report.count == count + 2 and t.probes >= count and t.writes == 0, t.field.instance .. t.log)
     local step = t.push(report)
     confirm(step() == 'pending' and t.writes == count)
     confirm(step() == 'ready')
@@ -463,7 +463,7 @@ local function newFields(confirm, fresh, env)
     -- Étrépilly and Monthiers, with the Allied command on the north bank.
     for _, shape in ipairs({
         { 'standard', 7220, 11620, -9100, -10780, 'V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916' },
-        { 'compact', -6700, 10820, 1460, -9180, 'V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916' },
+        { 'compact', -9580, 10820, 1460, -9180, 'V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916' },
     }) do
         route.frame, site.homeX, site.homeY, site.awayX, site.awayY, site.instance = unpack(shape)
         site.relief = { F1 = north, F2 = south }
@@ -515,13 +515,15 @@ return function(confirm, fixture, source, make)
     newFields(confirm, fresh, env)
     local old = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    for _, region in ipairs({ 19, 20, 91 }) do
-        for level, name in pairs(env.depthData.routes[region].sites) do
-            local site = env.depthData.sites[name]
-            for _, german in ipairs({ false, true }) do
-                local deployment = fresh(german, region, level)
-                deployment.survey = german and site.relief.F2 or site.relief.F1
-                delivered(confirm, deployment, deployment.survey)
+    for region, route in pairs(env.depthData.routes) do
+        for level, name in pairs(route.sites) do
+            if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
+                local site = env.depthData.sites[name]
+                for _, german in ipairs({ false, true }) do
+                    local deployment = fresh(german, region, level)
+                    deployment.survey = german and site.relief.F2 or site.relief.F1
+                    delivered(confirm, deployment, deployment.survey)
+                end
             end
         end
     end

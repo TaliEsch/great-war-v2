@@ -12,7 +12,7 @@ local function bytes(item)
     return total
 end
 
-local function capacity(confirm, book, env, transport)
+local function capacity(confirm, book, env, transport, fields)
     local session = book.open(env)
     local ticket = 'DF_31_1'
     local function record(region, level)
@@ -35,12 +35,29 @@ local function capacity(confirm, book, env, transport)
         maximum = math.max(maximum, bytes(entry))
     end
     local restored = book.open(env, saved)
-    confirm(saved.serial == 5 and maximum <= 16384 and bytes(restored.save()) == size)
-    confirm(size <= 60 * 1024 and maximum < 12 * 1024)
+    confirm(saved.serial == fields and maximum <= 16384 and bytes(restored.save()) == size)
+    confirm(size <= fields * 12 * 1024 and maximum < 12 * 1024)
+    for region, route in pairs(env.depthData.routes) do
+        for depth in pairs(route.sites) do
+            local visit = assert(restored.visit(region, depth))
+            confirm(visit.report.count == 192 and visit.field.region == region and visit.field.depth == depth)
+        end
+    end
+    local intact = restored.save()
     saved.fields['32:2'].rows[4] = string.rep('x', 254)
     local partial = book.open(env, saved)
     confirm(partial.visit(32, 2).report.count == 191 and partial.visit(19, 2).report.count == 192)
     confirm(partial.save().fields['32:2'].count == 191)
+    return intact
+end
+
+local function checkStrip(confirm, rows, run, plan)
+    confirm(rows[5].tag == 'A' and rows[6].side == run.side)
+    if run.there.frame == 'compact' then
+        confirm(rows[5].side ~= run.side and plan.captured[5] == rows[5].side)
+    else
+        confirm(not plan.captured[5])
+    end
 end
 
 local function checkProjection(confirm, env, plan, run, option)
@@ -48,7 +65,7 @@ local function checkProjection(confirm, env, plan, run, option)
     for _, work in ipairs(env.carry.census(plan.report, run.target, env.rt.util)) do
         rows[work.id] = work
     end
-    confirm(rows[5].tag == 'A' and rows[6].side == run.side and not plan.captured[5])
+    checkStrip(confirm, rows, run, plan)
     if option == 'dead' then
         confirm(not rows[3] and not rows[4] and rows[5].connections == '')
     else
@@ -64,7 +81,7 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     local project, run = observed(fixture, source, region, depth, option, shape)
     if shape then
         local rows = assert(project())
-        confirm(rows[13].rawY == shape.direction * 12600)
+        confirm(rows[13].rawY == shape.direction * (run.there.shift - 9800))
         confirm(rows[13].side ~= run.side and rows[6].side == run.side)
         local shaped = { depthData = run.depthData }
         for key, value in pairs(env) do
@@ -75,7 +92,7 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     local session = book.open(env)
     session.record(run.here, run.first)
     local capture = assert(book.plan(env, session, run.there))
-    confirm(not capture.returning and capture.count == 2)
+    confirm(not capture.returning and capture.count == (run.there.frame == 'compact' and 3 or 2))
     confirm(not book.plan(env, session, run.here))
     session.record(run.there, run.second)
     local saved = session.save()
@@ -123,10 +140,16 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
             projection(confirm, fixture, source, observed, env, book, 19, depth, mode, verdun)
         end
         local north = { campaign = true, direction = 1 }
+        for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, north)
+        end
         for depth = 1, 2 do
             projection(confirm, fixture, source, observed, env, book, 91, depth, mode, north)
-            projection(confirm, fixture, source, observed, env, book, 20, depth + 1, mode, north)
+            for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+                projection(confirm, fixture, source, observed, env, book, region, depth + 1, mode, north)
+            end
         end
+        projection(confirm, fixture, source, observed, env, book, 32, 3, mode, north)
         -- Étrépilly to Chambry: French command on the north, Germans advance north.
         projection(confirm, fixture, source, observed, env, book, 19, 2, mode, {
             frame = 'standard',
@@ -172,13 +195,18 @@ return function(confirm, fixture, source, observed, transport, rules)
         end,
     }
     local book = lib('V2_Front_GroundBook')
-    capacity(confirm, book, env, transport)
+    capacity(confirm, book, env, transport, 5)
+    local pilot = env.depthData
+    env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    -- 30 replacement fields and the original Thionville opening.
+    local campaign = capacity(confirm, book, env, transport, 31)
+    env.depthData = pilot
     checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)
     local _, north = observed(fixture, source, 32, 1, 'preTurn')
     local _, south = observed(fixture, source, 19, 2, 'dead')
     local _, deep = observed(fixture, source, 32, 2, 'upgrade')
-    rules(confirm, env, transport, lib, north, south, deep)
+    rules(confirm, env, transport, lib, north, south, deep, campaign)
     newPose(confirm, env, book, north)
     refusals(confirm, env, book, north, south)
     session.record(north.here, north.first)

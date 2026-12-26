@@ -16,7 +16,7 @@ The kit (`V2-TEST-modsettings-<rev>.zip`) contains only the Mod Settings framewo
 2. In **Mod Manager**, enable **only** `V2_TEST modsettings`, apply, and let the game restart cleanly.
 3. **Main Menu → Options**:
    - Verify the 4 stock tabs (`GENERAL`, `VIDEO`, `AUDIO`, `CONTROLS`) and the dedicated 5th **`MODS`** tab sit side-by-side in the top tab bar with **zero overlap**.
-   - Click **`MODS`** → take a screenshot confirming `Probe A Settings` (`Relief Timer (s)` slider, `Probe Mode` dropdown) plus the `DLL MODS` section render cleanly at stock row spacing with no clipping.
+   - Click **`MODS`** → take a screenshot confirming `Probe A Settings` (`Relief Timer (s)` slider, `Probe Mode` dropdown) renders cleanly at stock row spacing with no clipping (DLL mod management lives in its own `DLL MODS` tab inside the Mod Manager).
    - Drag/adjust the **`Relief Timer (s)`** slider and change the **`Probe Mode`** dropdown to confirm both controls respond cleanly.
    - Click **`CONTROLS`** and **`GENERAL`** to confirm both stock tabs restore cleanly.
    - Press **Esc** to close Options (verify clean close with no crash).
