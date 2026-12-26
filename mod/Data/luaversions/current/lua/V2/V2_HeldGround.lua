@@ -1158,18 +1158,31 @@ function runtime.open(env, host)
 
     local driver = {}
 
+    function driver.disable_removal(reason)
+        if state.closed then
+            return
+        end
+        state.baseline_ready = false
+        state.removal_disabled = true
+        log_fault_once(host, state, 'protect', reason or 'uncertain restore placement')
+    end
+
     function driver.protect_work(ref)
-        if state.closed or not ref or type(host.game.Get_Object_ID) ~= 'function' then
+        if state.closed then
+            return
+        end
+        if not ref or type(host.game.Get_Object_ID) ~= 'function' then
+            driver.disable_removal('missing restored work ref')
             return
         end
         local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
-        if ok_id and oid ~= nil then
-            state.initial_works[oid] = true
-        end
         local x, y = object_xy(host, ref)
-        if x and y then
-            state.initial_sites[#state.initial_sites + 1] = { x = x, y = y }
+        if not ok_id or oid == nil or not x or not y then
+            driver.disable_removal('incomplete restored work identity')
+            return
         end
+        state.initial_works[oid] = true
+        state.initial_sites[#state.initial_sites + 1] = { x = x, y = y }
     end
 
     function driver.can_edit_work(x, y)

@@ -1200,6 +1200,56 @@ local function test_deferred_nobuild_during_deep_front_restore()
     check(#logs >= 1, 'restore logs recorded')
 end
 
+local function verify_restore_latch(serial, trigger, label)
+    local _, senv, _, _, w = make_verdun_g1_case(serial, true)
+    local rest = true
+    w.host.is_restoring = function()
+        return rest
+    end
+    local d = assert(HGRuntime.open(senv, w.host), label .. ' runtime opens')
+    trigger(d)
+    rest = false
+    local work = w.add_building(530 + serial, w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_tick(1)
+    d.on_work({ Object = work })
+    check(#w.removed_works == 0, label .. ' latches removal off')
+    check(d.can_edit_work(2900, 4000) == false, label .. ' keeps passive paid-turn veto')
+end
+
+local function test_restore_failure_latches_and_positive_readiness()
+    -- Missing ID or missing XY in protect_work latches removal_disabled = true
+    verify_restore_latch(16, function(d)
+        d.protect_work({ id = nil, x = 2400, y = 4000, unit_type = 'FIRING_TRENCH_BASIC' })
+    end, 'missing ID')
+    verify_restore_latch(17, function(d)
+        d.protect_work({ id = 540, x = nil, y = nil, unit_type = 'FIRING_TRENCH_BASIC' })
+    end, 'missing XY')
+    -- Uncertain place (nil ref / throw during pending restore) via disable_removal latches removal off
+    verify_restore_latch(18, function(d)
+        d.disable_removal('uncertain restore placement')
+    end, 'uncertain place')
+
+    -- Stopped/closed Deployment (Deployment.stop sets closed=true, step=nil) must NOT latch restored ready:
+    -- verify real V2_MarchOrders is_restoring stays true when Deployment reports restored()==false
+    local _, senv_s, link_s, ticket_s, w_s = make_verdun_g1_case(19, true)
+    local clock_s, obj_s, glob_s = make_stock_timer_clock(), {}, {}
+    ---@type table?
+    local cap_s = nil
+    local env_s = make_march_orders_env(senv_s, link_s, w_s, clock_s, glob_s, obj_s, function(spec)
+        cap_s = spec
+    end)
+    env_s.V2Engine.Get_Native_Recreate_Suppressed = function()
+        return true
+    end
+    loader('tools/lua/return/V2_MarchOrders.lua', env_s)
+    local spec_s = assert(cap_s, 'MarchOrders bound spec for stopped-deploy test')
+    local d_s = assert(spec_s.open(senv_s, link_s.api, w_s.host.game, w_s.host.locate, ticket_s), 'open ok')
+    local work_s = w_s.add_building(550, w_s.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d_s.on_tick(1)
+    d_s.on_work({ Object = work_s })
+    check(#w_s.removed_works == 0, 'V2_MarchOrders never deletes without positive driver.restored()==true')
+end
+
 local function test_baseline_failure_latches_removal_and_protects_non_trench()
     -- Case 1: transient Collect failure at open() followed by success later must latch removal OFF,
     -- protecting ALL old works while keeping passive NoBuild_Zone marker and paid-turn veto active.
@@ -1303,5 +1353,6 @@ test_standing_kv_fault_isolation()
 test_march_orders_stock_timer_and_fault_logging()
 test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
 test_deferred_nobuild_during_deep_front_restore()
+test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 print('test_held_ground_runtime: PASS')

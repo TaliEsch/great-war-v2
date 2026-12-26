@@ -60,9 +60,12 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         if entry then
             entry.started = true
         end
-        local ref, why = place(...)
-        if ref and type(protect_work) == 'function' then
-            pcall(protect_work, ref)
+        local ok_p, ref, why = pcall(place, ...)
+        if type(protect_work) == 'function' then
+            pcall(protect_work, ok_p and ref or nil)
+        end
+        if not ok_p then
+            error(ref)
         end
         return ref, why
     end
@@ -236,7 +239,7 @@ local function install()
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, hg_driver, active, restored_ready
+    local driver, hg_driver, active, restored_ready, uncertain_place
     local remove_work = V2Engine.Remove_Structure
     local function is_restoring()
         if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
@@ -245,11 +248,23 @@ local function install()
         if restored_ready then
             return false
         end
-        if driver and type(driver.restoring) == 'function' and driver.restoring() == false then
+        if driver and type(driver.restored) == 'function' and driver.restored() == true then
             restored_ready = true
             return false
         end
         return true
+    end
+    local function mark_placed(ref)
+        if ref then
+            if hg_driver then
+                hg_driver.protect_work(ref)
+            end
+        elseif is_restoring() then
+            uncertain_place = true
+            if hg_driver then
+                hg_driver.disable_removal('uncertain restore placement')
+            end
+        end
     end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
         if driver then
@@ -285,6 +300,9 @@ local function install()
             env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work, is_restoring))
         if opened then
             hg_driver = opened
+            if uncertain_place then
+                opened.disable_removal('uncertain restore placement')
+            end
             if opened.active() and type(Register_Global_Signal) == 'function' then
                 pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
                 pcall(Register_Global_Signal, 'TrenchObjectCreated', on_work)
@@ -327,11 +345,7 @@ local function install()
         host.editable = function(x, y)
             return not hg_driver or hg_driver.can_edit_work(x, y)
         end
-        local ok, result = pcall(deploy, host, offer, env, seat, remove_work, function(ref)
-            if hg_driver then
-                hg_driver.protect_work(ref)
-            end
-        end)
+        local ok, result = pcall(deploy, host, offer, env, seat, remove_work, mark_placed)
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.
             active = false
