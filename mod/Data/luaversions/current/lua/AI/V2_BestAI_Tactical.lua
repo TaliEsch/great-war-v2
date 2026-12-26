@@ -502,7 +502,7 @@ local function has_other_sector_bleeding(s, st, army_read, rear_id)
     if st.yielded ~= true or type(army_read.by_sector) ~= 'table' then
         return false
     end
-    local min_loss = (HOST.EnemyData and HOST.EnemyData.other_sector_bleed_min) or 1.5
+    local min_loss = (HOST.CommanderData and HOST.CommanderData.other_sector_bleed_min) or 1.5
     local saved_rear = type(s) == 'table' and s.yield_rear_id or nil
     for sid, loss in pairs(army_read.by_sector) do
         if

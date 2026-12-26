@@ -3305,6 +3305,62 @@ local function test_patch02_shattered_infantry_release()
     confirm(live_retreats == 2 and orders ~= nil)
 end
 
+local function assert_hq_abort_and_stall(base_p)
+    -- Abort on losses >= 5.0: resets axis_losses to 0 on fallback CP 9302, marks HQ 9309 failed,
+    -- and does NOT leak HQ losses onto 9302 to trigger an immediate false CALL_OFF_HOLD.
+    base_p.hq_status = nil
+    local st_hq_bleed = {
+        phase = 'ASSAULT',
+        axis_id = 9309,
+        axis_x = 0,
+        axis_y = 9000,
+        axis_kind = 'HQ',
+        hq_push_active = true,
+        initial_enemy_cps = 3,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 6,
+        axis_losses = 5.5,
+    }
+    local st_abort_loss = step_attack_n(st_hq_bleed, base_p, 1)
+    confirm(st_abort_loss.hq_push_active == false)
+    confirm(st_abort_loss.axis_id == 9302)
+    confirm(st_abort_loss.axis_losses == 0)
+    confirm(st_abort_loss.failed_axis_id == 9309)
+    confirm(st_abort_loss.phase ~= 'HOLD_REBUILD')
+    -- Next tick on 9302 stays on 9302 without re-diving failed HQ 9309 or calling off.
+    local st_abort_next = step_attack_n(st_abort_loss, base_p, 1)
+    confirm(st_abort_next.axis_id == 9302)
+    confirm(st_abort_next.phase ~= 'HOLD_REBUILD')
+
+    -- Stalled HQ push (phase_ticks >= wave_stall_ticks, mob >= 4, losses < 5.0) replans onto 9302,
+    -- clears hq_push_active, marks HQ failed, and does NOT flip back into an infinite HQ stall loop.
+    local st_hq_stall = {
+        phase = 'CLOSING',
+        phase_ticks = AttackData.wave_stall_ticks,
+        axis_id = 9309,
+        axis_x = 0,
+        axis_y = 9000,
+        axis_kind = 'HQ',
+        hq_push_active = true,
+        initial_enemy_cps = 3,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        axis_losses = 1.0,
+        stalled_waves = 0,
+    }
+    local st_post_stall = step_attack_n(st_hq_stall, base_p, 1)
+    confirm(st_post_stall.hq_push_active == false)
+    confirm(st_post_stall.axis_id == 9302)
+    confirm(st_post_stall.failed_axis_id == 9309)
+    local st_post_stall2 = step_attack_n(st_post_stall, base_p, 1)
+    confirm(st_post_stall2.hq_push_active == false)
+    confirm(st_post_stall2.axis_id == 9302)
+end
+
 local function test_patch05_breakthrough_hq_push()
     local base_p = {
         era = 'mid',
@@ -3346,6 +3402,8 @@ local function test_patch05_breakthrough_hq_push()
     confirm(
         st_abort.hq_push_active == false and st_abort.axis_id == 9302 and st_abort.axis_kind == 'CONTROL_POINT'
     )
+    assert_hq_abort_and_stall(base_p)
+
     -- Failed HQ axis after HOLD_REBUILD must NOT immediately re-dive HQ.
     base_p.hq_status = nil
     local st_fail = step_attack_n({ initial_enemy_cps = 3, failed_axis_id = 9309 }, base_p, 1)

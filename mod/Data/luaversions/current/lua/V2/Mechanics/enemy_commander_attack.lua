@@ -1056,7 +1056,17 @@ local function try_empty_handover(cfg, state, active, works, spotted, payload)
     return fresh, fresh ~= nil and 0 or next_empty
 end
 
-local function axis_result(axis, reset, captured, stalled, handed_on, empty_ticks, hq_switch)
+local function axis_result(
+    axis,
+    reset,
+    captured,
+    stalled,
+    handed_on,
+    empty_ticks,
+    hq_switch,
+    hq_abort,
+    failed_override
+)
     return {
         axis = axis,
         reset = reset,
@@ -1065,6 +1075,8 @@ local function axis_result(axis, reset, captured, stalled, handed_on, empty_tick
         handed_on = handed_on,
         empty_ticks = empty_ticks,
         hq_switch = hq_switch == true,
+        hq_abort = hq_abort == true,
+        failed_override = failed_override,
     }
 end
 
@@ -1222,7 +1234,7 @@ local function carry_prev_progress(next_state, state, res)
 end
 
 local function compute_axis_counters(state, res, payload)
-    if res.captured or res.handed_on or res.hq_switch then
+    if res.captured or res.handed_on or res.hq_switch or res.hq_abort then
         return 0, 0
     end
     local prev_losses = state.axis_losses or 0
@@ -1264,7 +1276,7 @@ local function init_next_state(state, res, payload)
         hold_ticks = 0,
         called_off = false,
         last_order = 'HOLD',
-        failed_axis_id = (not res.captured) and state.failed_axis_id or nil,
+        failed_axis_id = res.failed_override or ((not res.captured) and state.failed_axis_id or nil),
     }
     attach_axis_fields(next_state, state, res)
     carry_prev_progress(next_state, state, res)
@@ -1306,30 +1318,41 @@ local function filter_non_hq_works(works)
     return out
 end
 
+local function plan_non_hq_fallback(cfg, state, works, spotted, payload)
+    local non_hq = filter_non_hq_works(works)
+    if #non_hq == 0 then
+        return nil
+    end
+    return M.plan_axis(
+        cfg,
+        non_hq,
+        payload.hq_x or 0,
+        payload.hq_y or 0,
+        spotted,
+        payload.persona_mods,
+        state.failed_axis_id
+    )
+end
+
 local function resolve_attack_axis(cfg, state, works, spotted, payload, init_cps)
     local hq_opp = hq_push_odds_good(state, works, spotted, payload, init_cps)
     if hq_opp ~= nil and state.axis_id ~= hq_opp.id then
         return axis_result(hq_opp, true, false, false, false, 0, true), true
     end
     if hq_opp == nil and state.hq_push_active == true and state.axis_kind == 'HQ' then
-        local non_hq = filter_non_hq_works(works)
-        local fallback = #non_hq > 0
-                and M.plan_axis(
-                    cfg,
-                    non_hq,
-                    payload.hq_x or 0,
-                    payload.hq_y or 0,
-                    spotted,
-                    payload.persona_mods,
-                    state.failed_axis_id
-                )
-            or nil
+        local fallback = plan_non_hq_fallback(cfg, state, works, spotted, payload)
         if fallback ~= nil then
-            return axis_result(fallback, true, false, false, false, 0, false), false
+            local failed_hq = (state.axis_losses or 0) >= 5.0 and state.axis_id or nil
+            return axis_result(fallback, true, false, false, false, 0, false, true, failed_hq), false
         end
     end
     local res = resolve_axis(cfg, state, works, spotted, payload)
-    return res, hq_opp ~= nil
+    if res.stalled == true and state.axis_kind == 'HQ' then
+        res.failed_override = state.axis_id
+        return res, false
+    end
+    local hq_active = hq_opp ~= nil and res.axis ~= nil and res.axis.kind == 'HQ'
+    return res, hq_active
 end
 
 local function step_hold_rebuild(state, payload, cfg)
