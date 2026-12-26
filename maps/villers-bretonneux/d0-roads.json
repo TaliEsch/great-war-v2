@@ -1,0 +1,24 @@
+{
+  "meet": [
+    ["Harbonnieres", "end", "National"],
+    ["Traverse", "start", "Bayonvillers"],
+    ["Diagonal", "end", "National"],
+    ["Sart", "start", "Harbonnieres"],
+    ["Sart", "end", "Hollow"],
+    ["Parc", "start", "Harbonnieres"],
+    ["Parc", "end", "Hollow"],
+    ["Star", "start", "Auberge"],
+    ["Star", "end", "National"],
+    ["SouthRide", "start", "Auberge"],
+    ["SouthRide", "end", "Verge"],
+    ["Verge", "start", "Harbonnieres"],
+    ["Verge", "end", "National"],
+    ["WestRide", "end", "Auberge"],
+    ["SartEdge", "end", "Auberge"],
+    ["Croft", "start", "Harbonnieres"],
+    ["Croft", "end", "Cart"],
+    ["EastFork", "start", "National"],
+    ["Boundary", "end", "Cart"],
+    ["FieldSpur", "end", "SouthWest"]
+  ]
+}
