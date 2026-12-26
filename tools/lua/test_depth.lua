@@ -229,15 +229,15 @@ end
 -- Nancy has only two stars. The first Metz battle stays on its stock map.
 -- Meaux has three stars and swaps at full strength, even for the same order.
 local function regional(confirm, rt, integrated)
-    local function advance(origin, dest, french, stars, maximum, depth)
+    local function advance(origin, dest, french, stars, maximum, depth, limit)
         local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
         local start = {
             source = origin,
             dest = dest,
             attacker = french and allied or german,
             defender = french and german or allied,
-            origin = french and 2 or 4,
-            originMaximum = french and 2 or 4,
+            origin = limit or (french and 2 or 4),
+            originMaximum = limit or (french and 2 or 4),
             stars = stars,
             maximum = maximum,
         }
@@ -262,6 +262,19 @@ local function regional(confirm, rt, integrated)
         advance(13, 20, true, stars, 4, 5 - stars)
         advance(16, 91, false, stars, 3, 4 - stars)
     end
+    for _, approach in ipairs({
+        { 62, 16, false, 2 },
+        { 39, 23, false, 2 },
+        { 19, 33, true, 4 },
+        { 37, 40, true, 3 },
+    }) do
+        local from, to, french, limit = unpack(approach)
+        advance(from, to, french, 4, 4, nil, limit)
+        for stars = 3, 1, -1 do
+            advance(from, to, french, stars, 4, 5 - stars, limit)
+        end
+    end
+    advance(19, 32, true, 1, 4, 4, 4)
     first.data = previous
 end
 
@@ -276,14 +289,27 @@ return function(confirm, fixture, source, export)
     fixed(confirm, export, cfg, rule, rt, header)
     local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     local rows = { header }
+    rows[#rows + 1] = '16,2,ANY,V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916,-1\n'
+    rows[#rows + 1] = '16,3,ANY,V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916,-1\n'
+    rows[#rows + 1] = '16,4,ANY,V2_CHATEAU_THIERRY_D3_BOIS_DE_BELLEAU_LUCY_1916,-1\n'
     for level, name in ipairs({ 'VILLE_DEVANT_CHAUMONT', 'BOIS_DES_CAURES', 'BEAUMONT', 'LOUVEMONT' }) do
         rows[#rows + 1] = '19,' .. level .. ',ANY,V2_VERDUN_D' .. (level - 1) .. '_' .. name .. '_1916,-1\n'
     end
     for i, name in ipairs({ 'VIONVILLE_FLAVIGNY', 'REZONVILLE', 'REZONVILLE_GRAVELOTTE' }) do
         rows[#rows + 1] = '20,' .. (i + 1) .. ',ANY,V2_METZ_D' .. i .. '_' .. name .. '_1916,-1\n'
     end
+    rows[#rows + 1] = '23,2,ANY,V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916,-1\n'
+    rows[#rows + 1] = '23,3,ANY,V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916,-1\n'
+    rows[#rows + 1] = '23,4,ANY,V2_SOISSONS_D3_AIZY_JOUY_1916,-1\n'
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
+    rows[#rows + 1] = '32,4,ANY,V2_THIONVILLE_D3_GREMILLY_AZANNES_1916,-1\n'
+    rows[#rows + 1] = '33,2,ANY,V2_STENAY_D1_CHASSOGNE_1916,-1\n'
+    rows[#rows + 1] = '33,3,ANY,V2_STENAY_D2_VILLERS_1916,-1\n'
+    rows[#rows + 1] = '33,4,ANY,V2_STENAY_D3_TAILLY_1916,-1\n'
+    rows[#rows + 1] = '40,2,ANY,V2_PERONNE_D1_HARDECOURT_1916,-1\n'
+    rows[#rows + 1] = '40,3,ANY,V2_PERONNE_D2_MAUREPAS_1916,-1\n'
+    rows[#rows + 1] = '40,4,ANY,V2_PERONNE_D3_COMBLES_1916,-1\n'
     for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
         rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
     end
