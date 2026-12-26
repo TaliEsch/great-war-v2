@@ -26,6 +26,7 @@ from . import (
     scenery,
     ted,
     ted_container,
+    water_region,
 )
 from .ted_content import _name, fields
 
@@ -534,7 +535,7 @@ class Render:
         templates = Path(self.cfg["sob_templates_dir"])
         for suffix, method, extra in (
             ("_CTRL.sob", g.build_ctrl_sob, ()),
-            ("_SHARED.sob", g.build_shared_sob, (self.wet,)),
+            ("_SHARED.sob", g.build_shared_sob, (water_region.surface(self.spec.raw_json, self.old, self.wet),)),
         ):
             template = min(templates.glob("*" + suffix))
             base(suffix).write_bytes(method(template, self.spec, self.z, *extra, base(suffix)))

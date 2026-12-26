@@ -39,13 +39,16 @@ def _knots(reach):
 
 
 def replace(layout, recipe):
-    """Only change the survey geometry, not a channel's movement, bridges or width."""
+    """Keep channel identities, bridges and measured widths. Allow a first open-water survey."""
     require(recipe.keys() == {"streams", "sources"}, "water recipe fields")
     old, new = layout["streams"], recipe["streams"]
     require(isinstance(new, list) and new and isinstance(recipe["sources"], list), "water lists")
     require(len(new) >= len(old), "missing watercourse")
     for a, b in zip(old, new[: len(old)], strict=True):
-        require({**a, "pts_xy": None} == {**b, "pts_xy": None}, "changed stream identity or crossings")
+        identity = dict(a, pts_xy=None)
+        if "width_u" not in a and "width_u" in b and _bed(b)[0] == "open":
+            identity["width_u"] = b["width_u"]
+        require(identity == {**b, "pts_xy": None}, "changed stream identity or crossings")
     for extra in new[len(old) :]:
         require(_bed(extra)[0] == "open" and not extra.get("crossings"), "unexpected additional channel")
     layout.update(streams=new, water_sources=recipe["sources"])
@@ -126,6 +129,8 @@ def trace(layout, meta, prior):
     sources = unique(_source(item) for item in layout.get("water_sources", []))
     ends, unused = _ends(lines, sources, (w, h))
     report = dict(reaches=len(lines), sources=len(sources), ends=ends, unused=unused, failed=bool(ends or unused))
+    for line in lines:
+        _bed(line)
     if meta["seam_row"]:
         _bank(report, (w, h), layout, meta, prior)
     return report

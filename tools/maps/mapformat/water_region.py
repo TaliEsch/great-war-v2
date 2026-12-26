@@ -1,0 +1,90 @@
+"""Retain the occupied water region, including shallow beds absent from terrain heights."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from tools.twwf.validation import integer, require, unique
+
+from . import finish, ford, sob, streams, woods
+from .command_grade import _one, _records
+from .ted_content import _name, fields
+
+GRID_TYPES = {8032013: "<u4", 8032016: "<u8"}
+
+
+def _binary(data, shape):
+    grid = _one(_records(data), 6000, 8032011)
+    size = fields(_one(grid, 8032012))
+    require(tuple(int.from_bytes(size[key], "little") for key in (1, 0)) == shape, "stock region shape")
+    slots = unique(
+        (_name(_one(row, 8032112)), int.from_bytes(fields(_one(row, 8032111))[0], "little"))
+        for _, row in _one(grid, 8032014)
+    )
+    if woods.WATER not in slots:
+        return np.zeros(shape, bool)
+    ((tag, raw),) = [(tag, value) for tag, value in grid if tag in GRID_TYPES]
+    cells = np.frombuffer(raw, dtype=GRID_TYPES[tag]).reshape(shape)
+    bit = integer(slots[woods.WATER], 0, cells.itemsize * 8 - 1)
+    return (cells & (1 << bit)) != 0
+
+
+def _xml(path, shape):
+    layer = sob.Objects(path, path.read_bytes())
+    require(layer.cells.shape == shape, "wrong water region shape")
+    return (layer.cells & (1 << layer.slots[woods.WATER])) != 0
+
+
+def _parent(layout, path, shape):
+    if path.suffix == ".TED":
+        shared = finish.shared(layout["previous_map"], layout)
+        return _binary(path.with_name(shared + ".SOB").read_bytes(), shape), {}
+    info = json.loads((path.parent / finish.META).read_bytes())
+    water = _xml(path.with_name(path.stem + "_SHARED.sob"), shape)
+    if "land" in info:
+        # An existing baked map has an authoritative region but no paper survey.
+        return water, None
+    paper = path.parents[1] / "input" / (info["map_id"] + ".json")
+    survey = json.loads(paper.read_bytes())
+    require(survey["map_id"] == layout["previous_map"], "wrong water survey")
+    return water, survey
+
+
+def surface(layout, old, wet):
+    """Never infer the captured area from the new map's water plane."""
+    if not old.prior:
+        return wet
+    inherited, paper = _parent(layout, old.prior, wet.shape)
+    result = wet.copy()
+    if paper is None:
+        result |= ford.shallow(layout["streams"], wet.shape)
+    return old.copy(result, inherited)
+
+
+def review(folder, layout, meta):
+    """Read the actual finished cells back; check paper bends and both sides of the join."""
+    stop = meta["seam_row"]
+    if not stop:
+        return streams.trace(layout, meta, None)
+    shape = tuple(meta["shape"])
+    rim, _, shift = finish.span(layout, meta, shape[0])
+    forward = meta["attack_direction"] == "north"
+    prior, paper = _parent(layout, Path(meta["parent_ted_path"]), shape)
+    report = streams.trace(layout, meta, paper)
+    final = _xml(folder / (meta["leaf"] + "_SHARED.sob"), shape)
+    inherited = finish.seen(prior, forward)[shift : shift + stop]
+    view = finish.seen(final, forward)
+    changed = np.count_nonzero(inherited != view[:stop])
+    report["changed_cells"] = int(changed)
+    report["failed"] |= bool(changed)
+    if paper is None:
+        # Compare the actual mouth widths, not just the nearest line centre.
+        measured = ford.shallow(layout["streams"], shape)
+        marked = finish.seen(measured, forward)
+        columns = slice(rim, -rim)
+        missed = inherited[-1, columns] != marked[stop - 1, columns]
+        missing = marked[stop:, columns] & ~view[stop:, columns]
+        report.update(mouth_errors=int(missed.sum()), missing_shallows=int(missing.sum()))
+        report["failed"] |= bool(missed.any() or missing.any())
+    return report
