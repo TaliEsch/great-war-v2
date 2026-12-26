@@ -334,6 +334,8 @@ def build(art, validate_pair):
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     stock = pkg.WORK / "game/ModTools/src"
+    # The five approaches inherit their control and movement files from dated parents.
+    pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
     pkg.front_stock(stock)
     pkg.rain_stock(stock)
     pkg.bombers_stock(stock)
