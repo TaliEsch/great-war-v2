@@ -4,15 +4,26 @@ Allied region 16, Rethel → Château-Thierry (`FAR_MAP_B_NORMAL_SIDE_B`), not t
 
 ## Repeat the private build
 
-Use the [production setup and field function](../production.md) with the Château layouts. [recipe.json](recipe.json) pins `<id>.json`, `<id>_smoothed.json` and `<id>.npz` in that order. Use the stored Belleau corridor (IGN RGE ALTI and État-major), not a blank mask. No fades or manual overrides. The Allied Home boundaries at Y 10,510 / 8,220 / 9,110 leave every rear flag in its sector.
+Use the [production setup and field function](../production.md) with the Château layouts. [recipe.json](recipe.json) pins `<id>.json`, `<id>_smoothed.json` and `<id>.npz` in that order. Use the stored Belleau corridor (IGN RGE ALTI and État-major), not a blank mask. No fades or manual fixes. Supply `stock` and `src` as in the [places step](../production.md). The Allied Home boundaries at Y 10,510 / 8,220 / 9,110 leave every rear flag in its sector.
 
 ```bash
 layouts=$(realpath ../gq-layout-chateau/work/layout)
+p="$PWD/maps/chateau-thierry"
+mkdir -m700 "$batch/layouts" || exit 1
 status=0
 for n in 1 2 3; do
     id=chateau-thierry-d$n; parent=()
     if ((n > 1)); then parent=(--parent "$batch/chateau-thierry-d$((n-1))/clean"); fi
-    field "$layouts/$id.json" "$id" --roads "maps/chateau-thierry/d$n-roads.json" "${parent[@]}" || exit 1
+    file="$layouts/$id.json"; water=()
+    if ((n < 3)); then water=(--water "$p/d$n-water.json"); fi
+    # Replace whole sites: heights and reasons belong to the original locations.
+    jq -es '.[0] as $a | .[1] as $b | $a * $b | del(.verification) |
+        .hqs = ($a.hqs + ($b.hqs // {})) |
+        .flags.attacker = ($a.flags.attacker + ($b.flags.attacker // {}))' \
+        "$file" "$p/d$n-starts.json" >"$batch/layouts/$id.json" || exit 1
+    file="$batch/layouts/$id.json"
+    field "$file" "$id" --roads "$p/d$n-roads.json" "${parent[@]}" "${water[@]}" \
+        --places "$p/d$n-places.json" "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML" || exit 1
     (cd "$batch/$id/clean" && sha256sum -c SHA256SUMS.txt) || exit 1
     d="$batch/$id"
     openchamber-heavy run chateau-r4 -- "$s/.venv/bin/python" -B -c 'import sys,json,pathlib,check_generated_maps as c; r=c.check_candidate(*map(pathlib.Path,sys.argv[1:])); print(json.dumps(r,indent=2)); sys.exit(r["overall"]!="PASS")' "$d/clean" "$d/input/$id.json" "$facts" "$d/input/styles.json" >"$d/r4.json" || status=1
@@ -20,7 +31,9 @@ done
 openchamber-heavy run chateau-banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review "$batch"/chateau-thierry-d{1,2,3} && test "$status" = 0
 ```
 
-Each German HQ follows the last Allied HQ by −19,200 Y. Fronts are 5,760 apart. Survey means favour defenders by 16.1 / 9.5 / 30.9 m; buildable ratios are 1.050 / 1.048 / 1.035.
+Each German HQ follows the last Allied HQ by −19,200 Y. Move the Givry pair three trench spaces west together. The Clignon clears both ends of each command strip by at least 1,320 units. The original survey kept the fronts 5,760 apart. D2 now allows a 5,600 gap at two left-hand knots so the German left can dig. Two sector boundaries put a whole trench on each side of the Clignon approaches. D3 moves B along the ridge. Check both armies’ offers on the finished ground with scenery, then again on the saved mesh. Never borrow a trench from the pilot.
+
+Original survey means favour defenders by 16.1 / 9.5 / 30.9 m; buildable ratios are 1.050 / 1.048 / 1.035.
 
 - `V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916` · The Germans start in captured farmland. A flanks Hill 193 along Rue Creuse; B holds the Monthiers junction. X guards the Givry exit; Y overlooks the plateau road across the wooded hill. The Allied HQ shelters behind Givry.
 - `V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916` · From Givry, A covers the valley descent, B the station crossing and C the Torcy approach. X guards the open eastern ridge, Y the central spur and Z the western highway. The Allied HQ sits behind the Belleau–Torcy ridge.
@@ -40,4 +53,4 @@ Each German HQ follows the last Allied HQ by −19,200 Y. Fronts are 5,760 apart
 10. **Pictures.** Compare the actual TED overlay, fresh minimap, hillshade, six camera angles and 13 stock fields. Keep one 1916 look, seasonal trees and stock rain, summer and winter settings. No baked snow. Independent visual review, editor bake, saved mesh and player crossing remain open.
 11. **Water (roll9 layout revision).** `d1-water.json` and `d2-water.json` replace the stream lists, retaining shallow, open movement and the survey widths. The IGN Carte d’État-Major (1820–1866) marks **Moulin** above Monthiers (buildings near 730, −8000), distinct from Moulin de Brise. The French Plan Directeur (29 July 1918) shows the divided Gué reach. The real upstream course falls on dry stock. Represent its mill head at 3200, −4890 in the same valley: `pond` is an interpretation, not a labelled pond, a spring or a modern fishpond. Keep the R02 ford at 4295, −5174, both arms and the R01 and R03b crossings.
 
-At Givry, follow the IGN RGE ALTI valley from Ru Cornu (−6047.7, 12264.4) into the surveyed Clignon reach, not an impoundment. The same bend follows the R06 crossing in both fields. At D1 Y 13860 → D2 Y −5340 both channels share X −3667.363087 and 11922.068724 respectively; the latter also passes the side at X 12620, Y 12066.6 in D1. All seven overlapping polylines carry the same knots in order, shifted −19200. No water reaches D3. These are layout and road-overlay checks, not regenerated ground or play evidence.
+At Givry, follow the IGN RGE ALTI valley from Ru Cornu (−6047.7, 12264.4) into the surveyed Clignon reach, not an impoundment. The same bend follows the R06 crossing in both fields. At D1 Y 13860 → D2 Y −5340 both channels share X −3667.363087 and 11922.068724 respectively; the latter also passes the side at X 12620, Y 12066.6 in D1. All seven overlapping polylines carry the same knots in order, shifted −19200. No water reaches D3. Rechecked the regenerated fields after the start changes: the 17, 14 and zero reaches agree across both joins. The shallow courses remain passable. These are paper, movement and shared-region checks, not play evidence.

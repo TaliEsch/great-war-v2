@@ -108,7 +108,12 @@ def validate_standalone(root, stock):
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
     lua, paths = pilot.replay_inputs(root, stock)
     subprocess.run([lua, "tools/lua/test_ott_compat.lua", *paths], cwd=pkg.ROOT, check=True)
-    for script in ("test_enemy_commander_stage2", "test_enemy_commander_strategic", "test_general_personas"):
+    for script in (
+        "test_enemy_commander_stage2",
+        "test_enemy_commander_strategic",
+        "test_general_personas",
+        "test_trench_siting",
+    ):
         subprocess.run([lua, f"tools/lua/{script}.lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 

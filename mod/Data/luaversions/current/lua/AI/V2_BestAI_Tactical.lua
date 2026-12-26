@@ -15,6 +15,7 @@ local stock_ok = ok_stock
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
+local SitingData, SitingRule, SitingAdapter
 local OTTCompat
 local deps_ok = stock_ok
 
@@ -33,6 +34,31 @@ local function load_optional_dep(loader)
     end
     local ok, mod = pcall(loader)
     return (ok and type(mod) == 'table') and mod or nil
+end
+
+local function valid_siting_bundle(siting_data, siting_rule, siting_adapter)
+    return type(siting_data) == 'table'
+        and type(siting_rule) == 'table'
+        and type(siting_rule.id) == 'string'
+        and type(siting_rule.step) == 'function'
+        and type(siting_rule.valid) == 'function'
+        and type(siting_adapter) == 'table'
+        and type(siting_adapter.run) == 'function'
+end
+
+local function load_siting_modules()
+    local data = load_optional_dep(function()
+        return require('V2.Mechanics.trench_sitingData')
+    end)
+    local rule = load_optional_dep(function()
+        return require('V2.Mechanics.trench_siting')
+    end)
+    local adapter = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_TrenchSiting')
+    end)
+    if valid_siting_bundle(data, rule, adapter) then
+        SitingData, SitingRule, SitingAdapter = data, rule, adapter
+    end
 end
 
 local function load_modules()
@@ -85,6 +111,7 @@ local function load_modules()
     then
         PersonasData, PersonasRule = nil, nil
     end
+    load_siting_modules()
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
@@ -107,6 +134,16 @@ if OTTCompat then
     end)
 end
 
+local default_siting = (SitingData and SitingRule and SitingAdapter)
+        and {
+            data = SitingData,
+            rule = SitingRule,
+            adapter = SitingAdapter,
+            witness = nil,
+            opts = {},
+        }
+    or nil
+
 -- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
 -- only serializes plain battle data in `V2_BestAI_State` and never trips on witness closures).
 local HOST = {
@@ -125,7 +162,7 @@ local HOST = {
     ott_source = ott_source,
     ott_checked = false,
     ---@type table?
-    TrenchSiting = nil,
+    TrenchSiting = default_siting,
     witness = nil,
     tick_timer = nil,
     runtime = nil,
@@ -676,14 +713,15 @@ local function run_trench_siting(siting, self, player, supply, layout, persona)
     return stats.spent
 end
 
----Wrap PreBattleManager:PurchaseTrenches to enforce >= 4 comm trenches without double-charging.
+---Wrap PreBattleManager:PurchaseTrenches to run Stage 5 Design-C siting natively (or fall back to
+---V2_AI_Fortify when siting modules are absent), bypassing Historical Battles and Tutorials.
 ---@param self table
 ---@param player any
 ---@param supply number
 ---@param layout table
 ---@return number?
 function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
-    if ensure_state().disabled then
+    if ensure_state().disabled or not is_normal_battle() then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
     end
@@ -1635,16 +1673,6 @@ function V2_BestAI_AttachWitness(witness)
     return HOST.deps_ok
 end
 
-local function valid_siting_bundle(siting_data, siting_rule, siting_adapter)
-    return type(siting_data) == 'table'
-        and type(siting_rule) == 'table'
-        and type(siting_rule.id) == 'string'
-        and type(siting_rule.step) == 'function'
-        and type(siting_rule.valid) == 'function'
-        and type(siting_adapter) == 'table'
-        and type(siting_adapter.run) == 'function'
-end
-
 local function refresh_pending_runtime(s)
     if not (deps_ok and Core and Store and Util and Commander and CommanderData and s.mode == 'pending') then
         return
@@ -1655,7 +1683,8 @@ local function refresh_pending_runtime(s)
     HOST.hydrated_root = s.root
 end
 
----Opt-in Stage 5 Design-C tactical trench siting hook (TEST kits only; untouched in player builds).
+---Override the Stage 5 Design-C trench siting bundle, witness, or options (used by TEST kits to
+---attach E1/E2 witnesses and probe options, or by tests replacing the adapter).
 ---@param siting_data table?
 ---@param siting_rule table?
 ---@param siting_adapter table?

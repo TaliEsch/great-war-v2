@@ -9,6 +9,7 @@ CELL = 40
 RASTER_DIMENSIONS = 2
 # The ground-detail gate compares two thirty-row samples clear of the join.
 SAMPLE, GAP = 30, 2
+SHADE_SKIRT = 6
 # Leave the copied strip, the outer wall and the first dry bank untouched.
 RAMP, SHORE = 16, 2
 PAD_SLOPE = 0.07
@@ -132,6 +133,42 @@ def fringe(material, protected, join, *, copied_is_south):
     np.copyto(band, source, where=carry & np.logical_and.accumulate(free, axis=0)[1:])
 
 
+def undergrowth(paint, pasture, clear, floor, join):
+    """Carry a stock wood floor past a straight cut, not the trees or their blocking cells."""
+    # Both views face the advance. Ignore individual trees and broken hedges.
+    # Follow only wide stands running right up to the last inherited row.
+    wood, moss = floor
+    tiles, tint = paint
+    edge = tiles[join - 1] == wood
+    corners = np.flatnonzero(np.diff(np.r_[False, edge, False]))
+    for left, right in corners.reshape(-1, 2):
+        if right - left < SAMPLE:
+            continue
+        x = np.arange(left, right)
+        # Bow the verge out into the grass with smaller bays along its edge.
+        spread = _unit(np.minimum(x - left, right - 1 - x) / RAMP)
+        length = spread * (15 + 6 * np.sin(x / 9) + 3 * np.cos(x / 3))
+        target = slice(join, join + SAMPLE), slice(left, right)
+        band, grass = tiles[target], pasture[target]
+        cover = grass | ((band == moss) & clear[target])
+        reach = np.logical_and.accumulate(cover | ((band == wood) & clear[target]), axis=0)
+        use = cover & reach & (np.arange(len(band))[:, None] < length)
+        # The copied stand casts a broad shadow, not just a different tile.
+        # Ease its actual edge light into the new ground along the same bays.
+        # Keep alpha, darker scars, the first obstruction and everything beyond.
+        rgb = tint[target][:, :, :3]
+        shade = tint[join - 1, left:right, :3].astype(float)
+        along = (np.arange(len(band))[:, None] + 1) / (length + SHADE_SKIRT)
+        # Keep full shade through the first third, then taper into open grass.
+        fade = spread * _unit(1.5 - 1.5 * along)
+        cap = np.rint(255 - (255 - shade) * fade[:, :, None])
+        dry = np.logical_and.accumulate(clear[target], axis=0)
+        shaded = dry & (cap < rgb).any(axis=2)
+        rgb[dry] = np.minimum(rgb[dry], cap[dry])
+        band[use] = wood
+        grass[use | shaded] = False
+
+
 def meadow(render, material, colour, playable, pavement):
     """Lay down intact swathes of the style parent's pasture, not coloured noise."""
     profile, old = render.profile, render.old
@@ -144,6 +181,8 @@ def meadow(render, material, colour, playable, pavement):
     free = playable & ~(render.woods | render.wet | render.stream | render.channel | pavement)
     grass = [profile.base_slot, *profile.alt_grass_slots]
     pasture = free[::step] & np.isin(tiles, grass)
+    if old.count and old.stock:
+        undergrowth((tiles, tint), pasture, free[::step], (profile.wood_slot, profile.moss_slot), old.count)
     rows, cols = np.indices(material.shape)
     side = -1 if render.spec.depth % 2 else 1
     first = max(old.count, render.spec.rim_cells)

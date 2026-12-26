@@ -1,13 +1,13 @@
 # Péronne · three Somme advances
 
 ## Interface
-Use the [shared field recipe](../production.md#surveyed-french-valleys) with `slug=peronne`. Run its `copse` step once across D1–3. Use the same `field` helper, `f`, `masks` and fresh private `batch` for each call. `dN-roads.json` gives branch, end and target; `dN-places.json` gives anchors for the separate scenery pass. The D1 taper list `approaches.json` is empty.
+Use the [shared field recipe](../production.md#surveyed-french-valleys) with `slug=peronne`. Run its `copse` step once across D1–3. Use the same `field` helper, `f`, `masks` and fresh private `batch` for each call. `dN-roads.json` gives branch, end and target; `dN-places.json` gives anchors for the scenery pass (`stock` and `src` as in the shared recipe). The D1 taper list `approaches.json` is empty.
 
 ```bash
 p="$PWD/maps/peronne"
-field "$p/peronne-d1.json" peronne-d1 --geodata "$f/geodata" --roads "$p/d1-roads.json" --fades "$p/approaches.json"
-field "$p/peronne-d2.json" peronne-d2 --geodata "$f/geodata" --roads "$p/d2-roads.json" --parent "$batch/peronne-d1/clean"
-field "$p/peronne-d3.json" peronne-d3 --geodata "$f/geodata" --roads "$p/d3-roads.json" --parent "$batch/peronne-d2/clean"
+field "$p/peronne-d1.json" peronne-d1 --geodata "$f/geodata" --roads "$p/d1-roads.json" --places "$p/d1-places.json" "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML" --fades "$p/approaches.json"
+field "$p/peronne-d2.json" peronne-d2 --geodata "$f/geodata" --roads "$p/d2-roads.json" --places "$p/d2-places.json" "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML" --parent "$batch/peronne-d1/clean"
+field "$p/peronne-d3.json" peronne-d3 --geodata "$f/geodata" --roads "$p/d3-roads.json" --places "$p/d3-places.json" "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML" --parent "$batch/peronne-d2/clean"
 ```
 
 For [ground review](../ground-review.md), run `ground_review.calibration` on the stock set with `probes = ground_review._probes()`. For each `name` call `ground_review.inspect(batch / name / "clean", layouts / (name + ".json"), probes)` with `layouts` pointing here. The CLI instead expects folders named after the layout, not `clean`.
@@ -17,7 +17,9 @@ Region 40, Allied south to German north, +Y bearing 85°. Project IGN RGE ALTI a
 
 Stock `FAR_20X25_MAP_01`: SHARED and dated SOB bounds ±12,440 × ±15,736; CPD inside columns 30–652, rows 26–812. Both control files agree on HQs. The ten stock arrivals include one eastern magnet near midfield, **not** a safe pattern to reuse. New fields use ±12,440 × ±15,520 and four protected entrances each side. Shift the snapped north HQ (5,780, 12,420) by −22,400: its back margin is 15,520 − 9,980 = **5,540**. Back strips 1,040; side strips 1,360 leave 60/20 to the last legal trench ends.
 
-### Before the editor · [ten checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
+D1 puts Allied B at (4,200, −4,320) on the shoulder above the climb. At the original flag the scenery left no safe paid start for this sector. On the clean field, B can use (1,940, −3,580). For the opposite second sector use (5,780, 4,420), not (7,700, 4,420): the latter conflicts with the stricter scenery clearance on export. Check both armies again on the saved mesh.
+
+### Before the editor · [eleven checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
 1. Compare south-first terrain and movement against parent rows starting at 560. D1 uses `shift.previous_playable_max_y` from the 1916 stock field: 419 + ceil(15,736 / 40) − 560 = 253 rows including skirt, to Y −6,640. Only the old unbuildable frame changes (height from row 227, colour from 232). D2/D3 take 247 rows to −6,880; all 13 playable terrain layers match. D3 drops Dense but retains Brush on 3,684 cells in the new rear arrival strip. No movement changes on shared buildable ground.
 2. No repeated ridge detected on the joined profiles. No cut detected D1/D2; D3 raw relief contains three A1/LGV cut-and-fill runs, up to 4.74 m deep. The common cleanup treated 49,929 cells there.
 3. Retain the western spur and Hardécourt fork, the wooded valley below Maurepas and the eastern ride above Combles. New land ranges about 88–146, 72–150 and 90–147 m respectively.
@@ -28,6 +30,7 @@ Stock `FAR_20X25_MAP_01`: SHARED and dated SOB bounds ±12,440 × ±15,736; CPD 
 8. Run the layout checker on joined movement, not the source woodland mask. Test every arrival to every site and two midfield approaches per site (11 cells for armour and five for infantry, exits ≥1,280 apart). Recheck on the saved mesh.
 9. Enumerate predecessor firing and communication sites and the HQ. Keep works whole or leave them whole at the back strip. The paper check does not prove saved links or damage.
 10. Road overlays inspected against all three projected sheets. Independent picture review still required.
+11. All three survey strips are dry. No mapped stream or shared water cell crosses either join. Do not invent a continuation from a shaded hollow.
 
 ### Offline measurements · [ground review](../ground-review.md)
 The first editor trial restored the stock ±15,736 rear from TED group 1/259 despite the shorter SOB. Generate both corners at ±15,520 before staging; never crop an editor export. The original trial remains quarantined pending a fresh save and bounds and navigation checks.
