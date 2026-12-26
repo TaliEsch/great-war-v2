@@ -267,6 +267,8 @@ end
 
 local NON_COMBAT_VISIBLE = {
     'AIR',
+    'ARTY',
+    'ARTILLERY',
     'BALLOON',
     'DESTROYABLE',
     'SPAWNER',
