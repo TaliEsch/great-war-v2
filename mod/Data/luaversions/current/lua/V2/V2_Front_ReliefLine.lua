@@ -1,8 +1,16 @@
 -- Last resort after stock fill, never evidence for the campaign ledger.
 local relief = {}
 local armies = {
-    ALLIED = { side = 'F1', faction = 'Faction1', tag = 'B03', heading = 'north', rear = -9980, front = -8380 },
-    GERMAN = { side = 'F2', faction = 'Faction2', tag = 'B', heading = 'south', rear = 10820, front = 9220 },
+    ALLIED = { side = 'F1', faction = 'Faction1', command = 'homeY' },
+    GERMAN = { side = 'F2', faction = 'Faction2', command = 'awayY' },
+}
+local northBank = { tag = 'B', heading = 'south', angle = 269.97802734375 }
+local southBank = { tag = 'B03', heading = 'north', angle = 90.022003173828125 }
+local pilots = {
+    FAR_20X25_MAP_02_000_ALLIED_1916 = 'opening',
+    FAR_20X25_MAP_02_000_ALLIED_1918 = 'opening',
+    V2_THIONVILLE_EXT_SLICE2_ALLIED_1916 = 'bezonvaux',
+    V2_THIONVILLE_EXT_SLICE3_ALLIED_1916 = 'ornes',
 }
 
 local function log(t, text)
@@ -25,6 +33,8 @@ local function field(env, f)
     for key, value in pairs(map) do
         assert(f[key] == value, 'wrong field ' .. key)
     end
+    local name = env.depthData.routes[f.region].sites[f.depth]
+    return name, env.depthData.sites[name].relief
 end
 
 -- Observe the same Building enumeration as strict Roster.read. Even fort
@@ -82,38 +92,102 @@ local function blocked(t, x, y)
             return 'building ' .. id
         end
     end
-    local ok, why = t.adapter.preview(t.army.side, t.army.tag, x, y, t.angle)
+    local ok, why = t.adapter.preview(t.army.side, t.pose.tag, x, y, t.pose.angle)
     if ok == false and type(why) == 'string' and why ~= '' then
         return why:gsub('%c', ' '):sub(1, 80)
     end
     assert(ok == true and why == nil, 'uncertain preview')
 end
 
-local function flank(t, rows, x, preferred, alternate)
-    for _, y in ipairs({ preferred, alternate }) do
-        guard(t)
-        local here = x .. ',' .. y
-        log(t, 'try ' .. here)
-        local why = blocked(t, x, y)
-        if not why then
-            local id = 1
-            while t.occupied[id] do
-                id = id + 1
-            end
-            t.occupied[id] = { x = x, y = y }
-            local a = t.army
-            rows[#rows + 1] = t.env.carry.row(id, a.tag, a.side, '001', false, x, y, t.angle, 800, 800) .. '#'
-            return
-        end
+local function offer(t, rows, x, y)
+    guard(t)
+    local here = x .. ',' .. y
+    log(t, 'try ' .. here)
+    local why = blocked(t, x, y)
+    if why then
         log(t, 'blocked ' .. here .. ' ' .. why)
+        return false
+    end
+    local id = 1
+    while t.occupied[id] do
+        id = id + 1
+    end
+    t.occupied[id] = { x = x, y = y }
+    local row = t.env.carry.row(id, t.pose.tag, t.army.side, '001', false, x, y, t.pose.angle, 800, 800)
+    rows[#rows + 1] = row .. '#'
+    return true
+end
+
+local function pilot(t, rows, name)
+    local f = t.field
+    assert(pilots[f.instance] == name and f.homeY < 0 and f.awayY > 0, 'no relief survey')
+    -- P132b columns. Only the original fields have an alternate rank.
+    local rear, front = -9980, -8380
+    if t.pose == northBank then
+        rear, front = 10820, 9220
+    end
+    if not offer(t, rows, -3820, rear) then
+        offer(t, rows, -3820, front)
+    end
+    if not offer(t, rows, 980, front) then
+        offer(t, rows, 980, rear)
+    end
+end
+
+local function length(list, limit, integer)
+    assert(type(list) == 'table', 'missing relief list')
+    local count = 0
+    for key in pairs(list) do
+        assert(integer(key, 1, limit), 'bad relief index')
+        count = count + 1
+    end
+    for i = 1, count do
+        assert(list[i] ~= nil, 'sparse relief list')
+    end
+    return count
+end
+
+-- Validate every pair before the first preview. Use the two ordinary grid
+-- phases (tools/maps/fort_grid.py) and keep the entire Basic on its own bank.
+local function checked(t, list, command)
+    local f, integer = t.field, t.env.util.integer
+    local bounds = { shift = 0, clearX = f.clearX, clearY = 0, height = -f.clearY }
+    local pose = command > 0 and northBank or southBank
+    local points = {}
+    for i = 1, length(list, 3, integer) do
+        local pair = list[i]
+        assert(length(pair, 2, integer) == 2, 'bad relief pair')
+        local x, y = pair[1], pair[2]
+        assert(integer(x, -f.width, f.width) and integer(y, -f.height, f.height), 'bad relief centre')
+        local u, v = x % 960, y % 1600
+        assert((u == 500 and v == 420) or (u == 20 and v == 1220), 'off-grid relief')
+        local work = { x = x, rawY = y, tag = pose.tag, angle = pose.angle }
+        assert(t.env.frontier.shared(work, bounds, command > 0 and 1 or -1), 'wrong relief bank')
+        for _, prior in ipairs(points) do
+            assert(x ~= prior.x or y ~= prior.rawY, 'duplicate relief centre')
+        end
+        points[i] = work
+    end
+    return points
+end
+
+local function surveyed(t, rows, survey)
+    assert(type(survey) == 'table', 'bad relief survey')
+    for side in pairs(survey) do
+        assert(side == 'F1' or side == 'F2', 'bad relief army')
+    end
+    local lines = { F1 = checked(t, survey.F1, t.field.homeY), F2 = checked(t, survey.F2, t.field.awayY) }
+    local points = lines[t.army.side]
+    assert(#points > 0, 'no relief sites')
+    for _, point in ipairs(points) do
+        offer(t, rows, point.x, point.rawY)
     end
 end
 
 local function plan(t, player)
     local f, env = t.field, t.env
-    field(env, f)
+    local name, survey = field(env, f)
     t.army = assert(armies[player], 'unknown army')
-    t.angle = f.chain[t.army.heading]
     guard(t)
     log(t, f.instance .. ' count=' .. f.previous .. ' after stock ' .. player)
     local report, works = snapshot(t)
@@ -123,10 +197,13 @@ local function plan(t, player)
         log(t, 'player line present')
         return nil
     end
-    -- Two detached Basics, starting at the P132b grid columns, away from
-    -- Map 02 fort groups. Try the other rank only on a definite veto.
-    flank(t, rows, -3820, t.army.rear, t.army.front)
-    flank(t, rows, 980, t.army.front, t.army.rear)
+    t.pose = f[t.army.command] > 0 and northBank or southBank
+    assert(f.chain[t.pose.heading] == t.pose.angle, 'wrong relief heading')
+    if survey == nil then
+        pilot(t, rows, name)
+    else
+        surveyed(t, rows, survey)
+    end
     assert(#rows > 2, 'no clear sites')
     assert(#works + #rows - 2 <= f.limit, 'field full')
     report.rows, report.count = rows, #rows
