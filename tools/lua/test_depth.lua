@@ -229,6 +229,8 @@ end
 -- Nancy has only two stars. Metz has four, starting with a fixed approach.
 -- Meaux has three stars and swaps at full strength, even for the same order.
 local function regional(confirm, rt, integrated)
+    local first = rt.modules[1]
+    local previous = first.data
     local function advance(origin, dest, french, stars, maximum, depth, limit)
         local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
         local start = {
@@ -241,6 +243,8 @@ local function regional(confirm, rt, integrated)
             stars = stars,
             maximum = maximum,
         }
+        first.data = first.rule.for_region(integrated, dest, rt.util)
+        confirm(first.data.routes[origin] == nil and (first.data.sites.opening == nil) == (dest ~= 32))
         local history = { confirmed = true, continuous = true, year = 1916, before = start }
         local root = rt.store.start(rt, 0)
         local event = { kind = 'depth_progress', result = 'order', round = 0, payload = history }
@@ -254,9 +258,6 @@ local function regional(confirm, rt, integrated)
             confirm(not value.region and value.reason == 'unmapped depth')
         end
     end
-    local first = rt.modules[1]
-    local previous = first.data
-    first.data = integrated
     advance(13, 20, true, 4, 4, 1)
     for stars = 3, 1, -1 do
         advance(13, 20, true, stars, 4, 5 - stars)
@@ -295,11 +296,17 @@ return function(confirm, fixture, source, export)
     fixed(confirm, export, cfg, rule, rt, header)
     local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     local function rejectParent(value)
-        local data = rt.util.copy(integrated)
+        local data = rule.for_region(integrated, 20, rt.util)
         data.sites.metza.parent = value
         confirm(not rule.field(data, 20, 1))
     end
-    local unknown = rt.util.copy(integrated)
+    confirm(rule.valid({}, integrated, 0, rt.util))
+    confirm(not pcall(rule.for_region, integrated, 999, rt.util))
+    local incomplete = rule.for_region(integrated, 20, rt.util)
+    incomplete.sites.metza = nil
+    confirm(not pcall(rule.for_region, incomplete, 20, rt.util))
+    confirm(integrated.sites.metza and integrated.routes[20].sites[1] == 'metza')
+    local unknown = rule.for_region(integrated, 16, rt.util)
     unknown.routes[16].attacker = 'Faction3_Strategic'
     confirm(not rule.field(unknown, 16, 1))
     rejectParent(false)
