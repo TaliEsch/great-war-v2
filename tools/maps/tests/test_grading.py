@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from tools.maps.mapformat.grading import fringe, grade, meadow, scallop, shelter, skirts
+from tools.maps.mapformat.grading import fringe, grade, meadow, scallop, shelter, skirts, undergrowth
 from tools.twwf.tests import registered
 
 
@@ -76,6 +76,43 @@ class GradeTest(unittest.TestCase):
         self.assertTrue((south[17] == 0).any())
         self.assertTrue((south[17, 55:] == turf).any())
 
+    def test_cut_wood_floor(self):
+        wood = 4
+        tiles = np.zeros((64, 200), dtype=np.uint8)
+        tiles[:20, 2:9] = tiles[:20, 30:192] = wood
+        tiles[20:24, 60:82] = wood
+        tiles[24, 118:133] = 8
+        tiles[20, 77:83] = 7
+        grass = tiles == 0
+        grass[22, 85:97] = False
+        before = tiles.copy()
+        clear = np.ones_like(grass)
+        clear[23, 70:74] = False
+        tint = np.full((*tiles.shape, 4), 255, dtype=np.uint8)
+        tint[:20, :, :3] = [173, 178, 181]
+        tint[22, 40, :3] = 74
+        original = tint.copy()
+        undergrowth((tiles, tint), grass, clear, (wood, 7), 20)
+        np.testing.assert_array_equal(tiles[20:22, 77:83], wood)
+        np.testing.assert_array_equal(tint[:20], original[:20])
+        np.testing.assert_array_equal(tint[:, :30], original[:, :30])
+        np.testing.assert_array_equal(tint[23:, 70:74], original[23:, 70:74])
+        np.testing.assert_array_equal(tint[22, 40], original[22, 40])
+        np.testing.assert_array_equal(tint[:, :, 3], original[:, :, 3])
+        np.testing.assert_array_equal(tint[20, 80], tint[19, 80])
+        self.assertGreater(np.ptp(tint[40, 50:180, 1]), 20)
+        np.testing.assert_array_equal(tint[50:], original[50:])
+        np.testing.assert_array_equal(tiles[:, 70:74], before[:, 70:74])
+        np.testing.assert_array_equal(tiles[:20], before[:20])
+        np.testing.assert_array_equal(tiles[:, :30], before[:, :30])
+        np.testing.assert_array_equal(tiles[22:, 85:97], before[22:, 85:97])
+        np.testing.assert_array_equal(tiles[24:, 118:133], before[24:, 118:133])
+        np.testing.assert_array_equal(tiles[44:], before[44:])
+        lengths = (tiles[20:, 42:70] == wood).sum(axis=0)
+        self.assertGreater(lengths.min(), 4)
+        self.assertGreater(np.ptp(lengths), 6)
+        self.assertFalse(grass[tiles == wood].any())
+
     def test_woodland_lanes(self):
         for south in [True, False]:
             reserve = np.zeros((300, 200), dtype=bool)
@@ -112,7 +149,7 @@ class GradeTest(unittest.TestCase):
             return result
 
         render = SimpleNamespace(
-            old=SimpleNamespace(south=False, count=100),
+            old=SimpleNamespace(south=False, count=100, stock=False),
             profile=profile,
             style=style,
             spec=SimpleNamespace(depth=2, rim_cells=14),
