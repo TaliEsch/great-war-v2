@@ -383,14 +383,14 @@ return function(data)
     data.sites.soissonsa = {
         title = 'Soissons',
         instance = 'V2_SOISSONS_D0_APPROACH_1916',
-        parent = 'FAR_20X25_MAP_03_000_GERMAN_1916',
+        parent = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
         homeX = 9620,
         homeY = 12420,
         awayX = -7180,
         awayY = -12380,
         relief = {
-            F1 = { { -4780, 7620 }, { -9580, 9220 } },
-            F2 = { { -5260, -7580 }, { -8140, -2780 } },
+            F1 = { { 8180, 3620 }, { 6260, 3620 } },
+            F2 = { { 6740, -8380 }, { 8660, -9980 } },
         },
     }
     data.routes[33].sites[1] = 'stenaya'

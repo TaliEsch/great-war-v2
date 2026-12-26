@@ -624,7 +624,8 @@ for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
 done
 
 accept 76 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
-forbid 76 'return InstanceInfo.PrintInstanceList'
+accept 76 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
+forbid 76 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
 forbid 76 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
 forbid 60 'return InstanceInfo'
 forbid 63 'return InstanceInfo'

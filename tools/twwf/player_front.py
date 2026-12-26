@@ -34,7 +34,9 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-FRONT = "PRIVATE. 1916: 30 fixed battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
+FRONT = (
+    "PRIVATE. 1916: 30 fixed battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
+)
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
@@ -112,7 +114,8 @@ for _, route in pairs(data.routes) do
             if site.parent then
                 local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
                 assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
-                assert(site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '_1916$'))
+                local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
+                assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
             end
             print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
                 centres(home), centres(away), site.parent or '-')
@@ -258,7 +261,9 @@ def assemble(rev, pair, order, art):
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
     targets = {"mod/" + name: name for name in names}
-    targets.update({f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")})
+    targets.update(
+        {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
+    )
     pkg.require(files.keys() & set(targets.values()) == FRESH)
     files.update({targets[k]: data for k, data in pkg.snapshot(rev, targets).items()})
     pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)

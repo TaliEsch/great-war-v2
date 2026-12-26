@@ -348,7 +348,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         local parents = {
             [16] = 'FAR_20X22_MAP_03_000_GERMAN_1916',
             [20] = 'FAR_20X25_MAP_06_000_ALLIED_1916',
-            [23] = 'FAR_20X25_MAP_03_000_GERMAN_1916',
+            [23] = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
             [33] = 'FAR_22X25_MAP_01_000_ALLIED_1916',
             [40] = 'FAR_20X25_MAP_01_000_ALLIED_1916',
         }
