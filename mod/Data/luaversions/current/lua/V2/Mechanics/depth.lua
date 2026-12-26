@@ -129,6 +129,29 @@ local function approach(route, region)
         and next(route.sites) ~= nil
 end
 
+local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+
+-- A native parent supplies the original templates, never a second route.
+---@param site V2DepthSite
+---@param route V2DepthRoute
+---@param depth integer
+---@return boolean
+local function fits(site, route, depth)
+    if not anchored(site) then
+        return false
+    end
+    if site.parent == nil then
+        return true
+    end
+    local side = approachArmies[route.attacker]
+    if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
+        return false
+    end
+    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
+    return family ~= nil
+        and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
+end
+
 -- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
 -- surface changes with battle age, never the campaign or the saved key.
 local function surface(site, age, previous)
@@ -165,7 +188,7 @@ function rule.field(cfg, region, depth, age, previous)
     end
     local name = route.sites[depth]
     local site = cfg.sites[name]
-    if type(name) ~= 'string' or not anchored(site) then
+    if type(name) ~= 'string' or not fits(site, route, depth) then
         return nil, 'unmapped depth'
     end
     local leaf = surface(site, age, previous)
@@ -378,7 +401,7 @@ local function mapped(cfg)
             return false
         end
         for depth, name in pairs(route.sites) do
-            if not level(depth, route.maximum) or not cfg.sites[name] then
+            if not level(depth, route.maximum) or not fits(cfg.sites[name], route, depth) then
                 return false
             end
         end
