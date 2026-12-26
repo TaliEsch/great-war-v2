@@ -18,6 +18,6 @@ Verify the Stage 6a + 6b Strategic Campaign AI (Arm C dynamic limits & safety ra
 
 ## Pass criteria (`grade_ai_run.py --stage 6` + Claude independent grade)
 - Zero Lua or Save/Load errors across `InstanceErrorLog_16000.txt*`, `InstanceLog_16000.txt*`, and `Mod_Log_16000.txt*`.
-- Paired `_ack` receipts in `Mod_Log_16000.txt*`: `strat_init`, `strat_turn_1`, `strat_floor_ok`, and `strat_atk_cap_ok`.
+- Paired `_ack` receipts in `Mod_Log_16000.txt*`: `strat_init`, `strat_turn_1`, `strat_floor_ok`, `strat_atk_cap_ok`, `strat_built_cap2`, and at least one of `strat_built_{depot,hospital,other}` (proving Stage 6b actually builds structures in-game).
 - Zero unpaired receipts and zero fault receipts (`strat_cap_fault`, `strat_reload_fault`, `strat_built_overcap`).
-- Empirical receipts recorded (not hard pass gates unless faulted): `strat_turn_2..6`, `strat_end_turn`, `strat_reload_ok` (after manual Save & Reload), `strat_built_{depot,hospital,other,cap2}`, and `strat_sup_stack_{ok,refused}`.
+- Empirical receipts recorded (not hard pass gates unless faulted): `strat_turn_2..6`, `strat_end_turn`, `strat_reload_ok` (after manual Save & Reload), and `strat_sup_stack_{ok,refused}`.

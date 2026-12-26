@@ -80,6 +80,7 @@ local function init_host()
         cap_tanks = {},
         cap_arty = {},
         cap_air = {},
+        last_inf_cost = nil,
         targets_ready = false,
     }
     capture_stock_origs(host)
@@ -229,6 +230,7 @@ local function analyze_front_and_set_limits(ai)
     ai.MaxBuildTanks = lim.max_tanks
     ai.MaxBuildArtillery = lim.max_arty
     ai.MaxBuildAircraft = lim.max_air
+    HOST.last_inf_cost = costs.inf
     HOST.front_threat = front_threat
     return sd
 end
@@ -397,7 +399,7 @@ function V2_BestAI_Strat_PurchaseUnits(self)
     local sd = ensure_cashflow_for_round(self)
     local reserve_major = sd and sd.reserve_major or 1000
     local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
-    local inf_cost = HOST.adapter.first_buildable_cost(PGAI, self.TYPE_INFANTRY, cfg.default_inf_cost)
+    local inf_cost = HOST.last_inf_cost or cfg.default_inf_cost
     local idx = 1
     while idx <= #self.CorpsShoppingList do
         self:UpdateCurrency(true)

@@ -45,15 +45,20 @@ end
 ---@param fallback_cost number
 ---@return number
 function M.first_buildable_cost(pgai, corps_type, fallback_cost)
-    if type(pgai) ~= 'table' or type(pgai.AIUtilStrategic_Get_Buildable_Object_List_Count) ~= 'function' then
+    if
+        type(pgai) ~= 'table'
+        or type(pgai.AIUtilStrategic_Get_Buildable_Object_List) ~= 'function'
+        or type(pgai.AIUtilStrategic_Get_Buildable_Object_List_Count) ~= 'function'
+    then
+        return fallback_cost
+    end
+    -- Build-17044257 C++ FFI: _List populates the static buffer whose length _Count then reads.
+    local ok_lst, lst = pcall(pgai.AIUtilStrategic_Get_Buildable_Object_List, corps_type)
+    if not ok_lst or not M.is_indexable(lst) then
         return fallback_cost
     end
     local ok_cnt, cnt = pcall(pgai.AIUtilStrategic_Get_Buildable_Object_List_Count, corps_type)
-    if not ok_cnt or type(cnt) ~= 'number' or cnt <= 0 then
-        return fallback_cost
-    end
-    local ok_lst, lst = pcall(pgai.AIUtilStrategic_Get_Buildable_Object_List, corps_type)
-    if not ok_lst or not M.is_indexable(lst) or lst[0] == nil then
+    if not ok_cnt or type(cnt) ~= 'number' or cnt <= 0 or lst[0] == nil then
         return fallback_cost
     end
     local c = tonumber(lst[0].BuildCost)
@@ -306,12 +311,10 @@ end
 
 local function append_region_candidates(candidates, ai, pgai, game, entry, rule, cfg, heat_tbl)
     local rid = entry.RegionID
-    local bcnt = num(pgai.AIUtilStrategic_Get_Buildable_Structure_List_Count(rid), 0)
-    if bcnt <= 0 then
-        return
-    end
+    -- Build-17044257 C++ FFI: _List MUST be called before _Count (matching TGWStrategicAI.lua:1904-1905).
     local blist = pgai.AIUtilStrategic_Get_Buildable_Structure_List(rid)
-    if not M.is_indexable(blist) then
+    local bcnt = num(pgai.AIUtilStrategic_Get_Buildable_Structure_List_Count(rid), 0)
+    if bcnt <= 0 or not M.is_indexable(blist) then
         return
     end
     local existing, completed, ex_names, scnt = read_existing_structures(pgai, game, rid, rule)
