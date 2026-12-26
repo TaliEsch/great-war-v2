@@ -106,6 +106,26 @@ local function arm(env, link, state)
     publish(env, link, session, state.ticket, state.held_ground)
 end
 
+local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
+    if not (env.held_ground_rt and env.held_ground_rt.standing_resume) then
+        return nil
+    end
+    local ok, hg_book = pcall(env.held_ground_rt.standing_resume, env, link, saved, prior, ticket, field, phase)
+    if ok and type(hg_book) == 'table' then
+        return hg_book
+    end
+    if not ok then
+        env.log('HG resume skipped: ' .. tostring(hg_book):sub(1, 120))
+    end
+    if type(saved) == 'table' and type(saved.held_ground) == 'table' then
+        local copied, copy_val = pcall(env.rt.util.copy, saved.held_ground)
+        if copied then
+            return copy_val
+        end
+    end
+    return nil
+end
+
 -- Save the returned plain data BEFORE attempting to arm native rules. A
 -- transport failure must not make the next campaign save forget the war.
 ---@param env table
@@ -133,23 +153,7 @@ function standing.resume(env, link, saved, loading)
         end
     end
     local out = { version = 3, ticket = ticket, book = session.save() }
-    if env.held_ground_rt and env.held_ground_rt.standing_resume then
-        local ok, hg_book =
-            pcall(env.held_ground_rt.standing_resume, env, link, saved, prior, ticket, field, phase)
-        if ok and type(hg_book) == 'table' then
-            out.held_ground = hg_book
-        else
-            if not ok then
-                env.log('HG resume skipped: ' .. tostring(hg_book):sub(1, 120))
-            end
-            if type(saved) == 'table' and type(saved.held_ground) == 'table' then
-                local copied, copy_val = pcall(env.rt.util.copy, saved.held_ground)
-                if copied then
-                    out.held_ground = copy_val
-                end
-            end
-        end
-    end
+    out.held_ground = resume_held_ground(env, link, saved, prior, ticket, field, phase)
     return out, phase
 end
 

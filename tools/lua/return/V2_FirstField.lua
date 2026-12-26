@@ -301,7 +301,7 @@ local function install()
     )
     local extension, driver, hg, cached_env, changing, epoch = nil, nil, nil, nil, false, 0
     local function ensure_env(link)
-        if not cached_env then
+        if not cached_env and type(extension) == 'table' then
             local ok_env, env = pcall(extension.rules, link)
             if ok_env and type(env) == 'table' then
                 cached_env = env
