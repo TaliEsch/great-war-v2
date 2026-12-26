@@ -46,6 +46,7 @@ class OttCompatTests(unittest.TestCase):
         }
         snaps = {
             "mod/" + ott_compat.OTT_COMPAT_LUA: (ROOT / "mod" / ott_compat.OTT_COMPAT_LUA).read_bytes(),
+            ott_compat.OTT_TEXT_SRC: (ROOT / ott_compat.OTT_TEXT_SRC).read_bytes(),
         }
         with (
             mock.patch.object(player_front, "assemble", side_effect=lambda *_: dict(base_files)),
@@ -54,6 +55,10 @@ class OttCompatTests(unittest.TestCase):
         ):
             out = ott_compat.assemble("HEAD", {}, {}, art=b"jpeg")
             self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
+            self.assertIn(ott_compat.OTT_TEXT_CSV, out)
+            ott_text = out[ott_compat.OTT_TEXT_CSV].decode("utf-16")
+            self.assertIn("OTT_TITLE_CAMPAIGN_INTRO", ott_text)
+            self.assertIn("OTT_OVERVIEW_CAMPAIGN_INTRO", ott_text)
             self.assertNotIn("Data/XML/V2_OTT_FairPop.xml", out)
             meta = ET.fromstring(out[pkg.META])
             self.assertEqual(meta.findtext("ModInfo/Name"), ott_compat.MOD_NAME)
@@ -64,6 +69,7 @@ class OttCompatTests(unittest.TestCase):
         """assemble() fails closed if any OTT_* or ModCompanyData/campaign intro file sneaks in."""
         snaps = {
             "mod/" + ott_compat.OTT_COMPAT_LUA: (ROOT / "mod" / ott_compat.OTT_COMPAT_LUA).read_bytes(),
+            ott_compat.OTT_TEXT_SRC: (ROOT / ott_compat.OTT_TEXT_SRC).read_bytes(),
         }
         for bad_path in (
             "Data/XML/OTT_Factions.xml",
@@ -120,6 +126,7 @@ class OttCompatTests(unittest.TestCase):
         ):
             out = ott_compat.assemble_standalone("HEAD", art=b"jpeg")
             self.assertIn(ott_compat.OTT_COMPAT_LUA, out)
+            self.assertIn(ott_compat.OTT_TEXT_CSV, out)
             self.assertIn(ott_compat.BREAD_SCRIPT, out)
             self.assertIn(player_front.BREAD, out)
             self.assertIn(ott_compat.CAMPAIGN_XML, out)

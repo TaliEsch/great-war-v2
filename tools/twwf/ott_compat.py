@@ -11,6 +11,8 @@ from tools.twwf import package as pkg
 
 GUIDE = "docs/OTT-COMPAT.md"
 OTT_COMPAT_LUA = pkg.LUA + "AI/V2_Strategies/V2_OTT_Compat.lua"
+OTT_TEXT_SRC = "mod/Data/Text/V2_OTT_Text.tsv"
+OTT_TEXT_CSV = "Data/Text/V2_OTT_TEXT.csv"
 BREAD_SCRIPT = march.SCRIPTS + "V2_Bread.lua"
 BREAD_TEXT = "mod/Data/Text/V2_Bread.tsv"
 CAMPAIGN_XML = "Data/XML/V2_OTT_Campaign.xml"
@@ -51,9 +53,12 @@ def _apply_metadata(files):
 
 
 def _apply_ott_layer(rev, files):
-    """Attach V2_OTT_Compat.lua and OTT-compat ModInfo (no StartingAIPopulation override)."""
-    pkg.require(OTT_COMPAT_LUA.casefold() not in {k.casefold() for k in files})
-    files[OTT_COMPAT_LUA] = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA])["mod/" + OTT_COMPAT_LUA]
+    """Attach V2_OTT_Compat.lua, V2_OTT_TEXT.csv, and OTT-compat ModInfo."""
+    existing = {k.casefold() for k in files}
+    pkg.require(OTT_COMPAT_LUA.casefold() not in existing and OTT_TEXT_CSV.casefold() not in existing)
+    snaps = pkg.snapshot(rev, ["mod/" + OTT_COMPAT_LUA, OTT_TEXT_SRC])
+    files[OTT_COMPAT_LUA] = snaps["mod/" + OTT_COMPAT_LUA]
+    files[OTT_TEXT_CSV] = pkg.english_table(pkg.fallback_labels(snaps[OTT_TEXT_SRC]))
     _apply_metadata(files)
     _reject_ott_copies(files)
 
@@ -132,7 +137,9 @@ def validate_standalone(root, stock):
     """Validate an extracted standalone OTT-compat archive against stock XML, Lua, and AI replays."""
     files = pkg.readback(root)
     pkg.player_only(files)
-    pkg.require(OTT_COMPAT_LUA in files and BREAD_SCRIPT in files and CAMPAIGN_XML in files)
+    pkg.require(
+        OTT_COMPAT_LUA in files and OTT_TEXT_CSV in files and BREAD_SCRIPT in files and CAMPAIGN_XML in files
+    )
     game_data.check_xml(root, stock)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
@@ -162,7 +169,7 @@ def build_standalone():
 def validate(root, pair, stock, validate_pair):
     """Validate the unpacked OTT-compat archive and replay all player and OTT-compat scripts."""
     files = pkg.readback(root)
-    pkg.require(OTT_COMPAT_LUA in files)
+    pkg.require(OTT_COMPAT_LUA in files and OTT_TEXT_CSV in files)
     player_front.validate(root, pair, stock, validate_pair)
     lua, paths = pilot.replay_inputs(root, stock)
     subprocess.run([lua, "tools/lua/test_ott_compat.lua", *paths], cwd=pkg.ROOT, check=True)
