@@ -1,0 +1,309 @@
+{
+  "schema_version": "1.1",
+  "map_id": "sainte-menehould-d1",
+  "region": {
+    "slug": "sainte-menehould",
+    "name": "Sainte-Menehould",
+    "region_id": 14,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 165,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "previous_map": "sainte-menehould-d0",
+  "label": "Butte de Vauquois",
+  "leaf": "V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916",
+  "battle_summary": "The Varennes road splits the German advance. Take the low western approach behind Ridge 220 or climb the eastern shoulder. The broken summit street offers no road across the mine line.",
+  "hqs": {
+    "S": {
+      "xy": [4340,-12380],
+      "fixed_from_previous_N": [4340,10020],
+      "reason": "The captured command keeps its hollow and the ridge lane below the western copse."
+    },
+    "N": {
+      "xy": [-7180,11620],
+      "reason": "Behind the eastern ascent on the reverse side of the hill, short of the southern woods."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7400,-5200],
+        "reason": "Secures the turn from the valley road to the eastern ascent."
+      },
+      "B": {
+        "xy": [6800,-4400],
+        "reason": "Overlooks the climb from the western copse without putting a flag on the crest."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-1800,5400],
+        "reason": "Holds the southern exit of the eastern shoulder road below the wooded spur."
+      },
+      "Y": {
+        "xy": [9600,6600],
+        "reason": "Covers the turn towards the Allieux road, forcing a choice between a long flank and the lower lane."
+      }
+    }
+  },
+  "front_lines": [
+    [-13660,-2840,2920],
+    [-10000,-2680,3080],
+    [-6800,-2800,2960],
+    [-3400,-2960,2800],
+    [0,-3080,2680],
+    [3400,-3040,2720],
+    [6800,-3000,2760],
+    [10000,-2760,3000],
+    [13660,-2680,3080]
+  ],
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 745,
+    "playable_rows": 776,
+    "playable_cols": 683,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-13660,-15520],
+      [13660,15520]
+    ],
+    "full_bounds_xy": [
+      [-14900,-16760],
+      [14900,16760]
+    ],
+    "corridor_y_center": 16000,
+    "origin_en_epsg2154": [850393.464,6904154.677],
+    "vertical_scale": 0.16
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 28,
+    "side_edge_u": 1120,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8250,-15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8800,-15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-12660,-3680],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [13100,-4000],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-1800,15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [3400,15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-13100,4800],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [13100,4400],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Varennes road",
+      "surface": "gravel",
+      "width_u": 320,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[1802.4,-16760],[1646.7,-16532.6],[-867.5,-13576.1],[-2928,-11533.2],[-3740.9,-10570],[-4598.7,-8383.5],[-6086.7,-7540],[-7882,-6200],[-9387.1,-5050.6],[-10428.1,-3374],[-11078.9,-2500.8],[-12261.9,-832.8],[-12980,-524.7],[-14900,2288]],
+      "class": "secondary"
+    },
+    {
+      "id": "R13",
+      "name": "Western shoulder road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[8942.5,-16760],[9056,-16514.6],[9744.1,-13251.5],[10070.2,-7515.5],[10152.3,-4602.5],[10395.5,-2478],[10973.4,721.4],[11216.6,2845.8],[12573.5,5650.2]],
+      "class": "secondary"
+    },
+    {
+      "id": "R15",
+      "name": "Ridge approach",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[9744.1,-13251.5],[10557.1,-15005.8],[11370.1,-16760]],
+      "class": "track"
+    },
+    {
+      "id": "R16",
+      "name": "Ridge cross lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[9744.1,-13251.5],[7026,-13315.2],[4945.8,-13083.9],[1968,-12379.2],[-1930.8,-11287.9],[-3740.9,-10570]],
+      "class": "track"
+    },
+    {
+      "id": "R17",
+      "name": "Papeterie lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-3740.9,-10570],[-4787.8,-11174.6],[-5480.7,-11501.4],[-7198.5,-11134.3],[-8750.2,-9973.2],[-9885.2,-9342.9],[-12106.5,-8421.6],[-12817.8,-7252.7],[-12892.2,-6487.4],[-12355.1,-5699.5],[-10428.1,-3374]],
+      "class": "track"
+    },
+    {
+      "id": "R18",
+      "name": "Western ascent",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-6086.7,-7540],[-3988.6,-7149.3],[-2432.9,-7426.4],[-1116.9,-7033.6],[1453.8,-6650.9],[3112.1,-6023.8],[5769.2,-3754.2],[7326.7,-2634.1],[10395.5,-2478],[14376.8,-2566.5],[14900,-2389.4]],
+      "class": "track"
+    },
+    {
+      "id": "R19",
+      "name": "Eastern ascent",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-7882,-6200],[-6492.1,-4848],[-4594.6,-2980.4],[-2594.5,-208.6],[-2788,2545.3],[-1304.9,4430.7],[-1432.5,6561.3],[-2562.6,8774.2],[-2997.5,10800.8],[-6208.8,12546.4],[-7552.1,15701.6],[-8178.5,16760]],
+      "class": "secondary"
+    },
+    {
+      "id": "R20",
+      "name": "Eastern fork",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-6492.1,-4848],[-7450.6,-2168.6],[-7055.5,-1389.3],[-7106.6,-537],[-8354.1,542.6],[-9410.7,1291.6],[-10790.4,1009.1],[-11770.5,479.7],[-12980,-524.7]],
+      "class": "track"
+    },
+    {
+      "id": "R21",
+      "name": "Pasture road",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-9410.7,1291.6],[-11704.1,2465.2],[-12433.4,3219.7],[-12910,6093.1],[-14900,8187.5]],
+      "class": "track"
+    },
+    {
+      "id": "R22",
+      "name": "Vauquois lower lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[10395.5,-2478],[9615.2,-871.3],[6884.2,233.1],[5354.1,84.1],[4809.4,136.9],[4346.2,493.9],[3703.9,1225.1],[2189.4,2003.6],[-154.6,2119.2],[-2788,2545.3],[-4650.1,3416.9],[-6236.6,4447.7],[-9284.4,4891.6],[-11293.8,6082.3],[-12910,6093.1]],
+      "class": "track"
+    },
+    {
+      "id": "R23",
+      "name": "Allieux road",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[6884.2,233.1],[8599.4,2289.3],[10303.8,5000.5],[10930.9,5950.6],[11007.1,6582.4],[10506.7,7322.1],[9063.1,9060],[6125.1,11477.8],[4205.7,12830.6],[2181.1,15702.5],[1418,16760]],
+      "class": "track"
+    },
+    {
+      "id": "R24",
+      "name": "Western continuation",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[11007.1,6582.4],[12573.5,5650.2],[14900,6062.8]],
+      "class": "track"
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Buante",
+      "kind": "river",
+      "width_u": 80,
+      "movement": "Pit",
+      "pts_xy": [[-3372.3,-15520],[-3506.7,-15431.2],[-5253.2,-14823.5],[-5620.1,-13933.2],[-5108.5,-12719.3],[-5376.8,-11808.8],[-6562,-9627.7],[-7575.2,-8890.4],[-9791.2,-8296.6],[-11638.4,-7196],[-12146.4,-5615.7],[-13123.7,-4049.4],[-13660,-3686.3]],
+      "crossings": [
+        {
+          "road": "R17",
+          "xy": [-12206,-5520],
+          "width_u": 840
+        }
+      ]
+    },
+    {
+      "name": "Eastern feeder",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [[-5376.8,-11808.8],[-6643.1,-11842.2],[-8573.7,-12443],[-10542.4,-13359.7],[-12179.2,-15297.1],[-12416.2,-15520]]
+    },
+    {
+      "name": "Vauquois hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [[-5376.8,-11808.8],[-3740.9,-10570],[-2919.9,-9765.1],[-3340.9,-8208],[-2432.9,-7426.4],[-1526.7,-3522.9]]
+    },
+    {
+      "name": "Allieux brook",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [[13660,12861.3],[12519.8,13444.7],[9316.2,14349.7],[7259.3,14667.9],[5624.8,15520]]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-1526.7,-3522.9],
+      "kind": "marsh",
+      "evidence": "The wet meadow below the old village on the État-major sheet narrows to a head here."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 5.91,
+    "note": "Survey 5 period copses sampled on the paired field grid. Exclude wet meadows and modern plantation; keep the summit open."
+  }
+}

@@ -1,0 +1,379 @@
+{
+  "schema_version": "1.1",
+  "map_id": "sainte-menehould-d0",
+  "region": {
+    "slug": "sainte-menehould",
+    "name": "Sainte-Menehould",
+    "region_id": 14,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 165,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "previous_map": null,
+  "label": "Cheppy and the Buante",
+  "leaf": "V2_SAINTE_MENEHOULD_D0_CHEPPY_1916",
+  "battle_summary": "The Germans can descend through Cheppy or turn the valley on the plateau. Taking the Varennes road gives them the fork for the next assault on Vauquois.",
+  "hqs": {
+    "S": {
+      "xy": [-6700,-11580],
+      "reason": "A shallow fold by the plateau track screens arrivals on the way down to the orchard fork."
+    },
+    "N": {
+      "xy": [4340,10020],
+      "reason": "The hollow beside the ridge lane screens the command from the plateau. It is farther forward than usual but below the exposed crest."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6600,-5600],
+        "reason": "Holds the track above the eastern fork, away from the busy valley approach."
+      },
+      "B": {
+        "xy": [6000,-7400],
+        "reason": "Controls the crossroads west of Cheppy and the descent towards the forge."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7800,6000],
+        "reason": "Guards the divide between the Buante and its eastern feeder."
+      },
+      "Y": {
+        "xy": [3400,4200],
+        "reason": "Cuts the Varennes road where it leaves the open fields for the river bend."
+      }
+    }
+  },
+  "front_lines": [
+    [-13660,-3040,2720],
+    [-10000,-2880,2880],
+    [-6800,-2720,3040],
+    [-3200,-2680,3080],
+    [0,-2800,2960],
+    [3800,-3040,2720],
+    [7200,-2960,2800],
+    [10120,-2880,2880],
+    [13660,-2720,3040]
+  ],
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 745,
+    "playable_rows": 776,
+    "playable_cols": 683,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-13660,-15520],
+      [13660,15520]
+    ],
+    "full_bounds_xy": [
+      [-14900,-16760],
+      [14900,16760]
+    ],
+    "corridor_y_center": -6400,
+    "origin_en_epsg2154": [850393.464,6904154.677],
+    "vertical_scale": 0.16
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 28,
+    "side_edge_u": 1120,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-9600,-15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7400,-15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-13100,-4400],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [13100,-4600],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-5250,15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8800,15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-13100,4400],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [13100,4000],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Varennes road",
+      "surface": "gravel",
+      "width_u": 320,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[14900,-2736.4],[12795.3,-2058.1],[9564.3,-2124.1],[7351.5,-1344.8],[5863.5,-293.9],[4547,1223.5],[3286.6,3471.3],[1646.7,5867.4],[-867.5,8823.9],[-2928,10866.8],[-3740.9,11830],[-4598.7,14016.5],[-6086.7,14860],[-7882,16200],[-8722.6,16760]],
+      "class": "secondary"
+    },
+    {
+      "id": "R02",
+      "name": "Cheppy west road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[14900,-7650.2],[10015.8,-7043.6],[5075.5,-6884.5],[2982.7,-7395.3],[1223.7,-7529.6],[487.3,-7844.7]],
+      "class": "secondary"
+    },
+    {
+      "id": "R03",
+      "name": "Cheppy village road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866: village approach to the upper fork.",
+      "pts_xy": [[2575.7,-16760],[2287,-14336.7],[1994.1,-12301.6],[2116.4,-9585.7]],
+      "class": "secondary"
+    },
+    {
+      "id": "R04",
+      "name": "Cheppy east road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[601.1,-4986.8],[-1629.6,-4622],[-3681.6,-2721.2],[-6663.9,-990.3],[-9442.8,1151.9],[-11382.4,2603.4],[-13652.5,3863.9],[-14900,4946.5]],
+      "class": "secondary"
+    },
+    {
+      "id": "R05",
+      "name": "Cheppy east fork",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-6663.9,-990.3],[-7055.8,-1584.1],[-7618.4,-1945.8],[-12744.1,-1783.7],[-14900,-1348.1]],
+      "class": "track"
+    },
+    {
+      "id": "R06",
+      "name": "Bluff lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866: houses along the north bank.",
+      "pts_xy": [[3440,-9530],[2820,-9550],[2116.4,-9585.7],[850.1,-9619.1],[-147,-9864.4],[-646,-10336.3],[-1218.9,-11953.1],[-2334.3,-14030.2],[-3846.1,-15675],[-3789.3,-16760]],
+      "class": "track",
+      "fade_start": true,
+      "fade_reason": "The short western arm of the Cheppy fork serves the last houses on the near bank; no crossing or road beyond on the sheet."
+    },
+    {
+      "id": "R07",
+      "name": "Forge descent",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[601.1,-4986.8],[2482.9,-4046.8],[3320,-2880]],
+      "class": "track"
+    },
+    {
+      "id": "R08",
+      "name": "Cheppy orchard track",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[487.3,-7844.7],[-1098.8,-8724.2],[-2171.2,-8902.7],[-2597.2,-8928.3],[-3072,-8614.8],[-3314.8,-8130.4],[-4026.1,-6961.5],[-5459,-5878.7],[-6457.4,-4912.4],[-7538.3,-4948.9],[-8565,-5652.1],[-10204,-7076.4],[-10955.2,-7620.6],[-11816.1,-10138.5],[-13298.4,-11325.3],[-14900,-11788.2]],
+      "class": "track"
+    },
+    {
+      "id": "R09",
+      "name": "Plateau track",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-2597.2,-8928.3],[-4846.7,-9676.6],[-8002,-11719.6],[-10095.7,-12928.9],[-13211.9,-13957.4],[-14900,-14339.9]],
+      "class": "track"
+    },
+    {
+      "id": "R10",
+      "name": "Orchard cross lane",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-4026.1,-6961.5],[-5691.9,-6748.1],[-8215.1,-6258.3],[-8565,-5652.1],[-11087.3,-4463.8],[-14900,-2648.2]],
+      "class": "track"
+    },
+    {
+      "id": "R11",
+      "name": "Varennes cross road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[11080.2,-16760],[7712.4,-13554.3],[6864,-10811.2],[5997.8,-8482.7],[5075.5,-6884.5],[4797.4,-4620.4],[4160,-3660],[3320,-2880]],
+      "class": "secondary"
+    },
+    {
+      "id": "R12",
+      "name": "West lane",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[6864,-10811.2],[8806.3,-10167],[11382.4,-10111.8],[14900,-10582.6]],
+      "class": "track"
+    },
+    {
+      "id": "R13",
+      "name": "Western shoulder road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[5075.5,-6884.5],[5949.4,-5534.7],[7172.8,-2880.9],[7351.5,-1344.8],[7617.7,2776.7],[9056,5885.4],[9744.1,9148.5],[10070.2,14884.5],[10123.1,16760]],
+      "class": "secondary"
+    },
+    {
+      "id": "R14",
+      "name": "Valley track",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[7617.7,2776.7],[11251.3,2781.4],[13946.1,2758.2],[14900,3035.8]],
+      "class": "track"
+    },
+    {
+      "id": "R15",
+      "name": "Ridge approach",
+      "surface": "track",
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[9744.1,9148.5],[11691.6,4946.2],[13605.6,3920.9],[14466.1,3830.1],[14900,3874]],
+      "class": "track"
+    },
+    {
+      "id": "R16",
+      "name": "Ridge cross lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[9744.1,9148.5],[7026,9084.8],[4945.8,9316.1],[1968,10020.8],[-1930.8,11112.1],[-3740.9,11830]],
+      "class": "track"
+    },
+    {
+      "id": "R17",
+      "name": "Papeterie lane",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-3740.9,11830],[-4787.8,11225.4],[-5480.7,10898.6],[-7198.5,11265.7],[-8750.2,12426.8],[-9885.2,13057.1],[-12106.5,13978.4],[-12817.8,15147.3],[-12892.2,15912.6],[-12355.1,16700.5],[-12305.8,16760]],
+      "class": "track"
+    },
+    {
+      "id": "R18",
+      "name": "Western ascent",
+      "surface": "track",
+      "width_u": 150,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-6086.7,14860],[-3988.6,15250.7],[-2432.9,14973.6],[-1116.9,15366.4],[1453.8,15749.1],[3112.1,16376.2],[3561.4,16760]],
+      "class": "track"
+    },
+    {
+      "id": "R19",
+      "name": "Eastern ascent",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [[-7882,16200],[-7545,16387.2],[-7208,16760]],
+      "class": "secondary"
+    },
+    {
+      "id": "R25",
+      "name": "Cheppy high street",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-major 1820–1866: from the right-angle turn at the bluff lane, across the lower fork to the forge road.",
+      "pts_xy": [[2116.4,-9585.7],[1606.7,-9402.5],[1198.6,-9013.7],[805.3,-8395.8],[487.3,-7844.7],[604.7,-6711.5],[601.1,-4986.8]],
+      "class": "secondary"
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Buante",
+      "kind": "river",
+      "width_u": 80,
+      "movement": "Pit",
+      "pts_xy": [[4358.3,-15520],[4090.4,-13515.5],[4433.1,-10672.3],[4466.7,-9330.3],[3743.8,-8204.8],[1640.3,-8060.5],[1025.3,-6358.3],[1904.6,-5336.1],[3618.9,-3978.5],[3938.7,-3132.4],[3386.4,-2239.1],[2160.4,-2469.6],[683.1,-2073.8],[383,-1108.2],[695.3,578.5],[1237.7,1038.7],[840,2682.7],[-810.2,3823.7],[-1985.6,4651.1],[-2675.8,6420],[-3506.7,6968.8],[-5253.2,7576.5],[-5620.1,8466.8],[-5108.5,9680.7],[-5376.8,10591.2],[-6562,12772.3],[-7575.2,13509.6],[-9791.2,14103.4],[-11638.4,15204],[-11740,15520]],
+      "crossings": [
+        {
+          "road": "R02",
+          "xy": [1442,-7513],
+          "width_u": 1040
+        },
+        {
+          "road": "R11",
+          "xy": [3848,-3373],
+          "width_u": 1240
+        },
+        {
+          "road": "R17",
+          "xy": [-5581,10967],
+          "width_u": 840
+        }
+      ]
+    },
+    {
+      "name": "Eastern feeder",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [[-5376.8,10591.2],[-6643.1,10557.8],[-8573.7,9957],[-10542.4,9040.3],[-12179.2,7102.9],[-13660,5709.9]]
+    },
+    {
+      "name": "Vauquois hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "movement": "open",
+      "pts_xy": [[-5376.8,10591.2],[-3740.9,11830],[-2919.9,12634.9],[-3340.9,14192],[-2432.9,14973.6],[-2306.1,15520]]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.73,
+    "note": "Survey 5 period copses sampled on the paired field grid. Exclude wet meadows and modern plantation; keep the summit open."
+  }
+}
