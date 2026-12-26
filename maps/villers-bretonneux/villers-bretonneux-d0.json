@@ -1,0 +1,526 @@
+{
+  "schema_version": "1.1",
+  "map_id": "villers-bretonneux-d0",
+  "leaf": "V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916",
+  "region": {
+    "slug": "villers-bretonneux",
+    "name": "Villers-Bretonneux",
+    "region_id": 37,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 265,
+    "first_field_status": "New ground from Péronne; stock family for style only.",
+    "stock_map_family": "FAR_20X25_MAP_06"
+  },
+  "depth": 0,
+  "attack_direction": "north",
+  "previous_map": null,
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "corridor_y_center": -6400,
+    "origin_en_epsg2154": [675895.82, 6974077.473],
+    "vertical_scale": 0.16
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360
+  },
+  "hqs": {
+    "S": {
+      "xy": [-1420, -12380],
+      "reason": "The cart lane bends behind the western shoulder here, away from the straight approach to the inn."
+    },
+    "N": {
+      "xy": [-4300, 11620],
+      "reason": "The folds of the dry valley and the north lip of the Sart wood screen this post behind the Bayonvillers fork."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6800, -5000],
+        "reason": "Guard the hollow beside the lane into Harbonnières."
+      },
+      "B": {
+        "xy": [1400, -5400],
+        "reason": "Hold the diagonal supply road where it skirts the open side of the wood."
+      },
+      "C": {
+        "xy": [7200, -7600],
+        "reason": "Keep the junction below the inn open for the east column."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8600, 8600],
+        "reason": "Hold the fork dividing the Bayonvillers road from the cross-country lane."
+      },
+      "Y": {
+        "xy": [-3600, 5600],
+        "reason": "Watch the head of the dry valley above the estate lanes."
+      },
+      "Z": {
+        "xy": [8000, 9400],
+        "reason": "Cover the national road as it climbs clear of the wooded defile."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3200, 2560],
+    [-9200, -3080, 2680],
+    [-6400, -2840, 2920],
+    [-3600, -2720, 3040],
+    [0, -2920, 2840],
+    [3600, -3120, 2640],
+    [7000, -3000, 2760],
+    [9600, -2800, 2960],
+    [12440, -2760, 3000]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-5400, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [1800, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4240],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4000],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8400, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [4800, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3960],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 7880],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 20.014,
+    "kept_blocking_wood_pct": 11.5,
+    "note": "Bois du Sart screens the estate rides; leave the hollow and the national road open. The hachures mark a dry fold, not a stream."
+  },
+  "streams": [],
+  "roads": [
+    {
+      "id": "National",
+      "name": "Péronne – Amiens",
+      "class": "primary",
+      "width_u": 360,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7320, -16740],
+        [7560, -12980],
+        [7800, -9220],
+        [8080, -5700],
+        [8360, -1460],
+        [8560, 2260],
+        [8720, 4420],
+        [8640, 5060],
+        [8320, 6300],
+        [8360, 7180],
+        [8880, 8940],
+        [9000, 9940],
+        [9160, 12420],
+        [9440, 16740]
+      ]
+    },
+    {
+      "id": "Harbonnieres",
+      "name": "Harbonnières – national road",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 2140],
+        [-9480, 20],
+        [-6480, -1460],
+        [-1400, -4180],
+        [4600, -7460],
+        [7800, -9220]
+      ]
+    },
+    {
+      "id": "Bayonvillers",
+      "name": "Harbonnières – Bayonvillers",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 7180],
+        [-10840, 8460],
+        [-9080, 9220],
+        [-8160, 9660],
+        [-7600, 10580],
+        [-7040, 11460],
+        [-6000, 12580],
+        [-4880, 13620],
+        [-4160, 14740],
+        [-3360, 16740]
+      ]
+    },
+    {
+      "id": "Traverse",
+      "name": "Upper plateau traverse",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8160, 9660],
+        [-6440, 10340],
+        [-4680, 10820],
+        [-2760, 11060],
+        [1000, 11100],
+        [4960, 11020],
+        [6120, 11180],
+        [7600, 11660],
+        [9160, 12420],
+        [10680, 12020],
+        [12160, 12020],
+        [13640, 12180]
+      ]
+    },
+    {
+      "id": "Diagonal",
+      "name": "Northern field track",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [5840, 16740],
+        [7640, 14340],
+        [9160, 12420]
+      ]
+    },
+    {
+      "id": "Hollow",
+      "name": "Dry valley lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 7220],
+        [-11160, 6540],
+        [-8200, 5860],
+        [-5280, 5140],
+        [-2560, 4300],
+        [-1320, 4140],
+        [640, 4140],
+        [2320, 4260],
+        [4480, 4620],
+        [6520, 5020],
+        [8360, 5900],
+        [9360, 6140],
+        [10520, 5940],
+        [12320, 5300],
+        [13640, 4980]
+      ]
+    },
+    {
+      "id": "Sart",
+      "name": "Estate entrance to the hollow",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6480, -1460],
+        [-5960, 180],
+        [-5360, 2100],
+        [-4200, 3260],
+        [-3160, 3700],
+        [-1280, 4140]
+      ]
+    },
+    {
+      "id": "Auberge",
+      "name": "Harbonnières – Auberge",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 3860],
+        [-9400, 3140],
+        [-7480, 2740],
+        [-5360, 2100],
+        [-1920, 1180],
+        [1960, 180],
+        [5640, -780],
+        [8360, -1460],
+        [11160, -1860],
+        [13640, -2260]
+      ]
+    },
+    {
+      "id": "Parc",
+      "name": "Park wall lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7480, -1020],
+        [-7080, 420],
+        [-6480, 2460],
+        [-6120, 3900],
+        [-5720, 5260]
+      ]
+    },
+    {
+      "id": "Star",
+      "name": "Northern ride",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1960, 180],
+        [4000, 1380],
+        [5720, 2260],
+        [7200, 3020],
+        [8640, 3260]
+      ]
+    },
+    {
+      "id": "SouthRide",
+      "name": "Southern ride",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1960, 180],
+        [3520, -2500],
+        [4840, -4820],
+        [5880, -6500]
+      ]
+    },
+    {
+      "id": "Verge",
+      "name": "Sart boundary",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [4600, -7460],
+        [5240, -6940],
+        [5880, -6500],
+        [6720, -6340],
+        [8000, -6260]
+      ]
+    },
+    {
+      "id": "WestRide",
+      "name": "Western ride",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-160, -1020],
+        [760, -500],
+        [1960, 180]
+      ]
+    },
+    {
+      "id": "SartEdge",
+      "name": "Southwest wood margin",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-160, -1020],
+        [-440, -820],
+        [-520, -100],
+        [-440, 780]
+      ]
+    },
+    {
+      "id": "Cart",
+      "name": "Field lane from Harbonnières",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -500],
+        [-11680, -700],
+        [-9480, -1180],
+        [-9120, -2020],
+        [-7520, -3100],
+        [-5560, -4700],
+        [-3840, -6700],
+        [-2200, -8940],
+        [-440, -11060],
+        [1680, -12900],
+        [2920, -13820],
+        [4840, -15180],
+        [7200, -16540],
+        [7680, -16740]
+      ]
+    },
+    {
+      "id": "Croft",
+      "name": "Lane by the last houses",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9480, 20],
+        [-9520, -580],
+        [-9480, -1180]
+      ]
+    },
+    {
+      "id": "SouthFork",
+      "name": "Southern fork",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [320, -16740],
+        [1560, -15580],
+        [2920, -13820],
+        [4400, -12700],
+        [5840, -11940],
+        [7680, -11140],
+        [10400, -10380],
+        [13640, -9780]
+      ]
+    },
+    {
+      "id": "EastFork",
+      "name": "Track east of the highway",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7680, -11140],
+        [9320, -12340],
+        [10960, -13700],
+        [12400, -14660],
+        [13000, -14820],
+        [13640, -14460]
+      ]
+    },
+    {
+      "id": "SouthWest",
+      "name": "Southern fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -5180],
+        [-12480, -7900],
+        [-11320, -11060],
+        [-9840, -13660],
+        [-8920, -15220],
+        [-8440, -16740]
+      ]
+    },
+    {
+      "id": "Boundary",
+      "name": "Field boundary track",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -16740],
+        [-12080, -16060],
+        [-10560, -15900],
+        [-8920, -15220],
+        [-7280, -14220],
+        [-5160, -13420],
+        [-2520, -13020],
+        [-480, -13060],
+        [1400, -13300],
+        [2920, -13820]
+      ]
+    },
+    {
+      "id": "FieldSpur",
+      "name": "Southern cross-field lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -8140],
+        [-13040, -8620],
+        [-11960, -9340]
+      ]
+    }
+  ]
+}
