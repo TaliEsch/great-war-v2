@@ -702,3 +702,80 @@ Misc.Show()"""
         entry.write_text(entry.read_text() + "function V2_Bad() return PGAI.Unauthorized_Call() end\n")
         with self.assertRaisesRegex(ValueError, "Unauthorized_Call"):
             data.check_lua(self.mod, self.stock, self.manual)
+
+    def test_xml_network_attribute_and_instance_variant_parity(self):
+        (self.mod / "labels.tsv").write_bytes(b"TEXT_MAP\tMap\nTEXT_DESC\tDesc\n")
+        (self.stock / "xml/Instances.xml").write_text(
+            "<Instances>"
+            '<Instance Name="Base_SimpleRTS_Skirmish_Instance"><IsSkirmishMap>true</IsSkirmishMap></Instance>'
+            '<Instance Name="Base_SimpleRTS_Campaign_Region_Instance"/>'
+            '<Instance Name="FAR_20x22_MAP_03" Variant="Base_SimpleRTS_Skirmish_Instance">'
+            "<MapFileName>FAR_20x22_MAP_03.ted</MapFileName>"
+            "<LocationNameTextID>TEXT_MAP</LocationNameTextID>"
+            '<LocationDescriptionTextID network="client">TEXT_DESC</LocationDescriptionTextID>'
+            '<MapFlagPosition network="client"><X>10</X><Y>20</Y></MapFlagPosition>'
+            "</Instance>"
+            "</Instances>"
+        )
+        (self.stock / "xml/factions.xml").write_text(
+            "<ObjectTypeList>"
+            '<ObjectTypeClass Name="Faction1" Classification="Faction"/>'
+            '<ObjectTypeClass Name="Faction2" Classification="Faction"/>'
+            "</ObjectTypeList>"
+        )
+        valid = (
+            '<Instances><Instance Name="V2_TEST_MODSETTINGS" Variant="Base_SimpleRTS_Skirmish_Instance">'
+            "<LocationNameTextID>TEXT_MAP</LocationNameTextID>"
+            '<LocationDescriptionTextID network="client">TEXT_DESC</LocationDescriptionTextID>'
+            "<MapFileName>FAR_20x22_MAP_04_1918.ted</MapFileName>"
+            "<MPSkirmishAttackerFaction>Faction1</MPSkirmishAttackerFaction>"
+            "<MPSkirmishDefenderFaction>Faction2</MPSkirmishDefenderFaction>"
+            '<MapFlagPosition network="client"><X>187</X><Y>421</Y></MapFlagPosition>'
+            "</Instance></Instances>"
+        )
+        self.xml.write_text(valid)
+        self.assertEqual(data.check_xml(self.mod, None), 5)
+        self.assertEqual(data.check_xml(self.mod, self.stock), 5)
+
+        # P224b regression: missing network="client" on LocationDescriptionTextID or MapFlagPosition fails.
+        for bad, pattern in (
+            (
+                valid.replace('<LocationDescriptionTextID network="client">', "<LocationDescriptionTextID>"),
+                "LocationDescriptionTextID requires network='client'",
+            ),
+            (
+                valid.replace(
+                    '<LocationDescriptionTextID network="client">', '<LocationDescriptionTextID network="server">'
+                ),
+                "LocationDescriptionTextID requires network='client'",
+            ),
+            (
+                valid.replace('<MapFlagPosition network="client">', "<MapFlagPosition>"),
+                "MapFlagPosition requires network='client'",
+            ),
+            (
+                valid.replace('Variant="Base_SimpleRTS_Skirmish_Instance"', 'Variant="FAR_20X22_MAP_03"'),
+                "must inherit a stock skirmish base",
+            ),
+        ):
+            self.xml.write_text(bad)
+            for stock in (None, self.stock):
+                with (
+                    self.subTest(pattern=pattern, stock=stock is not None),
+                    self.assertRaisesRegex(ValueError, pattern),
+                ):
+                    data.check_xml(self.mod, stock)
+
+        # Concrete map Variant is also rejected for non-skirmish MapFileName instances in stock mode.
+        self.xml.write_text(
+            '<Instances><Instance Name="V2_CUSTOM_CAMPAIGN" Variant="FAR_20x22_MAP_03">'
+            "<MapFileName>CUSTOM.ted</MapFileName>"
+            "</Instance></Instances>"
+        )
+        with self.assertRaisesRegex(ValueError, "cannot inherit concrete map Variant"):
+            data.check_xml(self.mod, self.stock)
+
+        # Stock-derived never-network tag rejects invented network attribute.
+        self.xml.write_text(valid.replace("<LocationNameTextID>", '<LocationNameTextID network="client">'))
+        with self.assertRaisesRegex(ValueError, "LocationNameTextID has unexpected network='client'"):
+            data.check_xml(self.mod, self.stock)
