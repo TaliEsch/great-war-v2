@@ -32,6 +32,7 @@ local function make_widget(name, parent, bounds)
         mouse_collision = false,
         event_source = false,
         automated = true,
+        enabled = true,
         user_id = 42,
     }
     function w:Get_Parent()
@@ -91,6 +92,12 @@ local function make_widget(name, parent, bounds)
     function w:Set_Is_Automated(v)
         self.automated = v
     end
+    function w:Enable(v)
+        self.enabled = v == true
+    end
+    function w:Is_Enabled()
+        return self.enabled
+    end
     function w:Clear_User_ID()
         self.user_id = nil
     end
@@ -145,6 +152,7 @@ local function make_widget(name, parent, bounds)
         clone_count = clone_count + 1
         local c = make_widget(new_name, new_parent, self:Get_Bounds())
         c.check_state = self.check_state
+        c.enabled = self.enabled
         c.user_id = self.user_id
         new_parent.children[new_name] = c
         return c
@@ -228,9 +236,13 @@ local function make_mock_options_scene()
     add('ConstrainCursorText', row1, { x = 0.02, y = 0.1, width = 0.48, height = 0.85 })
     local cc_btn = add('ConstrainCursorButton', row1, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
     cc_btn.check_state = 1
+    cc_btn.enabled = false
 
     local row2 = add('ProfanityFilterGroup', gen, { x = 0, y = 0.068, width = 1, height = 0.068 })
     add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
+    local pf_btn = add('ProfanityFilterButton', row2, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
+    pf_btn.check_state = 1
+    pf_btn.enabled = true
 
     local srow = add('ScrollSpeedGroup', gen, { x = 0, y = 0.34, width = 1, height = 0.068 })
     add('ScrollSpeedText', srow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
@@ -430,45 +442,51 @@ local function verify_bool_toggle_and_live_sync(
     fire,
     dispatch_one
 )
-    check(
-        flag_btn.check_state == 0,
-        'flag starts unchecked even when cloned from checked ConstrainCursorButton'
-    )
+    check(flag_btn.check_state == 0, 'flag starts unchecked even when cloned from checked template checkbox')
+    check(flag_btn.enabled == true, 'cloned bool checkbox is explicitly enabled via Enable(true)')
     check(
         flag_btn.automated == true,
-        'bool checkbox keeps Set_Is_Automated(true) so mouse clicks fire Button_Clicked'
+        'bool checkbox keeps Set_Is_Automated(true) so mouse clicks toggle and emit Button_Set_Checked'
     )
     check(flag_btn.user_id == nil, 'cloned bool checkbox cleared stock C++ User ID')
     local sends_before_toggle = get_sends()
     set_reentrant(function()
-        -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
-        dispatch_one('Button_Clicked', flag_btn)
+        -- Simulate synchronous re-entry during dispatch; must be blocked by slot.in_change.
+        dispatch_one('Button_Set_Checked', flag_btn)
     end)
     local traces = {}
     UI.attach_trace(function(tag)
         traces[tag] = (traces[tag] or 0) + 1
     end)
-    -- Simulate real ClientG64 ConstrainCursorButton where Button_Clicked fires WITHOUT auto-flipping check_state.
+    -- Simulate real ClientG64 toggle checkbox: engine flips state to 1 and emits Button_Set_Checked.
     fire('Mouse_On', flag_btn)
+    flag_btn.check_state = 1
+    fire('Button_Set_Checked', flag_btn)
+    -- If Button_Clicked also fires after Button_Set_Checked with check_state==1, it must be idempotent (0 extra RPCs).
     fire('Button_Clicked', flag_btn, { skip_auto_flip = true })
     check(traces.bool_btn_mouse_on == 1, 'trace captured Mouse_On on bool checkbox')
-    check(traces.bool_btn_signal == 2, 'trace captured both real and re-entrant Button_Clicked entry')
+    check(
+        traces.bool_btn_signal == 3,
+        'trace captured Button_Set_Checked, re-entry, and idempotent Button_Clicked'
+    )
     check(traces.slot_early_in_change == 1, 'trace captured re-entrant early return')
-    check(traces.bool_on_change == 1, 'trace captured bool on_change entry')
-    check(traces.before_net_set == 1, 'trace captured before_net_set right before Server_Send_Network_Message')
+    check(traces.bool_on_change == 2, 'trace captured bool on_change entries')
+    check(traces.before_net_set == 1, 'trace captured exactly one before_net_set')
     UI.attach_trace(nil)
-    check(flag_btn.check_state == 1, 'flag checked via Set_Checked(true, false, true)')
+    check(flag_btn.check_state == 1, 'flag checked')
     check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
     check(Server.get('probe_b', 'flag') == true, 'server received flag')
     check(get_sends() == sends_before_toggle + 1, 'checkbox click ON sent exactly one MODSETTINGS_SET')
     check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
 
-    -- Clicking again works BOTH when engine auto-flips check_state and when it leaves check_state unchanged.
-    fire('Button_Clicked', flag_btn)
+    -- Clicking again emits Button_Set_Unchecked and updates false -> sends 1 MODSETTINGS_SET.
+    flag_btn.check_state = 0
+    fire('Button_Set_Unchecked', flag_btn)
     check(flag_btn.check_state == 0 and env.ModSettings.Get('probe_b', 'flag') == false, 'flag toggled OFF')
     check(Server.get('probe_b', 'flag') == false, 'server received flag=false')
     check(get_sends() == sends_before_toggle + 2, 'checkbox click OFF sent exactly one MODSETTINGS_SET')
-    fire('Button_Clicked', flag_btn, { skip_auto_flip = true })
+    -- Fallback Button_Clicked with engine auto-flip also works.
+    fire('Button_Clicked', flag_btn)
     check(flag_btn.check_state == 1 and env.ModSettings.Get('probe_b', 'flag') == true, 'flag toggled back ON')
     check(get_sends() == sends_before_toggle + 3, 'checkbox re-check sent exactly one MODSETTINGS_SET')
     check(set_check_state_calls == 0, 'repeated checkbox toggles never called Set_Check_State')
