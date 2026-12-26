@@ -4,7 +4,7 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes.
+Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. For the four-star opening at Thionville, attack from Verdun. Other approaches can still give you a different starting battlefield.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
