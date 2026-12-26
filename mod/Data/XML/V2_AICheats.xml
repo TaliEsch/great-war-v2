@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Additive tactical AI Cheat delta EffectGenerator templates (zero edits to GameConstants.xml).
+  Stock ProgressiveCampaignDifficultyInfo multipliers stay 100% untouched; on 'preset' none of
+  these generators activate. Packaging expands the Health (+50%, +25%, +20%, -17%, -20%, -33%)
+  and Damage (+50%, +25%, -17%, -33%) delta variants via tools/twwf/ai_cheats.py so only one
+  authoritative copy of the 16 combat DamageType entries lives in git.
+-->
+<ObjectTypeList>
+  <EffectGeneratorTypeClass Name="V2_AI_Cheat_Health_P50">
+    <ActivationTrackingUndoDirective>OnDeactivateAdditive</ActivationTrackingUndoDirective>
+    <StartsActive>True</StartsActive>
+    <GeneratorEntryTypes>
+      <Entry Name="HealthP50" type="EffectGeneratorEntryTypeClass">
+        <EffectName>V2_AI_Cheat_Health_P50_Effect</EffectName>
+        <DurationFormula>-1</DurationFormula>
+        <TargetGatheringMask>PlayerAll</TargetGatheringMask>
+        <TargetFilter>Common_Target_Filter_Own_Non_Structure</TargetFilter>
+      </Entry>
+    </GeneratorEntryTypes>
+  </EffectGeneratorTypeClass>
+
+  <EffectTypeClass Name="V2_AI_Cheat_Health_P50_Effect">
+    <Class>AlwaysEffectClass</Class>
+    <ComponentTypes>
+      <Entry network="server" type="AttributeModifierEffectComponentTypeClass">
+        <Attribute>MaxHealth</Attribute>
+        <ModifierCategory>Multiplicative</ModifierCategory>
+        <ModifierEffectFormula>0.50</ModifierEffectFormula>
+      </Entry>
+    </ComponentTypes>
+  </EffectTypeClass>
+
+  <EffectGeneratorTypeClass Name="V2_AI_Cheat_Damage_P50">
+    <ActivationTrackingUndoDirective>OnDeactivateAdditive</ActivationTrackingUndoDirective>
+    <StartsActive>True</StartsActive>
+    <GeneratorEntryTypes>
+      <Entry Name="DamageP50" type="EffectGeneratorEntryTypeClass">
+        <EffectName>V2_AI_Cheat_Damage_P50_Effect</EffectName>
+        <DurationFormula>-1</DurationFormula>
+        <TargetGatheringMask>PlayerAll</TargetGatheringMask>
+        <TargetFilter>Common_Target_Filter_Own</TargetFilter>
+      </Entry>
+    </GeneratorEntryTypes>
+  </EffectGeneratorTypeClass>
+
+  <EffectTypeClass Name="V2_AI_Cheat_Damage_P50_Effect">
+    <Class>AlwaysEffectClass</Class>
+    <ComponentTypes>
+      <Entry network="server" type="AddDamageModificationEffectComponentTypeClass">
+        <DamageModification ModificationName="V2_AI_Cheat_Damage_P50_Mod">
+          <AmountFormula>0.50</AmountFormula>
+          <AmountIsMultiplier>True</AmountIsMultiplier>
+          <AffectedDamageTypes>
+            <Entry>Damage_Generic_Fire</Entry>
+            <Entry>Damage_Infantry_Rifle</Entry>
+            <Entry>Damage_MachineGun</Entry>
+            <Entry>Damage_Cannon</Entry>
+            <Entry>Damage_Artillery</Entry>
+            <Entry>Damage_Mortar</Entry>
+            <Entry>Damage_PoisonGas</Entry>
+            <Entry>Damage_Explosive</Entry>
+            <Entry>Damage_Artillery_Siege</Entry>
+            <Entry>Damage_Raider_Grenade</Entry>
+            <Entry>Damage_Flak</Entry>
+            <Entry>Damage_Artillery_Airburst</Entry>
+            <Entry>Damage_Gas_Tear</Entry>
+            <Entry>Damage_Gas_Chlorine</Entry>
+            <Entry>Damage_Gas_Phosgene</Entry>
+            <Entry>Damage_Gas_Mustard</Entry>
+          </AffectedDamageTypes>
+          <ModificationType>Increase</ModificationType>
+          <ActivationType>Attack</ActivationType>
+          <PrecedenceLevel>2</PrecedenceLevel>
+        </DamageModification>
+      </Entry>
+    </ComponentTypes>
+  </EffectTypeClass>
+</ObjectTypeList>

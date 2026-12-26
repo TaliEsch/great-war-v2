@@ -211,20 +211,23 @@ function M.resolve_yielded_target(game, yielded_id, saved_x, saved_y)
     return obj, tx, ty
 end
 
-local function is_visible_enemy(game, server, data, ref)
+local function is_visible_enemy(game, server, data, ref, free_vision)
     -- Stock Is_Object_In_State(..., 'IsInBrush') may return nil when not in brush; require explicit true.
     if
         not ref
         or game.Is_Object_Valid(ref) ~= true
         or game.Get_Object_Owner_Player(ref) == data.AIPlayer
         or (data.HumanPlayer ~= nil and game.Get_Object_Owner_Player(ref) ~= data.HumanPlayer)
-        or game.Is_Object_In_State(ref, 'IsInBrush') == true
+        or (free_vision ~= true and game.Is_Object_In_State(ref, 'IsInBrush') == true)
     then
         return nil, nil
     end
     local ex, ey = safe_pos(game, ref)
     if ex == nil or ey == nil then
         return nil, nil
+    end
+    if free_vision == true then
+        return ex, ey
     end
     local ok_see, can_see = pcall(server.Can_See_Position, data.AIPlayer, ex, ey)
     if not ok_see or can_see ~= true then
@@ -242,7 +245,7 @@ local function append_visible_enemy(ctx, ref, seen, out)
     if id == nil or seen[id] then
         return
     end
-    local ex, ey = is_visible_enemy(game, ctx.server, ctx.data, ref)
+    local ex, ey = is_visible_enemy(game, ctx.server, ctx.data, ref, ctx.free_vision == true)
     if ex ~= nil and ey ~= nil then
         seen[id] = true
         out[#out + 1] = { x = ex, y = ey, tank = is_tank_object(game, ctx.data, ref) }
@@ -253,12 +256,8 @@ local function collect_visible_enemies(ctx)
     local out = {}
     local seen = {}
     local data = ctx.data
-    if
-        type(data) ~= 'table'
-        or data.AIPlayer == nil
-        or type(ctx.server) ~= 'table'
-        or type(ctx.server.Can_See_Position) ~= 'function'
-    then
+    local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
+    if type(data) ~= 'table' or data.AIPlayer == nil or (ctx.free_vision ~= true and not has_can_see) then
         return out
     end
     local spotted_map = type(data.SpottedEnemyCompanies) == 'table' and data.SpottedEnemyCompanies or nil
