@@ -1,5 +1,6 @@
 """Private single-player assembly: both campaign seats, HQ Relief and the two skirmishes."""
 
+import copy
 import os
 import re
 import subprocess
@@ -16,6 +17,7 @@ SECTORS = "Data/XML/V2_CampaignFields.xml"
 ROUTES = pkg.LUA + "V2/Mechanics/depthData.lua"
 SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
 ORNES = "Data/XML/V2_Ornes.xml"
+GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
@@ -86,6 +88,42 @@ def _register(files):
     links = ET.fromstring(files[pkg.CONFIG])
     for path in (ORNES, SECTORS, pkg.FIELDS):
         ET.SubElement(links.find("ModConfig/AdditionalInstancesXMLFiles"), "Entry").text = Path(path).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
+def _ground(files):
+    # Variants resolve before Modify. Neither stock children nor a new approach
+    # inheriting a dated stock map will see a later patch to its parent.
+    root = ET.fromstring(files[GROUND])
+    (base,) = root
+    (regions,) = base
+    pkg.require(
+        base.attrib
+        == {
+            "Name": "V2_Campaign_Ground",
+            "Variant": "Base_SimpleRTS_Campaign_Region_Instance",
+            "CanInstantiate": "false",
+        }
+    )
+    pkg.require(regions.tag == "RegionEffectGenerators")
+    game_data.check_ground(regions, GROUND)
+    for name in game_data.PAINTED:
+        ET.SubElement(root, "Instance", Name=name, Modify="").append(copy.deepcopy(regions))
+    files[GROUND] = pkg.xml_bytes(root)
+    for path in (pilot.FIELDS, ORNES, SECTORS):
+        fields = ET.fromstring(files[path])
+        for entry in fields:
+            if entry.get("Variant") == base.get("Variant"):
+                entry.set("Variant", base.attrib["Name"])
+            else:
+                pkg.require(entry.find("MapFileName") is None and entry.find("RegionEffectGenerators") is None)
+                entry.append(copy.deepcopy(regions))
+        files[path] = pkg.xml_bytes(fields)
+    links = ET.fromstring(files[pkg.CONFIG])
+    (group,) = links.findall("ModConfig/AdditionalInstancesXMLFiles")
+    first = ET.Element("Entry")
+    first.text = Path(GROUND).name
+    group.insert(0, first)
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
@@ -256,10 +294,10 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "21"
+    meta.find("ModInfo/VersionLow").text = "22"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
-    names = {pilot.FIELDS, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
+    names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
     targets = {"mod/" + name: name for name in names}
     targets.update(
         {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
@@ -272,6 +310,7 @@ def assemble(rev, pair, order, art):
     _allied(rev, files)
     _register(files)
     _sectors(rev, files)
+    _ground(files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _bombers(rev, files)

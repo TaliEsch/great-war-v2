@@ -263,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "21")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "22")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -302,6 +302,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
+            self._assert_ground(files)
             self._assert_sectors(files, deploy)
             for survey in (b"relief =", b"F1 =", b"F2 ="):
                 replacement = b"lost =" if survey == b"relief =" else survey + b" {}, lost ="
@@ -355,7 +356,14 @@ class CombinedTrialTest(DailyPair):
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
                 [i.text for i in group],
-                ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_CampaignFields.xml", "V2_Fields.xml"],
+                [
+                    "V2_GroundEffects.xml",
+                    "V2_March.xml",
+                    "V2_Advance.xml",
+                    "V2_Ornes.xml",
+                    "V2_CampaignFields.xml",
+                    "V2_Fields.xml",
+                ],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
@@ -381,6 +389,35 @@ class CombinedTrialTest(DailyPair):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
 
+    def _assert_ground(self, files):
+        base, *targets = ET.fromstring(files[player_front.GROUND])
+        self.assertEqual(base.attrib["CanInstantiate"], "false")
+        expected = set()
+        for number, letter in enumerate("KLM", 4):
+            for year in ("", "_1916", "_1918"):
+                expected.update(f"FAR_20x25_MAP_0{number}_000_{army}{year}" for army in ("ALLIED", "GERMAN"))
+            for order in ("NORMAL", "REVERSED"):
+                expected.update(f"FAR_MAP_{letter}_{order}_SIDE_{side}" for side in "AB")
+        self.assertEqual(len(targets), 30)
+        for target in targets:
+            expected.remove(target.attrib["Name"])
+            self.assertEqual(target.attrib, {"Name": target.attrib["Name"], "Modify": ""})
+            self.assertEqual([part.tag for part in target], ["RegionEffectGenerators"])
+        self.assertFalse(expected)
+        for path in (pilot.FIELDS, player_front.ORNES, player_front.SECTORS):
+            for entry in ET.fromstring(files[path]):
+                if entry.find("MapFileName") is None:
+                    targets.append(entry)  # Stock parents resolve before Modify.
+                else:
+                    self.assertEqual(entry.get("Variant"), base.attrib["Name"])
+                    self.assertIsNone(entry.find("RegionEffectGenerators"))
+        self.assertEqual(len(targets), 35)
+        for entry in [base, *targets]:
+            (regions,) = entry.findall("RegionEffectGenerators")
+            self.assertEqual(regions.attrib, {"network": "server", "overwrite": ""})
+            self.assertEqual(len(regions), 10)
+            game_data.check_ground(regions, entry.attrib["Name"])
+
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
@@ -403,7 +440,7 @@ class CombinedTrialTest(DailyPair):
         }
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
-            self.assertEqual([node.tag for node in entry], ["LuaMapScriptName"])
+            self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])
             self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ApproachOrders.lua")
         self.assertFalse(parents)
         fields = [entry for entry in fields if "Variant" not in entry.attrib or entry.find("MapFileName") is not None]

@@ -1,4 +1,4 @@
-# The Great War V2 0.21 · Deep Front and campaign orders
+# The Great War V2 0.22 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -22,6 +22,10 @@ Look for the enemy’s old line on your side of the field. Take care where you d
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
 A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. The thirteen fields added since 0.19 have not been tested in a campaign. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+
+## Campaign · ground under fire
+
+Watch for the muddy-ground symbol as your companies cross shallow water. The short route can take longer than a detour on a dry bank. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.
 
 ## Campaign · Bread for Amiens
 
