@@ -129,6 +129,8 @@ local function approach(route, region)
         and next(route.sites) ~= nil
 end
 
+local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+
 -- A native parent supplies the original templates, never a second route.
 ---@param site V2DepthSite
 ---@param route V2DepthRoute
@@ -141,8 +143,8 @@ local function fits(site, route, depth)
     if site.parent == nil then
         return true
     end
-    local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
-    if depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
+    local side = approachArmies[route.attacker]
+    if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
         return false
     end
     local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
