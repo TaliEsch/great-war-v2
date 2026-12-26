@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.1",
+  "map_id": "labuissiere-d1",
+  "leaf": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916",
+  "region": {
+    "slug": "labuissiere",
+    "name": "Labuissière",
+    "region_id": 105,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 270,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "Double Crassier to Grenay",
+  "previous_map": "labuissiere-d0",
+  "template_archetype": "2v2 · Split attack from the spoil banks",
+  "battle_summary": "Advance around the southern ends of the Double Crassier or thread the gap, then face the open ground before Fosse 5. A wider move from Loos threatens the miners’ rows instead.",
+  "grid": {
+    "raster_rows": 838, "raster_cols": 683,
+    "playable_rows": 776, "playable_cols": 621,
+    "cell_size_u": 40, "metres_per_cell": 4,
+    "playable_bounds_xy": [[-12440,-15520],[12440,15520]],
+    "full_bounds_xy": [[-13660,-16760],[13660,16760]],
+    "corridor_y_center": 16000,
+    "origin_en_epsg2154": [685062.693,7039022.412],
+    "vertical_scale": 0.16
+  },
+  "shift": {"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":-6880},
+  "strips": {"back_margin_u":1040,"back_margin_cells":26,"side_edge_cells":34,"side_edge_u":1360,"west_trench_gap_u":60,"east_trench_gap_u":20},
+  "front_lines": [
+    [-12440,-2720,3040],[-9600,-2800,2960],[-6800,-3160,2600],[-4000,-3040,2720],
+    [-1200,-2840,2920],[1600,-2600,3160],[4000,-2720,3040],[6800,-3040,2720],[9600,-2960,2800],[12440,-2840,2920]
+  ],
+  "hqs": {
+    "S": {"xy":[-7180,-10780],"fixed_from_previous_N":[-7180,11620],"reason":"Hold the former Allied command. Reinforcements can pass outside the southern toe without crossing a bank."},
+    "N": {"xy":[8660,12420],"reason":"Behind the miners’ rows on the Grenay side, away from the exposed pithead platform."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy":[-1800,-4120],"reason":"Rally beyond the western noses, leaving the defile and the southern bypass clear."},
+      "B": {"xy":[5500,-5760],"reason":"Secure the lane from Loos for the wide northern advance to the miners’ rows."}
+    },
+    "defender": {
+      "X": {"xy":[-6000,7820],"reason":"Cover the southern bypass from the shoulder inside the dry lane, short of the cutting."},
+      "Y": {"xy":[4500,4660],"reason":"Hold the open approach to the miners’ rows without sitting on their embankments."}
+    }
+  },
+  "entrances": {
+    "attacker": [
+      {"id":"S_BACK_W","edge":"south","xy":[-7800,-15000],"has_map_spawn_zone":true,"reason":"Use the outside approach to the captured command."},
+      {"id":"S_BACK_E","edge":"south","xy":[3800,-15000],"has_map_spawn_zone":true,"reason":"Approach on the inside of the Loos bank."},
+      {"id":"S_SIDE_W","edge":"west","xy":[-11800,-3840],"has_map_spawn_zone":true,"reason":"Reinforce the open bypass ahead of A."},
+      {"id":"S_SIDE_E","edge":"east","xy":[11800,-4480],"has_map_spawn_zone":true,"reason":"Screen the outer lane ahead of B."}
+    ],
+    "defender": [
+      {"id":"N_BACK_W","edge":"north","xy":[-6000,15000],"has_map_spawn_zone":true,"reason":"Cover the open flank from Grenay."},
+      {"id":"N_BACK_E","edge":"north","xy":[3200,15000],"has_map_spawn_zone":true,"reason":"Reinforce the corons from behind command."},
+      {"id":"N_SIDE_W","edge":"west","xy":[-11800,4540],"has_map_spawn_zone":true,"reason":"Reach the south side of the pithead ahead of X."},
+      {"id":"N_SIDE_E","edge":"east","xy":[11800,4120],"has_map_spawn_zone":true,"reason":"Keep the far shoulder open ahead of Y."}
+    ]
+  },
+  "roads": [
+    {"id":"L01","name":"Route de Béthune","class":"primary","width_u":320,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[504,-16760],[1380,-15680],[3160,-13740],[5120,-11580],[7320,-8920],[8300,-7760],[10080,-5640],[13660,-1440]]},
+    {"id":"L06","name":"Southern Loos lane","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[11480,-16760],[12220,-16360],[13480,-14960]]},
+    {"id":"L08","name":"Loos to Grenay","class":"secondary","width_u":240,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[8746,-16760],[8580,-16440],[8620,-14200],[7320,-8920],[7060,-7400],[6860,-6340],[6560,-5640],[5480,-4120],[4220,-2140],[2100,6780],[160,10920],[-2220,16760]]},
+    {"id":"L09","name":"Pit country lane","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[8236,-16760],[6420,-15280],[5120,-11580],[2400,-8440],[984,-5640],[-1200,-1320],[-3220,2140],[-6060,5240],[-7840,8800],[-8660,10660],[-8540,11220],[-8100,11760],[-2220,16760]]},
+    {"id":"L10","name":"Northern Béthune road approach","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[13660,-15240],[13480,-14960],[11780,-12160],[8300,-7760],[7620,-6980],[6860,-6340]]},
+    {"id":"L11","name":"Cross lane beneath Loos","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[6420,-15280],[3900,-16120],[1380,-15680],[-2040,-15040],[-6140,-13560],[-13660,-11400]]}
+  ],
+  "streams": [],
+  "woods_and_water_summary": {"real_etatmajor_woodland_pct":0.0,"kept_blocking_wood_pct":0.0,"note":"Survey 5 identifies no period woodland or surface water. The banks are relief, not Pit or Dense Forest."}
+}
