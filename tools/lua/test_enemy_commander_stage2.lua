@@ -3589,9 +3589,369 @@ local function test_patch06_flank_pin_barrage()
     confirm(atk.flank_pin_axis_id ~= nil and #orders.fires >= 1)
 end
 
+local function test_ground_aware_speed_timing_and_axis()
+    -- 1. Effective speed & stall limit scaling across dry, rain, water, dry Rainy Season, and water+rain.
+    local spd_dry, m_dry = AttackRule.effective_infantry_speed(AttackData, nil)
+    confirm(spd_dry == 200.0 and m_dry == 1.0)
+    confirm(AttackRule.effective_stall_limit(AttackData, nil) == 60)
+    local spd_rain, m_rain = AttackRule.effective_infantry_speed(AttackData, { rain = true })
+    confirm(spd_rain == 150.0 and m_rain == 0.75)
+    confirm(AttackRule.effective_stall_limit(AttackData, { rain = true }) == 80)
+    -- Dry-ground Rainy Season sets MuddyGroundSlow without Region_Water_00: must NOT double-count!
+    local spd_dry_rain, m_dry_rain =
+        AttackRule.effective_infantry_speed(AttackData, { wave_slowed = true, rain = true })
+    confirm(spd_dry_rain == 150.0 and m_dry_rain == 0.75)
+    confirm(AttackRule.effective_stall_limit(AttackData, { wave_slowed = true, rain = true }) == 80)
+    local spd_wat, m_wat = AttackRule.effective_infantry_speed(AttackData, { water_frac = 1.0 })
+    confirm(spd_wat == 100.0 and m_wat == 0.50)
+    confirm(AttackRule.effective_stall_limit(AttackData, { water_frac = 1.0 }) == 120)
+    -- Additive stock MaxSpeed stacking: mud (-0.50) + single rain (-0.25) = 0.25x (50 u/s).
+    local spd_both, m_both =
+        AttackRule.effective_infantry_speed(AttackData, { vanguard_in_water = true, rain = true })
+    confirm(spd_both == 50.0 and m_both == 0.25)
+    confirm(AttackRule.effective_stall_limit(AttackData, { vanguard_in_water = true, rain = true }) == 120)
+
+    -- 2. Barrage timing holds early fire when wading through water, fires once wading infantry close in.
+    local light = AttackData.fire_support.light_suppress
+    local trench = { id = 9601, kind = 'FIRING_TRENCH', x = 0, y = 4200 }
+    local ok_dry, eta_dry = AttackRule.check_barrage_timing(AttackData, 0, 0, trench, light, nil)
+    local ok_wat, eta_wat =
+        AttackRule.check_barrage_timing(AttackData, 0, 0, trench, light, { water_frac = 1.0 })
+    confirm(ok_dry == true and math.abs(eta_dry - 9.0) < 0.01)
+    confirm(ok_wat == false and math.abs(eta_wat - 18.0) < 0.01)
+    confirm(AttackRule.check_barrage_timing(AttackData, 0, 900, trench, light, { water_frac = 1.0 }) == true)
+
+    -- 3. Axis selection avoids flooded approaches and favours cover staging pockets.
+    local dry_vs_wet = AttackRule.plan_axis(AttackData, {
+        { id = 9611, kind = 'CONTROL_POINT', x = -1500, y = 5000, approach_water_frac = 0.8 },
+        { id = 9612, kind = 'CONTROL_POINT', x = 1500, y = 5500, approach_water_frac = 0.0 },
+    }, 0, 0)
+    confirm(dry_vs_wet ~= nil and dry_vs_wet.id == 9612)
+    local cover_vs_bare = AttackRule.plan_axis(AttackData, {
+        { id = 9613, kind = 'CONTROL_POINT', x = -1500, y = 5000, approach_cover_frac = 0.0 },
+        { id = 9614, kind = 'CONTROL_POINT', x = 1500, y = 5200, approach_cover_frac = 0.6 },
+    }, 0, 0)
+    confirm(cover_vs_bare ~= nil and cover_vs_bare.id == 9614)
+end
+
+local function score_by_option_id(list, id)
+    for i = 1, #list do
+        if list[i].spec.id == id then
+            return list[i].score
+        end
+    end
+    return 0
+end
+
+local function test_ground_aware_cover_and_adapter()
+    -- 4. Cover fire support down-weights heavy HE, keeps airburst unpenalized, boosts gas/suppression.
+    local bare_inf = { id = 9621, kind = 'COMPANY', x = 0, y = 4000 }
+    local cov_inf = { id = 9622, kind = 'COMPANY', x = 0, y = 4000, in_cover = true }
+    local assets = { light_ready = true, heavy_ready = true, gas_ready = true, airburst_ready = true }
+    local sc_bare = AttackRule.score_fire_options(AttackData, bare_inf, AttackData.eras.late, 500, assets)
+    local sc_cov = AttackRule.score_fire_options(AttackData, cov_inf, AttackData.eras.late, 500, assets)
+    confirm(score_by_option_id(sc_cov, 'heavy_area') < score_by_option_id(sc_bare, 'heavy_area'))
+    confirm(score_by_option_id(sc_cov, 'airburst') == score_by_option_id(sc_bare, 'airburst'))
+    confirm(score_by_option_id(sc_cov, 'light_suppress') > score_by_option_id(sc_bare, 'light_suppress'))
+    confirm(score_by_option_id(sc_cov, 'gas') > score_by_option_id(sc_bare, 'gas'))
+
+    -- 5. Adapter signed-32-bit region discovery, dry Rainy Season guard, and EnvironmentPlayer Winter freeze.
+    local env_winter, ai_winter = false, false
+    local env_player = { id = 99 }
+    local mock_game = {
+        Get_Environment_Player = function()
+            return env_player
+        end,
+        Is_Object_Valid = function(o)
+            return o ~= nil
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Position = function(o)
+            return o.x, o.y
+        end,
+        Get_Terrain_Region_Name = function(bit)
+            if bit == 31 then
+                return 'Region_Water_00'
+            end
+            if bit == 10 then
+                return 'Region_Cover_00'
+            end
+            return nil
+        end,
+        Get_Terrain_Region_Bits_At_Location = function(x, _)
+            if x < 0 then
+                return -2147483648 -- signed 32-bit bit 31 = Region_Water_00
+            end
+            return 1024 -- bit 10 = Region_Cover_00
+        end,
+        Is_Object_In_State = function(o, st)
+            if o == 1 and st == 'TacticalMovementSpeedDecrease' then
+                return true
+            end
+            if o == 1 and st == 'StrategicWeatherSeasonWinter' then
+                return ai_winter
+            end
+            if o == env_player and st == 'StrategicWeatherSeasonWinter' then
+                return env_winter
+            end
+            return type(o) == 'table' and o.mud == true and st == 'MuddyGroundSlow'
+        end,
+    }
+    local bits = AttackAdapter.discover_ground_bits(mock_game)
+    confirm(bits.water == 31 and bits.cover == 10)
+    local wf, cf = AttackAdapter.sample_segment_ground(mock_game, bits, -2000, 0, -2000, 6000)
+    confirm(wf == 1.0 and cf == 0.0)
+    local wf2, cf2 = AttackAdapter.sample_segment_ground(mock_game, bits, 2000, 0, 2000, 6000)
+    confirm(wf2 == 0.0 and cf2 == 1.0)
+    local function query_mock_ground(x)
+        return AttackAdapter.collect_ground_context(
+            mock_game,
+            { AIPlayer = 1 },
+            { infantry = { { id = 2, x = x, y = 1000, mud = true } }, tanks = {}, hq_x = x, hq_y = 0 },
+            { x = x, y = 6000 },
+            bits,
+            Defense,
+            x,
+            1000
+        )
+    end
+    -- Dry-ground Rainy Season: vanguard at x=2000 (not in Region_Water_00) has MuddyGroundSlow from rain.
+    local gctx_dry_rain = query_mock_ground(2000)
+    confirm(gctx_dry_rain ~= nil and gctx_dry_rain.rain == true)
+    confirm(gctx_dry_rain.wave_slowed == nil and gctx_dry_rain.vanguard_in_water == nil)
+    -- Vanguard actually standing in Region_Water_00 during Rainy Season sets vanguard_in_water + water_frac.
+    local gctx_wet = query_mock_ground(-2000)
+    confirm(gctx_wet ~= nil and gctx_wet.vanguard_in_water == true and gctx_wet.water_frac == 1.0)
+    -- Stock/0.22 Winter: AIPlayer winter state does NOT freeze Region_Water_00 (EnvironmentPlayer owns aura).
+    ai_winter = true
+    local gctx_ai_win = query_mock_ground(-2000)
+    confirm(gctx_ai_win ~= nil and gctx_ai_win.water_frac == 1.0)
+    -- When EnvironmentPlayer carries StrategicWeatherSeasonWinter, water zeroes while cover stays intact.
+    env_winter = true
+    local works = {
+        { id = 1, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = -2000, y = 6000 },
+        { id = 2, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 2000, y = 6000 },
+    }
+    AttackAdapter.annotate_work_ground(mock_game, bits, works, 2000, 0, AttackRule)
+    confirm(works[1].approach_water_frac == nil and works[2].approach_cover_frac == 1.0)
+    local gctx_frz = query_mock_ground(-2000)
+    confirm(gctx_frz ~= nil and gctx_frz.water_frac == nil and gctx_frz.vanguard_in_water == nil)
+
+    -- 6. Flooded/rainy approach does NOT falsely stall at tick 60 (scales stall budget to 120 ticks).
+    local st_wade = step_attack_n({
+        phase = 'CLOSING',
+        phase_ticks = 65,
+        axis_id = 9631,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        stalled_waves = 1,
+    }, {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 2500,
+        supply = 300,
+        ready_infantry = 6,
+        attack_losses = 0,
+        ground = { water_frac = 1.0, rain = true },
+        enemy_objects = {
+            { id = 9631, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, visible = false },
+        },
+        assets = {},
+    }, 1)
+    confirm(st_wade.phase == 'CLOSING' and st_wade.called_off == false and st_wade.stalled_waves == 1)
+end
+
+local function make_painted_ground_live_env(enemies, inf_count)
+    local lenv, lgd, lcalls, lrefs, lreceipts = make_late_smoke_env(nil, enemies, false, inf_count)
+    local orig_in_state = lenv.PGGame.Is_Object_In_State
+    lenv.PGGame.Get_Terrain_Region_Name = function(bit)
+        if bit == 31 then
+            return 'Region_Water_00'
+        end
+        if bit == 10 then
+            return 'Region_Cover_00'
+        end
+        return nil
+    end
+    lenv.PGGame.Get_Terrain_Region_Bits_At_Location = function(x, _)
+        if x < 0 then
+            return -2147483648 + 1024 -- both Region_Water_00 and Region_Cover_00 painted
+        end
+        return 1024 -- dry Region_Cover_00 only
+    end
+    lenv.PGGame.Is_Object_In_State = function(o, st)
+        if st == 'InCoverRegion' and type(o) == 'table' and o.owner == 2 then
+            return true
+        end
+        if st == 'TacticalMovementSpeedDecrease' and o == lgd.AIPlayer then
+            return true
+        end
+        if st == 'MuddyGroundSlow' and type(o) == 'table' and o.owner == 1 then
+            return true
+        end
+        return orig_in_state(o, st)
+    end
+    return lenv, lgd, lcalls, lrefs, lreceipts
+end
+
+local function make_painted_120_enemies()
+    local enemies = {
+        { id = 9701, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -2500, y = 5000 },
+        { id = 9702, owner = 2, kind = 'CAPTURE_POINT_ALLIED_02_000', x = 2500, y = 5300 },
+        { id = 9703, owner = 2, kind = 'COMPANY_TANK_BRITISH_MKIV_00', x = 2500, y = 5100 },
+    }
+    for i = 1, 118 do
+        local side_x = (i % 2 == 0) and -2500 or 2500
+        enemies[#enemies + 1] = {
+            id = 9710 + i,
+            owner = 2,
+            kind = (math.floor(i / 2) % 2 == 0) and 'FIRING_TRENCH_ALLIED' or 'TRENCH_SPUR_MG_ALLIED',
+            x = side_x + (i % 10) * 80,
+            y = 4800 + math.floor((i % 59) / 10) * 60,
+        }
+    end
+    for i = 1, 29 do
+        enemies[#enemies + 1] = {
+            id = 9850 + i,
+            owner = 2,
+            kind = 'COMPANY_INF_BRITISH_00',
+            x = 2200 + i * 20,
+            y = 5000,
+        }
+    end
+    return enemies
+end
+
+local function find_snapshot_entry(list, id)
+    for i = 1, #list do
+        if list[i].id == id then
+            return list[i]
+        end
+    end
+    return nil
+end
+
+local function test_ground_aware_live_painted_budget_and_tank_cover()
+    -- 7. Live V2_BestAI_DefenseTick on a dense dual-painted map (120 enemy works + 30 covered companies
+    -- incl. tanks + dry Rainy Season): stays under util.copy 2048 cap, avoids flooded CP, excludes tanks
+    -- from in_cover, and never double-counts dry-ground MuddyGroundSlow.
+    local lenv, lgd, _, _, lreceipts = make_painted_ground_live_env(make_painted_120_enemies(), 12)
+    lgd.ObjectsToTrack.COMPANY_TANK_BRITISH_MKIV_00 = 'TANK'
+    local live_w, live_emitted = make_stage2_witness(lenv)
+    ---@type table?
+    local seen_payload = nil
+    lenv.V2_BestAI_AttachWitness({
+        forced_persona = 'ELASTIC_COUNTERPUNCHER',
+        force_attack = true,
+        on_attack_decision = function(payload, st, exec, ticks, srv)
+            seen_payload = payload
+            live_w.on_attack_decision(payload, st, exec, ticks, srv)
+        end,
+        on_attack_fallback = function()
+            lreceipts[#lreceipts + 1] = 'AI.V2_TEST2_atk_fallback'
+        end,
+    })
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 6 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    local atk_slot = lenv.V2_BestAI_StoreRoot().slots.enemy_commander_attack
+    confirm(atk_slot ~= nil and atk_slot.disabled ~= true)
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+    confirm(live_emitted['AI.V2_TEST2_atk_cpy_90'] == nil)
+    confirm(atk_slot.data.axis_id == 9702)
+    if not seen_payload then
+        error('expected seen_payload')
+    end
+    local g = seen_payload.ground
+    confirm(type(g) == 'table' and g.rain == true and g.vanguard_in_water == nil)
+    local tank_entry = find_snapshot_entry(seen_payload.enemy_objects, 9703)
+    local inf_entry = find_snapshot_entry(seen_payload.enemy_objects, 9851)
+    confirm(tank_entry ~= nil and tank_entry.in_cover == nil)
+    confirm(inf_entry ~= nil and inf_entry.in_cover == true)
+end
+
+local function test_ground_aware_live_stall_reset_and_scramble_retreat()
+    -- 8. Live V2_BestAI_DefenseTick: (a) stall tick clears stale scouted/suppressed flags on enemies
+    -- before core.dispatch so replanned axis does not skip recon; (b) shattered infantry (<25% HP)
+    -- retreats via Retreat_Company BEFORE SCRAMBLE_HQ dispatches healthy infantry to HQ trench.
+    local lenv, lgd = make_late_smoke_env(nil, {
+        { id = 9911, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 5000 },
+        { id = 9912, owner = 2, kind = 'CAPTURE_POINT_ALLIED_02_000', x = 3500, y = 5200 },
+    }, false, 6)
+    ---@type table[]?
+    local seen_stall_enemies = nil
+    lenv.V2_BestAI_AttachWitness({
+        forced_persona = 'ELASTIC_COUNTERPUNCHER',
+        force_attack = true,
+        on_attack_decision = function(payload)
+            seen_stall_enemies = payload.enemy_objects
+        end,
+    })
+    lenv.OffenseManager:Init(1, lgd)
+    lenv.V2_BestAI_DefenseTick()
+    local atk = lenv.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    atk.wave_launched = true
+    atk.phase = 'CLOSING'
+    atk.phase_ticks = AttackData.wave_stall_ticks
+    lenv.V2_BestAI_State.scouted_ids = { [9911] = true, [9912] = true }
+    lenv.V2_BestAI_State.suppressed_ids = { [9911] = true, [9912] = true }
+    lenv.V2_BestAI_DefenseTick()
+    if not seen_stall_enemies then
+        error('expected seen_stall_enemies')
+    end
+    for i = 1, #seen_stall_enemies do
+        confirm(seen_stall_enemies[i].scouted == nil and seen_stall_enemies[i].suppressed == nil)
+    end
+
+    -- (b) Reordered retreat_shattered_infantry -> execute_rebalance under SCRAMBLE_HQ.
+    local retreated, garrisoned = {}, {}
+    lenv.PGServer.Retreat_Company = function(co)
+        retreated[co.id] = true
+        return true
+    end
+    lenv.PGServer.Order_Company_Garrison_Trench = function(co, tr)
+        garrisoned[co.id] = tr and tr.id or true
+        return true
+    end
+    lenv.PGGame.Get_Company_Health = function(co)
+        return co.hp or 400
+    end
+    lenv.PGGame.Get_Company_Max_Health = function()
+        return 400
+    end
+    local hq_trench = { id = 9980, owner = 1, kind = 'FIRING_TRENCH_GERMAN', x = 0, y = 100 }
+    local healthy = { id = 9981, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 500, y = 2500, hp = 400 }
+    local shattered = { id = 9982, owner = 1, kind = 'COMPANY_INF_GERMAN_00', x = 500, y = 2600, hp = 50 }
+    local enemy_at_hq = { id = 9983, owner = 2, kind = 'COMPANY_INF_ALLIED_00', x = 0, y = 400 }
+    lgd.MyHQTrench = hq_trench
+    lgd.Assets.DefensiveCompanies = { healthy, shattered }
+    lgd.Assets.OffensiveCompanies = { healthy, shattered }
+    lgd.SpottedEnemyCompanies = { [enemy_at_hq] = true }
+    lenv.V2_BestAI_DefenseTick()
+    confirm(retreated[9982] == true and retreated[9981] == nil)
+    confirm(garrisoned[9981] == 9980 and garrisoned[9982] == nil)
+end
+
 test_patch04_failed_axis_memory_and_fort_penalty()
 test_patch03_picket_call_off()
 test_patch02_shattered_infantry_release()
 test_patch05_breakthrough_hq_push()
 test_patch06_flank_pin_barrage()
+test_ground_aware_speed_timing_and_axis()
+test_ground_aware_cover_and_adapter()
+test_ground_aware_live_painted_budget_and_tank_cover()
+test_ground_aware_live_stall_reset_and_scramble_retreat()
 print('test_enemy_commander_stage2: PASS')
