@@ -506,7 +506,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -538,7 +538,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_OffenseDirector', 'V2_BestAI_ScoutCheck', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
-        'V2_BestAI_AttachWitness', 'V2_BestAI_StoreRoot'
+        'V2_BestAI_AttachWitness', 'V2_BestAI_AttachPersonas', 'V2_BestAI_StoreRoot'
     },
     read_globals = {
         'require', 'InitializeAI',
@@ -578,10 +578,49 @@ files['tools/lua/V2_TESTAiStage1.lua'] = {
         PGServer = {fields = {'Console_Log'}}
     }
 }
+files['mod/Data/luaversions/current/lua/SetupEmptyUI.lua'] = {
+    globals = {'Lazy', 'Load_User_UI_File', 'SaveLoad_Init', 'Main_NoLoad', 'Main_Load', 'Main_Common', 'Main'},
+    read_globals = {
+        'PG_Import', 'ScriptRootPath', 'loadfile', 'print', 'require',
+        PG = {fields = {'IsLoad'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
+    globals = {'ModSettingsServer'},
+    read_globals = {
+        'require', 'print',
+        PGGame = {fields = {
+            'Register_Network_Message_Handler',
+            'Client_Send_Network_Message'
+        }}
+    }
+}
+files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
+    globals = {'ModSettings', 'ModSettingsPending'},
+    read_globals = {
+        'require', 'print',
+        'Register_GUI_Event_Signal',
+        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box',
+        PGGame = {fields = {
+            'Register_Network_Message_Handler',
+            'Server_Send_Network_Message'
+        }}
+    }
+}
+files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {
+    globals = {'ModSettingsPending'},
+    read_globals = {
+        ModSettings = {fields = {'Register', 'Set'}}
+    }
+}
+files['tools/lua/V2_TESTModSettingsProbeB.lua'] = {
+    globals = {'V2_TESTProbeBStockCommon', 'Main_Common'},
+    read_globals = {'require'}
+}
 files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
     globals = {
         'InitializeAI', 'V2_BestAI_StratState',
-        'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_StoreRoot',
+        'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_AttachPersonas', 'V2_BestAI_Strat_StoreRoot',
         'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
         'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
         'V2_BestAI_Strat_Purchase', 'V2_BestAI_Strat_PurchaseUnits',

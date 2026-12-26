@@ -1423,6 +1423,7 @@ def _tactical_ai_archive(rev, out, validate, spec):
         "mod/" + AI_ENTRY,
         *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
     files = _stage_ai_base(rev, spec["witness"], mod_paths)
@@ -1558,13 +1559,18 @@ STAGE6_AI_RECEIPTS = (
     "strat_built_other",
     "strat_built_cap2",
     "strat_built_overcap",
-    "strat_sup_stack_ok",
-    "strat_sup_stack_refused",
+    "strat_persona_iron_bastion",
+    "strat_persona_elastic",
+    "strat_persona_opportunist",
+    "strat_persona_siege",
+    "strat_persona_signature_pick",
+    "strat_habit_observed",
+    "strat_sup_stack_cap3",
 )
 
 
 def stage6_ai_archive(rev, out, validate):
-    """Seal the repo-native Stage 6a+6b Strategic Campaign AI test kit (no DLL, stock difficulty & weather)."""
+    """Seal the repo-native Stage 6a+6b + Stage 4 Campaign AI test kit (no DLL, stock difficulty & weather)."""
     mod_paths = [
         "mod/" + META,
         "mod/" + AI_ENTRY,
@@ -1574,11 +1580,12 @@ def stage6_ai_archive(rev, out, validate):
             f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua"
             for s in ("", "Data", "_attack", "_attackData", "_strategic", "_strategicData")
         ),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "Strategic")),
     ]
     files = _stage_ai_base(rev, "V2_TESTAiStage6", mod_paths)
-    attach = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
-    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach
+    attach_w = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
+    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach_w
     pers = _personalities(silent=False)
     require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
     files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(
@@ -1589,7 +1596,7 @@ def stage6_ai_archive(rev, out, validate):
     _test_identity(
         files,
         "ai-stage6",
-        "Stage 6a+6b strategic AI Campaign test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
+        "Stage 6a+6b + Stage 4 Campaign AI test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
         "STRATEGIC  /  AI STAGE 6",
         "STAGE 6    /    CAMPAIGN",
     )
@@ -2648,6 +2655,7 @@ def bombers_stock(src):
 
 
 BOMBERS_GUIDE = "docs/tests/bombers.md"
+MODSETTINGS_GUIDE = "docs/tests/mod-settings.md"
 
 
 def bombers_archive(rev, out, validate):
@@ -2666,6 +2674,74 @@ def bombers_archive(rev, out, validate):
         "AIR    /    SKIRMISH",
     )
     return _test_archive(rev, out, files, "bombers", validate)
+
+
+def modsettings_archive(rev, out, validate):
+    """Seal an isolated Mod Settings TEST kit with shipped UI/Registry plus TEST-only ProbeA/ProbeB."""
+    labels_path = "Data/Text/V2_ModSettings.tsv"
+    mod_lua = (
+        LUA + "SetupEmptyUI.lua",
+        LUA + "ModSettings/Registry.lua",
+        LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_ModSettingsUI.lua",
+    )
+    probe_a = "tools/lua/V2_TESTModSettingsProbeA.lua"
+    probe_b = "tools/lua/V2_TESTModSettingsProbeB.lua"
+    source = snapshot(rev, ["mod/" + META, "mod/" + labels_path, *("mod/" + p for p in mod_lua), probe_a, probe_b])
+    labels = {
+        **fallback_labels(source["mod/" + labels_path]),
+        "TEXT_V2_TEST_MODSETTINGS": "V2 TEST: Mod Settings",
+        "TEXT_V2_TEST_MODSETTINGS_DESC": "Probe B skirmish for Mod Settings RPC verification.",
+    }
+    inst_root = ET.Element("Instances")
+    inst = ET.SubElement(
+        inst_root,
+        "Instance",
+        Name="V2_TEST_MODSETTINGS",
+        Variant="Base_SimpleRTS_Skirmish_Instance",
+    )
+    for tag, attrs, value in (
+        ("IsDeveloper", {}, "false"),
+        ("IsMultiplayerMap", {}, "false"),
+        ("LocationNameTextID", {}, "TEXT_V2_TEST_MODSETTINGS"),
+        ("LocationDescriptionTextID", {"network": "client"}, "TEXT_V2_TEST_MODSETTINGS_DESC"),
+        ("LuaMapScriptName", {}, r"lua\MapScripts\V2_TESTModSettingsProbeB.lua"),
+        ("MapFileName", {}, "FAR_20x22_MAP_04_1918.ted"),
+        ("ServerObjectFileName", {}, "FAR_20x22_MAP_04_000_ALLIED_CTRL.sob"),
+        ("ArtServerObjectFileName", {}, "FAR_20x22_MAP_04_1918.sob"),
+        ("PassabilityFilePrefix", {}, "FAR_20x22_MAP_04_SHARED"),
+        ("MPSkirmishAttackerFaction", {}, "Faction1"),
+        ("MPSkirmishDefenderFaction", {}, "Faction2"),
+        ("MPSkirmishTechLevel", {}, "2"),
+        ("PreviewLoadingTextureName", {}, "FAR_20x22_MAP_04_1918.tga"),
+    ):
+        ET.SubElement(inst, tag, attrs).text = value
+    ET.SubElement(ET.SubElement(inst, "LoadingTextureNames"), "Entry").text = "Empty.tga"
+    ET.SubElement(ET.SubElement(inst, "RandomLoadingTextIDs"), "Entry").text = "TEXT_V2_TEST_MODSETTINGS_DESC"
+    flag_pos = ET.SubElement(inst, "MapFlagPosition", {"network": "client"})
+    ET.SubElement(flag_pos, "X").text = "187"
+    ET.SubElement(flag_pos, "Y").text = "421"
+    inst_xml = "Data/XML/V2_TEST_ModSettings.xml"
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalInstancesXMLFiles"), "Entry").text = "V2_TEST_ModSettings.xml"
+    files = {
+        META: source["mod/" + META],
+        CONFIG: xml_bytes(links),
+        CSV: english_table(labels),
+        inst_xml: xml_bytes(inst_root),
+        **{p: source["mod/" + p] for p in mod_lua},
+        LUA + "ModSettings/Specs/Index.lua": source[probe_a],
+        LUA + "MapScripts/V2_TESTModSettingsProbeB.lua": source[probe_b],
+    }
+    _test_identity(
+        files,
+        "modsettings",
+        "Verify integrated Options MODS tab (ProbeA front-end + ProbeB server RPC).",
+        "MOD SETTINGS",
+        "UI    /    OPTIONS TAB",
+    )
+    return _test_archive(rev, out, files, "modsettings", validate)
 
 
 def rain_stock(src):
@@ -3100,6 +3176,7 @@ def _test_archive(rev, out, files, name, validate):
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
         "bombers": BOMBERS_GUIDE,
+        "modsettings": MODSETTINGS_GUIDE,
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

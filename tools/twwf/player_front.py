@@ -17,7 +17,13 @@ TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
     *(f"{pkg.LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
+    *(f"{pkg.LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
     *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack")),
+)
+STRATEGIC_AI_FILES = (
+    pkg.AI_STRATEGIC_ENTRY,
+    *(f"{pkg.LUA}V2/Mechanics/enemy_commander_strategic{s}.lua" for s in ("", "Data")),
+    f"{pkg.LUA}AI/V2_Strategies/V2_AI_Strategic.lua",
 )
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
@@ -143,14 +149,18 @@ def _bombers(rev, files):
 
 
 def _tactical_ai(rev, files):
-    # Promote tested Stage 1+2(+3b) tactical AI verbatim: zero TEST scripts/receipts, stock difficulty untouched.
-    names = (TACTICAL_AI_XML, *TACTICAL_AI_FILES)
+    # Promote tested Stage 1+2(+3b) tactical and Stage 6a+6b strategic AI verbatim:
+    # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
+    ai_files = (*TACTICAL_AI_FILES, *STRATEGIC_AI_FILES)
+    names = (TACTICAL_AI_XML, *ai_files)
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
-    blobs = pkg.snapshot(rev, ["mod/" + name for name in TACTICAL_AI_FILES])
-    files.update({name: blobs["mod/" + name] for name in TACTICAL_AI_FILES})
-    pers = pkg._personalities(silent=True)
-    pkg.require(pers.count(b"V2_TESTSilent.lua") == 1)
-    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua")
+    blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
+    files.update({name: blobs["mod/" + name] for name in ai_files})
+    pers = pkg._personalities(silent=False)
+    pkg.require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
+    files[TACTICAL_AI_XML] = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
+        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+    )
 
 
 def assemble(rev, pair, order, art):
@@ -189,7 +199,14 @@ def replay(root, stock=None):
         paths.append("")
     else:
         pkg.rain_buyer(lua, root, stock)
-    for script in ("march", "handover", "front_memory", "test_enemy_commander_stage2"):
+    for script in (
+        "march",
+        "handover",
+        "front_memory",
+        "test_enemy_commander_stage2",
+        "test_enemy_commander_strategic",
+        "test_general_personas",
+    ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 
