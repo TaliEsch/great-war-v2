@@ -34,6 +34,15 @@ bool assign_spec_path(std::string_view val, bool& seen_flag, StorePath& dst, std
     return true;
 }
 
+bool assign_spec_bool(bool& seen_flag, std::string_view val, bool& dst) {
+    if (seen_flag || (val != "0" && val != "1")) {
+        return false;
+    }
+    dst = (val == "1");
+    seen_flag = true;
+    return true;
+}
+
 bool parse_spec_line(std::string_view line, SpecSeen& seen, WorkshopSpec& out) {
     const std::size_t eq = line.find('=');
     if (line.empty() || eq == std::string_view::npos || eq == 0U) {
@@ -42,11 +51,8 @@ bool parse_spec_line(std::string_view line, SpecSeen& seen, WorkshopSpec& out) {
     const std::string_view key = sv_slice(line, {.pos = 0U, .count = eq});
     const std::string_view val = sv_slice(line, {.pos = eq + 1U});
     if (key == "schema") {
-        if (seen.schema || val != "1") {
-            return false;
-        }
-        seen.schema = true;
-        return true;
+        bool ignored = false;
+        return val == "1" && assign_spec_bool(seen.schema, "1", ignored);
     }
     if (key == "store_dir") {
         return assign_spec_path(val, seen.store, out.store_dir, out.store_dir_len);
@@ -55,14 +61,17 @@ bool parse_spec_line(std::string_view line, SpecSeen& seen, WorkshopSpec& out) {
         return assign_spec_path(val, seen.root, out.workshop_root, out.workshop_root_len);
     }
     if (key == "allow_steam_restart") {
-        if (seen.steam_restart || (val != "0" && val != "1")) {
-            return false;
-        }
-        out.allow_steam_restart = (val == "1");
-        seen.steam_restart = true;
-        return true;
+        return assign_spec_bool(seen.steam_restart, val, out.allow_steam_restart);
     }
     return false;
+}
+
+DWORD strip_last_component(const StorePath& path, DWORD end) {
+    DWORD slash = end;
+    while (slash > 0UL && path[slash - 1UL] != L'\\' && path[slash - 1UL] != L'/') {
+        --slash;
+    }
+    return slash;
 }
 
 bool build_relative_module_path(HMODULE module_handle, bool parent_dir, std::wstring_view leaf, StorePath& out) {
@@ -71,15 +80,9 @@ bool build_relative_module_path(HMODULE module_handle, bool parent_dir, std::wst
     if (len == 0UL || len >= mod_path.size()) {
         return false;
     }
-    DWORD slash = len;
-    while (slash > 0UL && mod_path[slash - 1UL] != L'\\' && mod_path[slash - 1UL] != L'/') {
-        --slash;
-    }
+    DWORD slash = strip_last_component(mod_path, len);
     if (parent_dir && slash > 1UL) {
-        --slash;
-        while (slash > 0UL && mod_path[slash - 1UL] != L'\\' && mod_path[slash - 1UL] != L'/') {
-            --slash;
-        }
+        slash = strip_last_component(mod_path, slash - 1UL);
     }
     if (slash == 0UL || static_cast<std::size_t>(slash) + leaf.size() >= out.size()) {
         return false;

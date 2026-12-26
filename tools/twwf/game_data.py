@@ -1222,19 +1222,16 @@ MODSETTINGS_SRV_READS = {
 
 def _is_modsettings_ref(mod, path, kind, name):
     lua = mod / package.LUA
-    if path == str(lua / "SetupEmptyUI.lua"):
-        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
-    if path == str(lua / "UI/V2_UiCommon.lua"):
-        return kind != "write" and name in MODSETTINGS_UI_COMMON_READS
-    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
-        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
-    if path == str(lua / "UI/V2_DllModsUI.lua"):
-        return kind != "write" and name in MODSETTINGS_DLL_UI_READS
-    if path == str(lua / "ModSettings/ModStore.lua"):
-        return kind != "write" and name in MODSETTINGS_STORE_READS
-    if path == str(lua / "ModSettings/Server.lua"):
-        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
-    return False
+    rules = {
+        str(lua / "SetupEmptyUI.lua"): (SETUP_UI_WRITES, SETUP_UI_READS),
+        str(lua / "UI/V2_UiCommon.lua"): ((), MODSETTINGS_UI_COMMON_READS),
+        str(lua / "UI/V2_ModSettingsUI.lua"): (MODSETTINGS_UI_WRITES, MODSETTINGS_UI_READS),
+        str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
+        str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
+        str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+    }
+    pair = rules.get(path)
+    return pair is not None and name in pair[0 if kind == "write" else 1]
 
 
 def _extra_local_calls(mod, calls):

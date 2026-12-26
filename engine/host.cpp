@@ -641,6 +641,40 @@ void maybe_run_workshop_loader(const ObserveArgs& args) {
     }
 }
 
+ObserveResult arm_bridge_only_for_disabled_core(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
+    ObserveArgs bridge_only = args;
+    bridge_only.mode = RunMode::kBridge;
+    HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
+    if (br == nullptr) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    }
+    const ObserveResult res = arm_loaded_module(br, bridge_only, base, image_size);
+    if (res.armed == 1UL) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, "event=core_dll enabled=0");
+    }
+    return res;
+}
+
+ObserveResult arm_requested_mode(const ObserveArgs& args, bool core_enabled, const unsigned char* base,
+                                 DWORD image_size) {
+    if (!core_enabled && args.mode == RunMode::kCarryover) {
+        return arm_bridge_only_for_disabled_core(args, base, image_size);
+    }
+    if (!core_enabled && args.mode != RunMode::kBridge) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
+    }
+    if (args.mode == RunMode::kCarryover) {
+        return arm_carryover_modules(args, base, image_size);
+    }
+    const std::wstring_view leaf = args.mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+    HMODULE feature = load_feature_module(leaf);
+    if (feature == nullptr) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    }
+    return arm_loaded_module(feature, args, base, image_size);
+}
+
 ObserveResult observe(const ObserveArgs* args) {
     if (args == nullptr || args->log == INVALID_HANDLE_VALUE || args->line1 == nullptr || args->line1_len == 0UL) {
         return {};
@@ -655,32 +689,7 @@ ObserveResult observe(const ObserveArgs* args) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
     init_workshop_state(*args);
-    const bool core_enabled = host_state().core_dll_enabled;
-    ObserveResult res{};
-    if (!core_enabled && args->mode == RunMode::kCarryover) {
-        ObserveArgs bridge_only = *args;
-        bridge_only.mode = RunMode::kBridge;
-        HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
-        if (br == nullptr) {
-            return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
-        }
-        res = arm_loaded_module(br, bridge_only, base, image_size);
-        if (res.armed == 1UL) {
-            const ObserveHost log_host{.write_log = &host_write_log};
-            emit_utc_log_line(log_host, "event=core_dll enabled=0");
-        }
-    } else if (!core_enabled && args->mode != RunMode::kBridge) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
-    } else if (args->mode == RunMode::kCarryover) {
-        res = arm_carryover_modules(*args, base, image_size);
-    } else {
-        const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
-        HMODULE feature = load_feature_module(leaf);
-        if (feature == nullptr) {
-            return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
-        }
-        res = arm_loaded_module(feature, *args, base, image_size);
-    }
+    const ObserveResult res = arm_requested_mode(*args, host_state().core_dll_enabled, base, image_size);
     if (res.armed == 1UL) {
         maybe_run_workshop_loader(*args);
     }

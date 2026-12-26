@@ -508,9 +508,29 @@ int find_discovered_match(const WorkshopManifestList& discovered, const EnabledD
     return saw_mod_id ? -2 : -1;
 }
 
-void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManifestList& discovered,
-                                 EnabledDllList& entries, WorkshopManifestList& verified, WorkshopSummary& summary,
-                                 bool& core_dirty) {
+void verify_one_workshop_entry(const WorkshopConfig& cfg, const WorkshopManifestList& discovered, EnabledDllEntry& e,
+                               WorkshopManifestList& verified, WorkshopSummary& summary) {
+    summary.enabled += 1UL;
+    const int idx = find_discovered_match(discovered, e);
+    if (idx < 0) {
+        e.enabled = false;
+        str_assign(e.status, "removed_auto_disabled");
+        summary.skipped += 1UL;
+        const std::string_view detail = idx == -2 ? "workshop_id_mismatch" : "manifest_removed";
+        log_mod_event(cfg, {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = detail});
+        return;
+    }
+    const auto& man = discovered.items[static_cast<std::size_t>(idx)];
+    if (verify_enabled_candidate(cfg, man, e) && find_mod_id_idx(verified, str_view(man.mod_id)) < 0) {
+        verified.items[verified.count++] = man;
+    } else {
+        summary.skipped += 1UL;
+    }
+}
+
+bool collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManifestList& discovered,
+                                 EnabledDllList& entries, WorkshopManifestList& verified, WorkshopSummary& summary) {
+    bool core_dirty = false;
     for (std::size_t i = 0; i < entries.count; ++i) {
         auto& e = entries.items[i];
         if (is_core_entry(e)) {
@@ -519,26 +539,11 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
                 str_assign(e.status, want);
                 core_dirty = true;
             }
-            continue;
-        }
-        if (!e.enabled) {
-            continue;
-        }
-        summary.enabled += 1UL;
-        const int idx = find_discovered_match(discovered, e);
-        if (idx < 0) {
-            e.enabled = false;
-            str_assign(e.status, "removed_auto_disabled");
-            summary.skipped += 1UL;
-            const std::string_view detail = idx == -2 ? "workshop_id_mismatch" : "manifest_removed";
-            log_mod_event(cfg, {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = detail});
-        } else if (verify_enabled_candidate(cfg, discovered.items[static_cast<std::size_t>(idx)], e) &&
-                   find_mod_id_idx(verified, str_view(discovered.items[static_cast<std::size_t>(idx)].mod_id)) < 0) {
-            verified.items[verified.count++] = discovered.items[static_cast<std::size_t>(idx)];
-        } else {
-            summary.skipped += 1UL;
+        } else if (e.enabled) {
+            verify_one_workshop_entry(cfg, discovered, e, verified, summary);
         }
     }
+    return core_dirty;
 }
 
 bool required_deps_loaded(const WorkshopManifest& man, const WorkshopManifestList& ordered,
@@ -672,6 +677,20 @@ bool append_discovered_item_json(const WorkshopConfig& cfg, const WorkshopManife
     return ok && append_chars(d, cap, out_buf.len, R"("})");
 }
 
+bool append_discovered_array(const WorkshopConfig& cfg, const WorkshopManifestList& discovered, JsonBuffer& out_buf) {
+    auto* d = out_buf.data.data();
+    const std::size_t cap = out_buf.data.size();
+    for (std::size_t i = 0; i < discovered.count; ++i) {
+        if (i > 0U && !append_chars(d, cap, out_buf.len, ",")) {
+            return false;
+        }
+        if (!append_discovered_item_json(cfg, discovered.items[i], out_buf)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf) {
@@ -690,18 +709,9 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core
     const std::string_view test_part = is_test_kit ? R"({"is_test_kit":true,)" : R"({"is_test_kit":false,)";
     const std::string_view core_part =
         core_loaded ? R"("core_loaded":true,"discovered":[)" : R"("core_loaded":false,"discovered":[)";
-    if (!append_chars(d, cap, out_buf.len, test_part) || !append_chars(d, cap, out_buf.len, core_part)) {
-        return false;
-    }
-    for (std::size_t i = 0; i < discovered.count; ++i) {
-        if (i > 0U && !append_chars(d, cap, out_buf.len, ",")) {
-            return false;
-        }
-        if (!append_discovered_item_json(cfg, discovered.items[i], out_buf)) {
-            return false;
-        }
-    }
-    return append_chars(d, cap, out_buf.len, R"(],"persisted":)") && append_chars(d, cap, out_buf.len, pers_view) &&
+    return append_chars(d, cap, out_buf.len, test_part) && append_chars(d, cap, out_buf.len, core_part) &&
+           append_discovered_array(cfg, discovered, out_buf) &&
+           append_chars(d, cap, out_buf.len, R"(],"persisted":)") && append_chars(d, cap, out_buf.len, pers_view) &&
            append_chars(d, cap, out_buf.len, "}");
 }
 
@@ -887,8 +897,7 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
 
     static WorkshopManifestList verified{};
     verified.count = 0;
-    bool core_dirty = false;
-    collect_verified_candidates(cfg, discovered, entries, verified, summary, core_dirty);
+    const bool core_dirty = collect_verified_candidates(cfg, discovered, entries, verified, summary);
 
     static WorkshopManifestList ordered{};
     static DepFailureList dep_failed{};
