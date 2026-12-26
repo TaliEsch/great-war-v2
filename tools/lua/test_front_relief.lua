@@ -518,9 +518,9 @@ return function(confirm, fixture, source, make)
     for level = 1, 4 do
         local site = env.depthData.sites[env.depthData.routes[19].sites[level]]
         for _, german in ipairs({ false, true }) do
-            local t = fresh(german, 19, level)
-            t.survey = german and site.relief.F2 or site.relief.F1
-            delivered(confirm, t, t.survey)
+            local deployment = fresh(german, 19, level)
+            deployment.survey = german and site.relief.F2 or site.relief.F1
+            delivered(confirm, deployment, deployment.survey)
         end
     end
     env.depthData = old
