@@ -29,6 +29,9 @@ local Settlement = load_mod('V2/Settlement.lua')
 local HGData = load_mod('V2/Mechanics/held_groundData.lua')
 local HG = load_mod('V2/Mechanics/held_ground.lua')
 local HGRuntime = load_mod('V2/V2_HeldGround.lua')
+local Parapet = load_mod('V2/Mechanics/parapet.lua')
+local ReverseData = load_mod('V2/Mechanics/reverseData.lua')
+local Turn = load_mod('V2/Turn.lua')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D0 = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916'
@@ -140,10 +143,14 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         reg_obj({ id = 1, name = 'PLAYER_COMMAND_TRENCH', team = 1, owner = p_f1, x = 0, y = -10000, mask = 1 })
     local hq2 =
         reg_obj({ id = 2, name = 'GERMAN_COMMAND_TRNCH', team = 2, owner = p_f2, x = 0, y = 10000, mask = 2 })
-    local cp_a1 = reg_obj({ id = 11, name = 'CAPTURE_POINT_ALLIED_01_000', team = 1, score = 800 })
-    local cp_a2 = reg_obj({ id = 12, name = 'CAPTURE_POINT_ALLIED_02_000', team = 1, score = 800 })
-    local cp_g1 = reg_obj({ id = 21, name = 'CAPTURE_POINT_GERMAN_01_000', team = 2, score = 800 })
-    local cp_g2 = reg_obj({ id = 22, name = 'CAPTURE_POINT_GERMAN_02_000', team = 2, score = 800 })
+    local cp_a1 =
+        reg_obj({ id = 11, name = 'CAPTURE_POINT_ALLIED_01_000', team = 1, score = 800, x = -2000, y = -4000 })
+    local cp_a2 =
+        reg_obj({ id = 12, name = 'CAPTURE_POINT_ALLIED_02_000', team = 1, score = 800, x = 0, y = -4000 })
+    local cp_g1 =
+        reg_obj({ id = 21, name = 'CAPTURE_POINT_GERMAN_01_000', team = 2, score = 800, x = 2000, y = 4000 })
+    local cp_g2 =
+        reg_obj({ id = 22, name = 'CAPTURE_POINT_GERMAN_02_000', team = 2, score = 800, x = 0, y = 4000 })
 
     local rear_f1 = reg_obj({
         id = 31,
@@ -214,6 +221,7 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     set_pos_mask(500, -9000, 1)
     set_pos_mask(500, 9000, 2)
     local capture_handlers, timer_state = {}, { started = 0, stopped = 0, active = false }
+    local spawned_markers, removed_works, next_marker_id = {}, {}, 9000
 
     local host = {
         link = kv_api,
@@ -228,6 +236,24 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         end,
         set_owner = function(obj, p)
             obj.owner = p
+        end,
+        spawn_marker = function(player, kind, x, y)
+            next_marker_id = next_marker_id + 1
+            local m =
+                reg_obj({ id = next_marker_id, owner = player, unit_type = kind, x = x, y = y, states = {} })
+            buildings[#buildings + 1] = m
+            spawned_markers[#spawned_markers + 1] = { id = m.id, player = player, kind = kind, x = x, y = y }
+            return m
+        end,
+        remove_work = function(oid)
+            removed_works[#removed_works + 1] = oid
+            for idx, b in ipairs(buildings) do
+                if b.id == oid then
+                    table.remove(buildings, idx)
+                    break
+                end
+            end
+            return true
         end,
         register_capture = function(ref, fn)
             capture_handlers[ref] = fn
@@ -369,6 +395,14 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         attr_history = attr_history,
         capture_handlers = capture_handlers,
         timer_state = timer_state,
+        spawned_markers = spawned_markers,
+        removed_works = removed_works,
+        add_building = function(id, owner, unit_type, x, y, mask)
+            set_pos_mask(x, y, mask or 0)
+            local b = reg_obj({ id = id, owner = owner, unit_type = unit_type, x = x, y = y, states = {} })
+            buildings[#buildings + 1] = b
+            return b
+        end,
         add_magnet = function(id, x, y, mask, owner)
             set_pos_mask(x, y, mask)
             local m =
@@ -850,22 +884,28 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     local ctrls = w.host.sides_info().controls
     env.Faction1Control, env.Faction2Control = ctrls[1], ctrls[2]
     env.PGGame = w.host.game
-    env.PGServer = setmetatable({ Set_Owner_Player = w.host.set_owner }, { __index = w.host.server })
+    env.PGServer = setmetatable({
+        Set_Owner_Player = w.host.set_owner,
+        Create_Object = function(p, kind, x, y)
+            return w.host.spawn_marker(p, kind, x, y)
+        end,
+    }, { __index = w.host.server })
     env.V2Engine = {
         Get_Native_Recreate_Suppressed = function()
             return false
         end,
+        Remove_Structure = w.host.remove_work,
     }
     env.Misc = { ListBoxText_Set_Text = function() end, ListBoxText_Set_Hidden = function() end }
     env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
     return env
 end
 
-local function test_march_orders_stock_timer_and_fault_logging()
+local function make_verdun_g1_case(serial, with_ai)
     local logs = {}
-    local senv = make_standing_env(logs, false)
-    local link = make_kv_link(11, logs)
-    local ticket = 'DF_11_1'
+    local senv = make_standing_env(logs, with_ai)
+    local link = make_kv_link(serial, logs)
+    local ticket = 'DF_' .. tostring(serial) .. '_1'
     link.kv['df.in'] = ticket
     link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
         region = 19,
@@ -875,9 +915,13 @@ local function test_march_orders_stock_timer_and_fault_logging()
         hq_fell = false,
         flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
     }, HGData)
-
     local w =
         make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    return logs, senv, link, ticket, w
+end
+
+local function test_march_orders_stock_timer_and_fault_logging()
+    local logs, senv, link, ticket, w = make_verdun_g1_case(11, false)
     local m_g1 = w.add_magnet(701, 2000, 4000, 16, w.p_f2)
     local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
     ---@type table?
@@ -890,7 +934,7 @@ local function test_march_orders_stock_timer_and_fault_logging()
     local spec = assert(captured_spec, 'V2_MarchOrders bound HG spec')
     check(type(spec.open) == 'function', 'V2_MarchOrders bound HG open')
     local driver = assert(spec.open(senv, link.api, w.host.game, w.host.locate, ticket), 'open ok')
-    check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.ObjectEnteredTerrainRegion == nil, 'signals')
+    check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.TrenchObjectCreated ~= nil, 'signals')
     check(obj_sigs[w.cp_g1] and obj_sigs[w.cp_g1].sig == 'ObjectCaptureEvent', 'per-object capture signal')
 
     driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -929,9 +973,386 @@ local function test_march_orders_stock_timer_and_fault_logging()
     check(fault_hits == 1, 'persistent audit fault logged once')
 end
 
+local function verify_paid_turn_gate(d)
+    check(d.can_edit_work(2500, 4000) == false and d.can_edit_work(-6000, -6000) == true, 'can_edit_work')
+    local shown, declined_why, sold_calls, debit_calls = 0, nil, 0, 0
+    local rt = {
+        config = { effects = false },
+        core = Core,
+        store = Store,
+        util = Util,
+        modules = { { rule = Parapet, data = ReverseData } },
+    }
+    local p_ref = { id = 1 }
+    local turn_driver = Turn.open(true, {
+        game = {
+            Is_Object_Valid = function()
+                return true
+            end,
+            Get_Object_ID = function(r)
+                return r.id
+            end,
+            Get_Object_By_ID = function(id)
+                return id == 1 and p_ref or nil
+            end,
+            Get_Player_Faction = function()
+                return 'Faction1'
+            end,
+            Get_Player_Currency = function()
+                return 500
+            end,
+            Get_Player_Supply = function()
+                return 500
+            end,
+        },
+        human = function()
+            return true
+        end,
+        guard = function()
+            return true
+        end,
+        editable = d.can_edit_work,
+        show = function()
+            shown = shown + 1
+        end,
+        declined = function(why)
+            declined_why = why
+        end,
+        sell = function()
+            sold_calls = sold_calls + 1
+            return true
+        end,
+        debit = function()
+            debit_calls = debit_calls + 1
+        end,
+    }, {
+        player = 1,
+        side = 'F1',
+        heading = 'north',
+        works = {
+            [401] = {
+                id = 401,
+                side = 'F1',
+                tag = 'B',
+                angle = 269.97802734375,
+                x = 2500,
+                rawY = 4000,
+                flags = '001',
+                hp = 800,
+                maximum = 800,
+                occupied = false,
+                connections = '',
+            },
+        },
+    }, Carry, rt)
+    turn_driver.select(1, 401)
+    check(declined_why == 'held ground' and shown == 0 and sold_calls == 0 and debit_calls == 0, 'turn vetoed')
+end
+
+local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
+    local logs = {}
+    local senv = make_standing_env(logs, true)
+    local link = make_kv_link(12, logs)
+    local ticket = 'DF_12_1'
+    link.kv['df.in'] = ticket
+    -- F1 holds G1 (has magnet) + G2 (0 magnets) on Verdun D1
+    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = {
+            CAPTURE_POINT_GERMAN_01_000 = 'F1',
+            CAPTURE_POINT_GERMAN_02_000 = 'F1',
+        },
+    }, HGData)
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    w.add_magnet(801, 2300, 4200, 16, w.p_f2) -- G1 flank magnet
+    -- Pre-existing carried trench inside G1's 2200u circle must NEVER be deleted by new-work backstop
+    w.add_building(401, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
+    local d = assert(HGRuntime.open(senv, w.host), 'area-rules runtime opens')
+
+    -- Rules (2a) & (3a): 2 SpawnNotice markers (G1 magnet + G2 CP fallback) + 2 NoBuild_Zone markers (G1, G2)
+    check(#w.spawned_markers == 4, 'spawned 2 spawn notices + 2 no-build zones')
+    check(
+        w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[1].x == 2300,
+        'G1 notice placed on flank magnet'
+    )
+    check(
+        w.spawned_markers[2].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[2].x == 0,
+        '0-magnet G2 notice placed on CP'
+    )
+    check(
+        w.spawned_markers[3].kind == 'V2_HeldGround_NoBuild_Zone' and w.spawned_markers[3].player == w.p_env,
+        'G1 no-build zone owned by env player'
+    )
+    check(#w.ai_calls >= 1 and #w.ai_calls[1].ctx.zones == 2, 'AI context carries 2 held-ground zones')
+
+    -- Protected restored work (from Deep Front Push.back via protect_work) is NEVER rolled back
+    local restored = w.add_building(404, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    d.protect_work(restored)
+    d.on_work({ Object = restored })
+    check(#w.removed_works == 0, 'Deep Front restored work protected from new-work removal')
+
+    -- Rule (1): non-owner (F2) inf & tank inside G1's 2200u radius (outside painted region) relocated zero-loss
+    w.add_company(811, w.p_f2, 'GERMAN_INFANTRY', 3500, 4000, 0)
+    w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0, { Armor_Tank = true })
+    d.on_company()
+    check(
+        has_log(logs, 'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0'),
+        'non-owner infantry relocated'
+    )
+    check(
+        has_log(logs, 'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0'),
+        'non-owner tank relocated'
+    )
+    check(
+        #w.orders == 2 and w.orders[1].kind == 'garrison' and w.orders[2].kind == 'MoveToLocation',
+        'non-owner inf->trench, tank->HQ'
+    )
+
+    -- Rule (2a): illegal NEW work in 2200u removed; initial 401, upgrade 499 & far 403 untouched
+    local upgraded = w.add_building(499, w.p_f1, 'FIRING_TRENCH_ADVANCED', 2500.5, 3999.8, 0)
+    local illegal_new = w.add_building(402, w.p_f1, 'FIRING_TRENCH_BASIC', 3000, 4000, 0)
+    local legal_far = w.add_building(403, w.p_f1, 'FIRING_TRENCH_BASIC', -6000, -6000, 0)
+    d.on_work({ Object = upgraded })
+    d.on_work({ Object = illegal_new })
+    d.on_work({ Object = legal_far })
+    check(
+        #w.removed_works == 1 and w.removed_works[1] == 402,
+        'only illegal new work removed; upgrade preserved'
+    )
+    check(
+        has_log(logs, 'HG nobuild remove id=402 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'),
+        'HG nobuild remove logged'
+    )
+    verify_paid_turn_gate(d)
+
+    -- Markers are cleaned up before live battle so they never leak into battle or native tactical cache
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#w.removed_works == 5, 'all 4 spawned markers removed at battle start')
+end
+
+local function test_deferred_nobuild_during_deep_front_restore()
+    local logs, senv, _, _, w = make_verdun_g1_case(13, true)
+    local restoring = true
+    w.host.is_restoring = function()
+        return restoring
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'restoring runtime opens')
+    -- Spawn notice appears immediately, but NoBuild_Zone waits until host.is_restoring() flips false
+    check(
+        #w.spawned_markers == 1 and w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice',
+        'NoBuild_Zone deferred while Push.back restores'
+    )
+    local restored = w.add_building(501, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    d.protect_work(restored)
+    local sneaky_new = w.add_building(502, w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_work({ Object = sneaky_new })
+    for _ = 1, 20 do
+        d.on_tick(1)
+    end
+    check(#w.spawned_markers == 1 and #w.removed_works == 0, 'nothing removed while restore is still active')
+    -- When Push.back finishes (is_restoring -> false), NoBuild_Zone spawns and sneaky build is removed,
+    -- while Deep Front protected work 501 (and any in-place upgrade at its site) stays untouched!
+    restoring = false
+    d.on_tick(1)
+    check(
+        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
+        'NoBuild_Zone spawned when restore finishes'
+    )
+    check(
+        #w.removed_works == 1 and w.removed_works[1] == 502,
+        'sneaky pre-restore build removed; restored kept'
+    )
+
+    -- Closing during PRE_BATTLE removes all remaining markers before native caching
+    d.on_close()
+    check(#w.removed_works == 3, 'on_close cleans up both markers during PRE_BATTLE')
+
+    -- Flank magnet spawn failure logs one-shot fault and falls back to CP position
+    local logs_fb, senv_fb, _, _, w_fb = make_verdun_g1_case(15, true)
+    w_fb.add_magnet(901, 2300, 4200, 16, w_fb.p_f2)
+    local real_spawn = w_fb.host.spawn_marker
+    local fail_first = true
+    w_fb.host.spawn_marker = function(player, kind, x, y)
+        if fail_first and kind == 'V2_HeldGround_SpawnNotice' then
+            fail_first = false
+            return nil
+        end
+        return real_spawn(player, kind, x, y)
+    end
+    local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'fallback runtime opens')
+    check(
+        w_fb.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w_fb.spawned_markers[1].x == 2000,
+        'failed flank notice falls back to CP'
+    )
+    local marker_fault = false
+    for _, line in ipairs(logs_fb) do
+        if line:find('HG fault marker:', 1, true) then
+            marker_fault = true
+        end
+    end
+    check(marker_fault, 'failed marker spawn logged fault once')
+    d_fb.on_close()
+    check(#logs >= 1, 'restore logs recorded')
+end
+
+local function verify_restore_latch(serial, trigger, label)
+    local _, senv, _, _, w = make_verdun_g1_case(serial, true)
+    local rest = true
+    w.host.is_restoring = function()
+        return rest
+    end
+    local d = assert(HGRuntime.open(senv, w.host), label .. ' runtime opens')
+    trigger(d)
+    rest = false
+    local work = w.add_building(530 + serial, w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_tick(1)
+    d.on_work({ Object = work })
+    check(#w.removed_works == 0, label .. ' latches removal off')
+    check(d.can_edit_work(2900, 4000) == false, label .. ' keeps passive paid-turn veto')
+end
+
+local function test_restore_failure_latches_and_positive_readiness()
+    -- Missing ID or missing XY in protect_work latches removal_disabled = true
+    verify_restore_latch(16, function(d)
+        d.protect_work({ id = nil, x = 2400, y = 4000, unit_type = 'FIRING_TRENCH_BASIC' })
+    end, 'missing ID')
+    verify_restore_latch(17, function(d)
+        d.protect_work({ id = 540, x = nil, y = nil, unit_type = 'FIRING_TRENCH_BASIC' })
+    end, 'missing XY')
+    -- Uncertain place (nil ref / throw during pending restore) via disable_removal latches removal off
+    verify_restore_latch(18, function(d)
+        d.disable_removal('uncertain restore placement')
+    end, 'uncertain place')
+
+    -- Stopped/closed Deployment (Deployment.stop sets closed=true, step=nil) must NOT latch restored ready:
+    -- verify real V2_MarchOrders is_restoring stays true when Deployment reports restored()==false
+    local _, senv_s, link_s, ticket_s, w_s = make_verdun_g1_case(19, true)
+    local clock_s, obj_s, glob_s = make_stock_timer_clock(), {}, {}
+    ---@type table?
+    local cap_s = nil
+    local env_s = make_march_orders_env(senv_s, link_s, w_s, clock_s, glob_s, obj_s, function(spec)
+        cap_s = spec
+    end)
+    env_s.V2Engine.Get_Native_Recreate_Suppressed = function()
+        return true
+    end
+    loader('tools/lua/return/V2_MarchOrders.lua', env_s)
+    local spec_s = assert(cap_s, 'MarchOrders bound spec for stopped-deploy test')
+    local d_s = assert(spec_s.open(senv_s, link_s.api, w_s.host.game, w_s.host.locate, ticket_s), 'open ok')
+    local work_s = w_s.add_building(550, w_s.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d_s.on_tick(1)
+    d_s.on_work({ Object = work_s })
+    check(#w_s.removed_works == 0, 'V2_MarchOrders never deletes without positive driver.restored()==true')
+end
+
+local function test_baseline_failure_latches_removal_and_protects_non_trench()
+    -- Case 1: transient Collect failure at open() followed by success later must latch removal OFF,
+    -- protecting ALL old works while keeping passive NoBuild_Zone marker and paid-turn veto active.
+    local logs, senv, link, _, w = make_verdun_g1_case(14, true)
+    local old_work = w.add_building(601, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local real_collect = w.host.game.Collect_Objects_By_Classification
+    local fail_building = true
+    w.host.game.Collect_Objects_By_Classification = function(set, cls)
+        if cls == 'Building' and fail_building then
+            error('transient_collect_fail')
+        end
+        return real_collect(set, cls)
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'runtime opens despite baseline failure')
+    check(
+        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
+        'passive markers still spawned after baseline failure'
+    )
+    check(d.can_edit_work(2400, 4000) == false, 'passive paid-turn veto stays active')
+    -- Collect recovers on later ticks/signals: removal must stay latched OFF so old work 601 is NEVER deleted
+    fail_building = false
+    d.on_tick(1)
+    d.on_work({ Object = old_work })
+    local later_new = w.add_building(602, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
+    d.on_work({ Object = later_new })
+    d.on_tick(1)
+    check(#w.removed_works == 0, 'latched removal blocks both signal and audit after baseline failure')
+    local baseline_fault = false
+    for _, line in ipairs(logs) do
+        if line:find('HG fault baseline:', 1, true) then
+            baseline_fault = true
+        end
+    end
+    check(baseline_fault, 'baseline fault logged')
+
+    -- Case 2: skipped ID during baseline census also latches removal OFF
+    local w2 =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local old2 = w2.add_building(611, w2.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local bad_id_obj = w2.add_building(612, w2.p_f1, 'FIRING_TRENCH_BASIC', 2450, 4000, 0)
+    local real_gid = w2.host.game.Get_Object_ID
+    local hide_id = true
+    w2.host.game.Get_Object_ID = function(o)
+        if hide_id and o == bad_id_obj then
+            return nil
+        end
+        return real_gid(o)
+    end
+    local d2 = assert(HGRuntime.open(senv, w2.host), 'runtime opens on skipped id')
+    hide_id = false
+    d2.on_tick(1)
+    d2.on_work({ Object = old2 })
+    check(#w2.removed_works == 0, 'skipped baseline id latches removal off')
+
+    -- Case 2b: explicit false return from Collect_Objects_By_Classification also latches removal OFF
+    local w2b =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local old2b = w2b.add_building(615, w2b.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local real_collect2b = w2b.host.game.Collect_Objects_By_Classification
+    local ret_false = true
+    w2b.host.game.Collect_Objects_By_Classification = function(set, cls)
+        if cls == 'Building' and ret_false then
+            return false
+        end
+        return real_collect2b(set, cls)
+    end
+    local d2b = assert(HGRuntime.open(senv, w2b.host), 'runtime opens on explicit false collect')
+    ret_false = false
+    d2b.on_tick(1)
+    d2b.on_work({ Object = old2b })
+    check(#w2b.removed_works == 0, 'explicit false collect latches removal off')
+
+    -- Case 3: healthy baseline still protects non-trench Buildings & logs removal ONLY when remove_work returns true
+    local logs3 = {}
+    local senv3 = make_standing_env(logs3, true)
+    local w3 =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local d3 = assert(HGRuntime.open(senv3, w3.host), 'healthy baseline opens')
+    local fort_bldg = w3.add_building(621, w3.p_f1, 'Turret_Fort_Machine_Gun_Allies', 2500, 4000, 0)
+    local house_bldg = w3.add_building(622, w3.p_f1, 'HOUSE_FARM_01', 2550, 4000, 0)
+    d3.on_work({ Object = fort_bldg })
+    d3.on_work({ Object = house_bldg })
+    d3.on_tick(1)
+    check(#w3.removed_works == 0, 'non-trench buildings never removed')
+
+    local failed_trench = w3.add_building(623, w3.p_f1, 'FIRING_TRENCH_BASIC', 2600, 4000, 0)
+    w3.host.remove_work = function()
+        return nil
+    end
+    d3.on_work({ Object = failed_trench })
+    check(
+        not has_log(logs3, 'HG nobuild remove id=623 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'),
+        'non-true remove_work return does not log success'
+    )
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()
 test_march_orders_stock_timer_and_fault_logging()
+test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
+test_deferred_nobuild_during_deep_front_restore()
+test_restore_failure_latches_and_positive_readiness()
+test_baseline_failure_latches_removal_and_protects_non_trench()
 print('test_held_ground_runtime: PASS')
