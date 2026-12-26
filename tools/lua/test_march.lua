@@ -280,10 +280,14 @@ end
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local titles =
-        { [1] = 'Ville-devant-Chaumont', [2] = region == 32 and 'Bezonvaux' or 'Ornes', [4] = 'Louvemont' }
+    local alliedAttack = region == 32 or region == 20
+    local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
-        titles[2], titles[3] = 'Bois des Caures', 'Beaumont'
+        titles = ({
+            [19] = { 'Ville-devant-Chaumont', 'Bois des Caures', 'Beaumont', 'Louvemont' },
+            [20] = { [2] = 'Vionville', [3] = 'Rezonville', [4] = 'Gravelotte' },
+            [91] = { 'Trocy-en-Multien', 'Etrepilly', 'Barcy-Chambry' },
+        })[region]
     end
     local attacking = not defending
     local function bind(env, h)
@@ -303,13 +307,13 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
         h.values['df.g'] = 'index'
         h.link.Get_Native_Recreate_Suppressed = function()
-            return true, region, depth, region == 32 and 'ALLIED' or 'GERMAN'
+            return true, region, depth, alliedAttack and 'ALLIED' or 'GERMAN'
         end
     end
     local calls, active = 0, nil
     local function deploy(_, _, h, offer, seat)
         local human = h.sides()
-        local allied = (region == 32) ~= defending
+        local allied = alliedAttack ~= defending
         assert(offer.standing and seat == (allied and 'ALLIED' or 'GERMAN'), 'wrong role')
         assert(h.human(human) and h.guard() and h.notice('Orders'), 'wrong command')
         calls, active = calls + 1, h.guard
@@ -548,9 +552,14 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
     end
     local _, _, _, lib = fixture.mechanic('depth', source)
     local configure = lib('Mechanics/V2_CampaignFields')
-    for level = 1, 4 do
-        roles(confirm, open, exercise, 19, true, nil, level, configure)
-        roles(confirm, open, exercise, 19, false, nil, level, configure)
+    local data = configure(lib('Mechanics/depthData'))
+    local lookup = lib('Mechanics/depth').field
+    confirm(not lookup(data, 20, 1) and not lookup(data, 91, 4))
+    for _, region in ipairs({ 19, 20, 91 }) do
+        for level = region == 20 and 2 or 1, region == 91 and 3 or 4 do
+            roles(confirm, open, exercise, region, true, nil, level, configure)
+            roles(confirm, open, exercise, region, false, nil, level, configure)
+        end
     end
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)

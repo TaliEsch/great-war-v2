@@ -240,8 +240,14 @@ return function(confirm, fixture, source, export)
     for level, name in ipairs({ 'VILLE_DEVANT_CHAUMONT', 'BOIS_DES_CAURES', 'BEAUMONT', 'LOUVEMONT' }) do
         rows[#rows + 1] = '19,' .. level .. ',ANY,V2_VERDUN_D' .. (level - 1) .. '_' .. name .. '_1916,-1\n'
     end
+    for i, name in ipairs({ 'VIONVILLE_FLAVIGNY', 'REZONVILLE', 'REZONVILLE_GRAVELOTTE' }) do
+        rows[#rows + 1] = '20,' .. (i + 1) .. ',ANY,V2_METZ_D' .. i .. '_' .. name .. '_1916,-1\n'
+    end
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
+    for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
+        rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
+    end
     confirm(export(integrated, rule) == table.concat(rows))
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({
