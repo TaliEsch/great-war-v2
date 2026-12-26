@@ -278,31 +278,13 @@ end
 
 -- A German human can defend an Allied advance and vice versa. The role is
 -- a stock fact, not a property of the leaf or the campaign the human chose.
--- Accepted paper anchors only. Do not connect the new opening to the older Ornes.
-local function verdun(data)
-    data.routes[19].sites = { [1] = 'ville', [4] = 'louvemont' }
-    data.sites.ville = {
-        instance = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916',
-        title = 'Ville-devant-Chaumont',
-        homeX = 8180,
-        homeY = -10780,
-        awayX = 5780,
-        awayY = 12420,
-    }
-    data.sites.louvemont = {
-        instance = 'V2_VERDUN_D3_LOUVEMONT_1916',
-        title = 'Louvemont',
-        homeX = 4340,
-        homeY = -12380,
-        awayX = -6700,
-        awayY = 10820,
-    }
-end
-
-local function roles(confirm, open, exercise, region, defending, fault, level)
+local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
     local titles =
         { [1] = 'Ville-devant-Chaumont', [2] = region == 32 and 'Bezonvaux' or 'Ornes', [4] = 'Louvemont' }
+    if level then
+        titles[2], titles[3] = 'Bois des Caures', 'Beaumont'
+    end
     local attacking = not defending
     local function bind(env, h)
         signals(env, h)
@@ -337,7 +319,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level)
         attacking = not defending
         return { close = function() end, tick = error }
     end
-    local env, h = open(region, depth, nil, bind, { open = deploy, configure = level and verdun })
+    local env, h = open(region, depth, nil, bind, { open = deploy, configure = configure })
     if level then
         env.FillTrenchDataByInstance()
         confirm(env.MapData.InstanceName == h.facts.instance:lower())
@@ -564,9 +546,11 @@ return function(confirm, host, source, dir, transport, open, campaign, exercise,
         roles(confirm, open, exercise, region, false)
         roles(confirm, open, exercise, region, false, 'missing')
     end
-    for _, level in ipairs({ 1, 4 }) do
-        roles(confirm, open, exercise, 19, true, nil, level)
-        roles(confirm, open, exercise, 19, false, nil, level)
+    local _, _, _, lib = fixture.mechanic('depth', source)
+    local configure = lib('Mechanics/V2_CampaignFields')
+    for level = 1, 4 do
+        roles(confirm, open, exercise, 19, true, nil, level, configure)
+        roles(confirm, open, exercise, 19, false, nil, level, configure)
     end
     local _, visit, field = push(fixture, source, 32)
     standing(confirm, ctx, transport, visit, field)

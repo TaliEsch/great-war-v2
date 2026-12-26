@@ -9,6 +9,7 @@ local Registry = require('ModSettings.Registry')
 ---@field net_window_sec integer
 ---@field net_window_count integer
 ---@field net_window_dropped boolean
+---@field net_clock_warned boolean
 
 ---@class ModSettingsUIState
 ---@field scene any
@@ -31,7 +32,8 @@ local M = {}
 local INACTIVE_R, INACTIVE_G, INACTIVE_B = 0.5625, 0.5273, 0.4844
 local ACTIVE_R, ACTIVE_G, ACTIVE_B = 0.8242, 0.8047, 0.7617
 local TAB_ON_R, TAB_ON_G, TAB_ON_B = 0.6275, 0.3490, 0.2078
-local MAX_NET_SENDS_PER_SEC = 16
+-- Runaway-loop circuit breaker (well above human clicks or ResetAll bursts).
+local MAX_NET_SENDS_PER_SEC = 64
 local SFX_TAB_CLICK = 'SFX_GUI_Pane_Tab_Button_Clicked'
 local SFX_CHECK = 'SFX_GUI_Default_Button_Checked'
 local SFX_COMBO = 'SFX_GUI_Default_ComboBox_SubButton_Button_Clicked'
@@ -81,6 +83,7 @@ local fallback_store = nil
 
 local apply_setting
 local build_global_facade
+local rebuild_if_active
 local scene_alive
 local rebuild_rows
 
@@ -100,6 +103,7 @@ local function get_store()
             net_window_sec = -1,
             net_window_count = 0,
             net_window_dropped = false,
+            net_clock_warned = false,
         }
     end
     if type(ModSettings) ~= 'table' then
@@ -125,7 +129,7 @@ local function play_sfx(store, sfx_name)
 end
 
 ---@param store ModSettingsSharedStore
----@return integer
+---@return integer?
 local function now_second(store)
     local fn = store.net_api
         and type(store.net_api.Get_CPU_Seconds) == 'function'
@@ -136,7 +140,7 @@ local function now_second(store)
             return math.floor(sec)
         end
     end
-    return 0
+    return nil
 end
 
 ---@param store ModSettingsSharedStore
@@ -150,19 +154,24 @@ local function send_server_message(store, msg, payload)
         return false
     end
     local sec = now_second(store)
-    if store.net_window_sec ~= sec then
-        store.net_window_sec = sec
-        store.net_window_count = 0
-        store.net_window_dropped = false
-    end
-    if store.net_window_count >= MAX_NET_SENDS_PER_SEC then
-        if not store.net_window_dropped then
-            store.net_window_dropped = true
-            print('[ModSettings] rate-limit drop msg=' .. tostring(msg))
+    if sec ~= nil then
+        if store.net_window_sec ~= sec then
+            store.net_window_sec = sec
+            store.net_window_count = 0
+            store.net_window_dropped = false
         end
-        return false
+        if store.net_window_count >= MAX_NET_SENDS_PER_SEC then
+            if not store.net_window_dropped then
+                store.net_window_dropped = true
+                print('[ModSettings] rate-limit drop msg=' .. tostring(msg))
+            end
+            return false
+        end
+        store.net_window_count = store.net_window_count + 1
+    elseif not store.net_clock_warned then
+        store.net_clock_warned = true
+        print('[ModSettings] clock unavailable; bypassing per-second rate window')
     end
-    store.net_window_count = store.net_window_count + 1
     api.Server_Send_Network_Message(msg, payload)
     return true
 end
@@ -263,10 +272,7 @@ local function reset_mod_and_sync(store, mod_id)
             count = count + 1
         end
     end
-    local st = store.active_state
-    if st and st.active and scene_alive(st) then
-        pcall(rebuild_rows, st)
-    end
+    rebuild_if_active(store)
     return count
 end
 
@@ -335,7 +341,7 @@ scene_alive = function(state)
 end
 
 ---@param store ModSettingsSharedStore
-local function rebuild_if_active(store)
+rebuild_if_active = function(store)
     local st = store.active_state
     if st and st.active and scene_alive(st) then
         pcall(rebuild_rows, st)
@@ -526,6 +532,9 @@ local function clone_leaf(tpl, parent, name, rect)
     local obj = tpl:Clone(parent, name)
     if not obj then
         return nil
+    end
+    if type(obj.Clear_User_ID) == 'function' then
+        obj:Clear_User_ID()
     end
     if type(obj.Set_Tooltip_Preformatted_Text) == 'function' then
         obj:Set_Tooltip_Preformatted_Text('', false)
@@ -725,7 +734,7 @@ local function get_bool_slot(state, idx, row_idx)
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
             if type(slot.ctrl.Set_Is_Automated) == 'function' then
-                slot.ctrl:Set_Is_Automated(true)
+                slot.ctrl:Set_Is_Automated(false)
             end
             bind_signal('Button_Clicked', slot.ctrl, function()
                 invoke_slot_change(state, slot)
@@ -878,17 +887,11 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
     set_checkbox_silent(slot.ctrl, Registry.get(store.reg, mod_id, item.key) == true)
     slot.on_change = function()
         local cur = Registry.get(store.reg, mod_id, item.key) == true
-        local want
-        if type(slot.ctrl.Get_Check_State) == 'function' then
-            want = (slot.ctrl:Get_Check_State() == 1)
-        else
-            want = not cur
+        local updated = apply_setting(store, mod_id, item.key, not cur, true)
+        if updated ~= nil then
+            set_checkbox_silent(slot.ctrl, updated == true)
+            play_sfx(store, SFX_CHECK)
         end
-        if want == cur then
-            return
-        end
-        apply_setting(store, mod_id, item.key, want, true)
-        play_sfx(store, SFX_CHECK)
     end
 end
 
@@ -1042,9 +1045,8 @@ local function activate_mods_tab(state)
     end
     local store = get_store()
     Registry.drain_pending(store.reg, ModSettingsPending)
-    if not state.sync_requested then
+    if not state.sync_requested and send_server_message(store, 'MODSETTINGS_REQUEST_SYNC', '') then
         state.sync_requested = true
-        send_server_message(store, 'MODSETTINGS_REQUEST_SYNC', '')
     end
     for i = 1, #state.stock_tabs do
         deactivate_stock_tab(state.stock_tabs[i])

@@ -2,7 +2,9 @@
 local function setup(fixture, source, region, shape)
     local rule, base, rt, lib = fixture.mechanic('carry', source)
     local depth, data = lib('Mechanics/depth'), lib('Mechanics/depthData')
-    if shape then
+    if shape and shape.campaign then
+        data = lib('Mechanics/V2_CampaignFields')(data)
+    elseif shape then
         data = rt.util.copy(data)
         local route = data.routes[region]
         route.frame = shape.frame
