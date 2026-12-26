@@ -901,11 +901,11 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     return env
 end
 
-local function test_march_orders_stock_timer_and_fault_logging()
+local function make_verdun_g1_case(serial, with_ai)
     local logs = {}
-    local senv = make_standing_env(logs, false)
-    local link = make_kv_link(11, logs)
-    local ticket = 'DF_11_1'
+    local senv = make_standing_env(logs, with_ai)
+    local link = make_kv_link(serial, logs)
+    local ticket = 'DF_' .. tostring(serial) .. '_1'
     link.kv['df.in'] = ticket
     link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
         region = 19,
@@ -915,9 +915,13 @@ local function test_march_orders_stock_timer_and_fault_logging()
         hq_fell = false,
         flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
     }, HGData)
-
     local w =
         make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    return logs, senv, link, ticket, w
+end
+
+local function test_march_orders_stock_timer_and_fault_logging()
+    local logs, senv, link, ticket, w = make_verdun_g1_case(11, false)
     local m_g1 = w.add_magnet(701, 2000, 4000, 16, w.p_f2)
     local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
     ---@type table?
@@ -1122,21 +1126,7 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
 end
 
 local function test_deferred_nobuild_during_deep_front_restore()
-    local logs = {}
-    local senv = make_standing_env(logs, true)
-    local link = make_kv_link(13, logs)
-    local ticket = 'DF_13_1'
-    link.kv['df.in'] = ticket
-    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
-        region = 19,
-        depth = 2,
-        instance = VERDUN_D1,
-        previous = 0,
-        hq_fell = false,
-        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
-    }, HGData)
-    local w =
-        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local _, senv, _, _, w = make_verdun_g1_case(13, true)
     w.host.is_restoring = function()
         return true
     end
@@ -1167,21 +1157,7 @@ end
 local function test_baseline_failure_latches_removal_and_protects_non_trench()
     -- Case 1: transient Collect failure at open() followed by success later must latch removal OFF,
     -- protecting ALL old works while keeping passive NoBuild_Zone marker and paid-turn veto active.
-    local logs = {}
-    local senv = make_standing_env(logs, true)
-    local link = make_kv_link(14, logs)
-    local ticket = 'DF_14_1'
-    link.kv['df.in'] = ticket
-    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
-        region = 19,
-        depth = 2,
-        instance = VERDUN_D1,
-        previous = 0,
-        hq_fell = false,
-        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
-    }, HGData)
-    local w =
-        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local logs, senv, link, _, w = make_verdun_g1_case(14, true)
     local old_work = w.add_building(601, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
     local real_collect = w.host.game.Collect_Objects_By_Classification
     local fail_building = true

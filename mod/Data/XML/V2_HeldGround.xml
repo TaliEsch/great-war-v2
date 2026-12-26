@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Held Ground area rules (Tali 26 Dec 11:45 UTC; Claude 12:04 / 12:12 UTC):
-  - V2_HeldGround_NoBuild_Zone: invisible, non-blocking 2200u rollout blocker spawned at each
-    carried CP to prevent new trench/work construction by either side.
+  - V2_HeldGround_BaseMarker: shared non-blocking, invulnerable, untargetable marker base.
+  - V2_HeldGround_NoBuild_Zone: invisible 2200u rollout blocker spawned at each carried CP
+    to prevent new trench/work construction by either side.
   - V2_HeldGround_SpawnNotice: selectable marker spawned at each carried flag's flank spawn
     point (or CP when 0 magnets) carrying the stock-style tooltip for the 4-infantry / 0-tank cap.
 -->
 <ObjectTypeList>
-  <ObjectTypeClass Name="V2_HeldGround_NoBuild_Zone" Variant="Base_Structure_Object" Classification="Building">
+  <ObjectTypeClass Name="V2_HeldGround_BaseMarker" Variant="Base_Structure_Object" Classification="Building">
     <EffectSystemComponent/>
     <ObjectStateComponent>
       <DefaultProperties>
@@ -27,6 +28,21 @@
       <TrackPassability>False</TrackPassability>
       <TrackInBrush>False</TrackInBrush>
     </PositionComponent>
+    <StructureComponent>
+      <AffectsPassability>False</AffectsPassability>
+      <AffectsDirectFireTargeting>False</AffectsDirectFireTargeting>
+      <AffectsDirectFireTargetingForAllTeams>False</AffectsDirectFireTargetingForAllTeams>
+      <CanBeSoldFlags>None</CanBeSoldFlags>
+      <CanBeRepaired>False</CanBeRepaired>
+      <IsPowerSource>False</IsPowerSource>
+      <RequiresPower>false</RequiresPower>
+    </StructureComponent>
+    <StructureConstructionComponent>
+      <StartingHealthPercentage>1.0</StartingHealthPercentage>
+    </StructureConstructionComponent>
+  </ObjectTypeClass>
+
+  <ObjectTypeClass Name="V2_HeldGround_NoBuild_Zone" Variant="V2_HeldGround_BaseMarker" Classification="Building">
     <ActorAnimationComponent>
       <AssetName>Null_Hardpoint_00.alo</AssetName>
       <Scale>1.0</Scale>
@@ -41,13 +57,6 @@
       <ShowMode>RadarShowNever</ShowMode>
     </RadarMapComponent>
     <StructureComponent>
-      <AffectsPassability>False</AffectsPassability>
-      <AffectsDirectFireTargeting>False</AffectsDirectFireTargeting>
-      <AffectsDirectFireTargetingForAllTeams>False</AffectsDirectFireTargetingForAllTeams>
-      <CanBeSoldFlags>None</CanBeSoldFlags>
-      <CanBeRepaired>False</CanBeRepaired>
-      <IsPowerSource>False</IsPowerSource>
-      <RequiresPower>false</RequiresPower>
       <PlaceableOnRollouts>false</PlaceableOnRollouts>
       <RolloutData>
         <Entry>
@@ -62,36 +71,12 @@
         </Entry>
       </RolloutData>
     </StructureComponent>
-    <StructureConstructionComponent>
-      <StartingHealthPercentage>1.0</StartingHealthPercentage>
-    </StructureConstructionComponent>
   </ObjectTypeClass>
 
-  <ObjectTypeClass Name="V2_HeldGround_SpawnNotice" Variant="Base_Structure_Object" Classification="Building">
-    <EffectSystemComponent/>
-    <ObjectStateComponent>
-      <DefaultProperties>
-        <Entry>Insignificant</Entry>
-        <Entry>Structure</Entry>
-        <Entry>DamageInvulnerable</Entry>
-        <Entry>NotTargetable</Entry>
-      </DefaultProperties>
-    </ObjectStateComponent>
-    <PositionComponent>
-      <Extent>
-        <X>25</X>
-        <Y>25</Y>
-        <Z>0</Z>
-      </Extent>
-      <PlaceableByEditor>False</PlaceableByEditor>
-      <TrackPassability>False</TrackPassability>
-      <TrackInBrush>False</TrackInBrush>
-    </PositionComponent>
+  <ObjectTypeClass Name="V2_HeldGround_SpawnNotice" Variant="V2_HeldGround_BaseMarker" Classification="Building">
     <ActorAnimationComponent>
       <AssetName>w_flag_marker_white.alo</AssetName>
       <Scale>4.0</Scale>
-      <IsOpaqueNonOccluding network="client">False</IsOpaqueNonOccluding>
-      <RendersWhenOccluded network="client">False</RendersWhenOccluded>
       <AllowAllyStatusColor network="client">True</AllowAllyStatusColor>
       <AnimTemplateName network="client">Structure</AnimTemplateName>
       <UpdateFOWVisibilityDuringPreBattle network="client">false</UpdateFOWVisibilityDuringPreBattle>
@@ -119,17 +104,5 @@
         <Y>0.025</Y>
       </IconSize>
     </RadarMapComponent>
-    <StructureComponent>
-      <AffectsPassability>False</AffectsPassability>
-      <AffectsDirectFireTargeting>False</AffectsDirectFireTargeting>
-      <AffectsDirectFireTargetingForAllTeams>False</AffectsDirectFireTargetingForAllTeams>
-      <CanBeSoldFlags>None</CanBeSoldFlags>
-      <CanBeRepaired>False</CanBeRepaired>
-      <IsPowerSource>False</IsPowerSource>
-      <RequiresPower>false</RequiresPower>
-    </StructureComponent>
-    <StructureConstructionComponent>
-      <StartingHealthPercentage>1.0</StartingHealthPercentage>
-    </StructureConstructionComponent>
   </ObjectTypeClass>
 </ObjectTypeList>

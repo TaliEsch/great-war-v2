@@ -727,6 +727,24 @@ local function matching_cp_radius(x, y, r2, cp_positions, carried, data)
     return nil, nil
 end
 
+---@param region_names table<string, boolean>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return string?, ('F1'|'F2')?
+local function matching_cp_region(region_names, carried, data)
+    if type(region_names) ~= 'table' then
+        return nil, nil
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        local meta = owner and data.control_points[cp_name] or nil
+        if owner and meta and region_names[meta.region] == true then
+            return cp_name, owner
+        end
+    end
+    return nil, nil
+end
+
 ---@param x number?
 ---@param y number?
 ---@param region_names table<string, boolean>?
@@ -739,14 +757,9 @@ function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exem
     if type(carried) ~= 'table' or in_home_region(region_names, data, exempt_side) then
         return nil, nil
     end
-    if type(region_names) == 'table' then
-        for _, cp_name in ipairs(data.cp_order) do
-            local owner = carried[cp_name]
-            local meta = owner and data.control_points[cp_name] or nil
-            if owner and meta and region_names[meta.region] == true then
-                return cp_name, owner
-            end
-        end
+    local cp_name, owner = matching_cp_region(region_names, carried, data)
+    if cp_name then
+        return cp_name, owner
     end
     local r = type(data.area_radius) == 'number' and data.area_radius or 0
     if type(x) ~= 'number' or type(y) ~= 'number' or r <= 0 or type(cp_positions) ~= 'table' then

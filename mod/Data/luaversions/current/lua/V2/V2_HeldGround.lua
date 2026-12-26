@@ -831,6 +831,33 @@ end
 ---@param host table
 ---@param sm table
 ---@param state table
+---@param cp_name string
+---@param x number?
+---@param y number?
+---@return boolean
+local function spawn_owner_notice(env, host, sm, state, cp_name, x, y)
+    local owner = state.carried[cp_name]
+    local owner_info = owner and sm.by_side[owner] or nil
+    if not owner_info or not owner_info.PlayerRef or not x or not y then
+        return false
+    end
+    spawn_area_marker(
+        env,
+        host,
+        state,
+        owner_info.PlayerRef,
+        env.held_groundData.spawn_notice_type,
+        cp_name,
+        x,
+        y
+    )
+    return true
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
 local function spawn_notice_markers(env, host, sm, state)
     local data = env.held_groundData
     if type(host.spawn_marker) ~= 'function' then
@@ -838,39 +865,14 @@ local function spawn_notice_markers(env, host, sm, state)
     end
     local noticed = {}
     for _, mag in ipairs(state.magnets) do
-        local owner = state.carried[mag.cp_name]
-        local owner_info = owner and sm.by_side[owner] or nil
-        if owner_info and owner_info.PlayerRef and mag.x and mag.y then
-            spawn_area_marker(
-                env,
-                host,
-                state,
-                owner_info.PlayerRef,
-                data.spawn_notice_type,
-                mag.cp_name,
-                mag.x,
-                mag.y
-            )
+        if spawn_owner_notice(env, host, sm, state, mag.cp_name, mag.x, mag.y) then
             noticed[mag.cp_name] = true
         end
     end
     for _, cp_name in ipairs(data.cp_order) do
-        local owner = state.carried[cp_name]
-        local pos = owner and state.cp_positions[cp_name] or nil
-        if owner and pos and not noticed[cp_name] then
-            local owner_info = sm.by_side[owner]
-            if owner_info and owner_info.PlayerRef then
-                spawn_area_marker(
-                    env,
-                    host,
-                    state,
-                    owner_info.PlayerRef,
-                    data.spawn_notice_type,
-                    cp_name,
-                    pos.x,
-                    pos.y
-                )
-            end
+        local pos = not noticed[cp_name] and state.cp_positions[cp_name] or nil
+        if pos then
+            spawn_owner_notice(env, host, sm, state, cp_name, pos.x, pos.y)
         end
     end
 end
@@ -1021,6 +1023,28 @@ end
 
 ---@param env table
 ---@param host table
+---@param sm table
+---@param state table
+---@param dt number?
+local function tick_pre_battle(env, host, sm, state, dt)
+    state.pre_ticks = state.pre_ticks + (dt or 1)
+    -- If native recreate was suppressed, defer no-build rollout & new-work removal past Push.back
+    -- (ticks 0..11) so Deep Front restored/relief works are never blocked or rolled back.
+    if state.defer_nobuild and not state.nobuild_spawned and state.pre_ticks >= 12 then
+        snapshot_initial_works(host, state)
+        spawn_nobuild_zones(env, host, sm, state)
+    end
+    if removal_allowed(state) then
+        local ok_w, err_w = pcall(audit_new_works, env, host, state)
+        if not ok_w then
+            log_fault_once(host, state, 'nobuild', err_w)
+        end
+    end
+    audit_forward_cap(env, host, sm, state)
+end
+
+---@param env table
+---@param host table
 ---@return table?
 function runtime.open(env, host)
     local hg, data = env.held_ground, env.held_groundData
@@ -1112,20 +1136,7 @@ function runtime.open(env, host)
             return
         end
         if state.phase == 'PRE_BATTLE' then
-            state.pre_ticks = state.pre_ticks + (dt or 1)
-            -- If native recreate was suppressed, defer no-build rollout & new-work removal past Push.back
-            -- (ticks 0..11) so Deep Front restored/relief works are never blocked or rolled back.
-            if state.defer_nobuild and not state.nobuild_spawned and state.pre_ticks >= 12 then
-                snapshot_initial_works(host, state)
-                spawn_nobuild_zones(env, host, sm, state)
-            end
-            if removal_allowed(state) then
-                local ok_w, err_w = pcall(audit_new_works, env, host, state)
-                if not ok_w then
-                    log_fault_once(host, state, 'nobuild', err_w)
-                end
-            end
-            audit_forward_cap(env, host, sm, state)
+            tick_pre_battle(env, host, sm, state, dt)
             return
         end
         if state.phase == 'BATTLE' and state.lock and not state.lock.unlocked_all then
