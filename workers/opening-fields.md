@@ -18,6 +18,8 @@ Read `../MAP-CARD-DECISIONS.md` **and** the matching `SLUG.md` in `../gq-map-car
 
 On forest ground, keep enough wood to recognise the place. Work towards the stock limits where the survey supports it, without exceeding any of them. Keep substantial stands with irregular edges on the actual slopes. Separate them along tracks and rides. Leave open canopy between dense cores rather than reducing a forest to scattered round copses. Show real, blocking and open shares for each depth. Account for all three after clearing the two ways through, the tank gap, the streams and the firing positions. Keep shared strips identical in both directions. Don't add trees to reach a number.
 
+Reserve a firing bank in **each** numbered sector, on both sides. A centre that misses the trees on paper may still be unusable once the props stand up. For a horizontal Basic, keep dense wood and open trees out to 46 cells either side and 22 cells in front and behind (inclusive): the 34×10 half-span of the bank, another ten for tree clearance and two for scatter. Check both halves of the firing step, not just the centre. Clear the surveyed stream beds plus five cells too. Plan all clearances once on the joined corridor **before** splitting the windows. If a bank needs a big hole in the forest, look for an existing clearing instead.
+
 ## Belgian sheets
 
 For W123–124 only: `../gq-land-survey-14/work/survey/SLUG-d0.json` and its `geodata/manifest.json` supply the first field and modern exclusions. Verify the 216 playable rows shared with survey 5 against both sources. The regional woodland verdict still controls: check both masks on the join before selecting the corridor.
