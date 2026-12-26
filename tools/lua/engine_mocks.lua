@@ -1,0 +1,525 @@
+-- Shared build-17044257 offline engine mocks for non-caching
+-- Sandbox:restricted_require, strict ObjectStateIndexType validation, and
+-- tactical AI engine contracts.
+-- Pure Lua 5.1 (no host IO or loaders; callers pass chunk loaders).
+
+local M = {}
+
+local function noop() end
+
+---Wrap a loader function with Petroglyph Sandbox:restricted_require semantics
+---(pglua/Utils/Sandbox.lua:423-438): re-executes on every call without caching.
+---@param loader fun(name: string): any
+---@return fun(name: string): any
+---@return { calls: table<string, integer>, total: integer }
+function M.non_caching_require(loader)
+    local stats = { calls = {}, total = 0 }
+    local function req(name)
+        stats.calls[name] = (stats.calls[name] or 0) + 1
+        stats.total = stats.total + 1
+        return loader(name)
+    end
+    return req, stats
+end
+
+local function make_asset_box(list)
+    return {
+        items = list,
+        GetObjects = function(self)
+            return self.items
+        end,
+        Count = function(self)
+            return #self.items
+        end,
+    }
+end
+
+---Build-17044257 ObjectStateIndexType allowlist for mod-used state queries.
+---Unknown names (e.g. `'Armor_Tank'`, seen in P233d) trigger an engine
+---`EnumConverterClass::Parse_Single_Enum_Value` assert every call, so offline
+---mocks must refuse them loudly.
+M.VALID_OBJECT_STATES = {
+    Dead = true,
+    Damaged = true,
+    CanGarrison = true,
+    IsInBrush = true,
+    BarrageInProgress = true,
+    CombatAbilityInUse = true,
+    UnderSuppression = true,
+    InGasAttack = true,
+    EnemyCaptureInProgress = true,
+    DangerTrench = true,
+    CoverRegionDamageReduction = true,
+    InCoverRegion = true,
+    MuddyGroundSlow = true,
+    TacticalRainAircraftLockout = true,
+    TacticalHeavyFogLockout = true,
+    TacticalMovementSpeedDecrease = true,
+    RegionEventRainySeason = true,
+    StrategicWeatherSeasonWinter = true,
+    TacticalFOWRevealRangeDecrease = true,
+    BlizzardFOWRevealRangeDecrease = true,
+    PlayerSurrendered = true,
+    PlayerLost = true,
+    InfantryBreaking = true,
+    IsSurrendering = true,
+    IsWithdrawing = true,
+    TECH_MECH_OrdersSmokeRounds = true,
+    TECH_INFCOM_FlameWarfare = true,
+    TECH_AIRSUP_FlightTech_2 = true,
+    TECH_MECH_GasShells = true,
+    TECH_AIRSUP_FlightTech_1 = true,
+    TECH_MECH_OrdersRollingBarrage = true,
+    TECH_MECH_AdvArtillery_1 = true,
+    TECH_MECH_TimedExplShells = true,
+    TECH_TWAR_IndirectWeapon_1 = true,
+}
+
+---Assert that `state_name` is a known build-17044257 `ObjectStateIndexType` name.
+---Matches build-17044257 `EnumConverterClass::Parse_Single_Enum_Value` refusal (P233d).
+---@param state_name any
+function M.assert_valid_object_state(state_name)
+    if type(state_name) ~= 'string' or M.VALID_OBJECT_STATES[state_name] ~= true then
+        error('unknown ObjectStateIndexType: ' .. tostring(state_name), 2)
+    end
+end
+
+local function read_object_state(obj, state_name)
+    M.assert_valid_object_state(state_name)
+    -- Build 17044257 returns nil (NOT false) when an object state is unset (catches P220d ~= false bug).
+    if type(obj) ~= 'table' then
+        return nil
+    end
+    if type(obj.states) == 'table' and obj.states[state_name] ~= nil then
+        return obj.states[state_name]
+    end
+    if state_name == 'Dead' and obj.dead == true then
+        return true
+    end
+    if state_name == 'IsInBrush' and obj.in_brush == true then
+        return true
+    end
+    if state_name == 'BarrageInProgress' and obj.busy == true then
+        return true
+    end
+    return nil
+end
+
+---Attach minimal Petroglyph timer methods (`Create_Timer`/`Start_Timer`/`Is_Timer_Active`/`Stop_Timer`)
+---onto a mock `PGGame` table.
+---@param game table
+---@return table
+function M.attach_timer_api(game)
+    game.Create_Timer = function()
+        return { active = false }
+    end
+    game.Start_Timer = function(timer)
+        timer.active = true
+    end
+    game.Is_Timer_Active = function(timer)
+        return type(timer) == 'table' and timer.active == true
+    end
+    game.Stop_Timer = function(timer)
+        if type(timer) == 'table' then
+            timer.active = false
+        end
+    end
+    return game
+end
+
+---Wire a `tactical_world` mock and stock manager stubs into a sandbox environment,
+---using non-caching `restricted_require` for `mod/` scripts.
+---@param env table
+---@param world table
+---@param load_module fun(name: string): any
+---@param scout_hook fun()?
+---@return table
+function M.bind_tactical_env(env, world, load_module, scout_hook)
+    env.PGGame = world.game
+    env.PGServer = world.server
+    env.Misc = { IsObjectValid = world.game.Is_Object_Valid }
+    env.AIData = world.data
+    env.InitializeAI = noop
+    env.LoadGameplayData = noop
+    env.PreBattleManager = {
+        PurchaseTrenches = function()
+            return 0
+        end,
+        Supplement = function()
+            return 0
+        end,
+    }
+    env.OffenseManager = {
+        Init = noop,
+        Director = noop,
+        ScoutCheck = scout_hook or noop,
+        CoordinateAttackers = noop,
+    }
+    env.DefenseManager = { AllocateDefenses = noop, AllocateTrenches = noop }
+    env.AbilityManager = { LaunchAirMission = noop, RequestArtillery = noop }
+    env.require = M.non_caching_require(function(name)
+        if name == 'AI.TGWAI' then
+            return true
+        end
+        return load_module(name)
+    end)
+    return env
+end
+
+local function build_tactical_pg_game(world, opts)
+    local game = {
+        Get_Is_Campaign = function()
+            return opts.is_campaign == true
+        end,
+        Is_Object_Valid = function(obj)
+            return type(obj) == 'table' and obj.id ~= nil and obj.destroyed ~= true
+        end,
+        Get_Object_ID = function(obj)
+            if type(obj) ~= 'table' or obj.destroyed == true then
+                error('Get_Object_ID called on invalid handle', 2)
+            end
+            return obj.id
+        end,
+        Get_Object_Owner_Player = function(obj)
+            return type(obj) == 'table' and obj.owner or nil
+        end,
+        Get_Player_Faction = function(player)
+            return player == world.ai_player and 'Faction2' or 'Faction1'
+        end,
+        Get_Object_Type_Name = function(obj)
+            return type(obj) == 'table' and obj.kind or ''
+        end,
+        Get_Object_Classification = function(obj)
+            if type(obj) ~= 'table' then
+                return ''
+            end
+            if obj.class then
+                return obj.class
+            end
+            local up = string.upper(tostring(obj.kind or ''))
+            if string.find(up, 'COMPANY', 1, true) then
+                return 'Company'
+            end
+            return 'Building'
+        end,
+        Get_Object_X = function(obj)
+            return type(obj) == 'table' and obj.x or nil
+        end,
+        Get_Object_Y = function(obj)
+            return type(obj) == 'table' and obj.y or nil
+        end,
+        Get_Object_Facing = function(obj)
+            return type(obj) == 'table' and (obj.facing or 90) or 90
+        end,
+        Get_Player_Currency = function()
+            return world.supply
+        end,
+        Get_Object_Attribute_Value = function(_, attr)
+            if attr == 'InfantryCompanyCount' then
+                return #world.ai_companies
+            end
+            return world.attributes[attr] or 0
+        end,
+        Get_Company_From_Object = function(obj)
+            return obj
+        end,
+        Get_Company_Health = function(obj)
+            if type(obj) ~= 'table' or obj.destroyed == true then
+                return nil
+            end
+            return obj.hp
+        end,
+        Is_Object_In_State = read_object_state,
+        Create_ObjectSet = function()
+            return {}
+        end,
+        Collect_Player_Objects = function(set, player)
+            for i = 1, #world.all_objects do
+                local o = world.all_objects[i]
+                if o.destroyed ~= true and o.owner == player then
+                    set[#set + 1] = o
+                end
+            end
+        end,
+        Collect_Objects_By_Classification = function(set, class_name)
+            for i = 1, #world.all_objects do
+                local o = world.all_objects[i]
+                if o.destroyed ~= true and world.game.Get_Object_Classification(o) == class_name then
+                    set[#set + 1] = o
+                end
+            end
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set[i]
+            end
+        end,
+        Get_Companies_Occupying_Trench = function(trench)
+            return type(trench) == 'table' and trench.occupants or {}
+        end,
+        Get_Trench_Occupied_By_Company = function(co)
+            return type(co) == 'table' and co.trench or nil
+        end,
+        Register_Object_Signal = function(obj, sig, fn, ud)
+            local h = { obj = obj, sig = sig, fn = fn, ud = ud, active = true }
+            world.signals[#world.signals + 1] = h
+            return h
+        end,
+        Unregister_Object_Signal = function(h)
+            if type(h) == 'table' then
+                h.active = false
+            end
+        end,
+    }
+    M.attach_timer_api(game)
+    -- Build 17044257 tactical AI VM omits PGGame.Get_Object_By_ID unless explicitly opted in.
+    if opts.enable_get_object_by_id then
+        game.Get_Object_By_ID = function(id)
+            return world.by_id[id]
+        end
+    end
+    return game
+end
+
+local function build_tactical_pg_server(world, opts)
+    return {
+        Get_Current_Front_Battle_Count = function()
+            return opts.battle_count or 1
+        end,
+        Can_See_Position = function(player, x, y)
+            if type(opts.can_see) == 'function' then
+                return opts.can_see(player, x, y)
+            end
+            return true
+        end,
+        Order_Company_With_Target_Position = function(co, x, y, mode)
+            world.orders.moves[#world.orders.moves + 1] = { id = co.id, x = x, y = y, mode = mode }
+            return true
+        end,
+        Order_Company_With_Target_Object = function(co, action, tgt)
+            world.orders.attacks[#world.orders.attacks + 1] = {
+                id = co.id,
+                action = action,
+                tgt = tgt and tgt.id or nil,
+            }
+            return true
+        end,
+        Order_Company_Garrison_Trench = function(co, trench)
+            world.orders.garrisons[#world.orders.garrisons + 1] = {
+                id = co.id,
+                trench = trench and trench.id or nil,
+            }
+            return true
+        end,
+        Order_Company_Ungarrison = function(co)
+            world.orders.ungarrisons[#world.orders.ungarrisons + 1] = co.id
+            return true
+        end,
+        Can_Ability_Target_Position = function()
+            return true
+        end,
+        Use_Ability_Item_With_Target_Position = function(bat, ability, x, y)
+            world.orders.abilities[#world.orders.abilities + 1] = {
+                bat = bat and bat.id or nil,
+                ability = ability,
+                x = x,
+                y = y,
+            }
+            return true
+        end,
+        Console_Log = function(msg)
+            world.logs[#world.logs + 1] = tostring(msg)
+        end,
+    }
+end
+
+---Create a build-17044257-faithful tactical AI world mock:
+---  - no PGGame.Get_Object_By_ID by default (catches P222c)
+---  - Is_Object_In_State returns nil when unset (catches P220d)
+---  - Get_Company_Health returns 0..1 fraction (catches P220d/e)
+---  - SpottedEnemyCompanies stays empty unless stock OffenseUpdate runs (catches P220d/P222c)
+---  - run_stock_scout_check moves companies without damage (catches P220b/d/e)
+---  - emit_soldier_deaths fires 6->0 per-soldier callbacks (catches P223b)
+---@param opts table?
+---@return table
+function M.new_tactical_world(opts)
+    local cfg = type(opts) == 'table' and opts or {}
+    local world = {
+        ai_player = cfg.ai_player or 1,
+        human_player = cfg.human_player or 2,
+        supply = cfg.supply or 1000,
+        attributes = cfg.attributes or {},
+        ai_companies = {},
+        manual_attack = {},
+        trenches = {},
+        enemies = {},
+        all_objects = {},
+        by_id = {},
+        signals = {},
+        orders = { moves = {}, attacks = {}, garrisons = {}, ungarrisons = {}, abilities = {} },
+        logs = {},
+    }
+    world.game = build_tactical_pg_game(world, cfg)
+    world.server = build_tactical_pg_server(world, cfg)
+    world.data = {
+        AIPlayer = world.ai_player,
+        HumanPlayer = world.human_player,
+        GamePhase = 'GAME_PHASE_TACTICAL_BATTLE',
+        OffensiveMode = cfg.offensive == true,
+        IsNotHistorical = true,
+        MyHQTrench = cfg.hq,
+        MyControlPoints = cfg.control_points or {},
+        SpottedEnemyCompanies = {},
+        SpottedEnemyEmplacements = {},
+        AllMyArtillery = cfg.artillery or {},
+        AttackTargets = { Targets = cfg.attack_targets or {}, HQTrench = cfg.enemy_hq },
+        Assets = {
+            DefensiveCompanies = make_asset_box(world.ai_companies),
+            ManualAttackCompanies = make_asset_box(world.manual_attack),
+            DefensiveTrenches = world.trenches,
+        },
+        OwnedForces = make_asset_box(world.ai_companies),
+        EnemyForces = make_asset_box(world.enemies),
+    }
+
+    function world.add_object(obj, bucket)
+        world.all_objects[#world.all_objects + 1] = obj
+        world.by_id[obj.id] = obj
+        if bucket == 'ai_company' then
+            world.ai_companies[#world.ai_companies + 1] = obj
+        elseif bucket == 'trench' then
+            world.trenches[#world.trenches + 1] = obj
+        elseif bucket == 'enemy' then
+            world.enemies[#world.enemies + 1] = obj
+        end
+        return obj
+    end
+
+    ---Simulate stock OffenseManager:ScoutCheck transferring `n` living companies out of DefensiveCompanies.
+    function world.run_stock_scout_check(n)
+        local moved = 0
+        for _ = 1, (n or 1) do
+            if #world.ai_companies > 0 then
+                local co = table.remove(world.ai_companies)
+                world.manual_attack[#world.manual_attack + 1] = co
+                moved = moved + 1
+            end
+        end
+        return moved
+    end
+
+    ---Emit build-17044257 ObjectHealthChanged callbacks to all active listeners for `obj`.
+    function world.emit_health_changed(obj, old_hp, new_hp)
+        local fired = 0
+        for i = 1, #world.signals do
+            local h = world.signals[i]
+            if h.active and h.sig == 'ObjectHealthChanged' and h.obj == obj then
+                h.fn({ Object = obj, OldHealth = old_hp, NewHealth = new_hp }, h.ud)
+                fired = fired + 1
+            end
+        end
+        return fired
+    end
+
+    ---Emit `count` per-soldier deaths (OldHealth=6 -> NewHealth=0, P223b).
+    function world.emit_soldier_deaths(obj, count, soldier_hp)
+        local hp = soldier_hp or 6.0
+        for _ = 1, (count or 1) do
+            world.emit_health_changed(obj, hp, 0.0)
+        end
+    end
+
+    ---Emit `count` ObjectHealthChanged callbacks with nil OldHealth/NewHealth (P222c).
+    function world.emit_nil_hp_hits(obj, count)
+        for _ = 1, (count or 1) do
+            world.emit_health_changed(obj, nil, nil)
+        end
+    end
+
+    return world
+end
+
+---Return logged French Woods coordinates from P220e (InstanceLog_16000.txt):
+---corner HQ, forward/rear firing trenches, approaching British Mark IV tanks at ~3300-4100u
+---vs parked south-bank units at ~5800u.
+---@return table
+function M.french_woods_defense_setup()
+    return {
+        hq = { id = 1001, owner = 1, kind = 'TRENCH_HQ_GERMAN', x = 8600, y = 6200 },
+        fwd_trench = { id = 1002, owner = 1, kind = 'FIRING_TRENCH_BASIC', x = 3860, y = 2820, facing = 90 },
+        rear_trench = { id = 1003, owner = 1, kind = 'FIRING_TRENCH_BASIC', x = 6740, y = 4420, facing = 90 },
+        south_tank = {
+            id = 2001,
+            owner = 2,
+            kind = 'COMPANY_TANK_BRITISH_M4',
+            x = 5311,
+            y = -2774,
+            hp = 1.0,
+        },
+        assault_tank = {
+            id = 2002,
+            owner = 2,
+            kind = 'COMPANY_TANK_BRITISH_M4',
+            x = 5377,
+            y = 218,
+            hp = 1.0,
+        },
+        assault_inf = {
+            id = 2003,
+            owner = 2,
+            kind = 'COMPANY_INFANTRY_BRITISH_00',
+            x = 5725,
+            y = -216,
+            hp = 1.0,
+        },
+    }
+end
+
+---Return a 150+ object Late-War French Woods enemy crowd stressing V2/Util.lua's 2048-node copy cap (P223c).
+---@return table[]
+function M.late_war_enemy_crowd()
+    local enemies = {
+        { id = 9001, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -6000 },
+    }
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9100 + i,
+            owner = 2,
+            kind = 'TRENCH_CONNECTOR_ALLIED',
+            x = -6000 + (i * 50),
+            y = -5000,
+        }
+    end
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9200 + i,
+            owner = 2,
+            kind = (i % 2 == 0) and 'FIRING_TRENCH_ALLIED' or 'TRENCH_SPUR_MG_ALLIED',
+            x = -6000 + (i * 60),
+            y = -5500,
+        }
+    end
+    for i = 1, 30 do
+        enemies[#enemies + 1] = {
+            id = 9300 + i,
+            owner = 2,
+            kind = 'COMPANY_INF_BRITISH_00',
+            x = -6000 + (i * 80),
+            y = -5800,
+        }
+    end
+    for i = 1, 100 do
+        enemies[#enemies + 1] = {
+            id = 9400 + i,
+            owner = 2,
+            kind = 'GRID_PLACE_RAZORWIRE_00',
+            x = -5000 + (i * 40),
+            y = -4800,
+        }
+    end
+    return enemies
+end
+
+return M
