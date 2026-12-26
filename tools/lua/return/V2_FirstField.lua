@@ -248,12 +248,14 @@ local function reserved(stock, entry)
     return result
 end
 
--- Stock InstanceInfo cannot look up a custom leaf. Set only its map names;
--- Start still picks north/south by command position and calls LoadTrenchData.
+-- Generated fields use their own templates. Start still selects by command position.
 local function templates(early)
-    local custom = {}
-    for _, site in pairs(require('V2.Mechanics.depthData').sites) do
-        if not site.stock then
+    local custom, parents = {}, {}
+    local data = require('V2.Mechanics.depthData')
+    for _, site in pairs(data.sites) do
+        if site.parent then
+            parents[site.instance] = site.parent
+        elseif not site.stock then
             custom[site.instance] = true
         end
     end
@@ -263,7 +265,7 @@ local function templates(early)
         local id = Get_Instance_Name()
         local leaf = type(id) == 'string' and id:upper()
         if not custom[leaf] then
-            local entry = early(leaf)
+            local entry = early(leaf, parents[leaf] and data)
             if entry == false then
                 return
             end
@@ -318,11 +320,11 @@ local function install()
     end
     local state, ticks, begin, armed = 'fresh', nil, nil, false
     local filled, filling, taken, claim, deferred = false, false, false, nil, nil
-    local function candidate(leaf)
+    local function candidate(leaf, routes)
         return extension
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
-            and extension.returning(leaf)
+            and extension.returning(leaf, routes)
     end
     local function decision(entry)
         if entry.deferred and driver and not claim then
@@ -337,7 +339,7 @@ local function install()
             return entry
         end
     end
-    local function early(leaf)
+    local function early(leaf, routes)
         if filling or claim or deferred then
             pcall(refused, 'return', 'stop reason=repeat need=one-fill got=another')
             return false
@@ -346,7 +348,7 @@ local function install()
             return
         end
         filled = true
-        local ok, match = pcall(candidate, leaf)
+        local ok, match = pcall(candidate, leaf, routes)
         if not ok or not match then
             return
         end

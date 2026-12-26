@@ -2,6 +2,10 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
+
+Next in play: **Enemy Commander**, P232a, planned from 26 Dec after the planner and ground rules ship together. Observe the defence of Nancy and compare two infantry companies on wet and dry ground. One defensive action cannot establish a full campaign pass.
+
 26 Dec · **[River fronts](docs/FRONT.md), offline.** The player table now continues Thionville beyond Ornes and adds three levels each at Château-Thierry, Soissons, Stenay and Péronne. The compact Clignon rehearsal carries a third trench that stays behind on a longer advance. This is not play evidence.
 
 26 Dec · **[P229a](docs/tests/vionville.md), player 0.19.** Gemini and Claude confirmed a May Allied attack on Metz 20:2. After paying for carts the player dug a trench at Vionville, manned it with two regular French companies and collected Field Trials on return. The German commander sited two manned works. Metz held. No End Turn.
@@ -90,7 +94,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. No new verification count.
 
-**Player archive:** [0.20](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 25 map overrides across eight regions. Held Ground now includes a deployment marker and paid-turn guard, not yet checked in play. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
+**Player archive:** [0.21](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 30 map overrides across eight regions. Held Ground now includes a deployment marker and paid-turn guard, not yet checked in play. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 

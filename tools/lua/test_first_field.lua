@@ -185,7 +185,12 @@ local function test(confirm, fixture, source, load, restricted, visit, roster)
             end
             return lib(assert(name:match('^V2%.(.+)')):gsub('%.', '/'))
         end
-        load('tools/lua/return/' .. (march and 'V2_MarchOrders' or 'V2_FirstField') .. '.lua', env)
+        local entry = march and 'V2_MarchOrders' or 'V2_FirstField'
+        local site = data.sites[data.routes[region].sites[depth]]
+        if march and site and site.parent then
+            entry = 'V2_ApproachOrders'
+        end
+        load('tools/lua/return/' .. entry .. '.lua', env)
         return env, host
     end
     refusal(confirm, open)
