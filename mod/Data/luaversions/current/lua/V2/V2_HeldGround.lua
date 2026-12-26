@@ -100,13 +100,43 @@ local function log_line(host, text)
     end
 end
 
+---@param data table
+---@param side 'F1'|'F2'
+---@return string?
+local function side_hq_name(data, side)
+    for name, owner_side in pairs(data.hq_objects) do
+        if owner_side == side then
+            return name
+        end
+    end
+    return nil
+end
+
+---@param host table
+---@param sm table
+---@return boolean
+local function any_player_surrendered(host, sm)
+    if type(host.game.Is_Object_In_State) ~= 'function' then
+        return false
+    end
+    for _, side in ipairs({ 'F1', 'F2' }) do
+        local info = sm.by_side[side]
+        if info and info.PlayerRef then
+            local ok, surr = pcall(host.game.Is_Object_In_State, info.PlayerRef, 'PlayerSurrendered')
+            if ok and surr == true then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 ---@param env table
 ---@param host table
 ---@param sm table
 ---@param field table
----@param surrender boolean
 ---@return table, table
-local function read_snapshot(env, host, sm, field, surrender)
+local function read_snapshot(env, host, sm, field)
     local hg, data = env.held_ground, env.held_groundData
     local hq_owners, cp_owners = {}, {}
     for hq_name in pairs(data.hq_objects) do
@@ -130,7 +160,7 @@ local function read_snapshot(env, host, sm, field, surrender)
         previous = field.previous,
         hq_owners = hq_owners,
         cp_owners = cp_owners,
-        surrender = surrender == true,
+        surrender = any_player_surrendered(host, sm),
     }
     return snap, hg.evaluate_end(snap, data)
 end
@@ -140,11 +170,10 @@ end
 ---@param sm table
 ---@param field table
 ---@param ticket string
----@param surrender boolean
 ---@param emit_logs boolean
-local function write_end_packet(env, host, sm, field, ticket, surrender, emit_logs)
+local function write_end_packet(env, host, sm, field, ticket, emit_logs)
     local hg, data = env.held_ground, env.held_groundData
-    local _, eval = read_snapshot(env, host, sm, field, surrender)
+    local _, eval = read_snapshot(env, host, sm, field)
     if
         eval.reason == 'invalid_snapshot'
         or eval.reason == 'invalid_field'
@@ -177,16 +206,42 @@ local function write_end_packet(env, host, sm, field, ticket, surrender, emit_lo
 end
 
 ---@param host table
+---@param key any
+---@param entry table
+---@return string?
+local function resolve_slot_name(host, key, entry)
+    if type(entry.name) == 'string' then
+        return entry.name
+    end
+    if type(key) == 'string' then
+        return key
+    end
+    if type(host.game.Get_Object_Name) == 'function' then
+        local ok, name = pcall(host.game.Get_Object_Name, entry.obj_ref)
+        if ok and type(name) == 'string' then
+            return name
+        end
+    end
+    return nil
+end
+
+---@param host table
 ---@param sm table
 ---@param data table
+---@param key any
 ---@param entry any
 ---@return table?
-local function cp_slot_entry(host, sm, data, entry)
-    if type(entry) ~= 'table' or not entry.obj_ref or type(entry.name) ~= 'string' then
+local function cp_slot_entry(host, sm, data, key, entry)
+    if type(entry) ~= 'table' or not entry.obj_ref then
         return nil
     end
-    local meta = data.control_points[entry.name]
-    local def = meta and sm.by_side[meta.default_side] or nil
+    local name = resolve_slot_name(host, key, entry)
+    if not name then
+        return nil
+    end
+    local meta = data.control_points[name]
+    local default_side = meta and meta.default_side or data.hq_objects[name]
+    local def = default_side and sm.by_side[default_side] or nil
     if not def then
         return nil
     end
@@ -194,7 +249,7 @@ local function cp_slot_entry(host, sm, data, entry)
     if not ok or live_team == nil then
         return nil
     end
-    return { name = entry.name, entry = entry, default_team = def.TeamRef, live_team = live_team }
+    return { name = name, entry = entry, default_team = def.TeamRef, live_team = live_team }
 end
 
 ---@param env table
@@ -207,12 +262,15 @@ local function reconcile_map_data(env, host, sm)
     end
     local slots = {}
     for _, ctrl in ipairs(sm.controls) do
-        local ids = type(ctrl) == 'table' and ctrl.ControlPointsIds or nil
-        if type(ids) == 'table' then
-            for _, entry in pairs(ids) do
-                local slot = cp_slot_entry(host, sm, data, entry)
-                if slot then
-                    slots[#slots + 1] = slot
+        if type(ctrl) == 'table' then
+            for _, list in ipairs({ ctrl.CommandTrenchIds, ctrl.ControlPointsIds }) do
+                if type(list) == 'table' then
+                    for key, entry in pairs(list) do
+                        local slot = cp_slot_entry(host, sm, data, key, entry)
+                        if slot then
+                            slots[#slots + 1] = slot
+                        end
+                    end
                 end
             end
         end
@@ -368,11 +426,28 @@ end
 
 ---@param game table
 ---@param obj any
+---@param own_player any
+---@param enemy_player any
 ---@return boolean
-local function trench_has_room(game, obj)
-    local occ = game.Get_Trench_Occupation(obj)
-    local cap = game.Get_Trench_Max_Occupation(obj)
-    return type(occ) == 'number' and type(cap) == 'number' and cap > 0 and occ < cap
+local function trench_has_room(game, obj, own_player, enemy_player)
+    if type(game.Is_Object_In_State) == 'function' then
+        local ok_g, can_garrison = pcall(game.Is_Object_In_State, obj, 'CanGarrison')
+        if not ok_g or can_garrison ~= true then
+            return false
+        end
+    end
+    local ok_occ, occ = pcall(game.Get_Trench_Occupation, obj, own_player)
+    local ok_cap, cap = pcall(game.Get_Trench_Max_Occupation, obj)
+    if not ok_occ or not ok_cap or type(occ) ~= 'number' or type(cap) ~= 'number' or cap <= 0 or occ >= cap then
+        return false
+    end
+    if enemy_player then
+        local ok_e, eocc = pcall(game.Get_Trench_Occupation, obj, enemy_player)
+        if not ok_e or type(eocc) ~= 'number' or eocc > 0 then
+            return false
+        end
+    end
+    return true
 end
 
 ---@param host table
@@ -405,8 +480,9 @@ end
 local function find_rear_trench(host, sm, carried, env, side)
     local game = host.game
     local side_info = sm.by_side[side]
-    local hq_name = side == 'F1' and 'PLAYER_COMMAND_TRENCH' or 'GERMAN_COMMAND_TRNCH'
-    local hq_ref = game.Get_Object_By_Name(hq_name)
+    local enemy_info = sm.by_side[side == 'F1' and 'F2' or 'F1']
+    local hq_name = side_hq_name(env.held_groundData, side)
+    local hq_ref = hq_name and game.Get_Object_By_Name(hq_name) or nil
     if
         not side_info
         or not side_info.PlayerRef
@@ -419,8 +495,12 @@ local function find_rear_trench(host, sm, carried, env, side)
     local set = game.Create_ObjectSet()
     pcall(game.Collect_Objects_By_Classification, set, 'Building')
     local best, best_d2 = nil, nil
+    local enemy_player = enemy_info and enemy_info.PlayerRef or nil
     for obj in game.ObjectSet_Values(set) do
-        if game.Get_Object_Owner_Player(obj) == side_info.PlayerRef and trench_has_room(game, obj) then
+        if
+            game.Get_Object_Owner_Player(obj) == side_info.PlayerRef
+            and trench_has_room(game, obj, side_info.PlayerRef, enemy_player)
+        then
             local d2 = rear_trench_dist2(host, obj, carried, env, hx, hy)
             if d2 ~= nil and (best_d2 == nil or d2 < best_d2) then
                 best, best_d2 = obj, d2
@@ -462,9 +542,14 @@ local function relocate_company(host, sm, carried, env, rel, comp)
     if not comp or not side_info or not side_info.PlayerRef then
         return
     end
-    local hq_name = rel.side == 'F1' and 'PLAYER_COMMAND_TRENCH' or 'GERMAN_COMMAND_TRNCH'
+    local hq_name = side_hq_name(env.held_groundData, rel.side)
     if rel.reason == 'tank' then
-        move_tank_near_hq(host, side_info.PlayerRef, game.Get_Object_By_Name(hq_name), comp)
+        move_tank_near_hq(
+            host,
+            side_info.PlayerRef,
+            hq_name and game.Get_Object_By_Name(hq_name) or nil,
+            comp
+        )
     elseif type(srv.Order_Company_Garrison_Trench) == 'function' then
         local trench = find_rear_trench(host, sm, carried, env, rel.side)
         if trench then
@@ -489,18 +574,38 @@ local function company_is_tank(host, env, obj, unit_type)
     return env.held_ground.is_tank_type(unit_type, env.held_groundData)
 end
 
+local RELOCATE_COOLDOWN_TICKS = 10
+
+---@param state table
+---@param plan table
+---@param host table
+---@param sm table
+---@param env table
+---@param refs table
+local function apply_relocations(state, plan, host, sm, env, refs)
+    local active_rel = {}
+    for _, rel in ipairs(plan.relocate) do
+        local key = tostring(rel.id)
+        active_rel[key] = true
+        local last = state.relocated[key]
+        if last == nil or (state.pre_ticks - last) >= RELOCATE_COOLDOWN_TICKS then
+            state.relocated[key] = state.pre_ticks
+            relocate_company(host, sm, state.carried, env, rel, refs[rel.id])
+        end
+    end
+    for key in pairs(state.relocated) do
+        if not active_rel[key] then
+            state.relocated[key] = nil
+        end
+    end
+end
+
 ---@param env table
 ---@param host table
 ---@param sm table
 ---@param state table
-local function audit_forward_cap(env, host, sm, state)
+local function run_forward_audit(env, host, sm, state)
     local hg, data, game = env.held_ground, env.held_groundData, host.game
-    if
-        type(game.Create_ObjectSet) ~= 'function'
-        or type(game.Collect_Objects_By_Classification) ~= 'function'
-    then
-        return
-    end
     local set = game.Create_ObjectSet()
     pcall(game.Collect_Objects_By_Classification, set, 'Company')
     local list, refs = {}, {}
@@ -532,9 +637,25 @@ local function audit_forward_cap(env, host, sm, state)
     end
     local plan = hg.plan_forward_relocations(list, state.carried, data)
     state.by_flag = plan.by_flag
-    for _, rel in ipairs(plan.relocate) do
-        relocate_company(host, sm, state.carried, env, rel, refs[rel.id])
+    apply_relocations(state, plan, host, sm, env, refs)
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function audit_forward_cap(env, host, sm, state)
+    local game = host.game
+    if
+        state.auditing
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Objects_By_Classification) ~= 'function'
+    then
+        return
     end
+    state.auditing = true
+    pcall(run_forward_audit, env, host, sm, state)
+    state.auditing = false
 end
 
 ---@param env table
@@ -543,7 +664,8 @@ end
 ---@param state table
 local function push_ai_context(env, host, sm, state)
     local send = host.server and host.server.Send_AI_Function_Call
-    if type(send) ~= 'function' or type(host.human) ~= 'function' then
+    local enabled = env.held_groundData.ai_context_enabled == true or host.ai_context_enabled == true
+    if not enabled or type(send) ~= 'function' or type(host.human) ~= 'function' then
         return
     end
     local ai_side, ai_player = nil, nil
@@ -641,6 +763,37 @@ local function activate_if_carried(env, host, sm, state)
     sync_hud(env, host, state)
 end
 
+---@param host table
+---@param state table
+local function stop_battle_timer(host, state)
+    if state.battle_timer and host.timers and type(host.timers.stop) == 'function' then
+        pcall(host.timers.stop, state.battle_timer)
+        state.battle_timer = nil
+    end
+end
+
+---@param env table
+---@param host table
+---@param on_capture fun(event_data: table)
+local function bind_capture_signals(env, host, on_capture)
+    if type(host.register_capture) ~= 'function' then
+        return
+    end
+    local data = env.held_groundData
+    for _, cp_name in ipairs(data.cp_order) do
+        local ref = host.game.Get_Object_By_Name(cp_name)
+        if ref then
+            pcall(host.register_capture, ref, on_capture)
+        end
+    end
+    for hq_name in pairs(data.hq_objects) do
+        local ref = host.game.Get_Object_By_Name(hq_name)
+        if ref then
+            pcall(host.register_capture, ref, on_capture)
+        end
+    end
+end
+
 ---@param env table
 ---@param host table
 ---@return table?
@@ -662,12 +815,14 @@ function runtime.open(env, host)
         phase = 'PRE_BATTLE',
         active = false,
         closed = false,
-        surrender = false,
+        auditing = false,
         suppress_capture = false,
         carried = {},
         magnets = {},
         by_flag = {},
         seq = {},
+        relocated = {},
+        pre_ticks = 0,
         next_seq = 0,
     }
     activate_if_carried(env, host, sm, state)
@@ -688,6 +843,7 @@ function runtime.open(env, host)
             return
         end
         if state.phase == 'PRE_BATTLE' then
+            state.pre_ticks = state.pre_ticks + (dt or 1)
             audit_forward_cap(env, host, sm, state)
             sync_hud(env, host, state)
             return
@@ -697,6 +853,9 @@ function runtime.open(env, host)
             if #events > 0 then
                 unlock_magnets(env, host, sm, state.magnets, events)
                 push_ai_context(env, host, sm, state)
+            end
+            if state.lock.unlocked_all then
+                stop_battle_timer(host, state)
             end
             sync_hud(env, host, state)
         end
@@ -716,18 +875,14 @@ function runtime.open(env, host)
                 if #events > 0 then
                     unlock_magnets(env, host, sm, state.magnets, events)
                     push_ai_context(env, host, sm, state)
+                    if state.lock.unlocked_all then
+                        stop_battle_timer(host, state)
+                    end
                     sync_hud(env, host, state)
                 end
             end
         end
-        write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, false)
-    end
-
-    function driver.on_surrender()
-        if not state.closed then
-            state.surrender = true
-            write_end_packet(env, host, sm, state.field, state.ticket, true, false)
-        end
+        write_end_packet(env, host, sm, state.field, state.ticket, false)
     end
 
     function driver.on_phase(phase_name)
@@ -753,7 +908,7 @@ function runtime.open(env, host)
                     end)
                 end
             end
-            write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, false)
+            write_end_packet(env, host, sm, state.field, state.ticket, false)
         end
     end
 
@@ -762,16 +917,15 @@ function runtime.open(env, host)
             return
         end
         state.closed = true
-        if state.battle_timer and host.timers and type(host.timers.stop) == 'function' then
-            pcall(host.timers.stop, state.battle_timer)
-            state.battle_timer = nil
-        end
-        write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, true)
+        stop_battle_timer(host, state)
+        write_end_packet(env, host, sm, state.field, state.ticket, true)
     end
 
     function driver.active()
         return state.active
     end
+
+    bind_capture_signals(env, host, driver.on_capture)
 
     return driver
 end

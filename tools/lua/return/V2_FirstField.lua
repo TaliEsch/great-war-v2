@@ -127,9 +127,9 @@ local function make_bridge(wrap_cache)
     return link, game
 end
 
-local function observe(march, current, entry, cached_env, wrap_cache)
+local function observe(march, current, entry, get_env, wrap_cache)
     local link, game = make_bridge(wrap_cache)
-    local env = cached_env
+    local env = (type(get_env) == 'function' and get_env(link))
         or (march and march.rules(link))
         or {
             rt = { config = require('V2.Config'), util = require('V2.Util') },
@@ -359,7 +359,7 @@ local function install()
             hg.peek()
         end
         local success, sample, opened =
-            pcall(observe, extension, current, entry, cached_env, hg and hg.wrap_cache)
+            pcall(observe, extension, current, entry, ensure_env, hg and hg.wrap_cache)
         filling = false
         if entry.started then
             claim = true
@@ -424,7 +424,7 @@ local function install()
                 local function current()
                     return stamp == epoch and not changing and state == 'deploy'
                 end
-                local sample, opened = observe(extension, current, nil, cached_env, hg and hg.wrap_cache)
+                local sample, opened = observe(extension, current, nil, ensure_env, hg and hg.wrap_cache)
                 if current() then
                     begin, driver = sample, opened
                 elseif opened then

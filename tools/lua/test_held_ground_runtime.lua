@@ -147,7 +147,8 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         x = 500,
         y = -9000,
         mask = 1,
-        occ = 0,
+        states = { CanGarrison = true },
+        occ = { [p_f1] = 0, [p_f2] = 0 },
         max_occ = 2,
     })
     local rear_f2 = reg_obj({
@@ -156,31 +157,49 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         x = 500,
         y = 9000,
         mask = 2,
-        occ = 0,
+        states = { CanGarrison = true },
+        occ = { [p_f1] = 0, [p_f2] = 0 },
         max_occ = 2,
     })
-    local buildings = { rear_f1, rear_f2 }
+    -- Non-trench Building (e.g. wire/bunker) without CanGarrison; querying occupation must throw if not skipped.
+    local wire_f1 = reg_obj({
+        id = 33,
+        owner = p_f1,
+        x = 400,
+        y = -9000,
+        mask = 1,
+        states = {},
+        non_trench = true,
+    })
+    local buildings = { wire_f1, rear_f1, rear_f2 }
 
     local side_a = {
         PlayerRef = human_is_f1 and p_f1 or p_f2,
         TeamRef = human_is_f1 and 1 or 2,
-        CPoints = { CPointsOwned = 2, CPointsMax = 4 },
+        CPoints = { CPointsOwned = 3, CPointsMax = 6 },
     }
     local side_b = {
         PlayerRef = human_is_f1 and p_f2 or p_f1,
         TeamRef = human_is_f1 and 2 or 1,
-        CPoints = { CPointsOwned = 2, CPointsMax = 4 },
+        CPoints = { CPointsOwned = 3, CPointsMax = 6 },
     }
+    -- Real stock FAR_20x22_MAP_03 schema: keyed by object name, { obj_ref = ... } with no .name field.
     local f1_ctrl = {
+        CommandTrenchIds = {
+            PLAYER_COMMAND_TRENCH = { obj_ref = hq1, lost = false },
+        },
         ControlPointsIds = {
-            a1 = { name = cp_a1.name, obj_ref = cp_a1, lost = false },
-            a2 = { name = cp_a2.name, obj_ref = cp_a2, lost = false },
+            CAPTURE_POINT_ALLIED_01_000 = { obj_ref = cp_a1, lost = false },
+            CAPTURE_POINT_ALLIED_02_000 = { obj_ref = cp_a2, lost = false },
         },
     }
     local f2_ctrl = {
+        CommandTrenchIds = {
+            GERMAN_COMMAND_TRNCH = { obj_ref = hq2, lost = false },
+        },
         ControlPointsIds = {
-            g1 = { name = cp_g1.name, obj_ref = cp_g1, lost = false },
-            g2 = { name = cp_g2.name, obj_ref = cp_g2, lost = false },
+            CAPTURE_POINT_GERMAN_01_000 = { obj_ref = cp_g1, lost = false },
+            CAPTURE_POINT_GERMAN_02_000 = { obj_ref = cp_g2, lost = false },
         },
     }
 
@@ -190,6 +209,7 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     end
     set_pos_mask(500, -9000, 1)
     set_pos_mask(500, 9000, 2)
+    local capture_handlers, timer_state = {}, { started = 0, stopped = 0, active = false }
 
     local host = {
         link = kv_api,
@@ -205,6 +225,23 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         set_owner = function(obj, p)
             obj.owner = p
         end,
+        register_capture = function(ref, fn)
+            capture_handlers[ref] = fn
+        end,
+        timers = {
+            start_battle_tick = function(fn)
+                timer_state.started = timer_state.started + 1
+                timer_state.active = true
+                timer_state.fn = fn
+                return timer_state
+            end,
+            stop = function(t)
+                if t and t.active then
+                    t.active = false
+                    t.stopped = t.stopped + 1
+                end
+            end,
+        },
         hud = {
             add = function(text)
                 hud_lines[#hud_lines + 1] = text
@@ -281,10 +318,13 @@ local function make_tactical_world(kv_api, field, human_is_f1)
             Get_Nearest_Passable_Point = function(_, _, hx, hy)
                 return true, hx + 120, hy - 80
             end,
-            Get_Trench_Occupation = function(o)
-                return o.occ
+            Get_Trench_Occupation = function(o, p)
+                assert(p ~= nil, 'Get_Trench_Occupation requires 2 args (obj, player)')
+                assert(not o.non_trench, 'Get_Trench_Occupation called on non-trench Building')
+                return type(o.occ) == 'table' and o.occ[p] or 0
             end,
             Get_Trench_Max_Occupation = function(o)
+                assert(not o.non_trench, 'Get_Trench_Max_Occupation called on non-trench Building')
                 return o.max_occ
             end,
         },
@@ -334,6 +374,8 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         ai_calls = ai_calls,
         hud_lines = hud_lines,
         attr_history = attr_history,
+        capture_handlers = capture_handlers,
+        timer_state = timer_state,
         add_magnet = function(id, x, y, mask, owner)
             set_pos_mask(x, y, mask)
             local m =
@@ -434,17 +476,23 @@ local function test_full_roundtrip_and_six_proving_logs()
     -- Battle 2 on Verdun 19:2 (previous = 1)
     local b2 =
         make_tactical_world(link2.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    b2.host.ai_context_enabled = true
     local m_g1 = b2.add_magnet(501, 2000, 4000, 16, b2.p_f2) -- bit 4 = Capturable_Region_German_01
     local m_home = b2.add_magnet(502, 2000, 9500, 2, b2.p_f2) -- bit 1 = Capturable_Region_German_Home
     local d2 = assert(HGRuntime.open(senv, b2.host), 'Battle 2 runtime opens')
     check(d2.active(), 'Battle 2 activated carried flag')
+    check(b2.capture_handlers[b2.cp_g1] == d2.on_capture, 'per-object capture signal bound to CP')
+    check(b2.capture_handlers[b2.hq2] == d2.on_capture, 'per-object capture signal bound to HQ')
     check(
         has_log(logs, 'HG restore 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 score_zeroed=true'),
         'proving log 3: HG restore'
     )
     check(b2.cp_g1.team == 1 and b2.cp_g1.score == 0, 'CP restored to F1 and ScorePointValue zeroed')
-    check(b2.side_a.CPoints.CPointsOwned == 3 and b2.side_b.CPoints.CPointsOwned == 1, 'MapData reconciled')
-    check(b2.f2_ctrl.ControlPointsIds.g1.lost == true, 'obj.lost reconciled')
+    check(
+        b2.side_a.CPoints.CPointsOwned == 4 and b2.side_b.CPoints.CPointsOwned == 2,
+        'MapData reconciled incl. HQs'
+    )
+    check(b2.f2_ctrl.ControlPointsIds.CAPTURE_POINT_GERMAN_01_000.lost == true, 'obj.lost reconciled')
     check(
         has_log(logs, 'HG spawn lock cp=CAPTURE_POINT_GERMAN_01_000 magnets=1 dur=180'),
         'proving log 5: HG spawn lock'
@@ -453,7 +501,7 @@ local function test_full_roundtrip_and_six_proving_logs()
     check(m_home.states.ReinforcementSpawnMagnet == true and m_home.owner == b2.p_f2, 'Home magnet untouched')
     check(
         #b2.ai_calls >= 1 and b2.ai_calls[1].fn == 'V2_SetHeldGroundContext',
-        'AI context pushed in Pre-Battle'
+        'AI context pushed when enabled'
     )
     check(
         b2.ai_calls[1].ctx.active == true and b2.ai_calls[1].ctx.locked_cps.CAPTURE_POINT_GERMAN_01_000 == true
@@ -465,6 +513,10 @@ local function test_full_roundtrip_and_six_proving_logs()
     end
     b2.add_company(106, b2.p_f1, 'COMPANY_BRITISH_TANK_MARK_IV', 2200, 4000, 16, { Armor_Tank = true })
     d2.on_company()
+    -- Consecutive 1 Hz Pre-Battle ticks must NOT spam repeat relocation orders while units walk out
+    for _ = 1, 5 do
+        d2.on_tick(1)
+    end
     check(
         has_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4'),
         'proving log 4a: 5th infantry cap relocate'
@@ -475,24 +527,26 @@ local function test_full_roundtrip_and_six_proving_logs()
     )
     check(
         #b2.orders == 2 and b2.orders[1].kind == 'MoveToLocation' and b2.orders[2].kind == 'garrison',
-        'zero-loss moves'
+        'zero-loss moves without 1 Hz spam'
     )
     check(b2.hud_lines[#b2.hud_lines]:find('G1 4/4', 1, true), 'HUD displays per-flag 4/4')
 
-    -- Battle 2 live start restores ScorePointValue = 800; 180 ticks unlocks flank magnet
+    -- Battle 2 live start restores ScorePointValue = 800; 180 ticks unlocks flank magnet & stops battle_timer
     d2.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS')
     d2.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(b2.cp_g1.score == 800, 'ScorePointValue restored to 800 at BATTLE start')
+    check(b2.timer_state.active == true, 'battle_timer started')
     for _ = 1, 179 do
         d2.on_tick(1)
     end
-    check(m_g1.states.ReinforcementSpawnMagnet == false, 'still locked at 179 s')
+    check(m_g1.states.ReinforcementSpawnMagnet == false and b2.timer_state.active == true, 'locked at 179 s')
     d2.on_tick(1)
     check(
         has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
         'proving log 6: HG spawn unlock'
     )
     check(m_g1.states.ReinforcementSpawnMagnet == true and m_g1.owner == b2.p_f1, 'magnet unlocked for F1')
+    check(b2.timer_state.active == false and b2.timer_state.stopped == 1, 'battle_timer stopped on unlock')
 
     -- HQ falls at end of Battle 2 -> clears 19:2 on accepted return
     b2.hq2.team = 1
@@ -537,6 +591,7 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 
     local w =
         make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
+    w.host.ai_context_enabled = true
     local m_a1 = w.add_magnet(601, -2000, -4000, 4, w.p_f1) -- bit 2 = Capturable_Region_Allied_01
     local d = assert(HGRuntime.open(senv, w.host), 'AI carried runtime opens')
     check(has_log(logs, 'HG spawn lock cp=CAPTURE_POINT_ALLIED_01_000 magnets=1 dur=180'), 'AI outer A1 locked')
@@ -562,18 +617,32 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     )
     check(w.ai_calls[#w.ai_calls].ctx.forward_cap_left == 4, 'AI has 0+4=4 slots left after filling A1')
 
-    -- Early recapture of A1 by F1 at t = 42 s immediately unlocks A1 magnet for F1
+    -- Early recapture of A1 by F1 via per-object capture callback at t = 42 s immediately unlocks A1 magnet
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     for _ = 1, 42 do
         d.on_tick(1)
     end
     w.cp_a1.team = 1
-    d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_a1 })
+    assert(w.capture_handlers[w.cp_a1], 'per-object capture handler present on A1')({
+        CaptureEventType = 'Captured',
+        Object = w.cp_a1,
+    })
     check(
         has_log(logs, 'HG spawn unlock cp=CAPTURE_POINT_ALLIED_01_000 reason=recapture elapsed=42'),
         'early recapture unlock at 42 s'
     )
     check(m_a1.states.ReinforcementSpawnMagnet == true and m_a1.owner == w.p_f1, 'A1 magnet unlocked for F1')
+
+    -- Human surrender (PlayerSurrendered state) clears carried flags even with both HQs intact
+    w.p_f1.states = { PlayerSurrendered = true }
+    d.on_close()
+    check(has_log(logs, 'HG record 19:1 cp=NONE owner=NONE hq_fell=true'), 'PlayerSurrendered clears flags')
+
+    -- Default ai_context_enabled=false emits zero AI RPC calls before AI handler lands
+    local w_off =
+        make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
+    local d_off = assert(HGRuntime.open(senv, w_off.host), 'default AI-off runtime opens')
+    check(d_off.active() and #w_off.ai_calls == 0, 'no AI RPC when ai_context_enabled=false')
 end
 
 local function seed_flag_and_trenches(senv)

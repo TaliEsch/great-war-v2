@@ -175,7 +175,12 @@ local function hg_host(link, base_game, locate, ticket)
         timers = {
             start_battle_tick = function(fn)
                 local t = Create_Timer()
-                Start_Timer(t, true, 1.0, fn)
+                Start_Timer(t, true, 1.0, function()
+                    if type(Is_Timer_Active) == 'function' and not Is_Timer_Active(t) then
+                        return
+                    end
+                    fn()
+                end)
                 return t
             end,
             stop = function(t)
@@ -193,6 +198,11 @@ local function hg_host(link, base_game, locate, ticket)
         human = Is_Player_Human,
         hud = hud,
         timers = timers,
+        register_capture = function(ref, fn)
+            if type(Register_Object_Signal) == 'function' then
+                pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
+            end
+        end,
         server = {
             Set_Capture_Point_Owning_Team = PGServer.Set_Capture_Point_Owning_Team,
             Set_Object_Attribute = PGServer.Set_Object_Attribute,
@@ -243,11 +253,6 @@ local function install()
             pcall(hg_driver.on_company)
         end
     end
-    local function on_capture(data)
-        if hg_driver then
-            pcall(hg_driver.on_capture, data)
-        end
-    end
     local function open_hg(env, link, base_game, locate, ticket)
         if not env.held_ground_rt then
             return nil
@@ -256,9 +261,7 @@ local function install()
         if opened then
             hg_driver = opened
             if opened.active() and type(Register_Global_Signal) == 'function' then
-                pcall(Register_Global_Signal, 'ObjectCaptureEvent', on_capture)
                 pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
-                pcall(Register_Global_Signal, 'CompanyReceivedOrder', on_company)
                 pcall(Register_Global_Signal, 'ObjectEnteredTerrainRegion', on_company)
             end
         end

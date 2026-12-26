@@ -1205,6 +1205,8 @@ def _extra_local_calls(mod, calls):
             "PGServer.Order_Company_With_Target_Position",
             "PGServer.Send_AI_Function_Call",
             "Is_Player_Human",
+            "Is_Timer_Active",
+            "Register_Object_Signal",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
         },

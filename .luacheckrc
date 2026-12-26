@@ -95,8 +95,8 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler'},
-    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal',
-        'Create_Timer','Start_Timer','Stop_Timer','Faction1Control','Faction2Control',
+    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
+        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02={fields={'Obj'}}}},
         Misc = {fields = {'ListBoxText_Add_Text','ListBoxText_Set_Text','ListBoxText_Set_Hidden',
