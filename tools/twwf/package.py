@@ -1423,6 +1423,7 @@ def _tactical_ai_archive(rev, out, validate, spec):
         "mod/" + AI_ENTRY,
         *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
     files = _stage_ai_base(rev, spec["witness"], mod_paths)
@@ -1583,17 +1584,8 @@ def stage6_ai_archive(rev, out, validate):
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "Strategic")),
     ]
     files = _stage_ai_base(rev, "V2_TESTAiStage6", mod_paths)
-    attach_tac_p = (
-        b"\nV2_BestAI_AttachPersonas("
-        b"require('V2.Mechanics.general_personasData'), require('V2.Mechanics.general_personas'))\n"
-    )
-    attach_strat_p = (
-        b"\nV2_BestAI_Strat_AttachPersonas("
-        b"require('V2.Mechanics.general_personasData'), require('V2.Mechanics.general_personas'))\n"
-    )
-    attach_w = b"V2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
-    files[AI_ENTRY] = files[AI_ENTRY].rstrip(b"\n") + attach_tac_p
-    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach_strat_p + attach_w
+    attach_w = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
+    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach_w
     pers = _personalities(silent=False)
     require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
     files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(

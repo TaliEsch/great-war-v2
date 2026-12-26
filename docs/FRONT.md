@@ -46,9 +46,9 @@ Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00.
 - **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. The southern route hasn't been proved passable.
 - **V2 | Setup only: Belleau** — Central north, Allies south. Two points plus a command each. Green paint gives no forest cover.
 
-## Battle & campaign · Enemy Commander (Stage 1+2 tactical + Stage 6a+6b strategic)
+## Battle & campaign · Enemy Commander (Stage 1+2 tactical + Stage 4 personas + Stage 6a+6b strategic)
 
-Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus dynamic campaign corps/attack limits with two-tier gold floors and need-based frontline building (capped at 2 structures/turn).
+Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both pairing Stage 4 general personas (`general_personas{,Data}.lua`) at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus four locked-pole seeded personas with decaying fog-legal habit adaptation, dynamic campaign corps/attack limits with two-tier gold floors, and need-based frontline building (capped at 2 structures/turn).
 
 ## Internal access only
 

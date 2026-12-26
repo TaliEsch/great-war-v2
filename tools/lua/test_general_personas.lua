@@ -326,10 +326,6 @@ local function make_strategic_env(hm_size, hm)
         return load_mod(lua_root .. key:gsub('%.', '/') .. '.lua', senv)
     end
     load_mod(lua_root .. 'AI/V2_BestAI_Strategic.lua', senv)
-    check(
-        senv.V2_BestAI_Strat_AttachPersonas(PersonasData, Personas) == true,
-        'strategic AttachPersonas succeeds'
-    )
     return senv
 end
 
@@ -345,28 +341,140 @@ local function test_strategic_persona_pg_load_reload(saved_strat, saved_persona_
     senv2.TGWStrategicAI.OnAIClearedToStart(nil, { self = senv2.TGWStrategicAI })
     local rroot = senv2.V2_BestAI_Strat_StoreRoot()
     local rpst = rroot and rroot.slots and rroot.slots.general_personas and rroot.slots.general_personas.data
-    check(reload_seen.ok == true, 'strategic PG_Load with personas attached validated cleanly')
+    check(reload_seen.ok == true, 'strategic PG_Load with personas loaded validated cleanly')
     check(
         rpst and rpst.persona_id == saved_persona_id and (rpst.observations or 0) == 1,
         'persisted persona reloaded'
     )
+    -- Second distinct strategic turn with balanced heatmap decays habit weights without adding an observation.
+    local w_before = rpst.weights.doctrine_w
+    senv2.TGWStrategicAI.GameRound = 4
+    senv2.TGWStrategicAI.OnAIClearedToStart(nil, { self = senv2.TGWStrategicAI })
+    local rpst2 = senv2.V2_BestAI_Strat_StoreRoot().slots.general_personas.data
+    check(
+        rpst2.observations == 1 and rpst2.weights.doctrine_w < w_before,
+        '2nd balanced turn decays habit weights'
+    )
 end
 
-local function test_tactical_and_strategic_wrapper_wiring()
-    -- Tactical wrapper loads general_personas optionally, registers its slot, and syncs persona_id.
-    local tenv = make_env()
-    tenv.PGGame = {
+local function make_tactical_habit_game(enemy_objs)
+    return {
         Get_Is_Campaign = function()
             return true
         end,
+        Get_Current_Game_Phase = function()
+            return 'LiveBattle'
+        end,
+        Get_Player_Currency = function()
+            return 1000
+        end,
+        Get_Player_Object = function(id)
+            return id
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Get_Object_ID = function(o)
+            return o.id
+        end,
+        Is_Object_Valid = function()
+            return true
+        end,
+        Get_Object_Position = function(o)
+            return { X = o.x, Y = o.y }
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.tname
+        end,
+        Get_Object_Classification = function(o)
+            return o.cls
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Health = function()
+            return 100
+        end,
+        Get_Object_Max_Health = function()
+            return 100
+        end,
+        Is_Object_In_State = function()
+            return false
+        end,
+        Is_Object_Revealed_To_Player = function()
+            return true
+        end,
+        Collect_Objects_In_Range_Of_Point = function()
+            return enemy_objs
+        end,
+        Get_All_Objects_For_Player = function(p)
+            return p == 2 and enemy_objs or {}
+        end,
+        Is_Structure_Type = function(o)
+            return o.cls == 'Building'
+        end,
     }
+end
+
+local function test_tactical_habit_tick_latch(tenv, troot, enemy_objs)
+    -- Tick 2 (balanced enemy works): habit_observed stays unlatched and observations stays 0.
+    tenv.V2_BestAI_State.mode = 'attack'
+    tenv.V2_BestAI_State.attack_ticks = 1
+    tenv.V2_BestAI_DefenseTick()
+    local gslot = troot.slots.general_personas.data
+    check(
+        tenv.V2_BestAI_State.attack_ticks == 2
+            and tenv.V2_BestAI_State.habit_observed ~= true
+            and (gslot.observations or 0) == 0,
+        'balanced tick executes and keeps habit_observed open'
+    )
+    -- Tick 3 (3+ revealed enemy wire works): classifies fortified_turtling and latches habit_observed.
+    for i = 1, 3 do
+        enemy_objs[#enemy_objs + 1] = {
+            id = 200 + i,
+            owner = 2,
+            cls = 'Building',
+            tname = 'GRID_PLACE_BARBWIRE_00',
+            x = 100 * i,
+            y = 4000,
+        }
+    end
+    tenv.V2_BestAI_DefenseTick()
+    local gslot2 = troot.slots.general_personas.data
+    check(
+        tenv.V2_BestAI_State.habit_observed == true
+            and gslot2.observations == 1
+            and gslot2.habit_tag == 'fortified_turtling',
+        'non-balanced tick latches habit_observed with observations == 1'
+    )
+end
+
+local function test_tactical_and_strategic_wrapper_wiring()
+    -- Tactical wrapper loads general_personas natively, registers its slot, and syncs persona_id.
+    local enemy_objs = {
+        { id = 101, owner = 2, cls = 'Building', tname = 'FIRING_TRENCH_BASIC_ALLIES', x = 0, y = 5000 },
+    }
+    local tenv = make_env()
+    tenv.PGGame = make_tactical_habit_game(enemy_objs)
     tenv.PGServer = {
         Get_Current_Front_Battle_Count = function()
             return 2
         end,
     }
     tenv.Misc = {}
-    tenv.AIData = { AIPlayer = 1, IsNotHistorical = true, TutorialActive = false, StrategicContext = 'ATTACK' }
+    tenv.AIData = {
+        AIPlayer = 1,
+        EnemyPlayer = 2,
+        HumanPlayer = 2,
+        GamePhase = 'GAME_PHASE_TACTICAL_BATTLE',
+        IsNotHistorical = true,
+        TutorialActive = false,
+        StrategicContext = 'ATTACK',
+        AttackTargets = { Targets = enemy_objs },
+    }
     tenv.require = function(key)
         if key == 'AI.TGWAI' then
             tenv.InitializeAI = noop_mock
@@ -381,17 +489,17 @@ local function test_tactical_and_strategic_wrapper_wiring()
         return load_mod(lua_root .. key:gsub('%.', '/') .. '.lua', tenv)
     end
     load_mod(lua_root .. 'AI/V2_BestAI_Tactical.lua', tenv)
-    check(tenv.V2_BestAI_AttachPersonas(PersonasData, Personas) == true, 'tactical AttachPersonas succeeds')
     local troot = tenv.V2_BestAI_StoreRoot()
     check(
         troot and troot.slots and troot.slots.general_personas ~= nil,
-        'tactical Store has general_personas slot'
+        'tactical Store natively loads general_personas slot'
     )
     tenv.OffenseManager:Init(1, {})
     local gslot = troot.slots.general_personas.data
     local cslot = troot.slots.enemy_commander.data
     check(gslot and type(gslot.persona_id) == 'string', 'tactical persona selected via PRNG')
     check(cslot and cslot.persona_id == gslot.persona_id, 'tactical enemy_commander synced to persona_id')
+    test_tactical_habit_tick_latch(tenv, troot, enemy_objs)
 
     -- Strategic wrapper loads general_personas optionally, registers its slot, and runs per-turn habit updates.
     local senv = make_strategic_env(2, {
@@ -459,20 +567,25 @@ local function test_tactical_and_strategic_wrapper_wiring()
     )
     check(Personas.is_unique_building_signature(PersonasData, 'SIEGE_BREAKER', 'Canteen'), 'SIEGE owns Canteen')
 
-    -- Combined Stage 4 + Stage 6 witness receipts (active persona, signature pick, habit observed, cap=3).
-    local w_seen = {}
-    local w6 = load_mod('tools/lua/V2_TESTAiStage6.lua', make_env()).create(function(name)
-        w_seen[name] = true
-        return true
-    end)
-    w6.on_persona_active({ persona_id = 'OPERATIONAL_OPPORTUNIST' })
-    w6.on_structure_built({ Category = 'SupplyDepot' }, 1, true)
-    w6.on_habit_observed('fortified_turtling')
-    w6.on_support_stack_cap3(19, 2, 1)
-    check(w_seen['AI.V2_TEST6_strat_persona_opportunist'] == true, 'witness emits active persona receipt')
-    check(w_seen['AI.V2_TEST6_strat_persona_signature_pick'] == true, 'witness emits signature pick receipt')
-    check(w_seen['AI.V2_TEST6_strat_habit_observed'] == true, 'witness emits habit observed receipt')
-    check(w_seen['AI.V2_TEST6_strat_sup_stack_cap3'] == true, 'witness emits cap=3 stack receipt')
+    -- Combined Stage 4 + Stage 6 witness receipts (skip TEST-only witness during witness-free front replay).
+    if arg[3] ~= 'front' then
+        local w_seen = {}
+        local w6 = load_mod('tools/lua/V2_TESTAiStage6.lua', make_env()).create(function(name)
+            w_seen[name] = true
+            return true
+        end)
+        w6.on_persona_active({ persona_id = 'OPERATIONAL_OPPORTUNIST' })
+        w6.on_structure_built({ Category = 'SupplyDepot' }, 1, true)
+        w6.on_habit_observed('fortified_turtling')
+        w6.on_support_stack_cap3(19, 2, 1)
+        check(w_seen['AI.V2_TEST6_strat_persona_opportunist'] == true, 'witness emits active persona receipt')
+        check(
+            w_seen['AI.V2_TEST6_strat_persona_signature_pick'] == true,
+            'witness emits signature pick receipt'
+        )
+        check(w_seen['AI.V2_TEST6_strat_habit_observed'] == true, 'witness emits habit observed receipt')
+        check(w_seen['AI.V2_TEST6_strat_sup_stack_cap3'] == true, 'witness emits cap=3 stack receipt')
+    end
 end
 
 test_locked_poles_distinct_and_fair()
