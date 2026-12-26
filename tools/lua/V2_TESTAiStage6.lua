@@ -1,0 +1,95 @@
+-- TEST-only Stage 6a + 6b strategic campaign AI witness.
+-- Emits paired require/_ack receipts (V2_TEST6_*) verifying strategic init, turn ticks,
+-- Arm C reserve/cap rails, Arm N structure builds & cap<=2, Save/Load re-hydration,
+-- and live C++ acceptance vs refusal of >1 support corps of the same type per region.
+local M = {}
+
+local function emit_ack(emit, seen, tag)
+    if seen[tag] then
+        return true
+    end
+    local ok, res = pcall(emit, 'AI.V2_TEST6_' .. tag)
+    if ok and res == true then
+        seen[tag] = true
+        return true
+    end
+    return false
+end
+
+local function check_rails(emit, seen, ai, sd)
+    if type(sd) == 'table' and (sd.reserve_inf or 0) >= 500 and (sd.reserve_major or 0) >= 500 then
+        emit_ack(emit, seen, 'strat_floor_ok')
+    end
+    if type(ai) ~= 'table' then
+        return
+    end
+    local max_atk = ai.Behavior_MaximumAttackCorps
+    local min_def = ai.Behavior_MinimumDefenseCorps
+    if type(max_atk) == 'number' and max_atk > 12 then
+        emit_ack(emit, seen, 'strat_cap_fault')
+    elseif
+        type(max_atk) == 'number'
+        and max_atk <= 12
+        and type(min_def) == 'number'
+        and min_def >= 1
+        and min_def <= 2
+    then
+        emit_ack(emit, seen, 'strat_atk_cap_ok')
+    end
+end
+
+local TURN_TAGS = {
+    'strat_turn_1',
+    'strat_turn_2',
+    'strat_turn_3',
+    'strat_turn_4',
+    'strat_turn_5',
+    'strat_turn_6',
+}
+
+---Create a TEST-only witness for the Stage 6a + 6b Campaign strategic AI run.
+---@param emit fun(name: string): any
+---@return table
+function M.create(emit)
+    local seen = {}
+    local turn_idx = 0
+    return {
+        on_init = function(ai, sd)
+            emit_ack(emit, seen, 'strat_init')
+            check_rails(emit, seen, ai, sd)
+        end,
+        on_turn_cleared = function(ai, sd)
+            turn_idx = turn_idx + 1
+            local tag = TURN_TAGS[math.min(turn_idx, #TURN_TAGS)]
+            emit_ack(emit, seen, tag)
+            check_rails(emit, seen, ai, sd)
+        end,
+        on_end_turn = function(ai, sd)
+            emit_ack(emit, seen, 'strat_end_turn')
+            check_rails(emit, seen, ai, sd)
+        end,
+        on_save_loaded = function(ok)
+            emit_ack(emit, seen, ok == true and 'strat_reload_ok' or 'strat_reload_fault')
+        end,
+        on_structure_built = function(cand, built_count)
+            local cat = type(cand) == 'table' and cand.Category or nil
+            if cat == 'SupplyDepot' then
+                emit_ack(emit, seen, 'strat_built_depot')
+            elseif cat == 'Hospital' then
+                emit_ack(emit, seen, 'strat_built_hospital')
+            else
+                emit_ack(emit, seen, 'strat_built_other')
+            end
+            if type(built_count) == 'number' then
+                emit_ack(emit, seen, built_count <= 2 and 'strat_built_cap2' or 'strat_built_overcap')
+            end
+        end,
+        on_support_stack_check = function(ev)
+            if type(ev) == 'table' then
+                emit_ack(emit, seen, ev.accepted == true and 'strat_sup_stack_ok' or 'strat_sup_stack_refused')
+            end
+        end,
+    }
+end
+
+return M
