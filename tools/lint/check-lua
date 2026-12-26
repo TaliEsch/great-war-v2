@@ -95,6 +95,7 @@ probes=(
     tools/lua/V2_TEST_June_Frame.lua
     mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua
     tools/lua/V2_TESTAiStage1.lua
+    mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -575,6 +576,15 @@ accept 69 'PGServer.Console_Log("AI1")'
 forbid 69 'PGServer.Console_Log = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug Misc Misc.ListBoxText_Set_Text PGGame PGServer.Order_Company_Garrison_Trench PGServer.Order_Company_Ungarrison PGServer.Use_Ability_Item_With_Target_Position; do
     forbid 69 "return $bad"
+done
+
+accept 70 'return PGAI.AIUtilStrategic_Convert_Resources_To_Supply(500), PGAI.AIUtilStrategic_Build_Object("X", 0)'
+accept 70 'return PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost(1)'
+reject incorrect_standard_library_use 'return PGAI.AIUtilStrategic_Build_Object("X")' check_selene 70 -
+reject incorrect_standard_library_use 'return PGAI.AIUtilStrategic_Convert_Resources_To_Supply("bad")' check_selene 70 -
+forbid 70 'PGAI.AIUtilStrategic_Build_Object = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug Misc Misc.GetDifficulty PGServer Force_Team_Win; do
+    forbid 70 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.
