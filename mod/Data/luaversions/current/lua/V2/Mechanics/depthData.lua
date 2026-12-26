@@ -10,6 +10,7 @@
 ---@field late? string
 
 ---@class V2DepthRoute
+---@field frame? string # Registered play bounds and no-build strips.
 ---@field source integer
 ---@field attacker string
 ---@field defender string

@@ -278,6 +278,15 @@ local function shared(cfg, util)
 end
 
 local function anchors(cfg, util)
+    -- F1 and F2 are permanent sites. The Allied command can be north of
+    -- the German one; the historical controls below still run south to north.
+    if cfg.ordinary then
+        return util.integer(cfg.homeX, 1 - cfg.width, cfg.width - 1)
+            and util.integer(cfg.awayX, 1 - cfg.width, cfg.width - 1)
+            and util.integer(cfg.homeY, 1 - cfg.height, cfg.height - 1)
+            and util.integer(cfg.awayY, 1 - cfg.height, cfg.height - 1)
+            and cfg.homeY * cfg.awayY < 0
+    end
     return util.integer(cfg.homeX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.awayX, 1 - cfg.width, cfg.width - 1)
         and util.integer(cfg.homeY, 1 - cfg.height, -1)
@@ -437,18 +446,35 @@ local function trial(cfg)
         or cfg.remember
 end
 
+-- Playable half-extents and inner strip edges, not the full terrain raster.
+-- The 20x22 fields advance two fewer 1,600-unit lattice periods.
+local frames = {
+    wide = { width = 13660, height = 15520, clearX = 12540, clearY = -14480, advance = 22400 },
+    standard = { width = 12440, height = 15520, clearX = 11080, clearY = -14480, advance = 22400 },
+    compact = { width = 12620, height = 13860, clearX = 11580, clearY = -12820, advance = 19200 },
+}
+local function framed(cfg)
+    local bounds = frames[cfg.frame]
+    if not bounds then
+        return false
+    end
+    for key, value in pairs(bounds) do
+        if cfg[key] ~= value then
+            return false
+        end
+    end
+    return cfg.shift == bounds.advance
+end
+
 local function campaign(cfg, util)
     if cfg.ordinary == nil then
         return setting(cfg)
     end
     return cfg.ordinary == true
         and not trial(cfg)
-        and cfg.advance == 22400
-        and cfg.shift == cfg.advance
+        and framed(cfg)
         and cfg.roster == true
         and cfg.limit == 192
-        and cfg.width == 13660
-        and cfg.height == 15520
         and (cfg.defender == 'Faction1_Strategic' or cfg.defender == 'Faction2_Strategic')
         and util.integer(cfg.maximum, 1, 5)
         and util.integer(cfg.depth, 1, cfg.maximum)
@@ -465,7 +491,7 @@ local function configured(cfg, util)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
         and anchors(cfg, util)
-        and shared(cfg, util)
+        and (cfg.ordinary == true or shared(cfg, util))
 end
 
 ---@param field table
@@ -486,6 +512,10 @@ function rule.battle(defaults, map, age, previous, util)
     local field = util.copy(defaults)
     field.ordinary, field.roster, field.limit = true, true, 192
     field.instance, field.region, field.depth, field.maximum = map.instance, map.region, map.depth, map.maximum
+    field.frame = map.frame == nil and 'wide' or map.frame
+    for key, value in pairs(assert(frames[field.frame], 'unknown field size')) do
+        field[key] = value
+    end
     field.defender, field.shift = map.defender, field.advance
     field.homeX, field.homeY = map.homeX, map.homeY
     field.awayX, field.awayY = map.awayX, map.awayY

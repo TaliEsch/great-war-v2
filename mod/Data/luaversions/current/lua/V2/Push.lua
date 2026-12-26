@@ -460,7 +460,7 @@ local function supported(frontier, bounds, work)
 end
 
 local function partition(env, target, report)
-    assert(target.ordinary == true and target.clearX == 12540 and target.clearY == -14480, 'unknown ground')
+    assert(env.carry.ordinary(target, env.util), 'unknown ground')
     local bounds = { shift = 0, clearX = target.clearX, clearY = target.clearY, height = -target.clearY }
     local armies, commands, omitted = { F1 = {}, F2 = {} }, {}, {}
     local sites = {}

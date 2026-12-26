@@ -1068,6 +1068,7 @@ def _personalities(*, silent):
 MEASURE_GUIDE = "docs/tests/ai-measure.md"
 AI_STUDY = ROOT.parent / "gq-ai-consolidate/work/mod/Data"
 AI_ENTRY = LUA + "AI/V2_BestAI_Tactical.lua"
+AI_STRATEGIC_ENTRY = LUA + "AI/V2_BestAI_Strategic.lua"
 AI_LABELS = "Text/V2_BestAI_Difficulty.tsv"
 AI_IMPORTS = 16
 AI_FAIR = "XML/V2_BestAI_Difficulty.xml"
@@ -1291,6 +1292,19 @@ def _receipts(files):
             files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
+def _bind_tactical_ai(files, strings, fair_xml=None):
+    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
+        b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
+    )
+    strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
+    files[CSV] = english_table(strings)
+    if fair_xml is not None:
+        files["Data/" + AI_FAIR] = _fair_table(fair_xml)
+        config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
+        ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
+        files[CONFIG] = xml_bytes(config)
+
+
 def measure_archive(rev, out, validate):
     """Seal the single tactical trial with stock strategic AI, no DLL, and no campaign scripts."""
     files = _study_files()
@@ -1304,25 +1318,289 @@ def measure_archive(rev, out, validate):
     files[LUA + "AI/V2_TESTPersona.lua"] = kit.pop(witness)
     files.update({path.removeprefix("mod/"): data for path, data in kit.items()})
     files[AI_ENTRY] = _witness(files[AI_ENTRY])
-    files["Data/XML/AIDefaultPersonalities.xml"] = _personalities(silent=True).replace(
-        b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"
-    )
     labels = unique(
         (label(k), label(v.split()[0]))
         for k, v in (row.split("\t") for row in files.pop("Data/" + AI_LABELS).decode("utf-8").splitlines())
     )
     strings = {key: value + " (TEST): Equal combat and Supply multipliers." for key, value in labels.items()}
-    strings["TEXT_NAME_FAR_20X22_MAP_04_CLN"] = "V2 TEST | French Woods"
-    files[CSV] = english_table(strings)
-    files["Data/" + AI_FAIR] = _fair_table(files["Data/" + AI_FAIR])
-    config = ET.fromstring("<ModConfigs><ModConfig><AdditionalGameConstantsXMLFiles/></ModConfig></ModConfigs>")
-    ET.SubElement(config[0][0], "Entry").text = Path(AI_FAIR).name
-    files[CONFIG] = xml_bytes(config)
+    _bind_tactical_ai(files, strings, files["Data/" + AI_FAIR])
     _receipts(files)
     _test_identity(
         files, "ai", "Soldier only. Both advantages off.", "TACTICAL   /   AI", "ONE TEST    /    NO BONUSES"
     )
     return _test_archive(rev, out, files, "ai", validate)
+
+
+STAGE1_AI_GUIDE = "docs/tests/ai-stage1.md"
+_STAGE_TICKS = tuple(range(20, 301, 20))
+_HP_DIAG_RECEIPTS = ("hp_nil", "hp_zero", "hp_frac", "hp_raw", "hp_drop", "dmg_sig")
+STAGE1_AI_RECEIPTS = (
+    "delegate_ok",
+    "delegate_fallback",
+    "delegate_fault",
+    "fortify_elastic",
+    "fortify_fault",
+    "defend_elastic",
+    "attack_elastic",
+    "defend_fallback",
+    "defend_fault",
+    "hold_quiet",
+    "hold_20s",
+    "hold_40s",
+    "hold_56s",
+    *(f"tick_{s}s" for s in _STAGE_TICKS),
+    "act_hold",
+    "act_stop_feed",
+    "act_yield",
+    "act_killbox",
+    "act_retake",
+    "read_p00",
+    "read_p20",
+    "read_p40",
+    "read_p60",
+    "read_l0",
+    "read_l1",
+    "read_r_low",
+    "read_r_mid",
+    "read_r_high",
+    "trigger_tank",
+    "trigger_contest",
+    "trigger_losses",
+    "yield_fallback",
+    "yield_fault",
+    "def_arty",
+    "hold_killbox",
+    "counterattack",
+    "counterattack_fault",
+    "in_see_y",
+    "in_see_n",
+    "in_bleed_far",
+    "in_role_unknown",
+    *_HP_DIAG_RECEIPTS,
+    *(
+        f"t{s:03d}_{tag}"
+        for s in _STAGE_TICKS
+        for tag in (
+            "p00",
+            "p20",
+            "p40",
+            "p60",
+            "l0",
+            "l1",
+            "e0",
+            "e1",
+            "e4",
+            "c0",
+            "c1",
+            "c4",
+            "tank",
+            "contest",
+            "bf1",
+        )
+    ),
+)
+
+
+def _ai_receipts(files, prefix, names):
+    for name in names:
+        key = f"{prefix}_{name}"
+        files[f"{LUA}AI/{key}.lua"] = f"return require('AI.{key}_ack') == true\n".encode()
+        files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
+
+
+def _stage_ai_base(rev, witness_name, mod_paths):
+    witness = f"tools/lua/{witness_name}.lua"
+    kit = snapshot(rev, [witness, *mod_paths])
+    files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
+    player_only(files)
+    files[f"{LUA}AI/{witness_name}.lua"] = kit[witness]
+    return files
+
+
+def _tactical_ai_archive(rev, out, validate, spec):
+    mod_paths = [
+        "mod/" + META,
+        "mod/" + AI_ENTRY,
+        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
+        *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
+    ]
+    files = _stage_ai_base(rev, spec["witness"], mod_paths)
+    attach = f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n".encode()
+    files[AI_ENTRY] = files[AI_ENTRY].rstrip(b"\n") + attach
+    _bind_tactical_ai(files, {})
+    _ai_receipts(files, spec["prefix"], spec["receipts"])
+    _test_identity(files, spec["family"], spec["summary"], spec["card"], spec["subcard"])
+    return _test_archive(rev, out, files, spec["family"], validate)
+
+
+def stage1_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 1 tactical AI Skirmish test kit (no DLL, stock difficulty & strategic AI)."""
+    return _tactical_ai_archive(
+        rev,
+        out,
+        validate,
+        {
+            "family": "ai-stage1",
+            "witness": "V2_TESTAiStage1",
+            "mechanics": ("", "Data"),
+            "strategies": ("Fortify", "Defense"),
+            "prefix": "V2_TEST",
+            "receipts": STAGE1_AI_RECEIPTS,
+            "summary": "Stage 1 tactical AI Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
+            "card": "TACTICAL   /   AI STAGE 1",
+            "subcard": "STAGE 1    /    NORMAL",
+        },
+    )
+
+
+STAGE2_AI_GUIDE = "docs/tests/ai-stage2.md"
+_STAGE2_COORD_BUCKETS = (
+    "m12",
+    "m10",
+    "m08",
+    "m06",
+    "m04",
+    "m02",
+    "p00",
+    "p02",
+    "p04",
+    "p06",
+    "p08",
+    "p10",
+    "p12",
+)
+_STAGE2_TARGET_KINDS = ("cp", "tr", "mg", "mt", "ft", "co", "hq", "ot")
+STAGE2_AI_RECEIPTS = (
+    "atk_delegate_ok",
+    "delegate_fault",
+    "fortify_ok",
+    "fortify_fault",
+    "atk_mode_on",
+    "attack_fault",
+    "scout_suppressed",
+    "atk_fallback",
+    "atk_axis_picked",
+    "atk_axis_next",
+    "atk_recon_sent",
+    "atk_prep_fired",
+    "atk_fire_light",
+    "atk_fire_heavy",
+    "atk_fire_smoke",
+    "atk_fire_other",
+    "atk_wave_launched",
+    "atk_wave_moving",
+    "atk_wave_big",
+    "atk_eng_obj",
+    "atk_storm",
+    "atk_wave_arrived",
+    "atk_called_off",
+    "atk_co_loss",
+    "atk_co_stll",
+    "atk_co_col",
+    "atk_col_00",
+    "atk_col_02",
+    "atk_col_05",
+    "atk_col_08",
+    "atk_col_12",
+    "atk_thr_05",
+    "atk_thr_08",
+    "atk_cpy_50",
+    "atk_cpy_75",
+    "atk_cpy_90",
+    "in_see_y",
+    "in_see_n",
+    *(f"{prefix}_{k}" for prefix in ("atk_tgt", "atk_from", "atk_to") for k in _STAGE2_TARGET_KINDS),
+    *(f"{axis}_{b}" for axis in ("ax_x", "ax_y", "vg_x", "vg_y") for b in _STAGE2_COORD_BUCKETS),
+    *_HP_DIAG_RECEIPTS,
+    *(f"atk_tick_{s}s" for s in _STAGE_TICKS),
+    *(f"t{s:03d}_{tag}" for s in _STAGE_TICKS for tag in ("e0", "e1", "e4", "c0", "c1", "c4")),
+)
+
+
+def stage2_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 2 tactical AI ATTACKING Skirmish test kit (no DLL, stock difficulty)."""
+    return _tactical_ai_archive(
+        rev,
+        out,
+        validate,
+        {
+            "family": "ai-stage2",
+            "witness": "V2_TESTAiStage2",
+            "mechanics": ("", "Data", "_attack", "_attackData"),
+            "strategies": ("Fortify", "Defense", "Attack"),
+            "prefix": "V2_TEST2",
+            "receipts": STAGE2_AI_RECEIPTS,
+            "summary": "Stage 2 tactical AI ATTACKING Skirmish test (ELASTIC_COUNTERPUNCHER, Normal 1.0x, Vision OFF).",
+            "card": "TACTICAL   /   AI STAGE 2",
+            "subcard": "STAGE 2    /    ATTACKING",
+        },
+    )
+
+
+STAGE6_AI_GUIDE = "docs/tests/ai-stage6.md"
+STAGE6_AI_RECEIPTS = (
+    "strat_init",
+    "strat_turn_1",
+    "strat_turn_2",
+    "strat_turn_3",
+    "strat_turn_4",
+    "strat_turn_5",
+    "strat_turn_6",
+    "strat_end_turn",
+    "strat_floor_ok",
+    "strat_atk_cap_ok",
+    "strat_cap_fault",
+    "strat_reload_ok",
+    "strat_reload_fault",
+    "strat_built_depot",
+    "strat_built_hospital",
+    "strat_built_other",
+    "strat_built_cap2",
+    "strat_built_overcap",
+    "strat_persona_iron_bastion",
+    "strat_persona_elastic",
+    "strat_persona_opportunist",
+    "strat_persona_siege",
+    "strat_persona_signature_pick",
+    "strat_habit_observed",
+    "strat_sup_stack_cap3",
+)
+
+
+def stage6_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 6a+6b + Stage 4 Campaign AI test kit (no DLL, stock difficulty & weather)."""
+    mod_paths = [
+        "mod/" + META,
+        "mod/" + AI_ENTRY,
+        "mod/" + AI_STRATEGIC_ENTRY,
+        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
+        *(
+            f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua"
+            for s in ("", "Data", "_attack", "_attackData", "_strategic", "_strategicData")
+        ),
+        *(f"mod/{LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "Strategic")),
+    ]
+    files = _stage_ai_base(rev, "V2_TESTAiStage6", mod_paths)
+    attach_w = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
+    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach_w
+    pers = _personalities(silent=False)
+    require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
+    files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(
+        b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua"
+    ).replace(b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua")
+    files[CONFIG] = xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>"))
+    _ai_receipts(files, "V2_TEST6", STAGE6_AI_RECEIPTS)
+    _test_identity(
+        files,
+        "ai-stage6",
+        "Stage 6a+6b + Stage 4 Campaign AI test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
+        "STRATEGIC  /  AI STAGE 6",
+        "STAGE 6    /    CAMPAIGN",
+    )
+    return _test_archive(rev, out, files, "ai-stage6", validate)
 
 
 def entry_archive(rev, out, validate):
@@ -2360,6 +2638,112 @@ def reserve_stock(src):
 AIR_I = "STRATEGIC_STRUCTURE_Air_Field_01"
 
 
+def bombers_stock(src):
+    """Pin stock bomber anti-structure abilities: WeaponAbilityComponent present, spread unset."""
+    xml = src / "xml/Objects/Units"
+    targets = (
+        ("Allies/Unit_AIR_British_HandleyPage_00.xml", "Bomber_Anti_Structure_Attack_Ability"),
+        ("CentralPowers/Unit_AIR_German_GothaGIV_00.xml", "German_Bomber_Anti_Structure_Attack_Ability"),
+    )
+    for rel, ability in targets:
+        tree = ET.parse(xml / rel)
+        (weapon,) = tree.findall(f"ObjectTypeClass[@Name='{ability}']/WeaponAbilityComponent")
+        _stock_xml(weapon, "TypeOfDamage", "<TypeOfDamage>Damage_Explosive</TypeOfDamage>")
+        _stock_xml(weapon, "AoEDamage", "<AoEDamage>200 + SourceAttribute.GenericEffectValue1</AoEDamage>")
+        require(weapon.find("VolleySpreadRandomOffset") is None)
+        require(weapon.find("VolleySpreadRandomDice") is None)
+
+
+BOMBERS_GUIDE = "docs/tests/bombers.md"
+MODSETTINGS_GUIDE = "docs/tests/mod-settings.md"
+
+
+def bombers_archive(rev, out, validate):
+    """Seal an isolated Skirmish TEST kit carrying only the V2_Bombers.xml spread override."""
+    xml_path = "Data/XML/V2_Bombers.xml"
+    source = snapshot(rev, ["mod/" + META, "mod/" + xml_path])
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalGameObjectXMLFiles"), "Entry").text = "V2_Bombers.xml"
+    files = {META: source["mod/" + META], CONFIG: xml_bytes(links), xml_path: source["mod/" + xml_path]}
+    _test_identity(
+        files,
+        "bombers",
+        "Verify bomber anti-structure spread (900/3) on both sides in Skirmish.",
+        "BOMBER SPREAD",
+        "AIR    /    SKIRMISH",
+    )
+    return _test_archive(rev, out, files, "bombers", validate)
+
+
+def modsettings_archive(rev, out, validate):
+    """Seal an isolated Mod Settings TEST kit with shipped UI/Registry plus TEST-only ProbeA/ProbeB."""
+    labels_path = "Data/Text/V2_ModSettings.tsv"
+    mod_lua = (
+        LUA + "SetupEmptyUI.lua",
+        LUA + "ModSettings/Registry.lua",
+        LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_ModSettingsUI.lua",
+    )
+    probe_a = "tools/lua/V2_TESTModSettingsProbeA.lua"
+    probe_b = "tools/lua/V2_TESTModSettingsProbeB.lua"
+    source = snapshot(rev, ["mod/" + META, "mod/" + labels_path, *("mod/" + p for p in mod_lua), probe_a, probe_b])
+    labels = {
+        **fallback_labels(source["mod/" + labels_path]),
+        "TEXT_V2_TEST_MODSETTINGS": "V2 TEST: Mod Settings",
+        "TEXT_V2_TEST_MODSETTINGS_DESC": "Probe B skirmish for Mod Settings RPC verification.",
+    }
+    inst_root = ET.Element("Instances")
+    inst = ET.SubElement(
+        inst_root,
+        "Instance",
+        Name="V2_TEST_MODSETTINGS",
+        Variant="Base_SimpleRTS_Skirmish_Instance",
+    )
+    for tag, attrs, value in (
+        ("IsDeveloper", {}, "false"),
+        ("IsMultiplayerMap", {}, "false"),
+        ("LocationNameTextID", {}, "TEXT_V2_TEST_MODSETTINGS"),
+        ("LocationDescriptionTextID", {"network": "client"}, "TEXT_V2_TEST_MODSETTINGS_DESC"),
+        ("LuaMapScriptName", {}, r"lua\MapScripts\V2_TESTModSettingsProbeB.lua"),
+        ("MapFileName", {}, "FAR_20x22_MAP_04_1918.ted"),
+        ("ServerObjectFileName", {}, "FAR_20x22_MAP_04_000_ALLIED_CTRL.sob"),
+        ("ArtServerObjectFileName", {}, "FAR_20x22_MAP_04_1918.sob"),
+        ("PassabilityFilePrefix", {}, "FAR_20x22_MAP_04_SHARED"),
+        ("MPSkirmishAttackerFaction", {}, "Faction1"),
+        ("MPSkirmishDefenderFaction", {}, "Faction2"),
+        ("MPSkirmishTechLevel", {}, "2"),
+        ("PreviewLoadingTextureName", {}, "FAR_20x22_MAP_04_1918.tga"),
+    ):
+        ET.SubElement(inst, tag, attrs).text = value
+    ET.SubElement(ET.SubElement(inst, "LoadingTextureNames"), "Entry").text = "Empty.tga"
+    ET.SubElement(ET.SubElement(inst, "RandomLoadingTextIDs"), "Entry").text = "TEXT_V2_TEST_MODSETTINGS_DESC"
+    flag_pos = ET.SubElement(inst, "MapFlagPosition", {"network": "client"})
+    ET.SubElement(flag_pos, "X").text = "187"
+    ET.SubElement(flag_pos, "Y").text = "421"
+    inst_xml = "Data/XML/V2_TEST_ModSettings.xml"
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalInstancesXMLFiles"), "Entry").text = "V2_TEST_ModSettings.xml"
+    files = {
+        META: source["mod/" + META],
+        CONFIG: xml_bytes(links),
+        CSV: english_table(labels),
+        inst_xml: xml_bytes(inst_root),
+        **{p: source["mod/" + p] for p in mod_lua},
+        LUA + "ModSettings/Specs/Index.lua": source[probe_a],
+        LUA + "MapScripts/V2_TESTModSettingsProbeB.lua": source[probe_b],
+    }
+    _test_identity(
+        files,
+        "modsettings",
+        "Verify integrated Options MODS tab (ProbeA front-end + ProbeB server RPC).",
+        "MOD SETTINGS",
+        "UI    /    OPTIONS TAB",
+    )
+    return _test_archive(rev, out, files, "modsettings", validate)
+
+
 def rain_stock(src):
     """A single unlock, price and weather object for both campaign seats."""
     xml = src / "xml"
@@ -2780,6 +3164,9 @@ def _test_archive(rev, out, files, name, validate):
         "flank": FLANK_GUIDE,
         "approach": APPROACH_GUIDE,
         "ai": MEASURE_GUIDE,
+        "ai-stage1": STAGE1_AI_GUIDE,
+        "ai-stage2": STAGE2_AI_GUIDE,
+        "ai-stage6": STAGE6_AI_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,
@@ -2788,6 +3175,8 @@ def _test_archive(rev, out, files, name, validate):
         "dig": GROUND_GUIDE,
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
+        "bombers": BOMBERS_GUIDE,
+        "modsettings": MODSETTINGS_GUIDE,
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

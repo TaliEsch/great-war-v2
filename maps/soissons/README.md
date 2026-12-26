@@ -2,7 +2,7 @@
 
 ## Interface
 
-`soissons-dN.json` is the layout for each depth and every look. `dN-places.json` locates settlement centres, not building footprints. `dN-roads.json` ties branch ends to trunks after smoothing. Coordinates are game units: +Y is the German advance at 195°, +X points 285°. Map north is not geographic north.
+`soissons-dN.json` is the layout for each depth and every look. `dN-places.json` locates settlement centres, not building footprints. `dN-roads.json` ties branch ends to trunks after smoothing. `dN-water.json` replaces the stream list and records inland heads. Coordinates are game units: +Y is the German advance at 195°, +X points 285°. Map north is not geographic north.
 
 - D1: hold the two Pargny crossings or turn the valley on the dry Chavignon road. The Allied HQ is behind Pargny, not on the exposed ridge.
 - D2: follow the captured climbs to the Chemin des Dames. Cross the open farm shoulder or use the wooded lip above Jouy.
@@ -29,6 +29,13 @@ Paper estimates below use the continuous period mask, common road and site clear
 8. Movement: paper tests cover every entrance and separate foot/armour routes. Recheck both 1040-wide R03 gaps at (−11600,1810) and (−11280,2480), the dry R13 approach and the eight arrival lanes on the saved mesh. No other breaks in either channel.
 9. Works: paper lattice checks leave back-strip works whole on the previous map. Retest firing, communication and HQ footprints on final movement; no wire or emplacements.
 10. Overlay: inspected all three on the rotated IGN sheet. Keep the overlays and overview sheets with private evidence for independent review.
+11. Water: checked the roads and streams together on the IGN sheets against the clean candidate. The two blocking channels return through the D1 meadow. The three brooks stay passable.
+
+### Water joins
+
+- D1: the real Ailette and canal continue into what the stock map makes dry woodland. Join them instead at (−5040,−5110) in the État-major wet meadows. This is a game compromise, not a historical confluence. Leave room to turn the flank behind the bend and keep both R03 crossings.
+- D1 → D2: the Près Béras rises in the wet hollow above Pargny (État-major; OSM way 1089823468 starts slightly downhill). Copy the head and bends at Y−22400, through R06 and out the back. No new mouth at the D2 join.
+- D2 → D3: follow the Jouy valley in from the side (OSM way 1259341896; RGE ALTI). Copy all ten knots at Y−22400, including (11080,15520) → (11080,−6880), width 80. The Aizy meadow brook joins at (3720,2320). Downstream, stay in the valley across R40 near (4353,12768) and out at (4640,15520); the old line climbed the bank. This shallow crossing needs no bridge.
 
 ## Side effects
 

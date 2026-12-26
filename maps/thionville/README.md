@@ -1,5 +1,15 @@
 # Thionville · reproduce the private editor saves
 
+## Depth 3 · Grémilly–Azannes water
+
+[Water layout](d3-water.json) follows the Thionville survey (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL) and the valleys on IGN’s *Carte d’État-Major* (1820–1866, Licence Ouverte 2.0). The period sheet supports the western valley, not two distinct channels all the way to the border. Keep the [saved Ornes](../ornes/land.json) `Region_Water_00` throughout the overlap, including the eastern pond inlet and open crossings. Wet terrain alone misses the brooks.
+
+- After the 22,400 shift, the last captured row (Y −6900) has water at X −11640…−11560 and 2360…2480. At Y −6880 Curémont continues through X −11580 and the Orne through 2470. Normal widths 80 and 60 reproduce all seven cell centres. Both remain passable.
+- The western traces share one inlet, fork on new ground and reunite at the T05 crossing. Ravin des Renards joins farther north. Curémont bends east of flag X at D65. The Orne leaves east; Curémont leaves north. No new inland sources.
+- Checked the layout against the period overlay, clean road splines and movement cells. T05, T01, T02 and T06 remain open. This is a layout check, not an editor save or play-test.
+
+## Retired test workflow
+
 > **Retired after 18 Dec separate-map decision** (VALE/RIDGE single-terrain TEST workflow). Active Slice 2 map recipe: [maps/bezonvaux/README.md](../bezonvaux/README.md); paired code contract: [tools/maps/thionville/README.md](../../tools/maps/thionville/README.md).
 
 ## Interface

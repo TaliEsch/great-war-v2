@@ -4,7 +4,7 @@ Region 33 starts German in both starts. The Allies advance from the SSE at 345°
 
 - **Chassogne.** Push along the farm ridge or climb the east spur instead of following the hollow. The west wood screens the farm approach; the small hollow stand breaks the view across the middle. Aincreville lies on the stock side: do not rebuild it. Its ridge road (R01) turns onto W3 below A; the hollow lane (R05) turns onto E1 south of the paired fork. The east spur (R06) leaves the field below the Villers road. These bends adapt the staff sheet to the captured roads.
 - **Villers-devant-Dun.** Take the village streets and paired ridge tracks, or use the long valley road to outflank them. Leave the meadow open; small stands beyond the village and on the eastern shoulder screen the lateral move.
-- **Bois de Tailly.** Defend three objectives instead of two. Follow the Anelle meadow past Petite Cense or take the eastern ride. Keep the wood between them broken into stands, with the knoll and the transverse ride open. The Étaillon on D1's west margin and the western tributary at the D3 meadow fork are shallow, nonblocking drainage, not barriers. Keep the two probable Anelle crossings open.
+- **Bois de Tailly.** Defend three objectives instead of two. Follow the Anelle meadow past Petite Cense or take the eastern ride. Keep the wood between them broken into stands, with the knoll and the transverse ride open. The Étaillon on D1's west margin and the western tributary at the D3 meadow fork are shallow, nonblocking drainage, not barriers. Keep the Anelle crossings open, including the paired tracks at the meadow fork.
 
 ## Reproduction
 
@@ -30,3 +30,4 @@ Run the layout checker with the continuous region mask trimmed around sites and 
 8. Access: all arrivals reach every HQ and flag by foot and tank, with 1,600 clear inward. Each site has separate 11-cell and 5-cell approaches at midfield. Saved mesh and play untested.
 9. Carry envelope: 976/918/949 trench candidates fit; 181/169/173 stay behind whole. No conflicts, HQ spans fit. No emplacement or wire carry; return restoration untested.
 10. Reviewed road overlays against the staff sheet and the three ground overviews. For the legacy D1 result and separate stock HQ check see [worker report](../../workers/W107-report.md).
+11. Water: use `d3-water.json` in place of the D3 stream list. The État-Major line bends west at the join, but Villers (D2) is dry. Take the bend slightly north through the RGE ALTI hollow, south of the Allied west entrance. L’Anelle enters at (−13,660, −6,131), crosses R11 near (−10,294, −1,426) and resumes the original line at (−9,640, −400). Keep the same shallow width past Petite Cense and Le Fourneau to the north edge (+586, +15,520). No water in the overlap, no inland end.

@@ -60,7 +60,7 @@ local function board(s, field, reverse)
         if id < 3 then
             return 2000, 2000
         end
-        if id == 55 and s.fault == 'partial' then
+        if id == 55 and (s.fault == 'partial' or s.fault == 'allies north') then
             error('unreadable')
         end
         return s.health(id)
@@ -318,6 +318,15 @@ return function(confirm, fixture, source, player)
     local function make(reverse, fault, deploy, defending)
         return player(reverse, fault, function(s)
             local map = depth.field(routes, (reverse ~= (defending == true)) and 19 or 32, 2)
+            if fault == 'allies north' then
+                map.frame = 'compact'
+                map.homeX, map.homeY, map.awayX, map.awayY = 6260, 10020, -6700, -8380
+                s.oldAngle, s.newAngle = s.newAngle, s.oldAngle
+                s.from, s.to = s.to, s.from
+                for _, id in ipairs({ 30, 31 }) do
+                    s.list[id].name, s.list[id].facing = s.from, s.oldAngle
+                end
+            end
             local field = carry.battle(base, map, 18, 0, rt.util)
             board(s, field, reverse)
             local adapter, receipt = landing(s, field, reverse)
@@ -354,6 +363,15 @@ return function(confirm, fixture, source, player)
     end
     both(confirm, make, false)
     both(confirm, make, true)
+    for _, reverse in ipairs({ true, false }) do
+        local s = make(reverse, 'allies north')
+        s.select()
+        s.buy()
+        s.wait(12)
+        confirm(s.accepted == 1 and s.bills == 1 and s.wounds == 1 and s.stops == 0, s.reason)
+        confirm(s.list[41].facing == (reverse and 90.022003173828125 or 269.97802734375))
+        s.actions.close()
+    end
     confirmation(confirm, make)
     eligibility(confirm, make)
     recovery(confirm, make)
