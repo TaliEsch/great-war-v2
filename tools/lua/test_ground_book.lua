@@ -122,6 +122,11 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         for depth = 1, 3 do
             projection(confirm, fixture, source, observed, env, book, 19, depth, mode, verdun)
         end
+        local north = { campaign = true, direction = 1 }
+        for depth = 1, 2 do
+            projection(confirm, fixture, source, observed, env, book, 91, depth, mode, north)
+            projection(confirm, fixture, source, observed, env, book, 20, depth + 1, mode, north)
+        end
         -- Étrépilly to Chambry: French command on the north, Germans advance north.
         projection(confirm, fixture, source, observed, env, book, 19, 2, mode, {
             frame = 'standard',
