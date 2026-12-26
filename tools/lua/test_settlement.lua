@@ -63,14 +63,14 @@ local function deliver(e, box, region, age, previous, limit, depth)
         },
     }
     for id = 3, limit do
-        packet.rows[id] = carry.row(id, 'B', 'F1', '001', false, id * 30, 400, 90, 800, 800) .. '#'
+        packet.rows[id] = carry.row(id, 'B', 'F1', '001', false, id * 30, 400, 270, 800, 800) .. '#'
     end
     box.returned = true
     box.values = {
         ['df.field'] = table.concat({ region, depth, age, previous }, ':'),
         ['df.begin'] = carry.encode(packet, ticket, data, util),
     }
-    packet.rows[3] = '3|B|F1|011|0|90|400|90|731.5|800#'
+    packet.rows[3] = '3|B|F1|011|0|90|400|270|731.5|800#'
     box.values['df.end'] = carry.encode(packet, ticket, data, util)
     return data
 end
@@ -178,7 +178,7 @@ local function faults(confirm, env, frame, first, held)
     refuse(box, first)
     for _, alter in ipairs({
         function(s)
-            s.prior.root.slots.carry.data.report.rows[3] = '3|B|F1|011|0|90|400|90|719|800#'
+            s.prior.root.slots.carry.data.report.rows[3] = '3|B|F1|011|0|90|400|270|719|800#'
         end,
         function(s)
             s.ticket = first.ticket

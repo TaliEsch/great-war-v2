@@ -263,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "19")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "20")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -383,16 +383,26 @@ class CombinedTrialTest(DailyPair):
 
     def _assert_sectors(self, files, deploy):
         fields = ET.fromstring(files[player_front.SECTORS])
-        counts = {"meaux": [3, 2, 3], "metz": [0, 2, 3, 2], "verdun": [3, 2, 3, 2]}
+        counts = {
+            "chateauthierry": [0, 2, 3, 2],
+            "meaux": [3, 2, 3],
+            "metz": [0, 2, 3, 2],
+            "peronne": [0, 2, 2, 3],
+            "soissons": [0, 2, 2, 3],
+            "stenay": [0, 2, 2, 3],
+            "thionville": [0, 0, 0, 2],
+            "verdun": [3, 2, 3, 2],
+        }
         cases = [(city, d, n) for city, line in counts.items() for d, n in enumerate(line) if n]
-        last = {}
+        last = {"thionville": (6740, 12420)}  # Ornes
         for (city, depth, count), entry, call in zip(cases, fields, deploy.call_args_list, strict=True):
             folder, pins, spec, width = call.args
             name = city + "abcd"[depth]
             self.assertEqual(folder, package.WORK / "baked" / name)
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
-            self.assertTrue(leaf.startswith(f"V2_{city.upper()}_D{depth}_"))
+            slug = "CHATEAU_THIERRY" if city == "chateauthierry" else city.upper()
+            self.assertTrue(leaf.startswith(f"V2_{slug}_D{depth}_"))
             self.assertEqual(spec["leaf"], leaf)
             self.assertEqual(entry.findtext("MapFileName"), leaf + ".ted")
             self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchOrders.lua")
@@ -400,9 +410,10 @@ class CombinedTrialTest(DailyPair):
                 starts = spec["starts"][bank]
                 self.assertEqual(len(starts), count)
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
-            self.assertEqual(spec["home"][1] > 0, city == "meaux")
-            advance = -22400 if city == "verdun" else 22400
-            rear, far = ("away", "home") if city != "metz" else ("home", "away")
+            north = city in {"chateauthierry", "meaux", "soissons"}
+            self.assertEqual(spec["home"][1] > 0, north)
+            advance = {"verdun": -22400, "chateauthierry": 19200}.get(city, 22400)
+            rear, far = ("away", "home") if north or advance < 0 else ("home", "away")
             if city in last:
                 x, y = last[city]
                 self.assertEqual(spec[rear], [x, y - advance])

@@ -7,6 +7,12 @@ local function arrivals(trench, side, dir, shift, option)
         local pose = ({ turned = 'B03', upgrade = 'A', advanced = 'A' })[option] or 'B'
         local label = option == 'upgrade' and 65 or 53
         local cut = option == 'cut'
+        -- On the Clignon the shorter advance carries the third trench too.
+        local compact = shift == 19200
+        local ends = first .. ':54:1'
+        if compact then
+            ends = turn and '0:55:0,1:54:1' or '0:54:1,1:55:0'
+        end
         trench(
             label,
             pose,
@@ -14,10 +20,21 @@ local function arrivals(trench, side, dir, shift, option)
             -4700,
             dir * (9100 - shift),
             turn and 90 or 270,
-            not cut and first .. ':54:1',
+            not cut and ends,
             (option == 'dead' or option == 'nearWreck') and 0 or 317.5
         )
         trench(54, 'C', side, -3600, dir * (9400 - shift), 270, not cut and '1:' .. label .. ':' .. first)
+        if compact then
+            trench(
+                55,
+                'A',
+                side,
+                -5800,
+                dir * (8120 - shift),
+                270,
+                not cut and '0:' .. label .. (turn and ':0' or ':1')
+            )
+        end
     end
 end
 local function next_field(rule, map, side, dir, option)

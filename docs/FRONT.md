@@ -1,12 +1,19 @@
-# The Great War V2 0.19 · Deep Front and campaign orders
+# The Great War V2 0.20 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
-## Campaign · Verdun, Thionville, Metz and Meaux
+## Campaign · where to fight
 
-Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side a push can bring you to Bezonvaux or Ornes.
+Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes.
 
 At **Metz**, the four-star field stays as it was. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
+
+Four more regions still use the game’s own map selection at four stars. As at Metz, do not count on carrying trenches between four and three stars yet. At three, two and one stars, look for these places:
+
+- **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
+- **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
+- **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
+- **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
@@ -14,7 +21,7 @@ Look for the enemy’s old line on your side of the field. Take care where you d
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. The six Metz and Meaux fields are new in this archive. Their campaign deployment has not been tested in the game. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. The thirteen fields added since 0.19 have not been tested in a campaign. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
 
 ## Campaign · Bread for Amiens
 
