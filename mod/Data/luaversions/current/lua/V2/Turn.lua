@@ -18,6 +18,7 @@
 ---@field place fun(player:userdata, name:string, x:number, y:number, angle:number):userdata?,string?
 ---@field wound fun(id:integer, hp:number):boolean?,string?
 ---@field debit fun(player:userdata, price:integer)
+---@field editable? fun(x:number, y:number):boolean
 local names = { A = 'FIRING_TRENCH_ADVANCED', B = 'FIRING_TRENCH_BASIC' }
 local factions = { F1 = 'Faction1', F2 = 'Faction2' }
 
@@ -278,6 +279,9 @@ local function refused(t, reason, id, phase)
     text = text:gsub('^.-:%d+: ', ''):gsub('%c', ' '):sub(1, 80)
     t.declined(text ~= '' and text or 'unknown', id, phase)
 end
+local function editable(t, w)
+    return not t.host.editable or t.host.editable(w.x, w.rawY) == true
+end
 local function tick(t)
     local q = t.order
     if not q or not q.ticks then
@@ -302,6 +306,7 @@ local function tick(t)
     local player = guard(t, q)
     if q.turned then
         assert(t.host.occupied(actual.id) == false and not t.closed, 'unsafe payment')
+        assert(editable(t, actual), 'held ground')
         t.host.debit(player, t.card.price)
         q.funds = q.funds - t.card.price
         guard(t, q)
@@ -355,6 +360,9 @@ local function quote(t, player, id)
     local tag, angle = t.carry.opposite(w, t.seat.heading, t.card)
     if not tag then
         return
+    end
+    if not editable(t, w) then
+        return nil, 'held ground'
     end
     local n, commander = wallet(t, false)
     if n < t.card.price then
@@ -429,6 +437,7 @@ local function ready(t, q)
     same(w, approved)
     local tag, angle = t.carry.opposite(approved, t.seat.heading, t.card)
     assert(tag == q.tag and angle == q.angle and w.side == t.seat.side, 'no longer eligible')
+    assert(editable(t, w), 'held ground')
     if t.declined then
         verify(t, q, assert(t.host.census(), 'short survey'))
     end

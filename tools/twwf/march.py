@@ -10,6 +10,8 @@ from tools.twwf import game_data, pilot
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/march.md"
+HELD_GROUND_XML = "Data/XML/V2_HeldGround.xml"
+HELD_GROUND_TEXT = "mod/Data/Text/V2_HeldGround.tsv"
 ALLIES = "CAMPAIGN_STRATEGIC_ALLIES_01"
 HOME = "FAR_20X25_MAP_02_000_ALLIED_1916"
 LATE = "FAR_20X25_MAP_02_000_ALLIED_1918"
@@ -57,9 +59,10 @@ PORTS = {
     ),
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
-        b"host.sell = V2Engine.Remove_Structure",
+        b"local remove_work = V2Engine.Remove_Structure",
         b"host.wound = V2Engine.Set_Object_Health",
         b"host.place = PGServer.Request_Create_Structure",
+        b"return PGServer.Create_Object(player, kind, x, y, 0, false)",
         b"host.set_owner = PGServer.Set_Owner_Player",
         b"Misc.GiveTacticalSupply(player, -1)",
     ),
@@ -103,8 +106,17 @@ def payload(rev, *, june=False):
     files = {targets[k]: data for k, data in pkg.snapshot(rev, targets).items()}
     _maps(files)
     card, text = "Data/XML/V2_Reverse.xml", "mod/Data/Text/V2_Reverse.tsv"
-    inputs = pkg.snapshot(rev, ["mod/" + card, text])
+    inputs = pkg.snapshot(rev, ["mod/" + card, text, "mod/" + HELD_GROUND_XML, HELD_GROUND_TEXT])
     pkg.bind_quote(files, card, inputs["mod/" + card], pkg.fallback_labels(inputs[text]))
+    files[HELD_GROUND_XML] = inputs["mod/" + HELD_GROUND_XML]
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    ET.SubElement(objects, "Entry").text = Path(HELD_GROUND_XML).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+    base_rows = pkg.rows(files)
+    hg_rows = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(inputs[HELD_GROUND_TEXT]))})
+    pkg.require(hg_rows[0] == base_rows[0])
+    files[pkg.CSV] = pkg.encode_rows(base_rows + hg_rows[1:])
     pkg._observer_flags(files[pilot.CONFIG], enabled=False, receipt=False)
     files[pilot.CONFIG] = files[pilot.CONFIG].replace(b"enabled = false,", b"enabled = true,")
     pkg._observer_flags(files[pilot.CONFIG], enabled=True, receipt=False)

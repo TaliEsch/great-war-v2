@@ -190,6 +190,7 @@ local function make_plain_state(disabled, root)
         last_axis_y = nil,
         active_wave_ids = {},
         wave_start_dist = nil,
+        yield_rear_id = nil,
         company_hp = nil,
         company_peak_hp = nil,
         company_sector = nil,
@@ -497,13 +498,33 @@ local function compute_combat_losses(s, st, hp_map, alive_ids, sector_map, next_
     return losses, far, by_sector, pend.hits or 0
 end
 
-local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_read)
+local function has_other_sector_bleeding(s, st, army_read, rear_id)
+    if st.yielded ~= true or type(army_read.by_sector) ~= 'table' then
+        return false
+    end
+    local min_loss = (HOST.CommanderData and HOST.CommanderData.other_sector_bleed_min) or 1.5
+    local saved_rear = type(s) == 'table' and s.yield_rear_id or nil
+    for sid, loss in pairs(army_read.by_sector) do
+        if
+            sid ~= st.yielded_trench_id
+            and sid ~= rear_id
+            and sid ~= saved_rear
+            and (tonumber(loss) or 0) >= min_loss
+        then
+            return true
+        end
+    end
+    return false
+end
+
+local function build_defense_snapshot(ctx, s, st, target_obj, tx, ty, rear, army_read)
     local reserves = HOST.Defense.read_reserves(ctx.game, ctx.data)
     local supply = HOST.Defense.read_supply(ctx.game, ctx.data)
     local tank_threat, forward_contested, visible_enemies = HOST.Defense.observe_threat(ctx, target_obj, tx, ty)
     local has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function'
     local bat = HOST.Defense.find_ready_artillery(ctx.game, ctx.data)
     local fwd_id = target_obj ~= nil and PGGame.Get_Object_ID(target_obj) or st.yielded_trench_id
+    local rear_id = rear ~= nil and PGGame.Get_Object_ID(rear) or nil
     return {
         losses_per_min = army_read.losses,
         bleeding_elsewhere = army_read.far_losses,
@@ -524,6 +545,7 @@ local function build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, army_re
         arty_prep_done = st.arty_prep_done == true,
         live_ticks = army_read.next_ticks,
         elapsed_since_yield = st.yielded and ((army_read.next_ticks - (st.yield_tick or 0)) * 2) or 0,
+        other_sector_bleeding = has_other_sector_bleeding(s, st, army_read, rear_id),
         fwd_id = fwd_id,
         fwd_x = tx,
         fwd_y = ty,
@@ -1075,6 +1097,27 @@ local function combine_wave_units(forces)
     return wave
 end
 
+local function dispatch_flank_pin_order(ctx, next_st, bats)
+    if
+        next_st.flank_pin_target_id == nil
+        or type(bats) ~= 'table'
+        or bats.light == nil
+        or type(next_st.flank_pin_support) ~= 'string'
+    then
+        return false
+    end
+    local spec = HOST.AttackData.fire_support[next_st.flank_pin_support]
+    if not spec then
+        return false
+    end
+    local pin_tgt = {
+        id = next_st.flank_pin_target_id,
+        x = next_st.flank_pin_target_x,
+        y = next_st.flank_pin_target_y,
+    }
+    return HOST.AttackAdapter.execute_fire_support(ctx, bats.light, spec, pin_tgt)
+end
+
 local function record_fire_outcome(s, tgt_id, ok, support_id)
     if support_id == 'smoke' then
         -- Success sets full smoke TTL; failure backs off briefly without poisoning HE fire on tgt_id.
@@ -1108,7 +1151,7 @@ local function dispatch_wave_order(ctx, s, next_st, forces, order)
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
-    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y }
+    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = next_st.wave_cap or HOST.AttackData.max_wave_size
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
@@ -1167,6 +1210,7 @@ end
 
 local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
+    HOST.AttackAdapter.retreat_shattered_infantry(ctx, forces, HOST.AttackData.wounded_retreat_hp_frac or 0.25)
     local order = next_st.last_order
     if order == 'CALL_OFF_HOLD' then
         return execute_call_off_order(ctx, s, prev_active_ids, forces, next_st.hold_ticks)
@@ -1195,10 +1239,13 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
     elseif order == 'FIRE_SUPPORT' then
         return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
-        return dispatch_wave_order(ctx, s, next_st, forces, order)
+        local res = dispatch_wave_order(ctx, s, next_st, forces, order)
+        res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
+        return res
     elseif order == 'WAVE_ARRIVED' then
         -- Keep pressing into contact after arrival so wave companies engage defenders instead of stalling.
         local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         res.order = order
         res.arrived = true
         return res
@@ -1399,7 +1446,11 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         wave_y = wave_y,
         wave_moving = wave_moving,
         supply = HOST.Defense.read_supply(ctx.game, ctx.data),
-        ready_infantry = #forces.infantry,
+        ready_infantry = HOST.AttackAdapter.count_healthy_infantry(
+            ctx,
+            forces,
+            HOST.AttackData.wounded_retreat_hp_frac or 0.25
+        ),
         ready_tanks = #forces.tanks,
         ready_stormtroopers = forces.stormtroopers,
         attack_losses = attack_losses,
@@ -1505,6 +1556,22 @@ local function run_attack_tick()
     end
 end
 
+local function sync_yield_release_state(s, st, next_st, target_obj, rear)
+    if next_st.last_action == 'YIELD_TO_NEXT_LINE' then
+        s.yield_rear_id = rear ~= nil and PGGame.Get_Object_ID(rear) or nil
+    elseif next_st.yielded ~= true then
+        s.yield_rear_id = nil
+    end
+    if
+        st.yielded == true
+        and next_st.yielded ~= true
+        and next_st.last_action == 'HOLD'
+        and target_obj ~= nil
+    then
+        HOST.Defense.mark_trench_dangerous(DefenseManager, target_obj, 0)
+    end
+end
+
 ---Periodic live tactical AI tick (Stage 1 defence in defend mode, Stage 2 attack in attack mode).
 function V2_BestAI_DefenseTick()
     local s = ensure_state()
@@ -1535,7 +1602,7 @@ function V2_BestAI_DefenseTick()
     if tx == nil or ty == nil then
         return
     end
-    local snap = build_defense_snapshot(ctx, st, target_obj, tx, ty, rear, {
+    local snap = build_defense_snapshot(ctx, s, st, target_obj, tx, ty, rear, {
         field_count = field_count,
         field_hp = field_hp,
         losses = losses,
@@ -1544,6 +1611,7 @@ function V2_BestAI_DefenseTick()
         hp_probe = hp_probe,
         unknown_role = unknown_role,
         next_ticks = next_ticks,
+        by_sector = by_sector,
     })
     HOST.runtime.core.dispatch(HOST.runtime, s.root, {
         kind = 'ai_defense',
@@ -1552,6 +1620,7 @@ function V2_BestAI_DefenseTick()
     })
     local next_st = slot_data()
     if next_st then
+        sync_yield_release_state(s, st, next_st, target_obj, rear)
         apply_defense_decision(ctx, s, next_st, target_obj, tx, ty, rear)
         notify_witness('on_decision', snap, slot_data() or next_st)
     end
