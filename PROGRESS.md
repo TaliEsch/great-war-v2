@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+26 Dec · **[Held Ground](docs/tests/held-ground.md), Verdun.** P233a: Gemini confirmed one closing record. The return failed. Both German approaches showed zero previous battles. The fix keeps the count for diagnostics, not as proof of a return. Next: check the same May approach from Metz in P233b. Quiet changes of stars still lack an engine reading.
+
 26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
 
 26 Dec · **[Nancy](docs/tests/nancy.md), player 0.22.** P232c: Gemini confirmed a muddy crossing slowed regular German infantry. Claude confirmed the French defence. The fort and a machine-gun nest opened fire and the French took Y. The game returned to campaign. No claim on the exact speed, painted cover, weather or the attack planner. P232a and b stopped in setup.
@@ -96,7 +98,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields now request the game’s cover and shallow-water rules. The Nancy test checks unit cards, a wet crossing and the defending commander. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive:** [0.23](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 40 map overrides across twelve regions. In P233a Gemini confirmed the first flag record but failed the return from a different border. The marker and paid-turn guard remain unverified. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
+**Player archive:** [0.23](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 40 map overrides across twelve regions. The marker and paid-turn guard remain unverified. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 
