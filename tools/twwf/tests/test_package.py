@@ -251,7 +251,15 @@ class CombinedTrialTest(DailyPair):
             patch.object(player_front, "replay", side_effect=lambda root, _: replay(root)),
         ):
             art = daily.trial_tile(front=True)
-            path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
+            instances = package.WORK / "game/ModTools/src/xml/Instances.xml"
+            instances.parent.mkdir(parents=True, exist_ok=True)
+            instances.write_bytes(b"<Instances/>")
+            with self.assertRaisesRegex(ValueError, "unexpected field archive"):
+                player_front.build(art, projected.append)
+            seat.assert_not_called()
+            version.reset_mock()
+            with patch.object(package, "UPKEEP_INSTANCES", package.digest(instances.read_bytes())):
+                path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
             pers.assert_called_once_with(silent=False)
             for guard in (bombers, intel, rails, rain):
