@@ -1,0 +1,530 @@
+-- Thin additive strategic AI entrypoint wrapping unmodified stock `AI.TGWStrategicAI`.
+-- Implements Stage 6a (gq-ai-desk-3 Arm C dynamic limits + 4 mandatory safety rails) and
+-- Stage 6b (gq-ai-desk-4 Arm N need-based builder, cap <= 2/turn + 3 mandatory safety rails).
+-- Zero forked stock files, zero difficulty reads, weather kept stock, zero per-frame UpdateAI
+-- override, single-loaded module refs (matching V2_BestAI_Tactical.lua for non-caching
+-- build-17044257 Sandbox:restricted_require), and validated plain V2/Core + V2/Store state
+-- persisted in Save/Load-safe `V2_BestAI_StratState` for V2-started campaigns.
+
+local ok_stock, stock_res = pcall(function()
+    return require('AI.TGWStrategicAI')
+end)
+local stock_ok = ok_stock
+    and (stock_res == nil or stock_res == true)
+    and type(TGWStrategicAI) == 'table'
+    and type(InitializeAI) == 'function'
+
+local Core, Store, Util, StratData, StratRule, StratAdapter
+local deps_ok = stock_ok
+
+local function require_table(fn)
+    if not deps_ok then
+        return nil
+    end
+    local ok, mod = pcall(fn)
+    if ok and type(mod) == 'table' then
+        return mod
+    end
+    deps_ok = false
+    return nil
+end
+
+if deps_ok then
+    StratData = require_table(function()
+        return require('V2.Mechanics.enemy_commander_strategicData')
+    end)
+    StratRule = require_table(function()
+        return require('V2.Mechanics.enemy_commander_strategic')
+    end)
+    StratAdapter = require_table(function()
+        return require('AI.V2_Strategies.V2_AI_Strategic')
+    end)
+    Core = require_table(function()
+        return require('V2.Core')
+    end)
+    Store = require_table(function()
+        return require('V2.Store')
+    end)
+    Util = require_table(function()
+        return require('V2.Util')
+    end)
+end
+
+local function capture_stock_origs(host)
+    if type(TGWStrategicAI) ~= 'table' then
+        return
+    end
+    host.orig_on_cleared = TGWStrategicAI.OnAIClearedToStart
+    host.orig_end_turn = TGWStrategicAI.EndTurn
+    host.orig_conduct_move = TGWStrategicAI.ConductMovement
+    host.orig_can_move = TGWStrategicAI.CanMoveCorps
+    host.orig_plan_attacks = TGWStrategicAI.PlanAttacks
+    host.orig_espionage = TGWStrategicAI.ConductEspionage
+end
+
+local function init_host()
+    local host = {
+        stock_ok = stock_ok,
+        deps_ok = deps_ok,
+        core = Core,
+        store = Store,
+        util = Util,
+        data = StratData,
+        rule = StratRule,
+        adapter = StratAdapter,
+        runtime = nil,
+        hydrated_root = nil,
+        witness = nil,
+        orig_init = type(InitializeAI) == 'function' and InitializeAI or nil,
+        front_threat = {},
+        cap_tanks = {},
+        cap_arty = {},
+        cap_air = {},
+        targets_ready = false,
+    }
+    capture_stock_origs(host)
+    return host
+end
+
+-- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
+-- only serializes plain state in `V2_BestAI_StratState` and never touches witness closures).
+---@type table<string, any>
+local HOST = init_host()
+
+local function num(v, fallback)
+    local n = tonumber(v)
+    return n == nil and fallback or n
+end
+
+local function emit_witness(event_name, ...)
+    local w = HOST.witness
+    if type(w) == 'table' and type(w[event_name]) == 'function' then
+        pcall(w[event_name], ...)
+    end
+end
+
+local function make_runtime()
+    local noop = function() end
+    return {
+        config = {
+            schema = 3,
+            log_prefix = 'V2 strat ',
+            enabled = true,
+            effects = false,
+            receipt = false,
+            max_active = 2,
+            max_round = 1000,
+        },
+        core = HOST.core,
+        store = HOST.store,
+        util = HOST.util,
+        log = { result = noop, candidate = noop, ignored = noop, event = noop },
+        modules = { { rule = HOST.rule, data = HOST.data } },
+    }
+end
+
+local function ensure_state()
+    if type(V2_BestAI_StratState) ~= 'table' then
+        V2_BestAI_StratState = { disabled = not HOST.deps_ok, root = nil }
+    end
+    local s = V2_BestAI_StratState
+    if not HOST.deps_ok then
+        s.disabled = true
+        return s
+    end
+    if HOST.runtime == nil then
+        HOST.runtime = make_runtime()
+    end
+    if s.root == nil then
+        s.root = HOST.store.start(HOST.runtime, 0, nil, false)
+        HOST.hydrated_root = s.root
+    elseif s.root ~= HOST.hydrated_root then
+        -- Table identity changed (restored from a V2 campaign save by PG_Load):
+        -- re-validate plain saved state through V2/Store (`is_load = true`).
+        local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, s.root, true)
+        if ok and type(loaded) == 'table' then
+            s.root = loaded
+        else
+            s.root = HOST.store.start(HOST.runtime, 0, nil, false)
+        end
+        HOST.hydrated_root = s.root
+    end
+    s.disabled = false
+    return s
+end
+
+V2_BestAI_StratState = type(V2_BestAI_StratState) == 'table' and V2_BestAI_StratState
+    or { disabled = not deps_ok, root = nil }
+if deps_ok then
+    ensure_state()
+end
+
+local function slot_data()
+    local root = ensure_state().root
+    local slot = root and root.slots and root.slots.enemy_commander_strategic or nil
+    if type(slot) == 'table' and slot.disabled ~= true and type(slot.data) == 'table' then
+        return slot.data
+    end
+    return nil
+end
+
+local function dispatch_event(ev_kind, payload)
+    local s = ensure_state()
+    if not HOST.runtime or not s.root then
+        return nil
+    end
+    HOST.core.dispatch(HOST.runtime, s.root, { kind = ev_kind, round = 0, payload = payload })
+    HOST.hydrated_root = s.root
+    return slot_data()
+end
+
+local function ensure_cashflow_for_round(ai)
+    local sd = slot_data()
+    local round = math.max(0, math.floor(num(ai.GameRound, 0)))
+    if sd and sd.cashflow_round == round and sd.reserve_major ~= nil then
+        return sd
+    end
+    local cfg = HOST.data
+    return dispatch_event('strat_cashflow', {
+        gross = HOST.adapter.estimate_gross_income(ai, PGGame, cfg),
+        gold = num(ai.StrategicGoldBalance, 0),
+        chunk = num(ai.StrategicGoldToSupplyConversionAmount, cfg.default_supply_chunk),
+        round = round,
+    })
+end
+
+local function analyze_front_and_set_limits(ai)
+    local cfg = HOST.data
+    local sd = ensure_cashflow_for_round(ai)
+    local def_ratio = num(ai.Defense_CorpsVersusEnemyRatio, cfg.default_def_ratio)
+    local pri_mult = num(ai.AttackPlanning_PrimaryAssaultScoreTarget, cfg.default_pri_mult)
+    local stats, front_threat = HOST.adapter.collect_front_stats(ai, def_ratio)
+    local costs = {
+        inf = HOST.adapter.first_buildable_cost(PGAI, ai.TYPE_INFANTRY, cfg.default_inf_cost),
+        tank = HOST.adapter.first_buildable_cost(PGAI, ai.TYPE_TANK, cfg.default_tank_cost),
+        arty = HOST.adapter.first_buildable_cost(PGAI, ai.TYPE_ARTILLERY, cfg.default_arty_cost),
+        air = HOST.adapter.first_buildable_cost(PGAI, ai.TYPE_AIRCRAFT, cfg.default_air_cost),
+    }
+    local supply = {
+        balance = num(ai.StrategicSupplyBalance, 0),
+        assault_min = num(ai.Supply_PlannedAssaultMinimum, cfg.default_supply_assault_min),
+        desired_min = num(ai.Supply_DesiredMinimumBalance, cfg.default_supply_desired_min),
+    }
+    local ratios = {
+        def_ratio = def_ratio,
+        pri_mult = pri_mult,
+        min_attack_corps = num(ai.Behavior_MinimumAttackCorps, cfg.default_min_attack_corps),
+    }
+    local health = sd and sd.econ_health or 1.0
+    local lim = HOST.rule.compute_dynamic_limits(stats, supply, costs, ratios, health, cfg)
+    ai.Behavior_MinimumDefenseCorps = lim.min_def
+    ai.Behavior_MaximumDefenseCorps = lim.max_def
+    ai.Behavior_MaximumAttackCorps = lim.max_atk
+    ai.Behavior_MaximumAttacksPlanned = lim.max_planned
+    ai.Behavior_MaximumAttacksPerTurn = lim.max_per_turn
+    ai.AttackPlanning_MinimumWaitTime = lim.wait_turns
+    ai.CorpsInfantryBuildCount = lim.inf_build_count
+    ai.MaxBuildTanks = lim.max_tanks
+    ai.MaxBuildArtillery = lim.max_arty
+    ai.MaxBuildAircraft = lim.max_air
+    HOST.front_threat = front_threat
+    return sd
+end
+
+local function build_support_targets(ai)
+    local cfg = HOST.data
+    local sd = slot_data()
+    local regions = type(ai.OwnedRegions) == 'table' and ai.OwnedRegions or {}
+    local planned = HOST.adapter.planned_attack_set(ai)
+    local pri_mult = num(ai.AttackPlanning_PrimaryAssaultScoreTarget, cfg.default_pri_mult)
+    local def_ratio = num(ai.Defense_CorpsVersusEnemyRatio, cfg.default_def_ratio)
+    local rail = (sd and sd.cpp_refused_stack == true) and 1 or cfg.rail_default_support_stack
+    local caps =
+        HOST.rule.compute_support_targets(regions, HOST.front_threat, planned, pri_mult, def_ratio, rail)
+    HOST.cap_tanks, HOST.cap_arty, HOST.cap_air = caps.tanks, caps.arty, caps.air
+end
+
+local function espionage_cost_for_type(mtype)
+    if type(mtype) ~= 'number' then
+        return 0
+    end
+    local ok, v = pcall(PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost, mtype)
+    return (ok and type(v) == 'number' and v > 0) and v or 0
+end
+
+local function max_active_espionage_cost(ai)
+    local round = num(ai.GameRound, 0)
+    local best = 0
+    local checks = {
+        { round > 2, ai.ESPIONAGE_TYPE_REGION_INTEL },
+        { round > 2, ai.ESPIONAGE_TYPE_ARMY_INTEL },
+        { round > 10, ai.ESPIONAGE_TYPE_COUNTER_INTEL },
+        { round > 20, ai.ESPIONAGE_TYPE_THEFT },
+        { round > 30, ai.ESPIONAGE_TYPE_SABOTAGE },
+    }
+    for i = 1, #checks do
+        if checks[i][1] then
+            local c = espionage_cost_for_type(checks[i][2])
+            if c > best then
+                best = c
+            end
+        end
+    end
+    return best > 0 and best or HOST.data.default_espionage_cost
+end
+
+local function desired_supply_target(ai)
+    if num(ai.StrategicGoldBalance, 0) > num(ai.Gold_ConvertAbundantSupplyTotal, 0) then
+        return num(ai.Supply_DesiredMaximumBalance, 3000)
+    end
+    return num(ai.Supply_DesiredMinimumBalance, 1500)
+end
+
+local function execute_building_selection(ai, sorted, reserve_inf, reserve_major, cap)
+    local cfg = HOST.data
+    local built_count = 0
+    local built_region = {}
+    local built_cat = {}
+    for i = 1, #sorted do
+        if cap > 0 and built_count >= cap then
+            break
+        end
+        local c = sorted[i]
+        local rkey = tostring(c.RegionID) .. ':' .. tostring(c.Category)
+        if not built_region[c.RegionID] and not built_cat[rkey] then
+            ai:UpdateCurrency(true)
+            local gold = num(ai.StrategicGoldBalance, 0)
+            local floor_g = HOST.rule.required_build_floor(c, reserve_inf, reserve_major, cfg)
+            if (gold - c.Cost) >= floor_g then
+                local ok = PGAI.AIUtilStrategic_Build_Object(c.Name, c.RegionID)
+                if ok then
+                    built_count = built_count + 1
+                    built_region[c.RegionID] = true
+                    built_cat[rkey] = true
+                    ai:UpdateCurrency(true)
+                    emit_witness('on_structure_built', c, built_count)
+                end
+            end
+        end
+    end
+end
+
+function V2_BestAI_Strat_AttachWitness(w)
+    HOST.witness = type(w) == 'table' and w or nil
+end
+
+function V2_BestAI_Strat_StoreRoot()
+    return ensure_state().root
+end
+
+function V2_BestAI_Strat_ConductEspionage(self)
+    self:UpdateCurrency(true)
+    local sd = ensure_cashflow_for_round(self)
+    local reserve_major = sd and sd.reserve_major or 1000
+    local cost = max_active_espionage_cost(self)
+    if (num(self.StrategicGoldBalance, 0) - cost) < reserve_major then
+        return
+    end
+    if type(HOST.orig_espionage) == 'function' then
+        return HOST.orig_espionage(self)
+    end
+end
+
+function V2_BestAI_Strat_OnAIClearedToStart(data, params)
+    local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
+    if type(ai) ~= 'table' then
+        return nil
+    end
+    ai:UpdateCurrency(true)
+    ensure_cashflow_for_round(ai)
+    emit_witness('on_turn_cleared', ai)
+    if type(HOST.orig_on_cleared) == 'function' then
+        return HOST.orig_on_cleared(data, params)
+    end
+end
+
+function V2_BestAI_Strat_EndTurn(self)
+    self:UpdateCurrency(true)
+    dispatch_event('strat_cashflow', {
+        end_turn = true,
+        gold = num(self.StrategicGoldBalance, 0),
+    })
+    if type(HOST.orig_end_turn) == 'function' then
+        return HOST.orig_end_turn(self)
+    end
+end
+
+function V2_BestAI_Strat_ConvertCurrency(self)
+    self:UpdateCurrency(true)
+    local cfg = HOST.data
+    local sd = ensure_cashflow_for_round(self)
+    local reserve_major = sd and sd.reserve_major or 1000
+    local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
+    local desired = desired_supply_target(self)
+    local chunk = num(self.StrategicGoldToSupplyConversionAmount, cfg.default_supply_chunk)
+    local low_sup_thr = num(self.Supply_PlannedAssaultMinimum, cfg.default_supply_assault_min) * 2
+    local count = 0
+    while num(self.StrategicSupplyBalance, 0) < desired and count < 5 do
+        local floor_g = num(self.StrategicSupplyBalance, 0) < low_sup_thr and reserve_inf or reserve_major
+        local gold = num(self.StrategicGoldBalance, 0)
+        if (gold - chunk) < floor_g then
+            break
+        end
+        if not PGAI.AIUtilStrategic_Convert_Resources_To_Supply(chunk) then
+            break
+        end
+        self:UpdateCurrency(true)
+        count = count + 1
+    end
+end
+
+function V2_BestAI_Strat_Purchase(self)
+    self:UpdateCurrency(true)
+    local sd = analyze_front_and_set_limits(self)
+    local reserve_inf = sd and sd.reserve_inf or HOST.data.default_supply_chunk
+    if num(self.StrategicGoldBalance, 0) <= reserve_inf then
+        return
+    end
+    self:BuildCorpsShoppingList()
+    self:PurchaseUnits()
+end
+
+function V2_BestAI_Strat_PurchaseUnits(self)
+    local cfg = HOST.data
+    local sd = ensure_cashflow_for_round(self)
+    local reserve_major = sd and sd.reserve_major or 1000
+    local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
+    local inf_cost = HOST.adapter.first_buildable_cost(PGAI, self.TYPE_INFANTRY, cfg.default_inf_cost)
+    local idx = 1
+    while idx <= #self.CorpsShoppingList do
+        self:UpdateCurrency(true)
+        local build_obj = self.CorpsShoppingList[idx]
+        local build_cost = num(self.CorpsShoppingListPrices[idx], 0)
+        local req_floor = (build_cost <= inf_cost * cfg.inf_cost_mult_floor) and reserve_inf or reserve_major
+        if (num(self.StrategicGoldBalance, 0) - build_cost) >= req_floor then
+            local ok = PGAI.AIUtilStrategic_Build_Object(build_obj, 0)
+            if ok then
+                table.remove(self.CorpsShoppingList, idx)
+                table.remove(self.CorpsShoppingListPrices, idx)
+                self:UpdateCurrency(true)
+                self.InitialHeatMapDone = false
+            else
+                idx = idx + 1
+            end
+        else
+            table.remove(self.CorpsShoppingList, idx)
+            table.remove(self.CorpsShoppingListPrices, idx)
+        end
+    end
+end
+
+function V2_BestAI_Strat_PlanAttacks(self)
+    analyze_front_and_set_limits(self)
+    if type(HOST.orig_plan_attacks) == 'function' then
+        return HOST.orig_plan_attacks(self)
+    end
+end
+
+function V2_BestAI_Strat_ConductMovement(self)
+    analyze_front_and_set_limits(self)
+    HOST.targets_ready = false
+    local before_snap = HOST.adapter.snapshot_support_counts(self, PGAI)
+    local res = type(HOST.orig_conduct_move) == 'function' and HOST.orig_conduct_move(self) or nil
+    local stack_events = HOST.adapter.inspect_support_stack_moves(self, PGAI, before_snap)
+    for i = 1, #stack_events do
+        local ev = stack_events[i]
+        if not ev.accepted then
+            dispatch_event('strat_stack_refused', {})
+        end
+        emit_witness('on_support_stack_check', ev)
+    end
+    return res
+end
+
+function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type, nat_check)
+    local is_air = move_type == self.MOVEMENT_TYPE_AIRCRAFT
+    local is_arty = move_type == self.MOVEMENT_TYPE_ARTILLERY
+    local is_tank = move_type == self.MOVEMENT_TYPE_TANKS
+    if not (is_air or is_arty or is_tank) then
+        if type(HOST.orig_can_move) == 'function' then
+            return HOST.orig_can_move(self, regions, from_idx, to_idx, move_type, nat_check)
+        end
+        return 0, 'no stock can_move'
+    end
+    if not HOST.targets_ready then
+        build_support_targets(self)
+        HOST.targets_ready = true
+    end
+    local src = regions[from_idx]
+    local dst = regions[to_idx]
+    local cap_tbl, cur_dst, cur_src, mov_src
+    if is_air then
+        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_air, dst.Aircraft, src.Aircraft, src.MovableAircraft
+    elseif is_arty then
+        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_arty, dst.Artillery, src.Artillery, src.MovableArtillery
+    else
+        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_tanks, dst.Tanks, src.Tanks, src.MovableTanks
+    end
+    local planned = HOST.adapter.planned_attack_set(self)
+    return HOST.rule.can_move_support(
+        src,
+        dst,
+        cap_tbl,
+        planned,
+        cur_src,
+        cur_dst,
+        mov_src,
+        nat_check,
+        self.NationalityFrench
+    )
+end
+
+function V2_BestAI_Strat_BuildStructures(self)
+    self:UpdateCurrency(true)
+    local cfg = HOST.data
+    local sd = ensure_cashflow_for_round(self)
+    local rows = HOST.adapter.collect_heatmap_rows(self, sd and sd.combat_heat)
+    sd = dispatch_event('strat_heat', { rows = rows }) or sd
+    local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
+    local reserve_major = sd and sd.reserve_major or 1000
+    if num(self.StrategicGoldBalance, 0) <= reserve_inf then
+        return
+    end
+    local heat_tbl = sd and sd.combat_heat or {}
+    local candidates = HOST.adapter.gather_building_candidates(self, PGAI, PGGame, HOST.rule, cfg, heat_tbl)
+    if #candidates == 0 then
+        return
+    end
+    local sorted = HOST.rule.sort_building_candidates(candidates)
+    execute_building_selection(self, sorted, reserve_inf, reserve_major, cfg.rail_default_build_cap)
+end
+
+local function install_hooks(ai)
+    if not HOST.deps_ok or type(ai) ~= 'table' then
+        return false
+    end
+    ai.ConductEspionage = V2_BestAI_Strat_ConductEspionage
+    ai.OnAIClearedToStart = V2_BestAI_Strat_OnAIClearedToStart
+    ai.EndTurn = V2_BestAI_Strat_EndTurn
+    ai.ConvertCurrencyToSupply = V2_BestAI_Strat_ConvertCurrency
+    ai.Purchase = V2_BestAI_Strat_Purchase
+    ai.PurchaseUnits = V2_BestAI_Strat_PurchaseUnits
+    ai.PlanAttacks = V2_BestAI_Strat_PlanAttacks
+    ai.ConductMovement = V2_BestAI_Strat_ConductMovement
+    ai.CanMoveCorps = V2_BestAI_Strat_CanMoveCorps
+    ai.BuildStructures = V2_BestAI_Strat_BuildStructures
+    return true
+end
+
+function InitializeAI(player_id, faction_type)
+    if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
+        install_hooks(TGWStrategicAI)
+    end
+    if type(HOST.orig_init) == 'function' then
+        HOST.orig_init(player_id, faction_type)
+    end
+    if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
+        analyze_front_and_set_limits(TGWStrategicAI)
+        emit_witness('on_init', TGWStrategicAI)
+    end
+end
