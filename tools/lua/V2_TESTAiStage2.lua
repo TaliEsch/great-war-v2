@@ -234,6 +234,43 @@ local function emit_wave_size_receipt(emit, seen, exec)
     end
 end
 
+local COPY_BUDGET = 2048
+
+local function count_copy_nodes(val, skip_root_witness)
+    local total = 0
+    local function visit(x, is_root)
+        total = total + 1
+        if type(x) ~= 'table' or total > COPY_BUDGET then
+            return
+        end
+        for k, v in pairs(x) do
+            if not (is_root and skip_root_witness and (k == 'polled_hp' or k == 'polled_peak_hp')) then
+                visit(k, false)
+                visit(v, false)
+            end
+        end
+    end
+    visit(val, true)
+    -- Include the outer `{ kind = ..., round = 0, payload = ... }` dispatch wrapper (7 nodes).
+    return total + 7
+end
+
+local function emit_copy_budget(emit, seen, payload)
+    if type(payload) ~= 'table' then
+        return
+    end
+    local nodes = count_copy_nodes(payload, true)
+    if nodes >= 1024 then
+        emit_ack(emit, seen, 'atk_cpy_50')
+    end
+    if nodes >= 1536 then
+        emit_ack(emit, seen, 'atk_cpy_75')
+    end
+    if nodes >= 1843 then
+        emit_ack(emit, seen, 'atk_cpy_90')
+    end
+end
+
 local function emit_order_receipt(emit, seen, payload, st, exec, server)
     local ok = type(exec) == 'table' and exec.executed == true
     emit_wave_size_receipt(emit, seen, exec)
@@ -295,6 +332,7 @@ function M.create(emit)
         end,
         on_attack_decision = function(payload, st, exec, ticks, server)
             emit_ticks(emit, seen, payload, ticks or 0)
+            emit_copy_budget(emit, seen, payload)
             if type(st) ~= 'table' then
                 return
             end

@@ -6,7 +6,9 @@ or Campaign ``AIPLAYER`` / ``AIPLAYER_*`` — never by faction name string), pai
 ``Found file`` ``V2_TEST_*.lua`` (Stage 1)
 or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
 checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
-timing window, requires paired ``ax_*``/``vg_*`` coordinate receipts with vanguard
+timing window (or bounded ``0-240 s`` ``atk_called_off`` to Wave 2 ``atk_wave_arrived``
+window when an intervening ``HOLD_REBUILD`` occurred), requires paired ``ax_*``/``vg_*``
+coordinate receipts with vanguard
 arrival within the axis sector, enforces the mandatory ``>= 10`` post-arrival
 AI mobile-unit contact hits gate against player units and ``atk_fallback`` rejection
 (``--stage auto|1|2``), scans
@@ -46,7 +48,7 @@ _RECEIPT2_RE = re.compile(r"Found file\b.*V2_TEST2_([A-Za-z0-9_]+)\.lua\b", re.I
 _TACTICAL_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_TACTICAL\.lua\b", re.IGNORECASE)
 _DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST2?_(?:atk_)?delegate_ok\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
-    r"(?:Lua error|LUA_ERROR|Script error|stack traceback|attempt to (?:index|call|perform)|"
+    r"(?:Lua error|LUA_ERROR|\bScript error|stack traceback|attempt to (?:index|call|perform)|"
     r"BAD DATA|InWire|invalid state)",
     re.IGNORECASE,
 )
@@ -100,6 +102,9 @@ _STAGE2_REQUIRED = (
 )
 # Prep fire triggers at weapon engagement range (2400..4000u); atk_wave_arrived requires close contact (<= 650u).
 STAGE2_MAX_PREP_TO_ARRIVAL_S = 120.0
+# When Wave 1 calls off (HOLD_REBUILD max 60 ticks = 120s) before Wave 2 arrives, bound post-call-off arrival
+# to rebuild_max (120s) + prep-to-arrival (120s) = 240s so indefinite post-call-off stalls still fail.
+STAGE2_MAX_REBUILD_TO_ARRIVAL_S = 240.0
 # Axis sector radius (3600u, enemy_commander_attackData.lua) + close-contact range (650u):
 # allows arrival on a forward spotted enemy company inside the axis sector while rejecting backline stalls.
 STAGE2_MAX_AXIS_VANGUARD_DIST = 4250.0
@@ -180,6 +185,7 @@ class GradeReport:
     damage: DamageSummary
     mod_log: ModLogSummary
     prep_to_arrival_s: float | None = None
+    post_calloff_arrival_s: float | None = None
 
 
 def parse_log_ts(text: str) -> datetime | None:
@@ -702,7 +708,28 @@ def _check_stage2_coords(mod_log: ModLogSummary, damage: DamageSummary) -> list[
     return []
 
 
-def _evaluate_stage2_gates(damage: DamageSummary, mod_log: ModLogSummary) -> tuple[str, list[str], float | None]:
+def _check_stage2_timing(mod_log: ModLogSummary) -> tuple[list[str], float | None, float | None]:
+    if "atk_prep_fired" not in mod_log.receipt_epoch_s or "atk_wave_arrived" not in mod_log.receipt_epoch_s:
+        return [], None, None
+    prep_ts = mod_log.receipt_epoch_s["atk_prep_fired"]
+    arr_ts = mod_log.receipt_epoch_s["atk_wave_arrived"]
+    prep_to_arrival = round(arr_ts - prep_ts, 3)
+    if prep_to_arrival < 0.0:
+        return [f"prep_to_arrival_out_of_window({prep_to_arrival}s)"], prep_to_arrival, None
+    call_off_ts = mod_log.receipt_epoch_s.get("atk_called_off")
+    if call_off_ts is not None and prep_ts <= call_off_ts <= arr_ts:
+        post_co = round(arr_ts - call_off_ts, 3)
+        if post_co > STAGE2_MAX_REBUILD_TO_ARRIVAL_S:
+            return [f"post_calloff_arrival_out_of_window({post_co}s)"], prep_to_arrival, post_co
+        return [], prep_to_arrival, post_co
+    if prep_to_arrival > STAGE2_MAX_PREP_TO_ARRIVAL_S:
+        return [f"prep_to_arrival_out_of_window({prep_to_arrival}s)"], prep_to_arrival, None
+    return [], prep_to_arrival, None
+
+
+def _evaluate_stage2_gates(
+    damage: DamageSummary, mod_log: ModLogSummary
+) -> tuple[str, list[str], float | None, float | None]:
     reasons = _collect_common_log_failures(mod_log)
     paired = set(mod_log.paired)
     for req in _STAGE2_REQUIRED:
@@ -723,14 +750,9 @@ def _evaluate_stage2_gates(damage: DamageSummary, mod_log: ModLogSummary) -> tup
             )
     elif damage.ai_infantry_hits_on_human < MIN_CONTACT_HITS:
         reasons.append(f"missing_ai_infantry_contact(hits={damage.ai_infantry_hits_on_human})")
-    prep_to_arrival: float | None = None
-    if "atk_prep_fired" in mod_log.receipt_epoch_s and "atk_wave_arrived" in mod_log.receipt_epoch_s:
-        prep_to_arrival = round(
-            mod_log.receipt_epoch_s["atk_wave_arrived"] - mod_log.receipt_epoch_s["atk_prep_fired"], 3
-        )
-        if prep_to_arrival < 0.0 or prep_to_arrival > STAGE2_MAX_PREP_TO_ARRIVAL_S:
-            reasons.append(f"prep_to_arrival_out_of_window({prep_to_arrival}s)")
-    return ("PASS" if not reasons else "FAIL (stage2)"), reasons, prep_to_arrival
+    timing_reasons, prep_to_arrival, post_calloff = _check_stage2_timing(mod_log)
+    reasons.extend(timing_reasons)
+    return ("PASS" if not reasons else "FAIL (stage2)"), reasons, prep_to_arrival, post_calloff
 
 
 def grade_stage2(
@@ -751,7 +773,7 @@ def grade_stage2(
         ai_owner_prefix,
         contact_after_epoch_s=arrival_epoch_s,
     )
-    verdict, reasons, prep_to_arrival = _evaluate_stage2_gates(damage, mod_log)
+    verdict, reasons, prep_to_arrival, post_calloff = _evaluate_stage2_gates(damage, mod_log)
     sensing = sorted(
         r
         for r in mod_log.paired
@@ -769,6 +791,7 @@ def grade_stage2(
         damage=damage,
         mod_log=mod_log,
         prep_to_arrival_s=prep_to_arrival,
+        post_calloff_arrival_s=post_calloff,
     )
 
 
@@ -811,9 +834,17 @@ def format_report(report: GradeReport) -> str:
         )
         lines.append(f"Axis coords:         (~{coords['ax_x']}, ~{coords['ax_y']}){vg_str}")
     if report.prep_to_arrival_s is not None:
-        lines.append(
-            f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s (window 0..{int(STAGE2_MAX_PREP_TO_ARRIVAL_S)}s)"
-        )
+        if report.post_calloff_arrival_s is not None:
+            lines.append(
+                f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s "
+                f"(post-call-off arrival {report.post_calloff_arrival_s:.3f}s, "
+                f"window 0..{int(STAGE2_MAX_REBUILD_TO_ARRIVAL_S)}s)"
+            )
+        else:
+            lines.append(
+                f"Prep->arrival timing: {report.prep_to_arrival_s:.3f}s "
+                f"(window 0..{int(STAGE2_MAX_PREP_TO_ARRIVAL_S)}s)"
+            )
     if report.reasons:
         lines.append(f"Reasons: {', '.join(report.reasons)}")
     return "\n".join(lines)

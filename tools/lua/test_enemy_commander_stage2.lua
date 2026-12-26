@@ -2643,6 +2643,16 @@ local function test_p222c_nil_hp_and_destroyed_company_live()
     confirm(type(atk_slot) == 'table' and (atk_slot.axis_losses or 0) >= 0.99)
 end
 
+local function make_stage2_witness(lenv)
+    local w_mod = load_mod((arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua', lenv)
+    local emitted = {}
+    local w = w_mod.create(function(name)
+        emitted[name] = true
+        return true
+    end)
+    return w, emitted
+end
+
 local function test_p222c_stall_pullback_and_witness_receipts()
     -- (1) Stall-triggered HOLD_REBUILD preserves last_axis_x/y across reset_stalled_wave_state so follow-up
     -- sustained pullback ticks (hold_ticks == 5) still pull forward-exposed survivors toward HQ.
@@ -2677,12 +2687,7 @@ local function test_p222c_stall_pullback_and_witness_receipts()
     confirm(#lcalls.moves > prev_moves)
 
     -- (2) Positive assertions that V2_TESTAiStage2.create emits all five new witness receipts.
-    local w_mod = load_mod((arg[1] and (arg[1] .. 'AI/') or 'tools/lua/') .. 'V2_TESTAiStage2.lua', lenv)
-    local emitted = {}
-    local w = w_mod.create(function(name)
-        emitted[name] = true
-        return true
-    end)
+    local w, emitted = make_stage2_witness(lenv)
     w.on_attack_decision(
         {},
         { axis_x = 0, axis_y = 6500, axis_kind = 'CONTROL_POINT' },
@@ -2801,6 +2806,112 @@ local function test_p223b_soldier_scale_and_long_range_flank_engage()
     confirm(sent_f == 1 and eng_f == 1 and #log.attacks == 1 and log.attacks[1].tgt == 8411)
 end
 
+local function test_p223c_util_copy_budget_and_slot_disabled_fallback()
+    -- (1) P223c regression: 150 enemy objects (60 unused TRENCH_CONNECTOR + 60 works + 30 spotted companies)
+    -- plus 20 AI companies MUST stay well under V2/Util.lua's 2048-node util.copy budget (zero slot disable).
+    local enemies = {
+        { id = 9001, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -6000 },
+    }
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9100 + i,
+            owner = 2,
+            kind = 'TRENCH_CONNECTOR_ALLIED',
+            x = -6000 + i * 50,
+            y = -5000,
+        }
+    end
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9200 + i,
+            owner = 2,
+            kind = i % 2 == 0 and 'FIRING_TRENCH_ALLIED' or 'TRENCH_SPUR_MG_ALLIED',
+            x = -6000 + i * 60,
+            y = -5500,
+        }
+    end
+    for i = 1, 30 do
+        enemies[#enemies + 1] = {
+            id = 9300 + i,
+            owner = 2,
+            kind = 'COMPANY_INF_BRITISH_00',
+            x = -6000 + i * 80,
+            y = -5800,
+        }
+    end
+    for i = 1, 100 do
+        enemies[#enemies + 1] = {
+            id = 9400 + i,
+            owner = 2,
+            kind = 'GRID_PLACE_RAZORWIRE_00',
+            x = -5000 + i * 40,
+            y = -4800,
+        }
+    end
+    local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, enemies, false, 20)
+    local def_list = lgd.Assets.DefensiveCompanies
+    lgd.Assets.DefensiveCompanies = {
+        GetObjects = function()
+            return def_list
+        end,
+    }
+    local live_w, live_emitted = make_stage2_witness(lenv)
+    local seen_polled_hp, seen_polled_peak = false, false
+    lenv.V2_BestAI_AttachWitness({
+        forced_persona = 'ELASTIC_COUNTERPUNCHER',
+        force_attack = true,
+        on_attack_decision = function(payload, st, exec, ticks, srv)
+            if type(payload) == 'table' and type(payload.polled_hp) == 'table' and next(payload.polled_hp) then
+                seen_polled_hp = true
+            end
+            if
+                type(payload) == 'table'
+                and type(payload.polled_peak_hp) == 'table'
+                and next(payload.polled_peak_hp)
+            then
+                seen_polled_peak = true
+            end
+            live_w.on_attack_decision(payload, st, exec, ticks, srv)
+        end,
+        on_attack_fallback = function()
+            lreceipts[#lreceipts + 1] = 'AI.V2_TEST2_atk_fallback'
+        end,
+    })
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 12 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    local atk_slot = lenv.V2_BestAI_StoreRoot().slots.enemy_commander_attack
+    confirm(atk_slot ~= nil and atk_slot.disabled ~= true)
+    confirm(seen_polled_hp == true and seen_polled_peak == true)
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+    confirm(live_emitted['AI.V2_TEST2_atk_cpy_90'] == nil)
+    confirm(atk_slot.data.wave_launched == true)
+
+    -- (2) Copy-budget high-water receipts fire at 50%/75%/90% of V2/Util.lua's 2048-node cap.
+    local w, emitted = make_stage2_witness(lenv)
+    local big = {}
+    for i = 1, 512 do
+        big[i] = i
+    end
+    w.on_attack_decision({ enemy_objects = big }, {}, {}, 1)
+    confirm(emitted['AI.V2_TEST2_atk_cpy_50'] == true and emitted['AI.V2_TEST2_atk_cpy_75'] == nil)
+    for i = 513, 930 do
+        big[i] = i
+    end
+    w.on_attack_decision({ enemy_objects = big }, {}, {}, 2)
+    confirm(emitted['AI.V2_TEST2_atk_cpy_75'] == true and emitted['AI.V2_TEST2_atk_cpy_90'] == true)
+
+    -- (3) If V2/Core ever disables enemy_commander_attack during dispatch, run_attack_tick_body MUST
+    -- loudly emit atk_fallback instead of silently handing off to stock AI.
+    atk_slot.data.phase = 'HOLD_REBUILD'
+    atk_slot.data.hold_ticks = 1
+    atk_slot.data.call_off_reason = 'bogus_force_disable'
+    lenv.V2_BestAI_DefenseTick()
+    confirm(lenv.V2_BestAI_State.attack_fallback == true)
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
@@ -2815,4 +2926,5 @@ test_p222c_calloff_reasons_and_nil_hp_guard()
 test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
+test_p223c_util_copy_budget_and_slot_disabled_fallback()
 print('test_enemy_commander_stage2: PASS')
