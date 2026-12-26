@@ -14,7 +14,7 @@ The seven permanent bowls represent the hill after 14 May 1916, not exact survey
 ## Eleven checks · paper only
 
 1. D0 `[591:807]` → D1 `[31:247]`, subtract 22400; survey heights and kept woods agree. Recheck every finished layer later.
-2. No new steep belt at the cut. D0 spans 153.1–226.2 m, D1 171.1–288.9 m. Mean Allied height advantage 0.0 / 16.3 m.
+2. No new steep belt at the cut. D0 spans 153.1–226.2 m, D1 171.1–288.9 m. Mean Allied minus German height −0.2 / +16.3 m.
 3. Keep Cheppy, the forge, Papeterie, the ridge copses and lower Vauquois lane. Do not restore the lost summit street.[2]
 4. R01 gravel runs through both fields. Protect R01/R13/R17/R18 mouths near X −6971/+10088/−12842/−85, widths 320/240/150/150. Independent smoothed lines differ by <0.22 units before the final tie.
 5. R06 starts at the last houses on the near bank, not a crossing. All other ends join or reach the rim. No taper order.
@@ -22,10 +22,10 @@ The seven permanent bowls represent the hill after 14 May 1916, not exact survey
 7. Match wear across the cut in production. No wear or battle state supplied here.
 8. All eight entrances per field reach every site on paper. Each 1600-unit inward ray clears surveyed water by ≥553. Both fields have dry 440-wide lanes at X −9000 and +6200 across Y ±5300, even excluding bridges. Recheck movement after rendering.
 9. D0 N (4340,10020) uses a sheltered hollow 5500 from the rear, within the 5540 limit. D1 S (4340,−12380) fits whole. Of 5960 firing/communication candidates, 4818 fit and 1142 stay behind whole. No wire or emplacements.
-10. Reviewed both period overlays and same-axis summit comparison. Repeat with final paint before saving.
+10. Reviewed both period overlays, the revised D0 ridge bend at the forge crossing and the same-axis summit comparison. Repeat with final paint before saving.
 11. Buante (80, Pit) and Vauquois hollow (40, open) continue at X −11740 and −2306. All 1073 shared wet cells match including the eastern feeder. Inherit the mill crossing; only the second R17 crossing is new. Check both finished banks.[3]
 
-**Deployment.** HQ spans 24258 / 26622; gap 5760 on both bent fronts. German:Allied buildable cells 181600:177693 and 178220:179808. D1 nearest flag setbacks 1400:2640. Dry horizontal basic firing centres A/B/X/Y, endpoints X ±960: D0 (−8140,−7580), (9620,−5180), (−4780,4420), (5780,6020); D1 (−4300,−5980), (2420,−4380), (−5260,6820), (6260,6820). At least 788 units spare beyond exclusion masks.[4]
+**Deployment.** The D0 lines follow the eastern Cheppy ridge and turn back at the forge crossing. The lead’s landform trial measured local slope variation 0.553 there, up from 0.532 on the shallower front. HQ spans 24258 / 26622; gap 5760 on both bent fronts. German:Allied buildable cells 181690:177577 and 178220:179808. D1 nearest flag setbacks 1400:2640. Dry horizontal basic firing centres A/B/X/Y, endpoints X ±960: D0 (−8140,−7580), (9620,−5180), (−4780,4420), (5780,6020); D1 (−4300,−5980), (2420,−4380), (−5260,6820), (6260,6820). At least 700 units spare beyond exclusion masks.[4]
 
 [1] © OpenStreetMap contributors (ODbL), modern exclusions only: bounding box covers 54.35% of D0 play and all D1. No modern linear work or quarry detected. D1 scanline advisory (0.110 m high-pass RMS), not an earthwork. No correction.
 
