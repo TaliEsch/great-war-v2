@@ -53,5 +53,100 @@ return function(data)
             F2 = { { -4300, 3620 }, { 2900, 2820 } },
         },
     }
+    -- Strategic_Regions.xml: Nancy (2) → Metz (4), Château-Thierry (4) → Meaux (3).
+    -- Metz retains its stock opening. Both attacks run north, but at Meaux
+    -- it is the German army that approaches from the south.
+    data.routes[20] = {
+        source = 13,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 2,
+        maximum = 4,
+        year = 1916,
+        sites = { [2] = 'metzb', [3] = 'metzc', [4] = 'metzd' },
+    }
+    data.routes[91] = {
+        source = 16,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 4,
+        maximum = 3,
+        year = 1916,
+        sites = { 'meauxa', 'meauxb', 'meauxc' },
+    }
+    data.sites.metzb = {
+        title = 'Vionville',
+        instance = 'V2_METZ_D1_VIONVILLE_FLAVIGNY_1916',
+        homeX = -1420,
+        homeY = -10780,
+        awayX = 5300,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -3580 }, { 8660, -3580 } },
+            F2 = { { -2380, 5220 }, { 8180, 6820 } },
+        },
+    }
+    data.sites.metzc = {
+        title = 'Rezonville',
+        instance = 'V2_METZ_D2_REZONVILLE_1916',
+        homeX = 5300,
+        homeY = -10780,
+        awayX = -6220,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -5180 }, { -1420, -4380 }, { 8660, -3580 } },
+            F2 = { { -9580, 4420 }, { -3340, 6820 }, { 4340, 5220 } },
+        },
+    }
+    data.sites.metzd = {
+        title = 'Gravelotte',
+        instance = 'V2_METZ_D3_REZONVILLE_GRAVELOTTE_1916',
+        homeX = -6220,
+        homeY = -10780,
+        awayX = 1940,
+        awayY = 12420,
+        relief = {
+            F1 = { { -8140, -2780 }, { -460, -4380 } },
+            F2 = { { -5260, 5220 }, { 3380, 5220 } },
+        },
+    }
+    data.sites.meauxa = {
+        title = 'Trocy-en-Multien',
+        instance = 'V2_MEAUX_D0_TROCY_EN_MULTIEN_1916',
+        homeX = -9100,
+        homeY = 11620,
+        awayX = -8140,
+        awayY = -12380,
+        relief = {
+            F1 = { { -460, 3620 }, { 5300, 3620 }, { 8660, 9220 } },
+            F2 = { { -6700, -5180 }, { 1460, -4380 }, { 7220, -4380 } },
+        },
+    }
+    data.sites.meauxb = {
+        title = 'Etrepilly',
+        instance = 'V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916',
+        homeX = 7220,
+        homeY = 11620,
+        awayX = -9100,
+        awayY = -10780,
+        relief = {
+            F1 = { { -7180, 5220 }, { 4340, 3620 } },
+            F2 = { { -8620, -3580 }, { 6740, -3580 } },
+        },
+    }
+    data.sites.meauxc = {
+        title = 'Barcy-Chambry',
+        instance = 'V2_MEAUX_D2_BARCY_CHAMBRY_1916',
+        homeX = -5740,
+        homeY = 12420,
+        awayX = 7220,
+        awayY = -10780,
+        relief = {
+            F1 = { { -5260, 3620 }, { 1940, 4420 }, { 8660, 7620 } },
+            F2 = { { -6700, -3580 }, { -1420, -5980 }, { 9620, -3580 } },
+        },
+    }
     return data
 end

@@ -38,6 +38,27 @@ def _replace(node, key, replacement):
     return node[0], [(k, replacement if k == key else v) for k, v in node[1]]
 
 
+def play_rectangle(grid, bounds):
+    """Keep stock rounding, but never let the editor restore a longer rear."""
+    # The editor takes its rectangle from TED 1/259, even when both SOBs
+    # prescribe a shorter field. Tags 5 and 6 are opposite XYZ corners.
+    raw = _child(grid, 259)
+    require(isinstance(raw, bytes), "expected a TED play rectangle")
+    parts = fields(raw)
+    require(list(parts) == [5, 6, 7] and all(len(v) == XYZ.size for v in parts.values()), "unknown TED rectangle")
+    low, high = (XYZ.unpack(parts[k]) for k in (5, 6))
+    x, y, z = high
+    require(x > 0 and y > 0 and isfinite(x + y) and z == 0 and low == (-x, -y, 0), "invalid TED corners")
+    (left, bottom), (right, top) = bounds
+    require(right > 0 and top > 0 and (left, bottom) == (-right, -top), "invalid play rectangle")
+    if max(abs(right - x), abs(top - y)) <= CELL_SIZE / 2:
+        return grid
+    require(right == x and top < y, "cannot widen or move the TED play rectangle")
+    for key, edge in ((5, bottom), (6, top)):
+        parts[key] = parts[key][:4] + struct.pack("<f", edge) + parts[key][8:]
+    return _replace(grid, 259, b"".join(bytes((tag, len(v))) + v for tag, v in parts.items()))
+
+
 def without_parent_decals(repainted, style):
     """Remove only an unchanged template decal layer from a freshly generated battlefield."""
     require(repainted.shape == style.shape, "different terrain shapes")

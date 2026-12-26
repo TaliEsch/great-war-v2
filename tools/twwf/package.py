@@ -2783,14 +2783,39 @@ def modsettings_archive(rev, out, validate):
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
     ET.SubElement(ET.SubElement(config, "AdditionalInstancesXMLFiles"), "Entry").text = "V2_TEST_ModSettings.xml"
+    witness_tags = (
+        "bool_btn_mouse_on",
+        "bool_btn_signal",
+        "slot_early_scene",
+        "slot_early_rebuilding",
+        "slot_early_in_change",
+        "slot_early_no_fn",
+        "bool_on_change",
+        "before_net_set",
+        "net_no_api",
+        "net_rate_drop",
+    )
+    witness_hook = (
+        b"\nlocal _v2_ms_seen = {}\n"
+        b"require('UI.V2_ModSettingsUI').attach_trace(function(tag)\n"
+        b"    if type(tag) == 'string' and not _v2_ms_seen[tag] then\n"
+        b"        local ok, res = pcall(require, 'ModSettings.Specs.V2_TESTMS_' .. tag)\n"
+        b"        if ok and res == true then\n"
+        b"            _v2_ms_seen[tag] = true\n"
+        b"        end\n"
+        b"    end\n"
+        b"end)\n"
+    )
+    index_bytes = source[probe_a].replace(b"\nreturn spec", witness_hook + b"\nreturn spec", 1)
     files = {
         META: source["mod/" + META],
         CONFIG: xml_bytes(links),
         CSV: english_table(labels),
         inst_xml: xml_bytes(inst_root),
         **{p: source["mod/" + p] for p in mod_lua},
-        LUA + "ModSettings/Specs/Index.lua": source[probe_a],
+        LUA + "ModSettings/Specs/Index.lua": index_bytes,
         LUA + "MapScripts/V2_TESTModSettingsProbeB.lua": source[probe_b],
+        **{f"{LUA}ModSettings/Specs/V2_TESTMS_{t}.lua": b"return true\n" for t in witness_tags},
     }
     _test_identity(
         files,

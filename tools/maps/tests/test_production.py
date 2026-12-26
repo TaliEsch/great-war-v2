@@ -1,6 +1,7 @@
 """The campaign has multiple field dimensions and advances in either direction."""
 
 import json
+import struct
 import tempfile
 import unittest
 from hashlib import sha256
@@ -15,6 +16,10 @@ from tools.twwf.tests import registered
 
 from .test_scene import _field, _road
 from .test_scenery import _item
+
+
+def _rectangle(y):
+    return struct.pack("<BB3fBB3fBB3f", 5, 12, -60, -y, 0, 6, 12, 60, y, 0, 7, 12, 8, 9, 10)
 
 
 def _end(north, *, shift=7):
@@ -146,6 +151,17 @@ class ProductionTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "invalid copied layer"):
                     old.copy(fresh, fresh.T)
 
+    def test_play_rectangle(self):
+        grid = (1, [(259, _rectangle(220))])
+        bounds = ((-60, -200), (60, 200))
+        self.assertIs(scene.play_rectangle(grid, bounds), grid)
+        for x, y in ((60, 260), (30, 200), (50, 160)):
+            with self.assertRaisesRegex(ValueError, "cannot widen"):
+                scene.play_rectangle(grid, ((-x, -y), (x, y)))
+        for layers in ([], grid[1] * 2, [(259, _rectangle(220)[:-1])], [(259, _rectangle(float("nan")))]):
+            with self.assertRaises(ValueError):
+                scene.play_rectangle((1, layers), bounds)
+
     def test_road_and_scene(self):
         for north, step in ((True, 1), (False, -1)):
             old = _end(north)
@@ -158,7 +174,13 @@ class ProductionTest(unittest.TestCase):
             items = [(uid, y, z) for uid, (_, y, z), _, _ in scene._props(test)]
             self.assertEqual(items, [(50, -120 * step, -60 * step), (94, 0, 11)])
             path = _road("new", 20, 70)
-            repl = production._with_roads(old.field, [path])
+            groups = list(old.field.groups)
+            tag, layers = ted_container.tree(*groups[1])
+            groups[1] = ted_container.streams((tag, [*layers, (259, _rectangle(232))]))
+            style = ted.Terrain(ted_container.encode(groups))
+            repl = production._with_roads(style, [path], ((-60, -200), (60, 200)))
+            self.assertEqual(scene._child(ted_container.tree(*repl.groups[1]), 259), _rectangle(200))
+            self.assertEqual(scene._child(ted_container.tree(*style.groups[1]), 259), _rectangle(232))
             self.assertEqual(scene.splines(repl), [path])
             self.assertEqual(repl.groups[2], old.field.groups[2])
             self.assertEqual(len(ted_container.decode(repl.serialize())), len(test.groups))

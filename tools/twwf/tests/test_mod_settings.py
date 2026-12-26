@@ -117,6 +117,14 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Server.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_ModSettingsUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}MapScripts/V2_TESTModSettingsProbeB.lua", files)
+        for tag in (
+            "bool_btn_mouse_on",
+            "bool_btn_signal",
+            "slot_early_in_change",
+            "bool_on_change",
+            "before_net_set",
+        ):
+            self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Specs/V2_TESTMS_{tag}.lua", files)
         index_src = files[f"V2_TEST/{pkg.LUA}ModSettings/Specs/Index.lua"].decode("utf-8")
         self.assertIn("probe_a", index_src)
         map_xml = files["V2_TEST/Data/XML/V2_TEST_ModSettings.xml"].decode("utf-8")
