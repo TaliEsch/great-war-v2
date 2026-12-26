@@ -270,14 +270,19 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projected, [self.pair | {package.ART: tile}])
 
-    def test_held_ground_archive_seals_verdun_d1_only(self):
+    @contextmanager
+    def _front_patches(self):
         with (
             daily_workspace() as (rev, _),
             patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(package, "_personalities", return_value=self._FRONT_PERS),
-            patch("tools.maps.mapformat.advance.baked", return_value={}),
-            patch("tools.maps.mapformat.defence.baked", return_value={}),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
         ):
+            yield rev, bake, deploy
+
+    def test_held_ground_archive_seals_verdun_d1_only(self):
+        with self._front_patches() as (rev, _, _):
             files = held_ground_test.payload(rev, self.pair, self.order, b"front")
             self.assertIn(march.SCRIPTS + held_ground_test.HELPER, files)
             sectors = ET.fromstring(files[player_front.SECTORS])
@@ -318,13 +323,7 @@ class CombinedTrialTest(DailyPair):
         self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
 
     def test_player_front_both_seats_and_original_skirmishes(self):
-        with (
-            daily_workspace() as (rev, _),
-            patch.object(package, "ORDER_REVISION", "HEAD"),
-            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
-            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
-            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
-        ):
+        with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)

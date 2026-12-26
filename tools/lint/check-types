@@ -241,7 +241,7 @@ check command map command
 check victory victory
 check offer map offer
 check marchsetup map load front marchsetup
-check hgsetup map load front hgsetup
+check hgsetup map load hgsetup
 check finish map load front finish
 check state map state rows
 check strategic strategic

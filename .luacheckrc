@@ -332,7 +332,8 @@ files['tools/lua/V2_TESTMarch.lua'] = {
 }
 files['tools/lua/V2_TESTHeldGround.lua'] = {
     globals = {'GamePhaseStarted_Handler'},
-    read_globals = {'require', PG = {fields = {'IsLoad'}}, MapData = test_map,
+    read_globals = {'require', PG = {fields = {'IsLoad'}},
+        MapData = {fields = {'CurrentModeStringCheck', SideAInfo = breach_side, SideBInfo = breach_side}},
         Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {main_timer_count = {read_only = false}}}}},
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',
         V2Engine = {fields = {'Log'}},
