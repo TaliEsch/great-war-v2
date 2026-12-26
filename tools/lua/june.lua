@@ -73,7 +73,7 @@ local function resume(save, direct)
         return rules.FAR_20X25_MAP_02_000_ALLIED_1918 == 1
     end
     local record, line, diagnostic, _, modules = campaign(ctx, cold, save)
-    confirm(modules == 'DF modules 28/28 ok', modules)
+    confirm(modules == 'DF modules 31/31 ok', modules)
     if not record then
         confirm(diagnostic and not next(rules) and not cold.values['df.in'])
         return
