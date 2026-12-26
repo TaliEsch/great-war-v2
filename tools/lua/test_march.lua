@@ -303,14 +303,52 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
-            [19] = { 'Ville-devant-Chaumont', 'Bois des Caures', 'Beaumont', 'Louvemont' },
-            [20] = { 'Metz', 'Vionville', 'Rezonville', 'Gravelotte' },
-            [16] = { 'Chateau-Thierry', 'Monthiers', 'Givry', 'Bois de Belleau' },
-            [23] = { 'Soissons', 'Pargny', 'Chemin des Dames', 'Aizy-Jouy' },
-            [32] = { [4] = 'Gremilly-Azannes' },
-            [33] = { 'Stenay', 'Chassogne', 'Villers-devant-Dun', 'Bois de Tailly' },
-            [40] = { 'Peronne', 'Hardecourt', 'Maurepas', 'Combles' },
-            [91] = { 'Trocy-en-Multien', 'Etrepilly', 'Barcy-Chambry' },
+            [16] = {
+                'Chateau-Thierry D0',
+                'Chateau-Thierry D1 Monthiers',
+                'Chateau-Thierry D2 Givry',
+                'Chateau-Thierry D3 Belleau',
+            },
+            [19] = {
+                'Verdun D0 Ville-dt-Chaumont',
+                'Verdun D1 Bois des Caures',
+                'Verdun D2 Beaumont',
+                'Verdun D3 Louvemont',
+            },
+            [20] = {
+                'Metz D0',
+                'Metz D1 Vionville',
+                'Metz D2 Rezonville',
+                'Metz D3 Gravelotte',
+            },
+            [23] = {
+                'Soissons D0',
+                'Soissons D1 Pargny',
+                'Soissons D2 Chemin des Dames',
+                'Soissons D3 Aizy-Jouy',
+            },
+            [32] = {
+                [2] = 'Thionville D1 Bezonvaux',
+                [3] = 'Thionville D2 Ornes',
+                [4] = 'Thionville D3 Gremilly',
+            },
+            [33] = {
+                'Stenay D0',
+                'Stenay D1 Chassogne',
+                'Stenay D2 Villers-devant-Dun',
+                'Stenay D3 Bois de Tailly',
+            },
+            [40] = {
+                'Peronne D0',
+                'Peronne D1 Hardecourt',
+                'Peronne D2 Maurepas',
+                'Peronne D3 Combles',
+            },
+            [91] = {
+                'Meaux D0 Trocy-en-Multien',
+                'Meaux D1 Etrepilly',
+                'Meaux D2 Barcy-Chambry',
+            },
         })[region]
     end
     local approach = level == 1 and not ({ [19] = true, [91] = true })[region]
@@ -405,7 +443,7 @@ local function checkFill(confirm, env, h, fault, configure, seen, gun, counts)
             or (
                 h.text == 'Checked'
                 and h.visible
-                and (configure and h.heading == 'Attacking Metz' or not configure and not h.heading)
+                and (configure and h.heading == 'Attacking Metz D0' or not configure and not h.heading)
             )
     )
 end
@@ -427,7 +465,7 @@ local function fill(confirm, open, values, fault, configure)
     local function bind(env, h)
         signals(env, h)
         if configure then
-            h.expected, h.checked = 'Attacking Metz', true
+            h.expected, h.checked = 'Attacking Metz D0', true
         end
         for k, v in pairs(values) do
             h.values[k] = v
@@ -610,7 +648,7 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
-    levels[32] = { 4 }
+    levels[32] = { 2, 3, 4 }
     for _, region in ipairs({ 16, 23, 33, 40 }) do
         confirm(lookup(data, region, 1) and not lookup(data, region, 5))
         levels[region] = { 1, 2, 3, 4 }
