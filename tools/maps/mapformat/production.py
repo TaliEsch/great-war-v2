@@ -506,6 +506,22 @@ class Render:
         require(placed == objects, "scenery changed during write")
         return data
 
+    def _perimeter(self, path, scratch):
+        family = self.family.removesuffix("_1916")
+        # Another family supplies the container only, never its gameplay data.
+        foreign = path.stem != self.family or finish.shared(family, self.spec.raw_json) != family + "_SHARED"
+        grid = ted_container.tree(*self.style.groups[1])
+        bounds = self.spec.playable_bounds
+        shorter = scene.play_rectangle(grid, bounds) is not grid
+        if not (foreign or shorter):
+            return path
+        template = cpd.Passability(path.read_bytes())
+        if shorter:
+            template = cpd.Passability(template.shorter_rear(bounds[1][1]))
+        target = scratch / "perimeter.cpd"
+        target.write_bytes(template.blank() if foreign else template.serialize())
+        return target
+
     def controls(self, base):
         """Write movement and control layers from the same terrain."""
         g = self.engine
@@ -514,13 +530,7 @@ class Render:
         path = movement_template(self.stock / self.family, self.spec.raw_json, self.shape)
         self.stats["movement_template"] = path.name
         with TemporaryDirectory(dir=base("_SHARED.cpd").parent) as scratch:
-            family = self.family.removesuffix("_1916")
-            if path.stem != self.family or finish.shared(family, self.spec.raw_json) != family + "_SHARED":
-                # A different family is a container, never a source of gameplay
-                # data. Clear even unused contexts before generating the layers.
-                blank = Path(scratch) / "empty.cpd"
-                blank.write_bytes(cpd.Passability(path.read_bytes()).blank())
-                path = blank
+            path = self._perimeter(path, Path(scratch))
             grid = g.build_shared_cpd(
                 path,
                 self.z.astype("<f4"),

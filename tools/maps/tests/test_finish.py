@@ -16,8 +16,9 @@ from tools.maps.mapformat import ch, finish, production, ted, woods
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
+from .test_production import _rectangle
 from .test_streams import region
-from .test_ted import _sample
+from .test_ted import _sample, _tree
 
 
 def _art(values, masks=b"\0" * 48):
@@ -178,7 +179,10 @@ class FinishTest(unittest.TestCase):
         (base / "stock_SHARED.sob").touch()
         mask = np.zeros((12, 4), bool)
         engine.nd.binary_dilation.return_value = mask
-        render = SimpleNamespace(
+        spec.playable_bounds = ((-60, -200), (60, 200))
+        render = production.Render.__new__(production.Render)
+        vars(render).update(
+            style=SimpleNamespace(groups={1: _tree(1, [(259, _rectangle(200))])}),
             engine=engine,
             spec=spec,
             old=old,
@@ -196,7 +200,7 @@ class FinishTest(unittest.TestCase):
             family=name,
             cfg={"sob_templates_dir": base},
         )
-        production.Render.controls(render, lambda suffix: base / ("new" + suffix))
+        render.controls(lambda suffix: base / ("new" + suffix))
         self.assertEqual((base / "new_SHARED.cpd").read_bytes(), b"new")
         water = engine.build_shared_sob.call_args.args[3]
         self.assertEqual(np.argwhere(water).tolist(), [[9, 1]])

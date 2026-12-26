@@ -594,4 +594,14 @@ test_decaying_habit_weights_bounds_and_reload()
 test_bounded_15pct_fire_margin_and_attack_modifiers()
 test_strategic_building_persona_mult_respects_rails()
 test_tactical_and_strategic_wrapper_wiring()
+
+local function test_patch17_persona_building_doctrine_dampening()
+    local st_b = { persona_id = 'IRON_BASTION', weights = { doctrine_w = 1.20 } }
+    local st_o = { persona_id = 'OPERATIONAL_OPPORTUNIST', weights = { doctrine_w = 1.20 } }
+    local m_b = Personas.get_strategic_building_mult(PersonasData, st_b, 'SupplyDepot')
+    local m_o = Personas.get_strategic_building_mult(PersonasData, st_o, 'SupplyDepot')
+    check(m_b < 1.30 and m_o > m_b, 'dampened doctrine_w separates SupplyDepot multipliers below 1.30 cap')
+end
+
+test_patch17_persona_building_doctrine_dampening()
 print('test_general_personas: PASS')
