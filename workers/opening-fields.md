@@ -15,3 +15,9 @@ Commit original layout JSON with local game coordinates, reasons, sources and re
 ## Belgian sheets
 
 For W123–124 only: read `../production-24/striking/metric1/sheets/SLUG_stock_chain/manifest.json`. Use its `alignment` in the layout. The files in the survey slots are **not IGN**: Digitaal Vlaanderen DHMVI relief and the Vandermaelen map (1846–54), Modellicentie Gratis Hergebruik v1.0, resampled from Lambert 72 to Lambert 93. Check the original file hashes in `../production-24/striking/geodata/manifest.json`. State modern exclusion gaps on d0. For survey 5 features convert samples **back** to EPSG:31370 before calling the unmodified study routines. Use the same corridor for all three windows. Return the ordinary masks under `masks/` in your private scratch.
+
+## Later batches · surveys 10–12
+
+The woodland outlines show size and position, not edges. Check them against the period sheet before using them. Correct both sides of a shared strip together: restore Bois de Fouchons at Épinal, check the missing and extra woods at Cochem, and keep wet meadows clear at Longwy, Lunéville, Bar-le-Duc and Morhange. At Fumay the gorge is almost all forest. Show routes through open woodland and around steep faces before siting either HQ.
+
+At Longwy, Bastogne, Haguenau, Fontainebleau, Malmedy, Montmirail, Sarrebrücken, Bar-le-Duc and Kaiserslautern, the first valley falls below the later survey's zero. Set one positive height offset for the **whole corridor** before building any of it. Never clip a valley or raise just one field. At Rethel the short frame advances **480 rows (19200 units)** and shares 203 rows, not 216.
