@@ -252,18 +252,23 @@ class CombinedTrialTest(DailyPair):
         ):
             yield rev, version, (bombers, intel, rails, rain), pers, seat, xml
 
+    @contextmanager
+    def _verified_instances(self, build, version, seat):
+        instances = package.WORK / "game/ModTools/src/xml/Instances.xml"
+        instances.parent.mkdir(parents=True, exist_ok=True)
+        instances.write_bytes(b"<Instances/>")
+        with self.assertRaisesRegex(ValueError, "unexpected field archive"):
+            build()
+        seat.assert_not_called()
+        version.reset_mock()
+        with patch.object(package, "UPKEEP_INSTANCES", package.digest(instances.read_bytes())):
+            yield
+
     def test_seal_front_and_validate_unpacked_payload(self):
         projected = []
         with self._seal_patches(player_front) as (rev, version, guards, pers, seat, xml):
             art = daily.trial_tile(front=True)
-            instances = package.WORK / "game/ModTools/src/xml/Instances.xml"
-            instances.parent.mkdir(parents=True, exist_ok=True)
-            instances.write_bytes(b"<Instances/>")
-            with self.assertRaisesRegex(ValueError, "unexpected field archive"):
-                player_front.build(art, projected.append)
-            seat.assert_not_called()
-            version.reset_mock()
-            with patch.object(package, "UPKEEP_INSTANCES", package.digest(instances.read_bytes())):
+            with self._verified_instances(lambda: player_front.build(art, projected.append), version, seat):
                 path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
             pers.assert_called_once_with(silent=False)
@@ -299,11 +304,17 @@ class CombinedTrialTest(DailyPair):
             files = held_ground_test.payload(rev, self.pair, self.order, b"front")
             self.assertIn(march.SCRIPTS + held_ground_test.HELPER, files)
             sectors = ET.fromstring(files[player_front.SECTORS])
-            bound = {e.attrib["Name"]: e.findtext("LuaMapScriptName") for e in sectors}
-            self.assertEqual(bound[held_ground_test.LEAF], rf"lua\MapScripts\{held_ground_test.HELPER}")
-            for leaf, script in bound.items():
-                if leaf != held_ground_test.LEAF:
-                    self.assertEqual(script, r"lua\MapScripts\V2_MarchOrders.lua")
+            scripts = []
+            for entry in sectors:
+                script = "V2_MarchOrders.lua"
+                if entry.attrib["Name"] == held_ground_test.LEAF:
+                    script = held_ground_test.HELPER
+                elif entry.find("MapFileName") is None:
+                    script = "V2_ApproachOrders.lua"
+                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\{script}")
+                scripts.append(script)
+            self.assertEqual(scripts.count(held_ground_test.HELPER), 1)
+            self.assertEqual(scripts.count("V2_ApproachOrders.lua"), 5)
             root = package.WORK / "hg-test"
             stage(root, files)
             game_data.check_xml(root, None)
@@ -322,8 +333,12 @@ class CombinedTrialTest(DailyPair):
                     held_ground_test._player_subset(files | bad)
 
     def test_seal_held_ground_via_finish_and_validate_extracted(self):
-        with self._seal_patches(held_ground_test) as (rev, version, _, _, _, xml):
-            path, digest = finish.build(winner="held-ground", scale=None)
+        def seal():
+            return finish.build(winner="held-ground", scale=None)
+
+        with self._seal_patches(held_ground_test) as (rev, version, _, _, seat, xml):
+            with self._verified_instances(seal, version, seat):
+                path, digest = seal()
             version.assert_called_once_with(held_ground_test.GUIDE)
             self.assertEqual(path.name, f"V2-TEST-held-ground-{rev[:12]}.zip")
             archive = package.WORK / path
