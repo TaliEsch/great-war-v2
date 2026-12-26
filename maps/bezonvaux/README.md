@@ -6,6 +6,20 @@ The old water region stopped at the boundary of the next field. Keep the [played
 
 Trace `way/946115395` from the [Ornes source](../ornes/advance.json) at width 80 with `ford.shallow`, using the field’s own northing. Exclude the rim and outside ground. Union the result with the existing water, then take rows 591–806 into Ornes rows 31–246. Reopen both rasters: 952 additional passable cells per field, X 5800, 5840 and 5880 wet on **both** sides of Y −6880 in Ornes. Keep the surveyed bends, not just those three cells. The road and terrain checks for the [original route](salient.md) still apply. Repeat the [work and entrance checks](../ornes/README.md#period-woods-on-the-campaign-route) on the saved pair before any substitution.
 
+### Checks on the separate campaign copy
+
+1. The original terrain is byte identical. Keep all 13 captured layers.
+2. No change to the height profile at either join.
+3. Keep the [period street](salient.md#ground-before-positions) through the village, not the memorial walk.
+4. The three gravel roads and four wheel tracks keep their surfaces, bends and widths.
+5. Keep the existing ends of the tracks. Do not cut a road at the new stream.
+6. Keep every junction in the village and on the approaches.
+7. Use the same fine relief and seasonal scenery as the [played field](../played-land.md).
+8. Keep the movement raster, stands, six sites and eight entrances. Check both main meshes again after saving.
+9. Preserve space for the played works, not wire or emplacements. Compare the 52 recorded footprints on the pair.
+10. The period overlay shows the brook crossing into the Ornes valley. Only water changes, not the road network.
+11. Use the full 80-unit trace above. Check the same three wet cells across the cut as well as the 216 shared rows.
+
 ## Interface
 **Campaign:** [M1 field and two alternatives](salient.md) use the 560-row step.  [1916 ground recipe](join.md#campaign-candidate--1916-art-no-placement-approval) supplies intermediate terrain and CPD heights. [Advance](../meuse/README.md) uses a longer step, original deployment sites and its own Save As. Never use the skirmish steps below on campaign art. [South](south.json) supplies just the two French AI offers for [the German attack](../../docs/tests/verdun.md), never a template or a terrain edit.
 

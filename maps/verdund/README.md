@@ -12,6 +12,7 @@
 8. 2 flags per side. All sites connected at tank width on the movement raster. Saved meshes 15 and 17 reach all sites and eight entrances.
 9. No new obstacles on captured ground. Only firing and communication lines and HQs carry, never wire or emplacements.
 10. Claude accepted the period overlay on 24 December at 21:29 UTC. No in-game crossing claimed.
+11. No traced channel crosses this cut. Keep the shallow gullies passable. Check the northern strip, not the opposite edge. The water region is unchanged throughout the overlap.
 
 ## Saved field · 24 December
 

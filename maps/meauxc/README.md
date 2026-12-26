@@ -12,6 +12,7 @@
 8. 3 flags per side. All sites connected at tank width on the movement raster. Saved meshes 15 and 17 reach all sites and eight entrances.
 9. No new obstacles on captured ground. Only firing and communication lines and HQs carry, never wire or emplacements.
 10. Claude accepted the period overlay on 24 December at 21:29 UTC. No in-game crossing claimed.
+11. The Canal de l’Ourcq crosses the cut near X −12050. The same 40-unit open channel enters and leaves at the western edge. No missing shallows or changed cells on the overlap.
 
 ## Saved field · 24 December
 

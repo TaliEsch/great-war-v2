@@ -7,6 +7,12 @@ Use the [isolated procedure](first-saves.md) with the [eleven checks](../docs/de
 - **Labuissière.** [Loos-en-Gohelle](labuissierea/README.md) → [Double Crassier](labuissiereb/README.md). Follow the gap between the spoil banks. The two low ridges on the 1915 sheet are not the modern cones.
 - **Compiègne.** [Dives](compiegnea/README.md) → [Thiescourt](compiegneb/README.md) → [the crest](compiegnec/README.md). The mill branch and the brook continue up the hollow. Leave two ways to the crest through the wooded shoulders.
 
+## Five replacement exports
+
+- [Barcy](meauxc/README.md) and [Louvemont](verdund/README.md) take their woods from the period masks. For Louvemont count the shared rows from the **north**. Keep the failed south-edge comparison in the record.
+- [Bezonvaux](bezonvaux/README.md) adds the passable brook. [Ornes](ornes/README.md) takes the brook and clears the Orne meadows. Leave both played controls in place. Reread the saved pair against the actual works before using it in campaign.
+- Only then start [Grémilly](thionvilled/README.md), using the new Ornes export. Its shared ground must show the same meadow. Do not reuse the old dry parent or infer a survey hash from the editor output.
+
 ## Before the editor
 
 The dry fields have firing positions for both armies. The wood clearings include the full span of the trench, not just the centre. Compare the *finished* roads with the period sheets. A diagram of newly drawn streets omits those copied from the preceding field.

@@ -52,6 +52,7 @@ Measured before export: 160,789 Allied and 172,979 German build cells (1.076:1),
 8. Two approaches to each site; no pond touches the roads or arrival strips. Require mesh readback after editor export, then actual troops at a pond in play.
 9. Preserve the foundation at S and the old ground for trenches and links. No transfer of guns or wire; this field alone cannot prove a transfer.
 10. Compared the roads against both private overlays. Replaced the two-arm corner, checked the new crossings and retained the unchanged pond, wood and entry masks.
+11. For the campaign copy, take the entire [Bezonvaux brook](../bezonvaux/brook.json) into the overlap. It crosses the cut near X 5847. No new blocking cells. Retain the ponds and the two channels into [Grémilly](../thionvilled/README.md).
 
 Layout rule SHA-256 `8e6c109bcaa46be736a0a35b82bba0d6a924e5180caecefddd3cb81099395239`. Draft fingerprints, before the editor:
 
