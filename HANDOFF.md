@@ -10,7 +10,7 @@
 - [Checklist 11](docs/designs/map-layout.md#checklist-before-the-map-editor) applies retroactively: match water like roads. Claude reviews batches. No game per field.
 - Campaign AI at full strength, stock bonus presets. Signed setup is the master switch; stock UI for per-mod DLLs. [Plan](PLAN.md).
 - Anyone can book free testers. Claude alone checks kits. Address testers only with their own jobs; keep loads apart.
-- Before campaign risk, name the save (letters/digits/dashes) in plan and GO. List it in `kept-saves.txt` **before launch** or cleanup removes it.
+- Before campaign risk, name the save (letters/digits/dashes) in plan and GO. **Never prelist a new save.** The runner registers it after capture and sealing. Only a load needs an existing entry.
 
 ## Workers
 - W72 `w/W72` formats and W83 `w/W83` consolidation stay stopped. Preserve both.
