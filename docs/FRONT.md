@@ -1,16 +1,18 @@
-# The Great War V2 0.17 · Deep Front and campaign orders
+# The Great War V2 0.18 · Deep Front and campaign orders
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
 ## Campaign · the Verdun–Thionville front
 
-Fight a battle yourself. A win that moves the front can bring your army to Bezonvaux or Ornes. Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
+Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side a push can bring you to Bezonvaux or Ornes.
+
+Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
 - **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. A damaged trench stays damaged when turned.
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-The campaign feature needs the separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+The four Verdun fields are new in this archive. Their campaign deployment has not been tested in the game. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
 
 ## Campaign · Bread for Amiens
 
