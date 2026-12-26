@@ -41,6 +41,8 @@ LAYERS = (".ted", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd")
 # Only these passive models have a measured bound including stock visual scale.
 # (clean radius - one cell) / max(instance scale) < 267 and 357 respectively.
 BOUNDED = {"P_FARMS_HOUSE_04", "P_FARMS_BARM_00"}
+# In the editor format both marker headings snap to the same diamond grid;
+# a spawner sits 75 units northeast of the flag or magnet it creates.
 HQ_YAW = 45.010986
 SPAWNER_OFFSET = 75
 # Protect the whole snapped span plus the deployment edge allowance on all sides.
@@ -104,7 +106,7 @@ def _saved_radius(kind, item):
     return max(BANK, frontage.COMMAND * scale + cpd.CELL_SIZE)
 
 
-def _blocked(terrain, plane, water, meta=None):
+def _blocked(terrain, plane, water, meta=None, *, structure_floor=frontage.COMMAND):
     # CPD is column-major. Brush context can persist independently of movement.
     blocked = plane.primary[:, :, 1:4].any(axis=2).T
     blocked |= plane.elevations <= water
@@ -127,7 +129,7 @@ def _blocked(terrain, plane, water, meta=None):
         elif kind.startswith(("P_TREE_", "FX_", "P_ROCK_ROCK_", "P_TELEPHONE_POLE_")):
             radius = BANK
         else:
-            radius = _saved_radius(kind, item) if meta is None else frontage.COMMAND
+            radius = max(structure_floor, _saved_radius(kind, item)) if meta is None else frontage.COMMAND
         hamlet._reserve(blocked, xyz[:2], radius)
     return blocked
 
@@ -448,6 +450,10 @@ def baked(folder, raw, spec, size):
     water = _water(terrain)
     _pads(shared, plane, water, hqs, flags)
     obstacles.extend(_lanes(shared, plane, order, water))
-    ground = np.where(_blocked(terrain, plane, water), 0, shared.cells)
+    # Only a new tile has no inherited buildings. On advances the TED cannot
+    # distinguish them from fresh placements, so keep the clean fallback too.
+    floor = BANK if re.findall(r"_D([0-9]+)(?=_)", leaf) == ["0"] else frontage.COMMAND
+    blocked = _blocked(terrain, plane, water, structure_floor=floor)
+    ground = np.where(blocked, 0, shared.cells)
     sites = set(_sites(shared, ground, obstacles, size))
     return assets | _templates(leaf, _offers(lines, order, shared.slots, sites, size), size)

@@ -266,6 +266,15 @@ class Defence(unittest.TestCase):
                 self.pack()
             facing.text = before
 
+    def test_saved_pair_safety_not_ranking(self):
+        self.export()
+        starts = dict(SOUTH=[[-1900, -6780], [1460, -5980]], NORTH=[])
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            self.pack(starts=starts)
+        starts["SOUTH"][1] = [6740, -6780]
+        self.assertNotEqual(starts["SOUTH"], self.spec["starts"]["SOUTH"])
+        self.assertEqual(len(self.pack(starts=starts)), 10)
+
     def test_saved_geometry_is_not_replanned(self):
         self.export()
         _, shared, plane, terrain = self.layers
@@ -306,6 +315,14 @@ class Defence(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     defence._saved_radius(kind, _model(kind, (1, 1, 1), mismatch))
         self.assertGreaterEqual(defence._saved_radius("P_FARMS_HOUSE_01", _house(1, 0)), 1960)
+
+    def test_inherited_structure_keeps_full_fallback(self):
+        _, _, plane, terrain = self.layers
+        item = _model("P_FARMS_HOUSE_04", (0.5, 0.5, 0.5))
+        self.props.return_value = [(1, (0, 0, 0), item, None)]
+        i, j = zones.cell(SHAPE[::-1], (1600, 0))
+        self.assertTrue(defence._blocked(terrain, plane, -10)[j, i])
+        self.assertFalse(defence._blocked(terrain, plane, -10, structure_floor=defence.BANK)[j, i])
 
     def test_both_orientations_and_numbered_order(self):
         for count in (2, 3):
