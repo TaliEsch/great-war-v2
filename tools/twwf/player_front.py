@@ -47,7 +47,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "846d5969929716584c359e35783132e9bc505adf073b91da09398fcb136da395",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "cca0e21354fb1e66f362da36207b24d424e339cc036f63ee0ab9c1bd9c04b401",
+    "V2_MarchOrders": "4700435a39eb21cf2d65ef2f901a240083dc01b0701225a9a946f2888c780da9",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
