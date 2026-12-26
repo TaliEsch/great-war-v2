@@ -19,7 +19,7 @@ Stock `FAR_20X25_MAP_01`: SHARED and dated SOB bounds ±12,440 × ±15,736; CPD 
 
 D1 puts Allied B at (4,200, −4,320) on the shoulder above the climb. At the original flag the scenery left no safe paid start for this sector. On the clean field, B can use (1,940, −3,580). For the opposite second sector use (5,780, 4,420), not (7,700, 4,420): the latter conflicts with the stricter scenery clearance on export. Check both armies again on the saved mesh.
 
-### Before the editor · [ten checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
+### Before the editor · [eleven checks](../../docs/designs/map-layout.md#checklist-before-the-map-editor)
 1. Compare south-first terrain and movement against parent rows starting at 560. D1 uses `shift.previous_playable_max_y` from the 1916 stock field: 419 + ceil(15,736 / 40) − 560 = 253 rows including skirt, to Y −6,640. Only the old unbuildable frame changes (height from row 227, colour from 232). D2/D3 take 247 rows to −6,880; all 13 playable terrain layers match. D3 drops Dense but retains Brush on 3,684 cells in the new rear arrival strip. No movement changes on shared buildable ground.
 2. No repeated ridge detected on the joined profiles. No cut detected D1/D2; D3 raw relief contains three A1/LGV cut-and-fill runs, up to 4.74 m deep. The common cleanup treated 49,929 cells there.
 3. Retain the western spur and Hardécourt fork, the wooded valley below Maurepas and the eastern ride above Combles. New land ranges about 88–146, 72–150 and 90–147 m respectively.

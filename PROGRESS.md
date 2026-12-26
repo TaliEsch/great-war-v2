@@ -10,11 +10,11 @@
 
 26 Dec · **[Verdun](docs/FRONT.md), offline.** The player archive binds four fields to the same depths for both armies. Checked 20 starts against the saved terrain, generated 16 templates and replayed the extracted campaign on both seats.
 
-26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Hold further editor work. Péronne d1 closed on 24 Dec; no replacement save yet.
+26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Pargny and Givry now have dry HQs and exact shifted copies. Claude cleared the editor after these moves. Péronne d1 closed on 24 Dec; no replacement save yet.
 
 26 Dec · **[Enemy Commander](docs/tests/ai-stage6.md).** P223d: both graders confirmed tactical control through the captures in skirmish. P225c: both confirmed completed hospitals at regions 40 and 43 after reload. Integrated switches #810 and #816. P226a partial; P226b passed. Stage 4 personas and support-stack correction integrated. P228a: independent confirmation of all 38 ordered AI structures in the trench siting test. No ledger promotion.
 
-26 Dec · **[Settings](docs/tests/mod-settings.md).** P224b displayed the main-menu tab but failed the combined route. P224c failed in pause Options; repeated widget callbacks exhausted memory. No loader or release credit.
+26 Dec · **[Settings](docs/tests/mod-settings.md).** P224b showed the main-menu tab. P224c exhausted memory in pause Options. In P224h, switching from General to Mods in pause and ticking the box sent one RPC, with normal memory use. Claude confirmed the click and log. This does not prove persistence, DLL loading or release readiness.
 
 24 Dec · **[First fourteen fields](maps/first-saves.md), offline.** Saved navigation on four Verdun fields, three each for Meaux, Château-Thierry and Metz, and one for Thionville. Replaced three after the road review. No player build change, arrival or crossing.
 
