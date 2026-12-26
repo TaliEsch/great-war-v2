@@ -1,0 +1,667 @@
+{
+  "schema_version": "1.0",
+  "map_id": "compiegne-d0",
+  "depth": 0,
+  "previous_map": null,
+  "region": {
+    "slug": "compiegne",
+    "name": "Compiègne",
+    "region_id": 24,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 215
+  },
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [[-12440,-15520],[12440,15520]],
+    "full_bounds_xy": [[-13660,-16760],[13660,16760]],
+    "origin_en_epsg2154": [690953.554,6940979.055],
+    "corridor_y_center": -6400
+  },
+  "shift": {"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":null},
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "label": "Dives – Thiescourt",
+  "leaf": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
+  "battle_summary": "From the Dives crossings press up the central spur or follow the mill stream into the lower houses at Thiescourt. The high lane gives a third approach above the orchard track.",
+  "hqs": {
+    "S": {
+      "xy": [-5260,-12380],
+      "reason": "Behind the projecting spur near the mill approach, on the rising bank above the Divette."
+    },
+    "N": {
+      "xy": [7220,11620],
+      "reason": "Behind the ridge climb at the upper fork, above the brook and short of the steep eastern shoulder."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy":[-6620,-5820],"reason":"Hold the lip above the bank lane to protect the west crossing."},
+      "B": {"xy":[-1620,-4540],"reason":"The front of the spur guards the orchard track below the ridge wood."},
+      "C": {"xy":[4160,-6040],"reason":"Control the rising shoulder between the Dives climb and the meadow brook."}
+    },
+    "defender": {
+      "X": {"xy":[-7800,5760],"reason":"Defend the first houses on the Thiescourt hillside above the mill."},
+      "Y": {"xy":[-2820,8080],"reason":"The hillside fork covers both the upper street and the field lane back to the village."},
+      "Z": {"xy":[5040,6440],"reason":"Keep the orchard high road open above the brook."}
+    }
+  },
+  "sector_splits": {"attacker_x":[-2900,3100],"defender_x":[-5400,1400]},
+  "woods_and_water": {
+    "real_1820_1866_wood_pct": 9.21,
+    "real_1820_1866_wood_mid_pct": 10.93,
+    "priority": "Keep the central spur wood divided by its lanes; leave both sides of the Thiescourt valley open to movement."
+  },
+  "front_lines": [
+    [-12440,-2940,2820],
+    [-9600,-2800,2960],
+    [-6400,-2600,3160],
+    [-3200,-2680,3080],
+    [0,-2800,2960],
+    [3200,-3000,2760],
+    [6400,-3120,2640],
+    [9600,-2920,2840],
+    [12440,-2880,2880]
+  ],
+  "entrances": {
+    "attacker": [
+      {"id":"GERMAN_BACK_W","edge":"south","xy":[-4640,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"south","xy":[9660,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_W","edge":"west","xy":[-11320,-4500],"has_map_spawn_zone":true},
+      {"id":"GERMAN_E","edge":"east","xy":[11760,-4620],"has_map_spawn_zone":true}
+    ],
+    "defender": [
+      {"id":"ALLIED_BACK_W","edge":"north","xy":[-5800,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"north","xy":[5490,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_W","edge":"west","xy":[-11760,4560],"has_map_spawn_zone":true},
+      {"id":"ALLIED_E","edge":"east","xy":[11760,6240],"has_map_spawn_zone":true}
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Dives crossing and valley road",
+      "surface": "gravel",
+      "width_u": 280,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-13660,-7640],
+        [-12200,-8240],
+        [-10760,-8880],
+        [-9480,-9000],
+        [-8480,-9160],
+        [-7440,-9600],
+        [-6680,-10040],
+        [-5600,-10120],
+        [-4200,-10160],
+        [-3240,-10480],
+        [-2000,-11200],
+        [-920,-12080],
+        [440,-12320],
+        [1440,-12840],
+        [2600,-13320],
+        [3720,-13880],
+        [4840,-15160],
+        [5480,-16040],
+        [5640,-16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Dives street and ridge climb",
+      "surface": "gravel",
+      "width_u": 260,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [4840,-15160],
+        [4360,-14360],
+        [4720,-13440],
+        [4840,-12880],
+        [4280,-11760],
+        [3520,-10920],
+        [3080,-9880],
+        [2560,-8760],
+        [2480,-7280],
+        [2440,-6600],
+        [2720,-5280],
+        [3080,-4120],
+        [3440,-2600],
+        [3880,-1440],
+        [4920,0],
+        [5600,1480],
+        [6200,3480],
+        [5800,4240],
+        [5560,5160],
+        [5680,6360],
+        [5960,7280],
+        [6360,8040],
+        [6720,8720],
+        [6400,9600],
+        [6320,10440],
+        [6360,11320],
+        [6440,12360],
+        [6840,13320],
+        [7120,14080],
+        [7560,14760],
+        [7320,15520],
+        [7000,16200],
+        [7080,16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Thiescourt – upper valley",
+      "surface": "gravel",
+      "width_u": 260,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-13660,-6080],
+        [-12600,-5680],
+        [-11520,-5200],
+        [-10480,-3960],
+        [-9880,-2520],
+        [-9520,-840],
+        [-8920,400],
+        [-8240,1680],
+        [-7840,2960],
+        [-7320,4000],
+        [-6440,4960],
+        [-5360,5960],
+        [-4240,6400],
+        [-3000,6840],
+        [-2160,7200],
+        [-1400,8040],
+        [-800,8960],
+        [-120,10520],
+        [640,11280],
+        [1640,12040],
+        [2480,12360],
+        [4200,12240],
+        [5400,12320],
+        [6440,12360],
+        [7640,12280],
+        [8880,11960],
+        [10240,11720],
+        [11640,11400],
+        [13660,11000]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Thiescourt hillside street",
+      "surface": "gravel",
+      "width_u": 250,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-5360,5960],
+        [-6200,7120],
+        [-6640,8040],
+        [-7280,9120],
+        [-7520,10360],
+        [-7840,11960],
+        [-8960,11720],
+        [-9480,11960],
+        [-9880,12920],
+        [-10320,14120],
+        [-10000,14960],
+        [-10080,16760]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Thiescourt upper street",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-8960,11720],[-9240,10040],[-9200,8760],[-9200,7240],[-9000,6280],[-8240,5120],[-7320,4000]]
+    },
+    {
+      "id": "R06",
+      "name": "Thiescourt – ridge wood",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-6440,4960],
+        [-5760,4120],
+        [-5200,3200],
+        [-4320,2200],
+        [-2960,1560],
+        [-1360,640],
+        [-400,0],
+        [440,-480],
+        [680,-1480],
+        [760,-3360],
+        [1120,-4160],
+        [1800,-5480],
+        [2440,-6600]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Orchard track",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-13660,-800],
+        [-12560,-1440],
+        [-11280,-2080],
+        [-9880,-2520],
+        [-8760,-1760],
+        [-7320,-1200],
+        [-6160,-680],
+        [-5440,-80],
+        [-4120,760],
+        [-2960,1560],
+        [-1200,2120],
+        [120,2480],
+        [1560,2720],
+        [3280,2760],
+        [4960,3040],
+        [6200,3480],
+        [7760,3800],
+        [9080,4240],
+        [10680,5040],
+        [11920,5800],
+        [13660,6840]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Lower lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-6160,-680],[-5760,0],[-5800,960],[-5440,2040],[-5200,3200],[-3600,3080],[-2200,3000],[-1520,2720],[-1200,2120]]
+    },
+    {
+      "id": "R09",
+      "name": "Ridge wood verge",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-6680,-10040],
+        [-6400,-9120],
+        [-5920,-8200],
+        [-5040,-7360],
+        [-3960,-7720],
+        [-2920,-7760],
+        [-1760,-7480],
+        [-520,-7840],
+        [320,-6960],
+        [720,-6360],
+        [1800,-5480]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Dives western houses",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [440,-12320],
+        [1040,-11400],
+        [1800,-10800],
+        [2720,-10960],
+        [3520,-10920],
+        [4400,-11120],
+        [5320,-11680],
+        [5920,-12600],
+        [6160,-13240],
+        [7080,-13240],
+        [8400,-13160],
+        [10120,-12920],
+        [11920,-12120],
+        [13660,-11320]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Dives outer track",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [4840,-15160],
+        [5440,-14240],
+        [6160,-13240],
+        [7200,-12160],
+        [8480,-11120],
+        [8760,-9960],
+        [8800,-8600],
+        [9680,-7520],
+        [11240,-6440],
+        [12640,-5120],
+        [13660,-3880]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Mill bank lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-11520,-5200],[-10520,-5960],[-9360,-7280],[-8080,-7840],[-6400,-9120]]
+    },
+    {
+      "id": "R13",
+      "name": "Divette fields",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-10760,-8880],[-11240,-10080],[-11800,-11880],[-12600,-13600],[-13320,-15480],[-13660,-16280]]
+    },
+    {
+      "id": "R14",
+      "name": "Fields behind the mill",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-13660,-11560],
+        [-11800,-11880],
+        [-10040,-12360],
+        [-8360,-12960],
+        [-7080,-14360],
+        [-5880,-15440],
+        [-4480,-15840],
+        [-2200,-16360],
+        [-800,-16760]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Dives mill bank",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-5600,-10120],[-5720,-11120],[-5560,-12600],[-5240,-13440],[-5480,-14640],[-5880,-15440],[-6080,-16760]]
+    },
+    {
+      "id": "R16",
+      "name": "Thiescourt mill road",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,4160],[-12240,3960],[-11000,3560],[-9960,2640],[-9040,2080],[-8240,1680]]
+    },
+    {
+      "id": "R17",
+      "name": "Thiescourt ascent",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-7840,11960],[-6480,12400],[-5200,13000],[-3320,13880],[-2520,14240],[-1640,14600]]
+    },
+    {
+      "id": "R18",
+      "name": "Upper valley street",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-120,10520],[-920,11280],[-1400,12320],[-1480,13720],[-1640,14600],[-1880,15520],[-2000,16760]]
+    },
+    {
+      "id": "R19",
+      "name": "Hillside track",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-6640,8040],[-5360,8280],[-4400,8440],[-3680,8760],[-2760,9400],[-1680,9640],[-680,10280],[-120,10520]]
+    },
+    {
+      "id": "R31",
+      "name": "Valley lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-3680,8760],
+        [-3360,8040],
+        [-3000,6840],
+        [-2760,5240],
+        [-2480,3880],
+        [-1520,2720],
+        [-480,3240],
+        [800,3720],
+        [1920,4360],
+        [3040,5200],
+        [4360,6320],
+        [5960,7280]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Hill road to the pass",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[5960,7280],[7120,7440],[8200,7680],[9000,7640],[10480,7000],[11920,5800],[13660,4720]]
+    },
+    {
+      "id": "R21",
+      "name": "Valley crossroad",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-8960,11720],[-10200,10800],[-10880,8880],[-11560,7320],[-12240,5480],[-12240,3960],[-13200,2720],[-13660,1800]]
+    },
+    {
+      "id": "R22",
+      "name": "Dives outer lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-11080,-16760],[-10240,-16400],[-10240,-15760],[-8760,-15400],[-7400,-15400],[-5880,-15440]]
+    },
+    {
+      "id": "R23",
+      "name": "Lower hillside",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-3680,8760],[-3560,10120],[-3440,11360],[-2440,12000],[-1400,12320]]
+    },
+    {
+      "id": "R24",
+      "name": "Shoulder approach",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-4360,16760],[-4160,15760],[-3840,14760],[-3320,13880],[-2920,12640],[-2440,12000]]
+    },
+    {
+      "id": "R25",
+      "name": "Mill slope",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-9000,6280],[-9480,5080],[-9960,3800],[-10400,3000],[-11000,3560]]
+    },
+    {
+      "id": "R26",
+      "name": "Village hillside",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,14200],[-12280,13800],[-11360,13360],[-10320,12920],[-9880,12920]]
+    },
+    {
+      "id": "R27",
+      "name": "Upper fields",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-7840,11960],[-8000,13320],[-8040,15040],[-7840,16760]]
+    },
+    {
+      "id": "R28",
+      "name": "Orchard link",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-9000,6280],[-7840,7280],[-6640,8040]]
+    },
+    {
+      "id": "R29",
+      "name": "Village fork",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-5360,5960],[-4480,4920],[-3640,4400],[-2920,3880],[-2480,3880]]
+    },
+    {
+      "id": "R32",
+      "name": "House lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-12280,13800],[-12120,14960],[-12200,16040],[-12040,16760]]
+    },
+    {
+      "id": "R33",
+      "name": "Street below the ridge",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,12000],[-12240,11080],[-11160,10480],[-10200,10800]]
+    },
+    {
+      "id": "R34",
+      "name": "Mill bend",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,-2040],[-12480,-2960],[-11920,-3840],[-11520,-5200]]
+    },
+    {
+      "id": "R35",
+      "name": "Orchard fork",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-5200,3200],[-6000,2480],[-6920,1640],[-7880,720],[-8920,400]]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Divette",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [-13660,-6800],
+        [-12760,-7080],
+        [-11720,-7400],
+        [-10520,-7840],
+        [-9280,-8080],
+        [-7880,-8800],
+        [-7160,-9320],
+        [-6200,-10040],
+        [-4920,-10080],
+        [-3600,-10240],
+        [-2640,-10880],
+        [-1920,-11560],
+        [-1080,-12280],
+        [160,-13040],
+        [1240,-13560],
+        [2840,-14280],
+        [3960,-14720],
+        [4840,-15160],
+        [6040,-15480],
+        [7200,-15680],
+        [8480,-15640],
+        [9640,-16080],
+        [10560,-16760]
+      ]
+    },
+    {
+      "name": "Thiescourt brook",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 60,
+      "pts_xy": [
+        [-13660,-6000],
+        [-12600,-4800],
+        [-12080,-4240],
+        [-11320,-3960],
+        [-10840,-3120],
+        [-10520,-2160],
+        [-10440,-1080],
+        [-10200,-40],
+        [-9600,960],
+        [-9080,1920],
+        [-8760,2880],
+        [-8440,3520],
+        [-7680,3720],
+        [-7320,4280],
+        [-6520,4800],
+        [-5680,5520],
+        [-4680,6040],
+        [-3840,6200],
+        [-2800,6520],
+        [-1920,6640],
+        [-1080,6920],
+        [-320,7080],
+        [400,7520],
+        [1320,7760],
+        [1880,8840],
+        [1880,10040],
+        [1680,11120],
+        [1200,12000],
+        [880,12600],
+        [1280,13720],
+        [1640,14440],
+        [2160,15000],
+        [2920,15120],
+        [3440,15520],
+        [4320,16760]
+      ]
+    },
+    {
+      "name": "Dives meadow brook",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [
+        [13660,7160],
+        [12520,5600],
+        [11440,4040],
+        [10480,2440],
+        [9480,840],
+        [8680,-280],
+        [7960,-1200],
+        [7520,-2520],
+        [7280,-4160],
+        [7160,-5800],
+        [6920,-8040],
+        [6720,-9880],
+        [6320,-12200],
+        [5560,-13920],
+        [4840,-15160]
+      ]
+    },
+    {
+      "name": "Mill race",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [[880,12600],[640,13280],[440,14120],[600,14840],[720,15520],[840,16760]]
+    }
+  ]
+}
