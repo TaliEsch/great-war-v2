@@ -87,6 +87,55 @@ local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, e
     return not revealed and (not visible or in_state(game, ref, 'IsInBrush'))
 end
 
+-- Keep enemy snapshot bounded for V2/Util.lua's 2048-node util.copy cap: skip unused work classes,
+-- omit falsy boolean flags, and prioritize objectives/firing works/spotted units ahead of excess wire.
+local MAX_ENEMY_SNAPSHOT = 120
+local SKIP_SNAPSHOT_KINDS = {
+    CONNECTOR = true,
+    SPUR_SUPPORT = true,
+    BUNKER = true,
+}
+
+local function snapshot_priority(rule, entry)
+    if type(rule) ~= 'table' or type(rule.classify_object) ~= 'function' then
+        return 2
+    end
+    local kind = rule.classify_object(entry.type_name)
+    if kind == 'CONTROL_POINT' or kind == 'HQ' or kind == 'COMPANY' or kind == 'TURRET_GUN' then
+        return 1
+    end
+    if kind == 'FIRING_TRENCH' or kind == 'FORT_TURRET' or kind == 'SPUR_MG' or kind == 'SPUR_MG_CONCRETE' then
+        return 2
+    end
+    if kind == 'SPUR_MORTAR' or kind == 'SPUR_MORTAR_CONCRETE' then
+        return 2
+    end
+    return 3
+end
+
+local function cap_enemy_snapshot(out, rule)
+    if #out <= MAX_ENEMY_SNAPSHOT then
+        return out
+    end
+    local buckets = { {}, {}, {} }
+    for i = 1, #out do
+        local p = snapshot_priority(rule, out[i])
+        local b = buckets[p]
+        b[#b + 1] = out[i]
+    end
+    local capped = {}
+    for p = 1, 3 do
+        local b = buckets[p]
+        for i = 1, #b do
+            if #capped >= MAX_ENEMY_SNAPSHOT then
+                return capped
+            end
+            capped[#capped + 1] = b[i]
+        end
+    end
+    return capped
+end
+
 local function true_or_nil(flag)
     if flag then
         return true
@@ -110,7 +159,7 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     end
     local type_name = game.Get_Object_Type_Name(ref)
     local kind, revealed = rule.classify_object(type_name)
-    if kind == nil or kind == 'CONNECTOR' then
+    if kind == nil or SKIP_SNAPSHOT_KINDS[kind] then
         return nil
     end
     local dead = in_state(game, ref, 'Dead')
@@ -213,7 +262,7 @@ function M.collect_enemy_snapshot(ctx)
     scan_human_player_objects(ctx, seen, out, append_enemy_obj)
     scan_spotted_map(ctx, ctx.data.SpottedEnemyCompanies, seen, out)
     scan_spotted_map(ctx, ctx.data.SpottedEnemyEmplacements, seen, out)
-    return out
+    return cap_enemy_snapshot(out, ctx.attack_rule)
 end
 
 local NON_COMBAT_VISIBLE = {
