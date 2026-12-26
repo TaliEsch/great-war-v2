@@ -974,6 +974,19 @@ def documented(stock, manual):
     return calls, fields
 
 
+def _is_ott_import(mod, modules, loc, name):
+    source = loc.rsplit(":", 1)[0]
+    lua = mod / package.LUA
+    if name == "AI.ModCompanyData":
+        require(name not in modules and source == str(lua / "AI/V2_BestAI_Tactical.lua"), f"{loc}: unexpected {name}")
+        return True
+    if name == "AI.V2_Strategies.V2_OTT_Compat" and name not in modules:
+        allowed = {str(lua / "AI/V2_BestAI_Tactical.lua"), str(lua / "AI/V2_BestAI_Strategic.lua")}
+        require(source in allowed, f"{loc}: unexpected optional {name}")
+        return True
+    return False
+
+
 def imports(mod, scripts, rows, stock):
     """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
@@ -983,18 +996,7 @@ def imports(mod, scripts, rows, stock):
         if p.is_relative_to(mod / package.LUA)
     }
     for loc, kind, name in rows:
-        if kind != "import":
-            continue
-        if name == "AI.ModCompanyData":
-            tactical = mod / package.LUA / "AI/V2_BestAI_Tactical.lua"
-            require(name not in modules and loc.rsplit(":", 1)[0] == str(tactical), f"{loc}: unexpected OTT {name}")
-            continue
-        if name == "AI.V2_Strategies.V2_OTT_Compat" and name not in modules:
-            ai_files = {
-                str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"),
-                str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"),
-            }
-            require(loc.rsplit(":", 1)[0] in ai_files, f"{loc}: unexpected optional OTT {name}")
+        if kind != "import" or _is_ott_import(mod, modules, loc, name):
             continue
         if name in FORT_IMPORTS:
             observer = mod / package.LUA / "MapScripts/V2_FirstField.lua"
