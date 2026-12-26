@@ -145,8 +145,10 @@ for i in 59 60 61 63 64 65 66; do
     forbid "$i" 'return V2Engine.Clear_Native_Recreate_Rules'
 done
 accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
-accept 63 'return require("V2.V2_HeldGround"), Register_Object_Signal(nil, "ObjectCaptureEvent", function() end), Register_Object_Signal(nil, "ObjectStateChanged", function() end)'
-accept 63 'return Is_Timer_Active(Create_Timer()), Get_Timer_Remaining_Time(MapData.MainTimer), PGGame.Get_Trench_Occupation(nil, nil), PGServer.Set_Owner_Player(nil, nil)'
+accept 63 'return require("V2.V2_HeldGround"), Register_Object_Signal(nil, "ObjectCaptureEvent", function() end)'
+accept 63 'return Register_Object_Signal(nil, "ObjectStateChanged", function() end)'
+accept 63 'return Is_Timer_Active(Create_Timer()), Get_Timer_Remaining_Time(MapData.MainTimer)'
+accept 63 'return PGGame.Get_Trench_Occupation(nil, nil), PGServer.Set_Owner_Player(nil, nil)'
 forbid 63 'MapData.MainTimer = nil' W122 incorrect_standard_library_use
 accept 63 'return PGServer.Set_Capture_Point_Owning_Team(nil, nil), PGServer.Set_Object_Attribute(nil, "ScorePointValue", 0)'
 accept 63 'return PGServer.Create_Object(nil, "V2_HeldGround_NoBuild_Zone", 0, 0, 0, false)'
