@@ -244,8 +244,8 @@ local function distribute_remainder_support(caps, items, left, rail_cap)
         if a.is_atk ~= b.is_atk then
             return a.is_atk
         end
-        if math.abs(a.rem - b.rem) > 1e-9 then
-            return a.rem > b.rem
+        if a.rem_q ~= b.rem_q then
+            return a.rem_q > b.rem_q
         end
         if a.weight ~= b.weight then
             return a.weight > b.weight
@@ -286,7 +286,9 @@ local function apportion_support(total, weights, sum_w, planned, rail_cap)
             end
             caps[rid] = base
             assigned = assigned + base
-            items[#items + 1] = { rid = rid, weight = w, is_atk = is_atk, rem = exact - math.floor(exact) }
+            -- Quantize exact - base once for strict weak ordering; rounded-up regions get rem_q < 0.
+            local rem_q = math.floor((exact - base) * 1e6 + 0.5)
+            items[#items + 1] = { rid = rid, weight = w, is_atk = is_atk, rem_q = rem_q }
         else
             caps[rid] = 0
         end

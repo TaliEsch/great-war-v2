@@ -3093,7 +3093,7 @@ local function test_patch01_arty_target_filter()
             Create_ObjectSet = function()
                 return set_items
             end,
-            Collect_Objects_By_Classification = function() end,
+            Collect_Player_Objects = function() end,
             ObjectSet_Values = function(s)
                 local idx = 0
                 return function()
@@ -3103,6 +3103,9 @@ local function test_patch01_arty_target_filter()
             end,
             Is_Object_Valid = function()
                 return true
+            end,
+            Get_Object_ID = function(o)
+                return o.id
             end,
             Get_Object_Owner_Player = function()
                 return 2
@@ -3116,13 +3119,17 @@ local function test_patch01_arty_target_filter()
             Get_Object_Y = function(o)
                 return o.y
             end,
+            Get_Object_Position = function(o)
+                return { X = o.x, Y = o.y }
+            end,
         },
         server = {
             Can_See_Position = function()
                 return true
             end,
         },
-        data = { AIPlayer = 1 },
+        defense = Defense,
+        data = { AIPlayer = 1, HumanPlayer = 2 },
     })
     confirm(#refs == 1 and refs[1].ref == inf_ref)
 end

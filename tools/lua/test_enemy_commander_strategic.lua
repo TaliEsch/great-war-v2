@@ -855,21 +855,26 @@ test_patch09_bare_launchpad_depot()
 
 local function test_patch10_can_move_corps_friendly_path()
     local env = make_strat_env({ gold = 5000, supply = 2000 })
+    -- Region 99 is an unowned enemy bridge between 30 and 154; 154 -> 155 -> 156 is a 2-hop friendly chain.
     env.TGWStrategicAI.RegionConnections = {
         [28] = { 30 },
         [30] = { 28, 99 },
-        [154] = { 155 },
-        [155] = { 154 },
+        [99] = { 30, 154 },
+        [154] = { 99, 155 },
+        [155] = { 154, 156 },
+        [156] = { 155 },
     }
     local regs = {
         [1] = { Region = 28, FrontLine = true, Surrounded = false, Infantry = 4, MovableInfantry = 2 },
-        [2] = { Region = 154, FrontLine = true, Surrounded = false, Infantry = 0, MovableInfantry = 0 },
-        [3] = { Region = 155, FrontLine = true, Surrounded = false, Infantry = 1, MovableInfantry = 0 },
+        [2] = { Region = 30, FrontLine = true, Surrounded = false, Infantry = 2, MovableInfantry = 1 },
+        [3] = { Region = 154, FrontLine = true, Surrounded = false, Infantry = 0, MovableInfantry = 0 },
+        [4] = { Region = 155, FrontLine = true, Surrounded = false, Infantry = 1, MovableInfantry = 0 },
+        [5] = { Region = 156, FrontLine = true, Surrounded = false, Infantry = 1, MovableInfantry = 0 },
     }
-    local ok, why = env.TGWStrategicAI:CanMoveCorps(regs, 1, 2, env.TGWStrategicAI.MOVEMENT_TYPE_INFANTRY, 0)
+    local ok, why = env.TGWStrategicAI:CanMoveCorps(regs, 1, 3, env.TGWStrategicAI.MOVEMENT_TYPE_INFANTRY, 0)
     confirm(ok == 0 and why == 'no friendly path')
-    confirm(StratRule.has_friendly_path(regs, env.TGWStrategicAI.RegionConnections, 154, 155) == true)
     confirm(StratRule.has_friendly_path(regs, env.TGWStrategicAI.RegionConnections, 28, 154) == false)
+    confirm(StratRule.has_friendly_path(regs, env.TGWStrategicAI.RegionConnections, 154, 156) == true)
 end
 
 local function test_patch11_global_inf_deficit()
@@ -917,6 +922,14 @@ local function test_patch12_hamilton_support_apportionment()
     }, { [2] = 1, [3] = 3, [4] = 2 }, { [2] = true, [3] = true, [4] = true }, 2.5, 0.5, 3)
     confirm((caps_trim.tanks[2] + caps_trim.tanks[3] + caps_trim.tanks[4]) == 1)
     confirm(caps_trim.tanks[3] == 1)
+    -- Verify rounded-up attacker (exact<1, rem<0) does not outrank heavier attacker (exact>1, rem>0).
+    local caps_rem = StratRule.compute_support_targets({
+        { Region = 1, FrontLine = false, Surrounded = false, Tanks = 3, Artillery = 0, Aircraft = 0 },
+        { Region = 2, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 3, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+        { Region = 4, FrontLine = true, Surrounded = false, Tanks = 0, Artillery = 0, Aircraft = 0 },
+    }, { [2] = 2, [3] = 4, [4] = 1 }, { [2] = true, [3] = true }, 2.5, 0.5, 3)
+    confirm(caps_rem.tanks[3] == 2 and caps_rem.tanks[2] == 1 and caps_rem.tanks[4] == 0)
 end
 
 test_patch10_can_move_corps_friendly_path()
