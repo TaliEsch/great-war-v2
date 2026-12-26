@@ -499,13 +499,13 @@ local function make_wrapper_env()
         Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50,
     }
     env.InitializeAI = function() end
-    env.LoadGameplayData = function()
+    env.LoadGameplayData = function(_)
         env.AIData.Currency_CampaignMinimumSupplement = 200
         env.AIData.Currency_SpurPurchaseMinimumSupplement = 100
         env.AIData.Currency_TrenchPurchaseMinimumSupplement = 100
         env.AIData.Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50
     end
-    local orig_pt = function()
+    local orig_pt = function(_, _, _, _)
         state.orig_calls = state.orig_calls + 1
         return 42
     end
