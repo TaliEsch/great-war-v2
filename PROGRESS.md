@@ -2,15 +2,17 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+26 Dec · **[Clignon](maps/chateau-thierry/README.md) and [Péronne](maps/peronne/README.md), offline.** Moved three flags and adjusted the left approach and sector boundaries at the Clignon. All 23 pre-editor fields now have room for paid starts in every sector on both sides, including scenery and entrance clearance. Recheck the exact sites against each export. Péronne’s long rear came from the TED; its open Brush is inherited, including stock reserve cells now in play. Preserve the original readback.
+
 26 Dec · **[P227a](docs/tests/verdun.md#26-dec--p227a-on-the-player-field), player 0.18.** Gemini confirmed a paid German attack at Verdun 19:2. Bois des Caures loaded. The player dug and manned a trench, fought briefly and returned to a Minor Loss. A hold, not a crossing or another verified mechanic.
 
 26 Dec · **[Metz and Meaux](docs/FRONT.md), offline.** Six more fields, 30 paid starts and 24 templates. Metz keeps its native opening. Meaux puts the Allied army in the north. The same 12 selector rows serve both armies, including the two Thionville pilot overrides. No new game result.
 
 26 Dec · **[Verdun](docs/FRONT.md), offline.** The player archive binds four fields to the same depths for both armies. Checked 20 starts against the saved terrain, generated 16 templates and replayed the extracted campaign on both seats.
 
-26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Hold further editor work. Péronne d1 closed on 24 Dec; its bounds and open Brush readback remain unresolved.
+26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Hold further editor work. Péronne d1 closed on 24 Dec; no replacement save yet.
 
-26 Dec · **[Enemy Commander](docs/tests/ai-stage6.md).** P223d: both graders confirmed tactical control through the captures in skirmish. P225c: both confirmed completed hospitals at regions 40 and 43 after reload. Integrated switches #810 and #816. P226a partial; P226b passed. Stage 4 personas and support-stack correction integrated. No ledger promotion.
+26 Dec · **[Enemy Commander](docs/tests/ai-stage6.md).** P223d: both graders confirmed tactical control through the captures in skirmish. P225c: both confirmed completed hospitals at regions 40 and 43 after reload. Integrated switches #810 and #816. P226a partial; P226b passed. Stage 4 personas and support-stack correction integrated. P228a: independent confirmation of all 38 ordered AI structures in the trench siting test. No ledger promotion.
 
 26 Dec · **[Settings](docs/tests/mod-settings.md).** P224b displayed the main-menu tab but failed the combined route. P224c failed in pause Options; repeated widget callbacks exhausted memory. No loader or release credit.
 
@@ -165,6 +167,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #838, medium. The shallow-mouth check assumes every water-region bit at a wet join belongs to a measured open reach. A mixed join (wet hollow, Pit or unmeasured channel alongside a shallow course) could reject a valid bank or continue a dry channel. None of the 23 fields has one: only the Ornes → Thionville join has region water there, all seven cells on the surveyed shallows. Before admitting a mixed join, distinguish its water sources and test its actual widths. Do not loosen the existing gate.
 
 - #686, low. If forward `Deployment.open` fails after showing its stop notice, it returns no driver to hide the group on phase close. Cover that path in the pending upgrade-display fix with a failed-opening double. Avoid hiding unrelated stock objectives when no notice was shown. The existing correction covers successful opens, not this refusal.
 
