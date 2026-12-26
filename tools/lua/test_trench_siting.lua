@@ -8,11 +8,11 @@
 
 local load_fixture, check = dofile('tools/lua/harness.lua')
 local extracted_dir = (type(arg[1]) == 'string' and arg[1] ~= '') and arg[1] or nil
+local is_front = arg[3] == 'front'
 local base_lua = extracted_dir or 'mod/Data/luaversions/current/lua/'
-local witness_path = extracted_dir and (extracted_dir .. 'AI/V2_TESTAiStage5.lua')
+local witness_path = (extracted_dir and not is_front) and (extracted_dir .. 'AI/V2_TESTAiStage5.lua')
     or 'tools/lua/V2_TESTAiStage5.lua'
-local adapter_path = extracted_dir and (extracted_dir .. 'AI/V2_Strategies/V2_AI_TrenchSiting.lua')
-    or 'tools/lua/V2_TESTTrenchSiting.lua'
+local adapter_path = base_lua .. 'AI/V2_Strategies/V2_AI_TrenchSiting.lua'
 local load_mod, make_env = load_fixture(type(arg[2]) == 'string' and arg[2]:match('.+') or nil)
 
 local function load_siting(rel)
@@ -229,12 +229,41 @@ local function make_adapter_ctx(opts)
     end
     local set_api = make_object_set_api(existing)
     local refuse_xy = o.refuse_xy or {}
+    local function spawn_asset(_, _, asset)
+        if type(asset) ~= 'table' or type(asset.Position) ~= 'table' then
+            return nil, 'invalid asset', 0
+        end
+        local x, y = asset.Position.X, asset.Position.Y
+        if math.abs(x) > 50000 or refuse_xy[Siting.vkey(x, y)] then
+            return nil, 'blocked', 0
+        end
+        state.supply = math.max(0, state.supply - mock_tactical_price(asset.ObjectType))
+        local obj = {
+            cls = 'Building',
+            tname = asset.ObjectType,
+            x = x,
+            y = y,
+            facing = asset.Facing,
+            owner = 1,
+        }
+        state.created[#state.created + 1] = obj
+        return obj, nil, 0
+    end
+    local pbm = {}
+    if type(o.pbm) == 'table' then
+        for k, v in pairs(o.pbm) do
+            pbm[k] = v
+        end
+    end
+    if pbm.SpawnAsset == nil then
+        pbm.SpawnAsset = spawn_asset
+    end
     local ctx = {
         core = Core,
         store = Store,
         util = Util,
         data = { OffensiveMode = o.offensive == true },
-        pbm = o.pbm,
+        pbm = pbm,
         game = {
             Get_Player_Currency = function()
                 return state.supply
@@ -294,15 +323,6 @@ local function make_adapter_ctx(opts)
         server = {
             Get_Current_Front_Age = function()
                 return o.front_age or 2
-            end,
-            Request_Create_Structure = function(_, obj_type, x, y, facing)
-                if math.abs(x) > 50000 or refuse_xy[Siting.vkey(x, y)] then
-                    return nil
-                end
-                state.supply = math.max(0, state.supply - mock_tactical_price(obj_type))
-                local obj = { cls = 'Building', tname = obj_type, x = x, y = y, facing = facing, owner = 1 }
-                state.created[#state.created + 1] = obj
-                return obj
             end,
         },
     }
@@ -698,14 +718,24 @@ local function make_stock_layout()
     return layout
 end
 
-local function make_wrapper_require(env, receipts)
+local function make_wrapper_require(env, receipts, omit_siting)
     return function(modname)
         if modname == 'AI.TGWAI' then
             return true
         end
+        if
+            omit_siting
+            and (
+                modname == 'V2.Mechanics.trench_siting'
+                or modname == 'V2.Mechanics.trench_sitingData'
+                or modname == 'AI.V2_Strategies.V2_AI_TrenchSiting'
+            )
+        then
+            error('siting module omitted')
+        end
         if string.sub(modname, 1, 12) == 'AI.V2_TEST5_' then
             receipts[modname] = true
-            if extracted_dir then
+            if extracted_dir and not is_front then
                 return load_mod(extracted_dir .. modname:gsub('%.', '/') .. '.lua', env)
             end
             return true
@@ -713,14 +743,11 @@ local function make_wrapper_require(env, receipts)
         if modname == 'AI.V2_TESTAiStage5' then
             return load_mod(witness_path, make_env())
         end
-        if modname == 'AI.V2_Strategies.V2_AI_TrenchSiting' then
-            return load_mod(adapter_path, make_env())
-        end
         return load_mod(base_lua .. modname:gsub('%.', '/') .. '.lua', make_env())
     end
 end
 
-local function make_wrapper_env()
+local function make_wrapper_env(omit_siting)
     local env = make_env()
     local base_ctx, bstate = make_adapter_ctx({ supply = 1000 })
     local state = {
@@ -755,6 +782,7 @@ local function make_wrapper_env()
         return 42
     end
     state.orig_pt = orig_pt
+    local orig_spawn = base_ctx.pbm.SpawnAsset
     env.PreBattleManager = {
         PurchaseTrenches = orig_pt,
         Supplement = function()
@@ -766,6 +794,13 @@ local function make_wrapper_env()
                 return { ObjectType = 'FIRING_TRENCH_BASIC', Position = asset.Position, Facing = asset.Facing }
             end
             return asset
+        end,
+        SpawnAsset = function(pbm_self, player, asset)
+            local obj, err, reimb = orig_spawn(pbm_self, player, asset)
+            if obj ~= nil then
+                state.created = state.created + 1
+            end
+            return obj, err, reimb
         end,
     }
     env.OffenseManager = {
@@ -796,15 +831,7 @@ local function make_wrapper_env()
     env.PGServer.Get_Current_Front_Battle_Count = function()
         return 0
     end
-    local orig_req = base_ctx.server.Request_Create_Structure
-    env.PGServer.Request_Create_Structure = function(player, obj_type, x, y, facing)
-        local obj = orig_req(player, obj_type, x, y, facing)
-        if obj ~= nil then
-            state.created = state.created + 1
-        end
-        return obj
-    end
-    env.require = make_wrapper_require(env, state.receipts)
+    env.require = make_wrapper_require(env, state.receipts, omit_siting)
     return env, state
 end
 
@@ -828,21 +855,32 @@ end
 
 local function test_wrapper_trench_siting_wiring()
     local layout = make_stock_layout()
+    -- Normal build auto-activates Stage 5 Design-C natively (without V2_BestAI_AttachTrenchSiting or TEST witnesses).
+    if not extracted_dir or is_front then
+        local env_nat, st_nat = make_wrapper_env(false)
+        load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_nat)
+        env_nat.LoadGameplayData('AI.data.DefaultData')
+        local nat_spent = env_nat.PreBattleManager:PurchaseTrenches(1, 1000, layout)
+        check(st_nat.orig_calls == 0 and st_nat.created >= 12, 'normal build auto-activates Design C')
+        check(nat_spent > 0 and nat_spent == 1000 - st_nat.bstate.supply, 'normal build spent matches delta')
+        check(next(st_nat.receipts) == nil, 'normal build emits zero TEST receipts')
+        check(env_nat.V2_BestAI_AttachTrenchSiting(nil) == false, 'invalid attach returns false')
+    end
+    -- Kits without Stage 5 modules still fall back cleanly to V2_AI_Fortify.
     if not extracted_dir then
-        local env0, st0 = make_wrapper_env()
+        local env0, st0 = make_wrapper_env(true)
         load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env0)
         env0.LoadGameplayData('AI.data.DefaultData')
         check(
             env0.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42,
-            'unattached uses stock Fortify path'
+            'absent siting modules fall back to Fortify path'
         )
-        check(st0.orig_calls == 1 and st0.created == 0, 'normal build untouched without opt-in attach')
-        check(env0.V2_BestAI_AttachTrenchSiting(nil) == false, 'invalid attach returns false')
+        check(st0.orig_calls == 1 and st0.created == 0, 'absent siting does not invoke Design C')
     end
 
-    local env, st = make_wrapper_env()
+    local env, st = make_wrapper_env(false)
     load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env)
-    if not extracted_dir then
+    if not extracted_dir or is_front then
         local ok_attach = env.V2_BestAI_AttachTrenchSiting(
             SitingData,
             Siting,
@@ -850,7 +888,7 @@ local function test_wrapper_trench_siting_wiring()
             Witness5.create(env.require),
             { run_e1_probe = true }
         )
-        check(ok_attach == true, 'opt-in attach succeeds')
+        check(ok_attach == true, 'opt-in TEST witness attach succeeds')
     end
     env.LoadGameplayData('AI.data.DefaultData')
     local spent = env.PreBattleManager:PurchaseTrenches(1, 1000, layout)
@@ -868,7 +906,7 @@ local function test_wrapper_trench_siting_wiring()
     assert_stage5_receipts(st.receipts)
 
     -- Partial spend before error must clamp fallback supply to remaining live currency.
-    local env_err, st_err = make_wrapper_env()
+    local env_err, st_err = make_wrapper_env(false)
     load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_err)
     local broken = {
         run = function()
@@ -888,6 +926,35 @@ local function test_wrapper_trench_siting_wiring()
     )
 end
 
+local function test_wrapper_bypass_and_missing_spawn_asset()
+    local layout = make_stock_layout()
+    -- Historical Battles and Tutorials must bypass Design C and delegate straight to stock PurchaseTrenches.
+    local env_hist, st_hist = make_wrapper_env(false)
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_hist)
+    env_hist.LoadGameplayData('AI.data.DefaultData')
+    env_hist.AIData.IsNotHistorical = false
+    check(
+        env_hist.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42 and st_hist.orig_calls == 1,
+        'historical battle bypasses Design C to stock PurchaseTrenches'
+    )
+    check(st_hist.created == 0 and env_hist.V2_BestAI_State.disabled == false, 'historical bypass stays clean')
+    env_hist.AIData.IsNotHistorical = true
+    env_hist.AIData.TutorialActive = true
+    check(
+        env_hist.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42 and st_hist.orig_calls == 2,
+        'tutorial battle bypasses Design C to stock PurchaseTrenches'
+    )
+
+    -- Missing PreBattleManager:SpawnAsset must fail closed into V2_BestAI_Rollback and stock fallback.
+    local env_nospawn, st_nospawn = make_wrapper_env(false)
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_nospawn)
+    env_nospawn.LoadGameplayData('AI.data.DefaultData')
+    env_nospawn.PreBattleManager.SpawnAsset = nil
+    local ns_fb = env_nospawn.PreBattleManager:PurchaseTrenches(1, 1000, layout)
+    check(ns_fb == 42 and st_nospawn.orig_calls == 1, 'missing SpawnAsset falls back to stock PurchaseTrenches')
+    check(env_nospawn.V2_BestAI_State.disabled == true, 'missing SpawnAsset triggers V2_BestAI_Rollback')
+end
+
 test_hq_matching_and_doctrine()
 test_core_store_contract_and_reload()
 test_kept_trenches_refusal_and_factions()
@@ -895,4 +962,5 @@ test_rotated_mortar_and_voter_denial()
 test_seed_variety_and_template_normalization()
 test_adapter_e1_probe_and_witness_fail_closed()
 test_wrapper_trench_siting_wiring()
+test_wrapper_bypass_and_missing_spawn_asset()
 print('test_trench_siting: PASS')

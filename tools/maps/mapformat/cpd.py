@@ -149,6 +149,21 @@ class Passability:
         records[:, :, 2:] = 0
         return self._primary(records)
 
+    def shorter_rear(self, top):
+        """Set the template wall before painting. The editor includes both boundary rows."""
+        rows = self.movement.shape[1]
+        end, remainder = divmod(top, CELL_SIZE)
+        require(not remainder and rows % 2 == 0 and 0 < end < rows // 2, "unaligned rear")
+        half = rows // 2
+        inside = (self.movement & OUTSIDE) == 0
+        x, y = inside.nonzero()
+        require(len(y) and y.min() + y.max() == rows, "asymmetric rear")
+        require(len(y) == (np.ptp(x) + 1) * (np.ptp(y) + 1), "irregular template")
+        require(half + end < y.max(), "expected a shorter rear")
+        records = self.primary.copy()
+        records[:, np.abs(np.arange(rows) - half) > end, 1] = OUTSIDE
+        return self._primary(records)
+
     def ground(self, movement, brush, ring):
         """Apply south-first movement, context and MapSpawnZone masks to a dry movement layer."""
         require(

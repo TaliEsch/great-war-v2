@@ -21,7 +21,7 @@
   "strips": {"back_margin_u": 1040, "back_margin_cells": 26, "side_edge_cells": 28, "side_edge_u": 1120, "west_trench_gap_u": 80, "east_trench_gap_u": 40},
   "hqs": {
     "S": {"xy": [9620,-9980], "fixed_from_previous_N": [9620,12420], "reason": "Captured V1 position between the village approaches and the wood on the right; the new strip does not move it."},
-    "N": {"xy": [-7660,12420], "reason": "Behind the houses and shoulder of Pargny, above the wet meadow and beside the road out, not on the skyline above Chavignon."}
+    "N": {"xy": [-5740,12420], "reason": "On the dry shoulder behind Pargny, clear of the marsh and its brook but still below the ridge."}
   },
   "flags": {
     "attacker": {

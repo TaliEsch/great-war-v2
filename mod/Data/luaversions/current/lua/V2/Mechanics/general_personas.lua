@@ -599,7 +599,9 @@ function M.get_strategic_building_mult(cfg, state, category)
         or {}
     local base = (category and bmap[category]) or 1.0
     local w = type(state) == 'table' and type(state.weights) == 'table' and state.weights or {}
-    return clamp(base * (w.doctrine_w or 1.0), lo, hi)
+    -- Dampen habit doctrine_w so distinct persona building weights (1.20 vs 1.25) do not hit the 1.30 cap.
+    local dw = 1.0 + ((w.doctrine_w or 1.0) - 1.0) * 0.25
+    return clamp(base * dw, lo, hi)
 end
 
 ---@param state V2GeneralPersonasState

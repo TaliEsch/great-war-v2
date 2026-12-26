@@ -16,13 +16,12 @@ for n in 1 2 3; do
     if ((n > 1)); then parent=(--parent "$batch/chateau-thierry-d$((n-1))/clean"); fi
     file="$layouts/$id.json"; water=()
     if ((n < 3)); then water=(--water "$p/d$n-water.json"); fi
-    if ((n > 1)); then
-        # Replace moved flags as units: surveyed heights belong to the old sites.
-        jq -es '.[0] as $a | .[1] as $b | $a * $b | del(.verification) |
-            .flags.attacker = ($a.flags.attacker + $b.flags.attacker)' \
-            "$file" "$p/d$n-starts.json" >"$batch/layouts/$id.json" || exit 1
-        file="$batch/layouts/$id.json"
-    fi
+    # Replace whole sites: heights and reasons belong to the original locations.
+    jq -es '.[0] as $a | .[1] as $b | $a * $b | del(.verification) |
+        .hqs = ($a.hqs + ($b.hqs // {})) |
+        .flags.attacker = ($a.flags.attacker + ($b.flags.attacker // {}))' \
+        "$file" "$p/d$n-starts.json" >"$batch/layouts/$id.json" || exit 1
+    file="$batch/layouts/$id.json"
     field "$file" "$id" --roads "$p/d$n-roads.json" "${parent[@]}" "${water[@]}" \
         --places "$p/d$n-places.json" "$stock" "$src/xml/Objects/Props/Props_Test.xml" "$src/misc/MODELBOUNDS.XML" || exit 1
     (cd "$batch/$id/clean" && sha256sum -c SHA256SUMS.txt) || exit 1
@@ -32,7 +31,7 @@ done
 openchamber-heavy run chateau-banks -- "$s/.venv/bin/python" -B -m tools.maps.mapformat.bank_review "$batch"/chateau-thierry-d{1,2,3} && test "$status" = 0
 ```
 
-Each German HQ follows the last Allied HQ by −19,200 Y. The original survey kept the fronts 5,760 apart. D2 now allows a 5,600 gap at two left-hand knots so the German left can dig. Two sector boundaries put a whole trench on each side of the Clignon approaches. D3 moves B along the ridge. Check both armies’ offers on the finished ground with scenery, then again on the saved mesh. Never borrow a trench from the pilot.
+Each German HQ follows the last Allied HQ by −19,200 Y. Move the Givry pair three trench spaces west together. The Clignon clears both ends of each command strip by at least 1,320 units. The original survey kept the fronts 5,760 apart. D2 now allows a 5,600 gap at two left-hand knots so the German left can dig. Two sector boundaries put a whole trench on each side of the Clignon approaches. D3 moves B along the ridge. Check both armies’ offers on the finished ground with scenery, then again on the saved mesh. Never borrow a trench from the pilot.
 
 Original survey means favour defenders by 16.1 / 9.5 / 30.9 m; buildable ratios are 1.050 / 1.048 / 1.035.
 

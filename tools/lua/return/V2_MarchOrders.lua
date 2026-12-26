@@ -142,13 +142,83 @@ local function returning(leaf)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     return live == true and region == 32 and depth == 1 and side == 'ALLIED' and name == leaf
 end
+local function hg_host(link, base_game, locate, ticket)
+    local game = {}
+    for k, v in pairs(base_game) do
+        game[k] = v
+    end
+    game.Get_Object_By_ID = PGGame.Get_Object_By_ID
+    game.Get_Capture_Point_Owning_Team = PGGame.Get_Capture_Point_Owning_Team
+    game.Get_Object_Name = PGGame.Get_Object_Name
+    game.Get_Terrain_Region_Bits_At_Location = PGGame.Get_Terrain_Region_Bits_At_Location
+    game.Get_Terrain_Region_Name = PGGame.Get_Terrain_Region_Name
+    game.Collect_Objects_By_Type = PGGame.Collect_Objects_By_Type
+    game.Get_Nearest_Passable_Point = PGGame.Get_Nearest_Passable_Point
+    game.Get_Trench_Occupation = PGGame.Get_Trench_Occupation
+    game.Get_Trench_Max_Occupation = PGGame.Get_Trench_Max_Occupation
+    local timers
+    if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
+        timers = {
+            start_battle_tick = function(fn)
+                local t = Create_Timer()
+                Start_Timer(t, true, 1.0, function()
+                    -- Match V2_Handover: engine clears pending timer before firing, so
+                    -- Is_Timer_Active(t) == true only on a duplicate delivered after rearm.
+                    if type(Is_Timer_Active) == 'function' and Is_Timer_Active(t) == true then
+                        return
+                    end
+                    fn()
+                end)
+                return t
+            end,
+            stop = function(t)
+                if type(Stop_Timer) == 'function' then
+                    Stop_Timer(t)
+                end
+            end,
+        }
+    end
+    local host = {
+        link = link,
+        game = game,
+        locate = locate,
+        ticket = ticket,
+        human = Is_Player_Human,
+        timers = timers,
+        register_capture = function(ref, fn)
+            if type(Register_Object_Signal) == 'function' then
+                pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
+            end
+        end,
+        server = {
+            Set_Capture_Point_Owning_Team = PGServer.Set_Capture_Point_Owning_Team,
+            Set_Object_Attribute = PGServer.Set_Object_Attribute,
+            Remove_Object_State = PGServer.Remove_Object_State,
+            Add_Object_State = PGServer.Add_Object_State,
+            Order_Company_Garrison_Trench = PGServer.Order_Company_Garrison_Trench,
+            Order_Company_With_Target_Position = PGServer.Order_Company_With_Target_Position,
+            Send_AI_Function_Call = PGServer.Send_AI_Function_Call,
+        },
+        sides_info = function()
+            local md = type(MapData) == 'table' and MapData or {}
+            return {
+                side_a = md.SideAInfo,
+                side_b = md.SideBInfo,
+                env_player = type(md.EnvironInfo) == 'table' and md.EnvironInfo.PlayerRef or nil,
+                controls = { Faction1Control, Faction2Control },
+            }
+        end,
+    }
+    host.set_owner = PGServer.Set_Owner_Player
+    return host
+end
 local function install()
     if type(bind) ~= 'function' then
         return
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, active
+    local driver, hg_driver, active
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
         if driver then
             driver.answer(data)
@@ -164,6 +234,28 @@ local function install()
         if driver then
             driver.selection(data, false)
         end
+    end
+    local function on_company()
+        if hg_driver then
+            pcall(hg_driver.on_company)
+        end
+    end
+    local function open_hg(env, link, base_game, locate, ticket)
+        if not env.held_ground_rt then
+            return nil
+        end
+        local opened = env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket))
+        if opened then
+            hg_driver = opened
+            if opened.active() and type(Register_Global_Signal) == 'function' then
+                pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
+            end
+        end
+        return opened
+    end
+    local function bind_hg(spec)
+        spec.open = open_hg
+        return require('V2.V2_HeldGround').attach(spec)
     end
     return bind(function(env, host, offer)
         if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
@@ -215,7 +307,7 @@ local function install()
                 hide()
             end,
         }
-    end, require('MapScripts.V2_MarchRules'), returning, V2Engine.Get_Native_Recreate_Suppressed)
+    end, require('MapScripts.V2_MarchRules'), returning, V2Engine.Get_Native_Recreate_Suppressed, bind_hg)
 end
 local ok, why = pcall(install)
 if not ok then

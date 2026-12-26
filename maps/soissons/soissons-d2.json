@@ -20,7 +20,7 @@
   "shift": {"rows": 560, "units": 22400, "overlap_playable_rows": 216, "overlap_units": 8640, "captured_seam_y": -6880},
   "strips": {"back_margin_u": 1040, "back_margin_cells": 26, "side_edge_cells": 28, "side_edge_u": 1120, "west_trench_gap_u": 80, "east_trench_gap_u": 40},
   "hqs": {
-    "S": {"xy": [-7660,-9980], "fixed_from_previous_N": [-7660,12420], "reason": "Take over the sheltered field behind Pargny, between the bridge road and the farm track."},
+    "S": {"xy": [-5740,-9980], "fixed_from_previous_N": [-5740,12420], "reason": "Take over the same dry shoulder behind Pargny, away from the head of the brook."},
     "N": {"xy": [-5740,12420], "reason": "On the gentle reverse slope short of the ridge farm, with the 188 m shoulder between the headquarters and the high road."}
   },
   "flags": {

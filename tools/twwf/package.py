@@ -1408,15 +1408,12 @@ def _ai_receipts(files, prefix, names):
         files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
-def _stage_ai_base(rev, witness_name, mod_paths, extra_test_files=()):
+def _stage_ai_base(rev, witness_name, mod_paths):
     witness = f"tools/lua/{witness_name}.lua"
-    extra_src = [src for src, _ in extra_test_files]
-    kit = snapshot(rev, [witness, *extra_src, *mod_paths])
+    kit = snapshot(rev, [witness, *mod_paths])
     files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
     player_only(files)
     files[f"{LUA}AI/{witness_name}.lua"] = kit[witness]
-    for src, dst in extra_test_files:
-        files[dst] = kit[src]
     return files
 
 
@@ -1430,7 +1427,7 @@ def _tactical_ai_archive(rev, out, validate, spec):
         *spec.get("extra_mod_paths", ()),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
-    files = _stage_ai_base(rev, spec["witness"], mod_paths, spec.get("extra_test_files", ()))
+    files = _stage_ai_base(rev, spec["witness"], mod_paths)
     attach = spec.get(
         "attach",
         f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n",
@@ -1583,10 +1580,7 @@ def stage5_ai_archive(rev, out, validate):
                 f"mod/{LUA}V2/Mechanics/trench_siting.lua",
                 f"mod/{LUA}V2/Mechanics/trench_sitingData.lua",
             ),
-            "extra_test_files": (
-                ("tools/lua/V2_TESTTrenchSiting.lua", f"{LUA}AI/V2_Strategies/V2_AI_TrenchSiting.lua"),
-            ),
-            "strategies": ("Fortify", "Defense"),
+            "strategies": ("Fortify", "Defense", "TrenchSiting"),
             "prefix": "V2_TEST5",
             "receipts": STAGE5_AI_RECEIPTS,
             "attach": attach,

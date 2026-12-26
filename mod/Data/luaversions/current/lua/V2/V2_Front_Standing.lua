@@ -24,7 +24,7 @@ end
 
 -- Keep the small ordering index separate. A maximum-size C2 packet still
 -- fits a single value. Bind its header, including the body sum, to its slot.
-local function publish(env, link, session, ticket)
+local function publish(env, link, session, ticket, hg_book)
     local lines = { ticket }
     for region, route in pairs(env.depthData.routes) do
         for depth in pairs(route.sites) do
@@ -43,6 +43,12 @@ local function publish(env, link, session, ticket)
     end
     local index = table.concat(lines, '\n')
     put(link, 'df.g', env.carry.checksum(index) .. '\n' .. index)
+    if env.held_ground_rt and env.held_ground_rt.standing_publish then
+        local ok, why = pcall(env.held_ground_rt.standing_publish, env, link, ticket, hg_book)
+        if not ok then
+            env.log('HG publish skipped: ' .. tostring(why):sub(1, 120))
+        end
+    end
     put(link, 'df.in', ticket)
 end
 
@@ -97,7 +103,27 @@ local function arm(env, link, state)
             end
         end
     end
-    publish(env, link, session, state.ticket)
+    publish(env, link, session, state.ticket, state.held_ground)
+end
+
+local function resume_held_ground(env, link, saved, prior, ticket, field, phase)
+    if not (env.held_ground_rt and env.held_ground_rt.standing_resume) then
+        return nil
+    end
+    local ok, hg_book = pcall(env.held_ground_rt.standing_resume, env, link, saved, prior, ticket, field, phase)
+    if ok and type(hg_book) == 'table' then
+        return hg_book
+    end
+    if not ok then
+        env.log('HG resume skipped: ' .. tostring(hg_book):sub(1, 120))
+    end
+    if type(saved) == 'table' and type(saved.held_ground) == 'table' then
+        local copied, copy_val = pcall(env.rt.util.copy, saved.held_ground)
+        if copied then
+            return copy_val
+        end
+    end
+    return nil
 end
 
 -- Save the returned plain data BEFORE attempting to arm native rules. A
@@ -126,7 +152,9 @@ function standing.resume(env, link, saved, loading)
             env.log('DF ' .. phase .. ': ' .. tostring(why):sub(1, 150))
         end
     end
-    return { version = 3, ticket = ticket, book = session.save() }, phase
+    local out = { version = 3, ticket = ticket, book = session.save() }
+    out.held_ground = resume_held_ground(env, link, saved, prior, ticket, field, phase)
+    return out, phase
 end
 
 ---@param env table

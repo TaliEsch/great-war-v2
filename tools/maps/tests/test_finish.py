@@ -16,8 +16,9 @@ from tools.maps.mapformat import ch, finish, production, ted, woods
 from tools.twwf.tests import registered
 
 from .test_cpd import packed
+from .test_production import _rectangle
 from .test_streams import region
-from .test_ted import _sample
+from .test_ted import _sample, _tree
 
 
 def _art(values, masks=b"\0" * 48):
@@ -129,6 +130,33 @@ class FinishTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     finish.copied(layout | dict(depth=True), 745, 480, 26)
 
+    def test_shorter_play_rectangle(self):
+        render = production.Render.__new__(production.Render)
+        render.family = "FAR_A_1916"
+        render.style = SimpleNamespace(groups={1: _tree(1, [(259, _rectangle(200))])})
+        render.spec = SimpleNamespace(raw_json={}, playable_bounds=((-60, -200), (60, 200)))
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            path = base / (render.family + ".CPD")
+            layer = finish.cpd.Passability(_surface(9))
+            records = layer.primary.copy()
+            records[:, 0, 1] = finish.cpd.OUTSIDE
+            original = layer._primary(records)
+            path.write_bytes(original)
+            self.assertEqual(render._perimeter(path, base), path)
+            self.assertFalse((base / "perimeter.cpd").exists())
+            render.spec.playable_bounds = ((-60, -160), (60, 160))
+            records[:, [1, 11], 1] = finish.cpd.OUTSIDE
+            target = render._perimeter(path, base)
+            expected = layer._primary(records)
+            self.assertEqual(target.read_bytes(), expected)
+            target.unlink()
+            render.spec.raw_json = dict(region=dict(stock_map_family="FAR_A", stock_variant="V1"))
+            blank = finish.cpd.Passability(expected).blank()
+            self.assertNotEqual(blank, expected)
+            self.assertEqual(render._perimeter(path, base).read_bytes(), blank)
+            self.assertEqual(path.read_bytes(), original)
+
     def test_variant_layers(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory).resolve()
@@ -178,7 +206,10 @@ class FinishTest(unittest.TestCase):
         (base / "stock_SHARED.sob").touch()
         mask = np.zeros((12, 4), bool)
         engine.nd.binary_dilation.return_value = mask
-        render = SimpleNamespace(
+        spec.playable_bounds = ((-60, -200), (60, 200))
+        render = production.Render.__new__(production.Render)
+        vars(render).update(
+            style=SimpleNamespace(groups={1: _tree(1, [(259, _rectangle(200))])}),
             engine=engine,
             spec=spec,
             old=old,
@@ -196,7 +227,7 @@ class FinishTest(unittest.TestCase):
             family=name,
             cfg={"sob_templates_dir": base},
         )
-        production.Render.controls(render, lambda suffix: base / ("new" + suffix))
+        render.controls(lambda suffix: base / ("new" + suffix))
         self.assertEqual((base / "new_SHARED.cpd").read_bytes(), b"new")
         water = engine.build_shared_sob.call_args.args[3]
         self.assertEqual(np.argwhere(water).tolist(), [[9, 1]])

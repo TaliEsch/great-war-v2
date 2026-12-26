@@ -14,7 +14,7 @@ Look for the enemy’s old line on your side of the field. Take care where you d
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. The six Metz and Meaux fields are new in this archive. Their campaign deployment has not been tested in the game. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
 
 ## Campaign · Bread for Amiens
 
@@ -50,9 +50,9 @@ Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00.
 - **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. The southern route hasn't been proved passable.
 - **V2 | Setup only: Belleau** — Central north, Allies south. Two points plus a command each. Green paint gives no forest cover.
 
-## Battle & campaign · Enemy Commander (Stage 1+2 tactical + Stage 4 personas + Stage 6a+6b strategic)
+## Battle & campaign · Enemy Commander (Stage 1+2+5 tactical + Stage 4 personas + Stage 6a+6b strategic)
 
-Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both pairing Stage 4 general personas (`general_personas{,Data}.lua`) at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus four locked-pole seeded personas with decaying fog-legal habit adaptation, dynamic campaign corps/attack limits with two-tier gold floors, and need-based frontline building (capped at 2 structures/turn).
+Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both pairing Stage 4 general personas (`general_personas{,Data}.lua`) at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: Stage 5 Design-C doctrine-and-persona tactical trench siting (`trench_siting{,Data}.lua` + `V2_AI_TrenchSiting.lua`, zero free-Supply supplements, strict kept-trench & wrong-way capture protection), yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus four locked-pole seeded personas with decaying fog-legal habit adaptation, dynamic campaign corps/attack limits with two-tier gold floors, and need-based frontline building (capped at 2 structures/turn).
 
 ## Internal access only
 

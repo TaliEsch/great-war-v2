@@ -14,6 +14,7 @@
 ---@field cp_score_value integer
 ---@field max_fields integer
 ---@field kv_prefix string
+---@field ai_context_enabled boolean
 ---@field cp_order string[]
 ---@field control_points table<string, HeldGroundCPMeta>
 ---@field code_to_cp table<string, string>
@@ -32,6 +33,8 @@ return {
     cp_score_value = 800,
     max_fields = 64,
     kv_prefix = 'df.hg',
+    -- Enabled once AI VM merges V2_SetHeldGroundContext receiver in V2_BestAI_Tactical.lua.
+    ai_context_enabled = false,
     -- Stock CP object names and matching Capturable_Region_* names (verified across all 12 1916 SOBs).
     -- F1 = Allied (Faction1), F2 = German (Faction2). Symmetric: either side may hold the other's flag.
     cp_order = {
