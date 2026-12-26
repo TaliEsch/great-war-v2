@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.1",
+  "map_id": "labuissiere-d0",
+  "leaf": "V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916",
+  "region": {
+    "slug": "labuissiere",
+    "name": "Labuissière",
+    "region_id": 105,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 270,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Loos-en-Gohelle",
+  "previous_map": null,
+  "template_archetype": "3v3 · Central German command and southern Allied flank",
+  "battle_summary": "The Lens lanes fan out before Loos. Take the village on the right or follow the Béthune road obliquely to cut off the defenders under the tips.",
+  "grid": {
+    "raster_rows": 838, "raster_cols": 683,
+    "playable_rows": 776, "playable_cols": 621,
+    "cell_size_u": 40, "metres_per_cell": 4,
+    "playable_bounds_xy": [[-12440,-15520],[12440,15520]],
+    "full_bounds_xy": [[-13660,-16760],[13660,16760]],
+    "corridor_y_center": -6400,
+    "origin_en_epsg2154": [685062.693,7039022.412],
+    "vertical_scale": 0.16
+  },
+  "shift": {"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":null},
+  "strips": {"back_margin_u":1040,"back_margin_cells":26,"side_edge_cells":34,"side_edge_u":1360,"west_trench_gap_u":60,"east_trench_gap_u":20},
+  "front_lines": [
+    [-12440,-3120,2640],[-9600,-2960,2800],[-6400,-2760,3000],[-3600,-2600,3160],
+    [-800,-2800,2960],[2400,-3040,2720],[5600,-3160,2600],[8800,-2880,2880],[12440,-2640,3120]
+  ],
+  "hqs": {
+    "S": {"xy":[2420,-12380],"reason":"Inside the eastern approach road, with a choice of lanes to Loos before the first crossroads."},
+    "N": {"xy":[-7180,11620],"reason":"Beyond the transverse lane, on the open southern shoulder outside the Double Crassier. Keeps both exits from the tips free."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy":[-7820,-5840],"reason":"Guard the Lens end of the Béthune road before it cuts across the line."},
+      "B": {"xy":[-2540,-4880],"reason":"Hold the inside of the fork covering the shortest route out of the hollow."},
+      "C": {"xy":[7880,-5800],"reason":"Hold the southern side of the east fork to block a rush down the village lane."}
+    },
+    "defender": {
+      "X": {"xy":[-2440,4540],"reason":"Guard the high shoulder on the way back to the southern tip."},
+      "Y": {"xy":[600,8400],"reason":"Defend the lateral road behind the crossing, between Loos and the Double Crassier."},
+      "Z": {"xy":[7220,5300],"reason":"Keep the German right out of the Loos street fan without putting the flag in the junction."}
+    }
+  },
+  "entrances": {
+    "attacker": [
+      {"id":"S_BACK_W","edge":"south","xy":[-2200,-15000],"has_map_spawn_zone":true,"reason":"Feed the Lens lane."},
+      {"id":"S_BACK_E","edge":"south","xy":[5600,-15000],"has_map_spawn_zone":true,"reason":"Reinforce the village approach from the east."},
+      {"id":"S_SIDE_W","edge":"west","xy":[-12000,-4080],"has_map_spawn_zone":true,"reason":"Cover the long road ahead of A."},
+      {"id":"S_SIDE_E","edge":"east","xy":[11800,-4040],"has_map_spawn_zone":true,"reason":"Outflank the village screen ahead of C."}
+    ],
+    "defender": [
+      {"id":"N_BACK_W","edge":"north","xy":[-8500,15000],"has_map_spawn_zone":true,"reason":"Pass outside both spoil tails to command."},
+      {"id":"N_BACK_E","edge":"north","xy":[3200,15000],"has_map_spawn_zone":true,"reason":"Between the tips and the Béthune road."},
+      {"id":"N_SIDE_W","edge":"west","xy":[-11800,4000],"has_map_spawn_zone":true,"reason":"Hold the exposed flank ahead of X."},
+      {"id":"N_SIDE_E","edge":"east","xy":[11800,4160],"has_map_spawn_zone":true,"reason":"Reach the Loos approaches ahead of Z."}
+    ]
+  },
+  "roads": [
+    {"id":"L01","name":"Route de Béthune","class":"primary","width_u":320,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[-13660,-12000],[-10000,-7360],[-6420,-2900],[-2480,1960],[504,5640],[1380,6720],[3160,8660],[5120,10820],[7320,13480],[8300,14640],[10080,16760]]},
+    {"id":"L02","name":"Eastern crossroad","class":"secondary","width_u":240,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[-13660,-16180],[-6820,-15140],[1280,-13740],[7140,-12760],[7460,-12705],[13660,-11640]]},
+    {"id":"L03","name":"Lens crossing lane","class":"secondary","width_u":240,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[3000,-16760],[1280,-13740],[-1860,-10640],[-3180,-8080],[-4560,-4840],[-6420,-2900],[-7900,-1500],[-10780,2100],[-12540,4020],[-13660,4600]]},
+    {"id":"L04","name":"Lens to Loos","class":"secondary","width_u":240,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[-13660,-12760],[-11280,-10820],[-6320,-9420],[-3180,-8080],[20,-6280],[4340,-3480],[6920,-1320],[8980,420],[9920,1380],[10200,3000],[9660,4060],[9120,4920]]},
+    {"id":"L05","name":"East fork out of Loos","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[9920,1380],[10180,40],[10280,-340],[10820,-2220],[11640,-6640],[13660,-10600]]},
+    {"id":"L06","name":"Southern Loos lane","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[-4560,-4840],[2500,560],[7540,3400],[8400,4480],[9120,4920],[10740,5240],[11480,5640],[12220,6040],[13480,7440]]},
+    {"id":"L07","name":"North street","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[9120,4920],[11060,4700],[12680,4880],[13660,5100]]},
+    {"id":"L08","name":"Loos to Grenay","class":"secondary","width_u":240,"surface":"gravel","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[9120,4920],[8746,5640],[8580,5960],[8620,8200],[7320,13480],[7060,15000],[6860,16060],[6560,16760]]},
+    {"id":"L09","name":"Pit country lane","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[9120,4920],[8236,5640],[6420,7120],[5120,10820],[2400,13960],[984,16760]]},
+    {"id":"L10","name":"Northern Béthune road approach","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[13660,7160],[13480,7440],[11780,10240],[8300,14640],[7620,15420],[6860,16060]]},
+    {"id":"L11","name":"Cross lane beneath Loos","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[6420,7120],[3900,6280],[1380,6720],[-2040,7360],[-6140,8840],[-13660,11000]]},
+    {"id":"L12","name":"North-east fork","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[10200,3000],[10700,2900],[12220,2640],[13660,920]]},
+    {"id":"L13","name":"Lens fork","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[-11280,-10820],[-9740,-9280],[-7380,-7580],[-5660,-5900],[-4560,-4840]]},
+    {"id":"L14","name":"East lane past the mill","class":"track","width_u":120,"surface":"track","source":"IGN Carte d’État-Major 1820–1866","pts_xy":[[10180,40],[9140,-2680],[8420,-6080],[8100,-9040],[7460,-12705]]}
+  ],
+  "streams": [],
+  "woods_and_water_summary": {"real_etatmajor_woodland_pct":0.0,"kept_blocking_wood_pct":0.0,"note":"Open chalk fields and village lanes. No surface water or impassable pits identified."}
+}
