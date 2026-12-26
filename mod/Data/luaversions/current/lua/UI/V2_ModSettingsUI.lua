@@ -948,6 +948,7 @@ local function rebuild_rows_inner(state)
     if #mods == 0 then
         counts.headers = counts.headers + 1
         place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_EMPTY')
+        row_idx = row_idx + 1
     else
         for m = 1, #mods do
             if row_idx > max_rows then
@@ -965,6 +966,13 @@ local function rebuild_rows_inner(state)
                 row_idx = row_idx + 1
             end
         end
+    end
+    if row_idx + 1 <= max_rows then
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_CREDITS_HEADER')
+        row_idx = row_idx + 1
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_CREDITS_SUMMARY')
     end
 end
 

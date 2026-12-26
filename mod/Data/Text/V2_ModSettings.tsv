@@ -26,3 +26,5 @@ TEXT_V2_DLL_SAVE_FAILED	Could not save DLL mod changes. Please check the engine 
 TEXT_V2_DLL_PAGE_PREV	< Prev
 TEXT_V2_DLL_PAGE_NEXT	Next >
 TEXT_V2_DLL_OK	OK
+TEXT_V2_CREDITS_HEADER	Photo and music credits
+TEXT_V2_CREDITS_SUMMARY	Photos: IWM, AWM, BnF, BUFA, Bundesarchiv (CC BY-SA 3.0 DE). Music: Scott Buckley & Alexander Nakarada (CC BY 4.0). Full list: CREDITS.md.
