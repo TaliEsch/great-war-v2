@@ -4,6 +4,7 @@ local UiCommon = require('UI.V2_UiCommon')
 
 ---@class ModSettingsSharedStore
 ---@field reg ModSettingsRegistry
+---@field server_mods table<string, boolean>
 ---@field net_bound boolean
 ---@field specs_probed boolean
 ---@field net_api table?
@@ -99,6 +100,7 @@ local function get_store()
     if fallback_store == nil then
         fallback_store = {
             reg = Registry.new(),
+            server_mods = {},
             net_bound = false,
             specs_probed = false,
             net_api = nil,
@@ -241,11 +243,29 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
     if send_net and changed then
         local payload = Registry.encode_set(mod_id, key, val)
         local sent = payload ~= nil and send_server_message(store, 'MODSETTINGS_SET', payload)
-        if not sent and ModStore.has_bridge() then
+        if (not sent or not store.server_mods[mod_id]) and ModStore.has_bridge() then
             ModStore.save_settings(store.reg)
         end
     end
     return val, changed
+end
+
+---@param store ModSettingsSharedStore
+---@param mod_id string
+local function load_persisted_for_mod(store, mod_id)
+    if not ModStore.has_bridge() or store.server_mods[mod_id] then
+        return
+    end
+    local _, saved_mods = ModStore.load_settings(nil)
+    local kv = saved_mods and saved_mods[mod_id] or nil
+    if type(kv) ~= 'table' then
+        return
+    end
+    for k, v in pairs(kv) do
+        if type(k) == 'string' then
+            Registry.set(store.reg, mod_id, k, v)
+        end
+    end
 end
 
 ---@param store ModSettingsSharedStore
@@ -287,8 +307,8 @@ build_global_facade = function(store)
         _store = store,
         Register = function(spec)
             local ok, mod_id_or_err = Registry.register(store.reg, spec)
-            if ok and ModStore.has_bridge() then
-                ModStore.load_settings(store.reg)
+            if ok then
+                load_persisted_for_mod(store, mod_id_or_err)
             end
             return ok, mod_id_or_err
         end,
@@ -344,6 +364,7 @@ local function handle_net_register(store, param)
     if not ok then
         return
     end
+    store.server_mods[mod_id] = true
     local next_enc = Registry.encode_spec(store.reg.mods[mod_id])
     if next_enc ~= prev_enc then
         print('[ModSettings] net register mod=' .. mod_id)
@@ -391,7 +412,10 @@ function M.init_client(api)
         Registry.drain_pending(store.reg, ModSettingsPending)
     end
     if ModStore.has_bridge() then
-        ModStore.load_settings(store.reg)
+        local list = Registry.list(store.reg)
+        for i = 1, #list do
+            load_persisted_for_mod(store, list[i].mod_id)
+        end
     end
     if not store.net_bound then
         local reg_api = (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function' and PGGame)

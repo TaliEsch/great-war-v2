@@ -151,13 +151,14 @@ if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
 if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui', 'setupui', 'modsettings_probe_b'):
     config['workspace.library'] = [str(root.parent / 'pure/mod')]
-if root.name in ('modsettings_srv', 'modsettings_dll_ui'):
+if root.name in ('modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_store/mod'))
+if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
+    config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
 if root.name == 'modsettings_probe_b':
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
 if root.name == 'setupui':
     config['workspace.library'].append(str(root.parent / 'modsettings_ui/mod'))
-    config['workspace.library'].append(str(root.parent / 'modsettings_dll_ui/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
         sys.exit(f'LuaLS: missing required library {library}')
@@ -255,6 +256,7 @@ check aistage1test aistage1test
 check setupui setupui
 check modsettings_store modsettings_store
 check modsettings_srv modsettings_srv
+check modsettings_ui_common modsettings_ui_common
 check modsettings_ui modsettings_ui
 check modsettings_dll_ui modsettings_dll_ui
 check modsettings_probe_a modsettings_probe_a

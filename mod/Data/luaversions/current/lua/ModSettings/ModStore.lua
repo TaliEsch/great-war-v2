@@ -812,6 +812,14 @@ local function compare_dll_entries(a, b)
     return a.workshop_id < b.workshop_id
 end
 
+---@param d table
+---@return boolean
+local function is_core_manifest(d)
+    local wid = d.workshop_id
+    local zero_wid = wid == nil or wid == '' or tostring(wid) == '0'
+    return d.mod_id == CORE_MOD_ID and zero_wid
+end
+
 ---@param discovered table[]
 ---@param persisted_pair table<string, table>
 ---@param persisted_id table<string, table>
@@ -826,7 +834,7 @@ local function collect_discovered_entries(discovered, persisted_pair, persisted_
             local pair_key = entry_identity_key(d.mod_id, d.workshop_id)
             if not seen[pair_key] then
                 seen[pair_key] = true
-                if d.mod_id == CORE_MOD_ID or d.is_core == true then
+                if is_core_manifest(d) then
                     core_disc = d
                 else
                     local pers = find_persisted_entry(d.mod_id, pair_key, persisted_pair, persisted_id)
@@ -859,7 +867,9 @@ function M.load_dll_entries()
     meta.is_test_kit = is_test_kit
     local core_disc, others = collect_discovered_entries(discovered, persisted_pair, persisted_id)
     local core_loaded = doc.core_loaded ~= false
-    local entries = { build_core_entry(core_disc, persisted_id[CORE_MOD_ID], core_loaded) }
+    local core_pers =
+        find_persisted_entry(CORE_MOD_ID, entry_identity_key(CORE_MOD_ID, '0'), persisted_pair, persisted_id)
+    local entries = { build_core_entry(core_disc, core_pers, core_loaded) }
     for i = 1, #others do
         entries[#entries + 1] = others[i]
     end

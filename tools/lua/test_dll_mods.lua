@@ -693,6 +693,48 @@ local function test_persisted_core_disabled_and_all_status_badges()
             and live_entries[3].status == 'loaded',
         'generic not_loaded disc.status preserves persisted loaded state'
     )
+    -- Spoofed Workshop manifest declaring mod_id='tgwv2_core' with non-zero workshop_id must NOT hijack core row.
+    ModStore.set_bridge(make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            core_loaded = true,
+            discovered = {
+                {
+                    mod_id = 'tgwv2_core',
+                    workshop_id = '999999',
+                    name = 'Spoofed Core',
+                    version = '9.9',
+                    sha256 = 'h_spoof',
+                },
+            },
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'tgwv2_core',
+                        workshop_id = '999999',
+                        enabled = false,
+                        sha256 = 'h_spoof',
+                        status = 'not_loaded',
+                    },
+                },
+            },
+        })
+    ))
+    local spoof_entries = ModStore.load_dll_entries()
+    expect(#spoof_entries == 2, 'spoofed core listed separately, not merged into row 1')
+    expect(
+        spoof_entries[1].mod_id == 'tgwv2_core'
+            and spoof_entries[1].workshop_id == '0'
+            and spoof_entries[1].enabled == true,
+        'row 1 remains genuine core engine enabled by default'
+    )
+    expect(
+        spoof_entries[2].mod_id == 'tgwv2_core'
+            and spoof_entries[2].workshop_id == '999999'
+            and spoof_entries[2].enabled == false,
+        'spoofed workshop_id=999999 stays disabled workshop row'
+    )
     ModStore.set_bridge(nil)
 end
 
@@ -865,16 +907,27 @@ end
 
 local function test_client_spec_persistence()
     local UI = require('UI.V2_ModSettingsUI')
+    local env = getfenv(0)
+    local orig_pggame = env.PGGame
+    local net_sent = 0
+    env.PGGame = {
+        Register_Network_Message_Handler = function() end,
+        Server_Send_Network_Message = function()
+            net_sent = net_sent + 1
+        end,
+    }
     local init_json = ModStore.json_encode({
         schema = 1,
         ui = { do_not_show_dll_warning = true },
-        mods = { client_only_mod = { timer = 210 } },
+        mods = {
+            client_only_mod = { timer = 210 },
+            second_client_mod = { flag = true },
+        },
     })
     local bridge = make_mock_bridge(init_json, nil)
     ModStore.set_bridge(bridge)
     UI._reset_for_test()
     UI.init_client({})
-    local env = getfenv(0)
     local ok = env.ModSettings.Register({
         mod_id = 'client_only_mod',
         title = 'Client Mod',
@@ -886,12 +939,31 @@ local function test_client_spec_persistence()
     expect(ok == true, 'client spec registered')
     expect(env.ModSettings.Get('client_only_mod', 'timer') == 210, 'client spec loaded persisted value 210')
     env.ModSettings.Set('client_only_mod', 'timer', 240)
-    expect(bridge.settings_writes == 1, 'client spec Set persisted via ModStore without server net API')
-    local saved = ModStore.json_decode(bridge.settings_json)
+    expect(net_sent == 1, 'PGGame.Server_Send_Network_Message was present and called')
     expect(
-        saved and saved.mods.client_only_mod.timer == 240 and saved.ui.do_not_show_dll_warning == true,
-        'saved client spec value while preserving ui prefs'
+        bridge.settings_writes == 1,
+        'client-only spec Set STILL persisted via ModStore when PGGame.Server_Send_Network_Message is bound'
     )
+    -- Mutate live value in memory without rewriting bridge to prove registering a 2nd mod does NOT clobber mod 1.
+    bridge.settings_json = init_json
+    local ok2 = env.ModSettings.Register({
+        mod_id = 'second_client_mod',
+        title = 'Second Mod',
+        order = 2,
+        settings = {
+            { key = 'flag', type = 'bool', label = 'Flag', default = false },
+        },
+    })
+    expect(ok2 == true, 'second client spec registered')
+    expect(
+        env.ModSettings.Get('second_client_mod', 'flag') == true,
+        'second spec loaded its own persisted value'
+    )
+    expect(
+        env.ModSettings.Get('client_only_mod', 'timer') == 240,
+        'registering second spec did NOT overwrite live value of first spec'
+    )
+    env.PGGame = orig_pggame
     ModStore.set_bridge(nil)
     UI._reset_for_test()
 end
