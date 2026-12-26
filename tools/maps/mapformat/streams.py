@@ -44,6 +44,10 @@ def replace(layout, recipe):
     old, new = layout["streams"], recipe["streams"]
     require(isinstance(new, list) and new and isinstance(recipe["sources"], list), "water lists")
     require(len(new) >= len(old), "missing watercourse")
+    unique(_source(item) for item in recipe["sources"])
+    for reach in new:
+        _knots(reach)
+        _bed(reach)
     for a, b in zip(old, new[: len(old)], strict=True):
         identity = dict(a, pts_xy=None)
         if "width_u" not in a and "width_u" in b and _bed(b)[0] == "open":
@@ -95,7 +99,8 @@ def _parts(lines, frame, limits, slide=0):
 def _distance(p, a, b):
     x, y = p[0] - a[0], p[1] - a[1]
     dx, dy = b[0] - a[0], b[1] - a[1]
-    t = min(1, max(0, (dx * x + dy * y) / (dx * dx + dy * dy)))
+    denominator = dx * dx + dy * dy
+    t = min(1, max(0, (dx * x + dy * y) / denominator)) if denominator else 0
     return dist((x, y), (t * dx, t * dy))
 
 

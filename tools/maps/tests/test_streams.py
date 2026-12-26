@@ -1,14 +1,19 @@
 """Synthetic captured bends, sources, stock grids and shallow water at a baked join."""
 
+import json
+import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import ch, ford, streams, water_region, woods
+from tools.maps.mapformat import ch, field_recipe, finish, ford, production, streams, water_region, woods
 from tools.twwf.tests import registered
 
+from .test_advance import _layer
 from .test_command_grade import _binary
 from .test_ted import _micro
 
@@ -82,6 +87,70 @@ class WaterTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "shape"):
                 water_region._binary(scene, cells.T.shape)
             self.assertFalse(water_region._binary(_scene(tag, bit, cells, "wood"), cells.shape).any())
+
+    def test_stock_baked_and_generated(self):
+        layout, meta = _field(-1)
+        layout.update(previous_map="previous", streams=[_river((0, 200), (0, -200))])
+        water = ford.shallow(layout["streams"], meta["shape"])
+        dry = np.zeros_like(water)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            parent = root / "clean"
+            parent.mkdir()
+            (root / "input").mkdir()
+            (root / "input/previous.json").write_text(json.dumps(dict(map_id="previous", streams=layout["streams"])))
+            scene = parent / "previous_SHARED"
+            scene.with_suffix(".SOB").write_bytes(_scene(8032013, 0, water.astype("<u4"), woods.WATER))
+            scene.with_suffix(".sob").write_bytes(_layer([], height=12, bounds=layout["bounds"], water=water))
+            final = root / "final_SHARED.sob"
+            for kind in ("stock", "baked", "generated"):
+                info = dict(map_id="previous")
+                if kind == "baked":
+                    info["land"] = "pins.json"
+                (parent / finish.META).write_text(json.dumps(info))
+                path = parent / ("previous.TED" if kind == "stock" else "previous.ted")
+                meta["parent_ted_path"] = str(path)
+                old = SimpleNamespace(prior=path, south=False, shift=6, count=5)
+                old.copy = partial(production.Overlap.copy, old)
+                actual = water_region.surface(layout, old, dry)
+                np.testing.assert_array_equal(actual[:7], water[:7])
+                final.write_bytes(_layer([], height=12, bounds=layout["bounds"], water=actual))
+                self.assertFalse(water_region.review(root, layout, meta)["failed"], kind)
+                cut = layout.copy()
+                del cut["streams"]
+                final.write_bytes(
+                    _layer([], height=12, bounds=layout["bounds"], water=water_region.surface(cut, old, dry))
+                )
+                self.assertGreater(water_region.review(root, cut, meta)["mouth_errors"], 0)
+
+    def test_recipe_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "region_styles.json").write_text('{"stock_dir":"stock"}')
+            layout = root / "first.json"
+            channel = _river((0, -200), (0, 200))
+            layout.write_text(json.dumps(dict(map_id="first", depth=0, streams=[channel])))
+            water = root / "river.json"
+            args = SimpleNamespace(
+                layout=layout, facts=None, parent=None, masks=None, roads=None, baked=None, water=water
+            )
+            engine = SimpleNamespace(WORK=root, load_layout_spec=lambda *_: None)
+            water.write_text(json.dumps(dict(streams=[_river((20, -200), (20, 200))], sources=[])))
+            work = root / "input"
+            with (
+                patch.object(field_recipe, "align", side_effect=ValueError("at alignment")),
+                self.assertRaisesRegex(ValueError, "at alignment"),
+            ):
+                field_recipe.prepare(engine, args, work)
+            self.assertEqual((work / "water.json").read_bytes(), water.read_bytes())
+            self.assertEqual(
+                json.loads((work / layout.name).read_bytes())["streams"], json.loads(water.read_bytes())["streams"]
+            )
+            water.write_text(json.dumps(dict(streams=[_river((0, -200), (0, -200))], sources=[])))
+            with self.assertRaisesRegex(ValueError, "segment"):
+                field_recipe.prepare(engine, args, root / "bad")
+            self.assertFalse((root / "bad" / layout.name).exists())
+            self.assertEqual(streams._distance((3, 4), (0, 0), (0, 0)), 5)
 
     def test_shallow_copy_and_mouth(self):
         layout, meta = _field(-1)

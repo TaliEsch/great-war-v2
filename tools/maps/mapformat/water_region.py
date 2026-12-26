@@ -57,8 +57,12 @@ def surface(layout, old, wet):
         return wet
     inherited, paper = _parent(layout, old.prior, wet.shape)
     result = wet.copy()
-    if paper is None:
-        result |= ford.shallow(layout["streams"], wet.shape)
+    rim, _, _ = finish.span(
+        layout, dict(seam_row=old.count, attack_direction=layout.get("attack_direction", "north")), wet.shape[0]
+    )
+    mouth = finish.seen(inherited, old.south)[old.shift + old.count - 1, rim:-rim]
+    if paper is None or mouth.any():
+        result |= ford.shallow(layout.get("streams", ()), wet.shape)
     return old.copy(result, inherited)
 
 
@@ -71,19 +75,24 @@ def review(folder, layout, meta):
     rim, _, shift = finish.span(layout, meta, shape[0])
     forward = meta["attack_direction"] == "north"
     prior, paper = _parent(layout, Path(meta["parent_ted_path"]), shape)
-    report = streams.trace(layout, meta, paper)
     final = _xml(folder / (meta["leaf"] + "_SHARED.sob"), shape)
     inherited = finish.seen(prior, forward)[shift : shift + stop]
+    columns = slice(rim, -rim)
+    mouth = inherited[-1, columns]
+    # Stock has no paper geometry. Only admit captured lines if the
+    # actual shared region reaches the join. Generated bends still bind.
+    if paper == {} and mouth.any():
+        paper = None
+    report = streams.trace(layout, meta, paper)
     view = finish.seen(final, forward)
     changed = np.count_nonzero(inherited != view[:stop])
     report["changed_cells"] = int(changed)
     report["failed"] |= bool(changed)
-    if paper is None:
+    if paper is None or mouth.any():
         # Compare the actual mouth widths, not just the nearest line centre.
-        measured = ford.shallow(layout["streams"], shape)
+        measured = ford.shallow(layout.get("streams", ()), shape)
         marked = finish.seen(measured, forward)
-        columns = slice(rim, -rim)
-        missed = inherited[-1, columns] != marked[stop - 1, columns]
+        missed = mouth != marked[stop - 1, columns]
         missing = marked[stop:, columns] & ~view[stop:, columns]
         report.update(mouth_errors=int(missed.sum()), missing_shallows=int(missing.sum()))
         report["failed"] |= bool(missed.any() or missing.any())
