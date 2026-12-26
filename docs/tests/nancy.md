@@ -1,0 +1,17 @@
+# Fort Overlook · 26 Dec · P232
+
+## What a crossing would prove
+
+At Nancy the southern floodplain has painted shallows but no painted cover. The agreed comparison: two identical German infantry companies on parallel orders, about ten seconds of normal movement in the same view. Gemini needs the muddy-ground indicator on the unit card **and** a company in the shallows moving about half as far as the company on dry ground. A company leaving a trench, fighting or taking suppression is not a clean comparison. Rain can slow both companies. Loading the field alone says nothing about their speed.
+
+Claude checks the French defence separately. Record who manned the works, who fired on the approach and where the reserves were before and after contact. The Germans attack here. A French offensive is neither required nor evidence for the new attack planner.
+
+## Build and custody
+
+Normal 0.22, `V2-integrated-2541c34bbd73.zip` (`32ab9665…98117b1`), build 17044257. Step 4 uses the 30 fixed field choices (`c4f43b2b…4de6b3`). The offline checks found all 30 painted stock entries, 25 inherited fields and five direct approaches. Neither a field count nor an offline return proves a live campaign visit. Tester1’s assigned checkpoint is `P232-NANCY` before the sole order from Morhange. No turn advance, second attack or reload.
+
+## P232a · stopped in setup
+
+Mod Manager showed both V2 and Over the Top unchecked, with no warnings. The first brief did not allow activation. At 18:19:11 UTC the tester recorded a stop while asking about it. That word in the phase record orders shutdown, even in a question. The client exited before the clarification reached the tester. No settings changed, no save was made and there was no campaign or battle to grade.
+
+The runner confirmed client drain, withdrawal of the extension and removal of V2. It did **not** confirm restoration (exit 75). The guard expects a sealed save for every listed name. `P232-NANCY` was reserved before launch but the run ended before capture. This requires a separate guard check, not a second launch to make the missing save.
