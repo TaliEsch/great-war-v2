@@ -6,12 +6,17 @@ local Registry = require('ModSettings.Registry')
 ---@field specs_probed boolean
 ---@field net_api table?
 ---@field active_state ModSettingsUIState?
+---@field net_window_sec integer
+---@field net_window_count integer
+---@field net_window_dropped boolean
 
 ---@class ModSettingsUIState
 ---@field scene any
 ---@field main_group any
 ---@field active boolean
 ---@field closed boolean
+---@field rebuilding boolean
+---@field sync_requested boolean
 ---@field tab_button any
 ---@field tab_title any
 ---@field tab_off_frame any
@@ -26,6 +31,7 @@ local M = {}
 local INACTIVE_R, INACTIVE_G, INACTIVE_B = 0.5625, 0.5273, 0.4844
 local ACTIVE_R, ACTIVE_G, ACTIVE_B = 0.8242, 0.8047, 0.7617
 local TAB_ON_R, TAB_ON_G, TAB_ON_B = 0.6275, 0.3490, 0.2078
+local MAX_NET_SENDS_PER_SEC = 16
 local SFX_TAB_CLICK = 'SFX_GUI_Pane_Tab_Button_Clicked'
 local SFX_CHECK = 'SFX_GUI_Default_Button_Checked'
 local SFX_COMBO = 'SFX_GUI_Default_ComboBox_SubButton_Button_Clicked'
@@ -91,6 +97,9 @@ local function get_store()
             specs_probed = false,
             net_api = nil,
             active_state = nil,
+            net_window_sec = -1,
+            net_window_count = 0,
+            net_window_dropped = false,
         }
     end
     if type(ModSettings) ~= 'table' then
@@ -116,14 +125,46 @@ local function play_sfx(store, sfx_name)
 end
 
 ---@param store ModSettingsSharedStore
+---@return integer
+local function now_second(store)
+    local fn = store.net_api
+        and type(store.net_api.Get_CPU_Seconds) == 'function'
+        and store.net_api.Get_CPU_Seconds
+    if fn then
+        local ok, sec = pcall(fn)
+        if ok and type(sec) == 'number' then
+            return math.floor(sec)
+        end
+    end
+    return 0
+end
+
+---@param store ModSettingsSharedStore
 ---@param msg string
 ---@param payload string
+---@return boolean
 local function send_server_message(store, msg, payload)
     local api = (PGGame and type(PGGame.Server_Send_Network_Message) == 'function' and PGGame)
         or (store.net_api and type(store.net_api.Server_Send_Network_Message) == 'function' and store.net_api)
-    if api then
-        api.Server_Send_Network_Message(msg, payload)
+    if not api then
+        return false
     end
+    local sec = now_second(store)
+    if store.net_window_sec ~= sec then
+        store.net_window_sec = sec
+        store.net_window_count = 0
+        store.net_window_dropped = false
+    end
+    if store.net_window_count >= MAX_NET_SENDS_PER_SEC then
+        if not store.net_window_dropped then
+            store.net_window_dropped = true
+            print('[ModSettings] rate-limit drop msg=' .. tostring(msg))
+        end
+        return false
+    end
+    store.net_window_count = store.net_window_count + 1
+    api.Server_Send_Network_Message(msg, payload)
+    return true
 end
 
 ---@param widget any
@@ -175,11 +216,11 @@ end
 ---@param key string
 ---@param raw_val any
 ---@param send_net boolean
----@return boolean|number|string|nil
+---@return boolean|number|string|nil, boolean
 apply_setting = function(store, mod_id, key, raw_val, send_net)
     local val, changed, clamped = Registry.set(store.reg, mod_id, key, raw_val)
     if val == nil then
-        return nil
+        return nil, false
     end
     if clamped then
         print(
@@ -196,13 +237,13 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
     if changed or clamped then
         print('[ModSettings] set mod=' .. mod_id .. ' key=' .. key .. ' val=' .. tostring(val))
     end
-    if send_net then
+    if send_net and changed then
         local payload = Registry.encode_set(mod_id, key, val)
         if payload then
             send_server_message(store, 'MODSETTINGS_SET', payload)
         end
     end
-    return val
+    return val, changed
 end
 
 ---@param store ModSettingsSharedStore
@@ -252,7 +293,8 @@ build_global_facade = function(store)
             return Registry.get(store.reg, mod_id, key)
         end,
         Set = function(mod_id, key, val)
-            return apply_setting(store, mod_id, key, val, true)
+            local updated = apply_setting(store, mod_id, key, val, true)
+            return updated
         end,
         OnChange = function(mod_id, key, fn)
             return Registry.on_change(store.reg, mod_id, key, fn)
@@ -292,33 +334,55 @@ scene_alive = function(state)
     return true
 end
 
+---@param store ModSettingsSharedStore
+local function rebuild_if_active(store)
+    local st = store.active_state
+    if st and st.active and scene_alive(st) then
+        pcall(rebuild_rows, st)
+    end
+end
+
+---@param store ModSettingsSharedStore
+---@param param any
+local function handle_net_register(store, param)
+    local spec = Registry.decode_spec(param)
+    if not spec then
+        return
+    end
+    local prev_rec = store.reg.mods[spec.mod_id]
+    local prev_enc = prev_rec and Registry.encode_spec(prev_rec) or nil
+    local ok, mod_id = Registry.register(store.reg, spec)
+    if not ok then
+        return
+    end
+    local next_enc = Registry.encode_spec(store.reg.mods[mod_id])
+    if next_enc ~= prev_enc then
+        print('[ModSettings] net register mod=' .. mod_id)
+        rebuild_if_active(store)
+    end
+end
+
+---@param store ModSettingsSharedStore
+---@param param any
+local function handle_net_sync_value(store, param)
+    local mod_id, key, raw_val = Registry.decode_set(param)
+    if not mod_id or not key then
+        return
+    end
+    local _, changed = apply_setting(store, mod_id, key, raw_val, false)
+    if changed then
+        rebuild_if_active(store)
+    end
+end
+
 ---@param msg any
 ---@param param any
 local function on_client_network_message(msg, param)
     local store = get_store()
     if msg == 'MODSETTINGS_REGISTER' then
-        local spec = Registry.decode_spec(param)
-        if not spec then
-            return
-        end
-        local ok, mod_id = Registry.register(store.reg, spec)
-        if ok then
-            print('[ModSettings] net register mod=' .. mod_id)
-            local st = store.active_state
-            if st and st.active and scene_alive(st) then
-                pcall(rebuild_rows, st)
-            end
-        end
+        handle_net_register(store, param)
     elseif msg == 'MODSETTINGS_SYNC_VALUE' then
-        local mod_id, key, raw_val = Registry.decode_set(param)
-        if not mod_id or not key then
-            return
-        end
-        apply_setting(store, mod_id, key, raw_val, false)
-        local st = store.active_state
-        if st and st.active and scene_alive(st) then
-            pcall(rebuild_rows, st)
-        end
+        handle_net_sync_value(store, param)
     end
 end
 
@@ -622,6 +686,23 @@ local function get_header_slot(state, idx)
 end
 
 ---@param state ModSettingsUIState
+---@param slot table
+local function invoke_slot_change(state, slot)
+    if not scene_alive(state) or state.rebuilding or slot.in_change then
+        return
+    end
+    if type(slot.on_change) ~= 'function' then
+        return
+    end
+    slot.in_change = true
+    local ok, err = pcall(slot.on_change)
+    slot.in_change = false
+    if not ok then
+        print('[ModSettings] ui callback error: ' .. tostring(err))
+    end
+end
+
+---@param state ModSettingsUIState
 ---@param idx integer
 ---@param row_idx integer
 ---@return table
@@ -638,17 +719,16 @@ local function get_bool_slot(state, idx, row_idx)
             lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModBoolLbl_' .. tostring(idx)),
             ctrl = clone_leaf(btn_tpl, state.main_group, 'V2ModBoolBtn_' .. tostring(idx)),
             on_change = nil,
+            in_change = false,
         }
         if slot.ctrl then
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
             if type(slot.ctrl.Set_Is_Automated) == 'function' then
-                slot.ctrl:Set_Is_Automated(false)
+                slot.ctrl:Set_Is_Automated(true)
             end
             bind_signal('Button_Clicked', slot.ctrl, function()
-                if scene_alive(state) and type(slot.on_change) == 'function' then
-                    slot.on_change()
-                end
+                invoke_slot_change(state, slot)
             end)
         end
         state.pool.bools[idx] = slot
@@ -676,14 +756,13 @@ local function get_slider_slot(state, idx, row_idx)
             ctrl = clone_leaf(sld_tpl, state.main_group, 'V2ModSld_' .. tostring(idx)),
             val = clone_leaf(val_tpl, state.main_group, 'V2ModSldVal_' .. tostring(idx)),
             on_change = nil,
+            in_change = false,
         }
         if slot.ctrl then
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
             bind_signal('Slider_Bar_Value_Changed', slot.ctrl, function()
-                if scene_alive(state) and type(slot.on_change) == 'function' then
-                    slot.on_change()
-                end
+                invoke_slot_change(state, slot)
             end)
         end
         state.pool.sliders[idx] = slot
@@ -709,14 +788,13 @@ local function get_enum_slot(state, idx, row_idx)
             lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModCmbLbl_' .. tostring(idx)),
             ctrl = clone_leaf(cmb_tpl, state.main_group, 'V2ModCmb_' .. tostring(idx)),
             on_change = nil,
+            in_change = false,
         }
         if slot.ctrl then
             slot.ctrl:Enable_Mouse_Collision(true)
             slot.ctrl:Set_Is_Event_Source(true)
             bind_signal('List_Selected_Index_Changed', slot.ctrl, function()
-                if scene_alive(state) and type(slot.on_change) == 'function' then
-                    slot.on_change()
-                end
+                invoke_slot_change(state, slot)
             end)
         end
         state.pool.enums[idx] = slot
@@ -770,6 +848,22 @@ local function place_row_chrome(state, slot, row_idx, item, ctrl_x, ctrl_dy, ctr
     return y, get_store()
 end
 
+-- Sync checkbox visuals without firing Button_Clicked (Set_Check_State has no fire_event=false flag).
+---@param ctrl any
+---@param checked boolean
+local function set_checkbox_silent(ctrl, checked)
+    if not ctrl then
+        return
+    end
+    local want = checked == true
+    if type(ctrl.Get_Check_State) == 'function' and (ctrl:Get_Check_State() == 1) == want then
+        return
+    end
+    if type(ctrl.Set_Checked) == 'function' then
+        ctrl:Set_Checked(want, false, true)
+    end
+end
+
 ---@param state ModSettingsUIState
 ---@param slot table
 ---@param row_idx integer
@@ -781,11 +875,19 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
     if not slot.ctrl then
         return
     end
-    slot.ctrl:Set_Check_State(Registry.get(store.reg, mod_id, item.key) == true and 1 or 0)
+    set_checkbox_silent(slot.ctrl, Registry.get(store.reg, mod_id, item.key) == true)
     slot.on_change = function()
         local cur = Registry.get(store.reg, mod_id, item.key) == true
-        local updated = apply_setting(store, mod_id, item.key, not cur, true)
-        slot.ctrl:Set_Check_State(updated == true and 1 or 0)
+        local want
+        if type(slot.ctrl.Get_Check_State) == 'function' then
+            want = (slot.ctrl:Get_Check_State() == 1)
+        else
+            want = not cur
+        end
+        if want == cur then
+            return
+        end
+        apply_setting(store, mod_id, item.key, want, true)
         play_sfx(store, SFX_CHECK)
     end
 end
@@ -878,7 +980,7 @@ local function render_setting_item(state, counts, row_idx, mod_id, item)
 end
 
 ---@param state ModSettingsUIState
-rebuild_rows = function(state)
+local function rebuild_rows_inner(state)
     hide_all_pool(state)
     local store = get_store()
     local mods = Registry.list(store.reg)
@@ -921,13 +1023,29 @@ rebuild_rows = function(state)
 end
 
 ---@param state ModSettingsUIState
+rebuild_rows = function(state)
+    if state.rebuilding then
+        return
+    end
+    state.rebuilding = true
+    local ok, err = pcall(rebuild_rows_inner, state)
+    state.rebuilding = false
+    if not ok then
+        print('[ModSettings] rebuild error: ' .. tostring(err))
+    end
+end
+
+---@param state ModSettingsUIState
 local function activate_mods_tab(state)
     if not scene_alive(state) then
         return
     end
     local store = get_store()
     Registry.drain_pending(store.reg, ModSettingsPending)
-    send_server_message(store, 'MODSETTINGS_REQUEST_SYNC', '')
+    if not state.sync_requested then
+        state.sync_requested = true
+        send_server_message(store, 'MODSETTINGS_REQUEST_SYNC', '')
+    end
     for i = 1, #state.stock_tabs do
         deactivate_stock_tab(state.stock_tabs[i])
     end
@@ -1034,39 +1152,29 @@ function M.prompt_restart(on_confirm)
     return false
 end
 
----Attach the 5th MODS tab directly inside the stock Options scene.
 ---@param scene any
----@return boolean
-function M.attach(scene)
-    M.init_client()
-    if not scene or type(scene.Get_Local_Component) ~= 'function' then
-        return false
-    end
-    local tabs = collect_stock_tabs(scene)
+---@param tabs table[]
+---@return table?
+local function build_mods_tab_widgets(scene, tabs)
     local last = tabs[4]
-    local main_group = scene:Get_Local_Component('Main_Group')
-    if not (last and last.button and main_group) then
-        return false
-    end
-
     local btn_rect = reflow_tab_field(tabs, 'button')
     local title_rect = reflow_tab_field(tabs, 'title')
     local off_rect = reflow_tab_field(tabs, 'off')
     reflow_tab_field(tabs, 'on')
     reflow_tab_field(tabs, 'anim')
     if not btn_rect then
-        return false
+        return nil
     end
 
     local tab_btn = clone_leaf(last.button, last.button:Get_Parent(), 'Mods_Settings_Button', btn_rect)
+    if not tab_btn then
+        return nil
+    end
     local tab_title = last.title
         and clone_leaf(last.title, last.title:Get_Parent(), 'ModsTitle_Text', title_rect)
     local tab_off = last.off and clone_leaf(last.off, last.off:Get_Parent(), 'ModsOff_Frame', off_rect)
     local on_tpl = scene:Get_Local_Component('ConstrainCursorBG_Quad')
     local tab_on = last.off and on_tpl and clone_leaf(on_tpl, last.off:Get_Parent(), 'ModsOn_Quad', off_rect)
-    if not tab_btn then
-        return false
-    end
 
     tab_btn:Set_Hidden(false)
     tab_btn:Enable_Mouse_Collision(true)
@@ -1080,8 +1188,40 @@ function M.attach(scene)
         tab_on:Set_Tint(TAB_ON_R, TAB_ON_G, TAB_ON_B, 1.0)
         tab_on:Set_Hidden(true)
     end
+    return {
+        button = tab_btn,
+        title = tab_title,
+        off = tab_off,
+        on = tab_on,
+    }
+end
 
+---Attach the 5th MODS tab directly inside the stock Options scene.
+---@param scene any
+---@return boolean
+function M.attach(scene)
+    M.init_client()
+    if not scene or type(scene.Get_Local_Component) ~= 'function' then
+        return false
+    end
     local store = get_store()
+    if store.active_state and store.active_state.scene == scene and scene_alive(store.active_state) then
+        return true
+    end
+    if scene:Get_Local_Component('Mods_Settings_Button') then
+        return true
+    end
+    local tabs = collect_stock_tabs(scene)
+    local last = tabs[4]
+    local main_group = scene:Get_Local_Component('Main_Group')
+    if not (last and last.button and main_group) then
+        return false
+    end
+    local tab_widgets = build_mods_tab_widgets(scene, tabs)
+    if not tab_widgets then
+        return false
+    end
+
     if store.active_state then
         store.active_state.closed = true
     end
@@ -1090,10 +1230,12 @@ function M.attach(scene)
         main_group = main_group,
         active = false,
         closed = false,
-        tab_button = tab_btn,
-        tab_title = tab_title,
-        tab_off_frame = tab_off,
-        tab_on_quad = tab_on,
+        rebuilding = false,
+        sync_requested = false,
+        tab_button = tab_widgets.button,
+        tab_title = tab_widgets.title,
+        tab_off_frame = tab_widgets.off,
+        tab_on_quad = tab_widgets.on,
         stock_tabs = tabs,
         layout = measure_row_layout(scene, main_group),
         pool = { headers = {}, bools = {}, sliders = {}, enums = {} },
