@@ -1,0 +1,11 @@
+{
+  "streams": [
+    {"name":"Rû des Près Béras","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[-8200,-9600],[-9080,-11360],[-10040,-13040],[-10920,-15000],[-11760,-16640],[-11867.5862,-16760]]},
+    {"name":"Jouy brook","kind":"stream","movement":"open","width_u":80,
+     "pts_xy":[[13660,14940],[12900,14800],[12560,14740],[12200,14800],[11920,14960],[11080,15520],[10660,15800],[10040,16340],[9600,16560],[9240,16760]]}
+  ],
+  "sources": [
+    {"xy":[-8200,-9600],"kind":"marsh","evidence":"D1 wet meadow above Pargny-Filain at (−8200,12800), shifted by 22400. IGN État-major 1820–66; OSM way 1089823468 below the head."}
+  ]
+}
