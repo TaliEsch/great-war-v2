@@ -511,6 +511,7 @@ class CombinedTrialTest(DailyPair):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
             "chateauthierry": [0, 2, 3, 2],
+            "compiegne": [3, 2, 3],
             "labuissiere": [3, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
@@ -562,6 +563,7 @@ class CombinedTrialTest(DailyPair):
                 "soissons",
                 "villersbretonneux",
                 "saintemenehould",
+                "compiegne",
                 "labuissiere",
             }
             self.assertEqual(spec["home"][1] > 0, north)

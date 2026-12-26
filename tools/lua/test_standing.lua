@@ -155,7 +155,7 @@ local function fullFront(confirm, env, transport, standing, saved)
             end
         end
     end
-    confirm(returns == 27 and not next(box.rules))
+    confirm(returns == 29 and not next(box.rules))
 end
 
 return function(confirm, env, transport, lib, north, south, deep, campaign)

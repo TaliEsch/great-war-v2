@@ -458,8 +458,54 @@ return function(data)
         awayX = 4340,
         awayY = -12380,
         relief = {
-            F1 = { { -460, 3620 }, { 9620, 4420 } },
+            F1 = { { 500, 3620 }, { 9620, 4420 } },
             F2 = { { -7660, -3580 }, { 9620, -3580 } },
+        },
+    }
+    data.routes[24] = {
+        source = 38,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 3,
+        year = 1916,
+        sites = { 'compiegnea', 'compiegneb', 'compiegnec' },
+    }
+    data.sites.compiegnea = {
+        title = 'Compiegne D0 Dives',
+        instance = 'V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916',
+        homeX = 7220,
+        homeY = 11620,
+        awayX = -5260,
+        awayY = -12380,
+        relief = {
+            F1 = { { -8140, 3620 }, { -2860, 6020 }, { 4820, 4420 } },
+            F2 = { { -6700, -3580 }, { 980, -3580 }, { 5300, -4380 } },
+        },
+    }
+    data.sites.compiegneb = {
+        title = 'Compiegne D1 Thiescourt',
+        instance = 'V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916',
+        homeX = -5260,
+        homeY = 11620,
+        awayX = 7220,
+        awayY = -10780,
+        relief = {
+            F1 = { { -5260, 5220 }, { 4340, 3620 } },
+            F2 = { { -4780, -3580 }, { 980, -3580 } },
+        },
+    }
+    data.sites.compiegnec = {
+        title = 'Compiegne D2 Ridge 171',
+        instance = 'V2_COMPIEGNE_D2_THIESCOURT_CREST_1916',
+        homeX = 7220,
+        homeY = 11620,
+        awayX = -5260,
+        awayY = -10780,
+        relief = {
+            F1 = { { -7660, 4420 }, { -940, 6020 }, { 5300, 5220 } },
+            F2 = { { -9580, -3580 }, { 980, -3580 }, { 4820, -3580 } },
         },
     }
     data.routes[37] = {
@@ -480,7 +526,7 @@ return function(data)
         awayX = -1420,
         awayY = -12380,
         relief = {
-            F1 = { { -8140, 6820 }, { -1420, 3620 }, { 9140, 6820 } },
+            F1 = { { -8140, 6820 }, { -2380, 3620 }, { 9140, 6820 } },
             F2 = { { -6700, -3580 }, { 20, -3580 }, { 9620, -6780 } },
         },
     }
@@ -504,7 +550,7 @@ return function(data)
         awayX = 6740,
         awayY = -11580,
         relief = {
-            F1 = { { -8140, 3620 }, { -940, 6020 }, { 8180, 5220 } },
+            F1 = { { -8620, 4420 }, { -940, 6020 }, { 8180, 5220 } },
             F2 = { { -7660, -3580 }, { -1420, -5980 }, { 5300, -4380 } },
         },
     }

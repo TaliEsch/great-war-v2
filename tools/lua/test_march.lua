@@ -328,6 +328,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Soissons D2 Chemin des Dames',
                 'Soissons D3 Aizy-Jouy',
             },
+            [24] = { 'Compiegne D0 Dives', 'Compiegne D1 Thiescourt', 'Compiegne D2 Ridge 171' },
             [32] = {
                 [2] = 'Thionville D1 Bezonvaux',
                 [3] = 'Thionville D2 Ornes',
@@ -656,8 +657,10 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
-    confirm(lookup(data, 37, 3) and not lookup(data, 37, 4))
-    levels[37] = { 1, 2, 3 }
+    for _, region in ipairs({ 24, 37 }) do
+        confirm(lookup(data, region, 3) and not lookup(data, region, 4))
+        levels[region] = { 1, 2, 3 }
+    end
     for _, region in ipairs({ 14, 105 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }

@@ -39,7 +39,7 @@ CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
 FRONT = (
-    "PRIVATE. 1916: 37 fixed battlefields in eleven regions. Relief and Bread. Belleau and Bellicourt. New games only."
+    "PRIVATE. 1916: 40 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,

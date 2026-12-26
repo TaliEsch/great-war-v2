@@ -274,7 +274,7 @@ local function regional(confirm, rt, integrated)
             advance(from, to, french, stars, 4, 5 - stars, limit)
         end
     end
-    for _, road in ipairs({ { 33, 14, 4, 2 }, { 40, 37, 4, 3 }, { 57, 105, 3, 2 } }) do
+    for _, road in ipairs({ { 33, 14, 4, 2 }, { 38, 24, 2, 3 }, { 40, 37, 4, 3 }, { 57, 105, 3, 2 } }) do
         local from, to, limit, maximum = unpack(road)
         for stars = maximum, 1, -1 do
             advance(from, to, false, stars, maximum, maximum + 1 - stars, limit)
@@ -326,6 +326,9 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '23,2,ANY,V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916,-1\n'
     rows[#rows + 1] = '23,3,ANY,V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916,-1\n'
     rows[#rows + 1] = '23,4,ANY,V2_SOISSONS_D3_AIZY_JOUY_1916,-1\n'
+    rows[#rows + 1] = '24,1,ANY,V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916,-1\n'
+    rows[#rows + 1] = '24,2,ANY,V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '24,3,ANY,V2_COMPIEGNE_D2_THIESCOURT_CREST_1916,-1\n'
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,4,ANY,V2_THIONVILLE_D3_GREMILLY_AZANNES_1916,-1\n'
