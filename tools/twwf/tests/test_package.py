@@ -238,6 +238,7 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(package, "original", side_effect=pins.__getitem__),
             patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch("tools.maps.mapformat.defence.baked", return_value={}),
             patch.object(package, "front_stock"),
             patch.object(package, "intel_stock") as intel,
             patch.object(package, "rain_stock") as rain,
@@ -262,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "17")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "18")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -295,11 +296,18 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(package, "_personalities", return_value=self._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
         ):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
+            self._assert_sectors(files, deploy)
+            for survey in (b"relief =", b"F1 =", b"F2 ="):
+                replacement = b"lost =" if survey == b"relief =" else survey + b" {}, lost ="
+                bad = files[player_front.SURVEY].replace(survey, replacement, 1)
+                with self.subTest(survey=survey), self.assertRaises(subprocess.CalledProcessError):
+                    list(player_front._surveys(files | {player_front.SURVEY: bad}))
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
@@ -346,7 +354,8 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
-                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_Fields.xml"]
+                [i.text for i in group],
+                ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_CampaignFields.xml", "V2_Fields.xml"],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
@@ -371,6 +380,29 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
+
+    def _assert_sectors(self, files, deploy):
+        fields = ET.fromstring(files[player_front.SECTORS])
+        self.assertEqual(len(fields), 4)
+        counts = [3, 2, 3, 2]
+        last = None
+        for depth, (entry, call) in enumerate(zip(fields, deploy.call_args_list, strict=True)):
+            folder, pins, spec, width = call.args
+            name = "verdun" + "abcd"[depth]
+            self.assertEqual(folder, package.WORK / "baked" / name)
+            self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
+            leaf = entry.attrib["Name"]
+            self.assertTrue(leaf.startswith(f"V2_VERDUN_D{depth}_"))
+            self.assertEqual(spec["leaf"], leaf)
+            self.assertEqual(entry.findtext("MapFileName"), leaf + ".ted")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchOrders.lua")
+            for bank, sign in (("NORTH", 1), ("SOUTH", -1)):
+                starts = spec["starts"][bank]
+                self.assertEqual(len(starts), counts[depth])
+                self.assertTrue(all(y * sign > 0 for _, y in starts))
+            if last is not None:
+                self.assertEqual(spec["away"], [last[0], last[1] + 22400])
+            last = spec["home"]
 
     def reject_player_shortcuts(self, files):
         for name in player_front.ADAPTERS:
@@ -1805,15 +1837,18 @@ class FinishTest(unittest.TestCase):
                 self.assertIn(package.LUA + f"AI/{ack}.lua", markers)
                 self.assertEqual(kit[name], f"return require('AI.{ack}') == true\n".encode())
 
-    def _assert_stage_ai_kit(self, kit, raw, witness, prefix, receipts):
+    def _assert_stage_ai_kit(self, kit, raw, witness_or_attach, prefix, receipts):
         self.assertEqual(
             kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
         )
         self.assertNotIn("Data/" + package.AI_FAIR, kit)
         self.assertNotIn(package.CONFIG, kit)
-        self.assertIn(
-            f"V2_BestAI_AttachWitness(require('AI.{witness}').create(require))".encode(), kit[package.AI_ENTRY]
+        expected_attach = (
+            witness_or_attach
+            if isinstance(witness_or_attach, bytes)
+            else f"V2_BestAI_AttachWitness(require('AI.{witness_or_attach}').create(require))".encode()
         )
+        self.assertIn(expected_attach, kit[package.AI_ENTRY])
         self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
         self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
         for name, data in kit.items():
@@ -1848,6 +1883,29 @@ class FinishTest(unittest.TestCase):
             self._assert_stage_ai_kit(kit, raw, "V2_TESTAiStage2", "V2_TEST2", package.STAGE2_AI_RECEIPTS)
             self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Attack.lua", kit)
             self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_attack.lua", kit)
+
+    def test_stage5_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        attach = (
+            b"V2_BestAI_AttachTrenchSiting("
+            b"require('V2.Mechanics.trench_sitingData'), "
+            b"require('V2.Mechanics.trench_siting'), "
+            b"require('AI.V2_Strategies.V2_AI_TrenchSiting'), "
+            b"require('AI.V2_TESTAiStage5').create(require), "
+            b"{ run_e1_probe = true })"
+        )
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                pin = package.stage5_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            with ZipFile(package.WORK / pin[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.STAGE5_AI_GUIDE).read_bytes())
+            kit = package.readback(out / "V2_TEST")
+            self._assert_stage_ai_kit(kit, raw, attach, "V2_TEST5", package.STAGE5_AI_RECEIPTS)
+            self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
+            self.assertIn(f"{package.LUA}V2/Mechanics/trench_siting.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/trench_sitingData.lua", kit)
+            self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_TrenchSiting.lua", kit)
+            self.assertIn(f"{package.LUA}AI/V2_TESTAiStage5.lua", kit)
 
     def test_stage6_ai_archive_seals_repo_native_files(self):
         raw = self._personalities()
