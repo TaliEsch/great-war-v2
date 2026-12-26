@@ -29,6 +29,7 @@ ROOTS = {
     "GreatWarMods": {"ModInfo"},
     "GameConstants": {"GameConstantsClass"},
     "AI_Personalities": {"AIPersonalityTypeClass"},
+    "MusicEvents": {"MusicEvent"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
@@ -60,6 +61,8 @@ SCALARS = {
     "LocationDescriptionTextID": "text",
     "BattleLoadStrategicTitleTextID": "text",
     "BattleLoadStrategicDescriptionTextID": "text",
+    "BattleLoadStrategicDateTextID": "text",
+    "TextID": "text",
     "LuaMapScriptName": "script",
     "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
@@ -84,6 +87,7 @@ LISTS = {
     "AdditionalGameObjectXMLFiles": "file:ObjectTypeList",
     "AdditionalGameConstantsXMLFiles": "file:GameConstants",
     "AdditionalObjectStateXMLFiles": "file:ObjectStates",
+    "AdditionalMusicEventXMLFiles": "file:MusicEvents",
 }
 # Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
 STRUCTURE = {
@@ -248,6 +252,15 @@ STRUCTURE = {
     "ChecksTerrain",
     "RolloutAppliesOnlyAfterPlacement",
     "StartingHealthPercentage",
+    "BattleLoadStrategicImageName",
+    "LoadingScreenHintTextIDs",
+    "ImageName",
+    "InspirationalQuoteImages",
+    "PlayList",
+    "list_entry",
+    "GapDelayMinSeconds",
+    "GapDelayMaxSeconds",
+    "RandomizePlayList",
     "Entry",
     "entry",
 }
@@ -286,7 +299,9 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
     "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability "
-    "Base_Structure_Object",
+    "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
+    "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
+    "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
     "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
@@ -301,6 +316,7 @@ EXTERNAL = {
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
+    "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
 
 
@@ -338,6 +354,17 @@ def _stock_scripts(stock):
     return {symbol("script", p.relative_to(stock_lua).as_posix()) for p in files(stock_lua, ".lua", required=False)}
 
 
+def _stock_extra_symbols(root):
+    """Collect non-root stock IDs (classifications and active loading hint text IDs)."""
+    if root.tag == "ObjectClassifications":
+        return {symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text}
+    if root.tag == "GameConstants":
+        return {
+            symbol("text", n.text.strip()) for n in root.findall(".//LoadingScreenHintTextIDs/Entry/TextID") if n.text
+        }
+    return set()
+
+
 def stock_symbols(stock):
     """Index private definitions or declared project dependencies."""
     if stock is None:
@@ -354,8 +381,7 @@ def stock_symbols(stock):
                     names.add(symbol("StandardAttribute", node.get("Name")))
                 if node.findtext("Settable", "").strip().casefold() == "true":
                     names.add(symbol("SettableAttribute", node.get("Name")))
-        if root.tag == "ObjectClassifications":
-            names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
+        names.update(_stock_extra_symbols(root))
         for node in root:
             if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
                 name = node.get("Name")
@@ -399,6 +425,9 @@ def attributes(node, path, parent):
         "Objectives",
         "FactionRewards",
         "UpgradesIntoList",
+        "PlayList",
+        "LoadingScreenHintTextIDs",
+        "InspirationalQuoteImages",
     }:
         allowed.add("overwrite")
     if parent is None and node.tag != "AIPersonalityTypeClass":
