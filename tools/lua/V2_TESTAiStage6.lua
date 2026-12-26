@@ -1,6 +1,7 @@
--- TEST-only Stage 6a + 6b strategic campaign AI witness.
+-- TEST-only Stage 6a + 6b + Stage 4 strategic campaign AI witness.
 -- Emits paired require/_ack receipts (V2_TEST6_*) verifying strategic init, turn ticks,
--- Arm C reserve/cap rails, Arm N structure builds & cap<=2, and Save/Load re-hydration.
+-- Arm C reserve/cap rails, Arm N structure builds & cap<=2, Save/Load re-hydration,
+-- Stage 4 active persona & signature building pick, fog-legal habit observation, and cap=3 stacking.
 local M = {}
 
 local function emit_ack(emit, seen, tag)
@@ -41,6 +42,13 @@ local function check_rails(emit, seen, ai, sd)
     check_caps(emit, seen, ai)
 end
 
+local PERSONA_TAGS = {
+    IRON_BASTION = 'strat_persona_iron_bastion',
+    ELASTIC_COUNTERPUNCHER = 'strat_persona_elastic',
+    OPERATIONAL_OPPORTUNIST = 'strat_persona_opportunist',
+    SIEGE_BREAKER = 'strat_persona_siege',
+}
+
 local TURN_TAGS = {
     'strat_turn_1',
     'strat_turn_2',
@@ -74,7 +82,21 @@ function M.create(emit)
         on_save_loaded = function(ok)
             emit_ack(emit, seen, ok == true and 'strat_reload_ok' or 'strat_reload_fault')
         end,
-        on_structure_built = function(cand, built_count)
+        on_persona_active = function(pst)
+            local tag = type(pst) == 'table' and PERSONA_TAGS[pst.persona_id] or nil
+            if tag then
+                emit_ack(emit, seen, tag)
+            end
+        end,
+        on_habit_observed = function(tag)
+            if type(tag) == 'string' and tag ~= '' then
+                emit_ack(emit, seen, 'strat_habit_observed')
+            end
+        end,
+        on_support_stack_cap3 = function()
+            emit_ack(emit, seen, 'strat_sup_stack_cap3')
+        end,
+        on_structure_built = function(cand, built_count, sig_pick)
             local cat = type(cand) == 'table' and cand.Category or nil
             if cat == 'SupplyDepot' then
                 emit_ack(emit, seen, 'strat_built_depot')
@@ -85,6 +107,9 @@ function M.create(emit)
             end
             if type(built_count) == 'number' then
                 emit_ack(emit, seen, built_count <= 2 and 'strat_built_cap2' or 'strat_built_overcap')
+            end
+            if sig_pick == true then
+                emit_ack(emit, seen, 'strat_persona_signature_pick')
             end
         end,
     }

@@ -226,12 +226,25 @@ local function spotted_defender_bonus(work, spotted, radius)
     return hits * 900.0
 end
 
-local function axis_priority_score(work, works, hqx, hqy, radius, spotted)
+local function neighbor_work_bonus(kind, conc_mult)
+    if kind == 'SPUR_MG' or kind == 'SPUR_MORTAR' then
+        return 120.0
+    end
+    if kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MORTAR_CONCRETE' then
+        return -60.0 * conc_mult
+    end
+    return kind == 'FIRING_TRENCH' and 80.0 or 0.0
+end
+
+local function axis_priority_score(work, works, hqx, hqy, radius, spotted, persona_mods)
+    local pm = type(persona_mods) == 'table' and persona_mods or nil
+    local cp_mult = (pm and tonumber(pm.axis_cp_mult)) or 1.0
+    local conc_mult = (pm and tonumber(pm.axis_concrete_avoid_mult)) or 1.0
     local d = dist(work.x, work.y, hqx, hqy)
     local score = 10000.0 - d * 0.25
     if work.kind == 'CONTROL_POINT' then
         -- Prioritize uncaptured Control Points over peripheral trenches so breakthroughs chain CP1 -> CP2.
-        score = score + 3500.0
+        score = score + 3500.0 * cp_mult
     elseif work.kind == 'FIRING_TRENCH' then
         score = score + 400.0
     end
@@ -239,13 +252,7 @@ local function axis_priority_score(work, works, hqx, hqy, radius, spotted)
     for j = 1, #works do
         local other = works[j]
         if dist(work.x, work.y, other.x, other.y) <= radius then
-            if other.kind == 'SPUR_MG' or other.kind == 'SPUR_MORTAR' then
-                score = score + 120.0
-            elseif other.kind == 'SPUR_MG_CONCRETE' or other.kind == 'SPUR_MORTAR_CONCRETE' then
-                score = score - 60.0
-            elseif other.kind == 'FIRING_TRENCH' then
-                score = score + 80.0
-            end
+            score = score + neighbor_work_bonus(other.kind, conc_mult)
         end
     end
     return score
@@ -258,14 +265,15 @@ end
 ---@param hqx number
 ---@param hqy number
 ---@param spotted table[]?
+---@param persona_mods table?
 ---@return table?
-function M.plan_axis(cfg, works, hqx, hqy, spotted)
+function M.plan_axis(cfg, works, hqx, hqy, spotted, persona_mods)
     local best = nil
     local best_score = -math.huge
     for i = 1, #works do
         local w = works[i]
         if is_anchor_work(w.kind) then
-            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted)
+            local sc = axis_priority_score(w, works, hqx, hqy, cfg.axis_radius, spotted, persona_mods)
             if sc > best_score then
                 best_score = sc
                 best = w
@@ -324,7 +332,7 @@ function M.select_recon_target(cfg, works, axis, era, assets)
     return best, asset
 end
 
-local function prep_priority(kind)
+local function prep_priority(kind, wire_breach_weight)
     if kind == 'SPUR_MG_CONCRETE' or kind == 'SPUR_MG' then
         return 1
     end
@@ -333,6 +341,9 @@ local function prep_priority(kind)
     end
     if kind == 'TURRET_GUN' or kind == 'COMPANY' then
         return 3
+    end
+    if kind == 'WIRE' and (wire_breach_weight or 1.0) >= 1.15 then
+        return 3.5
     end
     if kind == 'FIRING_TRENCH' then
         return 4
@@ -348,15 +359,17 @@ end
 ---@param works table[]
 ---@param spotted table[]
 ---@param axis table
+---@param persona_mods table?
 ---@return table?
-function M.select_prep_target(cfg, works, spotted, axis)
+function M.select_prep_target(cfg, works, spotted, axis, persona_mods)
+    local wire_w = type(persona_mods) == 'table' and tonumber(persona_mods.wire_breach_weight) or 1.0
     local best, best_prio, best_d = nil, 99, math.huge
     local lists = { works, spotted }
     for li = 1, 2 do
         local list = lists[li]
         for i = 1, #list do
             local item = list[i]
-            local prio = prep_priority(item.kind)
+            local prio = prep_priority(item.kind, wire_w)
             local d = dist(item.x, item.y, axis.x, axis.y)
             if not item.suppressed and not item.destroyed and prio < 9 and d <= cfg.axis_radius then
                 if prio < best_prio or (prio == best_prio and d < best_d) then
@@ -745,7 +758,7 @@ local function try_prep_fire_step(cfg, next_state, payload, works, spotted, axis
     if (next_state.prep_attempts or 0) >= (cfg.max_prep_ticks or 4) then
         return false
     end
-    local prep_tgt = M.select_prep_target(cfg, works, spotted, axis)
+    local prep_tgt = M.select_prep_target(cfg, works, spotted, axis, payload.persona_mods)
     if not prep_tgt then
         return false
     end
@@ -940,7 +953,7 @@ local function replan_stale_axis(cfg, state, works, spotted, payload, captured, 
         fresh = M.plan_next_axis(cfg, works, spotted, rx, ry, build_excluded_axes(payload, state.axis_id))
     end
     if fresh == nil then
-        fresh = M.plan_axis(cfg, works, rx, ry, spotted)
+        fresh = M.plan_axis(cfg, works, rx, ry, spotted, payload.persona_mods)
     end
     local handed = captured and fresh ~= nil and state.axis_id ~= nil and fresh.id ~= state.axis_id
     return axis_result(fresh, captured or stalled, captured, stalled, handed, 0)
@@ -1008,10 +1021,16 @@ local function wave_collapsed_on_axis(cfg, next_state, payload, losses)
     return next_state.wave_launched == true and (payload.ready_infantry or 0) < min_w and losses >= col_loss
 end
 
-local function scaled_loss_threshold(cfg, next_state, prev_wave_cap)
+local function scaled_loss_threshold(cfg, next_state, prev_wave_cap, persona_mods)
     local base_thr = cfg.call_off_loss_threshold or 5.0
     local cap = next_state.wave_cap or prev_wave_cap or 6
-    return math.max(base_thr, cap * 0.70)
+    local mult = type(persona_mods) == 'table' and tonumber(persona_mods.call_off_loss_mult) or 1.0
+    if mult < 0.90 then
+        mult = 0.90
+    elseif mult > 1.15 then
+        mult = 1.15
+    end
+    return math.max(base_thr, cap * 0.70) * mult
 end
 
 local function should_call_off(cfg, next_state, payload, captured, stalled, prev_wave_cap)
@@ -1023,7 +1042,7 @@ local function should_call_off(cfg, next_state, payload, captured, stalled, prev
     if stalled and (next_state.stalled_waves or 0) >= max_stalls then
         return 'stall', losses, max_stalls
     end
-    local scaled_thr = scaled_loss_threshold(cfg, next_state, prev_wave_cap)
+    local scaled_thr = scaled_loss_threshold(cfg, next_state, prev_wave_cap, payload.persona_mods)
     if next_state.wave_arrived ~= true and losses >= scaled_thr then
         return 'loss', losses, scaled_thr
     end

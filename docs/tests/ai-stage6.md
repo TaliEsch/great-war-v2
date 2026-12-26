@@ -4,7 +4,7 @@
 Verify the Stage 6a + 6b Strategic Campaign AI (Arm C dynamic limits & safety rails + Arm N need-based structure builder) in one live **May 1916 Campaign** Turn 1–3 test (with one manual Save & Reload) using zero DLLs, zero forked stock files, stock difficulty presets (`Soldier` = `1.0x`), and stock weather.
 
 ## Kit scope
-- Additive files only: `V2/{Core,Store,Util}.lua`, `V2/Mechanics/enemy_commander{,Data,_attack,_attackData,_strategic,_strategicData}.lua`, `AI/V2_BestAI_{Tactical,Strategic}.lua`, `AI/V2_Strategies/V2_AI_{Fortify,Defense,Attack,Strategic}.lua`, flat `Data/XML/AIDefaultPersonalities.xml` (`Balanced` -> `V2_BestAI_Tactical.lua` witness-free, `BalancedStrategic` -> `V2_BestAI_Strategic.lua`), TEST-only `AI/V2_TESTAiStage6.lua`, and paired `V2_TEST6_*` / `*_ack` receipt modules.
+- Additive files only: `V2/{Core,Store,Util}.lua`, `V2/Mechanics/enemy_commander{,Data,_attack,_attackData,_strategic,_strategicData}.lua`, `V2/Mechanics/general_personas{,Data}.lua`, `AI/V2_BestAI_{Tactical,Strategic}.lua`, `AI/V2_Strategies/V2_AI_{Fortify,Defense,Attack,Strategic}.lua`, flat `Data/XML/AIDefaultPersonalities.xml` (`Balanced` -> `V2_BestAI_Tactical.lua` witness-free, `BalancedStrategic` -> `V2_BestAI_Strategic.lua`), TEST-only `AI/V2_TESTAiStage6.lua`, and paired `V2_TEST6_*` / `*_ack` receipt modules.
 - Strategic AI wraps unmodified stock `AI.TGWStrategicAI` via single top-level `require` (safe under non-caching build-17044257 `Sandbox:restricted_require`), persists validated plain `V2/Core` + `V2/Store` state in `V2_BestAI_StratState`, never reads `Misc.GetDifficulty`, and leaves `UpdateAI` and weather untouched.
 
 ## How to run
@@ -20,4 +20,4 @@ Verify the Stage 6a + 6b Strategic Campaign AI (Arm C dynamic limits & safety ra
 - Zero Lua or Save/Load errors across `InstanceErrorLog_16000.txt*`, `InstanceLog_16000.txt*`, and `Mod_Log_16000.txt*`.
 - Paired `_ack` receipts in `Mod_Log_16000.txt*`: `strat_init`, `strat_turn_1`, `strat_floor_ok`, `strat_atk_cap_ok`, `strat_built_cap2`, and at least one of `strat_built_{depot,hospital,other}` (proving Stage 6b actually builds structures in-game).
 - Zero unpaired receipts and zero fault receipts (`strat_cap_fault`, `strat_reload_fault`, `strat_built_overcap`).
-- Empirical receipts recorded (not hard pass gates unless faulted): `strat_turn_2..6`, `strat_end_turn`, and `strat_reload_ok` (after manual Save & Reload).
+- Empirical receipts recorded (not hard pass gates unless faulted): `strat_turn_2..6`, `strat_end_turn`, `strat_reload_ok` (after manual Save & Reload), `strat_persona_{iron_bastion,elastic,opportunist,siege}`, `strat_persona_signature_pick`, `strat_habit_observed`, and `strat_sup_stack_cap3`.
