@@ -1113,46 +1113,91 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
         'non-owner inf->trench, tank->HQ'
     )
 
-    -- Rule (2a): illegal NEW work built inside 2200u removed; pre-existing 401 & outside 403 untouched
-    local illegal_new = w.add_building(402, w.p_f1, 'FIRING_TRENCH_BASIC', 2600, 4000, 0)
+    -- Rule (2a): illegal NEW work built inside 2200u removed; pre-existing 401, in-place upgrade 499 & far 403 untouched
+    local upgraded = w.add_building(499, w.p_f1, 'FIRING_TRENCH_ADVANCED', 2500.5, 3999.8, 0)
+    local illegal_new = w.add_building(402, w.p_f1, 'FIRING_TRENCH_BASIC', 3000, 4000, 0)
     local legal_far = w.add_building(403, w.p_f1, 'FIRING_TRENCH_BASIC', -6000, -6000, 0)
+    d.on_work({ Object = upgraded })
     d.on_work({ Object = illegal_new })
     d.on_work({ Object = legal_far })
-    check(#w.removed_works == 1 and w.removed_works[1] == 402, 'only illegal new work inside 2200u removed')
+    check(
+        #w.removed_works == 1 and w.removed_works[1] == 402,
+        'only illegal new work removed; upgrade preserved'
+    )
     check(
         has_log(logs, 'HG nobuild remove id=402 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'),
         'HG nobuild remove logged'
     )
     verify_paid_turn_gate(d)
+
+    -- Markers are cleaned up before live battle so they never leak into battle or native tactical cache
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#w.removed_works == 5, 'all 4 spawned markers removed at battle start')
 end
 
 local function test_deferred_nobuild_during_deep_front_restore()
-    local _, senv, _, _, w = make_verdun_g1_case(13, true)
+    local logs, senv, _, _, w = make_verdun_g1_case(13, true)
+    local restoring = true
     w.host.is_restoring = function()
-        return true
+        return restoring
     end
     local d = assert(HGRuntime.open(senv, w.host), 'restoring runtime opens')
-    -- Spawn notice appears immediately, but NoBuild_Zone is deferred past Push.back (ticks 0..11)
+    -- Spawn notice appears immediately, but NoBuild_Zone waits until host.is_restoring() flips false
     check(
         #w.spawned_markers == 1 and w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice',
         'NoBuild_Zone deferred while Push.back restores'
     )
     local restored = w.add_building(501, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
-    d.on_work({ Object = restored })
-    for _ = 1, 11 do
+    d.protect_work(restored)
+    local sneaky_new = w.add_building(502, w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_work({ Object = sneaky_new })
+    for _ = 1, 20 do
         d.on_tick(1)
     end
-    check(#w.spawned_markers == 1 and #w.removed_works == 0, 'restored work untouched through tick 11')
-    -- Tick 12 snapshots restored works, spawns NoBuild_Zone, and enforces against new builds thereafter
+    check(#w.spawned_markers == 1 and #w.removed_works == 0, 'nothing removed while restore is still active')
+    -- When Push.back finishes (is_restoring -> false), NoBuild_Zone spawns and sneaky build is removed,
+    -- while Deep Front protected work 501 (and any in-place upgrade at its site) stays untouched!
+    restoring = false
     d.on_tick(1)
     check(
         #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
-        'NoBuild_Zone spawned at tick 12'
+        'NoBuild_Zone spawned when restore finishes'
     )
-    check(#w.removed_works == 0, 'restored work snapshot-protected at tick 12')
-    local illegal_after = w.add_building(502, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
-    d.on_work({ Object = illegal_after })
-    check(#w.removed_works == 1 and w.removed_works[1] == 502, 'post-restore illegal work removed')
+    check(
+        #w.removed_works == 1 and w.removed_works[1] == 502,
+        'sneaky pre-restore build removed; restored kept'
+    )
+
+    -- Closing during PRE_BATTLE removes all remaining markers before native caching
+    d.on_close()
+    check(#w.removed_works == 3, 'on_close cleans up both markers during PRE_BATTLE')
+
+    -- Flank magnet spawn failure logs one-shot fault and falls back to CP position
+    local logs_fb, senv_fb, _, _, w_fb = make_verdun_g1_case(15, true)
+    w_fb.add_magnet(901, 2300, 4200, 16, w_fb.p_f2)
+    local real_spawn = w_fb.host.spawn_marker
+    local fail_first = true
+    w_fb.host.spawn_marker = function(player, kind, x, y)
+        if fail_first and kind == 'V2_HeldGround_SpawnNotice' then
+            fail_first = false
+            return nil
+        end
+        return real_spawn(player, kind, x, y)
+    end
+    local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'fallback runtime opens')
+    check(
+        w_fb.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w_fb.spawned_markers[1].x == 2000,
+        'failed flank notice falls back to CP'
+    )
+    local marker_fault = false
+    for _, line in ipairs(logs_fb) do
+        if line:find('HG fault marker:', 1, true) then
+            marker_fault = true
+        end
+    end
+    check(marker_fault, 'failed marker spawn logged fault once')
+    d_fb.on_close()
+    check(#logs >= 1, 'restore logs recorded')
 end
 
 local function test_baseline_failure_latches_removal_and_protects_non_trench()

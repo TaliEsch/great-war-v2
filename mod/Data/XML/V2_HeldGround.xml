@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Held Ground area rules (Tali 26 Dec 11:45 UTC; Claude 12:04 / 12:12 UTC):
+  Held Ground area rules:
   - V2_HeldGround_BaseMarker: shared non-blocking, invulnerable, untargetable marker base.
   - V2_HeldGround_NoBuild_Zone: invisible 2200u rollout blocker spawned at each carried CP
     to prevent new trench/work construction by either side.

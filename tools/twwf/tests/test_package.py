@@ -2515,7 +2515,9 @@ class FinishTest(unittest.TestCase):
             self.assertNotIn(b"V2_TEST", files[pilot.FIELDS])
             self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.SETUP))
             self.assertIn(b"V2_REVERSE_PARAPET", files["Data/XML/V2_Reverse.xml"])
+            self.assertIn(b"V2_HeldGround_NoBuild_Zone", files[march.HELD_GROUND_XML])
             self.assertIn("Turn it: 1 Supply", files[CSV].decode("utf-16"))
+            self.assertIn("Held Ground Forward Position", files[CSV].decode("utf-16"))
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
             game_data.check_xml.assert_called_once()

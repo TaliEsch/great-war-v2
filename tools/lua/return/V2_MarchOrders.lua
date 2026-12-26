@@ -157,7 +157,7 @@ local function spawn_hg_marker(player, kind, x, y)
     end
     return PGServer.Create_Object(player, kind, x, y, 0, false)
 end
-local function hg_host(link, base_game, locate, ticket, remove_work)
+local function hg_host(link, base_game, locate, ticket, remove_work, is_restoring)
     local game = {}
     for k, v in pairs(base_game) do
         game[k] = v
@@ -202,9 +202,7 @@ local function hg_host(link, base_game, locate, ticket, remove_work)
         timers = timers,
         spawn_marker = spawn_hg_marker,
         remove_work = remove_work,
-        is_restoring = function()
-            return V2Engine.Get_Native_Recreate_Suppressed() == true
-        end,
+        is_restoring = is_restoring,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -238,8 +236,21 @@ local function install()
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, hg_driver, active
+    local driver, hg_driver, active, restored_ready
     local remove_work = V2Engine.Remove_Structure
+    local function is_restoring()
+        if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+            return false
+        end
+        if restored_ready then
+            return false
+        end
+        if driver and type(driver.restoring) == 'function' and driver.restoring() == false then
+            restored_ready = true
+            return false
+        end
+        return true
+    end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
         if driver then
             driver.answer(data)
@@ -270,7 +281,8 @@ local function install()
         if not env.held_ground_rt then
             return nil
         end
-        local opened = env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work))
+        local opened =
+            env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work, is_restoring))
         if opened then
             hg_driver = opened
             if opened.active() and type(Register_Global_Signal) == 'function' then
@@ -286,6 +298,7 @@ local function install()
     end
     return bind(function(env, host, offer)
         if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+            restored_ready = true
             assert(
                 env.log('DF native field ' .. offer.target.region .. ':' .. offer.target.depth) == true,
                 'lost log'

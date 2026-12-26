@@ -43,7 +43,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "b56ea525676c4cb980f81103da98a17a7be739867073ef99d906e194b7743dbb",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "5aaf7765d0b29b604ab94d787a32d003b2cc5f2b7f5385122362564b225416ed",
+    "V2_MarchOrders": "c5760b3971c0afbea58ddebd9d6a39dde76ad1626d7a1a8c0a265fdc991445e2",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -214,14 +214,18 @@ def check_player(files):
     game_data.unique_scripts([Path(key) for key in files if key.lower().endswith(".lua")])
 
 
-def _bombers(rev, files):
-    for xml_path in (BOMBERS, HELD_GROUND_XML):
-        pkg.require(xml_path.casefold() not in {k.casefold() for k in files})
-        files[xml_path] = pkg.snapshot(rev, ["mod/" + xml_path])["mod/" + xml_path]
-        links = ET.fromstring(files[pkg.CONFIG])
-        (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+def _tactical_objects(rev, files):
+    xml_paths = (BOMBERS, HELD_GROUND_XML)
+    existing = {k.casefold() for k in files}
+    for xml_path in xml_paths:
+        pkg.require(xml_path.casefold() not in existing)
+    blobs = pkg.snapshot(rev, ["mod/" + xml_path for xml_path in xml_paths])
+    links = ET.fromstring(files[pkg.CONFIG])
+    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+    for xml_path in xml_paths:
+        files[xml_path] = blobs["mod/" + xml_path]
         ET.SubElement(objects, "Entry").text = Path(xml_path).name
-        files[pkg.CONFIG] = pkg.xml_bytes(links)
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
 def _tactical_ai(rev, files):
@@ -261,7 +265,7 @@ def assemble(rev, pair, order, art):
     _sectors(rev, files)
     _captions(rev, files)
     pkg.add_campaign_rules(rev, files, NATIVE)
-    _bombers(rev, files)
+    _tactical_objects(rev, files)
     _tactical_ai(rev, files)
     for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
         pkg._southern_field(rev, files, spec)

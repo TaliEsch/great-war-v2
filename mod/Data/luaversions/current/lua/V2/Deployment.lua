@@ -209,6 +209,9 @@ local function callbacks(t)
         tick = function()
             call(tick)
         end,
+        restoring = function()
+            return not t.closed and t.step ~= nil
+        end,
         selection = function(data, active)
             call(selected, data, active)
         end,

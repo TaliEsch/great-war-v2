@@ -721,43 +721,62 @@ local function collect_cp_positions(env, host, state)
     state.cp_positions = out
 end
 
----@param game table
----@return boolean, table<any, boolean>?, string?
-local function collect_building_ids(game)
+local UPGRADE_SITE_TOL_SQ = 48 * 48
+
+---@param host table
+---@return boolean, table<any, boolean>?, {x:number, y:number}[]?, string?
+local function collect_building_baseline(host)
+    local game = host.game
     if
         type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Objects_By_Classification) ~= 'function'
         or type(game.ObjectSet_Values) ~= 'function'
         or type(game.Get_Object_ID) ~= 'function'
     then
-        return false, nil, 'missing census api'
+        return false, nil, nil, 'missing census api'
     end
     local ok_s, set = pcall(game.Create_ObjectSet)
     if not ok_s or not set then
-        return false, nil, 'create objectset failed'
+        return false, nil, nil, 'create objectset failed'
     end
     local ok_c, res_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
     if not ok_c or res_c == false then
-        return false, nil, ok_c and 'collect returned false' or tostring(res_c)
+        return false, nil, nil, ok_c and 'collect returned false' or tostring(res_c)
     end
-    local captured, skipped = {}, false
+    local captured, sites, skipped = {}, {}, false
     local ok_loop, err_loop = pcall(function()
         for obj in game.ObjectSet_Values(set) do
             local ok_id, oid = pcall(game.Get_Object_ID, obj)
-            if not ok_id or oid == nil then
+            local x, y = object_xy(host, obj)
+            if not ok_id or oid == nil or not x or not y then
                 skipped = true
                 return
             end
             captured[oid] = true
+            sites[#sites + 1] = { x = x, y = y }
         end
     end)
     if not ok_loop then
-        return false, nil, tostring(err_loop)
+        return false, nil, nil, tostring(err_loop)
     end
     if skipped then
-        return false, nil, 'skipped building id'
+        return false, nil, nil, 'incomplete building baseline'
     end
-    return true, captured, nil
+    return true, captured, sites, nil
+end
+
+---@param x number
+---@param y number
+---@param sites {x:number, y:number}[]
+---@return boolean
+local function near_initial_site(x, y, sites)
+    for _, site in ipairs(sites) do
+        local dx, dy = x - site.x, y - site.y
+        if dx * dx + dy * dy <= UPGRADE_SITE_TOL_SQ then
+            return true
+        end
+    end
+    return false
 end
 
 ---@param state table
@@ -770,8 +789,8 @@ end
 ---@param state table
 ---@return boolean
 local function snapshot_initial_works(host, state)
-    local ok, captured, why = collect_building_ids(host.game)
-    if not ok or not captured then
+    local ok, captured, sites, why = collect_building_baseline(host)
+    if not ok or not captured or not sites then
         state.baseline_ready = false
         state.removal_disabled = true
         log_fault_once(host, state, 'baseline', why or 'incomplete census')
@@ -779,6 +798,9 @@ local function snapshot_initial_works(host, state)
     end
     for oid in pairs(captured) do
         state.initial_works[oid] = true
+    end
+    for _, site in ipairs(sites) do
+        state.initial_sites[#state.initial_sites + 1] = site
     end
     if not state.removal_disabled then
         state.baseline_ready = true
@@ -794,17 +816,44 @@ end
 ---@param cp_name string
 ---@param x number
 ---@param y number
+---@return boolean
 local function spawn_area_marker(env, host, state, player, kind, cp_name, x, y)
     if not player or type(host.spawn_marker) ~= 'function' then
-        return
+        return false
     end
     local ok, ref = pcall(host.spawn_marker, player, kind, x, y)
-    if ok and ref then
-        local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
-        if ok_id and oid ~= nil then
-            state.spawned_markers[oid] = true
+    if not ok or not ref then
+        log_fault_once(host, state, 'marker', ok and ('nil marker ' .. kind) or tostring(ref))
+        return false
+    end
+    local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
+    if ok_id and oid ~= nil then
+        state.spawned_markers[oid] = kind
+        state.marker_order[#state.marker_order + 1] = { id = oid, kind = kind }
+    else
+        log_fault_once(host, state, 'marker', 'missing marker id ' .. kind)
+    end
+    log_line(host, env.held_ground.log_marker_spawn(kind, cp_name, x, y))
+    return true
+end
+
+---@param host table
+---@param state table
+local function cleanup_markers(host, state)
+    if #state.marker_order == 0 then
+        return
+    end
+    local list = state.marker_order
+    state.marker_order = {}
+    state.spawned_markers = {}
+    if type(host.remove_work) ~= 'function' then
+        return
+    end
+    for _, item in ipairs(list) do
+        local ok, res = pcall(host.remove_work, item.id)
+        if not ok or res == false then
+            log_fault_once(host, state, 'marker_cleanup', ok and 'remove returned false' or res)
         end
-        log_line(host, env.held_ground.log_marker_spawn(kind, cp_name, x, y))
     end
 end
 
@@ -841,7 +890,7 @@ local function spawn_owner_notice(env, host, sm, state, cp_name, x, y)
     if not owner_info or not owner_info.PlayerRef or not x or not y then
         return false
     end
-    spawn_area_marker(
+    return spawn_area_marker(
         env,
         host,
         state,
@@ -851,7 +900,6 @@ local function spawn_owner_notice(env, host, sm, state, cp_name, x, y)
         x,
         y
     )
-    return true
 end
 
 ---@param env table
@@ -881,23 +929,42 @@ end
 ---@param host table
 ---@param state table
 ---@param obj any
-local function remove_if_illegal_new_work(env, host, state, obj)
+---@return any?, string?
+local function candidate_new_work(env, host, state, obj)
     local hg, data, game = env.held_ground, env.held_groundData, host.game
     if not removal_allowed(state) or not obj or type(host.remove_work) ~= 'function' then
-        return
+        return nil, nil
     end
     local ok_id, oid = pcall(game.Get_Object_ID, obj)
     if not ok_id or oid == nil or state.initial_works[oid] or state.spawned_markers[oid] then
-        return
+        return nil, nil
     end
     local ok_t, wtype = pcall(game.Get_Object_Type_Name, obj)
     if not ok_t or not hg.is_removable_work_type(wtype, data) then
+        return nil, nil
+    end
+    return oid, tostring(wtype)
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@param obj any
+local function remove_if_illegal_new_work(env, host, state, obj)
+    local oid, wtype = candidate_new_work(env, host, state, obj)
+    if oid == nil or not wtype then
         return
     end
     local x, y = object_xy(host, obj)
     if not x or not y then
         return
     end
+    -- Preserve pre-existing/restored trench sites across in-place upgrades (Basic -> Advanced changes object ID).
+    if near_initial_site(x, y, state.initial_sites) then
+        state.initial_works[oid] = true
+        return
+    end
+    local hg, data = env.held_ground, env.held_groundData
     local regs = regions_at(host, hg, x, y)
     local cp_name = hg.in_held_area(x, y, regs, state.cp_positions, state.carried, data)
     if not cp_name then
@@ -905,7 +972,7 @@ local function remove_if_illegal_new_work(env, host, state, obj)
     end
     local ok_rm, removed = pcall(host.remove_work, oid)
     if ok_rm and removed == true then
-        log_line(host, hg.log_nobuild_remove(oid, tostring(wtype), cp_name))
+        log_line(host, hg.log_nobuild_remove(oid, wtype, cp_name))
     end
 end
 
@@ -1028,11 +1095,13 @@ end
 ---@param dt number?
 local function tick_pre_battle(env, host, sm, state, dt)
     state.pre_ticks = state.pre_ticks + (dt or 1)
-    -- If native recreate was suppressed, defer no-build rollout & new-work removal past Push.back
-    -- (ticks 0..11) so Deep Front restored/relief works are never blocked or rolled back.
-    if state.defer_nobuild and not state.nobuild_spawned and state.pre_ticks >= 12 then
-        snapshot_initial_works(host, state)
-        spawn_nobuild_zones(env, host, sm, state)
+    -- When Deep Front restores works, defer NoBuild_Zone rollout & new-work audits until
+    -- host.is_restoring() confirms restoration finished (keeping tick-0 baseline + protect_work).
+    if state.defer_nobuild and not state.nobuild_spawned then
+        local still_restoring = type(host.is_restoring) == 'function' and host.is_restoring() == true
+        if not still_restoring then
+            spawn_nobuild_zones(env, host, sm, state)
+        end
     end
     if removal_allowed(state) then
         local ok_w, err_w = pcall(audit_new_works, env, host, state)
@@ -1069,7 +1138,9 @@ function runtime.open(env, host)
         carried = {},
         cp_positions = {},
         initial_works = {},
+        initial_sites = {},
         spawned_markers = {},
+        marker_order = {},
         nobuild_spawned = false,
         defer_nobuild = false,
         baseline_ready = false,
@@ -1094,6 +1165,10 @@ function runtime.open(env, host)
         local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
         if ok_id and oid ~= nil then
             state.initial_works[oid] = true
+        end
+        local x, y = object_xy(host, ref)
+        if x and y then
+            state.initial_sites[#state.initial_sites + 1] = { x = x, y = y }
         end
     end
 
@@ -1158,6 +1233,7 @@ function runtime.open(env, host)
         if event_data.CaptureEventType ~= 'Captured' then
             return
         end
+        cleanup_markers(host, state)
         if state.active and state.phase == 'BATTLE' and state.lock and event_data.Object then
             local ok_n, cp_name = pcall(host.game.Get_Object_Name, event_data.Object)
             if ok_n and type(cp_name) == 'string' then
@@ -1188,6 +1264,7 @@ function runtime.open(env, host)
             state.phase = 'EVENTS'
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
             state.phase = 'BATTLE'
+            cleanup_markers(host, state)
             if state.active then
                 restore_cp_scores(env, host, state.carried)
                 if host.timers and type(host.timers.start_battle_tick) == 'function' then
@@ -1209,6 +1286,7 @@ function runtime.open(env, host)
         end
         state.closed = true
         stop_battle_timer(host, state)
+        cleanup_markers(host, state)
         write_end_packet(env, host, sm, state.field, state.ticket, true)
     end
 
