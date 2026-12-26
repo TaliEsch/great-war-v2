@@ -2734,8 +2734,11 @@ def modsettings_archive(rev, out, validate):
     mod_lua = (
         LUA + "SetupEmptyUI.lua",
         LUA + "ModSettings/Registry.lua",
+        LUA + "ModSettings/ModStore.lua",
         LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_UiCommon.lua",
         LUA + "UI/V2_ModSettingsUI.lua",
+        LUA + "UI/V2_DllModsUI.lua",
     )
     probe_a = "tools/lua/V2_TESTModSettingsProbeA.lua"
     probe_b = "tools/lua/V2_TESTModSettingsProbeB.lua"
@@ -3255,6 +3258,7 @@ def _test_archive(rev, out, files, name, validate):
         "layers": LAYERS_GUIDE,
         "bombers": BOMBERS_GUIDE,
         "modsettings": MODSETTINGS_GUIDE,
+        "held-ground": "docs/tests/held-ground.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

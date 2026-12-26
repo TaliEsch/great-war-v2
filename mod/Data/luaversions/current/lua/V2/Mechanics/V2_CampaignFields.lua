@@ -148,5 +148,205 @@ return function(data)
             F2 = { { -6700, -3580 }, { -1420, -5980 }, { 9620, -3580 } },
         },
     }
+    -- Rethel → Château-Thierry, Laon → Soissons, Verdun → Stenay,
+    -- Villers-Bretonneux → Péronne. The stock opening remains in place.
+    -- All four advances run north; only the first two are German.
+    data.routes[16] = {
+        source = 62,
+        frame = 'compact',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 4,
+        year = 1916,
+        sites = { [2] = 'chateauthierryb', [3] = 'chateauthierryc', [4] = 'chateauthierryd' },
+    }
+    data.sites.chateauthierryb = {
+        title = 'Monthiers',
+        instance = 'V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916',
+        homeX = -9580,
+        homeY = 10820,
+        awayX = 1460,
+        awayY = -9180,
+        relief = {
+            F1 = { { -4300, 8420 }, { 7220, 5220 } },
+            F2 = { { -3820, -3580 }, { 6740, -3580 } },
+        },
+    }
+    data.sites.chateauthierryc = {
+        title = 'Givry',
+        instance = 'V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916',
+        homeX = 6260,
+        homeY = 10020,
+        awayX = -9580,
+        awayY = -8380,
+        relief = {
+            F1 = { { -7660, 4420 }, { 4340, 5220 }, { 10100, 6820 } },
+            F2 = { { -8140, -2780 }, { 500, -4380 }, { 6260, -4380 } },
+        },
+    }
+    data.sites.chateauthierryd = {
+        title = 'Bois de Belleau',
+        instance = 'V2_CHATEAU_THIERRY_D3_BOIS_DE_BELLEAU_LUCY_1916',
+        homeX = -4300,
+        homeY = 10020,
+        awayX = 6260,
+        awayY = -9180,
+        relief = {
+            F1 = { { -2860, 4420 }, { 7220, 5220 } },
+            F2 = { { -3340, -2780 }, { 1460, -2780 } },
+        },
+    }
+    data.routes[23] = {
+        source = 39,
+        frame = 'wide',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 4,
+        year = 1916,
+        sites = { [2] = 'soissonsb', [3] = 'soissonsc', [4] = 'soissonsd' },
+    }
+    data.sites.soissonsb = {
+        title = 'Pargny',
+        instance = 'V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916',
+        homeX = -5740,
+        homeY = 12420,
+        awayX = 9620,
+        awayY = -9980,
+        relief = {
+            F1 = { { -7660, 7620 }, { 1460, 3620 } },
+            F2 = { { -8140, -5980 }, { 6740, -3580 } },
+        },
+    }
+    data.sites.soissonsc = {
+        title = 'Chemin des Dames',
+        instance = 'V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916',
+        homeX = -5740,
+        homeY = 12420,
+        awayX = -5740,
+        awayY = -9980,
+        relief = {
+            F1 = { { -5260, 3620 }, { 3860, 4420 } },
+            F2 = { { -8620, -3580 }, { 5780, -3580 } },
+        },
+    }
+    data.sites.soissonsd = {
+        title = 'Aizy-Jouy',
+        instance = 'V2_SOISSONS_D3_AIZY_JOUY_1916',
+        homeX = -9100,
+        homeY = 13220,
+        awayX = -5740,
+        awayY = -9980,
+        relief = {
+            F1 = { { -9580, 6020 }, { -2860, 4420 }, { 9140, 6820 } },
+            F2 = { { -10060, -4380 }, { -1420, -4380 }, { 8180, -4380 } },
+        },
+    }
+    data.routes[32].sites[4] = 'thionvilled'
+    data.sites.thionvilled = {
+        title = 'Gremilly-Azannes',
+        instance = 'V2_THIONVILLE_D3_GREMILLY_AZANNES_1916',
+        homeX = 6740,
+        homeY = -9980,
+        awayX = 20,
+        awayY = 12420,
+        relief = {
+            F1 = { { -2860, -3580 }, { 4820, -3580 } },
+            F2 = { { -7180, 3620 }, { 1940, 6020 } },
+        },
+    }
+    data.routes[33] = {
+        source = 19,
+        frame = 'wide',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 4,
+        maximum = 4,
+        year = 1916,
+        sites = { [2] = 'stenayb', [3] = 'stenayc', [4] = 'stenayd' },
+    }
+    data.sites.stenayb = {
+        title = 'Chassogne',
+        instance = 'V2_STENAY_D1_CHASSOGNE_1916',
+        homeX = 2420,
+        homeY = -9180,
+        awayX = -8620,
+        awayY = 12420,
+        relief = {
+            F1 = { { -10540, -3580 }, { 8660, -3580 } },
+            F2 = { { -8620, 4420 }, { 3380, 6820 } },
+        },
+    }
+    data.sites.stenayc = {
+        title = 'Villers-devant-Dun',
+        instance = 'V2_STENAY_D2_VILLERS_1916',
+        homeX = -8620,
+        homeY = -9980,
+        awayX = 6260,
+        awayY = 11620,
+        relief = {
+            F1 = { { -2860, -3580 }, { 8660, -3580 } },
+            F2 = { { -8140, 5220 }, { 500, 3620 } },
+        },
+    }
+    data.sites.stenayd = {
+        title = 'Bois de Tailly',
+        instance = 'V2_STENAY_D3_TAILLY_1916',
+        homeX = 6260,
+        homeY = -10780,
+        awayX = 7220,
+        awayY = 13220,
+        relief = {
+            F1 = { { -9100, -5980 }, { -940, -3580 }, { 8180, -4380 } },
+            F2 = { { -10540, 6020 }, { -3340, 8420 }, { 7700, 4420 } },
+        },
+    }
+    data.routes[40] = {
+        source = 37,
+        frame = 'standard',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 3,
+        maximum = 4,
+        year = 1916,
+        sites = { [2] = 'peronneb', [3] = 'peronnec', [4] = 'peronned' },
+    }
+    data.sites.peronneb = {
+        title = 'Hardecourt',
+        instance = 'V2_PERONNE_D1_HARDECOURT_1916',
+        homeX = 5780,
+        homeY = -9980,
+        awayX = -2380,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -3580 }, { 1940, -3580 } },
+            F2 = { { -6700, 6020 }, { 5780, 4420 } },
+        },
+    }
+    data.sites.peronnec = {
+        title = 'Maurepas',
+        instance = 'V2_PERONNE_D2_MAUREPAS_1916',
+        homeX = -2380,
+        homeY = -10780,
+        awayX = 7700,
+        awayY = 12420,
+        relief = {
+            F1 = { { -3820, -3580 }, { 8180, -5980 } },
+            F2 = { { -6220, 10020 }, { 7700, 4420 } },
+        },
+    }
+    data.sites.peronned = {
+        title = 'Combles',
+        instance = 'V2_PERONNE_D3_COMBLES_1916',
+        homeX = 7700,
+        homeY = -9980,
+        awayX = -7660,
+        awayY = 12420,
+        relief = {
+            F1 = { { -5260, -4380 }, { 2420, -2780 }, { 8660, -5180 } },
+            F2 = { { -5740, 4420 }, { 500, 8420 }, { 8180, 8420 } },
+        },
+    }
     return data
 end

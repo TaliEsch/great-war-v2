@@ -206,6 +206,11 @@ local signatures = {
     ['PGGame.Server_Send_Network_Message'] = 'string string',
     ['ModSettings.Register'] = 'table',
     ['ModSettings.Set'] = 'string string any',
+    ['TGWV2.Settings_Read'] = '',
+    ['TGWV2.Settings_Write'] = 'string',
+    ['TGWV2.DLL_State_Read'] = '',
+    ['TGWV2.DLL_List_Write'] = 'string',
+    ['TGWV2.Request_Restart'] = '',
 }
 
 local must_use = {
