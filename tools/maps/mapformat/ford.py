@@ -34,10 +34,10 @@ def _bridge(axes, visits, crossing, bed):
     return _near(axes, point, width / 2)
 
 
-def _water(axes, stream):
+def _water(axes, stream, minimum=2):
     points = np.asarray(stream["pts_xy"], dtype=float)
     width = stream["width_u"]
-    require(width >= cpd.CELL_SIZE * 2 and len(points) > 1 and np.isfinite(points).all(), "invalid channel")
+    require(width >= cpd.CELL_SIZE * minimum and len(points) > 1 and np.isfinite(points).all(), "invalid channel")
     x, y = axes
     channel = np.zeros((y.size, x.size), bool)
     for (a, b), (dx, dy) in zip(points[:-1], np.diff(points, axis=0), strict=True):
@@ -50,6 +50,16 @@ def _water(axes, stream):
         d2 = east**2 + north**2
         channel |= (d2 < (width / 2) ** 2) | ((d2 == (width / 2) ** 2) & ((east < 0) | ((east == 0) & (north < 0))))
     return channel
+
+
+def shallow(streams, shape):
+    """Continue a measured shallow water region without making it a movement Pit."""
+    axes = _axes(shape)
+    mask = np.zeros(shape, bool)
+    for stream in streams:
+        if stream.get("movement", "open") == "open" and "width_u" in stream:
+            mask |= _water(axes, stream, 1)
+    return mask
 
 
 def channels(streams, roads, editable):

@@ -99,6 +99,7 @@ class PipelineTest(unittest.TestCase):
         if broken == "pond":
             field.bgra[row, 5, 0] = 100
         with (
+            patch.object(bank_review.water_region, "review", return_value={"failed": broken == "water"}),
             patch.object(bank_review.ground_review, "inspect", return_value={"failed": broken == "surface"}),
             patch.object(bank_review, "_view", return_value=(Mock(), play)),
             patch.object(ted, "Terrain", return_value=field),
@@ -111,7 +112,7 @@ class PipelineTest(unittest.TestCase):
     def test_bank_and_first_field(self):
         self.inspect(0)
         self.probe.cm.terrain_finished_rgb.assert_not_called()
-        for condition in (None, "surface", "soil", "bank", "pond"):
+        for condition in (None, "surface", "soil", "bank", "pond", "water"):
             self.inspect(80, condition)
 
     def test_batch(self):
