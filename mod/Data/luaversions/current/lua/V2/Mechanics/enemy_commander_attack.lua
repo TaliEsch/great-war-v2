@@ -86,6 +86,8 @@ local function contains(haystack, needle)
 end
 
 local NON_COMBAT_NEEDLES = {
+    'ARTY',
+    'ARTILLERY',
     'INVENTORY',
     'ABILITY',
     'SPAWNER',

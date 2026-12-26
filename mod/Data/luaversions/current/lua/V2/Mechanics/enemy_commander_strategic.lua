@@ -202,11 +202,12 @@ function M.compute_dynamic_limits(stats, supply, costs, ratios, econ_health, cfg
     local sup_des = num(supply.desired_min, cfg.default_supply_desired_min)
     local wait_turns = (sup_now >= sup_des and spare_inf >= per_axis_spare) and 0 or 1
 
-    local inf_deficit = math.max(0, num(stats.front_def_need, 0) - inf_total) + num(stats.empty_fronts, 0)
+    local global_inf_deficit = math.max(0, num(stats.front_def_need, 0) - inf_total)
+    local inf_deficit = global_inf_deficit + num(stats.empty_fronts, 0)
     local inf_queue = math.max(2, math.min(math.ceil(front_count / 3), 2 + inf_deficit))
     local health = num(econ_health, 1.0)
     local max_tanks, max_arty, max_air =
-        compute_support_build_caps(inf_total, inf_deficit, max_planned, costs, health)
+        compute_support_build_caps(inf_total, global_inf_deficit, max_planned, costs, health)
 
     return {
         min_def = min_def,
@@ -222,18 +223,139 @@ function M.compute_dynamic_limits(stats, supply, costs, ratios, econ_health, cfg
     }
 end
 
-local function scale_support_share(total, weight, sum_w, is_atk, rail_cap)
-    if total <= 0 or weight <= 0 or sum_w <= 0 then
-        return 0
+local function trim_excess_support(caps, items, excess)
+    table.sort(items, function(a, b)
+        if a.weight ~= b.weight then
+            return a.weight < b.weight
+        end
+        return a.rid > b.rid
+    end)
+    for i = 1, #items do
+        local rid = items[i].rid
+        while excess > 0 and caps[rid] > 0 do
+            caps[rid] = caps[rid] - 1
+            excess = excess - 1
+        end
     end
-    local raw = math.floor((total * (weight / sum_w)) + 0.5)
-    if is_atk and raw < 1 then
-        raw = 1
+end
+
+local function distribute_remainder_support(caps, items, left, rail_cap)
+    table.sort(items, function(a, b)
+        if a.is_atk ~= b.is_atk then
+            return a.is_atk
+        end
+        if a.rem_q ~= b.rem_q then
+            return a.rem_q > b.rem_q
+        end
+        if a.weight ~= b.weight then
+            return a.weight > b.weight
+        end
+        return a.rid < b.rid
+    end)
+    while left > 0 do
+        local moved = false
+        for i = 1, #items do
+            local rid = items[i].rid
+            if left > 0 and (rail_cap <= 0 or caps[rid] < rail_cap) then
+                caps[rid] = caps[rid] + 1
+                left = left - 1
+                moved = true
+            end
+        end
+        if not moved then
+            break
+        end
     end
-    if rail_cap > 0 and raw > rail_cap then
-        raw = rail_cap
+end
+
+local function apportion_support(total, weights, sum_w, planned, rail_cap)
+    local caps, items, assigned = {}, {}, 0
+    if total <= 0 or sum_w <= 0 then
+        return caps
     end
-    return raw
+    for rid, w in pairs(weights) do
+        if w > 0 then
+            local exact = total * (w / sum_w)
+            local base = math.floor(exact)
+            local is_atk = planned[rid] == true
+            if is_atk and base < 1 then
+                base = 1
+            end
+            if rail_cap > 0 and base > rail_cap then
+                base = rail_cap
+            end
+            caps[rid] = base
+            assigned = assigned + base
+            -- Quantize exact - base once for strict weak ordering; rounded-up regions get rem_q < 0.
+            local rem_q = math.floor((exact - base) * 1e6 + 0.5)
+            items[#items + 1] = { rid = rid, weight = w, is_atk = is_atk, rem_q = rem_q }
+        else
+            caps[rid] = 0
+        end
+    end
+    if assigned > total then
+        trim_excess_support(caps, items, assigned - total)
+    elseif assigned < total then
+        distribute_remainder_support(caps, items, total - assigned, rail_cap)
+    end
+    return caps
+end
+
+local function owned_region_set(regions)
+    local owned = {}
+    for i = 1, #regions do
+        local r = regions[i]
+        if type(r) == 'table' and r.Region ~= nil then
+            owned[r.Region] = true
+        end
+    end
+    return owned
+end
+
+local function enqueue_friendly_neighbors(adj, owned, visited, queue, to_rid)
+    if type(adj) ~= 'table' then
+        return false
+    end
+    for i = 1, #adj do
+        local nb = adj[i]
+        if nb == to_rid then
+            return true
+        end
+        if owned[nb] and not visited[nb] then
+            visited[nb] = true
+            queue[#queue + 1] = nb
+        end
+    end
+    return false
+end
+
+---Check whether two owned regions are linked by a path through friendly owned regions.
+---Returns true when adjacency data is absent so minimal mocks do not block movement.
+---@param regions table[]
+---@param connections table<integer, integer[]>?
+---@param from_rid integer?
+---@param to_rid integer?
+---@return boolean
+function M.has_friendly_path(regions, connections, from_rid, to_rid)
+    if from_rid == nil or to_rid == nil or from_rid == to_rid then
+        return true
+    end
+    if type(connections) ~= 'table' or next(connections) == nil or type(regions) ~= 'table' then
+        return true
+    end
+    local owned = owned_region_set(regions)
+    if not owned[from_rid] or not owned[to_rid] then
+        return false
+    end
+    local queue, head, visited = { from_rid }, 1, { [from_rid] = true }
+    while head <= #queue do
+        local cur = queue[head]
+        head = head + 1
+        if enqueue_friendly_neighbors(connections[cur], owned, visited, queue, to_rid) then
+            return true
+        end
+    end
+    return false
 end
 
 ---@param regions table[]
@@ -268,16 +390,10 @@ function M.compute_support_targets(regions, front_threat, planned_set, pri_mult,
         end
     end
 
-    local cap_tanks, cap_arty, cap_air = {}, {}, {}
     local rail = num(rail_cap, 3)
-    if sum_w > 0 then
-        for rid, w in pairs(weights) do
-            local is_atk = planned[rid] == true
-            cap_tanks[rid] = scale_support_share(total_tanks, w, sum_w, is_atk, rail)
-            cap_arty[rid] = scale_support_share(total_arty, w, sum_w, is_atk, rail)
-            cap_air[rid] = scale_support_share(total_air, w, sum_w, is_atk, rail)
-        end
-    end
+    local cap_tanks = apportion_support(total_tanks, weights, sum_w, planned, rail)
+    local cap_arty = apportion_support(total_arty, weights, sum_w, planned, rail)
+    local cap_air = apportion_support(total_air, weights, sum_w, planned, rail)
     return { tanks = cap_tanks, arty = cap_arty, air = cap_air }
 end
 
@@ -414,6 +530,11 @@ local function score_supply_depot(ctx, fight_weight, cfg)
         return benefit, essential
     end
     if ctx.is_planned_atk and ctx.cur_lvl == 0 and gain_cap > 0 then
+        -- Stock CanConductAssault refuses planned assaults when HeatMap[atk].Structures < 1,
+        -- so a bare launchpad must clear the `- ctx.cost` subtraction to build its first depot.
+        if num(ctx.existing_count, 0) == 0 then
+            return num(ctx.cost, 0) + 250, false
+        end
         return 250, false
     end
     return -1, false

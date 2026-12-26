@@ -3074,4 +3074,65 @@ test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
 test_p223c_util_copy_budget_and_slot_disabled_fallback()
+
+local function test_patch01_arty_target_filter()
+    local k1, r1 = AttackRule.classify_object('COMPANY_ARTY_ALLIED_00')
+    local k2, r2 = AttackRule.classify_object('ARTILLERY_BATTERY_GERMAN_01')
+    confirm(k1 == nil and r1 == false and k2 == nil and r2 == false)
+    local works, spotted = AttackRule.filter_fog_legal({
+        { id = 1, type_name = 'COMPANY_ARTY_ALLIED_00', x = 0, y = 8000, visible = true },
+        { id = 2, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 6000, visible = true },
+    })
+    confirm(#works == 0 and #spotted == 1 and spotted[1].id == 2)
+    -- Also verify V2_AI_Attack.collect_visible_enemy_refs excludes visible enemy artillery.
+    local arty_ref = { id = 11, name = 'COMPANY_ARTY_ALLIED_00', x = 0, y = 7000 }
+    local inf_ref = { id = 12, name = 'COMPANY_INF_ALLIED_00', x = 0, y = 6000 }
+    local set_items = { arty_ref, inf_ref }
+    local refs = AttackAdapter.collect_visible_enemy_refs({
+        game = {
+            Create_ObjectSet = function()
+                return set_items
+            end,
+            Collect_Player_Objects = function() end,
+            ObjectSet_Values = function(s)
+                local idx = 0
+                return function()
+                    idx = idx + 1
+                    return s[idx]
+                end
+            end,
+            Is_Object_Valid = function()
+                return true
+            end,
+            Get_Object_ID = function(o)
+                return o.id
+            end,
+            Get_Object_Owner_Player = function()
+                return 2
+            end,
+            Get_Object_Type_Name = function(o)
+                return o.name
+            end,
+            Get_Object_X = function(o)
+                return o.x
+            end,
+            Get_Object_Y = function(o)
+                return o.y
+            end,
+            Get_Object_Position = function(o)
+                return { X = o.x, Y = o.y }
+            end,
+        },
+        server = {
+            Can_See_Position = function()
+                return true
+            end,
+        },
+        defense = Defense,
+        data = { AIPlayer = 1, HumanPlayer = 2 },
+    })
+    confirm(#refs == 1 and refs[1].ref == inf_ref)
+end
+
+test_patch01_arty_target_filter()
 print('test_enemy_commander_stage2: PASS')

@@ -95,7 +95,7 @@ local function deploy(march, env, host, offer)
     end
 end
 
-local function observe(march, current, entry)
+local function make_bridge(wrap_cache)
     local link = {
         Log = V2Engine.Log,
         KV_Get = V2Engine.KV_Get,
@@ -106,14 +106,9 @@ local function observe(march, current, entry)
         Get_Trench_Links = V2Engine.Get_Trench_Links,
         Get_Trench_Occupied = V2Engine.Get_Trench_Occupied,
     }
-    local env = march and march.rules(link)
-        or {
-            rt = { config = require('V2.Config'), util = require('V2.Util') },
-            depth = require('V2.Mechanics.depth'),
-            depthData = require('V2.Mechanics.depthData'),
-            carry = require('V2.Mechanics.carry'),
-            carryData = require('V2.Mechanics.carryData'),
-        }
+    if type(wrap_cache) == 'function' then
+        link.On_Before_Cache_Tactical = wrap_cache(link.On_Before_Cache_Tactical)
+    end
     local game = {
         Is_Object_Valid = PGGame.Is_Object_Valid,
         Get_Object_ID = PGGame.Get_Object_ID,
@@ -129,6 +124,20 @@ local function observe(march, current, entry)
         ObjectSet_Values = PGGame.ObjectSet_Values,
         Collect_Objects_By_Classification = PGGame.Collect_Objects_By_Classification,
     }
+    return link, game
+end
+
+local function observe(march, current, entry, get_env, wrap_cache)
+    local link, game = make_bridge(wrap_cache)
+    local env = (type(get_env) == 'function' and get_env(link))
+        or (march and march.rules(link))
+        or {
+            rt = { config = require('V2.Config'), util = require('V2.Util') },
+            depth = require('V2.Mechanics.depth'),
+            depthData = require('V2.Mechanics.depthData'),
+            carry = require('V2.Mechanics.carry'),
+            carryData = require('V2.Mechanics.carryData'),
+        }
     local roster = env.roster or require('V2.Roster')
     local survey = env.survey or require('V2.Survey')
     local host = {
@@ -290,7 +299,16 @@ local function install()
         type(phase) == 'function' and type(setup) == 'function' and type(timer) == 'function',
         'missing callback'
     )
-    local extension, driver, changing, epoch = nil, nil, false, 0
+    local extension, driver, hg, cached_env, changing, epoch = nil, nil, nil, nil, false, 0
+    local function ensure_env(link)
+        if not cached_env and type(extension) == 'table' then
+            local ok_env, env = pcall(extension.rules, link)
+            if ok_env and type(env) == 'table' then
+                cached_env = env
+            end
+        end
+        return cached_env
+    end
     local function close()
         if driver then
             local old = driver
@@ -337,7 +355,11 @@ local function install()
             return not changing and (state == 'fresh' or state == 'deploy')
         end
         filling, taken = true, true
-        local success, sample, opened = pcall(observe, extension, current, entry)
+        if hg then
+            hg.peek()
+        end
+        local success, sample, opened =
+            pcall(observe, extension, current, entry, ensure_env, hg and hg.wrap_cache)
         filling = false
         if entry.started then
             claim = true
@@ -362,17 +384,26 @@ local function install()
             state = 'deploy'
         elseif state == 'deploy' and name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS' then
             state = 'events'
+            if hg then
+                hg.on_phase(name, armed)
+            end
         else
             local active, start = state == 'deploy' or state == 'events', begin
             state, begin = 'closed', nil
             if active and start and name == 'GAME_PHASE_TACTICAL_BATTLE' then
                 armed = start() == true
             end
+            if hg and name == 'GAME_PHASE_TACTICAL_BATTLE' then
+                hg.on_phase(name, armed)
+            end
         end
     end
     local function objective()
         if state == 'deploy' and not ticks then
             ticks = 0
+            if hg then
+                hg.on_objective()
+            end
         else
             error('unexpected objective')
         end
@@ -380,7 +411,11 @@ local function install()
     local function tick()
         if changing then
             return
-        elseif state == 'deploy' and ticks and driver then
+        end
+        if state == 'deploy' and hg then
+            hg.on_tick()
+        end
+        if state == 'deploy' and ticks and driver then
             driver.tick()
         elseif state == 'deploy' and not taken and ticks and ticks < 10 then
             ticks = ticks + 1
@@ -389,7 +424,7 @@ local function install()
                 local function current()
                     return stamp == epoch and not changing and state == 'deploy'
                 end
-                local sample, opened = observe(extension, current)
+                local sample, opened = observe(extension, current, nil, ensure_env, hg and hg.wrap_cache)
                 if current() then
                     begin, driver = sample, opened
                 elseif opened then
@@ -429,10 +464,36 @@ local function install()
     function CTrenchPauseTimer(...)
         return after(tick, nil, timer(...))
     end
-    return function(march, rules, returning, suppressed)
+    return function(march, rules, returning, suppressed, held_ground)
         assert(state == 'fresh' and not extension and type(march) == 'function', 'late entry')
         assert(type(rules) == 'function', 'missing module check')
-        extension = { deploy = march, rules = rules, returning = returning, suppressed = suppressed }
+        extension = {
+            deploy = march,
+            rules = rules,
+            returning = returning,
+            suppressed = suppressed,
+            held_ground = held_ground,
+        }
+        if type(held_ground) == 'function' then
+            hg = held_ground({
+                bridge = make_bridge,
+                region = PGServer.Get_Current_Defender_Strategic_Region,
+                depth_data = function()
+                    return require('V2.Mechanics.depthData')
+                end,
+                env = ensure_env,
+                locate = function(env)
+                    return function()
+                        return env.survey.locate(env, {
+                            field = function()
+                                return location(env, extension)
+                            end,
+                        })
+                    end
+                end,
+                register_cache = V2Engine.On_Before_Cache_Tactical,
+            })
+        end
         return function()
             return armed and not changing
         end

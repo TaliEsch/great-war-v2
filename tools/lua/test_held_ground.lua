@@ -593,6 +593,16 @@ local function test_core_hg_clear_and_malformed_preservation()
         cp_owners = {},
     }, HGData, Util)
     check(ev_bad.reason == 'invalid_snapshot' and kept.fields['19:2'] ~= nil, 'apply_snapshot preserved 19:2')
+    local kept2, ev_missing = HG.apply_snapshot(root.slots.held_ground.data, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 1,
+    }, HGData, Util)
+    check(
+        ev_missing.reason == 'invalid_snapshot' and kept2.fields['19:2'] ~= nil,
+        'missing hq_owners/cp_owners preserved 19:2'
+    )
 
     -- hg_clear with invalid non-nil depth must NOT wipe the whole region
     for _, bad_depth in ipairs({ 0, 99, 1.5 }) do

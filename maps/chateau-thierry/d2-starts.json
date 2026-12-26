@@ -1,0 +1,23 @@
+{
+  "hqs": {"S": {
+    "xy": [-9580, -8380],
+    "fixed_from_previous_N": [-9580, 10820],
+    "reason": "Take over the same dry bank behind Givry, with the Clignon beyond the right end of the HQ."
+  }},
+  "front_lines": [
+    [-12620, -2960, 2800],
+    [-9600, -2240, 3360],
+    [-6400, -2160, 3440],
+    [-3200, -2520, 3240],
+    [0, -2440, 3320],
+    [3200, -2480, 3280],
+    [6400, -2760, 3000],
+    [9600, -2960, 2800],
+    [12620, -3040, 2720]
+  ],
+  "sector_splits": {"attacker_x": [-960, 4560]},
+  "flags": {"attacker": {"A": {
+    "xy": [-8800, -4200],
+    "reason": "Holds the slope on the descent from Givry with room to dig ahead of the flag."
+  }}}
+}

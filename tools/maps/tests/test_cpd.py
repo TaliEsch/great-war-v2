@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.maps.mapformat import calibration, ch, files, identity, integrity
+from tools.maps.mapformat import calibration, ch, cpd, files, identity, integrity
 from tools.maps.mapformat.cpd import META, Passability
 from tools.twwf.tests import registered
 
@@ -49,6 +49,24 @@ class Movement(unittest.TestCase):
         for data in (changed, layer.paint(2, 0, 3, 1)):
             with self.assertRaises(ValueError):
                 Passability(data).reserve(1, 0, 3, 2)
+
+    def test_shorter_rear(self):
+        def template(borders):
+            records = b"".join(bytes([i, v, 0, 0, 1, 2, 3, 4, 5]) for i, v in enumerate(borders))
+            primary = struct.pack("<II", 4, len(records)) + records
+            secondary = struct.pack("<II", 3, 90) + bytes(range(90))
+            return Passability(packed(cpd._metadata(3, 6) + primary + secondary))
+
+        wall = [8] * 6
+        layer = template([*wall, 8, 0, 0, 4, 0, 0, *wall])
+        expected = template([*wall, 8, 8, 0, 4, 0, 8, *wall])
+        self.assertEqual(layer.shorter_rear(40), expected.serialize())
+        for top in (0, 39, 80, 120):
+            with self.assertRaises(ValueError):
+                layer.shorter_rear(top)
+        for bad in (wall, [8, 8, 0, 0, 0, 0], [8, 0, 0, 8, 0, 0]):
+            with self.assertRaises(ValueError):
+                template(wall + bad + wall).shorter_rear(40)
 
     def test_private_reserve(self):
         if "TWWF_RESERVE_RUNS" not in os.environ:

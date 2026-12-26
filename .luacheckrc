@@ -95,13 +95,22 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler'},
-    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal',
+    read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
+        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Faction1Control','Faction2Control',
+        MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02={fields={'Obj'}}}},
-        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden','GiveTacticalSupply',
-                          'StartTacticalStrategicGameEvent'}},
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden',
+                          'GiveTacticalSupply','StartTacticalStrategicGameEvent'}},
         PGGame = {fields = {'Get_Object_By_ID','Get_Object_Classification','Get_Player_Currency',
-                            'Get_Player_Supply','Collect_Objects_In_Range_Of_Point'}},
-        PGServer = {fields = {'Request_Create_Structure'}},
+                            'Get_Player_Supply','Collect_Objects_In_Range_Of_Point',
+                            'Get_Capture_Point_Owning_Team','Get_Object_Name',
+                            'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
+                            'Collect_Objects_By_Type','Get_Nearest_Passable_Point',
+                            'Get_Trench_Occupation','Get_Trench_Max_Occupation'}},
+        PGServer = {fields = {'Request_Create_Structure','Set_Capture_Point_Owning_Team',
+                              'Set_Object_Attribute','Remove_Object_State','Add_Object_State',
+                              'Set_Owner_Player','Order_Company_Garrison_Trench',
+                              'Order_Company_With_Target_Position','Send_AI_Function_Call'}},
         V2Engine = {fields = {'Get_Native_Recreate_Suppressed','Check_Structure_Placement',
                               'Remove_Structure','Set_Object_Health'}}}
 }
@@ -506,7 +515,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_mod_settings', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -641,6 +650,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             'ESPIONAGE_TYPE_COUNTER_INTEL', 'ESPIONAGE_TYPE_THEFT', 'ESPIONAGE_TYPE_SABOTAGE',
             'OwnedRegions', 'AssaultsPlanned', 'HeatMap', 'HeatMapSize', 'GameRound',
             'CorpsShoppingList', 'CorpsShoppingListPrices', 'MovementOrders',
+            'EnemyRegions', 'AssaultPause', 'PreviousPriorityTarget', 'Gold_PlannedAssaultMinimum',
+            'ATTACK_TYPE_PLANNING', 'Get_Region_Fronts', 'CanConductAssault', 'RegionConnections',
             'UpdateCurrency', 'BuildCorpsShoppingList',
             Behavior_MinimumDefenseCorps = {read_only = false},
             Behavior_MaximumDefenseCorps = {read_only = false},
@@ -653,6 +664,9 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             MaxBuildArtillery = {read_only = false},
             MaxBuildAircraft = {read_only = false},
             InitialHeatMapDone = {read_only = false},
+            PriorityAssaultPlanned = {read_only = false},
+            GameOver = {read_only = false},
+            OnStrategicVictoryDetected = {read_only = false},
             OnAIClearedToStart = {read_only = false},
             EndTurn = {read_only = false},
             ConvertCurrencyToSupply = {read_only = false},
