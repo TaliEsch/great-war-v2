@@ -1,0 +1,585 @@
+{
+  "schema_version": "1.1",
+  "map_id": "villers-bretonneux-d1",
+  "leaf": "V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916",
+  "region": {
+    "slug": "villers-bretonneux",
+    "name": "Villers-Bretonneux",
+    "region_id": 37,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 265,
+    "first_field_status": "New ground from Péronne; stock family for style only.",
+    "stock_map_family": "FAR_20X25_MAP_06"
+  },
+  "depth": 1,
+  "attack_direction": "north",
+  "previous_map": "villers-bretonneux-d0",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "corridor_y_center": 16000,
+    "origin_en_epsg2154": [675895.82, 6974077.473],
+    "vertical_scale": 0.16
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360
+  },
+  "hqs": {
+    "S": {
+      "xy": [-4300, -10780],
+      "reason": "The captured command post controls the upper traverse from the sheltered side of the valley."
+    },
+    "N": {
+      "xy": [6740, 10820],
+      "reason": "The eastern shoulder falls away from the village high ground here, with a way out to both the houses and the national road."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-8400, -4600],
+        "reason": "Take the shallow western fold beside the converging field lanes, away from the open centre."
+      },
+      "B": {
+        "xy": [5200, -5600],
+        "reason": "Guard the diagonal east track where the ground breaks towards the highway."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4900, 6200],
+        "reason": "Bar the fan of lanes below the first Bayonvillers houses."
+      },
+      "Y": {
+        "xy": [8600, 7200],
+        "reason": "Keep the national road and the village relief lane in contact below the high ground."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2720, 3040],
+    [-8400, -2840, 2920],
+    [-5200, -3160, 2600],
+    [-2400, -3000, 2760],
+    [400, -2760, 3000],
+    [3400, -2560, 3200],
+    [7200, -2800, 2960],
+    [9600, -3040, 2720],
+    [12440, -3120, 2640]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8200, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [1800, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3840],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4160],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-5400, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7600, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4240],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3880],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 3.201,
+    "kept_blocking_wood_pct": 2.38,
+    "note": "The captured edge of Bois du Sart gives way to the open rise. Use the village lanes and shoulders, not a new forest belt. No period watercourse."
+  },
+  "streams": [],
+  "roads": [
+    {
+      "id": "National",
+      "name": "Péronne – Amiens",
+      "class": "primary",
+      "width_u": 360,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8640, -16740],
+        [8320, -16100],
+        [8360, -15220],
+        [8880, -13460],
+        [9000, -12460],
+        [9160, -9980],
+        [9440, -5660],
+        [9640, -3500],
+        [9920, 300],
+        [10200, 3860],
+        [10600, 10780],
+        [10880, 15620],
+        [10960, 16740]
+      ]
+    },
+    {
+      "id": "Bayonvillers",
+      "name": "Harbonnières – Bayonvillers",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -15220],
+        [-10840, -13940],
+        [-9080, -13180],
+        [-8160, -12740],
+        [-7600, -11820],
+        [-7040, -10940],
+        [-6000, -9820],
+        [-4880, -8780],
+        [-4160, -7660],
+        [-3360, -5660],
+        [-2720, -4500],
+        [-1720, -3380],
+        [-1120, -2620],
+        [-680, -1420],
+        [-240, 260],
+        [0, 1700],
+        [160, 2900],
+        [80, 4500],
+        [0, 5700],
+        [80, 7860],
+        [400, 12380]
+      ]
+    },
+    {
+      "id": "Diagonal",
+      "name": "Track across the rise",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9160, -9980],
+        [7640, -8060],
+        [5840, -5660],
+        [4800, -4140],
+        [3400, -1340],
+        [2840, -580]
+      ]
+    },
+    {
+      "id": "Traverse",
+      "name": "Upper plateau traverse",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8160, -12740],
+        [-6440, -12060],
+        [-4680, -11580],
+        [-2760, -11340],
+        [1000, -11300],
+        [4960, -11380],
+        [6120, -11220],
+        [7600, -10740],
+        [9160, -9980],
+        [10680, -10380],
+        [12160, -10380],
+        [13640, -10220]
+      ]
+    },
+    {
+      "id": "WestLane",
+      "name": "Western lane to Bayonvillers",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -4940],
+        [-13040, -3580],
+        [-12440, -2340],
+        [-11680, -740],
+        [-10720, 1100],
+        [-9640, 3100],
+        [-8640, 4860],
+        [-8000, 5780],
+        [-7320, 7180],
+        [-6320, 9020],
+        [-5120, 10740],
+        [-5000, 11540]
+      ]
+    },
+    {
+      "id": "Market",
+      "name": "Road through Bayonvillers",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 7860],
+        [-11520, 8500],
+        [-9160, 9380],
+        [-7320, 10100],
+        [-5920, 10980],
+        [-5000, 11540],
+        [-3920, 11500],
+        [-3000, 11020],
+        [-2480, 11980],
+        [-1640, 13180]
+      ]
+    },
+    {
+      "id": "NorthLane",
+      "name": "Northwest gardens",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10200, 16740],
+        [-9240, 15340],
+        [-7960, 13660],
+        [-6720, 12540],
+        [-5000, 11540]
+      ]
+    },
+    {
+      "id": "NorthFields",
+      "name": "West fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 12540],
+        [-10920, 12500],
+        [-8720, 12500],
+        [-6720, 12540]
+      ]
+    },
+    {
+      "id": "Orchard",
+      "name": "Village west rim",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, 11540],
+        [-5120, 9780],
+        [-5040, 7780],
+        [-4280, 5740],
+        [-3160, 4940],
+        [-2120, 4180],
+        [-1320, 2860],
+        [0, 1700],
+        [1320, 540],
+        [2840, -580],
+        [4400, -1300],
+        [5800, -1860],
+        [7480, -2300],
+        [9640, -3500],
+        [11600, -4020],
+        [13640, -4740]
+      ]
+    },
+    {
+      "id": "Common",
+      "name": "Lane below the commons",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8000, 5780],
+        [-6120, 5660],
+        [-4280, 5740],
+        [-3400, 6700],
+        [-1880, 8700],
+        [-960, 9780],
+        [400, 10980],
+        [1960, 11780],
+        [3120, 12340],
+        [3120, 13300],
+        [3080, 14620],
+        [3280, 16740]
+      ]
+    },
+    {
+      "id": "Village",
+      "name": "Village main street",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4280, 5740],
+        [-4280, 7060],
+        [-4400, 8060],
+        [-3560, 8740],
+        [-2320, 9660],
+        [-1320, 10540],
+        [-400, 11420],
+        [400, 12380],
+        [1480, 12700],
+        [3120, 13300]
+      ]
+    },
+    {
+      "id": "Green",
+      "name": "Across the green",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5120, 9820],
+        [-4000, 10260],
+        [-3000, 11020]
+      ]
+    },
+    {
+      "id": "Church",
+      "name": "Bayonvillers church street",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, 11540],
+        [-3840, 11660],
+        [-2840, 12460],
+        [-1640, 13180],
+        [320, 13060],
+        [1800, 13140],
+        [3120, 13300],
+        [4960, 13220],
+        [8080, 14180],
+        [10840, 14980],
+        [13640, 14780]
+      ]
+    },
+    {
+      "id": "Garden",
+      "name": "Eastern garden lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1920, 16260],
+        [-1160, 15460],
+        [360, 14740],
+        [1720, 14220],
+        [3080, 13860]
+      ]
+    },
+    {
+      "id": "NorthTrack",
+      "name": "Lane beyond the church",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [80, 14860],
+        [1000, 15420],
+        [1880, 16060],
+        [2560, 16740]
+      ]
+    },
+    {
+      "id": "EastLane",
+      "name": "Bayonvillers to the national road",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [0, 1700],
+        [1040, 3340],
+        [2080, 5220],
+        [2840, 6380],
+        [4000, 8220],
+        [4640, 10100],
+        [4960, 11820],
+        [4960, 13220],
+        [6400, 12340],
+        [7920, 11580],
+        [9320, 11060],
+        [10600, 10780],
+        [13640, 9660]
+      ]
+    },
+    {
+      "id": "Quatre",
+      "name": "Four ways below the village",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [400, 12380],
+        [1160, 10620],
+        [1960, 8340],
+        [2840, 6380],
+        [4440, 5300],
+        [6240, 4540],
+        [7680, 4140],
+        [10200, 3860],
+        [11360, 2660],
+        [12320, 780],
+        [13640, -1980]
+      ]
+    },
+    {
+      "id": "WestFields",
+      "name": "Lane across the lower fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -6700],
+        [-12040, -5420],
+        [-10240, -3660],
+        [-8960, -2220],
+        [-8120, -180],
+        [-7120, 1100],
+        [-5600, 2260],
+        [-4760, 3460],
+        [-4280, 4580],
+        [-4280, 5740]
+      ]
+    },
+    {
+      "id": "OrchardTrack",
+      "name": "Cart track ending in the fields below the orchards",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5600, 2260],
+        [-5360, 1260],
+        [-4920, 540],
+        [-4240, -140],
+        [-3920, -1220]
+      ]
+    },
+    {
+      "id": "EastByway",
+      "name": "Outer village row",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4080, 8300],
+        [-3400, 9220],
+        [-2840, 10140],
+        [-3000, 11020]
+      ]
+    },
+    {
+      "id": "VillageRim",
+      "name": "Outer road above the village",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, 11540],
+        [-3840, 13420],
+        [-2880, 14780],
+        [-1920, 16260],
+        [-1400, 16740]
+      ]
+    },
+    {
+      "id": "NorthRow",
+      "name": "Upper street",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1640, 13180],
+        [-1840, 14300],
+        [-1920, 16260]
+      ]
+    },
+    {
+      "id": "RidgeTrack",
+      "name": "Lane west of the upper fork",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1920, 16260],
+        [-4240, 16260],
+        [-6240, 16460],
+        [-7320, 16740]
+      ]
+    }
+  ]
+}

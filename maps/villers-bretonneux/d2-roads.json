@@ -1,0 +1,17 @@
+{
+  "meet": [
+    ["Common", "end", "Lamotte"],
+    ["NorthTrack", "end", "Common"],
+    ["RidgeTrack", "start", "VillageRim"],
+    ["RidgeTrack", "end", "NorthLane"],
+    ["Garden", "start", "VillageRim"],
+    ["Valley", "start", "Lamotte"],
+    ["Green", "start", "HighStreet"],
+    ["Green", "end", "Common"],
+    ["EastFork", "start", "Lamotte"],
+    ["WestFields", "end", "Orchard"],
+    ["SouthLane", "start", "RidgeTrack"],
+    ["Corner", "start", "Line"],
+    ["Hamlet", "end", "Parallel"]
+  ]
+}

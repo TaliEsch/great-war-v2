@@ -1,0 +1,25 @@
+{
+  "meet": [
+    ["Bayonvillers", "end", "Village"],
+    ["Diagonal", "end", "Orchard"],
+    ["NorthFields", "end", "NorthLane"],
+    ["Common", "start", "WestLane"],
+    ["Village", "start", "Orchard"],
+    ["Village", "end", "Church"],
+    ["Green", "start", "Orchard"],
+    ["Green", "end", "Market"],
+    ["Market", "end", "Church"],
+    ["Garden", "start", "VillageRim"],
+    ["Garden", "end", "Common"],
+    ["NorthTrack", "start", "Garden"],
+    ["EastLane", "start", "Orchard"],
+    ["Quatre", "start", "Village"],
+    ["WestFields", "end", "Orchard"],
+    ["OrchardTrack", "start", "WestFields"],
+    ["EastByway", "start", "Village"],
+    ["EastByway", "end", "Market"],
+    ["NorthRow", "start", "Church"],
+    ["NorthRow", "end", "VillageRim"],
+    ["RidgeTrack", "start", "VillageRim"]
+  ]
+}
