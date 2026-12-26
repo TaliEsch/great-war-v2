@@ -1,10 +1,17 @@
 -- Private Held Ground TEST setup only. Loads the full player V2_MarchOrders entry first.
--- Acts ONLY on Battle 1 (previous == 0) of Verdun 19:2 (V2_VERDUN_D1_BOIS_DES_CAURES_1916):
--- shortens Battle 1 clock 1800 -> 45 s and flips A1 -> F2 and G1 -> F1 (exact 3-3 draw, HQs intact)
--- so Battle 2 returns cleanly to Verdun 19:2 under pure unmodified player code.
+-- Acts ONLY on Battle 1 of Verdun 19:2 (V2_VERDUN_D1_BOIS_DES_CAURES_1916) when no closing
+-- Held Ground packet (df.hg.19.2) exists yet (never checks border battle_count): shortens
+-- Battle 1 clock 1800 -> 45 s and schedules a one-shot live timer at 41 s (4 s of positive
+-- stock battle time remaining before true stock closing) to flip A1 -> F2 and G1 -> F1
+-- (exact 3-3 draw, HQs intact, zero force after close).
+-- On Battle 2 (whether same border or differing approach such as Metz->Verdun), df.hg.19.2
+-- is present and this script stays 100% silent so pure unmodified player code runs.
 local armed = require('MapScripts.V2_MarchOrders')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
+local VERDUN_D1_KEY = 'df.hg.19.2'
+local BATTLE1_TIMER_S = 45
+local FLIP_DELAY_S = 41
 
 local function emit(text)
     if type(V2Engine) == 'table' and type(V2Engine.Log) == 'function' then
@@ -14,6 +21,26 @@ end
 
 local function stop(reason, need, got)
     emit('stop reason=' .. reason .. ' need=' .. need .. ' got=' .. tostring(got):sub(1, 64))
+end
+
+local function missing_saved_hg()
+    if type(V2Engine) ~= 'table' or type(V2Engine.KV_Get) ~= 'function' then
+        stop('kv_api', 'V2Engine.KV_Get', type(V2Engine) == 'table' and type(V2Engine.KV_Get) or type(V2Engine))
+        return false
+    end
+    local ok, val, err = pcall(V2Engine.KV_Get, VERDUN_D1_KEY)
+    if not ok or err ~= nil then
+        stop('kv_read', 'nil_or_packet', ok and err or val)
+        return false
+    end
+    if val == nil then
+        return true
+    end
+    if type(val) == 'string' and #val > 0 then
+        return false
+    end
+    stop('kv_value', 'nil_or_nonempty_string', type(val))
+    return false
 end
 
 local function battle1_eligible()
@@ -26,8 +53,10 @@ local function battle1_eligible()
     if Get_Instance_Name():upper() ~= VERDUN_D1 then
         return false
     end
-    return PGServer.Get_Current_Defender_Strategic_Region() == 19
-        and PGServer.Get_Current_Front_Battle_Count() == 0
+    if PGServer.Get_Current_Defender_Strategic_Region() ~= 19 then
+        return false
+    end
+    return missing_saved_hg()
 end
 
 local function resolve_factions()
@@ -62,7 +91,7 @@ local function shorten_timer()
         stop('timer', '1800', type(obj) == 'table' and obj.main_timer_count or type(obj))
         return false
     end
-    obj.main_timer_count = 45
+    obj.main_timer_count = BATTLE1_TIMER_S
     emit('battle1 timer=45')
     return true
 end
@@ -93,18 +122,42 @@ local function flip_flank_cps()
     end
     PGServer.Set_Capture_Point_Owning_Team(cp_a1, german.PlayerRef)
     PGServer.Set_Capture_Point_Owning_Team(cp_g1, allied.PlayerRef)
-    emit('battle1 flip A1=F2 G1=F1 timer=45')
+    emit('battle1 flip A1=F2 G1=F1 timer=45 delay=41')
+    return true
+end
+
+local function schedule_late_flip(on_flip)
+    if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
+        stop('timer_api', 'Create_Timer+Start_Timer', 'missing')
+        return false
+    end
+    local handle = Create_Timer()
+    if not handle then
+        stop('timer_handle', 'userdata', type(handle))
+        return false
+    end
+    Start_Timer(handle, false, FLIP_DELAY_S, on_flip)
     return true
 end
 
 local function install()
-    local stock = GamePhaseStarted_Handler
-    if type(stock) ~= 'function' then
-        stop('handler', 'GamePhaseStarted_Handler', type(stock))
+    local stock_phase = GamePhaseStarted_Handler
+    if type(stock_phase) ~= 'function' then
+        stop('handler', 'GamePhaseStarted_Handler', type(stock_phase))
         return
     end
-    local shortened, flipped = false, false
-    local function after(data, ...)
+    local shortened, scheduled, flipped = false, false, false
+    local function on_late_flip()
+        if flipped then
+            return
+        end
+        flipped = true
+        local ok, err = pcall(flip_flank_cps)
+        if not ok then
+            stop('flip_error', 'ok', err)
+        end
+    end
+    local function on_phase(data, ...)
         if type(data) == 'table' then
             if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not shortened then
                 local ok, done = pcall(shorten_timer)
@@ -112,18 +165,18 @@ local function install()
                     stop('timer_error', 'ok', done)
                 end
                 shortened = ok and done == true
-            elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not flipped then
-                flipped = true
-                local ok, err = pcall(flip_flank_cps)
+            elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not scheduled then
+                scheduled = true
+                local ok, err = pcall(schedule_late_flip, on_late_flip)
                 if not ok then
-                    stop('flip_error', 'ok', err)
+                    stop('schedule_error', 'ok', err)
                 end
             end
         end
         return ...
     end
     function GamePhaseStarted_Handler(data, ...)
-        return after(data, stock(data, ...))
+        return on_phase(data, stock_phase(data, ...))
     end
 end
 

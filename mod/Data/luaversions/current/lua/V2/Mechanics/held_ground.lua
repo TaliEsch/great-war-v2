@@ -398,6 +398,20 @@ local function clear_fields_in(fields, region, depth)
     end
 end
 
+---@param fields table<string, HeldGroundFieldRecord>
+---@param region any
+---@param keep_depth any
+local function clear_other_depths_in(fields, region, keep_depth)
+    if not is_int(region, 1, 999) or not is_int(keep_depth, 1, 32) then
+        return
+    end
+    for k, rec in pairs(fields) do
+        if rec.region == region and rec.depth ~= keep_depth then
+            fields[k] = nil
+        end
+    end
+end
+
 ---@param current HeldGroundBookState
 ---@param snapshot HeldGroundSnapshot
 ---@param data HeldGroundData
@@ -406,7 +420,7 @@ local function record_in_book(current, snapshot, data)
     local eval = rule.evaluate_end(snapshot, data)
     if not eval.eligible then
         if VALID_CLEAR_REASONS[eval.reason] then
-            clear_fields_in(current.fields, snapshot.region, snapshot.depth)
+            clear_fields_in(current.fields, snapshot.region, nil)
         end
         return eval
     end
@@ -414,6 +428,7 @@ local function record_in_book(current, snapshot, data)
     if not inst or current.serial >= MAX_INT then
         return eval
     end
+    clear_other_depths_in(current.fields, snapshot.region, snapshot.depth)
     local key = rule.address(snapshot.region, snapshot.depth)
     if current.fields[key] == nil then
         evict_oldest_if_full(current.fields, data.max_fields)
@@ -450,6 +465,19 @@ end
 function rule.clear_field(state, region, depth, util)
     local next_state = clone_book(state)
     clear_fields_in(next_state.fields, region, depth)
+    return util.copy(next_state)
+end
+
+-- Permanently drop carried flags on other depths of a region once the front moves to active_depth
+-- (stars changed), so returning to an older depth later cannot revive stale flags.
+---@param state HeldGroundBookState?
+---@param region integer
+---@param active_depth integer
+---@param util V2Util
+---@return HeldGroundBookState
+function rule.clear_region_other_depths(state, region, active_depth, util)
+    local next_state = clone_book(state)
+    clear_other_depths_in(next_state.fields, region, active_depth)
     return util.copy(next_state)
 end
 
@@ -605,12 +633,23 @@ function rule.decode_packet(text, expected_ticket, data)
         nil
 end
 
+---@class HeldGroundMatchResult
+---@field matched boolean
+---@field carried table<string, 'F1'|'F2'>
+---@field count integer
+---@field reason string
+---@field previous? integer
+---@field saved_previous? integer
+
 -- Check whether a saved/published field record applies to the entering battle.
--- Requires exact (region, depth, instance) match AND contiguous next battle (field.previous == saved.previous + 1).
+-- Requires exact (region, depth, instance) match and valid integer battle counts.
+-- Per OWNER-DECISIONS (24 Dec 13:35), never refuse a validated closing record because native
+-- border battle_count differs (e.g. differing attack origin or swapped attacker/defender roles);
+-- return both counts so callers log them while keeping field/ticket/HQ/custody checks intact.
 ---@param record HeldGroundFieldRecord?
 ---@param field {region:integer,depth:integer,instance:string,previous:integer}
 ---@param data HeldGroundData
----@return {matched:boolean,carried:table<string,'F1'|'F2'>,count:integer,reason:string}
+---@return HeldGroundMatchResult
 function rule.match_for_battle(record, field, data)
     assert(valid_config(data), 'invalid held_ground config')
     if type(record) ~= 'table' or type(field) ~= 'table' then
@@ -624,8 +663,8 @@ function rule.match_for_battle(record, field, data)
     if record.region ~= field.region or record.depth ~= field.depth or r_inst ~= f_inst then
         return { matched = false, carried = {}, count = 0, reason = 'field_mismatch' }
     end
-    if not is_int(record.previous, 0, MAX_INT) or field.previous ~= record.previous + 1 then
-        return { matched = false, carried = {}, count = 0, reason = 'count_mismatch' }
+    if not is_int(record.previous, 0, MAX_INT) or not is_int(field.previous, 0, MAX_INT) then
+        return { matched = false, carried = {}, count = 0, reason = 'bad_previous' }
     end
     local ok, count = valid_flags(record.flags, data)
     if not ok or count == 0 then
@@ -635,7 +674,14 @@ function rule.match_for_battle(record, field, data)
     for cp_name, side in pairs(record.flags) do
         out[cp_name] = side
     end
-    return { matched = true, carried = out, count = count, reason = 'matched' }
+    return {
+        matched = true,
+        carried = out,
+        count = count,
+        reason = 'matched',
+        previous = field.previous,
+        saved_previous = record.previous,
+    }
 end
 
 -- Signed-32-bit-safe bit test for Get_Terrain_Region_Bits_At_Location (avoids BUG-028).
@@ -1165,6 +1211,31 @@ end
 ---@return string
 function rule.log_store(region, depth, count, ticket)
     return string.format('HG store %d:%d count=%d ticket=%s', region, depth, count, ticket)
+end
+
+---@param region integer
+---@param depth integer
+---@param reason string
+---@return string
+function rule.log_skip(region, depth, reason)
+    return string.format('HG skip %d:%d reason=%s', region, depth, reason)
+end
+
+---@param region integer
+---@param depth integer
+---@param previous integer
+---@param saved_previous integer
+---@param count integer
+---@return string
+function rule.log_match(region, depth, previous, saved_previous, count)
+    return string.format(
+        'HG match %d:%d prev=%d saved_prev=%d count=%d',
+        region,
+        depth,
+        previous,
+        saved_previous,
+        count
+    )
 end
 
 ---@param region integer

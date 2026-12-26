@@ -512,8 +512,8 @@ local function move_tank_near_hq(host, player, hq_ref, comp)
     end
     local rx, ry = hx, hy
     if type(game.Get_Nearest_Passable_Point) == 'function' then
-        local ok_pt, px, py = game.Get_Nearest_Passable_Point(player, 'VehicleNormal', hx, hy)
-        if ok_pt and type(px) == 'number' and type(py) == 'number' then
+        local ok_call, ok_pt, px, py = pcall(game.Get_Nearest_Passable_Point, player, 'VehicleNormal', hx, hy)
+        if ok_call and ok_pt and type(px) == 'number' and type(py) == 'number' then
             rx, ry = px, py
         end
     end
@@ -721,6 +721,7 @@ local function collect_cp_positions(env, host, state)
     state.cp_positions = out
 end
 
+-- 48u (~1 trench cell) preserves in-place Basic->Advanced upgrades whose object ID changes.
 local UPGRADE_SITE_TOL_SQ = 48 * 48
 
 ---@param host table
@@ -1024,13 +1025,29 @@ local function activate_if_carried(env, host, sm, state)
         return
     end
     local decoded = hg.decode_packet(raw, state.ticket, data)
-    if not decoded or decoded.hq_fell then
+    if not decoded then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, 'bad_packet'))
+        return
+    end
+    if decoded.hq_fell then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, 'hq_fell'))
         return
     end
     local matched = hg.match_for_battle(decoded, state.field, data)
     if not matched.matched then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, matched.reason))
         return
     end
+    log_line(
+        host,
+        hg.log_match(
+            state.field.region,
+            state.field.depth,
+            matched.previous,
+            matched.saved_previous,
+            matched.count
+        )
+    )
     state.active = true
     state.carried = matched.carried
     state.lock = hg.init_lockout(state.carried, data)
@@ -1381,7 +1398,13 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     if raw ~= nil then
         kv_del_checked(link, end_key)
     end
-    if phase ~= 'return' or type(field) ~= 'table' or type(raw) ~= 'string' or type(prior) ~= 'string' then
+    if phase ~= 'return' or type(field) ~= 'table' or type(prior) ~= 'string' then
+        return hg_book
+    end
+    -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
+    -- other depth in this region so later return to the old depth cannot revive them.
+    hg_book = hg.clear_region_other_depths(hg_book, field.region, field.depth, env.rt.util)
+    if type(raw) ~= 'string' then
         return hg_book
     end
     local pkt = hg.decode_packet(raw, prior, data)
@@ -1394,7 +1417,7 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
         return hg_book
     end
     if pkt.hq_fell or pkt.count == 0 then
-        hg_book = hg.clear_field(hg_book, pkt.region, pkt.depth, env.rt.util)
+        hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
         env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
         return hg_book
     end
