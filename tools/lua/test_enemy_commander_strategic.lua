@@ -544,7 +544,9 @@ local function test_cdata_proxy_maxed_structures_espionage_and_noncaching_requir
     env_nil.TGWStrategicAI:BuildStructures()
     env_nil.TGWStrategicAI:ConductMovement()
     confirm(env_nil.V2_BestAI_Strat_StoreRoot() ~= nil)
+end
 
+local function test_full_map_150_region_heatmap_budget()
     -- Full-map 150-region HeatMap (149 stock Strategic_Regions.xml regions + margin) must stay well under
     -- V2/Util.lua's 2048-node util.copy budget without disabling enemy_commander_strategic, and omit cooled regions.
     local env_150 = make_strat_env({ gold = 2500, supply = 2000 })
@@ -653,5 +655,6 @@ end
 test_pure_core_store_and_rules()
 test_pure_support_nationality_and_building_roi()
 test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
+test_full_map_150_region_heatmap_budget()
 test_support_stack_refusal_nationality_and_pg_load_restore()
 print('test_enemy_commander_strategic: PASS')
