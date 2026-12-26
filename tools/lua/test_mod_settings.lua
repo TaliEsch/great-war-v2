@@ -747,9 +747,15 @@ local function run_ui_and_rpc_tests()
     check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
     check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
+    local hdr3 = scene.comps.Main_Group.children.V2ModHdr_3
+    local hdr4 = scene.comps.Main_Group.children.V2ModHdr_4
     check(
-        scene.comps.Main_Group.children.V2ModHdr_3 == nil,
-        'Options MODS tab no longer renders DLL MODS placeholder header'
+        hdr3 and hdr3.text == 'TEXT_V2_CREDITS_HEADER',
+        'Options MODS tab appends read-only Credits header when rows fit'
+    )
+    check(
+        hdr4 and hdr4.text == 'TEXT_V2_CREDITS_SUMMARY',
+        'Options MODS tab appends read-only Credits summary row when rows fit'
     )
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
