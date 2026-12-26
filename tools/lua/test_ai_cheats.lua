@@ -34,12 +34,21 @@ local function approx(a, b, tol)
     return type(a) == 'number' and type(b) == 'number' and math.abs(a - b) <= (tol or 1e-4)
 end
 
-local function make_runtime()
+local function noop_fn(...)
+    return ...
+end
+
+---@param mods table[]?
+---@return V2Runtime
+local function make_runtime(mods)
+    ---@type V2Runtime
     return {
         config = {
             schema = 3,
+            log_prefix = 'V2 ',
             enabled = true,
             effects = false,
+            receipt = false,
             max_round = 10000,
             max_active = 2,
             max_queue = 8,
@@ -48,7 +57,17 @@ local function make_runtime()
         core = Core,
         store = Store,
         util = Util,
-        modules = { { rule = CheatsRule, data = CheatsData } },
+        hooks = {
+            attach = noop_fn,
+            detach = noop_fn,
+        },
+        log = {
+            result = noop_fn,
+            candidate = noop_fn,
+            ignored = noop_fn,
+            event = noop_fn,
+        },
+        modules = mods or { { rule = CheatsRule, data = CheatsData } },
     }
 end
 
@@ -328,7 +347,8 @@ local function test_save_lock_in_and_non_compounding_attrs()
         on_upd_hits = on_upd_hits + 1
     end)
     expect(type(srv_handler) == 'function', 'server handler bound')
-    srv_handler('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', 'preset'))
+    local send_set = assert(srv_handler, 'server handler bound')
+    send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', 'preset'))
     expect(attrs.StrategicResourcesPerTurn == 110, 'returning gold_bonus to preset restored exact base 110')
     expect(on_upd_hits == 1, 'on_update fired on live override')
 
@@ -365,15 +385,14 @@ local function test_save_lock_in_and_non_compounding_attrs()
     expect(approx(attrs.ResourceToSupplyConversionRate, 1.5, 1e-4), 'supply rate stayed 1.5 after 2nd reload')
 
     -- Post-reload live change ('50' -> 'off' on Hard) recovers stock 1.1 from 1.5/applied_delta -> exact 1.0!
-    srv_handler('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'off'))
+    send_set('MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'off'))
     expect(
         approx(attrs.ResourceToSupplyConversionRate, 1.0, 1e-4),
         'post-reload override recovered exact base 1.1 -> 1.0'
     )
-    expect(
-        approx(reloaded2.slots.ai_cheats.data.applied_supply_delta, 1.0 / 1.10, 1e-4),
-        'persisted new applied delta'
-    )
+    ---@type table
+    local saved_slot = reloaded2.slots.ai_cheats.data
+    expect(approx(saved_slot.applied_supply_delta, 1.0 / 1.10, 1e-4), 'persisted new applied delta')
 
     env.Misc, env.PGGame, env.PGServer = saved_misc, saved_game, saved_srv
     ModStore.set_bridge(nil)
@@ -587,20 +606,20 @@ local function test_strategic_and_tactical_hook_integration()
             AIPlayer = 'AI_STRAT',
             EnforcedTechProgression = true,
             UpdateSupply = orig_update_supply,
-            UpdateCurrency = function() end,
-            BuildCorpsShoppingList = function() end,
-            OnAIClearedToStart = function() end,
-            EndTurn = function() end,
-            ConvertCurrencyToSupply = function() end,
-            Purchase = function() end,
-            PurchaseUnits = function() end,
-            PlanAttacks = function() end,
-            ConductMovement = function() end,
+            UpdateCurrency = noop_fn,
+            BuildCorpsShoppingList = noop_fn,
+            OnAIClearedToStart = noop_fn,
+            EndTurn = noop_fn,
+            ConvertCurrencyToSupply = noop_fn,
+            Purchase = noop_fn,
+            PurchaseUnits = noop_fn,
+            PlanAttacks = noop_fn,
+            ConductMovement = noop_fn,
             CanMoveCorps = function()
                 return 1
             end,
-            ConductEspionage = function() end,
-            BuildStructures = function() end,
+            ConductEspionage = noop_fn,
+            BuildStructures = noop_fn,
             OwnedRegions = {},
             EnemyRegions = {},
             AssaultsPlanned = {},
@@ -612,7 +631,7 @@ local function test_strategic_and_tactical_hook_integration()
             MaxBuildArtillery = 2,
             MaxBuildAircraft = 2,
         }
-        env.InitializeAI = function() end
+        env.InitializeAI = noop_fn
         return true
     end
     env.PGGame = {
@@ -719,13 +738,13 @@ local function test_strategic_and_tactical_hook_integration()
             TrenchCooldownTimer = 10,
             TrenchSafetyPulseCount = 8,
             GameplayData = env.AIData,
-            AllocateDefenses = function() end,
-            AllocateTrenches = function() end,
+            AllocateDefenses = noop_fn,
+            AllocateTrenches = noop_fn,
             DefenseUpdate = orig_def_update,
         }
-        env.AbilityManager = { LaunchAirMission = function() end, RequestArtillery = function() end }
-        env.LoadGameplayData = function() end
-        env.InitializeAI = function() end
+        env.AbilityManager = { LaunchAirMission = noop_fn, RequestArtillery = noop_fn }
+        env.LoadGameplayData = noop_fn
+        env.InitializeAI = noop_fn
         return true
     end
     local kv_tac = {}
@@ -779,30 +798,10 @@ local function test_strategic_and_tactical_hook_integration()
     local StratData = require('V2.Mechanics.enemy_commander_strategicData')
     local PersRule = require('V2.Mechanics.general_personas')
     local PersData = require('V2.Mechanics.general_personasData')
-    local legacy_rt = {
-        config = {
-            schema = 3,
-            log_prefix = 'V2 ',
-            enabled = true,
-            effects = false,
-            receipt = false,
-            max_active = 2,
-            max_round = 1000,
-        },
-        core = Core,
-        store = Store,
-        util = Util,
-        log = {
-            result = function() end,
-            candidate = function() end,
-            ignored = function() end,
-            event = function() end,
-        },
-        modules = {
-            { rule = StratRule, data = StratData },
-            { rule = PersRule, data = PersData },
-        },
-    }
+    local legacy_rt = make_runtime({
+        { rule = StratRule, data = StratData },
+        { rule = PersRule, data = PersData },
+    })
     local legacy_root = Store.start(legacy_rt, 0, nil, false)
     Core.dispatch(legacy_rt, legacy_root, {
         kind = 'persona_select',
@@ -814,7 +813,9 @@ local function test_strategic_and_tactical_hook_integration()
         round = 0,
         payload = { habit = 'infantry_spam' },
     })
-    local saved_persona_id = legacy_root.slots.general_personas.data.persona_id
+    ---@type table
+    local legacy_pers = legacy_root.slots.general_personas.data
+    local saved_persona_id = legacy_pers.persona_id
     expect(
         type(saved_persona_id) == 'string' and legacy_root.slots.ai_cheats == nil,
         'legacy save lacks ai_cheats'
@@ -989,52 +990,20 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     local titles = reg('CategoryTitles_Group', mg, 0, 0, 1, 1)
     local on_g = reg('CategoryOnFrames_Group', mg, 0, 0, 1, 1)
     local off_g = reg('CategoryOffFrames_Group', mg, 0, 0, 1, 1)
-    local tabs = {
-        {
-            'Game_Settings_Button',
-            'GameplayTitle_Text',
-            'GameplayOff_Frame',
-            'GameplayOnFrames_Group',
-            'GameplayAnimFrames_Group',
-            'General_Group',
-            0.06,
-        },
-        {
-            'Video_Settings_Button',
-            'VideoTitle_Text',
-            'VideoOff_Frame',
-            'VideoOnFrames_Group',
-            'VideoAnimFrames_Group',
-            'Video_Group',
-            0.285,
-        },
-        {
-            'Audio_Settings_Button',
-            'AudioTitle_Text',
-            'AudioOff_Frame',
-            'AudioOnFrames_Group',
-            'AudioAnimFrames_Group',
-            'Audio_Group',
-            0.51,
-        },
-        {
-            'Key_Bindings_Button',
-            'BindingsTitle_Text',
-            'BindingsOff_Frame',
-            'BindingsOnFrames_Group',
-            'BindingsAnimFrames_Group',
-            'Key_Bindings_Group',
-            0.735,
-        },
+    local tab_defs = {
+        { btn = 'Game_Settings_Button', pfx = 'Gameplay', grp = 'General_Group', x = 0.06 },
+        { btn = 'Video_Settings_Button', pfx = 'Video', grp = 'Video_Group', x = 0.285 },
+        { btn = 'Audio_Settings_Button', pfx = 'Audio', grp = 'Audio_Group', x = 0.51 },
+        { btn = 'Key_Bindings_Button', pfx = 'Bindings', grp = 'Key_Bindings_Group', x = 0.735 },
     }
-    for i = 1, #tabs do
-        local t = tabs[i]
-        reg(t[1], menu, t[7], 0.075, 0.205, 0.041)
-        reg(t[2], titles, t[7], 0.075, 0.205, 0.041)
-        reg(t[3], off_g, t[7], 0.075, 0.205, 0.041)
-        reg(t[4], on_g, t[7], 0.075, 0.205, 0.041)
-        reg(t[5], off_g, t[7], 0.075, 0.205, 0.041)
-        reg(t[6], mg, 0.06, 0.14, 0.88, 0.60)
+    for i = 1, #tab_defs do
+        local d = tab_defs[i]
+        reg(d.btn, menu, d.x, 0.075, 0.205, 0.041)
+        reg(d.pfx .. 'Title_Text', titles, d.x, 0.075, 0.205, 0.041)
+        reg(d.pfx .. 'Off_Frame', off_g, d.x, 0.075, 0.205, 0.041)
+        reg(d.pfx .. 'OnFrames_Group', on_g, d.x, 0.075, 0.205, 0.041)
+        reg(d.pfx .. 'AnimFrames_Group', off_g, d.x, 0.075, 0.205, 0.041)
+        reg(d.grp, mg, 0.06, 0.14, 0.88, 0.60)
     end
     reg('Credits_Button', menu, 0.735, 0.075, 0.205, 0.041):Set_Hidden(true)
     local r1 = reg('ConstrainCursorGroup', comps.General_Group, 0, 0, 1, 0.068)

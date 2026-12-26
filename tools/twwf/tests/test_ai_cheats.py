@@ -1,6 +1,5 @@
 """Offline unit tests for AI Cheat Settings XML expansion, invariants, and Lua suite."""
 
-import os
 import re
 import subprocess
 import tempfile
@@ -10,6 +9,7 @@ from xml.etree import ElementTree as ET
 
 from tools.twwf import ai_cheats, game_data
 from tools.twwf import package as pkg
+from tools.twwf.tests import test_mod_settings
 
 ROOT = Path(__file__).resolve().parents[3]
 MOD = ROOT / "mod"
@@ -19,22 +19,10 @@ LUA = MOD / pkg.LUA
 class AICheatsTests(unittest.TestCase):
     """Verify AI Cheat delta XML expansion, AI-lane invariants, and Lua 5.1 suite."""
 
-    def _lua51(self):
-        env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
-        lua = env / "usr/bin/lua5.1"
-        if not lua.is_file():
-            common = subprocess.check_output(
-                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                cwd=ROOT,
-                text=True,
-            ).strip()
-            lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
-        return lua
-
     def test_lua_suite(self):
         """Run the full offline Lua 5.1 AI Cheat Settings suite."""
         res = subprocess.run(
-            [str(self._lua51()), "tools/lua/test_ai_cheats.lua"],
+            [str(test_mod_settings.lua51()), "tools/lua/test_ai_cheats.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,

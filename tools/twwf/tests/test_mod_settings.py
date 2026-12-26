@@ -14,25 +14,27 @@ from tools.twwf import package as pkg
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def lua51():
+    """Return the pinned offline Lua 5.1 binary path from TWWF_CHECK_ENV or work/checks."""
+    env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
+    lua = env / "usr/bin/lua5.1"
+    if not lua.is_file():
+        common = subprocess.check_output(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=ROOT,
+            text=True,
+        ).strip()
+        lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
+    return lua
+
+
 class ModSettingsTests(unittest.TestCase):
     """Verify Mod Settings Lua behavior and strict separation of TEST probes."""
-
-    def _lua51(self):
-        env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
-        lua = env / "usr/bin/lua5.1"
-        if not lua.is_file():
-            common = subprocess.check_output(
-                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                cwd=ROOT,
-                text=True,
-            ).strip()
-            lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
-        return lua
 
     def test_lua_suite(self):
         """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
         res = subprocess.run(
-            [str(self._lua51()), "tools/lua/test_mod_settings.lua"],
+            [str(lua51()), "tools/lua/test_mod_settings.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -47,7 +49,7 @@ class ModSettingsTests(unittest.TestCase):
     def test_dll_mods_lua_suite(self):
         """Run the offline Lua 5.1 suite covering ModStore, Server persistence, and Mod Manager DLL tab."""
         res = subprocess.run(
-            [str(self._lua51()), "tools/lua/test_dll_mods.lua"],
+            [str(lua51()), "tools/lua/test_dll_mods.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,

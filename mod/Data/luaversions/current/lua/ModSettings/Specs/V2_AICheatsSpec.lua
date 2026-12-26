@@ -3,6 +3,13 @@
 -- (1 header + 8 rows). Pure data module imported by `ModSettings/Specs/Index.lua` (client UI)
 -- and `ModSettings/AICheatsBridge.lua` (server VMs).
 
+local BONUS_25_50_CHOICES = {
+    { id = 'preset', label = 'Difficulty Default' },
+    { id = 'off', label = 'Off (Fair)' },
+    { id = '25', label = '+25%' },
+    { id = '50', label = '+50%' },
+}
+
 return {
     mod_id = 'v2_ai_cheats',
     title = 'AI Cheats',
@@ -48,12 +55,7 @@ return {
             type = 'enum',
             default = 'preset',
             scope = 'campaign',
-            choices = {
-                { id = 'preset', label = 'Difficulty Default' },
-                { id = 'off', label = 'Off (Fair)' },
-                { id = '25', label = '+25%' },
-                { id = '50', label = '+50%' },
-            },
+            choices = BONUS_25_50_CHOICES,
         },
         {
             key = 'damage_bonus',
@@ -63,12 +65,7 @@ return {
             type = 'enum',
             default = 'preset',
             scope = 'campaign',
-            choices = {
-                { id = 'preset', label = 'Difficulty Default' },
-                { id = 'off', label = 'Off (Fair)' },
-                { id = '25', label = '+25%' },
-                { id = '50', label = '+50%' },
-            },
+            choices = BONUS_25_50_CHOICES,
         },
         {
             key = 'free_vision',

@@ -338,6 +338,7 @@ local function parse_kv_entry(entry, values, cfg)
     if values[k] ~= nil then
         return false
     end
+    ---@type boolean|string
     local val = raw_v
     if BOOL_KEYS[k] then
         if raw_v == 'true' then

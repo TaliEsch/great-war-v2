@@ -1043,13 +1043,11 @@ function V2_BestAI_AllocateDefenses(self, trench_list)
     return HOST.orig_allocate_defenses(self, filtered)
 end
 
-local function should_burst_reinforce(data)
+local function should_burst_reinforce(dm)
     return HOST.cheats.fast_reinforce == true
         and not ensure_state().disabled
         and is_normal_battle()
-        and type(data) == 'table'
-        and type(data.self) == 'table'
-        and data.self.GamePhaseStarted == true
+        and dm.GamePhaseStarted == true
 end
 
 local function snapshot_burst_timers(dm, gd)
@@ -1084,7 +1082,7 @@ function V2_BestAI_DefenseUpdate(data)
         return nil
     end
     local res = HOST.orig_defense_update(data)
-    if not should_burst_reinforce(data) then
+    if type(data) ~= 'table' or type(data.self) ~= 'table' or not should_burst_reinforce(data.self) then
         return res
     end
     local dm = data.self
