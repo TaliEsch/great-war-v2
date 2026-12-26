@@ -484,10 +484,12 @@ Known_Timer()
         painted = folder / "V2_Ground_Painted.lua"
         cold.write_text("function Check_Weather() end")
         hook = "require('MapScripts.V2_Ground_Frost')"
-        painted.write_text(hook)
-        with self.assertRaisesRegex(ValueError, "no stock weather"):
-            data.check_lua(self.mod, None, None)
-        painted.write_text("require('MapScripts.FAR_20x22_MAP_03')\n" + hook)
+        campaign = "require('MapScripts.FAR_20x22_MAP_03')"
+        for script in (hook, hook + "\n" + campaign):
+            painted.write_text(script)
+            with self.subTest(script=script), self.assertRaisesRegex(ValueError, "no stock weather"):
+                data.check_lua(self.mod, None, None)
+        painted.write_text(campaign + "\n" + hook)
         self.assertEqual(data.check_lua(self.mod, None, None), 0)
         stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
         stock.parent.mkdir(parents=True)

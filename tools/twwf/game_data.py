@@ -1132,6 +1132,11 @@ def imports(mod, scripts, rows, stock):
             continue
         if name in modules:
             require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
+            if name == "MapScripts.V2_Ground_Frost":
+                # Check_Weather is captured when the hook loads. A later import is too late.
+                source = loc.rsplit(":", 1)[0]
+                require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
+                callbacks.add((str(mod / package.LUA / "MapScripts/V2_Ground_Frost.lua"), "Check_Weather"))
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
@@ -1151,12 +1156,6 @@ def imports(mod, scripts, rows, stock):
         for loc, kind, name in rows
     ):
         callbacks.add((orders, signal))
-    frost = str(folder / "V2_Ground_Frost.lua")
-    for loc, kind, name in rows:
-        if kind == "import" and name == "MapScripts.V2_Ground_Frost":
-            source = loc.rsplit(":", 1)[0]
-            require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
-            callbacks.add((frost, "Check_Weather"))
     # The Allied entry starts March through its real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}

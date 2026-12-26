@@ -684,6 +684,7 @@ for bad in PGServer.Create_Object PGServer.Remove_Object_State PGGame.Get_Player
 done
 for i in 60 63 79 80 82; do forbid "$i" 'return Check_Weather'; done
 forbid 82 'return PGServer'
+forbid 82 'return V2Engine'
 forbid 82 'return TGWV2'
 accept 82 'return require("MapScripts.V2_Ground_Frost")'
 
