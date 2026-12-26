@@ -67,7 +67,7 @@ At Chassogne, no overlap. On meshes 15 and 17 at Villers-devant-Dun,
 each of the 210 overlaps matches blocked Brush on the preceding field:
 188 in context 6 and 22 in context 5. At Bois de Tailly, 80 per mesh in
 context 28. All kept their context and went from movement 36 to 32,
-lane 0 to 2, at the same column 560 rows back. No other overlap.
+lane 0 to 2, at the same column 560 rows ahead on the previous grid. No other overlap.
 
 The editor viewport was black on these three saves. The interface and
 file names remained visible. The preceding and following valleys showed

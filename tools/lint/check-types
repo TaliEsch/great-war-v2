@@ -39,6 +39,7 @@ while IFS= read -r -d '' file; do
         tools/lua/return/V2_MarchLaunch.lua) vm=marchlaunch ;;
         tools/lua/return/V2_MarchOrders.lua) vm=marchorders ;;
         tools/lua/return/V2_Return.lua) vm=returning ;;
+        tools/lua/return/V2_ApproachOrders.lua) vm=approachorders ;;
         tools/lua/return/V2_FirstField.lua) vm=firstfield ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
         mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
@@ -269,6 +270,7 @@ check marchlaunch marchlaunch
 check june june
 check juneframe juneframe
 check marchorders marchorders
+check approachorders approachorders
 check firstfield load firstfield
 check commission load commission
 check returning load returning
