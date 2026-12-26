@@ -285,10 +285,14 @@ bool write_all_flushed(HANDLE handle, std::string_view data) {
     return FlushFileBuffers(handle) != 0;
 }
 
-StoreErr read_handle_bounded(HANDLE handle, JsonBuffer& out_buf) {
+bool handle_is_reparse(HANDLE handle) {
     BY_HANDLE_FILE_INFORMATION info{};
-    if (GetFileInformationByHandle(handle, &info) == 0 ||
-        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0UL) {
+    return GetFileInformationByHandle(handle, &info) == 0 ||
+           (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0UL;
+}
+
+StoreErr read_handle_bounded(HANDLE handle, JsonBuffer& out_buf) {
+    if (handle_is_reparse(handle)) {
         return StoreErr::kReparseRefused;
     }
     LARGE_INTEGER sz{};
@@ -384,13 +388,17 @@ StoreErr write_store_json(std::wstring_view base_dir, StoreFile file, std::strin
     if (!ensure_directory_no_reparse(base_dir)) {
         return StoreErr::kIoFailed;
     }
-    if (is_reparse_point(target.data())) {
+    if (is_reparse_point(target.data()) || is_reparse_point(tmp.data())) {
         return StoreErr::kReparseRefused;
     }
     HANDLE h = CreateFileW(tmp.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         return StoreErr::kIoFailed;
+    }
+    if (handle_is_reparse(h)) {
+        static_cast<void>(CloseHandle(h));
+        return StoreErr::kReparseRefused;
     }
     const bool wrote = write_all_flushed(h, json_text);
     const bool closed = CloseHandle(h) != 0;
@@ -445,6 +453,10 @@ StoreErr append_loader_report(std::wstring_view base_dir, std::string_view line)
                            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         return StoreErr::kIoFailed;
+    }
+    if (handle_is_reparse(h)) {
+        static_cast<void>(CloseHandle(h));
+        return StoreErr::kReparseRefused;
     }
     std::array<char, kMaxReportLineBytes + 1U> rec{};
     std::size_t n = line.size();

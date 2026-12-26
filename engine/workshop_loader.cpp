@@ -256,7 +256,13 @@ bool read_manifest_file(const wchar_t* path, std::array<char, kMaxManifestBytes>
 bool hash_handle_sha256(HANDLE file, HCRYPTHASH hash, FixedStr<64>& out_hex) {
     std::array<BYTE, 2048> buf{};
     DWORD got = 0;
-    while (ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &got, nullptr) != 0 && got > 0UL) {
+    for (;;) {
+        if (ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &got, nullptr) == 0) {
+            return false;
+        }
+        if (got == 0UL) {
+            break;
+        }
         if (CryptHashData(hash, buf.data(), got, 0) == 0) {
             return false;
         }

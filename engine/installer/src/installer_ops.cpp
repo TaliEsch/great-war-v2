@@ -808,12 +808,12 @@ OpResult install_generated_file(const std::filesystem::path& game_dir, const std
     }
 
     const std::filesystem::path dst = game_dir / rel;
-    if (!backup.backed_up_set.contains(to_lower_ascii(rel))) {
-        state.newly_created_files.push_back(rel);
-    }
     if (classify_entry_nofollow(dst) == EntryPresence::kSymlink) {
         std::cout << "ERROR: refusing to write through symlink destination: " << dst.string() << "\n";
         return make_result(exit_code::kConflictOtherMod, "conflict_symlink_path:" + rel);
+    }
+    if (!backup.backed_up_set.contains(to_lower_ascii(rel))) {
+        state.newly_created_files.push_back(rel);
     }
     {
         std::ofstream out(dst, std::ios::binary | std::ios::trunc);
