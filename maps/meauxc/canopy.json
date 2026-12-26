@@ -1,0 +1,36 @@
+{
+  "map_id": "meaux-d2",
+  "region_id": 91,
+  "depth": 2,
+  "attack_direction": "north",
+  "leaf": "V2_MEAUX_D2_BARCY_CHAMBRY_1916",
+  "rules_sha256": "706d63465201e213fb2364c872047ef452cd20db56678d8279cc0bc14aff672e",
+  "survey_sha256": "6710f96dc66bc330632ad61298816947f321d8f683e35833273a26a6c25b86a2",
+  "woods": {
+    "shape": [
+      838,
+      683
+    ],
+    "wood_ha_playable": 0.0,
+    "wood_pct_playable": 0.0,
+    "iou_vs_v3_raster": 1.0,
+    "sha256": "28eda950c3d003b4313b347a590593603915d5c978b76873ab77b91cba7db2b9"
+  },
+  "previous": {
+    "key": "meauxb",
+    "land": "land.json",
+    "survey": {
+      "V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916.ted": "995cd95e10c3636760eb1ad4d287e288d09ef07fc4ad57ff61d731a60e03205d",
+      "V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916_CTRL.sob": "c498674f1f4df3a826568c90a9ea095170c53152507a395a8bfe2adaef4f32e8",
+      "V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916_SHARED.cpd": "57a1d16e0ffb4f7eaa7a3c9c21f2598b9ecafca875fc554dea8b6f44101a8667",
+      "V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916_SHARED.sob": "622e0d0e3d6f596a6e522849a4b390d64fc8f19fdf8f9d8b3664d065e238272f"
+    }
+  },
+  "dry": {
+    "V2_MEAUX_D2_BARCY_CHAMBRY_1916.ted": "83cfeaa4ecdc86b8d4e11c467054c1be533fa595f5a0a6967300a014baec817a",
+    "V2_MEAUX_D2_BARCY_CHAMBRY_1916.tga": "04e60d1a5f3b935dbe95d68fa6445d1ded9994af8433b8b7cc442eeb28ec02af",
+    "V2_MEAUX_D2_BARCY_CHAMBRY_1916_CTRL.sob": "1e612dd3f04158fbc362ebce5897105b90a7e9d1e87e131ec7abc01b179090af",
+    "V2_MEAUX_D2_BARCY_CHAMBRY_1916_SHARED.cpd": "3f0f51a6bea40ab9bc19c7c91d409467629965ecdc39aaea93b4847cce61d672",
+    "V2_MEAUX_D2_BARCY_CHAMBRY_1916_SHARED.sob": "95dbcf686c53b74b8f6109f494ee43788ad4decfb5ebb86047155e1ed4d9a347"
+  }
+}

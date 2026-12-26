@@ -19,3 +19,9 @@
 
 SHARED SOB before Save As: `3831e01f58fda8b94870ab3d9352f006c74b4c18563d85559f86ff2ccdd44e05`.
 Raw saved SHARED SOB: `20ed8803076e9262bf6acd770b9974ee6fef38c00f755bd53050a651d2b9afea`.
+
+## 26 December · Barcy wheat fields, dry candidate
+
+Keep the saved control above. Use the [new survey](canopy.json) with `gq-layout-meaux-2` and the [production procedure](../production.md). The period mask `wood_em` in `gq-woods-built` has **zero** woodland inside the playable boundary. The 5% in the old generator's descriptive field is a default, not a measurement. Use the empty mask, not that number, for the new ground. Keep the existing `d2-roads` and `d2-places` inputs.
+
+Use `copse.select` on the south-first study grid with empty trailing windows, label the blocking patches and pass the blocking, context and open masks to production. Run the proof modules with the new masks only, not the old cached masks. Authenticate the four source layers of Étrépilly and pass its six [saved layers](../meauxb/land.json) as `--baked`. All 13 terrain layers, movement and brush match across 216 rows. No change to the water connections. Both sides have paid starts. No new navigation or player visit claimed.

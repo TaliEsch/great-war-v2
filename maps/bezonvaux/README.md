@@ -1,5 +1,11 @@
 # Bezonvaux · Thionville Slice 2 only
 
+## Brook at the Ornes join · campaign candidate only
+
+The old water region stopped at the boundary of the next field. Keep the [played export](../played-land.md) as a control. The new [brook recipe](brook.json) pins the four original survey layers and the four dry outputs separately. It changes **only** `Region_Water_00` in the shared objects. No reprofiling or new obstacle.
+
+Trace `way/946115395` from the [Ornes source](../ornes/advance.json) at width 80 with `ford.shallow`, using the field’s own northing. Exclude the rim and outside ground. Union the result with the existing water, then take rows 591–806 into Ornes rows 31–246. Reopen both rasters: 952 additional passable cells per field, X 5800, 5840 and 5880 wet on **both** sides of Y −6880 in Ornes. Keep the surveyed bends, not just those three cells. The road and terrain checks for the [original route](salient.md) still apply. Repeat the [work and entrance checks](../ornes/README.md#period-woods-on-the-campaign-route) on the saved pair before any substitution.
+
 ## Interface
 **Campaign:** [M1 field and two alternatives](salient.md) use the 560-row step.  [1916 ground recipe](join.md#campaign-candidate--1916-art-no-placement-approval) supplies intermediate terrain and CPD heights. [Advance](../meuse/README.md) uses a longer step, original deployment sites and its own Save As. Never use the skirmish steps below on campaign art. [South](south.json) supplies just the two French AI offers for [the German attack](../../docs/tests/verdun.md), never a template or a terrain edit.
 
