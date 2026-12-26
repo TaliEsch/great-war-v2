@@ -277,9 +277,38 @@ void log_mod_event(const WorkshopConfig& cfg, const ModLogEvent& ev) {
     static_cast<void>(append_loader_report(cfg.store_dir, std::string_view(line.data(), pos)));
 }
 
+constexpr std::string_view kCoreModId = "tgwv2_core";
+
+bool is_core_entry(const EnabledDllEntry& entry) {
+    const std::string_view wid = str_view(entry.workshop_id);
+    return str_view(entry.mod_id) == kCoreModId && (wid.empty() || wid == "0");
+}
+
 template <typename List> int find_mod_id_idx(const List& list, std::string_view mod_id) {
     for (std::size_t i = 0; i < list.count; ++i) {
         if (str_view(list.items[i].mod_id) == mod_id) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int find_exact_entry_idx(const EnabledDllList& list, std::string_view mod_id, std::string_view workshop_id) {
+    for (std::size_t i = 0; i < list.count; ++i) {
+        if (str_view(list.items[i].mod_id) == mod_id && str_view(list.items[i].workshop_id) == workshop_id) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int find_enabled_entry_idx(const EnabledDllList& list, std::string_view mod_id, std::string_view workshop_id) {
+    const int exact = find_exact_entry_idx(list, mod_id, workshop_id);
+    if (exact >= 0 || workshop_id.empty()) {
+        return exact;
+    }
+    for (std::size_t i = 0; i < list.count; ++i) {
+        if (str_view(list.items[i].mod_id) == mod_id && list.items[i].workshop_id.len == 0U) {
             return static_cast<int>(i);
         }
     }
@@ -367,8 +396,11 @@ void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, Wo
     }
     out.crash_recovered = true;
     str_assign(out.recovered_mod_id, token_view(crashed.mod_id));
+    const std::string_view crash_wid = token_view(crashed.workshop_id);
     for (std::size_t i = 0; i < entries.count; ++i) {
-        if (str_view(entries.items[i].mod_id) == token_view(crashed.mod_id)) {
+        const std::string_view entry_wid = str_view(entries.items[i].workshop_id);
+        const bool wid_ok = crash_wid.empty() || entry_wid.empty() || entry_wid == crash_wid;
+        if (str_view(entries.items[i].mod_id) == token_view(crashed.mod_id) && wid_ok) {
             entries.items[i].enabled = false;
             str_assign(entries.items[i].status, "crashed_auto_disabled");
             dirty = true;
@@ -477,9 +509,18 @@ int find_discovered_match(const WorkshopManifestList& discovered, const EnabledD
 }
 
 void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManifestList& discovered,
-                                 EnabledDllList& entries, WorkshopManifestList& verified, WorkshopSummary& summary) {
+                                 EnabledDllList& entries, WorkshopManifestList& verified, WorkshopSummary& summary,
+                                 bool& core_dirty) {
     for (std::size_t i = 0; i < entries.count; ++i) {
         auto& e = entries.items[i];
+        if (is_core_entry(e)) {
+            const std::string_view want = e.enabled ? "loaded" : "not_loaded";
+            if (str_view(e.status) != want) {
+                str_assign(e.status, want);
+                core_dirty = true;
+            }
+            continue;
+        }
         if (!e.enabled) {
             continue;
         }
@@ -515,7 +556,8 @@ void execute_ordered_loads(const WorkshopConfig& cfg, const WorkshopManifestList
                            WorkshopSummary& summary) {
     std::array<bool, kMaxWorkshopMods> loaded_ok{};
     for (std::size_t i = 0; i < ordered.count; ++i) {
-        const int idx = find_mod_id_idx(entries, str_view(ordered.items[i].mod_id));
+        const int idx =
+            find_enabled_entry_idx(entries, str_view(ordered.items[i].mod_id), str_view(ordered.items[i].workshop_id));
         if (idx < 0) {
             continue;
         }
@@ -590,6 +632,7 @@ bool mark_missing_dep_pass(const WorkshopManifestList& input, std::array<std::ui
                 state[i] = 1U;
                 auto& f = out_failed.items[out_failed.count++];
                 f.mod_id = man.mod_id;
+                f.workshop_id = man.workshop_id;
                 str_assign(f.reason, "missing_dependency");
                 changed = true;
                 break;
@@ -631,7 +674,7 @@ bool append_discovered_item_json(const WorkshopConfig& cfg, const WorkshopManife
 
 } // namespace
 
-bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, JsonBuffer& out_buf) {
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf) {
     out_buf.len = 0;
     static WorkshopManifestList discovered{};
     scan_workshop_manifests(cfg.workshop_root, discovered);
@@ -644,9 +687,10 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, JsonBuffe
     }
     auto* d = out_buf.data.data();
     const std::size_t cap = out_buf.data.size();
-    const std::string_view header =
-        is_test_kit ? R"({"is_test_kit":true,"discovered":[)" : R"({"is_test_kit":false,"discovered":[)";
-    if (!append_chars(d, cap, out_buf.len, header)) {
+    const std::string_view test_part = is_test_kit ? R"({"is_test_kit":true,)" : R"({"is_test_kit":false,)";
+    const std::string_view core_part =
+        core_loaded ? R"("core_loaded":true,"discovered":[)" : R"("core_loaded":false,"discovered":[)";
+    if (!append_chars(d, cap, out_buf.len, test_part) || !append_chars(d, cap, out_buf.len, core_part)) {
         return false;
     }
     for (std::size_t i = 0; i < discovered.count; ++i) {
@@ -690,6 +734,23 @@ bool parse_workshop_manifest(std::string_view json_text, std::string_view worksh
     return true;
 }
 
+bool is_core_dll_enabled(std::wstring_view store_dir) {
+    static JsonBuffer raw{};
+    if (read_store_file(store_dir, StoreFile::kEnabledDlls, raw) != StoreErr::kOk) {
+        return true;
+    }
+    static EnabledDllList list{};
+    if (!parse_enabled_dlls_json(buf_view(raw), list)) {
+        return true;
+    }
+    for (std::size_t i = 0; i < list.count; ++i) {
+        if (is_core_entry(list.items[i])) {
+            return list.items[i].enabled;
+        }
+    }
+    return true;
+}
+
 bool parse_enabled_dlls_json(std::string_view json_text, EnabledDllList& out) {
     out.count = 0;
     std::string_view raw_mods{};
@@ -701,7 +762,8 @@ bool parse_enabled_dlls_json(std::string_view json_text, EnabledDllList& out) {
     std::string_view elem{};
     while (out.count < kMaxWorkshopMods && json_array_next_element(raw_mods, cursor, elem)) {
         EnabledDllEntry entry{};
-        if (parse_one_enabled_object(elem, entry) && find_mod_id_idx(out, str_view(entry.mod_id)) < 0) {
+        if (parse_one_enabled_object(elem, entry) &&
+            find_exact_entry_idx(out, str_view(entry.mod_id), str_view(entry.workshop_id)) < 0) {
             out.items[out.count++] = entry;
         }
     }
@@ -799,6 +861,7 @@ void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifest
         if (state[i] == 0U) {
             auto& f = out_failed.items[out_failed.count++];
             f.mod_id = input.items[i].mod_id;
+            f.workshop_id = input.items[i].workshop_id;
             str_assign(f.reason, "dependency_cycle");
         }
     }
@@ -824,14 +887,15 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
 
     static WorkshopManifestList verified{};
     verified.count = 0;
-    collect_verified_candidates(cfg, discovered, entries, verified, summary);
+    bool core_dirty = false;
+    collect_verified_candidates(cfg, discovered, entries, verified, summary, core_dirty);
 
     static WorkshopManifestList ordered{};
     static DepFailureList dep_failed{};
     sort_workshop_manifests(verified, ordered, dep_failed);
     for (std::size_t i = 0; i < dep_failed.count; ++i) {
         const auto& fail = dep_failed.items[i];
-        const int idx = find_mod_id_idx(entries, str_view(fail.mod_id));
+        const int idx = find_enabled_entry_idx(entries, str_view(fail.mod_id), str_view(fail.workshop_id));
         if (idx >= 0) {
             entries.items[static_cast<std::size_t>(idx)].status = fail.reason;
         }
@@ -842,7 +906,7 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
     execute_ordered_loads(cfg, ordered, entries, summary);
     if (!cfg.dry_run) {
         static_cast<void>(clear_boot_latch(cfg.store_dir));
-        if ((dirty || summary.enabled > 0UL) && serialize_enabled_dlls_json(entries, raw_cfg)) {
+        if ((dirty || core_dirty || summary.enabled > 0UL) && serialize_enabled_dlls_json(entries, raw_cfg)) {
             static_cast<void>(write_store_json(cfg.store_dir, StoreFile::kEnabledDlls, buf_view(raw_cfg)));
         }
     }

@@ -25,6 +25,7 @@ while IFS= read -r -d '' file; do
         mod/*/ModSettings/Specs/Index.lua) vm=pure ;;
         mod/*/ModSettings/ModStore.lua) vm=modsettings_store ;;
         mod/*/ModSettings/Server.lua) vm=modsettings_srv ;;
+        mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
         mod/*/UI/V2_DllModsUI.lua) vm=modsettings_dll_ui ;;
         mod/*/SetupEmptyUI.lua) vm=setupui ;;

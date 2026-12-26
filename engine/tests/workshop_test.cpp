@@ -322,20 +322,59 @@ void verify_bridge_store_helpers(std::wstring_view store_dir, std::wstring_view 
         .dry_run = true,
     };
     static tgwv2::JsonBuffer state_json{};
-    require_true(tgwv2::build_dll_state_json(cfg, false, state_json), "build_dll_state_json succeeds");
+    require_true(tgwv2::build_dll_state_json(cfg, false, true, state_json), "build_dll_state_json succeeds");
     const std::string_view sv = tgwv2::buf_view(state_json);
     require_true(tgwv2::is_valid_json_object(sv), "dll state snapshot is valid json object");
-    require_true(sv.starts_with(R"({"is_test_kit":false,"discovered":[)") &&
+    require_true(sv.starts_with(R"({"is_test_kit":false,"core_loaded":true,"discovered":[)") &&
                      sv.find(R"("persisted":{)") != std::string_view::npos,
-                 "dll state has is_test_kit, discovered, and persisted sections");
+                 "dll state has is_test_kit, core_loaded, discovered, and persisted sections");
     require_true(sv.find(R"("mod_id":"core_lib")") != std::string_view::npos &&
                      sv.find(R"("status":"incompatible_build")") != std::string_view::npos &&
                      sv.find(R"("workshop_id":"1015")") != std::string_view::npos,
                  "dll state includes core_lib, incompatible_build, and fork 1015");
     require_true(tgwv2::write_validated_enabled_dlls(store_dir, "bad json") == tgwv2::StoreErr::kInvalidJson,
                  "write_validated_enabled_dlls rejects bad json");
+    // Round-trip non-empty list with forked Workshop items sharing mod_id + tgwv2_core across run_workshop_loader.
+    constexpr std::string_view kForkAndCore =
+        R"({"mods":[)"
+        R"({"mod_id":"tgwv2_core","workshop_id":"0","enabled":true,"sha256":"","status":"pending_on"},)"
+        R"({"mod_id":"fork_mod","workshop_id":"1014","enabled":false,"sha256":"","status":"not_loaded"},)"
+        R"({"mod_id":"fork_mod","workshop_id":"1015","enabled":false,"sha256":"","status":"not_loaded"})"
+        R"(]})";
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, kForkAndCore) == tgwv2::StoreErr::kOk,
+                 "write_validated_enabled_dlls writes forked entries and core");
+    require_true(tgwv2::is_core_dll_enabled(store_dir), "tgwv2_core enabled=true reads true");
+    const tgwv2::WorkshopConfig live_cfg{
+        .store_dir = store_dir,
+        .workshop_root = workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = false,
+    };
+    static_cast<void>(tgwv2::run_workshop_loader(live_cfg));
+    static tgwv2::JsonBuffer after_core{};
+    static tgwv2::EnabledDllList parsed_after{};
+    require_true(
+        tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) == tgwv2::StoreErr::kOk &&
+            tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) && parsed_after.count == 3U,
+        "forked (mod_id, workshop_id) pair and tgwv2_core all survive run_workshop_loader");
+    require_true(tgwv2::str_view(parsed_after.items[0].mod_id) == "tgwv2_core" && parsed_after.items[0].enabled &&
+                     tgwv2::str_view(parsed_after.items[0].status) == "loaded",
+                 "tgwv2_core stays enabled=true status=loaded (never removed_auto_disabled)");
+    constexpr std::string_view kCoreOff =
+        R"({"mods":[{"mod_id":"tgwv2_core","workshop_id":"0","enabled":false,"sha256":"","status":"pending_off"}]})";
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, kCoreOff) == tgwv2::StoreErr::kOk,
+                 "write tgwv2_core disabled");
+    require_true(!tgwv2::is_core_dll_enabled(store_dir), "tgwv2_core enabled=false reads false");
+    static_cast<void>(tgwv2::run_workshop_loader(live_cfg));
+    require_true(
+        tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) == tgwv2::StoreErr::kOk &&
+            tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) && parsed_after.count == 1U &&
+            !parsed_after.items[0].enabled && tgwv2::str_view(parsed_after.items[0].status) == "not_loaded",
+        "tgwv2_core disabled settles to not_loaded across reboot");
     require_true(tgwv2::write_validated_enabled_dlls(store_dir, R"({"mods":[]})") == tgwv2::StoreErr::kOk,
                  "write_validated_enabled_dlls writes clean empty list");
+    require_true(tgwv2::is_core_dll_enabled(store_dir), "absent tgwv2_core defaults enabled=true");
     require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(orig_enabled)) ==
                      tgwv2::StoreErr::kOk,
                  "restore enabled_dlls after bridge helper test");
@@ -461,6 +500,14 @@ void test_workshop_spec() {
     require_true(tgwv2::spec_store_dir(spec) == L"C:\\Users\\Test\\AppData\\Local\\TGWV2", "store_dir parsed");
     require_true(tgwv2::spec_workshop_root(spec) == L"C:\\Steam\\steamapps\\workshop\\content\\2109370",
                  "workshop_root parsed");
+    require_true(!spec.allow_steam_restart, "allow_steam_restart defaults false");
+    require_true(
+        tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\a\nworkshop_root=C:\\b\nallow_steam_restart=1\n", spec) &&
+            spec.allow_steam_restart,
+        "explicit allow_steam_restart=1 accepted");
+    require_true(
+        !tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\a\nworkshop_root=C:\\b\nallow_steam_restart=yes\n", spec),
+        "reject invalid allow_steam_restart");
     require_true(!tgwv2::parse_workshop_spec("schema=2\nstore_dir=C:\\a\nworkshop_root=C:\\b\n", spec),
                  "reject bad schema");
     require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\..\\bad\nworkshop_root=C:\\b\n", spec),

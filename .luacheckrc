@@ -616,12 +616,16 @@ files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
         }}
     }
 }
+files['mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua'] = {
+    read_globals = {
+        'Register_GUI_Event_Signal',
+        'Client_Start_SFX_Event_2D'
+    }
+}
 files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
     globals = {'ModSettings', 'ModSettingsPending'},
     read_globals = {
         'require', 'print',
-        'Register_GUI_Event_Signal',
-        'Client_Start_SFX_Event_2D',
         PGGame = {fields = {
             'Register_Network_Message_Handler',
             'Server_Send_Network_Message'
@@ -631,8 +635,7 @@ files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
 files['mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua'] = {
     read_globals = {
         'require', 'print',
-        'Register_GUI_Event_Signal',
-        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box'
+        'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box'
     }
 }
 files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {

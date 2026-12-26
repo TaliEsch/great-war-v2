@@ -68,6 +68,7 @@ struct EnabledDllList {
 
 struct DepFailure {
     FixedStr<64> mod_id{};
+    FixedStr<24> workshop_id{};
     FixedStr<32> reason{};
 };
 
@@ -111,7 +112,10 @@ void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifest
                              DepFailureList& out_failed);
 
 // Build a read-only JSON snapshot combining discovered Workshop DLLs and persisted enabled_dlls.json.
-bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, JsonBuffer& out_buf);
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf);
+
+// Return false only when tgwv2_core is explicitly persisted as enabled=false in enabled_dlls.json.
+bool is_core_dll_enabled(std::wstring_view store_dir);
 
 // Validate enabled_dlls JSON against the Workshop schema and atomically persist it to enabled_dlls.json.
 StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_view json_text);

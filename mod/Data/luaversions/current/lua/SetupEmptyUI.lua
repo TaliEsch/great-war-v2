@@ -4,7 +4,6 @@ Lazy = PG_Import('Utils.LazyAPI')
 -- Stock Lazy.Copy_API_Into_Table(_G, Lazy) omitted (no _G; all 45 stock UI scenes copy Lazy themselves).
 
 local mod_settings_ui = nil
-local dll_mods_ui = nil
 
 local function get_mod_settings_ui()
     if mod_settings_ui == nil then
@@ -14,16 +13,6 @@ local function get_mod_settings_ui()
         end
     end
     return mod_settings_ui
-end
-
-local function get_dll_mods_ui()
-    if dll_mods_ui == nil then
-        local ui = require('UI.V2_DllModsUI')
-        if type(ui) == 'table' then
-            dll_mods_ui = ui
-        end
-    end
-    return dll_mods_ui
 end
 
 ---@param file_name string
@@ -37,11 +26,6 @@ function Load_User_UI_File(file_name, ...)
             local ui = get_mod_settings_ui()
             if ui and type(ui.attach) == 'function' then
                 pcall(ui.attach, (...))
-            end
-        elseif file_name == 'UI_ModManager_Scene' then
-            local dll_ui = get_dll_mods_ui()
-            if dll_ui and type(dll_ui.attach) == 'function' then
-                pcall(dll_ui.attach, (...))
             end
         end
     else

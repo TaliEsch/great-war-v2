@@ -1,4 +1,6 @@
 local Registry = require('ModSettings.Registry')
+local ModStore = require('ModSettings.ModStore')
+local UiCommon = require('UI.V2_UiCommon')
 
 ---@class ModSettingsSharedStore
 ---@field reg ModSettingsRegistry
@@ -119,15 +121,7 @@ end
 ---@param store ModSettingsSharedStore
 ---@param sfx_name string
 local function play_sfx(store, sfx_name)
-    local fn = type(Client_Start_SFX_Event_2D) == 'function' and Client_Start_SFX_Event_2D
-        or (
-            store.net_api
-            and type(store.net_api.Client_Start_SFX_Event_2D) == 'function'
-            and store.net_api.Client_Start_SFX_Event_2D
-        )
-    if fn then
-        pcall(fn, sfx_name)
-    end
+    UiCommon.play_sfx(sfx_name, store.net_api)
 end
 
 ---@param store ModSettingsSharedStore
@@ -203,37 +197,8 @@ local function send_server_message(store, msg, payload)
     return true
 end
 
----@param widget any
----@param label string
-local function set_text_label(widget, label)
-    if not widget or type(label) ~= 'string' then
-        return
-    end
-    if string.sub(label, 1, 5) ~= 'TEXT_' and type(widget.Set_Formatted_Text) == 'function' then
-        widget:Set_Formatted_Text('TEXT_V2_MODS_RAW', label)
-    elseif type(widget.Set_Text) == 'function' then
-        widget:Set_Text(label)
-    end
-end
-
----@param widget any
----@param tip string?
-local function set_tooltip(widget, tip)
-    if not widget then
-        return
-    end
-    if type(tip) ~= 'string' or #tip == 0 then
-        if type(widget.Set_Tooltip_Preformatted_Text) == 'function' then
-            widget:Set_Tooltip_Preformatted_Text('', false)
-        end
-        return
-    end
-    if string.sub(tip, 1, 5) == 'TEXT_' and type(widget.Set_Tooltip_Text_ID) == 'function' then
-        widget:Set_Tooltip_Text_ID(tip)
-    elseif type(widget.Set_Tooltip_Preformatted_Text) == 'function' then
-        widget:Set_Tooltip_Preformatted_Text(tip, false)
-    end
-end
+local set_text_label = UiCommon.set_text_label
+local set_tooltip = UiCommon.set_tooltip
 
 ---@param item ModSettingsItemSpec
 ---@param val boolean|number|string
@@ -275,8 +240,9 @@ apply_setting = function(store, mod_id, key, raw_val, send_net)
     end
     if send_net and changed then
         local payload = Registry.encode_set(mod_id, key, val)
-        if payload then
-            send_server_message(store, 'MODSETTINGS_SET', payload)
+        local sent = payload ~= nil and send_server_message(store, 'MODSETTINGS_SET', payload)
+        if not sent and ModStore.has_bridge() then
+            ModStore.save_settings(store.reg)
         end
     end
     return val, changed
@@ -320,7 +286,11 @@ build_global_facade = function(store)
     return {
         _store = store,
         Register = function(spec)
-            return Registry.register(store.reg, spec)
+            local ok, mod_id_or_err = Registry.register(store.reg, spec)
+            if ok and ModStore.has_bridge() then
+                ModStore.load_settings(store.reg)
+            end
+            return ok, mod_id_or_err
         end,
         Get = function(mod_id, key)
             return Registry.get(store.reg, mod_id, key)
@@ -351,21 +321,7 @@ build_global_facade = function(store)
     }
 end
 
----@param state ModSettingsUIState?
----@return boolean
-scene_alive = function(state)
-    if not state or state.closed or not state.scene then
-        return false
-    end
-    if type(state.scene.Is_Valid) == 'function' then
-        local ok, valid = pcall(state.scene.Is_Valid, state.scene)
-        if not ok or not valid then
-            state.closed = true
-            return false
-        end
-    end
-    return true
-end
+scene_alive = UiCommon.is_scene_alive
 
 ---@param store ModSettingsSharedStore
 rebuild_if_active = function(store)
@@ -434,6 +390,9 @@ function M.init_client(api)
         end)
         Registry.drain_pending(store.reg, ModSettingsPending)
     end
+    if ModStore.has_bridge() then
+        ModStore.load_settings(store.reg)
+    end
     if not store.net_bound then
         local reg_api = (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function' and PGGame)
             or (
@@ -448,51 +407,9 @@ function M.init_client(api)
     end
 end
 
----@param event_name string
----@param target any
----@param fn function
-local function bind_signal(event_name, target, fn)
-    if not target or type(Register_GUI_Event_Signal) ~= 'function' then
-        return
-    end
-    Register_GUI_Event_Signal(event_name, target, fn)
-end
-
----@param widget any
----@return table?
-local function get_world_rect(widget)
-    if not widget then
-        return nil
-    end
-    if type(widget.Get_World_Bounds) == 'function' then
-        local wb = widget:Get_World_Bounds()
-        if wb and wb.width > 0 and wb.height > 0 then
-            return wb
-        end
-    end
-    if type(widget.Get_Bounds) == 'function' then
-        return widget:Get_Bounds()
-    end
-    return nil
-end
-
----@param wb table?
----@param parent_wb table?
----@return table?
-local function to_parent_local(wb, parent_wb)
-    if not wb then
-        return nil
-    end
-    if not parent_wb or parent_wb.width <= 0 or parent_wb.height <= 0 then
-        return { x = wb.x, y = wb.y, width = wb.width, height = wb.height }
-    end
-    return {
-        x = (wb.x - parent_wb.x) / parent_wb.width,
-        y = (wb.y - parent_wb.y) / parent_wb.height,
-        width = wb.width / parent_wb.width,
-        height = wb.height / parent_wb.height,
-    }
-end
+local bind_signal = UiCommon.bind_signal
+local get_world_rect = UiCommon.get_world_rect
+local to_parent_local = UiCommon.to_parent_local
 
 ---@param w1 any
 ---@param w2 any
@@ -547,37 +464,7 @@ local function reflow_tab_field(tabs, field)
     }
 end
 
----@param tpl any
----@param parent any
----@param name string
----@param rect table?
----@return any
-local function clone_leaf(tpl, parent, name, rect)
-    if not tpl or not parent then
-        return nil
-    end
-    local obj = tpl:Clone(parent, name)
-    if not obj then
-        return nil
-    end
-    if type(obj.Clear_User_ID) == 'function' then
-        obj:Clear_User_ID()
-    end
-    -- Clones inherit disabled state from templates (e.g. windowed-mode ConstrainCursorButton); always re-enable.
-    if type(obj.Enable) == 'function' then
-        obj:Enable(true)
-    end
-    if type(obj.Set_Tooltip_Preformatted_Text) == 'function' then
-        obj:Set_Tooltip_Preformatted_Text('', false)
-    end
-    if type(obj.Enable_Mouse_Collision) == 'function' then
-        obj:Enable_Mouse_Collision(false)
-    end
-    if rect then
-        obj:Set_Bounds(rect.x, rect.y, rect.width, rect.height)
-    end
-    return obj
-end
+local clone_leaf = UiCommon.clone_leaf
 
 ---@param scene any
 ---@param main_group any
@@ -788,18 +675,9 @@ local function get_bool_slot(state, idx, row_idx)
             bind_signal('Mouse_On', slot.ctrl, function()
                 emit_trace(get_store(), 'bool_btn_mouse_on')
             end)
-            -- Stock checkboxes emit Button_Set_Checked/Unchecked; Button_Clicked stays deduped via next_val == cur.
-            bind_signal('Button_Set_Checked', slot.ctrl, function()
+            UiCommon.bind_checkbox_signals(slot.ctrl, function(forced_val)
                 emit_trace(get_store(), 'bool_btn_signal')
-                invoke_slot_change(state, slot, true)
-            end)
-            bind_signal('Button_Set_Unchecked', slot.ctrl, function()
-                emit_trace(get_store(), 'bool_btn_signal')
-                invoke_slot_change(state, slot, false)
-            end)
-            bind_signal('Button_Clicked', slot.ctrl, function()
-                emit_trace(get_store(), 'bool_btn_signal')
-                invoke_slot_change(state, slot, nil)
+                invoke_slot_change(state, slot, forced_val)
             end)
         end
         state.pool.bools[idx] = slot
@@ -919,21 +797,7 @@ local function place_row_chrome(state, slot, row_idx, item, ctrl_x, ctrl_dy, ctr
     return y, get_store()
 end
 
--- Sync checkbox visuals without firing Button_Clicked (Set_Check_State has no fire_event=false flag).
----@param ctrl any
----@param checked boolean
-local function set_checkbox_silent(ctrl, checked)
-    if not ctrl then
-        return
-    end
-    local want = checked == true
-    if type(ctrl.Get_Check_State) == 'function' and (ctrl:Get_Check_State() == 1) == want then
-        return
-    end
-    if type(ctrl.Set_Checked) == 'function' then
-        ctrl:Set_Checked(want, false, true)
-    end
-end
+local set_checkbox_silent = UiCommon.sync_checkbox
 
 ---@param state ModSettingsUIState
 ---@param slot table
@@ -950,14 +814,7 @@ local function place_bool_row(state, slot, row_idx, mod_id, item)
     slot.on_change = function(forced_val)
         emit_trace(store, 'bool_on_change')
         local cur = Registry.get(store.reg, mod_id, item.key) == true
-        local next_val
-        if forced_val ~= nil then
-            next_val = forced_val == true
-        elseif slot.ctrl and type(slot.ctrl.Get_Check_State) == 'function' then
-            next_val = slot.ctrl:Get_Check_State() == 1
-        else
-            next_val = not cur
-        end
+        local next_val = UiCommon.resolve_checkbox_next(slot.ctrl, forced_val, cur)
         if next_val == cur then
             return
         end

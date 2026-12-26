@@ -66,6 +66,7 @@ class ModSettingsTests(unittest.TestCase):
             "mod/Data/luaversions/current/lua/ModSettings/ModStore.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua",
             "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
             "mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua",
             "mod/Data/Text/V2_ModSettings.tsv",
@@ -109,6 +110,9 @@ class ModSettingsTests(unittest.TestCase):
         self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
         self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
         self.assertIn("TEXT_V2_DLL_QUIT_NOTICE", labels)
+        self.assertIn("TEXT_V2_DLL_SAVE_FAILED", labels)
+        self.assertIn("TEXT_V2_DLL_PAGE_PREV", labels)
+        self.assertIn("TEXT_V2_DLL_PAGE_NEXT", labels)
 
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
@@ -145,6 +149,7 @@ class ModSettingsTests(unittest.TestCase):
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Registry.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/ModStore.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Server.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_UiCommon.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_ModSettingsUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_DllModsUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}MapScripts/V2_TESTModSettingsProbeB.lua", files)

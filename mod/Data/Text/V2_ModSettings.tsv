@@ -22,4 +22,7 @@ TEXT_V2_DLL_STATUS_DEP_CYCLE	Dependency cycle
 TEXT_V2_DLL_STATUS_LOAD_FAILED	Load failed
 TEXT_V2_DLL_STATUS_INIT_FAILED	Init failed
 TEXT_V2_DLL_QUIT_NOTICE	Your DLL mod changes have been saved. Please quit and relaunch the game from Steam to apply them.
+TEXT_V2_DLL_SAVE_FAILED	Could not save DLL mod changes. Please check the engine bridge and try again.
+TEXT_V2_DLL_PAGE_PREV	< Prev
+TEXT_V2_DLL_PAGE_NEXT	Next >
 TEXT_V2_DLL_OK	OK

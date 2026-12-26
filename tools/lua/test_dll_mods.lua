@@ -51,6 +51,8 @@ local function make_gui_harness()
             auto = false,
             tint = { 1, 1, 1, 1 },
             rect = { 0, 0, 0.1, 0.05 },
+            world_rect = nil,
+            tooltip_cleared = false,
             kids = {},
         }
         function n:Clear_User_ID()
@@ -64,6 +66,17 @@ local function make_gui_harness()
         end
         function n:Set_Bounds(x, y, w, ht)
             self.rect = { x, y, w, ht }
+        end
+        function n:Get_World_Bounds()
+            if self.world_rect then
+                return self.world_rect
+            end
+            return { x = self.rect[1], y = self.rect[2], width = self.rect[3], height = self.rect[4] }
+        end
+        function n:Set_Tooltip_Preformatted_Text(txt)
+            if txt == '' then
+                self.tooltip_cleared = true
+            end
         end
         function n:Set_Tint(r, g, b, a)
             self.tint = { r, g, b, a }
@@ -123,11 +136,14 @@ local function make_gui_harness()
             return node
         end
         local mods_grp = add('Mods_Group', root)
+        mods_grp.world_rect = { x = 0.10, y = 0.10, width = 0.80, height = 0.80 }
         add('ShadedBG', root)
         add('Black_BG', root)
-        add('Mods_ListBox', mods_grp)
+        local list_box = add('Mods_ListBox', mods_grp)
+        list_box.world_rect = { x = 0.14, y = 0.22, width = 0.72, height = 0.50 }
         add('Mod_Details_Group', mods_grp)
-        add('Confirm_Button', mods_grp)
+        local confirm_btn = add('Confirm_Button', mods_grp)
+        confirm_btn.world_rect = { x = 0.62, y = 0.78, width = 0.22, height = 0.05 }
         add('Cancel_Button', mods_grp)
         add('Button_ModReference', mods_grp)
         add('ModReference_Button_Text', mods_grp)
@@ -516,11 +532,16 @@ local function test_mod_manager_tabs_warning_and_badges()
     expect(#h.clones == clones_after_dlls, 'repeated tab switches cloned zero extra widgets')
     expect(#h.signals == sigs_after_dlls, 'repeated tab switches bound zero extra signals')
 
-    -- Verify every clone cleared User_ID and called Enable(true).
+    -- Verify every clone cleared User_ID, cleared inherited tooltip, and called Enable(true).
     for i = 1, #h.clones do
         expect(h.clones[i].user_id == nil, 'clone cleared user_id: ' .. h.clones[i].name)
         expect(h.clones[i].enabled == true, 'clone called Enable(true): ' .. h.clones[i].name)
+        expect(h.clones[i].tooltip_cleared == true, 'clone cleared tooltip: ' .. h.clones[i].name)
     end
+    -- Verify layout measured stock Mods_Group / Mods_ListBox / Confirm_Button bounds.
+    expect(math.abs(st.layout.list_x - 0.05) < 0.001, 'measured list_x from Mods_ListBox')
+    expect(math.abs(st.layout.list_w - 0.90) < 0.001, 'measured list_w from Mods_ListBox')
+    expect(math.abs(st.layout.apply_btn.y - 0.85) < 0.001, 'measured footer_y from Confirm_Button')
 
     -- Verify defaults: row 1 is core engine ENABLED; workshop DLLs DISABLED + badges rendered cleanly.
     expect(#st.entries == 6, 'core + 5 discovered entries')
@@ -675,6 +696,23 @@ local function test_persisted_core_disabled_and_all_status_badges()
     ModStore.set_bridge(nil)
 end
 
+local function attach_with_stock_counter(h, label)
+    DllUI._reset_for_test()
+    local scene = h.make_scene()
+    local counter = { calls = 0 }
+    expect(
+        DllUI.attach(scene, {
+            is_test_kit = false,
+            stock_confirm_fn = function()
+                counter.calls = counter.calls + 1
+                return true
+            end,
+        }),
+        label
+    )
+    return DllUI.get_active_state(), counter
+end
+
 local function test_apply_and_restart_policies()
     local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
     expect(labels.TEXT_V2_DLL_QUIT_NOTICE ~= nil and #labels.TEXT_V2_DLL_QUIT_NOTICE > 10, 'quit notice text')
@@ -682,25 +720,12 @@ local function test_apply_and_restart_policies()
     -- 1. Stock restart preferred when stock_confirm_fn succeeds (never calls steam bridge).
     local bridge = make_mock_bridge(nil, ModStore.json_encode({ is_test_kit = false, discovered = {} }))
     ModStore.set_bridge(bridge)
-    DllUI._reset_for_test()
     local h = make_gui_harness()
-    local scene = h.make_scene()
-    local stock_calls = 0
-    expect(
-        DllUI.attach(scene, {
-            is_test_kit = false,
-            stock_confirm_fn = function()
-                stock_calls = stock_calls + 1
-                return true
-            end,
-        }),
-        'attach with stock_confirm_fn'
-    )
-    local st = DllUI.get_active_state()
+    local st, stock = attach_with_stock_counter(h, 'attach with stock_confirm_fn')
     h.fire('Button_Clicked', st.tab_dlls_btn)
     h.fire('Button_Clicked', st.apply_btn)
     expect(st.last_restart_mode == 'stock_restart', 'preferred stock_restart')
-    expect(stock_calls == 1, 'stock_confirm_fn invoked once')
+    expect(stock.calls == 1, 'stock_confirm_fn invoked once')
     expect(bridge.restart_calls == 0, 'bridge.Request_Restart skipped when stock_restart succeeded')
     expect(bridge.dll_writes == 1, 'enabled_dlls.json written before restart')
     local written = ModStore.json_decode(bridge.dll_list_json)
@@ -709,15 +734,35 @@ local function test_apply_and_restart_policies()
         'saved core entry'
     )
 
-    -- 2. Steam restart fallback when NOT test kit and no stock_confirm_fn.
+    -- 2. Steam restart fallback ONLY fires when NOT test kit AND quit_fn clean-exit handoff is provided.
     DllUI._reset_for_test()
     local scene2 = h.make_scene()
-    expect(DllUI.attach(scene2, { is_test_kit = false }), 'attach non-test-kit')
+    expect(DllUI.attach(scene2, { is_test_kit = false }), 'attach without quit_fn')
+    local st2_no_quit = DllUI.get_active_state()
+    h.fire('Button_Clicked', st2_no_quit.tab_dlls_btn)
+    h.fire('Button_Clicked', st2_no_quit.apply_btn)
+    expect(st2_no_quit.last_restart_mode == 'quit_notice', 'no quit_fn falls back to quit_notice')
+    expect(bridge.restart_calls == 0, 'steam:// never launched without clean exit handoff')
+
+    local quit_calls = 0
+    DllUI._reset_for_test()
+    local scene2b = h.make_scene()
+    expect(
+        DllUI.attach(scene2b, {
+            is_test_kit = false,
+            quit_fn = function()
+                quit_calls = quit_calls + 1
+                return true
+            end,
+        }),
+        'attach non-test-kit with quit_fn'
+    )
     local st2 = DllUI.get_active_state()
     h.fire('Button_Clicked', st2.tab_dlls_btn)
     h.fire('Button_Clicked', st2.apply_btn)
-    expect(st2.last_restart_mode == 'steam_restart', 'fell back to steam_restart')
+    expect(st2.last_restart_mode == 'steam_restart', 'fell back to steam_restart with quit_fn')
     expect(bridge.restart_calls == 1, 'bridge.Request_Restart invoked once for non-test-kit')
+    expect(quit_calls == 1, 'quit_fn invoked cleanly alongside steam_restart')
 
     -- 3. CRITICAL SAFETY: TEST kit NEVER calls bridge.Request_Restart -> returns quit_notice & opens DialogBox.
     bridge.restart_calls = 0
@@ -726,7 +771,7 @@ local function test_apply_and_restart_policies()
     local bridge_tk = make_mock_bridge(nil, ModStore.json_encode({ is_test_kit = true, discovered = {} }))
     ModStore.set_bridge(bridge_tk)
     local scene3 = h.make_scene()
-    expect(DllUI.attach(scene3), 'attach reading is_test_kit=true from bridge')
+    expect(DllUI.attach(scene3, { quit_fn = function() end }), 'attach reading is_test_kit=true from bridge')
     local st3 = DllUI.get_active_state()
     h.fire('Button_Clicked', st3.tab_dlls_btn)
     h.fire('Button_Clicked', st3.apply_btn)
@@ -745,44 +790,110 @@ local function test_apply_and_restart_policies()
     DllUI._reset_for_test()
 end
 
-local function test_setup_empty_ui_hook()
-    local env = getfenv(0)
-    local orig_loadfile = env.loadfile
-    local orig_pg_import = env.PG_Import
-    local orig_script_root = env.ScriptRootPath
-    local stock_called = false
+local function test_save_failures_and_pagination()
+    -- 1. nil/false returns from Settings_Write and DLL_List_Write must fail closed (never treated as success).
+    local nil_bridge = {
+        Settings_Read = function()
+            return nil
+        end,
+        Settings_Write = function()
+            return nil
+        end,
+        DLL_State_Read = function()
+            return ModStore.json_encode({ is_test_kit = false, core_loaded = false, discovered = {} })
+        end,
+        DLL_List_Write = function()
+            return nil
+        end,
+        Request_Restart = function()
+            return true
+        end,
+    }
+    ModStore.set_bridge(nil_bridge)
+    local ok_s, err_s = ModStore.save_ui_prefs({ do_not_show_dll_warning = true })
+    expect(not ok_s and err_s == 'write_failed', 'nil Settings_Write rejected as write_failed')
+    local ok_d, err_d = ModStore.save_dll_entries({})
+    expect(not ok_d and err_d == 'write_failed', 'nil DLL_List_Write rejected as write_failed')
 
-    env.PG_Import = function()
-        return {}
-    end
-    env.ScriptRootPath = 'mock_root/'
-    env.loadfile = function(path)
-        if path == 'mock_root/lua/UI/UI_ModManager_Scene.lua' then
-            return function()
-                stock_called = true
-            end
-        end
-        return orig_loadfile(path)
-    end
-
-    DllUI._reset_for_test()
-    ModStore.set_bridge(nil)
+    -- 2. apply_and_restart aborts restart and shows TEXT_V2_DLL_SAVE_FAILED on write failure.
     local h = make_gui_harness()
-    local scene = h.make_scene()
-    local ok, err = pcall(function()
-        dofile('mod/Data/luaversions/current/lua/SetupEmptyUI.lua')
-        env.Load_User_UI_File('UI_ModManager_Scene', scene)
-    end)
+    local st, stock = attach_with_stock_counter(h, 'attach with failing write bridge')
+    expect(st.entries[1].loaded == false, 'core_loaded=false reflected in core entry')
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    h.fire('Button_Clicked', st.apply_btn)
+    expect(st.last_restart_mode == 'save_failed', 'apply_and_restart aborted with save_failed')
+    expect(st.last_save_error == 'write_failed', 'last_save_error recorded')
+    expect(stock.calls == 0, 'restart callback never invoked on save failure')
+    expect(
+        #h.dialogs == 1 and h.dialogs[1].CaptionText == 'TEXT_V2_DLL_SAVE_FAILED',
+        'save failure dialog shown instead of quit notice'
+    )
 
-    env.loadfile = orig_loadfile
-    env.PG_Import = orig_pg_import
-    env.ScriptRootPath = orig_script_root
-
-    expect(ok, 'SetupEmptyUI hook failed: ' .. tostring(err))
-    expect(stock_called == true, 'SetupEmptyUI executed stock UI_ModManager_Scene script')
-    local st = DllUI.get_active_state()
-    expect(st ~= nil and st.scene == scene, 'SetupEmptyUI attached V2_DllModsUI to UI_ModManager_Scene')
+    -- 3. Pagination across 15 entries (core + 14 workshop mods -> 2 pages of 10 + 5).
+    local many_disc = {}
+    for i = 1, 14 do
+        many_disc[i] = {
+            mod_id = string.format('ws_mod_%02d', i),
+            workshop_id = tostring(2000 + i),
+            name = string.format('Workshop Mod %02d', i),
+            version = '1.0',
+            sha256 = 'sha' .. tostring(i),
+        }
+    end
+    local paged_bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({ is_test_kit = true, core_loaded = true, discovered = many_disc })
+    )
+    ModStore.set_bridge(paged_bridge)
     DllUI._reset_for_test()
+    local scene_p = h.make_scene()
+    expect(DllUI.attach(scene_p), 'attach with 15 entries')
+    local stp = DllUI.get_active_state()
+    h.fire('Button_Clicked', stp.tab_dlls_btn)
+    expect(stp.page == 1 and stp.page_lbl.hidden == false, 'pager visible on 15 entries')
+    expect(stp.rows[1].entry_idx == 1 and stp.rows[10].entry_idx == 10, 'page 1 shows entries 1..10')
+    h.fire('Button_Clicked', stp.next_btn)
+    expect(stp.page == 2, 'Next advanced to page 2')
+    expect(stp.rows[1].entry_idx == 11 and stp.rows[5].entry_idx == 15, 'page 2 shows entries 11..15')
+    expect(stp.rows[6].bg.hidden == true, 'unused page 2 rows hidden')
+    h.fire('Button_Clicked', stp.prev_btn)
+    expect(stp.page == 1 and stp.rows[1].entry_idx == 1, 'Prev returned to page 1')
+
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function test_client_spec_persistence()
+    local UI = require('UI.V2_ModSettingsUI')
+    local init_json = ModStore.json_encode({
+        schema = 1,
+        ui = { do_not_show_dll_warning = true },
+        mods = { client_only_mod = { timer = 210 } },
+    })
+    local bridge = make_mock_bridge(init_json, nil)
+    ModStore.set_bridge(bridge)
+    UI._reset_for_test()
+    UI.init_client({})
+    local env = getfenv(0)
+    local ok = env.ModSettings.Register({
+        mod_id = 'client_only_mod',
+        title = 'Client Mod',
+        order = 1,
+        settings = {
+            { key = 'timer', type = 'int', label = 'Timer', default = 90, min = 30, max = 300, step = 15 },
+        },
+    })
+    expect(ok == true, 'client spec registered')
+    expect(env.ModSettings.Get('client_only_mod', 'timer') == 210, 'client spec loaded persisted value 210')
+    env.ModSettings.Set('client_only_mod', 'timer', 240)
+    expect(bridge.settings_writes == 1, 'client spec Set persisted via ModStore without server net API')
+    local saved = ModStore.json_decode(bridge.settings_json)
+    expect(
+        saved and saved.mods.client_only_mod.timer == 240 and saved.ui.do_not_show_dll_warning == true,
+        'saved client spec value while preserving ui prefs'
+    )
+    ModStore.set_bridge(nil)
+    UI._reset_for_test()
 end
 
 test_json_and_size_cap()
@@ -790,5 +901,6 @@ test_options_server_persistence()
 test_mod_manager_tabs_warning_and_badges()
 test_persisted_core_disabled_and_all_status_badges()
 test_apply_and_restart_policies()
-test_setup_empty_ui_hook()
+test_save_failures_and_pagination()
+test_client_spec_persistence()
 print('test_dll_mods: OK')

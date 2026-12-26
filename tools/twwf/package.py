@@ -2736,6 +2736,7 @@ def modsettings_archive(rev, out, validate):
         LUA + "ModSettings/Registry.lua",
         LUA + "ModSettings/ModStore.lua",
         LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_UiCommon.lua",
         LUA + "UI/V2_ModSettingsUI.lua",
         LUA + "UI/V2_DllModsUI.lua",
     )

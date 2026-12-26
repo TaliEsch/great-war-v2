@@ -1051,7 +1051,7 @@ inline bool expect_tgwv2_str(FakeVm& vm, const char* fn, std::string_view expect
 
 inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
     if (!expect_tgwv2_str(vm, "Settings_Read", "{", true) ||
-        !expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"discovered":[)", true)) {
+        !expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true)) {
         return false;
     }
     const FakeVal obj = make_str(R"({"schema":1})");
@@ -1066,7 +1066,10 @@ inline bool check_tgwv2_writes(FakeVm& vm) {
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
     const FakeVal good = make_str(kSaved);
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
-    return expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
+    // Even with log_only=0, a runner tgwv2_run.marker forces is_test_kit=true and refuses Steam restart.
+    return expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true) &&
+           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
+           expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
            expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
            expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
            expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&

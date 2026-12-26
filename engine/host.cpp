@@ -26,6 +26,8 @@ struct HostState {
     WorkshopSpec workshop_spec{};
     bool workshop_spec_ok = false;
     bool workshop_dry_run = true;
+    bool workshop_has_marker = true;
+    bool core_dll_enabled = true;
 };
 
 struct KvSlot {
@@ -295,6 +297,10 @@ StoreBridgeErr copy_buf_to_out(const JsonBuffer& buf, StoreOut* out) {
     return StoreBridgeErr::kOk;
 }
 
+bool is_test_kit_mode(const HostState& state) {
+    return !state.workshop_spec.allow_steam_restart || state.workshop_dry_run || state.workshop_has_marker;
+}
+
 template <typename ReadFn> StoreBridgeErr with_store_read(StoreOut* out, const ReadFn& read_fn) {
     if (out == nullptr) {
         return StoreBridgeErr::kUnavailable;
@@ -305,7 +311,7 @@ template <typename ReadFn> StoreBridgeErr with_store_read(StoreOut* out, const R
     StoreBridgeErr res = StoreBridgeErr::kUnavailable;
     if (state.workshop_spec_ok) {
         static JsonBuffer buf{};
-        res = read_fn(state.workshop_spec, state.workshop_dry_run, buf);
+        res = read_fn(state, buf);
         if (res == StoreBridgeErr::kOk) {
             res = copy_buf_to_out(buf, out);
         }
@@ -329,8 +335,8 @@ template <typename WriteFn> StoreBridgeErr with_store_write(const char* json, DW
 }
 
 StoreBridgeErr host_settings_read(StoreOut* out) {
-    return with_store_read(out, [](const WorkshopSpec& spec, bool /*dry_run*/, JsonBuffer& buf) {
-        return map_store_err(read_store_file(spec_store_dir(spec), StoreFile::kModSettings, buf));
+    return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
+        return map_store_err(read_store_file(spec_store_dir(st.workshop_spec), StoreFile::kModSettings, buf));
     });
 }
 
@@ -341,9 +347,11 @@ StoreBridgeErr host_settings_write(const char* json, DWORD length) {
 }
 
 StoreBridgeErr host_dll_state_read(StoreOut* out) {
-    return with_store_read(out, [](const WorkshopSpec& spec, bool dry_run, JsonBuffer& buf) {
-        return build_dll_state_json(make_workshop_cfg(spec, true), dry_run, buf) ? StoreBridgeErr::kOk
-                                                                                 : StoreBridgeErr::kTooLarge;
+    return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
+        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st),
+                                    st.core_dll_enabled, buf)
+                   ? StoreBridgeErr::kOk
+                   : StoreBridgeErr::kTooLarge;
     });
 }
 
@@ -356,7 +364,7 @@ StoreBridgeErr host_dll_list_write(const char* json, DWORD length) {
 bool host_request_restart() {
     HostState& state = host_state();
     AcquireSRWLockExclusive(&state.store_lock);
-    const bool allow = state.workshop_spec_ok && !state.workshop_dry_run;
+    const bool allow = state.workshop_spec_ok && !is_test_kit_mode(state);
     ReleaseSRWLockExclusive(&state.store_lock);
     if (!allow) {
         return false;
@@ -598,11 +606,16 @@ void init_workshop_state(const ObserveArgs& args) {
     state.workshop_spec = {};
     state.workshop_spec_ok = false;
     state.workshop_dry_run = is_workshop_dry_run(args);
+    state.workshop_has_marker = true;
+    state.core_dll_enabled = true;
     HMODULE host = nullptr;
     constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&init_workshop_state), &host) != 0 &&
-        load_sibling_workshop_spec(host, state.workshop_spec)) {
-        state.workshop_spec_ok = true;
+    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&init_workshop_state), &host) != 0) {
+        state.workshop_has_marker = has_sibling_run_marker(host);
+        if (load_sibling_workshop_spec(host, state.workshop_spec)) {
+            state.workshop_spec_ok = true;
+            state.core_dll_enabled = is_core_dll_enabled(spec_store_dir(state.workshop_spec));
+        }
     }
     ReleaseSRWLockExclusive(&state.store_lock);
 }
@@ -642,8 +655,23 @@ ObserveResult observe(const ObserveArgs* args) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
     init_workshop_state(*args);
+    const bool core_enabled = host_state().core_dll_enabled;
     ObserveResult res{};
-    if (args->mode == RunMode::kCarryover) {
+    if (!core_enabled && args->mode == RunMode::kCarryover) {
+        ObserveArgs bridge_only = *args;
+        bridge_only.mode = RunMode::kBridge;
+        HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
+        if (br == nullptr) {
+            return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+        }
+        res = arm_loaded_module(br, bridge_only, base, image_size);
+        if (res.armed == 1UL) {
+            const ObserveHost log_host{.write_log = &host_write_log};
+            emit_utc_log_line(log_host, "event=core_dll enabled=0");
+        }
+    } else if (!core_enabled && args->mode != RunMode::kBridge) {
+        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
+    } else if (args->mode == RunMode::kCarryover) {
         res = arm_carryover_modules(*args, base, image_size);
     } else {
         const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";

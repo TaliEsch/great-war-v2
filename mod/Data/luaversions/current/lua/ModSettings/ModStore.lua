@@ -27,6 +27,7 @@ local Registry = require('ModSettings.Registry')
 ---@class RestartOptions
 ---@field is_test_kit boolean?
 ---@field stock_confirm_fn (fun(): boolean)?
+---@field quit_fn (fun(): boolean?)?
 
 ---@class ModSettingsStore
 local M = {}
@@ -579,7 +580,7 @@ function M.save_settings(reg, ui_prefs)
         return false, 'payload_too_large'
     end
     local ok, written = pcall(bridge.Settings_Write, payload)
-    if not ok or written == false then
+    if not ok or written ~= true then
         return false, 'write_failed'
     end
     return true, nil
@@ -672,9 +673,13 @@ end
 
 ---@param disc table?
 ---@param pers table?
+---@param core_loaded boolean?
 ---@return DllModEntry
-local function build_core_entry(disc, pers)
+local function build_core_entry(disc, pers, core_loaded)
     local entry = make_default_core()
+    if type(core_loaded) == 'boolean' then
+        entry.loaded = core_loaded
+    end
     if type(disc) == 'table' then
         if type(disc.name) == 'string' and #disc.name > 0 then
             entry.name = disc.name
@@ -853,7 +858,8 @@ function M.load_dll_entries()
     local discovered, persisted_pair, persisted_id, is_test_kit = unpack_dll_state_doc(doc)
     meta.is_test_kit = is_test_kit
     local core_disc, others = collect_discovered_entries(discovered, persisted_pair, persisted_id)
-    local entries = { build_core_entry(core_disc, persisted_id[CORE_MOD_ID]) }
+    local core_loaded = doc.core_loaded ~= false
+    local entries = { build_core_entry(core_disc, persisted_id[CORE_MOD_ID], core_loaded) }
     for i = 1, #others do
         entries[#entries + 1] = others[i]
     end
@@ -899,7 +905,7 @@ function M.save_dll_entries(entries)
         return false, 'payload_too_large'
     end
     local ok, written = pcall(bridge.DLL_List_Write, payload)
-    if not ok or written == false then
+    if not ok or written ~= true then
         return false, 'write_failed'
     end
     return true, nil
@@ -920,9 +926,10 @@ function M.request_restart(opts)
         return 'quit_notice'
     end
     local bridge = get_bridge()
-    if bridge and type(bridge.Request_Restart) == 'function' then
+    if bridge and type(bridge.Request_Restart) == 'function' and type(cfg.quit_fn) == 'function' then
         local ok, restarted = pcall(bridge.Request_Restart)
         if ok and restarted == true then
+            pcall(cfg.quit_fn)
             return 'steam_restart'
         end
     end
