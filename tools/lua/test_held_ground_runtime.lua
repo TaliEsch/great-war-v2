@@ -1113,7 +1113,7 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
         'non-owner inf->trench, tank->HQ'
     )
 
-    -- Rule (2a): illegal NEW work built inside 2200u removed; pre-existing 401, in-place upgrade 499 & far 403 untouched
+    -- Rule (2a): illegal NEW work in 2200u removed; initial 401, upgrade 499 & far 403 untouched
     local upgraded = w.add_building(499, w.p_f1, 'FIRING_TRENCH_ADVANCED', 2500.5, 3999.8, 0)
     local illegal_new = w.add_building(402, w.p_f1, 'FIRING_TRENCH_BASIC', 3000, 4000, 0)
     local legal_far = w.add_building(403, w.p_f1, 'FIRING_TRENCH_BASIC', -6000, -6000, 0)
