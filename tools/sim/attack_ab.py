@@ -84,6 +84,10 @@ class SimRuntime:
     paths_cls: Any
     scen_mod: Any
     runner_mod: Any
+    sim_commit: str = "unknown"
+
+
+VALID_ARMS: frozenset[str] = frozenset({"stock", "stock_dialed", "v2"})
 
 
 @dataclass(frozen=True)
@@ -151,6 +155,7 @@ class EraReportContext:
 
     era: str
     commit: str
+    sim_commit: str
     duration_s: float
 
 
@@ -165,6 +170,8 @@ def load_sim_runtime() -> SimRuntime:
     except ModuleNotFoundError as exc:
         msg = "Tactical simulator package 'sim' is not installed in this Python environment."
         raise RuntimeError(msg) from exc
+    sim_commit_fn = getattr(paths_mod, "sim_git_commit", None)
+    sim_commit = str(sim_commit_fn()) if callable(sim_commit_fn) else "unknown"
     return SimRuntime(
         world_cls=world_mod.BattlefieldWorld,
         host_cls=host_mod.SimulationHost,
@@ -172,6 +179,7 @@ def load_sim_runtime() -> SimRuntime:
         paths_cls=paths_mod.SimPaths,
         scen_mod=scen_mod,
         runner_mod=runner_mod,
+        sim_commit=sim_commit,
     )
 
 
@@ -325,17 +333,31 @@ def read_v2_called_off(host: Any) -> bool:
 
 def advance_tracking_call_offs(host: Any, end_t: float, step_s: float = SLICE_STEP_S) -> int:
     """Advance `host` to `end_t` in `step_s` steps and count rising edges of V2 `called_off`."""
+    _first_dmg, _first_co, call_offs = advance_tracking_first_contact(host, end_t, host.world.now, step_s=step_s)
+    return call_offs
+
+
+def advance_tracking_first_contact(
+    host: Any, end_t: float, battle_start_t: float, *, step_s: float = 1.0
+) -> tuple[float | None, float | None, int]:
+    """Advance `host` to `end_t` and return `(first_ai_dmg_s, first_calloff_s, total_calloffs)`."""
+    first_dmg_s: float | None = None
+    first_co_s: float | None = None
     call_offs = 0
     prev = False
     cur = host.world.now
     while cur < end_t:
         cur = min(end_t, cur + step_s)
         host.advance_to(cur, physics_dt=0.5)
+        if first_dmg_s is None and float(host.world.summarize_metrics().get("ai_hp_lost", 0.0)) > 0.0:
+            first_dmg_s = round(max(0.0, host.world.now - battle_start_t), 1)
         now_co = read_v2_called_off(host)
         if now_co and not prev:
             call_offs += 1
+            if first_co_s is None:
+                first_co_s = round(max(0.0, host.world.now - battle_start_t), 1)
         prev = now_co
-    return call_offs
+    return first_dmg_s, first_co_s, call_offs
 
 
 def boot_v2_commander(
@@ -395,6 +417,9 @@ def run_one_arm(
     runtime: SimRuntime | None = None,
 ) -> dict[str, Any]:
     """Run one AttackScenarioSpec under `stock`, `stock_dialed`, or `v2` using calibrated `sim.attack`."""
+    if arm not in VALID_ARMS:
+        msg = f"Unknown arm {arm!r}; expected one of {sorted(VALID_ARMS)}"
+        raise ValueError(msg)
     opts = options or RunArmOptions()
     rt = runtime or load_sim_runtime()
     paths = configure_sim_paths(rt.paths_cls, opts.v2_lua_dir, opts.stock_root)
@@ -433,6 +458,7 @@ def run_one_arm(
     m["lone_scouts_sent"] = max(int(m.get("lone_scouts_sent", 0)), int(m.get("lone_scout_episodes", 0)))
     m["cp_success"] = 1.0 if m.get("cps_captured", 0) >= 1 else 0.0
     m["v2_call_offs"] = v2_call_offs
+    m["sim_commit"] = rt.sim_commit
     if arm == "v2":
         st = host.get_user_global("V2_BestAI_State")
         m["v2_mode"] = str(st["mode"]) if st is not None and st["mode"] is not None else "nil"
@@ -452,15 +478,22 @@ def run_triplet(job: tuple[Any, RunArmOptions]) -> tuple[str, dict[str, Any], di
     )
 
 
-def _wilcoxon_p(vals_a: list[float], vals_b: list[float]) -> float:
+def _wilcoxon_p(vals_a: list[float], vals_b: list[float]) -> float | None:
     diffs = [b - a for a, b in zip(vals_a, vals_b, strict=True)]
     if all(d == 0.0 for d in diffs):
         return 1.0
     try:
         scipy_stats = importlib.import_module("scipy.stats")
+    except ModuleNotFoundError:
+        return None
+    try:
         return float(scipy_stats.wilcoxon(diffs, zero_method="wilcox").pvalue)
-    except (ModuleNotFoundError, ValueError):
+    except ValueError:
         return 1.0
+
+
+def _fmt_p(pval: float | None) -> str:
+    return "   n/a" if pval is None else f"{pval:.4f}"
 
 
 def _summarize_era(
@@ -472,7 +505,7 @@ def _summarize_era(
     era_out: dict[str, Any] = {}
     header = (
         f"\n=== ERA: {ctx.era.upper()} (N={len(rows_v)} paired seeds, "
-        f"{ctx.duration_s:.0f}s, commit={ctx.commit[:8]}) ==="
+        f"{ctx.duration_s:.0f}s, v2={ctx.commit[:8]}, sim={ctx.sim_commit}) ==="
     )
     print(header)
     for key in METRICS_TO_REPORT:
@@ -486,13 +519,14 @@ def _summarize_era(
             "stock_dialed": round(md_mean, 4),
             "v2": round(mv_mean, 4),
             "delta_vs_stock": round(mv_mean - ms_mean, 4),
-            "p_vs_stock": round(p_stk, 4),
+            "p_vs_stock": None if p_stk is None else round(p_stk, 4),
             "delta_vs_dialed": round(mv_mean - md_mean, 4),
-            "p_vs_dialed": round(p_dia, 4),
+            "p_vs_dialed": None if p_dia is None else round(p_dia, 4),
         }
         print(
             f"  {key:26s}: stock={ms_mean:7.3f}  dialed={md_mean:7.3f}  v2={mv_mean:7.3f}  "
-            f"d_stk={mv_mean - ms_mean:+7.3f}(p={p_stk:.4f})  d_dia={mv_mean - md_mean:+7.3f}(p={p_dia:.4f})"
+            f"d_stk={mv_mean - ms_mean:+7.3f}(p={_fmt_p(p_stk)})  "
+            f"d_dia={mv_mean - md_mean:+7.3f}(p={_fmt_p(p_dia)})"
         )
     era_out["v2_fallbacks"] = sum(1 for r in rows_v if r.get("v2_fallback"))
     era_out["v2_avg_ticks"] = round(statistics.fmean([float(r.get("v2_atk_ticks", 0)) for r in rows_v]), 1)
@@ -535,9 +569,11 @@ def main(argv: list[str] | None = None) -> None:
         stock_root=args.stock_root,
     )
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    sim_commit = load_sim_runtime().sim_commit
     t0 = time.time()
     summary: dict[str, Any] = {
         "v2_commit": commit,
+        "sim_commit": sim_commit,
         "seeds_per_era": args.seeds,
         "duration_s": args.duration,
         "scout_min": args.scout_min,
@@ -552,7 +588,7 @@ def main(argv: list[str] | None = None) -> None:
                 rows_s.append(ms)
                 rows_d.append(md)
                 rows_v.append(mv)
-        ctx = EraReportContext(era=era, commit=commit, duration_s=args.duration)
+        ctx = EraReportContext(era=era, commit=commit, sim_commit=sim_commit, duration_s=args.duration)
         summary["eras"][era] = _summarize_era(ctx, rows_s, rows_d, rows_v)
     summary["elapsed_s"] = round(time.time() - t0, 1)
     print(f"\nDone in {summary['elapsed_s']}s.")

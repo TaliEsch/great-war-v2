@@ -10,7 +10,7 @@ import io
 import json
 import tempfile
 import unittest
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, make_dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
@@ -183,6 +183,39 @@ class _StubHost:
         return True
 
 
+_STUB_SPEC_FIELDS = (
+    "scenario_id",
+    "seed",
+    "archetype",
+    "battle_duration_s",
+    "prebattle_offset_s",
+    "ai_currency",
+    "ai_regular_stock",
+    "ai_stormtrooper_stock",
+    "ai_tank_stock",
+    "ai_heavy_arty_count",
+    "ai_light_arty_count",
+    "has_ai_balloon",
+    "has_late_war_tech",
+    "weak_flank",
+    "wire_density",
+    "use_razorwire",
+    "concrete_turrets",
+    "has_at_turret",
+    "has_decoy_rear_turret",
+    "enemy_air_missions",
+    "enemy_arty_interval_s",
+    "always_visible",
+    "vision_radius",
+    "ai_air_wings",
+    "human_air_wings",
+    "ai_siege_artillery_count",
+    "ai_researched_techs",
+    "enemy_researched_techs",
+)
+_StubSpec = make_dataclass("_StubSpec", [(name, Any) for name in _STUB_SPEC_FIELDS], frozen=True)
+
+
 def _make_stub_runtime() -> attack_ab.SimRuntime:
     def _build_attack_world(spec: Any, **_kwargs: Any) -> Any:
         w = _StubWorld(is_campaign=True, is_human_attacker=False)
@@ -203,7 +236,7 @@ def _make_stub_runtime() -> attack_ab.SimRuntime:
 
     scen_mod = SimpleNamespace(
         ATTACK_ARCHETYPES=("fortified_wire_belt",),
-        AttackScenarioSpec=lambda **kw: SimpleNamespace(**kw),
+        AttackScenarioSpec=_StubSpec,
         build_attack_world=_build_attack_world,
         DefenderSector=lambda *a, **kw: (a, kw),
         ReserveShiftConfig=lambda **kw: kw,
@@ -220,6 +253,7 @@ def _make_stub_runtime() -> attack_ab.SimRuntime:
         paths_cls=_StubPaths,
         scen_mod=scen_mod,
         runner_mod=runner_mod,
+        sim_commit="abc12345",
     )
 
 
@@ -304,13 +338,46 @@ class TacticalSimToolsTest(unittest.TestCase):
         self.assertEqual(m_dia["v2_call_offs"], 0)
         self.assertEqual(m_v2["v2_mode"], "attack")
         self.assertEqual(m_v2["v2_call_offs"], 2)
+        self.assertEqual(m_v2["sim_commit"], "abc12345")
+        with self.assertRaises(ValueError):
+            attack_ab.run_one_arm(spec, "bogus_arm", runtime=rt)
 
         self.assertEqual(attack_ab._wilcoxon_p([1.0, 2.0], [1.0, 2.0]), 1.0)
-        ctx = attack_ab.EraReportContext(era="mid", commit="deadbeef1234", duration_s=30.0)
-        with contextlib.redirect_stdout(io.StringIO()):
+        self.assertEqual(attack_ab._fmt_p(None), "   n/a")
+        ctx = attack_ab.EraReportContext(era="mid", commit="deadbeef1234", sim_commit="abc12345", duration_s=30.0)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
             era_sum = attack_ab._summarize_era(ctx, [m_stk], [m_dia], [m_v2])
+        self.assertIn("sim=abc12345", buf.getvalue())
         self.assertEqual(era_sum["v2_modes"], ["attack"])
         self.assertEqual(era_sum["v2_avg_ticks"], 12.0)
+
+    def test_make_era_suite_early_mid_late_overrides(self) -> None:
+        rt = _make_stub_runtime()
+        early = attack_ab.make_era_suite("early", 2, 100, 300.0, runtime=rt)
+        mid = attack_ab.make_era_suite("mid", 2, 100, 300.0, runtime=rt)
+        late = attack_ab.make_era_suite("late", 2, 100, 300.0, runtime=rt)
+        self.assertEqual((early[0].ai_tank_stock, mid[0].ai_tank_stock, late[0].ai_tank_stock), (0, 2, 3))
+        self.assertEqual(early[0].ai_researched_techs, ())
+        self.assertEqual(mid[0].ai_researched_techs, attack_ab.MID_TECHS)
+        self.assertEqual(late[0].ai_researched_techs, attack_ab.LATE_TECHS)
+        self.assertTrue(late[0].use_razorwire and late[0].has_late_war_tech)
+
+    def test_p222c_controlled_order_modes_and_p223b_calloff_timing(self) -> None:
+        rt = _make_stub_runtime()
+        for mode in ("move_only", "attack_order", "storm_trench"):
+            m = real_runs.run_p222c_controlled(order_mode=mode, suppress_both=(mode == "storm_trench"), runtime=rt)
+            self.assertEqual(m["order_mode"], mode)
+        m_open = real_runs.run_p222c_controlled(order_mode="attack_order", trenched=False, runtime=rt)
+        self.assertEqual(m_open["order_mode"], "attack_order")
+        with self.assertRaises(ValueError):
+            real_runs.run_p222c_controlled(order_mode="invalid", runtime=rt)
+
+        m_223b = real_runs.run_p223b_lua(duration_s=30.0, runtime=rt)
+        self.assertEqual(m_223b["v2_call_offs"], 2)
+        self.assertEqual(m_223b["first_dmg_s"], 1.0)
+        self.assertEqual(m_223b["first_calloff_s"], 9.0)
+        self.assertEqual(m_223b["calloff_delay_s"], 8.0)
 
     def test_attack_ab_cli_validation(self) -> None:
         args = attack_ab.parse_args(["--seeds", "2", "--eras", "early,late", "--duration", "120"])
@@ -327,27 +394,29 @@ class TacticalSimToolsTest(unittest.TestCase):
         real_runs.run_p221c_lua(runtime=rt)
         real_runs.run_p220f_lua(runtime=rt)
         real_runs.run_p222b_lua(runtime=rt)
+        real_runs.run_p223b_lua(duration_s=20.0, runtime=rt)
         modes = [cfg["is_campaign"] for cfg in _StubWorld.created_configs]
-        self.assertEqual(modes, [True, False, False, True])
+        self.assertEqual(modes, [True, False, False, True, False])
 
         with tempfile.TemporaryDirectory() as tmp:
             out_path = Path(tmp) / "feint.json"
             with contextlib.redirect_stdout(io.StringIO()):
                 real_runs.main(["--mode", "feint", "--json-out", str(out_path)], runtime=rt)
             data = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["sim_commit"], "abc12345")
             self.assertIn("no_feint", data)
             self.assertIn("with_feint", data)
             self.assertFalse(data["no_feint"]["with_feint"])
             self.assertTrue(data["with_feint"]["with_feint"])
 
     def test_real_run_benchmarks_and_ab_metrics_complete(self) -> None:
-        for run_id in ("P222c", "P221c", "P220f", "P222b"):
+        for run_id in ("P222c", "P221c", "P220f", "P222b", "P223b"):
             bench = real_runs.REAL_RUN_BENCHMARKS[run_id]
             self.assertEqual(bench.run_id, run_id)
             self.assertGreater(bench.duration_s, 0.0)
             self.assertEqual(bench.real_cps_captured, 0)
-            self.assertGreaterEqual(bench.real_ai_soldiers_lost, 0)
-            self.assertGreaterEqual(bench.real_enemy_soldiers_lost, 0)
+            self.assertGreaterEqual(bench.real_ai_hp_lost, 0.0)
+            self.assertGreaterEqual(bench.real_enemy_hp_lost, 0.0)
             self.assertTrue(bench.real_notes)
         self.assertEqual(set(attack_ab.ERA_SEEDS), {"early", "mid", "late"})
         for key in ("real_assault_rate", "lone_scouts_sent", "defender_reserve_shifts", "hq_reinforcements_spawned"):
