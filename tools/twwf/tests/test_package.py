@@ -223,9 +223,9 @@ class CombinedTrialTest(DailyPair):
     _FRONT_PERS = (
         b"<AI_Personalities>"
         b"<AIPersonalityTypeClass name='Balanced'>"
-        b"<LuaFilename>lua\\AI\\V2_TESTSilent.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"<LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
         b"<AIPersonalityTypeClass name='BalancedStrategic'>"
-        b"<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename></AIPersonalityTypeClass>"
+        b"<LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
         b"</AI_Personalities>"
     )
 
@@ -252,7 +252,7 @@ class CombinedTrialTest(DailyPair):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
-            pers.assert_called_once_with(silent=True)
+            pers.assert_called_once_with(silent=False)
             for guard in (bombers, intel, rails, rain):
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
@@ -269,6 +269,26 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projected, [self.pair | {package.ART: tile}])
 
+    def _assert_front_ai_files(self, rev, files):
+        self.assertEqual(
+            files[player_front.TACTICAL_AI_XML],
+            self._FRONT_PERS.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
+                b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+            ),
+        )
+        self.assertNotIn("Data/" + package.AI_FAIR, files)
+        self.assertEqual(ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), [])
+        for ai_path in (*player_front.TACTICAL_AI_FILES, *player_front.STRATEGIC_AI_FILES):
+            self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
+        self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
+        self.assertNotIn(b"V2_BestAI_Strat_AttachWitness(require", files[package.AI_STRATEGIC_ENTRY])
+        self.assertFalse(any("V2_TEST" in k for k in files))
+        with (
+            patch.object(package, "_personalities", return_value=b"<AI_Personalities/>"),
+            self.assertRaises(ValueError),
+        ):
+            player_front._tactical_ai(rev, {})
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with (
             daily_workspace() as (rev, _),
@@ -279,23 +299,7 @@ class CombinedTrialTest(DailyPair):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
-            self.assertEqual(
-                files[player_front.TACTICAL_AI_XML],
-                self._FRONT_PERS.replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua"),
-            )
-            self.assertNotIn("Data/" + package.AI_FAIR, files)
-            self.assertEqual(
-                ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameConstantsXMLFiles"), []
-            )
-            for ai_path in player_front.TACTICAL_AI_FILES:
-                self.assertEqual(files[ai_path], (Path("mod") / ai_path).read_bytes())
-            self.assertNotIn(b"V2_BestAI_AttachWitness(require", files[package.AI_ENTRY])
-            self.assertFalse(any("V2_TEST" in k for k in files))
-            with (
-                patch.object(package, "_personalities", return_value=b"<AI_Personalities/>"),
-                self.assertRaises(ValueError),
-            ):
-                player_front._tactical_ai(rev, {})
+            self._assert_front_ai_files(rev, files)
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))

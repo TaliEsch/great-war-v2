@@ -769,5 +769,7 @@ test_pure_support_nationality_and_building_roi()
 test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
 test_full_map_150_region_heatmap_budget()
 test_support_stack_refusal_nationality_and_pg_load_restore()
-test_stage6_witness_receipts()
+if arg[3] ~= 'front' then
+    test_stage6_witness_receipts()
+end
 print('test_enemy_commander_strategic: PASS')
