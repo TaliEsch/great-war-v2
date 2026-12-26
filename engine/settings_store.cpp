@@ -201,6 +201,115 @@ bool step_array_frame(JsonCursor& cur, FrameStack& stack) {
     return parse_scalar_or_push(cur, stack);
 }
 
+bool drain_json_frames(JsonCursor& cur, FrameStack& stack) {
+    while (stack.size > 0U) {
+        const FrameKind top = stack.items[stack.size - 1U];
+        const bool is_obj = (top == FrameKind::kObjectFirst || top == FrameKind::kObjectNext);
+        const bool ok = is_obj ? step_object_frame(cur, stack) : step_array_frame(cur, stack);
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool skip_json_value(JsonCursor& cur) {
+    FrameStack stack{};
+    return parse_scalar_or_push(cur, stack) && drain_json_frames(cur, stack);
+}
+
+int hex_nibble(char c) {
+    const char lo = (c >= 'A' && c <= 'F') ? static_cast<char>(c - 'A' + 'a') : c;
+    const std::size_t pos = std::string_view("0123456789abcdef").find(lo);
+    return pos == std::string_view::npos ? -1 : static_cast<int>(pos);
+}
+
+bool decode_u_escape(JsonCursor& cur, char& out) {
+    if (cur.pos + 4U > cur.src.size()) {
+        return false;
+    }
+    const int h0 = hex_nibble(cur.src[cur.pos]);
+    const int h1 = hex_nibble(cur.src[cur.pos + 1U]);
+    const int h2 = hex_nibble(cur.src[cur.pos + 2U]);
+    const int h3 = hex_nibble(cur.src[cur.pos + 3U]);
+    if (h0 != 0 || h1 != 0 || h2 < 0 || h3 < 0) {
+        return false;
+    }
+    const unsigned val = (static_cast<unsigned>(h2) << 4U) | static_cast<unsigned>(h3);
+    if (val < 0x20U || val >= 0x7FU) {
+        return false;
+    }
+    out = static_cast<char>(val);
+    cur.pos += 4U;
+    return true;
+}
+
+bool decode_escape_char(JsonCursor& cur, char& out) {
+    if (cur.pos >= cur.src.size()) {
+        return false;
+    }
+    const char esc = cur.src[cur.pos++];
+    switch (esc) {
+    case '"':
+    case '\\':
+    case '/':
+        out = esc;
+        return true;
+    case 'b':
+        out = '\b';
+        return true;
+    case 'f':
+        out = '\f';
+        return true;
+    case 'n':
+        out = '\n';
+        return true;
+    case 'r':
+        out = '\r';
+        return true;
+    case 't':
+        out = '\t';
+        return true;
+    case 'u':
+        return decode_u_escape(cur, out);
+    default:
+        return false;
+    }
+}
+
+struct JsonMember {
+    std::string_view raw_key;
+    std::string_view raw_val;
+};
+
+bool read_next_object_member(JsonCursor& cur, bool first, JsonMember& out) {
+    skip_ws(cur);
+    if (!first) {
+        if (peek_ch(cur) != ',') {
+            return false;
+        }
+        ++cur.pos;
+        skip_ws(cur);
+    }
+    const std::size_t kstart = cur.pos;
+    if (!parse_json_string(cur)) {
+        return false;
+    }
+    out.raw_key = sv_slice(cur.src, {.pos = kstart, .count = cur.pos - kstart});
+    skip_ws(cur);
+    if (peek_ch(cur) != ':') {
+        return false;
+    }
+    ++cur.pos;
+    skip_ws(cur);
+    const std::size_t vstart = cur.pos;
+    if (!skip_json_value(cur)) {
+        return false;
+    }
+    out.raw_val = sv_slice(cur.src, {.pos = vstart, .count = cur.pos - vstart});
+    return true;
+}
+
 bool join_store_path(std::wstring_view base_dir, std::wstring_view leaf, StorePath& out) {
     if (base_dir.empty() || leaf.empty()) {
         return false;
@@ -341,16 +450,97 @@ bool is_valid_json_object(std::string_view text) {
     ++cur.pos;
     FrameStack stack{};
     stack.items[stack.size++] = FrameKind::kObjectFirst;
-    while (stack.size > 0U) {
-        const FrameKind top = stack.items[stack.size - 1U];
-        const bool is_obj = (top == FrameKind::kObjectFirst || top == FrameKind::kObjectNext);
-        const bool ok = is_obj ? step_object_frame(cur, stack) : step_array_frame(cur, stack);
-        if (!ok) {
-            return false;
-        }
+    if (!drain_json_frames(cur, stack)) {
+        return false;
     }
     skip_ws(cur);
     return cur.pos == cur.src.size();
+}
+
+bool json_decode_string(std::string_view raw_quoted, char* dst, std::size_t cap, std::size_t& out_len) {
+    out_len = 0;
+    if (raw_quoted.size() < 2U || raw_quoted.front() != '"' || raw_quoted.back() != '"') {
+        return false;
+    }
+    JsonCursor cur{.src = sv_slice(raw_quoted, {.pos = 0, .count = raw_quoted.size() - 1U}), .pos = 1U};
+    while (cur.pos < cur.src.size()) {
+        char ch = cur.src[cur.pos++];
+        if (static_cast<unsigned char>(ch) < 0x20U) {
+            return false;
+        }
+        if (ch == '\\' && !decode_escape_char(cur, ch)) {
+            return false;
+        }
+        if (out_len >= cap) {
+            return false;
+        }
+        dst[out_len++] = ch;
+    }
+    return true;
+}
+
+bool json_object_find_value(std::string_view obj_json, const char* key, std::string_view& out_value) {
+    out_value = {};
+    if (key == nullptr) {
+        return false;
+    }
+    const std::string_view wanted(key);
+    JsonCursor cur{.src = obj_json, .pos = 0};
+    skip_ws(cur);
+    if (peek_ch(cur) != '{') {
+        return false;
+    }
+    ++cur.pos;
+    bool first = true;
+    for (;;) {
+        skip_ws(cur);
+        if (peek_ch(cur) == '}') {
+            return false;
+        }
+        JsonMember member{};
+        if (!read_next_object_member(cur, first, member)) {
+            return false;
+        }
+        first = false;
+        std::array<char, 64> decoded{};
+        std::size_t dlen = 0;
+        if (json_decode_string(member.raw_key, decoded.data(), decoded.size(), dlen) &&
+            std::string_view(decoded.data(), dlen) == wanted) {
+            out_value = member.raw_val;
+            return true;
+        }
+    }
+}
+
+bool json_array_next_element(std::string_view arr_json, std::size_t& cursor, std::string_view& out_elem) {
+    out_elem = {};
+    JsonCursor cur{.src = arr_json, .pos = cursor};
+    if (cursor == 0U) {
+        skip_ws(cur);
+        if (peek_ch(cur) != '[') {
+            return false;
+        }
+        ++cur.pos;
+    }
+    skip_ws(cur);
+    if (peek_ch(cur) == ']') {
+        cursor = cur.pos + 1U;
+        return false;
+    }
+    if (cursor > 0U) {
+        if (peek_ch(cur) != ',') {
+            return false;
+        }
+        ++cur.pos;
+        skip_ws(cur);
+    }
+    const std::size_t estart = cur.pos;
+    if (!skip_json_value(cur)) {
+        return false;
+    }
+    out_elem = sv_slice(arr_json, {.pos = estart, .count = cur.pos - estart});
+    cursor = cur.pos;
+    return true;
 }
 
 StoreErr read_store_file(std::wstring_view base_dir, StoreFile file, JsonBuffer& out_buf) {

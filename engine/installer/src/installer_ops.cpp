@@ -170,10 +170,9 @@ std::string workshop_spec_rel_path() {
 }
 
 std::string build_workshop_spec_content(const GameDetectionResult& det, const InstallerOptions& opts) {
-    constexpr std::size_t kMaxSpecPathLen = 500U;
     const WorkshopSpecPaths paths = resolve_workshop_spec_paths(det, opts.workshop_dir);
-    if (!tgwv2::is_safe_workshop_spec_path(paths.store_dir, kMaxSpecPathLen) ||
-        !tgwv2::is_safe_workshop_spec_path(paths.workshop_root, kMaxSpecPathLen)) {
+    if (!tgwv2::is_safe_workshop_spec_path(paths.store_dir) ||
+        !tgwv2::is_safe_workshop_spec_path(paths.workshop_root)) {
         return {};
     }
     return "schema=1\nstore_dir=" + paths.store_dir + "\nworkshop_root=" + paths.workshop_root + "\n";

@@ -62,6 +62,15 @@ std::wstring_view store_leaf_name(StoreFile file);
 // Validate a bounded JSON object payload ({...}) with no NUL/control bytes and no recursion.
 bool is_valid_json_object(std::string_view text);
 
+// Decode a quoted JSON string token ("...") into dst, unescaping standard JSON escapes.
+bool json_decode_string(std::string_view raw_quoted, char* dst, std::size_t cap, std::size_t& out_len);
+
+// Find a top-level key in a JSON object without matching nested keys or string values.
+bool json_object_find_value(std::string_view obj_json, const char* key, std::string_view& out_value);
+
+// Iterate top-level elements of a JSON array ([...]); pass cursor = 0 on the first call.
+bool json_array_next_element(std::string_view arr_json, std::size_t& cursor, std::string_view& out_elem);
+
 // Read one fixed store file (enforces reparse-point refusal and kMaxStoreJsonBytes).
 StoreErr read_store_file(std::wstring_view base_dir, StoreFile file, JsonBuffer& out_buf);
 

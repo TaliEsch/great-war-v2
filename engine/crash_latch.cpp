@@ -38,29 +38,17 @@ bool append_str(char* buf, std::size_t cap, std::size_t& pos, std::string_view s
 
 bool extract_json_string_field(std::string_view json, const char* key, LatchToken& out) {
     out = {};
-    std::array<char, 40> needle{};
-    std::size_t nlen = 0;
-    if (!append_str(needle.data(), needle.size(), nlen, "\"") || !append_str(needle.data(), needle.size(), nlen, key) ||
-        !append_str(needle.data(), needle.size(), nlen, "\"")) {
+    std::string_view raw_val{};
+    if (!json_object_find_value(json, key, raw_val)) {
         return false;
     }
-    std::size_t pos = json.find(std::string_view(needle.data(), nlen));
-    if (pos == std::string_view::npos) {
+    std::size_t decoded_len = 0;
+    if (!json_decode_string(raw_val, out.data.data(), kLatchTokenCap, decoded_len)) {
+        out = {};
         return false;
     }
-    pos += nlen;
-    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == ':')) {
-        ++pos;
-    }
-    if (pos >= json.size() || json[pos] != '"') {
-        return false;
-    }
-    ++pos;
-    const std::size_t end = json.find('"', pos);
-    if (end == std::string_view::npos || end - pos > kLatchTokenCap) {
-        return false;
-    }
-    assign_token(out, sv_slice(json, {.pos = pos, .count = end - pos}));
+    out.len = decoded_len;
+    out.data[out.len] = '\0';
     return true;
 }
 

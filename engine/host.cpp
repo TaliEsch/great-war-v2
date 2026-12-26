@@ -437,7 +437,20 @@ DWORD expected_image_size(const ObserveArgs& args) {
     return args.layout != nullptr ? args.layout->image_size : 0UL;
 }
 
-void maybe_run_workshop_loader() {
+bool is_workshop_dry_run(const ObserveArgs& args) {
+    if (args.mode == RunMode::kObserve) {
+        return true;
+    }
+    if (args.mode == RunMode::kBridge) {
+        return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
+    }
+    if (args.mode == RunMode::kCarryover) {
+        return args.carryover_layout == nullptr || args.carryover_layout->log_only != 0UL;
+    }
+    return false;
+}
+
+void maybe_run_workshop_loader(const ObserveArgs& args) {
     HMODULE host = nullptr;
     constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     WorkshopSpec spec{};
@@ -445,21 +458,23 @@ void maybe_run_workshop_loader() {
         !load_sibling_workshop_spec(host, spec)) {
         return;
     }
+    const bool dry_run = is_workshop_dry_run(args);
     const WorkshopConfig cfg{
         .store_dir = spec_store_dir(spec),
         .workshop_root = spec_workshop_root(spec),
         .game_build = 17044257UL,
         .loader_abi = kAbi,
-        .dry_run = false,
+        .dry_run = dry_run,
     };
     const WorkshopSummary sum = run_workshop_loader(cfg);
-    std::array<char, 224> line{};
-    const int n =
-        _snprintf(line.data(), line.size(),
-                  "event=workshop_loader discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u\n",
-                  sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
-    if (n > 0 && static_cast<std::size_t>(n) < line.size()) {
-        static_cast<void>(host_write_log(line.data(), static_cast<DWORD>(n)));
+    std::array<char, 224> body{};
+    const int n = _snprintf(
+        body.data(), body.size(),
+        "event=workshop_loader dry_run=%u discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u",
+        dry_run ? 1U : 0U, sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
+    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
     }
 }
 
@@ -488,7 +503,7 @@ ObserveResult observe(const ObserveArgs* args) {
         res = arm_loaded_module(feature, *args, base, image_size);
     }
     if (res.armed == 1UL) {
-        maybe_run_workshop_loader();
+        maybe_run_workshop_loader(*args);
     }
     return res;
 }

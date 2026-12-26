@@ -25,7 +25,7 @@ struct SpecSeen {
 };
 
 bool assign_spec_path(std::string_view val, bool& seen_flag, StorePath& dst, std::size_t& dst_len) {
-    if (seen_flag || !is_safe_workshop_spec_path(val, kStorePathCap)) {
+    if (seen_flag || !is_safe_workshop_spec_path(val)) {
         return false;
     }
     copy_ascii_to_wide(val, dst, dst_len);

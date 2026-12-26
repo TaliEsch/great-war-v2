@@ -108,56 +108,34 @@ bool append_wascii(wchar_t* dst, std::size_t cap, std::size_t& pos, std::string_
     return true;
 }
 
-std::size_t find_key_value_pos(std::string_view obj, const char* key) {
-    std::array<char, 40> needle{};
-    std::size_t nlen = 0;
-    if (!append_chars(needle.data(), needle.size(), nlen, "\"") ||
-        !append_chars(needle.data(), needle.size(), nlen, key) ||
-        !append_chars(needle.data(), needle.size(), nlen, "\"")) {
-        return std::string_view::npos;
-    }
-    std::size_t pos = obj.find(std::string_view(needle.data(), nlen));
-    if (pos == std::string_view::npos) {
-        return std::string_view::npos;
-    }
-    pos += nlen;
-    while (pos < obj.size() && (obj[pos] == ' ' || obj[pos] == '\t' || obj[pos] == '\r' || obj[pos] == '\n')) {
-        ++pos;
-    }
-    if (pos >= obj.size() || obj[pos] != ':') {
-        return std::string_view::npos;
-    }
-    ++pos;
-    while (pos < obj.size() && (obj[pos] == ' ' || obj[pos] == '\t' || obj[pos] == '\r' || obj[pos] == '\n')) {
-        ++pos;
-    }
-    return pos;
-}
-
 template <std::size_t Cap> bool read_json_str(std::string_view obj, const char* key, FixedStr<Cap>& out) {
     out = {};
-    std::size_t pos = find_key_value_pos(obj, key);
-    if (pos == std::string_view::npos || pos >= obj.size() || obj[pos] != '"') {
+    std::string_view raw_val{};
+    if (!json_object_find_value(obj, key, raw_val)) {
         return false;
     }
-    ++pos;
-    const std::size_t end = obj.find('"', pos);
-    if (end == std::string_view::npos || end - pos > Cap) {
+    std::size_t decoded_len = 0;
+    if (!json_decode_string(raw_val, out.data.data(), Cap, decoded_len)) {
+        out = {};
         return false;
     }
-    str_assign(out, sv_slice(obj, {.pos = pos, .count = end - pos}));
+    out.len = decoded_len;
+    out.data[out.len] = '\0';
     return true;
 }
 
 bool read_json_u32(std::string_view obj, const char* key, DWORD& out) {
     out = 0;
-    std::size_t pos = find_key_value_pos(obj, key);
-    if (pos == std::string_view::npos || pos >= obj.size() || obj[pos] < '0' || obj[pos] > '9') {
+    std::string_view raw_val{};
+    if (!json_object_find_value(obj, key, raw_val) || raw_val.empty()) {
         return false;
     }
     std::uint64_t val = 0;
-    while (pos < obj.size() && obj[pos] >= '0' && obj[pos] <= '9') {
-        val = (val * 10U) + static_cast<std::uint64_t>(obj[pos++] - '0');
+    for (const char c : raw_val) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+        val = (val * 10U) + static_cast<std::uint64_t>(c - '0');
         if (val > 0xFFFFFFFFULL) {
             return false;
         }
@@ -168,15 +146,15 @@ bool read_json_u32(std::string_view obj, const char* key, DWORD& out) {
 
 bool read_json_bool(std::string_view obj, const char* key, bool& out) {
     out = false;
-    const std::size_t pos = find_key_value_pos(obj, key);
-    if (pos == std::string_view::npos) {
+    std::string_view raw_val{};
+    if (!json_object_find_value(obj, key, raw_val)) {
         return false;
     }
-    if (sv_slice(obj, {.pos = pos, .count = 4U}) == "true") {
+    if (raw_val == "true") {
         out = true;
         return true;
     }
-    if (sv_slice(obj, {.pos = pos, .count = 5U}) == "false") {
+    if (raw_val == "false") {
         out = false;
         return true;
     }
@@ -185,34 +163,30 @@ bool read_json_bool(std::string_view obj, const char* key, bool& out) {
 
 bool read_requires_array(std::string_view obj, WorkshopManifest& out) {
     out.requires_count = 0;
-    const std::size_t pos = find_key_value_pos(obj, "requires");
-    if (pos == std::string_view::npos) {
+    std::string_view raw_arr{};
+    if (!json_object_find_value(obj, "requires", raw_arr)) {
         return true;
     }
-    if (pos >= obj.size() || obj[pos] != '[') {
+    if (raw_arr.empty() || raw_arr.front() != '[') {
         return false;
     }
-    const std::size_t close = obj.find(']', pos + 1U);
-    if (close == std::string_view::npos) {
-        return false;
-    }
-    const std::string_view inner = sv_slice(obj, {.pos = pos + 1U, .count = close - pos - 1U});
-    std::size_t cur = 0;
-    while (cur < inner.size()) {
-        const std::size_t q1 = inner.find('"', cur);
-        if (q1 == std::string_view::npos) {
-            break;
-        }
-        const std::size_t q2 = inner.find('"', q1 + 1U);
-        if (q2 == std::string_view::npos || out.requires_count >= kMaxWorkshopDeps) {
+    std::size_t cursor = 0;
+    std::string_view elem{};
+    while (json_array_next_element(raw_arr, cursor, elem)) {
+        if (out.requires_count >= kMaxWorkshopDeps) {
             return false;
         }
-        const std::string_view tok = sv_slice(inner, {.pos = q1 + 1U, .count = q2 - q1 - 1U});
-        if (!is_id_token(tok)) {
+        FixedStr<64> dep{};
+        std::size_t dlen = 0;
+        if (!json_decode_string(elem, dep.data.data(), 64U, dlen)) {
             return false;
         }
-        str_assign(out.requires_ids[out.requires_count++], tok);
-        cur = q2 + 1U;
+        dep.len = dlen;
+        dep.data[dep.len] = '\0';
+        if (!is_id_token(str_view(dep))) {
+            return false;
+        }
+        out.requires_ids[out.requires_count++] = dep;
     }
     return true;
 }
@@ -435,20 +409,6 @@ bool parse_manifest_binary(std::string_view json_text, WorkshopManifest& tmp) {
     return read_requires_array(json_text, tmp);
 }
 
-bool extract_array_bounds(std::string_view json_text, const char* key, std::size_t& start, std::size_t& end) {
-    const std::size_t arr_pos = find_key_value_pos(json_text, key);
-    if (arr_pos == std::string_view::npos || arr_pos >= json_text.size() || json_text[arr_pos] != '[') {
-        return false;
-    }
-    const std::size_t arr_end = json_text.find(']', arr_pos + 1U);
-    if (arr_end == std::string_view::npos) {
-        return false;
-    }
-    start = arr_pos + 1U;
-    end = arr_end;
-    return true;
-}
-
 void try_collect_workshop_item(std::wstring_view workshop_root, const WIN32_FIND_DATAW& fd, WorkshopManifestList& out) {
     const bool is_dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0UL;
     const bool is_link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0UL;
@@ -499,6 +459,18 @@ bool run_dep_pass(const WorkshopManifestList& input, std::array<std::uint8_t, kM
     return progressed;
 }
 
+int find_discovered_match(const WorkshopManifestList& discovered, const EnabledDllEntry& e) {
+    const int idx = find_mod_id_idx(discovered, str_view(e.mod_id));
+    if (idx < 0) {
+        return -1;
+    }
+    const auto& man = discovered.items[static_cast<std::size_t>(idx)];
+    if (e.workshop_id.len > 0U && str_view(e.workshop_id) != str_view(man.workshop_id)) {
+        return -2;
+    }
+    return idx;
+}
+
 void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManifestList& discovered,
                                  EnabledDllList& entries, WorkshopManifestList& verified, WorkshopSummary& summary) {
     for (std::size_t i = 0; i < entries.count; ++i) {
@@ -507,13 +479,14 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
             continue;
         }
         summary.enabled += 1UL;
-        const int idx = find_mod_id_idx(discovered, str_view(e.mod_id));
+        const int idx = find_discovered_match(discovered, e);
         if (idx < 0) {
             e.enabled = false;
             str_assign(e.status, "removed_auto_disabled");
             summary.skipped += 1UL;
+            const std::string_view detail = idx == -2 ? "workshop_id_mismatch" : "manifest_removed";
             log_mod_event(cfg.store_dir,
-                          {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = "manifest_removed"});
+                          {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = detail});
         } else if (verify_enabled_candidate(cfg, discovered.items[static_cast<std::size_t>(idx)], e)) {
             verified.items[verified.count++] = discovered.items[static_cast<std::size_t>(idx)];
         } else {
@@ -522,14 +495,38 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
     }
 }
 
+bool required_deps_loaded(const WorkshopManifest& man, const WorkshopManifestList& ordered,
+                          const std::array<bool, kMaxWorkshopMods>& loaded_ok) {
+    for (std::size_t d = 0; d < man.requires_count; ++d) {
+        const int dep_idx = find_mod_id_idx(ordered, str_view(man.requires_ids[d]));
+        if (dep_idx < 0 || !loaded_ok[static_cast<std::size_t>(dep_idx)]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void execute_ordered_loads(const WorkshopConfig& cfg, const WorkshopManifestList& ordered, EnabledDllList& entries,
                            WorkshopSummary& summary) {
+    std::array<bool, kMaxWorkshopMods> loaded_ok{};
     for (std::size_t i = 0; i < ordered.count; ++i) {
         const int idx = find_mod_id_idx(entries, str_view(ordered.items[i].mod_id));
         if (idx < 0) {
             continue;
         }
-        if (load_one_workshop_dll(cfg, ordered.items[i], entries.items[static_cast<std::size_t>(idx)])) {
+        auto& entry = entries.items[static_cast<std::size_t>(idx)];
+        if (!required_deps_loaded(ordered.items[i], ordered, loaded_ok)) {
+            str_assign(entry.status, "missing_dependency");
+            summary.skipped += 1UL;
+            log_mod_event(cfg.store_dir, {
+                                             .mod_id = str_view(entry.mod_id),
+                                             .status = str_view(entry.status),
+                                             .detail = "dependency_load_failed",
+                                         });
+            continue;
+        }
+        if (load_one_workshop_dll(cfg, ordered.items[i], entry)) {
+            loaded_ok[i] = true;
             summary.loaded += 1UL;
         } else {
             summary.skipped += 1UL;
@@ -552,6 +549,48 @@ bool serialize_one_entry(const EnabledDllEntry& e, JsonBuffer& out_buf) {
            append_chars(d, cap, out_buf.len, str_view(e.status), true) && append_chars(d, cap, out_buf.len, R"("})");
 }
 
+void sort_and_dedup_manifests(WorkshopManifestList& out) {
+    std::sort(out.items.begin(), out.items.begin() + static_cast<std::ptrdiff_t>(out.count),
+              [](const WorkshopManifest& a, const WorkshopManifest& b) {
+                  const std::string_view ma = str_view(a.mod_id);
+                  const std::string_view mb = str_view(b.mod_id);
+                  return ma != mb ? ma < mb : str_view(a.workshop_id) < str_view(b.workshop_id);
+              });
+    std::size_t unique_count = 0;
+    for (std::size_t i = 0; i < out.count; ++i) {
+        if (unique_count == 0U || str_view(out.items[i].mod_id) != str_view(out.items[unique_count - 1U].mod_id)) {
+            if (unique_count != i) {
+                out.items[unique_count] = out.items[i];
+            }
+            ++unique_count;
+        }
+    }
+    out.count = unique_count;
+}
+
+bool mark_missing_dep_pass(const WorkshopManifestList& input, std::array<std::uint8_t, kMaxWorkshopMods>& state,
+                           DepFailureList& out_failed) {
+    bool changed = false;
+    for (std::size_t i = 0; i < input.count; ++i) {
+        if (state[i] != 0U) {
+            continue;
+        }
+        const auto& man = input.items[i];
+        for (std::size_t d = 0; d < man.requires_count; ++d) {
+            const int dep_idx = find_mod_id_idx(input, str_view(man.requires_ids[d]));
+            if (dep_idx < 0 || state[static_cast<std::size_t>(dep_idx)] == 1U) {
+                state[i] = 1U;
+                auto& f = out_failed.items[out_failed.count++];
+                f.mod_id = man.mod_id;
+                str_assign(f.reason, "missing_dependency");
+                changed = true;
+                break;
+            }
+        }
+    }
+    return changed;
+}
+
 } // namespace
 
 bool parse_workshop_manifest(std::string_view json_text, std::string_view workshop_id, WorkshopManifest& out) {
@@ -570,25 +609,18 @@ bool parse_workshop_manifest(std::string_view json_text, std::string_view worksh
 
 bool parse_enabled_dlls_json(std::string_view json_text, EnabledDllList& out) {
     out.count = 0;
-    std::size_t pos = 0;
-    std::size_t arr_end = 0;
-    if (!is_valid_json_object(json_text) || !extract_array_bounds(json_text, "mods", pos, arr_end)) {
+    std::string_view raw_mods{};
+    if (!is_valid_json_object(json_text) || !json_object_find_value(json_text, "mods", raw_mods) || raw_mods.empty() ||
+        raw_mods.front() != '[') {
         return false;
     }
-    while (pos < arr_end && out.count < kMaxWorkshopMods) {
-        const std::size_t open = json_text.find('{', pos);
-        if (open == std::string_view::npos || open >= arr_end) {
-            break;
-        }
-        const std::size_t close = json_text.find('}', open + 1U);
-        if (close == std::string_view::npos || close >= arr_end) {
-            return false;
-        }
+    std::size_t cursor = 0;
+    std::string_view elem{};
+    while (out.count < kMaxWorkshopMods && json_array_next_element(raw_mods, cursor, elem)) {
         EnabledDllEntry entry{};
-        if (parse_one_enabled_object(sv_slice(json_text, {.pos = open, .count = close - open + 1U}), entry)) {
+        if (parse_one_enabled_object(elem, entry) && find_mod_id_idx(out, str_view(entry.mod_id)) < 0) {
             out.items[out.count++] = entry;
         }
-        pos = close + 1U;
     }
     return true;
 }
@@ -668,9 +700,7 @@ void scan_workshop_manifests(std::wstring_view workshop_root, WorkshopManifestLi
         more = (FindNextFileW(find, &fd) != 0);
     }
     static_cast<void>(FindClose(find));
-    std::sort(
-        out.items.begin(), out.items.begin() + static_cast<std::ptrdiff_t>(out.count),
-        [](const WorkshopManifest& a, const WorkshopManifest& b) { return str_view(a.mod_id) < str_view(b.mod_id); });
+    sort_and_dedup_manifests(out);
 }
 
 void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifestList& out_ordered,
@@ -678,21 +708,7 @@ void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifest
     out_ordered.count = 0;
     out_failed.count = 0;
     std::array<std::uint8_t, kMaxWorkshopMods> state{};
-    for (std::size_t i = 0; i < input.count; ++i) {
-        const auto& man = input.items[i];
-        bool missing = false;
-        for (std::size_t d = 0; d < man.requires_count; ++d) {
-            if (find_mod_id_idx(input, str_view(man.requires_ids[d])) < 0) {
-                missing = true;
-                break;
-            }
-        }
-        if (missing) {
-            state[i] = 1U;
-            auto& f = out_failed.items[out_failed.count++];
-            f.mod_id = man.mod_id;
-            str_assign(f.reason, "missing_dependency");
-        }
+    while (mark_missing_dep_pass(input, state, out_failed)) {
     }
     while (run_dep_pass(input, state, out_ordered)) {
     }
@@ -715,6 +731,9 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
     }
     bool dirty = false;
     apply_crash_recovery(cfg.store_dir, entries, summary, dirty);
+    if (dirty && serialize_enabled_dlls_json(entries, raw_cfg)) {
+        static_cast<void>(write_store_json(cfg.store_dir, StoreFile::kEnabledDlls, buf_view(raw_cfg)));
+    }
 
     static WorkshopManifestList discovered{};
     scan_workshop_manifests(cfg.workshop_root, discovered);

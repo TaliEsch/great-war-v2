@@ -1058,7 +1058,10 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_OK)
             ws_spec = game_dir / "tgwv2_modules" / "workshop.spec"
             self.assertTrue(ws_spec.is_file())
-            ws_spec.write_text("schema=1\nstore_dir=/tampered\nworkshop_root=/tampered\n", encoding="utf-8")
+            ws_text = ws_spec.read_text(encoding="utf-8")
+            self.assertIn("store_dir=Z:\\", ws_text)
+            self.assertIn("workshop_root=Z:\\", ws_text)
+            ws_spec.write_text("schema=1\nstore_dir=Z:\\tampered\nworkshop_root=Z:\\tampered\n", encoding="utf-8")
             self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_PAYLOAD_OR_JOURNAL)
             self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_CONFLICT)
             self.assertEqual(self._run_linux(["uninstall", "--force", *common]).returncode, EXIT_OK)

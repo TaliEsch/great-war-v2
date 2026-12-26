@@ -377,6 +377,50 @@ WorkshopModInfo detect_workshop_mod(const std::vector<std::filesystem::path>& st
     return info;
 }
 
+namespace {
+
+std::string to_win_spec_path(std::string path) {
+    if (path.empty()) {
+        return {};
+    }
+#ifndef _WIN32
+    if (path[0] == '/') {
+        path = "Z:" + path;
+    }
+#endif
+    std::ranges::replace(path, '/', '\\');
+    return path;
+}
+
+std::string resolve_workshop_root_raw(const GameDetectionResult& det, const std::string& explicit_workshop_dir) {
+    std::error_code ec;
+    if (!explicit_workshop_dir.empty()) {
+        const std::filesystem::path ws_path(explicit_workshop_dir);
+        if (std::filesystem::is_regular_file(ws_path / "TheGreatWar_Mod.xml", ec) && !ws_path.parent_path().empty()) {
+            return ws_path.parent_path().string();
+        }
+        return ws_path.string();
+    }
+    for (const auto& lib : det.steam_libraries) {
+        const std::filesystem::path ws_root = lib / "steamapps" / "workshop" / "content" / kSteamAppId;
+        if (std::filesystem::is_directory(ws_root, ec)) {
+            return ws_root.string();
+        }
+    }
+    if (!det.steam_libraries.empty()) {
+        return (det.steam_libraries[0] / "steamapps" / "workshop" / "content" / kSteamAppId).string();
+    }
+    const std::filesystem::path parent = det.game_dir.parent_path();
+    const std::filesystem::path grand = parent.parent_path();
+    if (to_lower_ascii(parent.filename().string()) == "common" &&
+        to_lower_ascii(grand.filename().string()) == "steamapps") {
+        return (grand / "workshop" / "content" / kSteamAppId).string();
+    }
+    return {};
+}
+
+} // namespace
+
 WorkshopSpecPaths resolve_workshop_spec_paths(const GameDetectionResult& det,
                                               const std::string& explicit_workshop_dir) {
     WorkshopSpecPaths out;
@@ -392,35 +436,8 @@ WorkshopSpecPaths resolve_workshop_spec_paths(const GameDetectionResult& det,
         }
     }
 #endif
-
-    std::error_code ec;
-    if (!explicit_workshop_dir.empty()) {
-        const std::filesystem::path ws_path(explicit_workshop_dir);
-        if (std::filesystem::is_regular_file(ws_path / "TheGreatWar_Mod.xml", ec) && !ws_path.parent_path().empty()) {
-            out.workshop_root = ws_path.parent_path().string();
-        } else {
-            out.workshop_root = ws_path.string();
-        }
-        return out;
-    }
-
-    for (const auto& lib : det.steam_libraries) {
-        const std::filesystem::path ws_root = lib / "steamapps" / "workshop" / "content" / kSteamAppId;
-        if (std::filesystem::is_directory(ws_root, ec)) {
-            out.workshop_root = ws_root.string();
-            return out;
-        }
-    }
-    if (!det.steam_libraries.empty()) {
-        out.workshop_root = (det.steam_libraries[0] / "steamapps" / "workshop" / "content" / kSteamAppId).string();
-        return out;
-    }
-    const std::filesystem::path parent = det.game_dir.parent_path();
-    const std::filesystem::path grand = parent.parent_path();
-    if (to_lower_ascii(parent.filename().string()) == "common" &&
-        to_lower_ascii(grand.filename().string()) == "steamapps") {
-        out.workshop_root = (grand / "workshop" / "content" / kSteamAppId).string();
-    }
+    out.store_dir = to_win_spec_path(std::move(out.store_dir));
+    out.workshop_root = to_win_spec_path(resolve_workshop_root_raw(det, explicit_workshop_dir));
     return out;
 }
 
