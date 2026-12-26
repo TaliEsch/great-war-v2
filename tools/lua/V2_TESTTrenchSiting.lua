@@ -90,18 +90,13 @@ local function read_existing_works(game, map_radius)
     return out
 end
 
-local function is_hq_name(tname)
-    if type(tname) ~= 'string' then
-        return false
+local function side_from_existing_hq(existing, player, is_hq_fn)
+    if type(is_hq_fn) ~= 'function' then
+        return nil
     end
-    local u = string.upper(tname)
-    return u == 'H' or u == 'TRENCH_HQ_TRIANGLE' or string.match(u, '^STRUCTURE_FACTION%d_HQ_') ~= nil
-end
-
-local function side_from_existing_hq(existing, player)
     for i = 1, #existing do
         local w = existing[i]
-        if w.owner == player and is_hq_name(w.object_type) then
+        if w.owner == player and is_hq_fn(w.object_type) then
             return (w.y or 0) >= 0 and 'NORTH' or 'SOUTH'
         end
     end
@@ -126,9 +121,10 @@ end
 ---@param existing table[]
 ---@param player any
 ---@param layout table[]?
+---@param is_hq_fn function?
 ---@return string
-function M.detect_side(existing, player, layout)
-    return side_from_existing_hq(existing, player) or side_from_layout(layout) or 'NORTH'
+function M.detect_side(existing, player, layout, is_hq_fn)
+    return side_from_existing_hq(existing, player, is_hq_fn) or side_from_layout(layout) or 'NORTH'
 end
 
 local function normalize_entry(pbm, has_base, entry)
@@ -245,9 +241,9 @@ local function read_is_foggy(game, player)
 end
 
 local function read_tactical_price(game, obj_type)
-    local ok, val = safe_call(game.Get_Default_Attribute_Value, obj_type, 'TACTICALPRICE', -1)
+    local ok, val = safe_call(game.Get_Default_Attribute_Value, obj_type, 'TACTICALPRICE', 0)
     local n = ok and tonumber(val) or nil
-    if n ~= nil and n >= 0 then
+    if n ~= nil and n > 0 then
         return math.floor(n)
     end
     return nil
@@ -351,9 +347,9 @@ local function resolve_runtime(ctx, siting_rule, siting_data)
     return runtime, ctx.store.start(runtime, 0, nil, false)
 end
 
-local function resolve_candidate_prices(game, slot_data, cand)
+local function resolve_candidate_prices(game, siting_rule, slot_data, cand)
     if type(cand) ~= 'table' then
-        return nil, nil, true
+        return nil, nil, nil, nil
     end
     local ph = slot_data.phase
     local target_type = cand.object_type
@@ -365,9 +361,10 @@ local function resolve_candidate_prices(game, slot_data, cand)
         target_type = slot_data.balloon_type
     end
     local price = read_tactical_price(game, target_type)
-    local mortar_type = ph == 'SPUR' and (cand.mortar_type or slot_data.mortar_type) or nil
+    local raw_mortar = ph == 'SPUR' and (cand.mortar_type or slot_data.mortar_type) or nil
+    local mortar_type = raw_mortar and siting_rule.with_rotation_suffix(raw_mortar, cand.object_type) or nil
     local mortar_price = mortar_type and read_tactical_price(game, mortar_type) or nil
-    return price, mortar_price, target_type
+    return price, mortar_price, target_type, mortar_type
 end
 
 local function execute_proposal(ses, prop, built)
@@ -417,7 +414,8 @@ local function run_siting_loop(ses)
             break
         end
         local cand, dd = siting_rule.select_next_candidate(sd, ses.board, ses.pool, ses.data)
-        local price, mortar_price, target_type = resolve_candidate_prices(game, sd, cand)
+        local price, mortar_price, target_type, mortar_type =
+            resolve_candidate_prices(game, siting_rule, sd, cand)
         runtime.core.dispatch(runtime, root, {
             kind = 'siting_propose',
             round = 0,
@@ -427,6 +425,7 @@ local function run_siting_loop(ses)
                 mortar_price = mortar_price,
                 live_supply = read_opt_num(game.Get_Player_Currency, player) or 0,
                 voter_ok = cand == nil or can_build_check(game, player, target_type),
+                mortar_voter_ok = mortar_type == nil or can_build_check(game, player, mortar_type),
                 double_dig_skipped = dd,
             },
         })
@@ -503,7 +502,7 @@ function M.run(siting_rule, siting_data, ctx, player, templates_or_pool, opts)
     local existing = read_existing_works(ctx.game, 30000)
     local is_pool = o.is_candidate_pool == true
     local norm_input = is_pool and templates_or_pool or M.normalize_layout(ctx.pbm, templates_or_pool)
-    local side = o.side or M.detect_side(existing, player, norm_input)
+    local side = o.side or M.detect_side(existing, player, norm_input, siting_rule.is_hq_type)
     local faction = o.faction or read_faction(ctx.game, player)
     local ftypes = siting_rule.resolve_faction_types(siting_data, faction, o)
     local pool_list = is_pool and templates_or_pool

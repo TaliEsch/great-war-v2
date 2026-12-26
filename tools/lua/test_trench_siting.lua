@@ -52,8 +52,8 @@ end
 local function cell_faction_spec(is_allies)
     if is_allies then
         return {
-            mg = 'TRENCH_SPUR_MG_VICKERS',
-            mortar = 'TRENCH_SPUR_MORTAR_STOKES',
+            mg = 'TRENCH_SPUR_MG_VICKERS_03',
+            mortar = 'TRENCH_SPUR_MORTAR_STOKES_03',
             facing = 90,
             dir = 1,
         }
@@ -245,11 +245,12 @@ local function make_adapter_ctx(opts)
             Get_Campaign_Date_Year = function()
                 return o.year or 1916
             end,
-            Get_Default_Attribute_Value = function(obj_type, attr, def)
+            Get_Default_Attribute_Value = function(obj_type, attr, level)
+                check(level == nil or level == 0, 'Get_Default_Attribute_Value level must be nil or 0')
                 if attr == 'TACTICALPRICE' then
                     return mock_tactical_price(obj_type)
                 end
-                return def
+                return 0
             end,
             Create_ObjectSet = set_api.Create_ObjectSet,
             Collect_Objects_In_Range_Of_Point = set_api.Collect_Objects_In_Range_Of_Point,
@@ -281,7 +282,12 @@ local function make_adapter_ctx(opts)
             Get_Object_Owner_Player = function(obj)
                 return obj.owner
             end,
-            Can_Player_Build_Structure = function()
+            Can_Player_Build_Structure = function(_, obj_type)
+                if
+                    o.block_mortars and string.find(string.upper(tostring(obj_type or '')), 'MORTAR', 1, true)
+                then
+                    return false
+                end
                 return true
             end,
         },
@@ -427,7 +433,7 @@ local function test_kept_trenches_refusal_and_factions()
         check(not (b.cat == 'TRENCH' and b.x == 1940 and b.y == 2020), 'never double-digs wrong-way trench')
     end
 
-    -- Allied AI (Faction1, SOUTH, foggy blocks balloon) gets British heavy + French 75 light + Stokes mortar.
+    -- Allied AI (Faction1, SOUTH, foggy) gets British heavy, French 75 light, _03 Stokes mortar.
     local ctx_a = make_adapter_ctx({
         faction = 'Faction1',
         supply = 1350,
@@ -439,21 +445,56 @@ local function test_kept_trenches_refusal_and_factions()
         seed = 55,
     })
     check(stats_a.by_cat.BALLOON == 0, 'foggy weather state suppresses observation balloon')
-    local saw_british, saw_f75, saw_stokes = false, false, false
+    local saw_british, saw_f75, saw_stokes_03 = false, false, false
     for i = 1, #built_a do
         local t = built_a[i].object_type
         if t == 'TRENCH_ARTILLERY_COMPANY_BRITISH_00' then
             saw_british = true
         elseif t == 'TRENCH_ARTILLERY_COMPANY_FRENCH_75_00' then
             saw_f75 = true
-        elseif t == 'TRENCH_SPUR_MORTAR_STOKES' then
-            saw_stokes = true
+        elseif t == 'TRENCH_SPUR_MORTAR_STOKES_03' then
+            saw_stokes_03 = true
         end
     end
     check(
-        saw_british and saw_f75 and saw_stokes,
-        'Allied AI builds British heavy, French 75 light, Stokes mortar'
+        saw_british and saw_f75 and saw_stokes_03,
+        'Allied AI builds British heavy, French 75 light, and rotated _03 Stokes mortar'
     )
+end
+
+local function test_rotated_mortar_and_voter_denial()
+    local rot_tpl = {
+        { ObjectType = 'FIRING_TRENCH_BASIC_03', Position = { X = 20, Y = -2020 }, Facing = 90 },
+        { ObjectType = 'TRENCH_SPUR_MG_VICKERS_03', Position = { X = 980, Y = -1670 }, Facing = 90 },
+    }
+    local rot_pool = Siting.merge_template_pool({ rot_tpl }, 'SOUTH', SitingData.faction_types.Faction1)
+    check(rot_pool[2].mortar_type == 'TRENCH_SPUR_MORTAR_STOKES_03', 'template preserves _03 mortar suffix')
+    check(
+        Siting.default_price(SitingData, 'TRENCH_SPUR_MORTAR_STOKES_03', 'SPUR')
+            == SitingData.default_prices.TRENCH_SPUR_MORTAR,
+        'default_price maps mortar spur to TRENCH_SPUR_MORTAR'
+    )
+
+    local ctx_mv = make_adapter_ctx({
+        faction = 'Faction1',
+        supply = 1050,
+        mortars = true,
+        block_mortars = true,
+    })
+    local built_mv = SitingAdapter.run(Siting, SitingData, ctx_mv, 1, make_lattice_pool(true), {
+        is_candidate_pool = true,
+        seed = 55,
+    })
+    local built_spurs, built_mortars = 0, 0
+    for i = 1, #built_mv do
+        if built_mv[i].cat == 'SPUR' then
+            built_spurs = built_spurs + 1
+            if string.find(built_mv[i].object_type, 'MORTAR', 1, true) then
+                built_mortars = built_mortars + 1
+            end
+        end
+    end
+    check(built_spurs >= 1 and built_mortars == 0, 'mortar voter denial falls back cleanly to MG spur')
 end
 
 local function trench_id_set(built)
@@ -850,6 +891,7 @@ end
 test_hq_matching_and_doctrine()
 test_core_store_contract_and_reload()
 test_kept_trenches_refusal_and_factions()
+test_rotated_mortar_and_voter_denial()
 test_seed_variety_and_template_normalization()
 test_adapter_e1_probe_and_witness_fail_closed()
 test_wrapper_trench_siting_wiring()

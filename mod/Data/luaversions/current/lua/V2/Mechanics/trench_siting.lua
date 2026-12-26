@@ -233,15 +233,32 @@ local PRICE_BY_CAT = {
     BALLOON = 'TRENCH_SPUR_OBS_BALLOON',
 }
 
+---Preserve a `_01.._05` triangle-grid rotation suffix from `source_type` onto `base_type`.
+---@param base_type string?
+---@param source_type string?
+---@return string?
+function M.with_rotation_suffix(base_type, source_type)
+    if type(base_type) ~= 'string' or base_type == '' then
+        return base_type
+    end
+    local clean_base = string.gsub(base_type, '_0[1-5]$', '')
+    local suf = type(source_type) == 'string' and string.match(source_type, '(_0[1-5])$') or nil
+    return suf and (clean_base .. suf) or clean_base
+end
+
 ---Return the verified stock fallback TacticalPrice for a structure category/type.
 ---@param cfg V2TrenchSitingData
 ---@param obj_type string?
 ---@param cat string
 ---@return integer
 function M.default_price(cfg, obj_type, cat)
+    local upper = string.upper(tostring(obj_type or ''))
     if cat == 'WIRE' then
-        local is_razor = string.find(string.upper(tostring(obj_type or '')), 'RAZOR', 1, true) ~= nil
+        local is_razor = string.find(upper, 'RAZOR', 1, true) ~= nil
         return cfg.default_prices[is_razor and 'GRID_PLACE_RAZORWIRE' or 'GRID_PLACE_BARBWIRE']
+    end
+    if cat == 'SPUR' and string.find(upper, 'MORTAR', 1, true) ~= nil then
+        return cfg.default_prices.TRENCH_SPUR_MORTAR
     end
     local key = PRICE_BY_CAT[cat]
     return key and cfg.default_prices[key] or 0
@@ -433,7 +450,9 @@ local function make_template_candidate(idx, entry, side, bounds_box, faction_spe
     local v0, v1 = M.infer_endpoints(x, y, obj_type, cat)
     local suf = string.sub(string.upper(obj_type), -3)
     local dedup = cat .. ':' .. M.vkey(x, y) .. ':' .. suf
-    local mortar_type = (cat == 'SPUR' and type(faction_spec) == 'table') and faction_spec.mortar or nil
+    local mortar_type = (cat == 'SPUR' and type(faction_spec) == 'table')
+            and M.with_rotation_suffix(faction_spec.mortar, obj_type)
+        or nil
     return dedup,
         {
             id = 'tpl_' .. tostring(idx),
@@ -939,7 +958,7 @@ local function step_start(p, cfg)
     return st
 end
 
-local function resolve_proposal_type(state, cand)
+local function resolve_proposal_type(state, cand, mortar_voter_ok)
     local ph = state.phase
     if ph == 'ARTY_HEAVY' then
         return state.heavy_arty_type, false
@@ -950,8 +969,8 @@ local function resolve_proposal_type(state, cand)
     if ph == 'BALLOON' then
         return state.balloon_type, false
     end
-    if ph == 'SPUR' and state.mortars_ok then
-        local mtype = cand.mortar_type or state.mortar_type
+    if ph == 'SPUR' and state.mortars_ok and mortar_voter_ok ~= false then
+        local mtype = M.with_rotation_suffix(cand.mortar_type or state.mortar_type, cand.object_type)
         if type(mtype) == 'string' and mtype ~= '' then
             if cand.zone ~= 'front' then
                 return mtype, true
@@ -1003,14 +1022,15 @@ local function step_propose(state, p, cfg)
         state.phase = next_active_phase(state, ph)
         return state
     end
-    local obj_type, used_mortar = resolve_proposal_type(state, p.candidate)
+    local obj_type, used_mortar = resolve_proposal_type(state, p.candidate, p.mortar_voter_ok)
     local price = resolve_price(cfg, ph, obj_type, used_mortar, p)
     local live_supply = math.max(0, math.floor(tonumber(p.live_supply) or 0))
     if price > state.remaining_budget or price > live_supply then
         state.phase = next_active_phase(state, ph)
         return state
     end
-    if p.voter_ok ~= false then
+    local allowed = used_mortar and (p.mortar_voter_ok ~= false) or (p.voter_ok ~= false)
+    if allowed then
         state.proposal = build_proposal(ph, p.candidate, obj_type, price)
     end
     return state
