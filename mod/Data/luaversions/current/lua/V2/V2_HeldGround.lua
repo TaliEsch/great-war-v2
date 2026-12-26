@@ -564,12 +564,7 @@ local function relocate_company(host, sm, carried, env, rel, comp)
     end
     local hq_name = side_hq_name(env.held_groundData, rel.side)
     if rel.reason == 'tank' then
-        move_tank_near_hq(
-            host,
-            side_info.PlayerRef,
-            hq_name and game.Get_Object_By_Name(hq_name) or nil,
-            comp
-        )
+        move_tank_near_hq(host, side_info.PlayerRef, hq_name and game.Get_Object_By_Name(hq_name) or nil, comp)
     elseif type(srv.Order_Company_Garrison_Trench) == 'function' then
         local trench = find_rear_trench(host, sm, carried, env, rel.side)
         if trench then
