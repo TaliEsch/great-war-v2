@@ -527,6 +527,61 @@ local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
     check(get_sends() - sends_no_clock == 70, 'missing clock does not permanently lock out RPC sends')
 end
 
+local function verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+    UI._reset_for_test()
+    Server._reset_for_test()
+    env.ModSettings = nil
+    env.ModSettingsPending = nil
+    UI.init_client(mock_lazy)
+    local empty_scene = make_mock_options_scene()
+    check(UI.attach(empty_scene), 'attach options tab with zero registered mods')
+    local empty_btn = empty_scene.comps.Main_Menu_Group.children.Mods_Settings_Button
+    fire('Button_Clicked', empty_btn)
+    local expected = {
+        'TEXT_V2_MODS_EMPTY',
+        'TEXT_V2_CREDITS_HEADER',
+        'TEXT_V2_CREDITS_PHOTOS',
+        'TEXT_V2_CREDITS_MUSIC',
+    }
+    for i = 1, #expected do
+        local hdr = empty_scene.comps.Main_Group.children['V2ModHdr_' .. tostring(i)]
+        check(hdr ~= nil, 'empty mods header exists ' .. tostring(i))
+        check(hdr.hidden == false, 'empty mods header visible ' .. tostring(i))
+        check(hdr.text == expected[i], 'empty mods header text ' .. tostring(i))
+    end
+
+    local dense_settings = {}
+    for i = 1, 18 do
+        dense_settings[i] = {
+            key = 'opt_' .. tostring(i),
+            label = 'Option ' .. tostring(i),
+            type = 'bool',
+            default = false,
+        }
+    end
+    check(
+        env.ModSettings.Register({
+            mod_id = 'dense_mod',
+            title = 'Dense Mod',
+            version = '0.1',
+            order = 10,
+            settings = dense_settings,
+        }),
+        'register dense_mod filling all panel rows'
+    )
+    fire('Button_Clicked', empty_scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', empty_btn)
+    local first_hdr = empty_scene.comps.Main_Group.children.V2ModHdr_1
+    check(first_hdr ~= nil, 'dense mod header exists')
+    check(first_hdr.hidden == false, 'dense mod header visible')
+    check(first_hdr.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'dense mod header text')
+    for i = 2, 4 do
+        local hdr = empty_scene.comps.Main_Group.children['V2ModHdr_' .. tostring(i)]
+        check(hdr ~= nil, 'max_rows cutoff header slot exists ' .. tostring(i))
+        check(hdr.hidden == true, 'max_rows cutoff hides Credits row ' .. tostring(i))
+    end
+end
+
 local function run_ui_and_rpc_tests()
     local env = getfenv(0)
     local signals = {}
@@ -749,14 +804,13 @@ local function run_ui_and_rpc_tests()
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
     local hdr3 = scene.comps.Main_Group.children.V2ModHdr_3
     local hdr4 = scene.comps.Main_Group.children.V2ModHdr_4
-    check(
-        hdr3 and hdr3.text == 'TEXT_V2_CREDITS_HEADER',
-        'Options MODS tab appends read-only Credits header when rows fit'
-    )
-    check(
-        hdr4 and hdr4.text == 'TEXT_V2_CREDITS_SUMMARY',
-        'Options MODS tab appends read-only Credits summary row when rows fit'
-    )
+    local hdr5 = scene.comps.Main_Group.children.V2ModHdr_5
+    check(hdr3 ~= nil, 'Credits header slot exists')
+    check(hdr3.text == 'TEXT_V2_CREDITS_HEADER', 'Options MODS tab appends read-only Credits header')
+    check(hdr4 ~= nil, 'Credits photos slot exists')
+    check(hdr4.text == 'TEXT_V2_CREDITS_PHOTOS', 'Options MODS tab appends read-only Credits photos row')
+    check(hdr5 ~= nil, 'Credits music slot exists')
+    check(hdr5.text == 'TEXT_V2_CREDITS_MUSIC', 'Options MODS tab appends read-only Credits music row')
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
@@ -824,6 +878,7 @@ local function run_ui_and_rpc_tests()
     end, function()
         return server_set_sends
     end)
+    verify_credits_empty_and_cutoff(env, mock_lazy, fire)
 end
 
 run_registry_tests()

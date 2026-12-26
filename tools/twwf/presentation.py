@@ -226,14 +226,14 @@ def register_modconfig(config_xml: bytes) -> bytes:
     return pkg.xml_bytes(root)
 
 
-def merge_text(files: dict[str, bytes], tsv_bytes: bytes) -> None:
-    """Merge V2_Presentation.tsv entries into files[pkg.CSV], rejecting duplicate text IDs."""
+def _merged_text_bytes(files: dict[str, bytes], tsv_bytes: bytes) -> bytes:
+    """Compute merged V2.csv bytes with V2_Presentation.tsv entries, rejecting duplicate IDs."""
     existing = pkg.rows(files)
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(tsv_bytes))})
     require(existing[0] == extra[0], "text table header mismatch")
     combined = existing + extra[1:]
     require(len({row[0].casefold() for row in combined}) == len(combined), "duplicate presentation text ID")
-    files[pkg.CSV] = pkg.encode_rows(combined)
+    return pkg.encode_rows(combined)
 
 
 def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
@@ -257,21 +257,42 @@ def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
         CREDITS: blobs[CREDITS],
     }
     all_new = {**xml_files, **media_files}
-    existing_lower = {k.casefold() for k in files}
+    existing_paths = {k.casefold() for k in files}
+    existing_names = {Path(k).name.casefold() for k in files}
+    new_names: set[str] = set()
     for key in all_new:
-        require(key.casefold() not in existing_lower, f"presentation collision on {key}")
-    files.update(all_new)
+        require(key.casefold() not in existing_paths, f"presentation collision on {key}")
+        name_lower = Path(key).name.casefold()
+        require(name_lower not in existing_names, f"presentation basename collision on {key}")
+        require(name_lower not in new_names, f"duplicate presentation basename on {key}")
+        new_names.add(name_lower)
 
-    files[march.CAMPAIGN] = compose_march_xml(files[march.CAMPAIGN])
-    files[pkg.CONFIG] = register_modconfig(files[pkg.CONFIG])
-    merge_text(files, blobs[TEXT_TSV])
+    updated_march = compose_march_xml(files[march.CAMPAIGN])
+    updated_config = register_modconfig(files[pkg.CONFIG])
+    updated_csv = _merged_text_bytes(files, blobs[TEXT_TSV])
+
+    files.update(all_new)
+    files[march.CAMPAIGN] = updated_march
+    files[pkg.CONFIG] = updated_config
+    files[pkg.CSV] = updated_csv
 
 
 def validate_extracted(root: Path, manifest_raw: bytes) -> None:
-    """Re-verify extracted ZIP presentation files, single-Modify V2_March.xml, and CREDITS.md."""
+    """Re-verify extracted ZIP presentation files, XML bindings, V2_March.xml, and CREDITS.md."""
     manifest = parse_ship_manifest(manifest_raw)
     credits_path = root / CREDITS
     require(credits_path.is_file() and not credits_path.is_symlink(), f"missing extracted {CREDITS}")
+    cfg_path = root / pkg.CONFIG
+    require(cfg_path.is_file() and not cfg_path.is_symlink(), f"missing extracted {pkg.CONFIG}")
+    mod_cfg = ET.fromstring(cfg_path.read_bytes()).find("ModConfig")
+    require(mod_cfg is not None, "missing ModConfig root child in extracted config")
+    for group_tag, xml_rel in MODCONFIG_BINDINGS:
+        xml_path = _require_no_symlinks(root, tuple(xml_rel.split("/")))
+        ET.fromstring(xml_path.read_bytes())
+        group = mod_cfg.find(group_tag)
+        require(group is not None, f"missing ModConfig group {group_tag}")
+        entries = {(e.text or "").strip().casefold() for e in group.findall("Entry")}
+        require(Path(xml_rel).name.casefold() in entries, f"missing ModConfig entry for {xml_rel}")
     march_root = ET.fromstring((root / march.CAMPAIGN).read_bytes())
     for seat_name, load_image, _ in STRATEGIC_SEATS:
         matches = march_root.findall(f"Instance[@Name='{seat_name}']")

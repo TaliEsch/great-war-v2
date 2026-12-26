@@ -937,6 +937,27 @@ local function render_setting_item(state, counts, row_idx, mod_id, item)
     end
 end
 
+local CREDITS_ROW_IDS = {
+    'TEXT_V2_CREDITS_HEADER',
+    'TEXT_V2_CREDITS_PHOTOS',
+    'TEXT_V2_CREDITS_MUSIC',
+}
+
+---@param state ModSettingsUIState
+---@param counts table
+---@param row_idx integer
+---@param max_rows integer
+local function append_credits_rows(state, counts, row_idx, max_rows)
+    if row_idx + #CREDITS_ROW_IDS - 1 > max_rows then
+        return
+    end
+    for i = 1, #CREDITS_ROW_IDS do
+        counts.headers = counts.headers + 1
+        place_header(state, get_header_slot(state, counts.headers), row_idx, CREDITS_ROW_IDS[i])
+        row_idx = row_idx + 1
+    end
+end
+
 ---@param state ModSettingsUIState
 local function rebuild_rows_inner(state)
     hide_all_pool(state)
@@ -967,13 +988,7 @@ local function rebuild_rows_inner(state)
             end
         end
     end
-    if row_idx + 1 <= max_rows then
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_CREDITS_HEADER')
-        row_idx = row_idx + 1
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_CREDITS_SUMMARY')
-    end
+    append_credits_rows(state, counts, row_idx, max_rows)
 end
 
 ---@param state ModSettingsUIState
