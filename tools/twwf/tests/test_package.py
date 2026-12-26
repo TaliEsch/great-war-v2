@@ -303,9 +303,11 @@ class CombinedTrialTest(DailyPair):
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
             self._assert_sectors(files, deploy)
-            bad = files[player_front.SURVEY].replace(b"relief =", b"lost =", 1)
-            with self.assertRaises(subprocess.CalledProcessError):
-                list(player_front._surveys(files | {player_front.SURVEY: bad}))
+            for survey in (b"relief =", b"F1 =", b"F2 ="):
+                replacement = b"lost =" if survey == b"relief =" else survey + b" {}, lost ="
+                bad = files[player_front.SURVEY].replace(survey, replacement, 1)
+                with self.subTest(survey=survey), self.assertRaises(subprocess.CalledProcessError):
+                    list(player_front._surveys(files | {player_front.SURVEY: bad}))
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))

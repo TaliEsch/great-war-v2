@@ -105,6 +105,7 @@ for _, route in pairs(data.routes) do
         if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
             assert(site.relief and not site.stock, 'missing campaign survey')
             local home, away = site.relief.F1, site.relief.F2
+            assert(#home > 0 and #away > 0, 'both armies need reserve sites')
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
             print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY, centres(home), centres(away))
