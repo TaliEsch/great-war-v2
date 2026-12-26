@@ -1069,21 +1069,27 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     w.add_building(401, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
     local d = assert(HGRuntime.open(senv, w.host), 'area-rules runtime opens')
 
-    -- Rules (2a) & (3a): 2 NoBuild_Zone markers (G1, G2) + 2 SpawnNotice markers (G1 magnet + G2 CP fallback)
-    check(#w.spawned_markers == 4, 'spawned 2 no-build zones + 2 spawn notices')
+    -- Rules (2a) & (3a): 2 SpawnNotice markers (G1 magnet + G2 CP fallback) + 2 NoBuild_Zone markers (G1, G2)
+    check(#w.spawned_markers == 4, 'spawned 2 spawn notices + 2 no-build zones')
     check(
         w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[1].x == 2300,
         'G1 notice placed on flank magnet'
     )
     check(
-        w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone' and w.spawned_markers[2].player == w.p_env,
-        'G1 no-build zone owned by env player'
-    )
-    check(
-        w.spawned_markers[4].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[4].x == 0,
+        w.spawned_markers[2].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[2].x == 0,
         '0-magnet G2 notice placed on CP'
     )
+    check(
+        w.spawned_markers[3].kind == 'V2_HeldGround_NoBuild_Zone' and w.spawned_markers[3].player == w.p_env,
+        'G1 no-build zone owned by env player'
+    )
     check(#w.ai_calls >= 1 and #w.ai_calls[1].ctx.zones == 2, 'AI context carries 2 held-ground zones')
+
+    -- Protected restored work (from Deep Front Push.back via protect_work) is NEVER rolled back
+    local restored = w.add_building(404, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    d.protect_work(restored)
+    d.on_work({ Object = restored })
+    check(#w.removed_works == 0, 'Deep Front restored work protected from new-work removal')
 
     -- Rule (1): non-owner (F2) inf & tank inside G1's 2200u radius (outside painted region) relocated zero-loss
     w.add_company(811, w.p_f2, 'GERMAN_INFANTRY', 3500, 4000, 0)
@@ -1115,10 +1121,54 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     verify_paid_turn_gate(d)
 end
 
+local function test_deferred_nobuild_during_deep_front_restore()
+    local logs = {}
+    local senv = make_standing_env(logs, true)
+    local link = make_kv_link(13, logs)
+    local ticket = 'DF_13_1'
+    link.kv['df.in'] = ticket
+    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    w.host.is_restoring = function()
+        return true
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'restoring runtime opens')
+    -- Spawn notice appears immediately, but NoBuild_Zone is deferred past Push.back (ticks 0..11)
+    check(
+        #w.spawned_markers == 1 and w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice',
+        'NoBuild_Zone deferred while Push.back restores'
+    )
+    local restored = w.add_building(501, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    d.on_work({ Object = restored })
+    for _ = 1, 11 do
+        d.on_tick(1)
+    end
+    check(#w.spawned_markers == 1 and #w.removed_works == 0, 'restored work untouched through tick 11')
+    -- Tick 12 snapshots restored works, spawns NoBuild_Zone, and enforces against new builds thereafter
+    d.on_tick(1)
+    check(
+        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
+        'NoBuild_Zone spawned at tick 12'
+    )
+    check(#w.removed_works == 0, 'restored work snapshot-protected at tick 12')
+    local illegal_after = w.add_building(502, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
+    d.on_work({ Object = illegal_after })
+    check(#w.removed_works == 1 and w.removed_works[1] == 502, 'post-restore illegal work removed')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()
 test_march_orders_stock_timer_and_fault_logging()
 test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
+test_deferred_nobuild_during_deep_front_restore()
 print('test_held_ground_runtime: PASS')

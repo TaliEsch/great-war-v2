@@ -768,7 +768,26 @@ end
 ---@param host table
 ---@param sm table
 ---@param state table
-local function spawn_held_markers(env, host, sm, state)
+local function spawn_nobuild_zones(env, host, sm, state)
+    if state.nobuild_spawned or type(host.spawn_marker) ~= 'function' then
+        return
+    end
+    state.nobuild_spawned = true
+    local data = env.held_groundData
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = state.carried[cp_name]
+        local pos = owner and state.cp_positions[cp_name] or nil
+        if owner and pos then
+            spawn_area_marker(env, host, state, sm.env_player, data.nobuild_marker_type, cp_name, pos.x, pos.y)
+        end
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function spawn_notice_markers(env, host, sm, state)
     local data = env.held_groundData
     if type(host.spawn_marker) ~= 'function' then
         return
@@ -794,22 +813,19 @@ local function spawn_held_markers(env, host, sm, state)
     for _, cp_name in ipairs(data.cp_order) do
         local owner = state.carried[cp_name]
         local pos = owner and state.cp_positions[cp_name] or nil
-        if owner and pos then
-            spawn_area_marker(env, host, state, sm.env_player, data.nobuild_marker_type, cp_name, pos.x, pos.y)
-            if not noticed[cp_name] then
-                local owner_info = sm.by_side[owner]
-                if owner_info and owner_info.PlayerRef then
-                    spawn_area_marker(
-                        env,
-                        host,
-                        state,
-                        owner_info.PlayerRef,
-                        data.spawn_notice_type,
-                        cp_name,
-                        pos.x,
-                        pos.y
-                    )
-                end
+        if owner and pos and not noticed[cp_name] then
+            local owner_info = sm.by_side[owner]
+            if owner_info and owner_info.PlayerRef then
+                spawn_area_marker(
+                    env,
+                    host,
+                    state,
+                    owner_info.PlayerRef,
+                    data.spawn_notice_type,
+                    cp_name,
+                    pos.x,
+                    pos.y
+                )
             end
         end
     end
@@ -906,7 +922,12 @@ local function activate_if_carried(env, host, sm, state)
     state.suppress_capture = false
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
     snapshot_initial_works(env, host, state)
-    spawn_held_markers(env, host, sm, state)
+    spawn_notice_markers(env, host, sm, state)
+    local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() == true
+    state.defer_nobuild = deferred_restore
+    if not deferred_restore then
+        spawn_nobuild_zones(env, host, sm, state)
+    end
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
 end
@@ -976,6 +997,8 @@ function runtime.open(env, host)
         cp_positions = {},
         initial_works = {},
         spawned_markers = {},
+        nobuild_spawned = false,
+        defer_nobuild = false,
         magnets = {},
         by_flag = {},
         seq = {},
@@ -989,6 +1012,16 @@ function runtime.open(env, host)
 
     local driver = {}
 
+    function driver.protect_work(ref)
+        if state.closed or not ref or type(host.game.Get_Object_ID) ~= 'function' then
+            return
+        end
+        local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
+        if ok_id and oid ~= nil then
+            state.initial_works[oid] = true
+        end
+    end
+
     function driver.can_edit_work(x, y)
         if state.closed or not state.active then
             return true
@@ -999,7 +1032,7 @@ function runtime.open(env, host)
     end
 
     function driver.on_work(event_data)
-        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' then
+        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' or not state.nobuild_spawned then
             return
         end
         local obj = type(event_data) == 'table' and event_data.Object or nil
@@ -1029,9 +1062,17 @@ function runtime.open(env, host)
         end
         if state.phase == 'PRE_BATTLE' then
             state.pre_ticks = state.pre_ticks + (dt or 1)
-            local ok_w, err_w = pcall(audit_new_works, env, host, state)
-            if not ok_w then
-                log_fault_once(host, state, 'nobuild', err_w)
+            -- If native recreate was suppressed, defer no-build rollout & new-work removal past Push.back
+            -- (ticks 0..11) so Deep Front restored/relief works are never blocked or rolled back.
+            if state.defer_nobuild and not state.nobuild_spawned and state.pre_ticks >= 12 then
+                snapshot_initial_works(env, host, state)
+                spawn_nobuild_zones(env, host, sm, state)
+            end
+            if state.nobuild_spawned then
+                local ok_w, err_w = pcall(audit_new_works, env, host, state)
+                if not ok_w then
+                    log_fault_once(host, state, 'nobuild', err_w)
+                end
             end
             audit_forward_cap(env, host, sm, state)
             return

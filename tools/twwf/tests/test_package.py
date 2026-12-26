@@ -314,7 +314,11 @@ class CombinedTrialTest(DailyPair):
             (objects,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalGameObjectXMLFiles")
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
-                [node.text for node in objects], ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"]
+                [node.text for node in objects],
+                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_HeldGround.xml"],
+            )
+            self.assertEqual(
+                files[player_front.HELD_GROUND_XML], (Path("mod") / player_front.HELD_GROUND_XML).read_bytes()
             )
             bombers = ET.fromstring(files[player_front.BOMBERS])
             self.assertEqual(
@@ -343,6 +347,8 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            hg_captions = package.fallback_labels(Path(player_front.HELD_GROUND_TEXT).read_bytes())
+            self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
             hooks = package.LUA + "V2/Hooks.lua"
             corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")
             with self.assertRaises(ValueError):

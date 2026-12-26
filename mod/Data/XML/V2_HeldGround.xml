@@ -8,13 +8,13 @@
 -->
 <ObjectTypeList>
   <ObjectTypeClass Name="V2_HeldGround_NoBuild_Zone" Variant="Base_Structure_Object" Classification="Building">
+    <EffectSystemComponent/>
     <ObjectStateComponent>
       <DefaultProperties>
         <Entry>Insignificant</Entry>
         <Entry>Structure</Entry>
         <Entry>DamageInvulnerable</Entry>
         <Entry>NotTargetable</Entry>
-        <Entry>NoStructurePlacementChecks</Entry>
       </DefaultProperties>
     </ObjectStateComponent>
     <PositionComponent>
@@ -27,11 +27,13 @@
       <TrackPassability>False</TrackPassability>
       <TrackInBrush>False</TrackInBrush>
     </PositionComponent>
-    <ModelComponent>
-      <AssetName>w_flag_marker_White.alo</AssetName>
+    <ActorAnimationComponent>
+      <AssetName>Null_Hardpoint_00.alo</AssetName>
       <Scale>1.0</Scale>
-      <RenderInGame>false</RenderInGame>
-    </ModelComponent>
+      <IsOpaqueNonOccluding network="client">False</IsOpaqueNonOccluding>
+      <RendersWhenOccluded network="client">False</RendersWhenOccluded>
+      <AnimTemplateName network="client">Structure</AnimTemplateName>
+    </ActorAnimationComponent>
     <SelectComponent>
       <IsSelectable>False</IsSelectable>
     </SelectComponent>
@@ -60,50 +62,62 @@
         </Entry>
       </RolloutData>
     </StructureComponent>
+    <StructureConstructionComponent>
+      <StartingHealthPercentage>1.0</StartingHealthPercentage>
+    </StructureConstructionComponent>
   </ObjectTypeClass>
 
   <ObjectTypeClass Name="V2_HeldGround_SpawnNotice" Variant="Base_Structure_Object" Classification="Building">
+    <EffectSystemComponent/>
     <ObjectStateComponent>
       <DefaultProperties>
         <Entry>Insignificant</Entry>
         <Entry>Structure</Entry>
         <Entry>DamageInvulnerable</Entry>
         <Entry>NotTargetable</Entry>
-        <Entry>IgnoreStructureDuringPlacement</Entry>
-        <Entry>NoStructurePlacementChecks</Entry>
       </DefaultProperties>
     </ObjectStateComponent>
     <PositionComponent>
       <Extent>
-        <X>10</X>
-        <Y>10</Y>
+        <X>25</X>
+        <Y>25</Y>
         <Z>0</Z>
       </Extent>
       <PlaceableByEditor>False</PlaceableByEditor>
       <TrackPassability>False</TrackPassability>
       <TrackInBrush>False</TrackInBrush>
     </PositionComponent>
-    <ModelComponent>
-      <AssetName>w_flag_marker_White.alo</AssetName>
-      <Scale>2.0</Scale>
-      <RenderInGame>true</RenderInGame>
-    </ModelComponent>
+    <ActorAnimationComponent>
+      <AssetName>w_flag_marker_white.alo</AssetName>
+      <Scale>4.0</Scale>
+      <IsOpaqueNonOccluding network="client">False</IsOpaqueNonOccluding>
+      <RendersWhenOccluded network="client">False</RendersWhenOccluded>
+      <AllowAllyStatusColor network="client">True</AllowAllyStatusColor>
+      <AnimTemplateName network="client">Structure</AnimTemplateName>
+      <UpdateFOWVisibilityDuringPreBattle network="client">false</UpdateFOWVisibilityDuringPreBattle>
+    </ActorAnimationComponent>
     <SelectComponent>
-      <IsSelectable>True</IsSelectable>
-      <IsSelectablePreBattle>True</IsSelectablePreBattle>
+      <IsSelectable>true</IsSelectable>
     </SelectComponent>
+    <ObjectTooltipProviderComponent/>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_HELD_GROUND_NOTICE_NAME</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_HELD_GROUND_NOTICE_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+    <FogOfWarComponent>
+      <StartsPreviouslyRevealed>True</StartsPreviouslyRevealed>
+      <ShowLastSeenState>True</ShowLastSeenState>
+      <AllowFoggedModelCollision network="client">true</AllowFoggedModelCollision>
+    </FogOfWarComponent>
     <RadarMapComponent>
       <ShowMode>RadarShowAlways</ShowMode>
       <ShowTooltip>True</ShowTooltip>
       <ShowTooltipWhenFogged>True</ShowTooltipWhenFogged>
-      <IconName>i_Radar_Map_Spawn.tga</IconName>
+      <IconName>i_radar_POI_blip.tga</IconName>
       <IconSize>
-        <X>0.05</X>
-        <Y>0.05</Y>
+        <X>0.025</X>
+        <Y>0.025</Y>
       </IconSize>
-      <SortOrder>3</SortOrder>
-      <BlipUsesFactionColor>True</BlipUsesFactionColor>
-      <IgnoreModelHiddenTestInPreBattle>true</IgnoreModelHiddenTestInPreBattle>
     </RadarMapComponent>
     <StructureComponent>
       <AffectsPassability>False</AffectsPassability>
@@ -114,9 +128,8 @@
       <IsPowerSource>False</IsPowerSource>
       <RequiresPower>false</RequiresPower>
     </StructureComponent>
-    <EncyclopediaComponent>
-      <ObjectNameTextID>TEXT_V2_HELD_GROUND_NOTICE_NAME</ObjectNameTextID>
-      <ObjectDescriptionTextID>TEXT_V2_HELD_GROUND_NOTICE_DESC</ObjectDescriptionTextID>
-    </EncyclopediaComponent>
+    <StructureConstructionComponent>
+      <StartingHealthPercentage>1.0</StartingHealthPercentage>
+    </StructureConstructionComponent>
   </ObjectTypeClass>
 </ObjectTypeList>

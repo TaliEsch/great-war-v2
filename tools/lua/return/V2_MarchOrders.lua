@@ -50,7 +50,7 @@ local function ports(host, remove_work)
     host.show = Misc.StartTacticalStrategicGameEvent
     host.debit = debit
 end
-local function deploy(host, offer, env, seat, remove_work)
+local function deploy(host, offer, env, seat, remove_work, protect_work)
     ports(host, remove_work)
     local entry = host.entry
     local place = host.place
@@ -60,7 +60,11 @@ local function deploy(host, offer, env, seat, remove_work)
         if entry then
             entry.started = true
         end
-        return place(...)
+        local ref, why = place(...)
+        if ref and type(protect_work) == 'function' then
+            pcall(protect_work, ref)
+        end
+        return ref, why
     end
     if entry then
         assert(
@@ -198,6 +202,9 @@ local function hg_host(link, base_game, locate, ticket, remove_work)
         timers = timers,
         spawn_marker = spawn_hg_marker,
         remove_work = remove_work,
+        is_restoring = function()
+            return V2Engine.Get_Native_Recreate_Suppressed() == true
+        end,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -307,7 +314,11 @@ local function install()
         host.editable = function(x, y)
             return not hg_driver or hg_driver.can_edit_work(x, y)
         end
-        local ok, result = pcall(deploy, host, offer, env, seat, remove_work)
+        local ok, result = pcall(deploy, host, offer, env, seat, remove_work, function(ref)
+            if hg_driver then
+                hg_driver.protect_work(ref)
+            end
+        end)
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.
             active = false
