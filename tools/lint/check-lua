@@ -105,6 +105,7 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua
     mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
     tools/lua/V2_TESTHeldGround.lua
+    tools/lua/return/V2_ApproachOrders.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -661,6 +662,16 @@ accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
 accept 79 'return V2Engine.Log("INFO", "ok")'
 for bad in io os debug Force_Team_Win PGServer.Create_Object V2Engine.Remove_Structure Misc; do
     forbid 79 "return $bad"
+done
+
+accept 80 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
+accept 80 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
+forbid 80 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
+forbid 80 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
+forbid 60 'return InstanceInfo'
+forbid 63 'return InstanceInfo'
+for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
+    forbid 80 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

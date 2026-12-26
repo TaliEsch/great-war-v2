@@ -145,9 +145,21 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         end,
     }
 end
-local function returning(leaf)
+local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+local function returning(leaf, routes)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
-    return live == true and region == 32 and depth == 1 and side == 'ALLIED' and name == leaf
+    if live ~= true or depth ~= 1 then
+        return false
+    end
+    if routes then
+        -- An overridden opening has no stock-leaf receipt. Match the exact
+        -- region, mapped alias and attacking army before reserving a line.
+        local route = routes.routes[region]
+        local site = route and routes.sites[route.sites[1]]
+        local army = route and approachArmies[route.attacker]
+        return army ~= nil and side == army and name == nil and site and site.parent and site.instance == leaf
+    end
+    return region == 32 and side == 'ALLIED' and name == leaf
 end
 local HG_MARKERS = {
     V2_HeldGround_NoBuild_Zone = true,
@@ -322,6 +334,13 @@ local function install()
                 'lost log'
             )
             return
+        end
+        if offer.standing and offer.target.depth == 1 then
+            local data = env.depthData
+            local route = data.routes[offer.target.region]
+            if data.sites[route.sites[1]].parent then
+                assert(returning(offer.target.instance, data), 'wrong approach receipt')
+            end
         end
         assert(not active, 'repeated deployment')
         active = true

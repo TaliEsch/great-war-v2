@@ -259,6 +259,10 @@ local function collect(lines, prefix, fields, writable, path)
             write = not field.read_only
         end
         if field.fields then
+            -- A new scope can rebind an import without writing to that import's fields.
+            if write and name == 'InstanceInfo' and path == 'tools/lua/return/V2_ApproachOrders.lua' then
+                lines[#lines + 1] = '  InstanceInfo: {property: override-fields}'
+            end
             collect(lines, name .. '.', field.fields, write, path)
         elseif strings[name] then
             lines[#lines + 1] = '  '

@@ -105,7 +105,7 @@ end
 
 local function land(confirm, t, count)
     local report = assert(t.plan())
-    confirm(report.count == count + 2 and t.probes >= count and t.writes == 0)
+    confirm(report.count == count + 2 and t.probes >= count and t.writes == 0, t.field.instance .. t.log)
     local step = t.push(report)
     confirm(step() == 'pending' and t.writes == count)
     confirm(step() == 'ready')

@@ -72,11 +72,7 @@ def build(art=None):
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
-    stock = pkg.WORK / "game/ModTools/src"
-    for guard in (pkg.front_stock, pkg.rain_stock, pkg.bombers_stock, pkg.intel_stock, pkg.railheads_stock):
-        guard(stock)
-    for seat in (pilot.GERMAN, march.ALLIES):
-        pkg._campaign_entry(seat)
+    stock = player_front.checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     placeholder = art if art is not None else pkg.manager_jpeg(pkg.manager_frame()[0])
     files = payload(rev, pair, pkg.original(pkg.ORDER_PIN), placeholder)
