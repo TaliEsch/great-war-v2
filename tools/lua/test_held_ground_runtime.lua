@@ -914,10 +914,11 @@ local function test_march_orders_stock_timer_and_fault_logging()
     -- Fault logging once when a callback throws during audit
     local w_err =
         make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local d_err = assert(HGRuntime.open(senv, w_err.host), 'runtime opens before audit fault')
     w_err.host.game.ObjectSet_Values = function()
         error('boom_audit')
     end
-    local d_err = assert(HGRuntime.open(senv, w_err.host), 'runtime survives audit fault')
+    d_err.on_company()
     d_err.on_company()
     local fault_hits = 0
     for _, line in ipairs(logs) do
