@@ -65,7 +65,7 @@ local function scenario(mode, writes, frozen)
         end
     end
     env.print = function(line)
-        check(line == 'V2: winter ground unconfirmed')
+        check(line == 'V2 frost stop reason=winter-ground need=confirmed-owner-state got=unconfirmed')
         warnings = warnings + 1
     end
     read(dir .. 'MapScripts/V2_Ground_Painted.lua', env)
@@ -81,9 +81,10 @@ local function scenario(mode, writes, frozen)
         check(a == 'stock' and b == nil and c == i and weather == i, mode)
         check(sent == writes and state == frozen, mode)
     end
-    if mode == 'winter' or mode == 'already' then
+    local skipped = mode == 'summer' or mode == 'skirmish' or mode == 'swapped'
+    if skipped or mode == 'winter' or mode == 'already' then
         check(warnings == 0, mode)
-    elseif mode == 'no effect' or mode == 'throw' then
+    else
         check(warnings == 1, mode)
     end
     check(readback == (mode == 'throw' and 0 or writes), mode)

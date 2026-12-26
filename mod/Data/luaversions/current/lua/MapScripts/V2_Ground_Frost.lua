@@ -20,7 +20,9 @@ local function freeze()
     local neutral = PGGame.Get_Environment_Player()
     local id, a, b = player_id(neutral), player_id(human), player_id(enemy)
     assert(id ~= a and id ~= b and a ~= b and id == player_id(MapData.EnvironInfo.PlayerRef), 'ambiguous owner')
-    if PGGame.Is_Object_In_State(neutral, winter) == false then
+    local state = PGGame.Is_Object_In_State(neutral, winter)
+    assert(state == true or state == false, 'unknown season')
+    if state == false then
         -- Add_Object_State returns nil even on success. The planner reads
         -- this same state, never an assumed month or a cached success flag.
         PGServer.Add_Object_State(neutral, winter)
@@ -34,7 +36,7 @@ local function after(...)
     if not attempted then
         attempted = true
         if not pcall(freeze) then
-            print('V2: winter ground unconfirmed')
+            print('V2 frost stop reason=winter-ground need=confirmed-owner-state got=unconfirmed')
         end
     end
     return ...
