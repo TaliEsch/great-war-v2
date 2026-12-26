@@ -585,7 +585,7 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
             and events_ref[1].after == 1
     )
     confirm(env_ref.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.cpp_refused_stack == true)
-    -- Next ConductMovement resets targets_ready and enforces rail = 1, so CanMoveCorps returns 0 for occupied region 19.
+    -- Next ConductMovement resets targets_ready and enforces rail = 1, so CanMoveCorps returns 0 on region 19.
     env_ref.TGWStrategicAI:ConductMovement()
     confirm(#env_ref.TGWStrategicAI.MovementOrders == 0)
     local m = env_ref.TGWStrategicAI:CanMoveCorps(

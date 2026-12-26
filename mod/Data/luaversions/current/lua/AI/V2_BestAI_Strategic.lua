@@ -50,34 +50,46 @@ if deps_ok then
     end)
 end
 
+local function capture_stock_origs(host)
+    if type(TGWStrategicAI) ~= 'table' then
+        return
+    end
+    host.orig_on_cleared = TGWStrategicAI.OnAIClearedToStart
+    host.orig_end_turn = TGWStrategicAI.EndTurn
+    host.orig_conduct_move = TGWStrategicAI.ConductMovement
+    host.orig_can_move = TGWStrategicAI.CanMoveCorps
+    host.orig_plan_attacks = TGWStrategicAI.PlanAttacks
+    host.orig_espionage = TGWStrategicAI.ConductEspionage
+end
+
+local function init_host()
+    local host = {
+        stock_ok = stock_ok,
+        deps_ok = deps_ok,
+        core = Core,
+        store = Store,
+        util = Util,
+        data = StratData,
+        rule = StratRule,
+        adapter = StratAdapter,
+        runtime = nil,
+        hydrated_root = nil,
+        witness = nil,
+        orig_init = type(InitializeAI) == 'function' and InitializeAI or nil,
+        front_threat = {},
+        cap_tanks = {},
+        cap_arty = {},
+        cap_air = {},
+        targets_ready = false,
+    }
+    capture_stock_origs(host)
+    return host
+end
+
 -- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
 -- only serializes plain state in `V2_BestAI_StratState` and never touches witness closures).
 ---@type table<string, any>
-local HOST = {
-    stock_ok = stock_ok,
-    deps_ok = deps_ok,
-    core = Core,
-    store = Store,
-    util = Util,
-    data = StratData,
-    rule = StratRule,
-    adapter = StratAdapter,
-    runtime = nil,
-    hydrated_root = nil,
-    witness = nil,
-    orig_init = type(InitializeAI) == 'function' and InitializeAI or nil,
-    orig_on_cleared = type(TGWStrategicAI) == 'table' and TGWStrategicAI.OnAIClearedToStart or nil,
-    orig_end_turn = type(TGWStrategicAI) == 'table' and TGWStrategicAI.EndTurn or nil,
-    orig_conduct_move = type(TGWStrategicAI) == 'table' and TGWStrategicAI.ConductMovement or nil,
-    orig_can_move = type(TGWStrategicAI) == 'table' and TGWStrategicAI.CanMoveCorps or nil,
-    orig_plan_attacks = type(TGWStrategicAI) == 'table' and TGWStrategicAI.PlanAttacks or nil,
-    orig_espionage = type(TGWStrategicAI) == 'table' and TGWStrategicAI.ConductEspionage or nil,
-    front_threat = {},
-    cap_tanks = {},
-    cap_arty = {},
-    cap_air = {},
-    targets_ready = false,
-}
+local HOST = init_host()
 
 local function num(v, fallback)
     local n = tonumber(v)
