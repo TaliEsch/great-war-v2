@@ -13,8 +13,8 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from PIL import Image
 
-from tools import daily
-from tools.twwf import game_data, march, package, pilot, player_front
+from tools import daily, finish
+from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -229,10 +229,10 @@ class CombinedTrialTest(DailyPair):
         b"</AI_Personalities>"
     )
 
-    def test_seal_front_and_validate_unpacked_payload(self):
+    @contextmanager
+    def _seal_patches(self, replay_mod):
         pins = {package.PAIR_PIN: self.pair, package.ORDER_PIN: self.order}
-        check, replay = game_data.check_lua, player_front.replay
-        projected = []
+        check, replay_fn = game_data.check_lua, replay_mod.replay
         with (
             daily_workspace() as (rev, version),
             patch.object(package, "ORDER_REVISION", "HEAD"),
@@ -248,13 +248,18 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "_campaign_entry") as seat,
             patch.object(game_data, "check_xml") as xml,
             patch.object(game_data, "check_lua", side_effect=lambda root, *_: check(root, None, None)),
-            patch.object(player_front, "replay", side_effect=lambda root, _: replay(root)),
+            patch.object(replay_mod, "replay", side_effect=lambda root, _: replay_fn(root)),
         ):
+            yield rev, version, (bombers, intel, rails, rain), pers, seat, xml
+
+    def test_seal_front_and_validate_unpacked_payload(self):
+        projected = []
+        with self._seal_patches(player_front) as (rev, version, guards, pers, seat, xml):
             art = daily.trial_tile(front=True)
             path, digest = player_front.build(art, lambda root: projected.append(package.readback(root)))
             version.assert_called_once_with("docs/FRONT.md")
             pers.assert_called_once_with(silent=False)
-            for guard in (bombers, intel, rails, rain):
+            for guard in guards:
                 guard.assert_called_once_with(package.WORK / "game/ModTools/src")
             self.assertEqual(path.name, f"V2-integrated-{rev[:12]}.zip")
             archive = package.WORK / path
@@ -269,6 +274,58 @@ class CombinedTrialTest(DailyPair):
             with Image.open(BytesIO(tile)) as frame:
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projected, [self.pair | {package.ART: tile}])
+
+    @contextmanager
+    def _front_patches(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
+            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
+        ):
+            yield rev, bake, deploy
+
+    def test_held_ground_archive_seals_verdun_d1_only(self):
+        with self._front_patches() as (rev, _, _):
+            files = held_ground_test.payload(rev, self.pair, self.order, b"front")
+            self.assertIn(march.SCRIPTS + held_ground_test.HELPER, files)
+            sectors = ET.fromstring(files[player_front.SECTORS])
+            bound = {e.attrib["Name"]: e.findtext("LuaMapScriptName") for e in sectors}
+            self.assertEqual(bound[held_ground_test.LEAF], rf"lua\MapScripts\{held_ground_test.HELPER}")
+            for leaf, script in bound.items():
+                if leaf != held_ground_test.LEAF:
+                    self.assertEqual(script, r"lua\MapScripts\V2_MarchOrders.lua")
+            root = package.WORK / "hg-test"
+            stage(root, files)
+            game_data.check_xml(root, None)
+            held_ground_test._player_subset(files)
+            held_ground_test.replay(root)
+            for bad in (
+                {march.SCRIPTS + "V2_TESTExtra.lua": b"return 1"},
+                {
+                    player_front.SECTORS: files[player_front.SECTORS].replace(
+                        b"V2_MarchOrders.lua", b"V2_TESTHeldGround.lua", 1
+                    )
+                },
+                {march.SCRIPTS + "V2_MarchOrders.lua": files[march.SCRIPTS + "V2_MarchOrders.lua"] + b" -- altered"},
+            ):
+                with self.subTest(bad=list(bad)), self.assertRaises(ValueError):
+                    held_ground_test._player_subset(files | bad)
+
+    def test_seal_held_ground_via_finish_and_validate_extracted(self):
+        with self._seal_patches(held_ground_test) as (rev, version, _, _, _, xml):
+            path, digest = finish.build(winner="held-ground", scale=None)
+            version.assert_called_once_with(held_ground_test.GUIDE)
+            self.assertEqual(path.name, f"V2-TEST-held-ground-{rev[:12]}.zip")
+            archive = package.WORK / path
+            self.assertEqual(package.digest(archive.read_bytes()), digest)
+            xml.assert_called_once_with(archive.parent / "V2_TEST", package.WORK / "game/ModTools/src")
+            with ZipFile(archive) as bundle:
+                self.assertEqual(bundle.read("INSTALL.md"), Path(held_ground_test.GUIDE).read_bytes())
+                self.assertEqual(
+                    ET.fromstring(bundle.read("V2_TEST/" + META)).findtext("ModInfo/Name"), "V2_TEST held-ground"
+                )
 
     def _assert_front_ai_files(self, rev, files):
         self.assertEqual(
@@ -296,13 +353,7 @@ class CombinedTrialTest(DailyPair):
         self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
 
     def test_player_front_both_seats_and_original_skirmishes(self):
-        with (
-            daily_workspace() as (rev, _),
-            patch.object(package, "ORDER_REVISION", "HEAD"),
-            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
-            patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
-            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
-        ):
+        with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
