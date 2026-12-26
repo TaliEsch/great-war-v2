@@ -1416,4 +1416,79 @@ function rule.log_spawn_unlock(cp_name, reason, elapsed)
     return string.format('HG spawn unlock cp=%s reason=%s elapsed=%d', cp_name, reason, elapsed)
 end
 
+---@param rem number?
+---@return string
+local function format_rem(rem)
+    if type(rem) ~= 'number' then
+        return 'na'
+    end
+    return tostring(math.floor(rem + 0.5))
+end
+
+---@param region integer
+---@param depth integer
+---@param cp_name string
+---@param owner string
+---@param elapsed number?
+---@param rem number?
+---@param frozen boolean
+---@return string
+function rule.log_capture(region, depth, cp_name, owner, elapsed, rem, frozen)
+    return string.format(
+        'HG capture %d:%d cp=%s owner=%s t=%d rem=%s frozen=%s',
+        region,
+        depth,
+        cp_name,
+        owner,
+        math.floor((elapsed or 0) + 0.5),
+        format_rem(rem),
+        frozen and 'true' or 'false'
+    )
+end
+
+---@param region integer
+---@param depth integer
+---@param reason string
+---@param count integer
+---@param elapsed number?
+---@param rem number?
+---@return string
+function rule.log_freeze(region, depth, reason, count, elapsed, rem)
+    return string.format(
+        'HG freeze %d:%d reason=%s count=%d t=%d rem=%s',
+        region,
+        depth,
+        reason,
+        count,
+        math.floor((elapsed or 0) + 0.5),
+        format_rem(rem)
+    )
+end
+
+---@param region integer
+---@param depth integer
+---@param reason string
+---@param phase string
+---@return string
+function rule.log_freeze_skip(region, depth, reason, phase)
+    return string.format('HG freeze skip %d:%d reason=%s phase=%s', region, depth, reason, phase)
+end
+
+---@param region integer
+---@param depth integer
+---@param frozen boolean
+---@param fallback boolean
+---@param count integer
+---@return string
+function rule.log_close(region, depth, frozen, fallback, count)
+    return string.format(
+        'HG close %d:%d frozen=%s fallback=%s count=%d',
+        region,
+        depth,
+        frozen and 'true' or 'false',
+        fallback and 'true' or 'false',
+        count
+    )
+end
+
 return rule
