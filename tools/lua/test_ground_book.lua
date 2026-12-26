@@ -65,7 +65,7 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     if shape then
         local rows = assert(project())
         confirm(rows[13].rawY == shape.direction * 12600)
-        confirm(rows[13].side == run.side and rows[6].side ~= run.side)
+        confirm(rows[13].side ~= run.side and rows[6].side == run.side)
         local shaped = { depthData = run.depthData }
         for key, value in pairs(env) do
             shaped[key] = shaped[key] or value
