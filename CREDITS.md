@@ -1,0 +1,59 @@
+# Photo and Music Credits — The Great War V2
+
+No AI-made media. Every photograph and music track included in **The Great War V2** presentation package is human-made and licensed under Public Domain, CC BY 4.0, or CC BY-SA 3.0 DE terms.
+
+---
+
+## Archival Photography (Loading Screens & Turn-1 Briefings)
+
+### Public Domain (Imperial War Museums, Australian War Memorial, BnF Gallica, BUFA)
+
+| Asset | Subject & Archive ID | Photographer | Date | Licence | Source |
+|---|---|---|---|---|---|
+| `IWM Q 1` | Royal Irish Rifles ration party resting in a communication trench, Battle of the Somme | Royal Engineers No 1 Printing Company | July 1916 | Public Domain (`PD-BritishGov`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Royal_Irish_Rifles_ration_party_Somme_July_1916.jpg) |
+| `IWM 18-pdr Langemarck` | British gunners hauling an 18-pounder field gun through mud, Battle of Poelcappelle / Third Ypres | British Official Photographer | 16 Oct 1917 | Public Domain (`PD-BritishGov`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:18PounderInMudLangemarckThirdYpres16Oct1917.jpg) |
+| `IWM Q 6433` | British Mark IV tank in a German trench at Cambrai | John Warwick Brooke | 20 Nov 1917 | Public Domain (`PD-BritishGov`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_Battle_of_Cambrai,_November-december_1917_Q6433.jpg) |
+| `IWM RFC S.E.5a` | Captain Albert Ball (Royal Flying Corps) in cockpit of his S.E.5a, Western Front | Capt. R. Bryce Collection / IWM | Apr 1917 | Public Domain (`PD-BritishGov`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Albert_Ball_SE5a_cockpit.jpg) |
+| `IWM Q 4012` | Piper of the 7th Seaforth Highlanders, Battle of Bazentin Ridge | John Warwick Brooke | 14 Jul 1916 | Public Domain (`PD-BritishGov`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Bagpiper_Battle_of_Bazentin_Ridge_14-07-1916_IWM_Q_4012.jpg) |
+| `AWM E01220` | Australian 4th Division soldiers on duckboards in Chateau Wood, Ypres | Frank Hurley | 29 Oct 1917 | Public Domain (`PD-Australia`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Chateau_Wood_Ypres_1917.jpg) |
+| `BnF btv1b6951876f` | French 164th Infantry Regiment in frontline trench near Verdun | Agence Rol | 1916 | Public Domain (BnF Gallica) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:(Soldats)_de_1%C3%A8re_ligne_(du_164_%C3%A8me_d%27infanterie_dans_une_tranch%C3%A9e,_r%C3%A9gion_de_Verdun)_-_btv1b6951876f.jpg) |
+| `BUFA 1916` | Aerial view of shell-cratered Fort Douaumont, Verdun | Photographisches Bild- und Film-Amt (BUFA) | Late 1916 | Public Domain (`PD-old`) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Fort_Douaumont_Ende_1916.jpg) |
+
+### Standalone Loading Screens (CC BY-SA 3.0 DE)
+
+Both modified photographs below remain licensed under [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en).
+
+| Asset | Subject & Archive ID | Attribution | Changes Made | Licence | Source |
+|---|---|---|---|---|---|
+| `Bundesarchiv Bild 183-R29825` | German *Stosstrupp* awaiting attack signal, Western Front (1917) | `Bundesarchiv, Bild 183-R29825 / CC-BY-SA 3.0 DE` | Cropped to 16:9 (1920x1080), monochrome toned and lightly vignetted | [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-R29825,_Westfront,_Sto%C3%9Ftrupp_im_Sch%C3%BCtzengraben.jpg) |
+| `Bundesarchiv Bild 183-R05148` | German infantryman on the Western Front (1916) | `Bundesarchiv, Bild 183-R05148 / CC-BY-SA 3.0 DE` | Cropped to 16:9 (1920x1080), monochrome toned and lightly vignetted | [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.en) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_183-R05148,_Westfront,_deutscher_Soldat.jpg) |
+
+---
+
+## Music Suite (In-Game Menu, Strategic & Battle Music)
+
+| Track | Composer | Role | Changes Made | Required Attribution | Licence |
+|---|---|---|---|---|---|
+| *Desperation* | Scott Buckley | Main Menu, Strategic Map | Shortened with fade-in/out, converted to 44.1 kHz stereo MS-ADPCM WAV, loudness matched | `'Desperation' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| *Juggernaut* | Scott Buckley | Tactical Battle | Shortened with fade-in/out, converted to 44.1 kHz stereo MS-ADPCM WAV, loudness matched | `'Juggernaut' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| *Katabasis I* | Scott Buckley | Strategic Map | Shortened with fade-in/out, converted to 44.1 kHz stereo MS-ADPCM WAV, loudness matched | `'Katabasis I' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| *The Cold Battle* | Alexander Nakarada | Tactical Battle | Shortened with fade-in/out, converted to 44.1 kHz stereo MS-ADPCM WAV, loudness matched | `'The Cold Battle' by Alexander Nakarada (https://creatorchords.com) - CC BY 4.0` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| *Prepare for War* | Alexander Nakarada | Tactical Pre-Battle | Shortened with fade-in/out, converted to 44.1 kHz stereo MS-ADPCM WAV, loudness matched | `'Prepare for War' by Alexander Nakarada (https://creatorchords.com) - CC BY 4.0` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+---
+
+## Steam Workshop Attribution Block
+
+```text
+PHOTO & MUSIC CREDITS (NO AI-MADE MEDIA)
+Archival photographs (Public Domain via Wikimedia Commons):
+- IWM Official Photographs: Q 1 (Royal Irish Rifles ration party, Somme 1916), Q 6433 (Cambrai 1917), Q 4012 (Bazentin Ridge 1916), 18-pdr at Langemarck (16 Oct 1917), Capt. Albert Ball RFC S.E.5a (Apr 1917)
+- Australian War Memorial: E01220 (Frank Hurley, Chateau Wood 1917)
+- BnF Gallica / Agence Rol: btv1b6951876f (Verdun 1916); BUFA Fort Douaumont (late 1916)
+Standalone loading screens (CC BY-SA 3.0 DE — cropped, toned; modified images remain CC BY-SA 3.0 DE):
+- Bundesarchiv, Bild 183-R29825 & Bild 183-R05148 / CC-BY-SA 3.0 DE
+Music (CC BY 4.0 — shortened, converted to WAV, loudness matched):
+- 'Desperation', 'Juggernaut', 'Katabasis I' by Scott Buckley — CC-BY 4.0 (www.scottbuckley.com.au)
+- 'The Cold Battle', 'Prepare for War' by Alexander Nakarada (creatorchords.com) — CC BY 4.0
+Full manifest in CREDITS.md.
+```
