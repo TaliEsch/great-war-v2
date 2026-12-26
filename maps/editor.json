@@ -155,7 +155,10 @@
     "saintemenehoulda": "V2_SAINTE_MENEHOULD_D0_CHEPPY_1916",
     "saintemenehouldb": "V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916",
     "labuissierea": "V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916",
-    "labuissiereb": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916"
+    "labuissiereb": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916",
+    "compiegnea": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
+    "compiegneb": "V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916",
+    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -647,6 +650,18 @@
     "labuissiereb/save": {
       "mode": "crossing",
       "sha256": "9ca5965af2016a6abcb089d864a04c0e49b5a98962c3c16818e43d874ce93449"
+    },
+    "compiegnea/save": {
+      "mode": "crossing",
+      "sha256": "4b44c4bb5edcf704ee18606e0988cef3180e48abd5d50c18fc298e23717f0446"
+    },
+    "compiegneb/save": {
+      "mode": "crossing",
+      "sha256": "f0f38624a424727638fe46f513fab25dc08faac1bf432de4a6e018e62ac713fc"
+    },
+    "compiegnec/save": {
+      "mode": "crossing",
+      "sha256": "8ffc0043d7aa6a583179cc940731d14633c2d862bf5b1b282ee0b6bf81789439"
     }
   }
 }
