@@ -16,6 +16,7 @@ local stock_ok = ok_stock
 
 local Core, Store, Util, StratData, StratRule, StratAdapter
 local PersonasData, PersonasRule
+local CheatsData, CheatsRule, CheatsBridge
 local deps_ok = stock_ok
 
 local function require_table(fn)
@@ -38,6 +39,37 @@ local function require_optional_table(fn)
     return (ok and type(mod) == 'table') and mod or nil
 end
 
+local function load_optional_deps()
+    PersonasData = require_optional_table(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = require_optional_table(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
+    CheatsData = require_optional_table(function()
+        return require('V2.Mechanics.ai_cheatsData')
+    end)
+    CheatsRule = require_optional_table(function()
+        return require('V2.Mechanics.ai_cheats')
+    end)
+    CheatsBridge = require_optional_table(function()
+        return require('ModSettings.AICheatsBridge')
+    end)
+    if not (CheatsData and CheatsRule and CheatsBridge and type(CheatsBridge.sync_strategic) == 'function') then
+        CheatsData, CheatsRule, CheatsBridge = nil, nil, nil
+    end
+end
+
 if deps_ok then
     StratData = require_table(function()
         return require('V2.Mechanics.enemy_commander_strategicData')
@@ -57,22 +89,7 @@ if deps_ok then
     Util = require_table(function()
         return require('V2.Util')
     end)
-    PersonasData = require_optional_table(function()
-        return require('V2.Mechanics.general_personasData')
-    end)
-    PersonasRule = require_optional_table(function()
-        return require('V2.Mechanics.general_personas')
-    end)
-    if
-        not (
-            PersonasData
-            and PersonasRule
-            and type(PersonasRule.valid_personas) == 'function'
-            and PersonasRule.valid_personas(PersonasData)
-        )
-    then
-        PersonasData, PersonasRule = nil, nil
-    end
+    load_optional_deps()
 end
 
 local function capture_stock_origs(host)
@@ -85,6 +102,8 @@ local function capture_stock_origs(host)
     host.orig_can_move = TGWStrategicAI.CanMoveCorps
     host.orig_plan_attacks = TGWStrategicAI.PlanAttacks
     host.orig_espionage = TGWStrategicAI.ConductEspionage
+    host.orig_update_supply = TGWStrategicAI.UpdateSupply
+    host.orig_enforced_tech = TGWStrategicAI.EnforcedTechProgression
 end
 
 local function init_host()
@@ -99,6 +118,11 @@ local function init_host()
         adapter = StratAdapter,
         personas_data = PersonasData,
         personas_rule = PersonasRule,
+        cheats_data = CheatsData,
+        cheats_rule = CheatsRule,
+        cheats_bridge = CheatsBridge,
+        cheats = {},
+        cheat_vstate = {},
         runtime = nil,
         hydrated_root = nil,
         witness = nil,
@@ -139,6 +163,9 @@ local function make_runtime()
     if HOST.personas_rule and HOST.personas_data then
         mods[#mods + 1] = { rule = HOST.personas_rule, data = HOST.personas_data }
     end
+    if HOST.cheats_rule and HOST.cheats_data then
+        mods[#mods + 1] = { rule = HOST.cheats_rule, data = HOST.cheats_data }
+    end
     return {
         config = {
             schema = 3,
@@ -155,6 +182,29 @@ local function make_runtime()
         log = { result = noop, candidate = noop, ignored = noop, event = noop },
         modules = mods,
     }
+end
+
+local function backfill_cheats_slot(saved)
+    if
+        not (HOST.cheats_rule and HOST.cheats_data)
+        or type(saved) ~= 'table'
+        or saved.version ~= 3
+        or type(saved.slots) ~= 'table'
+        or saved.slots.ai_cheats ~= nil
+    then
+        return saved
+    end
+    local copy = {}
+    for k, v in pairs(saved) do
+        copy[k] = v
+    end
+    local slots = {}
+    for k, v in pairs(saved.slots) do
+        slots[k] = v
+    end
+    slots.ai_cheats = { version = HOST.cheats_rule.version, data = {} }
+    copy.slots = slots
+    return copy
 end
 
 local function ensure_state()
@@ -174,8 +224,10 @@ local function ensure_state()
         HOST.hydrated_root = s.root
     elseif s.root ~= HOST.hydrated_root then
         -- Table identity changed (restored from a V2 campaign save by PG_Load):
-        -- re-validate plain saved state through V2/Store (`is_load = true`).
-        local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, s.root, true)
+        -- re-validate plain saved state through V2/Store (`is_load = true`), backfilling
+        -- `slots.ai_cheats` on pre-cheats schema=3 saves so persona/habits survive intact.
+        local candidate = backfill_cheats_slot(s.root)
+        local ok, loaded = pcall(HOST.store.start, HOST.runtime, 0, candidate, true)
         local valid_load = ok and type(loaded) == 'table'
         if valid_load then
             s.root = loaded
@@ -183,6 +235,11 @@ local function ensure_state()
             s.root = HOST.store.start(HOST.runtime, 0, nil, false)
         end
         HOST.hydrated_root = s.root
+        HOST.cheat_vstate.server_synced = false
+        HOST.cheat_vstate.orig_gold = nil
+        HOST.cheat_vstate.last_gold_target = nil
+        HOST.cheat_vstate.orig_supply_rate = nil
+        HOST.cheat_vstate.last_supply_target = nil
         emit_witness('on_save_loaded', valid_load)
     end
     s.disabled = false
@@ -325,6 +382,55 @@ local function ensure_cashflow_for_round(ai)
     })
 end
 
+local function noop_update_supply() end
+
+local function apply_free_tech_policy(ai, cheats)
+    if type(ai) ~= 'table' or HOST.cheats_bridge == nil then
+        return
+    end
+    if type(cheats) == 'table' and cheats.free_tech == true then
+        ai.EnforcedTechProgression = HOST.orig_enforced_tech ~= false
+        if type(HOST.orig_update_supply) == 'function' then
+            ai.UpdateSupply = HOST.orig_update_supply
+        end
+    else
+        ai.EnforcedTechProgression = false
+        if type(HOST.orig_update_supply) == 'function' then
+            ai.UpdateSupply = noop_update_supply
+        end
+    end
+end
+
+local function sync_ai_cheats(ai)
+    if HOST.cheats_bridge == nil then
+        return HOST.cheats
+    end
+    local s = ensure_state()
+    if not (HOST.runtime and s.root) then
+        return HOST.cheats
+    end
+    local ok, resolved = pcall(
+        HOST.cheats_bridge.sync_strategic,
+        HOST.runtime,
+        s.root,
+        ai,
+        HOST.cheat_vstate,
+        function(next_cheats)
+            HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
+            apply_free_tech_policy(ai, HOST.cheats)
+        end,
+        HOST.cheat_vstate.kv_bridge
+    )
+    if ok and type(resolved) == 'table' then
+        HOST.cheats = resolved
+        HOST.hydrated_root = s.root
+    else
+        HOST.cheats = {}
+    end
+    apply_free_tech_policy(ai, HOST.cheats)
+    return HOST.cheats
+end
+
 local function analyze_front_and_set_limits(ai)
     local cfg = HOST.data
     local sd = ensure_cashflow_for_round(ai)
@@ -359,6 +465,14 @@ local function analyze_front_and_set_limits(ai)
     ai.MaxBuildTanks = lim.max_tanks
     ai.MaxBuildArtillery = lim.max_arty
     ai.MaxBuildAircraft = lim.max_air
+    if HOST.cheats.relaxed_limits == true and HOST.cheats_data and HOST.cheats_data.relaxed then
+        local rel = HOST.cheats_data.relaxed
+        local bonus = rel.extra_support_caps or 2
+        ai.MaxBuildTanks = ai.MaxBuildTanks + bonus
+        ai.MaxBuildArtillery = ai.MaxBuildArtillery + bonus
+        ai.MaxBuildAircraft = ai.MaxBuildAircraft + bonus
+        ai.AttackPlanning_MinimumWaitTime = rel.wait_turns or 0
+    end
     HOST.last_inf_cost = costs.inf
     HOST.front_threat = front_threat
     return sd
@@ -370,13 +484,17 @@ local function build_support_targets(ai)
     local planned = HOST.adapter.planned_attack_set(ai)
     local pri_mult = num(ai.AttackPlanning_PrimaryAssaultScoreTarget, cfg.default_pri_mult)
     local def_ratio = num(ai.Defense_CorpsVersusEnemyRatio, cfg.default_def_ratio)
+    local support_stack = cfg.rail_default_support_stack
+    if HOST.cheats.relaxed_limits == true and HOST.cheats_data and HOST.cheats_data.relaxed then
+        support_stack = HOST.cheats_data.relaxed.support_stack or support_stack
+    end
     local caps = HOST.rule.compute_support_targets(
         regions,
         HOST.front_threat,
         planned,
         pri_mult,
         def_ratio,
-        cfg.rail_default_support_stack
+        support_stack
     )
     HOST.cap_tanks, HOST.cap_arty, HOST.cap_air = caps.tanks, caps.arty, caps.air
 end
@@ -456,6 +574,7 @@ end
 
 function V2_BestAI_Strat_AttachWitness(w)
     HOST.witness = type(w) == 'table' and w or nil
+    HOST.cheat_vstate.kv_bridge = (type(w) == 'table' and type(w.kv_bridge) == 'table') and w.kv_bridge or nil
 end
 
 function V2_BestAI_Strat_StoreRoot()
@@ -481,6 +600,7 @@ function V2_BestAI_Strat_OnAIClearedToStart(data, params)
         return nil
     end
     ai:UpdateCurrency(true)
+    sync_ai_cheats(ai)
     local sd = ensure_cashflow_for_round(ai)
     update_campaign_persona_habits(ai)
     emit_witness('on_turn_cleared', ai, sd)
@@ -728,6 +848,14 @@ local function build_persona_mult_fn(pst)
     end
 end
 
+local function effective_build_cap(cfg)
+    local cap = cfg.rail_default_build_cap
+    if HOST.cheats.relaxed_limits == true and HOST.cheats_data and HOST.cheats_data.relaxed then
+        return HOST.cheats_data.relaxed.build_cap or cap
+    end
+    return cap
+end
+
 function V2_BestAI_Strat_BuildStructures(self)
     self:UpdateCurrency(true)
     local cfg = HOST.data
@@ -751,7 +879,7 @@ function V2_BestAI_Strat_BuildStructures(self)
         return
     end
     local sorted = HOST.rule.sort_building_candidates(candidates)
-    execute_building_selection(self, sorted, reserve_inf, reserve_major, cfg.rail_default_build_cap, pst)
+    execute_building_selection(self, sorted, reserve_inf, reserve_major, effective_build_cap(cfg), pst)
 end
 
 local function install_hooks(ai)
@@ -784,6 +912,7 @@ function InitializeAI(player_id, faction_type)
         HOST.orig_init(player_id, faction_type)
     end
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
+        sync_ai_cheats(TGWStrategicAI)
         local sd = analyze_front_and_set_limits(TGWStrategicAI)
         emit_witness('on_init', TGWStrategicAI, sd)
     end
