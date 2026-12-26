@@ -32,6 +32,7 @@
 ---@field arty_ready boolean
 ---@field arty_prep_done boolean
 ---@field elapsed_since_yield number
+---@field other_sector_bleeding? boolean
 
 ---@class V2DefenseDecision
 ---@field action 'HOLD'|'HOLD_NO_REAR'|'STOP_FEEDING'|'YIELD_TO_NEXT_LINE'|'HOLD_REAR_KILLBOX'|'COUNTERATTACK'
@@ -159,8 +160,11 @@ function M.effective_willingness(data, persona, reserves)
 end
 
 local function compute_pressure(snap, willingness)
-    local loss_term = clamp((snap.losses_per_min or 0) / 3.0, 0, 1.0) * 0.55
-    local tank_term = snap.tank_threat and 0.35 or 0
+    local lpm = snap.losses_per_min or 0
+    local loss_term = clamp(lpm / 3.0, 0, 1.0) * 0.55
+    -- Down-weight passive standoff tanks (0 contest, <0.2 losses/min) so solo tank bait cannot trip yield.
+    local passive_tank = snap.tank_threat and snap.forward_contested ~= true and lpm < 0.2
+    local tank_term = snap.tank_threat and (passive_tank and 0.15 or 0.35) or 0
     local contest_term = snap.forward_contested and 0.25 or 0
     return clamp((loss_term + tank_term + contest_term) * (0.60 + 0.65 * willingness), 0, 1.5)
 end
@@ -180,6 +184,20 @@ local function decide_post_yield(data, persona, snap, willingness, pressure)
             willingness = willingness,
             pressure = pressure,
             reason = 'prep_reserves_ready',
+        }
+    end
+    local stale_quiet = (snap.elapsed_since_yield or 0) >= (data.yield_decay_s or 60)
+        and snap.forward_contested ~= true
+        and (snap.losses_per_min or 0) <= 0.1
+    if stale_quiet or snap.other_sector_bleeding == true then
+        return {
+            action = 'HOLD',
+            stop_feeding = false,
+            fire_arty = false,
+            allow_bomber = false,
+            willingness = willingness,
+            pressure = pressure,
+            reason = 'release_stale_yield',
         }
     end
     return {
@@ -342,7 +360,7 @@ local function apply_yield_transition(next_state, decision, payload)
         next_state.yielded_y = payload.fwd_y
         next_state.yield_tick = next_state.live_ticks
         next_state.arty_prep_done = false
-    elseif decision.action == 'COUNTERATTACK' then
+    elseif decision.action == 'COUNTERATTACK' or decision.reason == 'release_stale_yield' then
         next_state.yielded = false
         next_state.yielded_trench_id = nil
         next_state.yielded_x = nil

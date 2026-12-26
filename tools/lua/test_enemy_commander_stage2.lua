@@ -3135,4 +3135,463 @@ local function test_patch01_arty_target_filter()
 end
 
 test_patch01_arty_target_filter()
+
+local function test_patch04_failed_axis_memory_and_fort_penalty()
+    local works = {
+        { id = 9201, kind = 'CONTROL_POINT', x = -2000, y = 5000 },
+        { id = 9202, kind = 'CONTROL_POINT', x = 2000, y = 5500 },
+        { id = 9203, kind = 'WIRE', x = -2000, y = 4800 },
+        { id = 9204, kind = 'SPUR_MG_CONCRETE', x = -2000, y = 5100 },
+    }
+    local ax_fort = AttackRule.plan_axis(AttackData, works, 0, 0, {}, nil, nil)
+    confirm(ax_fort ~= nil and ax_fort.id == 9202)
+    local ax_mem = AttackRule.plan_axis(AttackData, {
+        { id = 9201, kind = 'CONTROL_POINT', x = -2000, y = 5000 },
+        { id = 9202, kind = 'CONTROL_POINT', x = 2000, y = 5500 },
+    }, 0, 0, {}, nil, 9201)
+    confirm(ax_mem ~= nil and ax_mem.id == 9202)
+    confirm(AttackRule.valid({ phase = 'HOLD_REBUILD', failed_axis_id = 9201 }, AttackData, 0, Util) == true)
+end
+
+local function test_patch03_picket_call_off()
+    local picket_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 3000,
+        supply = 300,
+        ready_infantry = 6,
+        attack_losses = 0,
+        enemy_objects = {
+            { id = 9101, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, visible = false },
+            { id = 9102, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 3100, visible = true },
+        },
+        assets = {},
+    }
+    local st1 = step_attack_n({
+        phase = 'CLOSING',
+        axis_id = 9101,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        axis_losses = 0,
+    }, picket_p, 1)
+    confirm(st1.wave_arrived == false and st1.phase == 'CLOSING')
+    picket_p.attack_losses = 5.5
+    local st2 = step_attack_n(st1, picket_p, 1)
+    confirm(st2.phase == 'HOLD_REBUILD' and st2.call_off_reason == 'loss')
+
+    -- Post-arrival 1.5x call-off threshold: once wave_arrived == true, 6.0 losses (above 5.0 base
+    -- but below 7.5 = 1.5x) MUST stay pressing the assault; 7.6 losses (>= 7.5) MUST call off.
+    local arrived_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 5800,
+        supply = 300,
+        ready_infantry = 6,
+        attack_losses = 6.0,
+        enemy_objects = {
+            { id = 9101, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000, visible = false },
+            { id = 9102, type_name = 'COMPANY_INF_ALLIED_00', x = 0, y = 5900, visible = true },
+        },
+        assets = {},
+    }
+    local st_arr = step_attack_n({
+        phase = 'ASSAULT',
+        axis_id = 9101,
+        axis_x = 0,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 6,
+        axis_losses = 0,
+    }, arrived_p, 1)
+    confirm(st_arr.phase == 'ASSAULT' and st_arr.called_off == false)
+    arrived_p.attack_losses = 1.6
+    local st_arr_co = step_attack_n(st_arr, arrived_p, 1)
+    confirm(st_arr_co.phase == 'HOLD_REBUILD' and st_arr_co.call_off_reason == 'loss')
+end
+
+local function test_patch02_shattered_infantry_release()
+    local retreated, moved = 0, 0
+    local c_ok = { id = 1, hp = 0.80, x = 0, y = 1000 }
+    local c_sh = { id = 2, hp = 0.15, x = 0, y = 1200 }
+    local ctx = {
+        game = {
+            Get_Object_ID = function(o)
+                return o.id
+            end,
+            Get_Object_X = function(o)
+                return o.x
+            end,
+            Get_Object_Y = function(o)
+                return o.y
+            end,
+            Get_Object_Type_Name = function()
+                return 'COMPANY_INF_GERMAN_00'
+            end,
+            Get_Company_Health = function(o)
+                return o.hp
+            end,
+            Get_Company_Max_Health = function()
+                return 1.0
+            end,
+        },
+        server = {
+            Retreat_Company = function(o)
+                confirm(o.id == 2)
+                retreated = retreated + 1
+            end,
+            Order_Company_With_Target_Position = function()
+                moved = moved + 1
+                return true
+            end,
+        },
+        data = {},
+        defense = {
+            target_pos = function(_, o)
+                return o.x, o.y
+            end,
+        },
+    }
+    confirm(AttackAdapter.count_healthy_infantry(ctx, { infantry = { c_ok, c_sh } }, 0.25) == 1)
+    local sent = AttackAdapter.execute_wave(
+        ctx,
+        { c_ok, c_sh },
+        { x = 0, y = 5000 },
+        1,
+        4,
+        {},
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent == 1 and retreated == 1 and moved == 1)
+
+    -- Catch-22 regression: during HOLD_REBUILD / WAIT_WAVE (execute_wave not called),
+    -- retreat_shattered_infantry still releases <25% companies via Retreat_Company and removes them.
+    local hold_forces = { infantry = { c_ok, c_sh }, tanks = {}, hq_x = 0, hq_y = 0 }
+    local rel_n = AttackAdapter.retreat_shattered_infantry(ctx, hold_forces, 0.25)
+    confirm(rel_n == 1 and #hold_forces.infantry == 1 and hold_forces.infantry[1].id == 1)
+
+    -- Live HOLD_REBUILD tick retreats shattered companies without execute_wave running.
+    local env, gd, orders = make_late_smoke_env(nil, {
+        { id = 9411, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 6000 },
+    }, false, 3)
+    local live_retreats = 0
+    env.PGServer.Retreat_Company = function()
+        live_retreats = live_retreats + 1
+    end
+    local inf_list = gd.Assets.OffensiveCompanies
+    inf_list[1].hp = 0.15
+    inf_list[2].hp = 0.15
+    env.OffenseManager:Init(1, gd)
+    local slot = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack
+    slot.data = {
+        phase = 'HOLD_REBUILD',
+        hold_ticks = 2,
+        called_off = true,
+        last_order = 'CALL_OFF_HOLD',
+    }
+    env.V2_BestAI_DefenseTick()
+    confirm(live_retreats == 2 and orders ~= nil)
+end
+
+local function assert_hq_abort_and_stall(base_p)
+    -- Abort on losses >= 5.0: resets axis_losses to 0 on fallback CP 9302, marks HQ 9309 failed,
+    -- and does NOT leak HQ losses onto 9302 to trigger an immediate false CALL_OFF_HOLD.
+    base_p.hq_status = nil
+    local st_hq_bleed = {
+        phase = 'ASSAULT',
+        axis_id = 9309,
+        axis_x = 0,
+        axis_y = 9000,
+        axis_kind = 'HQ',
+        hq_push_active = true,
+        initial_enemy_cps = 3,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = true,
+        wave_cap = 6,
+        axis_losses = 5.5,
+    }
+    local st_abort_loss = step_attack_n(st_hq_bleed, base_p, 1)
+    confirm(st_abort_loss.hq_push_active == false)
+    confirm(st_abort_loss.axis_id == 9302)
+    confirm(st_abort_loss.axis_losses == 0)
+    confirm(st_abort_loss.failed_axis_id == 9309)
+    confirm(st_abort_loss.phase ~= 'HOLD_REBUILD')
+    -- Next tick on 9302 stays on 9302 without re-diving failed HQ 9309 or calling off.
+    local st_abort_next = step_attack_n(st_abort_loss, base_p, 1)
+    confirm(st_abort_next.axis_id == 9302)
+    confirm(st_abort_next.phase ~= 'HOLD_REBUILD')
+
+    -- Stalled HQ push (phase_ticks >= wave_stall_ticks, mob >= 4, losses < 5.0) replans onto 9302,
+    -- clears hq_push_active, marks HQ failed, and does NOT flip back into an infinite HQ stall loop.
+    local st_hq_stall = {
+        phase = 'CLOSING',
+        phase_ticks = AttackData.wave_stall_ticks,
+        axis_id = 9309,
+        axis_x = 0,
+        axis_y = 9000,
+        axis_kind = 'HQ',
+        hq_push_active = true,
+        initial_enemy_cps = 3,
+        recon_done = true,
+        wave_launched = true,
+        wave_arrived = false,
+        wave_cap = 6,
+        axis_losses = 1.0,
+        stalled_waves = 0,
+    }
+    local st_post_stall = step_attack_n(st_hq_stall, base_p, 1)
+    confirm(st_post_stall.hq_push_active == false)
+    confirm(st_post_stall.axis_id == 9302)
+    confirm(st_post_stall.failed_axis_id == 9309)
+    local st_post_stall2 = step_attack_n(st_post_stall, base_p, 1)
+    confirm(st_post_stall2.hq_push_active == false)
+    confirm(st_post_stall2.axis_id == 9302)
+end
+
+local function test_patch05_breakthrough_hq_push()
+    local base_p = {
+        era = 'mid',
+        hq_x = 0,
+        hq_y = 0,
+        wave_x = 0,
+        wave_y = 5000,
+        supply = 300,
+        ready_infantry = 7,
+        ready_tanks = 1,
+        attack_losses = 0,
+        assets = {},
+        enemy_objects = {
+            { id = 9301, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = -2000, y = 5000, visible = false },
+            { id = 9302, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 2000, y = 5000, visible = false },
+            { id = 9309, type_name = 'TRENCH_HQ_ALLIED', x = 0, y = 9000, visible = false },
+        },
+    }
+    -- Only 1 of 3 CPs captured (2 left): must NOT dive HQ yet.
+    local st1 = step_attack_n({ initial_enemy_cps = 3 }, base_p, 1)
+    confirm(st1.hq_push_active == false and st1.axis_kind == 'CONTROL_POINT')
+    -- 2 of 3 CPs captured (1 left) with 8 mobile & 0 blockers: commits to HQ push with 2-company reserve
+    -- (wave_cap == 6, NOT 8) and does NOT spoof empty_handover.
+    base_p.enemy_objects = {
+        { id = 9302, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 2000, y = 5000, visible = false },
+        { id = 9309, type_name = 'TRENCH_HQ_ALLIED', x = 0, y = 9000, visible = false },
+    }
+    local st2 = step_attack_n({ initial_enemy_cps = 3 }, base_p, 1)
+    confirm(
+        st2.hq_push_active == true
+            and st2.axis_id == 9309
+            and st2.axis_kind == 'HQ'
+            and st2.wave_cap == 6
+            and st2.empty_handover == false
+    )
+    -- Abort: when own HQ is threatened during active HQ push, MUST replan off HQ onto remaining CP 9302.
+    base_p.hq_status = { hq_threatened = true, hq_garrison = 0, available_reserves = 4 }
+    local st_abort = step_attack_n(st2, base_p, 1)
+    confirm(
+        st_abort.hq_push_active == false and st_abort.axis_id == 9302 and st_abort.axis_kind == 'CONTROL_POINT'
+    )
+    assert_hq_abort_and_stall(base_p)
+
+    -- Failed HQ axis after HOLD_REBUILD must NOT immediately re-dive HQ.
+    base_p.hq_status = nil
+    local st_fail = step_attack_n({ initial_enemy_cps = 3, failed_axis_id = 9309 }, base_p, 1)
+    confirm(st_fail.hq_push_active == false and st_fail.axis_id == 9302)
+
+    -- select_prep_target 4800u HQ radius: includes MG spur at 4400u from HQ, excludes at 5000u.
+    local hq_axis = { id = 9309, kind = 'HQ', x = 0, y = 9000 }
+    local near_spur = { id = 9311, kind = 'SPUR_MG', x = 0, y = 4600 }
+    local far_spur = { id = 9312, kind = 'SPUR_MG', x = 0, y = 4000 }
+    local prep_near = AttackRule.select_prep_target(AttackData, { near_spur, far_spur }, {}, hq_axis)
+    confirm(prep_near ~= nil and prep_near.id == 9311)
+    local prep_far = AttackRule.select_prep_target(AttackData, { far_spur }, {}, hq_axis)
+    confirm(prep_far == nil)
+
+    -- V2_AI_Attack HQ 1800u self-defense & turret/spur skip inside candidate_target_priority:
+    -- Infantry on HQ push skips on-axis MG spur/turret AND engages off-axis infantry at 1500u (not 2500u).
+    local attacked_ids = {}
+    local atk_ctx = {
+        game = {
+            Get_Object_ID = function(o)
+                return o.id
+            end,
+            Get_Object_Position = function(o)
+                return o.x, o.y
+            end,
+            Get_Object_Type_Name = function(o)
+                return o.tn
+            end,
+            Get_Company_Health = function()
+                return 1.0
+            end,
+            Get_Company_Max_Health = function()
+                return 1.0
+            end,
+        },
+        server = {
+            Order_Company_With_Target_Object = function(_, _, tgt)
+                attacked_ids[#attacked_ids + 1] = tgt.id
+                return true
+            end,
+            Order_Company_With_Target_Position = function()
+                return true
+            end,
+        },
+        data = {},
+        defense = {
+            target_pos = function(_, o)
+                return o.x, o.y
+            end,
+        },
+    }
+    local inf = { id = 1, x = 0, y = 4000, tn = 'COMPANY_INF_GERMAN_00' }
+    local spur_on_axis = {
+        ref = { id = 81, tn = 'TRENCH_SPUR_MG_ALLIED' },
+        x = 0,
+        y = 5500,
+        is_tank = false,
+        is_turret = true,
+    }
+    local close_off_inf = {
+        ref = { id = 82, tn = 'COMPANY_INF_BRITISH_00' },
+        x = 1500,
+        y = 4000,
+        is_tank = false,
+        is_turret = false,
+    }
+    local far_off_inf = {
+        ref = { id = 83, tn = 'COMPANY_INF_BRITISH_00' },
+        x = 2500,
+        y = 4000,
+        is_tank = false,
+        is_turret = false,
+    }
+    AttackAdapter.execute_wave(
+        atk_ctx,
+        { inf },
+        hq_axis,
+        1,
+        4,
+        { spur_on_axis, close_off_inf },
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(#attacked_ids == 1 and attacked_ids[1] == 82)
+    attacked_ids = {}
+    AttackAdapter.execute_wave(
+        atk_ctx,
+        { inf },
+        hq_axis,
+        1,
+        4,
+        { spur_on_axis, far_off_inf },
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(#attacked_ids == 0)
+
+    -- V2/Store reload validation of new Wave 3 persisted fields.
+    local rt = make_runtime()
+    local saved = Store.start(rt, 0, nil, false)
+    saved.slots.enemy_commander_attack.data = {
+        phase = 'CLOSING',
+        axis_id = 9309,
+        axis_kind = 'HQ',
+        hq_push_active = true,
+        initial_enemy_cps = 3,
+        failed_axis_id = 9301,
+        flank_pin_axis_id = 9309,
+    }
+    local hydrated = Store.start(rt, 0, saved, true)
+    confirm(hydrated.slots.enemy_commander_attack.disabled ~= true)
+    confirm(hydrated.slots.enemy_commander_attack.data.hq_push_active == true)
+    confirm(hydrated.slots.enemy_commander_attack.data.initial_enemy_cps == 3)
+    confirm(hydrated.slots.enemy_commander_attack.data.failed_axis_id == 9301)
+    confirm(hydrated.slots.enemy_commander_attack.data.flank_pin_axis_id == 9309)
+    confirm(AttackRule.valid({ hq_push_active = 'yes' }, AttackData, 0, Util) == false)
+end
+
+local function test_patch06_flank_pin_barrage()
+    -- Pure reducer: flank pin does NOT fire on RECON or FIRE_SUPPORT, DOES fire once on wave motion
+    -- when light_ready == true and supply >= 80 with an off-axis CP >= 3500u away.
+    local objs = {
+        { id = 9401, type_name = 'CAPTURE_POINT_ALLIED_01_000', x = -3000, y = 6000, visible = false },
+        { id = 9403, type_name = 'TRENCH_SPUR_MG_00', x = -3000, y = 5800, visible = false },
+        { id = 9402, type_name = 'CAPTURE_POINT_ALLIED_02_000', x = 3000, y = 6000, visible = false },
+    }
+    local p_recon = {
+        era = 'mid',
+        hq_x = -3000,
+        hq_y = 0,
+        wave_x = -3000,
+        wave_y = 2000,
+        supply = 200,
+        ready_infantry = 6,
+        enemy_objects = objs,
+        assets = { light_ready = true, recon_air_ready = true },
+    }
+    local st_r = step_attack_n({}, p_recon, 1)
+    confirm(st_r.last_order == 'RECON' and st_r.flank_pin_target_id == nil)
+    -- FIRE_SUPPORT tick must NOT also emit flank pin (zero battery collision with PREP_FIRE).
+    objs[2].visible = true
+    objs[2].scouted = true
+    local st_fs = step_attack_n({
+        phase = 'PREP_FIRE',
+        axis_id = 9401,
+        axis_x = -3000,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        prep_attempts = 0,
+    }, p_recon, 1)
+    confirm(st_fs.last_order == 'FIRE_SUPPORT' and st_fs.flank_pin_target_id == nil)
+    -- Wave launch tick emits flank pin once on off-axis CP 9402.
+    local st_w = step_attack_n({
+        phase = 'PREP_FIRE',
+        axis_id = 9401,
+        axis_x = -3000,
+        axis_y = 6000,
+        axis_kind = 'CONTROL_POINT',
+        recon_done = true,
+        prep_attempts = 8,
+    }, p_recon, 1)
+    confirm(
+        st_w.last_order == 'ADVANCE_WAVE'
+            and st_w.flank_pin_axis_id == 9401
+            and st_w.flank_pin_target_id == 9402
+            and st_w.flank_pin_support == 'light_suppress'
+    )
+    -- Subsequent closing tick on same axis must NOT re-fire flank pin.
+    local st_w2 = step_attack_n(st_w, p_recon, 1)
+    confirm(st_w2.flank_pin_axis_id == 9401 and st_w2.flank_pin_target_id == nil)
+
+    -- Live tick: dispatches flank pin strictly on bats.light without colliding with FIRE_SUPPORT.
+    local env, gd, orders = make_late_smoke_env(nil, {
+        { id = 9401, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -3000, y = 6000 },
+        { id = 9402, owner = 2, kind = 'CAPTURE_POINT_ALLIED_02_000', x = 3000, y = 6000 },
+    }, false, 6)
+    env.OffenseManager:Init(1, gd)
+    for _ = 1, 6 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local atk = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(atk.flank_pin_axis_id ~= nil and #orders.fires >= 1)
+end
+
+test_patch04_failed_axis_memory_and_fort_penalty()
+test_patch03_picket_call_off()
+test_patch02_shattered_infantry_release()
+test_patch05_breakthrough_hq_push()
+test_patch06_flank_pin_barrage()
 print('test_enemy_commander_stage2: PASS')
