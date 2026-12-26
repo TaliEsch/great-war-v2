@@ -15,7 +15,7 @@ Soissons 23 starts Allied. Use `FAR_20X25_MAP_03` V1 Linked, German control for 
 Paper estimates below use the continuous period mask, common road and site clearances, inherited movement and a clear deployment ring (1040 back, 1120 sides, trench gaps 80/40). Figures precede final grading and rendering; retest after clipping. In depth order:
 
 - Real woodland 18.49/15.55/13.32%; regional blocking selection 9.94/9.67/11.50%; paper blocking after clearances 6.09/3.47/5.69%, or 6.08/4.21/9.23% in the middle. Largest paper stand 21.3 ha. Do not count blue meadows as woods.
-- HQ spans 28,291/22,482/23,442; front gaps 5600–5920/5680–5880/5680–5920. Build ratios about 1.083/1.019/1.073. The ungraded survey favours the defender by 50.5/19.1/−7.9 m in mean elevation. Each new HQ has intervening ground on 49 sampled rays from the opposing front (500-unit spacing, 2 m sight height). Recheck after grading.
+- HQ spans 27,160/22,400/23,442; front gaps 5600–5920/5680–5880/5680–5920. Build ratios about 1.083/1.019/1.073. The ungraded survey favours the defender by 50.5/19.1/−7.9 m in mean elevation. Move the D1 north HQ and its D2 south copy two trench spaces east together. Both sit about 2,427 units from the Pargny brook, with over 1,480 units clear even at the ends of the command strip. Keep its source.
 
 ## Before the editor
 
