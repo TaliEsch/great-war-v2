@@ -563,6 +563,7 @@ local function clone_leaf(tpl, parent, name, rect)
     if type(obj.Clear_User_ID) == 'function' then
         obj:Clear_User_ID()
     end
+    -- Clones inherit disabled state from templates (e.g. windowed-mode ConstrainCursorButton); always re-enable.
     if type(obj.Enable) == 'function' then
         obj:Enable(true)
     end
@@ -768,6 +769,7 @@ local function get_bool_slot(state, idx, row_idx)
         local bg_tpl =
             scene:Get_Local_Component(row_idx % 2 == 0 and 'ProfanityFilterBG_Quad' or 'ConstrainCursorBG_Quad')
         local lbl_tpl = scene:Get_Local_Component('ConstrainCursorText')
+        -- Prefer enabled ProfanityFilterButton; measure_row_layout still aligns to row-1 ConstrainCursorButton.
         local btn_tpl = scene:Get_Local_Component('ProfanityFilterButton')
             or scene:Get_Local_Component('ConstrainCursorButton')
         slot = {
@@ -786,6 +788,7 @@ local function get_bool_slot(state, idx, row_idx)
             bind_signal('Mouse_On', slot.ctrl, function()
                 emit_trace(get_store(), 'bool_btn_mouse_on')
             end)
+            -- Stock checkboxes emit Button_Set_Checked/Unchecked; Button_Clicked stays deduped via next_val == cur.
             bind_signal('Button_Set_Checked', slot.ctrl, function()
                 emit_trace(get_store(), 'bool_btn_signal')
                 invoke_slot_change(state, slot, true)
