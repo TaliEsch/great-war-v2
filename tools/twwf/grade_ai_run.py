@@ -875,20 +875,20 @@ def _evaluate_stage5_gates(mod_log: ModLogSummary) -> tuple[str, list[str]]:
     return ("PASS" if not reasons else "FAIL (stage5)"), reasons
 
 
-def grade_stage5(
+def _grade_receipt_stage(
     ev_dir: Path,
+    spec: tuple[str, str, str, object, bool],
     start_override: str | None = None,
     end_override: str | None = None,
 ) -> GradeReport:
-    """Grade a Stage 5 Design-C tactical trench siting play-evidence folder objectively."""
-    window_start, window_end, first_move = resolve_window(ev_dir, start_override, end_override)
-    log_dir = ev_dir / "log"
-    mod_log = parse_mod_log(log_dir, window_start, window_end, prefix="V2_TEST5")
-    verdict, reasons = _evaluate_stage5_gates(mod_log)
-    sensing = sorted(r for r in mod_log.paired if r.startswith("siting_"))
+    mode, prefix, tag_prefix, evaluator, strategic = spec
+    window_start, window_end, first_move = resolve_window(ev_dir, start_override, end_override, strategic=strategic)
+    mod_log = parse_mod_log(ev_dir / "log", window_start, window_end, prefix=prefix)
+    verdict, reasons = evaluator(mod_log)
+    sensing = sorted(r for r in mod_log.paired if r.startswith(tag_prefix))
     return GradeReport(
         evidence_dir=str(ev_dir),
-        mode="stage5",
+        mode=mode,
         window_start=fmt_utc(window_start) or "",
         window_end=fmt_utc(window_end) or "",
         first_move_utc=fmt_utc(first_move),
@@ -897,6 +897,20 @@ def grade_stage5(
         sensing_receipts=sensing,
         damage=DamageSummary(),
         mod_log=mod_log,
+    )
+
+
+def grade_stage5(
+    ev_dir: Path,
+    start_override: str | None = None,
+    end_override: str | None = None,
+) -> GradeReport:
+    """Grade a Stage 5 Design-C tactical trench siting play-evidence folder objectively."""
+    return _grade_receipt_stage(
+        ev_dir,
+        ("stage5", "V2_TEST5", "siting_", _evaluate_stage5_gates, False),
+        start_override,
+        end_override,
     )
 
 
@@ -917,22 +931,11 @@ def grade_stage6(
     end_override: str | None = None,
 ) -> GradeReport:
     """Grade a Stage 6a+6b Strategic Campaign AI play-evidence folder objectively."""
-    window_start, window_end, first_move = resolve_window(ev_dir, start_override, end_override, strategic=True)
-    log_dir = ev_dir / "log"
-    mod_log = parse_mod_log(log_dir, window_start, window_end, prefix="V2_TEST6")
-    verdict, reasons = _evaluate_stage6_gates(mod_log)
-    sensing = sorted(r for r in mod_log.paired if r.startswith("strat_"))
-    return GradeReport(
-        evidence_dir=str(ev_dir),
-        mode="stage6",
-        window_start=fmt_utc(window_start) or "",
-        window_end=fmt_utc(window_end) or "",
-        first_move_utc=fmt_utc(first_move),
-        verdict=verdict,
-        reasons=reasons,
-        sensing_receipts=sensing,
-        damage=DamageSummary(),
-        mod_log=mod_log,
+    return _grade_receipt_stage(
+        ev_dir,
+        ("stage6", "V2_TEST6", "strat_", _evaluate_stage6_gates, True),
+        start_override,
+        end_override,
     )
 
 
