@@ -1851,8 +1851,9 @@ class FinishTest(unittest.TestCase):
             with ZipFile(package.WORK / pin[0]) as archive:
                 self.assertEqual(archive.read("INSTALL.md"), Path(package.STAGE6_AI_GUIDE).read_bytes())
             kit = package.readback(out / "V2_TEST")
+            self.assertNotIn(package.ENTRY_XML, kit)
             self.assertEqual(
-                kit[package.ENTRY_XML],
+                kit["Data/XML/AIDefaultPersonalities.xml"],
                 raw.replace(b"TGWAI", b"V2_BestAI_Tactical").replace(b"TGWStrategicAI", b"V2_BestAI_Strategic"),
             )
             self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])

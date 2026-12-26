@@ -733,6 +733,17 @@ local function test_stage6_witness_receipts()
             confirm(seen[key] == true, 'missing witness receipt: ' .. key)
         end
     end
+    -- Verify min_def drift outside [1, 2] triggers strat_cap_fault in V2_TESTAiStage6.
+    local drift_seen = {}
+    local drift_w = load_mod(
+        extracted and (root_lua .. 'AI/V2_TESTAiStage6.lua') or 'tools/lua/V2_TESTAiStage6.lua',
+        make_env()
+    ).create(function(name)
+        drift_seen[name] = true
+        return true
+    end)
+    drift_w.on_turn_cleared({ Behavior_MaximumAttackCorps = 10, Behavior_MinimumDefenseCorps = 3 }, {})
+    confirm(drift_seen['AI.V2_TEST6_strat_cap_fault'] == true)
 end
 
 test_pure_core_store_and_rules()

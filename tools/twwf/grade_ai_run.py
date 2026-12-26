@@ -1,20 +1,20 @@
-"""Objective Stage 1 & Stage 2 AI run grader across all rotated damage, error, and mod logs.
+"""Objective Stage 1, 2, and 6 AI run grader across all rotated damage, error, and mod logs.
 
 Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological order,
 filters strictly to the run's UTC window and AI owner avatar (Skirmish ``TEXT_AI_NAME_*``
 or Campaign ``AIPLAYER`` / ``AIPLAYER_*`` — never by faction name string), pairs
-``Found file`` ``V2_TEST_*.lua`` (Stage 1)
-or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
-checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
-timing window (or bounded ``0-240 s`` ``atk_called_off`` to Wave 2 ``atk_wave_arrived``
-window when an intervening ``HOLD_REBUILD`` occurred), requires paired ``ax_*``/``vg_*``
-coordinate receipts with vanguard
-arrival within the axis sector, enforces the mandatory ``>= 10`` post-arrival
-AI mobile-unit contact hits gate against player units and ``atk_fallback`` rejection
-(``--stage auto|1|2``), scans
-``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
-bad-state assertions, and emits a repeatable PASS/FAIL/INCONCLUSIVE verdict with
-raw evidence counts.
+``Found file`` ``V2_TEST_*.lua`` (Stage 1), ``V2_TEST2_*.lua`` (Stage 2), or
+``V2_TEST6_*.lua`` (Stage 6 strategic Campaign) / ``*_ack.lua`` receipts from
+``Mod_Log_16000.txt*``, checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to
+close-contact ``atk_wave_arrived`` timing window (or bounded ``0-240 s``
+``atk_called_off`` to Wave 2 ``atk_wave_arrived`` window when an intervening
+``HOLD_REBUILD`` occurred), requires paired ``ax_*``/``vg_*`` coordinate receipts
+with vanguard arrival within the axis sector, enforces the mandatory ``>= 10``
+post-arrival AI mobile-unit contact hits gate against player units and
+``atk_fallback`` rejection (``--stage auto|1|2|6``), enforces Stage 6 strategic
+receipts and zero cap/reload/overcap faults, scans ``InstanceErrorLog_16000.txt*``
+and ``InstanceLog_16000.txt*`` for Lua errors and bad-state assertions, and emits a
+repeatable PASS/FAIL/INCONCLUSIVE verdict with raw evidence counts.
 """
 
 from __future__ import annotations
@@ -176,7 +176,7 @@ class ModLogSummary:
 
 @dataclass
 class GradeReport:
-    """Structured Stage 1 or Stage 2 grading verdict and raw evidence counts."""
+    """Structured Stage 1, Stage 2, or Stage 6 grading verdict and raw evidence counts."""
 
     evidence_dir: str
     mode: str
@@ -272,6 +272,10 @@ def _scan_mod_boots(
     if floor_ts is not None:
         in_run = [b for b in boots if b >= floor_ts]
         return (in_run[0] if in_run else boots[-1]), last_ts
+    if strategic and delegate_boots:
+        init_ts = delegate_boots[-1]
+        prior_scripts = [b for b in script_boots if b <= init_ts]
+        return (prior_scripts[-1] if prior_scripts else init_ts), last_ts
     return boots[-1], last_ts
 
 
@@ -530,7 +534,10 @@ def parse_mod_log(
     window_end: datetime,
     prefix: str = "V2_TEST",
 ) -> ModLogSummary:
-    """Extract paired ``Found file`` ``V2_TEST_*`` or ``V2_TEST2_*`` receipts and Lua/assertion errors."""
+    """Extract paired ``Found file`` receipts and Lua/assertion errors.
+
+    Matches ``V2_TEST_*`` (Stage 1), ``V2_TEST2_*`` (Stage 2), or ``V2_TEST6_*`` (Stage 6).
+    """
     summary = ModLogSummary()
     base_seen: dict[str, tuple[str, float]] = {}
     acks: set[str] = set()

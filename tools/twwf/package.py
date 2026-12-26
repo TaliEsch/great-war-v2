@@ -1581,9 +1581,9 @@ def stage6_ai_archive(rev, out, validate):
     files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach
     pers = _personalities(silent=False)
     require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
-    files[ENTRY_XML] = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
-        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
-    )
+    files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(
+        b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua"
+    ).replace(b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua")
     files[CONFIG] = xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>"))
     _ai_receipts(files, "V2_TEST6", STAGE6_AI_RECEIPTS)
     _test_identity(

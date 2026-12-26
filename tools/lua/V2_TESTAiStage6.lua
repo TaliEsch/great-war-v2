@@ -16,26 +16,30 @@ local function emit_ack(emit, seen, tag)
     return false
 end
 
-local function check_rails(emit, seen, ai, sd)
+local function check_floor(emit, seen, sd)
     if type(sd) == 'table' and (sd.reserve_inf or 0) >= 500 and (sd.reserve_major or 0) >= 500 then
         emit_ack(emit, seen, 'strat_floor_ok')
     end
+end
+
+local function check_caps(emit, seen, ai)
     if type(ai) ~= 'table' then
         return
     end
     local max_atk = ai.Behavior_MaximumAttackCorps
     local min_def = ai.Behavior_MinimumDefenseCorps
-    if type(max_atk) == 'number' and max_atk > 12 then
+    local bad_atk = type(max_atk) == 'number' and max_atk > 12
+    local bad_def = type(min_def) == 'number' and (min_def < 1 or min_def > 2)
+    if bad_atk or bad_def then
         emit_ack(emit, seen, 'strat_cap_fault')
-    elseif
-        type(max_atk) == 'number'
-        and max_atk <= 12
-        and type(min_def) == 'number'
-        and min_def >= 1
-        and min_def <= 2
-    then
+    elseif type(max_atk) == 'number' and type(min_def) == 'number' then
         emit_ack(emit, seen, 'strat_atk_cap_ok')
     end
+end
+
+local function check_rails(emit, seen, ai, sd)
+    check_floor(emit, seen, sd)
+    check_caps(emit, seen, ai)
 end
 
 local TURN_TAGS = {

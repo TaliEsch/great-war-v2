@@ -831,6 +831,35 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertIn("missing_strat_turn_1", report.reasons)
             self.assertIn("missing_strat_atk_cap_ok", report.reasons)
 
+        # Multi-boot Save & Reload without phase.log anchors on the campaign start (before reload),
+        # retaining strat_init + Turn 1-2 faults/Lua errors AND post-reload strat_reload_ok.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(
+                Path(tmp),
+                ["strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok", "strat_end_turn"],
+            )
+            with (ev / "log" / "Mod_Log_16000.txt").open("a", encoding="utf-8") as handle:
+                handle.write(
+                    "[0x1]:12-26-2026 03:02:00,000|  "
+                    "Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_STRATEGIC.LUA in X\n"
+                    "[0x1]:12-26-2026 03:02:01,000|  Found file AI/V2_TEST6_strat_reload_ok.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:01,000|  Found file AI/V2_TEST6_strat_reload_ok_ack.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:02,000|  Found file AI/V2_TEST6_strat_turn_2.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:02,000|  Found file AI/V2_TEST6_strat_turn_2_ack.lua in X\n"
+                )
+            report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(report.verdict, "PASS", report.reasons)
+            self.assertIn("strat_init", report.sensing_receipts)
+            self.assertIn("strat_reload_ok", report.sensing_receipts)
+            self.assertIn("strat_turn_2", report.sensing_receipts)
+            # Pre-reload Lua error on Turn 1 MUST NOT be dropped after reload.
+            (ev / "log" / "InstanceErrorLog_16000.txt").write_text(
+                "[0x1]:12-26-2026 03:00:30,000|  Lua error: turn 1 failure\n", encoding="utf-8"
+            )
+            err_report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(err_report.verdict, "FAIL (stage6)")
+            self.assertEqual(err_report.mod_log.lua_errors, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
