@@ -426,7 +426,13 @@ class InstallerTests(unittest.TestCase):
 
             journal = json.loads((game_dir / "TGWV2" / "tgwv2_install_journal.json").read_text(encoding="utf-8"))
             self.assertEqual(journal["schema_version"], 1)
-            self.assertEqual(len(journal["created_files"]), len(EXPECTED_PAYLOAD_FILES))
+            ws_spec = game_dir / "tgwv2_modules" / "workshop.spec"
+            self.assertTrue(ws_spec.is_file(), "Missing generated tgwv2_modules/workshop.spec")
+            ws_text = ws_spec.read_text(encoding="utf-8")
+            self.assertIn("schema=1\n", ws_text)
+            self.assertIn("store_dir=", ws_text)
+            self.assertIn("workshop_root=", ws_text)
+            self.assertEqual(len(journal["created_files"]), len(EXPECTED_PAYLOAD_FILES) + 1)
             self.assertEqual(journal["created_files"][-1]["rel_path"].lower(), "version.dll")
 
             st1 = self._run_linux(["status", *common])
@@ -1012,6 +1018,51 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_CONFLICT)
             self.assertEqual(self._run_linux(["uninstall", "--force", *common]).returncode, EXIT_OK)
             self.assertEqual(_snapshot_tree(game_dir), updated_stock)
+
+    def test_workshop_spec_reserved_and_tamper_checked(self) -> None:
+        self._require_built()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env = _create_fake_steam_layout(base)
+            game_dir = env["game_dir"]
+            before = _snapshot_tree(game_dir)
+
+            # 1) Hardcoded workshop.spec inside payload must be refused as reserved
+            bad_payload = _create_fake_payload(
+                base / "bad_ws_payload",
+                extra_files={"tgwv2_modules/workshop.spec": b"schema=1\nstore_dir=/x\nworkshop_root=/y\n"},
+            )
+            bad = self._run_linux(
+                [
+                    "install",
+                    "--steam-root",
+                    str(env["steam_root"]),
+                    "--payload-dir",
+                    str(bad_payload),
+                    "--build-spec",
+                    str(env["spec_path"]),
+                ]
+            )
+            self.assertEqual(bad.returncode, EXIT_PAYLOAD_OR_JOURNAL)
+            self.assertEqual(_snapshot_tree(game_dir), before)
+
+            # 2) Generated workshop.spec is journaled and tamper-checked on status + uninstall
+            common = [
+                "--steam-root",
+                str(env["steam_root"]),
+                "--payload-dir",
+                str(env["payload_dir"]),
+                "--build-spec",
+                str(env["spec_path"]),
+            ]
+            self.assertEqual(self._run_linux(["install", *common]).returncode, EXIT_OK)
+            ws_spec = game_dir / "tgwv2_modules" / "workshop.spec"
+            self.assertTrue(ws_spec.is_file())
+            ws_spec.write_text("schema=1\nstore_dir=/tampered\nworkshop_root=/tampered\n", encoding="utf-8")
+            self.assertEqual(self._run_linux(["status", *common]).returncode, EXIT_PAYLOAD_OR_JOURNAL)
+            self.assertEqual(self._run_linux(["uninstall", *common]).returncode, EXIT_CONFLICT)
+            self.assertEqual(self._run_linux(["uninstall", "--force", *common]).returncode, EXIT_OK)
+            self.assertEqual(_snapshot_tree(game_dir), before)
 
     def test_workshop_mismatch_interactive_and_linux_helper(self) -> None:
         self._require_built()

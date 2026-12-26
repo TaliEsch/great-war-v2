@@ -164,6 +164,29 @@ std::string upgrade_backup_rel_path() {
     return std::string(kJournalDir) + "/" + kUpgradeBackupDir;
 }
 
+std::string workshop_spec_rel_path() {
+    return std::string(kModulesDir) + "/workshop.spec";
+}
+
+bool is_safe_workshop_spec_value(std::string_view val) {
+    constexpr std::size_t kMaxSpecPathLen = 500U;
+    if (val.size() < 3U || val.size() >= kMaxSpecPathLen || val.find("..") != std::string_view::npos) {
+        return false;
+    }
+    return std::ranges::all_of(val, [](char c) {
+        const auto u = static_cast<unsigned char>(c);
+        return u >= 0x20U && u < 0x7FU;
+    });
+}
+
+std::string build_workshop_spec_content(const GameDetectionResult& det, const InstallerOptions& opts) {
+    const WorkshopSpecPaths paths = resolve_workshop_spec_paths(det, opts.workshop_dir);
+    if (!is_safe_workshop_spec_value(paths.store_dir) || !is_safe_workshop_spec_value(paths.workshop_root)) {
+        return {};
+    }
+    return "schema=1\nstore_dir=" + paths.store_dir + "\nworkshop_root=" + paths.workshop_root + "\n";
+}
+
 OpResult refuse_unsafe_target(PathSafety safety, const std::string& bad_rel) {
     if (safety == PathSafety::kAccessError) {
         std::cout << "REFUSED: Cannot access target path '" << bad_rel
@@ -267,9 +290,10 @@ bool is_reserved_payload_path(const std::string& rel_str) {
     const std::string journal_rel = to_lower_ascii(journal_rel_path());
     const std::string journal_tmp_rel = to_lower_ascii(journal_tmp_rel_path());
     const std::string backup_prefix = to_lower_ascii(upgrade_backup_rel_path());
+    const std::string workshop_spec_rel = to_lower_ascii(workshop_spec_rel_path());
     const std::string probe_rel = to_lower_ascii(kWriteProbeFilename);
-    return low == journal_rel || low == journal_tmp_rel || low == probe_rel || low == backup_prefix ||
-           low.starts_with(backup_prefix + "/");
+    return low == journal_rel || low == journal_tmp_rel || low == probe_rel || low == workshop_spec_rel ||
+           low == backup_prefix || low.starts_with(backup_prefix + "/");
 }
 
 bool process_payload_entry(const std::filesystem::directory_entry& entry, const std::filesystem::path& payload_dir,
@@ -559,6 +583,7 @@ struct CopyPlan {
     std::filesystem::path game_dir;
     std::filesystem::path payload_dir;
     std::vector<std::string> payload_files;
+    std::string workshop_spec_content;
     ExpectedFingerprint expected;
     std::string game_exe_sha256;
 };
@@ -623,6 +648,9 @@ bool prepare_upgrade_backup(const CopyPlan& plan, const ExistingInstallContext& 
     std::set<std::string> new_files;
     for (const auto& rel : plan.payload_files) {
         new_files.insert(to_lower_ascii(rel));
+    }
+    if (!plan.workshop_spec_content.empty()) {
+        new_files.insert(to_lower_ascii(workshop_spec_rel_path()));
     }
     backup.backup_dir = plan.game_dir / kJournalDir / kUpgradeBackupDir;
     std::error_code ec;
@@ -771,6 +799,63 @@ OpResult install_single_payload_file(const CopyPlan& plan, const std::string& re
     return make_result(exit_code::kOk, "ok");
 }
 
+OpResult install_generated_file(const std::filesystem::path& game_dir, const std::string& rel, std::string_view content,
+                                const UpgradeBackup& backup, CopyState& state) {
+    std::string dir_err;
+    if (!ensure_tracked_dirs(game_dir, rel, state, dir_err)) {
+        std::cout << "ERROR: " << dir_err << "\n";
+        return make_result(exit_code::kPermissionDenied, dir_err);
+    }
+
+    const std::filesystem::path dst = game_dir / rel;
+    if (!backup.backed_up_set.contains(to_lower_ascii(rel))) {
+        state.newly_created_files.push_back(rel);
+    }
+    if (classify_entry_nofollow(dst) == EntryPresence::kSymlink) {
+        std::cout << "ERROR: refusing to write through symlink destination: " << dst.string() << "\n";
+        return make_result(exit_code::kConflictOtherMod, "conflict_symlink_path:" + rel);
+    }
+    {
+        std::ofstream out(dst, std::ios::binary | std::ios::trunc);
+        if (!out.is_open()) {
+            std::cout << "ERROR: cannot write generated file: " << dst.string() << "\n";
+            return make_result(exit_code::kPermissionDenied, "write_generated_failed");
+        }
+        out.write(content.data(), static_cast<std::streamsize>(content.size()));
+        out.flush();
+        if (!out.good()) {
+            std::cout << "ERROR: error writing generated file: " << dst.string() << "\n";
+            return make_result(exit_code::kPermissionDenied, "write_generated_failed");
+        }
+    }
+
+    JournalFileEntry entry;
+    entry.rel_path = rel;
+    if (!Sha256::hash_file(dst.string(), entry.sha256, entry.size)) {
+        std::cout << "ERROR: Failed verifying SHA-256 of generated file: " << rel << "\n";
+        return make_result(exit_code::kPayloadOrJournalError, "hash_failed");
+    }
+    state.journal.created_files.push_back(std::move(entry));
+    return make_result(exit_code::kOk, "ok");
+}
+
+OpResult install_planned_files(const CopyPlan& plan, const UpgradeBackup& backup, CopyState& state) {
+    if (!plan.workshop_spec_content.empty()) {
+        OpResult spec_step =
+            install_generated_file(plan.game_dir, workshop_spec_rel_path(), plan.workshop_spec_content, backup, state);
+        if (spec_step.code != exit_code::kOk) {
+            return spec_step;
+        }
+    }
+    for (const auto& rel : plan.payload_files) {
+        OpResult step = install_single_payload_file(plan, rel, backup, state);
+        if (step.code != exit_code::kOk) {
+            return step;
+        }
+    }
+    return make_result(exit_code::kOk, "ok");
+}
+
 OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& ctx, std::size_t& out_file_count) {
     CopyState state;
     state.created_dirs = std::move(ctx.preserved_created_dirs);
@@ -794,12 +879,9 @@ OpResult copy_payload_and_journal(const CopyPlan& plan, ExistingInstallContext& 
         return make_result(exit_code::kPermissionDenied, backup_err);
     }
 
-    for (const auto& rel : plan.payload_files) {
-        OpResult step = install_single_payload_file(plan, rel, backup, state);
-        if (step.code != exit_code::kOk) {
-            rollback_install(plan.game_dir, state, backup);
-            return step;
-        }
+    if (OpResult step = install_planned_files(plan, backup, state); step.code != exit_code::kOk) {
+        rollback_install(plan.game_dir, state, backup);
+        return step;
     }
 
     std::string obs_err;
@@ -1089,8 +1171,14 @@ OpResult run_install(const InstallerOptions& opts, const char* argv0) {
         return make_result(exit_code::kPayloadOrJournalError, payload_err);
     }
 
+    const std::string workshop_spec = build_workshop_spec_content(det, opts);
+    std::vector<std::string> conflict_targets = payload_files;
+    if (!workshop_spec.empty()) {
+        conflict_targets.push_back(workshop_spec_rel_path());
+    }
+
     ExistingInstallContext ctx;
-    OpResult conflict = check_install_conflicts(det.game_dir, payload_files, opts.force, ctx);
+    OpResult conflict = check_install_conflicts(det.game_dir, conflict_targets, opts.force, ctx);
     if (conflict.code != exit_code::kOk) {
         return conflict;
     }
@@ -1103,6 +1191,7 @@ OpResult run_install(const InstallerOptions& opts, const char* argv0) {
         .game_dir = det.game_dir,
         .payload_dir = payload_dir,
         .payload_files = std::move(payload_files),
+        .workshop_spec_content = workshop_spec,
         .expected = expected,
         .game_exe_sha256 = fp.observed.sha256,
     };
