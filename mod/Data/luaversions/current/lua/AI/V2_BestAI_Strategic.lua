@@ -107,6 +107,7 @@ local function init_host()
         cap_tanks = {},
         cap_arty = {},
         cap_air = {},
+        path_cache = {},
         supply_chunk_override = nil,
         last_inf_cost = nil,
         targets_ready = false,
@@ -500,6 +501,8 @@ function V2_BestAI_Strat_EndTurn(self)
     end
 end
 
+-- Stock StrategicGoldToSupplyConversionAmount is hardcoded to 500, while XML
+-- StrategicPurchaseSupplyCostResources can require 1000g lots; retry 1000g and latch on success.
 local function convert_supply_lot(chunk, gold, floor_g)
     if (gold - chunk) < floor_g then
         return false, chunk
@@ -613,6 +616,7 @@ local function plan_fallback_reachable_target(ai)
     for i = 1, #ai.EnemyRegions do
         local tgt = ai.EnemyRegions[i]
         if plan_fronts_for_target(ai, tgt, max_planned) > 0 then
+            -- Stock TGWStrategicAI treats Priority < 0.1 as a top-priority mandate target.
             ai.PriorityAssaultPlanned = num(tgt.Priority, 1.0) < 0.1
             return
         end
@@ -621,6 +625,8 @@ end
 
 function V2_BestAI_Strat_PlanAttacks(self)
     analyze_front_and_set_limits(self)
+    -- Clear stale PriorityAssaultPlanned before stock PlanAttacks in case an earlier planned assault aborted.
+    self.PriorityAssaultPlanned = false
     local res = type(HOST.orig_plan_attacks) == 'function' and HOST.orig_plan_attacks(self) or nil
     if type(self.AssaultsPlanned) == 'table' and #self.AssaultsPlanned == 0 then
         self.PriorityAssaultPlanned = false
@@ -632,12 +638,45 @@ end
 function V2_BestAI_Strat_ConductMovement(self)
     analyze_front_and_set_limits(self)
     HOST.targets_ready = false
+    HOST.path_cache = {}
     if type(HOST.orig_conduct_move) == 'function' then
         return HOST.orig_conduct_move(self)
     end
 end
 
+local function is_friendly_connected(ai, regions, from_rid, to_rid)
+    if from_rid == nil or to_rid == nil or from_rid == to_rid then
+        return true
+    end
+    local key = tostring(from_rid) .. ':' .. tostring(to_rid)
+    local cached = HOST.path_cache[key]
+    if cached ~= nil then
+        return cached
+    end
+    local connected = HOST.rule.has_friendly_path(regions, ai.RegionConnections, from_rid, to_rid)
+    HOST.path_cache[key] = connected
+    return connected
+end
+
+local function select_support_move_fields(src, dst, is_air, is_arty)
+    if is_air then
+        return HOST.cap_air, dst.Aircraft, src.Aircraft, src.MovableAircraft
+    end
+    if is_arty then
+        return HOST.cap_arty, dst.Artillery, src.Artillery, src.MovableArtillery
+    end
+    return HOST.cap_tanks, dst.Tanks, src.Tanks, src.MovableTanks
+end
+
 function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type, nat_check)
+    local src = type(regions) == 'table' and regions[from_idx] or nil
+    local dst = type(regions) == 'table' and regions[to_idx] or nil
+    if type(src) ~= 'table' or type(dst) ~= 'table' then
+        return 0, 'invalid region'
+    end
+    if not is_friendly_connected(self, regions, src.Region, dst.Region) then
+        return 0, 'no friendly path'
+    end
     local is_air = move_type == self.MOVEMENT_TYPE_AIRCRAFT
     local is_arty = move_type == self.MOVEMENT_TYPE_ARTILLERY
     local is_tank = move_type == self.MOVEMENT_TYPE_TANKS
@@ -651,16 +690,7 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
         build_support_targets(self)
         HOST.targets_ready = true
     end
-    local src = regions[from_idx]
-    local dst = regions[to_idx]
-    local cap_tbl, cur_dst, cur_src, mov_src
-    if is_air then
-        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_air, dst.Aircraft, src.Aircraft, src.MovableAircraft
-    elseif is_arty then
-        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_arty, dst.Artillery, src.Artillery, src.MovableArtillery
-    else
-        cap_tbl, cur_dst, cur_src, mov_src = HOST.cap_tanks, dst.Tanks, src.Tanks, src.MovableTanks
-    end
+    local cap_tbl, cur_dst, cur_src, mov_src = select_support_move_fields(src, dst, is_air, is_arty)
     local planned = HOST.adapter.planned_attack_set(self)
     local res, reason = HOST.rule.can_move_support(
         src,
@@ -679,8 +709,8 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
     return res, reason
 end
 
+-- Stock OnStrategicVictoryDetected omits the leading signal `data` arg and indexes `nil.self`.
 local function on_victory_detected(data, params)
-    ---@type table?
     local ai = (type(params) == 'table' and params.self)
         or (type(data) == 'table' and data.self)
         or TGWStrategicAI
