@@ -30,6 +30,8 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@field stock_tabs table[]
 ---@field layout table
 ---@field pool table
+---@field page integer
+---@field pager table?
 
 ---@class ModSettingsUI
 local M = {}
@@ -254,12 +256,12 @@ end
 
 ---@param store ModSettingsSharedStore
 ---@param mod_id string
-local function load_persisted_for_mod(store, mod_id)
-    if not ModStore.has_bridge() or store.server_mods[mod_id] or store.loaded_mods[mod_id] then
+---@param saved_mods table?
+local function apply_persisted_for_mod(store, mod_id, saved_mods)
+    if store.server_mods[mod_id] or store.loaded_mods[mod_id] then
         return
     end
     store.loaded_mods[mod_id] = true
-    local _, saved_mods = ModStore.load_settings(nil)
     local kv = saved_mods and saved_mods[mod_id] or nil
     if type(kv) ~= 'table' then
         return
@@ -268,6 +270,39 @@ local function load_persisted_for_mod(store, mod_id)
         if type(k) == 'string' then
             Registry.set(store.reg, mod_id, k, v)
         end
+    end
+end
+
+---@param store ModSettingsSharedStore
+---@param mod_id string
+local function load_persisted_for_mod(store, mod_id)
+    if not ModStore.has_bridge() or store.server_mods[mod_id] or store.loaded_mods[mod_id] then
+        return
+    end
+    local _, saved_mods = ModStore.load_settings(nil)
+    apply_persisted_for_mod(store, mod_id, saved_mods)
+end
+
+---@param store ModSettingsSharedStore
+local function load_persisted_batch(store)
+    if not ModStore.has_bridge() then
+        return
+    end
+    local list = Registry.list(store.reg)
+    local need_load = false
+    for i = 1, #list do
+        local id = list[i].mod_id
+        if not store.server_mods[id] and not store.loaded_mods[id] then
+            need_load = true
+            break
+        end
+    end
+    if not need_load then
+        return
+    end
+    local _, saved_mods = ModStore.load_settings(nil)
+    for i = 1, #list do
+        apply_persisted_for_mod(store, list[i].mod_id, saved_mods)
     end
 end
 
@@ -419,12 +454,7 @@ function M.init_client(api)
         end
         Registry.drain_pending(store.reg, ModSettingsPending)
     end
-    if ModStore.has_bridge() then
-        local list = Registry.list(store.reg)
-        for i = 1, #list do
-            load_persisted_for_mod(store, list[i].mod_id)
-        end
-    end
+    load_persisted_batch(store)
     if not store.net_bound then
         local reg_api = (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function' and PGGame)
             or (
@@ -620,6 +650,24 @@ local function hide_slot_list(list)
     end
 end
 
+---@param state ModSettingsUIState
+---@param hidden boolean
+local function set_pager_hidden(state, hidden)
+    local pager = state.pager
+    if not pager then
+        return
+    end
+    if pager.prev_btn then
+        pager.prev_btn:Set_Hidden(hidden)
+    end
+    if pager.page_lbl then
+        pager.page_lbl:Set_Hidden(hidden)
+    end
+    if pager.next_btn then
+        pager.next_btn:Set_Hidden(hidden)
+    end
+end
+
 -- Reuse pooled leaf widgets via Set_Hidden: Remove_All_Children and Unregister_GUI_Event_Signal crash Options on Esc.
 ---@param state ModSettingsUIState
 local function hide_all_pool(state)
@@ -627,6 +675,7 @@ local function hide_all_pool(state)
     hide_slot_list(state.pool.bools)
     hide_slot_list(state.pool.sliders)
     hide_slot_list(state.pool.enums)
+    set_pager_hidden(state, true)
 end
 
 ---@param state ModSettingsUIState
@@ -951,18 +1000,92 @@ local CREDITS_ROW_IDS = {
     'TEXT_V2_CREDITS_MUSIC',
 }
 
----@param state ModSettingsUIState
----@param counts table
----@param row_idx integer
----@param max_rows integer
-local function append_credits_rows(state, counts, row_idx, max_rows)
-    if row_idx + #CREDITS_ROW_IDS - 1 > max_rows then
-        return
+---@param mods table[]
+---@return table[]
+local function build_row_entries(mods)
+    local entries = {}
+    if #mods == 0 then
+        entries[#entries + 1] = { kind = 'header', text = 'TEXT_V2_MODS_EMPTY' }
+    else
+        for m = 1, #mods do
+            local rec = mods[m]
+            entries[#entries + 1] = { kind = 'header', text = rec.title }
+            for s = 1, #rec.settings do
+                entries[#entries + 1] = { kind = 'setting', mod_id = rec.mod_id, item = rec.settings[s] }
+            end
+        end
     end
     for i = 1, #CREDITS_ROW_IDS do
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx, CREDITS_ROW_IDS[i])
-        row_idx = row_idx + 1
+        entries[#entries + 1] = { kind = 'header', text = CREDITS_ROW_IDS[i] }
+    end
+    return entries
+end
+
+---@param state ModSettingsUIState
+---@return table
+local function ensure_pager(state)
+    if state.pager then
+        return state.pager
+    end
+    local btn_tpl = state.scene:Get_Local_Component('ConstrainCursorButton')
+    local lbl_tpl = state.scene:Get_Local_Component('ConstrainCursorText')
+    local pager = {
+        prev_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModPrev_Button'),
+        page_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModPage_Text'),
+        next_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModNext_Button'),
+    }
+    if pager.prev_btn then
+        pager.prev_btn:Enable_Mouse_Collision(true)
+        pager.prev_btn:Set_Is_Event_Source(true)
+        bind_signal('Button_Clicked', pager.prev_btn, function()
+            if scene_alive(state) and state.active and not state.rebuilding and state.page > 1 then
+                state.page = state.page - 1
+                rebuild_rows(state)
+                play_sfx(get_store(), SFX_TAB_CLICK)
+            end
+        end)
+    end
+    if pager.next_btn then
+        pager.next_btn:Enable_Mouse_Collision(true)
+        pager.next_btn:Set_Is_Event_Source(true)
+        bind_signal('Button_Clicked', pager.next_btn, function()
+            if scene_alive(state) and state.active and not state.rebuilding then
+                state.page = state.page + 1
+                rebuild_rows(state)
+                play_sfx(get_store(), SFX_TAB_CLICK)
+            end
+        end)
+    end
+    state.pager = pager
+    return pager
+end
+
+---@param state ModSettingsUIState
+---@param row_idx integer
+---@param page integer
+---@param total_pages integer
+local function place_pager(state, row_idx, page, total_pages)
+    local pager = ensure_pager(state)
+    local lo = state.layout
+    local y = lo.start_y + (row_idx - 1) * lo.stride
+    local btn_w = math.min(0.14, lo.row_w * 0.18)
+    local lbl_w = math.min(0.24, lo.row_w * 0.30)
+    if pager.prev_btn then
+        pager.prev_btn:Set_Bounds(lo.row_x, y, btn_w, lo.row_h)
+        set_text_label(pager.prev_btn, '< Prev')
+        pager.prev_btn:Enable(page > 1)
+        pager.prev_btn:Set_Hidden(false)
+    end
+    if pager.page_lbl then
+        pager.page_lbl:Set_Bounds(lo.row_x + btn_w + 0.01, y + lo.lbl_dy, lbl_w, lo.lbl_h)
+        set_text_label(pager.page_lbl, 'Page ' .. tostring(page) .. ' / ' .. tostring(total_pages))
+        pager.page_lbl:Set_Hidden(false)
+    end
+    if pager.next_btn then
+        pager.next_btn:Set_Bounds(lo.row_x + btn_w + lbl_w + 0.02, y, btn_w, lo.row_h)
+        set_text_label(pager.next_btn, 'Next >')
+        pager.next_btn:Enable(page < total_pages)
+        pager.next_btn:Set_Hidden(false)
     end
 end
 
@@ -971,32 +1094,30 @@ local function rebuild_rows_inner(state)
     hide_all_pool(state)
     local store = get_store()
     local mods = Registry.list(store.reg)
+    local entries = build_row_entries(mods)
     local counts = { headers = 0, bools = 0, sliders = 0, enums = 0 }
     local max_rows = state.layout.max_rows or 12
+    local paged = #entries > max_rows
+    local per_page = paged and math.max(1, max_rows - 1) or max_rows
+    local total_pages = math.max(1, math.floor((#entries - 1) / per_page) + 1)
+    local page = math.max(1, math.min(state.page or 1, total_pages))
+    state.page = page
+    local start_i = ((page - 1) * per_page) + 1
+    local end_i = math.min(#entries, start_i + per_page - 1)
     local row_idx = 1
-    if #mods == 0 then
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_EMPTY')
-        row_idx = row_idx + 1
-    else
-        for m = 1, #mods do
-            if row_idx > max_rows then
-                break
-            end
-            local rec = mods[m]
+    for i = start_i, end_i do
+        local entry = entries[i]
+        if entry.kind == 'header' then
             counts.headers = counts.headers + 1
-            place_header(state, get_header_slot(state, counts.headers), row_idx, rec.title)
-            row_idx = row_idx + 1
-            for s = 1, #rec.settings do
-                if row_idx > max_rows then
-                    break
-                end
-                render_setting_item(state, counts, row_idx, rec.mod_id, rec.settings[s])
-                row_idx = row_idx + 1
-            end
+            place_header(state, get_header_slot(state, counts.headers), row_idx, entry.text)
+        else
+            render_setting_item(state, counts, row_idx, entry.mod_id, entry.item)
         end
+        row_idx = row_idx + 1
     end
-    append_credits_rows(state, counts, row_idx, max_rows)
+    if paged then
+        place_pager(state, max_rows, page, total_pages)
+    end
 end
 
 ---@param state ModSettingsUIState
@@ -1026,6 +1147,7 @@ local function activate_mods_tab(state)
         deactivate_stock_tab(state.stock_tabs[i])
     end
     state.active = true
+    state.page = 1
     set_mods_tab_visual(state, true)
     rebuild_rows(state)
     play_sfx(store, SFX_TAB_CLICK)
@@ -1189,6 +1311,8 @@ function M.attach(scene)
         stock_tabs = tabs,
         layout = measure_row_layout(scene, main_group),
         pool = { headers = {}, bools = {}, sliders = {}, enums = {} },
+        page = 1,
+        pager = nil,
     }
     set_mods_tab_visual(state, false)
     wire_scene_events(state)

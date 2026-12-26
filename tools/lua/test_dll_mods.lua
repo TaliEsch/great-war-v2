@@ -974,6 +974,47 @@ local function test_client_spec_persistence()
         env.ModSettings.Get('client_only_mod', 'timer') == 240,
         'repeated init_client preserved live in-memory setting value'
     )
+
+    -- Batch init_client across 3 freshly queued client mods must read Settings_Read ONCE (not once per mod).
+    UI._reset_for_test()
+    bridge.settings_reads = 0
+    bridge.settings_json = ModStore.json_encode({
+        schema = 1,
+        ui = { do_not_show_dll_warning = false },
+        mods = {
+            batch_a = { flag = true },
+            batch_b = { flag = true },
+            batch_c = { flag = true },
+        },
+    })
+    env.ModSettingsPending = {
+        {
+            mod_id = 'batch_a',
+            title = 'A',
+            order = 1,
+            settings = { { key = 'flag', type = 'bool', label = 'F', default = false } },
+        },
+        {
+            mod_id = 'batch_b',
+            title = 'B',
+            order = 2,
+            settings = { { key = 'flag', type = 'bool', label = 'F', default = false } },
+        },
+        {
+            mod_id = 'batch_c',
+            title = 'C',
+            order = 3,
+            settings = { { key = 'flag', type = 'bool', label = 'F', default = false } },
+        },
+    }
+    UI.init_client({})
+    expect(bridge.settings_reads == 1, 'init_client batches ModStore Settings_Read to 1 call across 3 mods')
+    expect(
+        env.ModSettings.Get('batch_a', 'flag') == true
+            and env.ModSettings.Get('batch_b', 'flag') == true
+            and env.ModSettings.Get('batch_c', 'flag') == true,
+        'all 3 batched client mods received persisted values'
+    )
     env.PGGame = orig_pggame
     ModStore.set_bridge(nil)
     UI._reset_for_test()
