@@ -67,9 +67,9 @@
     }
   ],
   "woods_and_water": {
-    "real_1820_1866_wood_pct": 11.88,
-    "real_1820_1866_wood_mid_pct": 6.67,
-    "priority": "Retain hillside pockets above the farm and across the upper ravine, not a wall across the summit."
+    "real_1820_1866_wood_pct": 44.74,
+    "real_1820_1866_wood_mid_pct": 37.53,
+    "priority": "Break the Bois de Thiescourt into stands along the rides. Leave the chapel summit and valley open."
   },
   "front_lines": [
     [-12440,-3040,2720],

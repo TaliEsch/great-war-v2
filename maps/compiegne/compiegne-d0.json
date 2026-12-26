@@ -35,7 +35,7 @@
   },
   "label": "Dives – Thiescourt",
   "leaf": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
-  "battle_summary": "From the Dives crossings press up the central spur or follow the mill stream into the lower houses at Thiescourt. The high lane gives a third approach above the orchard track.",
+  "battle_summary": "From the crossings at Dives take the sheltered mill approach into Thiescourt or risk the open Prés des Bailleurs to reach the spur first. The eastern road climbs towards Plémont.",
   "hqs": {
     "S": {
       "xy": [-5260,-12380],
@@ -49,7 +49,7 @@
   "flags": {
     "attacker": {
       "A": {"xy":[-6620,-5820],"reason":"Hold the lip above the bank lane to protect the west crossing."},
-      "B": {"xy":[-1620,-4540],"reason":"The front of the spur guards the orchard track below the ridge wood."},
+      "B": {"xy":[-1620,-4540],"reason":"Hold the lip of the open Prés des Bailleurs to cover the climb from Dives and enfilade the mill approach."},
       "C": {"xy":[4160,-6040],"reason":"Control the rising shoulder between the Dives climb and the meadow brook."}
     },
     "defender": {
@@ -60,9 +60,9 @@
   },
   "sector_splits": {"attacker_x":[-2900,3500],"defender_x":[-5400,1400]},
   "woods_and_water": {
-    "real_1820_1866_wood_pct": 9.21,
-    "real_1820_1866_wood_mid_pct": 10.93,
-    "priority": "Keep the central spur wood divided by its lanes; leave both sides of the Thiescourt valley open to movement."
+    "real_1820_1866_wood_pct": 4.19,
+    "real_1820_1866_wood_mid_pct": 0,
+    "priority": "Leave the Prés des Bailleurs and wet meadows open. Keep the Plémont copses but not a wooded summit."
   },
   "front_lines": [
     [-12440,-2940,2820],
@@ -229,7 +229,7 @@
     },
     {
       "id": "R06",
-      "name": "Thiescourt – ridge wood",
+      "name": "Thiescourt – meadow shoulder",
       "surface": "gravel",
       "width_u": 240,
       "source": "IGN État-Major 1820–66",
@@ -289,7 +289,7 @@
     },
     {
       "id": "R09",
-      "name": "Ridge wood verge",
+      "name": "Prés des Bailleurs lane",
       "surface": "track",
       "width_u": 140,
       "source": "IGN État-Major 1820–66",

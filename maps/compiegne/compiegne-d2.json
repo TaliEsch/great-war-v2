@@ -66,9 +66,9 @@
     }
   ],
   "woods_and_water": {
-    "real_1820_1866_wood_pct": 10.85,
-    "real_1820_1866_wood_mid_pct": 9.54,
-    "priority": "Keep the western patches on the shoulder and separate the two spurs. Leave the saddle and farm approaches passable."
+    "real_1820_1866_wood_pct": 65.70,
+    "real_1820_1866_wood_mid_pct": 86.39,
+    "priority": "Keep the Bois de Thiescourt on the slopes and leave the ridge strips at 160 and 171 open."
   },
   "front_lines": [
     [-12440,-2720,3040],
@@ -86,7 +86,7 @@
       {"id":"GERMAN_BACK_W","edge":"south","xy":[-7060,-15000],"has_map_spawn_zone":true},
       {"id":"GERMAN_BACK_E","edge":"south","xy":[4960,-15000],"has_map_spawn_zone":true},
       {"id":"GERMAN_W","edge":"west","xy":[-11760,-3820],"has_map_spawn_zone":true},
-      {"id":"GERMAN_E","edge":"east","xy":[11760,-4420],"has_map_spawn_zone":true}
+      {"id":"GERMAN_E","edge":"east","xy":[12000,-5420],"has_map_spawn_zone":true}
     ],
     "defender": [
       {"id":"ALLIED_BACK_W","edge":"north","xy":[-4120,15000],"has_map_spawn_zone":true},
