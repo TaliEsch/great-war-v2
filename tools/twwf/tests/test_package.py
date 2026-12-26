@@ -1805,15 +1805,18 @@ class FinishTest(unittest.TestCase):
                 self.assertIn(package.LUA + f"AI/{ack}.lua", markers)
                 self.assertEqual(kit[name], f"return require('AI.{ack}') == true\n".encode())
 
-    def _assert_stage_ai_kit(self, kit, raw, witness, prefix, receipts):
+    def _assert_stage_ai_kit(self, kit, raw, witness_or_attach, prefix, receipts):
         self.assertEqual(
             kit["Data/XML/AIDefaultPersonalities.xml"], raw.replace(b"TGWAI.lua", b"V2_BestAI_Tactical.lua")
         )
         self.assertNotIn("Data/" + package.AI_FAIR, kit)
         self.assertNotIn(package.CONFIG, kit)
-        self.assertIn(
-            f"V2_BestAI_AttachWitness(require('AI.{witness}').create(require))".encode(), kit[package.AI_ENTRY]
+        expected_attach = (
+            witness_or_attach
+            if isinstance(witness_or_attach, bytes)
+            else f"V2_BestAI_AttachWitness(require('AI.{witness_or_attach}').create(require))".encode()
         )
+        self.assertIn(expected_attach, kit[package.AI_ENTRY])
         self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
         self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
         for name, data in kit.items():
@@ -1848,6 +1851,29 @@ class FinishTest(unittest.TestCase):
             self._assert_stage_ai_kit(kit, raw, "V2_TESTAiStage2", "V2_TEST2", package.STAGE2_AI_RECEIPTS)
             self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_Attack.lua", kit)
             self.assertIn(f"{package.LUA}V2/Mechanics/enemy_commander_attack.lua", kit)
+
+    def test_stage5_ai_archive_seals_repo_native_files(self):
+        raw = self._personalities()
+        attach = (
+            b"V2_BestAI_AttachTrenchSiting("
+            b"require('V2.Mechanics.trench_sitingData'), "
+            b"require('V2.Mechanics.trench_siting'), "
+            b"require('AI.V2_Strategies.V2_AI_TrenchSiting'), "
+            b"require('AI.V2_TESTAiStage5').create(require), "
+            b"{ run_e1_probe = true })"
+        )
+        with self._commanders(raw) as (out, expected):
+            with patch.object(package, "ENTRY_SOURCES", expected):
+                pin = package.stage5_ai_archive("HEAD", out, lambda root: game_data.check_xml(root, None))
+            with ZipFile(package.WORK / pin[0]) as archive:
+                self.assertEqual(archive.read("INSTALL.md"), Path(package.STAGE5_AI_GUIDE).read_bytes())
+            kit = package.readback(out / "V2_TEST")
+            self._assert_stage_ai_kit(kit, raw, attach, "V2_TEST5", package.STAGE5_AI_RECEIPTS)
+            self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
+            self.assertIn(f"{package.LUA}V2/Mechanics/trench_siting.lua", kit)
+            self.assertIn(f"{package.LUA}V2/Mechanics/trench_sitingData.lua", kit)
+            self.assertIn(f"{package.LUA}AI/V2_Strategies/V2_AI_TrenchSiting.lua", kit)
+            self.assertIn(f"{package.LUA}AI/V2_TESTAiStage5.lua", kit)
 
     def test_stage6_ai_archive_seals_repo_native_files(self):
         raw = self._personalities()
