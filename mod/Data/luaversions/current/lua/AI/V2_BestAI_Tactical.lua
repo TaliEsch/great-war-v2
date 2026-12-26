@@ -694,14 +694,15 @@ local function run_trench_siting(siting, self, player, supply, layout, persona)
     return stats.spent
 end
 
----Wrap PreBattleManager:PurchaseTrenches to enforce >= 4 comm trenches without double-charging.
+---Wrap PreBattleManager:PurchaseTrenches to run Stage 5 Design-C siting natively (or fall back to
+---V2_AI_Fortify when siting modules are absent), bypassing Historical Battles and Tutorials.
 ---@param self table
 ---@param player any
 ---@param supply number
 ---@param layout table
 ---@return number?
 function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
-    if ensure_state().disabled then
+    if ensure_state().disabled or not is_normal_battle() then
         local orig_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return orig_res
     end
@@ -1652,7 +1653,8 @@ local function refresh_pending_runtime(s)
     HOST.hydrated_root = s.root
 end
 
----Opt-in Stage 5 Design-C tactical trench siting hook (TEST kits only; untouched in player builds).
+---Override the Stage 5 Design-C trench siting bundle, witness, or options (used by TEST kits to
+---attach E1/E2 witnesses and probe options, or by tests replacing the adapter).
 ---@param siting_data table?
 ---@param siting_rule table?
 ---@param siting_adapter table?

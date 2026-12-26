@@ -743,9 +743,6 @@ local function make_wrapper_require(env, receipts, omit_siting)
         if modname == 'AI.V2_TESTAiStage5' then
             return load_mod(witness_path, make_env())
         end
-        if modname == 'AI.V2_Strategies.V2_AI_TrenchSiting' then
-            return load_mod(adapter_path, make_env())
-        end
         return load_mod(base_lua .. modname:gsub('%.', '/') .. '.lua', make_env())
     end
 end
@@ -929,6 +926,35 @@ local function test_wrapper_trench_siting_wiring()
     )
 end
 
+local function test_wrapper_bypass_and_missing_spawn_asset()
+    local layout = make_stock_layout()
+    -- Historical Battles and Tutorials must bypass Design C and delegate straight to stock PurchaseTrenches.
+    local env_hist, st_hist = make_wrapper_env(false)
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_hist)
+    env_hist.LoadGameplayData('AI.data.DefaultData')
+    env_hist.AIData.IsNotHistorical = false
+    check(
+        env_hist.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42 and st_hist.orig_calls == 1,
+        'historical battle bypasses Design C to stock PurchaseTrenches'
+    )
+    check(st_hist.created == 0 and env_hist.V2_BestAI_State.disabled == false, 'historical bypass stays clean')
+    env_hist.AIData.IsNotHistorical = true
+    env_hist.AIData.TutorialActive = true
+    check(
+        env_hist.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42 and st_hist.orig_calls == 2,
+        'tutorial battle bypasses Design C to stock PurchaseTrenches'
+    )
+
+    -- Missing PreBattleManager:SpawnAsset must fail closed into V2_BestAI_Rollback and stock fallback.
+    local env_nospawn, st_nospawn = make_wrapper_env(false)
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_nospawn)
+    env_nospawn.LoadGameplayData('AI.data.DefaultData')
+    env_nospawn.PreBattleManager.SpawnAsset = nil
+    local ns_fb = env_nospawn.PreBattleManager:PurchaseTrenches(1, 1000, layout)
+    check(ns_fb == 42 and st_nospawn.orig_calls == 1, 'missing SpawnAsset falls back to stock PurchaseTrenches')
+    check(env_nospawn.V2_BestAI_State.disabled == true, 'missing SpawnAsset triggers V2_BestAI_Rollback')
+end
+
 test_hq_matching_and_doctrine()
 test_core_store_contract_and_reload()
 test_kept_trenches_refusal_and_factions()
@@ -936,4 +962,5 @@ test_rotated_mortar_and_voter_denial()
 test_seed_variety_and_template_normalization()
 test_adapter_e1_probe_and_witness_fail_closed()
 test_wrapper_trench_siting_wiring()
+test_wrapper_bypass_and_missing_spawn_asset()
 print('test_trench_siting: PASS')

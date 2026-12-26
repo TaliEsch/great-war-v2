@@ -220,7 +220,7 @@ def _bombers(rev, files):
 
 
 def _tactical_ai(rev, files):
-    # Promote tested Stage 1+2(+3b) tactical and Stage 6a+6b strategic AI verbatim:
+    # Promote tested Stage 1+2(+3b)+5 tactical, Stage 4 personas, and Stage 6a+6b strategic AI verbatim:
     # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
     ai_files = (*TACTICAL_AI_FILES, *STRATEGIC_AI_FILES)
     names = (TACTICAL_AI_XML, *ai_files)

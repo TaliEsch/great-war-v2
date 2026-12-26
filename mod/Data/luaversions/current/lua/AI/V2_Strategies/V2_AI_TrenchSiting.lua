@@ -494,6 +494,10 @@ end
 ---@param opts table?
 ---@return table[], table, table
 function M.run(siting_rule, siting_data, ctx, player, templates_or_pool, opts)
+    assert(
+        type(ctx) == 'table' and type(ctx.pbm) == 'table' and type(ctx.pbm.SpawnAsset) == 'function',
+        'V2_AI_TrenchSiting requires PreBattleManager:SpawnAsset'
+    )
     local o = type(opts) == 'table' and opts or {}
     local request_fn = make_request_wrapper(ctx.game, ctx.pbm, o.witness)
     if o.run_e1_probe == true then
