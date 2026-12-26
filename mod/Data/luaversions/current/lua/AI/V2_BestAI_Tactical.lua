@@ -1321,11 +1321,29 @@ local function reset_attack_tracking_state(s, clear_axis)
     s.wave_start_dist = nil
 end
 
-local function reset_stalled_wave_state(s, atk_st, ground)
+local function clear_stale_enemy_flags(enemies)
+    for i = 1, #(enemies or {}) do
+        local e = enemies[i]
+        if type(e) == 'table' then
+            e.scouted = nil
+            e.suppressed = nil
+        end
+    end
+end
+
+local function reset_stalled_wave_state(s, atk_st, ground, ctx, enemies)
     local stall = HOST.AttackRule.effective_stall_limit(HOST.AttackData, ground)
     if atk_st.wave_launched == true and (atk_st.phase_ticks or 0) >= stall then
         reset_attack_tracking_state(s, false)
+        if type(ctx) == 'table' then
+            ctx.scouted_ids = s.scouted_ids
+            ctx.suppressed_ids = s.suppressed_ids
+            ctx.failed_fire_ids = s.failed_fire_ids
+        end
+        clear_stale_enemy_flags(enemies)
+        return true
     end
+    return false
 end
 
 -- V2_AI_Defense scales 1.0 full company lost as 3.0 loss units; divide to convert to company-equivalents.
@@ -1497,6 +1515,25 @@ local function ensure_ground_bits(game)
     return HOST.ground_bits
 end
 
+local function axis_missing_from_enemies(axis_id, enemies)
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if e.id == axis_id and e.destroyed ~= true then
+            return false
+        end
+    end
+    return true
+end
+
+local function should_annotate_ground(atk_st, enemies, stalled)
+    return stalled == true
+        or atk_st.axis_id == nil
+        or atk_st.phase == 'HOLD_REBUILD'
+        or atk_st.hq_push_active == true
+        or (atk_st.empty_axis_ticks or 0) >= 2
+        or axis_missing_from_enemies(atk_st.axis_id, enemies)
+end
+
 local function run_attack_tick_body()
     local s = ensure_state()
     local atk_st = attack_slot_data()
@@ -1515,7 +1552,6 @@ local function run_attack_tick_body()
         return
     end
     local gbits = ensure_ground_bits(ctx.game)
-    HOST.AttackAdapter.annotate_work_ground(ctx.game, gbits, enemies, forces.hq_x, forces.hq_y, HOST.AttackRule)
     ctx.hq_y = forces.hq_y
     local axis_hint = resolve_vanguard_axis(atk_st, enemies, forces)
     local wave_x, wave_y = HOST.AttackAdapter.compute_vanguard_pos(
@@ -1535,7 +1571,17 @@ local function run_attack_tick_body()
         wave_x,
         wave_y
     )
-    reset_stalled_wave_state(s, atk_st, ground)
+    local stalled = reset_stalled_wave_state(s, atk_st, ground, ctx, enemies)
+    if should_annotate_ground(atk_st, enemies, stalled) then
+        HOST.AttackAdapter.annotate_work_ground(
+            ctx.game,
+            gbits,
+            enemies,
+            forces.hq_x,
+            forces.hq_y,
+            HOST.AttackRule
+        )
+    end
     ctx.wave_x, ctx.wave_y = wave_x, wave_y
     local wave_dist = axis_distance(wave_x, wave_y, axis_hint)
     ctx.wave_dist = wave_dist

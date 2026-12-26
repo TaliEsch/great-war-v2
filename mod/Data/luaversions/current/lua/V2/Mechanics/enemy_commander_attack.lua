@@ -222,7 +222,10 @@ function M.filter_fog_legal(raw_objects)
     return works, spotted
 end
 
-local function is_anchor_work(kind)
+---Return true iff `kind` is an attack-axis anchor work (`CONTROL_POINT`, `FIRING_TRENCH`, `SPUR_MG*`, `HQ`).
+---@param kind string?
+---@return boolean
+function M.is_anchor_work(kind)
     return kind == 'CONTROL_POINT'
         or kind == 'FIRING_TRENCH'
         or kind == 'SPUR_MG'
@@ -315,7 +318,7 @@ function M.plan_axis(cfg, works, hqx, hqy, spotted, persona_mods, failed_axis_id
     local best_score = -math.huge
     for i = 1, #works do
         local w = works[i]
-        if is_anchor_work(w.kind) then
+        if M.is_anchor_work(w.kind) then
             local sc = axis_priority_score(
                 w,
                 works,
@@ -437,6 +440,8 @@ function M.select_prep_target(cfg, works, spotted, axis, persona_mods)
 end
 
 ---Compute effective infantry advance speed and multiplier under painted water/mud and rain.
+---Uses stock additive MaxSpeed modifier stacking (`1.0 - water_pen - rain_pen`, floored at
+---`cfg.min_speed_mult`) and never double-counts `MuddyGroundSlow` on dry Rainy Season maps.
 ---Returns `(speed_u_per_s, mult)`.
 ---@param cfg V2AttackCommanderData
 ---@param ground table?
@@ -452,13 +457,14 @@ function M.effective_infantry_speed(cfg, ground)
     elseif wf > 1 then
         wf = 1
     end
-    if ground.wave_slowed == true then
+    local in_water = ground.vanguard_in_water == true or (ground.wave_slowed == true and ground.rain ~= true)
+    if in_water then
         wf = 1.0
     end
-    local water_m = 1.0 - wf * (1.0 - (cfg.water_speed_mult or 0.50))
-    local rain_m = ground.rain == true and (cfg.rain_speed_mult or 0.75) or 1.0
+    local water_pen = wf * (1.0 - (cfg.water_speed_mult or 0.50))
+    local rain_pen = ground.rain == true and (1.0 - (cfg.rain_speed_mult or 0.75)) or 0
     local min_m = cfg.min_speed_mult or 0.25
-    local mult = math.max(min_m, water_m * rain_m)
+    local mult = math.max(min_m, 1.0 - water_pen - rain_pen)
     return base * mult, mult
 end
 
@@ -606,14 +612,15 @@ local function score_pin_option(opt, target, supply, assets, cfg)
 end
 
 local function apply_cover_fire_adjustment(opt_id, target, sc)
-    -- Region_Cover_00 cuts HE/rifle/mortar damage by 25% on infantry but does NOT mitigate gas or suppression.
+    -- Region_Cover_00 cuts HE/rifle/mortar damage by 25% on infantry but does NOT mitigate
+    -- Damage_Artillery_Airburst, gas, or suppression (Company_Effect_Generators.xml:760).
     if target.in_cover ~= true or target.kind ~= 'COMPANY' or sc <= 0 then
         return sc
     end
     if opt_id == 'heavy_area' then
         return sc * 0.80
     end
-    if opt_id == 'airburst' or opt_id == 'bomber_offense' then
+    if opt_id == 'bomber_offense' then
         return sc * 0.85
     end
     if opt_id == 'light_suppress' then
