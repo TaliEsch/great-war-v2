@@ -205,12 +205,14 @@ local function make_mock_bridge(initial_settings, initial_dll_state)
         settings_json = initial_settings,
         dll_state_json = initial_dll_state,
         dll_list_json = nil,
+        settings_reads = 0,
         settings_writes = 0,
         dll_writes = 0,
         restart_calls = 0,
         restart_result = true,
     }
     function b.Settings_Read()
+        b.settings_reads = b.settings_reads + 1
         return b.settings_json
     end
     function b.Settings_Write(payload)
@@ -962,6 +964,15 @@ local function test_client_spec_persistence()
     expect(
         env.ModSettings.Get('client_only_mod', 'timer') == 240,
         'registering second spec did NOT overwrite live value of first spec'
+    )
+    -- Repeated init_client calls (e.g. re-opening Options) must not re-read ModStore or clobber live edits.
+    local reads_before_reinit = bridge.settings_reads
+    UI.init_client({})
+    UI.init_client({})
+    expect(bridge.settings_reads == reads_before_reinit, 'repeated init_client skips redundant Settings_Read')
+    expect(
+        env.ModSettings.Get('client_only_mod', 'timer') == 240,
+        'repeated init_client preserved live in-memory setting value'
     )
     env.PGGame = orig_pggame
     ModStore.set_bridge(nil)

@@ -65,22 +65,24 @@ class ModSettingsTests(unittest.TestCase):
             "mod/Data/luaversions/current/lua/ModSettings/Registry.lua",
             "mod/Data/luaversions/current/lua/ModSettings/ModStore.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Specs/V2_AICheatsSpec.lua",
+            "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheatsData.lua",
+            "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheats.lua",
             "mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua",
             "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
             "mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua",
+            "mod/Data/XML/V2_AICheats.xml",
             "mod/Data/Text/V2_ModSettings.tsv",
         ):
             path = ROOT / rel
             self.assertTrue(path.is_file(), rel)
             shipped[rel] = path.read_bytes()
         pkg.player_only(shipped)
-        self.assertEqual(
-            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua")
-            .read_text()
-            .strip()
-            .splitlines()[-1],
-            "return {}",
+        self.assertIn(
+            "ModSettings.Specs.V2_AICheatsSpec",
+            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua").read_text(),
         )
         with self.assertRaises(ValueError):
             pkg.player_only(

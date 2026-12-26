@@ -35,6 +35,7 @@ DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInf
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
 SCALARS = {
     "Key": "StandardAttribute",
+    "Attribute": "StandardAttribute",
     "attribute": "SettableAttribute",
     "Faction": "Faction",
     "MPSkirmishAttackerFaction": "Faction",
@@ -169,7 +170,17 @@ STRUCTURE = {
     "StartsActive",
     "GeneratorEntryTypes",
     "TargetGatheringMask",
+    "TargetFilter",
     "DurationFormula",
+    "ModifierCategory",
+    "ModifierEffectFormula",
+    "DamageModification",
+    "AmountFormula",
+    "AmountIsMultiplier",
+    "AffectedDamageTypes",
+    "ModificationType",
+    "ActivationType",
+    "PrecedenceLevel",
     "ObjectStateChecks",
     "CheckStateType",
     "ShouldClientBeAware",
@@ -303,7 +314,7 @@ EXTERNAL = {
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
-    "StandardAttribute": "TacticalPrice StrategicPrice",
+    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
@@ -314,7 +325,8 @@ EXTERNAL = {
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
-    "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
+    "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
+    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
     "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
@@ -449,6 +461,8 @@ def attributes(node, path, parent):
     if parent in {"GeneratorEntryTypes", "ComponentTypes"}:
         allowed.update(("Name", "type"))
         yield parent, node.get("type", "")
+    if node.tag == "DamageModification":
+        allowed.add("ModificationName")
     for key in node.attrib.keys() - allowed:
         raise ValueError(f"{path}: unsupported {key}={node.get(key)} on {node.tag}")
 
@@ -947,9 +961,13 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.CoordinateAttackers",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
+    "DefenseManager.DefenseTick",
+    "DefenseManager.DefenseUpdate",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
     "AIData.OffensiveMode",
+    "AIData.MaxActiveTanks",
+    "AIData.DefensePulse",
 }
 AI_TACTICAL_READS = {
     "PGGame",
@@ -957,11 +975,14 @@ AI_TACTICAL_READS = {
     "Misc",
     "InitializeAI",
     "LoadGameplayData",
+    "AIData.AIPlayer",
     "AIData",
     "AIData.GamePhase",
     "AIData.IsNotHistorical",
     "AIData.TutorialActive",
     "AIData.OffensiveMode",
+    "AIData.MaxActiveTanks",
+    "AIData.DefensePulse",
     "V2_BestAI_State",
     "PreBattleManager",
     "PreBattleManager.PurchaseTrenches",
@@ -975,6 +996,8 @@ AI_TACTICAL_READS = {
     "DefenseManager.GamePhaseStarted",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
+    "DefenseManager.DefenseTick",
+    "DefenseManager.DefenseUpdate",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
@@ -1300,6 +1323,17 @@ MODSETTINGS_SRV_READS = {
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
 }
+MODSETTINGS_AI_CHEATS_READS = {
+    "Misc",
+    "Misc.GetDifficulty",
+    "PGGame",
+    "PGGame.Get_Object_Attribute_Value",
+    "PGGame.Get_Player_Currency",
+    "PGServer",
+    "PGServer.Set_Object_Attribute",
+    "PGServer.Activate_Effect_Generator",
+    "PGServer.Modify_Player_Currency",
+}
 
 
 def _is_modsettings_ref(mod, path, kind, name):
@@ -1311,6 +1345,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+        str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
     }
     pair = rules.get(path)
     return pair is not None and name in pair[0 if kind == "write" else 1]
@@ -1382,6 +1417,15 @@ def _extra_local_calls(mod, calls):
         },
         str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
         str(lua / "AI/V2_BestAI_Strategic.lua"): calls | AI_STRATEGIC_CALLS,
+        str(lua / "ModSettings/AICheatsBridge.lua"): calls
+        | {
+            "Misc.GetDifficulty",
+            "PGGame.Get_Object_Attribute_Value",
+            "PGGame.Get_Player_Currency",
+            "PGServer.Set_Object_Attribute",
+            "PGServer.Activate_Effect_Generator",
+            "PGServer.Modify_Player_Currency",
+        },
     }
 
 

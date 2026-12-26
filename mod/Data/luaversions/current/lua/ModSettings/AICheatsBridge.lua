@@ -1,0 +1,366 @@
+-- Isolated AI Cheats runtime bridge (`ModSettings/AICheatsBridge.lua`).
+-- Owns ALL Misc.GetDifficulty, ModSettings.Server, optional injected KV handoff, and
+-- PGServer cheat mutations so `AI/` and `V2/Mechanics/enemy_commander*.lua` remain 100%
+-- free of difficulty reads and engine mutation globals.
+-- Stock GameConstants.xml stays untouched: on `'preset'` nothing acts, and failure of
+-- this bridge leaves stock Hard/VeryHard behavior 100% intact.
+-- Strictly `player_only`-clean (zero direct engine bridge globals).
+
+local Spec = require('ModSettings.Specs.V2_AICheatsSpec')
+local Server = require('ModSettings.Server')
+local CheatsData = require('V2.Mechanics.ai_cheatsData')
+local CheatsRule = require('V2.Mechanics.ai_cheats')
+
+local M = {}
+
+local MOD_ID = CheatsData.mod_id
+local KV_KEY = CheatsData.kv_key
+
+---@type {get?: (fun(key: string): string?), set?: (fun(key: string, val: string): boolean?)}?
+local kv_bridge = nil
+
+---Inject or clear an optional cross-VM KV bridge `{ get = fn, set = fn }`.
+---@param bridge table?
+function M.set_kv_bridge(bridge)
+    kv_bridge = type(bridge) == 'table' and bridge or nil
+end
+
+local function read_difficulty()
+    if type(Misc) ~= 'table' or type(Misc.GetDifficulty) ~= 'function' then
+        return 2
+    end
+    local ok, diff = pcall(Misc.GetDifficulty, 0)
+    if ok and type(diff) == 'number' then
+        local n = math.floor(diff)
+        if n >= 0 and n <= 4 then
+            return n
+        end
+    end
+    return 2
+end
+
+local function kv_write(pkt)
+    if type(kv_bridge) ~= 'table' or type(kv_bridge.set) ~= 'function' or type(pkt) ~= 'string' then
+        return false
+    end
+    local ok, res = pcall(kv_bridge.set, KV_KEY, pkt)
+    return ok and res == true
+end
+
+local function kv_read()
+    if type(kv_bridge) ~= 'table' or type(kv_bridge.get) ~= 'function' then
+        return nil
+    end
+    local ok, raw = pcall(kv_bridge.get, KV_KEY)
+    if ok and type(raw) == 'string' then
+        return raw
+    end
+    return nil
+end
+
+local function get_cheat_slot(root)
+    local slot = type(root) == 'table' and type(root.slots) == 'table' and root.slots.ai_cheats or nil
+    if type(slot) == 'table' and slot.disabled ~= true and type(slot.data) == 'table' then
+        return slot.data
+    end
+    return nil
+end
+
+local function read_server_values()
+    local vals = {}
+    local keys = CheatsRule.ordered_keys()
+    for i = 1, #keys do
+        local k = keys[i]
+        local v = Server.get(MOD_ID, k)
+        vals[k] = v ~= nil and v or CheatsData.defaults[k]
+    end
+    return vals
+end
+
+local function push_saved_to_server(saved_vals)
+    if type(saved_vals) ~= 'table' then
+        return
+    end
+    local keys = CheatsRule.ordered_keys()
+    for i = 1, #keys do
+        local k = keys[i]
+        if saved_vals[k] ~= nil then
+            Server.set_local(MOD_ID, k, saved_vals[k])
+        end
+    end
+    Server.sync_all()
+end
+
+local function can_patch_attr()
+    return type(PGGame) == 'table'
+        and type(PGGame.Get_Object_Attribute_Value) == 'function'
+        and type(PGServer) == 'table'
+        and type(PGServer.Set_Object_Attribute) == 'function'
+end
+
+local function read_orig_attr(ai_player, attr, vstate, orig_key)
+    if vstate[orig_key] ~= nil then
+        return vstate[orig_key]
+    end
+    local ok_r, cur = pcall(PGGame.Get_Object_Attribute_Value, ai_player, attr)
+    if not ok_r or type(cur) ~= 'number' or cur <= 0 then
+        return nil
+    end
+    vstate[orig_key] = cur
+    return cur
+end
+
+local function apply_attr_delta(ai_player, attr, delta, vstate, orig_key, delta_key, round_int)
+    if ai_player == nil or not can_patch_attr() then
+        return
+    end
+    local want = type(delta) == 'number' and delta or 1.0
+    if math.abs(want - (vstate[delta_key] or 1.0)) < 1e-6 then
+        return
+    end
+    local orig = read_orig_attr(ai_player, attr, vstate, orig_key)
+    if orig == nil then
+        return
+    end
+    local target = orig * want
+    if round_int then
+        target = math.floor(target + 0.5)
+    end
+    if pcall(PGServer.Set_Object_Attribute, ai_player, attr, target) then
+        vstate[delta_key] = want
+    end
+end
+
+local function apply_strategic_effects(ai, cheats, vstate)
+    local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
+    if ai_player == nil then
+        return
+    end
+    apply_attr_delta(
+        ai_player,
+        'StrategicResourcesPerTurn',
+        cheats.gold_delta,
+        vstate,
+        'orig_gold',
+        'applied_gold_delta',
+        true
+    )
+    apply_attr_delta(
+        ai_player,
+        'ResourceToSupplyConversionRate',
+        cheats.strat_supply_delta,
+        vstate,
+        'orig_supply_rate',
+        'applied_supply_delta',
+        false
+    )
+end
+
+local function resolve_from_slot(slot_data)
+    if not CheatsRule.has_stock_override(slot_data, CheatsData) then
+        return CheatsRule.resolve(slot_data, 2, CheatsData)
+    end
+    local diff = type(slot_data) == 'table' and slot_data.difficulty or nil
+    return CheatsRule.resolve(slot_data, diff ~= nil and diff or read_difficulty(), CheatsData)
+end
+
+local function bind_server_listeners(rt, root, ai, vstate, on_update)
+    if vstate.listeners_bound then
+        return
+    end
+    vstate.listeners_bound = true
+    local keys = CheatsRule.ordered_keys()
+    for i = 1, #keys do
+        local k = keys[i]
+        Server.on_change(MOD_ID, k, function(_, key, new_val)
+            if vstate.replaying_save then
+                return
+            end
+            local cur_slot = get_cheat_slot(vstate.root or root)
+            local next_probe = { values = {} }
+            if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
+                for ck, cv in pairs(cur_slot.values) do
+                    next_probe.values[ck] = cv
+                end
+            end
+            next_probe.values[key] = new_val
+            local payload = { key = key, value = new_val }
+            if CheatsRule.has_stock_override(next_probe, CheatsData) then
+                payload.difficulty = read_difficulty()
+            end
+            rt.core.dispatch(rt, vstate.root or root, {
+                kind = 'cheat_set',
+                round = 0,
+                payload = payload,
+            })
+            local updated = get_cheat_slot(vstate.root or root)
+            if updated then
+                kv_write(CheatsRule.encode_kv(updated, CheatsData))
+                local resolved = resolve_from_slot(updated)
+                apply_strategic_effects(vstate.ai or ai, resolved, vstate)
+                if type(on_update) == 'function' then
+                    pcall(on_update, resolved, CheatsData)
+                end
+            end
+        end)
+    end
+end
+
+local function ensure_strategic_slot(rt, root, vstate)
+    local cur = get_cheat_slot(root)
+    if cur == nil then
+        return nil
+    end
+    if cur.initialized ~= true then
+        local vals = read_server_values()
+        local probe = { values = vals }
+        local diff = CheatsRule.has_stock_override(probe, CheatsData) and read_difficulty() or 2
+        rt.core.dispatch(rt, root, {
+            kind = 'cheat_init',
+            round = 0,
+            payload = { difficulty = diff, values = vals },
+        })
+        vstate.server_synced = true
+        return get_cheat_slot(root)
+    end
+    if not vstate.server_synced then
+        vstate.replaying_save = true
+        pcall(push_saved_to_server, cur.values)
+        vstate.replaying_save = false
+        vstate.server_synced = true
+    end
+    return cur
+end
+
+---Synchronize strategic campaign AI Cheat state with ModSettings.Server, V2/Store, and optional KV.
+---Returns a flat plain table omitting all default/no-op fields (`{}` when everything is default).
+---@param rt table?
+---@param root table?
+---@param ai table?
+---@param vstate table
+---@param on_update (fun(cheats: table, data: table))?
+---@return table, table
+function M.sync_strategic(rt, root, ai, vstate, on_update)
+    if type(rt) ~= 'table' or type(root) ~= 'table' or type(vstate) ~= 'table' then
+        return {}, CheatsData
+    end
+    vstate.root = root
+    vstate.ai = ai
+    if not vstate.registered then
+        Server.register(Spec)
+        vstate.registered = true
+    else
+        Server.rebind()
+    end
+    bind_server_listeners(rt, root, ai, vstate, on_update)
+    local st = ensure_strategic_slot(rt, root, vstate)
+    if st == nil then
+        return {}, CheatsData
+    end
+    kv_write(CheatsRule.encode_kv(st, CheatsData))
+    local resolved = resolve_from_slot(st)
+    apply_strategic_effects(ai, resolved, vstate)
+    return resolved, CheatsData
+end
+
+local function activate_generator_once(ai_player, gen_name, vstate, key)
+    if type(gen_name) ~= 'string' or #gen_name == 0 or vstate[key] == gen_name then
+        return
+    end
+    if type(PGServer) == 'table' and type(PGServer.Activate_Effect_Generator) == 'function' then
+        local ok = pcall(PGServer.Activate_Effect_Generator, ai_player, gen_name)
+        if ok then
+            vstate[key] = gen_name
+        end
+    end
+end
+
+local function apply_battle_supply_once(ai_player, delta, vstate)
+    if type(delta) ~= 'number' or math.abs(delta - 1.0) < 1e-6 or vstate.applied_battle_supply then
+        return
+    end
+    if
+        type(PGGame) ~= 'table'
+        or type(PGGame.Get_Player_Currency) ~= 'function'
+        or type(PGServer) ~= 'table'
+        or type(PGServer.Modify_Player_Currency) ~= 'function'
+    then
+        return
+    end
+    local ok_r, cur = pcall(PGGame.Get_Player_Currency, ai_player)
+    if not ok_r or type(cur) ~= 'number' or cur <= 0 then
+        return
+    end
+    local amt = math.floor((cur * (delta - 1.0)) + 0.5)
+    if amt < -cur then
+        amt = -math.floor(cur)
+    end
+    vstate.applied_battle_supply = true
+    if amt ~= 0 then
+        pcall(PGServer.Modify_Player_Currency, ai_player, amt)
+    end
+end
+
+local function load_tactical_state(vstate)
+    local raw = kv_read()
+    if raw ~= nil then
+        local decoded = CheatsRule.decode_kv(raw, CheatsData)
+        if decoded ~= nil then
+            return decoded, true
+        end
+    end
+    if not vstate.tactical_registered then
+        Server.register(Spec)
+        vstate.tactical_registered = true
+    end
+    local vals = read_server_values()
+    return { schema = CheatsData.schema, initialized = true, difficulty = 2, values = vals }, false
+end
+
+local function bind_tactical_listeners(vstate, on_update)
+    if vstate.tactical_listeners_bound or type(on_update) ~= 'function' then
+        return
+    end
+    vstate.tactical_listeners_bound = true
+    local keys = CheatsRule.ordered_keys()
+    for i = 1, #keys do
+        local k = keys[i]
+        Server.on_change(MOD_ID, k, function()
+            local vals = read_server_values()
+            local st = { schema = CheatsData.schema, initialized = true, difficulty = 2, values = vals }
+            local diff = CheatsRule.has_stock_override(st, CheatsData) and read_difficulty() or 2
+            local resolved = CheatsRule.resolve(st, diff, CheatsData)
+            pcall(on_update, resolved, CheatsData)
+        end)
+    end
+end
+
+---Resolve and apply delta-on-stock tactical battle AI cheats once per battle.
+---Returns a flat plain table omitting all default/no-op fields (`{}` when everything is default).
+---@param ai_player any
+---@param vstate table
+---@param on_update (fun(cheats: table, data: table))?
+---@return table, table
+function M.init_tactical(ai_player, vstate, on_update)
+    if type(vstate) ~= 'table' then
+        return {}, CheatsData
+    end
+    local st, from_kv = load_tactical_state(vstate)
+    if not from_kv then
+        bind_tactical_listeners(vstate, on_update)
+    end
+    local has_override = CheatsRule.has_stock_override(st, CheatsData)
+    local diff = 2
+    if has_override then
+        diff = (from_kv and type(st.difficulty) == 'number') and st.difficulty or read_difficulty()
+    end
+    local resolved = CheatsRule.resolve(st, diff, CheatsData)
+    if ai_player ~= nil then
+        activate_generator_once(ai_player, resolved.health_gen, vstate, 'applied_health_gen')
+        activate_generator_once(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen')
+        apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
+    end
+    return resolved, CheatsData
+end
+
+return M

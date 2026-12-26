@@ -5,6 +5,7 @@ local UiCommon = require('UI.V2_UiCommon')
 ---@class ModSettingsSharedStore
 ---@field reg ModSettingsRegistry
 ---@field server_mods table<string, boolean>
+---@field loaded_mods table<string, boolean>
 ---@field net_bound boolean
 ---@field specs_probed boolean
 ---@field net_api table?
@@ -101,6 +102,7 @@ local function get_store()
         fallback_store = {
             reg = Registry.new(),
             server_mods = {},
+            loaded_mods = {},
             net_bound = false,
             specs_probed = false,
             net_api = nil,
@@ -253,9 +255,10 @@ end
 ---@param store ModSettingsSharedStore
 ---@param mod_id string
 local function load_persisted_for_mod(store, mod_id)
-    if not ModStore.has_bridge() or store.server_mods[mod_id] then
+    if not ModStore.has_bridge() or store.server_mods[mod_id] or store.loaded_mods[mod_id] then
         return
     end
+    store.loaded_mods[mod_id] = true
     local _, saved_mods = ModStore.load_settings(nil)
     local kv = saved_mods and saved_mods[mod_id] or nil
     if type(kv) ~= 'table' then
@@ -406,9 +409,14 @@ function M.init_client(api)
     Registry.drain_pending(store.reg, ModSettingsPending)
     if not store.specs_probed then
         store.specs_probed = true
-        pcall(function()
-            require('ModSettings.Specs.Index')
+        local ok, idx_specs = pcall(function()
+            return require('ModSettings.Specs.Index')
         end)
+        if ok and type(idx_specs) == 'table' then
+            for i = 1, #idx_specs do
+                Registry.register(store.reg, idx_specs[i])
+            end
+        end
         Registry.drain_pending(store.reg, ModSettingsPending)
     end
     if ModStore.has_bridge() then

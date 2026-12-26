@@ -106,6 +106,7 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
     tools/lua/V2_TESTHeldGround.lua
     tools/lua/return/V2_ApproachOrders.lua
+    mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -590,7 +591,7 @@ accept 68 'return PGGame.Create_Timer(), PGServer.Use_Ability_Item_With_Target_P
 reject incorrect_standard_library_use 'return PGServer.Use_Ability_Item_With_Target_Position(1, "A")' check_selene 68 -
 forbid 68 'PGServer.Order_Company_Garrison_Trench = nil' W122 incorrect_standard_library_use
 forbid 68 'PGServer.Order_Company_Ungarrison = nil' W122 incorrect_standard_library_use
-for bad in V2Engine io os debug Timer Create_Timer Force_Team_Win PGServer.Kill_Object PGServer.Console_Log Misc.ListBoxText_Set_Text; do
+for bad in V2Engine io os debug Timer Create_Timer Force_Team_Win PGServer.Kill_Object PGServer.Console_Log Misc.ListBoxText_Set_Text Misc.GetDifficulty; do
     forbid 68 "return $bad"
 done
 
@@ -645,7 +646,7 @@ forbid 76 'TGWV2.Settings_Write = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 76 "return $bad"
 done
-for i in 0 71 72 73 74 75 77 78 79; do forbid "$i" 'return TGWV2'; done
+for i in 0 71 72 73 74 75 77 78 79 81; do forbid "$i" 'return TGWV2'; done
 
 accept 77 'GUI_Display_Dialog_Box(GUI_Construct_Dialog_Params("N", "T", function() end))'
 for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
@@ -672,6 +673,16 @@ forbid 60 'return InstanceInfo'
 forbid 63 'return InstanceInfo'
 for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
     forbid 80 "return $bad"
+done
+
+accept 81 'return Misc.GetDifficulty(0), PGGame.Get_Object_Attribute_Value(nil, "A"), PGGame.Get_Player_Currency(nil)'
+accept 81 'PGServer.Set_Object_Attribute(nil, "A", 1); PGServer.Activate_Effect_Generator(nil, "G"); PGServer.Modify_Player_Currency(nil, 10)'
+reject incorrect_standard_library_use 'PGServer.Activate_Effect_Generator(nil, 123)' check_selene 81 -
+reject incorrect_standard_library_use 'PGServer.Set_Object_Attribute(nil, "A")' check_selene 81 -
+forbid 81 'PGServer.Activate_Effect_Generator = nil' W122 incorrect_standard_library_use
+forbid 81 'Misc.GetDifficulty = nil' W122 incorrect_standard_library_use
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Force_Team_Win PGServer.Kill_Object PGServer.Create_Object; do
+    forbid 81 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

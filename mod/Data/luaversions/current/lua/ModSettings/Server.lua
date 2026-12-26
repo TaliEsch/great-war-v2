@@ -199,6 +199,15 @@ function M.set(mod_id, key, val)
     return next_val, changed, clamped
 end
 
+---Set a server value in memory without writing the shared ModStore JSON (used on campaign save reload).
+---@param mod_id string
+---@param key string
+---@param val any
+---@return boolean|number|string|nil, boolean, boolean
+function M.set_local(mod_id, key, val)
+    return Registry.set(get_registry(), mod_id, key, val)
+end
+
 ---@param mod_id string
 ---@param key string
 ---@param fn fun(mod_id: string, key: string, new_val: any, old_val: any)

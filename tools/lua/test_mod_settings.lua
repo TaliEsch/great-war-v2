@@ -663,6 +663,13 @@ local function run_ui_and_rpc_tests()
         queued_signals = nil
     end
 
+    local saved_index_loaded = package.loaded['ModSettings.Specs.Index']
+    local saved_index_preload = package.preload['ModSettings.Specs.Index']
+    package.loaded['ModSettings.Specs.Index'] = nil
+    package.preload['ModSettings.Specs.Index'] = function()
+        return {}
+    end
+
     remove_all_children_calls = 0
     set_check_state_calls = 0
     clone_count = 0
@@ -879,6 +886,9 @@ local function run_ui_and_rpc_tests()
         return server_set_sends
     end)
     verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+
+    package.loaded['ModSettings.Specs.Index'] = saved_index_loaded
+    package.preload['ModSettings.Specs.Index'] = saved_index_preload
 end
 
 run_registry_tests()
