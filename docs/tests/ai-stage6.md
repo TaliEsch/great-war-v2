@@ -1,7 +1,7 @@
-# Stage 6a + 6b Strategic Enemy Commander Campaign Check (`--TEST ai-stage6`)
+# Stage 6a + 6b + Stage 4 Strategic Enemy Commander Campaign Check (`--TEST ai-stage6`)
 
 ## Purpose
-Verify the Stage 6a + 6b Strategic Campaign AI (Arm C dynamic limits & safety rails + Arm N need-based structure builder) in one live **May 1916 Campaign** Turn 1–3 test (with one manual Save & Reload) using zero DLLs, zero forked stock files, stock difficulty presets (`Soldier` = `1.0x`), and stock weather.
+Verify the Stage 6a + 6b Strategic Campaign AI (Arm C dynamic limits & `cap = 3` support-stack rail + Arm N need-based structure builder) and Stage 4 General Personas (seeded persona selection, unique signature building preference, fog-legal decaying habits, Save/Load persistence) in one live **May 1916 Campaign** Turn 1–3 test (with one manual Save & Reload) using zero DLLs, zero forked stock files, stock difficulty presets (`Soldier` = `1.0x`), and stock weather.
 
 ## Kit scope
 - Additive files only: `V2/{Core,Store,Util}.lua`, `V2/Mechanics/enemy_commander{,Data,_attack,_attackData,_strategic,_strategicData}.lua`, `V2/Mechanics/general_personas{,Data}.lua`, `AI/V2_BestAI_{Tactical,Strategic}.lua`, `AI/V2_Strategies/V2_AI_{Fortify,Defense,Attack,Strategic}.lua`, flat `Data/XML/AIDefaultPersonalities.xml` (`Balanced` -> `V2_BestAI_Tactical.lua` witness-free, `BalancedStrategic` -> `V2_BestAI_Strategic.lua`), TEST-only `AI/V2_TESTAiStage6.lua`, and paired `V2_TEST6_*` / `*_ack` receipt modules.
