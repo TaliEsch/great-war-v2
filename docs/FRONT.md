@@ -8,7 +8,7 @@ Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. 
 
 At **Metz**, the four-star field stays as it was. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
-Four more regions keep their original four-star field. At three, two and one stars, look for these places:
+Four more regions still use the game’s own map selection at four stars. As at Metz, do not count on carrying trenches between four and three stars yet. At three, two and one stars, look for these places:
 
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
