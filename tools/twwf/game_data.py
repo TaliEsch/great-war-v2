@@ -1249,18 +1249,30 @@ SETUP_UI_READS = {
     "Main_Load",
     "Main_Common",
 }
+MODSETTINGS_UI_COMMON_READS = {
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+}
 MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
 MODSETTINGS_UI_READS = {
     "ModSettings",
     "ModSettings._store",
     "ModSettingsPending",
-    "Register_GUI_Event_Signal",
-    "Client_Start_SFX_Event_2D",
-    "GUI_Construct_Dialog_Params",
-    "GUI_Display_Dialog_Box",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_DLL_UI_READS = {
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+}
+MODSETTINGS_STORE_READS = {
+    "TGWV2",
+    "TGWV2.Settings_Read",
+    "TGWV2.Settings_Write",
+    "TGWV2.DLL_State_Read",
+    "TGWV2.DLL_List_Write",
+    "TGWV2.Request_Restart",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",
@@ -1283,13 +1295,16 @@ MODSETTINGS_SRV_READS = {
 
 def _is_modsettings_ref(mod, path, kind, name):
     lua = mod / package.LUA
-    if path == str(lua / "SetupEmptyUI.lua"):
-        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
-    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
-        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
-    if path == str(lua / "ModSettings/Server.lua"):
-        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
-    return False
+    rules = {
+        str(lua / "SetupEmptyUI.lua"): (SETUP_UI_WRITES, SETUP_UI_READS),
+        str(lua / "UI/V2_UiCommon.lua"): ((), MODSETTINGS_UI_COMMON_READS),
+        str(lua / "UI/V2_ModSettingsUI.lua"): (MODSETTINGS_UI_WRITES, MODSETTINGS_UI_READS),
+        str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
+        str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
+        str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+    }
+    pair = rules.get(path)
+    return pair is not None and name in pair[0 if kind == "write" else 1]
 
 
 def _extra_local_calls(mod, calls):

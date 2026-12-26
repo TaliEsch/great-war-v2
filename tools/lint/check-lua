@@ -101,6 +101,9 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua
     tools/lua/V2_TESTModSettingsProbeA.lua
     tools/lua/V2_TESTModSettingsProbeB.lua
+    mod/Data/luaversions/current/lua/ModSettings/ModStore.lua
+    mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua
+    mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
     tools/lua/return/V2_ApproachOrders.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Frost.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Painted.lua
@@ -620,7 +623,6 @@ for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
 done
 
 accept 73 'PGGame.Server_Send_Network_Message("M", "P")'
-accept 73 'Client_Start_SFX_Event_2D("S")'
 reject incorrect_standard_library_use 'PGGame.Server_Send_Network_Message("M")' check_selene 73 -
 forbid 73 'PGGame.Server_Send_Network_Message = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
@@ -637,25 +639,45 @@ for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 75 "return $bad"
 done
 
-accept 76 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
-accept 76 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
-forbid 76 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
-forbid 76 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
-forbid 60 'return InstanceInfo'
-forbid 63 'return InstanceInfo'
-for bad in os io PG_Import V2Engine PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
+accept 76 'return TGWV2.Settings_Read(), TGWV2.Settings_Write("{}"), TGWV2.Request_Restart()'
+accept 76 'return TGWV2.DLL_State_Read(), TGWV2.DLL_List_Write("{}")'
+reject incorrect_standard_library_use 'TGWV2.Settings_Write(1)' check_selene 76 -
+forbid 76 'TGWV2.Settings_Write = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 76 "return $bad"
 done
+for i in 0 71 72 73 74 75 77 78; do forbid "$i" 'return TGWV2'; done
 
-accept 77 'function Check_Weather()
-    PGServer.Add_Object_State(PGGame.Get_Environment_Player(), "StrategicWeatherSeasonWinter")
-end'
-for bad in PGServer.Create_Object PGServer.Remove_Object_State PGGame.Get_Player_Supply MapData.SideAInfo.TeamRef V2Engine debug io; do
+accept 77 'GUI_Display_Dialog_Box(GUI_Construct_Dialog_Params("N", "T", function() end))'
+for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 77 "return $bad"
 done
-for i in 60 63 76 78; do forbid "$i" 'return Check_Weather'; done
-forbid 78 'return PGServer'
-accept 78 'return require("MapScripts.V2_Ground_Frost")'
+
+accept 78 'Client_Start_SFX_Event_2D("S")'
+for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
+    forbid 78 "return $bad"
+done
+
+accept 79 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
+accept 79 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
+forbid 79 'return InstanceInfo.PrintInstanceList' 'W143' incorrect_standard_library_use
+forbid 79 'InstanceInfo.GetBaseInstance = nil' W122 incorrect_standard_library_use
+forbid 60 'return InstanceInfo'
+forbid 63 'return InstanceInfo'
+for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
+    forbid 79 "return $bad"
+done
+
+accept 80 'function Check_Weather()
+    PGServer.Add_Object_State(PGGame.Get_Environment_Player(), "StrategicWeatherSeasonWinter")
+end'
+for bad in PGServer.Create_Object PGServer.Remove_Object_State PGGame.Get_Player_Supply MapData.SideAInfo.TeamRef V2Engine TGWV2 debug io; do
+    forbid 80 "return $bad"
+done
+for i in 60 63 79 81; do forbid "$i" 'return Check_Weather'; done
+forbid 81 'return PGServer'
+forbid 81 'return TGWV2'
+accept 81 'return require("MapScripts.V2_Ground_Frost")'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0
