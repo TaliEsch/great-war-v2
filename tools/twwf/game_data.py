@@ -304,19 +304,27 @@ EXTERNAL = {
     "script": "AI/TGWStrategicAI.lua",
 }
 PROJECT_NETWORK_ATTRS = {
-    ("Instance", "LocationDescriptionTextID"): "client",
-    ("Instance", "MapFlagPosition"): "client",
-    ("Instance", "BattleLoadStrategicTitleTextID"): "client",
-    ("Instance", "BattleLoadStrategicDescriptionTextID"): "client",
+    ("Instance", "Instance", "LocationDescriptionTextID"): "client",
+    ("Instance", "Instance", "MapFlagPosition"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicTitleTextID"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicDescriptionTextID"): "client",
+    ("Instance", "Instance", "RegionEffectGenerators"): "server",
+    ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
+    ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
 }
 SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
 PROJECT_SKIRMISH_BASES = frozenset({"base_simplerts_skirmish_instance", "base_simplerts_instance"})
+PROJECT_CONCRETE_INSTANCES = frozenset(
+    name.casefold()
+    for name in EXTERNAL["Instance"].split()
+    if name.casefold().startswith(("far_", "v2_")) or name in PAINTED
+)
 
 
 @dataclass(frozen=True)
 class _StockParity:
-    strict_network: dict[tuple[str, str], str]
-    never_network: frozenset[tuple[str, str]]
+    strict_network: dict[tuple[str, str, str], str]
+    never_network: frozenset[tuple[str, str, str]]
     skirmish_bases: frozenset[str]
     concrete_instances: frozenset[str]
 
@@ -324,9 +332,10 @@ class _StockParity:
 @dataclass
 class _StockIndex:
     names: set[tuple[str, str]]
-    net_seen: dict[tuple[str, str], set[str | None]]
+    net_seen: dict[tuple[str, str, str], set[str | None]]
     skirmish_bases: set[str]
     concrete_instances: set[str]
+    instance_variants: dict[str, str]
 
 
 def files(root, suffix, *, required=True):
@@ -363,17 +372,39 @@ def _stock_scripts(stock):
     return {symbol("script", p.relative_to(stock_lua).as_posix()) for p in files(stock_lua, ".lua", required=False)}
 
 
+def _iter_descendants(parent):
+    for child in parent:
+        yield parent.tag, child
+        yield from _iter_descendants(child)
+
+
 def _record_stock_parity(node, index):
     if node.tag == "Instance" and node.get("Name"):
         folded = node.get("Name").casefold()
+        variant = node.get("Variant")
+        if variant:
+            index.instance_variants[folded] = variant.casefold()
         is_concrete = node.find("MapFileName") is not None or node.find("AlternatesByDate") is not None
         if is_concrete:
             index.concrete_instances.add(folded)
         elif (node.findtext("IsSkirmishMap") or "").strip().casefold() == "true":
             index.skirmish_bases.add(folded)
-    for child in node.iter():
-        if child is not node:
-            index.net_seen.setdefault((node.tag, child.tag), set()).add(child.get("network"))
+    for parent_tag, child in _iter_descendants(node):
+        index.net_seen.setdefault((node.tag, parent_tag, child.tag), set()).add(child.get("network"))
+
+
+def _propagate_concrete_instances(concrete, variants):
+    resolved = set(concrete)
+    for name in variants:
+        seen = set()
+        cur = name
+        while cur and cur not in seen:
+            if cur in resolved:
+                resolved.add(name)
+                break
+            seen.add(cur)
+            cur = variants.get(cur)
+    return frozenset(resolved)
 
 
 def _stock_data(stock):
@@ -384,10 +415,10 @@ def _stock_data(stock):
             strict_network=dict(PROJECT_NETWORK_ATTRS),
             never_network=frozenset(),
             skirmish_bases=PROJECT_SKIRMISH_BASES,
-            concrete_instances=frozenset(),
+            concrete_instances=PROJECT_CONCRETE_INSTANCES,
         )
         return names, parity
-    index = _StockIndex(names=set(), net_seen={}, skirmish_bases=set(), concrete_instances=set())
+    index = _StockIndex(names=set(), net_seen={}, skirmish_bases=set(), concrete_instances=set(), instance_variants={})
     for path in files(stock / "xml", ".xml"):
         # Vendor Enum includes numeric element names, not XML or object records.
         if "Enum" in path.relative_to(stock / "xml").parts:
@@ -401,7 +432,7 @@ def _stock_data(stock):
         strict_network=strict_network,
         never_network=never_network,
         skirmish_bases=frozenset(index.skirmish_bases) or PROJECT_SKIRMISH_BASES,
-        concrete_instances=frozenset(index.concrete_instances),
+        concrete_instances=_propagate_concrete_instances(index.concrete_instances, index.instance_variants),
     )
     return index.names, parity
 
@@ -416,10 +447,11 @@ def _index_stock_root(root, path, index):
     if root.tag == "ObjectClassifications":
         index.names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
     for node in root:
-        if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
+        if node.tag in ROOTS.get(root.tag, ()):
             name = node.get("Name")
-            require(symbol(node.tag, name) not in index.names, f"{path}: ambiguous stock {node.tag} {name}")
-            add_definition(index.names, node, name)
+            if name:
+                require(symbol(node.tag, name) not in index.names, f"{path}: ambiguous stock {node.tag} {name}")
+                add_definition(index.names, node, name)
             _record_stock_parity(node, index)
     for kind in ("ComponentTypes", "GeneratorEntryTypes"):
         index.names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
@@ -593,19 +625,15 @@ def links(path, node):
 
 
 def _check_record_parity(path, node, parity):
-    for child in node.iter():
-        if child is node:
-            continue
-        key = (node.tag, child.tag)
+    for parent_tag, child in _iter_descendants(node):
+        key = (node.tag, parent_tag, child.tag)
+        label = f"{node.tag}/{child.tag}" if parent_tag == node.tag else f"{node.tag}/{parent_tag}/{child.tag}"
         expected = parity.strict_network.get(key)
         actual = child.get("network")
         if expected is not None:
-            require(
-                actual == expected,
-                f"{path}: {node.tag}/{child.tag} requires network={expected!r}, got {actual!r}",
-            )
+            require(actual == expected, f"{path}: {label} requires network={expected!r}, got {actual!r}")
         elif actual is not None and key in parity.never_network:
-            raise ValueError(f"{path}: {node.tag}/{child.tag} has unexpected network={actual!r}")
+            raise ValueError(f"{path}: {label} has unexpected network={actual!r}")
     if node.tag == "Instance" and "Modify" not in node.attrib:
         name = node.get("Name", "")
         variant = node.get("Variant")
