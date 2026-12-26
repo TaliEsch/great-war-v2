@@ -123,13 +123,9 @@ def validate_standalone(root, stock):
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
     lua, paths = pilot.replay_inputs(root, stock)
-    for script in (
-        "test_ott_compat",
-        "test_enemy_commander_stage2",
-        "test_enemy_commander_strategic",
-        "test_general_personas",
-    ):
-        subprocess.run([lua, f"tools/lua/{script}.lua", *paths], cwd=pkg.ROOT, check=True)
+    subprocess.run([lua, "tools/lua/test_ott_compat.lua", *paths], cwd=pkg.ROOT, check=True)
+    for script in ("test_enemy_commander_stage2", "test_enemy_commander_strategic", "test_general_personas"):
+        subprocess.run([lua, f"tools/lua/{script}.lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 
 
 def build_standalone():
