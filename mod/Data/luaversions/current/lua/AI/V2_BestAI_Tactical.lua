@@ -105,6 +105,8 @@ local HOST = {
     AttackAdapter = AttackAdapter,
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
+    ---@type table?
+    TrenchSiting = nil,
     witness = nil,
     tick_timer = nil,
     runtime = nil,
@@ -194,6 +196,9 @@ local function make_runtime(cfg)
     end
     if HOST.PersonasRule and HOST.PersonasData then
         mods[#mods + 1] = { rule = HOST.PersonasRule, data = HOST.PersonasData }
+    end
+    if HOST.TrenchSiting and HOST.TrenchSiting.rule and HOST.TrenchSiting.data then
+        mods[#mods + 1] = { rule = HOST.TrenchSiting.rule, data = HOST.TrenchSiting.data }
     end
     return {
         config = {
@@ -548,6 +553,110 @@ function V2_BestAI_LoadGameplayData(data_name)
     end
 end
 
+local function notify_siting_witness(siting, method, ...)
+    local w = siting and siting.witness or nil
+    if type(w) == 'table' and type(w[method]) == 'function' then
+        pcall(w[method], ...)
+    end
+end
+
+local function resolve_siting_persona_id(persona)
+    local pst = persona_slot_data()
+    if pst and type(pst.persona_id) == 'string' then
+        return pst.persona_id
+    end
+    return type(persona) == 'table' and persona.id or nil
+end
+
+local function build_siting_opts(siting, persona)
+    local run_opts = {}
+    if type(siting.opts) == 'table' then
+        for k, v in pairs(siting.opts) do
+            run_opts[k] = v
+        end
+    end
+    run_opts.persona_id = run_opts.persona_id or resolve_siting_persona_id(persona)
+    run_opts.seed = run_opts.seed or (1916 + battle_count() * 97)
+    run_opts.witness = siting.witness
+    return run_opts
+end
+
+local function append_unique_refs(dest, items)
+    if type(dest) ~= 'table' or type(items) ~= 'table' then
+        return
+    end
+    local seen = {}
+    for _, existing in pairs(dest) do
+        seen[existing] = true
+    end
+    for i = 1, #items do
+        local obj = items[i]
+        if obj ~= nil and not seen[obj] then
+            seen[obj] = true
+            dest[#dest + 1] = obj
+        end
+    end
+end
+
+local function register_siting_assets(gd, refs)
+    if type(gd) ~= 'table' or type(refs) ~= 'table' then
+        return
+    end
+    if type(gd.Assets) ~= 'table' then
+        gd.Assets = {}
+    end
+    gd.Assets.DefensiveTrenches = type(gd.Assets.DefensiveTrenches) == 'table' and gd.Assets.DefensiveTrenches
+        or {}
+    gd.Assets.ARTILLERY_HEAVY = type(gd.Assets.ARTILLERY_HEAVY) == 'table' and gd.Assets.ARTILLERY_HEAVY or {}
+    gd.Assets.ARTILLERY_LIGHT = type(gd.Assets.ARTILLERY_LIGHT) == 'table' and gd.Assets.ARTILLERY_LIGHT or {}
+    gd.Assets.SPUR = type(gd.Assets.SPUR) == 'table' and gd.Assets.SPUR or {}
+    gd.MySpurs = type(gd.MySpurs) == 'table' and gd.MySpurs or {}
+    append_unique_refs(gd.Assets.DefensiveTrenches, refs.trenches)
+    append_unique_refs(gd.Assets.ARTILLERY_HEAVY, refs.arty_heavy)
+    append_unique_refs(gd.Assets.ARTILLERY_LIGHT, refs.arty_light)
+    append_unique_refs(gd.Assets.SPUR, refs.spurs)
+    append_unique_refs(gd.MySpurs, refs.spurs)
+end
+
+local function clamp_fallback_supply(player, supply)
+    if type(PGGame) == 'table' and type(PGGame.Get_Player_Currency) == 'function' then
+        local ok_c, live_cur = pcall(PGGame.Get_Player_Currency, player)
+        if ok_c and type(live_cur) == 'number' then
+            return math.min(supply, math.max(0, live_cur))
+        end
+    end
+    return supply
+end
+
+local function run_trench_siting(siting, self, player, supply, layout, persona)
+    HOST.Fortify.zero_supplements(AIData)
+    local sup_zero = HOST.Fortify.supplements_zero(AIData)
+    notify_siting_witness(siting, 'on_siting_start', sup_zero)
+    local s = ensure_state()
+    local ctx = build_ctx()
+    ctx.pbm = self
+    ctx.runtime = HOST.runtime
+    ctx.root = s.root
+    local ok, _, stats, refs = pcall(
+        siting.adapter.run,
+        siting.rule,
+        siting.data,
+        ctx,
+        player,
+        layout,
+        build_siting_opts(siting, persona)
+    )
+    if not ok or type(stats) ~= 'table' or type(stats.spent) ~= 'number' then
+        V2_BestAI_Rollback()
+        local fb_supply = clamp_fallback_supply(player, supply)
+        local fallback_res = HOST.orig_purchase_trenches(self, player, fb_supply, layout)
+        return fallback_res
+    end
+    register_siting_assets(AIData, refs)
+    notify_siting_witness(siting, 'on_siting_done', stats)
+    return stats.spent
+end
+
 ---Wrap PreBattleManager:PurchaseTrenches to enforce >= 4 comm trenches without double-charging.
 ---@param self table
 ---@param player any
@@ -565,6 +674,11 @@ function V2_BestAI_PurchaseTrenches(self, player, supply, layout)
         notify_witness('on_fortify_fault', nil, 0, false)
         local fallback_res = HOST.orig_purchase_trenches(self, player, supply, layout)
         return fallback_res
+    end
+    local siting = HOST.TrenchSiting
+    if siting ~= nil then
+        local siting_spent = run_trench_siting(siting, self, player, supply, layout, persona)
+        return siting_spent
     end
     local target = HOST.Commander.comm_trench_target(HOST.CommanderData, persona)
     local ctx = build_ctx()
@@ -1489,6 +1603,49 @@ function V2_BestAI_AttachWitness(witness)
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
+end
+
+local function valid_siting_bundle(siting_data, siting_rule, siting_adapter)
+    return type(siting_data) == 'table'
+        and type(siting_rule) == 'table'
+        and type(siting_rule.id) == 'string'
+        and type(siting_rule.step) == 'function'
+        and type(siting_rule.valid) == 'function'
+        and type(siting_adapter) == 'table'
+        and type(siting_adapter.run) == 'function'
+end
+
+local function refresh_pending_runtime(s)
+    if not (deps_ok and Core and Store and Util and Commander and CommanderData and s.mode == 'pending') then
+        return
+    end
+    local overrides = type(HOST.witness) == 'table' and HOST.witness.threshold_overrides or nil
+    HOST.runtime = make_runtime(build_runtime_cfg(CommanderData, overrides))
+    s.root = Store.start(HOST.runtime, 0, nil, false)
+    HOST.hydrated_root = s.root
+end
+
+---Opt-in Stage 5 Design-C tactical trench siting hook (TEST kits only; untouched in player builds).
+---@param siting_data table?
+---@param siting_rule table?
+---@param siting_adapter table?
+---@param witness table?
+---@param opts table?
+---@return boolean
+function V2_BestAI_AttachTrenchSiting(siting_data, siting_rule, siting_adapter, witness, opts)
+    if not valid_siting_bundle(siting_data, siting_rule, siting_adapter) then
+        HOST.TrenchSiting = nil
+        return false
+    end
+    HOST.TrenchSiting = {
+        data = siting_data,
+        rule = siting_rule,
+        adapter = siting_adapter,
+        witness = type(witness) == 'table' and witness or nil,
+        opts = type(opts) == 'table' and opts or {},
+    }
+    refresh_pending_runtime(ensure_state())
+    return true
 end
 
 ---Expose validated Store root for offline Store reload/persistence tests.

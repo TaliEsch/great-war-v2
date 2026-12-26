@@ -919,6 +919,90 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(fail_rep.verdict, "FAIL (stage6)")
             self.assertEqual(fail_rep.mod_log.lua_errors, 1)
             self.assertEqual(fail_rep.mod_log.known_engine_bad_data, 1)
+            # Strictly 2-line lookahead: known Problem on the 3rd line after *** BAD DATA *** MUST NOT suppress it.
+            (ev / "log" / "InstanceErrorLog_16000.txt").write_text(
+                "[0x1]:12-26-2026 03:00:04,000|  *** BAD DATA ***\n"
+                "[0x1]:12-26-2026 03:00:04,000|  Expr = OtherAssert\n"
+                "[0x1]:12-26-2026 03:00:04,000|  Problem = Real unrelated problem\n"
+                "Problem = EnumConverterClass::Parse_Single_Enum_Value - "
+                "Failed to find value 4294967295 in enum StrategicStructureCategoryType.\n",
+                encoding="utf-8",
+            )
+            strict_rep = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(strict_rep.verdict, "FAIL (stage6)")
+            self.assertEqual(strict_rep.mod_log.lua_errors, 1)
+            self.assertEqual(strict_rep.mod_log.known_engine_bad_data, 0)
+
+    @staticmethod
+    def _write_stage5(root: Path, tags: list[str], *, unpaired: list[str] = (), error_line: str = "") -> Path:
+        log_dir = root / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "[0x1]:12-26-2026 08:00:00,000|  Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_TACTICAL.LUA in X"
+        ]
+        for idx, name in enumerate(tags):
+            ts = f"12-26-2026 08:00:{idx + 1:02d},000"
+            lines.append(f"[0x1]:{ts}|  Found file AI/V2_TEST5_{name}.lua in X")
+            lines.append(f"[0x1]:{ts}|  Found file AI/V2_TEST5_{name}_ack.lua in X")
+        for idx, name in enumerate(unpaired):
+            ts = f"12-26-2026 08:00:{len(tags) + idx + 1:02d},000"
+            lines.append(f"[0x1]:{ts}|  Found file AI/V2_TEST5_{name}.lua in X")
+        (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (log_dir / "InstanceErrorLog_16000.txt").write_text(error_line, encoding="utf-8")
+        return root
+
+    def test_stage5_auto_detect_pass_fault_unpaired_and_lua_error_rejection(self):
+        required = [
+            "siting_init",
+            "siting_no_sup_ok",
+            "siting_e1_zero_cost",
+            "siting_e2_no_snap_ok",
+            "siting_accept_90_ok",
+            "siting_comm_ok",
+            "siting_done",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage5(Path(tmp), required)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = grade_ai_run.main([str(ev)])
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn("VERDICT: PASS (mode=stage5)", out)
+            self.assertIn("siting_e1_zero_cost", out)
+            self.assertIn("siting_e2_no_snap_ok", out)
+
+        for fault in ("siting_sup_fault", "siting_e1_cost_fault", "siting_snap_fault"):
+            with tempfile.TemporaryDirectory() as tmp:
+                ev = self._write_stage5(Path(tmp), [*required, fault])
+                rep = grade_ai_run.grade_stage5(ev)
+                self.assertEqual(rep.verdict, "FAIL (stage5)")
+                self.assertIn(fault, rep.mod_log.faults)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage5(Path(tmp), required[:-1])
+            rep = grade_ai_run.grade_stage5(ev)
+            self.assertEqual(rep.verdict, "FAIL (stage5)")
+            self.assertIn("missing_siting_done", rep.reasons)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage5(Path(tmp), required, unpaired=["siting_orphan"])
+            rep = grade_ai_run.grade_stage5(ev)
+            self.assertEqual(rep.verdict, "FAIL (stage5)")
+            self.assertEqual(rep.mod_log.unpaired, ["siting_orphan"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage5(
+                Path(tmp),
+                required,
+                error_line="[0x1]:12-26-2026 08:00:05,000|  Lua error: siting nil index\n",
+            )
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = grade_ai_run.main([str(ev), "--stage", "5"])
+            self.assertEqual(rc, 1)
+            self.assertIn("VERDICT: FAIL (stage5)", buf.getvalue())
+            self.assertIn("lua_errors=1", buf.getvalue())
 
 
 if __name__ == "__main__":
