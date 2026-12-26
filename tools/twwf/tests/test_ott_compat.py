@@ -121,6 +121,7 @@ class OttCompatTests(unittest.TestCase):
 
     def test_daily_ott_cannot_install(self):
         """tools.daily --ott --install is refused as archive-only."""
+        self.assertGreater(len(ott_compat.ott_tile()), 1024)
         with mock.patch.object(daily.game, "install") as install, mock.patch.object(ott_compat, "build") as build:
             with self.assertRaises(SystemExit) as caught:
                 daily.main(["--ott", "--install"])

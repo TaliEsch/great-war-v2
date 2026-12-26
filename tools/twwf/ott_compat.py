@@ -31,7 +31,7 @@ def ott_tile():
     draw.line((80, 412, 1120, 412), "#456365", 2)
     caption(76, 492, 62, "Place ABOVE OvertheTop", face="Serif")
     caption(80, 578, 36, "V2 AI + Deep Front  /  OTT balance applies", gold)
-    caption(80, 716, 32, "NEW GAME ONLY     /     SINGLE PLAYER     /     OTT-COMPAT", gold)
+    caption(80, 716, 32, "NEW GAME ONLY   /   SINGLE PLAYER   /   OTT", gold)
     return pkg.manager_jpeg(image)
 
 
