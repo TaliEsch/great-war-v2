@@ -110,6 +110,12 @@ void scan_workshop_manifests(std::wstring_view workshop_root, WorkshopManifestLi
 void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifestList& out_ordered,
                              DepFailureList& out_failed);
 
+// Build a read-only JSON snapshot combining discovered Workshop DLLs and persisted enabled_dlls.json.
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, JsonBuffer& out_buf);
+
+// Validate enabled_dlls JSON against the Workshop schema and atomically persist it to enabled_dlls.json.
+StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_view json_text);
+
 // Run the full startup sequence: crash recovery, discovery, verification, dep sort, guarded load, and report.
 WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg);
 

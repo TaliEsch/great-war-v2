@@ -703,35 +703,56 @@ local function build_core_entry(disc, pers)
     return entry
 end
 
+---@param val any
+---@param fallback string
+---@return string
+local function non_empty_str(val, fallback)
+    if type(val) == 'string' and #val > 0 then
+        return val
+    end
+    return fallback
+end
+
+---@param disc table
+---@param pers table?
+---@return string?
+local function pick_explicit_status(disc, pers)
+    if type(disc.status) == 'string' and #disc.status > 0 and disc.status ~= 'not_loaded' then
+        return disc.status
+    end
+    if type(pers) == 'table' and type(pers.status) == 'string' and #pers.status > 0 then
+        return pers.status
+    end
+    if type(disc.status) == 'string' and #disc.status > 0 then
+        return disc.status
+    end
+    return nil
+end
+
 ---@param disc table
 ---@param pers table?
 ---@return DllModEntry
 local function build_workshop_entry(disc, pers)
     local mod_id = tostring(disc.mod_id)
-    local loaded = disc.loaded == true
-    local disc_sha = type(disc.sha256) == 'string' and disc.sha256 or ''
-    local pers_sha = type(pers) == 'table' and type(pers.sha256) == 'string' and pers.sha256 or ''
+    local disc_sha = non_empty_str(disc.sha256, '')
+    local pers_sha = type(pers) == 'table' and non_empty_str(pers.sha256, '') or ''
+    local sha_mismatch = #pers_sha > 0 and #disc_sha > 0 and pers_sha ~= disc_sha
     -- Every non-core Workshop DLL starts disabled unless explicitly enabled in persisted state.
     local enabled = type(pers) == 'table' and pers.enabled == true
-    ---@type string?
-    local explicit = nil
-    if type(disc.status) == 'string' then
-        explicit = disc.status
-    elseif type(pers) == 'table' and type(pers.status) == 'string' then
-        explicit = pers.status
-    end
-    if enabled and #pers_sha > 0 and #disc_sha > 0 and pers_sha ~= disc_sha then
+    local explicit = pick_explicit_status(disc, pers)
+    if enabled and sha_mismatch then
         explicit = 'paused_updated_reconfirm'
         enabled = false
     end
     if FORCED_OFF_STATUS[explicit] then
         enabled = false
     end
+    local loaded = disc.loaded == true or (enabled and type(pers) == 'table' and pers.status == 'loaded')
     return {
         mod_id = mod_id,
         workshop_id = tostring(disc.workshop_id or '0'),
-        name = (type(disc.name) == 'string' and #disc.name > 0) and disc.name or mod_id,
-        version = (type(disc.version) == 'string' and #disc.version > 0) and disc.version or '0.0',
+        name = non_empty_str(disc.name, mod_id),
+        version = non_empty_str(disc.version, '0.0'),
         is_core = false,
         enabled = enabled,
         loaded = loaded,
@@ -754,6 +775,65 @@ local function unpack_dll_state_doc(doc)
     return discovered, by_pair, by_id, is_test_kit
 end
 
+---@param mod_id string
+---@param pair_key string
+---@param persisted_pair table<string, table>
+---@param persisted_id table<string, table>
+---@return table?
+local function find_persisted_entry(mod_id, pair_key, persisted_pair, persisted_id)
+    local pers = persisted_pair[pair_key]
+    if pers ~= nil then
+        return pers
+    end
+    local fallback = persisted_id[mod_id]
+    if type(fallback) == 'table' and (fallback.workshop_id == nil or fallback.workshop_id == '') then
+        return fallback
+    end
+    return nil
+end
+
+---@param a DllModEntry
+---@param b DllModEntry
+---@return boolean
+local function compare_dll_entries(a, b)
+    local la = string.lower(a.name)
+    local lb = string.lower(b.name)
+    if la ~= lb then
+        return la < lb
+    end
+    if a.mod_id ~= b.mod_id then
+        return a.mod_id < b.mod_id
+    end
+    return a.workshop_id < b.workshop_id
+end
+
+---@param discovered table[]
+---@param persisted_pair table<string, table>
+---@param persisted_id table<string, table>
+---@return table?, DllModEntry[]
+local function collect_discovered_entries(discovered, persisted_pair, persisted_id)
+    local core_disc = nil
+    local others = {}
+    local seen = {}
+    for i = 1, #discovered do
+        local d = discovered[i]
+        if type(d) == 'table' and type(d.mod_id) == 'string' and #d.mod_id > 0 then
+            local pair_key = entry_identity_key(d.mod_id, d.workshop_id)
+            if not seen[pair_key] then
+                seen[pair_key] = true
+                if d.mod_id == CORE_MOD_ID or d.is_core == true then
+                    core_disc = d
+                else
+                    local pers = find_persisted_entry(d.mod_id, pair_key, persisted_pair, persisted_id)
+                    others[#others + 1] = build_workshop_entry(d, pers)
+                end
+            end
+        end
+    end
+    table.sort(others, compare_dll_entries)
+    return core_disc, others
+end
+
 ---Read merged Workshop DLL discovery and persisted enabled_dlls.json state via bridge.
 ---@return DllModEntry[], DllStateMeta
 function M.load_dll_entries()
@@ -772,49 +852,35 @@ function M.load_dll_entries()
     end
     local discovered, persisted_pair, persisted_id, is_test_kit = unpack_dll_state_doc(doc)
     meta.is_test_kit = is_test_kit
-    local core_disc = nil
-    local others = {}
-    local seen = {}
-    for i = 1, #discovered do
-        local d = discovered[i]
-        if type(d) == 'table' and type(d.mod_id) == 'string' and #d.mod_id > 0 then
-            local pair_key = entry_identity_key(d.mod_id, d.workshop_id)
-            if not seen[pair_key] then
-                seen[pair_key] = true
-                if d.mod_id == CORE_MOD_ID or d.is_core == true then
-                    core_disc = d
-                else
-                    local pers = persisted_pair[pair_key]
-                    if pers == nil then
-                        local fallback = persisted_id[d.mod_id]
-                        if
-                            type(fallback) == 'table'
-                            and (fallback.workshop_id == nil or fallback.workshop_id == '')
-                        then
-                            pers = fallback
-                        end
-                    end
-                    others[#others + 1] = build_workshop_entry(d, pers)
-                end
-            end
-        end
-    end
-    table.sort(others, function(a, b)
-        local la = string.lower(a.name)
-        local lb = string.lower(b.name)
-        if la ~= lb then
-            return la < lb
-        end
-        if a.mod_id ~= b.mod_id then
-            return a.mod_id < b.mod_id
-        end
-        return a.workshop_id < b.workshop_id
-    end)
+    local core_disc, others = collect_discovered_entries(discovered, persisted_pair, persisted_id)
     local entries = { build_core_entry(core_disc, persisted_id[CORE_MOD_ID]) }
     for i = 1, #others do
         entries[#entries + 1] = others[i]
     end
     return entries, meta
+end
+
+---@param entries DllModEntry[]
+---@return table[]
+local function serialize_dll_entries(entries)
+    local mods = {}
+    if type(entries) ~= 'table' then
+        return mods
+    end
+    for i = 1, #entries do
+        local e = entries[i]
+        if type(e) == 'table' and type(e.mod_id) == 'string' and #e.mod_id > 0 then
+            local st = (type(e.status) == 'string' and VALID_STATUS[e.status]) and e.status or 'not_loaded'
+            mods[#mods + 1] = {
+                mod_id = e.mod_id,
+                workshop_id = tostring(e.workshop_id or '0'),
+                enabled = e.enabled == true,
+                sha256 = non_empty_str(e.sha256, ''),
+                status = st,
+            }
+        end
+    end
+    return mods
 end
 
 ---Persist enabled_dlls.json via bridge (enforcing 64 KiB cap).
@@ -825,23 +891,7 @@ function M.save_dll_entries(entries)
     if not bridge or type(bridge.DLL_List_Write) ~= 'function' then
         return false, 'no_bridge'
     end
-    local mods = {}
-    if type(entries) == 'table' then
-        for i = 1, #entries do
-            local e = entries[i]
-            if type(e) == 'table' and type(e.mod_id) == 'string' and #e.mod_id > 0 then
-                mods[#mods + 1] = {
-                    mod_id = e.mod_id,
-                    workshop_id = tostring(e.workshop_id or '0'),
-                    enabled = e.enabled == true,
-                    sha256 = type(e.sha256) == 'string' and e.sha256 or '',
-                    status = (type(e.status) == 'string' and VALID_STATUS[e.status]) and e.status
-                        or 'not_loaded',
-                }
-            end
-        end
-    end
-    local payload, err = M.json_encode({ mods = M.as_array(mods) })
+    local payload, err = M.json_encode({ mods = M.as_array(serialize_dll_entries(entries)) })
     if not payload then
         return false, err or 'encode_failed'
     end

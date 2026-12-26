@@ -309,6 +309,38 @@ void verify_dry_run_readonly(std::wstring_view store_dir, std::wstring_view work
     require_true(tgwv2::clear_boot_latch(store_dir) == tgwv2::StoreErr::kOk, "clean up dry-run test latch");
 }
 
+void verify_bridge_store_helpers(std::wstring_view store_dir, std::wstring_view workshop_root) {
+    static tgwv2::JsonBuffer orig_enabled{};
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, orig_enabled) ==
+                     tgwv2::StoreErr::kOk,
+                 "snapshot enabled_dlls before bridge helper test");
+    const tgwv2::WorkshopConfig cfg{
+        .store_dir = store_dir,
+        .workshop_root = workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = true,
+    };
+    static tgwv2::JsonBuffer state_json{};
+    require_true(tgwv2::build_dll_state_json(cfg, false, state_json), "build_dll_state_json succeeds");
+    const std::string_view sv = tgwv2::buf_view(state_json);
+    require_true(tgwv2::is_valid_json_object(sv), "dll state snapshot is valid json object");
+    require_true(sv.starts_with(R"({"is_test_kit":false,"discovered":[)") &&
+                     sv.find(R"("persisted":{)") != std::string_view::npos,
+                 "dll state has is_test_kit, discovered, and persisted sections");
+    require_true(sv.find(R"("mod_id":"core_lib")") != std::string_view::npos &&
+                     sv.find(R"("status":"incompatible_build")") != std::string_view::npos &&
+                     sv.find(R"("workshop_id":"1015")") != std::string_view::npos,
+                 "dll state includes core_lib, incompatible_build, and fork 1015");
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, "bad json") == tgwv2::StoreErr::kInvalidJson,
+                 "write_validated_enabled_dlls rejects bad json");
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, R"({"mods":[]})") == tgwv2::StoreErr::kOk,
+                 "write_validated_enabled_dlls writes clean empty list");
+    require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(orig_enabled)) ==
+                     tgwv2::StoreErr::kOk,
+                 "restore enabled_dlls after bridge helper test");
+}
+
 void test_workshop_loader(std::wstring_view store_dir, std::wstring_view workshop_root, const wchar_t* dummy_dll) {
     tgwv2::StorePath root_nul{};
     const std::size_t rlen = workshop_root.size();
@@ -417,6 +449,7 @@ void test_workshop_loader(std::wstring_view store_dir, std::wstring_view worksho
     require_true(!tgwv2::store_file_exists(store_dir, tgwv2::StoreFile::kBootPending), "boot_pending cleared");
     verify_persisted_results(store_dir);
     verify_dry_run_readonly(store_dir, workshop_root);
+    verify_bridge_store_helpers(store_dir, workshop_root);
 }
 
 void test_workshop_spec() {

@@ -622,24 +622,11 @@ local function apply_and_restart(state)
 end
 
 ---@param scene any
+---@param container any
+---@param templates table
 ---@param opts table?
----@return boolean
-function M.attach(scene, opts)
-    if not scene or type(scene.Get_Local_Component) ~= 'function' then
-        return false
-    end
-    if active_state and active_state.scene == scene and is_alive(active_state) then
-        return true
-    end
-    if scene:Get_Local_Component('V2DllTab_Dlls_Button') then
-        return true
-    end
-    local container = scene:Get_Local_Component('Mods_Group')
-    local templates = container and resolve_templates(scene) or nil
-    if not container or not templates then
-        return false
-    end
-
+---@return DllModsUIState
+local function create_attached_state(scene, container, templates, opts)
     local entries, meta = ModStore.load_dll_entries()
     local ui_prefs = ModStore.load_ui_prefs()
     local cfg = type(opts) == 'table' and opts or {}
@@ -655,9 +642,6 @@ function M.attach(scene, opts)
         spawn_widget(templates.btn, container, 'V2DllApplyRestart_Button', 0.62, 0.84, 0.30, 0.06, true)
     assign_label(apply_btn, 'TEXT_V2_DLL_APPLY_RESTART')
 
-    if active_state then
-        active_state.closed = true
-    end
     ---@type DllModsUIState
     local state = {
         scene = scene,
@@ -680,7 +664,6 @@ function M.attach(scene, opts)
         last_restart_mode = nil,
         closed = false,
     }
-
     connect_gui('Button_Clicked', tab_mods, function()
         switch_tab(state, 'mods')
     end)
@@ -690,7 +673,31 @@ function M.attach(scene, opts)
     connect_gui('Button_Clicked', apply_btn, function()
         apply_and_restart(state)
     end)
+    return state
+end
 
+---@param scene any
+---@param opts table?
+---@return boolean
+function M.attach(scene, opts)
+    if not scene or type(scene.Get_Local_Component) ~= 'function' then
+        return false
+    end
+    if active_state and active_state.scene == scene and is_alive(active_state) then
+        return true
+    end
+    if scene:Get_Local_Component('V2DllTab_Dlls_Button') then
+        return true
+    end
+    local container = scene:Get_Local_Component('Mods_Group')
+    local templates = container and resolve_templates(scene) or nil
+    if not container or not templates then
+        return false
+    end
+    if active_state then
+        active_state.closed = true
+    end
+    local state = create_attached_state(scene, container, templates, opts)
     active_state = state
     switch_tab(state, 'mods')
     print('[ModSettings] hooked UI_ModManager_Scene')

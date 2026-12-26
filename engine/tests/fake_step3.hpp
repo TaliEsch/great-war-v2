@@ -770,21 +770,37 @@ inline bool wait_for_bridge_patch(unsigned char orig_cg, unsigned char orig_lc) 
     return false;
 }
 
-inline FakeVal lookup_v2engine_member(FakeVm& vm, std::string_view name) {
+struct MemberRef {
+    std::string_view global;
+    std::string_view name;
+};
+
+inline FakeVal lookup_global_member(FakeVm& vm, MemberRef ref) {
     const int env_mt = vm.tables[static_cast<std::size_t>(vm.localg_tid)].mt_id;
     const FakeVal idx_tbl = table_get_str(&vm, env_mt, "__index");
-    const FakeVal proxy = table_get_str(&vm, idx_tbl.table_id, "V2Engine");
+    const FakeVal proxy = table_get_str(&vm, idx_tbl.table_id, ref.global);
+    if (proxy.type != kLuaTTable || proxy.table_id < 0) {
+        return {};
+    }
     const int proxy_mt = vm.tables[static_cast<std::size_t>(proxy.table_id)].mt_id;
     const FakeVal backing = table_get_str(&vm, proxy_mt, "__index");
-    return table_get_str(&vm, backing.table_id, name);
+    return table_get_str(&vm, backing.table_id, ref.name);
 }
 
-inline int invoke_prim(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
-    push_val(&vm, lookup_v2engine_member(vm, name));
+inline FakeVal lookup_v2engine_member(FakeVm& vm, std::string_view name) {
+    return lookup_global_member(vm, {.global = "V2Engine", .name = name});
+}
+
+inline int invoke_global_prim(FakeVm& vm, MemberRef ref, const FakeVal* args, int nargs, LuaNResults nres) {
+    push_val(&vm, lookup_global_member(vm, ref));
     for (int i = 0; i < nargs; ++i) {
         push_val(&vm, args[i]);
     }
     return fake_lua_pcall(as_lua(&vm), nargs, nres, 0);
+}
+
+inline int invoke_prim(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
+    return invoke_global_prim(vm, {.global = "V2Engine", .name = name}, args, nargs, nres);
 }
 
 inline int check_readonly_and_ping(FakeVm& vm) {
@@ -1006,7 +1022,66 @@ inline bool check_missing_blacklist_fail_closed(Step3World& w) {
     return before_setup == after_setup && mt_id == -1;
 }
 
-inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, bool expect_log_only) {
+inline int invoke_tgwv2(FakeVm& vm, std::string_view name, const FakeVal* args, int nargs, LuaNResults nres) {
+    return invoke_global_prim(vm, {.global = "TGWV2", .name = name}, args, nargs, nres);
+}
+
+inline bool expect_tgwv2_bool(FakeVm& vm, const char* fn, const FakeVal* arg, LuaNResults nres, int want_bool) {
+    if (invoke_tgwv2(vm, fn, arg, arg != nullptr ? 1 : 0, nres) != kLuaOk) {
+        return false;
+    }
+    const int n = static_cast<int>(nres);
+    const bool ok = read_slot(&vm, -n).bool_val == want_bool;
+    vm.top -= n;
+    return ok;
+}
+
+inline bool expect_tgwv2_str(FakeVm& vm, const char* fn, std::string_view expected, bool prefix_only) {
+    if (invoke_tgwv2(vm, fn, nullptr, 0, LuaNResults::kOne) != kLuaOk) {
+        return false;
+    }
+    const FakeVal got = read_slot(&vm, -1);
+    vm.top -= 1;
+    if (got.type != kLuaTString) {
+        return false;
+    }
+    const std::string_view view(got.str.data(), got.str_len);
+    return prefix_only ? view.starts_with(expected) : view == expected;
+}
+
+inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
+    if (!expect_tgwv2_str(vm, "Settings_Read", "{", true) ||
+        !expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"discovered":[)", true)) {
+        return false;
+    }
+    const FakeVal obj = make_str(R"({"schema":1})");
+    const FakeVal empty_mods = make_str(R"({"mods":[]})");
+    return expect_tgwv2_bool(vm, "Settings_Write", &obj, LuaNResults::kTwo, 0) &&
+           expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kTwo, 0) &&
+           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0);
+}
+
+inline bool check_tgwv2_writes(FakeVm& vm) {
+    const FakeVal bad = make_str("not-json");
+    constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
+    const FakeVal good = make_str(kSaved);
+    const FakeVal empty_mods = make_str(R"({"mods":[]})");
+    return expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
+           expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
+           expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
+           expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
+           expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
+}
+
+inline bool check_workshop_store_if_requested(FakeVm& vm, bool expect_log_only, bool expect_workshop_store) {
+    if (!expect_workshop_store) {
+        return true;
+    }
+    return expect_log_only ? check_tgwv2_read_and_dryrun(vm) : check_tgwv2_writes(vm);
+}
+
+inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, bool expect_log_only,
+                               bool expect_workshop_store = false) {
     if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
         return 51;
     }
@@ -1037,6 +1112,9 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
     const bool kv_ok = expect_log_only ? check_kv_log_only(w.vm1) : check_kv_cross_vm(w);
     if (!kv_ok) {
         return 55;
+    }
+    if (!check_workshop_store_if_requested(w.vm1, expect_log_only, expect_workshop_store)) {
+        return 57;
     }
     fake_lua_close(as_lua(&w.vm1));
     return 0;

@@ -419,13 +419,16 @@ int wait_for_workshop_log_line() {
 }
 
 bool is_step3_only_mode(std::string_view mode) {
-    return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host";
+    return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
+           mode == "step3-workshop-writes";
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
+    const bool is_workshop = mode == "step3-workshop-host" || mode == "step3-workshop-writes";
+    const bool log_only = mode != "step3-writes" && mode != "step3-workshop-writes";
     const int rc =
-        tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, mode != "step3-writes");
-    return (rc == 0 && mode == "step3-workshop-host") ? wait_for_workshop_log_line() : rc;
+        tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, log_only, is_workshop);
+    return (rc == 0 && is_workshop) ? wait_for_workshop_log_line() : rc;
 }
 
 int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
@@ -473,8 +476,7 @@ RunBaselines prepare_baselines(std::string_view mode) {
     const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
     const bool armed_mode =
         mode == "step1-positive" || mode == "step1-bad-vtable" || is_step2_armed_mode(mode) || step4_mode;
-    const bool step3_mode =
-        mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" || step4_mode;
+    const bool step3_mode = is_step3_only_mode(mode) || step4_mode;
     if (step4_mode) {
         tgwv2::fake_step4::init_world4();
     }

@@ -599,7 +599,82 @@ bool mark_missing_dep_pass(const WorkshopManifestList& input, std::array<std::ui
     return changed;
 }
 
+bool append_discovered_item_json(const WorkshopConfig& cfg, const WorkshopManifest& man, JsonBuffer& out_buf) {
+    FixedStr<64> live_sha{};
+    StorePath dll_path{};
+    const bool has_dll =
+        build_workshop_file_path(cfg.workshop_root, str_view(man.workshop_id), str_view(man.dll_leaf), dll_path) &&
+        compute_file_sha256_hex(dll_path.data(), live_sha);
+    std::string_view status{};
+    if (man.target_build != cfg.game_build || man.abi != cfg.loader_abi) {
+        status = "incompatible_build";
+    } else if (!has_dll) {
+        status = "load_failed";
+    }
+    auto* d = out_buf.data.data();
+    const std::size_t cap = out_buf.data.size();
+    bool ok = append_chars(d, cap, out_buf.len, R"({"mod_id":")") &&
+              append_chars(d, cap, out_buf.len, str_view(man.mod_id), true) &&
+              append_chars(d, cap, out_buf.len, R"(","workshop_id":")") &&
+              append_chars(d, cap, out_buf.len, str_view(man.workshop_id), true) &&
+              append_chars(d, cap, out_buf.len, R"(","name":")") &&
+              append_chars(d, cap, out_buf.len, str_view(man.name), true) &&
+              append_chars(d, cap, out_buf.len, R"(","version":")") &&
+              append_chars(d, cap, out_buf.len, str_view(man.version), true) &&
+              append_chars(d, cap, out_buf.len, R"(","sha256":")") &&
+              append_chars(d, cap, out_buf.len, str_view(live_sha), true);
+    if (ok && !status.empty()) {
+        ok = append_chars(d, cap, out_buf.len, R"(","status":")") && append_chars(d, cap, out_buf.len, status, true);
+    }
+    return ok && append_chars(d, cap, out_buf.len, R"("})");
+}
+
 } // namespace
+
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, JsonBuffer& out_buf) {
+    out_buf.len = 0;
+    static WorkshopManifestList discovered{};
+    scan_workshop_manifests(cfg.workshop_root, discovered);
+    static JsonBuffer persisted{};
+    persisted.len = 0;
+    std::string_view pers_view = R"({"mods":[]})";
+    if (read_store_file(cfg.store_dir, StoreFile::kEnabledDlls, persisted) == StoreErr::kOk &&
+        is_valid_json_object(buf_view(persisted))) {
+        pers_view = buf_view(persisted);
+    }
+    auto* d = out_buf.data.data();
+    const std::size_t cap = out_buf.data.size();
+    const std::string_view header =
+        is_test_kit ? R"({"is_test_kit":true,"discovered":[)" : R"({"is_test_kit":false,"discovered":[)";
+    if (!append_chars(d, cap, out_buf.len, header)) {
+        return false;
+    }
+    for (std::size_t i = 0; i < discovered.count; ++i) {
+        if (i > 0U && !append_chars(d, cap, out_buf.len, ",")) {
+            return false;
+        }
+        if (!append_discovered_item_json(cfg, discovered.items[i], out_buf)) {
+            return false;
+        }
+    }
+    return append_chars(d, cap, out_buf.len, R"(],"persisted":)") && append_chars(d, cap, out_buf.len, pers_view) &&
+           append_chars(d, cap, out_buf.len, "}");
+}
+
+StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_view json_text) {
+    if (json_text.size() > kMaxStoreJsonBytes) {
+        return StoreErr::kTooLarge;
+    }
+    static EnabledDllList parsed{};
+    if (!parse_enabled_dlls_json(json_text, parsed)) {
+        return StoreErr::kInvalidJson;
+    }
+    static JsonBuffer clean_buf{};
+    if (!serialize_enabled_dlls_json(parsed, clean_buf)) {
+        return StoreErr::kTooLarge;
+    }
+    return write_store_json(store_dir, StoreFile::kEnabledDlls, buf_view(clean_buf));
+}
 
 bool parse_workshop_manifest(std::string_view json_text, std::string_view workshop_id, WorkshopManifest& out) {
     out = {};

@@ -353,14 +353,65 @@ local function test_options_server_persistence()
     Server._reset_for_test()
 end
 
+local function verify_warning_modal_interactions(h, st, bridge)
+    -- Ticking Alpha Tactics DLL ON opens approved warning modal BEFORE enabling.
+    local writes_before = bridge.settings_writes + bridge.dll_writes
+    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(st.modal_open == true, 'warning modal opened on tick ON')
+    expect(st.entries[2].enabled == false, 'entry not enabled while modal open')
+    expect(st.rows[2].chk.checked == 0, 'checkbox visually unchecked while modal open')
+    expect(st.modal.title.text == 'TEXT_V2_DLL_WARN_TITLE', 'modal title ID')
+    expect(st.modal.body.text == 'TEXT_V2_DLL_WARN_BODY', 'modal body ID')
+    expect(st.modal.dont_show_lbl.text == 'TEXT_V2_DLL_WARN_DONT_SHOW', 'modal checkbox ID')
+    expect(st.modal.confirm_btn.text == 'TEXT_V2_DLL_WARN_CONFIRM', 'modal Confirm ID')
+    expect(st.modal.cancel_btn.text == 'TEXT_V2_DLL_WARN_CANCEL', 'modal Cancel ID')
+
+    -- Clicking Cancel closes modal, leaves box unticked, writes nothing.
+    h.fire('Button_Clicked', st.modal.cancel_btn)
+    expect(st.modal_open == false, 'modal closed on Cancel')
+    expect(st.entries[2].enabled == false and st.rows[2].chk.checked == 0, 'Cancel leaves entry unticked')
+    expect(bridge.settings_writes + bridge.dll_writes == writes_before, 'Cancel writes nothing')
+
+    -- Ticking Alpha ON again (engine flips check_state to 1 and fires Button_Clicked) + Confirm enables it.
+    st.rows[2].chk.checked = 1
+    h.fire('Button_Clicked', st.rows[2].chk)
+    expect(st.modal_open == true, 'modal reopened on second tick ON')
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(st.modal_open == false, 'modal closed on Confirm')
+    expect(st.entries[2].enabled == true and st.entries[2].status == 'pending_on', 'Confirm enabled Alpha')
+    expect(st.rows[2].chk.checked == 1, 'Alpha checkbox checked after Confirm')
+    expect(st.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_ON', 'Alpha status On - Pending Restart')
+    -- Trailing Button_Clicked with check_state==1 after Confirm must be idempotent (no toggle-off).
+    h.fire('Button_Clicked', st.rows[2].chk)
+    expect(st.entries[2].enabled == true, 'idempotent trailing Button_Clicked keeps Alpha enabled')
+
+    -- Unticking Alpha needs NO warning.
+    h.fire('Button_Set_Unchecked', st.rows[2].chk)
+    expect(st.modal_open == false, 'unticking needs no warning')
+    expect(st.entries[2].enabled == false and st.entries[2].status == 'not_loaded', 'Alpha back to Not Loaded')
+
+    -- Unticking core engine needs NO warning -> Off - Pending Restart; re-ticking core opens warning!
+    h.fire('Button_Set_Unchecked', st.rows[1].chk)
+    expect(st.modal_open == false, 'unticking core needs no warning')
+    expect(
+        st.entries[1].enabled == false and st.entries[1].status == 'pending_off',
+        'core Off - Pending Restart'
+    )
+    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_OFF', 'core status Off - Pending Restart')
+    h.fire('Button_Set_Checked', st.rows[1].chk)
+    expect(st.modal_open == true, 're-ticking core respects warning modal')
+    expect(st.rows[1].chk.checked == 0, 'core stays visually unchecked until confirmed')
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core restored to Loaded')
+end
+
 local function test_mod_manager_tabs_warning_and_badges()
     local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
     expect(labels.TEXT_V2_DLL_WARN_TITLE == 'ENABLE DLL MOD?', 'TSV approved warning title')
-    expect(
-        labels.TEXT_V2_DLL_WARN_BODY
-            == 'DLL mods run native code with full access to your PC. Only enable DLL mods from authors you trust — a bad or broken DLL can crash the game or harm your files.',
-        'TSV approved warning body verbatim'
-    )
+    local expected_body = 'DLL mods run native code with full access to your PC. '
+        .. 'Only enable DLL mods from authors you trust — a bad or broken DLL '
+        .. 'can crash the game or harm your files.'
+    expect(labels.TEXT_V2_DLL_WARN_BODY == expected_body, 'TSV approved warning body verbatim')
     expect(labels.TEXT_V2_DLL_WARN_DONT_SHOW == 'Do not show this again', 'TSV approved checkbox label')
     expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'Confirm', 'TSV approved Confirm button')
     expect(labels.TEXT_V2_DLL_WARN_CANCEL == 'Cancel', 'TSV approved Cancel button')
@@ -497,55 +548,7 @@ local function test_mod_manager_tabs_warning_and_badges()
     expect(st.modal_open == false and st.entries[4].enabled == false, 'incompatible build blocked')
     expect(st.rows[4].chk.checked == 0, 'incompatible build stays unchecked')
 
-    -- Ticking Alpha Tactics DLL ON opens approved warning modal BEFORE enabling.
-    local writes_before = bridge.settings_writes + bridge.dll_writes
-    h.fire('Button_Set_Checked', st.rows[2].chk)
-    expect(st.modal_open == true, 'warning modal opened on tick ON')
-    expect(st.entries[2].enabled == false, 'entry not enabled while modal open')
-    expect(st.rows[2].chk.checked == 0, 'checkbox visually unchecked while modal open')
-    expect(st.modal.title.text == 'TEXT_V2_DLL_WARN_TITLE', 'modal title ID')
-    expect(st.modal.body.text == 'TEXT_V2_DLL_WARN_BODY', 'modal body ID')
-    expect(st.modal.dont_show_lbl.text == 'TEXT_V2_DLL_WARN_DONT_SHOW', 'modal checkbox ID')
-    expect(st.modal.confirm_btn.text == 'TEXT_V2_DLL_WARN_CONFIRM', 'modal Confirm ID')
-    expect(st.modal.cancel_btn.text == 'TEXT_V2_DLL_WARN_CANCEL', 'modal Cancel ID')
-
-    -- Clicking Cancel closes modal, leaves box unticked, writes nothing.
-    h.fire('Button_Clicked', st.modal.cancel_btn)
-    expect(st.modal_open == false, 'modal closed on Cancel')
-    expect(st.entries[2].enabled == false and st.rows[2].chk.checked == 0, 'Cancel leaves entry unticked')
-    expect(bridge.settings_writes + bridge.dll_writes == writes_before, 'Cancel writes nothing')
-
-    -- Ticking Alpha ON again (engine flips check_state to 1 and fires Button_Clicked) + Confirm enables it.
-    st.rows[2].chk.checked = 1
-    h.fire('Button_Clicked', st.rows[2].chk)
-    expect(st.modal_open == true, 'modal reopened on second tick ON')
-    h.fire('Button_Clicked', st.modal.confirm_btn)
-    expect(st.modal_open == false, 'modal closed on Confirm')
-    expect(st.entries[2].enabled == true and st.entries[2].status == 'pending_on', 'Confirm enabled Alpha')
-    expect(st.rows[2].chk.checked == 1, 'Alpha checkbox checked after Confirm')
-    expect(st.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_ON', 'Alpha status On - Pending Restart')
-    -- Trailing Button_Clicked with check_state==1 after Confirm must be idempotent (no toggle-off).
-    h.fire('Button_Clicked', st.rows[2].chk)
-    expect(st.entries[2].enabled == true, 'idempotent trailing Button_Clicked keeps Alpha enabled')
-
-    -- Unticking Alpha needs NO warning.
-    h.fire('Button_Set_Unchecked', st.rows[2].chk)
-    expect(st.modal_open == false, 'unticking needs no warning')
-    expect(st.entries[2].enabled == false and st.entries[2].status == 'not_loaded', 'Alpha back to Not Loaded')
-
-    -- Unticking core engine needs NO warning -> Off - Pending Restart; re-ticking core opens warning!
-    h.fire('Button_Set_Unchecked', st.rows[1].chk)
-    expect(st.modal_open == false, 'unticking core needs no warning')
-    expect(
-        st.entries[1].enabled == false and st.entries[1].status == 'pending_off',
-        'core Off - Pending Restart'
-    )
-    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_OFF', 'core status Off - Pending Restart')
-    h.fire('Button_Set_Checked', st.rows[1].chk)
-    expect(st.modal_open == true, 're-ticking core respects warning modal')
-    expect(st.rows[1].chk.checked == 0, 'core stays visually unchecked until confirmed')
-    h.fire('Button_Clicked', st.modal.confirm_btn)
-    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core restored to Loaded')
+    verify_warning_modal_interactions(h, st, bridge)
 
     -- Ticking Alpha ON with "Do not show this again" + Confirm persists pref and skips later modals.
     h.fire('Button_Set_Checked', st.rows[2].chk)
@@ -619,6 +622,56 @@ local function test_persisted_core_disabled_and_all_status_badges()
         expect(entries[i + 1].status == statuses[i], 'status preserved: ' .. statuses[i])
         expect(DllUI.STATUS_LABELS[statuses[i]] ~= nil, 'TSV mapping exists for ' .. statuses[i])
     end
+    -- Persisted statuses (e.g. crashed_auto_disabled, loaded) must not be shadowed when
+    -- C++ discovery omits status or reports generic not_loaded.
+    local live_disc = {
+        { mod_id = 'pers_crash', workshop_id = '950', name = 'Pers Crash', version = '1.0', sha256 = 'hc' },
+        {
+            mod_id = 'pers_loaded',
+            workshop_id = '951',
+            name = 'Pers Loaded',
+            version = '1.0',
+            sha256 = 'hl',
+            status = 'not_loaded',
+        },
+    }
+    ModStore.set_bridge(make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            discovered = live_disc,
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'pers_crash',
+                        workshop_id = '950',
+                        enabled = false,
+                        sha256 = 'hc',
+                        status = 'crashed_auto_disabled',
+                    },
+                    {
+                        mod_id = 'pers_loaded',
+                        workshop_id = '951',
+                        enabled = true,
+                        sha256 = 'hl',
+                        status = 'loaded',
+                    },
+                },
+            },
+        })
+    ))
+    local live_entries = ModStore.load_dll_entries()
+    expect(
+        live_entries[2].mod_id == 'pers_crash' and live_entries[2].status == 'crashed_auto_disabled',
+        'omitted disc.status preserves persisted crashed_auto_disabled'
+    )
+    expect(
+        live_entries[3].mod_id == 'pers_loaded'
+            and live_entries[3].enabled == true
+            and live_entries[3].loaded == true
+            and live_entries[3].status == 'loaded',
+        'generic not_loaded disc.status preserves persisted loaded state'
+    )
     ModStore.set_bridge(nil)
 end
 
