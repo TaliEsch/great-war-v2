@@ -1,5 +1,6 @@
 # V2 XML · campaign and skirmish inputs
 ## Interface
+- `V2_GroundEffects.xml`: single-player campaign only. Preserve both armies’ Home and 01–03 captures. Replace the server list once per painted stock leaf and fixed approach; new campaign fields inherit the same ten entries. No change to the original map layers or skirmish kits.
 - `V2_Reverse.xml` + `../Text/V2_Reverse.tsv`: unregistered tactical choice for either nation. Use the stock Faction 01 fallback for both sides; the headings “Face the enemy: 1 Supply” and “Keep facing our lines: free” quote both prices above generic CHOOSE buttons. Turn/Keep and matching Continue only. The paid confirmation tells players to wait before orders or battle. No XML charge, reward or campaign binding.
 - Private [Turn at X](../../../docs/tests/breach.md): only the Breach TEST archive binds `V2_Breach.xml` to the Bezonvaux skirmish stem. Reuse `V2_Parapet.xml` for order and restoration cards with separate callbacks and isolated `../Text/V2_Breach.tsv` captions. No XML reward, campaign or player registration.
 - Private [M3b](../../../docs/tests/old-line.md): derive `V2_Ornes.xml` from the campaign registration in `V2_Advance.xml` for only Allied region 32 depth 3 using `V2_FrontC`. Keep the Bezonvaux registration. No default route or replacements.

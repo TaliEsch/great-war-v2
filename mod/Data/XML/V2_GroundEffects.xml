@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Instances>
+  <!-- The server uses one complete list per campaign battlefield. Keep both armies' flags. -->
+  <Instance Name="V2_Campaign_Ground" Variant="Base_SimpleRTS_Campaign_Region_Instance" CanInstantiate="false">
+    <RegionEffectGenerators network="server" overwrite="">
+      <Entry><Name>Capturable_Region_Allied_Home</Name><AuraGenerators><Entry>Capture_Point_Allied_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_Allied_01</Name><AuraGenerators><Entry>Capture_Point_Allied_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_Allied_02</Name><AuraGenerators><Entry>Capture_Point_Allied_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_Allied_03</Name><AuraGenerators><Entry>Capture_Point_Allied_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_German_Home</Name><AuraGenerators><Entry>Capture_Point_German_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_German_01</Name><AuraGenerators><Entry>Capture_Point_German_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_German_02</Name><AuraGenerators><Entry>Capture_Point_German_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Capturable_Region_German_03</Name><AuraGenerators><Entry>Capture_Point_German_01_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Region_Cover_00</Name><AuraGenerators><Entry>Add_Cover_Bonus_Terrain_Region_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+      <Entry><Name>Region_Water_00</Name><AuraGenerators><Entry>Muddy_Terrain_Region_Aura_Effect_Generator</Entry></AuraGenerators></Entry>
+    </RegionEffectGenerators>
+  </Instance>
+</Instances>

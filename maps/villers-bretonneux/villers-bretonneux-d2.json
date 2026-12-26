@@ -1,0 +1,600 @@
+{
+  "schema_version": "1.1",
+  "map_id": "villers-bretonneux-d2",
+  "leaf": "V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916",
+  "region": {
+    "slug": "villers-bretonneux",
+    "name": "Villers-Bretonneux",
+    "region_id": 37,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 265,
+    "first_field_status": "New ground from Péronne; stock family for style only.",
+    "stock_map_family": "FAR_20X25_MAP_06"
+  },
+  "depth": 2,
+  "attack_direction": "north",
+  "previous_map": "villers-bretonneux-d1",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13660, -16760],
+      [13660, 16760]
+    ],
+    "corridor_y_center": 38400,
+    "origin_en_epsg2154": [675895.82, 6974077.473],
+    "vertical_scale": 0.16
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360
+  },
+  "hqs": {
+    "S": {
+      "xy": [6740, -11580],
+      "reason": "Keep the captured command post above the eastern gardens, with access to both roads out of Bayonvillers."
+    },
+    "N": {
+      "xy": [-8140, 11620],
+      "reason": "The fold behind the western rise shelters the post beside the oblique road out of the hollow, away from the Lamotte highway."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-8000, -5600],
+        "reason": "Hold the fork between the western hollow and the lane to the high fields."
+      },
+      "B": {
+        "xy": [-1200, -4200],
+        "reason": "Hold the low saddle astride the nearest lane out of Bayonvillers."
+      },
+      "C": {
+        "xy": [5400, -5800],
+        "reason": "Cover the east lane where it climbs to the long spur above the village."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8400, 6200],
+        "reason": "Deny the gap where the western hollow road rounds the orchard edge."
+      },
+      "Y": {
+        "xy": [-800, 8400],
+        "reason": "Hold the high ground above the field boundary and the turning towards Lamotte."
+      },
+      "Z": {
+        "xy": [8200, 7000],
+        "reason": "Keep the western entrance to Lamotte open where the sunken approaches meet."
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3000, 2760],
+    [-9600, -2760, 3000],
+    [-6000, -2520, 3240],
+    [-3200, -2640, 3120],
+    [-800, -2880, 2880],
+    [1600, -3040, 2720],
+    [4200, -3240, 2520],
+    [6800, -3160, 2600],
+    [10000, -3000, 2760],
+    [12440, -2840, 2920]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6600, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [2400, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4040],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3960],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-3600, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [5800, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4200],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4120],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 1.683,
+    "kept_blocking_wood_pct": 1.683,
+    "note": "The hollow below Lamotte and the small stands flanking the outer lanes leave the centre open. Period tree lines in the west are thin, not a forest belt."
+  },
+  "streams": [],
+  "roads": [
+    {
+      "id": "National",
+      "name": "Péronne – Amiens",
+      "class": "primary",
+      "width_u": 360,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [10200, -16740],
+        [10600, -11620],
+        [10880, -6780],
+        [10960, -5660],
+        [11200, -1740],
+        [11520, 2940],
+        [11800, 7060],
+        [12080, 10940],
+        [12320, 14540],
+        [12480, 16740]
+      ]
+    },
+    {
+      "id": "NorthLane",
+      "name": "Bayonvillers outer fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, -10860],
+        [-6720, -9860],
+        [-7960, -8740],
+        [-9240, -7060],
+        [-10200, -5660],
+        [-11120, -3980],
+        [-11640, -3380],
+        [-12680, -2540],
+        [-13640, -1660]
+      ]
+    },
+    {
+      "id": "VillageRim",
+      "name": "Bayonvillers – Lamotte",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5000, -10860],
+        [-3840, -8980],
+        [-2880, -7620],
+        [-1920, -6140],
+        [-1400, -5660],
+        [80, -4140],
+        [1160, -2700],
+        [2280, -1100],
+        [3600, 1100],
+        [4920, 3340],
+        [5480, 4860],
+        [6320, 6180],
+        [7800, 7940],
+        [9200, 8300],
+        [10360, 8340],
+        [11840, 8180],
+        [13640, 7500]
+      ]
+    },
+    {
+      "id": "NorthRow",
+      "name": "North row to the field boundary",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1640, -9220],
+        [-1840, -8100],
+        [-1900, -6140],
+        [-1960, -5460],
+        [-2240, -4020],
+        [-2280, -2820],
+        [-2120, -1820],
+        [-1560, 540],
+        [-1400, 1740],
+        [-1480, 3420],
+        [-1840, 4940],
+        [-2720, 6060],
+        [-3640, 6700],
+        [-4920, 7380],
+        [-6440, 8300],
+        [-7360, 8660]
+      ]
+    },
+    {
+      "id": "Garden",
+      "name": "Garden lane above Bayonvillers",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1920, -6140],
+        [-1160, -6940],
+        [360, -7660],
+        [1720, -8180],
+        [3080, -8540]
+      ]
+    },
+    {
+      "id": "Common",
+      "name": "Bayonvillers commons to Lamotte",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8000, -16620],
+        [-6120, -16740],
+        [-4280, -16660],
+        [-3400, -15700],
+        [-1880, -13700],
+        [-960, -12620],
+        [400, -11420],
+        [1960, -10620],
+        [3120, -10060],
+        [3120, -9100],
+        [3080, -7780],
+        [3280, -5660],
+        [4040, -3980],
+        [5240, -2620],
+        [6240, -1620],
+        [6920, -380],
+        [7640, 1220],
+        [9000, 3140],
+        [10280, 5180],
+        [11000, 6420],
+        [11360, 7980],
+        [11560, 9700],
+        [12040, 11380]
+      ]
+    },
+    {
+      "id": "NorthTrack",
+      "name": "Track from the upper gardens",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [80, -7540],
+        [1000, -6980],
+        [1880, -6340],
+        [2560, -5660],
+        [3360, -5020],
+        [4040, -3980]
+      ]
+    },
+    {
+      "id": "RidgeTrack",
+      "name": "The hedge lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1920, -6140],
+        [-4240, -5940],
+        [-6240, -5660],
+        [-7920, -4940],
+        [-9840, -4100],
+        [-11640, -3380]
+      ]
+    },
+    {
+      "id": "Lamotte",
+      "name": "Lamotte church approach",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1840, 4940],
+        [-520, 5380],
+        [880, 5700],
+        [2520, 6380],
+        [4680, 7060],
+        [6320, 7540],
+        [7800, 7940],
+        [8720, 9580],
+        [9640, 10740],
+        [10480, 11260],
+        [11600, 11420],
+        [12040, 11380],
+        [13640, 11620]
+      ]
+    },
+    {
+      "id": "Valley",
+      "name": "Lamotte hollow road",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7800, 7940],
+        [6600, 8900],
+        [5560, 10220],
+        [4320, 11540],
+        [3280, 12780],
+        [2520, 14020],
+        [1760, 15020],
+        [80, 16740]
+      ]
+    },
+    {
+      "id": "Green",
+      "name": "Lamotte village street",
+      "class": "secondary",
+      "width_u": 240,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11160, 14500],
+        [10840, 14260],
+        [10600, 13140],
+        [10560, 11740],
+        [10800, 10420],
+        [11080, 9060],
+        [11120, 7100],
+        [11000, 6420]
+      ]
+    },
+    {
+      "id": "HighStreet",
+      "name": "Lamotte upper houses",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6760, 16740],
+        [6840, 15700],
+        [7920, 15180],
+        [8920, 14620],
+        [10760, 14460],
+        [12320, 14540],
+        [13640, 14580]
+      ]
+    },
+    {
+      "id": "EastFork",
+      "name": "Eastern houses",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8680, 9580],
+        [9680, 9500],
+        [10960, 9420],
+        [12000, 9580],
+        [13640, 9700]
+      ]
+    },
+    {
+      "id": "WestFork",
+      "name": "Western fork",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 6660],
+        [-12640, 7100],
+        [-11320, 7380],
+        [-10040, 8060],
+        [-9320, 8700],
+        [-8360, 10140],
+        [-7280, 11380],
+        [-6000, 12820],
+        [-4480, 14660],
+        [-2880, 16740]
+      ]
+    },
+    {
+      "id": "Wagon",
+      "name": "Western hollow",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 4300],
+        [-12680, 7340],
+        [-11720, 10300],
+        [-10840, 13100],
+        [-10120, 15340],
+        [-9720, 16740]
+      ]
+    },
+    {
+      "id": "Parallel",
+      "name": "West orchard lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 3540],
+        [-12880, 5180],
+        [-12080, 6500],
+        [-11320, 7380],
+        [-10640, 8740],
+        [-10040, 10100],
+        [-9280, 12380],
+        [-8720, 14060],
+        [-8800, 15380],
+        [-8720, 16740]
+      ]
+    },
+    {
+      "id": "Orchard",
+      "name": "Orchard access",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 2020],
+        [-12400, 1900],
+        [-11040, 2060],
+        [-10280, 2340],
+        [-9760, 2900],
+        [-9480, 4020],
+        [-8920, 4780],
+        [-8200, 5660],
+        [-7720, 6580],
+        [-7360, 8660]
+      ]
+    },
+    {
+      "id": "WestFields",
+      "name": "Lower orchard fork",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 380],
+        [-12640, 1220],
+        [-11560, 2020]
+      ]
+    },
+    {
+      "id": "LamotteFields",
+      "name": "Lamotte cross fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 4980],
+        [-9360, 4380],
+        [-5240, 4140],
+        [-1600, 3980],
+        [2800, 3540],
+        [4920, 3340],
+        [9000, 3100],
+        [11520, 2980],
+        [13640, 2580]
+      ]
+    },
+    {
+      "id": "Line",
+      "name": "North field lane",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1840, 4940],
+        [-2080, 6780],
+        [-2120, 8300],
+        [-1880, 11140],
+        [-1640, 13300],
+        [-1320, 15380],
+        [-1720, 16740]
+      ]
+    },
+    {
+      "id": "Corner",
+      "name": "Triangle beyond the ridge",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1480, 16180],
+        [-1160, 15300],
+        [-680, 14900],
+        [-200, 15180],
+        [80, 16020],
+        [80, 16740]
+      ]
+    },
+    {
+      "id": "SouthLane",
+      "name": "Lane through the western fields",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6280, -5660],
+        [-5920, -2460],
+        [-5680, 340],
+        [-5240, 4140],
+        [-4920, 7380],
+        [-4520, 10700],
+        [-4240, 14460],
+        [-4240, 16740]
+      ]
+    },
+    {
+      "id": "Hamlet",
+      "name": "Croft lane at the western fork",
+      "class": "track",
+      "width_u": 120,
+      "surface": "dirt",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 6260],
+        [-13040, 6260],
+        [-12240, 6220]
+      ]
+    }
+  ]
+}
