@@ -2,6 +2,8 @@
 
 import json
 import unittest
+import xml.etree.ElementTree as ET
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -9,13 +11,15 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps import grid, skirmish
+from tools.maps import grid, mapio, skirmish
 from tools.maps.fields import deploy
-from tools.maps.mapformat import cpd, defence, finish, production, scene, sob, ted, zones
+from tools.maps.mapformat import cpd, defence, finish, production, scene, scenery, sob, ted, zones
 from tools.twwf import package
 from tools.twwf.tests import registered
 
+from .test_hamlet import _house
 from .test_scene import _prop
+from .test_ted import _groups, _micro
 
 SIZE = 960
 FLAG_Y = 5900
@@ -66,6 +70,64 @@ def _field(count, south):
     return control, shared, plane, terrain
 
 
+def _objects(layer, faction):
+    layer.root = ET.Element("ChunkFile")
+    parents = {}
+    for obj in layer.doc["objects"]:
+        marker = obj["type"] == skirmish.MARKER
+        if obj["parent"] is None:
+            node = ET.SubElement(layer.root, "Chunk", Name="125")
+            component = "141"
+            obj["faction"] = "HUMANPLAYER" if marker else faction
+            if not marker:
+                parents[obj["id"]] = obj, node
+        else:
+            parent, root = parents[obj["parent"]]
+            node = ET.SubElement(root, "Chunk", Name="SPAWNER_OBJECT_CHUNK")
+            component = "SPAWNER_OBJECT_COMPONENT_CHUNK"
+            obj["faction"] = None
+            parent["xyz"] = [v + 75 for v in obj["xyz"]]
+        chunk = ET.SubElement(ET.SubElement(node, "Chunk", Name=component), "Chunk")
+        facing = ET.SubElement(chunk, "MicroChunk", Name="FACING_DATAPACK_CHUNK")
+        ET.SubElement(facing, "Facing").text = "0 0 45.010986" if marker else "0 0 0"
+
+
+def _saved(count, south):
+    control, shared, plane, terrain = _field(count, south)
+    terrain.groups = _groups(extras=[(40, [(41, _micro(54, -10.0))])])
+    # Stock edge entrances are in Home at the rear and the outer claims on the flanks.
+    shared.cells = shared.cells[:, ::-1].copy()
+    for obj in control.doc["objects"]:
+        if obj["parent"] is not None:
+            x, y = obj["xyz"]
+            obj.update(xyz=(-x, y), name=obj["type"] + "_000")
+    shared.doc["objects"].clear()
+    plane.primary[:, :, 2] = 0
+    for sign, codes in ((-1, ("000", "002", "006", "007")), (1, ("003", "005", "008", "009"))):
+        for code, (x, y) in zip(codes, ((-3100, 11000), (3100, 11000), (-7900, 5100), (7900, 5100)), strict=True):
+            point = x, sign * y
+            _spawn(shared.doc["objects"], skirmish.MAGNET, point)
+            shared.doc["objects"][-1]["name"] = skirmish.MAGNET + "_" + code
+            i, j = zones.cell(SHAPE[::-1], point)
+            if code in {"000", "002", "003", "005"}:
+                plane.primary[i, j - sign * 5 :: sign, 2] = cpd.RESERVE
+            else:
+                direction = 1 if x > 0 else -1
+                plane.primary[i - direction * 5 :: direction, j, 2] = cpd.RESERVE
+    _objects(control, "ENEMYPLAYER")
+    _objects(shared, "ENVIRONMENTPLAYER")
+    return control, shared, plane, terrain
+
+
+def _model(kind, scale, duplicate=None):
+    obj, nodes = _house(1, 0)
+    nodes[0] = (126, _micro(3, kind) + _micro(30, 1) + _micro(32, "HUMANPLAYER"))
+    for index, tag, key, values in ((1, scenery.ACTOR, 6, duplicate or scale), (2, scenery.NAME, 4, scale)):
+        block = scene._field(scene._child(nodes[index], tag), key, scene.XYZ.pack(*values))
+        nodes[index] = scene._replace(nodes[index], tag, block)
+    return obj, nodes
+
+
 class Defence(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -85,6 +147,165 @@ class Defence(unittest.TestCase):
 
     def write_meta(self):
         (self.folder / finish.META).write_text(json.dumps(self.meta))
+
+    def export(self, count=2, south="Allied"):
+        self.layers = _saved(count, south)
+        self.meta["flags_per_side"] = [count, count]
+        self.write_meta()
+        runs = defence.starts(self.folder, SIZE)
+        starts = {k: [list(p[:2]) for p in line] for k, line in runs.items()}
+        home, away = [20, -9980], [20, 9220]
+        if south == "German":
+            home, away = away, home
+        self.spec = dict(leaf=LEAF, home=home, away=away, starts=starts)
+        self.saved = self.folder / "saved"
+        self.saved.mkdir(mode=0o700, exist_ok=True)
+        self.pins = {}
+        for suffix in (".ted", ".tga", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd", "_SHARED.gpd"):
+            path = self.saved / (LEAF + suffix)
+            path.write_bytes(suffix.encode())
+            path.chmod(0o600)
+            self.pins[path.name] = sha256(suffix.encode()).hexdigest()
+
+    def pack(self, **changes):
+        return defence.baked(self.saved, json.dumps(self.pins).encode(), self.spec | changes, SIZE)
+
+    def test_saved_matches_clean_in_either_orientation(self):
+        for count, south in ((2, "German"), (3, "Allied")):
+            self.export(count, south)
+            for omit in (None, "NORTH", "SOUTH"):
+                starts = {k: v if k != omit else [] for k, v in self.spec["starts"].items()}
+                expected = defence.templates(self.folder, SIZE, set(starts) - {omit})
+                actual = self.pack(starts=starts)
+                self.assertEqual(len(actual), 10)
+                self.assertEqual({k: actual[k] for k in expected}, expected)
+                self.assertEqual(actual[mapio.asset(LEAF + ".ted")], b".ted")
+                self.assertEqual(actual["Data/Art/Textures/SRGB/" + LEAF + ".tga"], b".tga")
+
+    def test_closed_pinned_export(self):
+        self.export()
+        raw = json.dumps(self.pins)
+        for invalid in (
+            json.dumps(self.pins | {LEAF + ".ted": "0" * 64}),
+            json.dumps(self.pins | {LEAF + ".ted": "bad"}),
+            json.dumps(self.pins | {LEAF + ".jpg": "1" * 64}),
+            raw[:-1] + "," + raw[1:],
+        ):
+            with self.assertRaises(ValueError):
+                defence.baked(self.saved, invalid.encode(), self.spec, SIZE)
+        with self.assertRaisesRegex(ValueError, "span"):
+            defence.baked(self.saved, raw.encode(), self.spec, SIZE + 1)
+        (self.saved / finish.META).write_text("{}")
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            self.pack()
+
+    def test_closed_spec_and_ownership(self):
+        self.export(3)
+        starts = self.spec["starts"]
+        south = starts["SOUTH"]
+        x, y = south[0]
+        for changes in (
+            dict(extra=[]),
+            dict(home=(20, -9980)),
+            dict(home=[True, -9980]),
+            dict(home=[-9980, 20]),
+            dict(home=self.spec["away"], away=self.spec["home"]),
+            dict(leaf="../" + LEAF),
+            dict(starts=dict(SOUTH=south)),
+            dict(starts=dict(SOUTH=[], NORTH=[])),
+            dict(starts=starts | dict(WEST=[])),
+        ):
+            with self.assertRaises(ValueError):
+                self.pack(**changes)
+        for bad in (
+            south[:1],
+            south[:2],
+            south[::-1],
+            tuple(south),
+            starts["NORTH"],
+            [*south, south[0]],
+            [south[0]] * 3,
+            [[y, x], *south[1:]],
+            [[x + 1, y], *south[1:]],
+            [[x, y, 0], *south[1:]],
+        ):
+            with self.assertRaises(ValueError):
+                self.pack(starts=starts | dict(SOUTH=bad))
+        with self.assertRaisesRegex(ValueError, "numbered"):
+            self.pack(starts=dict(SOUTH=south[:2], NORTH=[]))
+        self.layers = _saved(3, "German")
+        with self.assertRaisesRegex(ValueError, "army"):
+            self.pack()
+
+    def test_saved_anchor_and_entry_checks(self):
+        self.export()
+        control, shared, plane, _ = self.layers
+        flag = control.doc["objects"][-1]
+        with patch.dict(flag, name="wrong"), self.assertRaisesRegex(ValueError, "flag name"):
+            self.pack()
+        with patch.dict(control.doc["objects"][-2], xyz=[0, 0]), self.assertRaisesRegex(ValueError, "spawner"):
+            self.pack()
+        with patch.dict(shared.doc["objects"][1], name="wrong"), self.assertRaisesRegex(ValueError, "entrance"):
+            self.pack()
+        for point in ((-3100, -10920), (-3100, -10760), (-7780, -5100), (380, -9980)):
+            i, j = zones.cell(SHAPE[::-1], point)
+            plane.movement[i, j] = cpd.BRUSH
+            with self.assertRaisesRegex(ValueError, "blocked"):
+                self.pack()
+            plane.movement[i, j] = 0
+        i, j = zones.cell(SHAPE[::-1], (-3100, -11080))
+        plane.primary[i, j, 2] = 0
+        with self.assertRaisesRegex(ValueError, "disconnected"):
+            self.pack()
+        plane.primary[i, j, 2] = cpd.RESERVE
+        for layer in (control, shared):
+            facing = next(layer.root.iter("Facing"))
+            before = facing.text
+            facing.text = "0 0 180"
+            with self.assertRaisesRegex(ValueError, "heading"):
+                self.pack()
+            facing.text = before
+
+    def test_saved_geometry_is_not_replanned(self):
+        self.export()
+        _, shared, plane, terrain = self.layers
+        x, y = self.spec["starts"]["NORTH"][0]
+        for dx, dy in ((SIZE, 0), (-SIZE, 0), (60, 220), (SIZE + 320, 320)):
+            i, j = zones.cell(SHAPE[::-1], (x + dx, y + dy))
+            plane.movement[i, j] = cpd.MOVEMENT
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                self.pack()
+            plane.movement[i, j] = 0
+        i, j = zones.cell(SHAPE[::-1], (x, y))
+        for target, value in ((shared.cells, 0), (terrain.layers[37, ted.SURFACE], production.WATER)):
+            before = target[j, i]
+            target[j, i] = value
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                self.pack()
+            target[j, i] = before
+        self.props.return_value = [(4, (x, y + 1600, 0), _prop("P_UNKNOWN", 4, y + 1600), None)]
+        with self.assertRaisesRegex(ValueError, "unsafe"):
+            self.pack()
+        self.props.return_value = []
+        for water in ([], [(40, [(41, _micro(54, float("nan")))])], [(40, [(41, _micro(54, 0.0))])]):
+            terrain.groups = _groups(extras=water)
+            with self.assertRaises(ValueError):
+                self.pack()
+
+    def test_saved_model_bound_includes_stock_and_instance_scale(self):
+        # Outward-rounded stock radii include model offset and visual scale.
+        for kind, stock in (("P_FARMS_HOUSE_04", 267), ("P_FARMS_BARM_00", 357)):
+            for scale in ((0.5, 0.25, 0.25), (1, 1, 1), (1, 2, 1), (0.5, 0.25, 3)):
+                radius = defence._saved_radius(kind, _model(kind, scale))
+                self.assertGreaterEqual(radius, stock * max(map(abs, scale)) + cpd.CELL_SIZE)
+                self.assertEqual(radius, 1960 * max(scale) + cpd.CELL_SIZE)
+            for bad in (0, -1, float("inf"), float("nan")):
+                with self.assertRaises(ValueError):
+                    defence._saved_radius(kind, _model(kind, (bad, 1, 1)))
+            for mismatch in ((0, 0, 0), (1, 1, 2)):
+                with self.assertRaises(ValueError):
+                    defence._saved_radius(kind, _model(kind, (1, 1, 1), mismatch))
+        self.assertGreaterEqual(defence._saved_radius("P_FARMS_HOUSE_01", _house(1, 0)), 1960)
 
     def test_both_orientations_and_numbered_order(self):
         for count in (2, 3):

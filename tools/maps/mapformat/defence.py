@@ -1,23 +1,48 @@
-"""Offline paid firing positions for clean, numbered campaign sectors."""
+"""Offline paid firing positions for numbered campaign sectors."""
 
 import json
 import re
+import struct
 from collections import Counter
 from math import ceil, hypot
 
 import numpy as np
 
-from tools.maps import fort_grid, grid, skirmish
+from tools.maps import fort_grid, grid, mapio, skirmish
 from tools.maps.fields import deploy
 from tools.twwf import package
-from tools.twwf.validation import integer, label, number, require, unique
+from tools.twwf.validation import integer, label, number, require, text, unique
 
-from . import command_grade, cpd, finish, frontage, hamlet, production, route, scene, scenery, sob, ted, waist, zones
-from .ted_content import _name, fields
+from . import (
+    command_grade,
+    cpd,
+    farmstead,
+    finish,
+    front,
+    frontage,
+    hamlet,
+    production,
+    route,
+    scene,
+    scenery,
+    sob,
+    ted,
+    ted_container,
+    waist,
+    zones,
+)
+from .ted_content import GRID, _name, fields
 
 SIDES = ("SOUTH", "NORTH")
 ARMIES = {"Allied", "German"}
 EXITS = 4
+AXES = 2
+LAYERS = (".ted", "_CTRL.sob", "_SHARED.sob", "_SHARED.cpd")
+# Only these passive models have a measured bound including stock visual scale.
+# (clean radius - one cell) / max(instance scale) < 267 and 357 respectively.
+BOUNDED = {"P_FARMS_HOUSE_04", "P_FARMS_BARM_00"}
+HQ_YAW = 45.010986
+SPAWNER_OFFSET = 75
 # Protect the whole snapped span plus the deployment edge allowance on all sides.
 # This also covers the Basic's 250-unit passability half-width and small facing error.
 BANK = deploy.EDGE_MARGIN
@@ -31,8 +56,12 @@ def _side(point):
 def _layers(folder, meta):
     leaf = label(meta["leaf"])
     require(re.fullmatch(r"V2_[A-Z0-9_]+", leaf), "invalid defence leaf")
-    data = finish.members(folder, leaf)
+    layers = _decode(folder, leaf, finish.members(folder, leaf))
+    require(layers[-1].shape == tuple(meta["shape"]), "different defence shape")
+    return layers
 
+
+def _decode(folder, leaf, data):
     def objects(suffix):
         name = leaf + suffix + ".sob"
         return sob.Objects(folder / name, data[name])
@@ -44,37 +73,68 @@ def _layers(folder, meta):
     require(
         all(control.doc[key] == shared.doc[key] for key in ("bounds", "region_grid"))
         and shared.doc["region_grid"]["cell"] == cpd.CELL_SIZE
-        and shared.cells.shape == plane.movement.T.shape == terrain.shape == tuple(meta["shape"])
+        and shared.cells.shape == plane.movement.T.shape == terrain.shape
         and np.array_equal(plane.elevations, terrain.heights[ted.BASE] * ted.STEP),
         "different defence frames or elevations",
     )
     return control, shared, plane, terrain
 
 
-def _blocked(meta, terrain, plane):
+def _water(terrain):
+    # Editor water settings are a single grid record, independent of surface paint.
+    levels = [
+        fields(data).get(54, b"") for tags, _, data in ted_container.leaves(terrain.groups) if tags == (*GRID, 40, 41)
+    ]
+    require(len(levels) == 1 and len(levels[0]) == struct.calcsize("<f"), "missing or ambiguous water plane")
+    return number(struct.unpack("<f", levels[0])[0], -1e7)
+
+
+def _saved_radius(kind, item):
+    if kind not in BOUNDED or kind not in farmstead.MODELS:
+        return frontage.COMMAND
+    header = fields(scene._child(item, scenery.HEADER))
+    require(set(header) == {3, 30, 32} and _name(header[32]) == "HUMANPLAYER", "unverified decoration")
+    scenery.uid(item)
+    actor, name, _ = scenery.components(item)
+    require(fields(actor)[6] == fields(name)[4], "inconsistent saved scales")
+    # _instance rejects non-positive or non-finite scales and returns
+    # the largest component. A tilted or offset model has no proven XY bound.
+    scale = farmstead._instance(item)
+    require(scale is not None, "unverified decoration transform")
+    return max(BANK, frontage.COMMAND * scale + cpd.CELL_SIZE)
+
+
+def _blocked(terrain, plane, water, meta=None):
     # CPD is column-major. Brush context can persist independently of movement.
     blocked = plane.primary[:, :, 1:4].any(axis=2).T
-    blocked |= plane.elevations <= number(meta["water_plane_u"], -1e7)
+    blocked |= plane.elevations <= water
     for layer in (ted.BASE, ted.BASE + 1):
         blocked |= terrain.layers[layer, ted.SURFACE] != production.SURFACE
     props = unique((uid, (xyz, item)) for uid, xyz, item, _ in scene._props(terrain))
-    require(len(props) == meta["n_props_written"], "different scenery inventory")
-    buildings = unique((r["uid"], r) for group in meta.get("settlements", []) for r in group["placed"])
-    require(buildings.keys() <= props.keys(), "missing building")
+    buildings = {}
+    if meta is not None:
+        require(len(props) == meta["n_props_written"], "different scenery inventory")
+        buildings = unique((r["uid"], r) for group in meta.get("settlements", []) for r in group["placed"])
+        require(buildings.keys() <= props.keys(), "missing building")
     for uid, (xyz, item) in props.items():
         kind = _name(fields(scene._child(item, scenery.HEADER))[3])
-        # Buffer isolated props as well as blocked woods. Only trust a recorded
-        # building radius at the verified instance; protect unknowns like frontage.
-        radius = BANK if kind.startswith(("P_TREE_", "FX_", "P_ROCK_ROCK_", "P_TELEPHONE_POLE_")) else frontage.COMMAND
+        # Buffer individual props even outside blocked woods. A clean build
+        # has exact placement records; exports have only the pinned TED.
         if uid in buildings:
             record = buildings[uid]
             require(tuple(record["xyz"]) == xyz and record["object"] == kind, "different building")
             radius = max(BANK, number(record["radius"]))
+        elif kind.startswith(("P_TREE_", "FX_", "P_ROCK_ROCK_", "P_TELEPHONE_POLE_")):
+            radius = BANK
+        else:
+            radius = _saved_radius(kind, item) if meta is None else frontage.COMMAND
         hamlet._reserve(blocked, xyz[:2], radius)
     return blocked
 
 
 def _check_anchor(shared, plane, xy, region):
+    (left, bottom), (right, top) = shared.doc["bounds"]
+    require(left <= xy[0] < right and bottom <= xy[1] < top, "anchor outside playable bounds")
     route.clear(shared, plane, xy, region)
     i, j = zones.cell(plane.movement.shape, xy)
     require(int(shared.cells[j, i]) == 1 << shared.slots[region] and not plane.primary[i, j, 3], "mixed anchor")
@@ -98,12 +158,15 @@ def _commands(control, shared, plane, bits):
         mask = sum(bit for bit, name in bits.items() if name.startswith(f"Capturable_Region_{army}_"))
         wrong = y <= 0 if side == "NORTH" else y >= 0
         require(not (shared.cells[wrong] & mask).any(), "claim crosses sides")
-    return armies, [(xy, deploy.COMMAND_MARGIN) for xy in markers.values()]
+    return armies, {armies[_side(xy)]: xy for xy in markers.values()}
 
 
-def _anchors(control, shared, plane, count):
+def _anchors(control, shared, plane, count, expected_hqs=None):
     bits, ownership = waist._claims(shared)
-    armies, obstacles = _commands(control, shared, plane, bits)
+    armies, hqs = _commands(control, shared, plane, bits)
+    if expected_hqs is not None:
+        require(hqs == expected_hqs, "wrong command position or army")
+    obstacles = [(xy, deploy.COMMAND_MARGIN) for xy in hqs.values()]
     flags = {}
     for kind, xy in command_grade._actual(control.doc):
         if kind == skirmish.MARKER:
@@ -208,7 +271,8 @@ def _plan(folder, size, wanted):
     order = {side: keys if side in wanted else [] for side, keys in order.items()}
     needed = [key for keys in order.values() for key in keys]
     candidates = {1 << shared.slots[key]: [] for key in needed}
-    open_cells = np.where(_blocked(meta, terrain, plane), 0, shared.cells)
+    blocked = _blocked(terrain, plane, number(meta["water_plane_u"], -1e7), meta)
+    open_cells = np.where(blocked, 0, shared.cells)
     for bit, centre in _sites(shared, open_cells, obstacles, size):
         if bit in candidates:
             candidates[bit].append(centre)
@@ -234,14 +298,156 @@ def templates(folder, size, sides):
     wanted = set(sides)
     require(wanted <= set(SIDES), "unknown template side")
     leaf, lines = _plan(folder, size, wanted)
+    return _templates(leaf, lines, size)
+
+
+def _templates(leaf, lines, size):
     result = {}
     for side, runs in lines.items():
         records = []
         for run in runs:
             require(grid.lattice(*run[:2]), "off-grid Basic")
             ((kind, angle, centre, _),) = route.pieces(size, side[0], run)
+            suffix, heading = deploy.FACING[side[0]][0]
+            require((kind, centre, angle) == (fort_grid.BASE + suffix, run[:2], heading), "wrong Basic heading")
             records.append((kind, centre, angle))
         data = deploy.template(records)
         for suffix in ("", "_PLAYER"):
             result[f"{package.LUA}TrenchTemplates/{leaf}_TMP_{side}_000{suffix}.lua"] = data
     return result
+
+
+def _point(pair):
+    require(isinstance(pair, list) and len(pair) == AXES, "expected [x,y]")
+    return tuple(integer(v, -10_000_000, 10_000_000) for v in pair)
+
+
+def _request(spec, size):
+    require(integer(size) == fort_grid.PERIOD[0], "unexpected Basic span")
+    require(isinstance(spec, dict) and spec.keys() == {"leaf", "home", "away", "starts"}, "defence specification")
+    require(re.fullmatch(r"V2_[A-Z0-9_]+", label(spec["leaf"])), "invalid defence leaf")
+    hqs = {"Allied": _point(spec["home"]), "German": _point(spec["away"])}
+    starts = spec["starts"]
+    require(isinstance(starts, dict) and starts.keys() == set(SIDES), "defence directions")
+    require(all(isinstance(line, list) and len(line) in (0, 2, 3) for line in starts.values()), "defence count")
+    lines = {side: [_point(p) for p in starts[side]] for side in SIDES}
+    counts = {len(line) for line in lines.values() if line}
+    require(len(counts) == 1, "need at least one complete direction")
+    return hqs, lines, counts.pop()
+
+
+def _art(folder, raw, leaf):
+    pins = json.loads(raw, object_pairs_hook=unique)
+    inventory = {leaf + suffix for suffix in (*LAYERS, ".tga", "_SHARED.gpd")}
+    require(isinstance(pins, dict) and pins.keys() == inventory, "defence layers")
+    require(all(re.fullmatch("[a-f0-9]{64}", label(pin)) for pin in pins.values()), "layer digest")
+    return route.art(folder, pins)
+
+
+def _headings(layer):
+    # Follow parse_sob's parent-then-child order; the XML stores child transforms
+    # inside the spawner before the spawner's own transform.
+    objects = layer.doc["objects"]
+    parents = {o["id"]: o for o in objects if o["type"] == "SPAWNER"}
+    nodes = layer.root.findall('.//Chunk[@Name="125"]')
+    ordered = [node for obj in nodes for node in (obj, *obj.findall('.//Chunk[@Name="SPAWNER_OBJECT_CHUNK"]'))]
+    for obj, node in zip(objects, ordered, strict=True):
+        child = obj["parent"] is not None
+        tag = "SPAWNER_OBJECT_COMPONENT_CHUNK" if child else "141"
+        facing = text(node, f'Chunk[@Name="{tag}"]/Chunk/MicroChunk[@Name="FACING_DATAPACK_CHUNK"]/Facing')
+        hq = obj["type"] == skirmish.MARKER
+        require(skirmish.vector(facing) == [0, 0, HQ_YAW if hq else 0], "wrong anchor heading")
+        if hq:
+            require(obj["faction"] == "HUMANPLAYER", "wrong marker faction")
+        if child:
+            if obj["type"] != skirmish.MAGNET:
+                require(obj["name"] == obj["type"] + "_000", "inconsistent flag name")
+            parent = parents[obj["parent"]]
+            faction = "ENVIRONMENTPLAYER" if obj["type"] == skirmish.MAGNET else "ENEMYPLAYER"
+            require(parent["faction"] == faction and obj["faction"] is None, "wrong spawner faction")
+            require(tuple(parent["xyz"][:2]) == tuple(v + SPAWNER_OFFSET for v in obj["xyz"][:2]), "moved spawner")
+
+
+def _lane(shared, plane, start, lane, water):
+    dx, dy, bit = lane
+    (left, bottom), (right, top) = shared.doc["bounds"]
+    x, y = start
+    require(left <= x < right and bottom <= y < top, "entrance outside playable bounds")
+    # An isolated reserve dot is not an edge entrance.
+    while left <= x < right and bottom <= y < top:
+        i, j = zones.cell(plane.movement.shape, (x, y))
+        require(plane.primary[i, j, cpd.RESERVE_LANE] == cpd.RESERVE, "disconnected reserve")
+        x -= dx * cpd.CELL_SIZE
+        y -= dy * cpd.CELL_SIZE
+    x, y = start
+    while left <= x < right and bottom <= y < top:
+        i, j = zones.cell(plane.movement.shape, (x, y))
+        require(shared.cells[j, i] == bit and plane.elevations[j, i] > water, "wrong arrival territory or water")
+        require(not plane.movement[i, j] and not plane.primary[i, j, 3], "blocked arrival lane")
+        yield (x, y), BANK
+        reserve = plane.primary[i, j, cpd.RESERVE_LANE]
+        if not reserve:
+            return
+        require(reserve == cpd.RESERVE, "invalid arrival reserve")
+        x += dx * cpd.CELL_SIZE
+        y += dy * cpd.CELL_SIZE
+    raise ValueError("no playable arrival exit")
+
+
+def _lanes(shared, plane, order, water):
+    magnets = unique((o["name"], tuple(o["xyz"][:2])) for o in shared.doc["objects"] if o["type"] == skirmish.MAGNET)
+    for code, (role, dx, dy) in front.LANES.items():
+        name = f"{skirmish.MAGNET}_{code}"
+        require(name in magnets, "missing named entrance")
+        x, y = magnets[name]
+        side = "SOUTH" if role in "SAB" else "NORTH"
+        west = code in {"000", "003", "006", "008"}
+        require(_side((x, y)) == side and (x < 0 if west else x > 0), "wrong entrance side")
+        region = order[side][0 if west else -1]
+        if dy:
+            region = region[:-2] + "Home"
+        yield from _lane(shared, plane, (x, y), (dx, dy, 1 << shared.slots[region]), water)
+
+
+def _pads(shared, plane, water, hqs, flags):
+    for xy in flags.values():
+        i, j = zones.cell(plane.movement.shape, xy)
+        require(plane.elevations[j, i] > water, "submerged flag")
+    for army, (x, y) in hqs.items():
+        for dx in range(-fort_grid.PERIOD[0], fort_grid.PERIOD[0] + 1, cpd.CELL_SIZE):
+            _check_anchor(shared, plane, (x + dx, y), f"Capturable_Region_{army}_Home")
+            i, j = zones.cell(plane.movement.shape, (x + dx, y))
+            require(plane.elevations[j, i] > water, "submerged command")
+
+
+def _offers(lines, order, slots, sites, size):
+    selected = []
+    runs = {}
+    for side, line in lines.items():
+        runs[side] = []
+        if not line:
+            continue
+        for point, region in zip(line, order[side], strict=True):
+            require((1 << slots[region], point) in sites, f"unsafe or misplaced Basic for {region}")
+            require(all(_separate(point, other, size) for other in selected), "overlapping defence")
+            selected.append(point)
+            runs[side].append((*point, 0))
+    return runs
+
+
+def baked(folder, raw, spec, size):
+    """Check a pinned campaign export and return its six assets and four paid template files."""
+    hqs, lines, count = _request(spec, size)
+    leaf = spec["leaf"]
+    assets = _art(folder, raw, leaf)
+    data = {leaf + suffix: assets[mapio.asset(leaf + suffix)] for suffix in LAYERS}
+    control, shared, plane, terrain = _decode(folder, leaf, data)
+    order, flags, obstacles = _anchors(control, shared, plane, count, hqs)
+    _headings(control)
+    _headings(shared)
+    water = _water(terrain)
+    _pads(shared, plane, water, hqs, flags)
+    obstacles.extend(_lanes(shared, plane, order, water))
+    ground = np.where(_blocked(terrain, plane, water), 0, shared.cells)
+    sites = set(_sites(shared, ground, obstacles, size))
+    return assets | _templates(leaf, _offers(lines, order, shared.slots, sites, size), size)
