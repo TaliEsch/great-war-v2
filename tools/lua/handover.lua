@@ -267,6 +267,13 @@ local function stock(f, env, libs)
     callbacks(f, env, setup)
 end
 
+local combined_scripts = {
+    ['MapScripts.V2_FirstField'] = true,
+    ['MapScripts.V2_Ground_Frost'] = true,
+    ['MapScripts.V2_Handover'] = true,
+    ['MapScripts.V2_MarchRules'] = true,
+}
+
 local function fixture(loading, absent, late)
     engine.PG = { IsLoad = loading == true }
     local libs, loaded = sandbox(), {}
@@ -302,15 +309,7 @@ local function fixture(loading, absent, late)
             stock(f, env, libs)
             return true
         end
-        if
-            combined
-            and (
-                name == 'MapScripts.V2_FirstField'
-                or name == 'MapScripts.V2_Ground_Frost'
-                or name == 'MapScripts.V2_Handover'
-                or name == 'MapScripts.V2_MarchRules'
-            )
-        then
+        if combined and combined_scripts[name] then
             return read(dir .. name:gsub('%.', '/') .. '.lua', env)
         end
         check(name:match('^V2%.'))
@@ -321,7 +320,8 @@ local function fixture(loading, absent, late)
     if combined then
         local bound = read(dir .. 'MapScripts/V2_MarchOrders.lua', env)
         check(absent and bound == nil or not absent and type(bound) == 'function')
-        check(loaded['MapScripts.V2_FirstField'] and loaded['MapScripts.V2_Ground_Frost'])
+        check(loaded['MapScripts.V2_FirstField'])
+        check(loaded['MapScripts.V2_Ground_Frost'])
         if late then
             check(loaded['MapScripts.FAR_20x22_MAP_03'] and not loaded['MapScripts.V2_Handover'])
             return f
@@ -683,6 +683,7 @@ local function crossing(late, frozen)
 end
 
 if combined then
+    dofile('tools/lua/test_ground_frost.lua')(dir, check, read, sandbox, restricted)
     if source then
         for _, late in ipairs({ false, true }) do
             crossing(late, true)

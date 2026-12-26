@@ -17,7 +17,7 @@ local function freeze()
     if PGGame.Is_Player_Human(human) ~= true or PGGame.Is_Object_In_State(human, winter) ~= true then
         return
     end
-    local neutral = PGGame.Get_Environment_Player()
+    local neutral = assert(PGGame.Get_Environment_Player(), 'missing terrain owner')
     local id, a, b = player_id(neutral), player_id(human), player_id(enemy)
     assert(id ~= a and id ~= b and a ~= b and id == player_id(MapData.EnvironInfo.PlayerRef), 'ambiguous owner')
     local state = PGGame.Is_Object_In_State(neutral, winter)

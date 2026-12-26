@@ -346,7 +346,6 @@ def replay(root, stock=None):
         "march",
         "handover",
         "front_memory",
-        "test_ground_frost",
         "test_enemy_commander_stage2",
         "test_enemy_commander_strategic",
         "test_general_personas",
