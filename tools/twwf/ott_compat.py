@@ -137,9 +137,7 @@ def validate_standalone(root, stock):
     """Validate an extracted standalone OTT-compat archive against stock XML, Lua, and AI replays."""
     files = pkg.readback(root)
     pkg.player_only(files)
-    pkg.require(
-        OTT_COMPAT_LUA in files and OTT_TEXT_CSV in files and BREAD_SCRIPT in files and CAMPAIGN_XML in files
-    )
+    pkg.require(OTT_COMPAT_LUA in files and OTT_TEXT_CSV in files and BREAD_SCRIPT in files and CAMPAIGN_XML in files)
     game_data.check_xml(root, stock)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     game_data.check_lua(root, stock, pkg.WORK / "web/manual.txt")
