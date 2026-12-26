@@ -310,7 +310,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Chateau-Thierry D3 Belleau',
             },
             [19] = {
-                'Verdun D0 Ville-dt-Chaumont',
+                'Verdun D0 Ville-dvt-Chaumont',
                 'Verdun D1 Bois des Caures',
                 'Verdun D2 Beaumont',
                 'Verdun D3 Louvemont',

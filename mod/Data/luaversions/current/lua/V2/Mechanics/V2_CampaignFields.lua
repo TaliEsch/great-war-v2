@@ -9,7 +9,7 @@ return function(data)
     data.sites.ornes.title = 'Thionville D2 Ornes'
     data.routes[19].sites = { 'verduna', 'verdunb', 'verdunc', 'verdund' }
     data.sites.verduna = {
-        title = 'Verdun D0 Ville-dt-Chaumont',
+        title = 'Verdun D0 Ville-dvt-Chaumont',
         instance = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916',
         homeX = 8180,
         homeY = -10780,
