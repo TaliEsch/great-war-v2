@@ -280,7 +280,7 @@ end
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local alliedAttack = region == 32 or region == 20 or region == 33 or region == 40
+    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({

@@ -1,0 +1,461 @@
+#include <windows.h>
+
+#include <array>
+#include <cstdio>
+#include <string_view>
+
+#include "crash_latch.hpp"
+#include "settings_store.hpp"
+#include "workshop_loader.hpp"
+#include "workshop_spec.hpp"
+
+namespace {
+
+constexpr DWORD kTestBuild = 17044257UL;
+
+struct EntrySeed {
+    std::string_view mod_id;
+    std::string_view wid;
+    std::string_view sha;
+};
+
+struct ItemSeed {
+    std::wstring_view wid;
+    std::string_view manifest;
+    std::wstring_view dst_leaf;
+};
+
+void widen_to(std::string_view src, tgwv2::StorePath& out) {
+    const std::size_t n = src.size() < out.size() - 1U ? src.size() : out.size() - 1U;
+    for (std::size_t i = 0; i < n; ++i) {
+        out[i] = static_cast<wchar_t>(static_cast<unsigned char>(src[i]));
+    }
+    out[n] = L'\0';
+}
+
+void join_w(std::wstring_view base, const wchar_t* leaf, tgwv2::StorePath& out) {
+    std::size_t pos = 0;
+    for (const wchar_t c : base) {
+        out[pos++] = c;
+    }
+    out[pos++] = L'\\';
+    for (const wchar_t* p = leaf; *p != L'\0'; ++p) {
+        out[pos++] = *p;
+    }
+    out[pos] = L'\0';
+}
+
+bool write_raw_file(const wchar_t* path, std::string_view data) {
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    DWORD written = 0;
+    const auto want = static_cast<DWORD>(data.size());
+    const bool ok = WriteFile(h, data.data(), want, &written, nullptr) != 0 && written == want;
+    return CloseHandle(h) != 0 && ok;
+}
+
+void require_true(bool cond, const char* label) {
+    if (!cond) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: %s\n", label));
+        ExitProcess(1U);
+    }
+}
+
+void test_settings_store(std::wstring_view store_dir) {
+    require_true(!tgwv2::is_valid_json_object(""), "empty json rejected");
+    require_true(!tgwv2::is_valid_json_object("[1,2,3]"), "array root rejected");
+    require_true(!tgwv2::is_valid_json_object(R"({"a":1} trailing)"), "trailing garbage rejected");
+    require_true(tgwv2::is_valid_json_object(R"({"mods":[{"id":"a","enabled":false,"n":1.5}]})"), "valid nested json");
+
+    require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kModSettings, "not json") ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "reject bad json write");
+    static std::array<char, tgwv2::kMaxStoreJsonBytes + 32U> huge{};
+    huge.fill('x');
+    require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kModSettings,
+                                         std::string_view(huge.data(), huge.size())) == tgwv2::StoreErr::kTooLarge,
+                 "reject oversized json");
+
+    constexpr std::string_view kSample = R"({"probe_a":{"timer":90,"mode":"normal"}})";
+    require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kModSettings, kSample) == tgwv2::StoreErr::kOk,
+                 "write mod_settings.json");
+    static tgwv2::JsonBuffer readback{};
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kModSettings, readback) == tgwv2::StoreErr::kOk,
+                 "read mod_settings.json");
+    require_true(tgwv2::buf_view(readback) == kSample, "roundtrip mod_settings.json");
+}
+
+void test_crash_latch(std::wstring_view store_dir) {
+    tgwv2::PendingBoot stale{};
+    require_true(!tgwv2::recover_stale_boot_latch(store_dir, stale), "clean start has no stale latch");
+    require_true(tgwv2::arm_boot_latch(store_dir, "bad_mod", "1001") == tgwv2::StoreErr::kOk, "arm latch");
+    require_true(tgwv2::store_file_exists(store_dir, tgwv2::StoreFile::kBootPending), "boot_pending exists");
+    require_true(tgwv2::recover_stale_boot_latch(store_dir, stale), "recover detects stale latch");
+    require_true(tgwv2::token_view(stale.mod_id) == "bad_mod" && tgwv2::token_view(stale.workshop_id) == "1001",
+                 "recovered mod_id matches");
+    require_true(!tgwv2::store_file_exists(store_dir, tgwv2::StoreFile::kBootPending), "boot_pending cleared");
+}
+
+void setup_workshop_item(std::wstring_view root, const ItemSeed& seed, const wchar_t* src_dll) {
+    tgwv2::StorePath wid_nul{};
+    for (std::size_t i = 0; i < seed.wid.size(); ++i) {
+        wid_nul[i] = seed.wid[i];
+    }
+    tgwv2::StorePath dir{};
+    join_w(root, wid_nul.data(), dir);
+    require_true(CreateDirectoryW(dir.data(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS,
+                 "create workshop item dir");
+    tgwv2::StorePath man_path{};
+    join_w(dir.data(), L"tgwv2_dll.json", man_path);
+    require_true(write_raw_file(man_path.data(), seed.manifest), "write manifest");
+    tgwv2::StorePath leaf_nul{};
+    for (std::size_t i = 0; i < seed.dst_leaf.size(); ++i) {
+        leaf_nul[i] = seed.dst_leaf[i];
+    }
+    tgwv2::StorePath dll_dst{};
+    join_w(dir.data(), leaf_nul.data(), dll_dst);
+    require_true(CopyFileW(src_dll, dll_dst.data(), FALSE) != 0, "copy dummy dll");
+}
+
+struct ExpectedStatus {
+    std::string_view mod_id;
+    std::string_view status;
+    bool enabled;
+};
+
+void verify_one_status(const tgwv2::EnabledDllEntry& e) {
+    constexpr std::array<ExpectedStatus, 14> kExpected = {
+        {
+            {.mod_id = "core_lib", .status = "loaded", .enabled = true},
+            {.mod_id = "dep_mod", .status = "loaded", .enabled = true},
+            {.mod_id = "fork_mod", .status = "loaded", .enabled = true},
+            {.mod_id = "old_mod", .status = "incompatible_build", .enabled = true},
+            {.mod_id = "tampered_mod", .status = "paused_updated_reconfirm", .enabled = true},
+            {.mod_id = "removed_mod", .status = "removed_auto_disabled", .enabled = false},
+            {.mod_id = "wrong_wid_mod", .status = "removed_auto_disabled", .enabled = false},
+            {.mod_id = "crashy_mod", .status = "crashed_auto_disabled", .enabled = false},
+            {.mod_id = "fail_init_mod", .status = "init_failed", .enabled = true},
+            {.mod_id = "dep_of_fail", .status = "missing_dependency", .enabled = true},
+            {.mod_id = "trans_mid", .status = "missing_dependency", .enabled = true},
+            {.mod_id = "trans_leaf", .status = "missing_dependency", .enabled = true},
+            {.mod_id = "cyc_a", .status = "dependency_cycle", .enabled = true},
+            {.mod_id = "cyc_b", .status = "dependency_cycle", .enabled = true},
+        },
+    };
+    const std::string_view id = tgwv2::str_view(e.mod_id);
+    const std::string_view st = tgwv2::str_view(e.status);
+    for (const auto& exp : kExpected) {
+        if (id == exp.mod_id) {
+            require_true(st == exp.status && e.enabled == exp.enabled, "persisted mod status/enabled mismatch");
+            return;
+        }
+    }
+    require_true(false, "unexpected mod_id in persisted enabled_dlls.json");
+}
+
+void verify_persisted_results(std::wstring_view store_dir) {
+    static tgwv2::JsonBuffer persisted{};
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, persisted) == tgwv2::StoreErr::kOk,
+                 "read updated enabled_dlls.json");
+    static tgwv2::EnabledDllList updated{};
+    require_true(tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(persisted), updated), "parse updated enabled_dlls");
+    for (std::size_t i = 0; i < updated.count; ++i) {
+        verify_one_status(updated.items[i]);
+    }
+    static tgwv2::JsonBuffer report{};
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kLoaderReport, report) == tgwv2::StoreErr::kOk,
+                 "read loader-report.txt");
+    const std::string_view rpt = tgwv2::buf_view(report);
+    require_true(rpt.find("CRASH_RECOVERY auto-disabled mod=crashy_mod") != std::string_view::npos,
+                 "report contains crash recovery");
+    const std::size_t core_pos = rpt.find("mod=core_lib status=loaded");
+    const std::size_t dep_pos = rpt.find("mod=dep_mod status=loaded");
+    require_true(core_pos != std::string_view::npos && dep_pos != std::string_view::npos && core_pos < dep_pos,
+                 "core_lib loaded before dep_mod");
+    require_true(rpt.find("mod=fail_init_mod status=init_failed") != std::string_view::npos,
+                 "report contains fail_init_mod");
+    require_true(rpt.find("mod=dep_of_fail status=missing_dependency detail=dependency_load_failed") !=
+                     std::string_view::npos,
+                 "dep_of_fail skipped after fail_init_mod");
+}
+
+void add_entry(tgwv2::EnabledDllList& list, const EntrySeed& seed) {
+    auto& e = list.items[list.count++];
+    tgwv2::str_assign(e.mod_id, seed.mod_id);
+    tgwv2::str_assign(e.workshop_id, seed.wid);
+    e.enabled = true;
+    tgwv2::str_assign(e.sha256, seed.sha);
+    tgwv2::str_assign(e.status, "pending");
+}
+
+void seed_extra_workshop_items(std::wstring_view workshop_root, const wchar_t* dummy_dll) {
+    constexpr std::array<ItemSeed, 9> kExtra = {
+        {
+            {
+                .wid = L"1007",
+                .manifest =
+                    R"({"mod_id":"fail_init_mod","name":"Fail Init","version":"1.0","dll":"fail_init.dll","target_build":17044257,"abi":1})",
+                .dst_leaf = L"fail_init.dll",
+            },
+            {
+                .wid = L"1008",
+                .manifest =
+                    R"({"mod_id":"dep_of_fail","name":"Dep Of Fail","version":"1.0","dll":"dep_fail.dll","target_build":17044257,"abi":1,"requires":["fail_init_mod"]})",
+                .dst_leaf = L"dep_fail.dll",
+            },
+            {
+                .wid = L"1009",
+                .manifest =
+                    R"({"mod_id":"trans_mid","name":"Trans Mid","version":"1.0","dll":"trans_mid.dll","target_build":17044257,"abi":1,"requires":["absent_dep"]})",
+                .dst_leaf = L"trans_mid.dll",
+            },
+            {
+                .wid = L"1010",
+                .manifest =
+                    R"({"mod_id":"trans_leaf","name":"Trans Leaf","version":"1.0","dll":"trans_leaf.dll","target_build":17044257,"abi":1,"requires":["trans_mid"]})",
+                .dst_leaf = L"trans_leaf.dll",
+            },
+            {
+                .wid = L"1011",
+                .manifest =
+                    R"({"mod_id":"cyc_a","name":"Cyc A","version":"1.0","dll":"cyc_a.dll","target_build":17044257,"abi":1,"requires":["cyc_b"]})",
+                .dst_leaf = L"cyc_a.dll",
+            },
+            {
+                .wid = L"1012",
+                .manifest =
+                    R"({"mod_id":"cyc_b","name":"Cyc B","version":"1.0","dll":"cyc_b.dll","target_build":17044257,"abi":1,"requires":["cyc_a"]})",
+                .dst_leaf = L"cyc_b.dll",
+            },
+            {
+                .wid = L"1013",
+                .manifest =
+                    R"({"mod_id":"wrong_wid_mod","name":"Wrong WID","version":"1.0","dll":"wrong_wid.dll","target_build":17044257,"abi":1})",
+                .dst_leaf = L"wrong_wid.dll",
+            },
+            {
+                .wid = L"1014",
+                .manifest =
+                    R"({"mod_id":"fork_mod","name":"Fork Orig","version":"1.0","dll":"fork_orig.dll","target_build":17044257,"abi":1})",
+                .dst_leaf = L"fork_orig.dll",
+            },
+            {
+                .wid = L"1015",
+                .manifest =
+                    R"({"mod_id":"fork_mod","name":"Fork Maintained","version":"1.1","dll":"fork_new.dll","target_build":17044257,"abi":1})",
+                .dst_leaf = L"fork_new.dll",
+            },
+        },
+    };
+    for (const auto& item : kExtra) {
+        setup_workshop_item(workshop_root, item, dummy_dll);
+    }
+}
+
+void test_json_reader_edge_cases() {
+    tgwv2::WorkshopManifest man{};
+    constexpr std::string_view kTricky =
+        R"({"meta":{"mod_id":"spoof","version":"0.0","arr":["}"]},"name":"version","mod_id":"dll","version":"1.2\"beta}","dll":"real.dll","target_build":17044257,"abi":1})";
+    require_true(tgwv2::parse_workshop_manifest(kTricky, "777", man), "parse tricky manifest");
+    require_true(tgwv2::str_view(man.mod_id) == "dll", "mod_id not confused by nested key");
+    require_true(tgwv2::str_view(man.name) == "version", "name value equal to another key name");
+    require_true(tgwv2::str_view(man.version) == "1.2\"beta}", "version decoded escaped quote and brace");
+    require_true(tgwv2::str_view(man.dll_leaf) == "real.dll", "dll leaf parsed after mod_id==dll");
+}
+
+void verify_dry_run_readonly(std::wstring_view store_dir, std::wstring_view workshop_root) {
+    require_true(tgwv2::arm_boot_latch(store_dir, "dep_mod", "1002") == tgwv2::StoreErr::kOk, "plant dry-run latch");
+    static tgwv2::JsonBuffer enabled_before{};
+    static tgwv2::JsonBuffer report_before{};
+    static tgwv2::JsonBuffer latch_before{};
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, enabled_before) ==
+                     tgwv2::StoreErr::kOk,
+                 "snapshot enabled_dlls before dry_run");
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kLoaderReport, report_before) ==
+                     tgwv2::StoreErr::kOk,
+                 "snapshot report before dry_run");
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kBootPending, latch_before) ==
+                     tgwv2::StoreErr::kOk,
+                 "snapshot latch before dry_run");
+    const tgwv2::WorkshopConfig dry_cfg{
+        .store_dir = store_dir,
+        .workshop_root = workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = true,
+    };
+    const tgwv2::WorkshopSummary s2 = tgwv2::run_workshop_loader(dry_cfg);
+    require_true(s2.crash_recovered && tgwv2::str_view(s2.recovered_mod_id) == "dep_mod", "dry_run peeks latch");
+    require_true(s2.discovered == 14UL && s2.enabled == 10UL && s2.loaded == 4UL && s2.skipped == 6UL,
+                 "dry_run summary matches read-only evaluation");
+    static tgwv2::JsonBuffer enabled_after{};
+    static tgwv2::JsonBuffer report_after{};
+    static tgwv2::JsonBuffer latch_after{};
+    require_true(tgwv2::store_file_exists(store_dir, tgwv2::StoreFile::kBootPending), "dry_run keeps boot_pending");
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kBootPending, latch_after) ==
+                         tgwv2::StoreErr::kOk &&
+                     tgwv2::buf_view(latch_after) == tgwv2::buf_view(latch_before),
+                 "dry_run leaves boot_pending unchanged");
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, enabled_after) ==
+                         tgwv2::StoreErr::kOk &&
+                     tgwv2::buf_view(enabled_after) == tgwv2::buf_view(enabled_before),
+                 "dry_run leaves enabled_dlls unchanged");
+    require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kLoaderReport, report_after) ==
+                         tgwv2::StoreErr::kOk &&
+                     tgwv2::buf_view(report_after) == tgwv2::buf_view(report_before),
+                 "dry_run leaves loader-report unchanged");
+    require_true(tgwv2::clear_boot_latch(store_dir) == tgwv2::StoreErr::kOk, "clean up dry-run test latch");
+}
+
+void test_workshop_loader(std::wstring_view store_dir, std::wstring_view workshop_root, const wchar_t* dummy_dll) {
+    tgwv2::StorePath root_nul{};
+    const std::size_t rlen = workshop_root.size();
+    for (std::size_t i = 0; i < rlen; ++i) {
+        root_nul[i] = workshop_root[i];
+    }
+    root_nul[rlen] = L'\0';
+    require_true(CreateDirectoryW(root_nul.data(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS,
+                 "create workshop root");
+
+    setup_workshop_item(
+        workshop_root,
+        {
+            .wid = L"1001",
+            .manifest =
+                R"({"mod_id":"core_lib","name":"Core Lib","version":"1.0","dll":"core_lib.dll","target_build":17044257,"abi":1})",
+            .dst_leaf = L"core_lib.dll",
+        },
+        dummy_dll);
+    setup_workshop_item(
+        workshop_root,
+        {
+            .wid = L"1002",
+            .manifest =
+                R"({"mod_id":"dep_mod","name":"Dep Mod","version":"1.0","dll":"dep_mod.dll","target_build":17044257,"abi":1,"requires":["core_lib"]})",
+            .dst_leaf = L"dep_mod.dll",
+        },
+        dummy_dll);
+    setup_workshop_item(
+        workshop_root,
+        {
+            .wid = L"1003",
+            .manifest =
+                R"({"mod_id":"old_mod","name":"Old Mod","version":"0.5","dll":"old_mod.dll","target_build":99999,"abi":1})",
+            .dst_leaf = L"old_mod.dll",
+        },
+        dummy_dll);
+    setup_workshop_item(
+        workshop_root,
+        {
+            .wid = L"1004",
+            .manifest =
+                R"({"mod_id":"tampered_mod","name":"Tampered","version":"1.0","dll":"tampered.dll","target_build":17044257,"abi":1})",
+            .dst_leaf = L"tampered.dll",
+        },
+        dummy_dll);
+    setup_workshop_item(
+        workshop_root,
+        {
+            .wid = L"1005",
+            .manifest =
+                R"({"mod_id":"unticked_mod","name":"Unticked","version":"1.0","dll":"unticked.dll","target_build":17044257,"abi":1})",
+            .dst_leaf = L"unticked.dll",
+        },
+        dummy_dll);
+    seed_extra_workshop_items(workshop_root, dummy_dll);
+
+    tgwv2::FixedStr<64> dll_sha{};
+    require_true(tgwv2::compute_file_sha256_hex(dummy_dll, dll_sha), "hash dummy dll");
+
+    const tgwv2::WorkshopConfig cfg{
+        .store_dir = store_dir,
+        .workshop_root = workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = false,
+    };
+    const tgwv2::WorkshopSummary s0 = tgwv2::run_workshop_loader(cfg);
+    require_true(s0.discovered == 14UL && s0.enabled == 0UL && s0.loaded == 0UL, "default-off loads nothing");
+
+    static tgwv2::EnabledDllList list{};
+    list.count = 0;
+    const std::string_view sha = tgwv2::str_view(dll_sha);
+    add_entry(list, {.mod_id = "dep_mod", .wid = "1002", .sha = sha});
+    add_entry(list, {.mod_id = "core_lib", .wid = "1001", .sha = sha});
+    add_entry(list, {.mod_id = "fork_mod", .wid = "1015", .sha = sha});
+    add_entry(list, {.mod_id = "old_mod", .wid = "1003", .sha = sha});
+    add_entry(list, {
+                        .mod_id = "tampered_mod",
+                        .wid = "1004",
+                        .sha = "0000000000000000000000000000000000000000000000000000000000000000",
+                    });
+    add_entry(list, {.mod_id = "removed_mod", .wid = "9999", .sha = sha});
+    add_entry(list, {.mod_id = "crashy_mod", .wid = "1006", .sha = sha});
+    add_entry(list, {.mod_id = "dep_of_fail", .wid = "1008", .sha = sha});
+    add_entry(list, {.mod_id = "fail_init_mod", .wid = "1007", .sha = sha});
+    add_entry(list, {.mod_id = "trans_leaf", .wid = "1010", .sha = sha});
+    add_entry(list, {.mod_id = "trans_mid", .wid = "1009", .sha = sha});
+    add_entry(list, {.mod_id = "cyc_a", .wid = "1011", .sha = sha});
+    add_entry(list, {.mod_id = "cyc_b", .wid = "1012", .sha = sha});
+    add_entry(list, {.mod_id = "wrong_wid_mod", .wid = "8888", .sha = sha});
+
+    static tgwv2::JsonBuffer out_json{};
+    require_true(tgwv2::serialize_enabled_dlls_json(list, out_json), "serialize enabled_dlls");
+    require_true(tgwv2::write_store_json(store_dir, tgwv2::StoreFile::kEnabledDlls, tgwv2::buf_view(out_json)) ==
+                     tgwv2::StoreErr::kOk,
+                 "write enabled_dlls.json");
+    require_true(tgwv2::arm_boot_latch(store_dir, "crashy_mod", "1006") == tgwv2::StoreErr::kOk,
+                 "plant stale crash latch");
+
+    const tgwv2::WorkshopSummary s1 = tgwv2::run_workshop_loader(cfg);
+    require_true(s1.crash_recovered && tgwv2::str_view(s1.recovered_mod_id) == "crashy_mod",
+                 "crash recovery triggered");
+    require_true(s1.loaded == 3UL && s1.skipped == 10UL,
+                 "3 valid loaded (dep-ordered + fork 1015), 10 refused/skipped");
+    require_true(!tgwv2::store_file_exists(store_dir, tgwv2::StoreFile::kBootPending), "boot_pending cleared");
+    verify_persisted_results(store_dir);
+    verify_dry_run_readonly(store_dir, workshop_root);
+}
+
+void test_workshop_spec() {
+    tgwv2::WorkshopSpec spec{};
+    require_true(tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\Users\\Test\\AppData\\Local\\TGWV2\n"
+                                            "workshop_root=C:\\Steam\\steamapps\\workshop\\content\\2109370\n",
+                                            spec),
+                 "valid workshop.spec");
+    require_true(tgwv2::spec_store_dir(spec) == L"C:\\Users\\Test\\AppData\\Local\\TGWV2", "store_dir parsed");
+    require_true(tgwv2::spec_workshop_root(spec) == L"C:\\Steam\\steamapps\\workshop\\content\\2109370",
+                 "workshop_root parsed");
+    require_true(!tgwv2::parse_workshop_spec("schema=2\nstore_dir=C:\\a\nworkshop_root=C:\\b\n", spec),
+                 "reject bad schema");
+    require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\..\\bad\nworkshop_root=C:\\b\n", spec),
+                 "reject dotdot path");
+    require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=/home/user/TGWV2\nworkshop_root=Z:\\b\n", spec),
+                 "reject raw posix path");
+    require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=\\\\srv\\share\nworkshop_root=Z:\\b\n", spec),
+                 "reject unc path");
+    require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=rel\\dir\nworkshop_root=Z:\\b\n", spec),
+                 "reject relative path");
+    require_true(!tgwv2::parse_workshop_spec("schema=1\nstore_dir=C:\\a\n", spec), "reject missing workshop_root");
+}
+
+} // namespace
+
+int main(int argc, const char* const* argv) {
+    require_true(argc == 4, "expected args: store_dir workshop_root dummy_dll");
+    tgwv2::StorePath store_dir{};
+    tgwv2::StorePath workshop_root{};
+    tgwv2::StorePath dummy_dll{};
+    widen_to(argv[1], store_dir);
+    widen_to(argv[2], workshop_root);
+    widen_to(argv[3], dummy_dll);
+    test_workshop_spec();
+    test_json_reader_edge_cases();
+    test_settings_store(store_dir.data());
+    test_crash_latch(store_dir.data());
+    test_workshop_loader(store_dir.data(), workshop_root.data(), dummy_dll.data());
+    static_cast<void>(std::puts("workshop_test: PASS"));
+    return 0;
+}
