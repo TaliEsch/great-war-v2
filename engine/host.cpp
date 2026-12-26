@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "step.hpp"
+#include "workshop_loader.hpp"
+#include "workshop_spec.hpp"
 
 namespace tgwv2 {
 namespace {
@@ -435,6 +437,37 @@ DWORD expected_image_size(const ObserveArgs& args) {
     return args.layout != nullptr ? args.layout->image_size : 0UL;
 }
 
+void maybe_run_workshop_loader(HANDLE log) {
+    HMODULE host = nullptr;
+    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    WorkshopSpec spec{};
+    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&maybe_run_workshop_loader), &host) == 0 ||
+        !load_sibling_workshop_spec(host, spec)) {
+        return;
+    }
+    const WorkshopConfig cfg{
+        .store_dir = spec_store_dir(spec),
+        .workshop_root = spec_workshop_root(spec),
+        .game_build = 17044257UL,
+        .loader_abi = kAbi,
+        .dry_run = false,
+    };
+    const WorkshopSummary sum = run_workshop_loader(cfg);
+    if (log == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    std::array<char, 224> line{};
+    const int n =
+        _snprintf(line.data(), line.size(),
+                  "event=workshop_loader discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u\n",
+                  sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
+    if (n > 0) {
+        DWORD wrote = 0;
+        static_cast<void>(WriteFile(log, line.data(), static_cast<DWORD>(n), &wrote, nullptr));
+        static_cast<void>(FlushFileBuffers(log));
+    }
+}
+
 ObserveResult observe(const ObserveArgs* args) {
     if (args == nullptr || args->log == INVALID_HANDLE_VALUE || args->line1 == nullptr || args->line1_len == 0UL) {
         return {};
@@ -448,15 +481,21 @@ ObserveResult observe(const ObserveArgs* args) {
     if (image_size == 0UL || image_size != expected_size) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
+    ObserveResult res{};
     if (args->mode == RunMode::kCarryover) {
-        return arm_carryover_modules(*args, base, image_size);
+        res = arm_carryover_modules(*args, base, image_size);
+    } else {
+        const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+        HMODULE feature = load_feature_module(leaf);
+        if (feature == nullptr) {
+            return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+        }
+        res = arm_loaded_module(feature, *args, base, image_size);
     }
-    const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
-    HMODULE feature = load_feature_module(leaf);
-    if (feature == nullptr) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    if (res.armed == 1UL) {
+        maybe_run_workshop_loader(args->log);
     }
-    return arm_loaded_module(feature, *args, base, image_size);
+    return res;
 }
 
 } // namespace

@@ -439,3 +439,19 @@ check_step4_case() (
 for scenario in step4-no-spec step4-logonly-mismatch step4-bad-helper step4-bad-hook step4-bad-bridge-api step4-positive step4-writes; do
     check_step4_case "$scenario"
 done
+# Workshop DLL loader, settings store, crash latch, and workshop.spec Wine suite.
+(
+    cd "$scratch"
+    for unit in settings_store crash_latch workshop_loader workshop_spec tests/dummy_workshop_dll; do compile "$unit"; done
+    dll dummy_workshop dummy_workshop_dll.o
+    "${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -Iengine -O2 -Wall -Wextra -Werror \
+        -o workshop_test.exe engine/tests/workshop_test.cpp settings_store.o crash_latch.o workshop_loader.o workshop_spec.o \
+        -lkernel32 -ladvapi32
+    mkdir -p cases/workshop/store cases/workshop/mods
+    timeout 30 "${isolated[@]}" "$wine/wine" "$scratch/workshop_test.exe" \
+        "Z:${scratch//\//\\}\\cases\\workshop\\store" \
+        "Z:${scratch//\//\\}\\cases\\workshop\\mods" \
+        "Z:${scratch//\//\\}\\dummy_workshop.dll" >cases/workshop/output 2>&1 || fail "workshop_test failed ($?)"
+    grep -q '^workshop_test: PASS' cases/workshop/output || fail "workshop_test missing PASS line"
+    echo "Workshop loader synthetic: PASS"
+)
