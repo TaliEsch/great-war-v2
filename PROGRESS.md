@@ -1,6 +1,10 @@
 # V2 feature ledger · 26 December 2026 · day 10
 
-**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
+**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. [48 h marker](docs/SANITY.md), not a deadline: **2026-12-26T16:47:00Z**.
+
+26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
+
+Next in play: **Enemy Commander**, P232a, planned from 26 Dec after the planner and ground rules ship together. Observe the defence of Nancy and compare two infantry companies on wet and dry ground. One defensive action cannot establish a full campaign pass.
 
 26 Dec · **[River fronts](docs/FRONT.md), offline.** The player table now continues Thionville beyond Ornes and adds three levels each at Château-Thierry, Soissons, Stenay and Péronne. The compact Clignon rehearsal carries a third trench that stays behind on a longer advance. This is not play evidence.
 
