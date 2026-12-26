@@ -139,7 +139,16 @@
     "verduna": "V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916",
     "verdunb": "V2_VERDUN_D1_BOIS_DES_CAURES_1916",
     "verdunc": "V2_VERDUN_D2_BEAUMONT_1916",
-    "verdund": "V2_VERDUN_D3_LOUVEMONT_1916"
+    "verdund": "V2_VERDUN_D3_LOUVEMONT_1916",
+    "peronneb": "V2_PERONNE_D1_HARDECOURT_1916",
+    "peronnec": "V2_PERONNE_D2_MAUREPAS_1916",
+    "peronned": "V2_PERONNE_D3_COMBLES_1916",
+    "soissonsb": "V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916",
+    "soissonsc": "V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916",
+    "soissonsd": "V2_SOISSONS_D3_AIZY_JOUY_1916",
+    "stenayb": "V2_STENAY_D1_CHASSOGNE_1916",
+    "stenayc": "V2_STENAY_D2_VILLERS_1916",
+    "stenayd": "V2_STENAY_D3_TAILLY_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -567,6 +576,42 @@
     "verdund/save": {
       "mode": "crossing",
       "sha256": "45463fa8ddd55f49b30281c99dec562fb504119e2ee049ff1b6ca4591da12340"
+    },
+    "peronneb/save": {
+      "mode": "crossing",
+      "sha256": "265beaf25e2157755c807107628193e22c635ada34db146e0a09ad88235768b5"
+    },
+    "peronnec/save": {
+      "mode": "crossing",
+      "sha256": "5ef54bb4afcbf23d997eaacf943230ae3d8efd3b41345b63d72b586caef18feb"
+    },
+    "peronned/save": {
+      "mode": "crossing",
+      "sha256": "66d5708e282c82b734d3a91cad3d8ae5f28c6c636c379f1291cfd447815dc2b2"
+    },
+    "soissonsb/save": {
+      "mode": "crossing",
+      "sha256": "869e61e579a9a3c035dc3d5696c7d01db1578c2efd3d21f517343d2c22c07f51"
+    },
+    "soissonsc/save": {
+      "mode": "crossing",
+      "sha256": "bacbc4f178699134c59a3f47e677c6aed960a048b274b47b930eb58bbd9ccff1"
+    },
+    "soissonsd/save": {
+      "mode": "crossing",
+      "sha256": "0a4c64c744c642563edc0a00841dd2697921d027708527a218e62af9ff78eacf"
+    },
+    "stenayb/save": {
+      "mode": "crossing",
+      "sha256": "2235204233308af039f10b233195bd3d18c68be1af3e3d635ef1a54693cb0248"
+    },
+    "stenayc/save": {
+      "mode": "crossing",
+      "sha256": "a70336d38395597cd01cdd05c554a2c995a159f628c9b4d391b286f591ef6f9c"
+    },
+    "stenayd/save": {
+      "mode": "crossing",
+      "sha256": "d25a045d47bba9b43c44cd612c17d48d2d24a06ee871a1947d10c6fd70d0e41e"
     }
   }
 }

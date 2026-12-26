@@ -1,5 +1,8 @@
 # First production Save As · 14 fields
 
+Historical record. [River fields](ridge-saves.md) supersede the three Château-Thierry sets and
+Thionville D3, including their movement counts. Ten other sets are unchanged.
+
 Lead only. A Save As here rebuilds navigation, not the terrain. Each field's
 README lists the ten checks, the input terrain digest and the recipe.
 `a` is depth zero, `b` depth one, `c` depth two and `d` depth three.
