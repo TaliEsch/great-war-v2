@@ -92,7 +92,7 @@ local function seats()
         for _, key in ipairs({ 'df.begin', 'df.end' }) do
             local packet = env.carry.decode(box.values[key], ticket, field, env.util)
             for i = 3, #packet.rows do
-                packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|')
+                packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|'):gsub('|400|270|', '|400|90|')
             end
             box.values[key] = env.carry.encode(packet, ticket, field, env.util)
         end
