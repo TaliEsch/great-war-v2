@@ -235,14 +235,14 @@ return function(confirm, fixture, source, export)
     local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
     local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
     fixed(confirm, export, cfg, rule, rt, header)
-    local player = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
     local rows = { header }
     for level, name in ipairs({ 'VILLE_DEVANT_CHAUMONT', 'BOIS_DES_CAURES', 'BEAUMONT', 'LOUVEMONT' }) do
         rows[#rows + 1] = '19,' .. level .. ',ANY,V2_VERDUN_D' .. (level - 1) .. '_' .. name .. '_1916,-1\n'
     end
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
-    confirm(export(player, rule) == table.concat(rows))
+    confirm(export(integrated, rule) == table.concat(rows))
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({
         source = cfg.dest,

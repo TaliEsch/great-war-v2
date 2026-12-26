@@ -263,7 +263,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "17")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "18")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -352,7 +352,8 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
-                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_CampaignFields.xml", "V2_Fields.xml"]
+                [i.text for i in group],
+                ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_CampaignFields.xml", "V2_Fields.xml"],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
@@ -382,6 +383,7 @@ class CombinedTrialTest(DailyPair):
         fields = ET.fromstring(files[player_front.SECTORS])
         self.assertEqual(len(fields), 4)
         counts = [3, 2, 3, 2]
+        last = None
         for depth, (entry, call) in enumerate(zip(fields, deploy.call_args_list, strict=True)):
             folder, pins, spec, width = call.args
             name = "verdun" + "abcd"[depth]
@@ -396,7 +398,7 @@ class CombinedTrialTest(DailyPair):
                 starts = spec["starts"][bank]
                 self.assertEqual(len(starts), counts[depth])
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
-            if depth:
+            if last is not None:
                 self.assertEqual(spec["away"], [last[0], last[1] + 22400])
             last = spec["home"]
 

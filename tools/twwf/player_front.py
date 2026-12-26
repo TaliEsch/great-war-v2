@@ -33,7 +33,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-FRONT = "PRIVATE. Deep Front 1916: Verdun and Thionville. Allied Relief and Bread for Amiens. Belleau and Bellicourt. New games only."
+FRONT = "PRIVATE. Deep Front 1916: Verdun and Thionville. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
@@ -120,12 +120,15 @@ end
     for row in sorted(raw.decode("ascii").splitlines()):
         name, leaf, x, y, u, v, south, north = row.split("\t")
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
-        yield name, {
-            "leaf": leaf,
-            "home": [int(x), int(y)],
-            "away": [int(u), int(v)],
-            "starts": {"SOUTH": line(south), "NORTH": line(north)},
-        }
+        yield (
+            name,
+            {
+                "leaf": leaf,
+                "home": [int(x), int(y)],
+                "away": [int(u), int(v)],
+                "starts": {"SOUTH": line(south), "NORTH": line(north)},
+            },
+        )
 
 
 def _sectors(rev, files):
