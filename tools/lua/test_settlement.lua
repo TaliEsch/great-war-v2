@@ -41,7 +41,9 @@ local function mailbox()
 end
 
 -- The selected tactical adapter drains the entire request before writing.
-local function deliver(e, box, region, age, previous, limit, depth)
+local function deliver(e, box, region, age, previous, limit, depth, heading)
+    -- The legacy replays substitute the north-facing B03 model, not the south-facing B.
+    heading = heading or 270
     depth = depth or 2
     local ticket = assert(box.values['df.in'], 'missing campaign ticket')
     local map = assert(e.depth.field(e.depthData, region, depth, age, previous))
@@ -63,14 +65,14 @@ local function deliver(e, box, region, age, previous, limit, depth)
         },
     }
     for id = 3, limit do
-        packet.rows[id] = carry.row(id, 'B', 'F1', '001', false, id * 30, 400, 270, 800, 800) .. '#'
+        packet.rows[id] = carry.row(id, 'B', 'F1', '001', false, id * 30, 400, heading, 800, 800) .. '#'
     end
     box.returned = true
     box.values = {
         ['df.field'] = table.concat({ region, depth, age, previous }, ':'),
         ['df.begin'] = carry.encode(packet, ticket, data, util),
     }
-    packet.rows[3] = '3|B|F1|011|0|90|400|270|731.5|800#'
+    packet.rows[3] = carry.row(3, 'B', 'F1', '011', false, 90, 400, heading, 731.5, 800) .. '#'
     box.values['df.end'] = carry.encode(packet, ticket, data, util)
     return data
 end

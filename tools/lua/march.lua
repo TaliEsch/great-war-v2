@@ -87,12 +87,12 @@ local function seats()
     local function battle(region, depth)
         box.vm = box.vm + 1
         local ticket = box.values['df.in']
-        local field = deliver(env, box, region, 16 + depth, depth - 1, 8, depth)
+        local field = deliver(env, box, region, 16 + depth, depth - 1, 8, depth, 90)
         -- North-facing basics use the opposite variant on this line.
         for _, key in ipairs({ 'df.begin', 'df.end' }) do
             local packet = env.carry.decode(box.values[key], ticket, field, env.util)
             for i = 3, #packet.rows do
-                packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|'):gsub('|400|270|', '|400|90|')
+                packet.rows[i] = packet.rows[i]:gsub('|B|', '|B03|')
             end
             box.values[key] = env.carry.encode(packet, ticket, field, env.util)
         end
