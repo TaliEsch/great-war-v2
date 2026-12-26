@@ -477,6 +477,31 @@ Known_Timer()
         with self.assertRaisesRegex(ValueError, "Main"):
             data.check_lua(self.mod, self.stock, self.manual)
 
+    def test_frost_requires_the_campaign_weather_callback(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        cold = folder / "V2_Ground_Frost.lua"
+        painted = folder / "V2_Ground_Painted.lua"
+        cold.write_text("function Check_Weather() end")
+        hook = "require('MapScripts.V2_Ground_Frost')"
+        campaign = "require('MapScripts.FAR_20x22_MAP_03')"
+        for script in (hook, hook + "\n" + campaign):
+            painted.write_text(script)
+            with self.subTest(script=script), self.assertRaisesRegex(ValueError, "no stock weather"):
+                data.check_lua(self.mod, None, None)
+        painted.write_text(campaign + "\n" + hook)
+        self.assertEqual(data.check_lua(self.mod, None, None), 0)
+        stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("local function Check_Weather() end")
+        with self.assertRaisesRegex(ValueError, "no stock weather"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text(cold.read_text())
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        painted.rename(folder / "V2_Similar.lua")
+        with self.assertRaisesRegex(ValueError, "no stock weather"):
+            data.check_lua(self.mod, self.stock, self.manual)
+
     def test_march_roles_cannot_loan_each_other_native_writes(self):
         folder = self.script.parent / "MapScripts"
         folder.mkdir()
