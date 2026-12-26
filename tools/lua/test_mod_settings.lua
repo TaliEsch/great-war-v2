@@ -32,6 +32,7 @@ local function make_widget(name, parent, bounds)
         mouse_collision = false,
         event_source = false,
         automated = true,
+        user_id = 42,
     }
     function w:Get_Parent()
         return self.parent
@@ -90,6 +91,9 @@ local function make_widget(name, parent, bounds)
     function w:Set_Is_Automated(v)
         self.automated = v
     end
+    function w:Clear_User_ID()
+        self.user_id = nil
+    end
     function w:Set_Check_State(v)
         set_check_state_calls = set_check_state_calls + 1
         self.check_state = v
@@ -141,6 +145,7 @@ local function make_widget(name, parent, bounds)
         clone_count = clone_count + 1
         local c = make_widget(new_name, new_parent, self:Get_Bounds())
         c.check_state = self.check_state
+        c.user_id = self.user_id
         new_parent.children[new_name] = c
         return c
     end
@@ -415,17 +420,78 @@ local function assert_plain_serializable(val, path)
     end
 end
 
+local function verify_bool_toggle_and_live_sync(
+    env,
+    flag_btn,
+    keep_btn,
+    srv_after_load,
+    get_sends,
+    set_reentrant,
+    fire,
+    dispatch_one
+)
+    check(
+        flag_btn.check_state == 0,
+        'flag starts unchecked even when cloned from checked ConstrainCursorButton'
+    )
+    check(flag_btn.automated == false, 'bool checkbox uses explicit Lua toggle (Set_Is_Automated(false))')
+    check(flag_btn.user_id == nil, 'cloned bool checkbox cleared stock C++ User ID')
+    local sends_before_toggle = get_sends()
+    set_reentrant(function()
+        -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
+        dispatch_one('Button_Clicked', flag_btn)
+    end)
+    fire('Button_Clicked', flag_btn)
+    check(flag_btn.check_state == 1, 'flag checked via Set_Checked(true, false, true)')
+    check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
+    check(Server.get('probe_b', 'flag') == true, 'server received flag')
+    check(get_sends() == sends_before_toggle + 1, 'checkbox click ON sent exactly one MODSETTINGS_SET')
+    check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
+
+    -- Clicking again explicitly toggles OFF -> ON with 1 RPC per click and zero Set_Check_State calls.
+    fire('Button_Clicked', flag_btn)
+    check(flag_btn.check_state == 0 and env.ModSettings.Get('probe_b', 'flag') == false, 'flag toggled OFF')
+    check(Server.get('probe_b', 'flag') == false, 'server received flag=false')
+    check(get_sends() == sends_before_toggle + 2, 'checkbox click OFF sent exactly one MODSETTINGS_SET')
+    fire('Button_Clicked', flag_btn)
+    check(flag_btn.check_state == 1 and env.ModSettings.Get('probe_b', 'flag') == true, 'flag toggled back ON')
+    check(get_sends() == sends_before_toggle + 3, 'checkbox re-check sent exactly one MODSETTINGS_SET')
+    check(set_check_state_calls == 0, 'repeated checkbox toggles never called Set_Check_State')
+
+    -- Live MODSETTINGS_SYNC_VALUE while MODS tab is open refreshes widget with zero MODSETTINGS_SET echo.
+    check(keep_btn and keep_btn.check_state == 0, 'keep_on starts unchecked after sync_all')
+    check(srv_after_load.set('probe_b', 'keep_on', true) == true, 'server restores keep_on=true')
+    local sends_before_live_sync = get_sends()
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 1, 'open MODS tab checkbox refreshed by real MODSETTINGS_SYNC_VALUE')
+    check(
+        get_sends() == sends_before_live_sync,
+        'live MODSETTINGS_SYNC_VALUE refresh echoed zero MODSETTINGS_SET messages'
+    )
+    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'restore keep_on=false for ResetMod test')
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 0, 'keep_on back to unchecked before ResetMod')
+end
+
 local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
     set_clock(200.0)
     local sends_before_burst = get_sends()
-    for i = 1, 60 do
+    for i = 1, 90 do
         env.ModSettings.Set('probe_b', 'flag', (i % 2) == 1)
     end
-    check(get_sends() - sends_before_burst == 16, 'rate-limit circuit breaker capped burst to 16 RPCs/sec')
+    check(get_sends() - sends_before_burst == 64, 'rate-limit circuit breaker capped burst to 64 RPCs/sec')
     set_clock(201.0)
     local sends_next_sec = get_sends()
     env.ModSettings.Set('probe_b', 'flag', not env.ModSettings.Get('probe_b', 'flag'))
     check(get_sends() == sends_next_sec + 1, 'rate-limit circuit breaker recovered on next second')
+
+    -- Missing clock (Get_CPU_Seconds returns nil) must bypass window clamping rather than locking out sends.
+    set_clock(nil)
+    local sends_no_clock = get_sends()
+    for _ = 1, 70 do
+        env.ModSettings.Set('probe_b', 'flag', not env.ModSettings.Get('probe_b', 'flag'))
+    end
+    check(get_sends() - sends_no_clock == 70, 'missing clock does not permanently lock out RPC sends')
 end
 
 local function run_ui_and_rpc_tests()
@@ -596,6 +662,7 @@ local function run_ui_and_rpc_tests()
     local mods_title = scene.comps.CategoryTitles_Group.children.ModsTitle_Text
     local mods_on = scene.comps.CategoryOffFrames_Group.children.ModsOn_Quad
     check(mods_btn and mods_title and mods_on, 'cloned leaf mods tab widgets')
+    check(mods_btn.user_id == nil, 'cloned MODS tab button cleared stock C++ User ID')
     check(mods_title.text == 'TEXT_V2_MODS_TAB', 'tab title')
     check(scene.comps.Credits_Button.hidden == true, 'hidden credits untouched')
     check(scene.comps.Main_Group.children.V2_Mods_Group == nil, 'no General_Group clone')
@@ -613,6 +680,14 @@ local function run_ui_and_rpc_tests()
             'non-overlapping tab slot ' .. tostring(i)
         )
     end
+
+    -- If PGGame net API is absent on first open, sync_requested stays false so a later open retries sync.
+    local saved_send = env.PGGame.Server_Send_Network_Message
+    env.PGGame.Server_Send_Network_Message = nil
+    fire('Button_Clicked', mods_btn)
+    check(server_sync_reqs == 0, 'no sync sent while Server_Send_Network_Message is absent')
+    env.PGGame.Server_Send_Network_Message = saved_send
+    fire('Button_Clicked', scene.comps.Video_Settings_Button)
 
     local sends_before_open = server_set_sends
     fire('Button_Clicked', mods_btn)
@@ -648,39 +723,12 @@ local function run_ui_and_rpc_tests()
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
-    check(
-        flag_btn.check_state == 0,
-        'flag starts unchecked even when cloned from checked ConstrainCursorButton'
-    )
-    check(flag_btn.automated == true, 'bool checkbox keeps native automated toggle')
-    local sends_before_toggle = server_set_sends
-    reentrant_hook = function()
-        -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
-        flag_btn.check_state = 0
-        dispatch_one('Button_Clicked', flag_btn)
-        flag_btn.check_state = 1
-    end
-    fire('Button_Clicked', flag_btn)
-    check(flag_btn.check_state == 1, 'flag checked')
-    check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
-    check(Server.get('probe_b', 'flag') == true, 'server received flag')
-    check(server_set_sends == sends_before_toggle + 1, 'checkbox click sent exactly one MODSETTINGS_SET')
-    check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
-
-    -- Live MODSETTINGS_SYNC_VALUE while MODS tab is open refreshes widget with zero MODSETTINGS_SET echo.
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
-    check(keep_btn and keep_btn.check_state == 0, 'keep_on starts unchecked after sync_all')
-    check(srv_after_load.set('probe_b', 'keep_on', true) == true, 'server restores keep_on=true')
-    local sends_before_live_sync = server_set_sends
-    srv_after_load.sync_all()
-    check(keep_btn.check_state == 1, 'open MODS tab checkbox refreshed by real MODSETTINGS_SYNC_VALUE')
-    check(
-        server_set_sends == sends_before_live_sync,
-        'live MODSETTINGS_SYNC_VALUE refresh echoed zero MODSETTINGS_SET messages'
-    )
-    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'restore keep_on=false for ResetMod test')
-    srv_after_load.sync_all()
-    check(keep_btn.check_state == 0, 'keep_on back to unchecked before ResetMod')
+    verify_bool_toggle_and_live_sync(env, flag_btn, keep_btn, srv_after_load, function()
+        return server_set_sends
+    end, function(fn)
+        reentrant_hook = fn
+    end, fire, dispatch_one)
 
     local sends_before_slider = server_set_sends
     reentrant_hook = function()
