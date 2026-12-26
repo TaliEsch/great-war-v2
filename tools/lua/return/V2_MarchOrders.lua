@@ -145,6 +145,7 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         end,
     }
 end
+local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 local function returning(leaf, routes)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
@@ -155,8 +156,8 @@ local function returning(leaf, routes)
         -- region, mapped alias and attacking army before reserving a line.
         local route = routes.routes[region]
         local site = route and routes.sites[route.sites[1]]
-        local army = route and (route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN')
-        return name == nil and side == army and site and site.parent and site.instance == leaf
+        local army = route and approachArmies[route.attacker]
+        return army ~= nil and side == army and name == nil and site and site.parent and site.instance == leaf
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end

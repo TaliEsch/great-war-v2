@@ -293,6 +293,9 @@ return function(confirm, fixture, source, export)
         data.sites.metza.parent = value
         confirm(not rule.field(data, 20, 1))
     end
+    local unknown = rt.util.copy(integrated)
+    unknown.routes[16].attacker = 'Faction3_Strategic'
+    confirm(not rule.field(unknown, 16, 1))
     rejectParent(false)
     rejectParent('FAR_20X25_MAP_06_000_GERMAN_1916')
     rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
