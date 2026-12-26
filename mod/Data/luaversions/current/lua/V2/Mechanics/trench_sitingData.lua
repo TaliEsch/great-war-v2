@@ -1,4 +1,4 @@
--- Stage 5 Pure Static Data: Design-C Tactical Trench Siting Doctrine & Prices.
+-- Stage 5 Pure Static Data: Design-C Tactical Trench Siting Doctrine, Faction Roster & Prices.
 -- Pure read-only plain Lua 5.1 table: zero engine calls, zero difficulty scaling
 -- (full AI strength at every difficulty), zero free Supply supplements.
 
@@ -16,13 +16,18 @@
 ---@field budget_delta number
 ---@field mortar_share number
 
+---@class V2TrenchFactionTypes
+---@field heavy_arty string
+---@field light_arty string
+---@field mortar string
+---@field balloon string
+
 ---@class V2TrenchSitingData
 ---@field schema integer
 ---@field default_prices table<string, integer>
+---@field faction_types table<string, V2TrenchFactionTypes>
 ---@field fixed_jitter number
 ---@field fixed_comm_ratio number
----@field max_trench_upgrades integer
----@field upgrade_supply_step integer
 ---@field attack_budget_pct number
 ---@field defend_budget_pct number
 ---@field min_budget_pct number
@@ -54,13 +59,25 @@ return {
         TRENCH_ARTILLERY_LIGHT = 70,
         TRENCH_ARTILLERY_HEAVY = 90,
         TRENCH_SPUR_OBS_BALLOON = 150,
-        TRENCH_RESERVE_BUNKER = 100,
+    },
+    -- Verified build-17044257 faction ObjectType names (matching V2/Roster.lua).
+    faction_types = {
+        Faction1 = {
+            heavy_arty = 'TRENCH_ARTILLERY_COMPANY_BRITISH_00',
+            light_arty = 'TRENCH_ARTILLERY_COMPANY_FRENCH_75_00',
+            mortar = 'TRENCH_SPUR_MORTAR_STOKES',
+            balloon = 'TRENCH_SPUR_OBS_BALLOON_ALLIES',
+        },
+        Faction2 = {
+            heavy_arty = 'TRENCH_ARTILLERY_COMPANY_GERMAN_00',
+            light_arty = 'TRENCH_LIGHT_FIELD_GUN_COMPANY_GERMAN_00',
+            mortar = 'TRENCH_SPUR_MORTAR_GERMAN',
+            balloon = 'TRENCH_SPUR_OBS_BALLOON_CP',
+        },
     },
     -- Full strength at every difficulty (zero difficulty queries).
     fixed_jitter = 0.18,
     fixed_comm_ratio = 0.75,
-    max_trench_upgrades = 9,
-    upgrade_supply_step = 400,
     attack_budget_pct = 0.30,
     defend_budget_pct = 0.46,
     min_budget_pct = 0.22,
