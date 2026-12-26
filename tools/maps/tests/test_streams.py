@@ -62,11 +62,15 @@ class TraceTest(unittest.TestCase):
         self.assertTrue(streams.trace(layout, meta, None)["failed"])
 
 
-def _scene(tag, bit, cells, name):
+def region(tag, bit, cells, name):
     size = _micro(0, cells.shape[1]) + _micro(1, cells.shape[0])
     layer = [(8032111, _micro(0, bit)), (8032112, _micro(2, name)[2:])]
     grid = [(8032012, size), (8032014, [(8032110, layer)]), (tag, cells.tobytes())]
-    return ch.encode(_binary(6000, [(8032011, grid)]), ch.PACKED)
+    return _binary(6000, [(8032011, grid)])
+
+
+def _scene(tag, bit, cells, name):
+    return ch.encode(region(tag, bit, cells, name), ch.PACKED)
 
 
 class WaterTest(unittest.TestCase):
