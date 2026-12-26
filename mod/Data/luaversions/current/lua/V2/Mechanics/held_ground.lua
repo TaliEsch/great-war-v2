@@ -7,6 +7,7 @@
 ---@field instance string
 ---@field previous integer
 ---@field serial integer
+---@field holder? 'F1'|'F2'
 ---@field flags table<string, 'F1'|'F2'>
 
 ---@class HeldGroundBookState: V2RuleState
@@ -19,6 +20,7 @@
 ---@field depth integer
 ---@field instance string
 ---@field previous integer
+---@field holder? 'F1'|'F2'|string
 ---@field hq_owners table<string, string>
 ---@field cp_owners table<string, string>
 ---@field surrender? boolean
@@ -264,6 +266,18 @@ function rule.evaluate_end(snapshot, data)
     }
 end
 
+---@param raw any
+---@return 'F1'|'F2'?
+local function norm_holder(raw)
+    if raw == 'F1' or raw == 'Faction1' or raw == 'Faction1_Strategic' then
+        return 'F1'
+    end
+    if raw == 'F2' or raw == 'Faction2' or raw == 'Faction2_Strategic' then
+        return 'F2'
+    end
+    return nil
+end
+
 ---@param rec any
 ---@param expected_key string
 ---@param max_serial integer
@@ -284,6 +298,9 @@ local function valid_record(rec, expected_key, max_serial, data, util)
         or not util.integer(rec.previous, 0, MAX_INT)
         or not util.integer(rec.serial, 1, max_serial)
     then
+        return false
+    end
+    if rec.holder ~= nil and rec.holder ~= 'F1' and rec.holder ~= 'F2' then
         return false
     end
     if rule.address(rec.region, rec.depth) ~= expected_key then
@@ -350,6 +367,7 @@ local function clone_book(state)
             instance = rec.instance,
             previous = rec.previous,
             serial = rec.serial,
+            holder = norm_holder(rec.holder),
             flags = flags,
         }
     end
@@ -440,6 +458,7 @@ local function record_in_book(current, snapshot, data)
         instance = inst,
         previous = snapshot.previous,
         serial = current.serial,
+        holder = norm_holder(snapshot.holder),
         flags = eval.carried,
     }
     return eval
@@ -479,6 +498,42 @@ function rule.clear_region_other_depths(state, region, active_depth, util)
     local next_state = clone_book(state)
     clear_other_depths_in(next_state.fields, region, active_depth)
     return util.copy(next_state)
+end
+
+-- Reconcile persisted held-ground records against live strategic region state (depth & holder).
+-- Permanently drops any entry whose region changed depth (auto-resolve win/loss or quiet star
+-- change), changed holder, or failed to read (fail towards dropping one flag, never disabling
+-- Held Ground). An auto-resolve tie or quiet month leaving depth and holder unchanged keeps it.
+---@param state HeldGroundBookState?
+---@param probe fun(region:integer):{depth?:integer,holder?:string}?
+---@param util V2Util
+---@return HeldGroundBookState, {region:integer,depth:integer,reason:string}[]
+function rule.reconcile_regions(state, probe, util)
+    local next_state = clone_book(state)
+    local keys = {}
+    for k in pairs(next_state.fields) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys)
+    local dropped = {}
+    for _, k in ipairs(keys) do
+        local rec = next_state.fields[k]
+        local ok, cur = pcall(probe, rec.region)
+        local cur_holder = ok and type(cur) == 'table' and norm_holder(cur.holder) or nil
+        local why = nil
+        if not ok or type(cur) ~= 'table' or not is_int(cur.depth, 1, 32) or not cur_holder then
+            why = 'probe_error'
+        elseif cur.depth ~= rec.depth then
+            why = 'depth_changed'
+        elseif rec.holder ~= nil and cur_holder ~= rec.holder then
+            why = 'holder_changed'
+        end
+        if why then
+            next_state.fields[k] = nil
+            dropped[#dropped + 1] = { region = rec.region, depth = rec.depth, reason = why }
+        end
+    end
+    return util.copy(next_state), dropped
 end
 
 -- V2 Core reducer entry point (usable directly via V2/Core.dispatch).
@@ -547,11 +602,12 @@ end
 ---@field depth integer
 ---@field instance string
 ---@field previous integer
+---@field holder? 'F1'|'F2'|string
 ---@field hq_fell boolean
 ---@field flags table<string, 'F1'|'F2'>
 
 -- Encode a ticket-bound KV packet for tactical->strategic (df.hg.end) or strategic->tactical (df.hg.<r>.<d>).
--- Format: HG1:<ticket>:<region>:<depth>:<instance>:<previous>:<hq_fell 0|1>:<flags|- >:<checksum>
+-- Format: HG1:<ticket>:<region>:<depth>:<instance>:<previous>:<hq_fell 0|1>:<flags|- >[:<F1|F2>]:<checksum>
 ---@param ticket string
 ---@param payload HeldGroundPacketPayload
 ---@param data HeldGroundData
@@ -566,7 +622,8 @@ function rule.encode_packet(ticket, payload, data)
     assert(is_int(payload.region, 1, 999) and is_int(payload.depth, 1, 32), 'invalid field')
     assert(is_int(payload.previous, 0, MAX_INT), 'invalid previous')
     local flag_str = payload.hq_fell == true and '-' or encode_flags(payload.flags or {}, data)
-    local body = table.concat({
+    local holder = norm_holder(payload.holder)
+    local parts = {
         'HG1',
         ticket,
         tostring(payload.region),
@@ -575,7 +632,11 @@ function rule.encode_packet(ticket, payload, data)
         tostring(payload.previous),
         payload.hq_fell == true and '1' or '0',
         flag_str,
-    }, ':')
+    }
+    if holder then
+        parts[#parts + 1] = holder
+    end
+    local body = table.concat(parts, ':')
     return body .. ':' .. tostring(rule.checksum(body))
 end
 
@@ -606,8 +667,12 @@ function rule.decode_packet(text, expected_ticket, data)
     if not body or tostring(rule.checksum(body)) ~= sum_str then
         return nil, 'bad_checksum'
     end
-    local ver, ticket, r_s, d_s, inst, prev_s, hq_s, flag_s =
-        body:match('^(HG1):([^:]+):(%d+):(%d+):([%w_]+):(%d+):([01]):([^:]+)$')
+    local ver, ticket, r_s, d_s, inst, prev_s, hq_s, flag_s, holder_s =
+        body:match('^(HG1):([^:]+):(%d+):(%d+):([%w_]+):(%d+):([01]):([^:]+):(F[12])$')
+    if not ver then
+        ver, ticket, r_s, d_s, inst, prev_s, hq_s, flag_s =
+            body:match('^(HG1):([^:]+):(%d+):(%d+):([%w_]+):(%d+):([01]):([^:]+)$')
+    end
     if not ver or ticket ~= expected_ticket then
         return nil, 'ticket_mismatch'
     end
@@ -626,6 +691,7 @@ function rule.decode_packet(text, expected_ticket, data)
         depth = depth,
         instance = inst,
         previous = previous,
+        holder = holder_s,
         hq_fell = hq_fell,
         flags = flags,
         count = count,
@@ -665,6 +731,11 @@ function rule.match_for_battle(record, field, data)
     end
     if not is_int(record.previous, 0, MAX_INT) or not is_int(field.previous, 0, MAX_INT) then
         return { matched = false, carried = {}, count = 0, reason = 'bad_previous' }
+    end
+    local rec_holder = norm_holder(record.holder)
+    local fld_holder = norm_holder(field.holder or field.defender)
+    if rec_holder ~= nil and fld_holder ~= nil and rec_holder ~= fld_holder then
+        return { matched = false, carried = {}, count = 0, reason = 'holder_mismatch' }
     end
     local ok, count = valid_flags(record.flags, data)
     if not ok or count == 0 then
@@ -1211,6 +1282,14 @@ end
 ---@return string
 function rule.log_store(region, depth, count, ticket)
     return string.format('HG store %d:%d count=%d ticket=%s', region, depth, count, ticket)
+end
+
+---@param region integer
+---@param depth integer
+---@param reason string
+---@return string
+function rule.log_drop(region, depth, reason)
+    return string.format('HG drop %d:%d reason=%s', region, depth, reason)
 end
 
 ---@param region integer

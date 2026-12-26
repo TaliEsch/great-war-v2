@@ -274,6 +274,7 @@
         "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
         "Create_Timer": "fun(): userdata?",
         "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun())",
+        "Stop_Timer": "fun(timer: userdata)",
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"

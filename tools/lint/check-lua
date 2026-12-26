@@ -660,6 +660,7 @@ done
 accept 79 'PGServer.Set_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A"), MapData.SideAInfo.PlayerRef)'
 accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
 accept 79 'Start_Timer(Create_Timer(), false, 41, function() end)'
+accept 79 'Stop_Timer(Create_Timer())'
 accept 79 'return V2Engine.Log("INFO", "ok"), V2Engine.KV_Get("df.hg.19.2")'
 for bad in io os debug Force_Team_Win PGServer.Create_Object PGServer.Get_Current_Front_Battle_Count V2Engine.Remove_Structure Misc; do
     forbid 79 "return $bad"

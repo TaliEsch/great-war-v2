@@ -17,7 +17,7 @@ local function has_log(logs, needle)
 end
 
 local function run_case(opts)
-    local logs, flips, phases, scheduled = {}, {}, {}, {}
+    local logs, flips, phases, scheduled, stopped = {}, {}, {}, {}, {}
     local p_allied = { name = 'allied', human = opts.allied_human == true }
     local p_german = { name = 'german', human = opts.german_human ~= false }
     local cp_a1 = not opts.missing_a1 and { name = 'CAPTURE_POINT_ALLIED_01_000' } or nil
@@ -91,6 +91,9 @@ local function run_case(opts)
                 cb = cb,
             }
         end or nil,
+        Stop_Timer = function(handle)
+            stopped[#stopped + 1] = handle
+        end,
         Get_Is_Campaign = function()
             return opts.is_campaign ~= false
         end,
@@ -123,6 +126,9 @@ local function run_case(opts)
     local r1 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     local r2 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     local flips_before_timer = #flips
+    if opts.early_exit then
+        env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_POST_BATTLE' })
+    end
     for _, t in ipairs(scheduled) do
         t.cb()
     end
@@ -131,6 +137,7 @@ local function run_case(opts)
         r2 = r2,
         flips_before_timer = flips_before_timer,
         scheduled = scheduled,
+        stopped = stopped,
         timer = env.Phase01_ObjectiveObjects.MainObjective.main_timer_count,
         flips = flips,
         logs = logs,
@@ -175,6 +182,16 @@ local function test_battle1_and_battle2()
     check(
         b2.timer == 1800 and #b2.scheduled == 0 and #b2.flips == 0 and #b2.logs == 0,
         'Battle 2 with df.hg.19.2 present stays 100% silent regardless of border count'
+    )
+
+    -- 2b. Early battle exit disarms timer via Stop_Timer and delayed callback never flips
+    local early = run_case({ german_side_a = true, early_exit = true })
+    check(
+        #early.scheduled == 1
+            and #early.stopped == 1
+            and early.stopped[1] == early.scheduled[1].handle
+            and #early.flips == 0,
+        'early exit disarms timer and delayed callback never flips'
     )
 end
 

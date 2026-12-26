@@ -129,15 +129,21 @@ end
 local function schedule_late_flip(on_flip)
     if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
         stop('timer_api', 'Create_Timer+Start_Timer', 'missing')
-        return false
+        return nil
     end
     local handle = Create_Timer()
     if not handle then
         stop('timer_handle', 'userdata', type(handle))
-        return false
+        return nil
     end
     Start_Timer(handle, false, FLIP_DELAY_S, on_flip)
-    return true
+    return handle
+end
+
+local function disarm_timer(handle)
+    if handle and type(Stop_Timer) == 'function' then
+        pcall(Stop_Timer, handle)
+    end
 end
 
 local function install()
@@ -146,12 +152,14 @@ local function install()
         stop('handler', 'GamePhaseStarted_Handler', type(stock_phase))
         return
     end
-    local shortened, scheduled, flipped = false, false, false
+    local shortened, scheduled, in_battle, flipped = false, false, false, false
+    local timer_handle = nil
     local function on_late_flip()
-        if flipped then
+        if flipped or not in_battle then
             return
         end
         flipped = true
+        timer_handle = nil
         local ok, err = pcall(flip_flank_cps)
         if not ok then
             stop('flip_error', 'ok', err)
@@ -159,18 +167,26 @@ local function install()
     end
     local function on_phase(data, ...)
         if type(data) == 'table' then
-            if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not shortened then
+            local name = data.PhaseName
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not shortened then
                 local ok, done = pcall(shorten_timer)
                 if not ok then
                     stop('timer_error', 'ok', done)
                 end
                 shortened = ok and done == true
-            elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not scheduled then
-                scheduled = true
-                local ok, err = pcall(schedule_late_flip, on_late_flip)
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not scheduled then
+                scheduled, in_battle = true, true
+                local ok, handle = pcall(schedule_late_flip, on_late_flip)
                 if not ok then
-                    stop('schedule_error', 'ok', err)
+                    in_battle = false
+                    stop('schedule_error', 'ok', handle)
+                else
+                    timer_handle = handle
                 end
+            elseif in_battle and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
+                in_battle, flipped = false, true
+                disarm_timer(timer_handle)
+                timer_handle = nil
             end
         end
         return ...

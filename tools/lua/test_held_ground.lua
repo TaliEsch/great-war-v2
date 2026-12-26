@@ -400,6 +400,55 @@ local function test_identity_matching()
         b4.fields['19:2'] == nil and b4.fields['19:3'] ~= nil and b4.fields['20:2'] ~= nil,
         'closing on 19:3 permanently drops stale 19:2'
     )
+
+    -- Holder round-trip + holder_mismatch + reconcile_regions (auto win/loss, quiet star, holder, auto tie, error)
+    local pkt_h = HG.encode_packet('DF_7_2', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'Faction1_Strategic',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local dec_h = assert(HG.decode_packet(pkt_h, 'DF_7_2', HGData), 'holder packet decodes')
+    check(dec_h.holder == 'F1', 'holder decoded as F1')
+    local m_hm = HG.match_for_battle(
+        dec_h,
+        { region = 19, depth = 2, instance = VERDUN_D1, previous = 0, defender = 'Faction2_Strategic' },
+        HGData
+    )
+    check(not m_hm.matched and m_hm.reason == 'holder_mismatch', 'holder change fails closed')
+
+    local b_both = HG.apply_snapshot(b2, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'F1',
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData, Util)
+    -- Auto tie (depth=2, holder=F1 unchanged) keeps both; probe_error on 19 drops only 19, keeps 20
+    local r_tie, d_tie = HG.reconcile_regions(b_both, function()
+        return { depth = 2, holder = 'F1' }
+    end, Util)
+    check(#d_tie == 0 and r_tie.fields['19:2'] ~= nil and r_tie.fields['20:2'] ~= nil, 'auto tie keeps flags')
+    local r_err, d_err = HG.reconcile_regions(b_both, function(reg)
+        if reg == 19 then
+            error('unreadable region')
+        end
+        return { depth = 2, holder = 'F1' }
+    end, Util)
+    check(
+        #d_err == 1
+            and d_err[1].region == 19
+            and d_err[1].reason == 'probe_error'
+            and r_err.fields['19:2'] == nil
+            and r_err.fields['20:2'] ~= nil,
+        'probe error drops only affected region without disabling Held Ground'
+    )
+    check(HG.log_drop(19, 2, 'depth_changed') == 'HG drop 19:2 reason=depth_changed', 'log_drop exact')
 end
 
 local function test_signed_32bit_region_bitmask()

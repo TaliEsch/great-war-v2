@@ -169,6 +169,7 @@ local function write_end_packet(env, host, sm, field, ticket, emit_logs)
         depth = field.depth,
         instance = field.instance,
         previous = field.previous,
+        holder = field.holder or field.defender,
         hq_fell = eval.hq_fell,
         flags = eval.carried,
     }, data)
@@ -1373,9 +1374,25 @@ local function packet_matches_field(pkt, field)
         and pkt.previous == field.previous
 end
 
+---@param env table
+---@param link table
+---@param hg_book table
+---@return table
+local function reconcile_book(env, link, hg_book)
+    if type(link.region_state) ~= 'function' then
+        return hg_book
+    end
+    local next_book, dropped = env.held_ground.reconcile_regions(hg_book, link.region_state, env.rt.util)
+    for _, item in ipairs(dropped) do
+        env.log(env.held_ground.log_drop(item.region, item.depth, item.reason))
+    end
+    return next_book
+end
+
 -- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
--- packet matches Settlement's accepted field (region, depth, instance, previous).
--- Preserves prior valid state on any mismatch, refusal, or corrupt packet.
+-- packet matches Settlement's accepted field (region, depth, instance, previous), and
+-- reconcile persisted records against live strategic region state (depth + holder) on
+-- every resume/load so auto-resolve or quiet star/holder shifts permanently retire stale entries.
 ---@param env table
 ---@param link table
 ---@param saved table?
@@ -1398,39 +1415,34 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     if raw ~= nil then
         kv_del_checked(link, end_key)
     end
-    if phase ~= 'return' or type(field) ~= 'table' or type(prior) ~= 'string' then
-        return hg_book
+    if phase == 'return' and type(field) == 'table' and type(prior) == 'string' then
+        -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
+        -- other depth in this region so later return to the old depth cannot revive them.
+        hg_book = hg.clear_region_other_depths(hg_book, field.region, field.depth, env.rt.util)
+        if type(raw) == 'string' then
+            local pkt = hg.decode_packet(raw, prior, data)
+            if not pkt then
+                env.log('HG ignored unreadable closing packet')
+            elseif not packet_matches_field(pkt, field) then
+                env.log('HG ignored mismatched closing packet')
+            elseif pkt.hq_fell or pkt.count == 0 then
+                hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
+                env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
+            else
+                hg_book = hg.apply_snapshot(hg_book, {
+                    region = pkt.region,
+                    depth = pkt.depth,
+                    instance = pkt.instance,
+                    previous = pkt.previous,
+                    holder = pkt.holder or field.holder or field.defender,
+                    hq_owners = data.hq_objects,
+                    cp_owners = pkt.flags,
+                }, data, env.rt.util)
+                env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
+            end
+        end
     end
-    -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
-    -- other depth in this region so later return to the old depth cannot revive them.
-    hg_book = hg.clear_region_other_depths(hg_book, field.region, field.depth, env.rt.util)
-    if type(raw) ~= 'string' then
-        return hg_book
-    end
-    local pkt = hg.decode_packet(raw, prior, data)
-    if not pkt then
-        env.log('HG ignored unreadable closing packet')
-        return hg_book
-    end
-    if not packet_matches_field(pkt, field) then
-        env.log('HG ignored mismatched closing packet')
-        return hg_book
-    end
-    if pkt.hq_fell or pkt.count == 0 then
-        hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
-        env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
-        return hg_book
-    end
-    hg_book = hg.apply_snapshot(hg_book, {
-        region = pkt.region,
-        depth = pkt.depth,
-        instance = pkt.instance,
-        previous = pkt.previous,
-        hq_owners = data.hq_objects,
-        cp_owners = pkt.flags,
-    }, data, env.rt.util)
-    env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
-    return hg_book
+    return reconcile_book(env, link, hg_book)
 end
 
 -- Strategic Standing hook: publish ticket-signed df.hg.<region>.<depth> packets dynamically
@@ -1456,6 +1468,7 @@ function runtime.standing_publish(env, link, ticket, hg_book)
                     depth = rec.depth,
                     instance = rec.instance,
                     previous = rec.previous,
+                    holder = rec.holder,
                     hq_fell = false,
                     flags = rec.flags,
                 }, data)

@@ -1512,6 +1512,96 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     check(not d_return.active(), 'returning to 19:2 after 19:3 does not revive stale flags')
 end
 
+local function test_autoresolve_holder_and_quiet_star_retirement()
+    -- Rehearses Claude 21:02 + lead 21:03: saved book itself permanently retires stale entries on
+    -- auto win & back, auto loss, quiet star change, and holder change (never resurrected after
+    -- save/load, independent trench history preserved), while auto tie keeps carried flags.
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local seeded = seed_flag_and_trenches(senv)
+    seeded.held_ground.fields['19:2'].holder = 'F1'
+
+    local function resume_with_state(saved_state, serial, cur_depth, cur_holder)
+        local lk = make_kv_link(serial, logs)
+        lk.api.region_state = function(reg)
+            if reg == 19 then
+                return { depth = cur_depth, holder = cur_holder }
+            end
+            return { depth = 2, holder = 'F1' }
+        end
+        local next_saved, ph = Standing.resume(senv, lk.api, Util.copy(saved_state), true)
+        Standing.arm(senv, lk.api, next_saved)
+        return next_saved, lk, ph
+    end
+
+    -- 1. Auto tie (depth=2, holder=F1 unchanged): keeps 19:2 in saved book + publishes df.hg.19.2
+    local after_tie, lk_tie = resume_with_state(seeded, 51, 2, 'F1')
+    check(
+        after_tie.held_ground.fields['19:2'] ~= nil
+            and type(lk_tie.kv['df.hg.19.2']) == 'string'
+            and after_tie.book.fields['19:2'] ~= nil,
+        'auto tie keeps 19:2 in saved book and trench history'
+    )
+
+    -- 2. Auto win (19:2 -> 19:3) then auto back (19:3 -> 19:2) + save/load: permanently retired
+    local after_win, lk_win = resume_with_state(after_tie, 52, 3, 'F1')
+    check(
+        after_win.held_ground.fields['19:2'] == nil
+            and lk_win.kv['df.hg.19.2'] == nil
+            and after_win.book.fields['19:2'] ~= nil
+            and has_log(logs, 'HG drop 19:2 reason=depth_changed'),
+        'auto win drops 19:2 from saved book while keeping trench history'
+    )
+    local after_back, lk_back = resume_with_state(after_win, 53, 2, 'F1')
+    check(
+        after_back.held_ground.fields['19:2'] == nil and lk_back.kv['df.hg.19.2'] == nil,
+        'return to 19:2 after save/load cannot resurrect retired flag'
+    )
+
+    -- 3. Auto loss (19:2 -> 19:1) and quiet star change (19:2 -> 19:4): permanently retire 19:2
+    local after_loss = resume_with_state(seeded, 54, 1, 'F1')
+    check(after_loss.held_ground.fields['19:2'] == nil, 'auto loss permanently retires 19:2')
+    local after_quiet = resume_with_state(seeded, 55, 4, 'F1')
+    check(after_quiet.held_ground.fields['19:2'] == nil, 'quiet star change permanently retires 19:2')
+
+    -- 4. Change of holder (F1 -> F2) + flip back (F2 -> F1) after save/load: permanently retired
+    local after_flip, lk_flip = resume_with_state(seeded, 56, 2, 'F2')
+    check(
+        after_flip.held_ground.fields['19:2'] == nil
+            and lk_flip.kv['df.hg.19.2'] == nil
+            and after_flip.book.fields['19:2'] ~= nil
+            and has_log(logs, 'HG drop 19:2 reason=holder_changed'),
+        'holder change retires 19:2 from saved book while keeping trench history'
+    )
+    local after_flip_back = resume_with_state(after_flip, 57, 2, 'F1')
+    check(after_flip_back.held_ground.fields['19:2'] == nil, 'holder flip-back cannot resurrect 19:2')
+
+    -- 5. Direct tactical holder_mismatch check (even without strategic region_state probe)
+    local logs_hm = {}
+    local senv_hm = make_standing_env(logs_hm, true)
+    local lk_hm = make_kv_link(58, logs_hm)
+    lk_hm.kv['df.in'] = 'DF_58_1'
+    lk_hm.kv['df.hg.19.2'] = HG.encode_packet('DF_58_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'F1',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local w_hm = make_tactical_world(
+        lk_hm.api,
+        { region = 19, depth = 2, instance = VERDUN_D1, previous = 0, defender = 'Faction2_Strategic' },
+        true
+    )
+    local d_hm = assert(HGRuntime.open(senv_hm, w_hm.host), 'holder mismatch opens inactive')
+    check(
+        not d_hm.active() and has_log(logs_hm, 'HG skip 19:2 reason=holder_mismatch'),
+        'tactical holder_mismatch fails closed with explicit skip log'
+    )
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
@@ -1523,4 +1613,5 @@ test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
+test_autoresolve_holder_and_quiet_star_retirement()
 print('test_held_ground_runtime: PASS')
