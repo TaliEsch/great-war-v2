@@ -676,7 +676,9 @@ for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAss
 done
 
 accept 81 'return Misc.GetDifficulty(0), PGGame.Get_Object_Attribute_Value(nil, "A"), PGGame.Get_Player_Currency(nil)'
-accept 81 'PGServer.Set_Object_Attribute(nil, "A", 1); PGServer.Activate_Effect_Generator(nil, "G"); PGServer.Modify_Player_Currency(nil, 10)'
+accept 81 'PGServer.Set_Object_Attribute(nil, "A", 1)'
+accept 81 'PGServer.Activate_Effect_Generator(nil, "G")'
+accept 81 'PGServer.Modify_Player_Currency(nil, 10)'
 reject incorrect_standard_library_use 'PGServer.Activate_Effect_Generator(nil, 123)' check_selene 81 -
 reject incorrect_standard_library_use 'PGServer.Set_Object_Attribute(nil, "A")' check_selene 81 -
 forbid 81 'PGServer.Activate_Effect_Generator = nil' W122 incorrect_standard_library_use
