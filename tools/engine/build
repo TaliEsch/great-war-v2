@@ -6,9 +6,9 @@ out=$1
 prepare "${out%/*}"
 (
     cd "$scratch"
-    for unit in bridge bridge_module carryover entry host hook module observe version probe; do compile "$unit"; done
+    for unit in bridge bridge_module carryover crash_latch entry host hook module observe settings_store version probe workshop_loader workshop_spec; do compile "$unit"; done
     proxy
-    dll TGWV2Host entry.o host.o hook.o
+    dll TGWV2Host entry.o host.o hook.o settings_store.o crash_latch.o workshop_loader.o workshop_spec.o -ladvapi32
     dll TGWV2_DeepFront entry.o module.o observe.o carryover.o
     dll TGWV2_LuaBridge entry.o bridge_module.o bridge.o
     bash "$root/tools/engine/audit" "$revision"

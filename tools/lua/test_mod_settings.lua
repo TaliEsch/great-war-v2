@@ -242,7 +242,7 @@ local function make_mock_options_scene()
     add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
     local pf_btn = add('ProfanityFilterButton', row2, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
     pf_btn.check_state = 1
-    pf_btn.enabled = true
+    pf_btn.enabled = false
 
     local srow = add('ScrollSpeedGroup', gen, { x = 0, y = 0.34, width = 1, height = 0.068 })
     add('ScrollSpeedText', srow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })

@@ -49,9 +49,17 @@ std::vector<std::filesystem::path> discover_steam_roots(const std::string& expli
 /* Locate the game installation directory, refusing safely if 0 or >=2 copies are found. */
 GameDetectionResult detect_game_directory(const DetectOptions& opts);
 
+struct WorkshopSpecPaths {
+    std::string store_dir;
+    std::string workshop_root;
+};
+
 /* Check Steam Workshop libraries (or explicit workshop dir) for TheGreatWar_Mod.xml. */
 WorkshopModInfo detect_workshop_mod(const std::vector<std::filesystem::path>& steam_libraries,
                                     const std::string& explicit_workshop_dir);
+
+/* Resolve store_dir (%LOCALAPPDATA%/TGWV2) and Steam workshop content root for workshop.spec. */
+WorkshopSpecPaths resolve_workshop_spec_paths(const GameDetectionResult& det, const std::string& explicit_workshop_dir);
 
 } // namespace tgwv2_inst
 
