@@ -693,8 +693,10 @@ accept 82 'return require("MapScripts.V2_Ground_Frost")'
 
 accept 83 'return Misc.GetDifficulty(0), PGGame.Get_Object_Attribute_Value(nil, "A"), PGGame.Get_Player_Currency(nil)'
 accept 83 'PGServer.Set_Object_Attribute(nil, "A", 1)'
-accept 83 'local a = PGServer.Create_EffectApplicationStruct(); PGServer.Activate_Effect_Generator("G", a)'
-accept 83 'PGServer.Deactivate_Effect_Generator(1); PGServer.Modify_Player_Currency(nil, 10)'
+accept 83 'local a = PGServer.Create_EffectApplicationStruct()
+PGServer.Activate_Effect_Generator("G", a)'
+accept 83 'PGServer.Deactivate_Effect_Generator(1)'
+accept 83 'PGServer.Modify_Player_Currency(nil, 10)'
 reject incorrect_standard_library_use 'PGServer.Activate_Effect_Generator(123, nil)' check_selene 83 -
 reject incorrect_standard_library_use 'PGServer.Deactivate_Effect_Generator("bad")' check_selene 83 -
 reject incorrect_standard_library_use 'PGServer.Set_Object_Attribute(nil, "A")' check_selene 83 -

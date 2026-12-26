@@ -847,7 +847,7 @@ local function test_strategic_and_tactical_hook_integration()
             end,
         }
     end
-    local orig_def_init = function(self, player, gd)
+    local orig_def_init = function(self, player, gd, _)
         self.Player = player
         self.GameplayData = gd
         self.DefenseTick = 5.0
@@ -863,7 +863,7 @@ local function test_strategic_and_tactical_hook_integration()
         }
         self.UpdateTimer:Start(true, self.DefenseTick, file_local_def_update, { self = self })
     end
-    local orig_spawn_def = function()
+    local orig_spawn_def = function(_, _)
         spawn_seq = spawn_seq + 1
         return { { co_id = spawn_seq } }
     end
@@ -891,7 +891,7 @@ local function test_strategic_and_tactical_hook_integration()
             },
         }
         env.PreBattleManager = {
-            PurchaseTrenches = function()
+            PurchaseTrenches = function(_, _, _, _)
                 tac_currency = tac_currency - 500
                 return 500
             end,
@@ -900,7 +900,7 @@ local function test_strategic_and_tactical_hook_integration()
             end,
         }
         env.OffenseManager = {
-            Init = noop_fn,
+            Init = function(_, _, _) end,
             Director = noop_fn,
             ScoutCheck = noop_fn,
             CoordinateAttackers = noop_fn,
