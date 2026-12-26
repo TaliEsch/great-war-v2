@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily
-from tools.twwf import game_data, march, package, pilot, player_front
+from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -269,6 +269,28 @@ class CombinedTrialTest(DailyPair):
             with Image.open(BytesIO(tile)) as frame:
                 self.assertEqual((frame.format, frame.size, frame.mode), ("JPEG", (600, 429), "RGB"))
             self.assertEqual(projected, [self.pair | {package.ART: tile}])
+
+    def test_held_ground_archive_seals_verdun_d1_only(self):
+        with (
+            daily_workspace() as (rev, _),
+            patch.object(package, "ORDER_REVISION", "HEAD"),
+            patch.object(package, "_personalities", return_value=self._FRONT_PERS),
+            patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch("tools.maps.mapformat.defence.baked", return_value={}),
+        ):
+            files = held_ground_test.payload(rev, self.pair, self.order, b"front")
+            self.assertIn(march.SCRIPTS + held_ground_test.HELPER, files)
+            sectors = ET.fromstring(files[player_front.SECTORS])
+            bound = {e.attrib["Name"]: e.findtext("LuaMapScriptName") for e in sectors}
+            self.assertEqual(bound[held_ground_test.LEAF], rf"lua\MapScripts\{held_ground_test.HELPER}")
+            for leaf, script in bound.items():
+                if leaf != held_ground_test.LEAF:
+                    self.assertEqual(script, r"lua\MapScripts\V2_MarchOrders.lua")
+            root = package.WORK / "hg-test"
+            stage(root, files)
+            game_data.check_xml(root, None)
+            held_ground_test._player_subset(files)
+            held_ground_test.replay(root)
 
     def _assert_front_ai_files(self, rev, files):
         self.assertEqual(
