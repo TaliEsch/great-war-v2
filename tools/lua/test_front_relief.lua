@@ -515,12 +515,14 @@ return function(confirm, fixture, source, make)
     newFields(confirm, fresh, env)
     local old = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    for level = 1, 4 do
-        local site = env.depthData.sites[env.depthData.routes[19].sites[level]]
-        for _, german in ipairs({ false, true }) do
-            local deployment = fresh(german, 19, level)
-            deployment.survey = german and site.relief.F2 or site.relief.F1
-            delivered(confirm, deployment, deployment.survey)
+    for _, region in ipairs({ 19, 20, 91 }) do
+        for level, name in pairs(env.depthData.routes[region].sites) do
+            local site = env.depthData.sites[name]
+            for _, german in ipairs({ false, true }) do
+                local deployment = fresh(german, region, level)
+                deployment.survey = german and site.relief.F2 or site.relief.F1
+                delivered(confirm, deployment, deployment.survey)
+            end
         end
     end
     env.depthData = old
