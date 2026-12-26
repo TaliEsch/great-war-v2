@@ -11,3 +11,7 @@ Read `docs/rules/{maps,new-package,merge}.md`, `docs/designs/map-layout.md` (ele
 Send D0 orientation, style compatibility and period overlay first. Then D1 and, on three-star fronts only, D2. Check both deployments, HQs, entrances, exits, banks, legal flags, the real and kept wood shares and all eleven points as observable on paper. Keep private overlay sheets and survey masks for lead. No credit for later terrain, navigation or play. Raise missing common operations with an example; no per-field Python, hand fixes or lowered gates.
 
 Commit original layout JSON with local game coordinates, reasons, sources and reproducible notes only under `maps/SLUG/` plus `workers/ID-report.md`. No stock records, third-party datasets, art, binaries or private paths. Hold PR until lead reviews the overlays and clears submission. Then follow the merge card.
+
+## Belgian sheets
+
+For W123–124 only: read `../production-24/striking/metric1/sheets/SLUG_stock_chain/manifest.json`. Use its `alignment` in the layout. The files in the survey slots are **not IGN**: Digitaal Vlaanderen DHMVI relief and the Vandermaelen map (1846–54), Modellicentie Gratis Hergebruik v1.0, resampled from Lambert 72 to Lambert 93. Check the original file hashes in `../production-24/striking/geodata/manifest.json`. State modern exclusion gaps on d0. For survey 5 features convert samples **back** to EPSG:31370 before calling the unmodified study routines. Use the same corridor for all three windows. Return the ordinary masks under `masks/` in your private scratch.
