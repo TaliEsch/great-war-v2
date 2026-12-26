@@ -11,7 +11,7 @@ import numpy as np
 
 from tools.twwf.validation import require
 
-from . import cpd, finish, ground_review, scene, ted
+from . import cpd, finish, ground_review, scene, ted, water_region
 
 # Round 4 compares a single step in the finished diffuse colours and two
 # 56-row strips of vertex colour, ending just before and after the step.
@@ -86,14 +86,20 @@ def check(folder, layout, probes, composition):
     count = dry_ponds(field.bgra, dry, play, row)
     soil = composition.check_ted_composition(view, seam_row=row)
     report = dict(field=meta["map_id"], surface=surface, dry_ponds=count, soil=soil)
+    survey = json.loads(layout.read_bytes())
+    report["water"] = water_region.review(folder, survey, meta)
     if row:
-        rim, _, _ = finish.span(json.loads(layout.read_bytes()), meta, field.shape[0])
+        rim, _, _ = finish.span(survey, meta, field.shape[0])
         colour = composition.cm
         cal = json.loads((composition.R4_SRC / SETTINGS).read_bytes())
         painted, _ = colour.terrain_finished_rgb(field, cal, colour.load_tex_stats(), with_hillshade=False)
         report["bank"] = transition(painted, field.bgra[:, :, :3], rim, row)
     report["failed"] = bool(
-        surface["failed"] or count or soil["overall"] != "PASS" or report.get("bank", {}).get("failed")
+        report["water"]["failed"]
+        or surface["failed"]
+        or count
+        or soil["overall"] != "PASS"
+        or report.get("bank", {}).get("failed")
     )
     return report
 

@@ -79,3 +79,7 @@ When a stock region uses a different shared grid, declare its `region.stock_vari
 ### Rivers and crossings
 
 `streams[]` marked `movement: "Pit"` have a positive `width_u`, a centreline `pts_xy` and `crossings[]` naming the `road`, `xy` and clear `width_u`. The visible wet bed blocks movement except at a crossing. A paper bridge must reach the finished curve and the actual water. Leave room for both shoulders. Existing trenches, sites and arrivals take precedence. Open brooks are not rivers. Check the exported movement bytes as well as the picture: clear cells across the whole approach and Pit upstream and downstream. Soissons d1 has two crossings of R03.
+
+Use `--water maps/<region>/dN-water.json` for a revised survey. Supply `streams` in layout order: keep existing names, crossings, movement and surveyed widths; add a width to an unmeasured open channel or append an omitted open brook. Connect branches at a shared knot. For each real inland tip list `{xy, kind, evidence}` in `sources` (spring, pond or marsh; cite the sheet or terrain). Otherwise reach the edge. Copy every inherited bend shifted by the advance, including a captured source.
+
+Keep the prior field with its sibling `input/` for `bank_review`. It compares both banks, the whole captured survey and every shared water cell, not only low terrain. Stock contributes its region grid. A pinned export without a survey instead requires measured open widths at the join: carry them onto fresh ground without blocking movement. Review period overlays as well; a grid cannot identify a spring.
