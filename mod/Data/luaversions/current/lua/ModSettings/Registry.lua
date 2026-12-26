@@ -398,6 +398,25 @@ end
 ---@param mod_id string
 ---@param key string
 ---@param raw any
+---@return boolean|number|string|nil, boolean, boolean|number|string|nil
+function M.preview_set(reg, mod_id, key, raw)
+    local rec = reg.mods[mod_id]
+    if not rec then
+        return nil, false, nil
+    end
+    local item = rec.by_key[key]
+    if not item then
+        return nil, false, nil
+    end
+    local next_val = coerce_value(item, raw)
+    local old_val = reg.values[mod_id][key]
+    return next_val, next_val ~= old_val, old_val
+end
+
+---@param reg ModSettingsRegistry
+---@param mod_id string
+---@param key string
+---@param raw any
 ---@return boolean|number|string|nil, boolean, boolean
 function M.set(reg, mod_id, key, raw)
     local rec = reg.mods[mod_id]

@@ -378,12 +378,28 @@ local function run_codec_and_pending_tests()
     check(Registry.decode_set('SET1|BAD ID|k|boolean|true') == nil, 'reject bad set')
 end
 
+local function assert_plain_serializable(val, path)
+    local kind = type(val)
+    check(
+        kind == 'table' or kind == 'string' or kind == 'number' or kind == 'boolean',
+        'ModSettingsServer plain serializable type at ' .. path .. ' (got ' .. kind .. ')'
+    )
+    if kind == 'table' then
+        check(getmetatable(val) == nil, 'ModSettingsServer has no metatable at ' .. path)
+        for k, v in pairs(val) do
+            assert_plain_serializable(k, path .. '.<key>')
+            assert_plain_serializable(v, path .. '.' .. tostring(k))
+        end
+    end
+end
+
 local function run_ui_and_rpc_tests()
     local env = getfenv(0)
     local signals = {}
     local unregister_calls = 0
     local sfx_played = {}
     local net_handlers = {}
+    local server_set_sends = 0
     ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
     local last_dialog = nil
 
@@ -415,6 +431,9 @@ local function run_ui_and_rpc_tests()
             end
         end,
         Server_Send_Network_Message = function(msg, param)
+            if msg == 'MODSETTINGS_SET' then
+                server_set_sends = server_set_sends + 1
+            end
             for i = 1, #net_handlers do
                 net_handlers[i](msg, param)
             end
@@ -438,6 +457,8 @@ local function run_ui_and_rpc_tests()
 
     check(dofile('tools/lua/V2_TESTModSettingsProbeA.lua') ~= nil, 'load probe_a')
     UI.init_client()
+    check(#net_handlers == 1, 'real client network handler registered')
+    local real_client_handler = net_handlers[1]
     check(env.ModSettings.Get('probe_a', 'timer') == 90, 'probe_a default')
     check(env.ModSettings.Set('probe_a', 'timer', 999) == 300, 'probe_a clamp')
     check(env.ModSettings.Set('probe_a', 'timer', 90) == 90, 'probe_a restore')
@@ -455,30 +476,45 @@ local function run_ui_and_rpc_tests()
             { key = 'keep_on', label = 'Keep On', type = 'bool', default = true },
         },
     }
+    local srv_listener_hits = 0
     check(Server.register(probe_b_spec), 'server register probe_b')
+    check(
+        Server.on_change('probe_b', 'flag', function()
+            srv_listener_hits = srv_listener_hits + 1
+        end),
+        'server on_change listener'
+    )
     check(srv_reload.get('probe_b', 'flag') == false, 'reloaded server shares singleton registry')
     check(env.ModSettings.Get('probe_b', 'flag') == false, 'probe_b synced to client')
+    assert_plain_serializable(env.ModSettingsServer, 'ModSettingsServer')
 
-    -- Simulate save/load where engine clears network handlers; rebind() restores RPC and sync_all() pushes values.
-    net_handlers = {}
-    env.PGGame.Register_Network_Message_Handler(function(msg, param)
-        -- Re-attach client handler for simulated reload check
-        if msg == 'MODSETTINGS_REGISTER' then
-            local dec = Registry.decode_spec(param)
-            if dec then
-                env.ModSettings.Register(dec)
-            end
-        elseif msg == 'MODSETTINGS_SYNC_VALUE' then
-            local m, k, v = Registry.decode_set(param)
-            if m and k then
-                env.ModSettings.Set(m, k, v)
-            end
-        end
-    end)
+    -- Two separate require('ModSettings.Server') instances in one live VM still fire the first listener.
     srv_reload.rebind()
-    check(srv_reload.set('probe_b', 'keep_on', false) == false, 'server toggles keep_on=false')
-    srv_reload.sync_all()
-    check(env.ModSettings.Get('probe_b', 'keep_on') == false, 'sync_all pushed false value to client')
+    check(env.ModSettings.Set('probe_b', 'flag', true) == true, 'live client set reaches superseded listener')
+    check(srv_listener_hits == 1, 'earlier Server.on_change fired across non-caching require')
+    check(env.ModSettings.Set('probe_b', 'flag', false) == false, 'restore probe_b flag=false')
+    check(srv_listener_hits == 2, 'earlier Server.on_change fired on restore')
+
+    -- Simulate server save/load where server handlers clear while real V2_ModSettingsUI client handler stays live.
+    net_handlers = { real_client_handler }
+    local srv_after_load = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    srv_after_load.rebind()
+    local handlers_after_rebind = #net_handlers
+    srv_after_load.rebind()
+    check(#net_handlers == handlers_after_rebind, 'rebind is idempotent on live PGGame')
+    assert_plain_serializable(env.ModSettingsServer, 'ModSettingsServer_post_rebind')
+
+    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'server toggles keep_on=false')
+    local sends_before_sync = server_set_sends
+    srv_after_load.sync_all()
+    check(
+        env.ModSettings.Get('probe_b', 'keep_on') == false,
+        'real UI MODSETTINGS_SYNC_VALUE handler applied false value'
+    )
+    check(
+        server_set_sends == sends_before_sync,
+        'real UI MODSETTINGS_SYNC_VALUE handler echoed zero MODSETTINGS_SET messages'
+    )
 
     local scene = make_mock_options_scene()
     check(ui_reload.attach(scene), 'attach options tab from reloaded module')
@@ -525,6 +561,21 @@ local function run_ui_and_rpc_tests()
     check(flag_btn.check_state == 1, 'flag checked')
     check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
     check(Server.get('probe_b', 'flag') == true, 'server received flag')
+
+    -- Live MODSETTINGS_SYNC_VALUE while MODS tab is open refreshes widget with zero MODSETTINGS_SET echo.
+    local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
+    check(keep_btn and keep_btn.check_state == 0, 'keep_on starts unchecked after sync_all')
+    check(srv_after_load.set('probe_b', 'keep_on', true) == true, 'server restores keep_on=true')
+    local sends_before_live_sync = server_set_sends
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 1, 'open MODS tab checkbox refreshed by real MODSETTINGS_SYNC_VALUE')
+    check(
+        server_set_sends == sends_before_live_sync,
+        'live MODSETTINGS_SYNC_VALUE refresh echoed zero MODSETTINGS_SET messages'
+    )
+    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'restore keep_on=false for ResetMod test')
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 0, 'keep_on back to unchecked before ResetMod')
 
     sld.slider_value = 999
     fire('Slider_Bar_Value_Changed', sld)

@@ -142,7 +142,13 @@ end
 ---@param widget any
 ---@param tip string?
 local function set_tooltip(widget, tip)
-    if not widget or type(tip) ~= 'string' or #tip == 0 then
+    if not widget then
+        return
+    end
+    if type(tip) ~= 'string' or #tip == 0 then
+        if type(widget.Set_Tooltip_Preformatted_Text) == 'function' then
+            widget:Set_Tooltip_Preformatted_Text('', false)
+        end
         return
     end
     if string.sub(tip, 1, 5) == 'TEXT_' and type(widget.Set_Tooltip_Text_ID) == 'function' then
@@ -456,6 +462,12 @@ local function clone_leaf(tpl, parent, name, rect)
     local obj = tpl:Clone(parent, name)
     if not obj then
         return nil
+    end
+    if type(obj.Set_Tooltip_Preformatted_Text) == 'function' then
+        obj:Set_Tooltip_Preformatted_Text('', false)
+    end
+    if type(obj.Enable_Mouse_Collision) == 'function' then
+        obj:Enable_Mouse_Collision(false)
     end
     if rect then
         obj:Set_Bounds(rect.x, rect.y, rect.width, rect.height)

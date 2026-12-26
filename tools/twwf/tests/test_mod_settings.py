@@ -6,6 +6,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 from xml.etree import ElementTree as ET
 
 from tools.twwf import package as pkg
@@ -83,7 +84,6 @@ class ModSettingsTests(unittest.TestCase):
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
         rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        pkg.WORK.mkdir(exist_ok=True)
         validated = []
 
         def check_extracted(folder):
@@ -91,14 +91,26 @@ class ModSettingsTests(unittest.TestCase):
             for xml_path in sorted((folder / "Data/XML").glob("*.xml")):
                 ET.parse(xml_path)
 
-        with tempfile.TemporaryDirectory(dir=pkg.WORK) as tmp:
-            archive, _ = pkg.modsettings_archive(rev, Path(tmp), check_extracted)
+        with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp, mock.patch.object(pkg, "WORK", Path(tmp).resolve()):
+            out = pkg.WORK / "build"
+            out.mkdir()
+            archive, _ = pkg.modsettings_archive(rev, out, check_extracted)
             zip_path = archive if archive.is_absolute() else pkg.WORK / archive
             with zipfile.ZipFile(zip_path) as zf:
                 files = {name: zf.read(name) for name in zf.namelist() if not name.endswith("/")}
         self.assertEqual(len(validated), 1)
         self.assertIn("V2_TEST/Data/XML/ModConfig.xml", files)
         self.assertIn("V2_TEST/Data/XML/V2_TEST_ModSettings.xml", files)
+        inst_root = ET.fromstring(files["V2_TEST/Data/XML/V2_TEST_ModSettings.xml"])
+        inst = inst_root.find("Instance")
+        self.assertIsNotNone(inst)
+        self.assertEqual(inst.attrib.get("Variant"), "Base_SimpleRTS_Skirmish_Instance")
+        desc = inst.find("LocationDescriptionTextID")
+        self.assertIsNotNone(desc)
+        self.assertEqual(desc.attrib.get("network"), "client")
+        flag = inst.find("MapFlagPosition")
+        self.assertIsNotNone(flag)
+        self.assertEqual(flag.attrib.get("network"), "client")
         self.assertIn("V2_TEST/Data/Text/V2.csv", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}SetupEmptyUI.lua", files)
         self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Registry.lua", files)

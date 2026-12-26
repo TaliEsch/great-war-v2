@@ -1143,10 +1143,19 @@ MODSETTINGS_UI_READS = {
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
 }
-MODSETTINGS_SRV_WRITES = {"ModSettingsServer", "ModSettingsServer._store"}
+MODSETTINGS_SRV_WRITES = {
+    "ModSettingsServer",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
+}
 MODSETTINGS_SRV_READS = {
     "ModSettingsServer",
-    "ModSettingsServer._store",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",

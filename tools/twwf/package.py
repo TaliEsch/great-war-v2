@@ -2623,15 +2623,33 @@ def modsettings_archive(rev, out, validate):
         "TEXT_V2_TEST_MODSETTINGS_DESC": "Probe B skirmish for Mod Settings RPC verification.",
     }
     inst_root = ET.Element("Instances")
-    inst = ET.SubElement(inst_root, "Instance", Name="V2_TEST_MODSETTINGS", Variant="FAR_20X22_MAP_03")
-    for tag, value in (
-        ("IsDeveloper", "false"),
-        ("IsMultiplayerMap", "false"),
-        ("LocationNameTextID", "TEXT_V2_TEST_MODSETTINGS"),
-        ("LocationDescriptionTextID", "TEXT_V2_TEST_MODSETTINGS_DESC"),
-        ("LuaMapScriptName", "lua/MapScripts/V2_TESTModSettingsProbeB.lua"),
+    inst = ET.SubElement(
+        inst_root,
+        "Instance",
+        Name="V2_TEST_MODSETTINGS",
+        Variant="Base_SimpleRTS_Skirmish_Instance",
+    )
+    for tag, attrs, value in (
+        ("IsDeveloper", {}, "false"),
+        ("IsMultiplayerMap", {}, "false"),
+        ("LocationNameTextID", {}, "TEXT_V2_TEST_MODSETTINGS"),
+        ("LocationDescriptionTextID", {"network": "client"}, "TEXT_V2_TEST_MODSETTINGS_DESC"),
+        ("LuaMapScriptName", {}, r"lua\MapScripts\V2_TESTModSettingsProbeB.lua"),
+        ("MapFileName", {}, "FAR_20x22_MAP_04_1918.ted"),
+        ("ServerObjectFileName", {}, "FAR_20x22_MAP_04_000_ALLIED_CTRL.sob"),
+        ("ArtServerObjectFileName", {}, "FAR_20x22_MAP_04_1918.sob"),
+        ("PassabilityFilePrefix", {}, "FAR_20x22_MAP_04_SHARED"),
+        ("MPSkirmishAttackerFaction", {}, "Faction1"),
+        ("MPSkirmishDefenderFaction", {}, "Faction2"),
+        ("MPSkirmishTechLevel", {}, "2"),
+        ("PreviewLoadingTextureName", {}, "FAR_20x22_MAP_04_1918.tga"),
     ):
-        ET.SubElement(inst, tag).text = value
+        ET.SubElement(inst, tag, attrs).text = value
+    ET.SubElement(ET.SubElement(inst, "LoadingTextureNames"), "Entry").text = "Empty.tga"
+    ET.SubElement(ET.SubElement(inst, "RandomLoadingTextIDs"), "Entry").text = "TEXT_V2_TEST_MODSETTINGS_DESC"
+    flag_pos = ET.SubElement(inst, "MapFlagPosition", {"network": "client"})
+    ET.SubElement(flag_pos, "X").text = "187"
+    ET.SubElement(flag_pos, "Y").text = "421"
     inst_xml = "Data/XML/V2_TEST_ModSettings.xml"
     links = ET.Element("ModConfigs")
     config = ET.SubElement(links, "ModConfig")
