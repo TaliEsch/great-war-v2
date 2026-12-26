@@ -1,20 +1,20 @@
-"""Objective Stage 1 & Stage 2 AI run grader across all rotated damage, error, and mod logs.
+"""Objective Stage 1, 2, and 6 AI run grader across all rotated damage, error, and mod logs.
 
 Parses every rotated ``InstanceLog_Damage_16000.txt*`` file in chronological order,
 filters strictly to the run's UTC window and AI owner avatar (Skirmish ``TEXT_AI_NAME_*``
 or Campaign ``AIPLAYER`` / ``AIPLAYER_*`` — never by faction name string), pairs
-``Found file`` ``V2_TEST_*.lua`` (Stage 1)
-or ``V2_TEST2_*.lua`` (Stage 2) / ``*_ack.lua`` receipts from ``Mod_Log_16000.txt*``,
-checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to close-contact ``atk_wave_arrived``
-timing window (or bounded ``0-240 s`` ``atk_called_off`` to Wave 2 ``atk_wave_arrived``
-window when an intervening ``HOLD_REBUILD`` occurred), requires paired ``ax_*``/``vg_*``
-coordinate receipts with vanguard
-arrival within the axis sector, enforces the mandatory ``>= 10`` post-arrival
-AI mobile-unit contact hits gate against player units and ``atk_fallback`` rejection
-(``--stage auto|1|2``), scans
-``InstanceErrorLog_16000.txt*`` and ``InstanceLog_16000.txt*`` for Lua errors and
-bad-state assertions, and emits a repeatable PASS/FAIL/INCONCLUSIVE verdict with
-raw evidence counts.
+``Found file`` ``V2_TEST_*.lua`` (Stage 1), ``V2_TEST2_*.lua`` (Stage 2), or
+``V2_TEST6_*.lua`` (Stage 6 strategic Campaign) / ``*_ack.lua`` receipts from
+``Mod_Log_16000.txt*``, checks the Stage 2 ``0-120 s`` ``atk_prep_fired`` to
+close-contact ``atk_wave_arrived`` timing window (or bounded ``0-240 s``
+``atk_called_off`` to Wave 2 ``atk_wave_arrived`` window when an intervening
+``HOLD_REBUILD`` occurred), requires paired ``ax_*``/``vg_*`` coordinate receipts
+with vanguard arrival within the axis sector, enforces the mandatory ``>= 10``
+post-arrival AI mobile-unit contact hits gate against player units and
+``atk_fallback`` rejection (``--stage auto|1|2|6``), enforces Stage 6 strategic
+receipts and zero cap/reload/overcap faults, scans ``InstanceErrorLog_16000.txt*``
+and ``InstanceLog_16000.txt*`` for Lua errors and bad-state assertions, and emits a
+repeatable PASS/FAIL/INCONCLUSIVE verdict with raw evidence counts.
 """
 
 from __future__ import annotations
@@ -45,8 +45,11 @@ _DAMAGE_RE = re.compile(
 )
 _RECEIPT_RE = re.compile(r"Found file\b.*V2_TEST_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
 _RECEIPT2_RE = re.compile(r"Found file\b.*V2_TEST2_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
+_RECEIPT6_RE = re.compile(r"Found file\b.*V2_TEST6_([A-Za-z0-9_]+)\.lua\b", re.IGNORECASE)
 _TACTICAL_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_TACTICAL\.lua\b", re.IGNORECASE)
+_STRATEGIC_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_STRATEGIC\.lua\b", re.IGNORECASE)
 _DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST2?_(?:atk_)?delegate_ok\.lua\b", re.IGNORECASE)
+_STRAT_BOOT_RE = re.compile(r"Found file\b.*V2_TEST6_strat_init\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
     r"(?:Lua error|LUA_ERROR|\bScript error|stack traceback|attempt to (?:index|call|perform)|"
     r"BAD DATA|InWire|invalid state)",
@@ -89,7 +92,8 @@ _QUIET_FORBIDDEN_EXACT = frozenset(
     }
 )
 _QUIET_FORBIDDEN_TICK_TAGS = ("_l1", "_tank", "_contest", "_p20", "_p40", "_p60")
-_EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback", "atk_fallback"})
+_EXPLICIT_FAULTS = frozenset({"delegate_fallback", "defend_fallback", "atk_fallback", "strat_built_overcap"})
+_STAGE6_REQUIRED = ("strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok")
 _STAGE2_REQUIRED = (
     "atk_delegate_ok",
     "atk_mode_on",
@@ -172,7 +176,7 @@ class ModLogSummary:
 
 @dataclass
 class GradeReport:
-    """Structured Stage 1 or Stage 2 grading verdict and raw evidence counts."""
+    """Structured Stage 1, Stage 2, or Stage 6 grading verdict and raw evidence counts."""
 
     evidence_dir: str
     mode: str
@@ -243,7 +247,11 @@ def _parse_phase_log(phase_path: Path) -> tuple[datetime | None, datetime | None
     return first_ts, last_ts, first_move
 
 
-def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime | None, datetime | None]:
+def _scan_mod_boots(
+    log_dir: Path, floor_ts: datetime | None, *, strategic: bool = False
+) -> tuple[datetime | None, datetime | None]:
+    script_re = _STRATEGIC_SCRIPT_RE if strategic else _TACTICAL_SCRIPT_RE
+    boot_re = _STRAT_BOOT_RE if strategic else _DELEGATE_BOOT_RE
     script_boots: list[datetime] = []
     delegate_boots: list[datetime] = []
     last_ts: datetime | None = None
@@ -253,9 +261,9 @@ def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime 
                 ts = parse_log_ts(line)
                 if ts is None:
                     continue
-                if _TACTICAL_SCRIPT_RE.search(line):
+                if script_re.search(line):
                     script_boots.append(ts)
-                elif _DELEGATE_BOOT_RE.search(line):
+                elif boot_re.search(line):
                     delegate_boots.append(ts)
                 last_ts = ts if last_ts is None else max(last_ts, ts)
     boots = script_boots or delegate_boots
@@ -264,6 +272,10 @@ def _scan_mod_boots(log_dir: Path, floor_ts: datetime | None) -> tuple[datetime 
     if floor_ts is not None:
         in_run = [b for b in boots if b >= floor_ts]
         return (in_run[0] if in_run else boots[-1]), last_ts
+    if strategic and delegate_boots:
+        init_ts = delegate_boots[-1]
+        prior_scripts = [b for b in script_boots if b <= init_ts]
+        return (prior_scripts[-1] if prior_scripts else init_ts), last_ts
     return boots[-1], last_ts
 
 
@@ -282,11 +294,13 @@ def resolve_window(
     ev_dir: Path,
     start_override: str | None = None,
     end_override: str | None = None,
+    *,
+    strategic: bool = False,
 ) -> tuple[datetime, datetime, datetime | None]:
-    """Infer the run UTC window anchored to phase.log and latest tactical boot."""
+    """Infer the run UTC window anchored to phase.log and latest AI boot."""
     p_start, p_end, first_move = _parse_phase_log(ev_dir / "phase.log")
     log_dir = ev_dir / "log"
-    m_start, m_end = _scan_mod_boots(log_dir, p_start)
+    m_start, m_end = _scan_mod_boots(log_dir, p_start, strategic=strategic)
     start = parse_iso_utc(start_override) if start_override else (m_start or p_start)
     if start is None:
         raise ValueError(f"Could not determine run start UTC in {ev_dir}")
@@ -520,12 +534,15 @@ def parse_mod_log(
     window_end: datetime,
     prefix: str = "V2_TEST",
 ) -> ModLogSummary:
-    """Extract paired ``Found file`` ``V2_TEST_*`` or ``V2_TEST2_*`` receipts and Lua/assertion errors."""
+    """Extract paired ``Found file`` receipts and Lua/assertion errors.
+
+    Matches ``V2_TEST_*`` (Stage 1), ``V2_TEST2_*`` (Stage 2), or ``V2_TEST6_*`` (Stage 6).
+    """
     summary = ModLogSummary()
     base_seen: dict[str, tuple[str, float]] = {}
     acks: set[str] = set()
     raw_coords: list[tuple[float, str]] = []
-    receipt_re = _RECEIPT2_RE if prefix == "V2_TEST2" else _RECEIPT_RE
+    receipt_re = {"V2_TEST": _RECEIPT_RE, "V2_TEST2": _RECEIPT2_RE, "V2_TEST6": _RECEIPT6_RE}[prefix]
     window = (window_start, window_end)
     for last_ts, line in _iter_window_lines(log_dir, "Mod_Log_16000.txt", window):
         if _LUA_ERROR_RE.search(line):
@@ -795,6 +812,40 @@ def grade_stage2(
     )
 
 
+def _evaluate_stage6_gates(mod_log: ModLogSummary) -> tuple[str, list[str]]:
+    reasons = _collect_common_log_failures(mod_log)
+    paired = set(mod_log.paired)
+    for req in _STAGE6_REQUIRED:
+        if req not in paired:
+            reasons.append(f"missing_{req}")
+    return ("PASS" if not reasons else "FAIL (stage6)"), reasons
+
+
+def grade_stage6(
+    ev_dir: Path,
+    start_override: str | None = None,
+    end_override: str | None = None,
+) -> GradeReport:
+    """Grade a Stage 6a+6b Strategic Campaign AI play-evidence folder objectively."""
+    window_start, window_end, first_move = resolve_window(ev_dir, start_override, end_override, strategic=True)
+    log_dir = ev_dir / "log"
+    mod_log = parse_mod_log(log_dir, window_start, window_end, prefix="V2_TEST6")
+    verdict, reasons = _evaluate_stage6_gates(mod_log)
+    sensing = sorted(r for r in mod_log.paired if r.startswith("strat_"))
+    return GradeReport(
+        evidence_dir=str(ev_dir),
+        mode="stage6",
+        window_start=fmt_utc(window_start) or "",
+        window_end=fmt_utc(window_end) or "",
+        first_move_utc=fmt_utc(first_move),
+        verdict=verdict,
+        reasons=reasons,
+        sensing_receipts=sensing,
+        damage=DamageSummary(),
+        mod_log=mod_log,
+    )
+
+
 def format_report(report: GradeReport) -> str:
     """Format a GradeReport as a concise plain-text evidence table."""
     top_types = ", ".join(f"{name}={cnt}" for name, cnt in list(report.damage.ai_unit_types.items())[:5]) or "none"
@@ -851,6 +902,13 @@ def format_report(report: GradeReport) -> str:
 
 
 def _detect_stage(ev_dir: Path, start_override: str | None, end_override: str | None) -> str:
+    try:
+        s_start, s_end, _ = resolve_window(ev_dir, start_override, end_override, strategic=True)
+        mod6 = parse_mod_log(ev_dir / "log", s_start, s_end, prefix="V2_TEST6")
+        if mod6.paired or mod6.unpaired:
+            return "6"
+    except ValueError:
+        pass
     window_start, window_end, _ = resolve_window(ev_dir, start_override, end_override)
     mod2 = parse_mod_log(ev_dir / "log", window_start, window_end, prefix="V2_TEST2")
     return "2" if mod2.paired or mod2.unpaired else "1"
@@ -858,16 +916,18 @@ def _detect_stage(ev_dir: Path, start_override: str | None, end_override: str | 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for grading an evidence folder."""
-    parser = argparse.ArgumentParser(description="Grade a Stage 1 or Stage 2 AI play-evidence folder objectively.")
+    parser = argparse.ArgumentParser(description="Grade a Stage 1, 2, or 6 AI play-evidence folder objectively.")
     parser.add_argument("evidence_dir", type=Path, help="Path to evidence folder containing log/ and phase.log")
-    parser.add_argument("--stage", choices=("auto", "1", "2"), default="auto")
+    parser.add_argument("--stage", choices=("auto", "1", "2", "6"), default="auto")
     parser.add_argument("--mode", choices=("auto", "contact", "quiet"), default="auto")
     parser.add_argument("--start", default=None, help="Optional UTC start override (YYYY-MM-DD HH:MM:SSZ)")
     parser.add_argument("--end", default=None, help="Optional UTC end override (YYYY-MM-DD HH:MM:SSZ)")
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON instead of text")
     args = parser.parse_args(argv)
     stage = _detect_stage(args.evidence_dir, args.start, args.end) if args.stage == "auto" else args.stage
-    if stage == "2":
+    if stage == "6":
+        report = grade_stage6(args.evidence_dir, start_override=args.start, end_override=args.end)
+    elif stage == "2":
         report = grade_stage2(args.evidence_dir, start_override=args.start, end_override=args.end)
     else:
         report = grade_stage1(args.evidence_dir, mode=args.mode, start_override=args.start, end_override=args.end)

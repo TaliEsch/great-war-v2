@@ -408,7 +408,7 @@ local function make_strat_env(opts)
             self.StrategicSupplyBalance = state.supply
         end,
         BuildCorpsShoppingList = function() end,
-        OnAIClearedToStart = function() end,
+        OnAIClearedToStart = function(_, _) end,
         EndTurn = function() end,
         PlanAttacks = function() end,
         ConductEspionage = function()
@@ -439,7 +439,9 @@ local function make_strat_env(opts)
         if name == 'AI.TGWStrategicAI' then
             return true
         end
-        return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', make_env())
+        local sub_env = make_env()
+        sub_env.require = env.require
+        return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', sub_env)
     end
     load_mod(root_lua .. 'AI/V2_BestAI_Strategic.lua', env)
     return env, state
@@ -538,12 +540,24 @@ local function test_cdata_proxy_maxed_structures_espionage_and_noncaching_requir
     confirm(state.require_counts['AI.V2_Strategies.V2_AI_Strategic'] == 1)
     confirm(state.require_counts['V2.Core'] == 1)
 
-    -- Nil HeatMap with nonzero HeatMapSize (post-reload before first heatmap) must NOT error!
+    -- Nil HeatMap with nonzero HeatMapSize (post-reload before first heatmap) must NOT error
+    -- AND must preserve any previously persisted combat_heat entries!
     local env_nil = make_strat_env({ nil_heatmap = true })
     env_nil.InitializeAI(1, 'CENTRAL_POWERS')
     env_nil.TGWStrategicAI:BuildStructures()
     env_nil.TGWStrategicAI:ConductMovement()
     confirm(env_nil.V2_BestAI_Strat_StoreRoot() ~= nil)
+    -- Seed combat_heat on a valid HeatMap, then clear HeatMap to nil and confirm heat is preserved.
+    local env_keep = make_strat_env({ gold = 2500, supply = 2000 })
+    env_keep.InitializeAI(1, 'CENTRAL_POWERS')
+    env_keep.TGWStrategicAI:BuildStructures()
+    local heat_before =
+        env_keep.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.combat_heat[19]
+    confirm(heat_before ~= nil and heat_before > 0)
+    env_keep.TGWStrategicAI.HeatMap = nil
+    env_keep.TGWStrategicAI:BuildStructures()
+    local heat_after = env_keep.V2_BestAI_Strat_StoreRoot().slots.enemy_commander_strategic.data.combat_heat[19]
+    confirm(heat_after == heat_before)
 end
 
 local function test_full_map_150_region_heatmap_budget()
@@ -652,9 +666,90 @@ local function test_support_stack_refusal_nationality_and_pg_load_restore()
     confirm(restored_sd.cpp_refused_stack == true and restored_sd.reserve_major == 780)
 end
 
+local function test_stage6_witness_receipts()
+    local extracted = (arg[1] and arg[1] ~= '') and true or false
+    local env, state = make_strat_env({
+        gold = 2500,
+        supply = 2000,
+        proxy_heatmap = true,
+        proxy_lists = true,
+        cpp_allow_stack = false,
+        build_costs = {
+            STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01 = 400,
+            STRATEGIC_STRUCTURE_HOSPITAL_01 = 500,
+        },
+        buildable_structures = {
+            [19] = {
+                { Name = 'STRATEGIC_STRUCTURE_SUPPLY_DEPOT_01', Category = 'SupplyDepot', BuildCost = 400 },
+            },
+            [20] = { { Name = 'STRATEGIC_STRUCTURE_HOSPITAL_01', Category = 'Hospital', BuildCost = 500 } },
+        },
+    })
+    local seen = {}
+    if not extracted then
+        local w_mod = load_mod('tools/lua/V2_TESTAiStage6.lua', make_env())
+        env.V2_BestAI_Strat_AttachWitness(w_mod.create(function(name)
+            seen[name] = true
+            return true
+        end))
+    end
+    env.InitializeAI(1, 'CENTRAL_POWERS')
+    local ai = env.TGWStrategicAI
+    ai.OnAIClearedToStart(nil, { self = ai })
+    ai:BuildStructures()
+    ai:ConductMovement()
+    ai:EndTurn()
+    -- Simulate PG_Load restore into a second VM with the witness attached.
+    local saved_plain = Util.copy(env.V2_BestAI_StratState)
+    local env2, state2 = make_strat_env({ proxy_heatmap = true })
+    if not extracted then
+        local w_mod2 = load_mod('tools/lua/V2_TESTAiStage6.lua', make_env())
+        env2.V2_BestAI_Strat_AttachWitness(w_mod2.create(function(name)
+            seen[name] = true
+            return true
+        end))
+    end
+    env2.V2_BestAI_StratState = saved_plain
+    env2.TGWStrategicAI.OnAIClearedToStart(nil, { self = env2.TGWStrategicAI })
+
+    local expected = {
+        'AI.V2_TEST6_strat_init',
+        'AI.V2_TEST6_strat_turn_1',
+        'AI.V2_TEST6_strat_end_turn',
+        'AI.V2_TEST6_strat_floor_ok',
+        'AI.V2_TEST6_strat_atk_cap_ok',
+        'AI.V2_TEST6_strat_built_depot',
+        'AI.V2_TEST6_strat_built_cap2',
+        'AI.V2_TEST6_strat_sup_stack_refused',
+        'AI.V2_TEST6_strat_reload_ok',
+    }
+    for i = 1, #expected do
+        local key = expected[i]
+        if extracted then
+            local hit = (state.require_counts[key] or 0) + (state2.require_counts[key] or 0)
+            local ack = (state.require_counts[key .. '_ack'] or 0) + (state2.require_counts[key .. '_ack'] or 0)
+            confirm(hit >= 1 and ack >= 1, 'missing extracted paired receipt: ' .. key)
+        else
+            confirm(seen[key] == true, 'missing witness receipt: ' .. key)
+        end
+    end
+    -- Verify min_def drift outside [1, 2] triggers strat_cap_fault in V2_TESTAiStage6.
+    local drift_seen = {}
+    local drift_w = load_mod(
+        extracted and (root_lua .. 'AI/V2_TESTAiStage6.lua') or 'tools/lua/V2_TESTAiStage6.lua',
+        make_env()
+    ).create(function(name)
+        drift_seen[name] = true
+        return true
+    end)
+    drift_w.on_turn_cleared({ Behavior_MaximumAttackCorps = 10, Behavior_MinimumDefenseCorps = 3 }, {})
+    confirm(drift_seen['AI.V2_TEST6_strat_cap_fault'] == true)
+end
+
 test_pure_core_store_and_rules()
 test_pure_support_nationality_and_building_roi()
 test_cdata_proxy_maxed_structures_espionage_and_noncaching_require()
 test_full_map_150_region_heatmap_budget()
 test_support_stack_refusal_nationality_and_pg_load_restore()
+test_stage6_witness_receipts()
 print('test_enemy_commander_strategic: PASS')

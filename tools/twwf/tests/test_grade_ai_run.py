@@ -779,6 +779,87 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.verdict, "FAIL (stage2)")
             self.assertIn("prep_to_arrival_out_of_window(165.5s)", report.reasons)
 
+    @staticmethod
+    def _write_stage6(root: Path, tags: list[str], *, error_line: str = "") -> Path:
+        log_dir = root / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "[0x1]:12-26-2026 03:00:00,000|  Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_STRATEGIC.LUA in X"
+        ]
+        for idx, name in enumerate(tags):
+            ts = f"12-26-2026 03:00:{idx + 1:02d},000"
+            lines.append(f"[0x1]:{ts}|  Found file AI/V2_TEST6_{name}.lua in X")
+            lines.append(f"[0x1]:{ts}|  Found file AI/V2_TEST6_{name}_ack.lua in X")
+        (log_dir / "Mod_Log_16000.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (log_dir / "InstanceErrorLog_16000.txt").write_text(error_line, encoding="utf-8")
+        return root
+
+    def test_stage6_auto_detect_pass_and_fault_rejection(self):
+        base = [
+            "strat_init",
+            "strat_turn_1",
+            "strat_floor_ok",
+            "strat_atk_cap_ok",
+            "strat_end_turn",
+            "strat_built_depot",
+            "strat_built_cap2",
+            "strat_sup_stack_refused",
+            "strat_reload_ok",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(Path(tmp), base)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = grade_ai_run.main([str(ev)])
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn("VERDICT: PASS (mode=stage6)", out)
+            self.assertIn("strat_sup_stack_refused", out)
+            self.assertIn("strat_reload_ok", out)
+
+        # Overcap (>2 buildings/turn) or missing required receipt MUST FAIL stage6.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(Path(tmp), [*base, "strat_built_overcap"])
+            report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(report.verdict, "FAIL (stage6)")
+            self.assertIn("strat_built_overcap", report.mod_log.faults)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(Path(tmp), ["strat_init", "strat_floor_ok"])
+            report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(report.verdict, "FAIL (stage6)")
+            self.assertIn("missing_strat_turn_1", report.reasons)
+            self.assertIn("missing_strat_atk_cap_ok", report.reasons)
+
+        # Multi-boot Save & Reload without phase.log anchors on the campaign start (before reload),
+        # retaining strat_init + Turn 1-2 faults/Lua errors AND post-reload strat_reload_ok.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage6(
+                Path(tmp),
+                ["strat_init", "strat_turn_1", "strat_floor_ok", "strat_atk_cap_ok", "strat_end_turn"],
+            )
+            with (ev / "log" / "Mod_Log_16000.txt").open("a", encoding="utf-8") as handle:
+                handle.write(
+                    "[0x1]:12-26-2026 03:02:00,000|  "
+                    "Found file LUAVERSIONS\\CURRENT\\LUA\\AI\\V2_BESTAI_STRATEGIC.LUA in X\n"
+                    "[0x1]:12-26-2026 03:02:01,000|  Found file AI/V2_TEST6_strat_reload_ok.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:01,000|  Found file AI/V2_TEST6_strat_reload_ok_ack.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:02,000|  Found file AI/V2_TEST6_strat_turn_2.lua in X\n"
+                    "[0x1]:12-26-2026 03:02:02,000|  Found file AI/V2_TEST6_strat_turn_2_ack.lua in X\n"
+                )
+            report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(report.verdict, "PASS", report.reasons)
+            self.assertIn("strat_init", report.sensing_receipts)
+            self.assertIn("strat_reload_ok", report.sensing_receipts)
+            self.assertIn("strat_turn_2", report.sensing_receipts)
+            # Pre-reload Lua error on Turn 1 MUST NOT be dropped after reload.
+            (ev / "log" / "InstanceErrorLog_16000.txt").write_text(
+                "[0x1]:12-26-2026 03:00:30,000|  Lua error: turn 1 failure\n", encoding="utf-8"
+            )
+            err_report = grade_ai_run.grade_stage6(ev)
+            self.assertEqual(err_report.verdict, "FAIL (stage6)")
+            self.assertEqual(err_report.mod_log.lua_errors, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

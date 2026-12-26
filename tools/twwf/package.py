@@ -1068,6 +1068,7 @@ def _personalities(*, silent):
 MEASURE_GUIDE = "docs/tests/ai-measure.md"
 AI_STUDY = ROOT.parent / "gq-ai-consolidate/work/mod/Data"
 AI_ENTRY = LUA + "AI/V2_BestAI_Tactical.lua"
+AI_STRATEGIC_ENTRY = LUA + "AI/V2_BestAI_Strategic.lua"
 AI_LABELS = "Text/V2_BestAI_Difficulty.tsv"
 AI_IMPORTS = 16
 AI_FAIR = "XML/V2_BestAI_Difficulty.xml"
@@ -1407,8 +1408,16 @@ def _ai_receipts(files, prefix, names):
         files[f"{LUA}AI/{key}_ack.lua"] = b"return true\n"
 
 
+def _stage_ai_base(rev, witness_name, mod_paths):
+    witness = f"tools/lua/{witness_name}.lua"
+    kit = snapshot(rev, [witness, *mod_paths])
+    files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
+    player_only(files)
+    files[f"{LUA}AI/{witness_name}.lua"] = kit[witness]
+    return files
+
+
 def _tactical_ai_archive(rev, out, validate, spec):
-    witness = f"tools/lua/{spec['witness']}.lua"
     mod_paths = [
         "mod/" + META,
         "mod/" + AI_ENTRY,
@@ -1416,10 +1425,7 @@ def _tactical_ai_archive(rev, out, validate, spec):
         *(f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua" for s in spec["mechanics"]),
         *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in spec["strategies"]),
     ]
-    kit = snapshot(rev, [witness, *mod_paths])
-    files = {path.removeprefix("mod/"): data for path, data in kit.items() if path.startswith("mod/")}
-    player_only(files)
-    files[f"{LUA}AI/{spec['witness']}.lua"] = kit[witness]
+    files = _stage_ai_base(rev, spec["witness"], mod_paths)
     attach = f"\nV2_BestAI_AttachWitness(require('AI.{spec['witness']}').create(require))\n".encode()
     files[AI_ENTRY] = files[AI_ENTRY].rstrip(b"\n") + attach
     _bind_tactical_ai(files, {})
@@ -1530,6 +1536,64 @@ def stage2_ai_archive(rev, out, validate):
             "subcard": "STAGE 2    /    ATTACKING",
         },
     )
+
+
+STAGE6_AI_GUIDE = "docs/tests/ai-stage6.md"
+STAGE6_AI_RECEIPTS = (
+    "strat_init",
+    "strat_turn_1",
+    "strat_turn_2",
+    "strat_turn_3",
+    "strat_turn_4",
+    "strat_turn_5",
+    "strat_turn_6",
+    "strat_end_turn",
+    "strat_floor_ok",
+    "strat_atk_cap_ok",
+    "strat_cap_fault",
+    "strat_reload_ok",
+    "strat_reload_fault",
+    "strat_built_depot",
+    "strat_built_hospital",
+    "strat_built_other",
+    "strat_built_cap2",
+    "strat_built_overcap",
+    "strat_sup_stack_ok",
+    "strat_sup_stack_refused",
+)
+
+
+def stage6_ai_archive(rev, out, validate):
+    """Seal the repo-native Stage 6a+6b Strategic Campaign AI test kit (no DLL, stock difficulty & weather)."""
+    mod_paths = [
+        "mod/" + META,
+        "mod/" + AI_ENTRY,
+        "mod/" + AI_STRATEGIC_ENTRY,
+        *(f"mod/{LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
+        *(
+            f"mod/{LUA}V2/Mechanics/enemy_commander{s}.lua"
+            for s in ("", "Data", "_attack", "_attackData", "_strategic", "_strategicData")
+        ),
+        *(f"mod/{LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "Strategic")),
+    ]
+    files = _stage_ai_base(rev, "V2_TESTAiStage6", mod_paths)
+    attach = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))\n"
+    files[AI_STRATEGIC_ENTRY] = files[AI_STRATEGIC_ENTRY].rstrip(b"\n") + attach
+    pers = _personalities(silent=False)
+    require(pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1)
+    files["Data/XML/AIDefaultPersonalities.xml"] = pers.replace(
+        b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua"
+    ).replace(b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua")
+    files[CONFIG] = xml_bytes(ET.fromstring("<ModConfigs><ModConfig/></ModConfigs>"))
+    _ai_receipts(files, "V2_TEST6", STAGE6_AI_RECEIPTS)
+    _test_identity(
+        files,
+        "ai-stage6",
+        "Stage 6a+6b strategic AI Campaign test (1916 Turn 1-3 + Save/Reload, Soldier 1.0x, stock weather).",
+        "STRATEGIC  /  AI STAGE 6",
+        "STAGE 6    /    CAMPAIGN",
+    )
+    return _test_archive(rev, out, files, "ai-stage6", validate)
 
 
 def entry_archive(rev, out, validate):
@@ -3093,6 +3157,9 @@ def _test_archive(rev, out, files, name, validate):
         "flank": FLANK_GUIDE,
         "approach": APPROACH_GUIDE,
         "ai": MEASURE_GUIDE,
+        "ai-stage1": STAGE1_AI_GUIDE,
+        "ai-stage2": STAGE2_AI_GUIDE,
+        "ai-stage6": STAGE6_AI_GUIDE,
         "entry": ENTRY_GUIDE,
         "wallet": WALLET_GUIDE,
         "silent": SILENT_GUIDE,
