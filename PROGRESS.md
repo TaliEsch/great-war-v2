@@ -4,7 +4,7 @@
 
 26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
 
-26 Dec · **[Nancy](docs/tests/nancy.md), deployment.** P232a stopped in Mod Manager. P232b reached campaign start but timed out before a manual save. Cleanup confirmed for both. P232c reached Fort Overlook with the Germans in the south. No verdict yet on the French defence or the wet crossing.
+26 Dec · **[Nancy](docs/tests/nancy.md), player 0.22.** P232c: Gemini confirmed a muddy crossing slowed regular German infantry. Claude confirmed the French defence. The fort and a machine-gun nest opened fire and the French took Y. The game returned to campaign. No claim on the exact speed, painted cover, weather or the attack planner. P232a and b stopped in setup.
 
 26 Dec · **[River fronts](docs/FRONT.md), offline.** The player table now continues Thionville beyond Ornes and adds three levels each at Château-Thierry, Soissons, Stenay and Péronne. The compact Clignon rehearsal carries a third trench that stays behind on a longer advance. This is not play evidence.
 
