@@ -47,6 +47,25 @@ return lib
         self.xml.write_text(f"<ObjectTypeList>{body}</ObjectTypeList>")
         return data.check_xml(self.mod, self.stock)
 
+    def test_campaign_ground_rejects_missing_repeated_or_misassigned_regions(self):
+        source = Path("mod/Data/XML/V2_GroundEffects.xml").read_text()
+        self.xml.write_text(source)
+        self.assertEqual(data.check_xml(self.mod, None), 11)
+        for old, new in (
+            ('network="server"', 'network="client"'),
+            ('overwrite=""', 'append=""'),
+            ('CanInstantiate="false"', 'CanInstantiate="true"'),
+            ("Region_Water_00", "Region_Cover_00"),
+            ("Capturable_Region_Allied_03", "Capturable_Region_Allied_04"),
+            ("Capture_Point_German", "Capture_Point_Allied"),
+            ("Muddy_Terrain", "Dry_Terrain"),
+            ("<Name>Region_Cover_00</Name>", ""),
+            (next(line for line in source.splitlines() if "Region_Water_00" in line), ""),
+        ):
+            self.xml.write_text(source.replace(old, new, 1))
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                data.check_xml(self.mod, None)
+
     def test_forward_reference_modify_and_separate_namespaces(self):
         refs = self.objects("""
 <ObjectTypeClass Name="Base" Modify="">
@@ -456,6 +475,31 @@ Known_Timer()
             path.write_text(source)
         bread.rename(folder / "V2_Similar.lua")
         with self.assertRaisesRegex(ValueError, "Main"):
+            data.check_lua(self.mod, self.stock, self.manual)
+
+    def test_frost_requires_the_campaign_weather_callback(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        cold = folder / "V2_Ground_Frost.lua"
+        painted = folder / "V2_Ground_Painted.lua"
+        cold.write_text("function Check_Weather() end")
+        hook = "require('MapScripts.V2_Ground_Frost')"
+        campaign = "require('MapScripts.FAR_20x22_MAP_03')"
+        for script in (hook, hook + "\n" + campaign):
+            painted.write_text(script)
+            with self.subTest(script=script), self.assertRaisesRegex(ValueError, "no stock weather"):
+                data.check_lua(self.mod, None, None)
+        painted.write_text(campaign + "\n" + hook)
+        self.assertEqual(data.check_lua(self.mod, None, None), 0)
+        stock = self.stock / "lua/lua/MapScripts/FAR_20x22_MAP_03.lua"
+        stock.parent.mkdir(parents=True)
+        stock.write_text("local function Check_Weather() end")
+        with self.assertRaisesRegex(ValueError, "no stock weather"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        stock.write_text(cold.read_text())
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        painted.rename(folder / "V2_Similar.lua")
+        with self.assertRaisesRegex(ValueError, "no stock weather"):
             data.check_lua(self.mod, self.stock, self.manual)
 
     def test_march_roles_cannot_loan_each_other_native_writes(self):

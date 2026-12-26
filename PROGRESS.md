@@ -2,9 +2,15 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
+
+26 Dec · **[Nancy](docs/tests/nancy.md), player 0.22.** P232c: Gemini confirmed a muddy crossing slowed regular German infantry. Claude confirmed the French defence. The fort and a machine-gun nest opened fire and the French took Y. The game returned to campaign. No claim on the exact speed, painted cover, weather or the attack planner. P232a and b stopped in setup.
+
+26 Dec · **[River fronts](docs/FRONT.md), offline.** The player table now continues Thionville beyond Ornes and adds three levels each at Château-Thierry, Soissons, Stenay and Péronne. The compact Clignon rehearsal carries a third trench that stays behind on a longer advance. This is not play evidence.
+
 26 Dec · **[P229a](docs/tests/vionville.md), player 0.19.** Gemini and Claude confirmed a May Allied attack on Metz 20:2. After paying for carts the player dug a trench at Vionville, manned it with two regular French companies and collected Field Trials on return. The German commander sited two manned works. Metz held. No End Turn.
 
-26 Dec · **[Clignon](maps/chateau-thierry/README.md) and [Péronne](maps/peronne/README.md), offline.** Moved three flags and adjusted the left approach and sector boundaries at the Clignon. All 23 pre-editor fields now have room for paid starts in every sector on both sides, including scenery and entrance clearance. Recheck the exact sites against each export. Péronne’s long rear came from the TED; its open Brush is inherited, including stock reserve cells now in play. Preserve the original readback.
+26 Dec · **[Clignon](maps/chateau-thierry/README.md) and [Péronne](maps/peronne/README.md), offline.** Moved three flags and adjusted the left approach and sector boundaries at the Clignon. All 23 pre-editor fields now have room for paid starts in every sector on both sides, including scenery and entrance clearance. Use the saved layers, not these layouts, for the final paid-start check. Péronne’s long rear came from the TED; its open Brush is inherited, including stock reserve cells now in play. Preserve the original readback.
 
 26 Dec · **[P227a](docs/tests/verdun.md#26-dec--p227a-on-the-player-field), player 0.18.** Gemini confirmed a paid German attack at Verdun 19:2. Bois des Caures loaded. The player dug and manned a trench, fought briefly and returned to a Minor Loss. A hold, not a crossing or another verified mechanic.
 
@@ -12,7 +18,7 @@
 
 26 Dec · **[Verdun](docs/FRONT.md), offline.** The player archive binds four fields to the same depths for both armies. Checked 20 starts against the saved terrain, generated 16 templates and replayed the extracted campaign on both seats.
 
-26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Pargny and Givry now have dry HQs and exact shifted copies. Claude cleared the editor after these moves. Péronne d1 closed on 24 Dec; no replacement save yet.
+26 Dec · **[Water joins](docs/designs/map-layout.md#checklist-before-the-map-editor), offline.** First survey of 14 saved fields and nine western layouts flagged seven: Château-Thierry d1–2, Thionville d3, Soissons d1–3 and Stenay d3. The second Soissons survey omitted a captured brook. Both Meaux joins match. All four regional recipe corrections are in source. The offline recheck covered all 23 fields, not new saved exports. Pargny and Givry now have dry HQs and exact shifted copies. Claude cleared the editor after these moves. The [thirteen new saves](maps/ridge-saves.md) include a replacement at Péronne d1. Its short rear held and the movement grid survived unchanged. Inspect Stenay in the final appearance pass: the editor viewport was black on all three high fields.
 
 26 Dec · **[Enemy Commander](docs/tests/ai-stage6.md).** P223d: both graders confirmed tactical control through the captures in skirmish. P225c: both confirmed completed hospitals at regions 40 and 43 after reload. Integrated switches #810 and #816. P226a partial; P226b passed. Stage 4 personas and support-stack correction integrated. P228a: independent confirmation of all 38 ordered AI structures in the trench siting test. No ledger promotion.
 
@@ -88,7 +94,9 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
 2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. No new verification count.
 
-**Player archive:** [0.19](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. Four Verdun, three Metz and three Meaux fields registered. Other regional saves and settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
+**Ground effects.** Campaign fields now request the game’s cover and shallow-water rules. The Nancy test checks unit cards, a wet crossing and the defending commander. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
+
+**Player archive:** [0.22](docs/FRONT.md) now includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 30 map overrides across eight regions. In P233a Gemini confirmed the first flag record but failed the return from a different border. The marker and paid-turn guard remain unverified. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 
@@ -170,7 +178,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
-- #858: the final wood-floor pass still clears its temporary pasture mask after the blend, and a faint edge can brighten before the shade cap. All three Soissons fields rebuilt byte-for-byte. The short-rear test checks successive states together. Leave these low findings until a visible fault justifies reopening map production.
+- #873, two medium and one low. Keep the packager’s army and opening checks independent of the Lua it checks. The live scripts repeat the army names and index parents twice, once for template lookup and once for orders. Share those runtime lookups when the approach rules change, with a replay of both seats. Do not change the pinned entries just to move code. Only the approach entry may rebind `InstanceInfo`; its two members stay read-only. Leave the named lint check in place rather than widen permission to every writable table.
 
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
 

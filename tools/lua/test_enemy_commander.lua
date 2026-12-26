@@ -1952,4 +1952,94 @@ test_p220f_wave2_object_damaged_and_wiped_company_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 test_missing_hp_callback_and_missing_get_object_by_id_no_fake_losses()
+
+local function test_patch07_solo_tank_yield_guard()
+    local elastic = Commander.get_persona(CommanderData, 'ELASTIC_COUNTERPUNCHER')
+    -- Passive standoff tank with 0 losses & uncontested must NOT trigger YIELD_TO_NEXT_LINE.
+    local passive = Commander.decide_defense(CommanderData, elastic, {
+        losses_per_min = 0,
+        tank_threat = true,
+        forward_contested = false,
+        has_prepared_rear = true,
+        reserves = 1,
+        supply = 200,
+        yielded = false,
+        arty_ready = true,
+        arty_prep_done = false,
+        elapsed_since_yield = 0,
+    })
+    confirm(passive.action == 'HOLD')
+    -- Active bleed on another sector releases a locked tank-bait yield immediately.
+    local rel_b = Commander.decide_defense(CommanderData, elastic, {
+        losses_per_min = 0,
+        tank_threat = true,
+        forward_contested = true,
+        has_prepared_rear = true,
+        reserves = 1,
+        supply = 200,
+        yielded = true,
+        arty_ready = true,
+        arty_prep_done = false,
+        elapsed_since_yield = 10,
+        other_sector_bleeding = true,
+    })
+    confirm(rel_b.action == 'HOLD' and rel_b.reason == 'release_stale_yield')
+    -- Quiet 60s decay also releases stale yield even if a parked tank sits outside contest range.
+    local rel_t = Commander.decide_defense(CommanderData, elastic, {
+        losses_per_min = 0,
+        tank_threat = true,
+        forward_contested = false,
+        has_prepared_rear = true,
+        reserves = 1,
+        supply = 200,
+        yielded = true,
+        arty_ready = true,
+        arty_prep_done = false,
+        elapsed_since_yield = 60,
+    })
+    confirm(rel_t.action == 'HOLD' and rel_t.reason == 'release_stale_yield')
+end
+
+local function test_patch07_live_rear_killbox_and_other_sector_bleed()
+    local env, orders, _, _, objs = boot_live_defense_env({ force_persona = 'ELASTIC_COUNTERPUNCHER' }, 3)
+    local flank = { id = 4, owner = 1, kind = 'TRENCH_BASIC', x = 5000, y = 1200 }
+    objs.gd.Assets.DefensiveTrenches[#objs.gd.Assets.DefensiveTrenches + 1] = flank
+    objs.by_id[flank.id] = flank
+    objs.c1.x, objs.c1.y = 0, 1200
+    objs.c2.x, objs.c2.y = 0, 400
+    local c3 = objs.def_companies[3]
+    c3.x, c3.y = 5000, 1200
+    -- Settle ticks 1-2 baseline.
+    env.V2_BestAI_DefenseTick()
+    env.V2_BestAI_DefenseTick()
+    -- Heavy pressure on fwd (id=3) triggers YIELD_TO_NEXT_LINE into rear (id=2).
+    local tank = { id = 91, owner = 2, kind = 'COMPANY_TANK_BRITISH_M4', x = 0, y = 1400 }
+    objs.spotted[1] = tank
+    objs.c1.hp = 20
+    env.V2_BestAI_DefenseTick()
+    local st = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st.yielded == true and st.yielded_trench_id == 3)
+    -- Damage taken by defenders inside the staging rear killbox (id=2) must NOT release yield.
+    objs.c2.hp = 20
+    env.V2_BestAI_DefenseTick()
+    st = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st.yielded == true and st.last_action == 'HOLD_REAR_KILLBOX')
+    -- Significant loss (>= 1.5 units) on separate third sector flank (id=4) MUST release yield & clear danger.
+    c3.hp = 30
+    env.V2_BestAI_DefenseTick()
+    st = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(st.yielded == false and st.last_action == 'HOLD')
+    local cleared = false
+    for i = 1, #orders.dangerous do
+        local d = orders.dangerous[i]
+        if d.tr == objs.fwd.id and d.level == 0 then
+            cleared = true
+            break
+        end
+    end
+    confirm(cleared)
+end
+
+test_patch07_solo_tank_yield_guard()
+test_patch07_live_rear_killbox_and_other_sector_bleed()
 print('test_enemy_commander: PASS')

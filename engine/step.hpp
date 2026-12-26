@@ -246,6 +246,28 @@ struct CarryoverOps {
     void (*on_all_vms_closed)() = nullptr;
     void (*set_before_cache_notify)(BeforeCacheNotifyFn fn) = nullptr;
 };
+enum class StoreBridgeErr : std::uint8_t {
+    kOk = 0,
+    kUnavailable = 1,
+    kNotFound = 2,
+    kInvalidJson = 3,
+    kTooLarge = 4,
+    kIoError = 5,
+};
+struct StoreOut {
+    char* data = nullptr;
+    DWORD cap = 0;
+    DWORD length = 0;
+};
+struct WorkshopBridgeOps {
+    DWORD abi = 0;
+    DWORD size = 0;
+    StoreBridgeErr (*settings_read)(StoreOut* out) = nullptr;
+    StoreBridgeErr (*settings_write)(const char* json, DWORD length) = nullptr;
+    StoreBridgeErr (*dll_state_read)(StoreOut* out) = nullptr;
+    StoreBridgeErr (*dll_list_write)(const char* json, DWORD length) = nullptr;
+    bool (*request_restart)() = nullptr;
+};
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
 struct ObserveHost {
@@ -261,6 +283,7 @@ struct ObserveHost {
     bool (*kv_del)(KvView key) = nullptr;
     void (*kv_clear)() = nullptr;
     const CarryoverOps* ext = nullptr;
+    const WorkshopBridgeOps* workshop_ext = nullptr;
 };
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;

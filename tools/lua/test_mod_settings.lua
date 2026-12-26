@@ -242,7 +242,7 @@ local function make_mock_options_scene()
     add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
     local pf_btn = add('ProfanityFilterButton', row2, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
     pf_btn.check_state = 1
-    pf_btn.enabled = true
+    pf_btn.enabled = false
 
     local srow = add('ScrollSpeedGroup', gen, { x = 0, y = 0.34, width = 1, height = 0.068 })
     add('ScrollSpeedText', srow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
@@ -527,6 +527,61 @@ local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
     check(get_sends() - sends_no_clock == 70, 'missing clock does not permanently lock out RPC sends')
 end
 
+local function verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+    UI._reset_for_test()
+    Server._reset_for_test()
+    env.ModSettings = nil
+    env.ModSettingsPending = nil
+    UI.init_client(mock_lazy)
+    local empty_scene = make_mock_options_scene()
+    check(UI.attach(empty_scene), 'attach options tab with zero registered mods')
+    local empty_btn = empty_scene.comps.Main_Menu_Group.children.Mods_Settings_Button
+    fire('Button_Clicked', empty_btn)
+    local expected = {
+        'TEXT_V2_MODS_EMPTY',
+        'TEXT_V2_CREDITS_HEADER',
+        'TEXT_V2_CREDITS_PHOTOS',
+        'TEXT_V2_CREDITS_MUSIC',
+    }
+    for i = 1, #expected do
+        local hdr = empty_scene.comps.Main_Group.children['V2ModHdr_' .. tostring(i)]
+        check(hdr ~= nil, 'empty mods header exists ' .. tostring(i))
+        check(hdr.hidden == false, 'empty mods header visible ' .. tostring(i))
+        check(hdr.text == expected[i], 'empty mods header text ' .. tostring(i))
+    end
+
+    local dense_settings = {}
+    for i = 1, 18 do
+        dense_settings[i] = {
+            key = 'opt_' .. tostring(i),
+            label = 'Option ' .. tostring(i),
+            type = 'bool',
+            default = false,
+        }
+    end
+    check(
+        env.ModSettings.Register({
+            mod_id = 'dense_mod',
+            title = 'Dense Mod',
+            version = '0.1',
+            order = 10,
+            settings = dense_settings,
+        }),
+        'register dense_mod filling all panel rows'
+    )
+    fire('Button_Clicked', empty_scene.comps.Video_Settings_Button)
+    fire('Button_Clicked', empty_btn)
+    local first_hdr = empty_scene.comps.Main_Group.children.V2ModHdr_1
+    check(first_hdr ~= nil, 'dense mod header exists')
+    check(first_hdr.hidden == false, 'dense mod header visible')
+    check(first_hdr.text == 'TEXT_V2_MODS_RAW:Dense Mod', 'dense mod header text')
+    for i = 2, 4 do
+        local hdr = empty_scene.comps.Main_Group.children['V2ModHdr_' .. tostring(i)]
+        check(hdr ~= nil, 'max_rows cutoff header slot exists ' .. tostring(i))
+        check(hdr.hidden == true, 'max_rows cutoff hides Credits row ' .. tostring(i))
+    end
+end
+
 local function run_ui_and_rpc_tests()
     local env = getfenv(0)
     local signals = {}
@@ -542,8 +597,6 @@ local function run_ui_and_rpc_tests()
             return fake_clock
         end,
     }
-    ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
-    local last_dialog = nil
 
     env.Register_GUI_Event_Signal = function(ev, target, fn)
         local entry = { event = ev, target = target, fn = fn, active = true }
@@ -556,12 +609,6 @@ local function run_ui_and_rpc_tests()
     end
     env.Client_Start_SFX_Event_2D = function(name)
         sfx_played[#sfx_played + 1] = name
-    end
-    env.GUI_Construct_Dialog_Params = function(name, text, handler)
-        return { Name = name, CaptionText = text, Handler = handler }
-    end
-    env.GUI_Display_Dialog_Box = function(params)
-        last_dialog = params
     end
     env.PGGame = {
         Register_Network_Message_Handler = function(fn)
@@ -755,6 +802,15 @@ local function run_ui_and_rpc_tests()
     check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
     check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
+    local hdr3 = scene.comps.Main_Group.children.V2ModHdr_3
+    local hdr4 = scene.comps.Main_Group.children.V2ModHdr_4
+    local hdr5 = scene.comps.Main_Group.children.V2ModHdr_5
+    check(hdr3 ~= nil, 'Credits header slot exists')
+    check(hdr3.text == 'TEXT_V2_CREDITS_HEADER', 'Options MODS tab appends read-only Credits header')
+    check(hdr4 ~= nil, 'Credits photos slot exists')
+    check(hdr4.text == 'TEXT_V2_CREDITS_PHOTOS', 'Options MODS tab appends read-only Credits photos row')
+    check(hdr5 ~= nil, 'Credits music slot exists')
+    check(hdr5.text == 'TEXT_V2_CREDITS_MUSIC', 'Options MODS tab appends read-only Credits music row')
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
@@ -812,19 +868,6 @@ local function run_ui_and_rpc_tests()
     check(scene.comps.General_Group.hidden == false, 'general group restored')
     check(scene.comps.GameplayOnFrames_Group.hidden == false, 'gameplay tab highlight restored')
 
-    local confirmed = false
-    check(
-        ui_reload.prompt_restart(function()
-            confirmed = true
-        end),
-        'restart prompt opened'
-    )
-    check(last_dialog and last_dialog.CaptionText == 'TEXT_V2_MODS_RESTART_PROMPT', 'restart prompt text')
-    if last_dialog then
-        last_dialog.Handler(last_dialog.Name, 1)
-    end
-    check(confirmed == true, 'restart confirmed')
-
     scene.valid = false
     fire('Button_Clicked', mods_btn)
     check(remove_all_children_calls == 0, 'never calls Remove_All_Children on stock Options scene')
@@ -835,6 +878,7 @@ local function run_ui_and_rpc_tests()
     end, function()
         return server_set_sends
     end)
+    verify_credits_empty_and_cutoff(env, mock_lazy, fire)
 end
 
 run_registry_tests()

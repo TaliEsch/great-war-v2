@@ -29,6 +29,7 @@ ROOTS = {
     "GreatWarMods": {"ModInfo"},
     "GameConstants": {"GameConstantsClass"},
     "AI_Personalities": {"AIPersonalityTypeClass"},
+    "MusicEvents": {"MusicEvent"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
@@ -60,6 +61,8 @@ SCALARS = {
     "LocationDescriptionTextID": "text",
     "BattleLoadStrategicTitleTextID": "text",
     "BattleLoadStrategicDescriptionTextID": "text",
+    "BattleLoadStrategicDateTextID": "text",
+    "TextID": "text",
     "LuaMapScriptName": "script",
     "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
@@ -73,15 +76,18 @@ LISTS = {
     "AffectsFactions": "Faction",
     "AffectsFactionTypes": "Faction",
     "PlayerTacticalModifierStates": STATE,
+    "DefaultProperties": STATE,
     "IncludedStates": STATE,
     "ExcludedStates": STATE,
     "StartingGeneratorSet": GENERATOR,
+    "AuraGenerators": GENERATOR,
     "StrategicMapList": "Instance",
     "RandomLoadingTextIDs": "text",
     "AdditionalInstancesXMLFiles": "file:Instances",
     "AdditionalGameObjectXMLFiles": "file:ObjectTypeList",
     "AdditionalGameConstantsXMLFiles": "file:GameConstants",
     "AdditionalObjectStateXMLFiles": "file:ObjectStates",
+    "AdditionalMusicEventXMLFiles": "file:MusicEvents",
 }
 # Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
 STRUCTURE = {
@@ -146,6 +152,7 @@ STRUCTURE = {
     "TurnsToBuild",
     "Level",
     "RegionSupplyCapModifier",
+    "RegionEffectGenerators",
     "EnemyEspionageTheftSupplyReduction",
     "FactionComponent",
     "TechTreeNodeComponent",
@@ -202,10 +209,83 @@ STRUCTURE = {
     "WeaponAbilityComponent",
     "VolleySpreadRandomOffset",
     "VolleySpreadRandomDice",
+    "ObjectStateComponent",
+    "PositionComponent",
+    "Extent",
+    "Z",
+    "PlaceableByEditor",
+    "TrackPassability",
+    "TrackInBrush",
+    "ActorAnimationComponent",
+    "AssetName",
+    "Scale",
+    "IsOpaqueNonOccluding",
+    "RendersWhenOccluded",
+    "AllowAllyStatusColor",
+    "AnimTemplateName",
+    "UpdateFOWVisibilityDuringPreBattle",
+    "SelectComponent",
+    "IsSelectable",
+    "ObjectTooltipProviderComponent",
+    "FogOfWarComponent",
+    "StartsPreviouslyRevealed",
+    "ShowLastSeenState",
+    "AllowFoggedModelCollision",
+    "RadarMapComponent",
+    "ShowMode",
+    "ShowTooltip",
+    "ShowTooltipWhenFogged",
+    "IconName",
+    "IconSize",
+    "AffectsPassability",
+    "AffectsDirectFireTargeting",
+    "AffectsDirectFireTargetingForAllTeams",
+    "CanBeSoldFlags",
+    "CanBeRepaired",
+    "IsPowerSource",
+    "RequiresPower",
+    "PlaceableOnRollouts",
+    "RolloutData",
+    "RolloutRegionOriginOffset",
+    "RolloutCircleRadius",
+    "UseRolloutType",
+    "ChecksTerrain",
+    "RolloutAppliesOnlyAfterPlacement",
+    "StartingHealthPercentage",
+    "BattleLoadStrategicImageName",
+    "LoadingScreenHintTextIDs",
+    "ImageName",
+    "InspirationalQuoteImages",
+    "PlayList",
+    "list_entry",
+    "GapDelayMinSeconds",
+    "GapDelayMaxSeconds",
+    "RandomizePlayList",
     "Entry",
     "entry",
 }
+# Build 17044257: only these three campaign families have painted ground.
+# Include the undated defaults, the dated leaves and both directions of each alias.
+PAINTED = (
+    *(
+        f"FAR_20x25_MAP_0{number}_000_{army}{year}"
+        for number in (4, 5, 6)
+        for army in ("ALLIED", "GERMAN")
+        for year in ("", "_1916", "_1918")
+    ),
+    *(f"FAR_MAP_{letter}_{order}_SIDE_{side}" for letter in "KLM" for order in ("NORMAL", "REVERSED") for side in "AB"),
+)
+GROUND_AURAS = {
+    **{
+        f"Capturable_Region_{army}_{flag}": f"Capture_Point_{army}_01_Aura_Effect_Generator"
+        for army in ("Allied", "German")
+        for flag in ("Home", "01", "02", "03")
+    },
+    "Region_Cover_00": "Add_Cover_Bonus_Terrain_Region_Aura_Effect_Generator",
+    "Region_Water_00": "Muddy_Terrain_Region_Aura_Effect_Generator",
+}
 EXTERNAL = {
+    GENERATOR: " ".join(set(GROUND_AURAS.values())),
     OBJECT: "Faction1 Faction2 Faction1_Strategic Faction2_Strategic Discipline_Default AI_Avatar Firing_Trench_Basic "
     "TECH_NODE_Recruitment_Drive_1 CORPS_British_Base CORPS_French_Base CORPS_German_Base "
     "Strategic_Region_35 Strategic_Region_61 "
@@ -218,18 +298,25 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_02 STRATEGIC_STRUCTURE_Supply_Depot_03 "
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
-    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability",
+    "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability "
+    "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
+    "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
+    "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
+    STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
     "StandardAttribute": "TacticalPrice StrategicPrice",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
+    "FAR_20x22_MAP_03_000_GERMAN_1916 FAR_20x25_MAP_06_000_ALLIED_1916 FAR_20x25_MAP_03_V1_000_GERMAN_1916 "
+    "FAR_22x25_MAP_01_000_ALLIED_1916 FAR_20x25_MAP_01_000_ALLIED_1916 "
     "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
-    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01",
-    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent",
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(PAINTED),
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
+    "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
 
 
@@ -267,6 +354,17 @@ def _stock_scripts(stock):
     return {symbol("script", p.relative_to(stock_lua).as_posix()) for p in files(stock_lua, ".lua", required=False)}
 
 
+def _stock_extra_symbols(root):
+    """Collect non-root stock IDs (classifications and active loading hint text IDs)."""
+    if root.tag == "ObjectClassifications":
+        return {symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text}
+    if root.tag == "GameConstants":
+        return {
+            symbol("text", n.text.strip()) for n in root.findall(".//LoadingScreenHintTextIDs/Entry/TextID") if n.text
+        }
+    return set()
+
+
 def stock_symbols(stock):
     """Index private definitions or declared project dependencies."""
     if stock is None:
@@ -283,8 +381,7 @@ def stock_symbols(stock):
                     names.add(symbol("StandardAttribute", node.get("Name")))
                 if node.findtext("Settable", "").strip().casefold() == "true":
                     names.add(symbol("SettableAttribute", node.get("Name")))
-        if root.tag == "ObjectClassifications":
-            names.update(symbol("Classification", n.text.strip()) for n in root.iter("Key") if n.text)
+        names.update(_stock_extra_symbols(root))
         for node in root:
             if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
                 name = node.get("Name")
@@ -295,6 +392,24 @@ def stock_symbols(stock):
     names.update(_stock_scripts(stock))
     require(names, f"{stock}/xml: no stock IDs")
     return names
+
+
+def check_ground(node, path):
+    """Require one complete server replacement, not a partial or doubled capture list."""
+    require(node.attrib == {"network": "server", "overwrite": ""}, f"{path}: server region replacement required")
+    expected = GROUND_AURAS.copy()
+    for row in node:
+        require(
+            row.tag == "Entry" and [item.tag for item in row] == ["Name", "AuraGenerators"],
+            f"{path}: invalid region entry",
+        )
+        name, auras = row
+        require(not len(name) and name.text in expected, f"{path}: invalid or repeated region {name.text}")
+        require(
+            len(auras) == 1 and auras[0].tag == "Entry" and auras[0].text == expected.pop(name.text),
+            f"{path}: wrong aura for {name.text}",
+        )
+    require(not expected, f"{path}: missing ground regions {list(expected)}")
 
 
 def attributes(node, path, parent):
@@ -310,10 +425,23 @@ def attributes(node, path, parent):
         "Objectives",
         "FactionRewards",
         "UpgradesIntoList",
+        "PlayList",
+        "LoadingScreenHintTextIDs",
+        "InspirationalQuoteImages",
     }:
         allowed.add("overwrite")
     if parent is None and node.tag != "AIPersonalityTypeClass":
         allowed.update(("Name", "Variant", "Modify"))
+    if node.tag == "Instance" and "CanInstantiate" in node.attrib:
+        require(
+            parent is None and node.get("CanInstantiate") == "false" and "Variant" in node.attrib,
+            f"{path}: expected abstract instance variant",
+        )
+        allowed.add("CanInstantiate")
+    if node.tag == "RegionEffectGenerators":
+        require(parent == "Instance", f"{path}: invalid region list parent")
+        check_ground(node, path)
+        allowed.add("overwrite")
     if node.tag == OBJECT:
         allowed.add("Classification")
         if "Classification" in node.attrib:
@@ -964,6 +1092,26 @@ def documented(stock, manual):
     return calls, fields
 
 
+def _map_callbacks(mod, source, name):
+    """Expose extra stock hooks only to the entry point that calls them."""
+    offered = MAP_IMPORTS[name]
+    if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
+        mod / package.LUA / "MapScripts/V2_Upkeep.lua"
+    ):
+        offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
+    if name == "MapScripts.FAR_20x22_MAP_03":
+        if source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
+            offered = offered | {
+                "CTrenchPauseTimer",
+                "FillTrenchDataByInstance",
+                "SpawnPlayerAssetsCount",
+                "Check_Weather",
+            }
+        elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
+            offered = offered | {"Check_Weather"}
+    return offered
+
+
 def imports(mod, scripts, rows, stock):
     """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
@@ -984,16 +1132,15 @@ def imports(mod, scripts, rows, stock):
             continue
         if name in modules:
             require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
+            if name == "MapScripts.V2_Ground_Frost":
+                # Check_Weather is captured when the hook loads. A later import is too late.
+                source = loc.rsplit(":", 1)[0]
+                require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
+                callbacks.add((str(mod / package.LUA / "MapScripts/V2_Ground_Frost.lua"), "Check_Weather"))
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
-        offered = MAP_IMPORTS[name]
-        if name == "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01" and source == str(
-            mod / package.LUA / "MapScripts/V2_Upkeep.lua"
-        ):
-            offered = offered | {"TGWStrategicEventManager.StartStrategicEvent"}
-        if name == "MapScripts.FAR_20x22_MAP_03" and source == str(mod / package.LUA / "MapScripts/V2_FirstField.lua"):
-            offered = offered | {"CTrenchPauseTimer", "FillTrenchDataByInstance", "SpawnPlayerAssetsCount"}
+        offered = _map_callbacks(mod, source, name)
         if stock is None:
             callbacks.update((source, k) for k in offered)
         else:
@@ -1130,18 +1277,30 @@ SETUP_UI_READS = {
     "Main_Load",
     "Main_Common",
 }
+MODSETTINGS_UI_COMMON_READS = {
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+}
 MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
 MODSETTINGS_UI_READS = {
     "ModSettings",
     "ModSettings._store",
     "ModSettingsPending",
-    "Register_GUI_Event_Signal",
-    "Client_Start_SFX_Event_2D",
-    "GUI_Construct_Dialog_Params",
-    "GUI_Display_Dialog_Box",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_DLL_UI_READS = {
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+}
+MODSETTINGS_STORE_READS = {
+    "TGWV2",
+    "TGWV2.Settings_Read",
+    "TGWV2.Settings_Write",
+    "TGWV2.DLL_State_Read",
+    "TGWV2.DLL_List_Write",
+    "TGWV2.Request_Restart",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",
@@ -1164,13 +1323,16 @@ MODSETTINGS_SRV_READS = {
 
 def _is_modsettings_ref(mod, path, kind, name):
     lua = mod / package.LUA
-    if path == str(lua / "SetupEmptyUI.lua"):
-        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
-    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
-        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
-    if path == str(lua / "ModSettings/Server.lua"):
-        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
-    return False
+    rules = {
+        str(lua / "SetupEmptyUI.lua"): (SETUP_UI_WRITES, SETUP_UI_READS),
+        str(lua / "UI/V2_UiCommon.lua"): ((), MODSETTINGS_UI_COMMON_READS),
+        str(lua / "UI/V2_ModSettingsUI.lua"): (MODSETTINGS_UI_WRITES, MODSETTINGS_UI_READS),
+        str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
+        str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
+        str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+    }
+    pair = rules.get(path)
+    return pair is not None and name in pair[0 if kind == "write" else 1]
 
 
 def _extra_local_calls(mod, calls):
@@ -1196,6 +1358,7 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
             "PGServer.Request_Create_Structure",
+            "PGServer.Create_Object",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
             "PGServer.Remove_Object_State",
@@ -1211,6 +1374,16 @@ def _extra_local_calls(mod, calls):
             "Misc.GiveTacticalSupply",
         },
         str(lua / "MapScripts/V2_Craters.lua"): calls | CRATER_CALLS,
+        str(lua / "MapScripts/V2_Ground_Frost.lua"): calls
+        | {
+            "PGGame.Get_Is_Campaign",
+            "PGGame.Is_Player_Human",
+            "PGGame.Get_Environment_Player",
+            "PGGame.Is_Object_In_State",
+            "PGGame.Get_Object_ID",
+            "PGGame.Is_Object_Valid",
+            "PGServer.Add_Object_State",
+        },
         str(lua / "MapScripts/V2_Upkeep.lua"): calls
         | {
             "PGGame.Get_Player_Faction",

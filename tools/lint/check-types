@@ -23,8 +23,11 @@ while IFS= read -r -d '' file; do
         mod/*/V2/Mechanics/*.lua) vm=pure ;;
         mod/*/ModSettings/Registry.lua) vm=pure ;;
         mod/*/ModSettings/Specs/Index.lua) vm=pure ;;
+        mod/*/ModSettings/ModStore.lua) vm=modsettings_store ;;
         mod/*/ModSettings/Server.lua) vm=modsettings_srv ;;
+        mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
+        mod/*/UI/V2_DllModsUI.lua) vm=modsettings_dll_ui ;;
         mod/*/SetupEmptyUI.lua) vm=setupui ;;
         tools/lua/V2_TESTModSettingsProbeA.lua) vm=modsettings_probe_a ;;
         tools/lua/V2_TESTModSettingsProbeB.lua) vm=modsettings_probe_b ;;
@@ -39,8 +42,11 @@ while IFS= read -r -d '' file; do
         tools/lua/return/V2_MarchLaunch.lua) vm=marchlaunch ;;
         tools/lua/return/V2_MarchOrders.lua) vm=marchorders ;;
         tools/lua/return/V2_Return.lua) vm=returning ;;
+        tools/lua/return/V2_ApproachOrders.lua) vm=approachorders ;;
         tools/lua/return/V2_FirstField.lua) vm=firstfield ;;
         mod/*/MapScripts/V2_Commission.lua) vm=commission ;;
+        mod/*/MapScripts/V2_Ground_Frost.lua) vm=frost ;;
+        mod/*/MapScripts/V2_Ground_Painted.lua) vm=painted ;;
         mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
@@ -53,6 +59,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TEST_June.lua) vm=june ;;
         tools/lua/V2_TEST_June_Frame.lua) vm=juneframe ;;
         tools/lua/V2_TESTMarch.lua) vm=marchsetup ;;
+        tools/lua/V2_TESTHeldGround.lua) vm=hgsetup ;;
         tools/lua/V2_TESTVictory.lua) vm=victory ;;
         tools/lua/V2_TESTOffer.lua) vm=offer ;;
         tools/lua/V2_TESTCommand.lua) vm=command ;;
@@ -146,8 +153,12 @@ if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep
     config['workspace.library'] = [str(root.parent / 'core/mod')]
 if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
-if root.name in ('modsettings_srv', 'modsettings_ui', 'setupui', 'modsettings_probe_b'):
+if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui', 'setupui', 'modsettings_probe_b'):
     config['workspace.library'] = [str(root.parent / 'pure/mod')]
+if root.name in ('modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui'):
+    config['workspace.library'].append(str(root.parent / 'modsettings_store/mod'))
+if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
+    config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
 if root.name == 'modsettings_probe_b':
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
 if root.name == 'setupui':
@@ -240,6 +251,7 @@ check command map command
 check victory victory
 check offer map offer
 check marchsetup map load front marchsetup
+check hgsetup map load hgsetup
 check finish map load front finish
 check state map state rows
 check strategic strategic
@@ -247,8 +259,11 @@ check tactical tactical
 check aistage1 aistage1
 check aistage1test aistage1test
 check setupui setupui
+check modsettings_store modsettings_store
 check modsettings_srv modsettings_srv
+check modsettings_ui_common modsettings_ui_common
 check modsettings_ui modsettings_ui
+check modsettings_dll_ui modsettings_dll_ui
 check modsettings_probe_a modsettings_probe_a
 check modsettings_probe_b modsettings_probe_b
 check aistage6 aistage6
@@ -261,6 +276,8 @@ check wallet map wallet rows
 check survey survey
 check sites
 check joints joints
+check frost frost
+check painted painted
 check craters craters
 check bread load bread
 check upkeep load upkeep
@@ -269,6 +286,7 @@ check marchlaunch marchlaunch
 check june june
 check juneframe juneframe
 check marchorders marchorders
+check approachorders approachorders
 check firstfield load firstfield
 check commission load commission
 check returning load returning

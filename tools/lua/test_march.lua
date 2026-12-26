@@ -122,9 +122,10 @@ local function signals(env, h)
         end,
         ListBoxText_Set_Hidden = function(group, flag)
             assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
+            local expectedText = h.checked and 'Checked' or 'Orders'
             assert(
                 flag
-                    or (h.heading == (h.expected or 'Attacking Ornes') and h.text == 'Orders')
+                    or (h.heading == (h.expected or 'Attacking Ornes') and h.text == expectedText)
                     or (not h.heading and h.text == 'Checked'),
                 'order shown before its heading'
             )
@@ -262,33 +263,57 @@ local function order(confirm, open, values, opened, mode)
     end
 end
 
-local function checkSeed(confirm, seen, unclaimed, fault, trace)
+local function checkSeed(confirm, seen, unclaimed, fault, trace, gun)
     confirm(
         table.concat(seen, ',')
             == (
                 unclaimed and 'stock,TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH,other'
-                or 'line,TURRET_FORT_CANNON_ALLIES,other'
+                or 'line,' .. gun .. ',other'
             ),
         trace
     )
     if fault == 'gun' then
-        confirm(trace:find('stop reason=placement need=TURRET_FORT_CANNON_ALLIES got=refused row=2', 1, true))
+        confirm(trace:find('stop reason=placement need=' .. gun .. ' got=refused row=2', 1, true))
     end
+end
+
+local function checkApproach(confirm, env, h, region)
+    local parents = {
+        [16] = 'FAR_20X22_MAP_03_000_GERMAN_1916',
+        [20] = 'FAR_20X25_MAP_06_000_ALLIED_1916',
+        [23] = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
+        [33] = 'FAR_22X25_MAP_01_000_ALLIED_1916',
+        [40] = 'FAR_20X25_MAP_01_000_ALLIED_1916',
+    }
+    local key = env.Get_Instance_Name()
+    confirm(env.FillTrenchDataByInstance() == 'base:' .. parents[region])
+    confirm(env.InstanceInfo.GetTxtTagInstance(key) == 'title:' .. parents[region])
+    confirm(env.InstanceInfo.GetTxtTagInstance('other') == 'title:other')
+    confirm(
+        h.original.GetBaseInstance(key) == 'base:' .. key
+            and h.original.GetTxtTagInstance(key) == 'title:' .. key
+    )
 end
 
 -- A German human can defend an Allied advance and vice versa. The role is
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local alliedAttack = region == 32 or region == 20
+    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
             [19] = { 'Ville-devant-Chaumont', 'Bois des Caures', 'Beaumont', 'Louvemont' },
-            [20] = { [2] = 'Vionville', [3] = 'Rezonville', [4] = 'Gravelotte' },
+            [20] = { 'Metz', 'Vionville', 'Rezonville', 'Gravelotte' },
+            [16] = { 'Chateau-Thierry', 'Monthiers', 'Givry', 'Bois de Belleau' },
+            [23] = { 'Soissons', 'Pargny', 'Chemin des Dames', 'Aizy-Jouy' },
+            [32] = { [4] = 'Gremilly-Azannes' },
+            [33] = { 'Stenay', 'Chassogne', 'Villers-devant-Dun', 'Bois de Tailly' },
+            [40] = { 'Peronne', 'Hardecourt', 'Maurepas', 'Combles' },
             [91] = { 'Trocy-en-Multien', 'Etrepilly', 'Barcy-Chambry' },
         })[region]
     end
+    local approach = level == 1 and not ({ [19] = true, [91] = true })[region]
     local attacking = not defending
     local function bind(env, h)
         signals(env, h)
@@ -302,6 +327,20 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         function env.Get_Is_Human_Attacker()
             if fault ~= 'missing' then
                 return attacking
+            end
+        end
+        if approach then
+            h.original = {
+                GetBaseInstance = function(key)
+                    return 'base:' .. key
+                end,
+                GetTxtTagInstance = function(key)
+                    return 'title:' .. key
+                end,
+            }
+            env.InstanceInfo = h.original
+            env.FillTrenchDataByInstance = function()
+                return env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
             end
         end
         h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
@@ -324,7 +363,9 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         return { close = function() end, tick = error }
     end
     local env, h = open(region, depth, nil, bind, { open = deploy, configure = configure })
-    if level then
+    if approach then
+        checkApproach(confirm, env, h, region)
+    elseif level then
         env.FillTrenchDataByInstance()
         confirm(env.MapData.InstanceName == h.facts.instance:lower())
         local prefix = 'TrenchTemplates.' .. h.facts.instance .. '_TMP_'
@@ -344,10 +385,40 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     confirm(h.values['df.field'] == region .. ':' .. depth .. ':18:1', log)
 end
 
+local function checkFill(confirm, env, h, fault, configure, seen, gun, counts)
+    local refused = ({ wrong = true, foreign = true })[fault]
+    local unclaimed = fault == 'before' or refused
+    if not unclaimed then
+        env.FillTrenchDataByInstance()
+    end
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    env.SetObjectiveText()
+    for _ = 1, 12 do
+        env.CTrenchPauseTimer()
+    end
+    checkSeed(confirm, seen, unclaimed, fault, table.concat(h.messages, ';'), gun)
+    local started, ticks = counts()
+    confirm(started == (refused and 0 or 1), fault .. ':' .. started .. ':' .. table.concat(h.messages, ';'))
+    confirm(ticks == ((unclaimed or fault == 'during') and 0 or 12))
+    confirm(
+        ticks == 0
+            or (
+                h.text == 'Checked'
+                and h.visible
+                and (configure and h.heading == 'Attacking Metz' or not configure and not h.heading)
+            )
+    )
+end
+
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
-local function fill(confirm, open, values, fault)
+local function fill(confirm, open, values, fault, configure)
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
     local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
+    if configure then
+        leaf = 'V2_METZ_D0_APPROACH_1916'
+        data = 'TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02'
+    end
+    local gun = configure and 'TURRET_FORT_MACHINE_GUN_GERMAN' or 'TURRET_FORT_CANNON_ALLIES'
     local seen, ticks, started = {}, 0, 0
     local function spawn(_, name, amount, saved)
         assert(amount == -1 and saved, 'unexpected seed')
@@ -355,19 +426,32 @@ local function fill(confirm, open, values, fault)
     end
     local function bind(env, h)
         signals(env, h)
+        if configure then
+            h.expected, h.checked = 'Attacking Metz', true
+        end
         for k, v in pairs(values) do
             h.values[k] = v
         end
         h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
         h.link.Get_Native_Recreate_Suppressed = function()
+            if configure then
+                return true,
+                    20,
+                    1,
+                    fault == 'wrong' and 'GERMAN' or 'ALLIED',
+                    2,
+                    fault == 'foreign' and leaf or nil
+            end
             return true, 32, 1, 'ALLIED', 2, fault == 'foreign' and 'OTHER' or leaf
         end
         h.template = {
             { ObjectType = 'FIRING_TRENCH_BASIC_03' },
-            { ObjectType = 'TURRET_FORT_CANNON_ALLIES', Position = { X = 1, Y = 2 }, Facing = 3 },
+            { ObjectType = gun, Position = { X = 1, Y = 2 }, Facing = 3 },
         }
         env.PGServer.Request_Create_Structure = function(player, name, x, y, a, b, c)
-            assert(player == h.sides() and x == 1 and y == 2 and a == 3 and not b and c, 'unexpected placement')
+            local home, away = h.sides()
+            local expected = configure and name ~= 'line' and away or home
+            assert(player == expected and x == 1 and y == 2 and a == 3 and not b and c, 'unexpected placement')
             seen[#seen + 1] = name
             if fault == 'during' and name == 'line' then
                 error('uncertain handle')
@@ -377,9 +461,25 @@ local function fill(confirm, open, values, fault)
             end
             return {}
         end
+        if configure then
+            env.InstanceInfo = {
+                GetBaseInstance = function(key)
+                    return key
+                end,
+                GetTxtTagInstance = error,
+            }
+        end
         env.SpawnPlayerAssetsCount = spawn
         env.FillTrenchDataByInstance = function()
-            env.SpawnPlayerAssetsCount(h.sides(), data, -1, true)
+            if configure then
+                assert(
+                    env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
+                        == 'FAR_20X25_MAP_06_000_ALLIED_1916',
+                    'wrong Metz parent'
+                )
+            end
+            local home, away = h.sides()
+            env.SpawnPlayerAssetsCount(configure and away or home, data, -1, true)
             env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
             env.SpawnPlayerAssetsCount(h.sides(), 'other', -1, true)
             if fault == 'stock' then
@@ -402,22 +502,12 @@ local function fill(confirm, open, values, fault)
             close = function() end,
         }
     end
-    local env, h = open(32, 1, nil, bind, { open = deploy })
+    local env, h = open(configure and 20 or 32, 1, nil, bind, { open = deploy, configure = configure })
     local ok = pcall(env.FillTrenchDataByInstance)
     confirm(ok == (fault ~= 'stock') and env.SpawnPlayerAssetsCount == spawn and not h.text)
-    local unclaimed = fault == 'before' or fault == 'foreign'
-    if not unclaimed then
-        env.FillTrenchDataByInstance()
-    end
-    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
-    env.SetObjectiveText()
-    for _ = 1, 12 do
-        env.CTrenchPauseTimer()
-    end
-    checkSeed(confirm, seen, unclaimed, fault, table.concat(h.messages, ';'))
-    confirm(started == (fault == 'foreign' and 0 or 1))
-    confirm(ticks == ((unclaimed or fault == 'during') and 0 or 12))
-    confirm(ticks == 0 or (h.text == 'Checked' and h.visible and not h.heading))
+    checkFill(confirm, env, h, fault, configure, seen, gun, function()
+        return started, ticks
+    end)
 end
 
 -- A live suppression without a readable report must first let stock run.
@@ -513,10 +603,18 @@ end
 local function regionalRoles(confirm, open, exercise, fixture, source)
     local _, _, _, lib = fixture.mechanic('depth', source)
     local configure = lib('Mechanics/V2_CampaignFields')
+    for _, fault in ipairs({ 'clear', 'foreign', 'wrong', 'during', 'gun' }) do
+        fill(confirm, open, { ['df.g'] = 'index' }, fault, configure)
+    end
     local data = configure(lib('Mechanics/depthData'))
     local lookup = lib('Mechanics/depth').field
-    confirm(not lookup(data, 20, 1) and not lookup(data, 91, 4))
-    local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 2, 3, 4 }, [91] = { 1, 2, 3 } }
+    confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
+    local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
+    levels[32] = { 4 }
+    for _, region in ipairs({ 16, 23, 33, 40 }) do
+        confirm(lookup(data, region, 1) and not lookup(data, region, 5))
+        levels[region] = { 1, 2, 3, 4 }
+    end
     for region, depths in pairs(levels) do
         for _, level in ipairs(depths) do
             roles(confirm, open, exercise, region, true, nil, level, configure)
