@@ -803,7 +803,6 @@ class GradeAiRunTest(unittest.TestCase):
             "strat_end_turn",
             "strat_built_depot",
             "strat_built_cap2",
-            "strat_sup_stack_refused",
             "strat_reload_ok",
         ]
         with tempfile.TemporaryDirectory() as tmp:
@@ -814,7 +813,7 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             out = buf.getvalue()
             self.assertIn("VERDICT: PASS (mode=stage6)", out)
-            self.assertIn("strat_sup_stack_refused", out)
+            self.assertIn("strat_built_depot", out)
             self.assertIn("strat_reload_ok", out)
 
         # Overcap (>2 buildings/turn) or missing required receipt MUST FAIL stage6.

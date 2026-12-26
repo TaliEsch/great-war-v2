@@ -1,6 +1,5 @@
 -- Stateless game-API strategic adapter helpers for Stage 6a + 6b Enemy Commander.
--- Reads TGWStrategicAI / PGGame / PGAI into plain tables (supporting LuaJIT FFI cdata HeatMap)
--- and detects whether C++ accepts or refuses stacking >1 support corps per type/hex.
+-- Reads TGWStrategicAI / PGGame / PGAI into plain tables (supporting LuaJIT FFI cdata HeatMap).
 -- Holds zero module-level state so build-17044257 non-caching Sandbox:restricted_require is safe.
 
 local M = {}

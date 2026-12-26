@@ -2,7 +2,7 @@
 -- Verifies V2/Core + V2/Store dispatch & validation, pure rules, FFI cdata/userdata HeatMap proxy + nil
 -- HeatMap handling, maxed-structure rejection, espionage cost gating, nationality pass 1 vs 0,
 -- zero Misc.GetDifficulty reads, single-loaded non-caching require safety, V2_BestAI_StratState
--- PG_Load re-hydration, and refused support-move into occupied region witness detection.
+-- PG_Load re-hydration, async support-move non-latching, and legacy cpp_refused_stack save compatibility.
 
 local fixture, confirm = dofile('tools/lua/harness.lua')
 local root_lua = (arg[1] and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
