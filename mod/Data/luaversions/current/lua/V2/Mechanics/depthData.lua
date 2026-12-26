@@ -7,6 +7,7 @@
 ---@field awayY integer
 ---@field title? string # Custom deployment heading. Stock supplies its own.
 ---@field relief? table<string,integer[][]> # Ordered Basic centres by army.
+---@field parent? string # Fixed approach; exact stock lookup for the dated control orientation.
 ---@field stock? boolean
 ---@field late? string
 
