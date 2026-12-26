@@ -237,14 +237,18 @@ end
 
 local function build_support_targets(ai)
     local cfg = HOST.data
-    local sd = slot_data()
     local regions = type(ai.OwnedRegions) == 'table' and ai.OwnedRegions or {}
     local planned = HOST.adapter.planned_attack_set(ai)
     local pri_mult = num(ai.AttackPlanning_PrimaryAssaultScoreTarget, cfg.default_pri_mult)
     local def_ratio = num(ai.Defense_CorpsVersusEnemyRatio, cfg.default_def_ratio)
-    local rail = (sd and sd.cpp_refused_stack == true) and 1 or cfg.rail_default_support_stack
-    local caps =
-        HOST.rule.compute_support_targets(regions, HOST.front_threat, planned, pri_mult, def_ratio, rail)
+    local caps = HOST.rule.compute_support_targets(
+        regions,
+        HOST.front_threat,
+        planned,
+        pri_mult,
+        def_ratio,
+        cfg.rail_default_support_stack
+    )
     HOST.cap_tanks, HOST.cap_arty, HOST.cap_air = caps.tanks, caps.arty, caps.air
 end
 
@@ -433,17 +437,9 @@ end
 function V2_BestAI_Strat_ConductMovement(self)
     analyze_front_and_set_limits(self)
     HOST.targets_ready = false
-    local before_snap = HOST.adapter.snapshot_support_counts(self, PGAI)
-    local res = type(HOST.orig_conduct_move) == 'function' and HOST.orig_conduct_move(self) or nil
-    local stack_events = HOST.adapter.inspect_support_stack_moves(self, PGAI, before_snap)
-    for i = 1, #stack_events do
-        local ev = stack_events[i]
-        if not ev.accepted then
-            dispatch_event('strat_stack_refused', {})
-        end
-        emit_witness('on_support_stack_check', ev)
+    if type(HOST.orig_conduct_move) == 'function' then
+        return HOST.orig_conduct_move(self)
     end
-    return res
 end
 
 function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type, nat_check)

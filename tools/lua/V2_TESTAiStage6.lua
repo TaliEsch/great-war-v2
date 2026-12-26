@@ -1,7 +1,6 @@
 -- TEST-only Stage 6a + 6b strategic campaign AI witness.
 -- Emits paired require/_ack receipts (V2_TEST6_*) verifying strategic init, turn ticks,
--- Arm C reserve/cap rails, Arm N structure builds & cap<=2, Save/Load re-hydration,
--- and live C++ acceptance vs refusal of >1 support corps of the same type per region.
+-- Arm C reserve/cap rails, Arm N structure builds & cap<=2, and Save/Load re-hydration.
 local M = {}
 
 local function emit_ack(emit, seen, tag)
@@ -86,11 +85,6 @@ function M.create(emit)
             end
             if type(built_count) == 'number' then
                 emit_ack(emit, seen, built_count <= 2 and 'strat_built_cap2' or 'strat_built_overcap')
-            end
-        end,
-        on_support_stack_check = function(ev)
-            if type(ev) == 'table' then
-                emit_ack(emit, seen, ev.accepted == true and 'strat_sup_stack_ok' or 'strat_sup_stack_refused')
             end
         end,
     }
