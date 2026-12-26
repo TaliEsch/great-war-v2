@@ -18,6 +18,7 @@ from .attack_ab import (
     REPO_LUA,
     SimRuntime,
     advance_tracking_call_offs,
+    advance_tracking_first_contact,
     boot_v2_commander,
     configure_sim_paths,
     load_sim_runtime,
@@ -50,53 +51,62 @@ TECHS_LATE_WAR: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class RealRunBenchmark:
-    """Observed real-game outcomes from play-evidence/<run>/log/."""
+    """Observed real-game outcomes (actual HP lost per side over the battle window) from play-evidence."""
 
     run_id: str
     role: str
     duration_s: float
     real_cps_captured: int
-    real_ai_soldiers_lost: int
-    real_enemy_soldiers_lost: int
+    real_ai_hp_lost: float
+    real_enemy_hp_lost: float
     real_notes: str
 
 
 REAL_RUN_BENCHMARKS: dict[str, RealRunBenchmark] = {
     "P222c": RealRunBenchmark(
         run_id="P222c",
-        role="1916 Campaign AI attack (CP A, 4 French inf in front trench, 9 deployed)",
+        role="1916 Campaign AI attack (fbb28102, CP A, 4 FR inf in front trench, 9 deployed)",
         duration_s=280.0,
         real_cps_captured=0,
-        real_ai_soldiers_lost=357,
-        real_enemy_soldiers_lost=80,
-        real_notes="0 German shots (MoveToLocation bug); 357 GE killed (~1785 HP); 80 FR killed by 3 sup barrages",
+        real_ai_hp_lost=1785.0,
+        real_enemy_hp_lost=459.9,
+        real_notes="0 GE shots (MoveToLocation bug); 357 GE killed (1785 HP); 80 FR killed (460 HP) by 3 sup barrages",
     ),
     "P221c": RealRunBenchmark(
         run_id="P221c",
-        role="Late-War Skirmish AI attack (French Woods, 6 British inf + 2 MkIV holding)",
+        role="Late-War Skirmish AI attack (f982ec67, French Woods, 6 BR inf + 2 MkIV holding)",
         duration_s=300.0,
         real_cps_captured=0,
-        real_ai_soldiers_lost=488,
-        real_enemy_soldiers_lost=217,
-        real_notes="Rolling barrage 1176 hits (18 kills) + sup 241 hits; 488+ GE killed; GE inf shot tanks only",
+        real_ai_hp_lost=4096.8,
+        real_enemy_hp_lost=900.0,
+        real_notes="3338 GE inf + 759 veh HP lost; 758 BR HP from GE MkIV_F MG + 142 HP rolling/sup barrages",
     ),
     "P220f": RealRunBenchmark(
         run_id="P220f",
-        role="Late-War Skirmish AI defence (French Woods, 2 British waves + 4 MkIV -> Z)",
+        role="Late-War Skirmish AI defence (French Woods, 2 BR waves + 4 MkIV -> Z)",
         duration_s=300.0,
         real_cps_captured=0,
-        real_ai_soldiers_lost=820,
-        real_enemy_soldiers_lost=754,
-        real_notes="Defence PASSED (Z & HQ held); Wave 1 wiped; 754 BR killed vs 820 GE killed (mostly MkIV tanks)",
+        real_ai_hp_lost=5787.2,
+        real_enemy_hp_lost=5493.3,
+        real_notes="Defence PASSED (Z held); 4587 GE inf + 1200 veh HP vs 2983 BR inf + 2511 veh HP",
     ),
     "P222b": RealRunBenchmark(
         run_id="P222b",
-        role="1916 Campaign AI attack (undeployed defenders: 3 FR in far Command Trench)",
+        role="1916 Campaign AI attack (bc0a9378, undeployed defenders: 3 FR in far Command Trench)",
         duration_s=270.0,
         real_cps_captured=0,
-        real_ai_soldiers_lost=0,
-        real_enemy_soldiers_lost=0,
-        real_notes="0 combat contact; 0 kills both sides (defenders not deployed on front CPs)",
+        real_ai_hp_lost=0.0,
+        real_enemy_hp_lost=0.0,
+        real_notes="0 combat contact; 0 HP lost both sides (defenders not deployed on front CPs)",
+    ),
+    "P223b": RealRunBenchmark(
+        run_id="P223b",
+        role="Late-War Skirmish AI attack (AI2g 35a3703c, French Woods, 7 BR inf defending)",
+        duration_s=680.0,
+        real_cps_captured=0,
+        real_ai_hp_lost=3015.0,
+        real_enemy_hp_lost=269.6,
+        real_notes="Called off 1.3s after first BR hit (6->0 callbacks); 0 GE inf shots; 270 BR HP from tank MGs",
     ),
 }
 
@@ -417,6 +427,21 @@ def run_p222b_lua(
     return m
 
 
+def _add_skirmish_cps_and_jump(w: Any, ai: Any, human: Any, ai_hq: Any) -> None:
+    _add_cp(w, "CAPTURE_POINT_GERMAN_01_000", ai.id, (0.0, 3000.0), 51)
+    _add_cp(w, "CAPTURE_POINT_ALLIED_01_000", human.id, (-2400.0, -2000.0), 53)
+    _add_cp(w, "CAPTURE_POINT_ALLIED_02_000", human.id, (2400.0, -2000.0), 54)
+    tg = _add_basic_trench(w, "GERMAN_JUMP_C", ai.id, (0.0, 2600.0), 61)
+    w.connect_trenches(ai_hq.id, tg.id)
+
+
+def _add_british_trenches(w: Any, human_id: int, slots: tuple[tuple[int, float, int], ...]) -> None:
+    for tid, tx, cnt in slots:
+        tr = _add_basic_trench(w, f"BRIT_TR_{tid}", human_id, (tx, -1400.0), tid)
+        for _ in range(cnt):
+            w.add_company(obj_type="COMPANY_INFANTRY_BRITISH", owner_id=human_id, x=tx, y=-1400.0, trench_id=tr.id)
+
+
 def run_p221c_lua(
     *,
     v2_lua: Path = REPO_LUA,
@@ -451,15 +476,8 @@ def run_p221c_lua(
         },
     )
     w, human, ai, ai_hq, en_hq = _create_base_world(rt.world_cls, spec)
-    _add_cp(w, "CAPTURE_POINT_GERMAN_01_000", ai.id, (0.0, 3000.0), 51)
-    _add_cp(w, "CAPTURE_POINT_ALLIED_01_000", human.id, (-2400.0, -2000.0), 53)
-    _add_cp(w, "CAPTURE_POINT_ALLIED_02_000", human.id, (2400.0, -2000.0), 54)
-    tg = _add_basic_trench(w, "GERMAN_JUMP_C", ai.id, (0.0, 2600.0), 61)
-    w.connect_trenches(ai_hq.id, tg.id)
-    for tid, tx in ((71, -2400.0), (72, 0.0), (73, 2400.0)):
-        tr = _add_basic_trench(w, f"BRIT_TR_{tid}", human.id, (tx, -1400.0), tid)
-        for _ in range(2):
-            w.add_company(obj_type="COMPANY_INFANTRY_BRITISH", owner_id=human.id, x=tx, y=-1400.0, trench_id=tr.id)
+    _add_skirmish_cps_and_jump(w, ai, human, ai_hq)
+    _add_british_trenches(w, human.id, ((71, -2400.0, 2), (72, 0.0, 2), (73, 2400.0, 2)))
     w.add_company(obj_type="COMPANY_TANK_BRITISH_M4", owner_id=human.id, x=-600.0, y=-1100.0)
     w.add_company(obj_type="COMPANY_TANK_BRITISH_M4", owner_id=human.id, x=600.0, y=-1100.0)
     w.add_company(obj_type="COMPANY_TANK_GERMAN_M4_F", owner_id=ai.id, x=-400.0, y=2800.0)
@@ -489,10 +507,10 @@ def _spawn_p220f_human_wave(w: Any, human_id: int, cp_z: Any, *, inf_count: int,
             x=-span / 2.0 + i * step,
             y=-2200.0,
         )
-        comp.order = company_order(kind="move", target_x=cp_z.x, target_y=cp_z.y)
+        comp.order = company_order(kind="attack_move", target_x=cp_z.x, target_y=cp_z.y)
     for tx in (-480.0, 480.0):
         tk = w.add_company(obj_type="COMPANY_TANK_BRITISH_M4", owner_id=human_id, x=tx, y=-2000.0)
-        tk.order = company_order(kind="move", target_x=cp_z.x, target_y=cp_z.y)
+        tk.order = company_order(kind="attack_move", target_x=cp_z.x, target_y=cp_z.y)
 
 
 def run_p220f_lua(
@@ -530,7 +548,7 @@ def run_p220f_lua(
     w.connect_trenches(tr_z3.id, tr_z2.id)
     for tr, ot in (
         (tr_z1, "COMPANY_INFANTRY_GERMAN_ELITE"),
-        (tr_z1, "COMPANY_INFANTRY_GERMAN"),
+        (tr_z1, "COMPANY_INFANTRY_GERMAN_GRENADIER"),
         (tr_z2, "COMPANY_INFANTRY_JAEGER_ELITE"),
         (tr_z2, "COMPANY_INFANTRY_GERMAN"),
         (tr_z3, "COMPANY_INFANTRY_GERMAN"),
@@ -538,6 +556,15 @@ def run_p220f_lua(
     ):
         w.add_company(obj_type=ot, owner_id=ai.id, x=tr.x, y=tr.y, trench_id=tr.id)
     w.add_company(obj_type="COMPANY_TANK_GERMAN_M4_F", owner_id=ai.id, x=0.0, y=3200.0)
+    # Match real P220f Late-War Skirmish razorwire belt in front of Z (10 segments in damage log).
+    for k in range(5):
+        w.add_wire(
+            name=f"GERMAN_Z_RW_{k}",
+            obj_type="GRID_PLACE_RAZORWIRE_00",
+            owner_id=ai.id,
+            x=-1000.0 + k * 500.0,
+            y=900.0,
+        )
     _spawn_p220f_human_wave(w, human.id, cp_z, inf_count=6, company_order=rt.company_order_cls)
 
     wave2 = {"done": False}
@@ -554,6 +581,54 @@ def run_p220f_lua(
     host.advance_to(307.0, physics_dt=0.5)
     m = dict(w.summarize_metrics())
     m["z_held"] = cp_z.capture_owning_team == ai.team_id
+    return m
+
+
+def run_p223b_lua(
+    *,
+    v2_lua: Path = REPO_LUA,
+    stock_root: Path | None = None,
+    seed: int = 22302,
+    duration_s: float = 680.0,
+    runtime: SimRuntime | None = None,
+) -> dict[str, Any]:
+    """Run full V2_BestAI_Tactical.lua on P223b (Late-War Skirmish, 7 BR inf defending)."""
+    rt = runtime or load_sim_runtime()
+    paths = configure_sim_paths(rt.paths_cls, v2_lua, stock_root)
+    spec = BaseWorldSpec(
+        is_campaign=False,
+        is_human_attacker=False,
+        instance_name="V2_WAIST_00",
+        techs=TECHS_LATE_WAR,
+        ai_currency=750.0,
+        ai_attrs={
+            "InfantryCompanyCount": 18,
+            "InfantryCompanyGermanCount": 6,
+            "EliteCompanyGermanCount": 6,
+            "InfantryCompanyStormtrooperCount": 2,
+            "ConscriptCompanyGermanCount": 4,
+            "TankCompanyCount": 3,
+            "TankCompanyGermanM4Count": 1,
+            "TankCompanyGermanM4FCount": 1,
+            "TankCompanyGermanSturmpanzerwagenA7VCount": 1,
+        },
+        human_attrs={"InfantryCompanyCount": 7, "InfantryCompanyBritishCount": 7},
+    )
+    w, human, ai, ai_hq, en_hq = _create_base_world(rt.world_cls, spec)
+    _add_skirmish_cps_and_jump(w, ai, human, ai_hq)
+    _add_british_trenches(w, human.id, ((71, -2800.0, 2), (72, -1600.0, 2), (73, 1800.0, 2), (74, 2800.0, 1)))
+    ai_heavy, ai_light = _add_german_batteries(w, ai.id)
+    handles = _SceneHandles(w, ai, human, ai_hq, en_hq, ai_heavy, ai_light, [], {})
+    host = boot_v2_commander(handles, rt, paths, seed=seed)
+    battle_start_t = w.now
+    first_dmg_s, first_co_s, call_offs = advance_tracking_first_contact(
+        host, battle_start_t + duration_s, battle_start_t, step_s=1.0
+    )
+    m = dict(w.summarize_metrics())
+    m["v2_call_offs"] = call_offs
+    m["first_dmg_s"] = first_dmg_s
+    m["first_calloff_s"] = first_co_s
+    m["calloff_delay_s"] = None if (first_dmg_s is None or first_co_s is None) else round(first_co_s - first_dmg_s, 1)
     return m
 
 
@@ -636,30 +711,31 @@ def run_feint_demo(*, with_feint: bool, runtime: SimRuntime | None = None) -> di
     return m
 
 
-def _print_calibration_table(results: dict[str, Any]) -> None:
-    print("=== REAL-RUN CALIBRATION ===")
+def _print_calibration_table(results: dict[str, Any], sim_commit: str) -> None:
+    print(f"=== REAL-RUN CALIBRATION (sim={sim_commit}) ===")
     for run_id, bench in REAL_RUN_BENCHMARKS.items():
         print(
             f"  [REAL {run_id}] cps={bench.real_cps_captured} "
-            f"ai_soldiers={bench.real_ai_soldiers_lost} en_soldiers={bench.real_enemy_soldiers_lost} "
-            f"| {bench.real_notes}"
+            f"ai_hp={bench.real_ai_hp_lost:7.1f} en_hp={bench.real_enemy_hp_lost:7.1f} "
+            f"({bench.duration_s:.0f}s) | {bench.real_notes}"
         )
     for name, m in results.items():
         if not isinstance(m, dict):
             continue
         extra = f" z_held={m['z_held']}" if "z_held" in m else ""
+        dt_co = f" dt_co={m['calloff_delay_s']}s" if m.get("calloff_delay_s") is not None else ""
         co = f" call_offs={m['v2_call_offs']}" if "v2_call_offs" in m else ""
         reinf = m.get("hq_reinforcements_spawned", 0)
         print(
             f"  {name:20s}: ai_hp={m['ai_hp_lost']:7.1f} ai_cos={m['ai_companies_lost']:2d} | "
             f"en_hp={m['enemy_hp_lost']:7.1f} en_cos={m['enemy_companies_lost']:2d} | "
-            f"cps={m['cps_captured']} arty={m['artillery_shots_fired']} hq_reinf={reinf}{co}{extra}"
+            f"cps={m['cps_captured']} arty={m['artillery_shots_fired']} hq_reinf={reinf}{co}{dt_co}{extra}"
         )
 
 
 def main(argv: list[str] | None = None, *, runtime: SimRuntime | None = None) -> None:
     """CLI entry point for real-run calibration and feint reserve-shift checks."""
-    ap = argparse.ArgumentParser(description="Run real-run calibration suite (P222c, P221c, P220f, P222b).")
+    ap = argparse.ArgumentParser(description="Run real-run calibration suite (P222c, P221c, P220f, P222b, P223b).")
     ap.add_argument("--mode", choices=("all", "feint"), default="all")
     ap.add_argument("--v2-lua", type=Path, default=REPO_LUA)
     ap.add_argument("--stock-root", type=Path, default=None)
@@ -669,12 +745,14 @@ def main(argv: list[str] | None = None, *, runtime: SimRuntime | None = None) ->
     rt = runtime or load_sim_runtime()
     if args.mode == "feint":
         payload: dict[str, Any] = {
+            "sim_commit": rt.sim_commit,
             "no_feint": run_feint_demo(with_feint=False, runtime=rt),
             "with_feint": run_feint_demo(with_feint=True, runtime=rt),
         }
         print(json.dumps(payload, indent=2))
     else:
         payload = {
+            "sim_commit": rt.sim_commit,
             "P222c_move_only": run_p222c_controlled(order_mode="move_only", runtime=rt),
             "P222c_attack_order": run_p222c_controlled(order_mode="attack_order", runtime=rt),
             "P222c_storm_1sup": run_p222c_controlled(order_mode="storm_trench", runtime=rt),
@@ -685,8 +763,9 @@ def main(argv: list[str] | None = None, *, runtime: SimRuntime | None = None) ->
             "P221c_lua": run_p221c_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
             "P220f_lua": run_p220f_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
             "P222b_lua": run_p222b_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
+            "P223b_lua": run_p223b_lua(v2_lua=args.v2_lua, stock_root=args.stock_root, runtime=rt),
         }
-        _print_calibration_table(payload)
+        _print_calibration_table(payload, rt.sim_commit)
 
     if args.json_out is not None:
         args.json_out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
