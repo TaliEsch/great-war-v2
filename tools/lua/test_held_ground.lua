@@ -729,13 +729,20 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
     local ok_out = HG.can_edit_work(0, 0, {}, cp_pos, carried, HGData)
     check(ok_out == true, 'work outside 2200u allowed')
 
-    -- Protected work types never removed by new-work backstop
+    -- Allowlist-only work removal: only known buildable field works are removable; unknown Buildings are protected
     check(HG.is_protected_work_type('V2_HeldGround_NoBuild_Zone', HGData), 'nobuild marker protected')
     check(HG.is_protected_work_type('V2_HeldGround_SpawnNotice', HGData), 'notice marker protected')
     check(HG.is_protected_work_type('CAPTURE_POINT_GERMAN_01_000', HGData), 'CP protected')
     check(HG.is_protected_work_type('PLAYER_COMMAND_TRENCH', HGData), 'HQ protected')
-    check(not HG.is_protected_work_type('FIRING_TRENCH_BASIC', HGData), 'new trench not protected')
-    check(not HG.is_protected_work_type('GRID_PLACE_BARBWIRE_00', HGData), 'new wire not protected')
+    check(HG.is_protected_work_type('Trench_HQ_Triangle', HGData), 'HQ triangle protected')
+    check(HG.is_protected_work_type('HOUSE_FARM_01', HGData), 'non-trench building protected')
+    check(HG.is_protected_work_type('Turret_Fort_Machine_Gun_Allies', HGData), 'fort turret protected')
+    check(not HG.is_removable_work_type('UNKNOWN_BUILDING', HGData), 'unknown building not removable')
+    check(HG.is_removable_work_type('FIRING_TRENCH_BASIC', HGData), 'new trench removable')
+    check(HG.is_removable_work_type('COMMUNICATION_TRENCH_TRIANGLE_TEST', HGData), 'comm trench removable')
+    check(HG.is_removable_work_type('Trench_Spur_MG_German', HGData), 'MG spur removable')
+    check(HG.is_removable_work_type('GRID_PLACE_BARBWIRE_00', HGData), 'new wire removable')
+    check(HG.is_removable_work_type('Undermine_MOAB_00', HGData), 'undermine removable')
 
     -- Rule (1): non-owner infantry & tank inside 2200u (even outside painted region) relocated symmetrically
     local plan = HG.plan_forward_relocations({

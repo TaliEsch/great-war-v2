@@ -1164,6 +1164,98 @@ local function test_deferred_nobuild_during_deep_front_restore()
     check(#w.removed_works == 1 and w.removed_works[1] == 502, 'post-restore illegal work removed')
 end
 
+local function test_baseline_failure_latches_removal_and_protects_non_trench()
+    -- Case 1: transient Collect failure at open() followed by success later must latch removal OFF,
+    -- protecting ALL old works while keeping passive NoBuild_Zone marker and paid-turn veto active.
+    local logs = {}
+    local senv = make_standing_env(logs, true)
+    local link = make_kv_link(14, logs)
+    local ticket = 'DF_14_1'
+    link.kv['df.in'] = ticket
+    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local old_work = w.add_building(601, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local real_collect = w.host.game.Collect_Objects_By_Classification
+    local fail_building = true
+    w.host.game.Collect_Objects_By_Classification = function(set, cls)
+        if cls == 'Building' and fail_building then
+            error('transient_collect_fail')
+        end
+        return real_collect(set, cls)
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'runtime opens despite baseline failure')
+    check(
+        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
+        'passive markers still spawned after baseline failure'
+    )
+    check(d.can_edit_work(2400, 4000) == false, 'passive paid-turn veto stays active')
+    -- Collect recovers on later ticks/signals: removal must stay latched OFF so old work 601 is NEVER deleted
+    fail_building = false
+    d.on_tick(1)
+    d.on_work({ Object = old_work })
+    local later_new = w.add_building(602, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
+    d.on_work({ Object = later_new })
+    d.on_tick(1)
+    check(#w.removed_works == 0, 'latched removal blocks both signal and audit after baseline failure')
+    local baseline_fault = false
+    for _, line in ipairs(logs) do
+        if line:find('HG fault baseline:', 1, true) then
+            baseline_fault = true
+        end
+    end
+    check(baseline_fault, 'baseline fault logged')
+
+    -- Case 2: skipped ID during baseline census also latches removal OFF
+    local w2 =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local old2 = w2.add_building(611, w2.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
+    local bad_id_obj = w2.add_building(612, w2.p_f1, 'FIRING_TRENCH_BASIC', 2450, 4000, 0)
+    local real_gid = w2.host.game.Get_Object_ID
+    local hide_id = true
+    w2.host.game.Get_Object_ID = function(o)
+        if hide_id and o == bad_id_obj then
+            return nil
+        end
+        return real_gid(o)
+    end
+    local d2 = assert(HGRuntime.open(senv, w2.host), 'runtime opens on skipped id')
+    hide_id = false
+    d2.on_tick(1)
+    d2.on_work({ Object = old2 })
+    check(#w2.removed_works == 0, 'skipped baseline id latches removal off')
+
+    -- Case 3: healthy baseline still protects non-trench Buildings & logs removal ONLY when remove_work returns true
+    local logs3 = {}
+    local senv3 = make_standing_env(logs3, true)
+    local w3 =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    local d3 = assert(HGRuntime.open(senv3, w3.host), 'healthy baseline opens')
+    local fort_bldg = w3.add_building(621, w3.p_f1, 'Turret_Fort_Machine_Gun_Allies', 2500, 4000, 0)
+    local house_bldg = w3.add_building(622, w3.p_f1, 'HOUSE_FARM_01', 2550, 4000, 0)
+    d3.on_work({ Object = fort_bldg })
+    d3.on_work({ Object = house_bldg })
+    d3.on_tick(1)
+    check(#w3.removed_works == 0, 'non-trench buildings never removed')
+
+    local failed_trench = w3.add_building(623, w3.p_f1, 'FIRING_TRENCH_BASIC', 2600, 4000, 0)
+    w3.host.remove_work = function()
+        return nil
+    end
+    d3.on_work({ Object = failed_trench })
+    check(
+        not has_log(logs3, 'HG nobuild remove id=623 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'),
+        'non-true remove_work return does not log success'
+    )
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
@@ -1171,4 +1263,5 @@ test_standing_kv_fault_isolation()
 test_march_orders_stock_timer_and_fault_logging()
 test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
 test_deferred_nobuild_during_deep_front_restore()
+test_baseline_failure_latches_removal_and_protects_non_trench()
 print('test_held_ground_runtime: PASS')

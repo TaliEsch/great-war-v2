@@ -771,30 +771,44 @@ function rule.can_edit_work(x, y, region_names, cp_positions, carried, data)
     return true, nil
 end
 
+-- Allowlist check: only known buildable tactical field works may ever be removed as illegal
+-- new Pre-Battle works. Unknown Buildings, HQs, CPs, markers, forts, and props always return false.
 ---@param type_name any
 ---@param data HeldGroundData
 ---@return boolean
-function rule.is_protected_work_type(type_name, data)
+function rule.is_removable_work_type(type_name, data)
     if type(type_name) ~= 'string' or #type_name == 0 then
-        return true
+        return false
     end
     local upper = type_name:upper()
     if (type(data.marker_types) == 'table' and data.marker_types[upper]) or data.hq_objects[upper] then
-        return true
+        return false
     end
     if
         upper:find('COMMAND_TRENCH', 1, true)
         or upper:find('COMMAND_TRNCH', 1, true)
         or upper:find('_HQ_', 1, true)
     then
-        return true
+        return false
     end
     for _, prefix in ipairs(data.exempt_work_prefixes or {}) do
+        if upper:sub(1, #prefix) == prefix then
+            return false
+        end
+    end
+    for _, prefix in ipairs(data.removable_work_prefixes or {}) do
         if upper:sub(1, #prefix) == prefix then
             return true
         end
     end
     return false
+end
+
+---@param type_name any
+---@param data HeldGroundData
+---@return boolean
+function rule.is_protected_work_type(type_name, data)
+    return not rule.is_removable_work_type(type_name, data)
 end
 
 ---@param a HeldGroundCompany

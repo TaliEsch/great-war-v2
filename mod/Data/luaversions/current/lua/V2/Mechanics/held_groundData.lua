@@ -20,6 +20,7 @@
 ---@field spawn_notice_type string
 ---@field marker_types table<string, boolean>
 ---@field exempt_work_prefixes string[]
+---@field removable_work_prefixes string[]
 ---@field cp_order string[]
 ---@field control_points table<string, HeldGroundCPMeta>
 ---@field code_to_cp table<string, string>
@@ -51,6 +52,20 @@ return {
     exempt_work_prefixes = {
         'CAPTURE_POINT_',
         'REINFORCEMENT_',
+    },
+    -- Strict allowlist of buildable tactical field works (verified against stock Faction1/Faction2 XML).
+    -- Unrecognized Building objects (forts, houses, props, HQs, CPs, markers) are never removed.
+    removable_work_prefixes = {
+        'FIRING_TRENCH_',
+        'COMMUNICATION_TRENCH_',
+        'TRENCH_TRIANGLE_',
+        'TRENCH_RESERVE_BUNKER',
+        'TRENCH_SPUR_',
+        'TRENCH_ARTILLERY_',
+        'TRENCH_LIGHT_FIELD_GUN_',
+        'GRID_PLACE_BARBWIRE',
+        'GRID_PLACE_RAZORWIRE',
+        'UNDERMINE_MOAB',
     },
     -- Stock CP object names and matching Capturable_Region_* names (verified across all 12 1916 SOBs).
     -- F1 = Allied (Faction1), F2 = German (Faction2). Symmetric: either side may hold the other's flag.

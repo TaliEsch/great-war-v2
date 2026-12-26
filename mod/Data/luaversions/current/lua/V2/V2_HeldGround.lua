@@ -721,25 +721,69 @@ local function collect_cp_positions(env, host, state)
     state.cp_positions = out
 end
 
----@param env table
----@param host table
----@param state table
-local function snapshot_initial_works(env, host, state)
-    local game = host.game
+---@param game table
+---@return boolean, table<any, boolean>?, string?
+local function collect_building_ids(game)
     if
         type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Objects_By_Classification) ~= 'function'
+        or type(game.ObjectSet_Values) ~= 'function'
+        or type(game.Get_Object_ID) ~= 'function'
     then
-        return
+        return false, nil, 'missing census api'
     end
-    local set = game.Create_ObjectSet()
-    pcall(game.Collect_Objects_By_Classification, set, 'Building')
-    for obj in game.ObjectSet_Values(set) do
-        local ok_id, oid = pcall(game.Get_Object_ID, obj)
-        if ok_id and oid ~= nil then
-            state.initial_works[oid] = true
+    local ok_s, set = pcall(game.Create_ObjectSet)
+    if not ok_s or not set then
+        return false, nil, 'create objectset failed'
+    end
+    local ok_c, err_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    if not ok_c then
+        return false, nil, tostring(err_c)
+    end
+    local captured, skipped = {}, false
+    local ok_loop, err_loop = pcall(function()
+        for obj in game.ObjectSet_Values(set) do
+            local ok_id, oid = pcall(game.Get_Object_ID, obj)
+            if not ok_id or oid == nil then
+                skipped = true
+                return
+            end
+            captured[oid] = true
         end
+    end)
+    if not ok_loop then
+        return false, nil, tostring(err_loop)
     end
+    if skipped then
+        return false, nil, 'skipped building id'
+    end
+    return true, captured, nil
+end
+
+---@param state table
+---@return boolean
+local function removal_allowed(state)
+    return state.nobuild_spawned and state.baseline_ready and not state.removal_disabled
+end
+
+---@param host table
+---@param state table
+---@return boolean
+local function snapshot_initial_works(host, state)
+    local ok, captured, why = collect_building_ids(host.game)
+    if not ok or not captured then
+        state.baseline_ready = false
+        state.removal_disabled = true
+        log_fault_once(host, state, 'baseline', why or 'incomplete census')
+        return false
+    end
+    for oid in pairs(captured) do
+        state.initial_works[oid] = true
+    end
+    if not state.removal_disabled then
+        state.baseline_ready = true
+    end
+    return state.baseline_ready
 end
 
 ---@param env table
@@ -837,7 +881,7 @@ end
 ---@param obj any
 local function remove_if_illegal_new_work(env, host, state, obj)
     local hg, data, game = env.held_ground, env.held_groundData, host.game
-    if not obj or type(host.remove_work) ~= 'function' then
+    if not removal_allowed(state) or not obj or type(host.remove_work) ~= 'function' then
         return
     end
     local ok_id, oid = pcall(game.Get_Object_ID, obj)
@@ -845,7 +889,7 @@ local function remove_if_illegal_new_work(env, host, state, obj)
         return
     end
     local ok_t, wtype = pcall(game.Get_Object_Type_Name, obj)
-    if not ok_t or hg.is_protected_work_type(wtype, data) then
+    if not ok_t or not hg.is_removable_work_type(wtype, data) then
         return
     end
     local x, y = object_xy(host, obj)
@@ -858,7 +902,7 @@ local function remove_if_illegal_new_work(env, host, state, obj)
         return
     end
     local ok_rm, removed = pcall(host.remove_work, oid)
-    if ok_rm and removed ~= false then
+    if ok_rm and removed == true then
         log_line(host, hg.log_nobuild_remove(oid, tostring(wtype), cp_name))
     end
 end
@@ -869,14 +913,19 @@ end
 local function audit_new_works(env, host, state)
     local game = host.game
     if
-        type(host.remove_work) ~= 'function'
+        not removal_allowed(state)
+        or type(host.remove_work) ~= 'function'
         or type(game.Create_ObjectSet) ~= 'function'
         or type(game.Collect_Objects_By_Classification) ~= 'function'
     then
         return
     end
     local set = game.Create_ObjectSet()
-    pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    local ok_c, err_c = pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    if not ok_c then
+        log_fault_once(host, state, 'nobuild', err_c)
+        return
+    end
     for obj in game.ObjectSet_Values(set) do
         remove_if_illegal_new_work(env, host, state, obj)
     end
@@ -921,7 +970,7 @@ local function activate_if_carried(env, host, sm, state)
     restore_carried_cps(env, host, sm, state.field, state.carried)
     state.suppress_capture = false
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
-    snapshot_initial_works(env, host, state)
+    snapshot_initial_works(host, state)
     spawn_notice_markers(env, host, sm, state)
     local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() == true
     state.defer_nobuild = deferred_restore
@@ -999,6 +1048,8 @@ function runtime.open(env, host)
         spawned_markers = {},
         nobuild_spawned = false,
         defer_nobuild = false,
+        baseline_ready = false,
+        removal_disabled = false,
         magnets = {},
         by_flag = {},
         seq = {},
@@ -1032,7 +1083,7 @@ function runtime.open(env, host)
     end
 
     function driver.on_work(event_data)
-        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' or not state.nobuild_spawned then
+        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' or not removal_allowed(state) then
             return
         end
         local obj = type(event_data) == 'table' and event_data.Object or nil
@@ -1065,10 +1116,10 @@ function runtime.open(env, host)
             -- If native recreate was suppressed, defer no-build rollout & new-work removal past Push.back
             -- (ticks 0..11) so Deep Front restored/relief works are never blocked or rolled back.
             if state.defer_nobuild and not state.nobuild_spawned and state.pre_ticks >= 12 then
-                snapshot_initial_works(env, host, state)
+                snapshot_initial_works(host, state)
                 spawn_nobuild_zones(env, host, sm, state)
             end
-            if state.nobuild_spawned then
+            if removal_allowed(state) then
                 local ok_w, err_w = pcall(audit_new_works, env, host, state)
                 if not ok_w then
                     log_fault_once(host, state, 'nobuild', err_w)
