@@ -11,6 +11,9 @@ local function check(cond, msg)
 end
 
 local remove_all_children_calls = 0
+local set_check_state_calls = 0
+local clone_count = 0
+local queued_signals = nil
 
 local function make_widget(name, parent, bounds)
     local w = {
@@ -88,13 +91,26 @@ local function make_widget(name, parent, bounds)
         self.automated = v
     end
     function w:Set_Check_State(v)
+        set_check_state_calls = set_check_state_calls + 1
         self.check_state = v
+        if queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Button_Clicked', target = self }
+        end
+    end
+    function w:Set_Checked(checked, fire_event, _)
+        self.check_state = checked and 1 or 0
+        if fire_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Button_Clicked', target = self }
+        end
     end
     function w:Get_Check_State()
         return self.check_state
     end
-    function w:Set_Value(_, _, _, val)
+    function w:Set_Value(_, _, _, val, raise_event)
         self.slider_value = val
+        if raise_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Slider_Bar_Value_Changed', target = self }
+        end
     end
     function w:Get_Value()
         return self.slider_value
@@ -107,8 +123,11 @@ local function make_widget(name, parent, bounds)
         self.combo_items[idx + 1] = label
         return idx
     end
-    function w:Set_Selected_Index(idx)
+    function w:Set_Selected_Index(idx, raise_event)
         self.combo_selected = idx
+        if raise_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'List_Selected_Index_Changed', target = self }
+        end
     end
     function w:Get_Selected_Index()
         return self.combo_selected
@@ -119,7 +138,9 @@ local function make_widget(name, parent, bounds)
         self.children = {}
     end
     function w:Clone(new_parent, new_name)
+        clone_count = clone_count + 1
         local c = make_widget(new_name, new_parent, self:Get_Bounds())
+        c.check_state = self.check_state
         new_parent.children[new_name] = c
         return c
     end
@@ -200,7 +221,8 @@ local function make_mock_options_scene()
     local row1 = add('ConstrainCursorGroup', gen, { x = 0, y = 0, width = 1, height = 0.068 })
     add('ConstrainCursorBG_Quad', row1, { x = 0, y = 0, width = 1, height = 1 })
     add('ConstrainCursorText', row1, { x = 0.02, y = 0.1, width = 0.48, height = 0.85 })
-    add('ConstrainCursorButton', row1, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
+    local cc_btn = add('ConstrainCursorButton', row1, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
+    cc_btn.check_state = 1
 
     local row2 = add('ProfanityFilterGroup', gen, { x = 0, y = 0.068, width = 1, height = 0.068 })
     add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
@@ -393,6 +415,19 @@ local function assert_plain_serializable(val, path)
     end
 end
 
+local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
+    set_clock(200.0)
+    local sends_before_burst = get_sends()
+    for i = 1, 60 do
+        env.ModSettings.Set('probe_b', 'flag', (i % 2) == 1)
+    end
+    check(get_sends() - sends_before_burst == 16, 'rate-limit circuit breaker capped burst to 16 RPCs/sec')
+    set_clock(201.0)
+    local sends_next_sec = get_sends()
+    env.ModSettings.Set('probe_b', 'flag', not env.ModSettings.Get('probe_b', 'flag'))
+    check(get_sends() == sends_next_sec + 1, 'rate-limit circuit breaker recovered on next second')
+end
+
 local function run_ui_and_rpc_tests()
     local env = getfenv(0)
     local signals = {}
@@ -400,6 +435,14 @@ local function run_ui_and_rpc_tests()
     local sfx_played = {}
     local net_handlers = {}
     local server_set_sends = 0
+    local server_sync_reqs = 0
+    local reentrant_hook = nil
+    local fake_clock = 100.0
+    local mock_lazy = {
+        Get_CPU_Seconds = function()
+            return fake_clock
+        end,
+    }
     ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
     local last_dialog = nil
 
@@ -433,6 +476,13 @@ local function run_ui_and_rpc_tests()
         Server_Send_Network_Message = function(msg, param)
             if msg == 'MODSETTINGS_SET' then
                 server_set_sends = server_set_sends + 1
+            elseif msg == 'MODSETTINGS_REQUEST_SYNC' then
+                server_sync_reqs = server_sync_reqs + 1
+            end
+            if type(reentrant_hook) == 'function' then
+                local hook = reentrant_hook
+                reentrant_hook = nil
+                hook()
             end
             for i = 1, #net_handlers do
                 net_handlers[i](msg, param)
@@ -440,7 +490,7 @@ local function run_ui_and_rpc_tests()
         end,
     }
 
-    local function fire(ev, target, data)
+    local function dispatch_one(ev, target, data)
         for i = 1, #signals do
             local s = signals[i]
             if s.active and s.event == ev and s.target == target then
@@ -449,14 +499,33 @@ local function run_ui_and_rpc_tests()
         end
     end
 
+    -- Emulate GameSignals.lua's 'while has_signal do' pending-signal queue so self-retriggering loops fail loudly.
+    local function fire(ev, target, data)
+        if ev == 'Button_Clicked' and target and target.automated then
+            target.check_state = (target.check_state == 1) and 0 or 1
+        end
+        local q = { { event = ev, target = target, data = data } }
+        queued_signals = q
+        local idx = 1
+        while idx <= #q do
+            check(idx <= 50, 'infinite GUI signal loop detected in Handle_Pending_Signals')
+            local item = q[idx]
+            idx = idx + 1
+            dispatch_one(item.event, item.target, item.data)
+        end
+        queued_signals = nil
+    end
+
     remove_all_children_calls = 0
+    set_check_state_calls = 0
+    clone_count = 0
     UI._reset_for_test()
     Server._reset_for_test()
     env.ModSettings = nil
     env.ModSettingsPending = nil
 
     check(dofile('tools/lua/V2_TESTModSettingsProbeA.lua') ~= nil, 'load probe_a')
-    UI.init_client()
+    UI.init_client(mock_lazy)
     check(#net_handlers == 1, 'real client network handler registered')
     local real_client_handler = net_handlers[1]
     check(env.ModSettings.Get('probe_a', 'timer') == 90, 'probe_a default')
@@ -518,6 +587,11 @@ local function run_ui_and_rpc_tests()
 
     local scene = make_mock_options_scene()
     check(ui_reload.attach(scene), 'attach options tab from reloaded module')
+    local clones_after_attach = clone_count
+    local signals_after_attach = #signals
+    check(ui_reload.attach(scene), 'double attach is idempotent')
+    check(clone_count == clones_after_attach, 'double attach cloned zero widgets')
+    check(#signals == signals_after_attach, 'double attach bound zero extra signals')
     local mods_btn = scene.comps.Main_Menu_Group.children.Mods_Settings_Button
     local mods_title = scene.comps.CategoryTitles_Group.children.ModsTitle_Text
     local mods_on = scene.comps.CategoryOffFrames_Group.children.ModsOn_Quad
@@ -540,10 +614,28 @@ local function run_ui_and_rpc_tests()
         )
     end
 
+    local sends_before_open = server_set_sends
     fire('Button_Clicked', mods_btn)
     check(mods_on.hidden == false, 'mods tab orange highlight visible')
     check(scene.comps.General_Group.hidden == true, 'general group hidden')
     check(sfx_played[#sfx_played] == 'SFX_GUI_Pane_Tab_Button_Clicked', 'tab sound played')
+    check(set_check_state_calls == 0, 'never calls Set_Check_State (must use Set_Checked fire_event=false)')
+    check(
+        server_set_sends == sends_before_open,
+        'opening MODS tab with bool setting sends zero MODSETTINGS_SET'
+    )
+    check(server_sync_reqs == 1, 'opening MODS tab sends exactly one MODSETTINGS_REQUEST_SYNC')
+
+    -- Repeated MODS tab switches clone zero extra widgets, bind zero extra signals, and do not re-spam sync.
+    local clones_after_open = clone_count
+    local signals_after_open = #signals
+    for _ = 1, 5 do
+        fire('Button_Clicked', scene.comps.Video_Settings_Button)
+        fire('Button_Clicked', mods_btn)
+    end
+    check(clone_count == clones_after_open, 'repeated MODS opens cloned zero extra widgets')
+    check(#signals == signals_after_open, 'repeated MODS opens registered zero extra signals')
+    check(server_sync_reqs == 1, 'repeated MODS opens sent zero extra MODSETTINGS_REQUEST_SYNC')
 
     local hdr1 = scene.comps.Main_Group.children.V2ModHdr_1
     local hdr2 = scene.comps.Main_Group.children.V2ModHdr_2
@@ -556,11 +648,24 @@ local function run_ui_and_rpc_tests()
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
-    check(flag_btn.check_state == 0, 'flag starts unchecked')
+    check(
+        flag_btn.check_state == 0,
+        'flag starts unchecked even when cloned from checked ConstrainCursorButton'
+    )
+    check(flag_btn.automated == true, 'bool checkbox keeps native automated toggle')
+    local sends_before_toggle = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
+        flag_btn.check_state = 0
+        dispatch_one('Button_Clicked', flag_btn)
+        flag_btn.check_state = 1
+    end
     fire('Button_Clicked', flag_btn)
     check(flag_btn.check_state == 1, 'flag checked')
     check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
     check(Server.get('probe_b', 'flag') == true, 'server received flag')
+    check(server_set_sends == sends_before_toggle + 1, 'checkbox click sent exactly one MODSETTINGS_SET')
+    check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
 
     -- Live MODSETTINGS_SYNC_VALUE while MODS tab is open refreshes widget with zero MODSETTINGS_SET echo.
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
@@ -577,14 +682,30 @@ local function run_ui_and_rpc_tests()
     srv_after_load.sync_all()
     check(keep_btn.check_state == 0, 'keep_on back to unchecked before ResetMod')
 
+    local sends_before_slider = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into slider on_change during dispatch; must be blocked by slot.in_change.
+        sld.slider_value = 45
+        dispatch_one('Slider_Bar_Value_Changed', sld)
+        sld.slider_value = 999
+    end
     sld.slider_value = 999
     fire('Slider_Bar_Value_Changed', sld)
     check(env.ModSettings.Get('probe_a', 'timer') == 300, 'slider clamped')
     check(sld_val.text == 'TEXT_V2_MODS_RAW:300', 'slider value text')
+    check(server_set_sends == sends_before_slider + 1, 'slider change sent exactly one MODSETTINGS_SET')
 
+    local sends_before_combo = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into dropdown on_change during dispatch; must be blocked by slot.in_change.
+        cmb.combo_selected = 0
+        dispatch_one('List_Selected_Index_Changed', cmb)
+        cmb.combo_selected = 2
+    end
     cmb.combo_selected = 2
     fire('List_Selected_Index_Changed', cmb)
     check(env.ModSettings.Get('probe_a', 'mode') == 'strict', 'combo updated via List_Selected_Index_Changed')
+    check(server_set_sends == sends_before_combo + 1, 'dropdown change sent exactly one MODSETTINGS_SET')
 
     -- ResetMod and ResetAll route through apply_setting so server receives defaults and UI refreshes.
     check(env.ModSettings.ResetMod('probe_b') == 2, 'reset probe_b resets both changed flags')
@@ -626,6 +747,12 @@ local function run_ui_and_rpc_tests()
     fire('Button_Clicked', mods_btn)
     check(remove_all_children_calls == 0, 'never calls Remove_All_Children on stock Options scene')
     check(unregister_calls == 0, 'never calls Unregister_GUI_Event_Signal on stock Options close')
+
+    verify_rate_limit_circuit_breaker(env, function(t)
+        fake_clock = t
+    end, function()
+        return server_set_sends
+    end)
 end
 
 run_registry_tests()
