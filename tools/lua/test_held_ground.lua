@@ -310,7 +310,7 @@ local function test_wire_packets_and_identity_matching()
 end
 
 local function test_identity_matching()
-    -- Exact identity matching: (region, depth, instance) + previous + 1
+    -- Exact identity matching: (region, depth, instance) with logged battle counts (OWNER-DECISIONS 24 Dec 13:35)
     local rec = {
         region = 19,
         depth = 2,
@@ -322,10 +322,39 @@ local function test_identity_matching()
     local m_ok =
         HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, HGData)
     check(
-        m_ok.matched and m_ok.count == 1 and m_ok.carried.CAPTURE_POINT_GERMAN_01_000 == 'F1',
-        'exact match ok'
+        m_ok.matched
+            and m_ok.count == 1
+            and m_ok.previous == 1
+            and m_ok.saved_previous == 0
+            and m_ok.carried.CAPTURE_POINT_GERMAN_01_000 == 'F1',
+        'exact same-border match ok'
+    )
+    check(
+        HG.log_match(19, 2, m_ok.previous, m_ok.saved_previous, m_ok.count)
+            == 'HG match 19:2 prev=1 saved_prev=0 count=1',
+        'log_match formatter exact'
     )
 
+    -- Differing attack approach (e.g. Thionville rida=32 -> Metz rida=20) or swapped roles:
+    -- native border battle_count is 0 even after Battle 1 closed on 19:2; never refuse on count alone.
+    local m_approach =
+        HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, HGData)
+    check(
+        m_approach.matched
+            and m_approach.count == 1
+            and m_approach.previous == 0
+            and m_approach.saved_previous == 0,
+        'differing approach / swapped role (prev=0, saved_prev=0) restores validated 19:2 closing'
+    )
+
+    local m_jump =
+        HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = 3 }, HGData)
+    check(
+        m_jump.matched and m_jump.previous == 3 and m_jump.saved_previous == 0,
+        'non-consecutive border count logs and restores validated closing'
+    )
+
+    -- Field identity and malformed counts still fail closed
     local m_depth =
         HG.match_for_battle(rec, { region = 19, depth = 3, instance = VERDUN_D1, previous = 1 }, HGData)
     check(not m_depth.matched and m_depth.reason == 'field_mismatch', 'different depth fails closed')
@@ -334,13 +363,94 @@ local function test_identity_matching()
         HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D0, previous = 1 }, HGData)
     check(not m_inst.matched and m_inst.reason == 'field_mismatch', 'different instance fails closed')
 
-    local m_jump =
-        HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = 2 }, HGData)
-    check(not m_jump.matched and m_jump.reason == 'count_mismatch', 'auto-resolve count jump fails closed')
+    local m_bad_prev =
+        HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = -1 }, HGData)
+    check(not m_bad_prev.matched and m_bad_prev.reason == 'bad_previous', 'negative count fails closed')
+    check(HG.log_skip(19, 2, 'bad_packet') == 'HG skip 19:2 reason=bad_packet', 'log_skip formatter exact')
+end
 
-    local m_same =
-        HG.match_for_battle(rec, { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }, HGData)
-    check(not m_same.matched and m_same.reason == 'count_mismatch', 'non-advancing count fails closed')
+local function test_stars_shift_and_reconcile_regions()
+    -- Stars change (19:2 -> 19:3 -> 19:2): moving to another depth permanently clears 19:2,
+    -- while unrelated region 20:2 stays intact.
+    local b1 = HG.apply_snapshot(nil, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData, Util)
+    local b2 = HG.apply_snapshot(b1, {
+        region = 20,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData, Util)
+    local b3 = HG.clear_region_other_depths(b2, 19, 3, Util)
+    check(b3.fields['19:2'] == nil and b3.fields['20:2'] ~= nil, 'depth shift wipes old 19:2, keeps 20:2')
+    local b4 = HG.apply_snapshot(b2, {
+        region = 19,
+        depth = 3,
+        instance = VERDUN_D0,
+        previous = 0,
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData, Util)
+    check(
+        b4.fields['19:2'] == nil and b4.fields['19:3'] ~= nil and b4.fields['20:2'] ~= nil,
+        'closing on 19:3 permanently drops stale 19:2'
+    )
+
+    -- Holder round-trip + holder_mismatch + reconcile_regions (auto win/loss, quiet star, holder, auto tie, error)
+    local pkt_h = HG.encode_packet('DF_7_2', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'Faction1_Strategic',
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local dec_h = assert(HG.decode_packet(pkt_h, 'DF_7_2', HGData), 'holder packet decodes')
+    check(dec_h.holder == 'F1', 'holder decoded as F1')
+    local m_hm = HG.match_for_battle(
+        dec_h,
+        { region = 19, depth = 2, instance = VERDUN_D1, previous = 0, defender = 'Faction2_Strategic' },
+        HGData
+    )
+    check(not m_hm.matched and m_hm.reason == 'holder_mismatch', 'holder change fails closed')
+
+    local b_both = HG.apply_snapshot(b2, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = 'F1',
+        hq_owners = HGData.hq_objects,
+        cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData, Util)
+    -- Auto tie (depth=2, holder=F1 unchanged) keeps both; probe_error on 19 drops only 19, keeps 20
+    local r_tie, d_tie = HG.reconcile_regions(b_both, function()
+        return { depth = 2, holder = 'F1' }
+    end, Util)
+    check(#d_tie == 0 and r_tie.fields['19:2'] ~= nil and r_tie.fields['20:2'] ~= nil, 'auto tie keeps flags')
+    local r_err, d_err = HG.reconcile_regions(b_both, function(reg)
+        if reg == 19 then
+            error('unreadable region')
+        end
+        return { depth = 2, holder = 'F1' }
+    end, Util)
+    check(
+        #d_err == 1
+            and d_err[1].region == 19
+            and d_err[1].reason == 'probe_error'
+            and r_err.fields['19:2'] == nil
+            and r_err.fields['20:2'] ~= nil,
+        'probe error drops only affected region without disabling Held Ground'
+    )
+    check(HG.log_drop(19, 2, 'depth_changed') == 'HG drop 19:2 reason=depth_changed', 'log_drop exact')
 end
 
 local function test_signed_32bit_region_bitmask()
@@ -551,12 +661,12 @@ end
 local function test_core_hg_clear_and_malformed_preservation()
     local rt = make_runtime()
     local root = Store.start(rt, 0)
-    local function rec(depth)
+    local function rec(region, depth)
         Core.dispatch(rt, root, {
             kind = 'hg_record',
             round = 0,
             snapshot = {
-                region = 19,
+                region = region,
                 depth = depth,
                 instance = VERDUN_D1,
                 previous = 0,
@@ -565,10 +675,17 @@ local function test_core_hg_clear_and_malformed_preservation()
             },
         })
     end
-    rec(2)
-    rec(3)
+    rec(19, 2)
+    rec(20, 2)
     local fields = root.slots.held_ground.data.fields
-    check(fields['19:2'] ~= nil and fields['19:3'] ~= nil, 'both 19:2 and 19:3 recorded')
+    check(fields['19:2'] ~= nil and fields['20:2'] ~= nil, 'both 19:2 and 20:2 recorded')
+    -- Moving region 19 to depth 3 permanently invalidates stale 19:2 while preserving region 20
+    rec(19, 3)
+    fields = root.slots.held_ground.data.fields
+    check(
+        fields['19:2'] == nil and fields['19:3'] ~= nil and fields['20:2'] ~= nil,
+        'depth shift to 19:3 cleared stale 19:2 and preserved 20:2'
+    )
 
     -- Malformed snapshots must preserve existing records unchanged
     Core.dispatch(rt, root, {
@@ -576,51 +693,51 @@ local function test_core_hg_clear_and_malformed_preservation()
         round = 0,
         snapshot = {
             region = 19,
-            depth = 2,
+            depth = 3,
             instance = VERDUN_D1,
             previous = -1,
             hq_owners = default_hqs(),
             cp_owners = {},
         },
     })
-    check(root.slots.held_ground.data.fields['19:2'] ~= nil, 'invalid previous preserved 19:2')
+    check(root.slots.held_ground.data.fields['19:3'] ~= nil, 'invalid previous preserved 19:3')
     local kept, ev_bad = HG.apply_snapshot(root.slots.held_ground.data, {
         region = 19,
-        depth = 2,
+        depth = 3,
         instance = 'bad!',
         previous = 0,
         hq_owners = default_hqs(),
         cp_owners = {},
     }, HGData, Util)
-    check(ev_bad.reason == 'invalid_snapshot' and kept.fields['19:2'] ~= nil, 'apply_snapshot preserved 19:2')
+    check(ev_bad.reason == 'invalid_snapshot' and kept.fields['19:3'] ~= nil, 'apply_snapshot preserved 19:3')
     local kept2, ev_missing = HG.apply_snapshot(root.slots.held_ground.data, {
         region = 19,
-        depth = 2,
+        depth = 3,
         instance = VERDUN_D1,
         previous = 1,
     }, HGData, Util)
     check(
-        ev_missing.reason == 'invalid_snapshot' and kept2.fields['19:2'] ~= nil,
-        'missing hq_owners/cp_owners preserved 19:2'
+        ev_missing.reason == 'invalid_snapshot' and kept2.fields['19:3'] ~= nil,
+        'missing hq_owners/cp_owners preserved 19:3'
     )
 
     -- hg_clear with invalid non-nil depth must NOT wipe the whole region
     for _, bad_depth in ipairs({ 0, 99, 1.5 }) do
         Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19', depth = bad_depth })
         check(
-            root.slots.held_ground.data.fields['19:2'] ~= nil
-                and root.slots.held_ground.data.fields['19:3'] ~= nil,
+            root.slots.held_ground.data.fields['19:3'] ~= nil
+                and root.slots.held_ground.data.fields['20:2'] ~= nil,
             'invalid depth no-op'
         )
     end
     -- Valid depth clears only that depth; nil depth clears remaining region entries
-    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19', depth = 2 })
+    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19', depth = 3 })
     check(
-        root.slots.held_ground.data.fields['19:2'] == nil and root.slots.held_ground.data.fields['19:3'] ~= nil,
-        'valid depth cleared 19:2 only'
+        root.slots.held_ground.data.fields['19:3'] == nil and root.slots.held_ground.data.fields['20:2'] ~= nil,
+        'valid depth cleared 19:3 only'
     )
-    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19' })
-    check(root.slots.held_ground.data.fields['19:3'] == nil, 'nil depth cleared remaining 19:*')
+    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '20' })
+    check(root.slots.held_ground.data.fields['20:2'] == nil, 'nil depth cleared remaining 20:*')
 end
 
 local function test_max_fields_eviction_and_config_guards()
@@ -823,6 +940,7 @@ test_core_hg_clear_and_malformed_preservation()
 test_max_fields_eviction_and_config_guards()
 test_wire_packets_and_identity_matching()
 test_identity_matching()
+test_stars_shift_and_reconcile_regions()
 test_signed_32bit_region_bitmask()
 test_forward_cap_per_flag_and_symmetry()
 test_antitank_enemy_home_and_infinite_dt()
