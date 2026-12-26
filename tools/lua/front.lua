@@ -11,7 +11,8 @@ if dir == '--depth-table' or dir == '--player-maps' then
     io.write(dofile('tools/lua/depth_table.lua')(cfg, dir == '--player-maps' and rule))
     return
 end
-local load, _, restricted, _, field = host_fixture(source)
+local load, sandbox, restricted, _, field = host_fixture(source)
+dofile('tools/lua/test_ground_frost.lua')(dir, confirm, load, sandbox, restricted)
 local stock = 'MapScripts.FAR_20x22_MAP_03'
 local function trial(entry, raw, count, age, defender, fault)
     local env = restricted and restricted:new():get_sandbox_env() or setmetatable({}, { __index = getfenv(0) })
