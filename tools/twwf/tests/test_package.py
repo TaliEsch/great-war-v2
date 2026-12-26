@@ -375,6 +375,17 @@ class CombinedTrialTest(DailyPair):
         hg_captions = package.fallback_labels(Path(player_front.HELD_GROUND_TEXT).read_bytes())
         self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
 
+    def _assert_invalid_surveys(self, files):
+        for survey in (b"relief =", b"F1 =", b"F2 ="):
+            replacement = b"lost =" if survey == b"relief =" else survey + b" {}, lost ="
+            bad = files[player_front.SURVEY].replace(survey, replacement, 1)
+            with self.subTest(survey=survey), self.assertRaises(subprocess.CalledProcessError):
+                list(player_front._surveys(files | {player_front.SURVEY: bad}))
+        bad = files[player_front.SURVEY].replace(b"attacker = 'Faction2_Strategic'", b"attacker = 'Unknown'")
+        with self.assertRaises(subprocess.CalledProcessError) as unknown:
+            list(player_front._surveys(files | {player_front.SURVEY: bad}))
+        self.assertIn(b"unknown approach army", unknown.exception.stderr)
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
@@ -382,15 +393,7 @@ class CombinedTrialTest(DailyPair):
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
             self._assert_sectors(files, deploy)
-            for survey in (b"relief =", b"F1 =", b"F2 ="):
-                replacement = b"lost =" if survey == b"relief =" else survey + b" {}, lost ="
-                bad = files[player_front.SURVEY].replace(survey, replacement, 1)
-                with self.subTest(survey=survey), self.assertRaises(subprocess.CalledProcessError):
-                    list(player_front._surveys(files | {player_front.SURVEY: bad}))
-            bad = files[player_front.SURVEY].replace(b"attacker = 'Faction2_Strategic'", b"attacker = 'Unknown'")
-            with self.assertRaises(subprocess.CalledProcessError) as unknown:
-                list(player_front._surveys(files | {player_front.SURVEY: bad}))
-            self.assertIn(b"unknown approach army", unknown.exception.stderr)
+            self._assert_invalid_surveys(files)
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
