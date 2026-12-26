@@ -1,0 +1,69 @@
+{
+  "layout": "advance.json",
+  "south": "south.json",
+  "baseline": "land.json",
+  "region_id": 32,
+  "depth": 2,
+  "prior": "bezonvaux",
+  "survey": {
+    "rules_sha256": "840d6b7a3da21bf53f6f240c7d5a34e9e34b0dbd07f0d5dc479a8e79a8e8eaa2",
+    "layers": {
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916.ted": "aad1ae2cc171d01d2f974ab648be9a8f6d2ee351a061934d1a97a6a48410ba1b",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_CTRL.sob": "60142ddd93cd53660b70d8836d00110a04901b4ce810a0123fe25a3d4bc068fa",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_SHARED.cpd": "115ce58c189ffcee6d530fb1455136a493ec276075daaf4b6e262b3af19ce53d",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_SHARED.sob": "17671418a9df59e98c891aa4b9808ad53bcabc719e3de5616d4044264d8b46c5"
+    }
+  },
+  "woods": {
+    "rules_sha256": "706d63465201e213fb2364c872047ef452cd20db56678d8279cc0bc14aff672e",
+    "chain": [
+      {
+        "map": "thionville-d2",
+        "sha256": "a01201e4c5674d26cdbb0cb9f0176862b15a221c6b5a9421344e8ae5d59e37d4"
+      },
+      {
+        "map": "thionville-d3",
+        "sha256": "6ab5052bd26b76b68915f6c4ac6bc87a2621a485deda662d832e205fe1718117"
+      }
+    ],
+    "style": "FAR_20X25_MAP_02_1916",
+    "minimum": 80,
+    "core_inset": 0,
+    "shore_cells": 5,
+    "clearance": {
+      "command": 1960,
+      "flag": 960,
+      "arrival": 960,
+      "paid_half_cells": [
+        46,
+        22
+      ]
+    }
+  },
+  "replay": [
+    {
+      "sample": "P218b",
+      "field": "bezonvaux",
+      "record": "Field begin",
+      "works": 40,
+      "line_cells": 1878,
+      "box_cells": 24189
+    },
+    {
+      "sample": "P216a",
+      "field": "ornes",
+      "record": "Field begin",
+      "works": 6,
+      "line_cells": 269,
+      "box_cells": 2562
+    },
+    {
+      "sample": "P135d",
+      "field": "ornes",
+      "record": "C2 load",
+      "works": 6,
+      "line_cells": 294,
+      "box_cells": 2900
+    }
+  ]
+}
