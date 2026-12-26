@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
-26 Dec · **[Held Ground](docs/tests/held-ground.md), Verdun.** P233a: Gemini confirmed one closing record. The return failed. Both German approaches showed zero previous battles. The fix keeps the count for diagnostics, not as proof of a return. Next: check the same May approach from Metz in P233b. Quiet changes of stars still lack an engine reading.
+26 Dec · **[Held Ground](docs/tests/held-ground.md), Verdun.** P233a: Gemini confirmed one closing record. The return failed. Both German approaches showed zero previous battles. The fix keeps the count for diagnostics, not as proof of a return. Claude confirmed P233b stopped before the return. Only G1 survived in the record. Fix ownership at the ceasefire, not at map unload. Rehearse a late capture offline before another run. The Metz return and deployment limits remain unverified. Quiet changes of stars still lack an engine reading.
 
 26 Dec · **[Five openings](docs/FRONT.md), offline.** The four-star approaches to Metz, Château-Thierry, Soissons, Stenay and Péronne use the same roads and works from either side. The original trench draws matched in both seats. The native Thionville pilot still needs the Verdun approach. No four-star play result yet.
 
