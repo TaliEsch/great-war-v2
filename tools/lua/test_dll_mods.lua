@@ -1,0 +1,741 @@
+package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
+
+local Registry = require('ModSettings.Registry')
+local ModStore = require('ModSettings.ModStore')
+local Server = require('ModSettings.Server')
+local DllUI = require('UI.V2_DllModsUI')
+
+local function expect(cond, msg)
+    if not cond then
+        error(msg or 'assertion failed', 2)
+    end
+end
+
+local function load_tsv_labels(path)
+    local f = assert(io.open(path, 'r'))
+    local labels = {}
+    for line in f:lines() do
+        local k, v = string.match(line, '^([^\t]+)\t(.+)$')
+        if k and v then
+            labels[k] = v
+        end
+    end
+    f:close()
+    return labels
+end
+
+local function make_gui_harness()
+    local env = getfenv(0)
+    local h = {
+        signals = {},
+        dialogs = {},
+        sfx = {},
+        remove_all_calls = 0,
+        unregister_calls = 0,
+        set_check_state_calls = 0,
+        clones = {},
+        queue = nil,
+    }
+
+    local function new_node(name, parent)
+        local n = {
+            name = name,
+            parent = parent,
+            hidden = false,
+            enabled = false,
+            user_id = 77,
+            text = nil,
+            checked = 0,
+            mouse = false,
+            event_src = false,
+            auto = false,
+            tint = { 1, 1, 1, 1 },
+            rect = { 0, 0, 0.1, 0.05 },
+            kids = {},
+        }
+        function n:Clear_User_ID()
+            self.user_id = nil
+        end
+        function n:Enable(v)
+            self.enabled = v == true
+        end
+        function n:Set_Hidden(v)
+            self.hidden = v == true
+        end
+        function n:Set_Bounds(x, y, w, ht)
+            self.rect = { x, y, w, ht }
+        end
+        function n:Set_Tint(r, g, b, a)
+            self.tint = { r, g, b, a }
+        end
+        function n:Set_Text(t)
+            self.text = t
+        end
+        function n:Set_Formatted_Text(fmt, val)
+            self.text = fmt .. ':' .. tostring(val)
+        end
+        function n:Enable_Mouse_Collision(v)
+            self.mouse = v == true
+        end
+        function n:Set_Is_Event_Source(v)
+            self.event_src = v == true
+        end
+        function n:Set_Is_Automated(v)
+            self.auto = v == true
+        end
+        function n:Get_Check_State()
+            return self.checked
+        end
+        function n:Set_Check_State(v)
+            h.set_check_state_calls = h.set_check_state_calls + 1
+            self.checked = v
+        end
+        function n:Set_Checked(v, fire_ev)
+            self.checked = v and 1 or 0
+            if fire_ev ~= false and h.queue then
+                h.queue[#h.queue + 1] = { ev = 'Button_Clicked', target = self }
+            end
+        end
+        function n:Remove_All_Children()
+            h.remove_all_calls = h.remove_all_calls + 1
+            self.kids = {}
+        end
+        function n:Clone(new_parent, new_name)
+            local c = new_node(new_name, new_parent)
+            c.user_id = self.user_id
+            c.enabled = false
+            new_parent.kids[new_name] = c
+            h.clones[#h.clones + 1] = c
+            return c
+        end
+        return n
+    end
+
+    function h.make_scene()
+        local root = new_node('UI_ModManager_Scene', nil)
+        local map = {}
+        local function add(name, parent)
+            local node = new_node(name, parent or root)
+            map[name] = node
+            if parent then
+                parent.kids[name] = node
+            end
+            return node
+        end
+        local mods_grp = add('Mods_Group', root)
+        add('ShadedBG', root)
+        add('Black_BG', root)
+        add('Mods_ListBox', mods_grp)
+        add('Mod_Details_Group', mods_grp)
+        add('Confirm_Button', mods_grp)
+        add('Cancel_Button', mods_grp)
+        add('Button_ModReference', mods_grp)
+        add('ModReference_Button_Text', mods_grp)
+        add('ModReference_Center_Quad', mods_grp)
+        add('ModEnabled_CheckBox', mods_grp)
+
+        local scene = { map = map, valid = true }
+        function scene:Get_Local_Component(name)
+            return self.map[name]
+        end
+        function scene:Is_Valid()
+            return self.valid
+        end
+        return scene
+    end
+
+    env.Register_GUI_Event_Signal = function(ev, target, fn)
+        local rec = { ev = ev, target = target, fn = fn, active = true }
+        h.signals[#h.signals + 1] = rec
+        return rec
+    end
+    env.Unregister_GUI_Event_Signal = function(rec)
+        h.unregister_calls = h.unregister_calls + 1
+        rec.active = false
+    end
+    env.Client_Start_SFX_Event_2D = function(name)
+        h.sfx[#h.sfx + 1] = name
+    end
+    env.GUI_Construct_Dialog_Params = function(name, caption, handler)
+        return { Name = name, CaptionText = caption, Handler = handler }
+    end
+    env.GUI_Display_Dialog_Box = function(params)
+        h.dialogs[#h.dialogs + 1] = params
+    end
+
+    function h.fire(ev, target)
+        local q = { { ev = ev, target = target } }
+        h.queue = q
+        local i = 1
+        while i <= #q do
+            expect(i <= 40, 'infinite signal loop detected')
+            local cur = q[i]
+            i = i + 1
+            for s = 1, #h.signals do
+                local rec = h.signals[s]
+                if rec.active and rec.ev == cur.ev and rec.target == cur.target then
+                    rec.fn(cur.ev, cur.target)
+                end
+            end
+        end
+        h.queue = nil
+    end
+
+    return h
+end
+
+local function make_mock_bridge(initial_settings, initial_dll_state)
+    local b = {
+        settings_json = initial_settings,
+        dll_state_json = initial_dll_state,
+        dll_list_json = nil,
+        settings_writes = 0,
+        dll_writes = 0,
+        restart_calls = 0,
+        restart_result = true,
+    }
+    function b.Settings_Read()
+        return b.settings_json
+    end
+    function b.Settings_Write(payload)
+        b.settings_writes = b.settings_writes + 1
+        b.settings_json = payload
+        return true
+    end
+    function b.DLL_State_Read()
+        return b.dll_state_json
+    end
+    function b.DLL_List_Write(payload)
+        b.dll_writes = b.dll_writes + 1
+        b.dll_list_json = payload
+        return true
+    end
+    function b.Request_Restart()
+        b.restart_calls = b.restart_calls + 1
+        return b.restart_result
+    end
+    return b
+end
+
+local function test_json_and_size_cap()
+    local sample = {
+        flag = true,
+        off = false,
+        count = 42,
+        ratio = -1.25,
+        text = 'quote " slash \\ tab\tline\nend',
+        arr = { 1, 'two', true, false },
+        empty_arr = ModStore.as_array({}),
+        nested = { a = { b = 3 } },
+    }
+    local enc, err = ModStore.json_encode(sample)
+    expect(enc and not err, 'json_encode failed: ' .. tostring(err))
+    expect(string.find(enc, '"empty_arr":[]', 1, true) ~= nil, 'empty_arr encoded as []')
+    local dec, derr = ModStore.json_decode(enc)
+    expect(dec and not derr, 'json_decode failed: ' .. tostring(derr))
+    expect(dec.flag == true and dec.off == false, 'booleans round-tripped')
+    expect(dec.count == 42 and math.abs(dec.ratio + 1.25) < 1e-9, 'numbers round-tripped')
+    expect(dec.text == sample.text, 'escaped string round-tripped')
+    expect(#dec.arr == 4 and dec.arr[2] == 'two' and dec.arr[4] == false, 'array round-tripped')
+    expect(type(dec.empty_arr) == 'table' and #dec.empty_arr == 0, 'empty array decoded')
+    expect(dec.nested.a.b == 3, 'nested object round-tripped')
+
+    local unicode_dec = ModStore.json_decode('{"dash":"a \\u2014 b","nil_key":null,"sci":1.5e2}')
+    expect(unicode_dec and unicode_dec.dash == 'a — b', 'unicode em-dash decoded')
+    expect(unicode_dec.nil_key == nil, 'null decoded to nil')
+    expect(unicode_dec.sci == 150, 'scientific notation decoded')
+
+    expect(ModStore.json_decode('{"a":1} trailing') == nil, 'trailing garbage rejected')
+    expect(ModStore.json_decode('') == nil, 'empty json rejected')
+    expect(ModStore.json_encode(0 / 0) == nil, 'NaN rejected')
+
+    -- Fixed 64 KiB cap enforced before writes and on decode.
+    local huge_str = string.rep('x', ModStore.MAX_BYTES + 10)
+    expect(ModStore.json_decode('"' .. huge_str .. '"') == nil, 'decode rejects >64 KiB')
+
+    local bridge = make_mock_bridge(nil, nil)
+    ModStore.set_bridge(bridge)
+    local reg = Registry.new()
+    Registry.register(reg, {
+        mod_id = 'huge_mod',
+        title = 'Huge',
+        settings = {
+            {
+                key = 'choice',
+                label = 'Choice',
+                type = 'enum',
+                default = 'a',
+                choices = { { id = 'a', label = 'A' } },
+            },
+        },
+    })
+    -- Inject an oversized value map to verify save_settings rejects payloads > 64 KiB before calling bridge.
+    for i = 1, 4000 do
+        reg.values['mod_' .. tostring(i)] = { padding = '0123456789abcdef' }
+    end
+    local ok_save, save_err = ModStore.save_settings(reg, { do_not_show_dll_warning = false })
+    expect(not ok_save and save_err == 'payload_too_large', 'save_settings enforces 64 KiB cap')
+    expect(bridge.settings_writes == 0, 'bridge.Settings_Write not called when >64 KiB')
+
+    local huge_entries = {}
+    for i = 1, 700 do
+        huge_entries[i] = {
+            mod_id = 'workshop_' .. tostring(i),
+            workshop_id = tostring(100000 + i),
+            enabled = false,
+            sha256 = string.rep('a', 64),
+            status = 'not_loaded',
+        }
+    end
+    local ok_dll, dll_err = ModStore.save_dll_entries(huge_entries)
+    expect(not ok_dll and dll_err == 'payload_too_large', 'save_dll_entries enforces 64 KiB cap')
+    expect(bridge.dll_writes == 0, 'bridge.DLL_List_Write not called when >64 KiB')
+    ModStore.set_bridge(nil)
+end
+
+local function test_options_server_persistence()
+    local env = getfenv(0)
+    local net_handlers = {}
+    env.PGGame = {
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
+        Client_Send_Network_Message = function() end,
+    }
+
+    -- 1. Graceful no-op when no bridge installed.
+    ModStore.set_bridge(nil)
+    Server._reset_for_test()
+    local spec = {
+        mod_id = 'persist_mod',
+        title = 'Persist Mod',
+        order = 10,
+        settings = {
+            { key = 'flag', label = 'Flag', type = 'bool', default = false },
+            { key = 'timer', label = 'Timer', type = 'int', default = 90, min = 30, max = 300, step = 15 },
+        },
+    }
+    expect(Server.register(spec), 'register without bridge')
+    expect(Server.set('persist_mod', 'timer', 180) == 180, 'set without bridge succeeds')
+
+    -- 2. Round-trip with mock bridge preserving ui_prefs and clamping out-of-range persisted values.
+    local initial_blob = ModStore.json_encode({
+        schema = 1,
+        ui = { do_not_show_dll_warning = true },
+        mods = { persist_mod = { flag = true, timer = 999 } },
+    })
+    local bridge = make_mock_bridge(initial_blob, nil)
+    ModStore.set_bridge(bridge)
+    Server._reset_for_test()
+    net_handlers = {}
+
+    expect(Server.register(spec), 'register with bridge loads persisted settings')
+    expect(Server.get('persist_mod', 'flag') == true, 'persisted bool applied')
+    expect(Server.get('persist_mod', 'timer') == 300, 'persisted int clamped to max 300')
+
+    -- Simulate primary MODSETTINGS_SET RPC from client UI -> writes persisted file preserving ui prefs.
+    local set_wire = Registry.encode_set('persist_mod', 'timer', 120)
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_SET', set_wire)
+    end
+    expect(Server.get('persist_mod', 'timer') == 120, 'RPC updated server value')
+    expect(bridge.settings_writes == 1, 'MODSETTINGS_SET persisted via bridge')
+
+    -- Reload into fresh Server instance from persisted JSON.
+    Server._reset_for_test()
+    expect(Server.register(spec), 're-register after restart')
+    expect(Server.get('persist_mod', 'timer') == 120, 'reloaded persisted timer=120')
+    expect(Server.get('persist_mod', 'flag') == true, 'reloaded persisted flag=true')
+    local prefs = ModStore.load_ui_prefs()
+    expect(prefs.do_not_show_dll_warning == true, 'Server save preserved do_not_show_dll_warning')
+
+    ModStore.set_bridge(nil)
+    Server._reset_for_test()
+end
+
+local function test_mod_manager_tabs_warning_and_badges()
+    local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
+    expect(labels.TEXT_V2_DLL_WARN_TITLE == 'ENABLE DLL MOD?', 'TSV approved warning title')
+    expect(
+        labels.TEXT_V2_DLL_WARN_BODY
+            == 'DLL mods run native code with full access to your PC. Only enable DLL mods from authors you trust — a bad or broken DLL can crash the game or harm your files.',
+        'TSV approved warning body verbatim'
+    )
+    expect(labels.TEXT_V2_DLL_WARN_DONT_SHOW == 'Do not show this again', 'TSV approved checkbox label')
+    expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'Confirm', 'TSV approved Confirm button')
+    expect(labels.TEXT_V2_DLL_WARN_CANCEL == 'Cancel', 'TSV approved Cancel button')
+
+    local dll_state = ModStore.json_encode({
+        is_test_kit = false,
+        discovered = {
+            {
+                mod_id = 'ws_alpha',
+                workshop_id = '111111',
+                name = 'Alpha Tactics DLL',
+                version = '1.2',
+                sha256 = 'sha_alpha_v1',
+                loaded = false,
+                status = 'not_loaded',
+            },
+            {
+                mod_id = 'ws_crash',
+                workshop_id = '222222',
+                name = 'Crashy Mod',
+                version = '0.4',
+                sha256 = 'sha_crash',
+                loaded = false,
+                status = 'crashed_auto_disabled',
+            },
+            {
+                mod_id = 'ws_updated',
+                workshop_id = '333333',
+                name = 'Updated Mod',
+                version = '2.0',
+                sha256 = 'sha_new_hash',
+                loaded = false,
+                status = 'not_loaded',
+            },
+            {
+                mod_id = 'ws_incompat',
+                workshop_id = '444444',
+                name = 'Old Build Mod',
+                version = '0.1',
+                sha256 = 'sha_old',
+                loaded = false,
+                status = 'incompatible_build',
+            },
+            {
+                mod_id = 'ws_zeta',
+                workshop_id = '555555',
+                name = 'Zeta Helper DLL',
+                version = '1.0',
+                sha256 = 'sha_zeta',
+                loaded = false,
+                status = 'not_loaded',
+            },
+        },
+        persisted = {
+            mods = {
+                {
+                    mod_id = 'ws_updated',
+                    workshop_id = '333333',
+                    enabled = true,
+                    sha256 = 'sha_old_hash',
+                    status = 'loaded',
+                },
+            },
+        },
+    })
+    local init_settings = ModStore.json_encode({
+        schema = 1,
+        ui = { do_not_show_dll_warning = false },
+        mods = { kept_mod = { audio = 50 } },
+    })
+    local bridge = make_mock_bridge(init_settings, dll_state)
+    ModStore.set_bridge(bridge)
+    DllUI._reset_for_test()
+
+    local h = make_gui_harness()
+    local scene = h.make_scene()
+    expect(DllUI.attach(scene), 'attach V2_DllModsUI')
+    local clones_after_attach = #h.clones
+    local sigs_after_attach = #h.signals
+    expect(DllUI.attach(scene), 'double attach idempotent')
+    expect(#h.clones == clones_after_attach, 'double attach cloned zero widgets')
+    expect(#h.signals == sigs_after_attach, 'double attach bound zero extra signals')
+
+    local st = DllUI.get_active_state()
+    expect(st ~= nil and st.active_tab == 'mods', 'defaults to stock MODS tab')
+    expect(scene.map.Mods_ListBox.hidden == false, 'stock mod list visible on MODS tab')
+    expect(st.apply_btn.hidden == true, 'APPLY & RESTART hidden on MODS tab')
+
+    -- Switch to DLL MODS tab.
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    expect(st.active_tab == 'dlls', 'switched to DLL MODS tab')
+    expect(scene.map.Mods_ListBox.hidden == true, 'stock mod list hidden on DLL MODS tab')
+    expect(st.apply_btn.hidden == false, 'APPLY & RESTART visible on DLL MODS tab')
+
+    -- Repeated tab switches clone zero extra widgets and bind zero extra signals.
+    local clones_after_dlls = #h.clones
+    local sigs_after_dlls = #h.signals
+    for _ = 1, 3 do
+        h.fire('Button_Clicked', st.tab_mods_btn)
+        h.fire('Button_Clicked', st.tab_dlls_btn)
+    end
+    expect(#h.clones == clones_after_dlls, 'repeated tab switches cloned zero extra widgets')
+    expect(#h.signals == sigs_after_dlls, 'repeated tab switches bound zero extra signals')
+
+    -- Verify every clone cleared User_ID and called Enable(true).
+    for i = 1, #h.clones do
+        expect(h.clones[i].user_id == nil, 'clone cleared user_id: ' .. h.clones[i].name)
+        expect(h.clones[i].enabled == true, 'clone called Enable(true): ' .. h.clones[i].name)
+    end
+
+    -- Verify defaults: row 1 is core engine ENABLED; workshop DLLs DISABLED + badges rendered cleanly.
+    expect(#st.entries == 6, 'core + 5 discovered entries')
+    expect(st.entries[1].mod_id == 'tgwv2_core', 'core entry listed FIRST')
+    expect(st.entries[1].name == 'The Great War V2 Engine', 'core entry exact name')
+    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core enabled & loaded')
+    expect(st.rows[1].chk.checked == 1, 'core checkbox checked')
+    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_LOADED', 'core status Loaded')
+
+    -- Alpha Tactics DLL is row 2 (alphabetical) and starts DISABLED.
+    expect(st.entries[2].mod_id == 'ws_alpha' and st.entries[2].enabled == false, 'workshop DLL starts off')
+    expect(st.rows[2].chk.checked == 0, 'workshop DLL checkbox unchecked')
+    expect(st.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_NOT_LOADED', 'workshop DLL status Not Loaded')
+
+    -- Crash auto-disabled, incompatible build, updated-reconfirm badges.
+    expect(st.entries[3].mod_id == 'ws_crash' and st.entries[3].enabled == false, 'crashy mod disabled')
+    expect(st.rows[3].status_lbl.text == 'TEXT_V2_DLL_STATUS_CRASHED', 'crash badge rendered')
+    expect(st.entries[4].mod_id == 'ws_incompat' and st.entries[4].enabled == false, 'incompat disabled')
+    expect(st.rows[4].status_lbl.text == 'TEXT_V2_DLL_STATUS_INCOMPATIBLE', 'incompatible badge rendered')
+    expect(st.entries[5].mod_id == 'ws_updated' and st.entries[5].enabled == false, 'updated forced off')
+    expect(st.rows[5].status_lbl.text == 'TEXT_V2_DLL_STATUS_UPDATED', 'updated-reconfirm badge rendered')
+
+    -- Incompatible build stays unchecked when clicked.
+    h.fire('Button_Set_Checked', st.rows[4].chk)
+    expect(st.modal_open == false and st.entries[4].enabled == false, 'incompatible build blocked')
+    expect(st.rows[4].chk.checked == 0, 'incompatible build stays unchecked')
+
+    -- Ticking Alpha Tactics DLL ON opens approved warning modal BEFORE enabling.
+    local writes_before = bridge.settings_writes + bridge.dll_writes
+    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(st.modal_open == true, 'warning modal opened on tick ON')
+    expect(st.entries[2].enabled == false, 'entry not enabled while modal open')
+    expect(st.rows[2].chk.checked == 0, 'checkbox visually unchecked while modal open')
+    expect(st.modal.title.text == 'TEXT_V2_DLL_WARN_TITLE', 'modal title ID')
+    expect(st.modal.body.text == 'TEXT_V2_DLL_WARN_BODY', 'modal body ID')
+    expect(st.modal.dont_show_lbl.text == 'TEXT_V2_DLL_WARN_DONT_SHOW', 'modal checkbox ID')
+    expect(st.modal.confirm_btn.text == 'TEXT_V2_DLL_WARN_CONFIRM', 'modal Confirm ID')
+    expect(st.modal.cancel_btn.text == 'TEXT_V2_DLL_WARN_CANCEL', 'modal Cancel ID')
+
+    -- Clicking Cancel closes modal, leaves box unticked, writes nothing.
+    h.fire('Button_Clicked', st.modal.cancel_btn)
+    expect(st.modal_open == false, 'modal closed on Cancel')
+    expect(st.entries[2].enabled == false and st.rows[2].chk.checked == 0, 'Cancel leaves entry unticked')
+    expect(bridge.settings_writes + bridge.dll_writes == writes_before, 'Cancel writes nothing')
+
+    -- Ticking Alpha ON again (engine flips check_state to 1 and fires Button_Clicked) + Confirm enables it.
+    st.rows[2].chk.checked = 1
+    h.fire('Button_Clicked', st.rows[2].chk)
+    expect(st.modal_open == true, 'modal reopened on second tick ON')
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(st.modal_open == false, 'modal closed on Confirm')
+    expect(st.entries[2].enabled == true and st.entries[2].status == 'pending_on', 'Confirm enabled Alpha')
+    expect(st.rows[2].chk.checked == 1, 'Alpha checkbox checked after Confirm')
+    expect(st.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_ON', 'Alpha status On - Pending Restart')
+    -- Trailing Button_Clicked with check_state==1 after Confirm must be idempotent (no toggle-off).
+    h.fire('Button_Clicked', st.rows[2].chk)
+    expect(st.entries[2].enabled == true, 'idempotent trailing Button_Clicked keeps Alpha enabled')
+
+    -- Unticking Alpha needs NO warning.
+    h.fire('Button_Set_Unchecked', st.rows[2].chk)
+    expect(st.modal_open == false, 'unticking needs no warning')
+    expect(st.entries[2].enabled == false and st.entries[2].status == 'not_loaded', 'Alpha back to Not Loaded')
+
+    -- Unticking core engine needs NO warning -> Off - Pending Restart; re-ticking core opens warning!
+    h.fire('Button_Set_Unchecked', st.rows[1].chk)
+    expect(st.modal_open == false, 'unticking core needs no warning')
+    expect(
+        st.entries[1].enabled == false and st.entries[1].status == 'pending_off',
+        'core Off - Pending Restart'
+    )
+    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_OFF', 'core status Off - Pending Restart')
+    h.fire('Button_Set_Checked', st.rows[1].chk)
+    expect(st.modal_open == true, 're-ticking core respects warning modal')
+    expect(st.rows[1].chk.checked == 0, 'core stays visually unchecked until confirmed')
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core restored to Loaded')
+
+    -- Ticking Alpha ON with "Do not show this again" + Confirm persists pref and skips later modals.
+    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(st.modal_open == true, 'modal open before dont_show')
+    h.fire('Button_Set_Checked', st.modal.dont_show_chk)
+    expect(st.modal_dont_show == true and st.modal.dont_show_chk.checked == 1, 'dont_show ticked')
+    h.fire('Button_Clicked', st.modal.confirm_btn)
+    expect(st.ui_prefs.do_not_show_dll_warning == true, 'ui_prefs updated')
+    expect(bridge.settings_writes == 1, 'mod_settings.json saved on Confirm with dont_show')
+    local saved_doc = ModStore.json_decode(bridge.settings_json)
+    expect(
+        saved_doc and saved_doc.ui.do_not_show_dll_warning == true and saved_doc.mods.kept_mod.audio == 50,
+        'mod_settings.json saved do_not_show_dll_warning while preserving existing mods'
+    )
+
+    -- Subsequent tick ON (Zeta Helper DLL, row 6) skips modal immediately!
+    h.fire('Button_Set_Checked', st.rows[6].chk)
+    expect(st.modal_open == false, 'modal skipped after Do not show this again')
+    expect(st.entries[6].enabled == true and st.entries[6].status == 'pending_on', 'Zeta enabled directly')
+
+    -- Check zero dangerous C++ API calls.
+    expect(h.remove_all_calls == 0, 'never called Remove_All_Children')
+    expect(h.unregister_calls == 0, 'never called Unregister_GUI_Event_Signal')
+    expect(h.set_check_state_calls == 0, 'never called Set_Check_State')
+
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function test_persisted_core_disabled_and_all_status_badges()
+    local statuses = {
+        'missing_dependency',
+        'dependency_cycle',
+        'load_failed',
+        'init_failed',
+    }
+    local discovered = {}
+    for i = 1, #statuses do
+        discovered[i] = {
+            mod_id = 'st_' .. tostring(i),
+            workshop_id = tostring(900 + i),
+            name = 'Status Mod ' .. tostring(i),
+            version = '1.0',
+            sha256 = 'h' .. tostring(i),
+            loaded = false,
+            status = statuses[i],
+        }
+    end
+    local bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            discovered = discovered,
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'tgwv2_core',
+                        workshop_id = '0',
+                        enabled = false,
+                        sha256 = '',
+                        status = 'pending_off',
+                    },
+                },
+            },
+        })
+    )
+    ModStore.set_bridge(bridge)
+    local entries = ModStore.load_dll_entries()
+    expect(entries[1].mod_id == 'tgwv2_core' and entries[1].enabled == false, 'persisted core=false respected')
+    expect(entries[1].status == 'pending_off', 'loaded core disabled -> pending_off')
+    for i = 1, #statuses do
+        expect(entries[i + 1].status == statuses[i], 'status preserved: ' .. statuses[i])
+        expect(DllUI.STATUS_LABELS[statuses[i]] ~= nil, 'TSV mapping exists for ' .. statuses[i])
+    end
+    ModStore.set_bridge(nil)
+end
+
+local function test_apply_and_restart_policies()
+    local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
+    expect(labels.TEXT_V2_DLL_QUIT_NOTICE ~= nil and #labels.TEXT_V2_DLL_QUIT_NOTICE > 10, 'quit notice text')
+
+    -- 1. Stock restart preferred when stock_confirm_fn succeeds (never calls steam bridge).
+    local bridge = make_mock_bridge(nil, ModStore.json_encode({ is_test_kit = false, discovered = {} }))
+    ModStore.set_bridge(bridge)
+    DllUI._reset_for_test()
+    local h = make_gui_harness()
+    local scene = h.make_scene()
+    local stock_calls = 0
+    expect(
+        DllUI.attach(scene, {
+            is_test_kit = false,
+            stock_confirm_fn = function()
+                stock_calls = stock_calls + 1
+                return true
+            end,
+        }),
+        'attach with stock_confirm_fn'
+    )
+    local st = DllUI.get_active_state()
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    h.fire('Button_Clicked', st.apply_btn)
+    expect(st.last_restart_mode == 'stock_restart', 'preferred stock_restart')
+    expect(stock_calls == 1, 'stock_confirm_fn invoked once')
+    expect(bridge.restart_calls == 0, 'bridge.Request_Restart skipped when stock_restart succeeded')
+    expect(bridge.dll_writes == 1, 'enabled_dlls.json written before restart')
+    local written = ModStore.json_decode(bridge.dll_list_json)
+    expect(
+        written and type(written.mods) == 'table' and written.mods[1].mod_id == 'tgwv2_core',
+        'saved core entry'
+    )
+
+    -- 2. Steam restart fallback when NOT test kit and no stock_confirm_fn.
+    DllUI._reset_for_test()
+    local scene2 = h.make_scene()
+    expect(DllUI.attach(scene2, { is_test_kit = false }), 'attach non-test-kit')
+    local st2 = DllUI.get_active_state()
+    h.fire('Button_Clicked', st2.tab_dlls_btn)
+    h.fire('Button_Clicked', st2.apply_btn)
+    expect(st2.last_restart_mode == 'steam_restart', 'fell back to steam_restart')
+    expect(bridge.restart_calls == 1, 'bridge.Request_Restart invoked once for non-test-kit')
+
+    -- 3. CRITICAL SAFETY: TEST kit NEVER calls bridge.Request_Restart -> returns quit_notice & opens DialogBox.
+    bridge.restart_calls = 0
+    h.dialogs = {}
+    DllUI._reset_for_test()
+    local bridge_tk = make_mock_bridge(nil, ModStore.json_encode({ is_test_kit = true, discovered = {} }))
+    ModStore.set_bridge(bridge_tk)
+    local scene3 = h.make_scene()
+    expect(DllUI.attach(scene3), 'attach reading is_test_kit=true from bridge')
+    local st3 = DllUI.get_active_state()
+    h.fire('Button_Clicked', st3.tab_dlls_btn)
+    h.fire('Button_Clicked', st3.apply_btn)
+    expect(st3.last_restart_mode == 'quit_notice', 'TEST kit returns quit_notice')
+    expect(bridge_tk.restart_calls == 0, 'TEST kit NEVER invokes bridge.Request_Restart / steam://')
+    expect(
+        #h.dialogs == 1 and h.dialogs[1].CaptionText == 'TEXT_V2_DLL_QUIT_NOTICE',
+        'quit notice dialog shown'
+    )
+
+    -- Also verify direct Store.request_restart safety guard.
+    expect(ModStore.request_restart({ is_test_kit = true }) == 'quit_notice', 'direct test_kit guard')
+    expect(bridge_tk.restart_calls == 0, 'direct guard never touched Request_Restart')
+
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function test_setup_empty_ui_hook()
+    local env = getfenv(0)
+    local orig_loadfile = env.loadfile
+    local orig_pg_import = env.PG_Import
+    local orig_script_root = env.ScriptRootPath
+    local stock_called = false
+
+    env.PG_Import = function()
+        return {}
+    end
+    env.ScriptRootPath = 'mock_root/'
+    env.loadfile = function(path)
+        if path == 'mock_root/lua/UI/UI_ModManager_Scene.lua' then
+            return function()
+                stock_called = true
+            end
+        end
+        return orig_loadfile(path)
+    end
+
+    DllUI._reset_for_test()
+    ModStore.set_bridge(nil)
+    local h = make_gui_harness()
+    local scene = h.make_scene()
+    local ok, err = pcall(function()
+        dofile('mod/Data/luaversions/current/lua/SetupEmptyUI.lua')
+        env.Load_User_UI_File('UI_ModManager_Scene', scene)
+    end)
+
+    env.loadfile = orig_loadfile
+    env.PG_Import = orig_pg_import
+    env.ScriptRootPath = orig_script_root
+
+    expect(ok, 'SetupEmptyUI hook failed: ' .. tostring(err))
+    expect(stock_called == true, 'SetupEmptyUI executed stock UI_ModManager_Scene script')
+    local st = DllUI.get_active_state()
+    expect(st ~= nil and st.scene == scene, 'SetupEmptyUI attached V2_DllModsUI to UI_ModManager_Scene')
+    DllUI._reset_for_test()
+end
+
+test_json_and_size_cap()
+test_options_server_persistence()
+test_mod_manager_tabs_warning_and_badges()
+test_persisted_core_disabled_and_all_status_badges()
+test_apply_and_restart_policies()
+test_setup_empty_ui_hook()
+print('test_dll_mods: OK')

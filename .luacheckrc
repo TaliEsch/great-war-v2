@@ -585,6 +585,18 @@ files['mod/Data/luaversions/current/lua/SetupEmptyUI.lua'] = {
         PG = {fields = {'IsLoad'}}
     }
 }
+files['mod/Data/luaversions/current/lua/ModSettings/ModStore.lua'] = {
+    read_globals = {
+        'require',
+        TGWV2 = {fields = {
+            'Settings_Read',
+            'Settings_Write',
+            'DLL_State_Read',
+            'DLL_List_Write',
+            'Request_Restart'
+        }}
+    }
+}
 files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
     globals = {'ModSettingsServer'},
     read_globals = {
@@ -600,11 +612,18 @@ files['mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua'] = {
     read_globals = {
         'require', 'print',
         'Register_GUI_Event_Signal',
-        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box',
+        'Client_Start_SFX_Event_2D',
         PGGame = {fields = {
             'Register_Network_Message_Handler',
             'Server_Send_Network_Message'
         }}
+    }
+}
+files['mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua'] = {
+    read_globals = {
+        'require', 'print',
+        'Register_GUI_Event_Signal',
+        'Client_Start_SFX_Event_2D', 'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box'
     }
 }
 files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {

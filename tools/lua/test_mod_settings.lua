@@ -524,8 +524,6 @@ local function run_ui_and_rpc_tests()
             return fake_clock
         end,
     }
-    ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
-    local last_dialog = nil
 
     env.Register_GUI_Event_Signal = function(ev, target, fn)
         local entry = { event = ev, target = target, fn = fn, active = true }
@@ -538,12 +536,6 @@ local function run_ui_and_rpc_tests()
     end
     env.Client_Start_SFX_Event_2D = function(name)
         sfx_played[#sfx_played + 1] = name
-    end
-    env.GUI_Construct_Dialog_Params = function(name, text, handler)
-        return { Name = name, CaptionText = text, Handler = handler }
-    end
-    env.GUI_Display_Dialog_Box = function(params)
-        last_dialog = params
     end
     env.PGGame = {
         Register_Network_Message_Handler = function(fn)
@@ -737,6 +729,10 @@ local function run_ui_and_rpc_tests()
     check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
     check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
     check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
+    check(
+        scene.comps.Main_Group.children.V2ModHdr_3 == nil,
+        'Options MODS tab no longer renders DLL MODS placeholder header'
+    )
     check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
 
     local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
@@ -793,19 +789,6 @@ local function run_ui_and_rpc_tests()
     fire('Button_Clicked', scene.comps.Game_Settings_Button)
     check(scene.comps.General_Group.hidden == false, 'general group restored')
     check(scene.comps.GameplayOnFrames_Group.hidden == false, 'gameplay tab highlight restored')
-
-    local confirmed = false
-    check(
-        ui_reload.prompt_restart(function()
-            confirmed = true
-        end),
-        'restart prompt opened'
-    )
-    check(last_dialog and last_dialog.CaptionText == 'TEXT_V2_MODS_RESTART_PROMPT', 'restart prompt text')
-    if last_dialog then
-        last_dialog.Handler(last_dialog.Name, 1)
-    end
-    check(confirmed == true, 'restart confirmed')
 
     scene.valid = false
     fire('Button_Clicked', mods_btn)

@@ -1137,11 +1137,23 @@ MODSETTINGS_UI_READS = {
     "ModSettingsPending",
     "Register_GUI_Event_Signal",
     "Client_Start_SFX_Event_2D",
-    "GUI_Construct_Dialog_Params",
-    "GUI_Display_Dialog_Box",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_DLL_UI_READS = {
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+}
+MODSETTINGS_STORE_READS = {
+    "TGWV2",
+    "TGWV2.Settings_Read",
+    "TGWV2.Settings_Write",
+    "TGWV2.DLL_State_Read",
+    "TGWV2.DLL_List_Write",
+    "TGWV2.Request_Restart",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",
@@ -1168,6 +1180,10 @@ def _is_modsettings_ref(mod, path, kind, name):
         return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
     if path == str(lua / "UI/V2_ModSettingsUI.lua"):
         return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
+    if path == str(lua / "UI/V2_DllModsUI.lua"):
+        return kind != "write" and name in MODSETTINGS_DLL_UI_READS
+    if path == str(lua / "ModSettings/ModStore.lua"):
+        return kind != "write" and name in MODSETTINGS_STORE_READS
     if path == str(lua / "ModSettings/Server.lua"):
         return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
     return False

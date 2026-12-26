@@ -1040,10 +1040,9 @@ local function rebuild_rows_inner(state)
     if #mods == 0 then
         counts.headers = counts.headers + 1
         place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_EMPTY')
-        row_idx = row_idx + 1
     else
         for m = 1, #mods do
-            if row_idx > max_rows - 2 then
+            if row_idx > max_rows then
                 break
             end
             local rec = mods[m]
@@ -1051,24 +1050,13 @@ local function rebuild_rows_inner(state)
             place_header(state, get_header_slot(state, counts.headers), row_idx, rec.title)
             row_idx = row_idx + 1
             for s = 1, #rec.settings do
-                if row_idx > max_rows - 2 then
+                if row_idx > max_rows then
                     break
                 end
                 render_setting_item(state, counts, row_idx, rec.mod_id, rec.settings[s])
                 row_idx = row_idx + 1
             end
         end
-    end
-    if row_idx < max_rows - 1 then
-        row_idx = row_idx + 1
-    end
-    if row_idx <= max_rows then
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx, 'TEXT_V2_MODS_DLL_HEADER')
-    end
-    if row_idx + 1 <= max_rows then
-        counts.headers = counts.headers + 1
-        place_header(state, get_header_slot(state, counts.headers), row_idx + 1, 'TEXT_V2_MODS_DLL_EMPTY')
     end
 end
 
@@ -1173,32 +1161,6 @@ local function wire_scene_events(state)
             on_stock_tab_clicked(state, tab)
         end)
     end
-end
-
----Open the stock confirmation dialog for restart-required changes (used by PR 3 DLL toggles).
----@param on_confirm fun()
----@return boolean
-function M.prompt_restart(on_confirm)
-    if type(GUI_Construct_Dialog_Params) ~= 'function' or type(GUI_Display_Dialog_Box) ~= 'function' then
-        return false
-    end
-    local params = GUI_Construct_Dialog_Params(
-        'V2ModSettingsRestart',
-        'TEXT_V2_MODS_RESTART_PROMPT',
-        function(_, idx)
-            if idx == 1 and type(on_confirm) == 'function' then
-                on_confirm()
-            end
-        end
-    )
-    if type(params) == 'table' then
-        params.Button1Text = 'TEXT_V2_MODS_RESTART_YES'
-        params.Button2Text = 'TEXT_V2_MODS_RESTART_NO'
-        params.CancelButtonIndex = 2
-        GUI_Display_Dialog_Box(params)
-        return true
-    end
-    return false
 end
 
 ---@param scene any
