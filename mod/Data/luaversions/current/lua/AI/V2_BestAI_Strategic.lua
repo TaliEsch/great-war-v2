@@ -456,21 +456,6 @@ function V2_BestAI_Strat_AttachWitness(w)
     HOST.witness = type(w) == 'table' and w or nil
 end
 
-function V2_BestAI_Strat_AttachPersonas(data, rule)
-    if type(rule) ~= 'table' or type(rule.valid_personas) ~= 'function' or not rule.valid_personas(data) then
-        return false
-    end
-    HOST.personas_data, HOST.personas_rule = data, rule
-    if HOST.deps_ok then
-        HOST.runtime = make_runtime()
-        if type(V2_BestAI_StratState) == 'table' and V2_BestAI_StratState.root == HOST.hydrated_root then
-            V2_BestAI_StratState.root = HOST.store.start(HOST.runtime, 0, nil, false)
-            HOST.hydrated_root = V2_BestAI_StratState.root
-        end
-    end
-    return HOST.deps_ok
-end
-
 function V2_BestAI_Strat_StoreRoot()
     return ensure_state().root
 end

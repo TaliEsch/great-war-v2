@@ -230,31 +230,6 @@ end
 
 init_fresh_state()
 
----Attach Stage 4 general personas data and rule modules (opt-in until promoted to normal build).
----@param data table?
----@param rule table?
-function V2_BestAI_AttachPersonas(data, rule)
-    local ok = type(data) == 'table'
-        and type(rule) == 'table'
-        and type(rule.valid_personas) == 'function'
-        and rule.valid_personas(data)
-    if not ok then
-        return false
-    end
-    HOST.PersonasData = data
-    HOST.PersonasRule = rule
-    if not HOST.deps_ok then
-        return false
-    end
-    HOST.runtime = make_runtime(CommanderData)
-    local s = V2_BestAI_State
-    if type(s) == 'table' and s.root == HOST.hydrated_root then
-        s.root = Store.start(HOST.runtime, 0, nil, false)
-        HOST.hydrated_root = s.root
-    end
-    return true
-end
-
 ---Ensure Save/Load-persisted plain `V2_BestAI_State` is hydrated and validated via `Store.start`.
 ---@return table
 local function ensure_state()

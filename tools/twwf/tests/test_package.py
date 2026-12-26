@@ -1814,6 +1814,8 @@ class FinishTest(unittest.TestCase):
         self.assertIn(
             f"V2_BestAI_AttachWitness(require('AI.{witness}').create(require))".encode(), kit[package.AI_ENTRY]
         )
+        self.assertIn(f"{package.LUA}V2/Mechanics/general_personas.lua", kit)
+        self.assertIn(f"{package.LUA}V2/Mechanics/general_personasData.lua", kit)
         for name, data in kit.items():
             if name.endswith(".lua"):
                 self.assertNotIn(b"V2Engine", data)

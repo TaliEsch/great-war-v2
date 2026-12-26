@@ -357,21 +357,124 @@ local function test_strategic_persona_pg_load_reload(saved_strat, saved_persona_
     )
 end
 
-local function test_tactical_and_strategic_wrapper_wiring()
-    -- Tactical wrapper loads general_personas optionally, registers its slot, and syncs persona_id.
-    local tenv = make_env()
-    tenv.PGGame = {
+local function make_tactical_habit_game(enemy_objs)
+    return {
         Get_Is_Campaign = function()
             return true
         end,
+        Get_Current_Game_Phase = function()
+            return 'LiveBattle'
+        end,
+        Get_Player_Currency = function()
+            return 1000
+        end,
+        Get_Player_Object = function(id)
+            return id
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Get_Object_ID = function(o)
+            return o.id
+        end,
+        Is_Object_Valid = function()
+            return true
+        end,
+        Get_Object_Position = function(o)
+            return { X = o.x, Y = o.y }
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.tname
+        end,
+        Get_Object_Classification = function(o)
+            return o.cls
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Health = function()
+            return 100
+        end,
+        Get_Object_Max_Health = function()
+            return 100
+        end,
+        Is_Object_In_State = function()
+            return false
+        end,
+        Is_Object_Revealed_To_Player = function()
+            return true
+        end,
+        Collect_Objects_In_Range_Of_Point = function()
+            return enemy_objs
+        end,
+        Get_All_Objects_For_Player = function(p)
+            return p == 2 and enemy_objs or {}
+        end,
+        Is_Structure_Type = function(o)
+            return o.cls == 'Building'
+        end,
     }
+end
+
+local function test_tactical_habit_tick_latch(tenv, troot, enemy_objs)
+    -- Tick 2 (balanced enemy works): habit_observed stays unlatched and observations stays 0.
+    tenv.V2_BestAI_State.mode = 'attack'
+    tenv.V2_BestAI_State.attack_ticks = 1
+    tenv.V2_BestAI_DefenseTick()
+    local gslot = troot.slots.general_personas.data
+    check(
+        tenv.V2_BestAI_State.attack_ticks == 2
+            and tenv.V2_BestAI_State.habit_observed ~= true
+            and (gslot.observations or 0) == 0,
+        'balanced tick executes and keeps habit_observed open'
+    )
+    -- Tick 3 (3+ revealed enemy wire works): classifies fortified_turtling and latches habit_observed.
+    for i = 1, 3 do
+        enemy_objs[#enemy_objs + 1] = {
+            id = 200 + i,
+            owner = 2,
+            cls = 'Building',
+            tname = 'GRID_PLACE_BARBWIRE_00',
+            x = 100 * i,
+            y = 4000,
+        }
+    end
+    tenv.V2_BestAI_DefenseTick()
+    local gslot2 = troot.slots.general_personas.data
+    check(
+        tenv.V2_BestAI_State.habit_observed == true
+            and gslot2.observations == 1
+            and gslot2.habit_tag == 'fortified_turtling',
+        'non-balanced tick latches habit_observed with observations == 1'
+    )
+end
+
+local function test_tactical_and_strategic_wrapper_wiring()
+    -- Tactical wrapper loads general_personas natively, registers its slot, and syncs persona_id.
+    local enemy_objs = {
+        { id = 101, owner = 2, cls = 'Building', tname = 'FIRING_TRENCH_BASIC_ALLIES', x = 0, y = 5000 },
+    }
+    local tenv = make_env()
+    tenv.PGGame = make_tactical_habit_game(enemy_objs)
     tenv.PGServer = {
         Get_Current_Front_Battle_Count = function()
             return 2
         end,
     }
     tenv.Misc = {}
-    tenv.AIData = { AIPlayer = 1, IsNotHistorical = true, TutorialActive = false, StrategicContext = 'ATTACK' }
+    tenv.AIData = {
+        AIPlayer = 1,
+        EnemyPlayer = 2,
+        HumanPlayer = 2,
+        GamePhase = 'GAME_PHASE_TACTICAL_BATTLE',
+        IsNotHistorical = true,
+        TutorialActive = false,
+        StrategicContext = 'ATTACK',
+        AttackTargets = { Targets = enemy_objs },
+    }
     tenv.require = function(key)
         if key == 'AI.TGWAI' then
             tenv.InitializeAI = noop_mock
@@ -396,15 +499,7 @@ local function test_tactical_and_strategic_wrapper_wiring()
     local cslot = troot.slots.enemy_commander.data
     check(gslot and type(gslot.persona_id) == 'string', 'tactical persona selected via PRNG')
     check(cslot and cslot.persona_id == gslot.persona_id, 'tactical enemy_commander synced to persona_id')
-    -- Balanced signal does not latch habit_observed; later non-balanced signal still classifies cleanly.
-    check(
-        Personas.classify_tactical_habit({ close_spotted = 0, wire_count = 0 }) == 'balanced',
-        'balanced stays open'
-    )
-    check(
-        Personas.classify_tactical_habit({ close_spotted = 4 }) == 'reckless_flank_rush',
-        'later non-balanced tactical pattern classifies cleanly'
-    )
+    test_tactical_habit_tick_latch(tenv, troot, enemy_objs)
 
     -- Strategic wrapper loads general_personas optionally, registers its slot, and runs per-turn habit updates.
     local senv = make_strategic_env(2, {

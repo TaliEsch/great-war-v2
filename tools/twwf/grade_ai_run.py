@@ -24,7 +24,7 @@ import json
 import math
 import re
 import sys
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,6 +56,8 @@ _LUA_ERROR_RE = re.compile(
     re.IGNORECASE,
 )
 _KNOWN_ENGINE_BAD_DATA_HEAD = "*** BAD DATA ***"
+# Known unmodded build-17044257 C++ EnumConverter assertion emitted on Turn 1 structure queries
+# across all stock and modded campaign runs since P100; counted separately as known_engine_bad_data.
 _KNOWN_ENGINE_BAD_DATA_PROBLEM = (
     "EnumConverterClass::Parse_Single_Enum_Value - "
     "Failed to find value 4294967295 in enum StrategicStructureCategoryType."
@@ -532,15 +534,23 @@ def _scan_error_series(
     out: list[str],
 ) -> int:
     known_bad = 0
-    window_lines = [line for _, line in _iter_window_lines(log_dir, base_name, window)]
-    for idx, line in enumerate(window_lines):
+    lines = (line for _, line in _iter_window_lines(log_dir, base_name, window))
+    buf: deque[str] = deque()
+    for _ in range(3):
+        nxt = next(lines, None)
+        if nxt is None:
+            break
+        buf.append(nxt)
+    while buf:
+        line = buf.popleft()
+        nxt = next(lines, None)
+        if nxt is not None:
+            buf.append(nxt)
         if not _LUA_ERROR_RE.search(line):
             continue
-        if _KNOWN_ENGINE_BAD_DATA_HEAD in line:
-            lookahead = "".join(window_lines[idx + 1 : idx + 3])
-            if _KNOWN_ENGINE_BAD_DATA_PROBLEM in lookahead:
-                known_bad += 1
-                continue
+        if _KNOWN_ENGINE_BAD_DATA_HEAD in line and _KNOWN_ENGINE_BAD_DATA_PROBLEM in "".join(buf):
+            known_bad += 1
+            continue
         out.append(line.strip())
     return known_bad
 
