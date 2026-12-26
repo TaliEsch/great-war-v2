@@ -13,7 +13,7 @@ Isolated `TEST ONLY` campaign probe built verbatim over the integrated player bu
 ## Run Procedure (Guarded Runner + Step 4 DLL, `log_only=0`)
 
 1. Start a fresh **Central Powers 1916** campaign (Trainee/Normal, no OTT), attack **Verdun** (`19`, 3/4 stars → `19:2` `V2_VERDUN_D1_BOIS_DES_CAURES_1916`), enter Battle 1, **wait at least 12 seconds in Pre-Battle** so `V2_FirstField` completes its 10-tick opening survey and arms `On_Before_Cache_Tactical`, then press Begin and let the 45 s timer expire naturally into a 3–3 draw.
-2. Back on the Strategic map, create one pre-listed manual save (`P233-HG-VERDUN`) before Battle 2.
+2. Back on the Strategic map, create and verify one new manual save (`P233-HG-VERDUN`) before Battle 2. Name it in the plan and GO but do not prelist it. The runner registers the save after sealing it.
 3. Attack **Verdun** again (Battle 2, `previous == 1` on `19:2`):
    - **Pre-Battle tooltip & area checks:** click/hover the `Held Ground Forward Position` marker (`V2_HeldGround_SpawnNotice`) at the carried `A1` flank spawn point and screenshot the tooltip; attempt to build a new trench inside `A1`'s 2200u circle (blocked/removed); deploy 5 German infantry companies (or 4 infantry + 1 tank) in the carried `A1` sector to trigger zero-loss forward cap relocation; optionally deploy 1 German unit inside the enemy-held `G1` sector to verify `reason=enemy_area`.
    - **Live Battle checks:** start Battle 2 (`GAME_PHASE_TACTICAL_BATTLE`), confirm Pre-Battle markers clear before combat, and play at least 180 s (3:00) so the flank spawn lockout expires (`reason=timer elapsed=180`) or unlocks early if recaptured (`reason=recapture`, proving live `VictoryCPCheck` + `V2_HeldGround` `ObjectCaptureEvent` coexistence).
