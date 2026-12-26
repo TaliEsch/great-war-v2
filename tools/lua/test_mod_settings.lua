@@ -663,6 +663,13 @@ local function run_ui_and_rpc_tests()
         queued_signals = nil
     end
 
+    local saved_index_loaded = package.loaded['ModSettings.Specs.Index']
+    local saved_index_preload = package.preload['ModSettings.Specs.Index']
+    package.loaded['ModSettings.Specs.Index'] = nil
+    package.preload['ModSettings.Specs.Index'] = function()
+        return {}
+    end
+
     remove_all_children_calls = 0
     set_check_state_calls = 0
     clone_count = 0
@@ -879,9 +886,152 @@ local function run_ui_and_rpc_tests()
         return server_set_sends
     end)
     verify_credits_empty_and_cutoff(env, mock_lazy, fire)
+
+    package.loaded['ModSettings.Specs.Index'] = saved_index_loaded
+    package.preload['ModSettings.Specs.Index'] = saved_index_preload
+end
+
+local function run_rebind_order_tests()
+    local env = getfenv(0)
+    local handlers = {}
+    local saved_pggame = env.PGGame
+    env.PGGame = {
+        Register_Network_Message_Handler = function(fn)
+            handlers[#handlers + 1] = fn
+        end,
+        Client_Send_Network_Message = function() end,
+        Server_Send_Network_Message = function() end,
+    }
+    Server._reset_for_test()
+    package.loaded['ModSettings.Server'] = nil
+    local srv_a = require('ModSettings.Server')
+    package.loaded['ModSettings.Server'] = nil
+    local srv_b = require('ModSettings.Server')
+    package.loaded['ModSettings.Server'] = Server
+
+    srv_a.register({
+        mod_id = 'rebind_mod',
+        title = 'Rebind Mod',
+        order = 5,
+        settings = { { key = 'flag', label = 'Flag', type = 'bool', default = false } },
+    })
+    srv_b.rebind()
+    -- Now srv_b is primary (handler #2) and srv_a is secondary (handler #1).
+    local a_events, b_events = {}, {}
+    srv_a.on_change('rebind_mod', 'flag', function(_, _, nv, ov)
+        a_events[#a_events + 1] = { nv = nv, ov = ov }
+    end)
+    srv_b.on_change('rebind_mod', 'flag', function(_, _, nv, ov)
+        b_events[#b_events + 1] = { nv = nv, ov = ov }
+    end)
+    -- Primary first (LIFO / post-rebind order), then secondary: secondary MUST still fire!
+    local p1 = Registry.encode_set('rebind_mod', 'flag', true)
+    handlers[2]('MODSETTINGS_SET', p1)
+    handlers[1]('MODSETTINGS_SET', p1)
+    check(
+        #b_events == 1 and b_events[1].nv == true and b_events[1].ov == false,
+        'primary fired on primary-first dispatch'
+    )
+    check(
+        #a_events == 1 and a_events[1].nv == true and a_events[1].ov == false,
+        'secondary fired even when primary ran first'
+    )
+    -- Secondary first (FIFO order), then primary: both MUST fire exactly once!
+    local p2 = Registry.encode_set('rebind_mod', 'flag', false)
+    handlers[1]('MODSETTINGS_SET', p2)
+    handlers[2]('MODSETTINGS_SET', p2)
+    check(
+        #a_events == 2 and a_events[2].nv == false and a_events[2].ov == true,
+        'secondary fired once on secondary-first dispatch'
+    )
+    check(
+        #b_events == 2 and b_events[2].nv == false and b_events[2].ov == true,
+        'primary fired once on secondary-first dispatch'
+    )
+    env.PGGame = saved_pggame
+    Server._reset_for_test()
+end
+
+local function run_pagination_tests()
+    local env = getfenv(0)
+    local saved_index_loaded = package.loaded['ModSettings.Specs.Index']
+    local saved_index_preload = package.preload['ModSettings.Specs.Index']
+    local saved_pggame = env.PGGame
+    local saved_reg = env.Register_GUI_Event_Signal
+    package.loaded['ModSettings.Specs.Index'] = {}
+    package.preload['ModSettings.Specs.Index'] = function()
+        return {}
+    end
+    local sigs = {}
+    env.Register_GUI_Event_Signal = function(ev, target, fn, ud)
+        sigs[#sigs + 1] = { event = ev, target = target, fn = fn, ud = ud }
+    end
+    env.PGGame = {
+        Register_Network_Message_Handler = function() end,
+        Server_Send_Network_Message = function() end,
+    }
+    local function click(target)
+        for i = 1, #sigs do
+            if sigs[i].event == 'Button_Clicked' and sigs[i].target == target then
+                sigs[i].fn('Button_Clicked', target, nil, sigs[i])
+            end
+        end
+    end
+
+    Server._reset_for_test()
+    UI._reset_for_test()
+    queued_signals = nil
+    local big_settings = {}
+    for i = 1, 18 do
+        big_settings[i] = {
+            key = 'opt_' .. tostring(i),
+            label = 'Option ' .. tostring(i),
+            type = 'bool',
+            default = false,
+        }
+    end
+    local scene = make_mock_options_scene()
+    check(UI.attach(scene) == true, 'pagination scene attached')
+    env.ModSettings.Register({
+        mod_id = 'big_mod',
+        title = 'Big Mod',
+        order = 1,
+        settings = big_settings,
+    })
+    local mods_btn = scene.comps.Main_Menu_Group.children.Mods_Settings_Button
+    click(mods_btn)
+    local mg = scene.comps.Main_Group.children
+    check(mg.V2ModPage_Text ~= nil and mg.V2ModPage_Text.hidden == false, 'pager visible on overflow')
+    check(mg.V2ModPage_Text.text == 'TEXT_V2_MODS_RAW:Page 1 / 2', 'initial page is 1 / 2')
+    check(mg.V2ModPrev_Button.enabled == false and mg.V2ModNext_Button.enabled == true, 'page 1 buttons')
+    click(mg.V2ModNext_Button)
+    check(mg.V2ModPage_Text.text == 'TEXT_V2_MODS_RAW:Page 2 / 2', 'advanced to page 2 / 2')
+    check(mg.V2ModPrev_Button.enabled == true and mg.V2ModNext_Button.enabled == false, 'page 2 buttons')
+    local saw_credits = false
+    for name, child in pairs(mg) do
+        if
+            string.find(name, 'V2ModHdr_', 1, true)
+            and not child.hidden
+            and child.text == 'TEXT_V2_CREDITS_HEADER'
+        then
+            saw_credits = true
+        end
+    end
+    check(saw_credits == true, 'Credits header reachable on page 2 instead of silently dropped')
+    click(mg.V2ModPrev_Button)
+    check(mg.V2ModPage_Text.text == 'TEXT_V2_MODS_RAW:Page 1 / 2', 'returned to page 1 / 2')
+
+    env.PGGame = saved_pggame
+    env.Register_GUI_Event_Signal = saved_reg
+    UI._reset_for_test()
+    Server._reset_for_test()
+    package.loaded['ModSettings.Specs.Index'] = saved_index_loaded
+    package.preload['ModSettings.Specs.Index'] = saved_index_preload
 end
 
 run_registry_tests()
 run_codec_and_pending_tests()
 run_ui_and_rpc_tests()
+run_rebind_order_tests()
+run_pagination_tests()
 print('test_mod_settings: OK')

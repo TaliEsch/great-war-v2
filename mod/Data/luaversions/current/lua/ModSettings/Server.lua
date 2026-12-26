@@ -8,6 +8,7 @@ local M = {}
 local local_listeners = {}
 local net_bound = false
 local persisted_loaded = false
+local local_notified_seq = 0
 ---@type table<string, table<string, any>>
 local persisted_mods = {}
 
@@ -15,7 +16,7 @@ local persisted_mods = {}
 ---@return ModSettingsRegistry
 local function get_registry()
     if type(ModSettingsServer) ~= 'table' then
-        ModSettingsServer = { mods = {}, values = {}, order = {}, handler_id = 0 }
+        ModSettingsServer = { mods = {}, values = {}, order = {}, handler_id = 0, dispatch_seq = 0 }
     end
     if type(ModSettingsServer.mods) ~= 'table' then
         ModSettingsServer.mods = {}
@@ -26,6 +27,9 @@ local function get_registry()
     if type(ModSettingsServer.order) ~= 'table' then
         ModSettingsServer.order = {}
     end
+    if type(ModSettingsServer.dispatch_seq) ~= 'number' then
+        ModSettingsServer.dispatch_seq = 0
+    end
     return {
         mods = ModSettingsServer.mods,
         values = ModSettingsServer.values,
@@ -34,13 +38,52 @@ local function get_registry()
     }
 end
 
+---@param list fun(mod_id: string, key: string, new_val: any, old_val: any)[]
+---@param mod_id string
+---@param key string
+---@param next_val any
+---@param old_val any
+local function fire_listener_list(list, mod_id, key, next_val, old_val)
+    for i = 1, #list do
+        pcall(list[i], mod_id, key, next_val, old_val)
+    end
+end
+
+---@param mod_id string
+---@param key string
+---@param param any
+---@return table?
+local function matching_last_change(mod_id, key, param)
+    local lc = type(ModSettingsServer) == 'table' and ModSettingsServer.last_change or nil
+    if
+        type(lc) == 'table'
+        and type(lc.seq) == 'number'
+        and lc.seq > local_notified_seq
+        and lc.mod_id == mod_id
+        and lc.key == key
+        and lc.raw_param == param
+    then
+        return lc
+    end
+    return nil
+end
+
 ---@param mod_id string
 ---@param key string
 ---@param raw_val any
-local function notify_local_only(mod_id, key, raw_val)
+---@param param any
+local function notify_local_only(mod_id, key, raw_val, param)
     local by_mod = local_listeners[mod_id]
     local list = by_mod and by_mod[key]
     if not list or #list == 0 then
+        return
+    end
+    -- Order-independent across multiple Server instances (FIFO or LIFO/rebind): if primary already
+    -- ran for this dispatch, replay its recorded (new_val, old_val); otherwise preview pre-mutation.
+    local lc = matching_last_change(mod_id, key, param)
+    if lc ~= nil then
+        local_notified_seq = lc.seq
+        fire_listener_list(list, mod_id, key, lc.new_val, lc.old_val)
         return
     end
     local reg = get_registry()
@@ -48,8 +91,49 @@ local function notify_local_only(mod_id, key, raw_val)
     if not changed then
         return
     end
-    for i = 1, #list do
-        pcall(list[i], mod_id, key, next_val, old_val)
+    local_notified_seq = ModSettingsServer.dispatch_seq + 1
+    fire_listener_list(list, mod_id, key, next_val, old_val)
+end
+
+---@param mod_id string
+---@param key string
+---@param raw_val any
+---@param param any
+local function apply_primary_set(mod_id, key, raw_val, param)
+    local reg = get_registry()
+    local old_val = Registry.get(reg, mod_id, key)
+    local val, changed, clamped = Registry.set(reg, mod_id, key, raw_val)
+    if val == nil then
+        return
+    end
+    if changed then
+        local seq = ModSettingsServer.dispatch_seq + 1
+        ModSettingsServer.dispatch_seq = seq
+        ModSettingsServer.last_change = {
+            seq = seq,
+            mod_id = mod_id,
+            key = key,
+            raw_param = param,
+            new_val = val,
+            old_val = old_val,
+        }
+        local_notified_seq = seq
+    end
+    if clamped then
+        print(
+            '[ModSettings] srv clamp mod='
+                .. mod_id
+                .. ' key='
+                .. key
+                .. ' in='
+                .. tostring(raw_val)
+                .. ' out='
+                .. tostring(val)
+        )
+    end
+    print('[ModSettings] srv set mod=' .. mod_id .. ' key=' .. key .. ' val=' .. tostring(val))
+    if ModStore.has_bridge() then
+        ModStore.save_settings(reg)
     end
 end
 
@@ -72,30 +156,10 @@ local function handle_network_message(my_id, msg, param)
         return
     end
     if not is_primary then
-        notify_local_only(mod_id, key, raw_val)
+        notify_local_only(mod_id, key, raw_val, param)
         return
     end
-    local reg = get_registry()
-    local val, _, clamped = Registry.set(reg, mod_id, key, raw_val)
-    if val == nil then
-        return
-    end
-    if clamped then
-        print(
-            '[ModSettings] srv clamp mod='
-                .. mod_id
-                .. ' key='
-                .. key
-                .. ' in='
-                .. tostring(raw_val)
-                .. ' out='
-                .. tostring(val)
-        )
-    end
-    print('[ModSettings] srv set mod=' .. mod_id .. ' key=' .. key .. ' val=' .. tostring(val))
-    if ModStore.has_bridge() then
-        ModStore.save_settings(reg)
-    end
+    apply_primary_set(mod_id, key, raw_val, param)
 end
 
 ---@param reg ModSettingsRegistry
@@ -199,6 +263,15 @@ function M.set(mod_id, key, val)
     return next_val, changed, clamped
 end
 
+---Set a server value in memory without writing the shared ModStore JSON (used on campaign save reload).
+---@param mod_id string
+---@param key string
+---@param val any
+---@return boolean|number|string|nil, boolean, boolean
+function M.set_local(mod_id, key, val)
+    return Registry.set(get_registry(), mod_id, key, val)
+end
+
 ---@param mod_id string
 ---@param key string
 ---@param fn fun(mod_id: string, key: string, new_val: any, old_val: any)
@@ -229,6 +302,7 @@ function M._reset_for_test()
     local_listeners = {}
     net_bound = false
     persisted_loaded = false
+    local_notified_seq = 0
     persisted_mods = {}
     ModSettingsServer = nil
 end
