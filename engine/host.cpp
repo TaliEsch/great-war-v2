@@ -250,51 +250,6 @@ void write_armed_header(const ObserveArgs& args, DWORD hooks) {
     }
 }
 
-bool is_workshop_dry_run(const ObserveArgs& args) {
-    if (args.mode == RunMode::kObserve) {
-        return true;
-    }
-    if (args.mode == RunMode::kBridge) {
-        return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
-    }
-    if (args.mode == RunMode::kCarryover) {
-        return args.carryover_layout == nullptr || args.carryover_layout->log_only != 0UL;
-    }
-    return false;
-}
-
-bool host_write_log_locked(const char* text, DWORD length) {
-    return write_flushed(host_state().log, text, length);
-}
-
-void maybe_run_workshop_loader_locked(const ObserveArgs& args) {
-    HMODULE host = nullptr;
-    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    WorkshopSpec spec{};
-    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&maybe_run_workshop_loader_locked), &host) == 0 ||
-        !load_sibling_workshop_spec(host, spec)) {
-        return;
-    }
-    const bool dry_run = is_workshop_dry_run(args);
-    const WorkshopConfig cfg{
-        .store_dir = spec_store_dir(spec),
-        .workshop_root = spec_workshop_root(spec),
-        .game_build = 17044257UL,
-        .loader_abi = kAbi,
-        .dry_run = dry_run,
-    };
-    const WorkshopSummary sum = run_workshop_loader(cfg);
-    std::array<char, 224> body{};
-    const int n = _snprintf(
-        body.data(), body.size(),
-        "event=workshop_loader dry_run=%u discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u",
-        dry_run ? 1U : 0U, sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
-    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
-        const ObserveHost log_host{.write_log = &host_write_log_locked};
-        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
-    }
-}
-
 ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext) {
     return {
         .abi = kAbi,
@@ -430,7 +385,6 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
         return installed != 0UL ? err_res : fail_pair(primary, secondary, err_res);
     }
     write_armed_header(args, hooked);
-    maybe_run_workshop_loader_locked(args);
     ReleaseSRWLockExclusive(&state.lock);
     return {
         .module = 1,
@@ -483,6 +437,47 @@ DWORD expected_image_size(const ObserveArgs& args) {
     return args.layout != nullptr ? args.layout->image_size : 0UL;
 }
 
+bool is_workshop_dry_run(const ObserveArgs& args) {
+    if (args.mode == RunMode::kObserve) {
+        return true;
+    }
+    if (args.mode == RunMode::kBridge) {
+        return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
+    }
+    if (args.mode == RunMode::kCarryover) {
+        return args.carryover_layout == nullptr || args.carryover_layout->log_only != 0UL;
+    }
+    return false;
+}
+
+void maybe_run_workshop_loader(const ObserveArgs& args) {
+    HMODULE host = nullptr;
+    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    WorkshopSpec spec{};
+    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&maybe_run_workshop_loader), &host) == 0 ||
+        !load_sibling_workshop_spec(host, spec)) {
+        return;
+    }
+    const bool dry_run = is_workshop_dry_run(args);
+    const WorkshopConfig cfg{
+        .store_dir = spec_store_dir(spec),
+        .workshop_root = spec_workshop_root(spec),
+        .game_build = 17044257UL,
+        .loader_abi = kAbi,
+        .dry_run = dry_run,
+    };
+    const WorkshopSummary sum = run_workshop_loader(cfg);
+    std::array<char, 224> body{};
+    const int n = _snprintf(
+        body.data(), body.size(),
+        "event=workshop_loader dry_run=%u discovered=%lu enabled=%lu loaded=%lu skipped=%lu crash_recovered=%u",
+        dry_run ? 1U : 0U, sum.discovered, sum.enabled, sum.loaded, sum.skipped, sum.crash_recovered ? 1U : 0U);
+    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
+        const ObserveHost log_host{.write_log = &host_write_log};
+        emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+    }
+}
+
 ObserveResult observe(const ObserveArgs* args) {
     if (args == nullptr || args->log == INVALID_HANDLE_VALUE || args->line1 == nullptr || args->line1_len == 0UL) {
         return {};
@@ -496,15 +491,21 @@ ObserveResult observe(const ObserveArgs* args) {
     if (image_size == 0UL || image_size != expected_size) {
         return {.spec_ok = 0, .spec_err = SpecErr::kImageSize};
     }
+    ObserveResult res{};
     if (args->mode == RunMode::kCarryover) {
-        return arm_carryover_modules(*args, base, image_size);
+        res = arm_carryover_modules(*args, base, image_size);
+    } else {
+        const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+        HMODULE feature = load_feature_module(leaf);
+        if (feature == nullptr) {
+            return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+        }
+        res = arm_loaded_module(feature, *args, base, image_size);
     }
-    const std::wstring_view leaf = args->mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
-    HMODULE feature = load_feature_module(leaf);
-    if (feature == nullptr) {
-        return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
+    if (res.armed == 1UL) {
+        maybe_run_workshop_loader(*args);
     }
-    return arm_loaded_module(feature, *args, base, image_size);
+    return res;
 }
 
 } // namespace

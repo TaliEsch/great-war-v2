@@ -28,6 +28,9 @@ struct PendingBoot {
 // Parse a boot_pending.json payload into mod_id and workshop_id.
 bool parse_boot_pending_json(std::string_view json_text, PendingBoot& out);
 
+// Inspect a stale boot_pending.json read-only without deleting or logging.
+bool peek_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out);
+
 // Check if a stale boot_pending.json survived a previous startup crash.
 // If present, logs to loader-report.txt, deletes boot_pending.json, and returns true with out populated.
 bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out);

@@ -236,7 +236,8 @@ HANDLE open_log(const marker::Config& cfg) {
         debug_fail(cfg.step, "log_path", 0);
         return INVALID_HANDLE_VALUE;
     }
-    HANDLE log = CreateFileA(name.data(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE log =
+        CreateFileA(name.data(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (log == INVALID_HANDLE_VALUE) {
         debug_fail(cfg.step, "log_create", GetLastError());
     }

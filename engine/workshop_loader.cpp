@@ -260,7 +260,10 @@ bool build_workshop_file_path(std::wstring_view workshop_root, std::string_view 
            append_wascii(out.data(), out.size(), pos, leaf);
 }
 
-void log_mod_event(std::wstring_view store_dir, const ModLogEvent& ev) {
+void log_mod_event(const WorkshopConfig& cfg, const ModLogEvent& ev) {
+    if (cfg.dry_run) {
+        return;
+    }
     std::array<char, kMaxReportLineBytes> line{};
     std::size_t pos = 0;
     static_cast<void>(append_chars(line.data(), line.size(), pos, "[TGWV2] mod="));
@@ -271,7 +274,7 @@ void log_mod_event(std::wstring_view store_dir, const ModLogEvent& ev) {
         static_cast<void>(append_chars(line.data(), line.size(), pos, " detail="));
         static_cast<void>(append_chars(line.data(), line.size(), pos, ev.detail));
     }
-    static_cast<void>(append_loader_report(store_dir, std::string_view(line.data(), pos)));
+    static_cast<void>(append_loader_report(cfg.store_dir, std::string_view(line.data(), pos)));
 }
 
 template <typename List> int find_mod_id_idx(const List& list, std::string_view mod_id) {
@@ -287,7 +290,7 @@ bool verify_enabled_candidate(const WorkshopConfig& cfg, const WorkshopManifest&
     if (man.target_build != cfg.game_build || man.abi != cfg.loader_abi) {
         str_assign(entry.status, "incompatible_build");
         log_mod_event(
-            cfg.store_dir,
+            cfg,
             {.mod_id = str_view(entry.mod_id), .status = str_view(entry.status), .detail = "build_or_abi_mismatch"});
         return false;
     }
@@ -298,17 +301,17 @@ bool verify_enabled_candidate(const WorkshopConfig& cfg, const WorkshopManifest&
         str_assign(entry.status, "removed_auto_disabled");
         entry.enabled = false;
         log_mod_event(
-            cfg.store_dir,
+            cfg,
             {.mod_id = str_view(entry.mod_id), .status = str_view(entry.status), .detail = "dll_missing_or_reparse"});
         return false;
     }
     if (!is_hex64(str_view(entry.sha256)) || str_view(live_sha) != str_view(entry.sha256)) {
         str_assign(entry.status, "paused_updated_reconfirm");
-        log_mod_event(cfg.store_dir, {
-                                         .mod_id = str_view(entry.mod_id),
-                                         .status = str_view(entry.status),
-                                         .detail = "sha256_changed_reconfirm_required",
-                                     });
+        log_mod_event(cfg, {
+                               .mod_id = str_view(entry.mod_id),
+                               .status = str_view(entry.status),
+                               .detail = "sha256_changed_reconfirm_required",
+                           });
         return false;
     }
     return true;
@@ -316,17 +319,15 @@ bool verify_enabled_candidate(const WorkshopConfig& cfg, const WorkshopManifest&
 
 bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& man, EnabledDllEntry& entry) {
     if (cfg.dry_run) {
-        str_assign(entry.status, "loaded");
-        log_mod_event(cfg.store_dir, {.mod_id = str_view(man.mod_id), .status = "loaded", .detail = "dry_run"});
         return true;
     }
     if (arm_boot_latch(cfg.store_dir, str_view(man.mod_id), str_view(man.workshop_id)) != StoreErr::kOk) {
         str_assign(entry.status, "latch_error");
-        log_mod_event(cfg.store_dir, {
-                                         .mod_id = str_view(man.mod_id),
-                                         .status = str_view(entry.status),
-                                         .detail = "failed_to_write_boot_pending",
-                                     });
+        log_mod_event(cfg, {
+                               .mod_id = str_view(man.mod_id),
+                               .status = str_view(entry.status),
+                               .detail = "failed_to_write_boot_pending",
+                           });
         return false;
     }
     StorePath dll_path{};
@@ -338,29 +339,30 @@ bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& ma
     if (mod == nullptr) {
         str_assign(entry.status, "load_failed");
         log_mod_event(
-            cfg.store_dir,
-            {.mod_id = str_view(man.mod_id), .status = str_view(entry.status), .detail = "LoadLibraryExW_failed"});
+            cfg, {.mod_id = str_view(man.mod_id), .status = str_view(entry.status), .detail = "LoadLibraryExW_failed"});
         return false;
     }
     auto* init_fn = reinterpret_cast<WorkshopInitFn>(GetProcAddress(mod, "tgwv2_workshop_init"));
     if (init_fn != nullptr && init_fn(cfg.loader_abi, man.mod_id.data.data()) == 0UL) {
         static_cast<void>(FreeLibrary(mod));
         str_assign(entry.status, "init_failed");
-        log_mod_event(cfg.store_dir, {
-                                         .mod_id = str_view(man.mod_id),
-                                         .status = str_view(entry.status),
-                                         .detail = "tgwv2_workshop_init_returned_0",
-                                     });
+        log_mod_event(cfg, {
+                               .mod_id = str_view(man.mod_id),
+                               .status = str_view(entry.status),
+                               .detail = "tgwv2_workshop_init_returned_0",
+                           });
         return false;
     }
     str_assign(entry.status, "loaded");
-    log_mod_event(cfg.store_dir, {.mod_id = str_view(man.mod_id), .status = "loaded", .detail = str_view(man.version)});
+    log_mod_event(cfg, {.mod_id = str_view(man.mod_id), .status = "loaded", .detail = str_view(man.version)});
     return true;
 }
 
-void apply_crash_recovery(std::wstring_view store_dir, EnabledDllList& entries, WorkshopSummary& out, bool& dirty) {
+void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, WorkshopSummary& out, bool& dirty) {
     PendingBoot crashed{};
-    if (!recover_stale_boot_latch(store_dir, crashed)) {
+    const bool found =
+        cfg.dry_run ? peek_stale_boot_latch(cfg.store_dir, crashed) : recover_stale_boot_latch(cfg.store_dir, crashed);
+    if (!found) {
         return;
     }
     out.crash_recovered = true;
@@ -460,15 +462,18 @@ bool run_dep_pass(const WorkshopManifestList& input, std::array<std::uint8_t, kM
 }
 
 int find_discovered_match(const WorkshopManifestList& discovered, const EnabledDllEntry& e) {
-    const int idx = find_mod_id_idx(discovered, str_view(e.mod_id));
-    if (idx < 0) {
-        return -1;
+    bool saw_mod_id = false;
+    for (std::size_t i = 0; i < discovered.count; ++i) {
+        const auto& man = discovered.items[i];
+        if (str_view(man.mod_id) != str_view(e.mod_id)) {
+            continue;
+        }
+        saw_mod_id = true;
+        if (e.workshop_id.len == 0U || str_view(man.workshop_id) == str_view(e.workshop_id)) {
+            return static_cast<int>(i);
+        }
     }
-    const auto& man = discovered.items[static_cast<std::size_t>(idx)];
-    if (e.workshop_id.len > 0U && str_view(e.workshop_id) != str_view(man.workshop_id)) {
-        return -2;
-    }
-    return idx;
+    return saw_mod_id ? -2 : -1;
 }
 
 void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManifestList& discovered,
@@ -485,9 +490,9 @@ void collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
             str_assign(e.status, "removed_auto_disabled");
             summary.skipped += 1UL;
             const std::string_view detail = idx == -2 ? "workshop_id_mismatch" : "manifest_removed";
-            log_mod_event(cfg.store_dir,
-                          {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = detail});
-        } else if (verify_enabled_candidate(cfg, discovered.items[static_cast<std::size_t>(idx)], e)) {
+            log_mod_event(cfg, {.mod_id = str_view(e.mod_id), .status = str_view(e.status), .detail = detail});
+        } else if (verify_enabled_candidate(cfg, discovered.items[static_cast<std::size_t>(idx)], e) &&
+                   find_mod_id_idx(verified, str_view(discovered.items[static_cast<std::size_t>(idx)].mod_id)) < 0) {
             verified.items[verified.count++] = discovered.items[static_cast<std::size_t>(idx)];
         } else {
             summary.skipped += 1UL;
@@ -518,11 +523,11 @@ void execute_ordered_loads(const WorkshopConfig& cfg, const WorkshopManifestList
         if (!required_deps_loaded(ordered.items[i], ordered, loaded_ok)) {
             str_assign(entry.status, "missing_dependency");
             summary.skipped += 1UL;
-            log_mod_event(cfg.store_dir, {
-                                             .mod_id = str_view(entry.mod_id),
-                                             .status = str_view(entry.status),
-                                             .detail = "dependency_load_failed",
-                                         });
+            log_mod_event(cfg, {
+                                   .mod_id = str_view(entry.mod_id),
+                                   .status = str_view(entry.status),
+                                   .detail = "dependency_load_failed",
+                               });
             continue;
         }
         if (load_one_workshop_dll(cfg, ordered.items[i], entry)) {
@@ -558,7 +563,10 @@ void sort_and_dedup_manifests(WorkshopManifestList& out) {
               });
     std::size_t unique_count = 0;
     for (std::size_t i = 0; i < out.count; ++i) {
-        if (unique_count == 0U || str_view(out.items[i].mod_id) != str_view(out.items[unique_count - 1U].mod_id)) {
+        const bool is_dup = unique_count > 0U &&
+                            str_view(out.items[i].mod_id) == str_view(out.items[unique_count - 1U].mod_id) &&
+                            str_view(out.items[i].workshop_id) == str_view(out.items[unique_count - 1U].workshop_id);
+        if (!is_dup) {
             if (unique_count != i) {
                 out.items[unique_count] = out.items[i];
             }
@@ -730,8 +738,8 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
         static_cast<void>(parse_enabled_dlls_json(buf_view(raw_cfg), entries));
     }
     bool dirty = false;
-    apply_crash_recovery(cfg.store_dir, entries, summary, dirty);
-    if (dirty && serialize_enabled_dlls_json(entries, raw_cfg)) {
+    apply_crash_recovery(cfg, entries, summary, dirty);
+    if (!cfg.dry_run && dirty && serialize_enabled_dlls_json(entries, raw_cfg)) {
         static_cast<void>(write_store_json(cfg.store_dir, StoreFile::kEnabledDlls, buf_view(raw_cfg)));
     }
 
@@ -753,13 +761,15 @@ WorkshopSummary run_workshop_loader(const WorkshopConfig& cfg) {
             entries.items[static_cast<std::size_t>(idx)].status = fail.reason;
         }
         summary.skipped += 1UL;
-        log_mod_event(cfg.store_dir,
+        log_mod_event(cfg,
                       {.mod_id = str_view(fail.mod_id), .status = str_view(fail.reason), .detail = "dependency_order"});
     }
     execute_ordered_loads(cfg, ordered, entries, summary);
-    static_cast<void>(clear_boot_latch(cfg.store_dir));
-    if ((dirty || summary.enabled > 0UL) && serialize_enabled_dlls_json(entries, raw_cfg)) {
-        static_cast<void>(write_store_json(cfg.store_dir, StoreFile::kEnabledDlls, buf_view(raw_cfg)));
+    if (!cfg.dry_run) {
+        static_cast<void>(clear_boot_latch(cfg.store_dir));
+        if ((dirty || summary.enabled > 0UL) && serialize_enabled_dlls_json(entries, raw_cfg)) {
+            static_cast<void>(write_store_json(cfg.store_dir, StoreFile::kEnabledDlls, buf_view(raw_cfg)));
+        }
     }
     return summary;
 }

@@ -72,18 +72,25 @@ bool parse_boot_pending_json(std::string_view json_text, PendingBoot& out) {
     return true;
 }
 
-bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
+bool peek_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
     out = {};
     if (!store_file_exists(base_dir, StoreFile::kBootPending)) {
         return false;
     }
     static JsonBuffer buf{};
     const StoreErr err = read_store_file(base_dir, StoreFile::kBootPending, buf);
-    static_cast<void>(delete_store_file(base_dir, StoreFile::kBootPending));
     if (err != StoreErr::kOk || !parse_boot_pending_json(buf_view(buf), out)) {
         assign_token(out.mod_id, "unknown");
         assign_token(out.workshop_id, "0");
     }
+    return true;
+}
+
+bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
+    if (!peek_stale_boot_latch(base_dir, out)) {
+        return false;
+    }
+    static_cast<void>(delete_store_file(base_dir, StoreFile::kBootPending));
     std::array<char, kMaxReportLineBytes> line{};
     std::size_t pos = 0;
     static_cast<void>(append_str(line.data(), line.size(), pos, "[TGWV2] CRASH_RECOVERY auto-disabled mod="));
