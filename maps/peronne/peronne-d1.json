@@ -62,8 +62,8 @@
         "reason": "Holds the high spur beside the descent to the western crossing."
       },
       "B": {
-        "xy": [3200, -4160],
-        "reason": "Controls the climb from the captured trail towards the Hardécourt wood edge."
+        "xy": [4200, -4320],
+        "reason": "Covers the east shoulder of the climb from the trail to Hardécourt, leaving the hollow open for a reserve trench."
       }
     },
     "defender": {
