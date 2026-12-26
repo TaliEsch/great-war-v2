@@ -120,14 +120,61 @@ local function deeper(confirm, env, transport, standing, north, deep)
     confirm(back(north.here).returning)
 end
 
+-- Publish one contested result per region alongside the full works history.
+-- Capture names exercise the protocol, not a physical census of these fields.
+local function disputed(env, saved)
+    local session = env.ground.open(env, saved)
+    local book
+    for region in pairs(env.depthData.routes) do
+        local depth = session.latest(region)
+        local field = assert(session.visit(region, depth)).field
+        book = env.held_ground.apply_snapshot(book, {
+            region = region,
+            depth = depth,
+            instance = field.instance,
+            previous = 3,
+            holder = 'F1',
+            hq_owners = { PLAYER_COMMAND_TRENCH = 'F1', GERMAN_COMMAND_TRNCH = 'F2' },
+            cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        }, env.held_groundData, env.rt.util)
+    end
+    return book
+end
+
+local function checkFlags(confirm, env, box, state, loaded)
+    local hg, data = env.held_ground, env.held_groundData
+    local session = env.ground.open(env, loaded.book)
+    local packets = 0
+    for region, route in pairs(env.depthData.routes) do
+        for depth in pairs(route.sites) do
+            local raw = box.values[hg.kv_key(region, depth, data)]
+            if depth == session.latest(region) then
+                local pkt = assert(hg.decode_packet(raw, loaded.ticket, data))
+                local field = assert(session.visit(region, depth)).field
+                confirm(not hg.decode_packet(raw, state.ticket, data))
+                confirm(pkt.region == region and pkt.depth == depth and pkt.instance == field.instance)
+                confirm(
+                    pkt.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1'
+                        and pkt.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
+                )
+                packets = packets + 1
+            else
+                confirm(raw == nil)
+            end
+        end
+    end
+    confirm(packets == 12 and loaded.held_ground.serial == packets)
+end
+
 -- After a cold restart, every old battlefield must be available at once.
 -- The one native hold per region is the latest tactical visit, not a fixed depth.
 local function fullFront(confirm, env, transport, standing, saved)
     local box = bridge(transport)
-    local state = { version = 3, ticket = 'DF_1_9', book = saved }
+    local state = { version = 3, ticket = 'DF_1_9', book = saved, held_ground = disputed(env, saved) }
     local loaded, phase = standing.resume(env, box.api, state, true)
     confirm(phase == 'load' and loaded.ticket ~= state.ticket)
     standing.arm(env, box.api, loaded)
+    checkFlags(confirm, env, box, state, loaded)
     local session = env.ground.open(env, loaded.book)
     local returns = 0
     for region, route in pairs(env.depthData.routes) do
@@ -165,7 +212,11 @@ return function(confirm, env, transport, lib, north, south, deep, campaign)
     env.ground = lib('V2_Front_GroundBook')
     local original = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    env.held_ground = lib('Mechanics/held_ground')
+    env.held_groundData = lib('Mechanics/held_groundData')
+    env.held_ground_rt = lib('V2_HeldGround')
     fullFront(confirm, env, transport, standing, campaign)
+    env.held_ground, env.held_groundData, env.held_ground_rt = nil, nil, nil
     env.depthData = original
     returnTrip(confirm, env, transport, standing)
     refusals(confirm, env, transport, standing, north)
