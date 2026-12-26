@@ -373,11 +373,8 @@ def validate(root, pair, stock, validate_pair):
     replay(root, stock)
 
 
-def build(art, validate_pair):
-    """One clean revision and one checked extraction. No installer or launch path."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
+def checked_stock():
+    """Authenticate the same campaign inputs for the player build and its test overlays."""
     stock = pkg.WORK / "game/ModTools/src"
     # The five approaches inherit their control and movement files from dated parents.
     pkg.require(pkg.digest((stock / "xml/Instances.xml").read_bytes()) == pkg.UPKEEP_INSTANCES)
@@ -388,6 +385,15 @@ def build(art, validate_pair):
     pkg.railheads_stock(stock)
     for seat in (pilot.GERMAN, march.ALLIES):
         pkg._campaign_entry(seat)
+    return stock
+
+
+def build(art, validate_pair):
+    """One clean revision and one checked extraction. No installer or launch path."""
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev = pkg.revision(GUIDE)
+    stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art)
     bundle = pkg._manifest(pkg.payload(files), rev, GUIDE)
