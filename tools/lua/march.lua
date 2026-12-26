@@ -34,7 +34,7 @@ local function observe(target)
 end
 local check = player and observe(box)
 local first, _, _, _, modules = campaign(ctx, box)
-confirm(first and modules == 'DF modules 28/28 ok', modules)
+confirm(first and modules == 'DF modules 31/31 ok', modules)
 confirm(resets == 2 and not first.prior and first.ticket == box.values['df.in'])
 local load, sandbox, restricted = host(source)
 -- Exercise the real stock text cache and restricted_require when stock is

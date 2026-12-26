@@ -237,6 +237,9 @@ function rule.evaluate_end(snapshot, data)
     if snapshot.swept == true then
         return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'swept' }
     end
+    if type(snapshot.hq_owners) ~= 'table' or type(snapshot.cp_owners) ~= 'table' then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'invalid_snapshot' }
+    end
     if not hq_intact(snapshot.hq_owners, data) then
         return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'hq_fell' }
     end
