@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import package
@@ -318,6 +319,39 @@ EXTERNAL = {
     "script": "AI/TGWStrategicAI.lua",
     "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
+PROJECT_NETWORK_ATTRS = {
+    ("Instance", "Instance", "LocationDescriptionTextID"): "client",
+    ("Instance", "Instance", "MapFlagPosition"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicTitleTextID"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicDescriptionTextID"): "client",
+    ("Instance", "Instance", "RegionEffectGenerators"): "server",
+    ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
+    ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+}
+SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
+PROJECT_SKIRMISH_BASES = frozenset({"base_simplerts_skirmish_instance", "base_simplerts_instance"})
+PROJECT_CONCRETE_INSTANCES = frozenset(
+    name.casefold()
+    for name in EXTERNAL["Instance"].split()
+    if name.casefold().startswith(("far_", "v2_")) or name in PAINTED
+)
+
+
+@dataclass(frozen=True)
+class _StockParity:
+    strict_network: dict[tuple[str, str, str], str]
+    never_network: frozenset[tuple[str, str, str]]
+    skirmish_bases: frozenset[str]
+    concrete_instances: frozenset[str]
+
+
+@dataclass
+class _StockIndex:
+    names: set[tuple[str, str]]
+    net_seen: dict[tuple[str, str, str], set[str | None]]
+    skirmish_bases: set[str]
+    concrete_instances: set[str]
+    instance_variants: dict[str, str]
 
 
 def files(root, suffix, *, required=True):
@@ -365,33 +399,88 @@ def _stock_extra_symbols(root):
     return set()
 
 
-def stock_symbols(stock):
-    """Index private definitions or declared project dependencies."""
+def _iter_descendants(parent):
+    for child in parent:
+        yield parent.tag, child
+        yield from _iter_descendants(child)
+
+
+def _record_stock_parity(node, index):
+    if node.tag == "Instance" and node.get("Name"):
+        folded = node.get("Name").casefold()
+        variant = node.get("Variant")
+        if variant:
+            index.instance_variants[folded] = variant.casefold()
+        is_concrete = node.find("MapFileName") is not None or node.find("AlternatesByDate") is not None
+        if is_concrete:
+            index.concrete_instances.add(folded)
+        elif (node.findtext("IsSkirmishMap") or "").strip().casefold() == "true":
+            index.skirmish_bases.add(folded)
+    for parent_tag, child in _iter_descendants(node):
+        index.net_seen.setdefault((node.tag, parent_tag, child.tag), set()).add(child.get("network"))
+
+
+def _propagate_concrete_instances(concrete, variants):
+    resolved = set(concrete)
+    for name in variants:
+        seen = set()
+        cur = name
+        while cur and cur not in seen:
+            if cur in resolved:
+                resolved.add(name)
+                break
+            seen.add(cur)
+            cur = variants.get(cur)
+    return frozenset(resolved)
+
+
+def _stock_data(stock):
+    """Index stock symbols and XML attribute/Variant parity in a single XML walk."""
     if stock is None:
-        return {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
-    names = set()
+        names = {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
+        parity = _StockParity(
+            strict_network=dict(PROJECT_NETWORK_ATTRS),
+            never_network=frozenset(),
+            skirmish_bases=PROJECT_SKIRMISH_BASES,
+            concrete_instances=PROJECT_CONCRETE_INSTANCES,
+        )
+        return names, parity
+    index = _StockIndex(names=set(), net_seen={}, skirmish_bases=set(), concrete_instances=set(), instance_variants={})
     for path in files(stock / "xml", ".xml"):
         # Vendor Enum includes numeric element names, not XML or object records.
         if "Enum" in path.relative_to(stock / "xml").parts:
             continue
-        root = parse(path)
-        if root.tag == "Attributes":
-            for node in root.findall("AttributeDefinitionClass[@Name]"):
-                if node.get("Type") == "Standard":
-                    names.add(symbol("StandardAttribute", node.get("Name")))
-                if node.findtext("Settable", "").strip().casefold() == "true":
-                    names.add(symbol("SettableAttribute", node.get("Name")))
-        names.update(_stock_extra_symbols(root))
-        for node in root:
-            if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
-                name = node.get("Name")
-                require(symbol(node.tag, name) not in names, f"{path}: ambiguous stock {node.tag} {name}")
-                add_definition(names, node, name)
-        for kind in ("ComponentTypes", "GeneratorEntryTypes"):
-            names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
-    names.update(_stock_scripts(stock))
-    require(names, f"{stock}/xml: no stock IDs")
-    return names
+        _index_stock_root(parse(path), path, index)
+    index.names.update(_stock_scripts(stock))
+    require(index.names, f"{stock}/xml: no stock IDs")
+    strict_network = {k: next(iter(v)) for k, v in index.net_seen.items() if len(v) == 1 and None not in v}
+    never_network = frozenset(k for k, v in index.net_seen.items() if v == {None})
+    parity = _StockParity(
+        strict_network=strict_network,
+        never_network=never_network,
+        skirmish_bases=frozenset(index.skirmish_bases) or PROJECT_SKIRMISH_BASES,
+        concrete_instances=_propagate_concrete_instances(index.concrete_instances, index.instance_variants),
+    )
+    return index.names, parity
+
+
+def _index_stock_root(root, path, index):
+    if root.tag == "Attributes":
+        for node in root.findall("AttributeDefinitionClass[@Name]"):
+            if node.get("Type") == "Standard":
+                index.names.add(symbol("StandardAttribute", node.get("Name")))
+            if node.findtext("Settable", "").strip().casefold() == "true":
+                index.names.add(symbol("SettableAttribute", node.get("Name")))
+    index.names.update(_stock_extra_symbols(root))
+    for node in root:
+        if node.tag in ROOTS.get(root.tag, ()):
+            name = node.get("Name")
+            if name:
+                require(symbol(node.tag, name) not in index.names, f"{path}: ambiguous stock {node.tag} {name}")
+                add_definition(index.names, node, name)
+            _record_stock_parity(node, index)
+    for kind in ("ComponentTypes", "GeneratorEntryTypes"):
+        index.names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
 
 
 def check_ground(node, path):
@@ -564,9 +653,36 @@ def links(path, node):
             yield kind, value
 
 
+def _check_record_parity(path, node, parity):
+    for parent_tag, child in _iter_descendants(node):
+        key = (node.tag, parent_tag, child.tag)
+        label = f"{node.tag}/{child.tag}" if parent_tag == node.tag else f"{node.tag}/{parent_tag}/{child.tag}"
+        expected = parity.strict_network.get(key)
+        actual = child.get("network")
+        if expected is not None:
+            require(actual == expected, f"{path}: {label} requires network={expected!r}, got {actual!r}")
+        elif actual is not None and key in parity.never_network:
+            raise ValueError(f"{path}: {label} has unexpected network={actual!r}")
+    if node.tag == "Instance" and "Modify" not in node.attrib:
+        name = node.get("Name", "")
+        variant = node.get("Variant")
+        folded = variant.casefold() if variant else ""
+        if any(node.find(tag) is not None for tag in SKIRMISH_INSTANCE_TAGS):
+            require(
+                folded in parity.skirmish_bases,
+                f"{path}: skirmish Instance {name} Variant={variant!r} must inherit a stock skirmish base",
+            )
+        if variant and node.find("MapFileName") is not None:
+            require(
+                folded not in parity.concrete_instances,
+                f"{path}: Instance {name} with MapFileName cannot inherit concrete map Variant={variant!r}",
+            )
+
+
 def check_xml(mod, stock):
-    """Resolve forward references, reject collisions and cycles, and count links."""
-    names = stock_symbols(stock) | text_ids(mod)
+    """Resolve forward references, reject collisions and cycles, enforce stock XML parity, and count links."""
+    stock_names, parity = _stock_data(stock)
+    names = stock_names | text_ids(mod)
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
     paths = files(mod, ".xml")
@@ -578,11 +694,15 @@ def check_xml(mod, stock):
         upkeep = folder / "V2_Quartermaster.xml"
         require(upkeep in paths, "missing upkeep source")
         shared = [p for p in paths if p not in works and p != upkeep]
-        return _xml_group(shared, names.copy()) + _xml_group(sorted(works), names.copy()) + _xml_group([upkeep], names)
-    return _xml_group(paths, names)
+        return (
+            _xml_group(shared, names.copy(), parity)
+            + _xml_group(sorted(works), names.copy(), parity)
+            + _xml_group([upkeep], names, parity)
+        )
+    return _xml_group(paths, names, parity)
 
 
-def _xml_group(paths, names):
+def _xml_group(paths, names, parity):
     seen = {}
     variants = graphlib.TopologicalSorter()
     refs = []
@@ -604,6 +724,7 @@ def _xml_group(paths, names):
                     f"{path}: collision or missing Modify target {name}",
                 )
                 add_definition(names, node, name)
+            _check_record_parity(path, node, parity)
             refs.extend((path, k, v) for k, v in links(path, node))
     for path, kind, value in refs:
         require(
