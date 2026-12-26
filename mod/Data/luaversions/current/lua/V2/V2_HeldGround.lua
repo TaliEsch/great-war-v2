@@ -332,7 +332,7 @@ local function lock_spawn_magnets(env, host, sm, lock_state)
                 if should_lock and cp_name then
                     local oid = game.Get_Object_ID(mag)
                     lock_state.slots[cp_name].magnets = lock_state.slots[cp_name].magnets + 1
-                    locked[#locked + 1] = { id = oid, cp_name = cp_name, unlocked = false }
+                    locked[#locked + 1] = { id = oid, cp_name = cp_name, x = x, y = y, unlocked = false }
                     if type(srv.Remove_Object_State) == 'function' then
                         pcall(srv.Remove_Object_State, mag, 'ReinforcementSpawnMagnet')
                     end
@@ -393,20 +393,6 @@ local function unlock_magnets(env, host, sm, magnets, events)
     end
 end
 
----@param regs table<string, boolean>
----@param carried table<string, 'F1'|'F2'>
----@param data table
----@return boolean
-local function in_any_carried_region(regs, carried, data)
-    for cp_name in pairs(carried) do
-        local meta = data.control_points[cp_name]
-        if meta and regs[meta.region] == true then
-            return true
-        end
-    end
-    return false
-end
-
 ---@param game table
 ---@param obj any
 ---@param own_player any
@@ -435,17 +421,18 @@ end
 
 ---@param host table
 ---@param obj any
----@param carried table<string, 'F1'|'F2'>
+---@param state table
 ---@param env table
 ---@param hx number?
 ---@param hy number?
 ---@return number?
-local function rear_trench_dist2(host, obj, carried, env, hx, hy)
+local function rear_trench_dist2(host, obj, state, env, hx, hy)
     local tx, ty = object_xy(host, obj)
     if not tx or not ty then
         return nil
     end
-    if in_any_carried_region(regions_at(host, env.held_ground, tx, ty), carried, env.held_groundData) then
+    local regs = regions_at(host, env.held_ground, tx, ty)
+    if env.held_ground.in_held_area(tx, ty, regs, state.cp_positions, state.carried, env.held_groundData) then
         return nil
     end
     if hx and hy then
@@ -455,14 +442,14 @@ local function rear_trench_dist2(host, obj, carried, env, hx, hy)
 end
 
 ---@param host table
----@param carried table<string, 'F1'|'F2'>
+---@param state table
 ---@param env table
 ---@param own_player any
 ---@param enemy_player any
 ---@param hx number?
 ---@param hy number?
 ---@return any
-local function scan_rear_trenches(host, carried, env, own_player, enemy_player, hx, hy)
+local function scan_rear_trenches(host, state, env, own_player, enemy_player, hx, hy)
     local game = host.game
     local set = game.Create_ObjectSet()
     pcall(game.Collect_Objects_By_Classification, set, 'Building')
@@ -472,7 +459,7 @@ local function scan_rear_trenches(host, carried, env, own_player, enemy_player, 
             game.Get_Object_Owner_Player(obj) == own_player
             and trench_has_room(game, obj, own_player, enemy_player)
         then
-            local d2 = rear_trench_dist2(host, obj, carried, env, hx, hy)
+            local d2 = rear_trench_dist2(host, obj, state, env, hx, hy)
             if d2 ~= nil and (best_d2 == nil or d2 < best_d2) then
                 best, best_d2 = obj, d2
             end
@@ -483,11 +470,11 @@ end
 
 ---@param host table
 ---@param sm table
----@param carried table<string, 'F1'|'F2'>
+---@param state table
 ---@param env table
 ---@param side 'F1'|'F2'
 ---@return any
-local function find_rear_trench(host, sm, carried, env, side)
+local function find_rear_trench(host, sm, state, env, side)
     local game = host.game
     local side_info = sm.by_side[side]
     local hq_name = side_hq_name(env.held_groundData, side)
@@ -504,7 +491,7 @@ local function find_rear_trench(host, sm, carried, env, side)
     local hx, hy = object_xy(host, hq_ref)
     return scan_rear_trenches(
         host,
-        carried,
+        state,
         env,
         side_info.PlayerRef,
         enemy_info and enemy_info.PlayerRef or nil,
@@ -535,22 +522,22 @@ end
 
 ---@param host table
 ---@param sm table
----@param carried table<string, 'F1'|'F2'>
+---@param state table
 ---@param env table
 ---@param rel table
 ---@param comp any
 ---@param should_log boolean
-local function relocate_company(host, sm, carried, env, rel, comp, should_log)
+local function relocate_company(host, sm, state, env, rel, comp, should_log)
     local hg, game, srv = env.held_ground, host.game, host.server
     local side_info = sm.by_side[rel.side]
     if not comp or not side_info or not side_info.PlayerRef then
         return
     end
     local hq_name = side_hq_name(env.held_groundData, rel.side)
-    if rel.reason == 'tank' then
+    if rel.reason == 'tank' or rel.is_tank == true then
         move_tank_near_hq(host, side_info.PlayerRef, hq_name and game.Get_Object_By_Name(hq_name) or nil, comp)
     elseif type(srv.Order_Company_Garrison_Trench) == 'function' then
-        local trench = find_rear_trench(host, sm, carried, env, rel.side)
+        local trench = find_rear_trench(host, sm, state, env, rel.side)
         if trench then
             pcall(srv.Order_Company_Garrison_Trench, comp, trench)
         end
@@ -595,7 +582,7 @@ local function apply_relocations(state, plan, host, sm, env, refs)
             local first_log = not state.logged_relocate[key]
             state.relocated[key] = state.pre_ticks
             state.logged_relocate[key] = true
-            relocate_company(host, sm, state.carried, env, rel, refs[rel.id], first_log)
+            relocate_company(host, sm, state, env, rel, refs[rel.id], first_log)
         end
     end
     for key in pairs(state.relocated) do
@@ -647,13 +634,15 @@ local function run_forward_audit(env, host, sm, state)
                 side = side,
                 unit_type = unit_type,
                 is_tank = company_is_tank(host, env, obj, unit_type),
+                x = x,
+                y = y,
                 regions = regions_at(host, hg, x, y),
                 order_seq = state.seq[key],
             }
             refs[oid] = obj
         end
     end
-    local plan = hg.plan_forward_relocations(list, state.carried, data)
+    local plan = hg.plan_forward_relocations(list, state.carried, data, state.cp_positions)
     state.by_flag = plan.by_flag
     apply_relocations(state, plan, host, sm, env, refs)
 end
@@ -703,9 +692,178 @@ local function push_ai_context(env, host, sm, state)
     if not ai_side or not ai_player then
         return
     end
-    local ctx =
-        env.held_ground.ai_context(state.carried, state.lock, state.by_flag, ai_side, env.held_groundData)
+    local ctx = env.held_ground.ai_context(
+        state.carried,
+        state.lock,
+        state.by_flag,
+        ai_side,
+        env.held_groundData,
+        state.cp_positions
+    )
     pcall(send, ai_player, 'V2_SetHeldGroundContext', ctx)
+end
+
+---@param env table
+---@param host table
+---@param state table
+local function collect_cp_positions(env, host, state)
+    local data = env.held_groundData
+    local out = {}
+    for _, cp_name in ipairs(data.cp_order) do
+        if state.carried[cp_name] then
+            local ref = host.game.Get_Object_By_Name(cp_name)
+            local x, y = object_xy(host, ref)
+            if x and y then
+                out[cp_name] = { x = x, y = y }
+            end
+        end
+    end
+    state.cp_positions = out
+end
+
+---@param env table
+---@param host table
+---@param state table
+local function snapshot_initial_works(env, host, state)
+    local game = host.game
+    if
+        type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Objects_By_Classification) ~= 'function'
+    then
+        return
+    end
+    local set = game.Create_ObjectSet()
+    pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    for obj in game.ObjectSet_Values(set) do
+        local ok_id, oid = pcall(game.Get_Object_ID, obj)
+        if ok_id and oid ~= nil then
+            state.initial_works[oid] = true
+        end
+    end
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@param player any
+---@param kind string
+---@param cp_name string
+---@param x number
+---@param y number
+local function spawn_area_marker(env, host, state, player, kind, cp_name, x, y)
+    if not player or type(host.spawn_marker) ~= 'function' then
+        return
+    end
+    local ok, ref = pcall(host.spawn_marker, player, kind, x, y)
+    if ok and ref then
+        local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
+        if ok_id and oid ~= nil then
+            state.spawned_markers[oid] = true
+        end
+        log_line(host, env.held_ground.log_marker_spawn(kind, cp_name, x, y))
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function spawn_held_markers(env, host, sm, state)
+    local data = env.held_groundData
+    if type(host.spawn_marker) ~= 'function' then
+        return
+    end
+    local noticed = {}
+    for _, mag in ipairs(state.magnets) do
+        local owner = state.carried[mag.cp_name]
+        local owner_info = owner and sm.by_side[owner] or nil
+        if owner_info and owner_info.PlayerRef and mag.x and mag.y then
+            spawn_area_marker(
+                env,
+                host,
+                state,
+                owner_info.PlayerRef,
+                data.spawn_notice_type,
+                mag.cp_name,
+                mag.x,
+                mag.y
+            )
+            noticed[mag.cp_name] = true
+        end
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = state.carried[cp_name]
+        local pos = owner and state.cp_positions[cp_name] or nil
+        if owner and pos then
+            spawn_area_marker(env, host, state, sm.env_player, data.nobuild_marker_type, cp_name, pos.x, pos.y)
+            if not noticed[cp_name] then
+                local owner_info = sm.by_side[owner]
+                if owner_info and owner_info.PlayerRef then
+                    spawn_area_marker(
+                        env,
+                        host,
+                        state,
+                        owner_info.PlayerRef,
+                        data.spawn_notice_type,
+                        cp_name,
+                        pos.x,
+                        pos.y
+                    )
+                end
+            end
+        end
+    end
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@param obj any
+local function remove_if_illegal_new_work(env, host, state, obj)
+    local hg, data, game = env.held_ground, env.held_groundData, host.game
+    if not obj or type(host.remove_work) ~= 'function' then
+        return
+    end
+    local ok_id, oid = pcall(game.Get_Object_ID, obj)
+    if not ok_id or oid == nil or state.initial_works[oid] or state.spawned_markers[oid] then
+        return
+    end
+    local ok_t, wtype = pcall(game.Get_Object_Type_Name, obj)
+    if not ok_t or hg.is_protected_work_type(wtype, data) then
+        return
+    end
+    local x, y = object_xy(host, obj)
+    if not x or not y then
+        return
+    end
+    local regs = regions_at(host, hg, x, y)
+    local cp_name = hg.in_held_area(x, y, regs, state.cp_positions, state.carried, data)
+    if not cp_name then
+        return
+    end
+    local ok_rm, removed = pcall(host.remove_work, oid)
+    if ok_rm and removed ~= false then
+        log_line(host, hg.log_nobuild_remove(oid, tostring(wtype), cp_name))
+    end
+end
+
+---@param env table
+---@param host table
+---@param state table
+local function audit_new_works(env, host, state)
+    local game = host.game
+    if
+        type(host.remove_work) ~= 'function'
+        or type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Objects_By_Classification) ~= 'function'
+    then
+        return
+    end
+    local set = game.Create_ObjectSet()
+    pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    for obj in game.ObjectSet_Values(set) do
+        remove_if_illegal_new_work(env, host, state, obj)
+    end
 end
 
 ---@param host table
@@ -742,10 +900,13 @@ local function activate_if_carried(env, host, sm, state)
     state.active = true
     state.carried = matched.carried
     state.lock = hg.init_lockout(state.carried, data)
+    collect_cp_positions(env, host, state)
     state.suppress_capture = true
     restore_carried_cps(env, host, sm, state.field, state.carried)
     state.suppress_capture = false
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
+    snapshot_initial_works(env, host, state)
+    spawn_held_markers(env, host, sm, state)
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
 end
@@ -812,6 +973,9 @@ function runtime.open(env, host)
         auditing = false,
         suppress_capture = false,
         carried = {},
+        cp_positions = {},
+        initial_works = {},
+        spawned_markers = {},
         magnets = {},
         by_flag = {},
         seq = {},
@@ -824,6 +988,32 @@ function runtime.open(env, host)
     activate_if_carried(env, host, sm, state)
 
     local driver = {}
+
+    function driver.can_edit_work(x, y)
+        if state.closed or not state.active then
+            return true
+        end
+        local regs = type(x) == 'number' and type(y) == 'number' and regions_at(host, hg, x, y) or nil
+        local allowed = hg.can_edit_work(x, y, regs, state.cp_positions, state.carried, data)
+        return allowed == true
+    end
+
+    function driver.on_work(event_data)
+        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' then
+            return
+        end
+        local obj = type(event_data) == 'table' and event_data.Object or nil
+        local ok, err = pcall(function()
+            if obj then
+                remove_if_illegal_new_work(env, host, state, obj)
+            else
+                audit_new_works(env, host, state)
+            end
+        end)
+        if not ok then
+            log_fault_once(host, state, 'nobuild', err)
+        end
+    end
 
     function driver.on_company()
         if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' then
@@ -839,6 +1029,10 @@ function runtime.open(env, host)
         end
         if state.phase == 'PRE_BATTLE' then
             state.pre_ticks = state.pre_ticks + (dt or 1)
+            local ok_w, err_w = pcall(audit_new_works, env, host, state)
+            if not ok_w then
+                log_fault_once(host, state, 'nobuild', err_w)
+            end
             audit_forward_cap(env, host, sm, state)
             return
         end

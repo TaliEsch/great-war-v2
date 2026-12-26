@@ -11,10 +11,15 @@
 ---@field forward_cap_per_flag integer
 ---@field max_forward_tanks integer
 ---@field spawn_lock_seconds integer
+---@field area_radius integer
 ---@field cp_score_value integer
 ---@field max_fields integer
 ---@field kv_prefix string
 ---@field ai_context_enabled boolean
+---@field nobuild_marker_type string
+---@field spawn_notice_type string
+---@field marker_types table<string, boolean>
+---@field exempt_work_prefixes string[]
 ---@field cp_order string[]
 ---@field control_points table<string, HeldGroundCPMeta>
 ---@field code_to_cp table<string, string>
@@ -30,11 +35,23 @@ return {
     forward_cap_per_flag = 4,
     max_forward_tanks = 0,
     spawn_lock_seconds = 180,
+    -- Shared radius for non-owner no-deploy and neither-side no-build (Capturable_Strategic_Location_Marker.xml:583).
+    area_radius = 2200,
     cp_score_value = 800,
     max_fields = 64,
     kv_prefix = 'df.hg',
     -- Enabled once AI VM merges V2_SetHeldGroundContext receiver in V2_BestAI_Tactical.lua.
     ai_context_enabled = false,
+    nobuild_marker_type = 'V2_HeldGround_NoBuild_Zone',
+    spawn_notice_type = 'V2_HeldGround_SpawnNotice',
+    marker_types = {
+        V2_HELDGROUND_NOBUILD_ZONE = true,
+        V2_HELDGROUND_SPAWNNOTICE = true,
+    },
+    exempt_work_prefixes = {
+        'CAPTURE_POINT_',
+        'REINFORCEMENT_',
+    },
     -- Stock CP object names and matching Capturable_Region_* names (verified across all 12 1916 SOBs).
     -- F1 = Allied (Faction1), F2 = German (Faction2). Symmetric: either side may hold the other's flag.
     cp_order = {

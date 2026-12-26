@@ -107,7 +107,7 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
                             'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
                             'Collect_Objects_By_Type','Get_Nearest_Passable_Point',
                             'Get_Trench_Occupation','Get_Trench_Max_Occupation'}},
-        PGServer = {fields = {'Request_Create_Structure','Set_Capture_Point_Owning_Team',
+        PGServer = {fields = {'Request_Create_Structure','Create_Object','Set_Capture_Point_Owning_Team',
                               'Set_Object_Attribute','Remove_Object_State','Add_Object_State',
                               'Set_Owner_Player','Order_Company_Garrison_Trench',
                               'Order_Company_With_Target_Position','Send_AI_Function_Call'}},

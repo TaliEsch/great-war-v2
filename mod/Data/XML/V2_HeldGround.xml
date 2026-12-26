@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Held Ground area rules (Tali 26 Dec 11:45 UTC; Claude 12:04 / 12:12 UTC):
+  - V2_HeldGround_NoBuild_Zone: invisible, non-blocking 2200u rollout blocker spawned at each
+    carried CP to prevent new trench/work construction by either side.
+  - V2_HeldGround_SpawnNotice: selectable marker spawned at each carried flag's flank spawn
+    point (or CP when 0 magnets) carrying the stock-style tooltip for the 4-infantry / 0-tank cap.
+-->
+<ObjectTypeList>
+  <ObjectTypeClass Name="V2_HeldGround_NoBuild_Zone" Variant="Base_Structure_Object" Classification="Building">
+    <ObjectStateComponent>
+      <DefaultProperties>
+        <Entry>Insignificant</Entry>
+        <Entry>Structure</Entry>
+        <Entry>DamageInvulnerable</Entry>
+        <Entry>NotTargetable</Entry>
+        <Entry>NoStructurePlacementChecks</Entry>
+      </DefaultProperties>
+    </ObjectStateComponent>
+    <PositionComponent>
+      <Extent>
+        <X>10</X>
+        <Y>10</Y>
+        <Z>0</Z>
+      </Extent>
+      <PlaceableByEditor>False</PlaceableByEditor>
+      <TrackPassability>False</TrackPassability>
+      <TrackInBrush>False</TrackInBrush>
+    </PositionComponent>
+    <ModelComponent>
+      <AssetName>w_flag_marker_White.alo</AssetName>
+      <Scale>1.0</Scale>
+      <RenderInGame>false</RenderInGame>
+    </ModelComponent>
+    <SelectComponent>
+      <IsSelectable>False</IsSelectable>
+    </SelectComponent>
+    <RadarMapComponent>
+      <ShowMode>RadarShowNever</ShowMode>
+    </RadarMapComponent>
+    <StructureComponent>
+      <AffectsPassability>False</AffectsPassability>
+      <AffectsDirectFireTargeting>False</AffectsDirectFireTargeting>
+      <AffectsDirectFireTargetingForAllTeams>False</AffectsDirectFireTargetingForAllTeams>
+      <CanBeSoldFlags>None</CanBeSoldFlags>
+      <CanBeRepaired>False</CanBeRepaired>
+      <IsPowerSource>False</IsPowerSource>
+      <RequiresPower>false</RequiresPower>
+      <PlaceableOnRollouts>false</PlaceableOnRollouts>
+      <RolloutData>
+        <Entry>
+          <RolloutRegionOriginOffset>
+            <X>0</X>
+            <Y>0</Y>
+          </RolloutRegionOriginOffset>
+          <RolloutCircleRadius>2200</RolloutCircleRadius>
+          <UseRolloutType>Circle</UseRolloutType>
+          <ChecksTerrain>False</ChecksTerrain>
+          <RolloutAppliesOnlyAfterPlacement>False</RolloutAppliesOnlyAfterPlacement>
+        </Entry>
+      </RolloutData>
+    </StructureComponent>
+  </ObjectTypeClass>
+
+  <ObjectTypeClass Name="V2_HeldGround_SpawnNotice" Variant="Base_Structure_Object" Classification="Building">
+    <ObjectStateComponent>
+      <DefaultProperties>
+        <Entry>Insignificant</Entry>
+        <Entry>Structure</Entry>
+        <Entry>DamageInvulnerable</Entry>
+        <Entry>NotTargetable</Entry>
+        <Entry>IgnoreStructureDuringPlacement</Entry>
+        <Entry>NoStructurePlacementChecks</Entry>
+      </DefaultProperties>
+    </ObjectStateComponent>
+    <PositionComponent>
+      <Extent>
+        <X>10</X>
+        <Y>10</Y>
+        <Z>0</Z>
+      </Extent>
+      <PlaceableByEditor>False</PlaceableByEditor>
+      <TrackPassability>False</TrackPassability>
+      <TrackInBrush>False</TrackInBrush>
+    </PositionComponent>
+    <ModelComponent>
+      <AssetName>w_flag_marker_White.alo</AssetName>
+      <Scale>2.0</Scale>
+      <RenderInGame>true</RenderInGame>
+    </ModelComponent>
+    <SelectComponent>
+      <IsSelectable>True</IsSelectable>
+      <IsSelectablePreBattle>True</IsSelectablePreBattle>
+    </SelectComponent>
+    <RadarMapComponent>
+      <ShowMode>RadarShowAlways</ShowMode>
+      <ShowTooltip>True</ShowTooltip>
+      <ShowTooltipWhenFogged>True</ShowTooltipWhenFogged>
+      <IconName>i_Radar_Map_Spawn.tga</IconName>
+      <IconSize>
+        <X>0.05</X>
+        <Y>0.05</Y>
+      </IconSize>
+      <SortOrder>3</SortOrder>
+      <BlipUsesFactionColor>True</BlipUsesFactionColor>
+      <IgnoreModelHiddenTestInPreBattle>true</IgnoreModelHiddenTestInPreBattle>
+    </RadarMapComponent>
+    <StructureComponent>
+      <AffectsPassability>False</AffectsPassability>
+      <AffectsDirectFireTargeting>False</AffectsDirectFireTargeting>
+      <AffectsDirectFireTargetingForAllTeams>False</AffectsDirectFireTargetingForAllTeams>
+      <CanBeSoldFlags>None</CanBeSoldFlags>
+      <CanBeRepaired>False</CanBeRepaired>
+      <IsPowerSource>False</IsPowerSource>
+      <RequiresPower>false</RequiresPower>
+    </StructureComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_HELD_GROUND_NOTICE_NAME</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_HELD_GROUND_NOTICE_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

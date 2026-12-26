@@ -29,6 +29,9 @@ local Settlement = load_mod('V2/Settlement.lua')
 local HGData = load_mod('V2/Mechanics/held_groundData.lua')
 local HG = load_mod('V2/Mechanics/held_ground.lua')
 local HGRuntime = load_mod('V2/V2_HeldGround.lua')
+local Parapet = load_mod('V2/Mechanics/parapet.lua')
+local ReverseData = load_mod('V2/Mechanics/reverseData.lua')
+local Turn = load_mod('V2/Turn.lua')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D0 = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916'
@@ -140,10 +143,14 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         reg_obj({ id = 1, name = 'PLAYER_COMMAND_TRENCH', team = 1, owner = p_f1, x = 0, y = -10000, mask = 1 })
     local hq2 =
         reg_obj({ id = 2, name = 'GERMAN_COMMAND_TRNCH', team = 2, owner = p_f2, x = 0, y = 10000, mask = 2 })
-    local cp_a1 = reg_obj({ id = 11, name = 'CAPTURE_POINT_ALLIED_01_000', team = 1, score = 800 })
-    local cp_a2 = reg_obj({ id = 12, name = 'CAPTURE_POINT_ALLIED_02_000', team = 1, score = 800 })
-    local cp_g1 = reg_obj({ id = 21, name = 'CAPTURE_POINT_GERMAN_01_000', team = 2, score = 800 })
-    local cp_g2 = reg_obj({ id = 22, name = 'CAPTURE_POINT_GERMAN_02_000', team = 2, score = 800 })
+    local cp_a1 =
+        reg_obj({ id = 11, name = 'CAPTURE_POINT_ALLIED_01_000', team = 1, score = 800, x = -2000, y = -4000 })
+    local cp_a2 =
+        reg_obj({ id = 12, name = 'CAPTURE_POINT_ALLIED_02_000', team = 1, score = 800, x = 0, y = -4000 })
+    local cp_g1 =
+        reg_obj({ id = 21, name = 'CAPTURE_POINT_GERMAN_01_000', team = 2, score = 800, x = 2000, y = 4000 })
+    local cp_g2 =
+        reg_obj({ id = 22, name = 'CAPTURE_POINT_GERMAN_02_000', team = 2, score = 800, x = 0, y = 4000 })
 
     local rear_f1 = reg_obj({
         id = 31,
@@ -214,6 +221,7 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     set_pos_mask(500, -9000, 1)
     set_pos_mask(500, 9000, 2)
     local capture_handlers, timer_state = {}, { started = 0, stopped = 0, active = false }
+    local spawned_markers, removed_works, next_marker_id = {}, {}, 9000
 
     local host = {
         link = kv_api,
@@ -228,6 +236,24 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         end,
         set_owner = function(obj, p)
             obj.owner = p
+        end,
+        spawn_marker = function(player, kind, x, y)
+            next_marker_id = next_marker_id + 1
+            local m =
+                reg_obj({ id = next_marker_id, owner = player, unit_type = kind, x = x, y = y, states = {} })
+            buildings[#buildings + 1] = m
+            spawned_markers[#spawned_markers + 1] = { id = m.id, player = player, kind = kind, x = x, y = y }
+            return m
+        end,
+        remove_work = function(oid)
+            removed_works[#removed_works + 1] = oid
+            for idx, b in ipairs(buildings) do
+                if b.id == oid then
+                    table.remove(buildings, idx)
+                    break
+                end
+            end
+            return true
         end,
         register_capture = function(ref, fn)
             capture_handlers[ref] = fn
@@ -369,6 +395,14 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         attr_history = attr_history,
         capture_handlers = capture_handlers,
         timer_state = timer_state,
+        spawned_markers = spawned_markers,
+        removed_works = removed_works,
+        add_building = function(id, owner, unit_type, x, y, mask)
+            set_pos_mask(x, y, mask or 0)
+            local b = reg_obj({ id = id, owner = owner, unit_type = unit_type, x = x, y = y, states = {} })
+            buildings[#buildings + 1] = b
+            return b
+        end,
         add_magnet = function(id, x, y, mask, owner)
             set_pos_mask(x, y, mask)
             local m =
@@ -850,11 +884,17 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     local ctrls = w.host.sides_info().controls
     env.Faction1Control, env.Faction2Control = ctrls[1], ctrls[2]
     env.PGGame = w.host.game
-    env.PGServer = setmetatable({ Set_Owner_Player = w.host.set_owner }, { __index = w.host.server })
+    env.PGServer = setmetatable({
+        Set_Owner_Player = w.host.set_owner,
+        Create_Object = function(p, kind, x, y)
+            return w.host.spawn_marker(p, kind, x, y)
+        end,
+    }, { __index = w.host.server })
     env.V2Engine = {
         Get_Native_Recreate_Suppressed = function()
             return false
         end,
+        Remove_Structure = w.host.remove_work,
     }
     env.Misc = { ListBoxText_Set_Text = function() end, ListBoxText_Set_Hidden = function() end }
     env.Phase01_ObjectiveObjects = { Bonus_02 = { Obj = 'designerTextListBoxrow2' } }
@@ -890,7 +930,7 @@ local function test_march_orders_stock_timer_and_fault_logging()
     local spec = assert(captured_spec, 'V2_MarchOrders bound HG spec')
     check(type(spec.open) == 'function', 'V2_MarchOrders bound HG open')
     local driver = assert(spec.open(senv, link.api, w.host.game, w.host.locate, ticket), 'open ok')
-    check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.ObjectEnteredTerrainRegion == nil, 'signals')
+    check(global_sigs.CompanyObjectCreated ~= nil and global_sigs.TrenchObjectCreated ~= nil, 'signals')
     check(obj_sigs[w.cp_g1] and obj_sigs[w.cp_g1].sig == 'ObjectCaptureEvent', 'per-object capture signal')
 
     driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -929,9 +969,156 @@ local function test_march_orders_stock_timer_and_fault_logging()
     check(fault_hits == 1, 'persistent audit fault logged once')
 end
 
+local function verify_paid_turn_gate(d)
+    check(d.can_edit_work(2500, 4000) == false and d.can_edit_work(-6000, -6000) == true, 'can_edit_work')
+    local shown, declined_why, sold_calls, debit_calls = 0, nil, 0, 0
+    local rt = {
+        core = Core,
+        store = Store,
+        util = Util,
+        modules = { { rule = Parapet, data = ReverseData } },
+    }
+    local p_ref = { id = 1 }
+    local turn_driver = Turn.open(true, {
+        game = {
+            Is_Object_Valid = function()
+                return true
+            end,
+            Get_Object_ID = function(r)
+                return r.id
+            end,
+            Get_Object_By_ID = function(id)
+                return id == 1 and p_ref or nil
+            end,
+            Get_Player_Faction = function()
+                return 'Faction1'
+            end,
+            Get_Player_Currency = function()
+                return 500
+            end,
+            Get_Player_Supply = function()
+                return 500
+            end,
+        },
+        human = function()
+            return true
+        end,
+        guard = function()
+            return true
+        end,
+        editable = d.can_edit_work,
+        show = function()
+            shown = shown + 1
+        end,
+        declined = function(why)
+            declined_why = why
+        end,
+        sell = function()
+            sold_calls = sold_calls + 1
+            return true
+        end,
+        debit = function()
+            debit_calls = debit_calls + 1
+        end,
+    }, {
+        player = 1,
+        side = 'F1',
+        heading = 90.022003173828125,
+        works = {
+            [401] = {
+                id = 401,
+                side = 'F1',
+                tag = 'B',
+                angle = 270.0,
+                x = 2500,
+                rawY = 4000,
+                flags = '001',
+                hp = 800,
+                maximum = 800,
+                occupied = false,
+                connections = '',
+            },
+        },
+    }, Carry, rt)
+    turn_driver.select(1, 401)
+    check(declined_why == 'held ground' and shown == 0 and sold_calls == 0 and debit_calls == 0, 'turn vetoed')
+end
+
+local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
+    local logs = {}
+    local senv = make_standing_env(logs, true)
+    local link = make_kv_link(12, logs)
+    local ticket = 'DF_12_1'
+    link.kv['df.in'] = ticket
+    -- F1 holds G1 (has magnet) + G2 (0 magnets) on Verdun D1
+    link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = {
+            CAPTURE_POINT_GERMAN_01_000 = 'F1',
+            CAPTURE_POINT_GERMAN_02_000 = 'F1',
+        },
+    }, HGData)
+    local w =
+        make_tactical_world(link.api, { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }, true)
+    w.add_magnet(801, 2300, 4200, 16, w.p_f2) -- G1 flank magnet
+    -- Pre-existing carried trench inside G1's 2200u circle must NEVER be deleted by new-work backstop
+    w.add_building(401, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
+    local d = assert(HGRuntime.open(senv, w.host), 'area-rules runtime opens')
+
+    -- Rules (2a) & (3a): 2 NoBuild_Zone markers (G1, G2) + 2 SpawnNotice markers (G1 magnet + G2 CP fallback)
+    check(#w.spawned_markers == 4, 'spawned 2 no-build zones + 2 spawn notices')
+    check(
+        w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[1].x == 2300,
+        'G1 notice placed on flank magnet'
+    )
+    check(
+        w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone' and w.spawned_markers[2].player == w.p_env,
+        'G1 no-build zone owned by env player'
+    )
+    check(
+        w.spawned_markers[4].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[4].x == 0,
+        '0-magnet G2 notice placed on CP'
+    )
+    check(#w.ai_calls >= 1 and #w.ai_calls[1].ctx.zones == 2, 'AI context carries 2 held-ground zones')
+
+    -- Rule (1): non-owner (F2) inf & tank inside G1's 2200u radius (outside painted region) relocated zero-loss
+    w.add_company(811, w.p_f2, 'GERMAN_INFANTRY', 3500, 4000, 0)
+    w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0, { Armor_Tank = true })
+    d.on_company()
+    check(
+        has_log(logs, 'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0'),
+        'non-owner infantry relocated'
+    )
+    check(
+        has_log(logs, 'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0'),
+        'non-owner tank relocated'
+    )
+    check(
+        #w.orders == 2 and w.orders[1].kind == 'garrison' and w.orders[2].kind == 'MoveToLocation',
+        'non-owner inf->trench, tank->HQ'
+    )
+
+    -- Rule (2a): illegal NEW work built inside 2200u removed; pre-existing 401 & outside 403 untouched
+    local illegal_new = w.add_building(402, w.p_f1, 'FIRING_TRENCH_BASIC', 2600, 4000, 0)
+    local legal_far = w.add_building(403, w.p_f1, 'FIRING_TRENCH_BASIC', -6000, -6000, 0)
+    d.on_work({ Object = illegal_new })
+    d.on_work({ Object = legal_far })
+    check(#w.removed_works == 1 and w.removed_works[1] == 402, 'only illegal new work inside 2200u removed')
+    check(
+        has_log(logs, 'HG nobuild remove id=402 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'),
+        'HG nobuild remove logged'
+    )
+    verify_paid_turn_gate(d)
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()
 test_march_orders_stock_timer_and_fault_logging()
+test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
 print('test_held_ground_runtime: PASS')

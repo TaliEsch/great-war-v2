@@ -57,9 +57,10 @@ PORTS = {
     ),
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
-        b"host.sell = V2Engine.Remove_Structure",
+        b"local remove_work = V2Engine.Remove_Structure",
         b"host.wound = V2Engine.Set_Object_Health",
         b"host.place = PGServer.Request_Create_Structure",
+        b"return PGServer.Create_Object(player, kind, x, y, 0, false)",
         b"host.set_owner = PGServer.Set_Owner_Player",
         b"Misc.GiveTacticalSupply(player, -1)",
     ),

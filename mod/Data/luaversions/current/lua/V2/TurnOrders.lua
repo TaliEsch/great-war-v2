@@ -199,6 +199,7 @@ local function adapter(t)
     return {
         game = h.game,
         human = h.human,
+        editable = h.editable,
         links = h.link.Get_Trench_Links,
         health = h.link.Get_Object_Health,
         guard = function(locked)

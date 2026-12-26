@@ -18,6 +18,8 @@ SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
 ORNES = "Data/XML/V2_Ornes.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+HELD_GROUND_XML = "Data/XML/V2_HeldGround.xml"
+HELD_GROUND_TEXT = "mod/Data/Text/V2_HeldGround.tsv"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
@@ -41,7 +43,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "b56ea525676c4cb980f81103da98a17a7be739867073ef99d906e194b7743dbb",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "eedaf53f72f08313e7158a8d99dbae8326dad99960adeb1ca76f1975bcc13297",
+    "V2_MarchOrders": "1407faa3fe5d863f0e36eac5948ad6fb944b680aca1e0419037f4d16015b9700",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -156,7 +158,7 @@ def _captions(rev, files):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
-    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread, HELD_GROUND_TEXT])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
@@ -166,7 +168,9 @@ def _captions(rev, files):
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
     pkg.require(extra[0] == labels[0])
-    combined = labels + card[1:] + extra[1:]
+    hg_text = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[HELD_GROUND_TEXT]))})
+    pkg.require(hg_text[0] == labels[0])
+    combined = labels + card[1:] + extra[1:] + hg_text[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
 
@@ -211,12 +215,13 @@ def check_player(files):
 
 
 def _bombers(rev, files):
-    pkg.require(BOMBERS.casefold() not in {k.casefold() for k in files})
-    files[BOMBERS] = pkg.snapshot(rev, ["mod/" + BOMBERS])["mod/" + BOMBERS]
-    links = ET.fromstring(files[pkg.CONFIG])
-    (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
-    ET.SubElement(objects, "Entry").text = Path(BOMBERS).name
-    files[pkg.CONFIG] = pkg.xml_bytes(links)
+    for xml_path in (BOMBERS, HELD_GROUND_XML):
+        pkg.require(xml_path.casefold() not in {k.casefold() for k in files})
+        files[xml_path] = pkg.snapshot(rev, ["mod/" + xml_path])["mod/" + xml_path]
+        links = ET.fromstring(files[pkg.CONFIG])
+        (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
+        ET.SubElement(objects, "Entry").text = Path(xml_path).name
+        files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
 def _tactical_ai(rev, files):
