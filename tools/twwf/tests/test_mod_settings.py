@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 from xml.etree import ElementTree as ET
 
+from tools.twwf import game_data
 from tools.twwf import package as pkg
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -121,8 +122,7 @@ class ModSettingsTests(unittest.TestCase):
 
         def check_extracted(folder):
             validated.append(folder)
-            for xml_path in sorted((folder / "Data/XML").glob("*.xml")):
-                ET.parse(xml_path)
+            game_data.check_xml(folder, None)
 
         with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp, mock.patch.object(pkg, "WORK", Path(tmp).resolve()):
             out = pkg.WORK / "build"
