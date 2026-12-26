@@ -1219,12 +1219,14 @@ local function maybe_observe_tactical_habit(s, enemies, forces, atk_st)
         close_spotted = close_n,
         battle_losses = atk_st and atk_st.axis_losses or 0,
     })
-    HOST.runtime.core.dispatch(HOST.runtime, s.root, {
-        kind = 'habit_observe',
-        round = 0,
-        payload = { habit = tag },
-    })
-    s.habit_observed = true
+    if tag ~= 'balanced' then
+        HOST.runtime.core.dispatch(HOST.runtime, s.root, {
+            kind = 'habit_observe',
+            round = 0,
+            payload = { habit = tag },
+        })
+        s.habit_observed = true
+    end
 end
 
 local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wave_x, wave_y, wave_dist)
