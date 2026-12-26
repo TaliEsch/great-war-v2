@@ -296,6 +296,7 @@ return function(confirm, fixture, source, export)
     rejectParent(false)
     rejectParent('FAR_20X25_MAP_06_000_GERMAN_1916')
     rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
+    rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
     local rows = { header }
     rows[#rows + 1] = '16,1,ANY,V2_CHATEAU_THIERRY_D0_APPROACH_1916,-1\n'
     rows[#rows + 1] = '16,2,ANY,V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916,-1\n'

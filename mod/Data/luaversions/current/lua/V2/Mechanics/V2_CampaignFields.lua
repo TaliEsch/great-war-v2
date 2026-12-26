@@ -389,7 +389,8 @@ return function(data)
         awayX = -7180,
         awayY = -12380,
         relief = {
-            F1 = { { 8180, 3620 }, { 6260, 3620 } },
+            -- Both north templates offer the same narrow shoulder. Two Basics would overlap.
+            F1 = { { 8180, 3620 } },
             F2 = { { 6740, -8380 }, { 8660, -9980 } },
         },
     }

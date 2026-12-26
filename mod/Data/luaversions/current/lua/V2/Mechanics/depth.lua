@@ -142,10 +142,12 @@ local function fits(site, route, depth)
         return true
     end
     local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
-    return depth == 1
-        and not site.stock
-        and type(site.parent) == 'string'
-        and site.parent:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '_1916$') ~= nil
+    if depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
+        return false
+    end
+    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
+    return family ~= nil
+        and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
 end
 
 -- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
