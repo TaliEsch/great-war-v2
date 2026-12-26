@@ -511,7 +511,7 @@ function M.run(siting_rule, siting_data, ctx, player, templates_or_pool, opts)
     local ftypes = siting_rule.resolve_faction_types(siting_data, faction, o)
     local pool_list = is_pool and templates_or_pool
         or siting_rule.merge_template_pool({ norm_input }, side, ftypes)
-    local board = siting_rule.init_board(existing, player, side, siting_data)
+    local board = siting_rule.init_board(existing, player, side, siting_data, o.nobuild_zones)
     local refs = seed_kept_refs(existing, player, side, siting_rule)
     local runtime, root = resolve_runtime(ctx, siting_rule, siting_data)
     runtime.core.dispatch(runtime, root, {
