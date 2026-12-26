@@ -47,6 +47,25 @@ return lib
         self.xml.write_text(f"<ObjectTypeList>{body}</ObjectTypeList>")
         return data.check_xml(self.mod, self.stock)
 
+    def test_campaign_ground_rejects_missing_repeated_or_misassigned_regions(self):
+        source = Path("mod/Data/XML/V2_GroundEffects.xml").read_text()
+        self.xml.write_text(source)
+        self.assertEqual(data.check_xml(self.mod, None), 11)
+        for old, new in (
+            ('network="server"', 'network="client"'),
+            ('overwrite=""', 'append=""'),
+            ('CanInstantiate="false"', 'CanInstantiate="true"'),
+            ("Region_Water_00", "Region_Cover_00"),
+            ("Capturable_Region_Allied_03", "Capturable_Region_Allied_04"),
+            ("Capture_Point_German", "Capture_Point_Allied"),
+            ("Muddy_Terrain", "Dry_Terrain"),
+            ("<Name>Region_Cover_00</Name>", ""),
+            (next(line for line in source.splitlines() if "Region_Water_00" in line), ""),
+        ):
+            self.xml.write_text(source.replace(old, new, 1))
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                data.check_xml(self.mod, None)
+
     def test_forward_reference_modify_and_separate_namespaces(self):
         refs = self.objects("""
 <ObjectTypeClass Name="Base" Modify="">
