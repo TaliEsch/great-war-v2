@@ -267,8 +267,8 @@
       ]
     },
     {
-      "id": "Market",
-      "name": "Road through Bayonvillers",
+      "id": "MarketWest",
+      "name": "Western approach to Bayonvillers",
       "class": "secondary",
       "width_u": 280,
       "surface": "macadam",
@@ -279,8 +279,30 @@
         [-9160, 9380],
         [-7320, 10100],
         [-5920, 10980],
+        [-5000, 11540]
+      ]
+    },
+    {
+      "id": "Market",
+      "name": "Bayonvillers market street",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
         [-5000, 11540],
         [-3920, 11500],
+        [-3000, 11020]
+      ]
+    },
+    {
+      "id": "MarketRise",
+      "name": "Market to church street",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
         [-3000, 11020],
         [-2480, 11980],
         [-1640, 13180]
@@ -448,7 +470,7 @@
     },
     {
       "id": "EastLane",
-      "name": "Bayonvillers to the national road",
+      "name": "Orchard to church street",
       "class": "secondary",
       "width_u": 280,
       "surface": "macadam",
@@ -461,6 +483,17 @@
         [4000, 8220],
         [4640, 10100],
         [4960, 11820],
+        [4960, 13220]
+      ]
+    },
+    {
+      "id": "EastRoad",
+      "name": "Church street to the national road",
+      "class": "secondary",
+      "width_u": 280,
+      "surface": "macadam",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
         [4960, 13220],
         [6400, 12340],
         [7920, 11580],

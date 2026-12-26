@@ -1,5 +1,7 @@
 {
   "meet": [
+    ["Lamotte", "start", "NorthRow"],
+    ["Line", "start", "NorthRow"],
     ["Common", "end", "Lamotte"],
     ["NorthTrack", "end", "Common"],
     ["RidgeTrack", "start", "VillageRim"],
