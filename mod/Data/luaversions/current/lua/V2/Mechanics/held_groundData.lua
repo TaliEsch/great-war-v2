@@ -21,6 +21,7 @@
 ---@field home_regions table<string, 'F1'|'F2'>
 ---@field sides table<string, boolean>
 ---@field tank_needles string[]
+---@field tank_exclude_needles string[]
 
 ---@type HeldGroundData
 return {
@@ -107,5 +108,12 @@ return {
         'SCHNEIDER',
         'WHIPPET',
         'A7V',
+    },
+    tank_exclude_needles = {
+        'ANTITANK',
+        'ANTI_TANK',
+        'ANTI-TANK',
+        'AT_GUN',
+        'ATGUN',
     },
 }

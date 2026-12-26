@@ -124,6 +124,19 @@ end
 
 ---@param data HeldGroundData
 ---@return boolean
+local function valid_config_tables(data)
+    return type(data.cp_order) == 'table'
+        and type(data.control_points) == 'table'
+        and type(data.code_to_cp) == 'table'
+        and type(data.hq_objects) == 'table'
+        and type(data.home_regions) == 'table'
+        and type(data.sides) == 'table'
+        and type(data.tank_needles) == 'table'
+        and type(data.tank_exclude_needles) == 'table'
+end
+
+---@param data HeldGroundData
+---@return boolean
 local function valid_config(data)
     if type(data) ~= 'table' or data.version ~= 1 then
         return false
@@ -133,11 +146,9 @@ local function valid_config(data)
         and is_int(data.spawn_lock_seconds, 1, 3600)
         and is_int(data.cp_score_value, 0, 10000)
         and is_int(data.max_fields, 1, 256)
-        and type(data.cp_order) == 'table'
-        and type(data.control_points) == 'table'
-        and type(data.hq_objects) == 'table'
-        and type(data.home_regions) == 'table'
-        and type(data.sides) == 'table'
+        and type(data.kv_prefix) == 'string'
+        and #data.kv_prefix > 0
+        and valid_config_tables(data)
 end
 
 ---@param name any
@@ -296,70 +307,12 @@ function rule.valid(state, data, round, util)
     return true
 end
 
----@param state HeldGroundBookState?
----@param util V2Util
----@return HeldGroundBookState
-local function normalize_book(state, util)
-    if state == nil or next(state) == nil then
-        return { version = 1, serial = 0, fields = {} }
-    end
-    return util.copy(state)
-end
-
--- Apply a tactical closing snapshot to a plain strategic book state (pure, returns new state).
----@param state HeldGroundBookState?
----@param snapshot HeldGroundSnapshot
----@param data HeldGroundData
----@param util V2Util
----@return HeldGroundBookState, HeldGroundEval
-function rule.apply_snapshot(state, snapshot, data, util)
-    local next_state = normalize_book(state, util)
-    local eval = rule.evaluate_end(snapshot, data)
-    if not is_int(snapshot.region, 1, 999) or not is_int(snapshot.depth, 1, 32) then
-        return next_state, eval
-    end
-    local key = rule.address(snapshot.region, snapshot.depth)
-    if not eval.eligible then
-        next_state.fields[key] = nil
-        return next_state, eval
-    end
-    local inst = assert(norm_instance(snapshot.instance), 'invalid instance')
-    assert(next_state.serial < MAX_INT, 'serial overflow')
-    next_state.serial = next_state.serial + 1
-    next_state.fields[key] = {
-        region = snapshot.region,
-        depth = snapshot.depth,
-        instance = inst,
-        previous = snapshot.previous,
-        serial = next_state.serial,
-        flags = util.copy(eval.carried),
-    }
-    return next_state, eval
-end
-
----@param state HeldGroundBookState?
----@param region integer
----@param depth integer?
----@param util V2Util
----@return HeldGroundBookState
-function rule.clear_field(state, region, depth, util)
-    local next_state = normalize_book(state, util)
-    if not is_int(region, 1, 999) then
-        return next_state
-    end
-    if depth ~= nil then
-        if is_int(depth, 1, 32) then
-            next_state.fields[rule.address(region, depth)] = nil
-        end
-        return next_state
-    end
-    for key, rec in pairs(next_state.fields) do
-        if rec.region == region then
-            next_state.fields[key] = nil
-        end
-    end
-    return next_state
-end
+local VALID_CLEAR_REASONS = {
+    hq_fell = true,
+    surrender = true,
+    swept = true,
+    none = true,
+}
 
 ---@param state HeldGroundBookState?
 ---@return HeldGroundBookState
@@ -390,13 +343,38 @@ local function clone_book(state)
 end
 
 ---@param fields table<string, HeldGroundFieldRecord>
----@param region integer
----@param depth integer?
+---@param limit integer
+local function evict_oldest_if_full(fields, limit)
+    local count, oldest_key, oldest_serial = 0, nil, nil
+    for k, rec in pairs(fields) do
+        count = count + 1
+        if
+            oldest_serial == nil
+            or rec.serial < oldest_serial
+            or (rec.serial == oldest_serial and k < oldest_key)
+        then
+            oldest_key, oldest_serial = k, rec.serial
+        end
+    end
+    if count >= limit and oldest_key ~= nil then
+        fields[oldest_key] = nil
+    end
+end
+
+---@param fields table<string, HeldGroundFieldRecord>
+---@param region any
+---@param depth any
 local function clear_fields_in(fields, region, depth)
-    if is_int(depth, 1, 32) then
-        fields[
-            rule.address(region, depth --[[@as integer]])
-        ] = nil
+    if not is_int(region, 1, 999) then
+        return
+    end
+    if depth ~= nil then
+        if is_int(depth, 1, 32) then
+            fields[
+                rule.address(region --[[@as integer]], depth --[[@as integer]])
+            ] =
+                nil
+        end
         return
     end
     for k, rec in pairs(fields) do
@@ -409,25 +387,56 @@ end
 ---@param current HeldGroundBookState
 ---@param snapshot HeldGroundSnapshot
 ---@param data HeldGroundData
+---@return HeldGroundEval
 local function record_in_book(current, snapshot, data)
     local eval = rule.evaluate_end(snapshot, data)
-    if not is_int(snapshot.region, 1, 999) or not is_int(snapshot.depth, 1, 32) then
-        return
+    if not eval.eligible then
+        if VALID_CLEAR_REASONS[eval.reason] then
+            clear_fields_in(current.fields, snapshot.region, snapshot.depth)
+        end
+        return eval
+    end
+    local inst = norm_instance(snapshot.instance)
+    if not inst or current.serial >= MAX_INT then
+        return eval
     end
     local key = rule.address(snapshot.region, snapshot.depth)
-    if eval.eligible then
-        current.serial = current.serial + 1
-        current.fields[key] = {
-            region = snapshot.region,
-            depth = snapshot.depth,
-            instance = assert(norm_instance(snapshot.instance)),
-            previous = snapshot.previous,
-            serial = current.serial,
-            flags = eval.carried,
-        }
-    else
-        current.fields[key] = nil
+    if current.fields[key] == nil then
+        evict_oldest_if_full(current.fields, data.max_fields)
     end
+    current.serial = current.serial + 1
+    current.fields[key] = {
+        region = snapshot.region,
+        depth = snapshot.depth,
+        instance = inst,
+        previous = snapshot.previous,
+        serial = current.serial,
+        flags = eval.carried,
+    }
+    return eval
+end
+
+-- Apply a tactical closing snapshot to a plain strategic book state (pure, returns new state).
+---@param state HeldGroundBookState?
+---@param snapshot HeldGroundSnapshot
+---@param data HeldGroundData
+---@param util V2Util
+---@return HeldGroundBookState, HeldGroundEval
+function rule.apply_snapshot(state, snapshot, data, util)
+    local next_state = clone_book(state)
+    local eval = record_in_book(next_state, snapshot, data)
+    return util.copy(next_state), eval
+end
+
+---@param state HeldGroundBookState?
+---@param region integer
+---@param depth integer?
+---@param util V2Util
+---@return HeldGroundBookState
+function rule.clear_field(state, region, depth, util)
+    local next_state = clone_book(state)
+    clear_fields_in(next_state.fields, region, depth)
+    return util.copy(next_state)
 end
 
 -- V2 Core reducer entry point (usable directly via V2/Core.dispatch).
@@ -440,10 +449,7 @@ function rule.step(state, event, data)
     if event.kind == 'hg_record' and type(event.snapshot) == 'table' then
         record_in_book(current, event.snapshot, data)
     elseif event.kind == 'hg_clear' then
-        local region_id = tonumber(event.region)
-        if is_int(region_id, 1, 999) then
-            clear_fields_in(current.fields, region_id --[[@as integer]], event.depth)
-        end
+        clear_fields_in(current.fields, tonumber(event.region), event.depth)
     end
     return current, {}
 end
@@ -475,7 +481,7 @@ local function decode_flags(raw, data)
     if raw == '-' then
         return flags, 0
     end
-    for item in raw:gmatch('[^,]+') do
+    for item in (raw .. ','):gmatch('([^,]*),') do
         local code, side = item:match('^(%u%d)=(F[12])$')
         local cp_name = code and data.code_to_cp[code] or nil
         if not cp_name or not side or flags[cp_name] ~= nil then
@@ -651,13 +657,14 @@ end
 
 ---@param region_names table<string, boolean>?
 ---@param data HeldGroundData
+---@param side string?
 ---@return boolean
-local function in_home_region(region_names, data)
+local function in_home_region(region_names, data, side)
     if type(region_names) ~= 'table' then
         return false
     end
-    for home_name in pairs(data.home_regions) do
-        if region_names[home_name] == true then
+    for home_name, home_side in pairs(data.home_regions) do
+        if region_names[home_name] == true and (side == nil or home_side == side) then
             return true
         end
     end
@@ -672,6 +679,11 @@ function rule.is_tank_type(type_name, data)
         return false
     end
     local upper = type_name:upper()
+    for _, exclude in ipairs(data.tank_exclude_needles) do
+        if upper:find(exclude, 1, true) then
+            return false
+        end
+    end
     for _, needle in ipairs(data.tank_needles) do
         if upper:find(needle, 1, true) then
             return true
@@ -686,7 +698,7 @@ end
 ---@param data HeldGroundData
 ---@return string?
 local function matching_carried_cp(region_names, carried, side, data)
-    if type(region_names) ~= 'table' or in_home_region(region_names, data) then
+    if type(region_names) ~= 'table' or in_home_region(region_names, data, side) then
         return nil
     end
     for _, cp_name in ipairs(data.cp_order) do
@@ -851,7 +863,7 @@ end
 function rule.step_lockout(lock_state, dt, recaptured_cp_name, data)
     local events = {}
     local was_all = lock_state.unlocked_all == true
-    if type(dt) == 'number' and dt > 0 and not was_all then
+    if type(dt) == 'number' and dt > 0 and dt < math.huge and not was_all then
         lock_state.elapsed_s = lock_state.elapsed_s + dt
         lock_state.remaining_s = math.max(0, lock_state.duration_s - lock_state.elapsed_s)
     end

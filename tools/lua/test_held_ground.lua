@@ -548,14 +548,164 @@ local function test_reconcile_ai_context_and_log_lines()
     )
 end
 
+local function test_core_hg_clear_and_malformed_preservation()
+    local rt = make_runtime()
+    local root = Store.start(rt, 0)
+    local function rec(depth)
+        Core.dispatch(rt, root, {
+            kind = 'hg_record',
+            round = 0,
+            snapshot = {
+                region = 19,
+                depth = depth,
+                instance = VERDUN_D1,
+                previous = 0,
+                hq_owners = default_hqs(),
+                cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+            },
+        })
+    end
+    rec(2)
+    rec(3)
+    local fields = root.slots.held_ground.data.fields
+    check(fields['19:2'] ~= nil and fields['19:3'] ~= nil, 'both 19:2 and 19:3 recorded')
+
+    -- Malformed snapshots must preserve existing records unchanged
+    Core.dispatch(rt, root, {
+        kind = 'hg_record',
+        round = 0,
+        snapshot = {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = -1,
+            hq_owners = default_hqs(),
+            cp_owners = {},
+        },
+    })
+    check(root.slots.held_ground.data.fields['19:2'] ~= nil, 'invalid previous preserved 19:2')
+    local kept, ev_bad = HG.apply_snapshot(root.slots.held_ground.data, {
+        region = 19,
+        depth = 2,
+        instance = 'bad!',
+        previous = 0,
+        hq_owners = default_hqs(),
+        cp_owners = {},
+    }, HGData, Util)
+    check(ev_bad.reason == 'invalid_snapshot' and kept.fields['19:2'] ~= nil, 'apply_snapshot preserved 19:2')
+
+    -- hg_clear with invalid non-nil depth must NOT wipe the whole region
+    for _, bad_depth in ipairs({ 0, 99, 1.5 }) do
+        Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19', depth = bad_depth })
+        check(
+            root.slots.held_ground.data.fields['19:2'] ~= nil
+                and root.slots.held_ground.data.fields['19:3'] ~= nil,
+            'invalid depth no-op'
+        )
+    end
+    -- Valid depth clears only that depth; nil depth clears remaining region entries
+    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19', depth = 2 })
+    check(
+        root.slots.held_ground.data.fields['19:2'] == nil and root.slots.held_ground.data.fields['19:3'] ~= nil,
+        'valid depth cleared 19:2 only'
+    )
+    Core.dispatch(rt, root, { kind = 'hg_clear', round = 0, region = '19' })
+    check(root.slots.held_ground.data.fields['19:3'] == nil, 'nil depth cleared remaining 19:*')
+end
+
+local function test_max_fields_eviction_and_config_guards()
+    local small_cfg = Util.copy(HGData)
+    small_cfg.max_fields = 2
+    local rt = make_runtime()
+    rt.modules = { { rule = HG, data = small_cfg } }
+    local root = Store.start(rt, 0)
+    for _, entry in ipairs({ { 19, 1 }, { 19, 2 }, { 32, 1 } }) do
+        Core.dispatch(rt, root, {
+            kind = 'hg_record',
+            round = 0,
+            snapshot = {
+                region = entry[1],
+                depth = entry[2],
+                instance = VERDUN_D1,
+                previous = 0,
+                hq_owners = default_hqs(),
+                cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+            },
+        })
+    end
+    local slot = root.slots.held_ground
+    check(not slot.disabled, 'max_fields eviction prevents Core slot disable')
+    check(slot.data.fields['19:1'] == nil, 'oldest serial 19:1 evicted')
+    check(slot.data.fields['19:2'] ~= nil and slot.data.fields['32:1'] ~= nil, 'newest two fields retained')
+
+    for _, field_key in ipairs({ 'code_to_cp', 'tank_needles', 'tank_exclude_needles', 'kv_prefix' }) do
+        local broken = Util.copy(HGData)
+        broken[field_key] = nil
+        check(not HG.valid({}, broken, 0, Util), 'reject missing ' .. field_key)
+    end
+
+    local bad_body = 'HG1:DF_7_2:19:2:' .. VERDUN_D1 .. ':0:0:,G1=F1,'
+    local bad_pkt = bad_body .. ':' .. tostring(HG.checksum(bad_body))
+    local dec, err = HG.decode_packet(bad_pkt, 'DF_7_2', HGData)
+    check(dec == nil and err == 'bad_flags', 'empty comma segments rejected')
+end
+
+local function test_antitank_enemy_home_and_infinite_dt()
+    for _, at_type in ipairs({
+        'COMPANY_GERMAN_ANTITANK',
+        'COMPANY_BRITISH_ANTI_TANK_RIFLE',
+        'INFANTRY_ANTI-TANK',
+        'COMPANY_FRENCH_AT_GUN',
+    }) do
+        check(not HG.is_tank_type(at_type, HGData), 'anti-tank not classified as tank: ' .. at_type)
+    end
+
+    local carried = { CAPTURE_POINT_GERMAN_01_000 = 'F1' }
+    local g1 = { Capturable_Region_German_01 = true }
+    local enemy_home_overlap = { Capturable_Region_German_01 = true, Capturable_Region_German_Home = true }
+    local own_home_overlap = { Capturable_Region_German_01 = true, Capturable_Region_Allied_Home = true }
+    local plan = HG.plan_forward_relocations({
+        { id = 501, side = 'F1', unit_type = 'COMPANY_BRITISH_ANTI_TANK_RIFLE', regions = g1, order_seq = 1 },
+        {
+            id = 502,
+            side = 'F1',
+            unit_type = 'COMPANY_BRITISH_TANK_MARK_IV',
+            regions = enemy_home_overlap,
+            order_seq = 2,
+        },
+        {
+            id = 503,
+            side = 'F1',
+            unit_type = 'COMPANY_BRITISH_TANK_MARK_IV',
+            regions = own_home_overlap,
+            order_seq = 3,
+        },
+    }, carried, HGData)
+    check(plan.by_flag.CAPTURE_POINT_GERMAN_01_000.kept == 1, 'anti-tank infantry counted as infantry (1/4)')
+    check(
+        #plan.relocate == 1 and plan.relocate[1].id == 502 and plan.relocate[1].reason == 'tank',
+        'enemy-home overlap NOT exempt'
+    )
+
+    local lock = HG.init_lockout(carried, HGData)
+    local ev_inf, all_inf = HG.step_lockout(lock, math.huge, nil, HGData)
+    check(
+        #ev_inf == 0 and not all_inf and lock.remaining_s == 180 and lock.elapsed_s == 0,
+        'math.huge dt ignored'
+    )
+end
+
 test_defaults_and_config_validation()
 test_evaluate_end_symmetric_and_hq_rules()
 test_evaluate_end_hq_and_sweep_rules()
 test_core_store_roundtrip_and_clear()
+test_core_hg_clear_and_malformed_preservation()
+test_max_fields_eviction_and_config_guards()
 test_wire_packets_and_identity_matching()
 test_identity_matching()
 test_signed_32bit_region_bitmask()
 test_forward_cap_per_flag_and_symmetry()
+test_antitank_enemy_home_and_infinite_dt()
 test_spawn_lockout_timer_and_recapture()
 test_reconcile_ai_context_and_log_lines()
 print('test_held_ground: PASS')
