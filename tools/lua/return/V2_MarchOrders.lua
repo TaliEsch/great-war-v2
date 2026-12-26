@@ -34,7 +34,7 @@ local function debit(player, price)
     assert(price == 1, 'unexpected price')
     Misc.GiveTacticalSupply(player, -1)
 end
-local function ports(host)
+local function ports(host, remove_work)
     local game = host.game
     game.Get_Object_By_ID = PGGame.Get_Object_By_ID
     game.Get_Object_Classification = PGGame.Get_Object_Classification
@@ -43,15 +43,15 @@ local function ports(host)
     game.Collect_Objects_In_Range_Of_Point = PGGame.Collect_Objects_In_Range_Of_Point
     host.link.suppressed = V2Engine.Get_Native_Recreate_Suppressed
     host.preview = V2Engine.Check_Structure_Placement
-    host.sell = V2Engine.Remove_Structure
+    host.sell = remove_work
     host.wound = V2Engine.Set_Object_Health
     host.place = PGServer.Request_Create_Structure
     host.human = Is_Player_Human
     host.show = Misc.StartTacticalStrategicGameEvent
     host.debit = debit
 end
-local function deploy(host, offer, env, seat)
-    ports(host)
+local function deploy(host, offer, env, seat, remove_work, protect_work)
+    ports(host, remove_work)
     local entry = host.entry
     local place = host.place
     host.place = function(...)
@@ -60,7 +60,14 @@ local function deploy(host, offer, env, seat)
         if entry then
             entry.started = true
         end
-        return place(...)
+        local ok_p, ref, why = pcall(place, ...)
+        if type(protect_work) == 'function' then
+            pcall(protect_work, ok_p and ref or nil)
+        end
+        if not ok_p then
+            error(ref)
+        end
+        return ref, why
     end
     if entry then
         assert(
@@ -142,7 +149,18 @@ local function returning(leaf)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     return live == true and region == 32 and depth == 1 and side == 'ALLIED' and name == leaf
 end
-local function hg_host(link, base_game, locate, ticket)
+local HG_MARKERS = {
+    V2_HeldGround_NoBuild_Zone = true,
+    V2_HeldGround_SpawnNotice = true,
+}
+local function spawn_hg_marker(player, kind, x, y)
+    assert(HG_MARKERS[kind] == true, 'disallowed marker')
+    if type(PGServer.Create_Object) ~= 'function' then
+        return nil
+    end
+    return PGServer.Create_Object(player, kind, x, y, 0, false)
+end
+local function hg_host(link, base_game, locate, ticket, remove_work, is_restoring)
     local game = {}
     for k, v in pairs(base_game) do
         game[k] = v
@@ -185,6 +203,9 @@ local function hg_host(link, base_game, locate, ticket)
         ticket = ticket,
         human = Is_Player_Human,
         timers = timers,
+        spawn_marker = spawn_hg_marker,
+        remove_work = remove_work,
+        is_restoring = is_restoring,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -218,7 +239,33 @@ local function install()
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, hg_driver, active
+    local driver, hg_driver, active, restored_ready, uncertain_place
+    local remove_work = V2Engine.Remove_Structure
+    local function is_restoring()
+        if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+            return false
+        end
+        if restored_ready then
+            return false
+        end
+        if driver and type(driver.restored) == 'function' and driver.restored() == true then
+            restored_ready = true
+            return false
+        end
+        return true
+    end
+    local function mark_placed(ref)
+        if ref then
+            if hg_driver then
+                hg_driver.protect_work(ref)
+            end
+        elseif is_restoring() then
+            uncertain_place = true
+            if hg_driver then
+                hg_driver.disable_removal('uncertain restore placement')
+            end
+        end
+    end
     function ServerTacticalStrategicScriptEvent_Handler(data, ...)
         if driver then
             driver.answer(data)
@@ -240,15 +287,25 @@ local function install()
             pcall(hg_driver.on_company)
         end
     end
+    local function on_work(data)
+        if hg_driver then
+            pcall(hg_driver.on_work, data)
+        end
+    end
     local function open_hg(env, link, base_game, locate, ticket)
         if not env.held_ground_rt then
             return nil
         end
-        local opened = env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket))
+        local opened =
+            env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work, is_restoring))
         if opened then
             hg_driver = opened
+            if uncertain_place then
+                opened.disable_removal('uncertain restore placement')
+            end
             if opened.active() and type(Register_Global_Signal) == 'function' then
                 pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
+                pcall(Register_Global_Signal, 'TrenchObjectCreated', on_work)
             end
         end
         return opened
@@ -259,6 +316,7 @@ local function install()
     end
     return bind(function(env, host, offer)
         if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+            restored_ready = true
             assert(
                 env.log('DF native field ' .. offer.target.region .. ':' .. offer.target.depth) == true,
                 'lost log'
@@ -284,7 +342,10 @@ local function install()
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
         local hide
         host.notice, hide = notices(env.depthData, offer.target, attacking)
-        local ok, result = pcall(deploy, host, offer, env, seat)
+        host.editable = function(x, y)
+            return not hg_driver or hg_driver.can_edit_work(x, y)
+        end
+        local ok, result = pcall(deploy, host, offer, env, seat, remove_work, mark_placed)
         if not ok then
             -- No driver will reach close; FirstField still owns the survey.
             active = false

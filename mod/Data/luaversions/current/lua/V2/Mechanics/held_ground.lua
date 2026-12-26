@@ -36,6 +36,8 @@
 ---@field side 'F1'|'F2'
 ---@field unit_type string
 ---@field is_tank? boolean
+---@field x? number
+---@field y? number
 ---@field regions table<string, boolean>
 ---@field order_seq? integer
 
@@ -44,7 +46,8 @@
 ---@field cp_name string
 ---@field side 'F1'|'F2'
 ---@field unit_type string
----@field reason 'cap'|'tank'
+---@field is_tank? boolean
+---@field reason 'cap'|'tank'|'enemy_area'
 ---@field kept integer
 ---@field cap integer
 
@@ -73,11 +76,19 @@
 ---@field reason 'timer'|'recapture'
 ---@field elapsed integer
 
+---@class HeldGroundZone
+---@field cp string
+---@field owner 'F1'|'F2'
+---@field x number
+---@field y number
+---@field radius integer
+
 ---@class HeldGroundAIContext
 ---@field active boolean
 ---@field locked_cps table<string, boolean>
 ---@field forward_cap_left integer
 ---@field unlock_in_s number
+---@field zones HeldGroundZone[]
 
 ---@class HeldGroundEvent: V2Event
 ---@field snapshot? HeldGroundSnapshot
@@ -695,24 +706,122 @@ function rule.is_tank_type(type_name, data)
     return false
 end
 
----@param region_names table<string, boolean>?
+---@param x number
+---@param y number
+---@param r2 number
+---@param cp_positions table<string, {x:number,y:number}>
 ---@param carried table<string, 'F1'|'F2'>
----@param side string
 ---@param data HeldGroundData
----@return string?
-local function matching_carried_cp(region_names, carried, side, data)
-    if type(region_names) ~= 'table' or in_home_region(region_names, data, side) then
-        return nil
-    end
+---@return string?, ('F1'|'F2')?
+local function matching_cp_radius(x, y, r2, cp_positions, carried, data)
     for _, cp_name in ipairs(data.cp_order) do
-        if carried[cp_name] == side then
-            local meta = data.control_points[cp_name]
-            if meta and region_names[meta.region] == true then
-                return cp_name
+        local owner = carried[cp_name]
+        local pos = owner and cp_positions[cp_name] or nil
+        if owner and type(pos) == 'table' and type(pos.x) == 'number' and type(pos.y) == 'number' then
+            local dx, dy = x - pos.x, y - pos.y
+            if dx * dx + dy * dy <= r2 then
+                return cp_name, owner
             end
         end
     end
-    return nil
+    return nil, nil
+end
+
+---@param region_names table<string, boolean>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return string?, ('F1'|'F2')?
+local function matching_cp_region(region_names, carried, data)
+    if type(region_names) ~= 'table' then
+        return nil, nil
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        local meta = owner and data.control_points[cp_name] or nil
+        if owner and meta and region_names[meta.region] == true then
+            return cp_name, owner
+        end
+    end
+    return nil, nil
+end
+
+---@param x number?
+---@param y number?
+---@param region_names table<string, boolean>?
+---@param cp_positions table<string, {x:number,y:number}>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@param exempt_side string?
+---@return string?, ('F1'|'F2')?
+function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exempt_side)
+    if type(carried) ~= 'table' or in_home_region(region_names, data, exempt_side) then
+        return nil, nil
+    end
+    local cp_name, owner = matching_cp_region(region_names, carried, data)
+    if cp_name then
+        return cp_name, owner
+    end
+    local r = type(data.area_radius) == 'number' and data.area_radius or 0
+    if type(x) ~= 'number' or type(y) ~= 'number' or r <= 0 or type(cp_positions) ~= 'table' then
+        return nil, nil
+    end
+    return matching_cp_radius(x, y, r * r, cp_positions, carried, data)
+end
+
+-- Read-only permission query for paid turns and work edits: false inside any active held area.
+---@param x number?
+---@param y number?
+---@param region_names table<string, boolean>?
+---@param cp_positions table<string, {x:number,y:number}>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return boolean, string?
+function rule.can_edit_work(x, y, region_names, cp_positions, carried, data)
+    local cp_name = rule.in_held_area(x, y, region_names, cp_positions, carried, data)
+    if cp_name then
+        return false, cp_name
+    end
+    return true, nil
+end
+
+-- Allowlist check: only known buildable tactical field works may ever be removed as illegal
+-- new Pre-Battle works. Unknown Buildings, HQs, CPs, markers, forts, and props always return false.
+---@param type_name any
+---@param data HeldGroundData
+---@return boolean
+function rule.is_removable_work_type(type_name, data)
+    if type(type_name) ~= 'string' or #type_name == 0 then
+        return false
+    end
+    local upper = type_name:upper()
+    if (type(data.marker_types) == 'table' and data.marker_types[upper]) or data.hq_objects[upper] then
+        return false
+    end
+    if
+        upper:find('COMMAND_TRENCH', 1, true)
+        or upper:find('COMMAND_TRNCH', 1, true)
+        or upper:find('_HQ_', 1, true)
+    then
+        return false
+    end
+    for _, prefix in ipairs(data.exempt_work_prefixes or {}) do
+        if upper:sub(1, #prefix) == prefix then
+            return false
+        end
+    end
+    for _, prefix in ipairs(data.removable_work_prefixes or {}) do
+        if upper:sub(1, #prefix) == prefix then
+            return true
+        end
+    end
+    return false
+end
+
+---@param type_name any
+---@param data HeldGroundData
+---@return boolean
+function rule.is_protected_work_type(type_name, data)
+    return not rule.is_removable_work_type(type_name, data)
 end
 
 ---@param a HeldGroundCompany
@@ -726,29 +835,99 @@ local function by_order(a, b)
     return tostring(a.id) < tostring(b.id)
 end
 
--- Limit 1: Enforce at most forward_cap_per_flag (4) infantry per carried flag and 0 tanks.
--- Symmetric: enforces for BOTH F1 and F2 (human and AI alike). Strictly exempts *_Home regions.
+---@param comp HeldGroundCompany
+---@param data HeldGroundData
+---@return boolean
+local function comp_is_tank(comp, data)
+    return comp.is_tank == true or (comp.is_tank == nil and rule.is_tank_type(comp.unit_type, data))
+end
+
+---@param cp_name string
+---@param b table
+---@param cap integer
+---@param max_tanks integer
+---@param data HeldGroundData
+---@param relocate HeldGroundRelocation[]
+---@return HeldGroundFlagCap
+local function plan_flag_bucket(cp_name, b, cap, max_tanks, data, relocate)
+    table.sort(b.enemies, by_order)
+    table.sort(b.tanks, by_order)
+    table.sort(b.inf, by_order)
+    local kept = math.min(#b.inf, cap)
+    for _, c in ipairs(b.enemies) do
+        local tank = comp_is_tank(c, data)
+        relocate[#relocate + 1] = {
+            id = c.id,
+            cp_name = cp_name,
+            side = c.side,
+            unit_type = c.unit_type or (tank and 'TANK' or 'INFANTRY'),
+            is_tank = tank,
+            reason = 'enemy_area',
+            kept = 0,
+            cap = 0,
+        }
+    end
+    for i = max_tanks + 1, #b.tanks do
+        local c = b.tanks[i]
+        relocate[#relocate + 1] = {
+            id = c.id,
+            cp_name = cp_name,
+            side = b.side,
+            unit_type = c.unit_type or 'TANK',
+            is_tank = true,
+            reason = 'tank',
+            kept = kept,
+            cap = cap,
+        }
+    end
+    for i = cap + 1, #b.inf do
+        local c = b.inf[i]
+        relocate[#relocate + 1] = {
+            id = c.id,
+            cp_name = cp_name,
+            side = b.side,
+            unit_type = c.unit_type or 'INFANTRY',
+            is_tank = false,
+            reason = 'cap',
+            kept = kept,
+            cap = cap,
+        }
+    end
+    return {
+        side = b.side,
+        kept = kept,
+        cap = cap,
+        remaining = math.max(0, cap - kept),
+        text = tostring(kept) .. '/' .. tostring(cap),
+    }
+end
+
+-- Limit 1 + Rule (1): Enforce at most forward_cap_per_flag (4) owner infantry per carried flag,
+-- 0 owner tanks, and 0 non-owner units inside R=2200u union Capturable_Region_*_0N.
+-- Symmetric for BOTH F1 and F2 (human and AI alike). Strictly exempts *_Home regions.
 ---@param companies HeldGroundCompany[]
 ---@param carried table<string, 'F1'|'F2'>
 ---@param data HeldGroundData
+---@param cp_positions table<string, {x:number,y:number}>?
 ---@return {relocate:HeldGroundRelocation[], by_flag:table<string, HeldGroundFlagCap>}
-function rule.plan_forward_relocations(companies, carried, data)
+function rule.plan_forward_relocations(companies, carried, data, cp_positions)
     assert(valid_config(data), 'invalid held_ground config')
     local cap = data.forward_cap_per_flag
     local max_tanks = data.max_forward_tanks
     local buckets = {}
     for _, cp_name in ipairs(data.cp_order) do
         if carried[cp_name] then
-            buckets[cp_name] = { inf = {}, tanks = {}, side = carried[cp_name] }
+            buckets[cp_name] = { inf = {}, tanks = {}, enemies = {}, side = carried[cp_name] }
         end
     end
     for _, comp in ipairs(companies or {}) do
-        local cp_name = matching_carried_cp(comp.regions, carried, comp.side, data)
-        if cp_name then
-            local b = buckets[cp_name]
-            local tank = comp.is_tank == true
-                or (comp.is_tank == nil and rule.is_tank_type(comp.unit_type, data))
-            if tank then
+        local cp_name, owner =
+            rule.in_held_area(comp.x, comp.y, comp.regions, cp_positions, carried, data, comp.side)
+        local b = cp_name and buckets[cp_name] or nil
+        if b then
+            if comp.side ~= owner then
+                b.enemies[#b.enemies + 1] = comp
+            elseif comp_is_tank(comp, data) then
                 b.tanks[#b.tanks + 1] = comp
             else
                 b.inf[#b.inf + 1] = comp
@@ -759,40 +938,7 @@ function rule.plan_forward_relocations(companies, carried, data)
     for _, cp_name in ipairs(data.cp_order) do
         local b = buckets[cp_name]
         if b then
-            table.sort(b.tanks, by_order)
-            table.sort(b.inf, by_order)
-            local kept = math.min(#b.inf, cap)
-            for i = max_tanks + 1, #b.tanks do
-                local c = b.tanks[i]
-                relocate[#relocate + 1] = {
-                    id = c.id,
-                    cp_name = cp_name,
-                    side = b.side,
-                    unit_type = c.unit_type or 'TANK',
-                    reason = 'tank',
-                    kept = kept,
-                    cap = cap,
-                }
-            end
-            for i = cap + 1, #b.inf do
-                local c = b.inf[i]
-                relocate[#relocate + 1] = {
-                    id = c.id,
-                    cp_name = cp_name,
-                    side = b.side,
-                    unit_type = c.unit_type or 'INFANTRY',
-                    reason = 'cap',
-                    kept = kept,
-                    cap = cap,
-                }
-            end
-            by_flag[cp_name] = {
-                side = b.side,
-                kept = kept,
-                cap = cap,
-                remaining = math.max(0, cap - kept),
-                text = tostring(kept) .. '/' .. tostring(cap),
-            }
+            by_flag[cp_name] = plan_flag_bucket(cp_name, b, cap, max_tanks, data, relocate)
         end
     end
     return { relocate = relocate, by_flag = by_flag }
@@ -950,12 +1096,13 @@ end
 ---@param by_flag table<string, HeldGroundFlagCap>?
 ---@param ai_side 'F1'|'F2'
 ---@param data HeldGroundData
+---@param cp_positions table<string, {x:number,y:number}>?
 ---@return HeldGroundAIContext?
-function rule.ai_context(carried, lock_state, by_flag, ai_side, data)
+function rule.ai_context(carried, lock_state, by_flag, ai_side, data, cp_positions)
     if type(carried) ~= 'table' or next(carried) == nil then
         return nil
     end
-    local locked_cps, cap_left = {}, 0
+    local locked_cps, zones, cap_left = {}, {}, 0
     for _, cp_name in ipairs(data.cp_order) do
         local owner = carried[cp_name]
         if owner then
@@ -965,6 +1112,16 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data)
             if owner == ai_side then
                 cap_left = cap_left + flag_cap_left(by_flag, cp_name, data)
             end
+            local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
+            if type(pos) == 'table' and type(pos.x) == 'number' and type(pos.y) == 'number' then
+                zones[#zones + 1] = {
+                    cp = cp_name,
+                    owner = owner,
+                    x = pos.x,
+                    y = pos.y,
+                    radius = data.area_radius,
+                }
+            end
         end
     end
     return {
@@ -972,6 +1129,7 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data)
         locked_cps = locked_cps,
         forward_cap_left = cap_left,
         unlock_in_s = lock_state and lock_state.remaining_s or 0,
+        zones = zones,
     }
 end
 
@@ -1028,7 +1186,7 @@ end
 
 ---@param unit_id integer|string
 ---@param unit_type string
----@param reason 'cap'|'tank'
+---@param reason 'cap'|'tank'|'enemy_area'
 ---@param kept integer
 ---@param cap integer
 ---@return string
@@ -1040,6 +1198,29 @@ function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
         reason,
         kept,
         cap
+    )
+end
+
+---@param work_id integer|string
+---@param work_type string
+---@param cp_name string
+---@return string
+function rule.log_nobuild_remove(work_id, work_type, cp_name)
+    return string.format('HG nobuild remove id=%s type=%s cp=%s', tostring(work_id), work_type, cp_name)
+end
+
+---@param kind string
+---@param cp_name string
+---@param x number
+---@param y number
+---@return string
+function rule.log_marker_spawn(kind, cp_name, x, y)
+    return string.format(
+        'HG marker spawn kind=%s cp=%s x=%d y=%d',
+        kind,
+        cp_name,
+        math.floor(x + 0.5),
+        math.floor(y + 0.5)
     )
 end
 

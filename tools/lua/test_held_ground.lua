@@ -705,6 +705,116 @@ local function test_antitank_enemy_home_and_infinite_dt()
     )
 end
 
+local function test_area_radius_enemy_relocation_and_work_edit_rules()
+    local carried = {
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+    }
+    local cp_pos = {
+        CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
+        CAPTURE_POINT_ALLIED_01_000 = { x = -2000, y = -4000 },
+    }
+    -- Boundary checks on shared R = 2200u radius (outside painted region) + *_Home exemption
+    local cp_in, owner_in = HG.in_held_area(4200, 4000, {}, cp_pos, carried, HGData)
+    check(cp_in == 'CAPTURE_POINT_GERMAN_01_000' and owner_in == 'F1', 'exact 2200u boundary inside')
+    local cp_out = HG.in_held_area(4201, 4000, {}, cp_pos, carried, HGData)
+    check(cp_out == nil, '2201u outside radius')
+    local cp_home =
+        HG.in_held_area(2000, 4000, { Capturable_Region_German_Home = true }, cp_pos, carried, HGData)
+    check(cp_home == nil, '*_Home strictly exempt from held area')
+
+    -- can_edit_work read-only query
+    local ok_in, bad_cp = HG.can_edit_work(2500, 4000, {}, cp_pos, carried, HGData)
+    check(ok_in == false and bad_cp == 'CAPTURE_POINT_GERMAN_01_000', 'work inside 2200u blocked')
+    local ok_out = HG.can_edit_work(0, 0, {}, cp_pos, carried, HGData)
+    check(ok_out == true, 'work outside 2200u allowed')
+
+    -- Allowlist-only work removal: only known buildable field works are removable; unknown Buildings are protected
+    check(HG.is_protected_work_type('V2_HeldGround_NoBuild_Zone', HGData), 'nobuild marker protected')
+    check(HG.is_protected_work_type('V2_HeldGround_SpawnNotice', HGData), 'notice marker protected')
+    check(HG.is_protected_work_type('CAPTURE_POINT_GERMAN_01_000', HGData), 'CP protected')
+    check(HG.is_protected_work_type('PLAYER_COMMAND_TRENCH', HGData), 'HQ protected')
+    check(HG.is_protected_work_type('Trench_HQ_Triangle', HGData), 'HQ triangle protected')
+    check(HG.is_protected_work_type('HOUSE_FARM_01', HGData), 'non-trench building protected')
+    check(HG.is_protected_work_type('Turret_Fort_Machine_Gun_Allies', HGData), 'fort turret protected')
+    check(not HG.is_removable_work_type('UNKNOWN_BUILDING', HGData), 'unknown building not removable')
+    check(HG.is_removable_work_type('FIRING_TRENCH_BASIC', HGData), 'new trench removable')
+    check(HG.is_removable_work_type('COMMUNICATION_TRENCH_TRIANGLE_TEST', HGData), 'comm trench removable')
+    check(HG.is_removable_work_type('Trench_Spur_MG_German', HGData), 'MG spur removable')
+    check(HG.is_removable_work_type('GRID_PLACE_BARBWIRE_00', HGData), 'new wire removable')
+    check(HG.is_removable_work_type('Undermine_MOAB_00', HGData), 'undermine removable')
+
+    -- Rule (1): non-owner infantry & tank inside 2200u (even outside painted region) relocated symmetrically
+    local plan = HG.plan_forward_relocations({
+        {
+            id = 701,
+            side = 'F2',
+            unit_type = 'GERMAN_INFANTRY',
+            x = 3500,
+            y = 4000,
+            regions = {},
+            order_seq = 1,
+        },
+        {
+            id = 702,
+            side = 'F2',
+            unit_type = 'COMPANY_GERMAN_A7V',
+            x = 2100,
+            y = 4000,
+            regions = {},
+            order_seq = 2,
+        },
+        {
+            id = 703,
+            side = 'F1',
+            unit_type = 'FRENCH_INFANTRY',
+            x = -3500,
+            y = -4000,
+            regions = {},
+            order_seq = 3,
+        },
+        {
+            id = 704,
+            side = 'F2',
+            unit_type = 'GERMAN_INFANTRY',
+            x = 2100,
+            y = 4000,
+            regions = { Capturable_Region_German_Home = true },
+            order_seq = 4,
+        },
+    }, carried, HGData, cp_pos)
+    check(#plan.relocate == 3, 'all 3 non-owner units relocated; own-home unit exempt')
+    check(plan.relocate[1].id == 703 and plan.relocate[1].reason == 'enemy_area', 'F1 in F2 held A1')
+    check(
+        plan.relocate[2].id == 701
+            and plan.relocate[2].reason == 'enemy_area'
+            and plan.relocate[2].is_tank == false,
+        'F2 inf in F1 held G1'
+    )
+    check(
+        plan.relocate[3].id == 702
+            and plan.relocate[3].reason == 'enemy_area'
+            and plan.relocate[3].is_tank == true,
+        'F2 tank in F1 held G1'
+    )
+
+    -- AI context zones include exact cp, owner, x, y, radius=2200
+    local lock = HG.init_lockout(carried, HGData)
+    local ctx = assert(HG.ai_context(carried, lock, plan.by_flag, 'F2', HGData, cp_pos))
+    check(#ctx.zones == 2 and ctx.zones[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and ctx.zones[1].radius == 2200)
+    check(ctx.zones[2].cp == 'CAPTURE_POINT_GERMAN_01_000' and ctx.zones[2].owner == 'F1')
+
+    -- New log formatters
+    check(
+        HG.log_nobuild_remove(99, 'FIRING_TRENCH_BASIC', 'CAPTURE_POINT_GERMAN_01_000')
+            == 'HG nobuild remove id=99 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'
+    )
+    check(
+        HG.log_marker_spawn('V2_HeldGround_SpawnNotice', 'CAPTURE_POINT_GERMAN_01_000', 2000.4, 4000.2)
+            == 'HG marker spawn kind=V2_HeldGround_SpawnNotice cp=CAPTURE_POINT_GERMAN_01_000 x=2000 y=4000'
+    )
+end
+
 test_defaults_and_config_validation()
 test_evaluate_end_symmetric_and_hq_rules()
 test_evaluate_end_hq_and_sweep_rules()
@@ -718,4 +828,5 @@ test_forward_cap_per_flag_and_symmetry()
 test_antitank_enemy_home_and_infinite_dt()
 test_spawn_lockout_timer_and_recapture()
 test_reconcile_ai_context_and_log_lines()
+test_area_radius_enemy_relocation_and_work_edit_rules()
 print('test_held_ground: PASS')

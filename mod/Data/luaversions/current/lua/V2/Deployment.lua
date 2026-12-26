@@ -58,6 +58,7 @@ end
 local prompts = {
     ['insufficient supply'] = 'Need 1 Supply to turn this trench',
     ['occupied trench'] = 'Empty this trench before turning it',
+    ['held ground'] = 'Cannot edit trenches near a held flag',
 }
 local function orderHost(t)
     local host, game = t.host, t.host.game
@@ -88,6 +89,7 @@ local function orderHost(t)
         link = t.link,
         sides = host.sides,
         human = host.human,
+        editable = host.editable,
         guard = guard,
         sell = sell,
         show = show,
@@ -206,6 +208,9 @@ local function callbacks(t)
     return {
         tick = function()
             call(tick)
+        end,
+        restored = function()
+            return not t.closed and t.step == nil
         end,
         selection = function(data, active)
             call(selected, data, active)
