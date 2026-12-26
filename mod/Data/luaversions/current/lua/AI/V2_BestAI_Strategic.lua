@@ -107,6 +107,7 @@ local function init_host()
         cap_tanks = {},
         cap_arty = {},
         cap_air = {},
+        supply_chunk_override = nil,
         last_inf_cost = nil,
         targets_ready = false,
     }
@@ -499,6 +500,21 @@ function V2_BestAI_Strat_EndTurn(self)
     end
 end
 
+local function convert_supply_lot(chunk, gold, floor_g)
+    if (gold - chunk) < floor_g then
+        return false, chunk
+    end
+    local ok = PGAI.AIUtilStrategic_Convert_Resources_To_Supply(chunk)
+    if not ok and chunk < 1000 and (gold - 1000) >= floor_g then
+        ok = PGAI.AIUtilStrategic_Convert_Resources_To_Supply(1000)
+        if ok then
+            HOST.supply_chunk_override = 1000
+            return true, 1000
+        end
+    end
+    return ok == true, chunk
+end
+
 function V2_BestAI_Strat_ConvertCurrency(self)
     self:UpdateCurrency(true)
     local cfg = HOST.data
@@ -506,16 +522,15 @@ function V2_BestAI_Strat_ConvertCurrency(self)
     local reserve_major = sd and sd.reserve_major or 1000
     local reserve_inf = sd and sd.reserve_inf or cfg.default_supply_chunk
     local desired = desired_supply_target(self)
-    local chunk = num(self.StrategicGoldToSupplyConversionAmount, cfg.default_supply_chunk)
+    local chunk = HOST.supply_chunk_override
+        or num(self.StrategicGoldToSupplyConversionAmount, cfg.default_supply_chunk)
     local low_sup_thr = num(self.Supply_PlannedAssaultMinimum, cfg.default_supply_assault_min) * 2
     local count = 0
     while num(self.StrategicSupplyBalance, 0) < desired and count < 5 do
         local floor_g = num(self.StrategicSupplyBalance, 0) < low_sup_thr and reserve_inf or reserve_major
-        local gold = num(self.StrategicGoldBalance, 0)
-        if (gold - chunk) < floor_g then
-            break
-        end
-        if not PGAI.AIUtilStrategic_Convert_Resources_To_Supply(chunk) then
+        local ok, next_chunk = convert_supply_lot(chunk, num(self.StrategicGoldBalance, 0), floor_g)
+        chunk = next_chunk
+        if not ok then
             break
         end
         self:UpdateCurrency(true)
@@ -563,11 +578,55 @@ function V2_BestAI_Strat_PurchaseUnits(self)
     end
 end
 
+local function plan_fronts_for_target(ai, tgt, max_planned)
+    local fronts = tgt and tgt.Region ~= nil and ai:Get_Region_Fronts(tgt.Region, true) or nil
+    if type(fronts) ~= 'table' or #fronts == 0 then
+        return 0
+    end
+    local planned_n = 0
+    for j = 1, #fronts do
+        if ai:CanConductAssault(fronts[j], tgt.Region, ai.ATTACK_TYPE_PLANNING) then
+            ai.AssaultsPlanned[#ai.AssaultsPlanned + 1] = {
+                AttackingRegion = fronts[j],
+                DefendingRegion = tgt.Region,
+            }
+            planned_n = planned_n + 1
+            if planned_n >= max_planned then
+                break
+            end
+        end
+    end
+    return planned_n
+end
+
+local function plan_fallback_reachable_target(ai)
+    if type(ai.EnemyRegions) ~= 'table' or #ai.EnemyRegions == 0 then
+        return
+    end
+    if num(ai.AssaultPause, 0) > 0 and num(ai.PreviousPriorityTarget, 0) == 0 then
+        return
+    end
+    if num(ai.StrategicGoldBalance, 0) < num(ai.Gold_PlannedAssaultMinimum, 0) then
+        return
+    end
+    local max_planned = math.max(1, math.floor(num(ai.Behavior_MaximumAttacksPlanned, 1)))
+    for i = 1, #ai.EnemyRegions do
+        local tgt = ai.EnemyRegions[i]
+        if plan_fronts_for_target(ai, tgt, max_planned) > 0 then
+            ai.PriorityAssaultPlanned = num(tgt.Priority, 1.0) < 0.1
+            return
+        end
+    end
+end
+
 function V2_BestAI_Strat_PlanAttacks(self)
     analyze_front_and_set_limits(self)
-    if type(HOST.orig_plan_attacks) == 'function' then
-        return HOST.orig_plan_attacks(self)
+    local res = type(HOST.orig_plan_attacks) == 'function' and HOST.orig_plan_attacks(self) or nil
+    if type(self.AssaultsPlanned) == 'table' and #self.AssaultsPlanned == 0 then
+        self.PriorityAssaultPlanned = false
+        plan_fallback_reachable_target(self)
     end
+    return res
 end
 
 function V2_BestAI_Strat_ConductMovement(self)
@@ -620,6 +679,16 @@ function V2_BestAI_Strat_CanMoveCorps(self, regions, from_idx, to_idx, move_type
     return res, reason
 end
 
+local function on_victory_detected(data, params)
+    ---@type table?
+    local ai = (type(params) == 'table' and params.self)
+        or (type(data) == 'table' and data.self)
+        or TGWStrategicAI
+    if type(ai) == 'table' then
+        ai.GameOver = true
+    end
+end
+
 local function build_persona_mult_fn(pst)
     if not (HOST.personas_rule and HOST.personas_data and pst) then
         return nil
@@ -669,6 +738,7 @@ local function install_hooks(ai)
     ai.ConductMovement = V2_BestAI_Strat_ConductMovement
     ai.CanMoveCorps = V2_BestAI_Strat_CanMoveCorps
     ai.BuildStructures = V2_BestAI_Strat_BuildStructures
+    ai.OnStrategicVictoryDetected = on_victory_detected
     return true
 end
 

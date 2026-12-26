@@ -414,6 +414,9 @@ local function score_supply_depot(ctx, fight_weight, cfg)
         return benefit, essential
     end
     if ctx.is_planned_atk and ctx.cur_lvl == 0 and gain_cap > 0 then
+        if num(ctx.existing_count, 0) == 0 then
+            return num(ctx.cost, 0) + 250, false
+        end
         return 250, false
     end
     return -1, false
