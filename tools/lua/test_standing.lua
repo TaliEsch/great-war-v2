@@ -170,11 +170,28 @@ end
 -- The one native hold per region is the latest tactical visit, not a fixed depth.
 local function fullFront(confirm, env, transport, standing, saved)
     local box = bridge(transport)
+    -- A different campaign may have visited every depth in this process.
+    -- A cold save must revoke even stale flags at otherwise untouched depths.
+    box.values['other.mod'] = 'leave alone'
+    box.values['df.hg.end'] = 'old battle'
+    for region, route in pairs(env.depthData.routes) do
+        for depth in pairs(route.sites) do
+            box.values[env.held_ground.kv_key(region, depth, env.held_groundData)] = 'old flag'
+        end
+    end
     local state = { version = 3, ticket = 'DF_1_9', book = saved, held_ground = disputed(env, saved) }
     local loaded, phase = standing.resume(env, box.api, state, true)
     confirm(phase == 'load' and loaded.ticket ~= state.ticket)
     standing.arm(env, box.api, loaded)
     checkFlags(confirm, env, box, state, loaded)
+    confirm(box.values['other.mod'] == 'leave alone' and box.values['df.hg.end'] == nil)
+    local keys = 0
+    for key in pairs(box.values) do
+        confirm(#key <= 64)
+        keys = keys + 1
+    end
+    -- 41 reports, 12 captures, index, commit key and the unrelated value.
+    confirm(keys == 56)
     local session = env.ground.open(env, loaded.book)
     local returns = 0
     for region, route in pairs(env.depthData.routes) do
