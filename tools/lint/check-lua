@@ -96,6 +96,11 @@ probes=(
     mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua
     tools/lua/V2_TESTAiStage1.lua
     mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua
+    mod/Data/luaversions/current/lua/SetupEmptyUI.lua
+    mod/Data/luaversions/current/lua/ModSettings/Server.lua
+    mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua
+    tools/lua/V2_TESTModSettingsProbeA.lua
+    tools/lua/V2_TESTModSettingsProbeB.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -585,6 +590,36 @@ reject incorrect_standard_library_use 'return PGAI.AIUtilStrategic_Convert_Resou
 forbid 70 'PGAI.AIUtilStrategic_Build_Object = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug Misc Misc.GetDifficulty PGServer Force_Team_Win; do
     forbid 70 "return $bad"
+done
+
+accept 71 'return PG_Import("Utils.LazyAPI"), loadfile("a"), PG.IsLoad'
+for bad in V2Engine io os debug PGServer PGGame Force_Team_Win; do
+    forbid 71 "return $bad"
+done
+
+accept 72 'PGGame.Client_Send_Network_Message(true, "M", "P")'
+reject incorrect_standard_library_use 'PGGame.Client_Send_Network_Message("bad", "M", "P")' check_selene 72 -
+forbid 72 'PGGame.Client_Send_Network_Message = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
+    forbid 72 "return $bad"
+done
+
+accept 73 'PGGame.Server_Send_Network_Message("M", "P")'
+accept 73 'Client_Start_SFX_Event_2D("S")'
+reject incorrect_standard_library_use 'PGGame.Server_Send_Network_Message("M")' check_selene 73 -
+forbid 73 'PGGame.Server_Send_Network_Message = nil' W122 incorrect_standard_library_use
+for bad in V2Engine io os debug PGServer loadfile Force_Team_Win; do
+    forbid 73 "return $bad"
+done
+
+accept 74 'ModSettings.Register({})'
+for bad in V2Engine io os debug PGGame PGServer loadfile require; do
+    forbid 74 "return $bad"
+done
+
+accept 75 'return require("ModSettings.Server")'
+for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
+    forbid 75 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

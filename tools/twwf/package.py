@@ -2648,6 +2648,7 @@ def bombers_stock(src):
 
 
 BOMBERS_GUIDE = "docs/tests/bombers.md"
+MODSETTINGS_GUIDE = "docs/tests/mod-settings.md"
 
 
 def bombers_archive(rev, out, validate):
@@ -2666,6 +2667,74 @@ def bombers_archive(rev, out, validate):
         "AIR    /    SKIRMISH",
     )
     return _test_archive(rev, out, files, "bombers", validate)
+
+
+def modsettings_archive(rev, out, validate):
+    """Seal an isolated Mod Settings TEST kit with shipped UI/Registry plus TEST-only ProbeA/ProbeB."""
+    labels_path = "Data/Text/V2_ModSettings.tsv"
+    mod_lua = (
+        LUA + "SetupEmptyUI.lua",
+        LUA + "ModSettings/Registry.lua",
+        LUA + "ModSettings/Server.lua",
+        LUA + "UI/V2_ModSettingsUI.lua",
+    )
+    probe_a = "tools/lua/V2_TESTModSettingsProbeA.lua"
+    probe_b = "tools/lua/V2_TESTModSettingsProbeB.lua"
+    source = snapshot(rev, ["mod/" + META, "mod/" + labels_path, *("mod/" + p for p in mod_lua), probe_a, probe_b])
+    labels = {
+        **fallback_labels(source["mod/" + labels_path]),
+        "TEXT_V2_TEST_MODSETTINGS": "V2 TEST: Mod Settings",
+        "TEXT_V2_TEST_MODSETTINGS_DESC": "Probe B skirmish for Mod Settings RPC verification.",
+    }
+    inst_root = ET.Element("Instances")
+    inst = ET.SubElement(
+        inst_root,
+        "Instance",
+        Name="V2_TEST_MODSETTINGS",
+        Variant="Base_SimpleRTS_Skirmish_Instance",
+    )
+    for tag, attrs, value in (
+        ("IsDeveloper", {}, "false"),
+        ("IsMultiplayerMap", {}, "false"),
+        ("LocationNameTextID", {}, "TEXT_V2_TEST_MODSETTINGS"),
+        ("LocationDescriptionTextID", {"network": "client"}, "TEXT_V2_TEST_MODSETTINGS_DESC"),
+        ("LuaMapScriptName", {}, r"lua\MapScripts\V2_TESTModSettingsProbeB.lua"),
+        ("MapFileName", {}, "FAR_20x22_MAP_04_1918.ted"),
+        ("ServerObjectFileName", {}, "FAR_20x22_MAP_04_000_ALLIED_CTRL.sob"),
+        ("ArtServerObjectFileName", {}, "FAR_20x22_MAP_04_1918.sob"),
+        ("PassabilityFilePrefix", {}, "FAR_20x22_MAP_04_SHARED"),
+        ("MPSkirmishAttackerFaction", {}, "Faction1"),
+        ("MPSkirmishDefenderFaction", {}, "Faction2"),
+        ("MPSkirmishTechLevel", {}, "2"),
+        ("PreviewLoadingTextureName", {}, "FAR_20x22_MAP_04_1918.tga"),
+    ):
+        ET.SubElement(inst, tag, attrs).text = value
+    ET.SubElement(ET.SubElement(inst, "LoadingTextureNames"), "Entry").text = "Empty.tga"
+    ET.SubElement(ET.SubElement(inst, "RandomLoadingTextIDs"), "Entry").text = "TEXT_V2_TEST_MODSETTINGS_DESC"
+    flag_pos = ET.SubElement(inst, "MapFlagPosition", {"network": "client"})
+    ET.SubElement(flag_pos, "X").text = "187"
+    ET.SubElement(flag_pos, "Y").text = "421"
+    inst_xml = "Data/XML/V2_TEST_ModSettings.xml"
+    links = ET.Element("ModConfigs")
+    config = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(config, "AdditionalInstancesXMLFiles"), "Entry").text = "V2_TEST_ModSettings.xml"
+    files = {
+        META: source["mod/" + META],
+        CONFIG: xml_bytes(links),
+        CSV: english_table(labels),
+        inst_xml: xml_bytes(inst_root),
+        **{p: source["mod/" + p] for p in mod_lua},
+        LUA + "ModSettings/Specs/Index.lua": source[probe_a],
+        LUA + "MapScripts/V2_TESTModSettingsProbeB.lua": source[probe_b],
+    }
+    _test_identity(
+        files,
+        "modsettings",
+        "Verify integrated Options MODS tab (ProbeA front-end + ProbeB server RPC).",
+        "MOD SETTINGS",
+        "UI    /    OPTIONS TAB",
+    )
+    return _test_archive(rev, out, files, "modsettings", validate)
 
 
 def rain_stock(src):
@@ -3100,6 +3169,7 @@ def _test_archive(rev, out, files, name, validate):
         **CAMPAIGN_GUIDES,
         "layers": LAYERS_GUIDE,
         "bombers": BOMBERS_GUIDE,
+        "modsettings": MODSETTINGS_GUIDE,
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

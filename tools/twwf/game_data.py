@@ -572,7 +572,7 @@ local function origin(n,seen)
         for _,v in ipairs(n.var.values) do
             local name=origin(v.node,seen)
             if name and (name:match('^PG') or name:match('^Misc') or name=='require'
-                or name:match('^@frames')
+                or name:match('^@frames') or name:match('^@lazy')
                 or name:match('^V2Engine') or name=='pcall' or name=='xpcall') then
                 if #n.var.values~=1 then return name..'.?' end
                 result=name
@@ -580,7 +580,7 @@ local function origin(n,seen)
         end
         return result
     elseif n.tag=='Call' and n[1].tag=='Id' and not n[1].var and n[1][1]=='PG_Import' then
-        return '@frames'
+        return (#n==2 and literal(n[2])=='Utils.LazyAPI') and '@lazy' or '@frames'
     elseif n.tag=='Index' or n.tag=='Invoke' then
         local base=origin(n[1],seen)
         if base then
@@ -630,8 +630,9 @@ local function inspect(path,node,mode)
         if callee=='require' then emit(path,node,'import',#node==2 and literal(node[2]) or '?') end
         if callee=='PG_Import' then
             local plain=node[1].tag=='Id' and not node[1].var and #node==2
-            emit(path,node,'library',plain and literal(node[2]) or '?')
-            if mode~='alias' then emit(path,node,mode or 'read','@frames') end
+            local lib=plain and literal(node[2]) or '?'
+            emit(path,node,'library',lib)
+            if mode~='alias' then emit(path,node,mode or 'read',lib=='Utils.LazyAPI' and '@lazy' or '@frames') end
         else inspect(path,node[1],'call') end
         for i=2,#node do
             local callback=i==2 and (callee=='pcall' or callee=='xpcall') or i==3 and callee=='xpcall'
@@ -1084,9 +1085,13 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Set_Object_Health",
     }
     frames = set()
+    setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
+    allowed[setup_ui] = {"PG_Import", "@lazy"}
     for loc, kind, name in rows:
         if kind == "library":
             path = loc.rsplit(":", 1)[0]
+            if path == setup_ui and name == "Utils.LazyAPI":
+                continue
             require(path == campaign and name == "Libs.FrameUpdate", f"{loc}: unexpected library {name}")
             frames.add(path)
     if frames:
@@ -1113,6 +1118,59 @@ def _is_ai_entry_ref(path, ai_entries, kind, name):
         return False
     reads, writes = spec
     return name in (writes if kind == "write" else reads)
+
+
+SETUP_UI_WRITES = {"Lazy", "Load_User_UI_File", "SaveLoad_Init", "Main_NoLoad", "Main_Load", "Main_Common", "Main"}
+SETUP_UI_READS = {
+    "Lazy",
+    "loadfile",
+    "ScriptRootPath",
+    "PG.IsLoad",
+    "Main_NoLoad",
+    "Main_Load",
+    "Main_Common",
+}
+MODSETTINGS_UI_WRITES = {"ModSettings", "ModSettings._store", "ModSettingsPending"}
+MODSETTINGS_UI_READS = {
+    "ModSettings",
+    "ModSettings._store",
+    "ModSettingsPending",
+    "Register_GUI_Event_Signal",
+    "Client_Start_SFX_Event_2D",
+    "GUI_Construct_Dialog_Params",
+    "GUI_Display_Dialog_Box",
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Server_Send_Network_Message",
+}
+MODSETTINGS_SRV_WRITES = {
+    "ModSettingsServer",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
+}
+MODSETTINGS_SRV_READS = {
+    "ModSettingsServer",
+    "ModSettingsServer.mods",
+    "ModSettingsServer.values",
+    "ModSettingsServer.order",
+    "ModSettingsServer.handler_id",
+    "PGGame",
+    "PGGame.Register_Network_Message_Handler",
+    "PGGame.Client_Send_Network_Message",
+}
+
+
+def _is_modsettings_ref(mod, path, kind, name):
+    lua = mod / package.LUA
+    if path == str(lua / "SetupEmptyUI.lua"):
+        return name in (SETUP_UI_WRITES if kind == "write" else SETUP_UI_READS)
+    if path == str(lua / "UI/V2_ModSettingsUI.lua"):
+        return name in (MODSETTINGS_UI_WRITES if kind == "write" else MODSETTINGS_UI_READS)
+    if path == str(lua / "ModSettings/Server.lua"):
+        return name in (MODSETTINGS_SRV_WRITES if kind == "write" else MODSETTINGS_SRV_READS)
+    return False
 
 
 def _extra_local_calls(mod, calls):
@@ -1192,7 +1250,7 @@ def check_lua(mod, stock, manual):
             continue
         path = loc.rsplit(":", 1)[0]
         root = name.partition(".")[0]
-        if root in {"PG_Import", "V2Engine", "@frames"}:
+        if root in {"PG_Import", "V2Engine", "@frames", "@lazy"}:
             require(kind != "write" and name in observers.get(path, ()), f"{loc}: undocumented Lua {kind} {name}")
             checked.add(name)
             continue
@@ -1206,7 +1264,7 @@ def check_lua(mod, stock, manual):
             continue
         if kind == "write" and name == "Misc":
             continue
-        if _is_ai_entry_ref(path, ai_entries, kind, name):
+        if _is_ai_entry_ref(path, ai_entries, kind, name) or _is_modsettings_ref(mod, path, kind, name):
             checked.add(name)
             continue
         require(kind != "write" or name.startswith("Misc."), f"{loc}: unexpected API write {name}")
