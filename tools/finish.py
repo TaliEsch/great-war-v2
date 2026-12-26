@@ -7,7 +7,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from tools.twwf import breach, game_data
+from tools.twwf import breach, game_data, held_ground_test
 from tools.twwf import package as pkg
 
 
@@ -29,6 +29,9 @@ def _build_standalone(winner, scale):
         src = pkg.WORK / "game/ModTools/src"
         out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
         return pkg.modsettings_archive(rev, out, lambda root: game_data.check_xml(root, src))
+    if winner == "held-ground":
+        pkg.require(scale is None)
+        return held_ground_test.build()
     return None
 
 
@@ -329,6 +332,7 @@ if __name__ == "__main__":
             "layers",
             "bombers",
             "modsettings",
+            "held-ground",
             "entry",
             "route",
             "march",

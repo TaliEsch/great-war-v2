@@ -104,6 +104,7 @@ probes=(
     mod/Data/luaversions/current/lua/ModSettings/ModStore.lua
     mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua
     mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
+    tools/lua/V2_TESTHeldGround.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -643,7 +644,7 @@ forbid 76 'TGWV2.Settings_Write = nil' W122 incorrect_standard_library_use
 for bad in V2Engine io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 76 "return $bad"
 done
-for i in 0 71 72 73 74 75 77 78; do forbid "$i" 'return TGWV2'; done
+for i in 0 71 72 73 74 75 77 78 79; do forbid "$i" 'return TGWV2'; done
 
 accept 77 'GUI_Display_Dialog_Box(GUI_Construct_Dialog_Params("N", "T", function() end))'
 for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
@@ -653,6 +654,13 @@ done
 accept 78 'Client_Start_SFX_Event_2D("S")'
 for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; do
     forbid 78 "return $bad"
+done
+
+accept 79 'PGServer.Set_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A"), MapData.SideAInfo.PlayerRef)'
+accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
+accept 79 'return V2Engine.Log("INFO", "ok")'
+for bad in io os debug Force_Team_Win PGServer.Create_Object V2Engine.Remove_Structure Misc; do
+    forbid 79 "return $bad"
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.
