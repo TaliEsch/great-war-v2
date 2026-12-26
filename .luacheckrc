@@ -99,7 +99,7 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo'}},
         Phase01_ObjectiveObjects = {fields = {Bonus_02={fields={'Obj'}}}},
-        Misc = {fields = {'ListBoxText_Add_Text','ListBoxText_Set_Text','ListBoxText_Set_Hidden',
+        Misc = {fields = {'ListBoxText_Set_Text','ListBoxText_Set_Hidden',
                           'GiveTacticalSupply','StartTacticalStrategicGameEvent'}},
         PGGame = {fields = {'Get_Object_By_ID','Get_Object_Classification','Get_Player_Currency',
                             'Get_Player_Supply','Collect_Objects_In_Range_Of_Point',

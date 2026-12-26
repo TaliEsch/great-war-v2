@@ -156,20 +156,6 @@ local function hg_host(link, base_game, locate, ticket)
     game.Get_Nearest_Passable_Point = PGGame.Get_Nearest_Passable_Point
     game.Get_Trench_Occupation = PGGame.Get_Trench_Occupation
     game.Get_Trench_Max_Occupation = PGGame.Get_Trench_Max_Occupation
-    local hud
-    if type(Misc) == 'table' and type(Misc.ListBoxText_Add_Text) == 'function' then
-        hud = {
-            add = function(text)
-                return Misc.ListBoxText_Add_Text('designerTextListBox', text, false)
-            end,
-            set = function(row, text)
-                Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
-            end,
-            show = function(visible)
-                Misc.ListBoxText_Set_Hidden('designerTextGroup', not visible)
-            end,
-        }
-    end
     local timers
     if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
         timers = {
@@ -196,7 +182,6 @@ local function hg_host(link, base_game, locate, ticket)
         locate = locate,
         ticket = ticket,
         human = Is_Player_Human,
-        hud = hud,
         timers = timers,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
