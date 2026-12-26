@@ -26,6 +26,16 @@ files['mod/Data/luaversions/current/lua/V2/Log.lua'] = {read_globals = {'print'}
 files['mod/Data/luaversions/current/lua/MapScripts'] = {
     read_globals = {'require', 'print', 'Get_Timer_Remaining_Time'}
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Frost.lua'] = {
+    globals = {'Check_Weather'},
+    read_globals = {
+        MapData = {fields = {SideAInfo = {fields = {'PlayerRef'}}, SideBInfo = {fields = {'PlayerRef'}},
+                             EnvironInfo = {fields = {'PlayerRef'}}}},
+        PGGame = {fields = {'Get_Is_Campaign', 'Is_Player_Human', 'Get_Environment_Player',
+                            'Is_Object_In_State', 'Get_Object_ID', 'Is_Object_Valid'}},
+        PGServer = {fields = {'Add_Object_State'}}
+    }
+}
 local objective = {fields = {'Obj'}}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Field.lua'] = {
     globals = {

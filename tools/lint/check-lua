@@ -106,6 +106,8 @@ probes=(
     mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua
     tools/lua/V2_TESTHeldGround.lua
     tools/lua/return/V2_ApproachOrders.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Frost.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Painted.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -675,6 +677,18 @@ forbid 63 'return InstanceInfo'
 for bad in os io PG_Import V2Engine TGWV2 PGServer PGGame MapData SpawnPlayerAssetsCount FillTrenchDataByInstance; do
     forbid 80 "return $bad"
 done
+
+accept 81 'function Check_Weather()
+    PGServer.Add_Object_State(PGGame.Get_Environment_Player(), "StrategicWeatherSeasonWinter")
+end'
+for bad in PGServer.Create_Object PGServer.Remove_Object_State PGGame.Get_Player_Supply MapData.SideAInfo.TeamRef V2Engine TGWV2 debug io; do
+    forbid 81 "return $bad"
+done
+for i in 60 63 79 80 82; do forbid "$i" 'return Check_Weather'; done
+forbid 82 'return PGServer'
+forbid 82 'return V2Engine'
+forbid 82 'return TGWV2'
+accept 82 'return require("MapScripts.V2_Ground_Frost")'
 
 # Collect both sets of diagnostics even during the initial cleanup.
 status=0

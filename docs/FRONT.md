@@ -26,7 +26,7 @@ A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player
 
 ## Campaign · ground under fire
 
-Watch for the muddy-ground symbol as your companies cross shallow water. The short route can take longer than a detour on a dry bank, especially in rain. Snow alone does not make a crossing faster. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.
+Watch for the muddy-ground symbol as your companies cross shallow water. At [Fort Overlook](tests/nancy.md), a company on the dry bank reached the trench while its neighbours were still crossing the pool. We haven’t checked snowy crossings in 0.22. The next build will test frozen shallows for both armies in winter and a return to mud in spring. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.
 
 ## Campaign · Bread for Amiens
 
