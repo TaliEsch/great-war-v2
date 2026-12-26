@@ -55,6 +55,11 @@ _LUA_ERROR_RE = re.compile(
     r"BAD DATA|InWire|invalid state)",
     re.IGNORECASE,
 )
+_KNOWN_ENGINE_BAD_DATA_HEAD = "*** BAD DATA ***"
+_KNOWN_ENGINE_BAD_DATA_PROBLEM = (
+    "EnumConverterClass::Parse_Single_Enum_Value - "
+    "Failed to find value 4294967295 in enum StrategicStructureCategoryType."
+)
 _AVATAR_RE = re.compile(r"Avatar \(([^)]+)\) notified of owned object damage")
 _UNIT_PREFIXES = ("UNIT_", "COMPANY_", "MK4_TANK_", "TANK_")
 _STRUCTURE_PREFIXES = (
@@ -173,6 +178,7 @@ class ModLogSummary:
     coord_events: list[tuple[float, str]] = field(default_factory=list)
     lua_errors: int = 0
     lua_error_lines: list[str] = field(default_factory=list)
+    known_engine_bad_data: int = 0
 
 
 @dataclass
@@ -519,10 +525,24 @@ def _iter_window_lines(log_dir: Path, base_name: str, window: tuple[datetime, da
                     yield last_ts, line
 
 
-def _scan_error_series(log_dir: Path, base_name: str, window: tuple[datetime, datetime], out: list[str]) -> None:
-    for _, line in _iter_window_lines(log_dir, base_name, window):
-        if _LUA_ERROR_RE.search(line):
-            out.append(line.strip())
+def _scan_error_series(
+    log_dir: Path,
+    base_name: str,
+    window: tuple[datetime, datetime],
+    out: list[str],
+) -> int:
+    known_bad = 0
+    window_lines = [line for _, line in _iter_window_lines(log_dir, base_name, window)]
+    for idx, line in enumerate(window_lines):
+        if not _LUA_ERROR_RE.search(line):
+            continue
+        if _KNOWN_ENGINE_BAD_DATA_HEAD in line:
+            lookahead = "".join(window_lines[idx + 1 : idx + 3])
+            if _KNOWN_ENGINE_BAD_DATA_PROBLEM in lookahead:
+                known_bad += 1
+                continue
+        out.append(line.strip())
+    return known_bad
 
 
 def _is_fault_receipt(name: str) -> bool:
@@ -559,8 +579,12 @@ def parse_mod_log(
                 base_seen[tag] = (fmt_utc(last_ts) or "", last_ts.timestamp())
             if _COORD_RECEIPT_RE.match(tag):
                 raw_coords.append((last_ts.timestamp(), tag))
-    _scan_error_series(log_dir, "InstanceLog_16000.txt", window, summary.lua_error_lines)
-    _scan_error_series(log_dir, "InstanceErrorLog_16000.txt", window, summary.lua_error_lines)
+    summary.known_engine_bad_data += _scan_error_series(
+        log_dir, "InstanceLog_16000.txt", window, summary.lua_error_lines
+    )
+    summary.known_engine_bad_data += _scan_error_series(
+        log_dir, "InstanceErrorLog_16000.txt", window, summary.lua_error_lines
+    )
     summary.paired = sorted(name for name in base_seen if name in acks)
     orphan_base = [name for name in base_seen if name not in acks]
     orphan_ack = [f"{name}_ack" for name in acks if name not in base_seen]
@@ -876,7 +900,8 @@ def format_report(report: GradeReport) -> str:
         f"ai_rifle_hits={report.damage.ai_rifle_hits_on_human}, "
         f"ai_rifle_hp={report.damage.ai_rifle_hp_on_human}{post_arr_str})",
         f"Mod log: paired={len(report.mod_log.paired)}, unpaired={len(report.mod_log.unpaired)}, "
-        f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors} (first={first_receipt})",
+        f"faults={len(report.mod_log.faults)}, lua_errors={report.mod_log.lua_errors}, "
+        f"known engine BAD DATA: {report.mod_log.known_engine_bad_data} (first={first_receipt})",
         f"Sensing receipts:    {', '.join(report.sensing_receipts) or 'none'}",
     ]
     coords = _decode_coord_receipts(report.mod_log)

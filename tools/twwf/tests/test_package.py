@@ -1861,8 +1861,8 @@ class FinishTest(unittest.TestCase):
                 raw.replace(b"TGWAI", b"V2_BestAI_Tactical").replace(b"TGWStrategicAI", b"V2_BestAI_Strategic"),
             )
             self.assertNotIn(b"V2_BestAI_AttachWitness(require", kit[package.AI_ENTRY])
-            self.assertIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
-            self.assertIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
+            self.assertNotIn(b"V2_BestAI_AttachPersonas(require(", kit[package.AI_ENTRY])
+            self.assertNotIn(b"V2_BestAI_Strat_AttachPersonas(require(", kit[package.AI_STRATEGIC_ENTRY])
             self.assertIn(
                 b"V2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiStage6').create(require))",
                 kit[package.AI_STRATEGIC_ENTRY],

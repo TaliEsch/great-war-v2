@@ -14,6 +14,7 @@ local stock_ok = ok_stock
 
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
+local PersonasData, PersonasRule
 local deps_ok = stock_ok
 
 local function load_dep(loader)
@@ -67,6 +68,22 @@ local function load_modules()
     if not (AttackData and AttackRule and AttackAdapter) then
         AttackData, AttackRule, AttackAdapter = nil, nil, nil
     end
+    PersonasData = load_optional_dep(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = load_optional_dep(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
@@ -86,8 +103,8 @@ local HOST = {
     AttackData = AttackData,
     AttackRule = AttackRule,
     AttackAdapter = AttackAdapter,
-    PersonasData = nil,
-    PersonasRule = nil,
+    PersonasData = PersonasData,
+    PersonasRule = PersonasRule,
     witness = nil,
     tick_timer = nil,
     runtime = nil,

@@ -15,6 +15,7 @@ local stock_ok = ok_stock
     and type(InitializeAI) == 'function'
 
 local Core, Store, Util, StratData, StratRule, StratAdapter
+local PersonasData, PersonasRule
 local deps_ok = stock_ok
 
 local function require_table(fn)
@@ -27,6 +28,14 @@ local function require_table(fn)
     end
     deps_ok = false
     return nil
+end
+
+local function require_optional_table(fn)
+    if not deps_ok then
+        return nil
+    end
+    local ok, mod = pcall(fn)
+    return (ok and type(mod) == 'table') and mod or nil
 end
 
 if deps_ok then
@@ -48,6 +57,22 @@ if deps_ok then
     Util = require_table(function()
         return require('V2.Util')
     end)
+    PersonasData = require_optional_table(function()
+        return require('V2.Mechanics.general_personasData')
+    end)
+    PersonasRule = require_optional_table(function()
+        return require('V2.Mechanics.general_personas')
+    end)
+    if
+        not (
+            PersonasData
+            and PersonasRule
+            and type(PersonasRule.valid_personas) == 'function'
+            and PersonasRule.valid_personas(PersonasData)
+        )
+    then
+        PersonasData, PersonasRule = nil, nil
+    end
 end
 
 local function capture_stock_origs(host)
@@ -72,8 +97,8 @@ local function init_host()
         data = StratData,
         rule = StratRule,
         adapter = StratAdapter,
-        personas_data = nil,
-        personas_rule = nil,
+        personas_data = PersonasData,
+        personas_rule = PersonasRule,
         runtime = nil,
         hydrated_root = nil,
         witness = nil,
