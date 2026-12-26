@@ -1769,7 +1769,7 @@ end
 local function test_march_orders_decision_wrapper_and_same_vm_cleanup()
     local logs, senv, link, ticket, w = make_verdun_g1_case(64, false)
     local clock, obj_sigs, global_sigs = make_stock_timer_clock(), {}, {}
-    local stock_calls, stock_args, freeze_before_stock = 0, nil, false
+    local stock_calls, stock_args, freeze_before_stock = 0, {}, false
     local main_timer = clock.create()
     clock.start(main_timer, false, 45, function() end)
     ---@type table?
