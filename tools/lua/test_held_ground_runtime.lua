@@ -977,6 +977,7 @@ local function verify_paid_turn_gate(d)
     check(d.can_edit_work(2500, 4000) == false and d.can_edit_work(-6000, -6000) == true, 'can_edit_work')
     local shown, declined_why, sold_calls, debit_calls = 0, nil, 0, 0
     local rt = {
+        config = { effects = false },
         core = Core,
         store = Store,
         util = Util,
@@ -1027,13 +1028,13 @@ local function verify_paid_turn_gate(d)
     }, {
         player = 1,
         side = 'F1',
-        heading = 90.022003173828125,
+        heading = 'north',
         works = {
             [401] = {
                 id = 401,
                 side = 'F1',
                 tag = 'B',
-                angle = 270.0,
+                angle = 269.97802734375,
                 x = 2500,
                 rawY = 4000,
                 flags = '001',
