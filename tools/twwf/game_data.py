@@ -1059,6 +1059,13 @@ FORT_IMPORTS = {
     for family in ("02_TMP_FORT_A", "02_TMP_FORT_B", "02_TMP_FORT_C", "06_TMP_FORT")
     for variant in (1, 2)
 }
+# Staged optional AI Cheats modules loaded via pcall by Strategic/Tactical AI;
+# permitted absent only in partial archives before player_front bundles ModSettings.
+OPTIONAL_AI_CHEATS_IMPORTS = {
+    "V2.Mechanics.ai_cheats",
+    "V2.Mechanics.ai_cheatsData",
+    "ModSettings.AICheatsBridge",
+}
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1135,6 +1142,15 @@ def imports(mod, scripts, rows, stock):
             continue
         if name in modules:
             require(name not in MAP_IMPORTS, f"{loc}: shadowed map {name}")
+            continue
+        if name in OPTIONAL_AI_CHEATS_IMPORTS:
+            ai_callers = {
+                str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"),
+                str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"),
+            }
+            require(loc.rsplit(":", 1)[0] in ai_callers, f"{loc}: unexpected optional cheats import {name}")
+            repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
+            require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
