@@ -467,7 +467,7 @@ done
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-write-spec >spec-output 2>&1 || fail "workshop-host: write spec"
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/InstanceServerG64.exe" step3-positive >wine-output 2>&1 || fail "workshop-host: run ($?)"
     shopt -s nullglob dotglob
-    local wh_files=(play-evidence/P107w/loader/*)
+    wh_files=(play-evidence/P107w/loader/*)
     [[ ${#wh_files[@]} == 1 ]] || fail "workshop-host: expected one step3 log"
     grep -qE '^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z event=workshop_loader dry_run=1 discovered=12 enabled=10 loaded=4 skipped=6 crash_recovered=0$' "${wh_files[0]}" || fail "workshop-host: missing utc workshop_loader dry_run=1 line"
     echo "Workshop host end-to-end synthetic: PASS"
