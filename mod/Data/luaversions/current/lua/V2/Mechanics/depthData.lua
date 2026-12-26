@@ -6,6 +6,7 @@
 ---@field awayX integer
 ---@field awayY integer
 ---@field title? string # Custom deployment heading. Stock supplies its own.
+---@field relief? table<string,integer[][]> # Ordered Basic centres by army.
 ---@field stock? boolean
 ---@field late? string
 

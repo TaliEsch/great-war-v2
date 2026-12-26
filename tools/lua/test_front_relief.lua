@@ -507,6 +507,14 @@ return function(confirm, fixture, source, make)
     uncertain(confirm, fresh)
     surveyed(confirm, fresh, env.depthData.sites.bezonvaux)
     newFields(confirm, fresh, env)
+    local old = env.depthData
+    env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    for level = 1, 4 do
+        local site = env.depthData.sites[env.depthData.routes[19].sites[level]]
+        delivered(confirm, fresh(false, 19, level), site.relief.F1)
+        delivered(confirm, fresh(true, 19, level), site.relief.F2)
+    end
+    env.depthData = old
     env.reliefLine = env.relief
     return fresh, env
 end

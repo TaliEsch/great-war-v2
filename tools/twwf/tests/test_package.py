@@ -238,6 +238,7 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(package, "original", side_effect=pins.__getitem__),
             patch("tools.maps.mapformat.advance.baked", return_value={}),
+            patch("tools.maps.mapformat.defence.baked", return_value={}),
             patch.object(package, "front_stock"),
             patch.object(package, "intel_stock") as intel,
             patch.object(package, "rain_stock") as rain,
@@ -295,11 +296,13 @@ class CombinedTrialTest(DailyPair):
             patch.object(package, "ORDER_REVISION", "HEAD"),
             patch.object(package, "_personalities", return_value=self._FRONT_PERS),
             patch("tools.maps.mapformat.advance.baked", return_value={}) as bake,
+            patch("tools.maps.mapformat.defence.baked", return_value={}) as deploy,
         ):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
             self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
+            self._assert_sectors(files, deploy)
             self.assertEqual(files[FIELDS], self.pair[FIELDS])
             self.assertEqual(rows(files)[: len(rows(self.pair))], rows(self.pair))
             self.assertTrue(any(row[0] == "TEXT_V2_REVERSE_PAY" for row in rows(files)))
@@ -346,7 +349,7 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(files[key], self.order[key])
             group = ET.fromstring(files[package.CONFIG]).find("ModConfig/AdditionalInstancesXMLFiles")
             self.assertEqual(
-                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_Fields.xml"]
+                [i.text for i in group], ["V2_March.xml", "V2_Advance.xml", "V2_Ornes.xml", "V2_CampaignFields.xml", "V2_Fields.xml"]
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
             self.assertEqual(len(seats), 4)
@@ -371,6 +374,28 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
+
+    def _assert_sectors(self, files, deploy):
+        fields = ET.fromstring(files[player_front.SECTORS])
+        self.assertEqual(len(fields), 4)
+        counts = [3, 2, 3, 2]
+        for depth, (entry, call) in enumerate(zip(fields, deploy.call_args_list, strict=True)):
+            folder, pins, spec, width = call.args
+            name = "verdun" + "abcd"[depth]
+            self.assertEqual(folder, package.WORK / "baked" / name)
+            self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
+            leaf = entry.attrib["Name"]
+            self.assertTrue(leaf.startswith(f"V2_VERDUN_D{depth}_"))
+            self.assertEqual(spec["leaf"], leaf)
+            self.assertEqual(entry.findtext("MapFileName"), leaf + ".ted")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchOrders.lua")
+            for bank, sign in (("NORTH", 1), ("SOUTH", -1)):
+                starts = spec["starts"][bank]
+                self.assertEqual(len(starts), counts[depth])
+                self.assertTrue(all(y * sign > 0 for _, y in starts))
+            if depth:
+                self.assertEqual(spec["away"], [last[0], last[1] + 22400])
+            last = spec["home"]
 
     def reject_player_shortcuts(self, files):
         for name in player_front.ADAPTERS:
