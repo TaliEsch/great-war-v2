@@ -513,4 +513,67 @@ done
     [[ ${#wh_files[@]} == 1 ]] || fail "workshop-host-writes: expected one step3 log"
     grep -qE '^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z event=workshop_loader dry_run=0 ' "${wh_files[0]}" || fail "workshop-host-writes: missing utc workshop_loader dry_run=0 line"
     echo "Workshop host store bridge writes synthetic: PASS"
+
+    # ClientG64.exe opt-in 2-hook TGWV2-only bridge synthetic suite.
+    check_client_case() (
+        local name=$1 step=3 line1='' line2=''
+        mkdir -p "$scratch/cases/$name/play-evidence/P107c/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107c/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        case $name in
+            client-no-spec)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker ;;
+            client-step2-skip)
+                step=2
+                printf 'enable=1\nstep=2\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec" ;;
+            client-bad-pin)
+                cp "$prod/version.dll" .
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                line1='step=3 trigger=attach marker=1 path=1 match=0 pin_err=24'
+                line2='host=0 host_abi=0 module=0 module_abi=0 spec=0 spec_err=skipped mode=client_bridge log_only=1 hooks=0 hook_err=skipped armed=0 shutdown=0' ;;
+            client-positive)
+                printf 'enable=1\nstep=3\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\cases\\workshop\\store\nworkshop_root=Z:%s\\cases\\workshop\\mods\n' \
+                    "${scratch//\//\\}" "${scratch//\//\\}" > tgwv2_modules/workshop.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
+                line1='step=3 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_bridge log_only=1 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+            client-writes)
+                step=4
+                printf 'enable=1\nstep=4\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+                printf 'schema=1\nstore_dir=Z:%s\\cases\\workshop\\store\nworkshop_root=Z:%s\\cases\\workshop\\mods\n' \
+                    "${scratch//\//\\}" "${scratch//\//\\}" > tgwv2_modules/workshop.spec
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_bridge log_only=0 hooks=2 hook_err=none armed=1 shutdown=0' ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output 2>&1 || fail "$name: client test ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        if [[ -z $line2 ]]; then
+            [[ ${#files[@]} == 0 ]] || fail "$name: unexpected client log"
+            if grep -Fq 'tgwv2:' wine-output; then fail "$name: unexpected debug breadcrumb"; fi
+        else
+            [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^client-step${step}-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one client-step${step} log"
+            local pid=${BASH_REMATCH[1]} utc
+            utc=$(head -n 1 "${files[0]}" | cut -d' ' -f1)
+            [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+            printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+                "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+            if [[ $name == client-positive || $name == client-writes ]]; then
+                grep -q 'event=bridge_attach vm=1 mode=client_tgwv2 tgwv2=1 blacklist=1$' "${files[0]}" || fail "$name: attach"
+                grep -q 'event=bridge_detach vm=1 calls=' "${files[0]}" || fail "$name: detach"
+                if grep -q 'event=workshop_loader' "${files[0]}"; then fail "$name: workshop_loader must never run on client"; fi
+            fi
+        fi
+        echo "Client bridge synthetic: $name"
+    )
+    for scenario in client-no-spec client-step2-skip client-bad-pin client-positive client-writes; do
+        check_client_case "$scenario"
+    done
 )

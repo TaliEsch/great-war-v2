@@ -1123,6 +1123,39 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
     return 0;
 }
 
+inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, bool expect_log_only) {
+    if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
+        return 81;
+    }
+    Sleep(20);
+    Step3World& w = world();
+    fake_call_global_function(&w.managed1, "PG_Initialize_Sandbox", nullptr);
+    const int env_mt = w.vm1.tables[static_cast<std::size_t>(w.vm1.localg_tid)].mt_id;
+    const FakeVal idx_tbl = table_get_str(&w.vm1, env_mt, "__index");
+    if (env_mt < 0 || idx_tbl.type != kLuaTTable) {
+        return 82;
+    }
+    // Client bridge MUST NEVER expose V2Engine or load TGWV2_DeepFront.dll.
+    if (table_get_str(&w.vm1, idx_tbl.table_id, "V2Engine").type != kLuaTNil ||
+        GetModuleHandleW(L"TGWV2_DeepFront.dll") != nullptr) {
+        return 83;
+    }
+    const FakeVal tgwv2 = table_get_str(&w.vm1, idx_tbl.table_id, "TGWV2");
+    if (tgwv2.type != kLuaTTable || tgwv2.table_id < 0 || w.vm1.blacklisted_count < 6) {
+        return 84;
+    }
+    const int proxy_mt = w.vm1.tables[static_cast<std::size_t>(tgwv2.table_id)].mt_id;
+    const FakeVal mt_tag = table_get_str(&w.vm1, proxy_mt, "__metatable");
+    if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2") {
+        return 85;
+    }
+    if (!check_workshop_store_if_requested(w.vm1, expect_log_only, true)) {
+        return 86;
+    }
+    fake_lua_close(as_lua(&w.vm1));
+    return 0;
+}
+
 } // namespace tgwv2::fake_step3
 
 #endif

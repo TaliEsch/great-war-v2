@@ -25,6 +25,7 @@ from pathlib import Path
 
 EXPECTED_BUILD = "17044257"
 EXPECTED_SERVER_SHA256 = "7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60"
+EXPECTED_CLIENT_SHA256 = "0bf2379ae8c2b67fb3d858a2d0eafef6f6db84aed0d68eb2928b5c96d5d6f6d8"
 DEFAULT_SPEC_DIR = Path(__file__).resolve().parents[2] / "engine" / "specs"
 
 IMAGE_SCN_MEM_EXECUTE = 0x20000000
@@ -802,33 +803,39 @@ def _check_hook_entry(pe: PEImage, prefix: str, kv: dict[str, str], name: str, r
     return rva
 
 
-def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify bridge.spec hooks, 28 LuaJIT API prologues, and offset bounds."""
+def verify_bridge_spec(
+    pe: PEImage,
+    text: str,
+    expected_log_only: int | None,
+    *,
+    prefix: str = "bridge",
+) -> SpecReport:
+    """Verify bridge.spec or client_bridge.spec hooks, 28 LuaJIT API prologues, and offset bounds."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)
     if len(text) >= MAX_BRIDGE_BYTES:
-        rep.errors.append("bridge:file_too_large")
+        rep.errors.append(f"{prefix}:file_too_large")
     if tuple(order) != BRIDGE_KEYS:
-        rep.errors.append("bridge:key_order_or_set_mismatch")
+        rep.errors.append(f"{prefix}:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
-    rep.errors.extend(check_header_common(pe, "bridge", kv, "3", expected_log_only))
+    rep.errors.extend(check_header_common(pe, prefix, kv, "3", expected_log_only))
     lo = parse_dec(kv["log_only"])
     if lo in (0, 1):
         rep.log_only = lo
 
     for h in ("call_global", "lua_close"):
-        _check_hook_entry(pe, "bridge", kv, h, rep)
+        _check_hook_entry(pe, prefix, kv, h, rep)
 
     for k in BRIDGE_API_KEYS:
-        if check_api_entry(pe, f"bridge.{k}", kv[k], rep.errors) is not None:
+        if check_api_entry(pe, f"{prefix}.{k}", kv[k], rep.errors) is not None:
             rep.prologue_verified.append(k)
 
     for k in ("off_managed_script", "off_script_state"):
         v = parse_hex(kv[k])
         if v is None or v >= MAX_BRIDGE_OFFSET or (v % PTR_ALIGN != 0):
-            rep.errors.append(f"bridge.{k}:offset_invalid")
+            rep.errors.append(f"{prefix}.{k}:offset_invalid")
         else:
             rep.unproven_bounds_only.append(k)
     return rep
@@ -1222,6 +1229,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=Path(os.environ["TGWV2_SERVER_BIN"]) if "TGWV2_SERVER_BIN" in os.environ else None,
         help="Pinned build 17044257 server binary (or set TGWV2_SERVER_BIN)",
     )
+    ap.add_argument(
+        "--client-bin",
+        type=Path,
+        default=Path(os.environ["TGWV2_CLIENT_BIN"]) if "TGWV2_CLIENT_BIN" in os.environ else None,
+        help="Optional pinned build 17044257 client binary to verify client_bridge.spec (or set TGWV2_CLIENT_BIN)",
+    )
     ap.add_argument("--carryover-spec", type=Path, default=None, help="Optional override path for carryover.spec")
     ap.add_argument(
         "--expected-carryover-schema",
@@ -1246,6 +1259,28 @@ def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
         return None, f"{label}:non_ascii"
     except OSError:
         return None, f"{label}:read_error"
+
+
+def _verify_optional_client_bridge(
+    client_bin: Path | None,
+    mods: Path,
+    expected_log_only: int | None,
+    summaries: list[str],
+) -> list[str]:
+    if client_bin is None:
+        return []
+    if not client_bin.is_file():
+        return ["client_bridge:missing_client_bin"]
+    try:
+        client_pe = PEImage(client_bin, expected_sha256=EXPECTED_CLIENT_SHA256)
+    except (OSError, ValueError):
+        return ["client_bridge:client_binary_invalid_or_sha256_mismatch"]
+    cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
+    if cb_err is not None or cb_text is None:
+        return [cb_err or "client_bridge.spec:read_error"]
+    rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
+    summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
+    return rcb.errors
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1284,6 +1319,7 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
+    all_errors.extend(_verify_optional_client_bridge(args.client_bin, mods, args.expected_log_only, summaries))
 
     if args.check_pin:
         if args.bundle_dir is None:

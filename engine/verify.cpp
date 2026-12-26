@@ -14,7 +14,7 @@ DWORD last_error_or(DWORD fallback) {
     const DWORD error = GetLastError();
     return error != 0 ? error : fallback;
 }
-DWORD matching_digest(HCRYPTHASH hash) {
+DWORD matching_digest(HCRYPTHASH hash, const Pin& pin) {
     std::array<BYTE, 32> bytes{};
     DWORD size = bytes.size();
     if (CryptGetHashParam(hash, HP_HASHVAL, bytes.data(), &size, 0) == 0) {
@@ -29,11 +29,11 @@ DWORD matching_digest(HCRYPTHASH hash) {
         digest[2 * n] = kDigits[bytes[n] >> 4U];
         digest[(2 * n) + 1] = kDigits[bytes[n] & 15U];
     }
-    return std::string_view(digest.data(), digest.size()) == kServer.sha256 ? 0UL : ERROR_INVALID_DATA;
+    return std::string_view(digest.data(), digest.size()) == pin.sha256 ? 0UL : ERROR_INVALID_DATA;
 }
-DWORD hash_file(HANDLE file, HCRYPTHASH hash) {
+DWORD hash_file(HANDLE file, HCRYPTHASH hash, const Pin& pin) {
     std::array<BYTE, 2048> buffer{};
-    DWORD remaining = kServer.bytes;
+    DWORD remaining = pin.bytes;
     DWORD count = 0;
     while (remaining != 0) {
         const DWORD chunk = (std::min<DWORD>)(remaining, buffer.size());
@@ -51,14 +51,14 @@ DWORD hash_file(HANDLE file, HCRYPTHASH hash) {
     if (ReadFile(file, buffer.data(), 1, &count, nullptr) == 0) {
         return last_error_or(ERROR_READ_FAULT);
     }
-    return count == 0 ? matching_digest(hash) : ERROR_BAD_LENGTH;
+    return count == 0 ? matching_digest(hash, pin) : ERROR_BAD_LENGTH;
 }
-DWORD check_pin(HANDLE file) {
+DWORD check_pin(HANDLE file, const Pin& pin) {
     LARGE_INTEGER size{};
     if (GetFileSizeEx(file, &size) == 0) {
         return last_error_or(ERROR_GEN_FAILURE);
     }
-    if (!std::cmp_equal(size.QuadPart, kServer.bytes)) {
+    if (!std::cmp_equal(size.QuadPart, pin.bytes)) {
         return ERROR_BAD_LENGTH;
     }
     HCRYPTPROV provider = 0;
@@ -71,7 +71,7 @@ DWORD check_pin(HANDLE file) {
     if (CryptCreateHash(provider, CALG_SHA_256, 0, 0, &hash) == 0) {
         error = last_error_or(ERROR_GEN_FAILURE);
     } else {
-        error = hash_file(file, hash);
+        error = hash_file(file, hash, pin);
         if (CryptDestroyHash(hash) == 0 && error == 0) {
             error = last_error_or(ERROR_GEN_FAILURE);
         }
@@ -81,17 +81,23 @@ DWORD check_pin(HANDLE file) {
     }
     return error;
 }
-} // namespace
-PinStatus verify_pin(const Path& executable) {
+PinStatus verify_with_pin(const Path& executable, const Pin& pin) {
     HANDLE file = CreateFileW(executable.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                               FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         return {.matched = 0, .error = last_error_or(ERROR_OPEN_FAILED)};
     }
-    DWORD error = check_pin(file);
+    DWORD error = check_pin(file, pin);
     if (CloseHandle(file) == 0 && error == 0) {
         error = last_error_or(ERROR_INVALID_HANDLE);
     }
     return {.matched = error == 0 ? 1UL : 0UL, .error = error};
+}
+} // namespace
+PinStatus verify_pin(const Path& executable) {
+    return verify_with_pin(executable, kServer);
+}
+PinStatus verify_client_pin(const Path& executable) {
+    return verify_with_pin(executable, kClient);
 }
 } // namespace tgwv2

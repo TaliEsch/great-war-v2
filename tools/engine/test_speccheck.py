@@ -481,16 +481,61 @@ class SpecCheckTests(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn("non_lf_or_missing_trailing_newline", out.getvalue())
 
+    def test_client_bridge_cli(self) -> None:
+        pe_bytes, s2, br, co = _build_fixture_pe_and_specs()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            srv = root / "server.bin"
+            cli = root / "client.bin"
+            srv.write_bytes(pe_bytes)
+            cli.write_bytes(pe_bytes)
+            specs = root / "specs"
+            specs.mkdir()
+            (specs / "step2.spec").write_text(s2, "ascii")
+            (specs / "bridge.spec").write_text(br, "ascii")
+            (specs / "carryover.spec").write_text(co, "ascii")
+            (specs / "client_bridge.spec").write_text(br, "ascii")
+
+            with (
+                mock.patch.object(speccheck, "EXPECTED_SERVER_SHA256", pe_sha),
+                mock.patch.object(speccheck, "EXPECTED_CLIENT_SHA256", pe_sha),
+            ):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(["--server-bin", str(srv), "--client-bin", str(cli), "--spec-dir", str(specs)])
+                self.assertEqual(rc, 0, out.getvalue())
+                self.assertIn("client_bridge.spec", out.getvalue())
+                self.assertIn("VERDICT: PASS", out.getvalue())
+
+                # Tampered client binary fails SHA-256 check cleanly
+                bad_cli = root / "bad_client.bin"
+                bad_cli.write_bytes(pe_bytes + b"\x00")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(
+                        ["--server-bin", str(srv), "--client-bin", str(bad_cli), "--spec-dir", str(specs)]
+                    )
+                self.assertEqual(rc, 1)
+                self.assertIn("client_bridge:client_binary_invalid_or_sha256_mismatch", out.getvalue())
+
     def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
         s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))
         br_order, br_kv, br_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "bridge.spec").read_text("ascii"))
+        cb_order, cb_kv, cb_errs = speccheck.parse_spec_lines(
+            (ENGINE_SPECS_DIR / "client_bridge.spec").read_text("ascii")
+        )
         co_order, co_kv, co_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "carryover.spec").read_text("ascii"))
 
         self.assertEqual(s2_errs, [])
         self.assertEqual(br_errs, [])
+        self.assertEqual(cb_errs, [])
         self.assertEqual(co_errs, [])
         self.assertEqual(tuple(s2_order), speccheck.STEP2_REQUIRED_KEYS)
         self.assertEqual(tuple(br_order), speccheck.BRIDGE_KEYS)
+        self.assertEqual(tuple(cb_order), speccheck.BRIDGE_KEYS)
+        self.assertEqual(cb_kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(cb_kv["log_only"], "1")
         expected_co_keys = (
             "schema",
             "build",

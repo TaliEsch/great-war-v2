@@ -200,8 +200,12 @@ ObserveResult fail_observe(HMODULE feature, ObserveResult result) {
     return result;
 }
 
+bool is_bridge_mode(RunMode mode) {
+    return mode == RunMode::kBridge || mode == RunMode::kClientBridge;
+}
+
 DWORD invoke_module_arm(HMODULE feature, const ObserveHost& iface, const ObserveArgs& args, HookErr& hook_err) {
-    if (args.mode == RunMode::kBridge) {
+    if (is_bridge_mode(args.mode)) {
         if (args.bridge_layout == nullptr) {
             return 0UL;
         }
@@ -227,6 +231,13 @@ int format_armed_line2(std::array<char, 288>& line2, const ObserveArgs& args, DW
                          "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
                          "entries=%lu mode=carryover log_only=%lu hooks=%lu hook_err=none armed=1 shutdown=0\n",
                          entries, log_only, hooks);
+    }
+    if (args.mode == RunMode::kClientBridge) {
+        const unsigned long log_only = args.bridge_layout != nullptr ? args.bridge_layout->log_only : 1UL;
+        return _snprintf(line2.data(), line2.size(),
+                         "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_bridge log_only=%lu "
+                         "hooks=%lu hook_err=none armed=1 shutdown=0\n",
+                         log_only, hooks);
     }
     if (args.mode == RunMode::kBridge) {
         const unsigned long log_only = args.bridge_layout != nullptr ? args.bridge_layout->log_only : 1UL;
@@ -398,7 +409,8 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
     return &kOps;
 }
 
-ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext) {
+ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, const CarryoverOps* ext,
+                               bool client_only = false) {
     const HostState& state = host_state();
     return {
         .abi = kAbi,
@@ -412,8 +424,9 @@ ObserveHost build_observe_host(const unsigned char* base, DWORD image_size, cons
         .kv_get = &host_kv_get,
         .kv_del = &host_kv_del,
         .kv_clear = &host_kv_clear,
-        .ext = ext,
+        .ext = client_only ? nullptr : ext,
         .workshop_ext = state.workshop_spec_ok ? workshop_bridge_ops() : nullptr,
+        .client_only = client_only,
     };
 }
 
@@ -520,7 +533,7 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
     if (args.mode == RunMode::kCarryover) {
         hooked = arm_carryover_chain(primary, secondary, state, args, hook_err);
     } else {
-        const ObserveHost iface = build_observe_host(base, image_size, nullptr);
+        const ObserveHost iface = build_observe_host(base, image_size, nullptr, args.mode == RunMode::kClientBridge);
         hooked = invoke_module_arm(primary, iface, args, hook_err);
     }
     if (hooked == 0UL) {
@@ -584,7 +597,7 @@ DWORD expected_image_size(const ObserveArgs& args) {
         }
         return args.layout->image_size;
     }
-    if (args.mode == RunMode::kBridge) {
+    if (is_bridge_mode(args.mode)) {
         return args.bridge_layout != nullptr ? args.bridge_layout->image_size : 0UL;
     }
     return args.layout != nullptr ? args.layout->image_size : 0UL;
@@ -594,7 +607,7 @@ bool is_workshop_dry_run(const ObserveArgs& args) {
     if (args.mode == RunMode::kObserve) {
         return true;
     }
-    if (args.mode == RunMode::kBridge) {
+    if (is_bridge_mode(args.mode)) {
         return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
     }
     if (args.mode == RunMode::kCarryover) {
@@ -664,13 +677,13 @@ ObserveResult arm_requested_mode(const ObserveArgs& args, bool core_enabled, con
     if (!core_enabled && args.mode == RunMode::kCarryover) {
         return arm_bridge_only_for_disabled_core(args, base, image_size);
     }
-    if (!core_enabled && args.mode != RunMode::kBridge) {
+    if (!core_enabled && !is_bridge_mode(args.mode)) {
         return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone, .hook_err = HookErr::kSkipped};
     }
     if (args.mode == RunMode::kCarryover) {
         return arm_carryover_modules(args, base, image_size);
     }
-    const std::wstring_view leaf = args.mode == RunMode::kBridge ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
+    const std::wstring_view leaf = is_bridge_mode(args.mode) ? L"TGWV2_LuaBridge.dll" : L"TGWV2_DeepFront.dll";
     HMODULE feature = load_feature_module(leaf);
     if (feature == nullptr) {
         return {.module = 0, .module_abi = 0, .spec_ok = 1, .spec_err = SpecErr::kNone};
@@ -693,7 +706,8 @@ ObserveResult observe(const ObserveArgs* args) {
     }
     init_workshop_state(*args);
     const ObserveResult res = arm_requested_mode(*args, host_state().core_dll_enabled, base, image_size);
-    if (res.armed == 1UL) {
+    // Workshop DLLs load exclusively on InstanceServerG64.exe; ClientG64.exe only exposes the TGWV2 store bridge.
+    if (res.armed == 1UL && args->mode != RunMode::kClientBridge) {
         maybe_run_workshop_loader(*args);
     }
     return res;

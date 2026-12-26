@@ -398,11 +398,14 @@ int handle_write_spec(std::string_view mode) {
 }
 int handle_write_bridge_spec(std::string_view mode) {
     tgwv2::Path path{};
-    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\bridge.spec")) {
+    const bool is_client = mode.starts_with("client-write-spec");
+    const std::wstring_view leaf = is_client ? L"tgwv2_modules\\client_bridge.spec" : L"tgwv2_modules\\bridge.spec";
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, leaf)) {
         return 32;
     }
     const DWORD bad_size = mode == "step3-write-spec-bad-size" ? 0x20000UL : 0UL;
-    const unsigned long log_only = mode == "step3-write-spec-writes" ? 0UL : 1UL;
+    const unsigned long log_only =
+        (mode == "step3-write-spec-writes" || mode == "client-write-spec-writes") ? 0UL : 1UL;
     const bool bad_hook = mode == "step3-write-spec-bad-hook";
     const bool bad_api = mode == "step3-write-spec-bad-api";
     return tgwv2::fake_step3::write_bridge_spec(path,
@@ -514,10 +517,14 @@ int wait_for_workshop_log_line() {
 
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
-           mode == "step3-workshop-writes";
+           mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes";
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
+    if (mode == "client-positive" || mode == "client-writes") {
+        return tgwv2::fake_step3::verify_client_bridge(step3_base.orig_cg, step3_base.orig_lc,
+                                                       mode == "client-positive");
+    }
     const bool is_workshop = mode == "step3-workshop-host" || mode == "step3-workshop-writes";
     const bool log_only = mode != "step3-writes" && mode != "step3-workshop-writes";
     const int rc =
@@ -551,13 +558,14 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
 }
 bool is_write_spec_mode(std::string_view mode) {
     return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
-           mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec");
+           mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec") ||
+           mode.starts_with("client-write-spec");
 }
 int handle_write_mode(std::string_view mode) {
     if (mode.starts_with("step4-write-spec")) {
         return handle_write_carryover_spec(mode);
     }
-    if (mode.starts_with("step3-write-spec")) {
+    if (mode.starts_with("step3-write-spec") || mode.starts_with("client-write-spec")) {
         return handle_write_bridge_spec(mode);
     }
     return handle_write_spec(mode);

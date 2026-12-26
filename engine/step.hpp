@@ -64,6 +64,7 @@ enum class RunMode : std::uint8_t {
     kSwap = 2,
     kBridge = 3,
     kCarryover = 4,
+    kClientBridge = 5,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -302,6 +303,7 @@ struct ObserveHost {
     void (*kv_clear)() = nullptr;
     const CarryoverOps* ext = nullptr;
     const WorkshopBridgeOps* workshop_ext = nullptr;
+    bool client_only = false;
 };
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;
@@ -488,6 +490,7 @@ inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
            WriteFile(log, data, length, &written, nullptr) != 0 && written == length && FlushFileBuffers(log) != 0;
 }
 PinStatus verify_pin(const Path& executable);
+PinStatus verify_client_pin(const Path& executable);
 void start_probe(HMODULE self, bool from_attach);
 DWORD pe_image_size(const unsigned char* base);
 HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, const HookRequest& request);

@@ -177,6 +177,7 @@ if root.name in ('modsettings_strat_relay', 'modsettings_tac_relay'):
     config['workspace.library'] = [str(root.parent / 'modsettings_map_relay/mod')]
 if root.name == 'setupui':
     config['workspace.library'].append(str(root.parent / 'modsettings_ui/mod'))
+    config['workspace.library'].append(str(root.parent / 'modsettings_dll_ui/mod'))
 for library in config.get('workspace.library', []):
     if not Path(library).is_dir():
         sys.exit(f'LuaLS: missing required library {library}')
