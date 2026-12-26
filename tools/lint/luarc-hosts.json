@@ -417,5 +417,61 @@
         "require": "fun(name: string): any",
         "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?)}",
         "V2Engine": "{Log: (fun(level: 'INFO', message: string): boolean?, string?), KV_Get: (fun(key: string): string?, string?), KV_Del: (fun(key: string): boolean?, string?), Check_Structure_Placement: (fun(name: string, id: integer, x: number, y: number, angle: number): boolean?, string, integer?)}?"
+    },
+    "aistage1": {
+        "require": "fun(name: string): any",
+        "InitializeAI": "fun(player: integer)",
+        "LoadGameplayData": "fun(data: string)",
+        "V2_BestAI_State": "table?",
+        "AIData": "{GamePhase?: string, OffensiveMode?: boolean, IsNotHistorical?: boolean, TutorialActive?: boolean, AIPlayer?: any, HumanPlayer?: any, MyHQTrench?: any, MyControlPoints?: table, SpottedEnemyCompanies?: table, AllMyArtillery?: table, ObjectsToTrack?: table, Assets?: table}?",
+        "PreBattleManager": "{PurchaseTrenches: (fun(self: table, player: any, supply: number, layout: table): number?), Supplement: (fun(self: table, amount: number, threshold: number): number)}",
+        "OffenseManager": "{Init: (fun(self: table, player: any, gd: table): any), Director?: (fun(self: table, ...: any): any), ScoutCheck: (fun(self: table, ...: any): any), CoordinateAttackers?: (fun(self: table, data: table?, ...: any): any)}",
+        "DefenseManager": "{GamePhaseStarted?: boolean, TrenchManager?: table, AllocateDefenses: (fun(self: table, trenches: table): any), AllocateTrenches?: (fun(self: table, list: table, trenches?: table, focus_rally?: boolean): any)}",
+        "AbilityManager": "{LaunchAirMission: (fun(self: table, pos: table, mission: string): any), RequestArtillery?: (fun(self: table, data: table?, ...: any): any)}",
+        "Misc": "{GetObjectsInRadius: (fun(pos: table, radius: number): table?), IsObjectValid: (fun(obj: any): boolean)}",
+        "PGGame": "{Get_Is_Campaign?: (fun(): boolean), Is_Object_Valid: (fun(ref: any): boolean), Get_Object_ID: (fun(ref: any): integer?), Get_Object_By_ID: (fun(id: integer): any), Get_Object_Owner_Player: (fun(ref: any): any), Get_Player_Faction?: (fun(player: any): string?), Get_Object_Type_Name: (fun(ref: any): string?), Get_Object_Classification: (fun(ref: any): string?), Get_Object_X: (fun(ref: any): number?), Get_Object_Y: (fun(ref: any): number?), Get_Object_Facing: (fun(ref: any): number?), Get_Player_Currency: (fun(player: any): number?), Get_Object_Attribute_Value: (fun(player: any, attr: string): number?), Get_Company_From_Object: (fun(obj: any): any), Get_Company_Health: (fun(company: any): number?), Is_Object_In_State: (fun(ref: any, state: string): boolean?), Register_Object_Signal?: (fun(obj: any, sig: string, fn: fun(data: table?, params: table?), user_data?: any): any), Unregister_Object_Signal?: (fun(handle: any)), Create_ObjectSet: (fun(): any), ObjectSet_Values: (fun(set: any): (fun(): any)), Collect_Objects_By_Classification: (fun(set: any, kind: string)), Collect_Player_Objects: (fun(set: any, player: any)), Get_Companies_Occupying_Trench: (fun(trench: any, set: any)), Get_Trench_Occupied_By_Company?: (fun(company: any): any), Create_Timer: (fun(): userdata?), Start_Timer: (fun(handle: userdata, repeat_flag: boolean, seconds: number, fn: fun())), Is_Timer_Active: (fun(handle: userdata): boolean), Stop_Timer: (fun(handle: userdata))}",
+        "PGServer": "{Get_Current_Front_Battle_Count: (fun(): integer), Can_See_Position: (fun(player: any, x: number, y: number): boolean?), Order_Company_Garrison_Trench: (fun(company: any, trench: any): any), Order_Company_Ungarrison?: (fun(company: any): any), Order_Company_With_Target_Position: (fun(company: any, order: string, x: number, y: number): any), Can_Ability_Target_Position: (fun(obj: any, ability: string, x: number, y: number): boolean?), Use_Ability_Item_With_Target_Position: (fun(obj: any, ability: string, x: number, y: number, facing?: number): boolean?)}"
+    },
+    "aistage1test": {
+        "PGServer": "{Console_Log: (fun(text: string))}?"
+    },
+    "setupui": {
+        "PG_Import": "fun(name: string): any",
+        "ScriptRootPath": "string",
+        "loadfile": "fun(path: string): (function?, string?)",
+        "require": "fun(name: string): any",
+        "PG": "{IsLoad: boolean}"
+    },
+    "modsettings_srv": {
+        "require": "fun(name: string): any",
+        "ModSettingsServer": "table?",
+        "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Client_Send_Network_Message: (fun(broadcast: boolean, msg: string, param: string))}?"
+    },
+    "modsettings_ui": {
+        "require": "fun(name: string): any",
+        "ModSettings": "table?",
+        "ModSettingsPending": "table?",
+        "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
+        "Client_Start_SFX_Event_2D": "(fun(name: string))?",
+        "GUI_Construct_Dialog_Params": "(fun(name: string, text: string, handler: fun(name: string, idx: integer)): table)?",
+        "GUI_Display_Dialog_Box": "(fun(params: table))?",
+        "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Server_Send_Network_Message: (fun(msg: string, param: string))}?"
+    },
+    "modsettings_probe_a": {
+        "ModSettings": "{Register: (fun(spec: table): boolean, string), Set: (fun(mod_id: string, key: string, val: any): any)}?",
+        "ModSettingsPending": "table?"
+    },
+    "modsettings_probe_b": {
+        "require": "fun(name: string): any",
+        "Main_Common": "fun()?",
+        "V2_TESTProbeBStockCommon": "fun()?"
+    },
+    "aistage6": {
+        "require": "fun(name: string): any",
+        "InitializeAI": "fun(player: integer, faction: any)",
+        "V2_BestAI_StratState": "table?",
+        "TGWStrategicAI": "{AIPlayer?: any, TotalOwnedRegions?: integer, StrategicGoldBalance?: number, StrategicSupplyBalance?: number, StrategicGoldToSupplyConversionAmount?: number, Supply_PlannedAssaultMinimum?: number, Supply_DesiredMinimumBalance?: number, Supply_DesiredMaximumBalance?: number, Gold_ConvertAbundantSupplyTotal?: number, Defense_CorpsVersusEnemyRatio?: number, AttackPlanning_PrimaryAssaultScoreTarget?: number, Behavior_MinimumAttackCorps?: integer, Behavior_MinimumDefenseCorps?: integer, Behavior_MaximumDefenseCorps?: integer, Behavior_MaximumAttackCorps?: integer, Behavior_MaximumAttacksPlanned?: integer, Behavior_MaximumAttacksPerTurn?: integer, AttackPlanning_MinimumWaitTime?: integer, CorpsInfantryBuildCount?: integer, MaxBuildTanks?: integer, MaxBuildArtillery?: integer, MaxBuildAircraft?: integer, InitialHeatMapDone?: boolean, NationalityFrench?: integer, TYPE_INFANTRY?: any, TYPE_TANK?: any, TYPE_ARTILLERY?: any, TYPE_AIRCRAFT?: any, MOVEMENT_TYPE_AIRCRAFT?: integer, MOVEMENT_TYPE_ARTILLERY?: integer, MOVEMENT_TYPE_TANKS?: integer, ESPIONAGE_TYPE_REGION_INTEL?: integer, ESPIONAGE_TYPE_ARMY_INTEL?: integer, ESPIONAGE_TYPE_COUNTER_INTEL?: integer, ESPIONAGE_TYPE_THEFT?: integer, ESPIONAGE_TYPE_SABOTAGE?: integer, OwnedRegions?: table[], AssaultsPlanned?: table[], HeatMap?: any, HeatMapSize?: integer, GameRound?: integer, CorpsShoppingList?: string[], CorpsShoppingListPrices?: number[], MovementOrders?: table[], UpdateCurrency: (fun(self: table, disable_print?: boolean)), BuildCorpsShoppingList: (fun(self: table)), OnAIClearedToStart?: (fun(data: any, params: any): any), EndTurn?: (fun(self: table): any), ConvertCurrencyToSupply?: (fun(self: table): any), Purchase?: (fun(self: table): any), PurchaseUnits?: (fun(self: table): any), PlanAttacks?: (fun(self: table): any), ConductMovement?: (fun(self: table): any), CanMoveCorps?: (fun(self: table, regions: table[], from_idx: integer, to_idx: integer, move_type: integer, nat_check: integer): integer, string?), ConductEspionage?: (fun(self: table): any), BuildStructures?: (fun(self: table): any)}?",
+        "PGGame": "{Get_Object_Attribute_Value: (fun(player: any, attr: string): number?), Char_Ptr_To_LuaString: (fun(ptr: any, len: integer): string)}",
+        "PGAI": "{AIUtilStrategic_Get_Buildable_Object_List_Count: (fun(cat: any): integer), AIUtilStrategic_Get_Buildable_Object_List: (fun(cat: any): any), AIUtilStrategic_Get_Region_Corps_Type_Count: (fun(rid: integer, cat: any): integer), AIUtilStrategic_Get_Buildable_Structure_List: (fun(rid: integer): any), AIUtilStrategic_Get_Buildable_Structure_List_Count: (fun(rid: integer): integer), AIUtilStrategic_Get_Region_Structures: (fun(rid: integer): any), AIUtilStrategic_Get_Region_Structures_Count: (fun(rid: integer): integer), AIUtilStrategic_Get_Espionage_Mission_Resource_Cost: (fun(mtype: integer): number?), AIUtilStrategic_Convert_Resources_To_Supply: (fun(amount: number): boolean?), AIUtilStrategic_Build_Object: (fun(name: string, rid: integer): boolean?)}"
     }
 }

@@ -11,6 +11,27 @@ from tools.twwf import breach, game_data
 from tools.twwf import package as pkg
 
 
+def _build_standalone(winner, scale):
+    if winner == "layers":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.LAYERS_GUIDE)
+        return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
+    if winner == "bombers":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.BOMBERS_GUIDE)
+        src = pkg.WORK / "game/ModTools/src"
+        pkg.bombers_stock(src)
+        out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+        return pkg.bombers_archive(rev, out, lambda root: game_data.check_xml(root, src))
+    if winner == "modsettings":
+        pkg.require(scale is None)
+        rev = pkg.revision(pkg.MODSETTINGS_GUIDE)
+        src = pkg.WORK / "game/ModTools/src"
+        out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+        return pkg.modsettings_archive(rev, out, lambda root: game_data.check_xml(root, src))
+    return None
+
+
 def build(*, winner, scale):
     """Check the private stock family and exercise extracted scripts in the Lua harness."""
     os.umask(0o077)
@@ -40,15 +61,17 @@ def build(*, winner, scale):
                 pkg.rain_buyer(lua, root, src)
 
         return pkg.campaign_archive(rev, out, check_campaign, kit=winner)
-    if winner == "layers":
-        pkg.require(scale is None)
-        rev = pkg.revision(pkg.LAYERS_GUIDE)
-        return pkg.layers_archive(rev, Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK)))
+    standalone = _build_standalone(winner, scale)
+    if standalone is not None:
+        return standalone
     readers = {
         "deepfront": (pkg.ENTRENCH_GUIDE, partial(pkg.advance_archive, mode="deepfront"), "front_memory"),
         "recreate": (pkg.HELD_GUIDE, pkg.recreate_archive, "front_memory"),
         "c5": (pkg.LINE_GUIDE, partial(pkg.advance_archive, mode="c5"), "front_memory"),
         "ai": (pkg.MEASURE_GUIDE, pkg.measure_archive, "test_entry"),
+        "ai-stage1": (pkg.STAGE1_AI_GUIDE, pkg.stage1_ai_archive, "test_enemy_commander"),
+        "ai-stage2": (pkg.STAGE2_AI_GUIDE, pkg.stage2_ai_archive, "test_enemy_commander_stage2"),
+        "ai-stage6": (pkg.STAGE6_AI_GUIDE, pkg.stage6_ai_archive, "test_enemy_commander_strategic"),
         "c6": (pkg.RELOAD_GUIDE, partial(pkg.advance_archive, mode="c6"), "front_memory"),
         "c4": (pkg.DAMAGE_GUIDE, partial(pkg.advance_archive, mode="c4"), "front_memory"),
         "holdline": (pkg.HOLDLINE_GUIDE, pkg.holdline_archive, "test_verdun"),
@@ -197,7 +220,18 @@ def _replay(root, reader, winner, scale, lua):
     }
     if winner in controls:
         subprocess.run([lua, "tools/lua/finish.lua", *paths, *controls[winner]], cwd=pkg.ROOT, check=True)
-    if winner in {"upkeep", "commission", "bread", "drill", "breach", "recreate", "c2"}:
+    if winner in {
+        "upkeep",
+        "commission",
+        "bread",
+        "drill",
+        "breach",
+        "recreate",
+        "c2",
+        "ai-stage1",
+        "ai-stage2",
+        "ai-stage6",
+    }:
         game_data.check_xml(root, src)
     if winner in {
         "about",
@@ -245,6 +279,9 @@ if __name__ == "__main__":
         required=True,
         choices=(
             "ai",
+            "ai-stage1",
+            "ai-stage2",
+            "ai-stage6",
             "approach",
             "attacker",
             "defender",
@@ -287,6 +324,8 @@ if __name__ == "__main__":
             "dig",
             *pkg.CAMPAIGN_GUIDES,
             "layers",
+            "bombers",
+            "modsettings",
             "entry",
             "route",
             "march",

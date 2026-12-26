@@ -1,0 +1,761 @@
+package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
+
+local Registry = require('ModSettings.Registry')
+local Server = require('ModSettings.Server')
+local UI = require('UI.V2_ModSettingsUI')
+
+local function check(cond, msg)
+    if not cond then
+        error(msg or 'assertion failed', 2)
+    end
+end
+
+local remove_all_children_calls = 0
+local set_check_state_calls = 0
+local clone_count = 0
+local queued_signals = nil
+
+local function make_widget(name, parent, bounds)
+    local w = {
+        name = name,
+        parent = parent,
+        bounds = bounds or { x = 0, y = 0, width = 0.1, height = 0.05 },
+        hidden = false,
+        tint = { 1, 1, 1, 1 },
+        text = nil,
+        tooltip = nil,
+        check_state = 0,
+        slider_value = 0,
+        combo_items = {},
+        combo_selected = 0,
+        children = {},
+        mouse_collision = false,
+        event_source = false,
+        automated = true,
+    }
+    function w:Get_Parent()
+        return self.parent
+    end
+    function w:Get_Bounds()
+        return {
+            x = self.bounds.x,
+            y = self.bounds.y,
+            width = self.bounds.width,
+            height = self.bounds.height,
+        }
+    end
+    function w:Get_World_Bounds()
+        if not self.parent then
+            return self:Get_Bounds()
+        end
+        local pb = self.parent:Get_World_Bounds()
+        return {
+            x = pb.x + (self.bounds.x * pb.width),
+            y = pb.y + (self.bounds.y * pb.height),
+            width = self.bounds.width * pb.width,
+            height = self.bounds.height * pb.height,
+        }
+    end
+    function w:Set_Bounds(x, y, width, height)
+        self.bounds = { x = x, y = y, width = width, height = height }
+    end
+    function w:Translate(dx, dy)
+        self.bounds.x = self.bounds.x + dx
+        self.bounds.y = self.bounds.y + dy
+    end
+    function w:Set_Hidden(h)
+        self.hidden = h
+    end
+    function w:Set_Tint(r, g, b, a)
+        self.tint = { r, g, b, a }
+    end
+    function w:Set_Text(t)
+        self.text = t
+    end
+    function w:Set_Formatted_Text(fmt, val)
+        self.text = fmt .. ':' .. tostring(val)
+    end
+    function w:Set_Tooltip_Text_ID(t)
+        self.tooltip = t
+    end
+    function w:Set_Tooltip_Preformatted_Text(t)
+        self.tooltip = t
+    end
+    function w:Enable_Mouse_Collision(v)
+        self.mouse_collision = v
+    end
+    function w:Set_Is_Event_Source(v)
+        self.event_source = v
+    end
+    function w:Set_Is_Automated(v)
+        self.automated = v
+    end
+    function w:Set_Check_State(v)
+        set_check_state_calls = set_check_state_calls + 1
+        self.check_state = v
+        if queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Button_Clicked', target = self }
+        end
+    end
+    function w:Set_Checked(checked, fire_event, _)
+        self.check_state = checked and 1 or 0
+        if fire_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Button_Clicked', target = self }
+        end
+    end
+    function w:Get_Check_State()
+        return self.check_state
+    end
+    function w:Set_Value(_, _, _, val, raise_event)
+        self.slider_value = val
+        if raise_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'Slider_Bar_Value_Changed', target = self }
+        end
+    end
+    function w:Get_Value()
+        return self.slider_value
+    end
+    function w:Clear()
+        self.combo_items = {}
+    end
+    function w:Add_Item(label)
+        local idx = #self.combo_items
+        self.combo_items[idx + 1] = label
+        return idx
+    end
+    function w:Set_Selected_Index(idx, raise_event)
+        self.combo_selected = idx
+        if raise_event ~= false and queued_signals then
+            queued_signals[#queued_signals + 1] = { event = 'List_Selected_Index_Changed', target = self }
+        end
+    end
+    function w:Get_Selected_Index()
+        return self.combo_selected
+    end
+    function w.Refresh() end
+    function w:Remove_All_Children()
+        remove_all_children_calls = remove_all_children_calls + 1
+        self.children = {}
+    end
+    function w:Clone(new_parent, new_name)
+        clone_count = clone_count + 1
+        local c = make_widget(new_name, new_parent, self:Get_Bounds())
+        c.check_state = self.check_state
+        new_parent.children[new_name] = c
+        return c
+    end
+    return w
+end
+
+local function make_mock_options_scene()
+    local root = make_widget('UI_GameOptionsConsolidated', nil, { x = 0, y = 0, width = 1280, height = 720 })
+    local comps = {}
+    local function add(name, parent, bounds)
+        local w = make_widget(name, parent or root, bounds)
+        comps[name] = w
+        if parent then
+            parent.children[name] = w
+        end
+        return w
+    end
+
+    local main = add('Main_Group', root, { x = 0.24, y = 0.025, width = 0.52, height = 0.95 })
+    local menu = add('Main_Menu_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local titles = add('CategoryTitles_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local on_grp = add('CategoryOnFrames_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+    local off_grp = add('CategoryOffFrames_Group', main, { x = 0, y = 0, width = 1, height = 1 })
+
+    local specs = {
+        {
+            'Game_Settings_Button',
+            'GameplayTitle_Text',
+            'GameplayOff_Frame',
+            'GameplayOnFrames_Group',
+            'GameplayAnimFrames_Group',
+            'General_Group',
+            0.06,
+        },
+        {
+            'Video_Settings_Button',
+            'VideoTitle_Text',
+            'VideoOff_Frame',
+            'VideoOnFrames_Group',
+            'VideoAnimFrames_Group',
+            'Video_Group',
+            0.285,
+        },
+        {
+            'Audio_Settings_Button',
+            'AudioTitle_Text',
+            'AudioOff_Frame',
+            'AudioOnFrames_Group',
+            'AudioAnimFrames_Group',
+            'Audio_Group',
+            0.51,
+        },
+        {
+            'Key_Bindings_Button',
+            'BindingsTitle_Text',
+            'BindingsOff_Frame',
+            'BindingsOnFrames_Group',
+            'BindingsAnimFrames_Group',
+            'Key_Bindings_Group',
+            0.735,
+        },
+    }
+    for i = 1, #specs do
+        local s = specs[i]
+        local b = { x = s[7], y = 0.075, width = 0.205, height = 0.041 }
+        add(s[1], menu, b)
+        add(s[2], titles, b)
+        add(s[3], off_grp, b)
+        add(s[4], on_grp, b)
+        add(s[5], off_grp, b)
+        add(s[6], main, { x = 0.06, y = 0.14, width = 0.88, height = 0.60 })
+    end
+
+    local credits = add('Credits_Button', menu, { x = 0.735, y = 0.075, width = 0.205, height = 0.041 })
+    credits.hidden = true
+
+    local gen = comps.General_Group
+    local row1 = add('ConstrainCursorGroup', gen, { x = 0, y = 0, width = 1, height = 0.068 })
+    add('ConstrainCursorBG_Quad', row1, { x = 0, y = 0, width = 1, height = 1 })
+    add('ConstrainCursorText', row1, { x = 0.02, y = 0.1, width = 0.48, height = 0.85 })
+    local cc_btn = add('ConstrainCursorButton', row1, { x = 0.52, y = 0.1, width = 0.04, height = 0.8 })
+    cc_btn.check_state = 1
+
+    local row2 = add('ProfanityFilterGroup', gen, { x = 0, y = 0.068, width = 1, height = 0.068 })
+    add('ProfanityFilterBG_Quad', row2, { x = 0, y = 0, width = 1, height = 1 })
+
+    local srow = add('ScrollSpeedGroup', gen, { x = 0, y = 0.34, width = 1, height = 0.068 })
+    add('ScrollSpeedText', srow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
+    add('ScrollSpeedSlider', srow, { x = 0.50, y = 0.15, width = 0.30, height = 0.7 })
+    add('ScrollSpeedValue_Text', srow, { x = 0.82, y = 0.1, width = 0.14, height = 0.85 })
+
+    local vid = comps.Video_Group
+    local arow = add('AdapterSelectGroup', vid, { x = 0, y = 0.08, width = 1, height = 0.068 })
+    add('AdapterSelectText', arow, { x = 0.02, y = 0.1, width = 0.45, height = 0.85 })
+    add('AdapterSelect_ComboBox', arow, { x = 0.50, y = 0.05, width = 0.34, height = 0.9 })
+
+    local scene = { comps = comps, valid = true }
+    function scene:Get_Local_Component(name)
+        return self.comps[name]
+    end
+    function scene:Is_Valid()
+        return self.valid
+    end
+    return scene
+end
+
+local function run_registry_tests()
+    local reg = Registry.new()
+
+    local ok_b, id_b = Registry.register(reg, {
+        mod_id = 'probe_b',
+        title = 'Probe B Mod',
+        version = '1.0',
+        order = 200,
+        settings = {
+            {
+                key = 'flag',
+                label = 'Enable Flag',
+                tooltip = 'Toggles server probe flag',
+                type = 'bool',
+                default = false,
+                scope = 'session',
+            },
+            {
+                key = 'mode',
+                label = 'Mode',
+                type = 'enum',
+                default = 'normal',
+                choices = {
+                    { id = 'quiet', label = 'Quiet' },
+                    { id = 'normal', label = 'Normal' },
+                    { id = 'strict', label = 'Strict' },
+                },
+            },
+        },
+    })
+    check(ok_b and id_b == 'probe_b', 'probe_b register')
+
+    local ok_a, id_a = Registry.register(reg, {
+        mod_id = 'probe_a',
+        title = 'Probe A Mod',
+        version = '0.9',
+        order = 100,
+        settings = {
+            {
+                key = 'timer',
+                label = 'Relief Timer (s)',
+                type = 'int',
+                default = 90,
+                min = 30,
+                max = 300,
+                step = 15,
+            },
+            {
+                key = 'scale',
+                label = 'Scale Factor',
+                type = 'float',
+                default = 1.0,
+                min = 0.5,
+                max = 2.0,
+                step = 0.25,
+            },
+        },
+    })
+    check(ok_a and id_a == 'probe_a', 'probe_a register')
+    check(
+        Registry.register(reg, { mod_id = 'alpha_mod', title = 'Alpha', order = 100, settings = {} }),
+        'alpha'
+    )
+
+    -- Regression: default=true boolean set to false must survive re-registration (false or nil bug).
+    local bool_spec = {
+        mod_id = 'bool_keep',
+        title = 'Bool Keep',
+        order = 150,
+        settings = { { key = 'enabled', label = 'Enabled', type = 'bool', default = true } },
+    }
+    check(Registry.register(reg, bool_spec), 'register default-true bool')
+    check(Registry.set(reg, 'bool_keep', 'enabled', false) == false, 'toggle default-true bool to false')
+    check(Registry.register(reg, bool_spec), 're-register default-true bool')
+    check(Registry.get(reg, 'bool_keep', 'enabled') == false, 'false preserved across re-registration')
+
+    local list = Registry.list(reg)
+    check(
+        #list == 4
+            and list[1].mod_id == 'alpha_mod'
+            and list[2].mod_id == 'probe_a'
+            and list[3].mod_id == 'bool_keep'
+            and list[4].mod_id == 'probe_b',
+        'deterministic order'
+    )
+
+    local calls = {}
+    check(
+        Registry.on_change(reg, 'probe_a', 'timer', function(m, k, nv, ov)
+            calls[#calls + 1] = string.format('%s:%s:%s->%s', m, k, tostring(ov), tostring(nv))
+        end),
+        'on_change'
+    )
+
+    local val, changed, clamped = Registry.set(reg, 'probe_a', 'timer', 999)
+    check(val == 300 and changed and clamped, 'clamp high')
+    check(#calls == 1 and calls[1] == 'probe_a:timer:90->300', 'listener fired')
+
+    local low, low_ch, low_cl = Registry.set(reg, 'probe_a', 'timer', -10)
+    check(low == 30 and low_ch and low_cl, 'clamp low')
+
+    local ev, ev_ch, ev_cl = Registry.set(reg, 'probe_b', 'mode', 'bogus')
+    check(ev == 'normal' and not ev_ch and ev_cl, 'enum fallback')
+    check(Registry.set(reg, 'probe_b', 'mode', 'strict') == 'strict', 'enum set')
+    check(
+        Registry.reset_mod(reg, 'probe_b') == 1 and Registry.get(reg, 'probe_b', 'mode') == 'normal',
+        'reset mod'
+    )
+end
+
+local function run_codec_and_pending_tests()
+    local reg = Registry.new()
+    local pending = {
+        {
+            mod_id = 'queued_mod',
+            title = 'Queued',
+            order = 50,
+            settings = { { key = 'en', label = 'En', type = 'bool', default = true } },
+        },
+        { mod_id = 'BAD ID!', title = 'Bad', settings = {} },
+    }
+    check(Registry.drain_pending(reg, pending) == 1 and #pending == 0, 'drain pending')
+    check(Registry.list(reg)[1].mod_id == 'queued_mod', 'queued first')
+
+    local enc, err = Registry.encode_spec({
+        mod_id = 'probe_b',
+        title = 'Probe B | Special = 100%, New\nLine',
+        version = '1.2',
+        order = 200,
+        settings = {
+            { key = 'flag', label = 'Flag | Test', tooltip = 'Tip=1,2', type = 'bool', default = false },
+            {
+                key = 'mode',
+                label = 'Mode',
+                type = 'enum',
+                default = 'strict',
+                choices = {
+                    { id = 'normal', label = 'Normal, Default' },
+                    { id = 'strict', label = 'Strict | High' },
+                },
+            },
+        },
+    })
+    check(enc and not err, 'encode spec')
+    local dec = Registry.decode_spec(enc)
+    check(
+        dec and dec.mod_id == 'probe_b' and dec.settings[2].choices[2].label == 'Strict | High',
+        'decode spec'
+    )
+    check(Registry.decode_spec('garbage') == nil, 'reject garbage spec')
+    check(Registry.decode_set('SET1|BAD ID|k|boolean|true') == nil, 'reject bad set')
+end
+
+local function assert_plain_serializable(val, path)
+    local kind = type(val)
+    check(
+        kind == 'table' or kind == 'string' or kind == 'number' or kind == 'boolean',
+        'ModSettingsServer plain serializable type at ' .. path .. ' (got ' .. kind .. ')'
+    )
+    if kind == 'table' then
+        check(getmetatable(val) == nil, 'ModSettingsServer has no metatable at ' .. path)
+        for k, v in pairs(val) do
+            assert_plain_serializable(k, path .. '.<key>')
+            assert_plain_serializable(v, path .. '.' .. tostring(k))
+        end
+    end
+end
+
+local function verify_rate_limit_circuit_breaker(env, set_clock, get_sends)
+    set_clock(200.0)
+    local sends_before_burst = get_sends()
+    for i = 1, 60 do
+        env.ModSettings.Set('probe_b', 'flag', (i % 2) == 1)
+    end
+    check(get_sends() - sends_before_burst == 16, 'rate-limit circuit breaker capped burst to 16 RPCs/sec')
+    set_clock(201.0)
+    local sends_next_sec = get_sends()
+    env.ModSettings.Set('probe_b', 'flag', not env.ModSettings.Get('probe_b', 'flag'))
+    check(get_sends() == sends_next_sec + 1, 'rate-limit circuit breaker recovered on next second')
+end
+
+local function run_ui_and_rpc_tests()
+    local env = getfenv(0)
+    local signals = {}
+    local unregister_calls = 0
+    local sfx_played = {}
+    local net_handlers = {}
+    local server_set_sends = 0
+    local server_sync_reqs = 0
+    local reentrant_hook = nil
+    local fake_clock = 100.0
+    local mock_lazy = {
+        Get_CPU_Seconds = function()
+            return fake_clock
+        end,
+    }
+    ---@type { Name: string, CaptionText: string, Handler: fun(name: string, idx: integer) }?
+    local last_dialog = nil
+
+    env.Register_GUI_Event_Signal = function(ev, target, fn)
+        local entry = { event = ev, target = target, fn = fn, active = true }
+        signals[#signals + 1] = entry
+        return entry
+    end
+    env.Unregister_GUI_Event_Signal = function(entry)
+        unregister_calls = unregister_calls + 1
+        entry.active = false
+    end
+    env.Client_Start_SFX_Event_2D = function(name)
+        sfx_played[#sfx_played + 1] = name
+    end
+    env.GUI_Construct_Dialog_Params = function(name, text, handler)
+        return { Name = name, CaptionText = text, Handler = handler }
+    end
+    env.GUI_Display_Dialog_Box = function(params)
+        last_dialog = params
+    end
+    env.PGGame = {
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
+        Client_Send_Network_Message = function(_, msg, param)
+            for i = 1, #net_handlers do
+                net_handlers[i](msg, param)
+            end
+        end,
+        Server_Send_Network_Message = function(msg, param)
+            if msg == 'MODSETTINGS_SET' then
+                server_set_sends = server_set_sends + 1
+            elseif msg == 'MODSETTINGS_REQUEST_SYNC' then
+                server_sync_reqs = server_sync_reqs + 1
+            end
+            if type(reentrant_hook) == 'function' then
+                local hook = reentrant_hook
+                reentrant_hook = nil
+                hook()
+            end
+            for i = 1, #net_handlers do
+                net_handlers[i](msg, param)
+            end
+        end,
+    }
+
+    local function dispatch_one(ev, target, data)
+        for i = 1, #signals do
+            local s = signals[i]
+            if s.active and s.event == ev and s.target == target then
+                s.fn(ev, target, nil, s, data)
+            end
+        end
+    end
+
+    -- Emulate GameSignals.lua's 'while has_signal do' pending-signal queue so self-retriggering loops fail loudly.
+    local function fire(ev, target, data)
+        if ev == 'Button_Clicked' and target and target.automated then
+            target.check_state = (target.check_state == 1) and 0 or 1
+        end
+        local q = { { event = ev, target = target, data = data } }
+        queued_signals = q
+        local idx = 1
+        while idx <= #q do
+            check(idx <= 50, 'infinite GUI signal loop detected in Handle_Pending_Signals')
+            local item = q[idx]
+            idx = idx + 1
+            dispatch_one(item.event, item.target, item.data)
+        end
+        queued_signals = nil
+    end
+
+    remove_all_children_calls = 0
+    set_check_state_calls = 0
+    clone_count = 0
+    UI._reset_for_test()
+    Server._reset_for_test()
+    env.ModSettings = nil
+    env.ModSettingsPending = nil
+
+    check(dofile('tools/lua/V2_TESTModSettingsProbeA.lua') ~= nil, 'load probe_a')
+    UI.init_client(mock_lazy)
+    check(#net_handlers == 1, 'real client network handler registered')
+    local real_client_handler = net_handlers[1]
+    check(env.ModSettings.Get('probe_a', 'timer') == 90, 'probe_a default')
+    check(env.ModSettings.Set('probe_a', 'timer', 999) == 300, 'probe_a clamp')
+    check(env.ModSettings.Set('probe_a', 'timer', 90) == 90, 'probe_a restore')
+
+    -- Simulate Petroglyph Sandbox.lua non-caching restricted_require on BOTH UI and Server.
+    local ui_reload = dofile('mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua')
+    local srv_reload = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    local probe_b_spec = {
+        mod_id = 'probe_b',
+        title = 'Probe B Server',
+        version = '0.1',
+        order = 200,
+        settings = {
+            { key = 'flag', label = 'Server Probe Flag', type = 'bool', default = false },
+            { key = 'keep_on', label = 'Keep On', type = 'bool', default = true },
+        },
+    }
+    local srv_listener_hits = 0
+    check(Server.register(probe_b_spec), 'server register probe_b')
+    check(
+        Server.on_change('probe_b', 'flag', function()
+            srv_listener_hits = srv_listener_hits + 1
+        end),
+        'server on_change listener'
+    )
+    check(srv_reload.get('probe_b', 'flag') == false, 'reloaded server shares singleton registry')
+    check(env.ModSettings.Get('probe_b', 'flag') == false, 'probe_b synced to client')
+    assert_plain_serializable(env.ModSettingsServer, 'ModSettingsServer')
+
+    -- Two separate require('ModSettings.Server') instances in one live VM still fire the first listener.
+    srv_reload.rebind()
+    check(env.ModSettings.Set('probe_b', 'flag', true) == true, 'live client set reaches superseded listener')
+    check(srv_listener_hits == 1, 'earlier Server.on_change fired across non-caching require')
+    check(env.ModSettings.Set('probe_b', 'flag', false) == false, 'restore probe_b flag=false')
+    check(srv_listener_hits == 2, 'earlier Server.on_change fired on restore')
+
+    -- Simulate server save/load where server handlers clear while real V2_ModSettingsUI client handler stays live.
+    net_handlers = { real_client_handler }
+    local srv_after_load = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    srv_after_load.rebind()
+    local handlers_after_rebind = #net_handlers
+    srv_after_load.rebind()
+    check(#net_handlers == handlers_after_rebind, 'rebind is idempotent on live PGGame')
+    assert_plain_serializable(env.ModSettingsServer, 'ModSettingsServer_post_rebind')
+
+    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'server toggles keep_on=false')
+    local sends_before_sync = server_set_sends
+    srv_after_load.sync_all()
+    check(
+        env.ModSettings.Get('probe_b', 'keep_on') == false,
+        'real UI MODSETTINGS_SYNC_VALUE handler applied false value'
+    )
+    check(
+        server_set_sends == sends_before_sync,
+        'real UI MODSETTINGS_SYNC_VALUE handler echoed zero MODSETTINGS_SET messages'
+    )
+
+    local scene = make_mock_options_scene()
+    check(ui_reload.attach(scene), 'attach options tab from reloaded module')
+    local clones_after_attach = clone_count
+    local signals_after_attach = #signals
+    check(ui_reload.attach(scene), 'double attach is idempotent')
+    check(clone_count == clones_after_attach, 'double attach cloned zero widgets')
+    check(#signals == signals_after_attach, 'double attach bound zero extra signals')
+    local mods_btn = scene.comps.Main_Menu_Group.children.Mods_Settings_Button
+    local mods_title = scene.comps.CategoryTitles_Group.children.ModsTitle_Text
+    local mods_on = scene.comps.CategoryOffFrames_Group.children.ModsOn_Quad
+    check(mods_btn and mods_title and mods_on, 'cloned leaf mods tab widgets')
+    check(mods_title.text == 'TEXT_V2_MODS_TAB', 'tab title')
+    check(scene.comps.Credits_Button.hidden == true, 'hidden credits untouched')
+    check(scene.comps.Main_Group.children.V2_Mods_Group == nil, 'no General_Group clone')
+
+    local tab_btns = {
+        scene.comps.Game_Settings_Button,
+        scene.comps.Video_Settings_Button,
+        scene.comps.Audio_Settings_Button,
+        scene.comps.Key_Bindings_Button,
+        mods_btn,
+    }
+    for i = 1, 4 do
+        check(
+            tab_btns[i].bounds.x + tab_btns[i].bounds.width < tab_btns[i + 1].bounds.x,
+            'non-overlapping tab slot ' .. tostring(i)
+        )
+    end
+
+    local sends_before_open = server_set_sends
+    fire('Button_Clicked', mods_btn)
+    check(mods_on.hidden == false, 'mods tab orange highlight visible')
+    check(scene.comps.General_Group.hidden == true, 'general group hidden')
+    check(sfx_played[#sfx_played] == 'SFX_GUI_Pane_Tab_Button_Clicked', 'tab sound played')
+    check(set_check_state_calls == 0, 'never calls Set_Check_State (must use Set_Checked fire_event=false)')
+    check(
+        server_set_sends == sends_before_open,
+        'opening MODS tab with bool setting sends zero MODSETTINGS_SET'
+    )
+    check(server_sync_reqs == 1, 'opening MODS tab sends exactly one MODSETTINGS_REQUEST_SYNC')
+
+    -- Repeated MODS tab switches clone zero extra widgets, bind zero extra signals, and do not re-spam sync.
+    local clones_after_open = clone_count
+    local signals_after_open = #signals
+    for _ = 1, 5 do
+        fire('Button_Clicked', scene.comps.Video_Settings_Button)
+        fire('Button_Clicked', mods_btn)
+    end
+    check(clone_count == clones_after_open, 'repeated MODS opens cloned zero extra widgets')
+    check(#signals == signals_after_open, 'repeated MODS opens registered zero extra signals')
+    check(server_sync_reqs == 1, 'repeated MODS opens sent zero extra MODSETTINGS_REQUEST_SYNC')
+
+    local hdr1 = scene.comps.Main_Group.children.V2ModHdr_1
+    local hdr2 = scene.comps.Main_Group.children.V2ModHdr_2
+    local sld = scene.comps.Main_Group.children.V2ModSld_1
+    local sld_val = scene.comps.Main_Group.children.V2ModSldVal_1
+    local cmb = scene.comps.Main_Group.children.V2ModCmb_1
+    local flag_btn = scene.comps.Main_Group.children.V2ModBoolBtn_1
+    check(hdr1 and hdr2 and sld and cmb and flag_btn, 'pooled leaf setting widgets created')
+    check(hdr1.text == 'TEXT_V2_MODS_RAW:Probe A Settings', 'probe_a visible after module reload')
+    check(hdr2.text == 'TEXT_V2_MODS_RAW:Probe B Server', 'probe_b visible sorted after probe_a')
+    check(hdr1.bounds.height >= 0.034, 'row text height matches stock 28px scale')
+
+    check(
+        flag_btn.check_state == 0,
+        'flag starts unchecked even when cloned from checked ConstrainCursorButton'
+    )
+    check(flag_btn.automated == true, 'bool checkbox keeps native automated toggle')
+    local sends_before_toggle = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into bool on_change during dispatch; must be blocked by slot.in_change.
+        flag_btn.check_state = 0
+        dispatch_one('Button_Clicked', flag_btn)
+        flag_btn.check_state = 1
+    end
+    fire('Button_Clicked', flag_btn)
+    check(flag_btn.check_state == 1, 'flag checked')
+    check(env.ModSettings.Get('probe_b', 'flag') == true, 'client updated flag')
+    check(Server.get('probe_b', 'flag') == true, 'server received flag')
+    check(server_set_sends == sends_before_toggle + 1, 'checkbox click sent exactly one MODSETTINGS_SET')
+    check(set_check_state_calls == 0, 'checkbox click never called Set_Check_State')
+
+    -- Live MODSETTINGS_SYNC_VALUE while MODS tab is open refreshes widget with zero MODSETTINGS_SET echo.
+    local keep_btn = scene.comps.Main_Group.children.V2ModBoolBtn_2
+    check(keep_btn and keep_btn.check_state == 0, 'keep_on starts unchecked after sync_all')
+    check(srv_after_load.set('probe_b', 'keep_on', true) == true, 'server restores keep_on=true')
+    local sends_before_live_sync = server_set_sends
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 1, 'open MODS tab checkbox refreshed by real MODSETTINGS_SYNC_VALUE')
+    check(
+        server_set_sends == sends_before_live_sync,
+        'live MODSETTINGS_SYNC_VALUE refresh echoed zero MODSETTINGS_SET messages'
+    )
+    check(srv_after_load.set('probe_b', 'keep_on', false) == false, 'restore keep_on=false for ResetMod test')
+    srv_after_load.sync_all()
+    check(keep_btn.check_state == 0, 'keep_on back to unchecked before ResetMod')
+
+    local sends_before_slider = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into slider on_change during dispatch; must be blocked by slot.in_change.
+        sld.slider_value = 45
+        dispatch_one('Slider_Bar_Value_Changed', sld)
+        sld.slider_value = 999
+    end
+    sld.slider_value = 999
+    fire('Slider_Bar_Value_Changed', sld)
+    check(env.ModSettings.Get('probe_a', 'timer') == 300, 'slider clamped')
+    check(sld_val.text == 'TEXT_V2_MODS_RAW:300', 'slider value text')
+    check(server_set_sends == sends_before_slider + 1, 'slider change sent exactly one MODSETTINGS_SET')
+
+    local sends_before_combo = server_set_sends
+    reentrant_hook = function()
+        -- Simulate synchronous re-entry into dropdown on_change during dispatch; must be blocked by slot.in_change.
+        cmb.combo_selected = 0
+        dispatch_one('List_Selected_Index_Changed', cmb)
+        cmb.combo_selected = 2
+    end
+    cmb.combo_selected = 2
+    fire('List_Selected_Index_Changed', cmb)
+    check(env.ModSettings.Get('probe_a', 'mode') == 'strict', 'combo updated via List_Selected_Index_Changed')
+    check(server_set_sends == sends_before_combo + 1, 'dropdown change sent exactly one MODSETTINGS_SET')
+
+    -- ResetMod and ResetAll route through apply_setting so server receives defaults and UI refreshes.
+    check(env.ModSettings.ResetMod('probe_b') == 2, 'reset probe_b resets both changed flags')
+    check(
+        Server.get('probe_b', 'flag') == false and Server.get('probe_b', 'keep_on') == true,
+        'reset synced to server'
+    )
+    check(flag_btn.check_state == 0, 'open MODS tab checkbox refreshed on reset')
+    check(env.ModSettings.ResetAll() >= 2, 'reset all restores probe_a slider and combo')
+    check(
+        env.ModSettings.Get('probe_a', 'timer') == 90 and env.ModSettings.Get('probe_a', 'mode') == 'normal',
+        'probe_a reset'
+    )
+
+    fire('Button_Clicked', scene.comps.Key_Bindings_Button)
+    check(mods_on.hidden == true, 'mods highlight hidden on controls click')
+    check(flag_btn.hidden == true and hdr1.hidden == true, 'pooled rows hidden on controls click')
+    check(scene.comps.Key_Bindings_Group.hidden == false, 'controls panel restored')
+
+    fire('Button_Clicked', mods_btn)
+    fire('Button_Clicked', scene.comps.Game_Settings_Button)
+    check(scene.comps.General_Group.hidden == false, 'general group restored')
+    check(scene.comps.GameplayOnFrames_Group.hidden == false, 'gameplay tab highlight restored')
+
+    local confirmed = false
+    check(
+        ui_reload.prompt_restart(function()
+            confirmed = true
+        end),
+        'restart prompt opened'
+    )
+    check(last_dialog and last_dialog.CaptionText == 'TEXT_V2_MODS_RESTART_PROMPT', 'restart prompt text')
+    if last_dialog then
+        last_dialog.Handler(last_dialog.Name, 1)
+    end
+    check(confirmed == true, 'restart confirmed')
+
+    scene.valid = false
+    fire('Button_Clicked', mods_btn)
+    check(remove_all_children_calls == 0, 'never calls Remove_All_Children on stock Options scene')
+    check(unregister_calls == 0, 'never calls Unregister_GUI_Event_Signal on stock Options close')
+
+    verify_rate_limit_circuit_breaker(env, function(t)
+        fake_clock = t
+    end, function()
+        return server_set_sends
+    end)
+end
+
+run_registry_tests()
+run_codec_and_pending_tests()
+run_ui_and_rpc_tests()
+print('test_mod_settings: OK')

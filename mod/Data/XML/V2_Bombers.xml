@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Bomber anti-structure accuracy nerf (Tali 25 Dec 10:3x ruling: Recommended 900/3).
+  Stock baseline leaves VolleySpreadRandomOffset and VolleySpreadRandomDice unset on both
+  anti-structure abilities (250-unit flat blast, 100% dead-center hits on stationary spurs).
+  Offset 900 with 3 dice cuts single-bomb spur hit chance to ~27-43% across British Handley
+  Page, French Caudron G.4, and German Gotha G.IV while leaving damage, cost, fuel, and AA
+  unchanged. Overrides both derived abilities because Variant= resolves before Modify="".
+-->
+<ObjectTypeList>
+  <ObjectTypeClass Name="Bomber_Anti_Structure_Attack_Ability" Modify="">
+    <WeaponAbilityComponent>
+      <VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>
+      <VolleySpreadRandomDice>3</VolleySpreadRandomDice>
+    </WeaponAbilityComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="German_Bomber_Anti_Structure_Attack_Ability" Modify="">
+    <WeaponAbilityComponent>
+      <VolleySpreadRandomOffset>900</VolleySpreadRandomOffset>
+      <VolleySpreadRandomDice>3</VolleySpreadRandomDice>
+    </WeaponAbilityComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

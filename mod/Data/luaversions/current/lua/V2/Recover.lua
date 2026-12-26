@@ -270,7 +270,8 @@ local function assemble(env, frontier, here, there, original, target, plan, work
     for _, work in ipairs(original) do
         oldIDs[work.id] = true
     end
-    local fresh, dir = 0, plan.side == 'F1' and 1 or -1
+    local owner, _, dir = frontier.adjacent(here, there)
+    local fresh = 0
     local add = append(rows, order, carry)
     for _, work in ipairs(plan.left) do
         -- Ceasefire occupation is not ownership of the original trench.
@@ -278,7 +279,6 @@ local function assemble(env, frontier, here, there, original, target, plan, work
         assert(work.tag ~= 'H' or side == plan.side, 'wrong rear command')
         add(work.id, work, side, work.x, work.rawY)
     end
-    local owner = dir == 1 and 'F2' or 'F1'
     for _, work in ipairs(live) do
         -- Only the legacy quiet-return control can reach this refusal. The
         -- observed path has already logged and removed all captured posts.

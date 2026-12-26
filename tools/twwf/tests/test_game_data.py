@@ -198,6 +198,58 @@ return lib
         with self.assertRaisesRegex(ValueError, "Probe.lua"):
             data.check_xml(self.mod, None)
 
+    def test_ai_personalities_and_difficulty_keys(self):
+        ai = self.mod / "Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua"
+        ai.parent.mkdir(parents=True, exist_ok=True)
+        ai.write_text("return true\n")
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced">'
+            "<LuaFilename>lua\\AI\\V2_BestAI_Tactical.lua</LuaFilename>"
+            "<AvailableInSkirmish>True</AvailableInSkirmish><IsDeveloper>False</IsDeveloper>"
+            "<Personality>Balanced</Personality></AIPersonalityTypeClass>"
+            '<AIPersonalityTypeClass name="BalancedStrategic">'
+            "<LuaFilename>lua\\AI\\TGWStrategicAI.lua</LuaFilename>"
+            "<AvailableInSkirmish>False</AvailableInSkirmish><IsDeveloper>False</IsDeveloper>"
+            "<Personality>Balanced</Personality></AIPersonalityTypeClass></AI_Personalities>"
+        )
+        self.assertEqual(data.check_xml(self.mod, None), 2)
+        with self.assertRaisesRegex(ValueError, "TGWStrategicAI.lua"):
+            data.check_xml(self.mod, self.stock)
+        stock_ai = self.stock / "lua/lua/AI/TGWStrategicAI.lua"
+        stock_ai.parent.mkdir(parents=True, exist_ok=True)
+        stock_ai.write_text("return true\n")
+        self.assertEqual(data.check_xml(self.mod, self.stock), 2)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced" Variant="Other"/></AI_Personalities>'
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported attributes"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Balanced">'
+            "<LuaFilename>lua\\AI\\Missing.lua</LuaFilename></AIPersonalityTypeClass></AI_Personalities>"
+        )
+        with self.assertRaisesRegex(ValueError, "Missing.lua"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            '<AI_Personalities><AIPersonalityTypeClass name="Dup"/>'
+            '<AIPersonalityTypeClass name="dup"/></AI_Personalities>'
+        )
+        with self.assertRaisesRegex(ValueError, "missing/duplicate"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<GameConstants><GameConstantsClass><SkirmishDifficultyInfo>"
+            "<Entry><Key>Normal</Key><Value><AIMaxHealthMultiplier>1.0</AIMaxHealthMultiplier></Value></Entry>"
+            "</SkirmishDifficultyInfo></GameConstantsClass></GameConstants>"
+        )
+        self.assertEqual(data.check_xml(self.mod, None), 0)
+        self.xml.write_text(
+            "<GameConstants><GameConstantsClass><SkirmishDifficultyInfo>"
+            "<Entry><Key>BogusTier</Key><Value/></Entry>"
+            "</SkirmishDifficultyInfo></GameConstantsClass></GameConstants>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid difficulty Key"):
+            data.check_xml(self.mod, None)
+
     def lua(self, source):
         self.script.write_text(source)
         return data.check_lua(self.mod, self.stock, self.manual)
@@ -606,3 +658,28 @@ Misc.Show()"""
         ):
             data.main()
         self.assertNotEqual(failure.exception.code, 0)
+
+    def test_ai_strategic_entry_allowlist_and_pgai_library(self):
+        stock_ai = self.stock / "lua/lua/AI/TGWStrategicAI.lua"
+        stock_ai.parent.mkdir(parents=True, exist_ok=True)
+        stock_ai.write_text("TGWStrategicAI = {}\nfunction InitializeAI() end\nfunction UpdateAI() end\n")
+        pgai = self.pglua / "Libs/AI/PGAI.lua"
+        pgai.parent.mkdir(parents=True, exist_ok=True)
+        pgai.write_text(
+            'local lib = {AIUtilStrategic_Build_Object=function() end, {"AIUtilStrategic_Build_Object"}}\nreturn lib\n'
+        )
+        entry = self.mod / "Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua"
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        entry.write_text(
+            "require('AI.TGWStrategicAI')\n"
+            "V2_BestAI_StratState = type(V2_BestAI_StratState) == 'table' and V2_BestAI_StratState or {}\n"
+            "function InitializeAI()\n"
+            "    local ok = type(TGWStrategicAI) == 'table' and PGGame ~= nil\n"
+            "    return ok and PGAI.AIUtilStrategic_Build_Object('X', 0)\n"
+            "end\n"
+        )
+        self.assertGreaterEqual(data.check_lua(self.mod, None, self.manual), 1)
+        self.assertGreaterEqual(data.check_lua(self.mod, self.stock, self.manual), 1)
+        entry.write_text(entry.read_text() + "function V2_Bad() return PGAI.Unauthorized_Call() end\n")
+        with self.assertRaisesRegex(ValueError, "Unauthorized_Call"):
+            data.check_lua(self.mod, self.stock, self.manual)

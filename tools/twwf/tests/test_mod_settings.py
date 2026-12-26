@@ -1,0 +1,131 @@
+"""Offline unit tests for the Mod Settings registry, UI hook, and TEST kit boundary."""
+
+import os
+import subprocess
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+from xml.etree import ElementTree as ET
+
+from tools.twwf import package as pkg
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class ModSettingsTests(unittest.TestCase):
+    """Verify Mod Settings Lua behavior and strict separation of TEST probes."""
+
+    def test_lua_suite(self):
+        """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
+        env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
+        lua = env / "usr/bin/lua5.1"
+        if not lua.is_file():
+            common = subprocess.check_output(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                cwd=ROOT,
+                text=True,
+            ).strip()
+            lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
+        res = subprocess.run(
+            [str(lua), "tools/lua/test_mod_settings.lua"],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("[ModSettings] hooked UI_GameOptionsConsolidated", res.stdout)
+        self.assertIn("[ModSettings] open count=2 order=probe_a,probe_b", res.stdout)
+        self.assertIn("[ModSettings] srv set mod=probe_b key=flag val=true", res.stdout)
+        self.assertIn("test_mod_settings: OK", res.stdout)
+
+    def test_player_only_boundary(self):
+        """Shipped Mod Settings files pass player_only while TEST probes stay excluded."""
+        shipped = {}
+        for rel in (
+            "mod/Data/luaversions/current/lua/SetupEmptyUI.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Registry.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
+            "mod/Data/Text/V2_ModSettings.tsv",
+        ):
+            path = ROOT / rel
+            self.assertTrue(path.is_file(), rel)
+            shipped[rel] = path.read_bytes()
+        pkg.player_only(shipped)
+        self.assertEqual(
+            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua")
+            .read_text()
+            .strip()
+            .splitlines()[-1],
+            "return {}",
+        )
+        with self.assertRaises(ValueError):
+            pkg.player_only(
+                {"V2_TESTModSettingsProbeA.lua": (ROOT / "tools/lua/V2_TESTModSettingsProbeA.lua").read_bytes()}
+            )
+        with self.assertRaises(ValueError):
+            pkg.player_only(
+                {"V2_TESTModSettingsProbeB.lua": (ROOT / "tools/lua/V2_TESTModSettingsProbeB.lua").read_bytes()}
+            )
+
+    def test_tsv_labels(self):
+        """Mod Settings TSV defines all required stock-style UI strings including ##0 raw formatter."""
+        raw = (ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes()
+        labels = pkg.fallback_labels(raw)
+        self.assertEqual(labels["TEXT_V2_MODS_TAB"], "MODS")
+        self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
+        self.assertIn("TEXT_V2_MODS_DLL_HEADER", labels)
+        self.assertIn("TEXT_V2_MODS_RESTART_PROMPT", labels)
+
+    def test_modsettings_archive(self):
+        """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        validated = []
+
+        def check_extracted(folder):
+            validated.append(folder)
+            for xml_path in sorted((folder / "Data/XML").glob("*.xml")):
+                ET.parse(xml_path)
+
+        with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp, mock.patch.object(pkg, "WORK", Path(tmp).resolve()):
+            out = pkg.WORK / "build"
+            out.mkdir()
+            archive, _ = pkg.modsettings_archive(rev, out, check_extracted)
+            zip_path = archive if archive.is_absolute() else pkg.WORK / archive
+            with zipfile.ZipFile(zip_path) as zf:
+                files = {name: zf.read(name) for name in zf.namelist() if not name.endswith("/")}
+        self.assertEqual(len(validated), 1)
+        self.assertIn("V2_TEST/Data/XML/ModConfig.xml", files)
+        self.assertIn("V2_TEST/Data/XML/V2_TEST_ModSettings.xml", files)
+        inst_root = ET.fromstring(files["V2_TEST/Data/XML/V2_TEST_ModSettings.xml"])
+        inst = inst_root.find("Instance")
+        self.assertIsNotNone(inst)
+        self.assertEqual(inst.attrib.get("Variant"), "Base_SimpleRTS_Skirmish_Instance")
+        desc = inst.find("LocationDescriptionTextID")
+        self.assertIsNotNone(desc)
+        self.assertEqual(desc.attrib.get("network"), "client")
+        flag = inst.find("MapFlagPosition")
+        self.assertIsNotNone(flag)
+        self.assertEqual(flag.attrib.get("network"), "client")
+        self.assertIn("V2_TEST/Data/Text/V2.csv", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}SetupEmptyUI.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Registry.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}ModSettings/Server.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}UI/V2_ModSettingsUI.lua", files)
+        self.assertIn(f"V2_TEST/{pkg.LUA}MapScripts/V2_TESTModSettingsProbeB.lua", files)
+        index_src = files[f"V2_TEST/{pkg.LUA}ModSettings/Specs/Index.lua"].decode("utf-8")
+        self.assertIn("probe_a", index_src)
+        map_xml = files["V2_TEST/Data/XML/V2_TEST_ModSettings.xml"].decode("utf-8")
+        self.assertIn("V2_TEST_MODSETTINGS", map_xml)
+        self.assertIn("V2_TESTModSettingsProbeB.lua", map_xml)
+        self.assertNotIn("IsSkirmishMap", map_xml)
+        with self.assertRaises(ValueError):
+            pkg.player_only(files)
+
+
+if __name__ == "__main__":
+    unittest.main()
