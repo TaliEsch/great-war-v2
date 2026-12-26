@@ -199,7 +199,7 @@ function M.make_engine(game, server, gdata, witness)
         get_existing_works = function()
             return read_existing_works(game, 30000)
         end,
-        request_create_structure = make_request_wrapper(game, server, witness),
+        create_structure = make_request_wrapper(game, server, witness),
     }
 end
 
@@ -209,7 +209,7 @@ end
 ---@param obj_type string?
 function M.run_e1_probe(engine, player, obj_type)
     local tname = obj_type or 'FIRING_TRENCH_BASIC_00'
-    engine.request_create_structure(player, tname, 999999, 999999, 270, false, false, true)
+    engine.create_structure(player, tname, 999999, 999999, 270, false, false, true)
 end
 
 ---Execute Stage 5 Design-C siting using either an offline-exported candidate pool or

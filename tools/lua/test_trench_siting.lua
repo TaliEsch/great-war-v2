@@ -5,7 +5,12 @@
 -- refusal fallback, multi-seed variety, stock 3-template union fallback, and E1/E2 witness.
 
 local load_fixture, check = dofile('tools/lua/harness.lua')
-local base_lua = (type(arg[1]) == 'string' and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
+local extracted_dir = (type(arg[1]) == 'string' and arg[1] ~= '') and arg[1] or nil
+local base_lua = extracted_dir or 'mod/Data/luaversions/current/lua/'
+local witness_path = extracted_dir and (extracted_dir .. 'AI/V2_TESTAiStage5.lua')
+    or 'tools/lua/V2_TESTAiStage5.lua'
+local adapter_path = extracted_dir and (extracted_dir .. 'AI/V2_Strategies/V2_AI_TrenchSiting.lua')
+    or 'tools/lua/V2_TESTTrenchSiting.lua'
 local load_mod, make_env = load_fixture(type(arg[2]) == 'string' and arg[2]:match('.+') or nil)
 
 local function load_siting(rel)
@@ -14,7 +19,8 @@ end
 
 local SitingData = load_siting('V2/Mechanics/trench_sitingData.lua')
 local Siting = load_siting('V2/Mechanics/trench_siting.lua')
-local SitingAdapter = load_siting('AI/V2_Strategies/V2_AI_TrenchSiting.lua')
+local SitingAdapter = load_mod(adapter_path, make_env())
+local Witness5 = load_mod(witness_path, make_env())
 
 local function append_zone_cell(cands, next_id, z, fl, x, xi)
     local v0, v1 = Siting.infer_endpoints(x, z.y, 'FIRING_TRENCH_BASIC_GERMAN', 'TRENCH')
@@ -183,7 +189,7 @@ local function make_engine(opts)
         can_build_structure = function()
             return true
         end,
-        request_create_structure = function(_, obj_type, x, y, _)
+        create_structure = function(_, obj_type, x, y, _)
             calls = calls + 1
             if refuse_xy[Siting.vkey(x, y)] then
                 return nil, 'blocked_terrain'
@@ -398,7 +404,7 @@ local function test_adapter_run_and_witness()
     check(attempts[1].before_supply == attempts[1].after_supply, 'E1 probe charges 0 Supply on refusal')
 
     local seen = {}
-    local w5 = load_mod('tools/lua/V2_TESTAiStage5.lua', make_env()).create(function(name)
+    local w5 = Witness5.create(function(name)
         seen[name] = true
         return true
     end)
@@ -416,7 +422,7 @@ end
 
 local function test_witness_faults_and_low_acceptance()
     local faults = {}
-    local wf = load_mod('tools/lua/V2_TESTAiStage5.lua', make_env()).create(function(name)
+    local wf = Witness5.create(function(name)
         faults[name] = true
         return true
     end)
@@ -430,10 +436,205 @@ local function test_witness_faults_and_low_acceptance()
     check(faults['AI.V2_TEST5_siting_e2_no_snap_ok'] == nil, 'snap prevents e2_no_snap_ok')
 end
 
+local function make_stock_layout()
+    local layout = {}
+    local ys = { 2020, 4420, 6820, 9220 }
+    local xs = { -5740, -3820, -1900, 20, 1940, 3860 }
+    for yi = 1, #ys do
+        for xi = 1, #xs do
+            local x, y = xs[xi], ys[yi]
+            layout[#layout + 1] = {
+                ObjectType = 'FIRING_TRENCH_BASIC_GERMAN',
+                Position = { X = x, Y = y },
+                Facing = 270,
+            }
+            layout[#layout + 1] = {
+                ObjectType = 'COMMUNICATION_TRENCH_01',
+                Position = { X = x - 720, Y = y + 400 },
+                Facing = 329,
+            }
+            layout[#layout + 1] = {
+                ObjectType = 'GRID_PLACE_BARBWIRE',
+                Position = { X = x, Y = y - 1200 },
+                Facing = 270,
+            }
+        end
+    end
+    return layout
+end
+
+local function make_wrapper_require(env, receipts)
+    return function(modname)
+        if modname == 'AI.TGWAI' then
+            return true
+        end
+        if string.sub(modname, 1, 12) == 'AI.V2_TEST5_' then
+            receipts[modname] = true
+            if extracted_dir then
+                return load_mod(extracted_dir .. modname:gsub('%.', '/') .. '.lua', env)
+            end
+            return true
+        end
+        if modname == 'AI.V2_TESTAiStage5' then
+            return load_mod(witness_path, make_env())
+        end
+        if modname == 'AI.V2_Strategies.V2_AI_TrenchSiting' then
+            return load_mod(adapter_path, make_env())
+        end
+        return load_mod(base_lua .. modname:gsub('%.', '/') .. '.lua', make_env())
+    end
+end
+
+local function make_wrapper_env()
+    local env = make_env()
+    local base_ctx = make_adapter_ctx()
+    local state = { supply = 1000, orig_calls = 0, created = 0, receipts = {}, orig_pt = nil }
+    env.AIData = {
+        AIPlayer = 1,
+        OffensiveMode = false,
+        WeatherIsFoggy = false,
+        Currency_CampaignMinimumSupplement = 200,
+        Currency_SpurPurchaseMinimumSupplement = 100,
+        Currency_TrenchPurchaseMinimumSupplement = 100,
+        Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50,
+    }
+    env.InitializeAI = function() end
+    env.LoadGameplayData = function()
+        env.AIData.Currency_CampaignMinimumSupplement = 200
+        env.AIData.Currency_SpurPurchaseMinimumSupplement = 100
+        env.AIData.Currency_TrenchPurchaseMinimumSupplement = 100
+        env.AIData.Currency_CommunicationsTrenchPurchaseMinimumSupplement = 50
+    end
+    local orig_pt = function()
+        state.orig_calls = state.orig_calls + 1
+        return 42
+    end
+    state.orig_pt = orig_pt
+    env.PreBattleManager = {
+        PurchaseTrenches = orig_pt,
+        Supplement = function()
+            return 99
+        end,
+    }
+    env.OffenseManager = {
+        Init = function() end,
+        Director = function() end,
+        ScoutCheck = function() end,
+        CoordinateAttackers = function() end,
+    }
+    env.DefenseManager = { AllocateDefenses = function() end, AllocateTrenches = function() end }
+    env.AbilityManager = { LaunchAirMission = function() end, RequestArtillery = function() end }
+    env.Misc = {
+        GetObjectsInRadius = function()
+            return {}
+        end,
+        IsObjectValid = function()
+            return true
+        end,
+    }
+    env.PGGame = base_ctx.game
+    env.PGGame.Get_Is_Campaign = function()
+        return false
+    end
+    env.PGGame.Get_Player_Currency = function()
+        return state.supply
+    end
+    env.PGGame.Is_Timer_Active = function()
+        return false
+    end
+    env.PGGame.Stop_Timer = function() end
+    env.PGServer = base_ctx.server
+    env.PGServer.Get_Current_Front_Battle_Count = function()
+        return 0
+    end
+    env.PGServer.Request_Create_Structure = function(_, obj_type, x, y, facing)
+        if math.abs(x) > 50000 then
+            return nil
+        end
+        state.supply = math.max(0, state.supply - 2)
+        state.created = state.created + 1
+        return { cls = 'Building', tname = obj_type, x = x, y = y, facing = facing, owner = 1 }
+    end
+    env.require = make_wrapper_require(env, state.receipts)
+    return env, state
+end
+
+local function assert_stage5_receipts(receipts)
+    local required = {
+        'AI.V2_TEST5_siting_init',
+        'AI.V2_TEST5_siting_no_sup_ok',
+        'AI.V2_TEST5_siting_e1_zero_cost',
+        'AI.V2_TEST5_siting_e2_no_snap_ok',
+        'AI.V2_TEST5_siting_accept_90_ok',
+        'AI.V2_TEST5_siting_comm_ok',
+        'AI.V2_TEST5_siting_done',
+    }
+    for i = 1, #required do
+        check(receipts[required[i]] == true, 'missing receipt ' .. required[i])
+    end
+    check(not receipts['AI.V2_TEST5_siting_sup_fault'], 'no sup fault')
+    check(not receipts['AI.V2_TEST5_siting_e1_cost_fault'], 'no E1 cost fault')
+    check(not receipts['AI.V2_TEST5_siting_snap_fault'], 'no E2 snap fault')
+end
+
+local function test_wrapper_trench_siting_wiring()
+    local layout = make_stock_layout()
+    if not extracted_dir then
+        local env0, st0 = make_wrapper_env()
+        load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env0)
+        env0.LoadGameplayData('AI.data.DefaultData')
+        check(
+            env0.PreBattleManager:PurchaseTrenches(1, 1000, layout) == 42,
+            'unattached uses stock Fortify path'
+        )
+        check(st0.orig_calls == 1 and st0.created == 0, 'normal build untouched without opt-in attach')
+        check(env0.V2_BestAI_AttachTrenchSiting(nil) == false, 'invalid attach returns false')
+    end
+
+    local env, st = make_wrapper_env()
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    if not extracted_dir then
+        local ok_attach = env.V2_BestAI_AttachTrenchSiting(
+            SitingData,
+            Siting,
+            SitingAdapter,
+            Witness5.create(env.require),
+            { run_e1_probe = true }
+        )
+        check(ok_attach == true, 'opt-in attach succeeds')
+    end
+    env.LoadGameplayData('AI.data.DefaultData')
+    local spent = env.PreBattleManager:PurchaseTrenches(1, 1000, layout)
+    check(st.orig_calls == 0, 'Design C handles PurchaseTrenches without stock fallback')
+    check(type(spent) == 'number' and spent > 0 and spent == 1000 - st.supply, 'spent matches Supply delta')
+    check(st.created >= 12, 'Design C built firing + comm works through wrapper')
+    local root = env.V2_BestAI_StoreRoot()
+    check(type(root) == 'table' and root.slots.general_personas.data.persona_id ~= nil, 'persona slot active')
+    assert_stage5_receipts(st.receipts)
+
+    local env_err, st_err = make_wrapper_env()
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env_err)
+    local broken = {
+        run = function()
+            error('siting_boom')
+        end,
+    }
+    check(env_err.V2_BestAI_AttachTrenchSiting(SitingData, Siting, broken, nil, {}) == true, 'attach broken')
+    env_err.LoadGameplayData('AI.data.DefaultData')
+    local fb = env_err.PreBattleManager:PurchaseTrenches(1, 1000, layout)
+    check(fb == 42 and st_err.orig_calls == 1, 'siting error falls back to stock PurchaseTrenches')
+    check(env_err.V2_BestAI_State.disabled == true, 'siting error triggers V2_BestAI_Rollback')
+    check(
+        env_err.PreBattleManager.PurchaseTrenches == st_err.orig_pt,
+        'rollback restores stock PurchaseTrenches'
+    )
+end
+
 test_doctrine_depth_displaced_and_personas()
 test_kept_trenches_and_refusal()
 test_seed_variety()
 test_stock_template_union_fallback()
 test_adapter_run_and_witness()
 test_witness_faults_and_low_acceptance()
+test_wrapper_trench_siting_wiring()
 print('test_trench_siting: PASS')

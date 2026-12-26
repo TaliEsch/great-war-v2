@@ -541,7 +541,7 @@ local function try_build(st, cand, cat_key, add_pop)
         return false, 'voter'
     end
     st.stats.attempted_calls = st.stats.attempted_calls + 1
-    local obj, err = st.engine.request_create_structure(
+    local obj, err = st.engine.create_structure(
         st.player,
         cand.object_type,
         cand.x,
