@@ -7,13 +7,26 @@ local function check(ok, msg)
     end
 end
 
+local function has_log(logs, needle)
+    for _, line in ipairs(logs) do
+        if line == needle then
+            return true
+        end
+    end
+    return false
+end
+
 local function run_case(opts)
     local logs, flips, phases = {}, {}, {}
     local p_allied = { name = 'allied', human = opts.allied_human == true }
     local p_german = { name = 'german', human = opts.german_human ~= false }
-    local cp_a1 = { name = 'CAPTURE_POINT_ALLIED_01_000' }
-    local cp_g1 = { name = 'CAPTURE_POINT_GERMAN_01_000' }
+    local cp_a1 = not opts.missing_a1 and { name = 'CAPTURE_POINT_ALLIED_01_000' } or nil
+    local cp_g1 = not opts.missing_g1 and { name = 'CAPTURE_POINT_GERMAN_01_000' } or nil
     local armed_flag = false
+    local side_a = opts.german_side_a and { FactionRef = 'Faction2', PlayerRef = p_german }
+        or { FactionRef = 'Faction1', PlayerRef = p_allied }
+    local side_b = opts.german_side_a and { FactionRef = 'Faction1', PlayerRef = p_allied }
+        or { FactionRef = 'Faction2', PlayerRef = p_german }
     local env = {
         type = type,
         pcall = pcall,
@@ -21,8 +34,8 @@ local function run_case(opts)
         PG = { IsLoad = opts.is_load == true },
         MapData = {
             CurrentModeStringCheck = opts.mode or 'CAMPAIGN',
-            SideAInfo = { FactionRef = 'Faction1', PlayerRef = p_allied },
-            SideBInfo = { FactionRef = 'Faction2', PlayerRef = p_german },
+            SideAInfo = side_a,
+            SideBInfo = side_b,
         },
         Phase01_ObjectiveObjects = {
             MainObjective = { main_timer_count = opts.timer or 1800 },
@@ -96,7 +109,7 @@ local function run_case(opts)
     }
 end
 
--- 1. Battle 1 (previous == 0) on Verdun D1: shortens timer to 45 and flips A1->F2 + G1->F1
+-- 1a. Battle 1 (previous == 0) with SideA=Faction1, SideB=Faction2
 local b1 = run_case({ previous = 0 })
 check(b1.r1 == 'stock_ok' and b1.r2 == 'stock_ok', 'forwards stock phase handler return values')
 check(b1.timer == 45, 'Battle 1 shortens timer to 45 s')
@@ -109,20 +122,49 @@ check(
     'Battle 1 flips A1->german and G1->allied (3-3 draw, HQs untouched)'
 )
 
--- 2. Battle 2 (previous == 1): zero TEST actions, timer untouched, zero flips
-local b2 = run_case({ previous = 1 })
+-- 1b. Battle 1 real Central Powers layout (human SideA=Faction2, AI SideB=Faction1)
+local b1_cp = run_case({ previous = 0, german_side_a = true })
+check(b1_cp.timer == 45 and #b1_cp.flips == 2, 'Central Powers SideA=Faction2 layout flips both flank CPs')
+check(
+    b1_cp.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and b1_cp.flips[1].player == 'german',
+    'CP SideA layout assigns A1 to german'
+)
+
+-- 2. Battle 2 (previous == 1): zero TEST actions, timer untouched, zero flips, zero logs
+local b2 = run_case({ previous = 1, german_side_a = true })
 check(b2.timer == 1800 and #b2.flips == 0 and #b2.logs == 0, 'Battle 2 is pure unmodified player run')
 
--- 3. Reload, wrong map, wrong region, non-1800 timer, or unarmed entry: zero TEST actions
+-- 3. Refusal stop logs: unarmed Begin, missing CP, seat mismatch, non-1800 timer
+local unarmed = run_case({ previous = 0, armed = false })
+check(
+    #unarmed.flips == 0 and has_log(unarmed.logs, 'HG TEST stop reason=unarmed need=precache_armed got=false'),
+    'unarmed Begin logs canonical stop reason'
+)
+local missing = run_case({ previous = 0, missing_a1 = true })
+check(
+    #missing.flips == 0 and has_log(missing.logs, 'HG TEST stop reason=missing_cp need=a1_and_g1 got=nil,g1'),
+    'missing CP logs canonical stop reason'
+)
+local bad_seats = run_case({ previous = 0, allied_human = true, german_human = false })
+check(
+    #bad_seats.flips == 0
+        and has_log(bad_seats.logs, 'HG TEST stop reason=seats need=human_f2_ai_f1 got=mismatch'),
+    'seat mismatch logs canonical stop reason'
+)
+local bad_timer = run_case({ previous = 0, timer = 900 })
+check(
+    #bad_timer.flips == 0 and has_log(bad_timer.logs, 'HG TEST stop reason=timer need=1800 got=900'),
+    'non-1800 timer logs canonical stop reason'
+)
+
+-- 4. Reload, wrong map, wrong region: silent pass-through
 for _, bad in ipairs({
     { is_load = true },
     { instance = 'V2_VERDUN_D2_BEAUMONT_1916' },
     { region = 32 },
-    { timer = 900 },
-    { armed = false },
 }) do
     local res = run_case(bad)
-    check(#res.flips == 0, 'ineligible case flips nothing')
+    check(#res.flips == 0 and #res.logs == 0, 'ineligible case flips and logs nothing')
 end
 
 print('test_held_ground_kit: PASS')

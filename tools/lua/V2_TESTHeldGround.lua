@@ -12,6 +12,10 @@ local function emit(text)
     end
 end
 
+local function stop(reason, need, got)
+    emit('stop reason=' .. reason .. ' need=' .. need .. ' got=' .. tostring(got):sub(1, 64))
+end
+
 local function battle1_eligible()
     if not PG or PG.IsLoad or Get_Is_Campaign() ~= true then
         return false
@@ -46,11 +50,16 @@ local function resolve_factions()
 end
 
 local function shorten_timer()
-    if not battle1_eligible() or not resolve_factions() then
+    if not battle1_eligible() then
+        return false
+    end
+    if not resolve_factions() then
+        stop('seats', 'human_f2_ai_f1', 'mismatch')
         return false
     end
     local obj = Phase01_ObjectiveObjects and Phase01_ObjectiveObjects.MainObjective or nil
     if type(obj) ~= 'table' or obj.main_timer_count ~= 1800 then
+        stop('timer', '1800', type(obj) == 'table' and obj.main_timer_count or type(obj))
         return false
     end
     obj.main_timer_count = 45
@@ -58,18 +67,28 @@ local function shorten_timer()
     return true
 end
 
+local function arm_state()
+    return type(armed) == 'function' and tostring(armed()) or type(armed)
+end
+
 local function flip_flank_cps()
-    if not battle1_eligible() or type(armed) ~= 'function' or armed() ~= true then
+    if not battle1_eligible() then
+        stop('ineligible', 'verdun_d1_battle1', Get_Instance_Name())
+        return false
+    end
+    if type(armed) ~= 'function' or armed() ~= true then
+        stop('unarmed', 'precache_armed', arm_state())
         return false
     end
     local allied, german = resolve_factions()
     if not allied or not german then
+        stop('seats', 'human_f2_ai_f1', 'mismatch')
         return false
     end
     local cp_a1 = PGGame.Get_Object_By_Name('CAPTURE_POINT_ALLIED_01_000')
     local cp_g1 = PGGame.Get_Object_By_Name('CAPTURE_POINT_GERMAN_01_000')
     if not cp_a1 or not cp_g1 then
-        emit('refused missing cp')
+        stop('missing_cp', 'a1_and_g1', (cp_a1 and 'a1' or 'nil') .. ',' .. (cp_g1 and 'g1' or 'nil'))
         return false
     end
     PGServer.Set_Capture_Point_Owning_Team(cp_a1, german.PlayerRef)
@@ -81,6 +100,7 @@ end
 local function install()
     local stock = GamePhaseStarted_Handler
     if type(stock) ~= 'function' then
+        stop('handler', 'GamePhaseStarted_Handler', type(stock))
         return
     end
     local shortened, flipped = false, false
@@ -88,12 +108,15 @@ local function install()
         if type(data) == 'table' then
             if data.PhaseName == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not shortened then
                 local ok, done = pcall(shorten_timer)
+                if not ok then
+                    stop('timer_error', 'ok', done)
+                end
                 shortened = ok and done == true
             elseif data.PhaseName == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not flipped then
                 flipped = true
                 local ok, err = pcall(flip_flank_cps)
                 if not ok then
-                    emit('refused flip ' .. tostring(err):sub(1, 64))
+                    stop('flip_error', 'ok', err)
                 end
             end
         end
@@ -105,5 +128,5 @@ local function install()
 end
 
 if not pcall(install) then
-    emit('refused install')
+    stop('install_error', 'ok', 'failed')
 end

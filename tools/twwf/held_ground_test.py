@@ -36,7 +36,8 @@ def payload(rev, pair, order, art):
 
 
 def replay(root, stock=None):
-    """Replay the extracted TEST script offline alongside the unmodified player suite."""
+    """Replay the unmodified player suite from extraction alongside the extracted TEST wrapper."""
+    player_front.replay(root, stock)
     lua, _ = pilot.replay_inputs(root, stock)
     script = root / march.SCRIPTS / HELPER
     subprocess.run([lua, "tools/lua/test_held_ground_kit.lua", str(script)], cwd=pkg.ROOT, check=True)
