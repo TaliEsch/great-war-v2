@@ -1,0 +1,1059 @@
+-- Pure rules for Held Ground (persistent flag carry-over).
+-- Zero engine calls, zero CObjectRef handles, symmetric for both F1 (Allied) and F2 (German).
+-- Works identically whether human or AI captures a non-HQ control point before HQ falls.
+---@class HeldGroundFieldRecord
+---@field region integer
+---@field depth integer
+---@field instance string
+---@field previous integer
+---@field serial integer
+---@field flags table<string, 'F1'|'F2'>
+
+---@class HeldGroundBookState: V2RuleState
+---@field version integer
+---@field serial integer
+---@field fields table<string, HeldGroundFieldRecord>
+
+---@class HeldGroundSnapshot
+---@field region integer
+---@field depth integer
+---@field instance string
+---@field previous integer
+---@field hq_owners table<string, string>
+---@field cp_owners table<string, string>
+---@field surrender? boolean
+---@field swept? boolean
+
+---@class HeldGroundEval
+---@field eligible boolean
+---@field hq_fell boolean
+---@field count integer
+---@field carried table<string, 'F1'|'F2'>
+---@field reason string
+
+---@class HeldGroundCompany
+---@field id integer|string
+---@field side 'F1'|'F2'
+---@field unit_type string
+---@field is_tank? boolean
+---@field regions table<string, boolean>
+---@field order_seq? integer
+
+---@class HeldGroundRelocation
+---@field id integer|string
+---@field cp_name string
+---@field side 'F1'|'F2'
+---@field unit_type string
+---@field reason 'cap'|'tank'
+---@field kept integer
+---@field cap integer
+
+---@class HeldGroundFlagCap
+---@field side 'F1'|'F2'
+---@field kept integer
+---@field cap integer
+---@field remaining integer
+---@field text string
+
+---@class HeldGroundLockSlot
+---@field owner 'F1'|'F2'
+---@field locked boolean
+---@field magnets integer
+
+---@class HeldGroundLockState
+---@field duration_s integer
+---@field remaining_s number
+---@field elapsed_s number
+---@field unlocked_all boolean
+---@field slots table<string, HeldGroundLockSlot>
+
+---@class HeldGroundUnlockEvent
+---@field cp_name string
+---@field owner 'F1'|'F2'
+---@field reason 'timer'|'recapture'
+---@field elapsed integer
+
+---@class HeldGroundAIContext
+---@field active boolean
+---@field locked_cps table<string, boolean>
+---@field forward_cap_left integer
+---@field unlock_in_s number
+
+---@class HeldGroundEvent: V2Event
+---@field snapshot? HeldGroundSnapshot
+---@field depth? integer
+
+local rule = { id = 'held_ground', version = 1, events = { hg_record = true, hg_clear = true } }
+
+local MAX_INT = 2147483647
+local MOD = 2147483647
+
+---@param n any
+---@param low integer
+---@param high integer
+---@return boolean
+local function is_int(n, low, high)
+    return type(n) == 'number' and n >= low and n <= high and n == math.floor(n)
+end
+
+---@param text string
+---@return integer
+function rule.checksum(text)
+    assert(type(text) == 'string', 'checksum input must be string')
+    local sum = 17
+    for i = 1, #text do
+        sum = (sum * 131 + string.byte(text, i)) % MOD
+    end
+    return sum
+end
+
+---@param region integer
+---@param depth integer
+---@return string
+function rule.address(region, depth)
+    return tostring(region) .. ':' .. tostring(depth)
+end
+
+---@param region integer
+---@param depth integer
+---@param data HeldGroundData
+---@return string
+function rule.kv_key(region, depth, data)
+    return data.kv_prefix .. '.' .. tostring(region) .. '.' .. tostring(depth)
+end
+
+---@param data HeldGroundData
+---@return boolean
+local function valid_config_tables(data)
+    return type(data.cp_order) == 'table'
+        and type(data.control_points) == 'table'
+        and type(data.code_to_cp) == 'table'
+        and type(data.hq_objects) == 'table'
+        and type(data.home_regions) == 'table'
+        and type(data.sides) == 'table'
+        and type(data.tank_needles) == 'table'
+        and type(data.tank_exclude_needles) == 'table'
+end
+
+---@param data HeldGroundData
+---@return boolean
+local function valid_config(data)
+    if type(data) ~= 'table' or data.version ~= 1 then
+        return false
+    end
+    return is_int(data.forward_cap_per_flag, 1, 20)
+        and is_int(data.max_forward_tanks, 0, 10)
+        and is_int(data.spawn_lock_seconds, 1, 3600)
+        and is_int(data.cp_score_value, 0, 10000)
+        and is_int(data.max_fields, 1, 256)
+        and type(data.kv_prefix) == 'string'
+        and #data.kv_prefix > 0
+        and valid_config_tables(data)
+end
+
+---@param name any
+---@return string?
+local function norm_instance(name)
+    if type(name) ~= 'string' or #name == 0 or #name > 96 then
+        return nil
+    end
+    if not name:match('^[%w_]+$') then
+        return nil
+    end
+    return name:upper()
+end
+
+---@param flags any
+---@param data HeldGroundData
+---@return boolean, integer
+local function valid_flags(flags, data)
+    if type(flags) ~= 'table' then
+        return false, 0
+    end
+    local count = 0
+    for cp_name, side in pairs(flags) do
+        local meta = data.control_points[cp_name]
+        if not meta or not data.sides[side] or side == meta.default_side then
+            return false, 0
+        end
+        count = count + 1
+    end
+    return true, count
+end
+
+---@param hq_owners table<string, string>
+---@param data HeldGroundData
+---@return boolean
+local function hq_intact(hq_owners, data)
+    if type(hq_owners) ~= 'table' then
+        return false
+    end
+    for hq_name, default_side in pairs(data.hq_objects) do
+        if hq_owners[hq_name] ~= default_side then
+            return false
+        end
+    end
+    return true
+end
+
+---@param cp_owners table<string, string>
+---@param data HeldGroundData
+---@return table<string, 'F1'|'F2'>, integer
+local function collect_carried(cp_owners, data)
+    local carried, count = {}, 0
+    if type(cp_owners) ~= 'table' then
+        return carried, 0
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local meta = data.control_points[cp_name]
+        local owner = cp_owners[cp_name]
+        if meta and data.sides[owner] and owner ~= meta.default_side then
+            carried[cp_name] = owner
+            count = count + 1
+        end
+    end
+    return carried, count
+end
+
+-- Determine whether a battle ended before either HQ fell and which non-HQ CPs carry over.
+-- Symmetric: captures by F1 (Allies) and F2 (Germans) both qualify; HQ trenches never carry over.
+---@param snapshot HeldGroundSnapshot
+---@param data HeldGroundData
+---@return HeldGroundEval
+function rule.evaluate_end(snapshot, data)
+    assert(valid_config(data), 'invalid held_ground config')
+    if type(snapshot) ~= 'table' or not norm_instance(snapshot.instance) then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'invalid_snapshot' }
+    end
+    if not is_int(snapshot.region, 1, 999) or not is_int(snapshot.depth, 1, 32) then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'invalid_field' }
+    end
+    if not is_int(snapshot.previous, 0, MAX_INT) then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'invalid_previous' }
+    end
+    if snapshot.surrender == true then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'surrender' }
+    end
+    if snapshot.swept == true then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'swept' }
+    end
+    if not hq_intact(snapshot.hq_owners, data) then
+        return { eligible = false, hq_fell = true, count = 0, carried = {}, reason = 'hq_fell' }
+    end
+    local carried, count = collect_carried(snapshot.cp_owners, data)
+    return {
+        eligible = count > 0,
+        hq_fell = false,
+        count = count,
+        carried = carried,
+        reason = count > 0 and 'carried' or 'none',
+    }
+end
+
+---@param rec any
+---@param expected_key string
+---@param max_serial integer
+---@param data HeldGroundData
+---@param util V2Util
+---@return boolean
+local function valid_record(rec, expected_key, max_serial, data, util)
+    if type(rec) ~= 'table' then
+        return false
+    end
+    local inst = norm_instance(rec.instance)
+    if not inst or inst ~= rec.instance then
+        return false
+    end
+    if
+        not util.integer(rec.region, 1, 999)
+        or not util.integer(rec.depth, 1, 32)
+        or not util.integer(rec.previous, 0, MAX_INT)
+        or not util.integer(rec.serial, 1, max_serial)
+    then
+        return false
+    end
+    if rule.address(rec.region, rec.depth) ~= expected_key then
+        return false
+    end
+    local ok, count = valid_flags(rec.flags, data)
+    return ok and count > 0
+end
+
+---@param state HeldGroundBookState
+---@param data HeldGroundData
+---@param round integer
+---@param util V2Util
+---@return boolean
+function rule.valid(state, data, round, util)
+    if type(state) ~= 'table' or not valid_config(data) or not util.integer(round, 0, 10000) then
+        return false
+    end
+    if state.version == nil and state.serial == nil and state.fields == nil then
+        return next(state) == nil
+    end
+    if state.version ~= 1 or not util.integer(state.serial, 0, MAX_INT) or type(state.fields) ~= 'table' then
+        return false
+    end
+    local count = 0
+    for key, rec in pairs(state.fields) do
+        count = count + 1
+        if count > data.max_fields or type(key) ~= 'string' then
+            return false
+        end
+        if not valid_record(rec, key, state.serial, data, util) then
+            return false
+        end
+    end
+    return true
+end
+
+local VALID_CLEAR_REASONS = {
+    hq_fell = true,
+    surrender = true,
+    swept = true,
+    none = true,
+}
+
+---@param state HeldGroundBookState?
+---@return HeldGroundBookState
+local function clone_book(state)
+    local current = {
+        version = 1,
+        serial = type(state) == 'table' and state.serial or 0,
+        fields = {},
+    }
+    if type(state) ~= 'table' or type(state.fields) ~= 'table' then
+        return current
+    end
+    for k, rec in pairs(state.fields) do
+        local flags = {}
+        for cp, owner in pairs(rec.flags) do
+            flags[cp] = owner
+        end
+        current.fields[k] = {
+            region = rec.region,
+            depth = rec.depth,
+            instance = rec.instance,
+            previous = rec.previous,
+            serial = rec.serial,
+            flags = flags,
+        }
+    end
+    return current
+end
+
+---@param fields table<string, HeldGroundFieldRecord>
+---@param limit integer
+local function evict_oldest_if_full(fields, limit)
+    local count, oldest_key, oldest_serial = 0, nil, nil
+    for k, rec in pairs(fields) do
+        count = count + 1
+        if
+            oldest_serial == nil
+            or rec.serial < oldest_serial
+            or (rec.serial == oldest_serial and k < oldest_key)
+        then
+            oldest_key, oldest_serial = k, rec.serial
+        end
+    end
+    if count >= limit and oldest_key ~= nil then
+        fields[oldest_key] = nil
+    end
+end
+
+---@param fields table<string, HeldGroundFieldRecord>
+---@param region any
+---@param depth any
+local function clear_fields_in(fields, region, depth)
+    if not is_int(region, 1, 999) then
+        return
+    end
+    if depth ~= nil then
+        if is_int(depth, 1, 32) then
+            fields[
+                rule.address(region --[[@as integer]], depth --[[@as integer]])
+            ] =
+                nil
+        end
+        return
+    end
+    for k, rec in pairs(fields) do
+        if rec.region == region then
+            fields[k] = nil
+        end
+    end
+end
+
+---@param current HeldGroundBookState
+---@param snapshot HeldGroundSnapshot
+---@param data HeldGroundData
+---@return HeldGroundEval
+local function record_in_book(current, snapshot, data)
+    local eval = rule.evaluate_end(snapshot, data)
+    if not eval.eligible then
+        if VALID_CLEAR_REASONS[eval.reason] then
+            clear_fields_in(current.fields, snapshot.region, snapshot.depth)
+        end
+        return eval
+    end
+    local inst = norm_instance(snapshot.instance)
+    if not inst or current.serial >= MAX_INT then
+        return eval
+    end
+    local key = rule.address(snapshot.region, snapshot.depth)
+    if current.fields[key] == nil then
+        evict_oldest_if_full(current.fields, data.max_fields)
+    end
+    current.serial = current.serial + 1
+    current.fields[key] = {
+        region = snapshot.region,
+        depth = snapshot.depth,
+        instance = inst,
+        previous = snapshot.previous,
+        serial = current.serial,
+        flags = eval.carried,
+    }
+    return eval
+end
+
+-- Apply a tactical closing snapshot to a plain strategic book state (pure, returns new state).
+---@param state HeldGroundBookState?
+---@param snapshot HeldGroundSnapshot
+---@param data HeldGroundData
+---@param util V2Util
+---@return HeldGroundBookState, HeldGroundEval
+function rule.apply_snapshot(state, snapshot, data, util)
+    local next_state = clone_book(state)
+    local eval = record_in_book(next_state, snapshot, data)
+    return util.copy(next_state), eval
+end
+
+---@param state HeldGroundBookState?
+---@param region integer
+---@param depth integer?
+---@param util V2Util
+---@return HeldGroundBookState
+function rule.clear_field(state, region, depth, util)
+    local next_state = clone_book(state)
+    clear_fields_in(next_state.fields, region, depth)
+    return util.copy(next_state)
+end
+
+-- V2 Core reducer entry point (usable directly via V2/Core.dispatch).
+---@param state HeldGroundBookState
+---@param event HeldGroundEvent
+---@param data HeldGroundData
+---@return HeldGroundBookState, V2RegionIntent[]
+function rule.step(state, event, data)
+    local current = clone_book(state)
+    if event.kind == 'hg_record' and type(event.snapshot) == 'table' then
+        record_in_book(current, event.snapshot, data)
+    elseif event.kind == 'hg_clear' then
+        clear_fields_in(current.fields, tonumber(event.region), event.depth)
+    end
+    return current, {}
+end
+
+---@param flags table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return string
+local function encode_flags(flags, data)
+    local parts = {}
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = flags[cp_name]
+        if owner then
+            local meta = data.control_points[cp_name]
+            assert(meta and data.sides[owner] and owner ~= meta.default_side, 'invalid flag owner')
+            parts[#parts + 1] = meta.code .. '=' .. owner
+        end
+    end
+    if #parts == 0 then
+        return '-'
+    end
+    return table.concat(parts, ',')
+end
+
+---@param raw string
+---@param data HeldGroundData
+---@return table<string, 'F1'|'F2'>?, integer
+local function decode_flags(raw, data)
+    local flags, count = {}, 0
+    if raw == '-' then
+        return flags, 0
+    end
+    for item in (raw .. ','):gmatch('([^,]*),') do
+        local code, side = item:match('^(%u%d)=(F[12])$')
+        local cp_name = code and data.code_to_cp[code] or nil
+        if not cp_name or not side or flags[cp_name] ~= nil then
+            return nil, 0
+        end
+        local meta = data.control_points[cp_name]
+        if side == meta.default_side then
+            return nil, 0
+        end
+        flags[cp_name] = side
+        count = count + 1
+    end
+    if count == 0 then
+        return nil, 0
+    end
+    return flags, count
+end
+
+---@class HeldGroundPacketPayload
+---@field region integer
+---@field depth integer
+---@field instance string
+---@field previous integer
+---@field hq_fell boolean
+---@field flags table<string, 'F1'|'F2'>
+
+-- Encode a ticket-bound KV packet for tactical->strategic (df.hg.end) or strategic->tactical (df.hg.<r>.<d>).
+-- Format: HG1:<ticket>:<region>:<depth>:<instance>:<previous>:<hq_fell 0|1>:<flags|- >:<checksum>
+---@param ticket string
+---@param payload HeldGroundPacketPayload
+---@param data HeldGroundData
+---@return string
+function rule.encode_packet(ticket, payload, data)
+    assert(valid_config(data), 'invalid held_ground config')
+    assert(
+        type(ticket) == 'string' and #ticket > 0 and #ticket <= 32 and not ticket:find('[:%c]'),
+        'invalid ticket'
+    )
+    local inst = assert(norm_instance(payload.instance), 'invalid instance')
+    assert(is_int(payload.region, 1, 999) and is_int(payload.depth, 1, 32), 'invalid field')
+    assert(is_int(payload.previous, 0, MAX_INT), 'invalid previous')
+    local flag_str = payload.hq_fell == true and '-' or encode_flags(payload.flags or {}, data)
+    local body = table.concat({
+        'HG1',
+        ticket,
+        tostring(payload.region),
+        tostring(payload.depth),
+        inst,
+        tostring(payload.previous),
+        payload.hq_fell == true and '1' or '0',
+        flag_str,
+    }, ':')
+    return body .. ':' .. tostring(rule.checksum(body))
+end
+
+---@param inst string
+---@param region any
+---@param depth any
+---@param previous any
+---@return boolean
+local function valid_packet_field(inst, region, depth, previous)
+    local norm = norm_instance(inst)
+    return norm ~= nil
+        and norm == inst
+        and is_int(region, 1, 999)
+        and is_int(depth, 1, 32)
+        and is_int(previous, 0, MAX_INT)
+end
+
+-- Decode and authenticate a ticket-bound KV packet. Fails closed (nil, reason) on any mismatch.
+---@param text any
+---@param expected_ticket string
+---@param data HeldGroundData
+---@return table?, string?
+function rule.decode_packet(text, expected_ticket, data)
+    if not valid_config(data) or type(text) ~= 'string' or #text > 256 then
+        return nil, 'invalid_packet'
+    end
+    local body, sum_str = text:match('^(.*):(%d+)$')
+    if not body or tostring(rule.checksum(body)) ~= sum_str then
+        return nil, 'bad_checksum'
+    end
+    local ver, ticket, r_s, d_s, inst, prev_s, hq_s, flag_s =
+        body:match('^(HG1):([^:]+):(%d+):(%d+):([%w_]+):(%d+):([01]):([^:]+)$')
+    if not ver or ticket ~= expected_ticket then
+        return nil, 'ticket_mismatch'
+    end
+    local region, depth, previous = tonumber(r_s), tonumber(d_s), tonumber(prev_s)
+    if not valid_packet_field(inst, region, depth, previous) then
+        return nil, 'bad_field'
+    end
+    local hq_fell = (hq_s == '1')
+    local flags, count = decode_flags(flag_s, data)
+    if not flags or (hq_fell and count > 0) then
+        return nil, 'bad_flags'
+    end
+    return {
+        ticket = ticket,
+        region = region,
+        depth = depth,
+        instance = inst,
+        previous = previous,
+        hq_fell = hq_fell,
+        flags = flags,
+        count = count,
+    },
+        nil
+end
+
+-- Check whether a saved/published field record applies to the entering battle.
+-- Requires exact (region, depth, instance) match AND contiguous next battle (field.previous == saved.previous + 1).
+---@param record HeldGroundFieldRecord?
+---@param field {region:integer,depth:integer,instance:string,previous:integer}
+---@param data HeldGroundData
+---@return {matched:boolean,carried:table<string,'F1'|'F2'>,count:integer,reason:string}
+function rule.match_for_battle(record, field, data)
+    assert(valid_config(data), 'invalid held_ground config')
+    if type(record) ~= 'table' or type(field) ~= 'table' then
+        return { matched = false, carried = {}, count = 0, reason = 'missing' }
+    end
+    local f_inst = norm_instance(field.instance)
+    local r_inst = norm_instance(record.instance)
+    if not f_inst or not r_inst then
+        return { matched = false, carried = {}, count = 0, reason = 'bad_instance' }
+    end
+    if record.region ~= field.region or record.depth ~= field.depth or r_inst ~= f_inst then
+        return { matched = false, carried = {}, count = 0, reason = 'field_mismatch' }
+    end
+    if not is_int(record.previous, 0, MAX_INT) or field.previous ~= record.previous + 1 then
+        return { matched = false, carried = {}, count = 0, reason = 'count_mismatch' }
+    end
+    local ok, count = valid_flags(record.flags, data)
+    if not ok or count == 0 then
+        return { matched = false, carried = {}, count = 0, reason = 'empty_flags' }
+    end
+    local out = {}
+    for cp_name, side in pairs(record.flags) do
+        out[cp_name] = side
+    end
+    return { matched = true, carried = out, count = count, reason = 'matched' }
+end
+
+-- Signed-32-bit-safe bit test for Get_Terrain_Region_Bits_At_Location (avoids BUG-028).
+---@param mask any
+---@param bit_index any
+---@return boolean
+function rule.has_region_bit(mask, bit_index)
+    if type(mask) ~= 'number' or not is_int(bit_index, 0, 31) then
+        return false
+    end
+    local u = mask < 0 and (mask + 4294967296) or mask
+    return (math.floor(u / (2 ^ bit_index)) % 2) == 1
+end
+
+---@param mask any
+---@param name_of fun(index:integer):string?
+---@return table<string, boolean>
+function rule.decode_regions(mask, name_of)
+    local out = {}
+    if type(mask) ~= 'number' or type(name_of) ~= 'function' then
+        return out
+    end
+    for i = 0, 31 do
+        if rule.has_region_bit(mask, i) then
+            local name = name_of(i)
+            if type(name) == 'string' and #name > 0 then
+                out[name] = true
+            end
+        end
+    end
+    return out
+end
+
+---@param region_names table<string, boolean>?
+---@param data HeldGroundData
+---@param side string?
+---@return boolean
+local function in_home_region(region_names, data, side)
+    if type(region_names) ~= 'table' then
+        return false
+    end
+    for home_name, home_side in pairs(data.home_regions) do
+        if region_names[home_name] == true and (side == nil or home_side == side) then
+            return true
+        end
+    end
+    return false
+end
+
+---@param type_name any
+---@param data HeldGroundData
+---@return boolean
+function rule.is_tank_type(type_name, data)
+    if type(type_name) ~= 'string' or #type_name == 0 then
+        return false
+    end
+    local upper = type_name:upper()
+    for _, exclude in ipairs(data.tank_exclude_needles) do
+        if upper:find(exclude, 1, true) then
+            return false
+        end
+    end
+    for _, needle in ipairs(data.tank_needles) do
+        if upper:find(needle, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+---@param region_names table<string, boolean>?
+---@param carried table<string, 'F1'|'F2'>
+---@param side string
+---@param data HeldGroundData
+---@return string?
+local function matching_carried_cp(region_names, carried, side, data)
+    if type(region_names) ~= 'table' or in_home_region(region_names, data, side) then
+        return nil
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        if carried[cp_name] == side then
+            local meta = data.control_points[cp_name]
+            if meta and region_names[meta.region] == true then
+                return cp_name
+            end
+        end
+    end
+    return nil
+end
+
+---@param a HeldGroundCompany
+---@param b HeldGroundCompany
+---@return boolean
+local function by_order(a, b)
+    local sa, sb = a.order_seq or 0, b.order_seq or 0
+    if sa ~= sb then
+        return sa < sb
+    end
+    return tostring(a.id) < tostring(b.id)
+end
+
+-- Limit 1: Enforce at most forward_cap_per_flag (4) infantry per carried flag and 0 tanks.
+-- Symmetric: enforces for BOTH F1 and F2 (human and AI alike). Strictly exempts *_Home regions.
+---@param companies HeldGroundCompany[]
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return {relocate:HeldGroundRelocation[], by_flag:table<string, HeldGroundFlagCap>}
+function rule.plan_forward_relocations(companies, carried, data)
+    assert(valid_config(data), 'invalid held_ground config')
+    local cap = data.forward_cap_per_flag
+    local max_tanks = data.max_forward_tanks
+    local buckets = {}
+    for _, cp_name in ipairs(data.cp_order) do
+        if carried[cp_name] then
+            buckets[cp_name] = { inf = {}, tanks = {}, side = carried[cp_name] }
+        end
+    end
+    for _, comp in ipairs(companies or {}) do
+        local cp_name = matching_carried_cp(comp.regions, carried, comp.side, data)
+        if cp_name then
+            local b = buckets[cp_name]
+            local tank = comp.is_tank == true
+                or (comp.is_tank == nil and rule.is_tank_type(comp.unit_type, data))
+            if tank then
+                b.tanks[#b.tanks + 1] = comp
+            else
+                b.inf[#b.inf + 1] = comp
+            end
+        end
+    end
+    local relocate, by_flag = {}, {}
+    for _, cp_name in ipairs(data.cp_order) do
+        local b = buckets[cp_name]
+        if b then
+            table.sort(b.tanks, by_order)
+            table.sort(b.inf, by_order)
+            local kept = math.min(#b.inf, cap)
+            for i = max_tanks + 1, #b.tanks do
+                local c = b.tanks[i]
+                relocate[#relocate + 1] = {
+                    id = c.id,
+                    cp_name = cp_name,
+                    side = b.side,
+                    unit_type = c.unit_type or 'TANK',
+                    reason = 'tank',
+                    kept = kept,
+                    cap = cap,
+                }
+            end
+            for i = cap + 1, #b.inf do
+                local c = b.inf[i]
+                relocate[#relocate + 1] = {
+                    id = c.id,
+                    cp_name = cp_name,
+                    side = b.side,
+                    unit_type = c.unit_type or 'INFANTRY',
+                    reason = 'cap',
+                    kept = kept,
+                    cap = cap,
+                }
+            end
+            by_flag[cp_name] = {
+                side = b.side,
+                kept = kept,
+                cap = cap,
+                remaining = math.max(0, cap - kept),
+                text = tostring(kept) .. '/' .. tostring(cap),
+            }
+        end
+    end
+    return { relocate = relocate, by_flag = by_flag }
+end
+
+-- Limit 2: Initialize plain-data forward spawn lockout state (180 s default, zero CObjectRefs).
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return HeldGroundLockState
+function rule.init_lockout(carried, data)
+    assert(valid_config(data), 'invalid held_ground config')
+    local slots, count = {}, 0
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        if owner and data.sides[owner] then
+            slots[cp_name] = { owner = owner, locked = true, magnets = 0 }
+            count = count + 1
+        end
+    end
+    local dur = data.spawn_lock_seconds
+    return {
+        duration_s = dur,
+        remaining_s = count > 0 and dur or 0,
+        elapsed_s = 0,
+        unlocked_all = count == 0,
+        slots = slots,
+    }
+end
+
+-- Check whether a reinforcement magnet lies inside a currently locked carried CP region.
+-- Strictly exempts *_Home regions. Central 0-magnet CPs (e.g. 02 on 3-flag maps) never error.
+---@param region_names table<string, boolean>?
+---@param lock_state HeldGroundLockState
+---@param data HeldGroundData
+---@return boolean, string?
+function rule.is_magnet_locked(region_names, lock_state, data)
+    if type(region_names) ~= 'table' or type(lock_state) ~= 'table' or in_home_region(region_names, data) then
+        return false, nil
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local slot = lock_state.slots[cp_name]
+        if slot and slot.locked then
+            local meta = data.control_points[cp_name]
+            if meta and region_names[meta.region] == true then
+                return true, cp_name
+            end
+        end
+    end
+    return false, nil
+end
+
+---@param lock_state HeldGroundLockState
+---@param data HeldGroundData
+---@return boolean
+local function any_locked(lock_state, data)
+    for _, cp_name in ipairs(data.cp_order) do
+        local slot = lock_state.slots[cp_name]
+        if slot and slot.locked then
+            return true
+        end
+    end
+    return false
+end
+
+-- Advance battle lockout timer by dt seconds and/or unlock a recaptured carried CP immediately.
+---@param lock_state HeldGroundLockState
+---@param dt number?
+---@param recaptured_cp_name string?
+---@param data HeldGroundData
+---@return HeldGroundUnlockEvent[], boolean
+function rule.step_lockout(lock_state, dt, recaptured_cp_name, data)
+    local events = {}
+    local was_all = lock_state.unlocked_all == true
+    if type(dt) == 'number' and dt > 0 and dt < math.huge and not was_all then
+        lock_state.elapsed_s = lock_state.elapsed_s + dt
+        lock_state.remaining_s = math.max(0, lock_state.duration_s - lock_state.elapsed_s)
+    end
+    local elapsed_int = math.floor(lock_state.elapsed_s + 0.0001)
+    if recaptured_cp_name then
+        local slot = lock_state.slots[recaptured_cp_name]
+        if slot and slot.locked then
+            slot.locked = false
+            events[#events + 1] = {
+                cp_name = recaptured_cp_name,
+                owner = slot.owner,
+                reason = 'recapture',
+                elapsed = elapsed_int,
+            }
+        end
+    end
+    if not was_all and lock_state.remaining_s <= 0 then
+        for _, cp_name in ipairs(data.cp_order) do
+            local slot = lock_state.slots[cp_name]
+            if slot and slot.locked then
+                slot.locked = false
+                events[#events + 1] = {
+                    cp_name = cp_name,
+                    owner = slot.owner,
+                    reason = 'timer',
+                    elapsed = elapsed_int,
+                }
+            end
+        end
+    end
+    if not any_locked(lock_state, data) then
+        lock_state.unlocked_all = true
+        lock_state.remaining_s = 0
+    end
+    return events, (not was_all and lock_state.unlocked_all == true)
+end
+
+-- Reconcile MapData SideA/SideB CPoints counts and obj.lost after Pre-Battle CP restore.
+---@param slots {name:string,default_team:integer,live_team:integer}[]
+---@param side_a_team integer
+---@param side_b_team integer
+---@return {side_a_owned:integer,side_b_owned:integer,lost_by_name:table<string,boolean>}
+function rule.reconcile_cp_counts(slots, side_a_team, side_b_team)
+    local a_owned, b_owned = 0, 0
+    local lost_by_name = {}
+    for _, s in ipairs(slots or {}) do
+        if s.live_team == side_a_team then
+            a_owned = a_owned + 1
+        elseif s.live_team == side_b_team then
+            b_owned = b_owned + 1
+        end
+        lost_by_name[s.name] = (s.live_team ~= s.default_team)
+    end
+    return {
+        side_a_owned = a_owned,
+        side_b_owned = b_owned,
+        lost_by_name = lost_by_name,
+    }
+end
+
+---@param lock_state HeldGroundLockState?
+---@param cp_name string
+---@return boolean
+local function is_slot_locked(lock_state, cp_name)
+    local slot = lock_state and lock_state.slots[cp_name] or nil
+    return slot ~= nil and slot.locked == true
+end
+
+---@param by_flag table<string, HeldGroundFlagCap>?
+---@param cp_name string
+---@param data HeldGroundData
+---@return integer
+local function flag_cap_left(by_flag, cp_name, data)
+    local info = by_flag and by_flag[cp_name] or nil
+    return info and info.remaining or data.forward_cap_per_flag
+end
+
+-- Plain-data AI context getter (zero CObjectRefs, nil when inactive; matches Gemini contract).
+---@param carried table<string, 'F1'|'F2'>?
+---@param lock_state HeldGroundLockState?
+---@param by_flag table<string, HeldGroundFlagCap>?
+---@param ai_side 'F1'|'F2'
+---@param data HeldGroundData
+---@return HeldGroundAIContext?
+function rule.ai_context(carried, lock_state, by_flag, ai_side, data)
+    if type(carried) ~= 'table' or next(carried) == nil then
+        return nil
+    end
+    local locked_cps, cap_left = {}, 0
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        if owner then
+            if is_slot_locked(lock_state, cp_name) then
+                locked_cps[cp_name] = true
+            end
+            if owner == ai_side then
+                cap_left = cap_left + flag_cap_left(by_flag, cp_name, data)
+            end
+        end
+    end
+    return {
+        active = true,
+        locked_cps = locked_cps,
+        forward_cap_left = cap_left,
+        unlock_in_s = lock_state and lock_state.remaining_s or 0,
+    }
+end
+
+---@param seconds number?
+---@return string
+function rule.format_mmss(seconds)
+    local s = math.max(0, math.floor((seconds or 0) + 0.5))
+    return string.format('%02d:%02d', math.floor(s / 60), s % 60)
+end
+
+-- Canonical proving log formatters (exact lines agreed with Claude).
+---@param region integer
+---@param depth integer
+---@param cp_name string
+---@param owner string
+---@param hq_fell boolean
+---@return string
+function rule.log_record(region, depth, cp_name, owner, hq_fell)
+    return string.format(
+        'HG record %d:%d cp=%s owner=%s hq_fell=%s',
+        region,
+        depth,
+        cp_name,
+        owner,
+        hq_fell and 'true' or 'false'
+    )
+end
+
+---@param region integer
+---@param depth integer
+---@param count integer
+---@param ticket string
+---@return string
+function rule.log_store(region, depth, count, ticket)
+    return string.format('HG store %d:%d count=%d ticket=%s', region, depth, count, ticket)
+end
+
+---@param region integer
+---@param depth integer
+---@param cp_name string
+---@param owner string
+---@param score_zeroed boolean
+---@return string
+function rule.log_restore(region, depth, cp_name, owner, score_zeroed)
+    return string.format(
+        'HG restore %d:%d cp=%s owner=%s score_zeroed=%s',
+        region,
+        depth,
+        cp_name,
+        owner,
+        score_zeroed and 'true' or 'false'
+    )
+end
+
+---@param unit_id integer|string
+---@param unit_type string
+---@param reason 'cap'|'tank'
+---@param kept integer
+---@param cap integer
+---@return string
+function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
+    return string.format(
+        'HG cap relocate unit=%s type=%s reason=%s count=%d/%d',
+        tostring(unit_id),
+        unit_type,
+        reason,
+        kept,
+        cap
+    )
+end
+
+---@param cp_name string
+---@param magnets integer
+---@param dur integer
+---@return string
+function rule.log_spawn_lock(cp_name, magnets, dur)
+    return string.format('HG spawn lock cp=%s magnets=%d dur=%d', cp_name, magnets, dur)
+end
+
+---@param cp_name string
+---@param reason 'timer'|'recapture'
+---@param elapsed integer
+---@return string
+function rule.log_spawn_unlock(cp_name, reason, elapsed)
+    return string.format('HG spawn unlock cp=%s reason=%s elapsed=%d', cp_name, reason, elapsed)
+end
+
+return rule
