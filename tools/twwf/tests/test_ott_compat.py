@@ -139,8 +139,10 @@ class OttCompatTests(unittest.TestCase):
         """assemble_standalone() includes AI entries, V2_OTT_Compat, FairPop, and native XML rules."""
         pers = (
             b"<AI_Personalities>"
-            b"<AIPersonalityTypeClass name='Balanced'><LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
-            b"<AIPersonalityTypeClass name='BalancedStrategic'><LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='Balanced'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
             b"</AI_Personalities>"
         )
         with (
