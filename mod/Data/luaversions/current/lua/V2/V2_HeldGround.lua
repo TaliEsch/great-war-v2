@@ -1,0 +1,779 @@
+-- Tactical runtime for Held Ground (persistent flag carry-over).
+-- Receives all engine capabilities via host ports injected by the reviewed adapter;
+-- zero direct engine globals or forbidden tokens so mod/ stays strictly player_only-clean.
+-- Symmetric for both F1 (Allied) and F2 (German), human and AI alike.
+local runtime = { module = 'V2_HeldGround' }
+
+local FACTION_SIDE = { Faction1 = 'F1', Faction2 = 'F2' }
+
+---@param host table
+---@param player any
+---@return 'F1'|'F2'?
+local function player_side(host, player)
+    if not player then
+        return nil
+    end
+    local ok, faction = pcall(host.game.Get_Player_Faction, player)
+    if not ok or type(faction) ~= 'string' then
+        return nil
+    end
+    return FACTION_SIDE[faction]
+end
+
+---@param host table
+---@return table
+local function side_map(host)
+    local info = host.sides_info and host.sides_info() or {}
+    local out = { by_side = {}, by_team = {}, controls = info.controls or {}, env_player = info.env_player }
+    for _, entry in ipairs({ info.side_a, info.side_b }) do
+        if type(entry) == 'table' and entry.PlayerRef then
+            local side = player_side(host, entry.PlayerRef)
+            if side then
+                out.by_side[side] = entry
+                if entry.TeamRef ~= nil then
+                    out.by_team[entry.TeamRef] = side
+                end
+            end
+        end
+    end
+    out.side_a = info.side_a
+    out.side_b = info.side_b
+    return out
+end
+
+---@param host table
+---@param sm table
+---@param obj any
+---@return 'F1'|'F2'?
+local function cp_owner_side(host, sm, obj)
+    if not obj or type(host.game.Get_Capture_Point_Owning_Team) ~= 'function' then
+        return nil
+    end
+    local ok, team = pcall(host.game.Get_Capture_Point_Owning_Team, obj)
+    if not ok or team == nil then
+        return nil
+    end
+    return sm.by_team[team]
+end
+
+---@param host table
+---@param hg table
+---@param x number
+---@param y number
+---@return table<string, boolean>
+local function regions_at(host, hg, x, y)
+    local game = host.game
+    if
+        type(game.Get_Terrain_Region_Bits_At_Location) ~= 'function'
+        or type(game.Get_Terrain_Region_Name) ~= 'function'
+    then
+        return {}
+    end
+    local ok, mask = pcall(game.Get_Terrain_Region_Bits_At_Location, x, y)
+    if not ok or type(mask) ~= 'number' then
+        return {}
+    end
+    return hg.decode_regions(mask, game.Get_Terrain_Region_Name)
+end
+
+---@param host table
+---@param obj any
+---@return number?, number?
+local function object_xy(host, obj)
+    local game = host.game
+    if not obj or type(game.Get_Object_X) ~= 'function' or type(game.Get_Object_Y) ~= 'function' then
+        return nil, nil
+    end
+    local okx, x = pcall(game.Get_Object_X, obj)
+    local oky, y = pcall(game.Get_Object_Y, obj)
+    if okx and oky and type(x) == 'number' and type(y) == 'number' then
+        return x, y
+    end
+    return nil, nil
+end
+
+---@param host table
+---@param text string
+local function log_line(host, text)
+    if host.link and type(host.link.Log) == 'function' then
+        pcall(host.link.Log, 'INFO', text)
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param field table
+---@param surrender boolean
+---@return table, table
+local function read_snapshot(env, host, sm, field, surrender)
+    local hg, data = env.held_ground, env.held_groundData
+    local hq_owners, cp_owners = {}, {}
+    for hq_name in pairs(data.hq_objects) do
+        local ref = host.game.Get_Object_By_Name(hq_name)
+        local owner = cp_owner_side(host, sm, ref)
+        if owner then
+            hq_owners[hq_name] = owner
+        end
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local ref = host.game.Get_Object_By_Name(cp_name)
+        local owner = cp_owner_side(host, sm, ref)
+        if owner then
+            cp_owners[cp_name] = owner
+        end
+    end
+    local snap = {
+        region = field.region,
+        depth = field.depth,
+        instance = field.instance,
+        previous = field.previous,
+        hq_owners = hq_owners,
+        cp_owners = cp_owners,
+        surrender = surrender == true,
+    }
+    return snap, hg.evaluate_end(snap, data)
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param field table
+---@param ticket string
+---@param surrender boolean
+---@param emit_logs boolean
+local function write_end_packet(env, host, sm, field, ticket, surrender, emit_logs)
+    local hg, data = env.held_ground, env.held_groundData
+    local _, eval = read_snapshot(env, host, sm, field, surrender)
+    if
+        eval.reason == 'invalid_snapshot'
+        or eval.reason == 'invalid_field'
+        or eval.reason == 'invalid_previous'
+    then
+        return
+    end
+    local pkt = hg.encode_packet(ticket, {
+        region = field.region,
+        depth = field.depth,
+        instance = field.instance,
+        previous = field.previous,
+        hq_fell = eval.hq_fell,
+        flags = eval.carried,
+    }, data)
+    pcall(host.link.KV_Set, data.kv_prefix .. '.end', pkt)
+    if not emit_logs then
+        return
+    end
+    if eval.hq_fell then
+        log_line(host, hg.log_record(field.region, field.depth, 'NONE', 'NONE', true))
+        return
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = eval.carried[cp_name]
+        if owner then
+            log_line(host, hg.log_record(field.region, field.depth, cp_name, owner, false))
+        end
+    end
+end
+
+---@param host table
+---@param sm table
+---@param data table
+---@param entry any
+---@return table?
+local function cp_slot_entry(host, sm, data, entry)
+    if type(entry) ~= 'table' or not entry.obj_ref or type(entry.name) ~= 'string' then
+        return nil
+    end
+    local meta = data.control_points[entry.name]
+    local def = meta and sm.by_side[meta.default_side] or nil
+    if not def then
+        return nil
+    end
+    local ok, live_team = pcall(host.game.Get_Capture_Point_Owning_Team, entry.obj_ref)
+    if not ok or live_team == nil then
+        return nil
+    end
+    return { name = entry.name, entry = entry, default_team = def.TeamRef, live_team = live_team }
+end
+
+---@param env table
+---@param host table
+---@param sm table
+local function reconcile_map_data(env, host, sm)
+    local hg, data = env.held_ground, env.held_groundData
+    if not sm.side_a or not sm.side_b then
+        return
+    end
+    local slots = {}
+    for _, ctrl in ipairs(sm.controls) do
+        local ids = type(ctrl) == 'table' and ctrl.ControlPointsIds or nil
+        if type(ids) == 'table' then
+            for _, entry in pairs(ids) do
+                local slot = cp_slot_entry(host, sm, data, entry)
+                if slot then
+                    slots[#slots + 1] = slot
+                end
+            end
+        end
+    end
+    local rec = hg.reconcile_cp_counts(slots, sm.side_a.TeamRef, sm.side_b.TeamRef)
+    if type(sm.side_a.CPoints) == 'table' then
+        sm.side_a.CPoints.CPointsOwned = rec.side_a_owned
+    end
+    if type(sm.side_b.CPoints) == 'table' then
+        sm.side_b.CPoints.CPointsOwned = rec.side_b_owned
+    end
+    for _, s in ipairs(slots) do
+        s.entry.lost = rec.lost_by_name[s.name] == true
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param field table
+---@param carried table<string, 'F1'|'F2'>
+local function restore_carried_cps(env, host, sm, field, carried)
+    local hg, data = env.held_ground, env.held_groundData
+    local srv = host.server
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        local side_info = owner and sm.by_side[owner] or nil
+        local cp_ref = owner and host.game.Get_Object_By_Name(cp_name) or nil
+        if owner and side_info and side_info.PlayerRef and cp_ref then
+            local zeroed = false
+            if type(srv.Set_Object_Attribute) == 'function' then
+                zeroed = pcall(srv.Set_Object_Attribute, cp_ref, 'ScorePointValue', 0)
+            end
+            pcall(srv.Set_Capture_Point_Owning_Team, cp_ref, side_info.PlayerRef)
+            log_line(host, hg.log_restore(field.region, field.depth, cp_name, owner, zeroed))
+        end
+    end
+    reconcile_map_data(env, host, sm)
+end
+
+---@param env table
+---@param host table
+---@param carried table<string, 'F1'|'F2'>
+local function restore_cp_scores(env, host, carried)
+    local data = env.held_groundData
+    local set_attr = host.server and host.server.Set_Object_Attribute
+    if type(set_attr) ~= 'function' then
+        return
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        if carried[cp_name] then
+            local cp_ref = host.game.Get_Object_By_Name(cp_name)
+            if cp_ref then
+                pcall(set_attr, cp_ref, 'ScorePointValue', data.cp_score_value)
+            end
+        end
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param lock_state table
+---@return table[]
+local function lock_spawn_magnets(env, host, sm, lock_state)
+    local hg, data, game, srv = env.held_ground, env.held_groundData, host.game, host.server
+    local locked = {}
+    if type(game.Collect_Objects_By_Type) == 'function' and type(game.Create_ObjectSet) == 'function' then
+        local set = game.Create_ObjectSet()
+        pcall(game.Collect_Objects_By_Type, set, 'REINFORCEMENT_SPAWN_POINT_MAGNET_OBJECT')
+        for mag in game.ObjectSet_Values(set) do
+            local x, y = object_xy(host, mag)
+            if x and y then
+                local regs = regions_at(host, hg, x, y)
+                local should_lock, cp_name = hg.is_magnet_locked(regs, lock_state, data)
+                if should_lock and cp_name then
+                    local oid = game.Get_Object_ID(mag)
+                    lock_state.slots[cp_name].magnets = lock_state.slots[cp_name].magnets + 1
+                    locked[#locked + 1] = { id = oid, cp_name = cp_name, unlocked = false }
+                    if type(srv.Remove_Object_State) == 'function' then
+                        pcall(srv.Remove_Object_State, mag, 'ReinforcementSpawnMagnet')
+                    end
+                    if sm.env_player and type(host.set_owner) == 'function' then
+                        pcall(host.set_owner, mag, sm.env_player)
+                    end
+                end
+            end
+        end
+    end
+    for _, cp_name in ipairs(data.cp_order) do
+        local slot = lock_state.slots[cp_name]
+        if slot then
+            log_line(host, hg.log_spawn_lock(cp_name, slot.magnets, lock_state.duration_s))
+        end
+    end
+    return locked
+end
+
+---@param host table
+---@param sm table
+---@param cp_name string
+---@return any
+local function live_cp_player(host, sm, cp_name)
+    local cp_ref = host.game.Get_Object_By_Name(cp_name)
+    local live_side = cp_owner_side(host, sm, cp_ref)
+    local info = live_side and sm.by_side[live_side] or nil
+    return info and info.PlayerRef or sm.env_player
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param magnets table[]
+---@param events table[]
+local function unlock_magnets(env, host, sm, magnets, events)
+    local hg, game, srv = env.held_ground, host.game, host.server
+    local by_cp = {}
+    for _, ev in ipairs(events) do
+        by_cp[ev.cp_name] = ev
+        log_line(host, hg.log_spawn_unlock(ev.cp_name, ev.reason, ev.elapsed))
+    end
+    for _, rec in ipairs(magnets) do
+        if not rec.unlocked and by_cp[rec.cp_name] then
+            local mag = rec.id and type(game.Get_Object_By_ID) == 'function' and game.Get_Object_By_ID(rec.id)
+                or nil
+            if mag then
+                if type(srv.Add_Object_State) == 'function' then
+                    pcall(srv.Add_Object_State, mag, 'ReinforcementSpawnMagnet')
+                end
+                local owner_player = live_cp_player(host, sm, rec.cp_name)
+                if owner_player and type(host.set_owner) == 'function' then
+                    pcall(host.set_owner, mag, owner_player)
+                end
+            end
+            rec.unlocked = true
+        end
+    end
+end
+
+---@param regs table<string, boolean>
+---@param carried table<string, 'F1'|'F2'>
+---@param data table
+---@return boolean
+local function in_any_carried_region(regs, carried, data)
+    for cp_name in pairs(carried) do
+        local meta = data.control_points[cp_name]
+        if meta and regs[meta.region] == true then
+            return true
+        end
+    end
+    return false
+end
+
+---@param game table
+---@param obj any
+---@return boolean
+local function trench_has_room(game, obj)
+    local occ = game.Get_Trench_Occupation(obj)
+    local cap = game.Get_Trench_Max_Occupation(obj)
+    return type(occ) == 'number' and type(cap) == 'number' and cap > 0 and occ < cap
+end
+
+---@param host table
+---@param obj any
+---@param carried table<string, 'F1'|'F2'>
+---@param env table
+---@param hx number?
+---@param hy number?
+---@return number?
+local function rear_trench_dist2(host, obj, carried, env, hx, hy)
+    local tx, ty = object_xy(host, obj)
+    if not tx or not ty then
+        return nil
+    end
+    if in_any_carried_region(regions_at(host, env.held_ground, tx, ty), carried, env.held_groundData) then
+        return nil
+    end
+    if hx and hy then
+        return (tx - hx) * (tx - hx) + (ty - hy) * (ty - hy)
+    end
+    return 0
+end
+
+---@param host table
+---@param sm table
+---@param carried table<string, 'F1'|'F2'>
+---@param env table
+---@param side 'F1'|'F2'
+---@return any
+local function find_rear_trench(host, sm, carried, env, side)
+    local game = host.game
+    local side_info = sm.by_side[side]
+    local hq_name = side == 'F1' and 'PLAYER_COMMAND_TRENCH' or 'GERMAN_COMMAND_TRNCH'
+    local hq_ref = game.Get_Object_By_Name(hq_name)
+    if
+        not side_info
+        or not side_info.PlayerRef
+        or type(game.Get_Trench_Occupation) ~= 'function'
+        or type(game.Get_Trench_Max_Occupation) ~= 'function'
+    then
+        return hq_ref
+    end
+    local hx, hy = object_xy(host, hq_ref)
+    local set = game.Create_ObjectSet()
+    pcall(game.Collect_Objects_By_Classification, set, 'Building')
+    local best, best_d2 = nil, nil
+    for obj in game.ObjectSet_Values(set) do
+        if game.Get_Object_Owner_Player(obj) == side_info.PlayerRef and trench_has_room(game, obj) then
+            local d2 = rear_trench_dist2(host, obj, carried, env, hx, hy)
+            if d2 ~= nil and (best_d2 == nil or d2 < best_d2) then
+                best, best_d2 = obj, d2
+            end
+        end
+    end
+    return best or hq_ref
+end
+
+---@param host table
+---@param player any
+---@param hq_ref any
+---@param comp any
+local function move_tank_near_hq(host, player, hq_ref, comp)
+    local game, srv = host.game, host.server
+    local hx, hy = object_xy(host, hq_ref)
+    if not hx or not hy or type(srv.Order_Company_With_Target_Position) ~= 'function' then
+        return
+    end
+    local rx, ry = hx, hy
+    if type(game.Get_Nearest_Passable_Point) == 'function' then
+        local ok_pt, px, py = game.Get_Nearest_Passable_Point(player, 'VehicleNormal', hx, hy)
+        if ok_pt and type(px) == 'number' and type(py) == 'number' then
+            rx, ry = px, py
+        end
+    end
+    pcall(srv.Order_Company_With_Target_Position, comp, 'MoveToLocation', rx, ry)
+end
+
+---@param host table
+---@param sm table
+---@param carried table<string, 'F1'|'F2'>
+---@param env table
+---@param rel table
+---@param comp any
+local function relocate_company(host, sm, carried, env, rel, comp)
+    local hg, game, srv = env.held_ground, host.game, host.server
+    local side_info = sm.by_side[rel.side]
+    if not comp or not side_info or not side_info.PlayerRef then
+        return
+    end
+    local hq_name = rel.side == 'F1' and 'PLAYER_COMMAND_TRENCH' or 'GERMAN_COMMAND_TRNCH'
+    if rel.reason == 'tank' then
+        move_tank_near_hq(host, side_info.PlayerRef, game.Get_Object_By_Name(hq_name), comp)
+    elseif type(srv.Order_Company_Garrison_Trench) == 'function' then
+        local trench = find_rear_trench(host, sm, carried, env, rel.side)
+        if trench then
+            pcall(srv.Order_Company_Garrison_Trench, comp, trench)
+        end
+    end
+    log_line(host, hg.log_cap_relocate(rel.id, rel.unit_type, rel.reason, rel.kept, rel.cap))
+end
+
+---@param host table
+---@param env table
+---@param obj any
+---@param unit_type string
+---@return boolean
+local function company_is_tank(host, env, obj, unit_type)
+    if type(host.game.Is_Object_In_State) == 'function' then
+        local ok, armored = pcall(host.game.Is_Object_In_State, obj, 'Armor_Tank')
+        if ok and armored == true then
+            return true
+        end
+    end
+    return env.held_ground.is_tank_type(unit_type, env.held_groundData)
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function audit_forward_cap(env, host, sm, state)
+    local hg, data, game = env.held_ground, env.held_groundData, host.game
+    if
+        type(game.Create_ObjectSet) ~= 'function'
+        or type(game.Collect_Objects_By_Classification) ~= 'function'
+    then
+        return
+    end
+    local set = game.Create_ObjectSet()
+    pcall(game.Collect_Objects_By_Classification, set, 'Company')
+    local list, refs = {}, {}
+    for obj in game.ObjectSet_Values(set) do
+        local owner = game.Get_Object_Owner_Player(obj)
+        local side = player_side(host, owner)
+        local oid = side and game.Get_Object_ID(obj) or nil
+        local x, y
+        if oid then
+            x, y = object_xy(host, obj)
+        end
+        if side and oid and x and y then
+            local key = tostring(oid)
+            if not state.seq[key] then
+                state.next_seq = state.next_seq + 1
+                state.seq[key] = state.next_seq
+            end
+            local unit_type = tostring(game.Get_Object_Type_Name(obj) or 'COMPANY')
+            list[#list + 1] = {
+                id = oid,
+                side = side,
+                unit_type = unit_type,
+                is_tank = company_is_tank(host, env, obj, unit_type),
+                regions = regions_at(host, hg, x, y),
+                order_seq = state.seq[key],
+            }
+            refs[oid] = obj
+        end
+    end
+    local plan = hg.plan_forward_relocations(list, state.carried, data)
+    state.by_flag = plan.by_flag
+    for _, rel in ipairs(plan.relocate) do
+        relocate_company(host, sm, state.carried, env, rel, refs[rel.id])
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function push_ai_context(env, host, sm, state)
+    local send = host.server and host.server.Send_AI_Function_Call
+    if type(send) ~= 'function' or type(host.human) ~= 'function' then
+        return
+    end
+    local ai_side, ai_player = nil, nil
+    for _, side in ipairs({ 'F1', 'F2' }) do
+        local info = sm.by_side[side]
+        if info and info.PlayerRef and host.human(info.PlayerRef) == false then
+            ai_side, ai_player = side, info.PlayerRef
+            break
+        end
+    end
+    if not ai_side or not ai_player then
+        return
+    end
+    local ctx =
+        env.held_ground.ai_context(state.carried, state.lock, state.by_flag, ai_side, env.held_groundData)
+    pcall(send, ai_player, 'V2_SetHeldGroundContext', ctx)
+end
+
+---@param env table
+---@param host table
+---@param state table
+local function sync_hud(env, host, state)
+    local hud = host.hud
+    if not hud or not state.active then
+        return
+    end
+    local hg, data = env.held_ground, env.held_groundData
+    local text
+    if state.phase == 'PRE_BATTLE' then
+        local parts = {}
+        for _, cp_name in ipairs(data.cp_order) do
+            local meta = data.control_points[cp_name]
+            local cap = state.by_flag and state.by_flag[cp_name]
+            if meta and state.carried[cp_name] then
+                parts[#parts + 1] = meta.code
+                    .. ' '
+                    .. (cap and cap.text or ('0/' .. tostring(data.forward_cap_per_flag)))
+            end
+        end
+        text = 'Held: ' .. table.concat(parts, ' ') .. ' | Lock ' .. hg.format_mmss(state.lock.remaining_s)
+    elseif state.lock.unlocked_all then
+        text = 'Held spawns open'
+    else
+        text = 'Held spawn lock: ' .. hg.format_mmss(state.lock.remaining_s)
+    end
+    if not state.hud_row then
+        state.hud_row = hud.add(text)
+    elseif state.hud_text ~= text then
+        hud.set(state.hud_row, text)
+    end
+    state.hud_text = text
+    hud.show(true)
+end
+
+---@param host table
+---@return string?
+local function resolve_ticket(host)
+    if type(host.ticket) == 'string' and #host.ticket > 0 then
+        return host.ticket
+    end
+    local ok_ticket, raw_ticket = pcall(host.link.KV_Get, 'df.in')
+    if ok_ticket and type(raw_ticket) == 'string' and #raw_ticket > 0 then
+        return raw_ticket
+    end
+    return nil
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function activate_if_carried(env, host, sm, state)
+    local hg, data = env.held_ground, env.held_groundData
+    local raw = host.link.KV_Get(hg.kv_key(state.field.region, state.field.depth, data))
+    if type(raw) ~= 'string' then
+        return
+    end
+    local decoded = hg.decode_packet(raw, state.ticket, data)
+    if not decoded or decoded.hq_fell then
+        return
+    end
+    local matched = hg.match_for_battle(decoded, state.field, data)
+    if not matched.matched then
+        return
+    end
+    state.active = true
+    state.carried = matched.carried
+    state.lock = hg.init_lockout(state.carried, data)
+    state.suppress_capture = true
+    restore_carried_cps(env, host, sm, state.field, state.carried)
+    state.suppress_capture = false
+    state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
+    audit_forward_cap(env, host, sm, state)
+    push_ai_context(env, host, sm, state)
+    sync_hud(env, host, state)
+end
+
+---@param env table
+---@param host table
+---@return table?
+function runtime.open(env, host)
+    local hg, data = env.held_ground, env.held_groundData
+    local ticket = hg and data and resolve_ticket(host) or nil
+    if not ticket then
+        return nil
+    end
+    local ok_field, field = pcall(host.locate)
+    if not ok_field or type(field) ~= 'table' then
+        return nil
+    end
+    local sm = side_map(host)
+    ---@type table<string, any>
+    local state = {
+        ticket = ticket,
+        field = field,
+        phase = 'PRE_BATTLE',
+        active = false,
+        closed = false,
+        surrender = false,
+        suppress_capture = false,
+        carried = {},
+        magnets = {},
+        by_flag = {},
+        seq = {},
+        next_seq = 0,
+    }
+    activate_if_carried(env, host, sm, state)
+
+    local driver = {}
+
+    function driver.on_company()
+        if state.closed or not state.active or state.phase ~= 'PRE_BATTLE' then
+            return
+        end
+        audit_forward_cap(env, host, sm, state)
+        push_ai_context(env, host, sm, state)
+        sync_hud(env, host, state)
+    end
+
+    function driver.on_tick(dt)
+        if state.closed or not state.active then
+            return
+        end
+        if state.phase == 'PRE_BATTLE' then
+            audit_forward_cap(env, host, sm, state)
+            sync_hud(env, host, state)
+            return
+        end
+        if state.phase == 'BATTLE' and state.lock and not state.lock.unlocked_all then
+            local events = hg.step_lockout(state.lock, dt or 1, nil, data)
+            if #events > 0 then
+                unlock_magnets(env, host, sm, state.magnets, events)
+                push_ai_context(env, host, sm, state)
+            end
+            sync_hud(env, host, state)
+        end
+    end
+
+    function driver.on_capture(event_data)
+        if state.closed or state.suppress_capture or type(event_data) ~= 'table' then
+            return
+        end
+        if event_data.CaptureEventType ~= 'Captured' then
+            return
+        end
+        if state.active and state.phase == 'BATTLE' and state.lock and event_data.Object then
+            local ok_n, cp_name = pcall(host.game.Get_Object_Name, event_data.Object)
+            if ok_n and type(cp_name) == 'string' then
+                local events = hg.step_lockout(state.lock, 0, cp_name, data)
+                if #events > 0 then
+                    unlock_magnets(env, host, sm, state.magnets, events)
+                    push_ai_context(env, host, sm, state)
+                    sync_hud(env, host, state)
+                end
+            end
+        end
+        write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, false)
+    end
+
+    function driver.on_surrender()
+        if not state.closed then
+            state.surrender = true
+            write_end_packet(env, host, sm, state.field, state.ticket, true, false)
+        end
+    end
+
+    function driver.on_phase(phase_name)
+        if state.closed then
+            return
+        end
+        if
+            phase_name == 'GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS'
+            and state.active
+            and state.phase == 'PRE_BATTLE'
+        then
+            audit_forward_cap(env, host, sm, state)
+            push_ai_context(env, host, sm, state)
+            state.phase = 'EVENTS'
+        elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
+            state.phase = 'BATTLE'
+            if state.active then
+                restore_cp_scores(env, host, state.carried)
+                sync_hud(env, host, state)
+                if host.timers and type(host.timers.start_battle_tick) == 'function' then
+                    state.battle_timer = host.timers.start_battle_tick(function()
+                        driver.on_tick(1)
+                    end)
+                end
+            end
+            write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, false)
+        end
+    end
+
+    function driver.on_close()
+        if state.closed then
+            return
+        end
+        state.closed = true
+        if state.battle_timer and host.timers and type(host.timers.stop) == 'function' then
+            pcall(host.timers.stop, state.battle_timer)
+            state.battle_timer = nil
+        end
+        write_end_packet(env, host, sm, state.field, state.ticket, state.surrender, true)
+    end
+
+    function driver.active()
+        return state.active
+    end
+
+    return driver
+end
+
+return runtime

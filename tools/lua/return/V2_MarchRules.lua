@@ -51,6 +51,9 @@ return function(link)
         turn = check('Turn', require('V2.Turn'), 'strength'),
         parapet = check('parapet', require('V2.Mechanics.parapet'), 'id', 'parapet'),
         reverse = check('reverseData', require('V2.Mechanics.reverseData'), 'card', 'V2_REVERSE_PARAPET'),
+        held_ground = check('held_ground', require('V2.Mechanics.held_ground'), 'id', 'held_ground'),
+        held_groundData = check('held_groundData', require('V2.Mechanics.held_groundData'), 'version', 1),
+        held_ground_rt = check('V2_HeldGround', require('V2.V2_HeldGround'), 'module', 'V2_HeldGround'),
     }
     local valid = #missing == 0
     local summary = valid and 'ok' or 'wrong ' .. table.concat(missing, ',')
