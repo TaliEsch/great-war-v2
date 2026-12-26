@@ -1314,12 +1314,15 @@ def imports(mod, scripts, rows, stock):
     # A single private wrapper extends the real observer, not a second stock import.
     folder = mod / package.LUA / "MapScripts"
     orders, observer = str(folder / "V2_MarchOrders.lua"), str(folder / "V2_FirstField.lua")
-    signal = "ServerTacticalStrategicScriptEvent_Handler"
-    if (observer, signal) in callbacks and any(
+    if any(
         kind == "import" and name == "MapScripts.V2_FirstField" and loc.rsplit(":", 1)[0] == orders
         for loc, kind, name in rows
     ):
-        callbacks.add((orders, signal))
+        callbacks.update(
+            (orders, signal)
+            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            if (observer, signal) in callbacks
+        )
     # The Allied entry starts March through its real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
