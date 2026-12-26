@@ -23,7 +23,8 @@ TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
     *(f"{pkg.LUA}V2/Mechanics/enemy_commander{s}.lua" for s in ("", "Data", "_attack", "_attackData")),
     *(f"{pkg.LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
-    *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack")),
+    *(f"{pkg.LUA}V2/Mechanics/trench_siting{s}.lua" for s in ("", "Data")),
+    *(f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua" for n in ("Fortify", "Defense", "Attack", "TrenchSiting")),
 )
 STRATEGIC_AI_FILES = (
     pkg.AI_STRATEGIC_ENTRY,
@@ -277,6 +278,7 @@ def replay(root, stock=None):
         "test_enemy_commander_stage2",
         "test_enemy_commander_strategic",
         "test_general_personas",
+        "test_trench_siting",
     ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
 

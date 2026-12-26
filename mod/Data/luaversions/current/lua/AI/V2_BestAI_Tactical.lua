@@ -15,6 +15,7 @@ local stock_ok = ok_stock
 local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
+local SitingData, SitingRule, SitingAdapter
 local deps_ok = stock_ok
 
 local function load_dep(loader)
@@ -32,6 +33,31 @@ local function load_optional_dep(loader)
     end
     local ok, mod = pcall(loader)
     return (ok and type(mod) == 'table') and mod or nil
+end
+
+local function valid_siting_bundle(siting_data, siting_rule, siting_adapter)
+    return type(siting_data) == 'table'
+        and type(siting_rule) == 'table'
+        and type(siting_rule.id) == 'string'
+        and type(siting_rule.step) == 'function'
+        and type(siting_rule.valid) == 'function'
+        and type(siting_adapter) == 'table'
+        and type(siting_adapter.run) == 'function'
+end
+
+local function load_siting_modules()
+    local data = load_optional_dep(function()
+        return require('V2.Mechanics.trench_sitingData')
+    end)
+    local rule = load_optional_dep(function()
+        return require('V2.Mechanics.trench_siting')
+    end)
+    local adapter = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_TrenchSiting')
+    end)
+    if valid_siting_bundle(data, rule, adapter) then
+        SitingData, SitingRule, SitingAdapter = data, rule, adapter
+    end
 end
 
 local function load_modules()
@@ -84,12 +110,23 @@ local function load_modules()
     then
         PersonasData, PersonasRule = nil, nil
     end
+    load_siting_modules()
     if deps_ok and Commander and not Commander.valid_personas(CommanderData) then
         deps_ok = false
     end
 end
 
 load_modules()
+
+local default_siting = (SitingData and SitingRule and SitingAdapter)
+        and {
+            data = SitingData,
+            rule = SitingRule,
+            adapter = SitingAdapter,
+            witness = nil,
+            opts = {},
+        }
+    or nil
 
 -- Volatile per-VM references (rebuilt on script load/reload; never placed in `_G` so SaveLoad
 -- only serializes plain battle data in `V2_BestAI_State` and never trips on witness closures).
@@ -106,7 +143,7 @@ local HOST = {
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
     ---@type table?
-    TrenchSiting = nil,
+    TrenchSiting = default_siting,
     witness = nil,
     tick_timer = nil,
     runtime = nil,
@@ -1603,16 +1640,6 @@ function V2_BestAI_AttachWitness(witness)
     end
     notify_witness('on_delegate', HOST.stock_ok, HOST.deps_ok)
     return HOST.deps_ok
-end
-
-local function valid_siting_bundle(siting_data, siting_rule, siting_adapter)
-    return type(siting_data) == 'table'
-        and type(siting_rule) == 'table'
-        and type(siting_rule.id) == 'string'
-        and type(siting_rule.step) == 'function'
-        and type(siting_rule.valid) == 'function'
-        and type(siting_adapter) == 'table'
-        and type(siting_adapter.run) == 'function'
 end
 
 local function refresh_pending_runtime(s)

@@ -1,9 +1,10 @@
 -- Stateless game-API adapter for Stage 5 Design-C Tactical Trench Siting.
 -- Connects PreBattleManager:PurchaseTrenches to pure V2.Mechanics.trench_siting through
 -- V2/Core + V2/Store (zero engine calls inside the mechanic, zero CObjectRef handles in
--- V2/Store), using verified build-17044257 PGGame/PGServer APIs, PreBattleManager:GetBaseObjectType
--- normalization, faction-aware artillery/mortar/balloon selection, kept + built CObjectRef
--- collection for AIData.Assets / AIData.MySpurs, and optional E1/E2 TEST witness reporting.
+-- V2/Store), using verified build-17044257 PGGame / PreBattleManager:SpawnAsset APIs,
+-- PreBattleManager:GetBaseObjectType normalization, faction-aware artillery/mortar/balloon
+-- selection, kept + built CObjectRef collection for AIData.Assets / AIData.MySpurs, and
+-- optional E1/E2 TEST witness reporting.
 
 local M = {}
 
@@ -172,19 +173,18 @@ local function notify_attempt(witness, ev)
     end
 end
 
-local function make_request_wrapper(game, server, witness)
-    return function(player, obj_type, x, y, facing, add_pop, from_persist, is_e1_probe)
+local function make_request_wrapper(game, pbm, witness)
+    return function(player, obj_type, x, y, facing, _, from_persist, is_e1_probe)
+        if type(pbm) ~= 'table' or type(pbm.SpawnAsset) ~= 'function' then
+            return nil, nil
+        end
         local before_sup = read_opt_num(game.Get_Player_Currency, player)
-        local ok, obj = safe_call(
-            server.Request_Create_Structure,
-            player,
-            obj_type,
-            x,
-            y,
-            facing,
-            add_pop == true,
-            from_persist == true
-        )
+        local asset = {
+            ObjectType = obj_type,
+            Position = { X = x, Y = y },
+            Facing = facing,
+        }
+        local ok, obj = safe_call(pbm.SpawnAsset, pbm, player, asset, from_persist == true)
         local after_sup = read_opt_num(game.Get_Player_Currency, player)
         local created = ok and obj ~= nil
         notify_attempt(witness, {
@@ -321,7 +321,7 @@ local function resolve_runtime(ctx, siting_rule, siting_data)
     end
     assert(
         type(ctx.core) == 'table' and type(ctx.store) == 'table' and type(ctx.util) == 'table',
-        'V2_TESTTrenchSiting requires V2/Core + V2/Store runtime'
+        'V2_AI_TrenchSiting requires V2/Core + V2/Store runtime'
     )
     local runtime = {
         config = {
@@ -495,7 +495,7 @@ end
 ---@return table[], table, table
 function M.run(siting_rule, siting_data, ctx, player, templates_or_pool, opts)
     local o = type(opts) == 'table' and opts or {}
-    local request_fn = make_request_wrapper(ctx.game, ctx.server, o.witness)
+    local request_fn = make_request_wrapper(ctx.game, ctx.pbm, o.witness)
     if o.run_e1_probe == true then
         M.run_e1_probe(request_fn, player, o.e1_probe_type)
     end
