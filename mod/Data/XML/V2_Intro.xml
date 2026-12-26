@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ObjectTypeList>
+  <ObjectTypeClass Name="EVENT_CAMPAIGN_INTRO_F1_1916" Modify="">
+    <StrategicEventComponent>
+      <GUIImageName>V2_Intro_Allies_1916.jpg</GUIImageName>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_INTRO_F1_1916_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_INTRO_F1_1916_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="EVENT_CAMPAIGN_INTRO_F2_1916" Modify="">
+    <StrategicEventComponent>
+      <GUIImageName>V2_Intro_Central_1916.jpg</GUIImageName>
+    </StrategicEventComponent>
+    <EncyclopediaComponent>
+      <ObjectNameTextID>TEXT_V2_INTRO_F2_1916_TITLE</ObjectNameTextID>
+      <ObjectDescriptionTextID>TEXT_V2_INTRO_F2_1916_DESC</ObjectDescriptionTextID>
+    </EncyclopediaComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
