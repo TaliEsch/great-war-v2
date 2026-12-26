@@ -1137,8 +1137,6 @@ local function build_attack_payload(ctx, s, atk_st, enemies, forces, assets, wav
         assets = assets,
         hq_status = hq_status,
         hp_probe = hp_probe,
-        polled_hp = HOST.witness ~= nil and s.company_hp or nil,
-        polled_peak_hp = HOST.witness ~= nil and s.company_peak_hp or nil,
         dmg_sig_hits = pend.hits or 0,
         visible_enemies = count_visible_enemies(enemies),
         has_can_see = type(ctx.server) == 'table' and type(ctx.server.Can_See_Position) == 'function',
@@ -1210,14 +1208,20 @@ local function run_attack_tick_body()
         payload = payload,
     })
     local next_st = attack_slot_data()
-    if next_st then
-        if type(next_st.axis_x) == 'number' and type(next_st.axis_y) == 'number' then
-            s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
-        end
-        handle_axis_transition(ctx, s, prev_axis_id, next_st)
-        local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
-        notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks, PGServer)
+    if not next_st then
+        trigger_attack_fallback('slot_disabled')
+        return
     end
+    if type(next_st.axis_x) == 'number' and type(next_st.axis_y) == 'number' then
+        s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
+    end
+    handle_axis_transition(ctx, s, prev_axis_id, next_st)
+    local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+    if HOST.witness ~= nil then
+        payload.polled_hp = s.company_hp
+        payload.polled_peak_hp = s.company_peak_hp
+    end
+    notify_witness('on_attack_decision', payload, next_st, exec, s.attack_ticks, PGServer)
 end
 
 local function run_attack_tick()

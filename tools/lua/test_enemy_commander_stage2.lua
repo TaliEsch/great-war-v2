@@ -2801,6 +2801,60 @@ local function test_p223b_soldier_scale_and_long_range_flank_engage()
     confirm(sent_f == 1 and eng_f == 1 and #log.attacks == 1 and log.attacks[1].tgt == 8411)
 end
 
+local function test_p223c_util_copy_budget_and_slot_disabled_fallback()
+    -- (1) P223c regression: 150 enemy objects (60 unused TRENCH_CONNECTOR + 60 works + 30 spotted companies)
+    -- plus 20 AI companies MUST stay well under V2/Util.lua's 2048-node util.copy budget (zero slot disable).
+    local enemies = {
+        { id = 9001, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -6000 },
+    }
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9100 + i,
+            owner = 2,
+            kind = 'TRENCH_CONNECTOR_ALLIED',
+            x = -6000 + i * 50,
+            y = -5000,
+        }
+    end
+    for i = 1, 60 do
+        enemies[#enemies + 1] = {
+            id = 9200 + i,
+            owner = 2,
+            kind = i % 2 == 0 and 'FIRING_TRENCH_ALLIED' or 'TRENCH_SPUR_MG_ALLIED',
+            x = -6000 + i * 60,
+            y = -5500,
+        }
+    end
+    for i = 1, 30 do
+        enemies[#enemies + 1] = {
+            id = 9300 + i,
+            owner = 2,
+            kind = 'COMPANY_INF_BRITISH_00',
+            x = -6000 + i * 80,
+            y = -5800,
+        }
+    end
+    local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, enemies, false, 20)
+    lenv.OffenseManager:Init(1, lgd)
+    for _ = 1, 12 do
+        lenv.V2_BestAI_DefenseTick()
+    end
+    local atk_slot = lenv.V2_BestAI_StoreRoot().slots.enemy_commander_attack
+    confirm(atk_slot ~= nil and atk_slot.disabled ~= true)
+    confirm(not has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_wave_launched'))
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_tick_20s'))
+
+    -- (2) If V2/Core ever disables enemy_commander_attack during dispatch, run_attack_tick_body MUST
+    -- loudly emit atk_fallback instead of silently handing off to stock AI.
+    atk_slot.data.phase = 'HOLD_REBUILD'
+    atk_slot.data.hold_ticks = 1
+    atk_slot.data.call_off_reason = 'bogus_force_disable'
+    lenv.V2_BestAI_DefenseTick()
+    confirm(lenv.V2_BestAI_State.attack_fallback == true)
+    confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
@@ -2815,4 +2869,5 @@ test_p222c_calloff_reasons_and_nil_hp_guard()
 test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
+test_p223c_util_copy_budget_and_slot_disabled_fallback()
 print('test_enemy_commander_stage2: PASS')

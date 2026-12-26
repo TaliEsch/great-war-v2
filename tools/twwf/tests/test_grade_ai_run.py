@@ -703,6 +703,29 @@ class GradeAiRunTest(unittest.TestCase):
             self.assertEqual(report.damage.ai_rifle_hits_on_human, 0)
             self.assertIn("ai_rifle_hits=0", grade_ai_run.format_report(report))
 
+    def test_stage2_ignores_clickscript_and_allows_called_off_rebuild_window(self):
+        # Stock Skirmish ClickScript map-load lines are NOT Lua errors, and an intervening atk_called_off
+        # (Wave 1 call-off -> HOLD_REBUILD -> Wave 2 arrival) must not falsely fail prep_to_arrival.
+        tags = [
+            *self._stage2_base_tags(),
+            ("12-25-2026 12:01:10,000", "atk_called_off"),
+            ("12-25-2026 12:03:50,000", "atk_wave_arrived"),
+            ("12-25-2026 12:03:50,001", "vg_x_p06"),
+            ("12-25-2026 12:03:50,002", "vg_y_m02"),
+        ]
+        inf_contact = self._stage2_dmg_series("UNIT_INF_GERMAN_00", start_sec=235)
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = self._write_stage2(Path(tmp), tags, dmg_text=inf_contact)
+            (ev / "log" / "InstanceLog_16000.txt").write_text(
+                "[0x1]:12-25-2026 12:00:05,000|  ### ClickScript Error: failed to open source file: MAP.cls\n"
+                "[0x1]:12-25-2026 12:05:00,000|  Battle tick\n",
+                encoding="utf-8",
+            )
+            report = grade_ai_run.grade_stage2(ev)
+            self.assertEqual(report.verdict, "PASS", report.reasons)
+            self.assertEqual(report.mod_log.lua_errors, 0)
+            self.assertEqual(report.prep_to_arrival_s, 215.5)
+
 
 if __name__ == "__main__":
     unittest.main()

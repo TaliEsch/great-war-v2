@@ -87,6 +87,18 @@ local function is_blocked_by_fog_or_origin(game, ref, x, y, revealed, visible, e
     return not revealed and (not visible or in_state(game, ref, 'IsInBrush'))
 end
 
+local function true_or_nil(flag)
+    if flag then
+        return true
+    end
+    return nil
+end
+
+local function is_target_suppressed(ctx, id)
+    return is_suppressed_now(ctx.suppressed_ids, id, ctx.attack_ticks)
+        or is_suppressed_now(ctx.failed_fire_ids, id, ctx.attack_ticks)
+end
+
 local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     local rule = ctx.attack_rule
     if type(rule) ~= 'table' or type(rule.classify_object) ~= 'function' then
@@ -98,7 +110,7 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
     end
     local type_name = game.Get_Object_Type_Name(ref)
     local kind, revealed = rule.classify_object(type_name)
-    if kind == nil then
+    if kind == nil or kind == 'CONNECTOR' then
         return nil
     end
     local dead = in_state(game, ref, 'Dead')
@@ -115,11 +127,10 @@ local function build_enemy_entry(ctx, ref, id, x, y, explicit_objective)
         type_name = type_name,
         x = x,
         y = y,
-        visible = visible,
-        destroyed = dead,
-        scouted = flag_set(ctx.scouted_ids, id),
-        suppressed = is_suppressed_now(ctx.suppressed_ids, id, ctx.attack_ticks)
-            or is_suppressed_now(ctx.failed_fire_ids, id, ctx.attack_ticks),
+        visible = true_or_nil(visible),
+        destroyed = true_or_nil(dead),
+        scouted = true_or_nil(flag_set(ctx.scouted_ids, id)),
+        suppressed = true_or_nil(is_target_suppressed(ctx, id)),
     }
 end
 

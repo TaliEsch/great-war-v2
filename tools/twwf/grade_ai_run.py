@@ -46,7 +46,7 @@ _RECEIPT2_RE = re.compile(r"Found file\b.*V2_TEST2_([A-Za-z0-9_]+)\.lua\b", re.I
 _TACTICAL_SCRIPT_RE = re.compile(r"Found file\b.*V2_BESTAI_TACTICAL\.lua\b", re.IGNORECASE)
 _DELEGATE_BOOT_RE = re.compile(r"Found file\b.*V2_TEST2?_(?:atk_)?delegate_ok\.lua\b", re.IGNORECASE)
 _LUA_ERROR_RE = re.compile(
-    r"(?:Lua error|LUA_ERROR|Script error|stack traceback|attempt to (?:index|call|perform)|"
+    r"(?:Lua error|LUA_ERROR|\bScript error|stack traceback|attempt to (?:index|call|perform)|"
     r"BAD DATA|InWire|invalid state)",
     re.IGNORECASE,
 )
@@ -725,10 +725,12 @@ def _evaluate_stage2_gates(damage: DamageSummary, mod_log: ModLogSummary) -> tup
         reasons.append(f"missing_ai_infantry_contact(hits={damage.ai_infantry_hits_on_human})")
     prep_to_arrival: float | None = None
     if "atk_prep_fired" in mod_log.receipt_epoch_s and "atk_wave_arrived" in mod_log.receipt_epoch_s:
-        prep_to_arrival = round(
-            mod_log.receipt_epoch_s["atk_wave_arrived"] - mod_log.receipt_epoch_s["atk_prep_fired"], 3
-        )
-        if prep_to_arrival < 0.0 or prep_to_arrival > STAGE2_MAX_PREP_TO_ARRIVAL_S:
+        prep_ts = mod_log.receipt_epoch_s["atk_prep_fired"]
+        arr_ts = mod_log.receipt_epoch_s["atk_wave_arrived"]
+        prep_to_arrival = round(arr_ts - prep_ts, 3)
+        call_off_ts = mod_log.receipt_epoch_s.get("atk_called_off")
+        called_off_between = call_off_ts is not None and prep_ts <= call_off_ts <= arr_ts
+        if prep_to_arrival < 0.0 or (prep_to_arrival > STAGE2_MAX_PREP_TO_ARRIVAL_S and not called_off_between):
             reasons.append(f"prep_to_arrival_out_of_window({prep_to_arrival}s)")
     return ("PASS" if not reasons else "FAIL (stage2)"), reasons, prep_to_arrival
 
