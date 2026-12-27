@@ -597,6 +597,8 @@ int push_carry_err(const LuaApi& api, LuaState* state, CarryErr err) {
         return push_err(api, state, "ERR_DUPLICATE: duplicate recreate rule");
     case CarryErr::kFull:
         return push_err(api, state, "ERR_RULES_FULL: recreate rule table full");
+    case CarryErr::kVetoFull:
+        return push_err(api, state, "ERR_VETO_FULL: work veto circle table full");
     case CarryErr::kUnavailable:
     case CarryErr::kOk:
     default:
