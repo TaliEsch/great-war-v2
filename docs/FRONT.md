@@ -88,7 +88,7 @@ Open **Options → MODS → AI Cheats** on the campaign map or in battle. This i
 
 - **Difficulty Default** keeps the usual bonus for that level. Choose **Off (Fair)** to remove that bonus, or pick a percentage. Gold affects income. Supply affects conversion on the campaign map and can add battle Supply with the engine add-on. Health and damage affect units in battle.
 - **Four switches start off.** You can let the enemy see through fog, grant free technologies, raise build limits or speed up reinforcements. **AI Faster Reinforcements** halves the delay and allows two companies at once. These are campaign options, not skirmish rules.
-- **Check your choices when you return.** Without the add-on the page works only on the current screen. Even with it, the campaign lost a change made during battle in our [last settings test](tests/ai-cheats.md). The fix has only been checked offline. The test confirmed the extra Supply and the shorter delay, not a two-company arrival.
+- **Changing your mind in battle?** With the add-on, the campaign [kept both changes](tests/first-defence.md) when the player returned to the map. Without it the page works only on the current screen. We saw [extra Supply and a shorter delay](tests/ai-cheats.md) in a separate battle, not two companies arriving together.
 
 ## Internal access only
 
