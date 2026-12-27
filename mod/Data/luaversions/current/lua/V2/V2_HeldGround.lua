@@ -148,34 +148,54 @@ local function read_snapshot(env, host, sm, field)
     return snap, hg.evaluate_end(snap, data)
 end
 
+---@param eval table?
+---@return integer
+local function eval_carried_count(eval)
+    if type(eval) ~= 'table' or eval.hq_fell or type(eval.carried) ~= 'table' then
+        return 0
+    end
+    local count = 0
+    for _ in pairs(eval.carried) do
+        count = count + 1
+    end
+    return count
+end
+
 ---@param env table
----@param host table
----@param sm table
 ---@param field table
 ---@param ticket string
----@param emit_logs boolean
-local function write_end_packet(env, host, sm, field, ticket, emit_logs)
+---@param eval table
+---@return string?
+local function encode_eval_packet(env, field, ticket, eval)
     local hg, data = env.held_ground, env.held_groundData
-    local _, eval = read_snapshot(env, host, sm, field)
     if
         eval.reason == 'invalid_snapshot'
         or eval.reason == 'invalid_field'
         or eval.reason == 'invalid_previous'
     then
-        return
+        return nil
     end
-    local pkt = hg.encode_packet(ticket, {
+    local ok, pkt = pcall(hg.encode_packet, ticket, {
         region = field.region,
         depth = field.depth,
         instance = field.instance,
         previous = field.previous,
+        holder = field.holder or field.defender,
         hq_fell = eval.hq_fell,
         flags = eval.carried,
     }, data)
-    pcall(host.link.KV_Set, data.kv_prefix .. '.end', pkt)
-    if not emit_logs then
-        return
+    if not ok or type(pkt) ~= 'string' or #pkt == 0 then
+        return nil
     end
+    return pkt
+end
+
+---@param env table
+---@param host table
+---@param field table
+---@param eval table
+local function emit_record_logs(env, host, field, eval)
+    local hg, data = env.held_ground, env.held_groundData
     if eval.hq_fell then
         log_line(host, hg.log_record(field.region, field.depth, 'NONE', 'NONE', true))
         return
@@ -186,6 +206,43 @@ local function write_end_packet(env, host, sm, field, ticket, emit_logs)
             log_line(host, hg.log_record(field.region, field.depth, cp_name, owner, false))
         end
     end
+end
+
+---@param host table
+---@return number?
+local function remaining_seconds(host)
+    if type(host.remaining_time) ~= 'function' then
+        return nil
+    end
+    local ok, rem = pcall(host.remaining_time)
+    if ok and type(rem) == 'number' then
+        return rem
+    end
+    return nil
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param field table
+---@param ticket string
+---@param emit_logs boolean
+---@return string?, table?
+local function write_end_packet(env, host, sm, field, ticket, emit_logs)
+    local data = env.held_groundData
+    local _, eval = read_snapshot(env, host, sm, field)
+    local pkt = encode_eval_packet(env, field, ticket, eval)
+    if not pkt then
+        return nil, eval
+    end
+    local ok_kv, written, kv_err = pcall(host.link.KV_Set, data.kv_prefix .. '.end', pkt)
+    if not ok_kv or written ~= true or kv_err ~= nil then
+        return nil, eval
+    end
+    if emit_logs then
+        emit_record_logs(env, host, field, eval)
+    end
+    return pkt, eval
 end
 
 ---@param host table
@@ -512,8 +569,8 @@ local function move_tank_near_hq(host, player, hq_ref, comp)
     end
     local rx, ry = hx, hy
     if type(game.Get_Nearest_Passable_Point) == 'function' then
-        local ok_pt, px, py = game.Get_Nearest_Passable_Point(player, 'VehicleNormal', hx, hy)
-        if ok_pt and type(px) == 'number' and type(py) == 'number' then
+        local ok_call, ok_pt, px, py = pcall(game.Get_Nearest_Passable_Point, player, 'VehicleNormal', hx, hy)
+        if ok_call and ok_pt and type(px) == 'number' and type(py) == 'number' then
             rx, ry = px, py
         end
     end
@@ -721,6 +778,7 @@ local function collect_cp_positions(env, host, state)
     state.cp_positions = out
 end
 
+-- 48u (~1 trench cell) preserves in-place Basic->Advanced upgrades whose object ID changes.
 local UPGRADE_SITE_TOL_SQ = 48 * 48
 
 ---@param host table
@@ -1024,13 +1082,29 @@ local function activate_if_carried(env, host, sm, state)
         return
     end
     local decoded = hg.decode_packet(raw, state.ticket, data)
-    if not decoded or decoded.hq_fell then
+    if not decoded then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, 'bad_packet'))
+        return
+    end
+    if decoded.hq_fell then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, 'hq_fell'))
         return
     end
     local matched = hg.match_for_battle(decoded, state.field, data)
     if not matched.matched then
+        log_line(host, hg.log_skip(state.field.region, state.field.depth, matched.reason))
         return
     end
+    log_line(
+        host,
+        hg.log_match(
+            state.field.region,
+            state.field.depth,
+            matched.previous,
+            matched.saved_previous,
+            matched.count
+        )
+    )
     state.active = true
     state.carried = matched.carried
     state.lock = hg.init_lockout(state.carried, data)
@@ -1112,6 +1186,149 @@ local function tick_pre_battle(env, host, sm, state, dt)
     audit_forward_cap(env, host, sm, state)
 end
 
+local TERMINAL_PLAYER_STATES = {
+    PlayerSurrendered = true,
+    PlayerLost = true,
+}
+
+---@param host table
+---@param sm table
+---@param obj any
+---@return boolean
+local function is_combatant_player(host, sm, obj)
+    if not obj then
+        return false
+    end
+    local get_id = host.game and host.game.Get_Object_ID
+    local ok_o, obj_id = false, nil
+    if type(get_id) == 'function' then
+        ok_o, obj_id = pcall(get_id, obj)
+    end
+    for _, side in ipairs({ sm.side_a, sm.side_b }) do
+        local ref = type(side) == 'table' and side.PlayerRef or nil
+        if ref then
+            if obj == ref then
+                return true
+            end
+            if ok_o and obj_id ~= nil then
+                local ok_r, ref_id = pcall(get_id, ref)
+                if ok_r and ref_id == obj_id then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+---@param host table
+---@param sm table
+---@param state table
+---@param on_decision fun(reason: string)
+local function bind_player_state_signals(host, sm, state, on_decision)
+    if type(host.register_state) ~= 'function' then
+        return
+    end
+    local function safe_state(event_data)
+        if type(event_data) ~= 'table' or event_data.ChangeType ~= 'Added' then
+            return
+        end
+        if TERMINAL_PLAYER_STATES[event_data.State] ~= true then
+            return
+        end
+        if not is_combatant_player(host, sm, event_data.Object) then
+            return
+        end
+        local ok, err = pcall(on_decision, 'player_state:' .. event_data.State)
+        if not ok then
+            log_fault_once(host, state, 'decision', err)
+        end
+    end
+    local seen = {}
+    for _, side in ipairs({ sm.side_a, sm.side_b }) do
+        local ref = type(side) == 'table' and side.PlayerRef or nil
+        if ref and not seen[ref] then
+            seen[ref] = true
+            pcall(host.register_state, ref, safe_state)
+        end
+    end
+end
+
+---@param host table
+---@param sm table
+---@return string?
+local function check_terminal_player_state(host, sm)
+    local in_state = host.game and host.game.Is_Object_In_State
+    if type(in_state) ~= 'function' then
+        return nil
+    end
+    for _, side in ipairs({ sm.side_a, sm.side_b }) do
+        local ref = type(side) == 'table' and side.PlayerRef or nil
+        if ref then
+            for st in pairs(TERMINAL_PLAYER_STATES) do
+                local ok, yes = pcall(in_state, ref, st)
+                if ok and yes == true then
+                    return 'player_state:' .. st
+                end
+            end
+        end
+    end
+    return nil
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+---@param reason string
+local function freeze_decision(env, host, sm, state, reason)
+    local hg = env.held_ground
+    local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, false)
+    if not pkt then
+        if not state.logged_freeze_fail then
+            state.logged_freeze_fail = true
+            log_line(host, hg.log_freeze_skip(state.field.region, state.field.depth, 'unpackable', state.phase))
+        end
+        return
+    end
+    state.frozen = true
+    state.frozen_reason = reason
+    stop_battle_timer(host, state)
+    cleanup_markers(host, state)
+    state.frozen_packet = pkt
+    state.frozen_eval = eval
+    log_line(
+        host,
+        hg.log_freeze(
+            state.field.region,
+            state.field.depth,
+            reason,
+            eval_carried_count(eval),
+            state.battle_elapsed,
+            remaining_seconds(host)
+        )
+    )
+    if eval then
+        emit_record_logs(env, host, state.field, eval)
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+---@param cp_name string
+local function handle_live_recapture(env, host, sm, state, cp_name)
+    if not (state.active and state.phase == 'BATTLE' and state.lock) or cp_name == 'UNKNOWN' then
+        return
+    end
+    local events = env.held_ground.step_lockout(state.lock, 0, cp_name, env.held_groundData)
+    if #events > 0 then
+        unlock_magnets(env, host, sm, state.magnets, events)
+        push_ai_context(env, host, sm, state)
+    end
+end
+
 ---@param env table
 ---@param host table
 ---@return table?
@@ -1133,6 +1350,10 @@ function runtime.open(env, host)
         phase = 'PRE_BATTLE',
         active = false,
         closed = false,
+        frozen = false,
+        frozen_reason = nil,
+        frozen_packet = nil,
+        frozen_eval = nil,
         auditing = false,
         suppress_capture = false,
         carried = {},
@@ -1152,6 +1373,7 @@ function runtime.open(env, host)
         logged_relocate = {},
         faults = {},
         pre_ticks = 0,
+        battle_elapsed = 0,
         next_seq = 0,
     }
     activate_if_carried(env, host, sm, state)
@@ -1219,22 +1441,41 @@ function runtime.open(env, host)
         push_ai_context(env, host, sm, state)
     end
 
+    function driver.on_decision(reason)
+        if state.closed or state.frozen then
+            return
+        end
+        if state.phase ~= 'BATTLE' then
+            log_line(host, hg.log_freeze_skip(state.field.region, state.field.depth, 'early', state.phase))
+            return
+        end
+        local why = type(reason) == 'string' and #reason > 0 and reason or 'decision'
+        freeze_decision(env, host, sm, state, why)
+    end
+
     function driver.on_tick(dt)
-        if state.closed or not state.active then
+        if state.closed or state.frozen then
             return
         end
         if state.phase == 'PRE_BATTLE' then
-            tick_pre_battle(env, host, sm, state, dt)
+            if state.active then
+                tick_pre_battle(env, host, sm, state, dt)
+            end
             return
         end
-        if state.phase == 'BATTLE' and state.lock and not state.lock.unlocked_all then
-            local events = hg.step_lockout(state.lock, dt or 1, nil, data)
-            if #events > 0 then
-                unlock_magnets(env, host, sm, state.magnets, events)
-                push_ai_context(env, host, sm, state)
+        if state.phase == 'BATTLE' then
+            state.battle_elapsed = state.battle_elapsed + (dt or 1)
+            local ended = check_terminal_player_state(host, sm)
+            if ended then
+                driver.on_decision(ended)
+                return
             end
-            if state.lock.unlocked_all then
-                stop_battle_timer(host, state)
+            if state.active and state.lock and not state.lock.unlocked_all then
+                local events = hg.step_lockout(state.lock, dt or 1, nil, data)
+                if #events > 0 then
+                    unlock_magnets(env, host, sm, state.magnets, events)
+                    push_ai_context(env, host, sm, state)
+                end
             end
         end
     end
@@ -1246,21 +1487,31 @@ function runtime.open(env, host)
         if event_data.CaptureEventType ~= 'Captured' then
             return
         end
-        cleanup_markers(host, state)
-        if state.active and state.phase == 'BATTLE' and state.lock and event_data.Object then
-            local ok_n, cp_name = pcall(host.game.Get_Object_Name, event_data.Object)
-            if ok_n and type(cp_name) == 'string' then
-                local events = hg.step_lockout(state.lock, 0, cp_name, data)
-                if #events > 0 then
-                    unlock_magnets(env, host, sm, state.magnets, events)
-                    push_ai_context(env, host, sm, state)
-                    if state.lock.unlocked_all then
-                        stop_battle_timer(host, state)
-                    end
-                end
+        local cp_name = 'UNKNOWN'
+        if event_data.Object then
+            local ok_n, raw_name = pcall(host.game.Get_Object_Name, event_data.Object)
+            if ok_n and type(raw_name) == 'string' and #raw_name > 0 then
+                cp_name = raw_name
             end
         end
-        write_end_packet(env, host, sm, state.field, state.ticket, false)
+        local owner = cp_owner_side(host, sm, event_data.Object) or 'UNKNOWN'
+        log_line(
+            host,
+            hg.log_capture(
+                state.field.region,
+                state.field.depth,
+                cp_name,
+                owner,
+                state.battle_elapsed,
+                remaining_seconds(host),
+                state.frozen
+            )
+        )
+        if state.frozen then
+            return
+        end
+        cleanup_markers(host, state)
+        handle_live_recapture(env, host, sm, state, cp_name)
     end
 
     function driver.on_phase(phase_name)
@@ -1280,16 +1531,15 @@ function runtime.open(env, host)
             cleanup_markers(host, state)
             if state.active then
                 restore_cp_scores(env, host, state.carried)
-                if host.timers and type(host.timers.start_battle_tick) == 'function' then
-                    state.battle_timer = host.timers.start_battle_tick(function()
-                        local ok, err = pcall(driver.on_tick, 1)
-                        if not ok then
-                            log_fault_once(host, state, 'tick', err)
-                        end
-                    end)
-                end
             end
-            write_end_packet(env, host, sm, state.field, state.ticket, false)
+            if host.timers and type(host.timers.start_battle_tick) == 'function' then
+                state.battle_timer = host.timers.start_battle_tick(function()
+                    local ok, err = pcall(driver.on_tick, 1)
+                    if not ok then
+                        log_fault_once(host, state, 'tick', err)
+                    end
+                end)
+            end
         end
     end
 
@@ -1300,7 +1550,33 @@ function runtime.open(env, host)
         state.closed = true
         stop_battle_timer(host, state)
         cleanup_markers(host, state)
-        write_end_packet(env, host, sm, state.field, state.ticket, true)
+        if state.frozen then
+            if state.frozen_packet then
+                pcall(host.link.KV_Set, data.kv_prefix .. '.end', state.frozen_packet)
+            end
+            log_line(
+                host,
+                hg.log_close(
+                    state.field.region,
+                    state.field.depth,
+                    true,
+                    false,
+                    eval_carried_count(state.frozen_eval)
+                )
+            )
+            return
+        end
+        local pkt, eval = write_end_packet(env, host, sm, state.field, state.ticket, true)
+        log_line(
+            host,
+            hg.log_close(
+                state.field.region,
+                state.field.depth,
+                false,
+                true,
+                pkt and eval_carried_count(eval) or 0
+            )
+        )
     end
 
     function driver.active()
@@ -1308,6 +1584,7 @@ function runtime.open(env, host)
     end
 
     bind_capture_signals(env, host, state, driver.on_capture)
+    bind_player_state_signals(host, sm, state, driver.on_decision)
 
     return driver
 end
@@ -1356,9 +1633,25 @@ local function packet_matches_field(pkt, field)
         and pkt.previous == field.previous
 end
 
+---@param env table
+---@param link table
+---@param hg_book table
+---@return table
+local function reconcile_book(env, link, hg_book)
+    if type(link.region_state) ~= 'function' then
+        return hg_book
+    end
+    local next_book, dropped = env.held_ground.reconcile_regions(hg_book, link.region_state, env.rt.util)
+    for _, item in ipairs(dropped) do
+        env.log(env.held_ground.log_drop(item.region, item.depth, item.reason))
+    end
+    return next_book
+end
+
 -- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
--- packet matches Settlement's accepted field (region, depth, instance, previous).
--- Preserves prior valid state on any mismatch, refusal, or corrupt packet.
+-- packet matches Settlement's accepted field (region, depth, instance, previous), and
+-- reconcile persisted records against live strategic region state (depth + holder) on
+-- every resume/load so auto-resolve or quiet star/holder shifts permanently retire stale entries.
 ---@param env table
 ---@param link table
 ---@param saved table?
@@ -1381,33 +1674,34 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
     if raw ~= nil then
         kv_del_checked(link, end_key)
     end
-    if phase ~= 'return' or type(field) ~= 'table' or type(raw) ~= 'string' or type(prior) ~= 'string' then
-        return hg_book
+    if phase == 'return' and type(field) == 'table' and type(prior) == 'string' then
+        -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
+        -- other depth in this region so later return to the old depth cannot revive them.
+        hg_book = hg.clear_region_other_depths(hg_book, field.region, field.depth, env.rt.util)
+        if type(raw) == 'string' then
+            local pkt = hg.decode_packet(raw, prior, data)
+            if not pkt then
+                env.log('HG ignored unreadable closing packet')
+            elseif not packet_matches_field(pkt, field) then
+                env.log('HG ignored mismatched closing packet')
+            elseif pkt.hq_fell or pkt.count == 0 then
+                hg_book = hg.clear_field(hg_book, pkt.region, nil, env.rt.util)
+                env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
+            else
+                hg_book = hg.apply_snapshot(hg_book, {
+                    region = pkt.region,
+                    depth = pkt.depth,
+                    instance = pkt.instance,
+                    previous = pkt.previous,
+                    holder = pkt.holder or field.holder or field.defender,
+                    hq_owners = data.hq_objects,
+                    cp_owners = pkt.flags,
+                }, data, env.rt.util)
+                env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
+            end
+        end
     end
-    local pkt = hg.decode_packet(raw, prior, data)
-    if not pkt then
-        env.log('HG ignored unreadable closing packet')
-        return hg_book
-    end
-    if not packet_matches_field(pkt, field) then
-        env.log('HG ignored mismatched closing packet')
-        return hg_book
-    end
-    if pkt.hq_fell or pkt.count == 0 then
-        hg_book = hg.clear_field(hg_book, pkt.region, pkt.depth, env.rt.util)
-        env.log(hg.log_store(pkt.region, pkt.depth, 0, ticket))
-        return hg_book
-    end
-    hg_book = hg.apply_snapshot(hg_book, {
-        region = pkt.region,
-        depth = pkt.depth,
-        instance = pkt.instance,
-        previous = pkt.previous,
-        hq_owners = data.hq_objects,
-        cp_owners = pkt.flags,
-    }, data, env.rt.util)
-    env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
-    return hg_book
+    return reconcile_book(env, link, hg_book)
 end
 
 -- Strategic Standing hook: publish ticket-signed df.hg.<region>.<depth> packets dynamically
@@ -1433,6 +1727,7 @@ function runtime.standing_publish(env, link, ticket, hg_book)
                     depth = rec.depth,
                     instance = rec.instance,
                     previous = rec.previous,
+                    holder = rec.holder,
                     hq_fell = false,
                     flags = rec.flags,
                 }, data)

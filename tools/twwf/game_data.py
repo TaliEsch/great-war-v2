@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import package
@@ -35,6 +36,7 @@ DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInf
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
 SCALARS = {
     "Key": "StandardAttribute",
+    "Attribute": "StandardAttribute",
     "attribute": "SettableAttribute",
     "Faction": "Faction",
     "MPSkirmishAttackerFaction": "Faction",
@@ -169,7 +171,17 @@ STRUCTURE = {
     "StartsActive",
     "GeneratorEntryTypes",
     "TargetGatheringMask",
+    "TargetFilter",
     "DurationFormula",
+    "ModifierCategory",
+    "ModifierEffectFormula",
+    "DamageModification",
+    "AmountFormula",
+    "AmountIsMultiplier",
+    "AffectedDamageTypes",
+    "ModificationType",
+    "ActivationType",
+    "PrecedenceLevel",
     "ObjectStateChecks",
     "CheckStateType",
     "ShouldClientBeAware",
@@ -303,7 +315,7 @@ EXTERNAL = {
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
-    "StandardAttribute": "TacticalPrice StrategicPrice",
+    "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
     "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
@@ -314,10 +326,44 @@ EXTERNAL = {
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
-    "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass",
+    "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
+    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
     "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
+PROJECT_NETWORK_ATTRS = {
+    ("Instance", "Instance", "LocationDescriptionTextID"): "client",
+    ("Instance", "Instance", "MapFlagPosition"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicTitleTextID"): "client",
+    ("Instance", "Instance", "BattleLoadStrategicDescriptionTextID"): "client",
+    ("Instance", "Instance", "RegionEffectGenerators"): "server",
+    ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
+    ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+}
+SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")
+PROJECT_SKIRMISH_BASES = frozenset({"base_simplerts_skirmish_instance", "base_simplerts_instance"})
+PROJECT_CONCRETE_INSTANCES = frozenset(
+    name.casefold()
+    for name in EXTERNAL["Instance"].split()
+    if name.casefold().startswith(("far_", "v2_")) or name in PAINTED
+)
+
+
+@dataclass(frozen=True)
+class _StockParity:
+    strict_network: dict[tuple[str, str, str], str]
+    never_network: frozenset[tuple[str, str, str]]
+    skirmish_bases: frozenset[str]
+    concrete_instances: frozenset[str]
+
+
+@dataclass
+class _StockIndex:
+    names: set[tuple[str, str]]
+    net_seen: dict[tuple[str, str, str], set[str | None]]
+    skirmish_bases: set[str]
+    concrete_instances: set[str]
+    instance_variants: dict[str, str]
 
 
 def files(root, suffix, *, required=True):
@@ -365,33 +411,88 @@ def _stock_extra_symbols(root):
     return set()
 
 
-def stock_symbols(stock):
-    """Index private definitions or declared project dependencies."""
+def _iter_descendants(parent):
+    for child in parent:
+        yield parent.tag, child
+        yield from _iter_descendants(child)
+
+
+def _record_stock_parity(node, index):
+    if node.tag == "Instance" and node.get("Name"):
+        folded = node.get("Name").casefold()
+        variant = node.get("Variant")
+        if variant:
+            index.instance_variants[folded] = variant.casefold()
+        is_concrete = node.find("MapFileName") is not None or node.find("AlternatesByDate") is not None
+        if is_concrete:
+            index.concrete_instances.add(folded)
+        elif (node.findtext("IsSkirmishMap") or "").strip().casefold() == "true":
+            index.skirmish_bases.add(folded)
+    for parent_tag, child in _iter_descendants(node):
+        index.net_seen.setdefault((node.tag, parent_tag, child.tag), set()).add(child.get("network"))
+
+
+def _propagate_concrete_instances(concrete, variants):
+    resolved = set(concrete)
+    for name in variants:
+        seen = set()
+        cur = name
+        while cur and cur not in seen:
+            if cur in resolved:
+                resolved.add(name)
+                break
+            seen.add(cur)
+            cur = variants.get(cur)
+    return frozenset(resolved)
+
+
+def _stock_data(stock):
+    """Index stock symbols and XML attribute/Variant parity in a single XML walk."""
     if stock is None:
-        return {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
-    names = set()
+        names = {symbol(k, n) for k, v in EXTERNAL.items() for n in v.split()}
+        parity = _StockParity(
+            strict_network=dict(PROJECT_NETWORK_ATTRS),
+            never_network=frozenset(),
+            skirmish_bases=PROJECT_SKIRMISH_BASES,
+            concrete_instances=PROJECT_CONCRETE_INSTANCES,
+        )
+        return names, parity
+    index = _StockIndex(names=set(), net_seen={}, skirmish_bases=set(), concrete_instances=set(), instance_variants={})
     for path in files(stock / "xml", ".xml"):
         # Vendor Enum includes numeric element names, not XML or object records.
         if "Enum" in path.relative_to(stock / "xml").parts:
             continue
-        root = parse(path)
-        if root.tag == "Attributes":
-            for node in root.findall("AttributeDefinitionClass[@Name]"):
-                if node.get("Type") == "Standard":
-                    names.add(symbol("StandardAttribute", node.get("Name")))
-                if node.findtext("Settable", "").strip().casefold() == "true":
-                    names.add(symbol("SettableAttribute", node.get("Name")))
-        names.update(_stock_extra_symbols(root))
-        for node in root:
-            if node.tag in ROOTS.get(root.tag, ()) and node.get("Name"):
-                name = node.get("Name")
-                require(symbol(node.tag, name) not in names, f"{path}: ambiguous stock {node.tag} {name}")
-                add_definition(names, node, name)
-        for kind in ("ComponentTypes", "GeneratorEntryTypes"):
-            names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
-    names.update(_stock_scripts(stock))
-    require(names, f"{stock}/xml: no stock IDs")
-    return names
+        _index_stock_root(parse(path), path, index)
+    index.names.update(_stock_scripts(stock))
+    require(index.names, f"{stock}/xml: no stock IDs")
+    strict_network = {k: next(iter(v)) for k, v in index.net_seen.items() if len(v) == 1 and None not in v}
+    never_network = frozenset(k for k, v in index.net_seen.items() if v == {None})
+    parity = _StockParity(
+        strict_network=strict_network,
+        never_network=never_network,
+        skirmish_bases=frozenset(index.skirmish_bases) or PROJECT_SKIRMISH_BASES,
+        concrete_instances=_propagate_concrete_instances(index.concrete_instances, index.instance_variants),
+    )
+    return index.names, parity
+
+
+def _index_stock_root(root, path, index):
+    if root.tag == "Attributes":
+        for node in root.findall("AttributeDefinitionClass[@Name]"):
+            if node.get("Type") == "Standard":
+                index.names.add(symbol("StandardAttribute", node.get("Name")))
+            if node.findtext("Settable", "").strip().casefold() == "true":
+                index.names.add(symbol("SettableAttribute", node.get("Name")))
+    index.names.update(_stock_extra_symbols(root))
+    for node in root:
+        if node.tag in ROOTS.get(root.tag, ()):
+            name = node.get("Name")
+            if name:
+                require(symbol(node.tag, name) not in index.names, f"{path}: ambiguous stock {node.tag} {name}")
+                add_definition(index.names, node, name)
+            _record_stock_parity(node, index)
+    for kind in ("ComponentTypes", "GeneratorEntryTypes"):
+        index.names.update(symbol(kind, n.get("type")) for group in root.iter(kind) for n in group if n.get("type"))
 
 
 def check_ground(node, path):
@@ -449,6 +550,8 @@ def attributes(node, path, parent):
     if parent in {"GeneratorEntryTypes", "ComponentTypes"}:
         allowed.update(("Name", "type"))
         yield parent, node.get("type", "")
+    if node.tag == "DamageModification":
+        allowed.add("ModificationName")
     for key in node.attrib.keys() - allowed:
         raise ValueError(f"{path}: unsupported {key}={node.get(key)} on {node.tag}")
 
@@ -564,9 +667,36 @@ def links(path, node):
             yield kind, value
 
 
+def _check_record_parity(path, node, parity):
+    for parent_tag, child in _iter_descendants(node):
+        key = (node.tag, parent_tag, child.tag)
+        label = f"{node.tag}/{child.tag}" if parent_tag == node.tag else f"{node.tag}/{parent_tag}/{child.tag}"
+        expected = parity.strict_network.get(key)
+        actual = child.get("network")
+        if expected is not None:
+            require(actual == expected, f"{path}: {label} requires network={expected!r}, got {actual!r}")
+        elif actual is not None and key in parity.never_network:
+            raise ValueError(f"{path}: {label} has unexpected network={actual!r}")
+    if node.tag == "Instance" and "Modify" not in node.attrib:
+        name = node.get("Name", "")
+        variant = node.get("Variant")
+        folded = variant.casefold() if variant else ""
+        if any(node.find(tag) is not None for tag in SKIRMISH_INSTANCE_TAGS):
+            require(
+                folded in parity.skirmish_bases,
+                f"{path}: skirmish Instance {name} Variant={variant!r} must inherit a stock skirmish base",
+            )
+        if variant and node.find("MapFileName") is not None:
+            require(
+                folded not in parity.concrete_instances,
+                f"{path}: Instance {name} with MapFileName cannot inherit concrete map Variant={variant!r}",
+            )
+
+
 def check_xml(mod, stock):
-    """Resolve forward references, reject collisions and cycles, and count links."""
-    names = stock_symbols(stock) | text_ids(mod)
+    """Resolve forward references, reject collisions and cycles, enforce stock XML parity, and count links."""
+    stock_names, parity = _stock_data(stock)
+    names = stock_names | text_ids(mod)
     scripts = mod / package.LUA
     names.update(symbol("script", p.relative_to(scripts).as_posix()) for p in files(scripts, ".lua", required=False))
     paths = files(mod, ".xml")
@@ -578,11 +708,15 @@ def check_xml(mod, stock):
         upkeep = folder / "V2_Quartermaster.xml"
         require(upkeep in paths, "missing upkeep source")
         shared = [p for p in paths if p not in works and p != upkeep]
-        return _xml_group(shared, names.copy()) + _xml_group(sorted(works), names.copy()) + _xml_group([upkeep], names)
-    return _xml_group(paths, names)
+        return (
+            _xml_group(shared, names.copy(), parity)
+            + _xml_group(sorted(works), names.copy(), parity)
+            + _xml_group([upkeep], names, parity)
+        )
+    return _xml_group(paths, names, parity)
 
 
-def _xml_group(paths, names):
+def _xml_group(paths, names, parity):
     seen = {}
     variants = graphlib.TopologicalSorter()
     refs = []
@@ -604,6 +738,7 @@ def _xml_group(paths, names):
                     f"{path}: collision or missing Modify target {name}",
                 )
                 add_definition(names, node, name)
+            _check_record_parity(path, node, parity)
             refs.extend((path, k, v) for k, v in links(path, node))
     for path, kind, value in refs:
         require(
@@ -945,11 +1080,16 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
     "OffenseManager.CoordinateAttackers",
+    "DefenseManager.Init",
+    "DefenseManager.SpawnDefenders",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
+    "DefenseManager.DefenseTick",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
     "AIData.OffensiveMode",
+    "AIData.MaxActiveTanks",
+    "AIData.DefensePulse",
 }
 AI_TACTICAL_READS = {
     "PGGame",
@@ -957,11 +1097,14 @@ AI_TACTICAL_READS = {
     "Misc",
     "InitializeAI",
     "LoadGameplayData",
+    "AIData.AIPlayer",
     "AIData",
     "AIData.GamePhase",
     "AIData.IsNotHistorical",
     "AIData.TutorialActive",
     "AIData.OffensiveMode",
+    "AIData.MaxActiveTanks",
+    "AIData.DefensePulse",
     "V2_BestAI_State",
     "PreBattleManager",
     "PreBattleManager.PurchaseTrenches",
@@ -973,8 +1116,13 @@ AI_TACTICAL_READS = {
     "OffenseManager.CoordinateAttackers",
     "DefenseManager",
     "DefenseManager.GamePhaseStarted",
+    "DefenseManager.Init",
+    "DefenseManager.SpawnDefenders",
     "DefenseManager.AllocateDefenses",
     "DefenseManager.AllocateTrenches",
+    "DefenseManager.DefenseTick",
+    "CompanyBehaviors",
+    "CompanyBehaviors.SetBehaviors",
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
@@ -1035,6 +1183,13 @@ FORT_IMPORTS = {
     f"TrenchTemplates.FAR_20x25_MAP_{family}_0{variant}"
     for family in ("02_TMP_FORT_A", "02_TMP_FORT_B", "02_TMP_FORT_C", "06_TMP_FORT")
     for variant in (1, 2)
+}
+# Staged optional AI Cheats modules loaded via pcall by Strategic/Tactical AI;
+# permitted absent only in partial archives before player_front bundles ModSettings.
+OPTIONAL_AI_CHEATS_IMPORTS = {
+    "V2.Mechanics.ai_cheats",
+    "V2.Mechanics.ai_cheatsData",
+    "ModSettings.AICheatsBridge",
 }
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
@@ -1138,6 +1293,15 @@ def imports(mod, scripts, rows, stock):
                 require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
                 callbacks.add((str(mod / package.LUA / "MapScripts/V2_Ground_Frost.lua"), "Check_Weather"))
             continue
+        if name in OPTIONAL_AI_CHEATS_IMPORTS:
+            ai_callers = {
+                str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"),
+                str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"),
+            }
+            require(loc.rsplit(":", 1)[0] in ai_callers, f"{loc}: unexpected optional cheats import {name}")
+            repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
+            require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
+            continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
         offered = _map_callbacks(mod, source, name)
@@ -1150,12 +1314,15 @@ def imports(mod, scripts, rows, stock):
     # A single private wrapper extends the real observer, not a second stock import.
     folder = mod / package.LUA / "MapScripts"
     orders, observer = str(folder / "V2_MarchOrders.lua"), str(folder / "V2_FirstField.lua")
-    signal = "ServerTacticalStrategicScriptEvent_Handler"
-    if (observer, signal) in callbacks and any(
+    if any(
         kind == "import" and name == "MapScripts.V2_FirstField" and loc.rsplit(":", 1)[0] == orders
         for loc, kind, name in rows
     ):
-        callbacks.add((orders, signal))
+        callbacks.update(
+            (orders, signal)
+            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            if (observer, signal) in callbacks
+        )
     # The Allied entry starts March through its real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
@@ -1308,6 +1475,8 @@ MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer.values",
     "ModSettingsServer.order",
     "ModSettingsServer.handler_id",
+    "ModSettingsServer.dispatch_seq",
+    "ModSettingsServer.last_change",
 }
 MODSETTINGS_SRV_READS = {
     "ModSettingsServer",
@@ -1315,9 +1484,24 @@ MODSETTINGS_SRV_READS = {
     "ModSettingsServer.values",
     "ModSettingsServer.order",
     "ModSettingsServer.handler_id",
+    "ModSettingsServer.dispatch_seq",
+    "ModSettingsServer.last_change",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
+}
+MODSETTINGS_AI_CHEATS_READS = {
+    "Misc",
+    "Misc.GetDifficulty",
+    "PGGame",
+    "PGGame.Get_Object_Attribute_Value",
+    "PGGame.Get_Player_Currency",
+    "PGServer",
+    "PGServer.Set_Object_Attribute",
+    "PGServer.Create_EffectApplicationStruct",
+    "PGServer.Activate_Effect_Generator",
+    "PGServer.Deactivate_Effect_Generator",
+    "PGServer.Modify_Player_Currency",
 }
 
 
@@ -1330,6 +1514,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+        str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
     }
     pair = rules.get(path)
     return pair is not None and name in pair[0 if kind == "write" else 1]
@@ -1411,6 +1596,17 @@ def _extra_local_calls(mod, calls):
         },
         str(lua / "AI/V2_BestAI_Tactical.lua"): calls | AI_TACTICAL_CALLS,
         str(lua / "AI/V2_BestAI_Strategic.lua"): calls | AI_STRATEGIC_CALLS,
+        str(lua / "ModSettings/AICheatsBridge.lua"): calls
+        | {
+            "Misc.GetDifficulty",
+            "PGGame.Get_Object_Attribute_Value",
+            "PGGame.Get_Player_Currency",
+            "PGServer.Set_Object_Attribute",
+            "PGServer.Create_EffectApplicationStruct",
+            "PGServer.Activate_Effect_Generator",
+            "PGServer.Deactivate_Effect_Generator",
+            "PGServer.Modify_Player_Currency",
+        },
     }
 
 

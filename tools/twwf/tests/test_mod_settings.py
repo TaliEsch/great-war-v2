@@ -9,30 +9,33 @@ from pathlib import Path
 from unittest import mock
 from xml.etree import ElementTree as ET
 
+from tools.twwf import game_data
 from tools.twwf import package as pkg
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def lua51():
+    """Return the pinned offline Lua 5.1 binary path from TWWF_CHECK_ENV or work/checks."""
+    env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
+    lua = env / "usr/bin/lua5.1"
+    if not lua.is_file():
+        common = subprocess.check_output(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=ROOT,
+            text=True,
+        ).strip()
+        lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
+    return lua
+
+
 class ModSettingsTests(unittest.TestCase):
     """Verify Mod Settings Lua behavior and strict separation of TEST probes."""
-
-    def _lua51(self):
-        env = Path(os.environ.get("TWWF_CHECK_ENV", ROOT / "work/checks"))
-        lua = env / "usr/bin/lua5.1"
-        if not lua.is_file():
-            common = subprocess.check_output(
-                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                cwd=ROOT,
-                text=True,
-            ).strip()
-            lua = Path(common).parent / "work/checks/usr/bin/lua5.1"
-        return lua
 
     def test_lua_suite(self):
         """Run the offline Lua 5.1 suite covering Registry, Server, UI tab, and ProbeA."""
         res = subprocess.run(
-            [str(self._lua51()), "tools/lua/test_mod_settings.lua"],
+            [str(lua51()), "tools/lua/test_mod_settings.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -47,7 +50,7 @@ class ModSettingsTests(unittest.TestCase):
     def test_dll_mods_lua_suite(self):
         """Run the offline Lua 5.1 suite covering ModStore, Server persistence, and Mod Manager DLL tab."""
         res = subprocess.run(
-            [str(self._lua51()), "tools/lua/test_dll_mods.lua"],
+            [str(lua51()), "tools/lua/test_dll_mods.lua"],
             cwd=ROOT,
             check=False,
             capture_output=True,
@@ -65,22 +68,24 @@ class ModSettingsTests(unittest.TestCase):
             "mod/Data/luaversions/current/lua/ModSettings/Registry.lua",
             "mod/Data/luaversions/current/lua/ModSettings/ModStore.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Server.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua",
             "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua",
+            "mod/Data/luaversions/current/lua/ModSettings/Specs/V2_AICheatsSpec.lua",
+            "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheatsData.lua",
+            "mod/Data/luaversions/current/lua/V2/Mechanics/ai_cheats.lua",
             "mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua",
             "mod/Data/luaversions/current/lua/UI/V2_ModSettingsUI.lua",
             "mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua",
+            "mod/Data/XML/V2_AICheats.xml",
             "mod/Data/Text/V2_ModSettings.tsv",
         ):
             path = ROOT / rel
             self.assertTrue(path.is_file(), rel)
             shipped[rel] = path.read_bytes()
         pkg.player_only(shipped)
-        self.assertEqual(
-            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua")
-            .read_text()
-            .strip()
-            .splitlines()[-1],
-            "return {}",
+        self.assertIn(
+            "ModSettings.Specs.V2_AICheatsSpec",
+            (ROOT / "mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua").read_text(),
         )
         with self.assertRaises(ValueError):
             pkg.player_only(
@@ -121,8 +126,7 @@ class ModSettingsTests(unittest.TestCase):
 
         def check_extracted(folder):
             validated.append(folder)
-            for xml_path in sorted((folder / "Data/XML").glob("*.xml")):
-                ET.parse(xml_path)
+            game_data.check_xml(folder, None)
 
         with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp, mock.patch.object(pkg, "WORK", Path(tmp).resolve()):
             out = pkg.WORK / "build"

@@ -4,6 +4,8 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
+**Next build:** read the deployment heading to see how far the front has moved. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
+
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. For the four-star opening at Thionville, attack from Verdun. Other approaches can still give you a different starting battlefield.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
@@ -26,7 +28,7 @@ A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player
 
 ## Campaign · ground under fire
 
-Watch for the muddy-ground symbol as your companies cross shallow water. At [Fort Overlook](tests/nancy.md), a company on the dry bank reached the trench while its neighbours were still crossing the pool. We haven’t checked snowy crossings in 0.22. The next build will test frozen shallows for both armies in winter and a return to mud in spring. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.
+Watch for the muddy-ground symbol as your companies cross shallow water. At [Fort Overlook](tests/nancy.md), a company on the dry bank reached the trench while its neighbours were still crossing the pool. In winter, frozen shallows should let both armies cross at normal speed. Expect mud again in spring. Neither change has been checked in battle. Painted cover gives infantry in the open the same protection as in skirmish: 25% against ordinary weapons, not gas or morale loss. Not every wood or puddle has an effect. Check the unit card before you commit reserves.
 
 ## Campaign · Bread for Amiens
 
