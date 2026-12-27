@@ -846,9 +846,9 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
     local ok_out = HG.can_edit_work(0, 0, {}, cp_pos, carried, HGData)
     check(ok_out == true, 'work outside 2200u allowed')
 
-    -- Allowlist-only work removal: only known buildable field works are removable; unknown Buildings are protected
-    check(HG.is_protected_work_type('V2_HeldGround_NoBuild_Zone', HGData), 'nobuild marker protected')
-    check(HG.is_protected_work_type('V2_HeldGround_SpawnNotice', HGData), 'notice marker protected')
+    -- Allowlist-only work removal: only known field works are removable; unknown/legacy types stay protected
+    check(HG.is_protected_work_type('V2_HeldGround_NoBuild_Zone', HGData), 'legacy nobuild marker protected')
+    check(HG.is_protected_work_type('V2_HeldGround_SpawnNotice', HGData), 'legacy notice marker protected')
     check(HG.is_protected_work_type('CAPTURE_POINT_GERMAN_01_000', HGData), 'CP protected')
     check(HG.is_protected_work_type('PLAYER_COMMAND_TRENCH', HGData), 'HQ protected')
     check(HG.is_protected_work_type('Trench_HQ_Triangle', HGData), 'HQ triangle protected')
@@ -926,10 +926,14 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
         HG.log_nobuild_remove(99, 'FIRING_TRENCH_BASIC', 'CAPTURE_POINT_GERMAN_01_000')
             == 'HG nobuild remove id=99 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'
     )
-    check(
-        HG.log_marker_spawn('V2_HeldGround_SpawnNotice', 'CAPTURE_POINT_GERMAN_01_000', 2000.4, 4000.2)
-            == 'HG marker spawn kind=V2_HeldGround_SpawnNotice cp=CAPTURE_POINT_GERMAN_01_000 x=2000 y=4000'
-    )
+    -- Safe Pre-Battle HUD notice formatting (plain English, <= 38 chars)
+    check(HG.notice_text({}, HGData) == nil, 'empty carried -> nil notice')
+    local t1 = assert(HG.notice_text({ CAPTURE_POINT_GERMAN_01_000 = 'F1' }, HGData))
+    check(t1 == 'Held flag: max 4 infantry, no tanks' and #t1 <= 38, '1-flag notice')
+    local t2 = assert(HG.notice_text(carried, HGData))
+    check(t2 == 'Held flags: max 4 infantry, no tanks' and #t2 <= 38, '2-flag notice')
+    check(HG.log_notice(t1) == 'HG notice shown text=Held flag: max 4 infantry, no tanks')
+    check(HG.log_notice(t2) == 'HG notice shown text=Held flags: max 4 infantry, no tanks')
     check(
         HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F2', 41.2, 3.8, false)
             == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false'
