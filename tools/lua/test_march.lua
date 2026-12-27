@@ -304,6 +304,8 @@ end
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
     local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
+    local reversed = fault == 'retaken'
+    alliedAttack = alliedAttack ~= reversed
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
@@ -369,7 +371,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local function bind(env, h)
         signals(env, h)
         local a, b = h.sides()
-        if defending then
+        if defending ~= reversed then
             env.MapData.SideAInfo.PlayerRef, env.MapData.SideBInfo.PlayerRef = b, a
             function env.Is_Player_Human(p)
                 return p == b
@@ -404,6 +406,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local function deploy(_, _, h, offer, seat)
         local human = h.sides()
         local allied = alliedAttack ~= defending
+        assert((offer.target.holder ~= nil) == reversed, 'wrong regional control')
         assert(offer.standing and seat == (allied and 'ALLIED' or 'GERMAN'), 'wrong role')
         assert(h.human(human) and h.guard() and h.notice('Orders'), 'wrong command')
         calls, active = calls + 1, h.guard
@@ -427,7 +430,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     end
     exercise(confirm, env, h)
     local log = table.concat(h.messages, ';')
-    if fault then
+    if fault == 'missing' then
         confirm(not h.final and calls == 0 and log:find('unknown role', 1, true), log)
         return
     end
@@ -686,6 +689,8 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         for _, level in ipairs(depths) do
             roles(confirm, open, exercise, region, true, nil, level, configure)
             roles(confirm, open, exercise, region, false, nil, level, configure)
+            roles(confirm, open, exercise, region, true, 'retaken', level, configure)
+            roles(confirm, open, exercise, region, false, 'retaken', level, configure)
         end
     end
 end
