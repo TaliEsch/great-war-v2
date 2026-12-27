@@ -2065,6 +2065,46 @@ local function test_march_orders_held_hud_contract()
     check(c3.spy.visible == false, 'held-only stock HUD hides at Begin')
 end
 
+local function test_held_before_native_title()
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    for _, first in ipairs({ true, false }) do
+        local c = make_hud_march_case(field, true, false)
+        c.env.Phase01_ObjectiveObjects.Bonus_01 = { Obj = 'designerTextListBoxrow1' }
+        c.engine.Get_Native_Recreate_Suppressed = function()
+            return false
+        end
+        local function held()
+            return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        end
+        local d = first and held()
+        local driver = c.deploy_fn(c.senv, {
+            guard = function()
+                return true
+            end,
+            role = function()
+                return c.w.p_f2, c.w.p_f1, true
+            end,
+        }, { target = field, standing = true })
+        if first then
+            check(not driver, 'no competing native title while held')
+        else
+            check(driver and c.spy.row1 == 'Attacking Verdun D1 Bois des Caures', 'first native title')
+            d = held()
+            driver.close()
+        end
+        check(c.spy.visible and c.spy.row1 == 'Held flag: max 4 infantry, no tanks', 'limit takes priority')
+        check(c.spy.row2 == nil, 'stock objective untouched')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(c.spy.visible == false, 'no title after Begin')
+    end
+end
+
 local function test_march_orders_held_march_hud()
     local verdun = {
         region = 19,
@@ -2592,6 +2632,7 @@ test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
+test_held_before_native_title()
 test_march_orders_held_march_hud()
 test_march_orders_held_title_both_seats()
 test_march_orders_show_held_rollback()
