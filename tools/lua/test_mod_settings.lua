@@ -1,6 +1,7 @@
 package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
 
 local Registry = require('ModSettings.Registry')
+local ModStore = require('ModSettings.ModStore')
 local Server = require('ModSettings.Server')
 local UI = require('UI.V2_ModSettingsUI')
 

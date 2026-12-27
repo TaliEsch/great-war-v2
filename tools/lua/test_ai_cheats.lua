@@ -2571,7 +2571,10 @@ local function verify_p234a_return_and_cross_save(
         strat_ai_player,
         function(p, fn, ...)
             ret_rpc_calls = ret_rpc_calls + 1
-            expect(p == strat_ai_player and fn == 'V2_ModSetting_Strat', 'return RPC targets Strat AI')
+            expect(
+                type(p) == 'table' and p.id == strat_ai_player.id and fn == 'V2_ModSetting_Strat',
+                'return RPC targets Strat AI'
+            )
             strat_ai2[fn](...)
         end
     )

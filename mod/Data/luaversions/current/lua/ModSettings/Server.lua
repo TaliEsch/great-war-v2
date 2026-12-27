@@ -365,8 +365,8 @@ function M.get_meta(key)
     if type(key) ~= 'string' then
         return nil
     end
-    get_registry()
-    return ModSettingsServer.meta[key]
+    local reg = get_registry()
+    return reg.meta[key]
 end
 
 ---Store a plain primitive metadata value inside `ModSettingsServer.meta` (PG_Save-safe).
@@ -381,8 +381,8 @@ function M.set_meta(key, val)
     if val ~= nil and vt ~= 'boolean' and vt ~= 'number' and vt ~= 'string' then
         return false
     end
-    get_registry()
-    ModSettingsServer.meta[key] = val
+    local reg = get_registry()
+    reg.meta[key] = val
     return true
 end
 

@@ -4,7 +4,7 @@
 -- script load (before `PG_Load`, without wrapping `Main_Common`), refreshes UI values from
 -- `v2.ai_cheats` KV via `AICheatsBridge`, and forwards each changed setting once to the AI VM
 -- via `PGServer.Send_AI_Function_Call` (`"ServerAI"`).
--- Strictly `player_only`-clean (zero direct `V2Engine` globals).
+-- Strictly `player_only`-clean (zero direct engine bridge globals).
 
 local Spec = require('ModSettings.Specs.V2_AICheatsSpec')
 local Server = require('ModSettings.Server')
