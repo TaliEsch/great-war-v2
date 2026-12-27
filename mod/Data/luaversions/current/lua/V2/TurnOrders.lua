@@ -283,7 +283,8 @@ local function prepare(t, receipt)
     -- Only Deployment's filtered mixed receipt can return the defender's own
     -- strip. Ordinary one-sided landings still belong to the attacking army.
     local defender = receipt.recaptured == true and t.army.faction or t.army.enemy
-    assert(t.field.ordinary == true and t.field.defender == defender .. '_Strategic', 'wrong front')
+    local holder = t.field.holder or t.field.defender
+    assert(t.field.ordinary == true and holder == defender .. '_Strategic', 'wrong front')
     t.player, t.other = t.host.sides()
     commanders(g, t.player, t.other)
     local id = g.Get_Object_ID(t.player)

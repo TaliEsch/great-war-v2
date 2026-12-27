@@ -37,8 +37,16 @@ local function locate(env, host)
     local map = assert(env.depth.field(env.depthData, facts.region, facts.depth, facts.age, facts.previous))
     local route = env.depthData.routes[facts.region]
     assert(map.instance == facts.instance and route.year == facts.year, 'wrong field')
-    assert(facts.attacker == route.attacker and facts.defender == route.defender, 'wrong armies')
-    return env.carry.battle(env.carryData, map, facts.age, facts.previous, env.rt.util)
+    local reversed = env.depthData.fixedBanks == true
+        and facts.attacker == route.defender
+        and facts.defender == route.attacker
+    assert(reversed or facts.attacker == route.attacker and facts.defender == route.defender, 'wrong armies')
+    local field = env.carry.battle(env.carryData, map, facts.age, facts.previous, env.rt.util)
+    -- Keep the strip axis even when the last invader now defends the sector.
+    if reversed then
+        field.holder = facts.defender
+    end
+    return field
 end
 
 -- Validate the offer even on a different field. A sound but unrelated
@@ -231,7 +239,7 @@ local function start(env, host)
     local field = locate(env, host)
     emit(
         host.link,
-        'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. field.defender
+        'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. (field.holder or field.defender)
     )
     local candidate
     if prior.name then

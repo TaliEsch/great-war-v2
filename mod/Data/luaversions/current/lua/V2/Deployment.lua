@@ -227,7 +227,12 @@ local function standing(t, offer, player)
     local e, field = t.env, offer.target
     local route = e.depthData.routes[field.region]
     local site = e.depthData.sites[route.sites[field.depth]]
-    local attacker = assert(armies[route.attacker], 'unknown front')
+    local reversed = field.holder ~= nil
+    if reversed then
+        assert(e.depthData.fixedBanks == true and field.holder == route.attacker, 'unknown defender')
+    end
+    local attacker = assert(armies[reversed and route.defender or route.attacker], 'unknown front')
+    local defender = assert(armies[field.holder or route.defender], 'unknown holder')
     t.defending = attacker ~= player
     local human, other = t.host.sides()
     local function custody()
@@ -240,7 +245,7 @@ local function standing(t, offer, player)
             and t.host.human(b) == false
             and armies[game.Get_Player_Faction(a) .. '_Strategic'] == player
             and armies[game.Get_Player_Faction(b) .. '_Strategic']
-                == (t.defending and attacker or armies[route.defender])
+                == (t.defending and attacker or defender)
     end
     local function receipt(leaf)
         if site.early then

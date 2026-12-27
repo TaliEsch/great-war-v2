@@ -200,7 +200,7 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
     }
 end
 local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
-local function returning(leaf, routes)
+local function returning(leaf, routes, attacker)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
         return false
@@ -211,6 +211,9 @@ local function returning(leaf, routes)
         local route = routes.routes[region]
         local site = route and routes.sites[route.sites[1]]
         local army = route and approachArmies[route.attacker]
+        if route and routes.fixedBanks == true then
+            army = (attacker == route.attacker or attacker == route.defender) and approachArmies[attacker]
+        end
         if not army or side ~= army or not site then
             return false
         end
@@ -453,7 +456,8 @@ local function install()
             local route = data.routes[offer.target.region]
             local site = data.sites[route.sites[1]]
             if site.early then
-                assert(returning(offer.target.instance, data), 'wrong approach receipt')
+                local attacking = offer.target.holder and route.defender or route.attacker
+                assert(returning(offer.target.instance, data, attacking), 'wrong approach receipt')
             end
         end
         assert(not active, 'repeated deployment')
