@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Restore Stop/Skirmish/Column order voiceovers on nine specialist infantry companies and
-     fix Indian Infantry Tier 1/Tier 3 formation replies.
+<!-- Restore Stop/Skirmish/Column order voiceovers on nine specialist infantry companies,
+     fix Indian Infantry Tier 1/Tier 3 formation replies, and restore the Whippet tank crew voice.
      Stock Company_Objects.xml requests 26 non-existent TEXT_SFX_<TAG>_{STOP,SKIRMISH,COLUMN}
      names (and omits Command_Stop on British Flamethrower) while the real localized events
      TEXT_SFX_<TAG>_CONTROL_{STOP,SKIRMISH,COLUMN} exist in all five languages. On
      COMPANY_Infantry_Indian, Tier 3 (Urdu) omits _Tier_3 on Company_Formation_{Skirmish,Column},
      overwriting Tier 1 (Hindi) and leaving Tier 3 unmapped; setting all four keys restores both.
+     On COMPANY_Tank_British_Whippet, six active voice entries call Mark IV lines despite four
+     dedicated TEXT_SFX_WHP_* events (20 recordings per language); Broken_Down stays on the
+     Mark IV fallback (no Whippet breakdown event exists) and On_Create stays disabled.
      Uses Modify="" + <SFXMap append=""> so all other SFX entries stay intact and Over the Top
      company overrides (which never touch AudioComponent/SFXMap) remain unaffected. -->
 <ObjectTypeList>
@@ -189,6 +192,36 @@
         <entry>
           <key>Company_Formation_Column</key>
           <value>TEXT_SFX_INR_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Tank_British_Whippet" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Select</key>
+          <value>TEXT_SFX_WHP_SELECT</value>
+        </entry>
+        <entry>
+          <key>Command_Move</key>
+          <value>TEXT_SFX_WHP_MOVE</value>
+        </entry>
+        <entry>
+          <key>Command_Attack</key>
+          <value>TEXT_SFX_WHP_ATTACK</value>
+        </entry>
+        <entry>
+          <key>Command_Move_In_Group</key>
+          <value>TEXT_SFX_WHP_MOVE</value>
+        </entry>
+        <entry>
+          <key>Command_Attack_In_Group</key>
+          <value>TEXT_SFX_WHP_ATTACK</value>
+        </entry>
+        <entry>
+          <key>Company_Reinforcement_Placed_2D</key>
+          <value>TEXT_SFX_WHP_REINFORCEMENTS</value>
         </entry>
       </SFXMap>
     </AudioComponent>

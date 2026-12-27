@@ -3624,6 +3624,8 @@ class BombersStockTest(unittest.TestCase):
             )
             self.assertIn("Data/XML/V2_Bombers.xml", seen)
 
+
+class SpecialistAudioTest(unittest.TestCase):
     def test_specialist_audio_xml_uses_append_modify_and_exact_mappings(self):
         root = ET.fromstring(Path("mod", player_front.SPECIALIST_AUDIO).read_bytes())
         self.assertEqual(root.tag, "ObjectTypeList")
@@ -3651,6 +3653,14 @@ class BombersStockTest(unittest.TestCase):
             ("Company_Formation_Column", "TEXT_SFX_INI_COLUMN"),
             ("Company_Formation_Skirmish_Tier_3", "TEXT_SFX_IUI_SKIRMISH"),
             ("Company_Formation_Column_Tier_3", "TEXT_SFX_IUI_COLUMN"),
+        ]
+        expected["COMPANY_Tank_British_Whippet"] = [
+            ("Command_Select", "TEXT_SFX_WHP_SELECT"),
+            ("Command_Move", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack", "TEXT_SFX_WHP_ATTACK"),
+            ("Command_Move_In_Group", "TEXT_SFX_WHP_MOVE"),
+            ("Command_Attack_In_Group", "TEXT_SFX_WHP_ATTACK"),
+            ("Company_Reinforcement_Placed_2D", "TEXT_SFX_WHP_REINFORCEMENTS"),
         ]
         seen = {}
         for node in root:
