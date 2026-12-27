@@ -63,6 +63,10 @@ function M.set_observer(fn, vstate)
     end
 end
 
+local function has_observer(vstate)
+    return (type(vstate) == 'table' and type(vstate.observer) == 'function') or type(default_observer) == 'function'
+end
+
 local function emit_obs(vstate, ev)
     local fn = (type(vstate) == 'table' and type(vstate.observer) == 'function') and vstate.observer
         or default_observer
@@ -152,6 +156,32 @@ local function is_tactical_return_active(vstate)
         return true
     end
     return kv_is_tactical_return(vstate) == true
+end
+
+---Decode the current `v2.ai_cheats` KV packet without mutating state (used by MapRelay).
+---@param vstate table?
+---@return table?
+function M.read_kv_packet(vstate)
+    local raw = kv_read(vstate)
+    if raw == nil then
+        return nil
+    end
+    return CheatsRule.decode_kv(raw, CheatsData)
+end
+
+---Report whether an engine tactical-return transition is active or latched on `vstate`.
+---@param vstate table?
+---@return boolean
+function M.is_tactical_return_active(vstate)
+    return is_tactical_return_active(vstate)
+end
+
+---Latch engine tactical-return status on `vstate` without registering a network handler.
+---@param vstate table?
+function M.latch_tactical_return(vstate)
+    if type(vstate) == 'table' and kv_is_tactical_return(vstate) == true then
+        vstate.pending_tactical_return = true
+    end
 end
 
 ---Bind ModSettings.Server network reception early (at script load, prior to PG_Load) and latch
@@ -319,7 +349,23 @@ local function replay_values_to_server(values, vstate)
     vstate.replaying_save = false
 end
 
-local function maybe_adopt_tactical_kv(rt, root, st, vstate)
+local function read_optional_attr(ai_player, attr)
+    if ai_player == nil or type(PGGame) ~= 'table' or type(PGGame.Get_Object_Attribute_Value) ~= 'function' then
+        return nil
+    end
+    local ok, val = pcall(PGGame.Get_Object_Attribute_Value, ai_player, attr)
+    return (ok and type(val) == 'number') and val or nil
+end
+
+local function read_optional_currency(ai_player)
+    if ai_player == nil or type(PGGame) ~= 'table' or type(PGGame.Get_Player_Currency) ~= 'function' then
+        return nil
+    end
+    local ok, val = pcall(PGGame.Get_Player_Currency, ai_player)
+    return (ok and type(val) == 'number') and val or nil
+end
+
+local function maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
     local raw = kv_read(vstate)
     if raw == nil then
         return st, false
@@ -347,14 +393,78 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate)
     })
     local updated = get_cheat_slot(root) or st
     vstate.server_synced = false
-    emit_obs(vstate, {
-        kind = 'strat_return',
-        kv_applied = true,
-        difficulty = updated.difficulty,
-        kv_seq = updated.kv_seq,
-        values = updated.values,
-    })
+    local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
+    if has_observer(vstate) then
+        emit_obs(vstate, {
+            kind = 'strat_return',
+            kv_applied = true,
+            difficulty = updated.difficulty,
+            kv_seq = updated.kv_seq,
+            cur_supply_rate = read_optional_attr(ai_player, 'ResourceToSupplyConversionRate'),
+            values = updated.values,
+        })
+    end
     return updated, true
+end
+
+local function apply_strategic_change(rt, cur_root, cur_ai, vstate, key, new_val, on_update, replay_merged)
+    local cur_slot = get_cheat_slot(cur_root)
+    if cur_slot ~= nil and is_tactical_return_active(vstate) then
+        local adopted, did_adopt = maybe_adopt_tactical_kv(rt, cur_root, cur_slot, vstate, cur_ai)
+        vstate.pending_tactical_return = false
+        if did_adopt and type(adopted) == 'table' then
+            cur_slot = adopted
+            if replay_merged then
+                local merged = {}
+                for ck, cv in pairs(adopted.values) do
+                    merged[ck] = cv
+                end
+                merged[key] = new_val
+                replay_values_to_server(merged, vstate)
+                vstate.server_synced = true
+            end
+        end
+    end
+    local next_probe = { values = {} }
+    if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
+        for ck, cv in pairs(cur_slot.values) do
+            next_probe.values[ck] = cv
+        end
+    end
+    next_probe.values[key] = new_val
+    local payload = { key = key, value = new_val }
+    if CheatsRule.has_stock_override(next_probe, CheatsData) then
+        payload.difficulty = read_difficulty()
+    end
+    rt.core.dispatch(rt, cur_root, {
+        kind = 'cheat_set',
+        round = 0,
+        payload = payload,
+    })
+    local updated = get_cheat_slot(cur_root)
+    if not updated then
+        return {}, CheatsData
+    end
+    kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData, 'S'))
+    local resolved = resolve_from_slot(updated)
+    apply_strategic_effects(rt, cur_root, cur_ai, resolved, vstate)
+    local ai_player = type(cur_ai) == 'table' and cur_ai.AIPlayer or nil
+    if has_observer(vstate) then
+        emit_obs(vstate, {
+            kind = 'strat_set',
+            key = key,
+            value = new_val,
+            difficulty = updated.difficulty,
+            kv_seq = updated.kv_seq,
+            cur_supply_rate = read_optional_attr(ai_player, 'ResourceToSupplyConversionRate'),
+            cur_gold_rate = read_optional_attr(ai_player, 'StrategicResourcesPerTurn'),
+            values = updated.values,
+        })
+    end
+    if type(on_update) == 'function' then
+        pcall(on_update, resolved, CheatsData)
+    end
+    return resolved, CheatsData
 end
 
 local function bind_server_listeners(rt, root, ai, vstate, on_update)
@@ -369,57 +479,9 @@ local function bind_server_listeners(rt, root, ai, vstate, on_update)
             if vstate.replaying_save then
                 return
             end
-            local cur_root = vstate.root or root
-            local cur_slot = get_cheat_slot(cur_root)
-            if cur_slot ~= nil and is_tactical_return_active(vstate) then
-                local adopted, did_adopt = maybe_adopt_tactical_kv(rt, cur_root, cur_slot, vstate)
-                vstate.pending_tactical_return = false
-                if did_adopt and type(adopted) == 'table' then
-                    cur_slot = adopted
-                    local merged = {}
-                    for ck, cv in pairs(adopted.values) do
-                        merged[ck] = cv
-                    end
-                    merged[key] = new_val
-                    replay_values_to_server(merged, vstate)
-                    vstate.server_synced = true
-                end
-            end
-            local next_probe = { values = {} }
-            if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
-                for ck, cv in pairs(cur_slot.values) do
-                    next_probe.values[ck] = cv
-                end
-            end
-            next_probe.values[key] = new_val
-            local payload = { key = key, value = new_val }
-            if CheatsRule.has_stock_override(next_probe, CheatsData) then
-                payload.difficulty = read_difficulty()
-            end
-            rt.core.dispatch(rt, cur_root, {
-                kind = 'cheat_set',
-                round = 0,
-                payload = payload,
-            })
-            local updated = get_cheat_slot(cur_root)
-            if updated then
-                kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData, 'S'))
-                local resolved = resolve_from_slot(updated)
-                apply_strategic_effects(rt, cur_root, vstate.ai or ai, resolved, vstate)
-                if type(on_update) == 'function' then
-                    pcall(on_update, resolved, CheatsData)
-                end
-            end
+            apply_strategic_change(rt, vstate.root or root, vstate.ai or ai, vstate, key, new_val, on_update, true)
         end)
     end
-end
-
-local function read_optional_attr(ai_player, attr)
-    if ai_player == nil or type(PGGame) ~= 'table' or type(PGGame.Get_Object_Attribute_Value) ~= 'function' then
-        return nil
-    end
-    local ok, val = pcall(PGGame.Get_Object_Attribute_Value, ai_player, attr)
-    return (ok and type(val) == 'number') and val or nil
 end
 
 local function ensure_strategic_slot(rt, root, ai, vstate)
@@ -443,7 +505,7 @@ local function ensure_strategic_slot(rt, root, ai, vstate)
         })
         vstate.server_synced = true
         local fresh = get_cheat_slot(root)
-        if fresh then
+        if fresh and has_observer(vstate) then
             local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
             emit_obs(vstate, {
                 kind = 'strat_init',
@@ -499,7 +561,7 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     local tactical_ret = is_tactical_return_active(vstate)
     vstate.pending_tactical_return = false
     if not fresh_init and tactical_ret then
-        st = maybe_adopt_tactical_kv(rt, root, st, vstate)
+        st = maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
     end
     if not vstate.server_synced then
         replay_values_to_server(st.values, vstate)
@@ -509,6 +571,37 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     local resolved = resolve_from_slot(st)
     apply_strategic_effects(rt, root, ai, resolved, vstate)
     return resolved, CheatsData
+end
+
+---Apply one live strategic setting update delivered from MapRelay via `PGServer.Send_AI_Function_Call`.
+---@param rt table?
+---@param root table?
+---@param ai table?
+---@param vstate table
+---@param key string
+---@param new_val any
+---@param on_update (fun(cheats: table, data: table))?
+---@return table, table
+function M.apply_strategic_setting(rt, root, ai, vstate, key, new_val, on_update)
+    if type(rt) ~= 'table' or type(root) ~= 'table' or type(vstate) ~= 'table' then
+        return {}, CheatsData
+    end
+    if type(key) ~= 'string' or new_val == nil then
+        return {}, CheatsData
+    end
+    vstate.root = root
+    vstate.ai = ai
+    if not vstate.registered or Server.get(MOD_ID, 'gold_bonus') == nil then
+        Server.register(Spec)
+        vstate.registered = true
+    else
+        Server.rebind()
+    end
+    ensure_strategic_slot(rt, root, ai, vstate)
+    vstate.replaying_save = true
+    pcall(Server.set_local, MOD_ID, key, new_val)
+    vstate.replaying_save = false
+    return apply_strategic_change(rt, root, ai, vstate, key, new_val, on_update, false)
 end
 
 local APP_OBJECT_SETTERS = {
@@ -677,6 +770,44 @@ local function apply_tactical_effects(ai_player, resolved, vstate)
     apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
 end
 
+local function commit_tactical_values(vstate, vals, on_update)
+    local probe = { values = vals }
+    local base_diff = vstate.difficulty or 2
+    local diff = base_diff
+    if CheatsRule.has_stock_override(probe, CheatsData) then
+        diff = read_difficulty(base_diff)
+        vstate.difficulty = diff
+    end
+    vstate.kv_seq = (vstate.kv_seq or 0) + 1
+    local st = {
+        schema = CheatsData.schema,
+        initialized = true,
+        difficulty = diff,
+        kv_seq = vstate.kv_seq,
+        campaign_nonce = vstate.campaign_nonce or 0,
+        src = 'T',
+        values = vals,
+    }
+    kv_write(vstate, CheatsRule.encode_kv(st, CheatsData, 'T'))
+    local resolved = CheatsRule.resolve(st, diff, CheatsData)
+    apply_tactical_effects(vstate.ai_player, resolved, vstate)
+    if type(on_update) == 'function' then
+        pcall(on_update, resolved, CheatsData)
+    end
+    if has_observer(vstate) then
+        emit_obs(vstate, {
+            kind = 'tactical_sync',
+            from_kv = vstate.from_kv == true,
+            difficulty = diff,
+            kv_seq = vstate.kv_seq,
+            cur_supply = read_optional_currency(vstate.ai_player),
+            values = vals,
+            resolved = resolved,
+        })
+    end
+    return resolved, CheatsData
+end
+
 local function bind_tactical_listeners(vstate, on_update)
     if vstate.tactical_listeners_bound then
         return
@@ -689,40 +820,32 @@ local function bind_tactical_listeners(vstate, on_update)
             if vstate.replaying_save then
                 return
             end
-            local vals = read_server_values()
-            local probe = { values = vals }
-            local base_diff = vstate.difficulty or 2
-            local diff = base_diff
-            if CheatsRule.has_stock_override(probe, CheatsData) then
-                diff = read_difficulty(base_diff)
-                vstate.difficulty = diff
-            end
-            vstate.kv_seq = (vstate.kv_seq or 0) + 1
-            local st = {
-                schema = CheatsData.schema,
-                initialized = true,
-                difficulty = diff,
-                kv_seq = vstate.kv_seq,
-                campaign_nonce = vstate.campaign_nonce or 0,
-                src = 'T',
-                values = vals,
-            }
-            kv_write(vstate, CheatsRule.encode_kv(st, CheatsData, 'T'))
-            local resolved = CheatsRule.resolve(st, diff, CheatsData)
-            apply_tactical_effects(vstate.ai_player, resolved, vstate)
-            if type(on_update) == 'function' then
-                pcall(on_update, resolved, CheatsData)
-            end
-            emit_obs(vstate, {
-                kind = 'tactical_sync',
-                from_kv = vstate.from_kv == true,
-                difficulty = diff,
-                kv_seq = vstate.kv_seq,
-                values = vals,
-                resolved = resolved,
-            })
+            commit_tactical_values(vstate, read_server_values(), on_update)
         end)
     end
+end
+
+---Apply one live tactical setting update delivered from MapRelay via `PGServer.Send_AI_Function_Call`.
+---@param ai_player any
+---@param vstate table
+---@param key string
+---@param new_val any
+---@param on_update (fun(cheats: table, data: table))?
+---@return table, table
+function M.apply_tactical_setting(ai_player, vstate, key, new_val, on_update)
+    if type(vstate) ~= 'table' or type(key) ~= 'string' or new_val == nil then
+        return {}, CheatsData
+    end
+    if ai_player ~= nil then
+        vstate.ai_player = ai_player
+    end
+    if not vstate.tactical_registered then
+        load_tactical_state(vstate)
+    end
+    vstate.replaying_save = true
+    pcall(Server.set_local, MOD_ID, key, new_val)
+    vstate.replaying_save = false
+    return commit_tactical_values(vstate, read_server_values(), on_update)
 end
 
 ---Resolve and apply delta-on-stock tactical battle AI cheats once per battle.
@@ -750,14 +873,17 @@ function M.init_tactical(ai_player, vstate, on_update, kv_bridge)
     end
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
     apply_tactical_effects(ai_player, resolved, vstate)
-    emit_obs(vstate, {
-        kind = 'tactical_sync',
-        from_kv = from_kv,
-        difficulty = diff,
-        kv_seq = st.kv_seq or 0,
-        values = st.values,
-        resolved = resolved,
-    })
+    if has_observer(vstate) then
+        emit_obs(vstate, {
+            kind = 'tactical_sync',
+            from_kv = from_kv,
+            difficulty = diff,
+            kv_seq = st.kv_seq or 0,
+            cur_supply = read_optional_currency(ai_player),
+            values = st.values,
+            resolved = resolved,
+        })
+    end
     return resolved, CheatsData
 end
 

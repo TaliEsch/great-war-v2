@@ -474,6 +474,42 @@ local function arm_strategic_cheats()
     end
 end
 
+---Global `"ServerAI"` RPC receiver invoked by `V2_ModSettingsStratRelay` via `PGServer.Send_AI_Function_Call`.
+---@param key string
+---@param new_val any
+function V2_BestAI_Strat_OnModSetting(key, new_val)
+    if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync or not HOST.deps_ok then
+        return
+    end
+    if type(TGWStrategicAI) ~= 'table' or type(HOST.cheats_bridge.apply_strategic_setting) ~= 'function' then
+        return
+    end
+    local s = ensure_state()
+    if not (HOST.runtime and s.root) then
+        return
+    end
+    HOST.cheat_vstate.in_sync = true
+    local ok, resolved = pcall(
+        HOST.cheats_bridge.apply_strategic_setting,
+        HOST.runtime,
+        s.root,
+        TGWStrategicAI,
+        HOST.cheat_vstate,
+        key,
+        new_val,
+        function(next_cheats)
+            HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
+            apply_free_tech_policy(TGWStrategicAI, HOST.cheats)
+        end
+    )
+    HOST.cheat_vstate.in_sync = false
+    if ok and type(resolved) == 'table' then
+        HOST.cheats = resolved
+        HOST.hydrated_root = s.root
+    end
+    apply_free_tech_policy(TGWStrategicAI, HOST.cheats)
+end
+
 local function analyze_front_and_set_limits(ai)
     local cfg = HOST.data
     local sd = ensure_cashflow_for_round(ai)

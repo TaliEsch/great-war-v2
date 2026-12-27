@@ -155,7 +155,11 @@ class AICheatsTests(unittest.TestCase):
         self.assertIn(ai_cheats.KV_ADAPTER_PATH, files)
         self.assertIn(ai_cheats.WITNESS_DEST, files)
         self.assertIn(ai_cheats.XML_PATH, files)
+        self.assertIn(ai_cheats.RELAY_XML_PATH, files)
         self.assertFalse(any("gameconstants" in k.lower() for k in files))
+        spec_text = (LUA / "ModSettings/Specs/V2_AICheatsSpec.lua").read_text(encoding="utf-8")
+        self.assertNotIn("&", spec_text)
+        self.assertIn("+50% (Campaign and Battle)", spec_text)
 
         # Tampered KV adapter must fail pin verification.
         tampered = dict(files)
@@ -168,16 +172,33 @@ class AICheatsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing pinned"):
             ai_cheats.check_kit(absent)
 
-        # Passive TEST witness touching V2Engine or wiring KV must fail verification.
-        bad_witness_v2 = dict(files)
-        bad_witness_v2[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine\n"
-        with self.assertRaisesRegex(ValueError, "V2Engine"):
-            ai_cheats.check_kit(bad_witness_v2)
+        # Witness calling any V2Engine field besides Log, or wiring KV, must fail verification.
+        bad_witness_kv_get = dict(files)
+        bad_witness_kv_get[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.KV_Get\n"
+        with self.assertRaisesRegex(ValueError, "kv_get"):
+            ai_cheats.check_kit(bad_witness_kv_get)
+
+        bad_witness_other = dict(files)
+        bad_witness_other[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.Ping\n"
+        with self.assertRaisesRegex(ValueError, "only call V2Engine.Log"):
+            ai_cheats.check_kit(bad_witness_other)
 
         bad_witness_kv = dict(files)
         bad_witness_kv[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- set_kv_bridge\n"
         with self.assertRaisesRegex(ValueError, "wire KV"):
             ai_cheats.check_kit(bad_witness_kv)
+
+        # Relay mod files must stay 100% player_only-clean (no V2Engine anywhere in mod/).
+        bad_relay = dict(files)
+        relay_key = pkg.LUA + "ModSettings/MapRelay.lua"
+        bad_relay[relay_key] = files[relay_key] + b"\n-- V2Engine\n"
+        with self.assertRaises(ValueError):
+            ai_cheats.check_kit(bad_relay)
+
+        # Missing relay XML must fail verification.
+        no_relay_xml = {k: v for k, v in files.items() if k != ai_cheats.RELAY_XML_PATH}
+        with self.assertRaisesRegex(ValueError, "V2_AICheatsRelay.xml"):
+            ai_cheats.check_kit(no_relay_xml)
 
         # Any GameConstants XML file must be rejected.
         bad_gc = dict(files)
@@ -185,10 +206,12 @@ class AICheatsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GameConstants"):
             ai_cheats.check_kit(bad_gc)
 
-        # Replay test_ai_cheats.lua directly against the staged archive tree (with STRAT_HOOK/TAC_HOOK + AICheatsKV).
+        # Replay game_data.check_xml and test_ai_cheats.lua directly against the staged archive tree.
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp) / "extracted"
             pkg.stage(stage, files)
+            refs = game_data.check_xml(stage, None)
+            self.assertGreaterEqual(refs, 42)
             extracted_lua = str(stage / pkg.LUA) + "/"
             res = subprocess.run(
                 [str(test_mod_settings.lua51()), "tools/lua/test_ai_cheats.lua", extracted_lua],

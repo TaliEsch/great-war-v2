@@ -497,6 +497,23 @@
         "PGGame": "{Get_Object_Attribute_Value?: (fun(player: any, attr: string): number?), Get_Player_Currency?: (fun(player: any): number?)}?",
         "PGServer": "{Set_Object_Attribute?: (fun(player: any, attr: string, value: number)), Create_EffectApplicationStruct?: (fun(): any), Activate_Effect_Generator?: (fun(name: string, app: any): integer?), Deactivate_Effect_Generator?: (fun(id: integer): boolean?), Modify_Player_Currency?: (fun(player: any, delta: number))}?"
     },
+    "modsettings_map_relay": {
+        "require": "fun(name: string): any",
+        "PGServer": "{Send_AI_Function_Call?: (fun(player: any, fn: string, ...: any))}?"
+    },
+    "modsettings_strat_relay": {
+        "require": "fun(name: string): any",
+        "Main_Common": "fun(...: any): any",
+        "VictoryData": "{AlliedPlayer?: any, GermanPlayer?: any, AlliedPlayerIsAI?: boolean, GermanPlayerIsAI?: boolean}?"
+    },
+    "modsettings_tac_relay": {
+        "require": "fun(name: string): any",
+        "Main_Common": "fun(...: any): any",
+        "MapData": "{SideBInfo?: {PlayerRef?: any}}?"
+    },
+    "ai_cheats_witness": {
+        "V2Engine": "{Log?: (fun(level: 'INFO', message: string): boolean?, string?)}?"
+    },
     "modsettings_ui_common": {
         "Register_GUI_Event_Signal": "(fun(event: string, target: any, fn: function, user_data?: table): any)?",
         "Client_Start_SFX_Event_2D": "(fun(name: string))?"

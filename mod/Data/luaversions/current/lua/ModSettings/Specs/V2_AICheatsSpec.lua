@@ -43,8 +43,8 @@ return {
             choices = {
                 { id = 'preset', label = 'Difficulty Default' },
                 { id = 'off', label = 'Off (Fair)' },
-                { id = '25', label = '+25% (Campaign & Battle)' },
-                { id = '50', label = '+50% (Campaign & Battle)' },
+                { id = '25', label = '+25% (Campaign and Battle)' },
+                { id = '50', label = '+50% (Campaign and Battle)' },
             },
         },
         {

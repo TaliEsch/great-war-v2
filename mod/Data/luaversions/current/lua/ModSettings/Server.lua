@@ -35,6 +35,9 @@ local function get_registry()
     if type(ModSettingsServer.dispatch_seq) ~= 'number' then
         ModSettingsServer.dispatch_seq = 0
     end
+    if type(ModSettingsServer.meta) ~= 'table' then
+        ModSettingsServer.meta = {}
+    end
     return {
         mods = ModSettingsServer.mods,
         values = ModSettingsServer.values,
@@ -353,6 +356,40 @@ function M.sync_all()
         end
         sync_record_values(reg, rec)
     end
+end
+
+---Read a plain primitive metadata value persisted inside `ModSettingsServer.meta`.
+---@param key string
+---@return boolean|number|string|nil
+function M.get_meta(key)
+    if type(key) ~= 'string' then
+        return nil
+    end
+    get_registry()
+    return ModSettingsServer.meta[key]
+end
+
+---Store a plain primitive metadata value inside `ModSettingsServer.meta` (PG_Save-safe).
+---@param key string
+---@param val boolean|number|string|nil
+---@return boolean
+function M.set_meta(key, val)
+    if type(key) ~= 'string' then
+        return false
+    end
+    local vt = type(val)
+    if val ~= nil and vt ~= 'boolean' and vt ~= 'number' and vt ~= 'string' then
+        return false
+    end
+    get_registry()
+    ModSettingsServer.meta[key] = val
+    return true
+end
+
+---Report whether this Server module instance is the active primary handler in this VM.
+---@return boolean
+function M.is_primary()
+    return net_bound and type(ModSettingsServer) == 'table' and ModSettingsServer.handler_id == bound_handler_id
 end
 
 ---Reset server registry state (used by offline tests).

@@ -923,6 +923,30 @@ function apply_tactical_cheats(s, player_override)
     end
 end
 
+---Global `"ServerAI"` RPC receiver invoked by `V2_ModSettingsTacRelay` via `PGServer.Send_AI_Function_Call`.
+---@param key string
+---@param new_val any
+function V2_BestAI_Tac_OnModSetting(key, new_val)
+    local s = ensure_state()
+    if s.disabled or HOST.CheatsBridge == nil or not is_normal_battle() then
+        return
+    end
+    if type(HOST.CheatsBridge.apply_tactical_setting) ~= 'function' then
+        return
+    end
+    local ai_player = type(AIData) == 'table' and AIData.AIPlayer or nil
+    pcall(
+        HOST.CheatsBridge.apply_tactical_setting,
+        ai_player,
+        HOST.cheat_vstate,
+        key,
+        new_val,
+        function(upd, data)
+            sync_tactical_cheat_flags(ensure_state(), upd, data)
+        end
+    )
+end
+
 local function activate_mode()
     local s = ensure_state()
     local persona = select_persona()
