@@ -201,6 +201,14 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
     }
 end
 local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+local function openingReceipt(site, leaf, name)
+    if site.early then
+        -- Survey matches the actual date, region and players before the first write.
+        local same = leaf == site.early or leaf == site.instance or leaf == site.late
+        return same and (name == nil or site.stock and name == leaf)
+    end
+    return false
+end
 local function returning(leaf, routes)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
@@ -215,12 +223,7 @@ local function returning(leaf, routes)
         if not army or side ~= army or not site then
             return false
         end
-        if site.early then
-            -- Survey matches the actual date, region and players before the first write.
-            local same = leaf == site.early or leaf == site.instance or leaf == site.late
-            return same and (name == nil or site.stock and name == leaf)
-        end
-        return false
+        return openingReceipt(site, leaf, name)
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end
