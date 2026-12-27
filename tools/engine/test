@@ -580,7 +580,7 @@ done
             client-core-disabled)
                 step=4
                 mkdir -p "$PWD/store" "$PWD/mods"
-                printf '{"schema":1,"mods":[{"mod_id":"tgwv2_core","workshop_id":"core","enabled":false}]}\n' > "$PWD/store/enabled_dlls.json"
+                printf '{"mods":[{"mod_id":"tgwv2_core","workshop_id":"0","enabled":false,"sha256":"","status":"pending_off"}]}\n' > "$PWD/store/enabled_dlls.json"
                 printf 'enable=1\nstep=4\nrun_id=P107c\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
                 printf 'schema=1\nstore_dir=Z:%s\\store\nworkshop_root=Z:%s\\mods\n' \
                     "${PWD//\//\\}" "${PWD//\//\\}" > tgwv2_modules/workshop.spec
