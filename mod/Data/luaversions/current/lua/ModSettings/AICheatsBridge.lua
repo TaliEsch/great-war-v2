@@ -566,6 +566,14 @@ local function ensure_strategic_slot(rt, root, ai, vstate)
     return cur, false
 end
 
+local function is_provisional_tactical_return(root, tactical_ret)
+    if not tactical_ret then
+        return false
+    end
+    local cur = get_cheat_slot(root)
+    return cur ~= nil and cur.initialized ~= true
+end
+
 ---Synchronize strategic campaign AI Cheat state with ModSettings.Server, V2/Store, and KV.
 ---Returns a flat plain table omitting all default/no-op fields (`{}` when everything is default).
 ---@param rt table?
@@ -591,11 +599,17 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
         Server.rebind()
     end
     bind_server_listeners(rt, root, ai, vstate, on_update)
+    local tactical_ret = is_tactical_return_active(vstate)
+    -- On a battle-to-strategic return the engine runs throwaway InitializeAI() BEFORE PG_Load
+    -- restores the saved V2_BestAI_StratState root. Never clear the latch or overwrite Battle's
+    -- v2.ai_cheats KV packet during that provisional pre-PG_Load init.
+    if is_provisional_tactical_return(root, tactical_ret) then
+        return {}, CheatsData
+    end
     local st, fresh_init = ensure_strategic_slot(rt, root, ai, vstate)
     if st == nil then
         return {}, CheatsData
     end
-    local tactical_ret = is_tactical_return_active(vstate)
     vstate.pending_tactical_return = false
     if not fresh_init and tactical_ret then
         st = maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
