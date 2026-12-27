@@ -17,31 +17,23 @@
 - `V2_Rain.xml` + `../Text/V2_Rain.tsv`: [General TEST only](../../../docs/tests/rain.md). Add Airfield I to Rainy Season’s blocked structures for both sides. Keep stock timing, other effects, upgrades and prices. No campaign replacement.
 - `V2_Bombers.xml`: additive `Modify=""` spread overrides (`VolleySpreadRandomOffset 900`, `VolleySpreadRandomDice 3`) on `Bomber_Anti_Structure_Attack_Ability` and `German_Bomber_Anti_Structure_Attack_Ability` (British Handley Page, French Caudron G.4, German Gotha G.IV), registered by `player_front` and `--TEST bombers` (never in base `ModConfig.xml`). Damage, cost, fuel, and AA stay unchanged.
 - `V2_Intro.xml`, `V2_LoadingScreens.xml` + `../Text/V2_Presentation.tsv`: opt-in presentation package (Tiers 2–5, no intro film) registered only by `tools.twwf.presentation.attach` when an explicit private verified media directory is selected (never in base `ModConfig.xml`). `V2_Intro.xml` modifies stock `EVENT_CAMPAIGN_INTRO_F1_1916`/`F2_1916` with archival plates and V2 briefings while preserving stock IDs and completion behaviour; `V2_Music.xml` is assembled at attach time by `tools.twwf.presentation.build_music_xml()` to replace `Music_Main_Menu` while preserving all stock strategic, pre-battle, and battle playlists, gap delays, and shuffle settings alongside appended CC BY 4.0 WAVs; `V2_LoadingScreens.xml` preserves all 16 active stock loading tips before appending 10 dated archival tips while leaving `InspirationalQuoteImages` (313 stock battle pictures) untouched. Strategic load screen fields compose into the existing single `Modify=""` strategic entries in `V2_March.xml` only on explicit opt-in attachment.
-- `V2_AICheats.xml`: staged additive tactical AI Cheat delta EffectGenerator templates (`V2_AI_Cheat_Health_P50` and `V2_AI_Cheat_Damage_P50`, zero edits to `GameConstants.xml`), expanded via opt-in `tools/twwf/ai_cheats.py` into all 6 Health (`P50/P25/P20/M17/M20/M33`) and 4 Damage (`P50/P25/M17/M33` with `Increase`/`Reduce`) delta generators so stock difficulty multipliers remain untouched when settings stay on `'preset'`. Currently unwired (`ModConfig.xml`/`player_front.py` untouched) until the post-P232 integration commit (before wiring `ModConfig.xml`, verify in-game whether stock `AIMaxHealthMultiplier` scales Base HP or sums into `ModList.Multiplicative`).
+- `V2_AICheats.xml` supplies two templates (`V2_AI_Cheat_Health_P50`, `V2_AI_Cheat_Damage_P50`). `player_front` calls `player_mod_settings.attach` on every integrated build. It uses `tools.twwf.ai_cheats.expand_xml` to produce six Health (`P50/P25/P20/M17/M20/M33`) and four Damage (`P50/P25/M17/M33`) delta generators and registers the result in the generated `ModConfig.xml`. The isolated `--TEST ai-cheats` kit uses the same expansion. Base `ModConfig.xml` omits it. No `GameConstants.xml` edits; `preset` keeps stock multipliers. Registration does not prove how the game combines health modifiers.
 - `V2_Crossing.xml` and `../Text/V2_Crossing.tsv` name one default-off skirmish, not another campaign leaf. Only the private [route seal](../../../docs/tests/route.md) binds the four-claim entry, layouts and TEST reader. `V2_Flank.xml` and `../Text/V2_Flank.tsv` do the same for [Ornes](../../../docs/tests/flank.md) with the six campaign map layers, never a campaign binding.
 - `ModConfig.xml` selects only the original `V2_Fields.xml`. [V2_Advance.xml](V2_Advance.xml) declares a separate [campaign leaf](../../../maps/meuse/README.md). No stock override. Require all dated assets and the matching tactical entry before registering it.
-- `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml`
-  and `V2_Campaigns.xml`. Both private modes inherit the Allied 1916 campaign.
-- The alternative `--relief` package generates `V2_Handover.xml` and its own ModConfig.
-  Bind `MapScripts/V2_Handover.lua` on the Allied 1916 branch of `FAR_20x25_MAP_02_000_ALLIED` only.
-  Never register the full `V2_FrontLeaves.xml`, any GameConstants or a strategic entry with it.
+- `tools.twwf.package.memory_observer` generates its own registration for `V2_Memory.xml` and `V2_Campaigns.xml`. Both private modes inherit the Allied 1916 campaign.
+- The alternative `--relief` package generates `V2_Handover.xml` and its own ModConfig. Bind `MapScripts/V2_Handover.lua` on the Allied 1916 branch of `FAR_20x25_MAP_02_000_ALLIED` only. Never register the full `V2_FrontLeaves.xml`, any GameConstants or a strategic entry with it.
 - `package.rebuild_fragment(rev)` reads the three separate cost inputs for offline review: `V2_RebuildState.xml`, `V2_Approaches.xml` and `V2_RebuildTooltip.xml`.
 - [Design and source audit](../../../docs/designs/front_memory.md). Never install the source tree.
 ## Invariants
-- Archive 0.11 registered only `V2_DepotSite.xml` beside the fields. Inherit stock Depot I,
-  including icons, category, unlock and base price. Request zero level, cap, theft protection
-  and build time; link to stock I. Both descriptions warn against upgrading.
-- Append the site to both strategic build lists. Replace only Storage and Preservation I’s
-  two faction unlock records, each with site then stock I. No discount or starting region edit.
+- Archive 0.11 registered only `V2_DepotSite.xml` beside the fields. Inherit stock Depot I, including icons, category, unlock and base price. Request zero level, cap, theft protection and build time; link to stock I. Both descriptions warn against upgrading.
+- Append the site to both strategic build lists. Replace only Storage and Preservation I’s two faction unlock records, each with site then stock I. No discount or starting region edit.
 - Keep the 0.10 `V2_Depot.xml` name and two-turn request separate and unregistered.
-- The skirmish daily uses only the two field registrations from the pinned kits. Exclude
-  both depots, the historical 0.9 battle-age scalar and its dated leaves.
+- The skirmish daily uses only the two field registrations from the pinned kits. Exclude both depots, the historical 0.9 battle-age scalar and its dated leaves.
 - Never register the rebuild fragment in an observer. No `Modify` in observer inputs.
 - Keep one private state, one additive basic price adjustment, and append only to the two leaf avatars' generator sets. Do not borrow the rain or holiday states.
 - The effect name must agree with Core's mechanic data. Never use a name from a save.
 ## Side effects
 - The site is shared, not restricted to Amiens. Use a disposable new campaign. Unlock order does not prove what appears first in an empty region or what it costs.
 - XML is inert outside the selected registrations. The observer adds a campaign card; its script and UI boundaries are described in the MapScripts and V2 contracts.
-- A future effect package would modify both avatars globally while loaded. Test actual
-  state gating, repeat pricing and removal independently before any promotion.
+- A future effect package would modify both avatars globally while loaded. Test actual state gating, repeat pricing and removal independently before any promotion.
 - The offline fragment is not a mod. No archive, native activation or gameplay proof.
