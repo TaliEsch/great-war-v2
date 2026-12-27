@@ -120,15 +120,21 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
     find_rva_s, find_hex = put_fn(0x120, b"\x40\x53\x48\x83\xec\x20\x48\x8b\xd9\x85\xd2\x74\x05\x33\xc0\xc3")
     call_rets = [_put_call(text, 0x140 + i * 8, 0x100) for i in range(5)]
 
-    ls_off, gtc_off, def_off, init_off, val_off = 0x200, 0x300, 0x320, 0x380, 0x400
+    ls_off, sell_off, upg_off, gtc_off, def_off, init_off, val_off = 0x200, 0x260, 0x290, 0x300, 0x320, 0x380, 0x400
     ls_rva_s, ls_hex = put_fn(ls_off, b"\x48\x89\x5c\x24\x10\x55\x56\x57\x48\x83\xec\x30\x48\x8b\xf1\x90")
     ret_tr_rva = _put_call(text, 0x240, ls_off)
+    sell_rva_s, sell_hex = put_fn(sell_off, b"\x48\x89\x5c\x24\x10\x48\x89\x7c\x24\x20\x55\x41\x56\x41\x57\x90")
+    ret_sell_occ_rva = _put_call(text, 0x280, sell_off)
+    upg_rva_s, upg_hex = put_fn(upg_off, b"\x4c\x89\x44\x24\x18\x48\x89\x54\x24\x10\x48\x89\x4c\x24\x08\x55")
     gtc_rva_s, gtc_hex = put_fn(gtc_off, b"\x48\x8b\x41\x10\x0f\xb7\xd2\xc3")
     def_rva_s, def_hex = put_fn(def_off, b"\x53\x48\x83\xec\x20\x33\xc0\x48")
     text[def_off + 0x10 : def_off + 0x15] = b"\x48\x83\xc1\x40\xe8"
     init_rva_s, init_hex = put_fn(init_off, b"\x48\x89\x5c\x24\x08\x57\x48\x83")
     text[init_off + 0x10 : init_off + 0x14] = b"\x48\x8d\x4b\x40"
-    val_rva_s, val_hex = put_fn(val_off, b"\x48\x89\x5c\x24\x08\x55\x56\x57")
+    val_rva_s, val_hex = put_fn(val_off, b"\x48\x89\x4c\x24\x08\x55\x53\x57\x41\x56\x48\x83\xec\x20\x33\xc0")
+    ret_build_impl_rva = _put_call(text, 0x2B0, val_off)
+    ret_build_ai_rva = _put_call(text, 0x2C0, val_off)
+    ret_build_alt_rva = _put_call(text, 0x2D0, val_off)
     _populate_validate_place(text, val_off, gtc_off, (rva_type_struct, rva_type_snap, rva_comp_struct, rva_comp_trench))
 
     step2_off_map = {
@@ -187,7 +193,6 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         "fn_get_type_comp": f"{gtc_rva_s}:{gtc_hex}",
         "fn_place_ent_default": f"{def_rva_s}:{def_hex}",
         "fn_place_ent_init": f"{init_rva_s}:{init_hex}",
-        "fn_validate_place": f"{val_rva_s}:{val_hex}",
     }
     addr_map = {
         "rva_comp_id_structure": hex(rva_comp_struct),
@@ -196,15 +201,25 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         "rva_rtti_player": hex(ply_rtti_rva),
         "rva_type_comp_id_struct": hex(rva_type_struct),
         "rva_type_comp_id_snap": hex(rva_type_snap),
+        "rva_ret_sell_setup_occ": hex(ret_sell_occ_rva),
+        "rva_ret_build_impl": hex(ret_build_impl_rva),
+        "rva_ret_build_ai": hex(ret_build_ai_rva),
+        "rva_ret_build_alt": hex(ret_build_alt_rva),
     }
     off_map = {
         "off_snap_required": "0x50",
         "off_place_ent_set": "0x40",
         "off_place_ent_size": "0x14c8",
         "off_place_flags": "0x5320",
+        "off_comp_owner": "0x10",
+        "off_pos_x": "0x160",
+        "off_pos_y": "0x164",
+        "off_place_x": "0x18",
+        "off_place_y": "0x1c",
+        "off_place_reason": "0x18",
     }
     carry_lines = [
-        "schema=5",
+        "schema=6",
         f"build={speccheck.EXPECTED_BUILD}",
         f"image_size={hex(IMAGE_SIZE)}",
         "log_only=1",
@@ -217,17 +232,29 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         f"load_save_rva={ls_rva_s}",
         "load_save_patch_len=5",
         f"load_save_prologue={ls_hex}",
-        *[
-            f"{k}={helper_map.get(k, f'{gtc_rva_s}:{gtc_hex}')}"
-            for k in (speccheck.CARRYOVER_V4_HELPERS + speccheck.CARRYOVER_V5_EXTRA_HELPERS)
-        ],
+        f"sell_structure_rva={sell_rva_s}",
+        "sell_structure_patch_len=5",
+        f"sell_structure_prologue={sell_hex}",
+        f"upgrade_structure_rva={upg_rva_s}",
+        "upgrade_structure_patch_len=5",
+        f"upgrade_structure_prologue={upg_hex}",
+        f"validate_place_rva={val_rva_s}",
+        "validate_place_patch_len=5",
+        f"validate_place_prologue={val_hex}",
+        *[f"{k}={helper_map.get(k, f'{gtc_rva_s}:{gtc_hex}')}" for k in speccheck.CARRYOVER_V6_HELPERS],
         *[
             f"{k}={addr_map.get(k, hex(DATA_RVA + 0x80))}"
-            for k in (speccheck.CARRYOVER_V4_ADDRS + speccheck.CARRYOVER_V5_EXTRA_ADDRS)
+            for k in (
+                speccheck.CARRYOVER_V4_ADDRS + speccheck.CARRYOVER_V5_EXTRA_ADDRS + speccheck.CARRYOVER_V6_EXTRA_ADDRS
+            )
         ],
         *[
             f"{k}={off_map.get(k, '0x18')}"
-            for k in (speccheck.CARRYOVER_V4_OFFSETS + speccheck.CARRYOVER_V5_EXTRA_OFFSETS)
+            for k in (
+                speccheck.CARRYOVER_V4_OFFSETS
+                + speccheck.CARRYOVER_V5_EXTRA_OFFSETS
+                + speccheck.CARRYOVER_V6_EXTRA_OFFSETS
+            )
         ],
     ]
     return (
@@ -250,23 +277,27 @@ class SpecCheckTests(unittest.TestCase):
 
             r2 = speccheck.verify_step2_spec(pe, s2)
             rb = speccheck.verify_bridge_spec(pe, br, expected_log_only=1)
-            rc = speccheck.verify_carryover_spec(pe, co, speccheck.SCHEMA_CARRYOVER_V5, expected_log_only=1)
+            rc = speccheck.verify_carryover_spec(pe, co, speccheck.SCHEMA_CARRYOVER_V6, expected_log_only=1)
 
             self.assertEqual(r2.errors, [])
             self.assertEqual(rb.errors, [])
             self.assertEqual(rc.errors, [])
             self.assertEqual(len(r2.code_derived), len(speccheck.STEP2_CALL_SITE_RVAS))
             self.assertIn("rva_rtti_player", rc.code_derived)
+            self.assertIn("rva_ret_sell_setup_occ", rc.code_derived)
+            self.assertIn("rva_ret_build_impl", rc.code_derived)
+            self.assertIn("rva_ret_build_ai", rc.code_derived)
+            self.assertIn("rva_ret_build_alt", rc.code_derived)
             self.assertIn("off_snap_required", rc.code_derived)
             self.assertIn("off_place_ent_set", rc.code_derived)
             self.assertIn("off_place_ent_size", rc.code_derived)
             self.assertIn("off_place_flags", rc.code_derived)
             self.assertTrue(rc.unproven_bounds_only)
-            self.assertEqual(speccheck.run_self_test(pe, co, speccheck.SCHEMA_CARRYOVER_V5, 1), [])
+            self.assertEqual(speccheck.run_self_test(pe, co, speccheck.SCHEMA_CARRYOVER_V6, 1), [])
 
             # Mutating a derived RTTI entry must fail with code_derivation_mismatch.
             bad_rtti = speccheck._mutate_line(co, "rva_rtti_player", "derived")
-            rc_bad = speccheck.verify_carryover_spec(pe, bad_rtti, speccheck.SCHEMA_CARRYOVER_V5, 1)
+            rc_bad = speccheck.verify_carryover_spec(pe, bad_rtti, speccheck.SCHEMA_CARRYOVER_V6, 1)
             self.assertIn("carryover.rva_rtti_player:code_derivation_mismatch", rc_bad.errors)
 
             # C++ loader parity: reject uppercase hex, decimal offsets, bridge >= 0x1000, misalignment, and bad spans.
@@ -285,13 +316,13 @@ class SpecCheckTests(unittest.TestCase):
             co_unaligned = co.replace("off_inst_obj_mgr=0x18", "off_inst_obj_mgr=0x14")
             self.assertIn(
                 "carryover.off_inst_obj_mgr:align8_invalid",
-                speccheck.verify_carryover_spec(pe, co_unaligned, speccheck.SCHEMA_CARRYOVER_V5, 1).errors,
+                speccheck.verify_carryover_spec(pe, co_unaligned, speccheck.SCHEMA_CARRYOVER_V6, 1).errors,
             )
 
             co_bad_flags = co.replace("off_place_flags=0x5320", "off_place_flags=0x5324")
             self.assertIn(
                 "carryover:place_flags_bounds_invalid",
-                speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V5, 1).errors,
+                speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V6, 1).errors,
             )
 
     def _make_bundle(self, root: Path, s2: str, br: str, co: str) -> tuple[Path, str]:
@@ -466,19 +497,23 @@ class SpecCheckTests(unittest.TestCase):
             "image_size",
             "log_only",
             *speccheck.CARRYOVER_HOOK_KEYS,
-            *speccheck.CARRYOVER_V4_HELPERS,
-            *speccheck.CARRYOVER_V5_EXTRA_HELPERS,
+            *speccheck.CARRYOVER_V6_EXTRA_HOOK_KEYS,
+            *speccheck.CARRYOVER_V6_HELPERS,
             *speccheck.CARRYOVER_V4_ADDRS,
             *speccheck.CARRYOVER_V5_EXTRA_ADDRS,
+            *speccheck.CARRYOVER_V6_EXTRA_ADDRS,
             *speccheck.CARRYOVER_V4_OFFSETS,
             *speccheck.CARRYOVER_V5_EXTRA_OFFSETS,
+            *speccheck.CARRYOVER_V6_EXTRA_OFFSETS,
         )
         self.assertEqual(tuple(co_order), expected_co_keys)
         self.assertEqual(s2_kv["build"], speccheck.EXPECTED_BUILD)
         self.assertEqual(br_kv["log_only"], "1")
         self.assertEqual(co_kv["log_only"], "1")
 
-        off_keys = speccheck.CARRYOVER_V4_OFFSETS + speccheck.CARRYOVER_V5_EXTRA_OFFSETS
+        off_keys = (
+            speccheck.CARRYOVER_V4_OFFSETS + speccheck.CARRYOVER_V5_EXTRA_OFFSETS + speccheck.CARRYOVER_V6_EXTRA_OFFSETS
+        )
         off_vals: dict[str, int] = {}
         for k in off_keys:
             val = speccheck.parse_hex(co_kv[k])
@@ -486,7 +521,7 @@ class SpecCheckTests(unittest.TestCase):
             if val is not None:
                 off_vals[k] = val
         bound_errs: list[str] = []
-        speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V5, bound_errs)
+        speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V6, bound_errs)
         self.assertEqual(bound_errs, [])
 
 

@@ -13,10 +13,10 @@
 
 namespace tgwv2::carryover_spec {
 
-inline constexpr std::size_t kMaxSpecBytes = 6144U;
-inline constexpr std::size_t kHelperCount = 19U;
-inline constexpr std::size_t kAddrCount = 12U;
-inline constexpr std::size_t kOffsetCount = 19U;
+inline constexpr std::size_t kMaxSpecBytes = 8192U;
+inline constexpr std::size_t kHelperCount = 17U;
+inline constexpr std::size_t kAddrCount = 17U;
+inline constexpr std::size_t kOffsetCount = 25U;
 
 enum class HelperId : std::uint8_t {
     kGetCurrentInstance = 0,
@@ -24,20 +24,18 @@ enum class HelperId : std::uint8_t {
     kApplyDamage = 2,
     kDamageCtxCtor = 3,
     kDamageCtxDtor = 4,
-    kSellStructure = 5,
-    kGetConnectorPoints = 6,
-    kGetAdjacentEdges = 7,
-    kGetObjectOnEdge = 8,
-    kEngineFree = 9,
-    kGetObjectType = 10,
-    kGetTypeComp = 11,
-    kPlaceEntDefault = 12,
-    kPlaceEntInit = 13,
-    kPlaceEntDtor = 14,
-    kFindSnap = 15,
-    kValidatePlace = 16,
-    kEngineAlloc = 17,
-    kSetClear = 18,
+    kGetConnectorPoints = 5,
+    kGetAdjacentEdges = 6,
+    kGetObjectOnEdge = 7,
+    kEngineFree = 8,
+    kGetObjectType = 9,
+    kGetTypeComp = 10,
+    kPlaceEntDefault = 11,
+    kPlaceEntInit = 12,
+    kPlaceEntDtor = 13,
+    kFindSnap = 14,
+    kEngineAlloc = 15,
+    kSetClear = 16,
 };
 
 enum class AddrId : std::uint8_t {
@@ -53,6 +51,11 @@ enum class AddrId : std::uint8_t {
     kRttiPlayer = 9,
     kTypeCompIdStructure = 10,
     kTypeCompIdSnap = 11,
+    kCompIdPosition = 12,
+    kRetSellSetupOcc = 13,
+    kRetBuildImpl = 14,
+    kRetBuildAi = 15,
+    kRetBuildAlt = 16,
 };
 
 enum class OffId : std::uint8_t {
@@ -75,9 +78,15 @@ enum class OffId : std::uint8_t {
     kPlaceEntSet = 16,
     kPlaceEntSize = 17,
     kPlaceFlags = 18,
+    kCompOwner = 19,
+    kPosX = 20,
+    kPosY = 21,
+    kPlaceX = 22,
+    kPlaceY = 23,
+    kPlaceReason = 24,
 };
 
-// Runtime-loaded Deep Front carry-over specification (schema=5; engine/specs/carryover.spec per 22 Dec
+// Runtime-loaded Deep Front carry-over specification (schema=6; engine/specs/carryover.spec per 22 Dec
 // OWNER-DECISIONS.md). C++ source carries no build-specific RVAs, vtable RVAs, struct offsets, or prologues.
 struct CarryoverSpec {
     unsigned long schema = 0;
@@ -87,37 +96,29 @@ struct CarryoverSpec {
     bridge_spec::HookSpec recreate_state{};
     bridge_spec::HookSpec cache_data{};
     bridge_spec::HookSpec load_save{};
+    bridge_spec::HookSpec sell_structure{};
+    bridge_spec::HookSpec upgrade_structure{};
+    bridge_spec::HookSpec validate_place{};
     std::array<bridge_spec::ApiSpec, kHelperCount> helpers{};
     std::array<unsigned long, kAddrCount> addrs{};
     std::array<unsigned long, kOffsetCount> offsets{};
 };
 
 inline constexpr std::array<std::string_view, kHelperCount> kHelperKeys = {
-    "fn_get_current_instance",
-    "fn_get_comp_by_type_id",
-    "fn_apply_damage",
-    "fn_damage_ctx_ctor",
-    "fn_damage_ctx_dtor",
-    "fn_sell_structure",
-    "fn_get_connector_points",
-    "fn_get_adjacent_edges",
-    "fn_get_object_on_edge",
-    "fn_engine_free",
-    "fn_get_object_type",
-    "fn_get_type_comp",
-    "fn_place_ent_default",
-    "fn_place_ent_init",
-    "fn_place_ent_dtor",
-    "fn_find_snap",
-    "fn_validate_place",
-    "fn_engine_alloc",
-    "fn_set_clear",
+    "fn_get_current_instance", "fn_get_comp_by_type_id", "fn_apply_damage",
+    "fn_damage_ctx_ctor",      "fn_damage_ctx_dtor",     "fn_get_connector_points",
+    "fn_get_adjacent_edges",   "fn_get_object_on_edge",  "fn_engine_free",
+    "fn_get_object_type",      "fn_get_type_comp",       "fn_place_ent_default",
+    "fn_place_ent_init",       "fn_place_ent_dtor",      "fn_find_snap",
+    "fn_engine_alloc",         "fn_set_clear",
 };
 
 inline constexpr std::array<std::string_view, kAddrCount> kAddrKeys = {
     "rva_tactical_region_id",  "rva_comp_id_damageable", "rva_comp_id_trench",      "rva_comp_id_structure",
     "rva_vt_dmg_primary",      "rva_vt_dmg_secondary",   "rva_vt_trench_primary",   "rva_vt_trench_secondary",
     "rva_ret_tactical_return", "rva_rtti_player",        "rva_type_comp_id_struct", "rva_type_comp_id_snap",
+    "rva_comp_id_position",    "rva_ret_sell_setup_occ", "rva_ret_build_impl",      "rva_ret_build_ai",
+    "rva_ret_build_alt",
 };
 
 inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
@@ -140,13 +141,19 @@ inline constexpr std::array<std::string_view, kOffsetCount> kOffsetKeys = {
     "off_place_ent_set",
     "off_place_ent_size",
     "off_place_flags",
+    "off_comp_owner",
+    "off_pos_x",
+    "off_pos_y",
+    "off_place_x",
+    "off_place_y",
+    "off_place_reason",
 };
 
 namespace detail {
 
 constexpr bool parse_header(std::string_view& text, CarryoverSpec& out) {
     bridge_spec::detail::CommonHeader hdr{};
-    if (!bridge_spec::detail::parse_common_header(text, 5UL, hdr)) {
+    if (!bridge_spec::detail::parse_common_header(text, 6UL, hdr)) {
         return false;
     }
     out.schema = hdr.schema;
@@ -172,20 +179,39 @@ constexpr bool parse_hooks(std::string_view& text, CarryoverSpec& out) {
         .patch = "load_save_patch_len",
         .prologue = "load_save_prologue",
     };
+    constexpr bridge_spec::detail::HookKeys kSellKeys = {
+        .rva = "sell_structure_rva",
+        .patch = "sell_structure_patch_len",
+        .prologue = "sell_structure_prologue",
+    };
+    constexpr bridge_spec::detail::HookKeys kUpgradeKeys = {
+        .rva = "upgrade_structure_rva",
+        .patch = "upgrade_structure_patch_len",
+        .prologue = "upgrade_structure_prologue",
+    };
+    constexpr bridge_spec::detail::HookKeys kValidateKeys = {
+        .rva = "validate_place_rva",
+        .patch = "validate_place_patch_len",
+        .prologue = "validate_place_prologue",
+    };
     return bridge_spec::detail::parse_hook(text, kRecreateKeys, out.recreate_state) &&
            bridge_spec::detail::parse_hook(text, kCacheKeys, out.cache_data) &&
-           bridge_spec::detail::parse_hook(text, kLoadKeys, out.load_save);
+           bridge_spec::detail::parse_hook(text, kLoadKeys, out.load_save) &&
+           bridge_spec::detail::parse_hook(text, kSellKeys, out.sell_structure) &&
+           bridge_spec::detail::parse_hook(text, kUpgradeKeys, out.upgrade_structure) &&
+           bridge_spec::detail::parse_hook(text, kValidateKeys, out.validate_place);
 }
 
 constexpr bool aligned_offsets(const CarryoverSpec& out) {
-    constexpr std::array<OffId, 13> kAlign8 = {
+    constexpr std::array<OffId, 14> kAlign8 = {
         OffId::kInstObjMgr,        OffId::kObjMgrFindVslot,    OffId::kDmgSecondaryVt,    OffId::kTrenchOccVec,
         OffId::kTrenchSecondaryVt, OffId::kInstSettings,       OffId::kSettingsStrategic, OffId::kGoFlags,
         OffId::kGoGetOwnerVslot,   OffId::kPlayerGetGridVslot, OffId::kGoGetTypeVslot,    OffId::kPlaceEntSet,
-        OffId::kPlaceEntSize,
+        OffId::kPlaceEntSize,      OffId::kCompOwner,
     };
-    constexpr std::array<OffId, 5> kAlign4 = {
-        OffId::kDmgCurHp, OffId::kDmgMaxHp, OffId::kDmgCtxFlags, OffId::kGoId, OffId::kPlaceFlags,
+    constexpr std::array<OffId, 10> kAlign4 = {
+        OffId::kDmgCurHp, OffId::kDmgMaxHp, OffId::kDmgCtxFlags, OffId::kGoId,   OffId::kPlaceFlags,
+        OffId::kPosX,     OffId::kPosY,     OffId::kPlaceX,      OffId::kPlaceY, OffId::kPlaceReason,
     };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
     return std::ranges::all_of(kAlign8, [&](OffId id) { return (off(id) % 8UL) == 0UL; }) &&
@@ -193,7 +219,7 @@ constexpr bool aligned_offsets(const CarryoverSpec& out) {
 }
 
 constexpr bool bounded_offsets(const CarryoverSpec& out) {
-    constexpr std::array<std::pair<OffId, unsigned long>, 19> kLimits = {
+    constexpr std::array<std::pair<OffId, unsigned long>, 25> kLimits = {
         {
             {OffId::kInstObjMgr, 0x1000UL},
             {OffId::kObjMgrFindVslot, 0x400UL},
@@ -214,6 +240,12 @@ constexpr bool bounded_offsets(const CarryoverSpec& out) {
             {OffId::kPlaceEntSet, 0x400UL},
             {OffId::kPlaceEntSize, 0x4001UL},
             {OffId::kPlaceFlags, 0x10001UL},
+            {OffId::kCompOwner, 0x100UL},
+            {OffId::kPosX, 0x400UL},
+            {OffId::kPosY, 0x400UL},
+            {OffId::kPlaceX, 0x40UL},
+            {OffId::kPlaceY, 0x40UL},
+            {OffId::kPlaceReason, 0x100UL},
         },
     };
     const auto off = [&out](OffId id) { return out.offsets[static_cast<std::size_t>(id)]; };
@@ -221,7 +253,10 @@ constexpr bool bounded_offsets(const CarryoverSpec& out) {
     // Entity header fields occupy [0, 0x38) and the trailing ignore-set header occupies at least 0x60 bytes.
     return upper_ok && off(OffId::kDmgSecondaryVt) > 0UL && off(OffId::kDmgCtxFlags) >= 4UL &&
            off(OffId::kTrenchSecondaryVt) > 0UL && off(OffId::kGoId) >= 8UL && off(OffId::kGoFlags) >= 8UL &&
-           off(OffId::kPlaceEntSet) >= 0x38UL && off(OffId::kPlaceEntSize) >= off(OffId::kPlaceEntSet) + 0x60UL &&
+           off(OffId::kCompOwner) >= 8UL && off(OffId::kPosX) >= 8UL && off(OffId::kPosY) == off(OffId::kPosX) + 4UL &&
+           off(OffId::kPlaceX) >= 8UL && off(OffId::kPlaceY) == off(OffId::kPlaceX) + 4UL &&
+           off(OffId::kPlaceReason) >= 0x18UL && off(OffId::kPlaceEntSet) >= 0x38UL &&
+           off(OffId::kPlaceEntSize) >= off(OffId::kPlaceEntSet) + 0x60UL &&
            off(OffId::kPlaceFlags) == (4UL * off(OffId::kPlaceEntSize));
 }
 
@@ -253,7 +288,10 @@ constexpr bool parse_helpers(std::string_view& text, CarryoverSpec& out) {
 constexpr bool valid_spec_bounds(const CarryoverSpec& out) {
     if (!bridge_spec::detail::valid_hook(out.image_size, out.recreate_state) ||
         !bridge_spec::detail::valid_hook(out.image_size, out.cache_data) ||
-        !bridge_spec::detail::valid_hook(out.image_size, out.load_save) || !valid_offsets(out)) {
+        !bridge_spec::detail::valid_hook(out.image_size, out.load_save) ||
+        !bridge_spec::detail::valid_hook(out.image_size, out.sell_structure) ||
+        !bridge_spec::detail::valid_hook(out.image_size, out.upgrade_structure) ||
+        !bridge_spec::detail::valid_hook(out.image_size, out.validate_place) || !valid_offsets(out)) {
         return false;
     }
     const auto limit = out.image_size;
