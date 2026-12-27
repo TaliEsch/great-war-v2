@@ -473,12 +473,21 @@ end
 ---@return V2DepthData
 function rule.for_region(cfg, region, util)
     local route = assert(cfg.routes[region], 'unknown destination')
-    local scope = { routes = { [region] = route }, sites = {} }
-    for key, value in pairs(cfg) do
-        if key ~= 'routes' and key ~= 'sites' then
-            scope[key] = value
-        end
-    end
+    local scope = {
+        source = cfg.source,
+        dest = cfg.dest,
+        attacker = cfg.attacker,
+        defender = cfg.defender,
+        origin = cfg.origin,
+        originMaximum = cfg.originMaximum,
+        levels = cfg.levels,
+        loss = cfg.loss,
+        victory = cfg.victory,
+        ground = cfg.ground,
+        newBorders = cfg.newBorders,
+        routes = { [region] = route },
+        sites = {},
+    }
     for _, name in pairs(route.sites) do
         scope.sites[name] = assert(cfg.sites[name], 'missing destination site')
     end
