@@ -145,7 +145,10 @@ local function transferred(t, receipt)
     end
 end
 local function prompt(t, status)
-    if not t.orders.available then
+    if t.orders.protected then
+        local gap = 'Gaps - held flags block turns'
+        t.host.notice(status == 'partial' and gap or 'Held flags block trench turns')
+    elseif not t.orders.available then
         local gap = 'Gaps - no trench ready to turn'
         t.host.notice(status == 'partial' and gap or 'No captured trench ready to turn')
     elseif status == 'partial' then
@@ -160,12 +163,20 @@ local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
     if t.relief then
-        t.host.notice(status == 'complete' and 'Reserve trenches built' or 'Reserve line incomplete')
+        local prefix = status == 'partial' and 'Gaps - reserve' or 'Reserve'
+        t.host.notice(prefix .. ' trenches built: ' .. receipt.trenches[t.player])
         return
+    end
+    -- A mixed audit can be partial because of the other army alone,
+    -- or because emplacements were deliberately withdrawn on capture.
+    if t.back and status == 'partial' and not receipt.gaps[t.player] then
+        status = 'complete'
     end
     local orders = transferred(t, receipt)
     if t.back and not orders then
-        t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
+        -- Both commands are required, not two trench lines.
+        local prefix = status == 'partial' and 'Gaps - your' or 'Your'
+        t.host.notice(prefix .. ' trenches restored: ' .. receipt.trenches[t.player])
         return
     end
     assert(t.adapter.guard(t.target, t.side), 'lost deployment')

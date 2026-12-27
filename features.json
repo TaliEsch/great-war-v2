@@ -31,7 +31,12 @@
       "utc": "2026-12-19T09:20:47Z",
       "evaluator": "E74"
     },
-    "better_ai":             {"verified_in_game": false, "evidence": null, "utc": null, "evaluator": null},
+    "better_ai": {
+      "verified_in_game": true,
+      "evidence": "docs/tests/enemy-commander.md",
+      "utc": "2026-12-26T07:41:00Z",
+      "evaluator": "E232"
+    },
     "rail_logistics": {
       "verified_in_game": true,
       "evidence": "docs/tests/E92.md",

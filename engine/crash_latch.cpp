@@ -72,13 +72,13 @@ bool parse_boot_pending_json(std::string_view json_text, PendingBoot& out) {
     return true;
 }
 
-bool peek_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
+bool peek_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out, StoreFile file) {
     out = {};
-    if (!store_file_exists(base_dir, StoreFile::kBootPending)) {
+    if (!store_file_exists(base_dir, file)) {
         return false;
     }
     static JsonBuffer buf{};
-    const StoreErr err = read_store_file(base_dir, StoreFile::kBootPending, buf);
+    const StoreErr err = read_store_file(base_dir, file, buf);
     if (err != StoreErr::kOk || !parse_boot_pending_json(buf_view(buf), out)) {
         assign_token(out.mod_id, "unknown");
         assign_token(out.workshop_id, "0");
@@ -86,11 +86,11 @@ bool peek_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
     return true;
 }
 
-bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
-    if (!peek_stale_boot_latch(base_dir, out)) {
+bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out, StoreFile file) {
+    if (!peek_stale_boot_latch(base_dir, out, file)) {
         return false;
     }
-    static_cast<void>(delete_store_file(base_dir, StoreFile::kBootPending));
+    static_cast<void>(delete_store_file(base_dir, file));
     std::array<char, kMaxReportLineBytes> line{};
     std::size_t pos = 0;
     static_cast<void>(append_str(line.data(), line.size(), pos, "[TGWV2] CRASH_RECOVERY auto-disabled mod="));
@@ -104,7 +104,8 @@ bool recover_stale_boot_latch(std::wstring_view base_dir, PendingBoot& out) {
     return true;
 }
 
-StoreErr arm_boot_latch(std::wstring_view base_dir, std::string_view mod_id, std::string_view workshop_id) {
+StoreErr arm_boot_latch(std::wstring_view base_dir, std::string_view mod_id, std::string_view workshop_id,
+                        StoreFile file) {
     if (!is_safe_token(mod_id) || (!workshop_id.empty() && !is_safe_token(workshop_id))) {
         return StoreErr::kInvalidJson;
     }
@@ -118,11 +119,11 @@ StoreErr arm_boot_latch(std::wstring_view base_dir, std::string_view mod_id, std
     if (!ok) {
         return StoreErr::kTooLarge;
     }
-    return write_store_json(base_dir, StoreFile::kBootPending, std::string_view(json.data(), pos));
+    return write_store_json(base_dir, file, std::string_view(json.data(), pos));
 }
 
-StoreErr clear_boot_latch(std::wstring_view base_dir) {
-    return delete_store_file(base_dir, StoreFile::kBootPending);
+StoreErr clear_boot_latch(std::wstring_view base_dir, StoreFile file) {
+    return delete_store_file(base_dir, file);
 }
 
 } // namespace tgwv2

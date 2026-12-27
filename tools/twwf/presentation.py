@@ -282,18 +282,18 @@ def validate_extracted(root: Path, manifest_raw: bytes) -> None:
     manifest = parse_ship_manifest(manifest_raw)
     credits_path = root / CREDITS
     require(credits_path.is_file() and not credits_path.is_symlink(), f"missing extracted {CREDITS}")
-    cfg_path = root / pkg.CONFIG
-    require(cfg_path.is_file() and not cfg_path.is_symlink(), f"missing extracted {pkg.CONFIG}")
+    cfg_path = _require_no_symlinks(root, tuple(pkg.CONFIG.split("/")))
     mod_cfg = ET.fromstring(cfg_path.read_bytes()).find("ModConfig")
     require(mod_cfg is not None, "missing ModConfig root child in extracted config")
     for group_tag, xml_rel in MODCONFIG_BINDINGS:
         xml_path = _require_no_symlinks(root, tuple(xml_rel.split("/")))
         ET.fromstring(xml_path.read_bytes())
-        group = mod_cfg.find(group_tag)
-        require(group is not None, f"missing ModConfig group {group_tag}")
-        entries = {(e.text or "").strip().casefold() for e in group.findall("Entry")}
+        groups = mod_cfg.findall(group_tag)
+        require(len(groups) == 1, f"expected one ModConfig group {group_tag}, found {len(groups)}")
+        entries = {(e.text or "").strip().casefold() for e in groups[0].findall("Entry")}
         require(Path(xml_rel).name.casefold() in entries, f"missing ModConfig entry for {xml_rel}")
-    march_root = ET.fromstring((root / march.CAMPAIGN).read_bytes())
+    march_path = _require_no_symlinks(root, tuple(march.CAMPAIGN.split("/")))
+    march_root = ET.fromstring(march_path.read_bytes())
     for seat_name, load_image, _ in STRATEGIC_SEATS:
         matches = march_root.findall(f"Instance[@Name='{seat_name}']")
         require(len(matches) == 1 and "Modify" in matches[0].attrib, f"invalid Modify count for {seat_name}")

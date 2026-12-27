@@ -26,6 +26,18 @@ from pathlib import Path
 EXPECTED_BUILD = "17044257"
 EXPECTED_SERVER_SHA256 = "7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60"
 DEFAULT_SPEC_DIR = Path(__file__).resolve().parents[2] / "engine" / "specs"
+MAX_CLIENT_HOST_BYTES = 1024
+CLIENT_HOST_KEYS = (
+    "schema",
+    "build",
+    "file_size",
+    "file_sha256",
+    "image_size",
+    "log_only",
+    "enable_bridge",
+    "enable_held_ground",
+    "enable_scars",
+)
 
 IMAGE_SCN_MEM_EXECUTE = 0x20000000
 PE_MAGIC_PE32PLUS = 0x20B
@@ -378,6 +390,12 @@ STEP4_PIN_ORDER = (
     "version.dll",
 )
 
+CLIENT_BASELINE_PIN_ORDER = (
+    *STEP4_PIN_ORDER,
+    "tgwv2_modules/client_host.spec",
+    "tgwv2_modules/client_bridge.spec",
+)
+
 HEX_RE = re.compile(r"^0x[0-9a-f]{1,8}$")
 PROLOGUE_RE = re.compile(r"^[0-9a-f]{16,64}$")
 
@@ -399,6 +417,7 @@ class PEImage:
 
     def __init__(self, path: Path, *, expected_sha256: str | None = EXPECTED_SERVER_SHA256) -> None:
         raw = path.read_bytes()
+        self.file_size = len(raw)
         self.sha256 = hashlib.sha256(raw).hexdigest()
         if expected_sha256 is not None and self.sha256 != expected_sha256:
             raise ValueError("server_binary_sha256_mismatch")
@@ -802,33 +821,39 @@ def _check_hook_entry(pe: PEImage, prefix: str, kv: dict[str, str], name: str, r
     return rva
 
 
-def verify_bridge_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
-    """Verify bridge.spec hooks, 28 LuaJIT API prologues, and offset bounds."""
+def verify_bridge_spec(
+    pe: PEImage,
+    text: str,
+    expected_log_only: int | None,
+    *,
+    prefix: str = "bridge",
+) -> SpecReport:
+    """Verify bridge.spec or client_bridge.spec hooks, 28 LuaJIT API prologues, and offset bounds."""
     rep = SpecReport()
     order, kv, errs = parse_spec_lines(text)
     rep.errors.extend(errs)
     if len(text) >= MAX_BRIDGE_BYTES:
-        rep.errors.append("bridge:file_too_large")
+        rep.errors.append(f"{prefix}:file_too_large")
     if tuple(order) != BRIDGE_KEYS:
-        rep.errors.append("bridge:key_order_or_set_mismatch")
+        rep.errors.append(f"{prefix}:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
-    rep.errors.extend(check_header_common(pe, "bridge", kv, "3", expected_log_only))
+    rep.errors.extend(check_header_common(pe, prefix, kv, "3", expected_log_only))
     lo = parse_dec(kv["log_only"])
     if lo in (0, 1):
         rep.log_only = lo
 
     for h in ("call_global", "lua_close"):
-        _check_hook_entry(pe, "bridge", kv, h, rep)
+        _check_hook_entry(pe, prefix, kv, h, rep)
 
     for k in BRIDGE_API_KEYS:
-        if check_api_entry(pe, f"bridge.{k}", kv[k], rep.errors) is not None:
+        if check_api_entry(pe, f"{prefix}.{k}", kv[k], rep.errors) is not None:
             rep.prologue_verified.append(k)
 
     for k in ("off_managed_script", "off_script_state"):
         v = parse_hex(kv[k])
         if v is None or v >= MAX_BRIDGE_OFFSET or (v % PTR_ALIGN != 0):
-            rep.errors.append(f"bridge.{k}:offset_invalid")
+            rep.errors.append(f"{prefix}.{k}:offset_invalid")
         else:
             rep.unproven_bounds_only.append(k)
     return rep
@@ -1109,9 +1134,13 @@ def _read_pin_lines(pin_path: Path) -> tuple[list[str] | None, list[str], str]:
     return text[:-1].split("\n"), errors, pin_sha
 
 
-def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
+def _verify_pin_entries(
+    bundle_dir: Path,
+    entry_lines: list[str],
+    pin_order: tuple[str, ...] = STEP4_PIN_ORDER,
+) -> list[str]:
     errors: list[str] = []
-    for line, rel in zip(entry_lines, STEP4_PIN_ORDER, strict=True):
+    for line, rel in zip(entry_lines, pin_order, strict=True):
         parts = line.split("  ", 1)
         if len(parts) != PAIR_LEN or parts[1] != rel:
             errors.append(f"pin:{rel}:entry_order_mismatch")
@@ -1130,12 +1159,19 @@ def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
     return errors
 
 
-def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: str | None) -> tuple[list[str], str]:
+def verify_pin(
+    bundle_dir: Path,
+    expected_run_id: str | None,
+    expected_archive: str | None,
+    *,
+    include_client: bool = False,
+) -> tuple[list[str], str]:
     """Verify bundle-dir/pin mode 0400, LF-only format, header, exact file order, and SHA-256 digests."""
     lines, errors, pin_sha = _read_pin_lines(bundle_dir / "pin")
     if lines is None:
         return errors, pin_sha
-    if len(lines) != 1 + len(STEP4_PIN_ORDER):
+    pin_order = CLIENT_BASELINE_PIN_ORDER if include_client else STEP4_PIN_ORDER
+    if len(lines) != 1 + len(pin_order):
         errors.append("pin:line_count_mismatch")
         return errors, pin_sha
     header = lines[0].split(" ")
@@ -1147,7 +1183,7 @@ def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: 
         errors.append("pin:run_id_mismatch")
     if expected_archive is not None and archive_sha != expected_archive:
         errors.append("pin:archive_sha256_mismatch")
-    errors.extend(_verify_pin_entries(bundle_dir, lines[1:]))
+    errors.extend(_verify_pin_entries(bundle_dir, lines[1:], pin_order))
     return errors, pin_sha
 
 
@@ -1222,6 +1258,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=Path(os.environ["TGWV2_SERVER_BIN"]) if "TGWV2_SERVER_BIN" in os.environ else None,
         help="Pinned build 17044257 server binary (or set TGWV2_SERVER_BIN)",
     )
+    ap.add_argument(
+        "--client-bin",
+        type=Path,
+        default=Path(os.environ["TGWV2_CLIENT_BIN"]) if "TGWV2_CLIENT_BIN" in os.environ else None,
+        help="Optional pinned build 17044257 client binary to verify client_bridge.spec (or set TGWV2_CLIENT_BIN)",
+    )
     ap.add_argument("--carryover-spec", type=Path, default=None, help="Optional override path for carryover.spec")
     ap.add_argument(
         "--expected-carryover-schema",
@@ -1246,6 +1288,68 @@ def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
         return None, f"{label}:non_ascii"
     except OSError:
         return None, f"{label}:read_error"
+
+
+def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify client_host.spec schema, binary size/SHA-256 pin, PE SizeOfImage, and module flags."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_CLIENT_HOST_BYTES:
+        rep.errors.append("client_host:file_too_large")
+    if tuple(order) != CLIENT_HOST_KEYS:
+        rep.errors.append("client_host:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "client_host", kv, "1", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+    fsize = parse_dec(kv["file_size"])
+    if fsize is None or fsize != pe.file_size:
+        rep.errors.append("client_host:file_size_mismatch")
+    if not re.fullmatch(r"[0-9a-f]{64}", kv["file_sha256"]) or kv["file_sha256"] != pe.sha256:
+        rep.errors.append("client_host:file_sha256_mismatch")
+    for flag in ("enable_bridge", "enable_held_ground", "enable_scars"):
+        if parse_dec(kv[flag]) not in (0, 1):
+            rep.errors.append(f"client_host.{flag}:flag_invalid")
+    return rep
+
+
+def _verify_optional_client_bridge(
+    client_bin: Path | None,
+    mods: Path,
+    expected_log_only: int | None,
+    summaries: list[str],
+) -> list[str]:
+    if client_bin is None:
+        return []
+    if not client_bin.is_file():
+        return ["client_host:missing_client_bin"]
+    ch_text, ch_err = _read_spec_ascii("client_host.spec", mods / "client_host.spec")
+    if ch_err is not None or ch_text is None:
+        return [ch_err or "client_host.spec:read_error"]
+    ch_order, ch_kv, ch_parse_errs = parse_spec_lines(ch_text)
+    if ch_parse_errs or tuple(ch_order) != CLIENT_HOST_KEYS or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"]):
+        return ["client_host:spec_invalid"]
+    try:
+        client_pe = PEImage(client_bin, expected_sha256=ch_kv["file_sha256"])
+    except (OSError, ValueError):
+        return ["client_host:client_binary_invalid_or_sha256_mismatch"]
+    rch = verify_client_host_spec(client_pe, ch_text, expected_log_only)
+    summaries.append(_format_summary("client_host.spec", ch_text, rch))
+    errors = list(rch.errors)
+    if ch_kv["enable_bridge"] == "1":
+        cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
+        if cb_err is not None or cb_text is None:
+            errors.append(cb_err or "client_bridge.spec:read_error")
+        else:
+            rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
+            summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
+            errors.extend(rcb.errors)
+            if rch.log_only is not None and rcb.log_only is not None and rch.log_only != rcb.log_only:
+                errors.append("client_host:bridge_log_only_mismatch")
+    return errors
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1284,12 +1388,18 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
+    all_errors.extend(_verify_optional_client_bridge(args.client_bin, mods, args.expected_log_only, summaries))
 
     if args.check_pin:
         if args.bundle_dir is None:
             all_errors.append("pin:bundle_dir_required")
         else:
-            ep, pin_sha = verify_pin(args.bundle_dir, args.expected_run_id, args.expected_archive)
+            ep, pin_sha = verify_pin(
+                args.bundle_dir,
+                args.expected_run_id,
+                args.expected_archive,
+                include_client=args.client_bin is not None,
+            )
             all_errors.extend(ep)
             summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
 
