@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tools.runner import grid_bundle as grid
 from tools.runner import grid_guard, grid_selection
-from tools.runner.guard_files import digest
+from tools.runner.guard_files import digest, regular
 from tools.twwf.tests import registered
 from tools.twwf.tests.test_bridge_baseline import MODS, RUN, SERVER
 
@@ -117,6 +117,15 @@ class GridAdmission(unittest.TestCase):
         for key, value in (("enable_scars", "1"), ("enable_held_ground", "0"), ("enable_future", "0")):
             with self.assertRaises(ValueError):
                 self.admit(**{"client_host.spec": {key: value}})
+
+    def test_registry_limit_precedes_parsing(self):
+        path = self.root / "inert.reg"
+        path.write_bytes(FRONT + OFF + BACK)
+        self.assertEqual(grid_selection.grid_disabled(regular(path, grid_selection.GRID_REG_LIMIT)), OFF)
+        with path.open("ab") as out:
+            out.truncate(grid_selection.GRID_REG_LIMIT + 1)
+        with self.assertRaises(ValueError):
+            regular(path, grid_selection.GRID_REG_LIMIT)
 
     def test_only_this_section(self):
         snap = grid_selection.grid_disabled(FRONT + OFF + BACK)
