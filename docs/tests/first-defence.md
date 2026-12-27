@@ -28,3 +28,9 @@ Match the German order to the pending battle, actual deployment, live opponent a
 The Germans attacked **Châtillon-sur-Marne** from Rethel. The preview (51) showed eight Central Powers corps in the region, 40 Allied infantry companies, two field and two heavy artillery units, no fatigue and a predicted minor loss. The French had 360 corps Supply and could draw another 400. The player chose Engage Battle, not the forecast.
 
 Deployment (54) showed two stars and the stock Châtillon heading. This was not the four-star [Château-Thierry field](rethel.md) reached from the same town. The deployment counters read 624 and +190. They are not a second measure of the campaign balance or evidence of an AI setting. No custom field title was due here.
+
+## In the trenches
+
+The player put one French infantry company into an existing trench. Deployment changed from 40 to 39 companies available, 624 to 621 Supply, and still +190 (56). After Begin (58), Battle Options → Mods showed **On** and **Difficulty Default** (63). The player unticked Faster Reinforcements (64) and chose **Off (Fair)** for Extra Supply (66). After closing the page and letting the battle run, reopening it at 24:27 still showed **Off** and **Off (Fair)** (70).
+
+With the clock running down on the test, the player chose **Surrender** (78–80). This was a manual battle, not the predicted minor loss, a cease-fire or a defence played out to its conclusion. Do not judge the balance of a normal defence from one company or this result.
