@@ -1,7 +1,7 @@
 -- Offline verification for tools/lua/V2_TESTBellicourtGrid.lua (Bellicourt Held Ground Grid TEST kit).
-local H = require('tools.lua.harness')
+local harness, check = dofile('tools/lua/harness.lua')
 local EngineMocks = assert(dofile('tools/lua/engine_mocks.lua'), 'load engine_mocks')
-local check = H.check
+local loader, sandbox = harness()
 
 local SCRIPT_PATH = arg and arg[1] or 'tools/lua/V2_TESTBellicourtGrid.lua'
 local CHOICE_01 = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_01_Continue'
@@ -85,7 +85,7 @@ local function make_bellicourt_env(opts)
     local ai_ref = { id = cfg.ai_id ~= nil and cfg.ai_id or 2002 }
     local supply = cfg.supply or 6750
     local stock_events, timers = 0, {}
-    local env = H.sandbox()
+    local env = sandbox()
     env.require = function(name)
         check(name == 'MapScripts.V2_BELLICOURT_00', 'loads unmodified Bellicourt script only')
         return true
@@ -236,7 +236,7 @@ local function make_bellicourt_env(opts)
     env.GamePhaseStarted_Handler = function()
         return 'phase_ok'
     end
-    H.loader(SCRIPT_PATH, env)
+    loader(SCRIPT_PATH, env)
     return {
         env = env,
         logs = logs,
