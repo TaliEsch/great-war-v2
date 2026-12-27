@@ -236,7 +236,12 @@ function rule.same_opening(cfg, field, previous)
         return false
     end
     local map = rule.field(cfg, field.region, field.depth, field.age, field.previous)
-    if not map or map.early ~= field.early or map.instance ~= field.instance or map.defender ~= field.defender then
+    if
+        not map
+        or map.early ~= field.early
+        or map.instance ~= field.instance
+        or map.defender ~= field.defender
+    then
         return false
     end
     local site = cfg.sites[cfg.routes[field.region].sites[field.depth]]
