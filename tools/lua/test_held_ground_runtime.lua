@@ -41,8 +41,8 @@ local function make_standing_env(logs, ai_enabled)
     cfg.enabled = true
     local ddata = CampaignFields(Util.copy(DepthData))
     local hdata = Util.copy(HGData)
-    if ai_enabled == true then
-        hdata.ai_context_enabled = true
+    if ai_enabled ~= nil then
+        hdata.ai_context_enabled = ai_enabled == true
     end
     return {
         rt = { config = cfg, core = Core, store = Store, util = Util, log = Log },
@@ -712,10 +712,18 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     d.on_close()
     check(has_log(logs, 'HG record 19:1 cp=NONE owner=NONE hq_fell=true'), 'stock surrender HQ flip clears')
 
-    -- Default ai_context_enabled=false emits zero AI RPC calls before AI handler lands
+    -- Default ai_context_enabled=true pushes V2_SetHeldGroundContext; explicit false emits zero AI RPC calls
+    local senv_on = make_standing_env(logs)
+    local w_on =
+        make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
+    local d_on = assert(HGRuntime.open(senv_on, w_on.host), 'default AI-on runtime opens')
+    check(
+        d_on.active() and #w_on.ai_calls >= 1 and w_on.ai_calls[1].fn == 'V2_SetHeldGroundContext',
+        'default ai_context_enabled=true emits AI RPC'
+    )
     local w_off =
         make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
-    local d_off = assert(HGRuntime.open(senv_default, w_off.host), 'default AI-off runtime opens')
+    local d_off = assert(HGRuntime.open(senv_default, w_off.host), 'explicit AI-off runtime opens')
     check(d_off.active() and #w_off.ai_calls == 0, 'no AI RPC when ai_context_enabled=false')
 end
 
@@ -2675,6 +2683,265 @@ local function test_relocate_order_rejected_errored_and_requested()
 end
 
 test_dated_opening_flags()
+local function make_tactical_ai_vm(faction_name, start_supply, trench_cost)
+    local env = sandbox()
+    local cur = start_supply
+    local spawned = {}
+    local function req_mod(name)
+        return loader(mod_root .. name:gsub('%.', '/') .. '.lua', sandbox())
+    end
+    env.require = req_mod
+    env.AIData = {
+        AIPlayer = 1,
+        OffensiveMode = false,
+        Assets = { DefensiveTrenches = {}, ARTILLERY_HEAVY = {}, ARTILLERY_LIGHT = {}, SPUR = {} },
+        MySpurs = {},
+    }
+    env.InitializeAI = function() end
+    env.LoadGameplayData = function() end
+    env.OffenseManager = { Init = function() end, Director = function() end }
+    env.DefenseManager = { AllocateDefenses = function() end, AllocateTrenches = function() end }
+    env.AbilityManager = { LaunchAirMission = function() end, RequestArtillery = function() end }
+    env.Misc = {
+        GetObjectsInRadius = function()
+            return {}
+        end,
+        IsObjectValid = function()
+            return true
+        end,
+    }
+    env.PreBattleManager = {
+        PurchaseTrenches = function()
+            return 0
+        end,
+        Supplement = function()
+            return 0
+        end,
+        GetBaseObjectType = function(_, asset)
+            return asset
+        end,
+        SpawnAsset = function(_, _, asset)
+            if cur < trench_cost then
+                return nil
+            end
+            cur = cur - trench_cost
+            local pos = asset.Position or { X = 0, Y = 0 }
+            local obj = { x = pos.X, y = pos.Y, kind = asset.ObjectType, facing = asset.Facing or 0 }
+            spawned[#spawned + 1] = obj
+            return obj
+        end,
+    }
+    env.PGGame = {
+        Get_Player_Currency = function()
+            return cur
+        end,
+        Get_Player_Faction = function()
+            return faction_name
+        end,
+        Get_Object_Type_Cost = function()
+            return trench_cost
+        end,
+        Get_Campaign_Date_Year = function()
+            return 1916
+        end,
+        Get_Is_Campaign = function()
+            return true
+        end,
+        Is_Object_In_State = function()
+            return false
+        end,
+        Can_Build_Object_Type = function()
+            return true
+        end,
+        Player_Has_Technology = function()
+            return false
+        end,
+        Create_ObjectSet = function()
+            return { items = {} }
+        end,
+        Collect_Objects_In_Range_Of_Point = function() end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set.items[i]
+            end
+        end,
+        Get_Object_Classification = function()
+            return 'Building'
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.kind or 'FIRING_TRENCH_BASIC'
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Facing = function(o)
+            return o.facing or 0
+        end,
+        Get_Object_Owner_Player = function()
+            return 1
+        end,
+        Is_Timer_Active = function()
+            return false
+        end,
+        Stop_Timer = function() end,
+    }
+    env.PGServer = {
+        Get_Current_Front_Age = function()
+            return 1
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return 0
+        end,
+    }
+    loader(mod_root .. 'AI/V2_BestAI_Tactical.lua', env)
+    env.LoadGameplayData('AI.data.DefaultData')
+    return env, spawned
+end
+
+local function count_spawns_near(spawned, cx, cy, radius)
+    local inside, outside = 0, 0
+    local r2 = radius * radius
+    for i = 1, #spawned do
+        local dx, dy = spawned[i].x - cx, spawned[i].y - cy
+        if (dx * dx + dy * dy) <= r2 then
+            inside = inside + 1
+        else
+            outside = outside + 1
+        end
+    end
+    return inside, outside
+end
+
+local function verify_sender_to_receiver_seat(spec)
+    local layout = {
+        {
+            ObjectType = 'FIRING_TRENCH_BASIC',
+            Position = { X = spec.cp_x, Y = spec.cp_y },
+            Facing = spec.facing,
+        },
+        {
+            ObjectType = 'FIRING_TRENCH_BASIC',
+            Position = { X = spec.safe_x, Y = spec.safe_y },
+            Facing = spec.facing,
+        },
+    }
+    -- Control run without Held Ground proves the AI actually prefers the in-zone candidate first.
+    local ctrl_env, ctrl_spawns = make_tactical_ai_vm(spec.ai_faction, 100, 40)
+    ctrl_env.PreBattleManager:PurchaseTrenches(1, 100, layout)
+    local ctrl_in, ctrl_out = count_spawns_near(ctrl_spawns, spec.cp_x, spec.cp_y, 2200)
+    check(
+        ctrl_in == 1 and ctrl_out == 0,
+        spec.label .. ': control picks in-zone first (in=' .. ctrl_in .. ' out=' .. ctrl_out .. ')'
+    )
+
+    -- Live Held Ground sender -> real V2_BestAI_Tactical receiver via default ai_context_enabled=true.
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(91, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_91_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_91_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { [spec.cp_name] = spec.cp_owner },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, spec.human_is_f1)
+    local ai_env, ai_spawns = make_tactical_ai_vm(spec.ai_faction, 100, 40)
+    local delivered = 0
+    w.host.server.Send_AI_Function_Call = function(player, fn, ctx)
+        local expected_ai = spec.human_is_f1 and w.p_f2 or w.p_f1
+        check(player == expected_ai and fn == 'V2_SetHeldGroundContext', spec.label .. ': target AI RPC')
+        delivered = delivered + 1
+        return ai_env[fn](ctx)
+    end
+    local d = assert(HGRuntime.open(senv, w.host), spec.label .. ': Held Ground opens')
+    check(d.active() and delivered >= 1, spec.label .. ': sender delivered context by default')
+    local stored = ai_env.V2_BestAI_GetHeldGroundContext()
+    check(
+        type(stored) == 'table'
+            and stored.active == true
+            and #stored.zones == 1
+            and stored.zones[1].cp == spec.cp_name
+            and stored.zones[1].x == spec.cp_x
+            and stored.zones[1].y == spec.cp_y
+            and stored.zones[1].radius == 2200,
+        spec.label .. ': receiver stored exact carried zone'
+    )
+    ai_env.PreBattleManager:PurchaseTrenches(1, 100, layout)
+    local hg_in, hg_out = count_spawns_near(ai_spawns, spec.cp_x, spec.cp_y, 2200)
+    check(
+        hg_in == 0 and hg_out == 1,
+        spec.label .. ': AI skips carried zone and builds safe site (in=' .. hg_in .. ' out=' .. hg_out .. ')'
+    )
+end
+
+local function test_sender_to_ai_receiver_both_seats_and_veto_fallback()
+    verify_sender_to_receiver_seat({
+        label = 'seat1 F1-human/F2-AI',
+        human_is_f1 = true,
+        ai_faction = 'Faction2',
+        cp_name = 'CAPTURE_POINT_GERMAN_01_000',
+        cp_owner = 'F1',
+        cp_x = 2000,
+        cp_y = 4000,
+        safe_x = 6000,
+        safe_y = 6500,
+        facing = 270,
+    })
+    verify_sender_to_receiver_seat({
+        label = 'seat2 F2-human/F1-AI',
+        human_is_f1 = false,
+        ai_faction = 'Faction1',
+        cp_name = 'CAPTURE_POINT_ALLIED_01_000',
+        cp_owner = 'F2',
+        cp_x = -2000,
+        cp_y = -4000,
+        safe_x = -6000,
+        safe_y = -6500,
+        facing = 90,
+    })
+
+    -- Even if AI RPC delivery throws, native work veto remains authoritative and clears cleanly at Battle.
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(92, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_92_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_92_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, false)
+    local spy = veto_spy(w.host)
+    w.host.server.Send_AI_Function_Call = function()
+        error('simulated AI RPC delivery failure')
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'Held Ground still opens when AI RPC errors')
+    check(d.active(), 'Held Ground stays active after AI RPC error')
+    check(
+        #spy.circles == 1
+            and spy.circles[1].x == -2000
+            and spy.circles[1].y == -4000
+            and spy.circles[1].r == 2200,
+        'authoritative native work veto still armed despite AI RPC delivery failure'
+    )
+    check(d.can_edit_work(-2000, -4000) == false, 'paid-turn gate still blocks inside carried circle')
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#spy.circles == 0 and spy.clears >= 2, 'native work veto still clears cleanly on Battle start')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()
@@ -2703,6 +2970,7 @@ test_march_orders_show_held_rollback()
 test_prebattle_queued_restore_capture_keeps_hud_notice()
 test_relocate_order_no_target_and_recovery()
 test_relocate_order_rejected_errored_and_requested()
+test_sender_to_ai_receiver_both_seats_and_veto_fallback()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
