@@ -1817,10 +1817,18 @@ local function test_passive_witness_logs_applied_values()
         w.on_burst_spawn(1)
         w.on_cheat_flags({}, { DefenseTick = 5 }, { DefensePulse = 5 })
     end
+    Witness.log_relay_alive('strategic', function(line)
+        lines[#lines + 1] = line
+    end)
+    Witness.log_relay_alive('strategic')
     env.V2Engine = saved_v2
 
-    expect(#lines == #v2_lines and #v2_lines == 10, 'default V2Engine.Log route captured all 10 witness lines')
+    expect(#lines == #v2_lines and #v2_lines == 11, 'default V2Engine.Log route captured all 11 witness lines')
     local joined = table.concat(v2_lines, '\n')
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil,
+        'witness logged relay_alive via V2Engine.Log'
+    )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_init diff=2 base_supply_rate=1%.1 base_gold_rate=110 strat_supply=320',
@@ -2468,6 +2476,9 @@ local function make_map_relay_sandbox(kind, v2_engine, ai_player, on_ai_rpc)
     local rel = kind == 'strategic' and 'MapScripts/V2_ModSettingsStratRelay.lua'
         or 'MapScripts/V2_ModSettingsTacRelay.lua'
     run_file_in_sandbox(sb, rel)
+    if not extracted_mode then
+        sb.require('AI.V2_TESTAiCheats').log_relay_alive(kind)
+    end
     return sb, server_handlers, client_msgs, function()
         return stock_common_calls
     end
@@ -2620,6 +2631,8 @@ end
 
 local function assert_p234a_loader_lines(bridge_logs)
     local joined = table.concat(bridge_logs, '\n')
+    expect(joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil, 'loader log has strategic relay_alive')
+    expect(joined:find('%[V2_AICheats%] relay_alive mode=tactical', 1) ~= nil, 'loader log has tactical relay_alive')
     expect(joined:find('%[V2_AICheats%] strat_init', 1) ~= nil, 'loader log has strat_init')
     expect(joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50', 1) ~= nil, 'loader log has strat_set')
     expect(

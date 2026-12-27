@@ -159,4 +159,12 @@ function M.create(log_fn)
     }
 end
 
+---Emit one passive read-only relay-alive receipt at MapScript load (`V2Engine.Log` only).
+---@param mode 'strategic'|'tactical'
+---@param log_fn (fun(line: string))?
+function M.log_relay_alive(mode, log_fn)
+    local emit = type(log_fn) == 'function' and log_fn or default_log
+    emit('[V2_AICheats] relay_alive mode=' .. tostring(mode))
+end
+
 return M

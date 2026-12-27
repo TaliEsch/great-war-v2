@@ -75,6 +75,10 @@ KIT_MOD_LUA = (
 
 STRAT_HOOK = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiCheats').create())\n"
 TAC_HOOK = b"\nV2_BestAI_AttachWitness(require('AI.V2_TESTAiCheats').create())\n"
+STRAT_RELAY_ENTRY = package.LUA + "MapScripts/V2_ModSettingsStratRelay.lua"
+TAC_RELAY_ENTRY = package.LUA + "MapScripts/V2_ModSettingsTacRelay.lua"
+STRAT_RELAY_HOOK = b"\nrequire('AI.V2_TESTAiCheats').log_relay_alive('strategic')\n"
+TAC_RELAY_HOOK = b"\nrequire('AI.V2_TESTAiCheats').log_relay_alive('tactical')\n"
 
 
 def relay_xml():
@@ -158,7 +162,12 @@ def check_kit(files):
         require(field == "log", f"passive TEST witness may only call V2Engine.Log, found V2Engine.{field}")
 
     rest = {k: v for k, v in files.items() if k not in {KV_ADAPTER_PATH, WITNESS_DEST, package.META, package.ART}}
-    for entry, hook in ((package.AI_STRATEGIC_ENTRY, STRAT_HOOK), (package.AI_ENTRY, TAC_HOOK)):
+    for entry, hook in (
+        (package.AI_STRATEGIC_ENTRY, STRAT_HOOK),
+        (package.AI_ENTRY, TAC_HOOK),
+        (STRAT_RELAY_ENTRY, STRAT_RELAY_HOOK),
+        (TAC_RELAY_ENTRY, TAC_RELAY_HOOK),
+    ):
         require(entry in rest and rest[entry].endswith(hook), f"missing passive witness hook on {entry}")
         rest[entry] = rest[entry][: -len(hook)]
     package.player_only(rest)
@@ -228,6 +237,8 @@ def payload(rev):
     }
     files[package.AI_STRATEGIC_ENTRY] = files[package.AI_STRATEGIC_ENTRY].rstrip(b"\n") + STRAT_HOOK
     files[package.AI_ENTRY] = files[package.AI_ENTRY].rstrip(b"\n") + TAC_HOOK
+    files[STRAT_RELAY_ENTRY] = files[STRAT_RELAY_ENTRY].rstrip(b"\n") + STRAT_RELAY_HOOK
+    files[TAC_RELAY_ENTRY] = files[TAC_RELAY_ENTRY].rstrip(b"\n") + TAC_RELAY_HOOK
     package._test_identity(
         files,
         "ai-cheats",
