@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Thionville](docs/FRONT.md), offline.** At full strength the destination now selects Map 02 even when the border originally led to a different map. Its three appearances share one history. The other 40 selections stay fixed. No new play result.
+
 27 Dec · **[Held Ground](docs/tests/held-ground.md), return from Metz.** In P233d Claude and Gemini confirmed both captured flags returned at Verdun without a crash. The game refused an enemy trench near A1, moved a French company out and allowed a German trench at the rear. A1 unlocked on recapture at 27 seconds. The limit text was missing, and the tank check logged 9,780 invalid state errors. The player clicked an already blocked road. There was no trench for the fifth company. Recheck only the notice, player refusal, four-company limit, three-minute unlock and clean log from `P233-D-HG-VERDUN`.
 
 27 Dec · **[Four approaches](maps/grove-saves.md), offline.** Ten new fields and five replacements saved in isolation. Both main meshes connect all sites and entrances. Four fields retain rear-reserve Brush overlaps. The 52 recorded works still fit on the revised Bezonvaux and Ornes. The campaign now selects 40 fields across twelve regions. The Ornes skirmish keeps its original ground. No play result for the revised fields.
@@ -104,7 +106,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields now request the game’s cover and shallow-water rules. The Nancy test checks unit cards, a wet crossing and the defending commander. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** the two [0.22](docs/FRONT.md) archives with the retired objects are **not for play**. Hold the replacement for the outstanding Verdun checks. The [0.23 candidate](docs/FRONT.md) includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 40 map overrides across twelve regions. The AI build refusal does not prove player edits or paid turns are blocked. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** the two [0.22](docs/FRONT.md) archives with the retired objects are **not for play**. Hold the replacement for the outstanding Verdun checks. The [0.24 candidate](docs/FRONT.md) includes the tactical and strategic commander and bomber scatter as well as rain. Earlier 0.17 seals differ. Retains Agent Housing, Volunteer railheads, Field Trials, both Bread routes, the Thionville pilot, Relief and both skirmishes. 40 map overrides across twelve regions. The AI build refusal does not prove player edits or paid turns are blocked. Settings are not active. P227a covered one German battle on 0.18 and P229a one Allied battle on 0.19, not a full campaign. No second-win drill or change to Day 10.
 
 ## Latest results · 24 Dec UTC
 
