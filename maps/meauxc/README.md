@@ -16,7 +16,7 @@
 
 ## Saved field · 24 December
 
-`wave-meauxc`. [Six layer hashes](land.json). Mesh 15: 449,262 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009374 units). Restored the source bounds after 20 units of editor rounding.
+`wave-meauxc`. [Six layer hashes](pre-grove.json). Mesh 15: 449,262 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009374 units). Restored the source bounds after 20 units of editor rounding.
 
 SHARED SOB before Save As: `3831e01f58fda8b94870ab3d9352f006c74b4c18563d85559f86ff2ccdd44e05`.
 Raw saved SHARED SOB: `20ed8803076e9262bf6acd770b9974ee6fef38c00f755bd53050a651d2b9afea`.
@@ -29,7 +29,7 @@ Use `copse.select` on the south-first study grid with empty trailing windows, la
 
 ## Saved field · 27 December
 
-`grove-meauxc`. [Six layer hashes](revised.json). Mesh 15: 477,714 cells in the main open component.
+`grove-meauxc`. [Six layer hashes](land.json). Mesh 15: 477,714 cells in the main open component.
 The editor kept all 16 shared objects in place (maximum vertical change 0.009222 units).
 Restored the source bounds after 20 units of editor rounding. See [movement checks](../grove-saves.md) before using this field.
 

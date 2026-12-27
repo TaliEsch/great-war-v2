@@ -388,7 +388,13 @@ class CombinedTrialTest(DailyPair):
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
-            self.assertEqual([c.args[0].name for c in bake.call_args_list], ["land-bezonvaux", "land-ornes"])
+            pair = [("bezonvaux", "salient"), ("ornes", "revised-lines")]
+            for call, (site, layout) in zip(bake.call_args_list, pair, strict=True):
+                folder = Path("maps") / site
+                self.assertEqual(call.args[0], package.WORK / ("revised-" + site))
+                self.assertEqual(call.args[1], (folder / "revised.json").read_bytes())
+                self.assertNotEqual(call.args[1], (folder / "land.json").read_bytes())
+                self.assertEqual(call.args[2], (folder / (layout + ".json")).read_bytes())
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
             self._assert_ground(files)

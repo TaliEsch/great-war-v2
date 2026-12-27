@@ -325,7 +325,10 @@ def assemble(rev, pair, order, art):
     pkg.add_campaign_rules(rev, files, NATIVE)
     _tactical_objects(rev, files)
     _tactical_ai(rev, files)
-    for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
+    for spec in (
+        ("bezonvaux", "revised-bezonvaux", "revised", "salient"),
+        ("ornes", "revised-ornes", "revised", "revised-lines"),
+    ):
         pkg._southern_field(rev, files, spec)
     check_player(files)
     return files
