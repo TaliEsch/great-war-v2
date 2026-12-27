@@ -25,8 +25,19 @@ from pathlib import Path
 
 EXPECTED_BUILD = "17044257"
 EXPECTED_SERVER_SHA256 = "7e3d2db716af0686eed5e4257ec98870e282d5ca3940692d3fc6eb8cb0903c60"
-EXPECTED_CLIENT_SHA256 = "0bf2379ae8c2b67fb3d858a2d0eafef6f6db84aed0d68eb2928b5c96d5d6f6d8"
 DEFAULT_SPEC_DIR = Path(__file__).resolve().parents[2] / "engine" / "specs"
+MAX_CLIENT_HOST_BYTES = 1024
+CLIENT_HOST_KEYS = (
+    "schema",
+    "build",
+    "file_size",
+    "file_sha256",
+    "image_size",
+    "log_only",
+    "enable_bridge",
+    "enable_held_ground",
+    "enable_scars",
+)
 
 IMAGE_SCN_MEM_EXECUTE = 0x20000000
 PE_MAGIC_PE32PLUS = 0x20B
@@ -1261,6 +1272,32 @@ def _read_spec_ascii(label: str, path: Path) -> tuple[str | None, str | None]:
         return None, f"{label}:read_error"
 
 
+def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify client_host.spec schema, binary size/SHA-256 pin, PE SizeOfImage, and module flags."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_CLIENT_HOST_BYTES:
+        rep.errors.append("client_host:file_too_large")
+    if tuple(order) != CLIENT_HOST_KEYS:
+        rep.errors.append("client_host:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "client_host", kv, "1", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+    fsize = parse_dec(kv["file_size"])
+    if fsize is None or fsize != len(pe.data):
+        rep.errors.append("client_host:file_size_mismatch")
+    if not re.fullmatch(r"[0-9a-f]{64}", kv["file_sha256"]) or kv["file_sha256"] != pe.sha256:
+        rep.errors.append("client_host:file_sha256_mismatch")
+    for flag in ("enable_bridge", "enable_held_ground", "enable_scars"):
+        if parse_dec(kv[flag]) not in (0, 1):
+            rep.errors.append(f"client_host.{flag}:flag_invalid")
+    return rep
+
+
 def _verify_optional_client_bridge(
     client_bin: Path | None,
     mods: Path,
@@ -1270,17 +1307,31 @@ def _verify_optional_client_bridge(
     if client_bin is None:
         return []
     if not client_bin.is_file():
-        return ["client_bridge:missing_client_bin"]
+        return ["client_host:missing_client_bin"]
+    ch_text, ch_err = _read_spec_ascii("client_host.spec", mods / "client_host.spec")
+    if ch_err is not None or ch_text is None:
+        return [ch_err or "client_host.spec:read_error"]
+    ch_order, ch_kv, ch_parse_errs = parse_spec_lines(ch_text)
+    if ch_parse_errs or tuple(ch_order) != CLIENT_HOST_KEYS or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"]):
+        return ["client_host:spec_invalid"]
     try:
-        client_pe = PEImage(client_bin, expected_sha256=EXPECTED_CLIENT_SHA256)
+        client_pe = PEImage(client_bin, expected_sha256=ch_kv["file_sha256"])
     except (OSError, ValueError):
-        return ["client_bridge:client_binary_invalid_or_sha256_mismatch"]
-    cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
-    if cb_err is not None or cb_text is None:
-        return [cb_err or "client_bridge.spec:read_error"]
-    rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
-    summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
-    return rcb.errors
+        return ["client_host:client_binary_invalid_or_sha256_mismatch"]
+    rch = verify_client_host_spec(client_pe, ch_text, expected_log_only)
+    summaries.append(_format_summary("client_host.spec", ch_text, rch))
+    errors = list(rch.errors)
+    if ch_kv["enable_bridge"] == "1":
+        cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
+        if cb_err is not None or cb_text is None:
+            errors.append(cb_err or "client_bridge.spec:read_error")
+            return errors
+        rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
+        summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
+        errors.extend(rcb.errors)
+        if rch.log_only is not None and rcb.log_only is not None and rch.log_only != rcb.log_only:
+            errors.append("client_host:bridge_log_only_mismatch")
+    return errors
 
 
 def main(argv: list[str] | None = None) -> int:

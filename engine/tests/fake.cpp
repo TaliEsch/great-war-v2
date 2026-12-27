@@ -474,6 +474,18 @@ constexpr bool carryover_spec_check() {
            !tgwv2::carryover_spec::parse(kGood7.substr(0, kGood7.size() - 1U), parsed);
 }
 static_assert(carryover_spec_check());
+constexpr bool client_host_spec_check() {
+    constexpr std::string_view kGood =
+        "schema=1\nbuild=17044257\nfile_size=65536\n"
+        "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\n";
+    tgwv2::client_host_spec::ClientHostSpec parsed{};
+    return tgwv2::client_host_spec::parse(kGood, parsed) && parsed.schema == 1UL && parsed.file_size == 65536UL &&
+           parsed.enable_bridge == 1UL && parsed.enable_held_ground == 0UL && parsed.enable_scars == 0UL &&
+           !tgwv2::client_host_spec::parse(kGood.substr(1), parsed) &&
+           !tgwv2::client_host_spec::parse(kGood.substr(0, kGood.size() - 1U), parsed);
+}
+static_assert(client_host_spec_check());
 
 int handle_write_carryover_spec(std::string_view mode) {
     tgwv2::Path path{};
@@ -517,11 +529,12 @@ int wait_for_workshop_log_line() {
 
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
-           mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes";
+           mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes" ||
+           mode == "client-core-disabled";
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
-    if (mode == "client-positive" || mode == "client-writes") {
+    if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled") {
         return tgwv2::fake_step3::verify_client_bridge(step3_base.orig_cg, step3_base.orig_lc,
                                                        mode == "client-positive");
     }

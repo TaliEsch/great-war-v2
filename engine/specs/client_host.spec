@@ -1,0 +1,9 @@
+schema=1
+build=17044257
+file_size=67945864
+file_sha256=0bf2379ae8c2b67fb3d858a2d0eafef6f6db84aed0d68eb2928b5c96d5d6f6d8
+image_size=0x4c29000
+log_only=1
+enable_bridge=1
+enable_held_ground=0
+enable_scars=0

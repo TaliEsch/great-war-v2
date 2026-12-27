@@ -10,6 +10,7 @@
 
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
+#include "client_host_spec.hpp"
 #include "maps.hpp"
 #include "spec.hpp"
 
@@ -64,7 +65,7 @@ enum class RunMode : std::uint8_t {
     kSwap = 2,
     kBridge = 3,
     kCarryover = 4,
-    kClientBridge = 5,
+    kClientHost = 5,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -305,6 +306,22 @@ struct ObserveHost {
     const WorkshopBridgeOps* workshop_ext = nullptr;
     bool client_only = false;
 };
+inline constexpr DWORD kClientHostAbi = 1UL;
+struct ClientHostApi {
+    DWORD abi = 0;
+    DWORD size = 0;
+    const char* revision = nullptr;
+    const unsigned char* image_base = nullptr;
+    DWORD image_size = 0;
+    bool is_dry_run = true;
+    bool (*write_log)(const char* text, DWORD length) = nullptr;
+    HookInstallResult (*install_hook)(const HookRequest* request) = nullptr;
+    bool (*verify_prologue)(unsigned long rva, const unsigned char* expected, unsigned long len) = nullptr;
+    bool (*read_spec_key)(const char* spec_name, const char* key, char* out, DWORD cap, DWORD* out_len) = nullptr;
+    const WorkshopBridgeOps* workshop_ext = nullptr;
+};
+using ClientModuleInfo = DWORD (*)(DWORD, const char*);
+using ClientModuleArm = DWORD (*)(const ClientHostApi*, HookErr*);
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;
     const char* line1 = nullptr;
@@ -314,6 +331,7 @@ struct ObserveArgs {
     const maps::MapTable* map_table = nullptr;
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
     const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
+    const client_host_spec::ClientHostSpec* client_host_layout = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -490,7 +508,7 @@ inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
            WriteFile(log, data, length, &written, nullptr) != 0 && written == length && FlushFileBuffers(log) != 0;
 }
 PinStatus verify_pin(const Path& executable);
-PinStatus verify_client_pin(const Path& executable);
+PinStatus verify_client_pin(const Path& executable, unsigned long expected_bytes, std::string_view expected_sha256);
 void start_probe(HMODULE self, bool from_attach);
 DWORD pe_image_size(const unsigned char* base);
 HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, const HookRequest& request);

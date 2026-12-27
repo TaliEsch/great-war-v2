@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "crash_latch.hpp"
 #include "step.hpp"
 #include "workshop_loader.hpp"
 #include "workshop_spec.hpp"
@@ -13,10 +14,12 @@
 namespace tgwv2 {
 namespace {
 
-constexpr DWORD kMaxHooks = 12UL;
+constexpr DWORD kMaxHooks = 24UL;
+constexpr std::size_t kMaxPluginSpecBytes = 16384U;
 
 struct HostState {
     SRWLOCK lock = SRWLOCK_INIT;
+    SRWLOCK log_lock = SRWLOCK_INIT;
     SRWLOCK store_lock = SRWLOCK_INIT;
     HANDLE log = INVALID_HANDLE_VALUE;
     const unsigned char* image_base = nullptr;
@@ -154,10 +157,110 @@ void host_kv_clear() {
 
 bool host_write_log(const char* text, DWORD length) {
     HostState& state = host_state();
-    AcquireSRWLockExclusive(&state.lock);
+    AcquireSRWLockExclusive(&state.log_lock);
     const bool ok = write_flushed(state.log, text, length);
-    ReleaseSRWLockExclusive(&state.lock);
+    ReleaseSRWLockExclusive(&state.log_lock);
     return ok;
+}
+
+bool host_verify_prologue(unsigned long rva, const unsigned char* expected, unsigned long len) {
+    const HostState& state = host_state();
+    return verify_code_prologue(state.image_base, state.image_size, rva, expected, len);
+}
+
+bool valid_client_spec_name(std::string_view name) {
+    constexpr std::string_view kSuffix = ".spec";
+    if (name.size() <= kSuffix.size() || name.size() > 48U || !name.ends_with(kSuffix)) {
+        return false;
+    }
+    const std::string_view stem = name.substr(0, name.size() - kSuffix.size());
+    for (const char c : stem) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool host_sibling_path(std::wstring_view leaf, Path& out) {
+    HMODULE host = nullptr;
+    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+    return GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&host_sibling_path), &host) != 0 &&
+           module_path(host, out) && sibling(out, leaf);
+}
+
+bool sibling_spec_exists(std::wstring_view leaf) {
+    Path path{};
+    if (!host_sibling_path(leaf, path)) {
+        return false;
+    }
+    const DWORD attrs = GetFileAttributesW(path.data());
+    constexpr DWORD kBad = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & kBad) == 0UL;
+}
+
+bool find_spec_value(std::string_view text, std::string_view key, std::string_view& val_out) {
+    while (!text.empty()) {
+        const auto nl = text.find('\n');
+        const std::string_view line = nl == std::string_view::npos ? text : text.substr(0, nl);
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1U);
+        if (line.size() > key.size() + 1U && line.starts_with(key) && line[key.size()] == '=') {
+            val_out = line.substr(key.size() + 1U);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool host_read_spec_key(const char* spec_name, const char* key, char* out, DWORD cap, DWORD* out_len) {
+    if (out_len != nullptr) {
+        *out_len = 0UL;
+    }
+    if (spec_name == nullptr || key == nullptr || out == nullptr || cap == 0UL) {
+        return false;
+    }
+    const std::string_view name_sv(spec_name);
+    const std::string_view key_sv(key);
+    if (!valid_client_spec_name(name_sv) || key_sv.empty() || key_sv.size() > 64U) {
+        return false;
+    }
+    std::array<wchar_t, 56> wide_name{};
+    for (std::size_t i = 0; i < name_sv.size(); ++i) {
+        wide_name[i] = static_cast<wchar_t>(static_cast<unsigned char>(name_sv[i]));
+    }
+    Path path{};
+    if (!host_sibling_path({wide_name.data(), name_sv.size()}, path)) {
+        return false;
+    }
+    const DWORD attrs = GetFileAttributesW(path.data());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0UL) {
+        return false;
+    }
+    HANDLE file = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                              FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    static std::array<char, kMaxPluginSpecBytes> buf{};
+    LARGE_INTEGER sz{};
+    DWORD read_n = 0UL;
+    const bool ok = GetFileSizeEx(file, &sz) != 0 && sz.QuadPart > 0 && std::cmp_less(sz.QuadPart, buf.size()) &&
+                    ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &read_n, nullptr) != 0 &&
+                    std::cmp_equal(read_n, sz.QuadPart);
+    static_cast<void>(CloseHandle(file));
+    std::string_view val{};
+    if (!ok || !find_spec_value({buf.data(), read_n}, key_sv, val) || val.size() >= cap) {
+        return false;
+    }
+    if (!val.empty()) {
+        std::memcpy(out, val.data(), val.size());
+    }
+    out[val.size()] = '\0';
+    if (out_len != nullptr) {
+        *out_len = static_cast<DWORD>(val.size());
+    }
+    return true;
 }
 
 HookInstallResult host_install_hook(const HookRequest* request) {
@@ -173,11 +276,8 @@ HookInstallResult host_install_hook(const HookRequest* request) {
 }
 
 HMODULE load_feature_module(std::wstring_view leaf) {
-    HMODULE host = nullptr;
-    constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     Path path{};
-    if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&load_feature_module), &host) == 0 ||
-        !module_path(host, path) || !sibling(path, leaf)) {
+    if (!host_sibling_path(leaf, path)) {
         return nullptr;
     }
     return load_exact(path);
@@ -201,7 +301,7 @@ ObserveResult fail_observe(HMODULE feature, ObserveResult result) {
 }
 
 bool is_bridge_mode(RunMode mode) {
-    return mode == RunMode::kBridge || mode == RunMode::kClientBridge;
+    return mode == RunMode::kBridge;
 }
 
 DWORD invoke_module_arm(HMODULE feature, const ObserveHost& iface, const ObserveArgs& args, HookErr& hook_err) {
@@ -232,10 +332,10 @@ int format_armed_line2(std::array<char, 288>& line2, const ObserveArgs& args, DW
                          "entries=%lu mode=carryover log_only=%lu hooks=%lu hook_err=none armed=1 shutdown=0\n",
                          entries, log_only, hooks);
     }
-    if (args.mode == RunMode::kClientBridge) {
-        const unsigned long log_only = args.bridge_layout != nullptr ? args.bridge_layout->log_only : 1UL;
+    if (args.mode == RunMode::kClientHost) {
+        const unsigned long log_only = args.client_host_layout != nullptr ? args.client_host_layout->log_only : 1UL;
         return _snprintf(line2.data(), line2.size(),
-                         "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_bridge log_only=%lu "
+                         "host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=%lu "
                          "hooks=%lu hook_err=none armed=1 shutdown=0\n",
                          log_only, hooks);
     }
@@ -533,7 +633,7 @@ ObserveResult run_arm_locked(HMODULE primary, HMODULE secondary, const ObserveAr
     if (args.mode == RunMode::kCarryover) {
         hooked = arm_carryover_chain(primary, secondary, state, args, hook_err);
     } else {
-        const ObserveHost iface = build_observe_host(base, image_size, nullptr, args.mode == RunMode::kClientBridge);
+        const ObserveHost iface = build_observe_host(base, image_size, nullptr, false);
         hooked = invoke_module_arm(primary, iface, args, hook_err);
     }
     if (hooked == 0UL) {
@@ -586,7 +686,243 @@ ObserveResult arm_loaded_module(HMODULE feature, const ObserveArgs& args, const 
     return run_arm_locked(feature, nullptr, args, base, image_size);
 }
 
+struct ClientSlotRecord {
+    const char* name = "";
+    unsigned long enabled = 0;
+    unsigned long armed = 0;
+    DWORD hooks = 0;
+    const char* reason = "disabled";
+    HMODULE module = nullptr;
+};
+
+struct ClientPluginDesc {
+    const char* name = "";
+    std::wstring_view dll_leaf;
+    std::wstring_view spec_leaf;
+    bool enabled = false;
+};
+
+struct ClientArmContext {
+    HostState& state;
+    const ObserveArgs& args;
+    std::string_view crashed_mod;
+    bool use_latch = false;
+};
+
+ClientHostApi build_client_host_api(const HostState& state, bool dry_run) {
+    return {
+        .abi = kClientHostAbi,
+        .size = sizeof(ClientHostApi),
+        .revision = kGit,
+        .image_base = state.image_base,
+        .image_size = state.image_size,
+        .is_dry_run = dry_run,
+        .write_log = &host_write_log,
+        .install_hook = &host_install_hook,
+        .verify_prologue = &host_verify_prologue,
+        .read_spec_key = &host_read_spec_key,
+        .workshop_ext = nullptr,
+    };
+}
+
+void arm_client_bridge_slot(ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err) {
+    rec.name = "bridge";
+    const auto& ch = *ctx.args.client_host_layout;
+    rec.enabled = ch.enable_bridge;
+    if (ch.enable_bridge == 0UL) {
+        rec.reason = "disabled";
+        return;
+    }
+    if (ctx.crashed_mod == "bridge") {
+        rec.reason = "crashed_auto_disabled";
+        return;
+    }
+    if (ctx.args.bridge_layout == nullptr) {
+        rec.reason = "spec_absent";
+        return;
+    }
+    if (ctx.args.bridge_layout->image_size != ctx.state.image_size ||
+        ctx.args.bridge_layout->log_only != ch.log_only) {
+        rec.reason = "spec_mismatch";
+        return;
+    }
+    HMODULE br = load_feature_module(L"TGWV2_LuaBridge.dll");
+    if (br == nullptr) {
+        rec.reason = "module_missing";
+        return;
+    }
+    if (!module_abi_ok(br)) {
+        static_cast<void>(FreeLibrary(br));
+        rec.reason = "abi_mismatch";
+        return;
+    }
+    auto* bridge_fn = reinterpret_cast<ModuleBridge>(GetProcAddress(br, "tgwv2_module_bridge"));
+    if (bridge_fn == nullptr) {
+        static_cast<void>(FreeLibrary(br));
+        rec.reason = "abi_mismatch";
+        return;
+    }
+    if (ctx.use_latch) {
+        static_cast<void>(
+            arm_boot_latch(spec_store_dir(ctx.state.workshop_spec), "bridge", "client", StoreFile::kClientBootPending));
+    }
+    const ObserveHost iface = build_observe_host(ctx.state.image_base, ctx.state.image_size, nullptr, true);
+    HookErr mod_err = HookErr::kSkipped;
+    const DWORD hooks = bridge_fn(&iface, ctx.args.bridge_layout, &mod_err);
+    if (ctx.use_latch) {
+        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state.workshop_spec), StoreFile::kClientBootPending));
+    }
+    if (hooks == 0UL) {
+        static_cast<void>(FreeLibrary(br));
+        rec.reason = hook_err_name(mod_err);
+        last_err = mod_err;
+        return;
+    }
+    rec.armed = 1UL;
+    rec.hooks = hooks;
+    rec.reason = "ok";
+    rec.module = br;
+}
+
+void arm_client_plugin_slot(ClientArmContext& ctx, const ClientPluginDesc& desc, ClientSlotRecord& rec,
+                            HookErr& last_err) {
+    rec.name = desc.name;
+    rec.enabled = desc.enabled ? 1UL : 0UL;
+    if (!desc.enabled) {
+        rec.reason = "disabled";
+        return;
+    }
+    if (!ctx.state.core_dll_enabled) {
+        rec.reason = "core_disabled";
+        return;
+    }
+    if (ctx.crashed_mod == desc.name) {
+        rec.reason = "crashed_auto_disabled";
+        return;
+    }
+    if (!sibling_spec_exists(desc.spec_leaf)) {
+        rec.reason = "spec_absent";
+        return;
+    }
+    HMODULE mod = load_feature_module(desc.dll_leaf);
+    if (mod == nullptr) {
+        rec.reason = "module_missing";
+        return;
+    }
+    auto* info_fn = reinterpret_cast<ClientModuleInfo>(GetProcAddress(mod, "tgwv2_client_module_info"));
+    auto* arm_fn = reinterpret_cast<ClientModuleArm>(GetProcAddress(mod, "tgwv2_client_module_arm"));
+    if (info_fn == nullptr || arm_fn == nullptr || info_fn(kClientHostAbi, kGit) != kClientHostAbi) {
+        static_cast<void>(FreeLibrary(mod));
+        rec.reason = "abi_mismatch";
+        return;
+    }
+    if (ctx.use_latch) {
+        static_cast<void>(arm_boot_latch(spec_store_dir(ctx.state.workshop_spec), desc.name, "client",
+                                         StoreFile::kClientBootPending));
+    }
+    const ClientHostApi api = build_client_host_api(ctx.state, ctx.args.client_host_layout->log_only != 0UL);
+    HookErr mod_err = HookErr::kSkipped;
+    const DWORD hooks = arm_fn(&api, &mod_err);
+    if (ctx.use_latch) {
+        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state.workshop_spec), StoreFile::kClientBootPending));
+    }
+    if (hooks == 0UL) {
+        static_cast<void>(FreeLibrary(mod));
+        rec.reason = hook_err_name(mod_err);
+        last_err = mod_err;
+        return;
+    }
+    rec.armed = 1UL;
+    rec.hooks = hooks;
+    rec.reason = "ok";
+    rec.module = mod;
+}
+
+void emit_client_module_records(const std::array<ClientSlotRecord, 3>& slots) {
+    const ObserveHost log_host{.write_log = &host_write_log};
+    for (const auto& rec : slots) {
+        std::array<char, 192> body{};
+        const int n = _snprintf(body.data(), body.size(),
+                                "event=client_module name=%s enabled=%lu armed=%lu hooks=%lu reason=%s", rec.name,
+                                rec.enabled, rec.armed, rec.hooks, rec.reason);
+        if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
+            emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
+        }
+    }
+}
+
+ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base, DWORD image_size) {
+    if (args.client_host_layout == nullptr) {
+        return {.spec_ok = 0, .spec_err = SpecErr::kParse};
+    }
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.lock);
+    state.log = args.log;
+    state.image_base = base;
+    state.image_size = image_size;
+    const DWORD hooks_before = state.hook_count;
+    const bool use_latch = state.workshop_spec_ok && !state.workshop_dry_run;
+    PendingBoot stale{};
+    const bool recovered =
+        use_latch && recover_stale_boot_latch(spec_store_dir(state.workshop_spec), stale, StoreFile::kClientBootPending);
+    ClientArmContext ctx{
+        .state = state,
+        .args = args,
+        .crashed_mod = recovered ? token_view(stale.mod_id) : std::string_view{},
+        .use_latch = use_latch,
+    };
+    std::array<ClientSlotRecord, 3> slots{};
+    HookErr last_err = HookErr::kSkipped;
+    arm_client_bridge_slot(ctx, slots[0], last_err);
+    const ClientPluginDesc hg_desc{
+        .name = "held_ground",
+        .dll_leaf = L"TGWV2_ClientHeldGround.dll",
+        .spec_leaf = L"client_held_ground.spec",
+        .enabled = args.client_host_layout->enable_held_ground != 0UL,
+    };
+    const ClientPluginDesc scars_desc{
+        .name = "scars",
+        .dll_leaf = L"TGWV2_ClientScars.dll",
+        .spec_leaf = L"client_scars.spec",
+        .enabled = args.client_host_layout->enable_scars != 0UL,
+    };
+    arm_client_plugin_slot(ctx, hg_desc, slots[1], last_err);
+    arm_client_plugin_slot(ctx, scars_desc, slots[2], last_err);
+    const DWORD total_hooks = slots[0].hooks + slots[1].hooks + slots[2].hooks;
+    if (total_hooks == 0UL) {
+        const DWORD installed = state.hook_count - hooks_before;
+        state.log = INVALID_HANDLE_VALUE;
+        ReleaseSRWLockExclusive(&state.lock);
+        return {
+            .module = 0,
+            .module_abi = 0,
+            .spec_ok = 1,
+            .spec_err = SpecErr::kNone,
+            .hooks = installed,
+            .hook_err = last_err,
+            .armed = 0,
+            .released = 1,
+        };
+    }
+    write_armed_header(args, total_hooks);
+    emit_client_module_records(slots);
+    ReleaseSRWLockExclusive(&state.lock);
+    return {
+        .module = 1,
+        .module_abi = kAbi,
+        .spec_ok = 1,
+        .spec_err = SpecErr::kNone,
+        .hooks = total_hooks,
+        .hook_err = HookErr::kNone,
+        .armed = 1,
+        .released = 0,
+    };
+}
+
 DWORD expected_image_size(const ObserveArgs& args) {
+    if (args.mode == RunMode::kClientHost) {
+        return args.client_host_layout != nullptr ? args.client_host_layout->image_size : 0UL;
+    }
     if (args.mode == RunMode::kCarryover) {
         if (args.layout == nullptr || args.bridge_layout == nullptr || args.carryover_layout == nullptr ||
             args.map_table == nullptr || args.map_table->count == 0U ||
@@ -606,6 +942,9 @@ DWORD expected_image_size(const ObserveArgs& args) {
 bool is_workshop_dry_run(const ObserveArgs& args) {
     if (args.mode == RunMode::kObserve) {
         return true;
+    }
+    if (args.mode == RunMode::kClientHost) {
+        return args.client_host_layout == nullptr || args.client_host_layout->log_only != 0UL;
     }
     if (is_bridge_mode(args.mode)) {
         return args.bridge_layout == nullptr || args.bridge_layout->log_only != 0UL;
@@ -674,6 +1013,9 @@ ObserveResult arm_bridge_only_for_disabled_core(const ObserveArgs& args, const u
 
 ObserveResult arm_requested_mode(const ObserveArgs& args, bool core_enabled, const unsigned char* base,
                                  DWORD image_size) {
+    if (args.mode == RunMode::kClientHost) {
+        return arm_client_host(args, base, image_size);
+    }
     if (!core_enabled && args.mode == RunMode::kCarryover) {
         return arm_bridge_only_for_disabled_core(args, base, image_size);
     }
@@ -706,8 +1048,8 @@ ObserveResult observe(const ObserveArgs* args) {
     }
     init_workshop_state(*args);
     const ObserveResult res = arm_requested_mode(*args, host_state().core_dll_enabled, base, image_size);
-    // Workshop DLLs load exclusively on InstanceServerG64.exe; ClientG64.exe only exposes the TGWV2 store bridge.
-    if (res.armed == 1UL && args->mode != RunMode::kClientBridge) {
+    // Workshop DLLs load exclusively on InstanceServerG64.exe; ClientG64.exe never runs the Workshop DLL loader.
+    if (res.armed == 1UL && args->mode != RunMode::kClientHost) {
         maybe_run_workshop_loader(*args);
     }
     return res;

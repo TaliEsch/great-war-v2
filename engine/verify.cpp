@@ -97,7 +97,8 @@ PinStatus verify_with_pin(const Path& executable, const Pin& pin) {
 PinStatus verify_pin(const Path& executable) {
     return verify_with_pin(executable, kServer);
 }
-PinStatus verify_client_pin(const Path& executable) {
-    return verify_with_pin(executable, kClient);
+PinStatus verify_client_pin(const Path& executable, unsigned long expected_bytes, std::string_view expected_sha256) {
+    const Pin pin{.bytes = expected_bytes, .sha256 = expected_sha256};
+    return verify_with_pin(executable, pin);
 }
 } // namespace tgwv2

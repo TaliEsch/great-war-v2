@@ -8,6 +8,7 @@
 
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
+#include "client_host_spec.hpp"
 #include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
@@ -50,6 +51,8 @@ struct WorkerScratch {
     bridge_spec::BridgeSpec bridge_layout{};
     std::array<char, carryover_spec::kMaxSpecBytes> raw_carryover_spec{};
     carryover_spec::CarryoverSpec carryover_layout{};
+    std::array<char, client_host_spec::kMaxSpecBytes> raw_client_host_spec{};
+    client_host_spec::ClientHostSpec client_host_layout{};
     spec::Step1Spec swap_layout{};
 };
 WorkerScratch& worker_scratch() {
@@ -131,7 +134,7 @@ int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kin
     if (kind == HostKind::kClient) {
         return _snprintf(
             line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=client_bridge log_only=%lu "
+            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=client_host log_only=%lu "
             "hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
             status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
             spec_err_name(status.obs.spec_err), status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err),
@@ -265,6 +268,19 @@ SpecErr read_carryover_spec(const Path& path, WorkerScratch& scratch) {
                ? SpecErr::kNone
                : SpecErr::kParse;
 }
+SpecErr read_client_host_spec(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res =
+        read_small_file(path, scratch.raw_client_host_spec.data(), scratch.raw_client_host_spec.size());
+    if (!res.opened) {
+        return SpecErr::kOpen;
+    }
+    if (!res.ok) {
+        return SpecErr::kRead;
+    }
+    return client_host_spec::parse({scratch.raw_client_host_spec.data(), res.count}, scratch.client_host_layout)
+               ? SpecErr::kNone
+               : SpecErr::kParse;
+}
 HANDLE open_log(const marker::Config& cfg, HostKind kind) {
     std::array<char, MAX_PATH> name{};
     const char* const prefix = kind == HostKind::kClient ? "client-step" : "step";
@@ -333,8 +349,28 @@ bool arm_bridge_spec_step(const HostApi& api, Path& path, const ArmContext& ctx,
         .log = ctx.log,
         .line1 = ctx.line1.data(),
         .line1_len = static_cast<DWORD>(ctx.line1.size()),
-        .mode = ctx.kind == HostKind::kClient ? RunMode::kClientBridge : RunMode::kBridge,
+        .mode = RunMode::kBridge,
         .bridge_layout = &scratch.bridge_layout,
+    };
+    status.obs = api.observe(&args);
+    return status.obs.armed != 0UL;
+}
+bool arm_client_host_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status) {
+    WorkerScratch& scratch = worker_scratch();
+    const bridge_spec::BridgeSpec* bridge_ptr = nullptr;
+    if (scratch.client_host_layout.enable_bridge != 0UL) {
+        Path bridge_path = path;
+        if (sibling(bridge_path, L"client_bridge.spec") && read_bridge_spec(bridge_path, scratch) == SpecErr::kNone) {
+            bridge_ptr = &scratch.bridge_layout;
+        }
+    }
+    const ObserveArgs args{
+        .log = ctx.log,
+        .line1 = ctx.line1.data(),
+        .line1_len = static_cast<DWORD>(ctx.line1.size()),
+        .mode = RunMode::kClientHost,
+        .bridge_layout = bridge_ptr,
+        .client_host_layout = &scratch.client_host_layout,
     };
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
@@ -393,7 +429,7 @@ bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus&
     }
     status.host_abi = kAbi;
     if (ctx.kind == HostKind::kClient) {
-        return arm_bridge_spec_step(*api, path, ctx, status, L"client_bridge.spec");
+        return arm_client_host_step(*api, path, ctx, status);
     }
     if (ctx.step == 4UL) {
         return arm_carryover_step(*api, path, ctx, status);
@@ -445,9 +481,29 @@ bool try_arm_step(Path& path, const ArmContext& ctx, ArmedStatus& status) {
 bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step, HostKind kind) {
     Path path = exe;
     ArmedStatus status{};
+    bool spec_ready = true;
     if (sibling(path, L"version.dll") && exact_path(self, path)) {
         status.path_ok = 1;
-        status.pin = kind == HostKind::kClient ? verify_client_pin(exe) : verify_pin(exe);
+        if (kind == HostKind::kClient) {
+            Path host_spec_path = exe;
+            WorkerScratch& scratch = worker_scratch();
+            const SpecErr host_err = sibling(host_spec_path, L"tgwv2_modules\\client_host.spec")
+                                         ? read_client_host_spec(host_spec_path, scratch)
+                                         : SpecErr::kOpen;
+            if (host_err != SpecErr::kNone) {
+                spec_ready = false;
+                status.obs.spec_ok = 0;
+                status.obs.spec_err = host_err;
+            } else {
+                status.obs.spec_ok = 1;
+                status.obs.spec_err = SpecErr::kNone;
+                status.log_only = scratch.client_host_layout.log_only;
+                status.pin = verify_client_pin(exe, scratch.client_host_layout.file_size,
+                                               client_host_spec::sha256_view(scratch.client_host_layout));
+            }
+        } else {
+            status.pin = verify_pin(exe);
+        }
     }
     std::array<char, 256> line1{};
     const int line1_len = format_step_line1(line1, step, kind, status.path_ok, status.pin);
@@ -457,16 +513,17 @@ bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step, HostK
     }
     const std::string_view line1_view(line1.data(), static_cast<size_t>(line1_len));
     const ArmContext ctx{.step = step, .kind = kind, .log = log, .line1 = line1_view};
-    if (status.path_ok != 0 && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
+    if (status.path_ok != 0 && spec_ready && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
         return true;
     }
     const bool wrote = record_disarmed(log, line1_view, step, kind, status);
     return CloseHandle(log) != 0 && wrote;
 }
 bool run_client_bridge(const Path& exe, HMODULE self) {
-    // Client bridge is strictly opt-in: absent client_bridge.spec means silent no-op (zero logs, zero hooks).
+    // Client add-on is strictly opt-in: absent client_host.spec means no client add-on activity
+    // (0 logs, 0 DLL loads, 0 hooks); this worker thread returns and ClientG64.exe continues into stock play.
     Path spec_path = exe;
-    if (!sibling(spec_path, L"tgwv2_modules\\client_bridge.spec") || !file_exists_no_reparse(spec_path)) {
+    if (!sibling(spec_path, L"tgwv2_modules\\client_host.spec") || !file_exists_no_reparse(spec_path)) {
         return true;
     }
     Path marker_path = exe;
