@@ -1131,6 +1131,7 @@ AI_STRATEGIC_CALLS = {
     "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
     "PGAI.AIUtilStrategic_Build_Object",
     "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
+    "PGGame.Register_Global_Signal",
 }
 AI_STRATEGIC_WRITES = {
     "InitializeAI",
@@ -1191,6 +1192,7 @@ OPTIONAL_AI_CHEATS_IMPORTS = {
     "V2.Mechanics.ai_cheatsData",
     "ModSettings.AICheatsBridge",
 }
+OPTIONAL_KV_ADAPTER_IMPORT = "ModSettings.AICheatsKV"
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1302,6 +1304,11 @@ def imports(mod, scripts, rows, stock):
             repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
             require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
+        if name == OPTIONAL_KV_ADAPTER_IMPORT:
+            bridge = str(mod / package.LUA / "ModSettings/AICheatsBridge.lua")
+            require(loc.rsplit(":", 1)[0] == bridge, f"{loc}: unexpected optional KV adapter import {name}")
+            require((package.ROOT / "tools/lua/V2_AICheatsKV.lua").is_file(), f"{loc}: unresolved require {name}")
+            continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
         offered = _map_callbacks(mod, source, name)
@@ -1400,6 +1407,12 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Add_Work_Veto_Circle",
         "V2Engine.Remove_Structure",
         "V2Engine.Set_Object_Health",
+    }
+    allowed[str(mod / package.LUA / "ModSettings/AICheatsKV.lua")] = {
+        "V2Engine",
+        "V2Engine.KV_Get",
+        "V2Engine.KV_Set",
+        "V2Engine.Is_Tactical_Return",
     }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
