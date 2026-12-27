@@ -10,7 +10,7 @@
 ---@field parent? string # Fixed approach; exact stock lookup for the dated control orientation.
 ---@field stock? boolean
 ---@field late? string
----@field early? string # First appearance on a fixed family, bare name or regional alias. Omitted in the native-only pilot.
+---@field early? string # First bare stock name or regional alias. Absent in the native-only pilot.
 
 ---@class V2DepthRoute
 ---@field frame? string # Registered play bounds and no-build strips.
