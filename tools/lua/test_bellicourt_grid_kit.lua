@@ -62,7 +62,10 @@ local function make_bellicourt_env(opts)
 
     local env = H.sandbox()
     env.require = function(name)
-        check(name == 'MapScripts.V2_BELLICOURT_00', 'loads unmodified Bellicourt script only: ' .. tostring(name))
+        check(
+            name == 'MapScripts.V2_BELLICOURT_00',
+            'loads unmodified Bellicourt script only: ' .. tostring(name)
+        )
         return true
     end
     env.Get_Is_Campaign = function()
@@ -157,12 +160,9 @@ local function make_bellicourt_env(opts)
             return true, #vetoes
         end,
         Check_Structure_Placement = function(_, _, x, y, _)
-            local m = site_mask(x, y)
-            for i = 1, #vetoes do
-                local v = vetoes[i]
-                if v.mask and m == v.mask then
-                    return false, 'work_veto', 9
-                end
+            -- Matches engine Check_Structure_Placement (orig_validate_place stock legality, not live veto).
+            if opts.illegal_site and opts.illegal_site[1] == x and opts.illegal_site[2] == y then
+                return false, 'terrain_blocked', 5
             end
             return true, 'ok', 0
         end,
@@ -216,18 +216,22 @@ local function test_bellicourt_grid_positive_and_teardown()
     )
     check(
         has_log(c.logs, 'HG GRID site name=held_x x=4340 y=2020')
-            and has_log(c.logs, 'mask=8388608 ends=8388608/8388608 check=false why=work_veto'),
-        'held_x site probed read-only and refused by sector veto (>2200u)'
+            and has_log(c.logs, 'mask=8388608 ends=8388608/8388608 stock_legal=true stock_why=ok'),
+        'held_x site probed read-only and confirmed stock-legal (bit 23, >2200u)'
     )
     check(
         has_log(c.logs, 'HG GRID site name=control_home x=4340 y=5220')
-            and has_log(c.logs, 'mask=134217728 ends=134217728/134217728 check=true why=ok'),
-        'control_home site probed read-only and admitted (bit 27)'
+            and has_log(c.logs, 'mask=134217728 ends=134217728/134217728 stock_legal=true stock_why=ok'),
+        'control_home site probed read-only and confirmed stock-legal (bit 27)'
     )
     check(
         has_log(c.logs, 'HG GRID site name=unmarked_y x=7700 y=-8380')
-            and has_log(c.logs, 'mask=16777216 ends=16777216/16777216 check=true why=ok'),
-        'unmarked_y site probed read-only and admitted (bit 24)'
+            and has_log(c.logs, 'mask=16777216 ends=16777216/16777216 stock_legal=true stock_why=ok'),
+        'unmarked_y site probed read-only and confirmed stock-legal (bit 24)'
+    )
+    check(
+        has_log(c.logs, 'HG GRID stock_probe_summary all_stock_legal=true legal=3 total=3'),
+        'logs stock_probe_summary confirming all 3 exact sites are stock-legal before spend'
     )
 
     -- Read-only TrenchObjectCreated witness logs live white purchase coordinates, mask, and Supply
@@ -236,7 +240,10 @@ local function test_bellicourt_grid_positive_and_teardown()
         Object = { id = 505, kind = 'FIRING_TRENCH_BASIC', x = 4340, y = 5220 },
     })
     check(
-        has_log(c.logs, 'HG GRID created id=505 type=FIRING_TRENCH_BASIC x=4340 y=5220 mask=134217728 supply=1198'),
+        has_log(
+            c.logs,
+            'HG GRID created id=505 type=FIRING_TRENCH_BASIC x=4340 y=5220 mask=134217728 supply=1198'
+        ),
         'logs created trench read-only witness'
     )
 
@@ -252,18 +259,25 @@ local function test_bellicourt_grid_negative_guards()
     local cases = {
         { label = 'campaign', opts = { campaign = true }, stop = 'stop reason=mode' },
         { label = 'wrong_instance', opts = { instance = 'V2_WAIST_00' }, stop = 'stop reason=instance' },
-        { label = 'allied_human', opts = { human_faction = 'Faction1', ai_faction = 'Faction2' }, stop = 'stop reason=sides' },
+        {
+            label = 'allied_human',
+            opts = { human_faction = 'Faction1', ai_faction = 'Faction2' },
+            stop = 'stop reason=sides',
+        },
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
+        {
+            label = 'stock_illegal',
+            opts = { illegal_site = { 4340, 2020 } },
+            stop = 'stop reason=stock_illegal',
+        },
     }
     for i = 1, #cases do
         local spec = cases[i]
         local c = make_bellicourt_env(spec.opts)
         c.env.SetObjectiveText()
         check(
-            c.cp_x.states.V2_HeldGroundNoBuild ~= true
-                and #c.vetoes == 0
-                and has_log(c.logs, spec.stop),
+            c.cp_x.states.V2_HeldGroundNoBuild ~= true and #c.vetoes == 0 and has_log(c.logs, spec.stop),
             spec.label .. ': fails closed with zero state or veto'
         )
     end

@@ -123,6 +123,7 @@ end
 local function probe_sites(ctx, cp_x, cp_y)
     local can_check = type(V2Engine) == 'table' and type(V2Engine.Check_Structure_Placement) == 'function'
     local cur = read_supply(ctx.human.PlayerRef)
+    local legal_count = 0
     for i = 1, #PROBE_SITES do
         local s = PROBE_SITES[i]
         local mc = region_bits_at(s.x, s.y)
@@ -132,17 +133,23 @@ local function probe_sites(ctx, cp_x, cp_y)
         local d2 = dist_int(s.x, s.y, cp_y.x, cp_y.y)
         local chk, why, err = 'na', 'no_api', 'na'
         if can_check then
+            -- Check_Structure_Placement evaluates stock placement legality (orig_validate_place),
+            -- NOT server live-order veto interception; all three sites must be stock-legal.
             local ok, res, rwhy, rerr =
                 pcall(V2Engine.Check_Structure_Placement, WORK_TYPE, ctx.human_id, s.x, s.y, WORK_FACING)
             if ok then
                 chk, why, err = tostring(res), tostring(rwhy or 'ok'), tostring(rerr or 0)
+                if res == true then
+                    legal_count = legal_count + 1
+                end
             else
                 chk, why = 'err', tostring(res):sub(1, 32)
             end
         end
         emit(
             string.format(
-                'site name=%s x=%d y=%d d_g1=%d d_g2=%d mask=%d ends=%d/%d check=%s why=%s err=%s supply=%d',
+                'site name=%s x=%d y=%d d_g1=%d d_g2=%d mask=%d ends=%d/%d'
+                    .. ' stock_legal=%s stock_why=%s stock_err=%s supply=%d',
                 s.name,
                 s.x,
                 s.y,
@@ -158,6 +165,21 @@ local function probe_sites(ctx, cp_x, cp_y)
             )
         )
     end
+    local all_legal = legal_count == #PROBE_SITES
+    emit(
+        string.format(
+            'stock_probe_summary all_stock_legal=%s legal=%d total=%d supply=%d',
+            tostring(all_legal),
+            legal_count,
+            #PROBE_SITES,
+            cur
+        )
+    )
+    if not all_legal then
+        stop('stock_illegal', tostring(#PROBE_SITES) .. '_stock_legal', tostring(legal_count))
+        return false
+    end
+    return true
 end
 
 local function teardown()
@@ -213,8 +235,7 @@ local function arm_veto(cp_x, bit_g1, mask_g1)
         stop('veto_clear', 'true', ok_c and cleared or 'error')
         return false
     end
-    local ok_a, added, count_or_err =
-        pcall(V2Engine.Add_Work_Veto_Circle, cp_x.x, cp_x.y, VETO_RADIUS, mask_g1)
+    local ok_a, added, count_or_err = pcall(V2Engine.Add_Work_Veto_Circle, cp_x.x, cp_x.y, VETO_RADIUS, mask_g1)
     emit(
         string.format(
             'veto bit=%d mask=%d radius=%d added=%s count=%s',
@@ -277,7 +298,10 @@ local function arm_grid_test()
             math.floor(cp_y.y + 0.5)
         )
     )
-    probe_sites(ctx, cp_x, cp_y)
+    if not probe_sites(ctx, cp_x, cp_y) then
+        teardown()
+        return
+    end
     if not created_bound and type(Register_Global_Signal) == 'function' then
         created_bound = true
         pcall(Register_Global_Signal, 'TrenchObjectCreated', on_trench_created)
