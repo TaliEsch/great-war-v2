@@ -432,15 +432,15 @@ local function test_stars_shift_and_reconcile_regions()
         cp_owners = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
     }, HGData, Util)
     -- Auto tie (depth=2, holder=F1 unchanged) keeps both; probe_error on 19 drops only 19, keeps 20
-    local r_tie, d_tie = HG.reconcile_regions(b_both, function()
-        return { depth = 2, holder = 'F1' }
+    local r_tie, d_tie = HG.reconcile_regions(b_both, function(reg)
+        return { region = reg, depth = 2, holder = 'F1' }
     end, Util)
     check(#d_tie == 0 and r_tie.fields['19:2'] ~= nil and r_tie.fields['20:2'] ~= nil, 'auto tie keeps flags')
     local r_err, d_err = HG.reconcile_regions(b_both, function(reg)
         if reg == 19 then
             error('unreadable region')
         end
-        return { depth = 2, holder = 'F1' }
+        return { region = reg, depth = 2, holder = 'F1' }
     end, Util)
     check(
         #d_err == 1

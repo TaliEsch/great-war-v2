@@ -13,6 +13,7 @@ function V2_ReturnRoute(phase, link, state, env, seat)
         if clear then
             link.clear = clear
             link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')
+            link.region_state = V2Engine.Get_Region_State
             rules.resume = rules.standing.resume
         end
         return rules
