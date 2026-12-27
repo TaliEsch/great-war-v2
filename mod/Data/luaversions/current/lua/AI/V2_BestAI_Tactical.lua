@@ -161,6 +161,8 @@ local HOST = {
     hydrated_root = nil,
     last_line_points = nil,
     ground_bits = nil,
+    ---@type table?
+    held_ground = nil,
     company_refs = {},
     orig_load_gameplay_data = nil,
     orig_purchase_trenches = nil,
@@ -627,6 +629,7 @@ function V2_BestAI_Rollback()
     end
     HOST.company_refs = {}
     HOST.ground_bits = nil
+    HOST.held_ground = nil
 end
 
 ---Return zero to disable stock PreBattleManager free Supply supplements.
@@ -673,6 +676,14 @@ local function build_siting_opts(siting, persona)
     run_opts.persona_id = run_opts.persona_id or resolve_siting_persona_id(persona)
     run_opts.seed = run_opts.seed or (1916 + battle_count() * 97)
     run_opts.witness = siting.witness
+    if
+        run_opts.nobuild_zones == nil
+        and type(HOST.held_ground) == 'table'
+        and type(HOST.held_ground.zones) == 'table'
+        and #HOST.held_ground.zones > 0
+    then
+        run_opts.nobuild_zones = HOST.held_ground.zones
+    end
     return run_opts
 end
 
@@ -2068,6 +2079,76 @@ local function attach_cheat_witness_hooks(witness)
     HOST.cheat_vstate.observer = (is_tbl and type(witness.cheat_observer) == 'function')
             and witness.cheat_observer
         or nil
+end
+
+local function normalize_hg_locked(raw_locked)
+    local out = {}
+    if type(raw_locked) ~= 'table' then
+        return out
+    end
+    local count = 0
+    for k, v in pairs(raw_locked) do
+        if type(k) == 'string' and v == true then
+            out[k] = true
+            count = count + 1
+            if count >= 16 then
+                break
+            end
+        end
+    end
+    return out
+end
+
+local function normalize_hg_zones(raw_zones)
+    local out = {}
+    if type(raw_zones) ~= 'table' then
+        return out
+    end
+    for i = 1, #raw_zones do
+        if #out >= 16 then
+            break
+        end
+        local z = raw_zones[i]
+        if type(z) == 'table' then
+            local x, y, r = tonumber(z.x), tonumber(z.y), tonumber(z.radius)
+            if x and y and r and r > 0 then
+                out[#out + 1] = {
+                    cp = type(z.cp) == 'string' and z.cp or '',
+                    owner = type(z.owner) == 'string' and z.owner or '',
+                    x = x,
+                    y = y,
+                    radius = r,
+                }
+            end
+        end
+    end
+    return out
+end
+
+---Receive plain Held Ground context from MapScript via `Send_AI_Function_Call(ai, 'V2_SetHeldGroundContext', ctx)`.
+---Stored in volatile `HOST.held_ground` (never inside `V2/Store` -> zero `util.copy` budget cost).
+---Clears to `nil` when `ctx` is nil or `ctx.active ~= true`.
+---@param ctx table?
+---@return boolean
+function V2_SetHeldGroundContext(ctx)
+    if type(ctx) ~= 'table' or ctx.active ~= true then
+        HOST.held_ground = nil
+        return false
+    end
+    HOST.held_ground = {
+        active = true,
+        locked_cps = normalize_hg_locked(ctx.locked_cps),
+        forward_cap_left = math.max(0, math.floor(tonumber(ctx.forward_cap_left) or 0)),
+        unlock_in_s = math.max(0, tonumber(ctx.unlock_in_s) or 0),
+        zones = normalize_hg_zones(ctx.zones),
+    }
+    return true
+end
+
+---Expose current volatile Held Ground context (or `nil` when inactive) for tests and diagnostics.
+---@return table?
+function V2_BestAI_GetHeldGroundContext()
+    return HOST.held_ground
 end
 
 ---Attach an optional witness table (used only by offline tests or sealed TEST kits).
