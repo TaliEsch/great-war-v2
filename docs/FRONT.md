@@ -1,4 +1,4 @@
-# The Great War V2 0.27 · Deep Front and campaign orders
+# The Great War V2 0.28 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
