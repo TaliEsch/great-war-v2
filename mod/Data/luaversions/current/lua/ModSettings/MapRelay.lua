@@ -112,16 +112,20 @@ local function forward_to_ai(get_ai_player, ai_func_name, key, new_val)
     return false
 end
 
+---@param kv_available boolean
+---@return ModSettingsSpec
 local function build_effective_spec(kv_available)
     if kv_available then
         return Spec
     end
-    local copy = {}
-    for k, v in pairs(Spec) do
-        copy[k] = v
-    end
-    copy.subtitle = NO_ADDON_SUBTITLE
-    return copy
+    return {
+        mod_id = Spec.mod_id,
+        title = Spec.title,
+        subtitle = NO_ADDON_SUBTITLE,
+        version = Spec.version,
+        order = Spec.order,
+        settings = Spec.settings,
+    }
 end
 
 local function ensure_spec_registered(vstate)
