@@ -2111,7 +2111,7 @@ local function test_held_before_native_title()
         if first then
             check(not driver, 'no competing native title while held')
         else
-            check(driver and c.spy.row1 == 'Attacking Verdun D1 Bois des Caures', 'first native title')
+            check(driver and c.spy.row1 == 'Attacking Verdun: Bois des Caures', 'first native title')
             d = held()
             driver.close()
         end
@@ -2207,12 +2207,12 @@ local function test_march_orders_held_title_both_seats()
     end
     retaken.holder = 'Faction2_Strategic'
     local seat_cases = {
-        { field = retaken, human_f1 = true, want = 'Attacking Verdun D1 Bois des Caures' },
-        { field = retaken, human_f1 = false, want = 'Defending Verdun D1 Bois des Caures' },
-        { field = verdun, human_f1 = false, want = 'Attacking Verdun D1 Bois des Caures' },
-        { field = verdun, human_f1 = true, want = 'Defending Verdun D1 Bois des Caures' },
-        { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville D1 Bezonvaux' },
-        { field = thionville_d1, human_f1 = false, want = 'Defending Thionville D1 Bezonvaux' },
+        { field = retaken, human_f1 = true, want = 'Attacking Verdun: Bois des Caures' },
+        { field = retaken, human_f1 = false, want = 'Defending Verdun: Bois des Caures' },
+        { field = verdun, human_f1 = false, want = 'Attacking Verdun: Bois des Caures' },
+        { field = verdun, human_f1 = true, want = 'Defending Verdun: Bois des Caures' },
+        { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville: Bezonvaux' },
+        { field = thionville_d1, human_f1 = false, want = 'Defending Thionville: Bezonvaux' },
     }
     for _, sc in ipairs(seat_cases) do
         for _, on_b in ipairs({ false, true }) do
@@ -2238,7 +2238,7 @@ local function test_march_orders_held_title_both_seats()
     local dn = assert(cn.spec.open(cn.senv, cn.link.api, cn.w.host.game, cn.w.host.locate, cn.ticket))
     dn.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(
-        cn.spy.row1 == 'Attacking Verdun D1 Bois des Caures' and cn.spy.row2 == 'Orders',
+        cn.spy.row1 == 'Attacking Verdun: Bois des Caures' and cn.spy.row2 == 'Orders',
         'nil SideAInfo still resolves human player from SideBInfo'
     )
     mn.close()
@@ -2498,7 +2498,7 @@ local function test_march_orders_show_held_rollback()
     local m6, show6 = run_march_offer_with_hud(c6, verdun, true)
     show6('Orders')
     check(
-        c6.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+        c6.spy.row1 == 'Attacking Verdun: Bois des Caures'
             and c6.spy.row2 == 'Orders'
             and c6.spy.visible == true,
         'rolled-back show_held does not replace custom heading during later March offer'
