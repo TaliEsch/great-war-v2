@@ -80,8 +80,10 @@ local function make_timer_api(opts, scheduled)
 end
 
 local function make_factions(opts)
-    local p_allied = { name = 'allied', human = opts.allied_human == true, team = 1, faction = 'Faction1' }
-    local p_german = { name = 'german', human = opts.german_human ~= false, team = 2, faction = 'Faction2' }
+    local p_allied =
+        { id = 101, name = 'allied', human = opts.allied_human == true, team = 1, faction = 'Faction1' }
+    local p_german =
+        { id = 102, name = 'german', human = opts.german_human ~= false, team = 2, faction = 'Faction2' }
     local side_a = { FactionRef = 'Faction1', PlayerRef = p_allied, TeamRef = 1 }
     local side_b = { FactionRef = 'Faction2', PlayerRef = p_german, TeamRef = 2 }
     if opts.german_side_a then
@@ -102,6 +104,67 @@ local function make_signed_hg(ticket, flags, holder)
     }, HGData)
 end
 
+local function make_struct_factory(opts, owners, side_a, side_b, created)
+    if opts.missing_create_struct then
+        return nil
+    end
+    local next_id = 500
+    return function(player, kind, x, y, facing, pop, persist)
+        -- Reproduce stock P233e territory ownership gate: German build inside A1 requires A1=F2
+        if owners.CAPTURE_POINT_ALLIED_01_000 ~= 2 or opts.create_refuse_nil then
+            return nil
+        end
+        if opts.create_refuse then
+            return nil, 'blocked_terrain'
+        end
+        next_id = next_id + 1
+        local rec = {
+            id = next_id,
+            valid = true,
+            owner = opts.wrong_owner
+                    and (player == side_a.PlayerRef and side_b.PlayerRef or side_a.PlayerRef)
+                or player,
+            kind = opts.wrong_kind or kind,
+            x = x + (opts.shift_x or 0),
+            y = y,
+            facing = facing,
+            pop = pop,
+            persist = persist,
+            cap = opts.wrong_cap or 2,
+            occ = opts.wrong_occ or 0,
+        }
+        created[#created + 1] = rec
+        return rec
+    end
+end
+
+local function make_probe_fn(opts, owners, fog_state)
+    if opts.no_probe then
+        return nil
+    end
+    return function(_, pid, _, _, _)
+        if owners.CAPTURE_POINT_ALLIED_01_000 ~= 2 or pid ~= 102 then
+            return false, 'Failed Additional Constraint', 13
+        end
+        if fog_state.lag then
+            return false, 'Fog Visibility Failure', 10
+        end
+        if opts.probe_refuse then
+            return false, opts.probe_refuse, opts.probe_code or 10
+        end
+        return true, 'Success', 0
+    end
+end
+
+local function fire_timers(scheduled, from_idx, to_idx, twice)
+    for i = from_idx, to_idx do
+        scheduled[i].cb()
+        if twice then
+            scheduled[i].cb()
+        end
+    end
+end
+
 local function run_case(opts)
     local logs, flips, phases, scheduled, stopped, created = {}, {}, {}, {}, {}, {}
     local owners = { CAPTURE_POINT_ALLIED_01_000 = 1, CAPTURE_POINT_GERMAN_01_000 = 2 }
@@ -112,33 +175,10 @@ local function run_case(opts)
     local complete_calls, complete_args = 0, nil
     local side_a, side_b = make_factions(opts)
     local create_t, start_t = make_timer_api(opts, scheduled)
-    local next_id = 500
-    local create_struct
-    if not opts.missing_create_struct then
-        create_struct = function(player, kind, x, y, facing, pop, persist)
-            if opts.create_refuse then
-                return nil, 'blocked_terrain'
-            end
-            next_id = next_id + 1
-            local rec = {
-                id = next_id,
-                valid = true,
-                owner = opts.wrong_owner
-                        and (player == side_a.PlayerRef and side_b.PlayerRef or side_a.PlayerRef)
-                    or player,
-                kind = opts.wrong_kind or kind,
-                x = x + (opts.shift_x or 0),
-                y = y,
-                facing = facing,
-                pop = pop,
-                persist = persist,
-                cap = opts.wrong_cap or 2,
-                occ = opts.wrong_occ or 0,
-            }
-            created[#created + 1] = rec
-            return rec
-        end
-    end
+    local fog_state = { lag = opts.defer_fog_once == true }
+    local create_struct = make_struct_factory(opts, owners, side_a, side_b, created)
+    local probe_fn = make_probe_fn(opts, owners, fog_state)
+    local objective_calls = 0
     local env = {
         type = type,
         pcall = pcall,
@@ -156,6 +196,7 @@ local function run_case(opts)
                 return true
             end,
             KV_Get = make_kv_getter(opts),
+            Check_Structure_Placement = probe_fn,
         },
         PGGame = {
             Get_Object_By_Name = function(name)
@@ -248,6 +289,10 @@ local function run_case(opts)
             end
             return 'stock_ok'
         end,
+        SetObjectiveText = function(...)
+            objective_calls = objective_calls + 1
+            return 'obj_ok', ...
+        end,
         MainObjectiveTimerComplete = function(...)
             complete_calls = complete_calls + 1
             complete_args = { ... }
@@ -272,9 +317,15 @@ local function run_case(opts)
     setfenv(chunk, env)
     chunk()
     local r1 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    local pre_timers = #scheduled
+    local r_obj = opts.objective_before_fixture and env.SetObjectiveText() or nil
+    fog_state.lag = false
+    fire_timers(scheduled, 1, pre_timers, opts.fire_timer_twice)
+    if not opts.objective_before_fixture then
+        r_obj = env.SetObjectiveText()
+    end
     local r2 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    local flips_before_complete = #flips
-    local scheduled_before_complete = #scheduled
+    local flips_before_complete, scheduled_before_complete = #flips, #scheduled
     local r_end = env.MainObjectiveTimerComplete('tok', 7)
     if opts.second_complete then
         env.MainObjectiveTimerComplete('tok2', 8)
@@ -286,15 +337,12 @@ local function run_case(opts)
     for cp_name, team in pairs(pending_owners) do
         owners[cp_name] = team
     end
-    for _, t in ipairs(scheduled) do
-        t.cb()
-        if opts.fire_timer_twice then
-            t.cb()
-        end
-    end
+    fire_timers(scheduled, pre_timers + 1, #scheduled, opts.fire_timer_twice)
     return {
         r1 = r1,
+        r_obj = r_obj,
         r2 = r2,
+        objective_calls = objective_calls,
         r_end = r_end,
         flips_before_complete = flips_before_complete,
         scheduled_before_complete = scheduled_before_complete,
@@ -404,13 +452,20 @@ local function test_battle2_fixture_and_controls()
         CAPTURE_POINT_ALLIED_01_000 = 'F2',
         CAPTURE_POINT_GERMAN_01_000 = 'F1',
     })
-    -- Positive: signed A1=F2 packet places 3 stock FIRING_TRENCH_BASIC works (facing 269.978..., false, true)
+    -- Positive 1: signed A1=F2 flips A1->F2 first (passing territory gate), then places 3 FIRING_TRENCH_BASIC
     local ok = run_case({ german_side_a = true, ticket = 'DF_7_2', saved_hg = both })
     check(
-        ok.timer == 1800 and #ok.flips == 0 and ok.complete_calls == 1,
-        'Battle 2 leaves clock & end untouched'
+        ok.timer == 1800 and ok.complete_calls == 1 and ok.r_obj == 'obj_ok' and ok.objective_calls == 1,
+        'Battle 2 leaves clock, SetObjectiveText, and end untouched'
     )
-    check(#ok.created == 3, 'Battle 2 places 3 TEST trenches inside A1')
+    check(
+        #ok.flips == 1
+            and ok.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000'
+            and ok.flips[1].player == 'german'
+            and has_log(ok.logs, 'HG TEST battle2 flip A1=F2'),
+        'Battle 2 fixture flips A1 to F2 before placement'
+    )
+    check(#ok.created == 3, 'Battle 2 places 3 TEST trenches inside A1 after flip')
     for _, w in ipairs(ok.created) do
         check(
             w.kind == 'FIRING_TRENCH_BASIC'
@@ -429,7 +484,60 @@ local function test_battle2_fixture_and_controls()
         'Battle 2 fixture logs canonical count/cap/type/region receipt'
     )
 
-    -- Negative controls: unsigned packet, missing/wrong ticket, wrong holder, create/type/owner/footprint/cap/occ/api
+    -- Positive 2: 1-tick fog/territory lag on Check_Structure_Placement defers 0.5 s and places before SetObjectiveText
+    local lag = run_case({ german_side_a = true, ticket = 'DF_7_2', saved_hg = both, defer_fog_once = true })
+    check(
+        #lag.scheduled == 1
+            and lag.scheduled[1].seconds == 0.5
+            and lag.scheduled[1].repeating == false
+            and has_log(lag.logs, 'HG TEST battle2 defer detail=Fog Visibility Failure:10'),
+        'transient Fog Visibility Failure defers 0.5 s before SetObjectiveText'
+    )
+    check(
+        #lag.created == 3
+            and has_log(
+                lag.logs,
+                'HG TEST battle2 fixture count=3 cap=6 type=FIRING_TRENCH_BASIC region=Capturable_Region_Allied_01'
+            ),
+        'deferred 0.5 s timer places all 3 verified TEST trenches before SetObjectiveText'
+    )
+
+    -- Negative: SetObjectiveText fires before 0.5 s timer -> disarms cleanly and logs fixture_late
+    local late = run_case({
+        german_side_a = true,
+        ticket = 'DF_7_2',
+        saved_hg = both,
+        defer_fog_once = true,
+        objective_before_fixture = true,
+    })
+    check(
+        #late.created == 0
+            and #late.stopped == 1
+            and has_log(late.logs, 'HG TEST stop reason=fixture_late need=pre_objective got=objective_seen'),
+        'SetObjectiveText disarms late deferred fixture timer cleanly'
+    )
+
+    -- Negative: nil create_struct with probe available logs exact engine placement reason:code (not opaque nil)
+    local probed = run_case({
+        german_side_a = true,
+        ticket = 'DF_7_2',
+        saved_hg = both,
+        create_refuse_nil = true,
+        probe_refuse = 'Fog Visibility Failure',
+        probe_code = 10,
+        defer_fog_once = true,
+    })
+    check(
+        #probed.created == 0
+            and has_log(
+                probed.logs,
+                'HG TEST stop reason=fixture_create need=valid_ref got=Fog Visibility Failure:10'
+            ),
+        'nil Request_Create_Structure logs exact Check_Structure_Placement reason:code'
+    )
+
+    -- Negative controls: unsigned packet, missing/wrong ticket, wrong holder, missing CP, unflipped owner,
+    -- create/type/owner/footprint/cap/occ/api refusals
     local wrong_holder = make_signed_hg('DF_7_2', { CAPTURE_POINT_ALLIED_01_000 = 'F2' }, 'F2')
     local cases = {
         {
@@ -441,6 +549,14 @@ local function test_battle2_fixture_and_controls()
         {
             opts = { saved_hg = wrong_holder, ticket = 'DF_7_2' },
             prefix = 'HG TEST stop reason=fixture_packet',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', missing_a1 = true },
+            prefix = 'HG TEST stop reason=fixture_cp',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', delayed_owner = true },
+            prefix = 'HG TEST stop reason=fixture_owner need=2 got=1',
         },
         {
             opts = { saved_hg = both, ticket = 'DF_7_2', create_refuse = true },

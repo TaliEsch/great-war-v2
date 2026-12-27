@@ -348,13 +348,13 @@ files['tools/lua/V2_TESTMarch.lua'] = {
 }
 local hg_test_side = {fields = {'PlayerRef','TeamRef','FactionRef'}}
 files['tools/lua/V2_TESTHeldGround.lua'] = {
-    globals = {'GamePhaseStarted_Handler','MainObjectiveTimerComplete'},
+    globals = {'GamePhaseStarted_Handler','MainObjectiveTimerComplete','SetObjectiveText'},
     read_globals = {'require', PG = {fields = {'IsLoad'}},
         MapData = {fields = {'CurrentModeStringCheck', SideAInfo = hg_test_side, SideBInfo = hg_test_side}},
         Phase01_ObjectiveObjects = {fields = {MainObjective = {fields = {main_timer_count = {read_only = false}}}}},
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',
         'Create_Timer','Start_Timer','Stop_Timer',
-        V2Engine = {fields = {'Log', 'KV_Get'}},
+        V2Engine = {fields = {'Log', 'KV_Get', 'Check_Structure_Placement'}},
         PGGame = {fields = {'Get_Object_By_Name','Get_Capture_Point_Owning_Team',
             'Is_Object_Valid','Get_Object_ID','Get_Object_Type_Name','Get_Object_Owner_Player',
             'Get_Player_Faction','Get_Object_X','Get_Object_Y',
