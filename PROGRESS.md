@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Four approaches](maps/grove-saves.md), offline.** Ten new fields and five replacements saved in isolation. Both main meshes connect all sites and entrances. Four fields retain rear-reserve Brush overlaps. The 52 recorded works still fit on the revised Bezonvaux and Ornes. No campaign bindings or play result in this batch.
+
 27 Dec · **[Held Ground](docs/tests/held-ground.md), Verdun.** Gemini graded P233c **FAIL (crash)**. A1 changed hands while the clock was paused, before the decision, as in P233b. Only G1 persisted. Unlike P233a, the return from Metz restored G1 despite a zero border count. The server crashed just after the notice and no-build zone appeared in the log. No deployment, cap or unlock proof. Keep these objects out of play. The operator dismissed the dialog instead of stopping. The guard restored the machine, but its normal exit code was not a clean battle exit. Keep the earlier checkpoint sealed.
 
 27 Dec · **Held Ground, offline.** The deployment objective replaces both spawned objects. The return from Metz now has separate checks for the flag, the works around it and the three-minute wait for reinforcements. A change of depth or owner seen on the campaign map clears the held flag, not the trenches. Neither the deployment controls nor the campaign read has been verified in play.
