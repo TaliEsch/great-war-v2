@@ -101,7 +101,7 @@ files['tools/lua/return/V2_MarchRules.lua'] = {read_globals = {'require'}}
 files['tools/lua/return/V2_MarchLaunch.lua'] = {
     globals = {'V2_ReturnRoute'},
     read_globals = {'require', V2Engine = {fields = {'Set_Native_Recreate','Get_Native_Recreate_Suppressed',
-        'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules'}}}
+        'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules','Get_Region_State'}}}
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete'},

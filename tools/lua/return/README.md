@@ -25,9 +25,9 @@
 - `front.lua` exercises [test_march](../test_march.lua): both entries, gameplay ports, failed logging and reentrant phase loss. Deployment itself is a double here.
 
 ## Invariants
+- Only March Launch passes the strategic `Get_Region_State` reader to Standing. On a return or reload, keep a held flag only at the same depth and under the same defender. An unreadable region loses its flags, not its works. Older hosts without the reader retain packet checks.
 - Only four byte-pinned adapters may name the bridge in 0.14. The 0.13 control and the ordinary source payload still forbid it.
-- Each script gets its own sandbox contract. No generic engine alias or fallback.
-- `game_data.check_adapters` checks imports and reads at the final MapScripts paths.
+- Each script gets its own sandbox contract. No generic engine alias or fallback. `game_data.check_adapters` checks imports and reads at the final MapScripts paths.
 - Missing or out-of-order steps skip the observation, not the stock callback.
 - Do not hold engine bindings or function closures in the campaign save.
 

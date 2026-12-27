@@ -44,7 +44,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
     "V2_FirstField": "380e85083adf1dd834986d8badc5bfb1e53445af626817c4a3f27f3ee0ad62c4",
-    "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
+    "V2_MarchLaunch": "87dd6c68d4d5cbc538d71cce37925e6a6c600f89750b3c8024d5f934cb6417fe",
     "V2_MarchOrders": "69a2032d03ddcc9813aeee6063dbe3a72543c8baed763780b46e0029d62484a5",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }

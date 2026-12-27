@@ -1391,6 +1391,7 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Set_Native_Recreate",
         "V2Engine.Set_Native_Recreate_Rule",
         "V2Engine.Clear_Native_Recreate_Rules",
+        "V2Engine.Get_Region_State",
     }
     allowed[str(folder / "V2_MarchOrders.lua")] = {
         receipt,

@@ -109,6 +109,7 @@ local signatures = {
     ['V2Engine.Get_Native_Recreate_Suppressed'] = '',
     ['V2Engine.Set_Native_Recreate'] = 'bool',
     ['V2Engine.Clear_Native_Recreate_Rules'] = '',
+    ['V2Engine.Get_Region_State'] = 'number',
     ['V2Engine.Set_Native_Recreate_Rule'] = 'number number string string?',
     ['V2Engine.Ping'] = 'string',
     ['V2Engine.Get_Info'] = '',

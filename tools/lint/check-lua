@@ -139,11 +139,14 @@ forbid() {
 accept 61 "return require('V2.Push')"
 accept 62 'return V2Engine.Set_Native_Recreate(true)'
 accept 62 'return V2Engine.Clear_Native_Recreate_Rules()'
+accept 62 'return V2Engine.Get_Region_State(19)'
+reject incorrect_standard_library_use 'V2Engine.Get_Region_State()' check_selene 62 -
 accept 62 'return V2Engine.Set_Native_Recreate_Rule(32, 2, "ALLIED")'
 reject incorrect_standard_library_use 'V2Engine.Set_Native_Recreate_Rule(32)' check_selene 62 -
 for i in 59 60 61 63 64 65 66; do
     forbid "$i" 'return V2Engine.Set_Native_Recreate_Rule'
     forbid "$i" 'return V2Engine.Clear_Native_Recreate_Rules'
+    forbid "$i" 'return V2Engine.Get_Region_State'
 done
 accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
 accept 63 'return V2Engine.Clear_Work_Veto_Circles(), V2Engine.Add_Work_Veto_Circle(1, 2, 2200)'

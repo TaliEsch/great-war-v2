@@ -83,6 +83,7 @@ def reject_shortcuts(files, *extra):
         b"request_create_structure",
         b"check_structure_placement",
         b"clear_work_veto_circles",
+        b"get_region_state",
         b"add_work_veto_circle",
         b"givetacticalsupply",
         b"set_owner_player",

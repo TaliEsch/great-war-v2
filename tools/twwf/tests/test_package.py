@@ -2943,8 +2943,8 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package._about(rev, turn)
 
-    def test_work_veto_is_not_a_general_player_permission(self):
-        for name in (b"Add_Work_Veto_Circle", b"Clear_Work_Veto_Circles"):
+    def test_held_ground_ports_are_not_general_player_permissions(self):
+        for name in (b"Add_Work_Veto_Circle", b"Clear_Work_Veto_Circles", b"Get_Region_State"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 package.player_only({"check.lua": b"return api." + name})
 

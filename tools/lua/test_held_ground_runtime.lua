@@ -1520,6 +1520,59 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     check(not d_return.active(), 'returning to 19:2 after 19:3 does not revive stale flags')
 end
 
+-- Replay the real campaign adapter, not just the region_state test port. In particular,
+-- an unavailable read must not leave a packet in the next ticket or erase the trenches.
+local function test_march_launch_region_state()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    senv.standing = Standing
+    local seeded = seed_flag_and_trenches(senv)
+    seeded.held_ground.fields['19:2'].holder = 'F1'
+    local function resume(serial, reader, keep)
+        local lk = make_kv_link(serial, logs)
+        local frame = {
+            V2Engine = {
+                Clear_Native_Recreate_Rules = lk.api.clear,
+                Set_Native_Recreate_Rule = lk.api.rule,
+                Get_Region_State = reader,
+            },
+            require = function(name)
+                if name == 'MapScripts.V2_MarchRules' then
+                    return function()
+                        return senv
+                    end
+                end
+                check(name == 'MapScripts.V2_Return')
+            end,
+            assert = assert,
+        }
+        local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
+        setfenv(chunk, frame)
+        chunk()
+        local rules = frame.V2_ReturnRoute('modules', lk.api)
+        local next_state = rules.resume(rules, lk.api, Util.copy(seeded), true)
+        Standing.arm(rules, lk.api, next_state)
+        check(next_state.book.fields['19:2'] ~= nil, 'regional check must not erase works')
+        check((next_state.held_ground.fields['19:2'] ~= nil) == keep, 'campaign book at ' .. serial)
+        check((lk.kv['df.hg.19.2'] ~= nil) == keep, 'campaign publication at ' .. serial)
+    end
+    local reads = 0
+    resume(71, function(region)
+        check(region == 19)
+        reads = reads + 1
+        return { region = region, depth = 2, max_stars = 4, cur_stars = 3, faction = 'ALLIED', holder = 'F1' }
+    end, true)
+    check(reads == 1, 'read only the region with held flags')
+    resume(72, function()
+        return { region = 19, depth = 2, holder = 'F2' }
+    end, false)
+    resume(73, function()
+        return nil, 'ERR_UNAVAILABLE'
+    end, false)
+    check(has_log(logs, 'HG drop 19:2 reason=probe_error'))
+    resume(74, nil, true)
+end
+
 local function test_autoresolve_holder_and_quiet_star_retirement()
     -- Exercises saved-book retirement on auto-resolve depth shifts, quiet star shifts, and holder
     -- changes (never resurrected after save/load, trench history preserved) while ties keep flags.
@@ -2218,6 +2271,7 @@ test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
+test_march_launch_region_state()
 test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
