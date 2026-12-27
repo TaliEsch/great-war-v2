@@ -28,7 +28,7 @@
         "Unregister_Global_Signal": "fun(handle: V2Handle)",
         "PGGame": "{Is_Object_Valid: (fun(ref: userdata): boolean), Get_Object_ID: (fun(ref: userdata): integer?), Get_Instance_Name: (fun(): string), Get_Campaign_Game_Round: (fun(): integer), Get_Campaign_Date_Month: (fun(): integer), Get_Campaign_Date_Year: (fun(): integer), Get_Player_Faction: (fun(id: userdata): string?), Get_Player_Strategic_Currency: (fun(id: userdata): integer?), Get_Player_Currency: (fun(id: userdata): integer?)}",
         "PGServer": "{Server_Register_Strategic_Event_Popped_Up: (fun(f: function): userdata?), Server_Register_Strategic_Event_Closed: (fun(f: function): userdata?), Start_Strategic_Event: (fun(card: 'EVENT_V2_AMIENS_BREAD'|'EVENT_V2_AMIENS_CARTS'|'EVENT_V2_AMIENS_STORES'): boolean?)}",
-        "TGWStrategicEventManager": "{PlayerID: userdata, PlayerFaction: string, PlayerTurnActive: boolean, TutorialActive: boolean, StartingTurn: integer, EventTurnTracker: integer, IntroComplete?: boolean, StoredPlayerEvents: table, StrategicEventsList: table<string, {eventType: string, active: boolean}>, ActivePrimaryMission?: string, ActiveObjectiveEvents: integer, CampaignInstances: {CAMPAIGN_STRATEGIC_ALLIES_01: integer}}",
+        "TGWStrategicEventManager": "{StrategicEventsFaction1?: {EVENT_OBJ_F1_210?: table}, PlayerID: userdata, PlayerFaction: string, PlayerTurnActive: boolean, TutorialActive: boolean, StartingTurn: integer, EventTurnTracker: integer, IntroComplete?: boolean, StoredPlayerEvents: table, StrategicEventsList: table<string, {eventType: string, active: boolean}>, ActivePrimaryMission?: string, ActiveObjectiveEvents: integer, CampaignInstances: {CAMPAIGN_STRATEGIC_ALLIES_01: integer}}",
         "Is_Player_Human": "fun(player: userdata): boolean",
         "Create_Timer": "fun(): userdata?",
         "Start_Timer": "fun(timer: userdata, repeating: false, seconds: 2, callback: fun())"
@@ -58,7 +58,7 @@
         "require": "fun(name: 'V2.Config'|'V2.Core'|'V2.Crossing'|'V2.Deployment'|'V2.FieldLedger'|'V2.Frontier'|'V2.Landing'|'V2.Log'|'V2.Mechanics.carry'|'V2.Mechanics.carryData'|'V2.Mechanics.depth'|'V2.Mechanics.depthData'|'V2.Mechanics.held_ground'|'V2.Mechanics.held_groundData'|'V2.Mechanics.history'|'V2.Mechanics.historyData'|'V2.Mechanics.parapet'|'V2.Mechanics.reverseData'|'V2.Push'|'V2.Recover'|'V2.Roster'|'V2.Settlement'|'V2.Store'|'V2.Survey'|'V2.Turn'|'V2.TurnOrders'|'V2.Util'|'V2.V2_Front_GroundBook'|'V2.V2_Front_Standing'|'V2.V2_Front_ReliefLine'|'V2.V2_HeldGround'): any"
     },
     "guided": {
-        "require": "fun(name: 'MapScripts.V2_MarchLaunch'): any",
+        "require": "fun(name: 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01'): any",
         "Main": "fun()",
         "PGGame": "{Get_Instance_Name: (fun(): string)}",
         "TGWStrategicEventManager": "{StrategicEventsFaction2: {EVENT_GUIDED_F2_CALAIS_CHAIN_05?: {targetRegion: integer, priority: integer, requiredRegions: integer[]}, EVENT_GUIDED_F2_VERDUN_CHAIN_03?: {targetRegion: integer}}}"

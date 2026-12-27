@@ -515,7 +515,12 @@ class CombinedTrialTest(DailyPair):
         seats = ET.fromstring(files[march.CAMPAIGN])
         self.assertEqual(len(seats), 5)
         guided = march.SCRIPTS + "V2_Guided_German.lua"
-        self.assertEqual(files[guided], Path("mod", guided).read_bytes())
+        self.assertEqual(
+            files[guided],
+            Path("mod", guided)
+            .read_bytes()
+            .replace(b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')", b"require('MapScripts.V2_MarchLaunch')"),
+        )
         self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
         for name, script in (
             (march.ALLIES, "Bread"),

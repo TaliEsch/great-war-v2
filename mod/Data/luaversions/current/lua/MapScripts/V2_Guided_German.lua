@@ -1,6 +1,6 @@
 -- The stock 17044257 German pool gives two different routes the same final key.
 -- Install the two original destinations before Main_NoLoad builds the active list.
-require('MapScripts.V2_MarchLaunch')
+require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')
 V2_GuidedStart = Main
 
 function Main()

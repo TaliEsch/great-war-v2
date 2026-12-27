@@ -1,5 +1,5 @@
 -- Check both destinations at the point where stock Main would copy faction rows.
-return function(load, confirm, scripts)
+return function(load, confirm, scripts, integrated)
     local calais, verdun = 'EVENT_GUIDED_F2_CALAIS_CHAIN_05', 'EVENT_GUIDED_F2_VERDUN_CHAIN_03'
     local name = 'CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01'
     local function start(seat, saved, resolved, alternate)
@@ -17,7 +17,13 @@ return function(load, confirm, scripts)
             TGWStrategicEventManager = { StrategicEventsFaction2 = pool },
         }
         env.require = function(moduleName)
-            confirm(moduleName == 'MapScripts.V2_MarchLaunch')
+            confirm(
+                moduleName
+                    == (
+                        integrated and 'MapScripts.V2_MarchLaunch'
+                        or 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01'
+                    )
+            )
             imported = imported + 1
             env.Main = function()
                 count = count + 1

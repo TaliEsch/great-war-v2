@@ -41,9 +41,11 @@ Look for the enemy’s old line on your side of the field. Take care where you d
 
 A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. On 0.26 a [German attack from Rethel](tests/rethel.md) reached Château-Thierry. The trench we dug stayed occupied through the cease-fire. A minor loss left the town at four stars. We have not revisited that trench or played every new field. Deep Front needs the matching map table and a separately guarded engine. The ZIP does not include that engine. Skirmishes do not need it. Campaign settings use it to carry your choices between screens.
 
-## Campaign · German objectives
+## Campaign · objectives on both sides
 
 In a new 1916 Central Powers campaign, take Sainte-Menehould and Bar-le-Duc to open the Verdun objective. The northern route goes through Dunkirk, Calais, Villers-Bretonneux and Amiens to Labuissière. If both final objectives are available, the northern one takes priority unless it was the last offer. Finish your active mission before looking for a new offer.
+
+In a fresh Allied 1916 campaign you will not draw **Stolen Marks**. It asks for three captured Mark IV kills in five turns. Research does not tell us whether the German army actually has any. Existing orders on load are left alone.
 
 ## Campaign · ground under fire
 

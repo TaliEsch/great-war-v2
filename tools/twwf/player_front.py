@@ -265,8 +265,9 @@ def _allied(rev, files):
     pkg.require(battle(files[hooks]) == battle(blobs["mod/" + hooks]))
     files.update({name: blobs["mod/" + name] for name in names})
     stock = b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')"
-    pkg.require(files[entry].count(stock) == 1)
-    files[entry] = files[entry].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
+    for seat in (entry, march.SCRIPTS + "V2_Guided_German.lua"):
+        pkg.require(files[seat].count(stock) == 1)
+        files[seat] = files[seat].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
 
 
 def check_player(files):

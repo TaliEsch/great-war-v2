@@ -81,6 +81,7 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
         TGWStrategicEventManager = {fields = {'PlayerID','PlayerFaction','PlayerTurnActive','TutorialActive',
             'StartingTurn','EventTurnTracker','IntroComplete','StoredPlayerEvents',
             'StrategicEventsList','ActivePrimaryMission','ActiveObjectiveEvents',
+            StrategicEventsFaction1 = {fields = {EVENT_OBJ_F1_210 = {read_only = false}}},
             CampaignInstances = {fields = {'CAMPAIGN_STRATEGIC_ALLIES_01'}}}}
     }
 }
