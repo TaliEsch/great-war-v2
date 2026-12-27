@@ -1401,6 +1401,10 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Remove_Structure",
         "V2Engine.Set_Object_Health",
     }
+    allowed[str(mod / package.LUA / "ModSettings/AICheatsKV.lua")] = {
+        "V2Engine.KV_Get",
+        "V2Engine.KV_Set",
+    }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
     allowed[setup_ui] = {"PG_Import", "@lazy"}
@@ -1493,6 +1497,11 @@ MODSETTINGS_SRV_READS = {
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
 }
+MODSETTINGS_AI_CHEATS_KV_READS = {
+    "V2Engine",
+    "V2Engine.KV_Get",
+    "V2Engine.KV_Set",
+}
 MODSETTINGS_AI_CHEATS_READS = {
     "Misc",
     "Misc.GetDifficulty",
@@ -1517,6 +1526,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
+        str(lua / "ModSettings/AICheatsKV.lua"): ((), MODSETTINGS_AI_CHEATS_KV_READS),
         str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
     }
     pair = rules.get(path)

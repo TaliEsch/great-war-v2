@@ -1,12 +1,24 @@
-"""Expand additive V2_AICheats.xml templates into all delta EffectGenerators."""
+"""Expand additive V2_AICheats.xml templates and seal the isolated --TEST ai-cheats kit."""
 
+import os
+import subprocess
+import tempfile
 from copy import deepcopy
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from . import package
+from . import game_data, package, pilot
 from .validation import require
 
+GUIDE = "docs/tests/ai-cheats.md"
 TEMPLATE_ELEMENTS = 4
+XML_PATH = "Data/XML/V2_AICheats.xml"
+TEXT_PATH = "Data/Text/V2_ModSettings.tsv"
+WITNESS_SRC = "tools/lua/V2_TESTAiCheats.lua"
+WITNESS_DEST = package.LUA + "AI/V2_TESTAiCheats.lua"
+KV_ADAPTER_PATH = package.LUA + "ModSettings/AICheatsKV.lua"
+# Pin the exact reviewed single-key KV adapter bytes; tamper or absence fails kit sealing.
+KV_ADAPTER_PIN = "326ad3f4bbebefb8fcc6f599221be5284a5e2bc4c9c5e884cbfe8eb56872abd6"
 
 # Exact delta-on-stock variants (chosen_mult / stock_mult - 1) matching ai_cheatsData.lua.
 HEALTH_VARIANTS = (
@@ -22,6 +34,38 @@ DAMAGE_VARIANTS = (
     ("M17", "0.1667", "Reduce"),
     ("M33", "0.3333", "Reduce"),
 )
+EXPECTED_GENERATORS = 2 + len(HEALTH_VARIANTS) + len(DAMAGE_VARIANTS)
+
+KIT_MOD_LUA = (
+    package.LUA + "SetupEmptyUI.lua",
+    package.LUA + "ModSettings/Registry.lua",
+    package.LUA + "ModSettings/ModStore.lua",
+    package.LUA + "ModSettings/Server.lua",
+    package.LUA + "ModSettings/AICheatsKV.lua",
+    package.LUA + "ModSettings/AICheatsBridge.lua",
+    package.LUA + "ModSettings/Specs/Index.lua",
+    package.LUA + "ModSettings/Specs/V2_AICheatsSpec.lua",
+    package.LUA + "UI/V2_UiCommon.lua",
+    package.LUA + "UI/V2_ModSettingsUI.lua",
+    package.LUA + "UI/V2_DllModsUI.lua",
+    package.AI_ENTRY,
+    package.AI_STRATEGIC_ENTRY,
+    *(f"{package.LUA}V2/{m}.lua" for m in ("Core", "Store", "Util")),
+    *(f"{package.LUA}V2/Mechanics/ai_cheats{s}.lua" for s in ("", "Data")),
+    *(
+        f"{package.LUA}V2/Mechanics/enemy_commander{s}.lua"
+        for s in ("", "Data", "_attack", "_attackData", "_strategic", "_strategicData")
+    ),
+    *(f"{package.LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
+    *(f"{package.LUA}V2/Mechanics/trench_siting{s}.lua" for s in ("", "Data")),
+    *(
+        f"{package.LUA}AI/V2_Strategies/V2_AI_{n}.lua"
+        for n in ("Fortify", "Defense", "Attack", "TrenchSiting", "Strategic")
+    ),
+)
+
+STRAT_HOOK = b"\nV2_BestAI_Strat_AttachWitness(require('AI.V2_TESTAiCheats').create(print))\n"
+TAC_HOOK = b"\nV2_BestAI_AttachWitness(require('AI.V2_TESTAiCheats').create(print))\n"
 
 
 def expand_xml(source):
@@ -69,3 +113,106 @@ def expand_xml(source):
         root.append(eff)
 
     return package.xml_bytes(root)
+
+
+def check_kit(files):
+    """Verify the pinned single-key KV adapter, passive witness, and zero GameConstants override."""
+    require(KV_ADAPTER_PATH in files, "missing pinned ModSettings/AICheatsKV.lua adapter")
+    require(package.digest(files[KV_ADAPTER_PATH]) == KV_ADAPTER_PIN, "AICheatsKV.lua pin mismatch")
+    require(WITNESS_DEST in files, "missing passive V2_TESTAiCheats.lua witness")
+    require(XML_PATH in files, "missing expanded Data/XML/V2_AICheats.xml")
+    require(
+        not any("gameconstants" in k.lower() for k in files),
+        "AI Cheats kit must not ship GameConstants overrides",
+    )
+    require(len({k.casefold() for k in files}) == len(files), "case-insensitive path collision")
+    require(not any(k.lower().endswith((".dll", ".exe")) for k in files), "forbidden binary in kit")
+
+    # Reject any V2Engine reference outside the single pinned AICheatsKV.lua adapter (including witness).
+    witness_bytes = files[WITNESS_DEST]
+    require(b"v2engine" not in witness_bytes.lower(), "passive TEST witness must never touch V2Engine")
+    require(b"set_kv_bridge" not in witness_bytes.lower(), "passive TEST witness must never wire KV")
+
+    rest = {k: v for k, v in files.items() if k not in {KV_ADAPTER_PATH, WITNESS_DEST, package.META, package.ART}}
+    for entry, hook in ((package.AI_STRATEGIC_ENTRY, STRAT_HOOK), (package.AI_ENTRY, TAC_HOOK)):
+        require(entry in rest and rest[entry].endswith(hook), f"missing passive witness hook on {entry}")
+        rest[entry] = rest[entry][: -len(hook)]
+    package.player_only(rest)
+
+    cfg_root = ET.fromstring(files[package.CONFIG])
+    entries = [el.text for el in cfg_root.findall("ModConfig/AdditionalGameObjectXMLFiles/Entry")]
+    require("V2_AICheats.xml" in entries, "ModConfig.xml must register V2_AICheats.xml")
+    xml_root = ET.fromstring(files[XML_PATH])
+    gen_count = sum(1 for node in xml_root if node.tag == "EffectGeneratorTypeClass")
+    require(
+        gen_count == EXPECTED_GENERATORS,
+        f"expected {EXPECTED_GENERATORS} expanded EffectGenerators in V2_AICheats.xml, got {gen_count}",
+    )
+    game_data.unique_scripts([Path(k) for k in files if k.lower().endswith(".lua")])
+
+
+def payload(rev):
+    """Assemble the isolated --TEST ai-cheats payload from a clean git revision."""
+    wanted = [
+        "mod/" + package.META,
+        "mod/" + TEXT_PATH,
+        "mod/" + XML_PATH,
+        *("mod/" + p for p in KIT_MOD_LUA),
+        WITNESS_SRC,
+    ]
+    source = package.snapshot(rev, wanted)
+    labels = package.fallback_labels(source["mod/" + TEXT_PATH])
+    links = ET.Element("ModConfigs")
+    cfg = ET.SubElement(links, "ModConfig")
+    ET.SubElement(ET.SubElement(cfg, "AdditionalGameObjectXMLFiles"), "Entry").text = "V2_AICheats.xml"
+    pers = package._personalities(silent=False)
+    require(
+        pers.count(b"V2_TESTTactical.lua") == 1 and pers.count(b"V2_TESTStrategic.lua") == 1,
+        "unexpected stock personalities template",
+    )
+    personalities = pers.replace(b"V2_TESTTactical.lua", b"V2_BestAI_Tactical.lua").replace(
+        b"V2_TESTStrategic.lua", b"V2_BestAI_Strategic.lua"
+    )
+    files = {
+        package.META: source["mod/" + package.META],
+        package.CONFIG: package.xml_bytes(links),
+        package.CSV: package.english_table(labels),
+        XML_PATH: expand_xml(source["mod/" + XML_PATH]),
+        "Data/XML/AIDefaultPersonalities.xml": personalities,
+        **{p: source["mod/" + p] for p in KIT_MOD_LUA},
+        WITNESS_DEST: source[WITNESS_SRC],
+    }
+    files[package.AI_STRATEGIC_ENTRY] = files[package.AI_STRATEGIC_ENTRY].rstrip(b"\n") + STRAT_HOOK
+    files[package.AI_ENTRY] = files[package.AI_ENTRY].rstrip(b"\n") + TAC_HOOK
+    package._test_identity(
+        files,
+        "ai-cheats",
+        "P234a AI Cheat Settings check: Mod Settings UI + shared two-VM KV handoff + passive read-back witness.",
+        "AI CHEATS",
+        "P234A   /   MOD SETTINGS",
+    )
+    check_kit(files)
+    return files
+
+
+def _validate(root, src):
+    files = package.readback(root)
+    check_kit(files)
+    game_data.check_xml(root, src)
+    with tempfile.TemporaryDirectory(dir=package.WORK, prefix="ai-cheats-lua-") as tmp:
+        lua_stage = Path(tmp) / "lua"
+        package.stage(lua_stage, {k: v for k, v in files.items() if k.endswith(".lua")})
+        game_data.check_lua(lua_stage, src, package.WORK / "web/manual.txt")
+    lua, _ = pilot.replay_inputs(root, src)
+    subprocess.run([lua, "tools/lua/test_ai_cheats.lua"], cwd=package.ROOT, check=True)
+
+
+def build():
+    """Seal V2-TEST-ai-cheats-<rev>.zip from one clean commit. No install or launch."""
+    os.umask(0o077)
+    require(__debug__ and Path.cwd() == package.ROOT, "must run from repository root with assertions enabled")
+    rev = package.revision(GUIDE)
+    src = package.WORK / "game/ModTools/src"
+    files = payload(rev)
+    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=package.WORK))
+    return package._test_archive(rev, out, files, "ai-cheats", lambda root: _validate(root, src))

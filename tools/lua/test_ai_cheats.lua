@@ -1659,6 +1659,77 @@ local function test_unreadable_kv_leaves_stock_ai_unchanged()
     env.Misc, env.PGGame, env.PGServer, env.V2Engine = saved_misc, saved_game, saved_srv, saved_v2
 end
 
+local function test_passive_witness_logs_applied_values()
+    local orig_path = package.path
+    package.path = 'tools/lua/?.lua;' .. package.path
+    local Witness = require('V2_TESTAiCheats')
+    package.path = orig_path
+
+    local lines = {}
+    local w = Witness.create(function(line)
+        lines[#lines + 1] = line
+    end)
+    expect(w.kv_bridge == nil, 'passive witness never supplies kv_bridge')
+    w.cheat_observer({
+        kind = 'strat_init',
+        difficulty = 3,
+        values = CheatsData.defaults,
+    })
+    w.cheat_observer({
+        kind = 'strat_attr',
+        attr = 'ResourceToSupplyConversionRate',
+        orig = 1.1,
+        applied = 1.5,
+        delta = 1.5 / 1.1,
+    })
+    w.cheat_observer({
+        kind = 'battle_supply',
+        from_kv = true,
+        before = 125,
+        add = 45,
+        applied_after = 170,
+        delta = 1.5 / 1.1,
+    })
+    w.cheat_observer({ kind = 'tactical_sync', from_kv = true, difficulty = 3, kv_seq = 2 })
+    w.on_cheat_flags({ fast_reinforce = true }, { DefenseTick = 2.5 }, { DefensePulse = 2.5 })
+    w.on_burst_spawn(1)
+    w.on_cheat_flags({}, { DefenseTick = 5 }, { DefensePulse = 5 })
+    w.cheat_observer({
+        kind = 'strat_return',
+        kv_applied = true,
+        difficulty = 3,
+        kv_seq = 3,
+        values = { fast_reinforce = false, supply_bonus = '50' },
+    })
+
+    local joined = table.concat(lines, '\n')
+    expect(joined:find('%[V2_AICheats%] strat_init diff=3', 1) ~= nil, 'witness logged strat_init')
+    expect(
+        joined:find(
+            '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',
+            1
+        ) ~= nil,
+        'witness logged applied strat_attr'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] battle_supply from_kv=true before=125 add=45 applied_after=170', 1) ~= nil,
+        'witness logged applied battle_supply'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] fast_reinforce active=true applied_tick=2%.5 applied_pulse=2%.5', 1) ~= nil,
+        'witness logged applied fast_reinforce ON'
+    )
+    expect(joined:find('%[V2_AICheats%] burst_spawn extra=1', 1) ~= nil, 'witness logged burst_spawn')
+    expect(
+        joined:find('%[V2_AICheats%] fast_reinforce active=false applied_tick=5 applied_pulse=5', 1) ~= nil,
+        'witness logged applied fast_reinforce OFF'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] strat_return kv_applied=true diff=3 seq=3 fast=false supply=50', 1) ~= nil,
+        'witness logged strat_return'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -1670,4 +1741,5 @@ test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()
 test_two_vm_production_kv_handoff_and_return()
 test_unreadable_kv_leaves_stock_ai_unchanged()
+test_passive_witness_logs_applied_values()
 print('test_ai_cheats: OK')

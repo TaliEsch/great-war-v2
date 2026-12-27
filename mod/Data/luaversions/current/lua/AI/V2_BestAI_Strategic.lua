@@ -575,6 +575,9 @@ end
 function V2_BestAI_Strat_AttachWitness(w)
     HOST.witness = type(w) == 'table' and w or nil
     HOST.cheat_vstate.kv_bridge = (type(w) == 'table' and type(w.kv_bridge) == 'table') and w.kv_bridge or nil
+    HOST.cheat_vstate.observer = (type(w) == 'table' and type(w.cheat_observer) == 'function')
+            and w.cheat_observer
+        or nil
 end
 
 function V2_BestAI_Strat_StoreRoot()

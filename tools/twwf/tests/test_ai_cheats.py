@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from tools.twwf import ai_cheats, game_data
@@ -126,3 +127,60 @@ class AICheatsTests(unittest.TestCase):
         self.assertEqual(len(set(entries)), 16)
         for name in entries:
             self.assertIn(name, stock_types, f"Unknown stock damage type: {name}")
+
+    def test_kv_adapter_pin_and_kit_tamper_refusals(self):
+        """Pinned AICheatsKV adapter matches disk; tamper, absence, witness V2Engine, and GameConstants fail."""
+        kv_bytes = (MOD / ai_cheats.KV_ADAPTER_PATH).read_bytes()
+        self.assertEqual(pkg.digest(kv_bytes), ai_cheats.KV_ADAPTER_PIN)
+
+        pers_fixture = (
+            b"<AI_Personalities>"
+            b"<AIPersonalityTypeClass name='Balanced'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTTactical.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"<AIPersonalityTypeClass name='BalancedStrategic'>"
+            b"<LuaFilename>lua\\AI\\V2_TESTStrategic.lua</LuaFilename></AIPersonalityTypeClass>"
+            b"</AI_Personalities>"
+        )
+
+        def fake_snapshot(_rev, paths):
+            return {p: (ROOT / p).read_bytes() for p in paths}
+
+        with (
+            patch.object(pkg, "snapshot", side_effect=fake_snapshot),
+            patch.object(pkg, "_personalities", return_value=pers_fixture),
+        ):
+            files = ai_cheats.payload("0" * 40)
+
+        ai_cheats.check_kit(files)
+        self.assertIn(ai_cheats.KV_ADAPTER_PATH, files)
+        self.assertIn(ai_cheats.WITNESS_DEST, files)
+        self.assertIn(ai_cheats.XML_PATH, files)
+        self.assertFalse(any("gameconstants" in k.lower() for k in files))
+
+        # Tampered KV adapter must fail pin verification.
+        tampered = dict(files)
+        tampered[ai_cheats.KV_ADAPTER_PATH] = kv_bytes + b"\n"
+        with self.assertRaisesRegex(ValueError, "pin mismatch"):
+            ai_cheats.check_kit(tampered)
+
+        # Absent KV adapter must fail verification.
+        absent = {k: v for k, v in files.items() if k != ai_cheats.KV_ADAPTER_PATH}
+        with self.assertRaisesRegex(ValueError, "missing pinned"):
+            ai_cheats.check_kit(absent)
+
+        # Passive TEST witness touching V2Engine or wiring KV must fail verification.
+        bad_witness_v2 = dict(files)
+        bad_witness_v2[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine\n"
+        with self.assertRaisesRegex(ValueError, "V2Engine"):
+            ai_cheats.check_kit(bad_witness_v2)
+
+        bad_witness_kv = dict(files)
+        bad_witness_kv[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- set_kv_bridge\n"
+        with self.assertRaisesRegex(ValueError, "wire KV"):
+            ai_cheats.check_kit(bad_witness_kv)
+
+        # Any GameConstants XML file must be rejected.
+        bad_gc = dict(files)
+        bad_gc["Data/XML/GameConstants.xml"] = b"<GameConstants/>"
+        with self.assertRaisesRegex(ValueError, "GameConstants"):
+            ai_cheats.check_kit(bad_gc)
