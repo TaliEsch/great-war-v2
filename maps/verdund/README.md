@@ -16,7 +16,7 @@
 
 ## Saved field · 24 December
 
-`wave-verdund`. [Six layer hashes](land.json). Mesh 15: 488,146 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009142 units). No bounds correction.
+`wave-verdund`. [Six layer hashes](pre-grove.json). Mesh 15: 488,146 cells in the main open component. The editor kept all 16 shared objects in place (maximum vertical change 0.009142 units). No bounds correction.
 
 SHARED SOB before Save As: `f47e62828a1c8ec88d07c6c3a7ed74de43401ca0550350270c58b4c62074f9f9`.
 Raw saved SHARED SOB: `362d0634a8c1fb2ce7eb7350837da4ed1127e294299e7a1794f6f87892b0ac5b`.
@@ -29,7 +29,7 @@ The south-edge `exact_join_copy` check still reports a mismatch. This is a **sou
 
 ## Saved field · 27 December
 
-`grove-verdund`. [Six layer hashes](revised.json). Mesh 15: 505,485 cells in the main open component.
+`grove-verdund`. [Six layer hashes](land.json). Mesh 15: 505,485 cells in the main open component.
 The editor kept all 16 shared objects in place (maximum vertical change 0.009452 units).
 The editor kept the source bounds. See [movement checks](../grove-saves.md) before using this field.
 

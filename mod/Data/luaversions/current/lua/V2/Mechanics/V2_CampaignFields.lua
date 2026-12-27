@@ -425,5 +425,168 @@ return function(data)
             F2 = { { -7660, 7620 }, { 2420, 5220 } },
         },
     }
+    -- New first fields. F2 advances north from the valley or road approach.
+    -- The source is a possible order, not a starting owner check. Hazebrouck
+    -- must change hands before the Germans can attack from there.
+    data.routes[14] = {
+        source = 33,
+        frame = 'wide',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'saintemenehoulda', 'saintemenehouldb' },
+    }
+    data.sites.saintemenehoulda = {
+        title = 'Ste-Menehould D0 Cheppy',
+        instance = 'V2_SAINTE_MENEHOULD_D0_CHEPPY_1916',
+        homeX = 4340,
+        homeY = 10020,
+        awayX = -6700,
+        awayY = -11580,
+        relief = {
+            F1 = { { -7660, 4420 }, { 6260, 3620 } },
+            F2 = { { -6700, -3580 }, { 5780, -5180 } },
+        },
+    }
+    data.sites.saintemenehouldb = {
+        title = 'Ste-Menehould D1 Vauquois',
+        instance = 'V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916',
+        homeX = -7180,
+        homeY = 11620,
+        awayX = 4340,
+        awayY = -12380,
+        relief = {
+            F1 = { { 500, 3620 }, { 9620, 4420 } },
+            F2 = { { -7660, -3580 }, { 9620, -3580 } },
+        },
+    }
+    data.routes[24] = {
+        source = 38,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 3,
+        year = 1916,
+        sites = { 'compiegnea', 'compiegneb', 'compiegnec' },
+    }
+    data.sites.compiegnea = {
+        title = 'Compiegne D0 Dives',
+        instance = 'V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916',
+        homeX = 7220,
+        homeY = 11620,
+        awayX = -5260,
+        awayY = -12380,
+        relief = {
+            F1 = { { -8140, 3620 }, { -2860, 6020 }, { 4820, 4420 } },
+            F2 = { { -6700, -3580 }, { 980, -3580 }, { 5300, -4380 } },
+        },
+    }
+    data.sites.compiegneb = {
+        title = 'Compiegne D1 Thiescourt',
+        instance = 'V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916',
+        homeX = -5260,
+        homeY = 11620,
+        awayX = 7220,
+        awayY = -10780,
+        relief = {
+            F1 = { { -5260, 5220 }, { 4340, 3620 } },
+            F2 = { { -4780, -3580 }, { 980, -3580 } },
+        },
+    }
+    data.sites.compiegnec = {
+        title = 'Compiegne D2 Ridge 171',
+        instance = 'V2_COMPIEGNE_D2_THIESCOURT_CREST_1916',
+        homeX = 7220,
+        homeY = 11620,
+        awayX = -5260,
+        awayY = -10780,
+        relief = {
+            F1 = { { -7660, 4420 }, { -940, 6020 }, { 5300, 5220 } },
+            F2 = { { -9580, -3580 }, { 980, -3580 }, { 4820, -3580 } },
+        },
+    }
+    data.routes[37] = {
+        source = 40,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 4,
+        maximum = 3,
+        year = 1916,
+        sites = { 'villersbretonneuxa', 'villersbretonneuxb', 'villersbretonneuxc' },
+    }
+    data.sites.villersbretonneuxa = {
+        title = 'Villers-B. D0 Bois du Sart',
+        instance = 'V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916',
+        homeX = -4300,
+        homeY = 11620,
+        awayX = -1420,
+        awayY = -12380,
+        relief = {
+            F1 = { { -8140, 6820 }, { -2380, 3620 }, { 9140, 6820 } },
+            F2 = { { -6700, -3580 }, { 20, -3580 }, { 9620, -6780 } },
+        },
+    }
+    data.sites.villersbretonneuxb = {
+        title = 'Villers-B. D1 Bayonvillers',
+        instance = 'V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916',
+        homeX = 6740,
+        homeY = 10820,
+        awayX = -4300,
+        awayY = -10780,
+        relief = {
+            F1 = { { -4780, 4420 }, { 8180, 5220 } },
+            F2 = { { -5740, -3580 }, { 4820, -3580 } },
+        },
+    }
+    data.sites.villersbretonneuxc = {
+        title = 'Villers-B. D2 Lamotte',
+        instance = 'V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916',
+        homeX = -8140,
+        homeY = 11620,
+        awayX = 6740,
+        awayY = -11580,
+        relief = {
+            F1 = { { -8620, 4420 }, { -940, 6020 }, { 8180, 5220 } },
+            F2 = { { -7660, -3580 }, { -1420, -5980 }, { 5300, -4380 } },
+        },
+    }
+    data.routes[105] = {
+        source = 57,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 3,
+        maximum = 2,
+        year = 1916,
+        sites = { 'labuissierea', 'labuissiereb' },
+    }
+    data.sites.labuissierea = {
+        title = 'Labuissiere D0 Loos',
+        instance = 'V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916',
+        homeX = -7180,
+        homeY = 11620,
+        awayX = 2420,
+        awayY = -12380,
+        relief = {
+            F1 = { { -5260, 3620 }, { 980, 6020 }, { 7220, 3620 } },
+            F2 = { { -7660, -3580 }, { -940, -3580 }, { 7700, -3580 } },
+        },
+    }
+    data.sites.labuissiereb = {
+        title = 'Labuissiere D1 Crassier',
+        instance = 'V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916',
+        homeX = 8660,
+        homeY = 12420,
+        awayX = -7180,
+        awayY = -10780,
+        relief = {
+            F1 = { { -5740, 6020 }, { 2420, 3620 } },
+            F2 = { { -4780, -3580 }, { 5780, -3580 } },
+        },
+    }
     return data
 end

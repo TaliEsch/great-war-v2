@@ -16,7 +16,7 @@
 
 ## Saved field · 26 December
 
-`ridge-thionvilled`. [Six layer hashes](land.json). Mesh 15: 494,845 cells in the main open component.
+`ridge-thionvilled`. [Six layer hashes](pre-grove.json). Mesh 15: 494,845 cells in the main open component.
 The editor kept all 16 shared objects in place (maximum vertical change 0.009138 units).
 The editor kept the source bounds. See [movement checks](../ridge-saves.md) before using this field.
 
@@ -33,7 +33,7 @@ The revised field matches the 216 captured rows on all 13 terrain layers and pre
 
 ## Saved field · 27 December
 
-`grove-thionvilled`. [Six layer hashes](revised.json). Mesh 15: 502,298 cells in the main open component.
+`grove-thionvilled`. [Six layer hashes](land.json). Mesh 15: 502,298 cells in the main open component.
 The editor kept all 16 shared objects in place (maximum vertical change 0.009138 units).
 The editor kept the source bounds. See [movement checks](../grove-saves.md) before using this field.
 
