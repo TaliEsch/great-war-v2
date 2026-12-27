@@ -268,7 +268,7 @@ bool read_tactical_region_id(const CarryoverState& st, std::uint32_t& out) {
     return true;
 }
 
-bool is_tactical_instance(const CarryoverState& st) {
+bool read_instance_strategic_ptr(const CarryoverState& st, std::uintptr_t& strat_ptr) {
     if (st.fns.get_current_instance == nullptr) {
         return false;
     }
@@ -280,12 +280,18 @@ bool is_tactical_instance(const CarryoverState& st) {
     if (!read_uptr(inst, spec_off(st.spec, OffId::kInstSettings), settings_addr) || settings_addr == 0U) {
         return false;
     }
+    return read_uptr(uptr_to_void(settings_addr), spec_off(st.spec, OffId::kSettingsStrategic), strat_ptr);
+}
+
+bool is_tactical_instance(const CarryoverState& st) {
     std::uintptr_t strat_ptr = 0;
-    if (!read_uptr(uptr_to_void(settings_addr), spec_off(st.spec, OffId::kSettingsStrategic), strat_ptr)) {
-        return false;
-    }
     // Strategic instances carry a non-null strategic-context pointer; tactical instances have null.
-    return strat_ptr == 0U;
+    return read_instance_strategic_ptr(st, strat_ptr) && strat_ptr == 0U;
+}
+
+bool is_strategic_instance(const CarryoverState& st) {
+    std::uintptr_t strat_ptr = 0;
+    return read_instance_strategic_ptr(st, strat_ptr) && strat_ptr != 0U;
 }
 
 bool read_double_deref_comp_id(const CarryoverState& st, AddrId global_rva, std::uint16_t& out) {
@@ -1417,7 +1423,7 @@ std::uint32_t clear_veto_circles_locked(CarryoverState& st) {
 
 CarryErr op_get_region_state(DWORD region_id, RegionStateOut* out) {
     const CarryoverState& st = carryover_state();
-    if (!st.armed.load(std::memory_order_acquire) || out == nullptr) {
+    if (!st.armed.load(std::memory_order_acquire) || out == nullptr || !is_strategic_instance(st)) {
         return CarryErr::kUnavailable;
     }
     return query_region_state(region_id, out);
@@ -1464,7 +1470,7 @@ CarryErr op_add_work_veto_circle(VetoCircle circle, DWORD* out_count) {
         const SrwExclusiveGuard guard(st.state_lock);
         const std::uint32_t cur = st.veto_circle_count.load(std::memory_order_relaxed);
         if (cur >= kMaxVetoCircles) {
-            return CarryErr::kFull;
+            return CarryErr::kVetoFull;
         }
         idx = cur;
         st.veto_circles[idx] = circle;
@@ -1883,7 +1889,11 @@ struct ObjectLoc {
 };
 
 bool extract_object_loc(const CarryoverState& st, void* obj, ObjectLoc& out) {
-    if (obj == nullptr) {
+    if (obj == nullptr || !readable_range(obj, sizeof(std::uintptr_t))) {
+        return false;
+    }
+    const ObjMeta meta = read_obj_flags_and_id(st, obj);
+    if (!meta.ok) {
         return false;
     }
     const void* const pos = lookup_component(st, obj, AddrId::kCompIdPosition);
@@ -1898,9 +1908,7 @@ bool extract_object_loc(const CarryoverState& st, void* obj, ObjectLoc& out) {
         !read_finite_float_at(pos, spec_off(st.spec, OffId::kPosY), out.y)) {
         return false;
     }
-    if (!read_pod_at(obj, spec_off(st.spec, OffId::kGoId), out.id)) {
-        out.id = 0U;
-    }
+    out.id = meta.id;
     return true;
 }
 

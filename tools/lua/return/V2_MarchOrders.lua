@@ -38,8 +38,8 @@ local function make_hud()
         end
         assert(type(row2) == 'string', 'HUD')
         Misc.ListBoxText_Set_Text('designerTextListBox', row, row2, false)
-        state.shown = true
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+        state.shown = true
     end
     return {
         bind_march = function(title)
@@ -59,11 +59,16 @@ local function make_hud()
             if type(text) ~= 'string' or #text == 0 or #text > 38 then
                 return false
             end
+            local prev_title, prev_held = state.title, state.held
             if state.title == nil and type(title) == 'string' and #title > 0 then
                 state.title = title
             end
             state.held = text
-            render()
+            local ok, err = pcall(render)
+            if not ok then
+                state.title, state.held = prev_title, prev_held
+                error(err)
+            end
             return true
         end,
         hide_held = function()
@@ -172,6 +177,9 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
                 driver.tick()
             end
         end,
+        restored = function()
+            return not pending and driver ~= nil and driver.restored() == true
+        end,
         answer = function(data)
             if driver then
                 driver.answer(data)
@@ -270,6 +278,8 @@ local function hg_host(link, base_game, locate, ticket, ops)
         hide_notice = ops.hide_notice,
         remove_work = ops.remove_work,
         is_restoring = ops.is_restoring,
+        clear_work_veto = V2Engine.Clear_Work_Veto_Circles,
+        add_work_veto = V2Engine.Add_Work_Veto_Circle,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -320,7 +330,7 @@ local function install()
     local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
     local function is_restoring()
-        if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+        if V2Engine.Get_Native_Recreate_Suppressed() == false then
             return false
         end
         if restored_ready then
@@ -416,13 +426,18 @@ local function install()
         return require('V2.V2_HeldGround').attach(spec)
     end
     return bind(function(env, host, offer)
-        if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
-            restored_ready = true
-            assert(
-                env.log('DF native field ' .. offer.target.region .. ':' .. offer.target.depth) == true,
-                'lost log'
-            )
-            return
+        if offer.standing then
+            local suppressed = V2Engine.Get_Native_Recreate_Suppressed()
+            if suppressed ~= true then
+                -- An unavailable receipt proves neither native fill nor completed restoration.
+                restored_ready = suppressed == false
+                local status = restored_ready and 'native field ' or 'unknown restoration '
+                assert(
+                    env.log('DF ' .. status .. offer.target.region .. ':' .. offer.target.depth) == true,
+                    'lost log'
+                )
+                return
+            end
         end
         if offer.standing and offer.target.depth == 1 then
             local data = env.depthData

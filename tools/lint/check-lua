@@ -139,13 +139,23 @@ forbid() {
 accept 61 "return require('V2.Push')"
 accept 62 'return V2Engine.Set_Native_Recreate(true)'
 accept 62 'return V2Engine.Clear_Native_Recreate_Rules()'
+accept 62 'return V2Engine.Get_Region_State(19)'
+reject incorrect_standard_library_use 'V2Engine.Get_Region_State()' check_selene 62 -
 accept 62 'return V2Engine.Set_Native_Recreate_Rule(32, 2, "ALLIED")'
 reject incorrect_standard_library_use 'V2Engine.Set_Native_Recreate_Rule(32)' check_selene 62 -
 for i in 59 60 61 63 64 65 66; do
     forbid "$i" 'return V2Engine.Set_Native_Recreate_Rule'
     forbid "$i" 'return V2Engine.Clear_Native_Recreate_Rules'
+    forbid "$i" 'return V2Engine.Get_Region_State'
 done
 accept 63 'return V2Engine.Get_Native_Recreate_Suppressed()'
+accept 63 'return V2Engine.Clear_Work_Veto_Circles(), V2Engine.Add_Work_Veto_Circle(1, 2, 2200)'
+reject incorrect_standard_library_use 'V2Engine.Clear_Work_Veto_Circles(1)' check_selene 63 -
+reject incorrect_standard_library_use 'V2Engine.Add_Work_Veto_Circle(1, 2)' check_selene 63 -
+for i in 59 60 61 62 64 65 66; do
+    forbid "$i" 'return V2Engine.Clear_Work_Veto_Circles'
+    forbid "$i" 'return V2Engine.Add_Work_Veto_Circle'
+done
 accept 63 'return require("V2.V2_HeldGround"), Register_Object_Signal(nil, "ObjectCaptureEvent", function() end)'
 accept 63 'return Register_Object_Signal(nil, "ObjectStateChanged", function() end)'
 accept 63 'return Is_Timer_Active(Create_Timer()), Get_Timer_Remaining_Time(MapData.MainTimer)'
@@ -663,8 +673,13 @@ for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; d
 done
 
 accept 79 'PGServer.Set_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A"), MapData.SideAInfo.PlayerRef)'
+accept 79 'return PGGame.Get_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A")), MapData.SideAInfo.TeamRef'
+accept 79 'local orig = MainObjectiveTimerComplete
+function MainObjectiveTimerComplete(...)
+    return orig(...)
+end'
 accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
-accept 79 'Start_Timer(Create_Timer(), false, 41, function() end)'
+accept 79 'Start_Timer(Create_Timer(), false, 1, function() end)'
 accept 79 'Stop_Timer(Create_Timer())'
 accept 79 'return V2Engine.Log("INFO", "ok"), V2Engine.KV_Get("df.hg.19.2")'
 for bad in io os debug Force_Team_Win PGServer.Create_Object PGServer.Get_Current_Front_Battle_Count V2Engine.Remove_Structure Misc; do
