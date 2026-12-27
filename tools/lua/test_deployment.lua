@@ -249,6 +249,19 @@ local function interruptions(confirm, make, deploy)
         confirm(protected.hud == 'Cannot edit trenches near a held flag' and protected.offers == 0)
         protected.actions.close()
     end
+    -- One refused site and one protected survivor. Neither can be turned,
+    -- but the player still needs to know that the line has a gap.
+    local gap = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[90], receipt.missing[90] = nil, 'obstructed'
+        state.editable = function()
+            return false
+        end
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(gap.hud == 'Gaps - no trench ready to turn', gap.hud)
+    gap.select(31)
+    confirm(gap.hud == 'Cannot edit trenches near a held flag' and gap.offers == 0 and gap.sales == 0)
+    gap.actions.close()
     local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids[91] = nil -- damaged, but not part of this capture
         return deploy(state, env, field, bound, receipt)
@@ -433,7 +446,7 @@ local function cards(confirm, lib, make)
             open = function(_, rules)
                 assert(rules.util == env.rt.util, 'wrong push runtime')
                 return function()
-                    return 'complete', receipt
+                    return next(receipt.missing) and 'partial' or 'complete', receipt
                 end
             end,
         }

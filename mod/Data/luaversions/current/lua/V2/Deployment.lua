@@ -164,7 +164,8 @@ local function release(t, status, receipt)
     local host = orderHost(t)
     t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, orders or receipt))
     if not t.orders.available then
-        t.host.notice('No captured trench ready to turn')
+        local gap = 'Gaps - no trench ready to turn'
+        t.host.notice(status == 'partial' and gap or 'No captured trench ready to turn')
     elseif status == 'partial' then
         t.host.notice('Gaps - select empty captured trench')
     elseif t.orders.damaged and t.orders.damaged > 0 then
