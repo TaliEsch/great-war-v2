@@ -30,14 +30,10 @@
 - Only private `V2_TESTSalvage` can request `Set_Owner_Player` (two references). Check denial in all other probe VMs; no scoring, point, kill, clock or direct getter privileges here.
 - Preserve the restricted Lua 5.1 game environment; no host library access for mechanics. Only `V2_TESTBounds` can read the playable rectangle. `V2_TESTWork` can read named command objects and collect by classification for the Dig and Sites positive controls. The isolated `V2_TESTSites` formatter has no host globals. The Joints formatter shares its empty host. Only `MapScripts/V2_Joints.lua` can collect at a connection point. No player, server or mutation APIs.
 - The dedicated `V2_Handover` VM can query trench occupants and manage a game timer, never override scoring or issue unit orders. Host Lua is restricted to offline replays. M1 splits strategic, tactical and common receipt scripts. No stock manager writes, player orders or cross-role globals; check both negative probes and per-file host declarations.
-- Formatting is automated before PR submission; CI independently checks, never reformats.
-- No suppression, violation baseline, skipped files, disabled checks or deleted tests.
-- Config changes need a `lint-config` title, review, and may only get stricter.
+- Formatting is automated before PR submission; CI independently checks, never reformats. No suppression, violation baseline, skipped files, disabled checks or deleted tests. Config changes need a `lint-config` title, review, and may only get stricter.
 - Local stock inputs always come from main. Worker `work/` links never receive output. Missing inputs fail.
 - Passing this gate does not certify gameplay or replace independent review.
 ## Side effects
-- Setup downloads pinned dependencies outside version control, never game files.
-- Keep private caches, temporary inputs and reports out of source control.
+- Setup downloads pinned dependencies outside version control, never game files. Keep private caches, temporary inputs and reports out of source control.
 - PR preparation may create a single `style: format` commit on the named author branch only.
-- Local checks stay offline. CI provisions pinned tools only in its temporary venv.
-- No game, editor, profile or Steam access. Only local data/API and sample checks read private reference data. Vulture, jscpd and their negative controls run with the gate; mutation testing is a separate report-only user timer. Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
+- Local checks stay offline. CI provisions pinned tools only in its temporary venv. No game, editor, profile or Steam access. Only local data/API and sample checks read private reference data. Vulture, jscpd and their negative controls run with the gate; mutation testing is a separate report-only user timer. Nightly reports queue; pause mutation for game/editor activity or ≥85°C. Only active time counts.
