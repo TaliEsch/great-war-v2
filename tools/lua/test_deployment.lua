@@ -85,7 +85,7 @@ local function orders(s, h, receipt)
         end,
         answer = function(event, button)
             assert(event == 'card' and button == 'ok' and h.guard(true) and h.sell(30), 'wrong answer')
-            s.changed = h.changed(30, { line = '31|B03' }, true)
+            s.changed = h.changed(30, { line = '31|B03', hp = 800, maximum = 800 }, true)
         end,
         close = function()
             s.closed = true
@@ -217,11 +217,22 @@ local function scenario(confirm, rt, lib, back, fault)
 end
 
 local function interruptions(confirm, make, deploy)
+    local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[91] = nil -- damaged, but not part of this capture
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(intact.hud == 'Select an empty captured trench', intact.hud)
+    intact.select(30)
+    intact.choose('KEEP')
+    intact.choose('KEEP_CONFIRM')
+    confirm(intact.hud == 'Facing kept - free' and intact.sales == 0, intact.hud)
+    intact.actions.close()
+    -- P218b June, vm10: the live bridge accepted a receipt before selection.
     local interrupted = make(false, 'deploy', deploy)
     -- P218b June, vm10: the live bridge accepted this receipt before selection.
     confirm(
         interrupted.signals[1] == 'DF deployment complete F1'
-            and interrupted.hud == 'Select an empty captured trench'
+            and interrupted.hud == 'Select captured trench (1 damaged)'
     )
     interrupted.select()
     interrupted.buy()
@@ -239,7 +250,7 @@ local function interruptions(confirm, make, deploy)
     silent.buy()
     silent.wait(12)
     confirm(silent.missed and silent.sales == 1 and silent.bills == 1)
-    confirm(silent.hud == 'Trench turned - 1 Supply', silent.hud)
+    confirm(silent.hud == 'Trench turned - 1 Supply - 50% HP', silent.hud)
     silent.actions.close()
     local none = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids = { [80] = 1, [95] = 55 }
@@ -339,6 +350,7 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         return controls(s, driver)
     end
     local s = make(reverse, 'deploy', deploy, defending, receiptType and routes)
+    confirm(s.hud == 'Select captured trench (1 damaged)', s.hud)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
     s.select(31)
@@ -347,7 +359,7 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
     s.wait(11)
     confirm(s.sales == 1 and s.bills == 0, s.hud)
     s.wait(1)
-    confirm(s.bills == 1 and s.funds == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    confirm(s.bills == 1 and s.funds == 1 and s.hud == 'Trench turned - 1 Supply - 50% HP', s.hud)
     s.actions.close()
 end
 
@@ -419,7 +431,7 @@ local function cards(confirm, lib, make)
     s.select()
     s.choose('KEEP')
     s.choose('KEEP_CONFIRM')
-    confirm(s.hud == 'Facing kept - free' and s.sales == 0, s.hud)
+    confirm(s.hud == 'Facing kept - free - 50% HP' and s.sales == 0, s.hud)
     s.buy()
     s.select()
     s.choose('TURN')
@@ -431,7 +443,10 @@ local function cards(confirm, lib, make)
     s.buy()
     confirm(s.hud == 'Checking trench - wait to deploy' and s.bills == 0, s.hud)
     s.wait(12)
-    confirm(s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    confirm(
+        s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply - 50% HP',
+        s.hud
+    )
     s.actions.close()
     confirm(not table.concat(s.signals):match('need=settlement'))
 end

@@ -229,9 +229,9 @@ local function adapter(t)
                 h.unavailable(why)
             end
         end,
-        kept = function(id)
+        kept = function(id, work)
             log(t, 'kept ' .. id)
-            h.released(true)
+            h.released(true, work)
         end,
         sell = function(id)
             return sell(t, id)
@@ -297,6 +297,14 @@ local function prepare(t, receipt)
     guard(t, false)
     local seat = { player = id, side = t.side, heading = t.heading, works = works }
     local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
+    -- Only the verified, unoccupied captures in the human order book.
+    local damaged = 0
+    for _, work in pairs(works) do
+        if work.hp < work.maximum then
+            damaged = damaged + 1
+        end
+    end
+    driver.damaged = damaged
     driver.available = next(works) ~= nil
     if not driver.available then
         log(t, 'no eligible captured trench')
