@@ -379,7 +379,7 @@ end
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
+    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true, [85] = true })[region] == true
     local reversed = fault == 'retaken'
     alliedAttack = alliedAttack ~= reversed
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
@@ -433,6 +433,8 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Péronne: Maurepas',
                 'Péronne: Combles',
             },
+            [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
+            [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
                 'Meaux: Trocy-en-Multien',
                 'Meaux: Étrépilly',
@@ -741,6 +743,8 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     for _, defending in ipairs({ false, true }) do
         nativeTitle(confirm, open, exercise, configure, 16, 1, 'Château-Thierry', defending)
         nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz: Vionville', defending)
+        nativeTitle(confirm, open, exercise, configure, 57, 1, 'Hazebrouck: Wulvergem', defending)
+        nativeTitle(confirm, open, exercise, configure, 85, 1, 'Longwy: Beuveille', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
@@ -750,11 +754,11 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
-    for _, region in ipairs({ 24, 37 }) do
+    for _, region in ipairs({ 24, 37, 57 }) do
         confirm(lookup(data, region, 3) and not lookup(data, region, 4))
         levels[region] = { 1, 2, 3 }
     end
-    for _, region in ipairs({ 14, 105 }) do
+    for _, region in ipairs({ 14, 85, 105 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end

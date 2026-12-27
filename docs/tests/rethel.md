@@ -17,3 +17,11 @@ The second campaign omitted the intelligence mission. The player attacked from t
 The campaign reported a minor loss. National Supply fell from 2,000 to 1,900. Gold stayed at 6,000. National Will stood at 579 against 581. Château-Thierry still had four stars. No captured flag carried over. The player returned to the campaign map and exited normally.
 
 The old automatic check rejected an override on the first field. That restriction predates fixed openings. The graders checked the pictures and actual selection. The hold left the first field to native restoration. The suppression rule for field two applies **if the front advances**, not to a repeat on field one. Neither run proved the trench would be there in another battle.
+
+## The six openings offline
+
+At four stars, changing the attacking town must not change the ground. The same rule covers Thionville, Metz, Stenay, Soissons, Péronne and Château-Thierry. Thionville uses the three original instance names. The other five use a separate alias for each age.
+
+For each of the six openings we ran build 17044257’s trench selection with the early, middle and late names, both assignments of player and opponent, and four random draws. All 144 matched the original map’s label, damage year and four trench templates. The early map did not call for prop damage. The other two called for 1916 and 1918 respectively. At Thionville guns A and B stayed with the Allies in the south, C with the Germans in the north. Metz kept its German fort in the north.
+
+Separately, the engine selected Thionville by destination, attacking army, front age and prior battles. It returned no replacement for an unknown age or battle count. Both age boundaries (11 to 12 and 36 to 37) changed the appearance, not the army’s side. These checks cover the selector and opening scripts, not who actually occupies a fort in battle.

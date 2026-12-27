@@ -1,4 +1,4 @@
-# The Great War V2 0.27 · Deep Front and campaign orders
+# The Great War V2 0.28 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -12,19 +12,24 @@ Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. 
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
-As at Metz, these four regions each open on one of the game’s original battlefields. The choice is fixed even if you approach from a different town. As at Metz and Thionville, repeated fighting can change how the ground looks. You can still find your old line there. At three, two and one stars, look for these places:
+**Check the stars before choosing your attack.** At the start of May 1916, Soissons, Stenay and Péronne already have three stars out of four. You can fight at Pargny, Chassogne or Hardécourt without winning a battle first. Château-Thierry still has four stars. To reach Monthiers, the Germans need to take a star there, not at Rethel.
+
+At four stars all four towns use an original battlefield. The approach is fixed even if you attack from a different town. Repeated fighting can change how the ground looks without losing your line. At three, two and one stars, look for these places:
 
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In five more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
 - **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
 - **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
+- **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
+
+At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
