@@ -1730,6 +1730,10 @@ inline int verify_step4_work_veto_log_only(fake_step3::FakeVm& vm) {
     if (!build_ok || res.reason != 0U || w.validate_place_calls != val_before + 1) {
         return 163;
     }
+    if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
+                          {.ok = true, .reason = "Success", .code = 0.0})) {
+        return 163;
+    }
     if (!expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true) || w.engine_alloc_balance != 0) {
         return 164;
     }
@@ -1893,6 +1897,13 @@ inline int verify_step4_veto_mask_args(fake_step3::FakeVm& vm) {
     return expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true) ? 0 : 178;
 }
 
+inline bool verify_step4_veto_sector_probes(fake_step3::FakeVm& vm) {
+    return expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = -4280.0, .y = -5320.0, .facing = 0.0},
+                            {.ok = true, .reason = "Success", .code = 0.0}) &&
+           expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 520.0, .y = -5320.0, .facing = 0.0},
+                            {.ok = true, .reason = "Success", .code = 0.0});
+}
+
 inline int verify_step4_veto_sector_seam(fake_step3::FakeVm& vm, Step4World& w) {
     constexpr auto kBit23 = static_cast<double>(1U << 23U);
     if (!expect_add_veto_mask_ok(
@@ -1920,7 +1931,8 @@ inline int verify_step4_veto_sector_seam(fake_step3::FakeVm& vm, Step4World& w) 
     FakePlaceRawResult r_leg{};
     const bool leg_ok = call_validate_build_impl(q_leg.data(), &r_leg);
     free_place_result_eff(r_leg);
-    if (!leg_ok || r_leg.reason != 0U || w.validate_place_calls != val_before + 1) {
+    if (!leg_ok || r_leg.reason != 0U || w.validate_place_calls != val_before + 1 ||
+        !verify_step4_veto_sector_probes(vm)) {
         return 181;
     }
     const float saved_x = w.pos10.x;
