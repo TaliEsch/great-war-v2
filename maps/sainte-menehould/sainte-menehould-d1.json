@@ -303,7 +303,7 @@
     }
   ],
   "woods_and_water_summary": {
-    "real_etatmajor_woodland_pct": 22.79,
+    "real_etatmajor_woodland_pct": 20.236,
     "period_wood_addition_xy": [
       [-14400,16200],[-5400,16200],[-5630,14700],[-6100,13200],
       [-6070,12500],[-5090,12930],[-3880,13590],[-2820,13780],
@@ -315,6 +315,6 @@
       [-12200,2840],[-13500,3960],[-13930,5510],[-13510,7650],
       [-12670,8670],[-11680,9660],[-11650,10080],[-14400,9900]
     ],
-    "note": "Survey 5 plus the olive spur from the Allied seat down to the lower lane on the IGN staff sheet. Select broken stands on the addition only; keep the blue meadow and summit open."
+    "note": "Bois des Allieux covers Hill 236 on the staff sheet. Use the reviewed opening survey alone. The earlier olive spur is a comparison, not another stand. Keep the Branière meadow and summit open."
   }
 }
