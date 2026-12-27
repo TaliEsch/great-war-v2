@@ -162,7 +162,7 @@ int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kin
         tail = _snprintf(dst, rem, "mode=observe hooks=%lu hook_err=%s armed=0 shutdown=%lu\n", status.obs.hooks,
                          hook_err_name(status.obs.hook_err), status.shutdown);
     }
-    return (tail > 0 && static_cast<size_t>(tail) < rem) ? (head + tail) : -1;
+    return (tail > 0 && std::cmp_less(tail, rem)) ? (head + tail) : -1;
 }
 bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, HostKind kind, const ArmedStatus& status) {
     std::array<char, 352> line2{};
