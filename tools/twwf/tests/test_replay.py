@@ -191,19 +191,18 @@ class Replay(unittest.TestCase):
             for frame in self.run_dir.glob("*.png"):
                 frame.unlink()
 
-    def test_crash_during_fade(self):
-        self.env["time"].sleep.side_effect = lambda _: self.phase.write_bytes(b"00:06:45 CRASH dialog\nnext line")
+    def interrupt_fade(self, report):
+        self.env["time"].sleep.side_effect = lambda _: self.phase.write_bytes(report)
         with self.assertRaises(ValueError):
             self.replay("P99b", "briefing")
         self.assertEqual(self.commands.call_args.args[0], "game-click")
         self.assertEqual(len(self.inputs()), 1)
 
+    def test_crash_during_fade(self):
+        self.interrupt_fade(b"00:06:45 CRASH dialog\nnext line")
+
     def test_stop_during_fade(self):
-        self.env["time"].sleep.side_effect = lambda _: self.phase.write_bytes(b"STOP\n")
-        with self.assertRaises(ValueError):
-            self.replay("P99b", "briefing")
-        self.assertEqual(self.commands.call_args.args[0], "game-click")
-        self.assertEqual(len(self.inputs()), 1)
+        self.interrupt_fade(b"STOP\n")
 
     def test_stop_before_first_action_and_phase_integrity(self):
         for content in (b"STOP", b"Crashed!", b"post-crash", b"x" * (self.env["PHASE_LIMIT"] + 1)):
