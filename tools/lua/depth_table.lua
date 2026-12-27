@@ -33,6 +33,10 @@ local function campaign(cfg, rule)
         for depth, name in pairs(route.sites) do
             local leaf = assert(rule.field(cfg, region, depth)).instance
             local site = cfg.sites[name]
+            -- A depth belongs in the selector, never in the deployment heading.
+            if not site.stock then
+                assert(not site.title:find('%f[%w]D%d+%f[%W]'), 'depth in deployment heading: ' .. name)
+            end
             local function add(instance, low, high)
                 assert(#instance <= 128, 'long map name')
                 local function place(faction, marker)

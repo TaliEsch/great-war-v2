@@ -111,8 +111,15 @@ local function signals(env, h)
         return 'stock', data, nil, ...
     end
     env.Misc = {
-        ListBoxText_Set_Text = function(box, row, text, hidden)
-            assert(box == 'designerTextListBox' and hidden == false, 'unexpected deployment callback')
+        ListBoxText_Set_Text = function(box, row, text, translate)
+            assert(
+                box == 'designerTextListBox' and translate == (text == h.textId),
+                'unexpected deployment callback'
+            )
+            if h.textId and row == 'designerTextListBoxrow1' then
+                assert(translate and text == h.textId, 'expected translated heading')
+                text = h.expected
+            end
             if row == 'designerTextListBoxrow1' then
                 h.heading = text
             else
@@ -315,6 +322,16 @@ local function originalLookup(env, h)
 end
 
 -- P229a reached the right part of Metz without ever seeing Vionville.
+local function expectedTitle(h, region, depth, title, defending)
+    if title then
+        h.expected = (defending and 'Defending ' or 'Attacking ') .. title
+        if title:find('[^ -~]') then
+            local role = defending and 'DEFEND' or 'ATTACK'
+            h.textId = string.format('TEXT_V2_FIELD_%s_%d_%d', role, region, depth)
+        end
+    end
+end
+
 -- Native placement needs a heading, not the March order handlers or a new objective.
 local function nativeTitle(confirm, open, exercise, configure, region, depth, title, defending, fault)
     local function bind(env, h)
@@ -323,7 +340,7 @@ local function nativeTitle(confirm, open, exercise, configure, region, depth, ti
             originalLookup(env, h)
         end
         h.stock, h.text = 'Capture objectives', 'Capture objectives'
-        h.expected = title and ((defending and 'Defending ' or 'Attacking ') .. title)
+        expectedTitle(h, region, depth, title, defending)
         h.values['df.g'] = 'index'
         if defending then
             local a, b = h.sides()
@@ -368,62 +385,62 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
-            [14] = { 'Ste-Menehould D0 Cheppy', 'Ste-Menehould D1 Vauquois' },
+            [14] = { 'Sainte-Menehould: Cheppy', 'Sainte-Menehould: Vauquois' },
             [16] = {
-                'Chateau-Thierry D0',
-                'Chateau-Thierry D1 Monthiers',
-                'Chateau-Thierry D2 Givry',
-                'Chateau-Thierry D3 Belleau',
+                'Château-Thierry',
+                'Château-Thierry: Monthiers',
+                'Château-Thierry: Givry',
+                'Château-Thierry: Belleau',
             },
             [19] = {
-                'Verdun D0 Ville-dvt-Chaumont',
-                'Verdun D1 Bois des Caures',
-                'Verdun D2 Beaumont',
-                'Verdun D3 Louvemont',
+                'Verdun: Ville-dvt-Chaumont',
+                'Verdun: Bois des Caures',
+                'Verdun: Beaumont',
+                'Verdun: Louvemont',
             },
             [20] = {
-                'Metz D0',
-                'Metz D1 Vionville',
-                'Metz D2 Rezonville',
-                'Metz D3 Gravelotte',
+                'Metz',
+                'Metz: Vionville',
+                'Metz: Rezonville',
+                'Metz: Gravelotte',
             },
             [23] = {
-                'Soissons D0',
-                'Soissons D1 Pargny',
-                'Soissons D2 Chemin des Dames',
-                'Soissons D3 Aizy-Jouy',
+                'Soissons',
+                'Soissons: Pargny',
+                'Soissons: Chemin des Dames',
+                'Soissons: Aizy-Jouy',
             },
-            [24] = { 'Compiegne D0 Dives', 'Compiegne D1 Thiescourt', 'Compiegne D2 Ridge 171' },
+            [24] = { 'Compiègne: Dives', 'Compiègne: Thiescourt', 'Compiègne: Ridge 171' },
             [32] = {
-                [2] = 'Thionville D1 Bezonvaux',
-                [3] = 'Thionville D2 Ornes',
-                [4] = 'Thionville D3 Gremilly',
+                [2] = 'Thionville: Bezonvaux',
+                [3] = 'Thionville: Ornes',
+                [4] = 'Thionville: Grémilly',
             },
             [33] = {
-                'Stenay D0',
-                'Stenay D1 Chassogne',
-                'Stenay D2 Villers-devant-Dun',
-                'Stenay D3 Bois de Tailly',
+                'Stenay',
+                'Stenay: Chassogne',
+                'Stenay: Villers-devant-Dun',
+                'Stenay: Bois de Tailly',
             },
             [37] = {
-                'Villers-B. D0 Bois du Sart',
-                'Villers-B. D1 Bayonvillers',
-                'Villers-B. D2 Lamotte',
+                'Villers-Bretonneux: Sart',
+                'Villers-Bretonneux: Bayonv.',
+                'Villers-Bretonneux: Lamotte',
             },
             [40] = {
-                'Peronne D0',
-                'Peronne D1 Hardecourt',
-                'Peronne D2 Maurepas',
-                'Peronne D3 Combles',
+                'Péronne',
+                'Péronne: Hardécourt',
+                'Péronne: Maurepas',
+                'Péronne: Combles',
             },
             [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
             [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
-                'Meaux D0 Trocy-en-Multien',
-                'Meaux D1 Etrepilly',
-                'Meaux D2 Barcy-Chambry',
+                'Meaux: Trocy-en-Multien',
+                'Meaux: Étrépilly',
+                'Meaux: Barcy-Chambry',
             },
-            [105] = { 'Labuissiere D0 Loos', 'Labuissiere D1 Crassier' },
+            [105] = { 'Labuissière: Loos', 'Labuissière: Crassier' },
         })[region]
     end
     local approach = level == 1
@@ -446,7 +463,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         if approach then
             originalLookup(env, h)
         end
-        h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
+        expectedTitle(h, region, depth, titles[depth], defending)
         h.values['df.g'] = 'index'
         h.link.Get_Native_Recreate_Suppressed = function()
             return true, region, depth, alliedAttack and 'ALLIED' or 'GERMAN'
@@ -538,7 +555,7 @@ local function fill(confirm, open, values, fault, configure, dated, retaken)
             return not retaken
         end
         if alias then
-            h.expected, h.checked = retaken and 'Defending Metz D0' or 'Attacking Metz D0', true
+            h.expected, h.checked = retaken and 'Defending Metz' or 'Attacking Metz', true
         end
         for k, v in pairs(values) do
             h.values[k] = v
@@ -724,12 +741,12 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         fill(confirm, open, index, fault, configure, 'replaced', true)
     end
     for _, defending in ipairs({ false, true }) do
-        nativeTitle(confirm, open, exercise, configure, 16, 1, 'Chateau-Thierry D0', defending)
-        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz D1 Vionville', defending)
+        nativeTitle(confirm, open, exercise, configure, 16, 1, 'Château-Thierry', defending)
+        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz: Vionville', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
-        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz D1 Vionville', false, fault)
+        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz: Vionville', false, fault)
     end
     local data = configure(lib('Mechanics/depthData'))
     local lookup = lib('Mechanics/depth').field

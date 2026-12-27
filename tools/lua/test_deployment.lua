@@ -216,7 +216,23 @@ local function scenario(confirm, rt, lib, back, fault)
     choose(confirm, s, ctrl, fault)
 end
 
-local function interruptions(confirm, make, deploy)
+local function freeRestoration(confirm, make, deploy)
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = make(false, 'deploy', deploy)
+        s.fault = fault
+        s.select()
+        s.buy()
+        s.wait(12)
+        local trench = assert(s.list[s.right], 'missing restored trench')
+        confirm(s.right ~= 31 and trench.hp == 401.5 and trench.facing == s.oldAngle)
+        confirm(trench.name == s.from and s.wounds == 1)
+        confirm(s.sales == 1 and s.bills == 0 and s.funds == 2)
+        confirm(s.hud == 'Facing restored - free - 50% HP', s.hud)
+        s.actions.close()
+    end
+end
+
+local function protectedTrenches(confirm, make, deploy)
     -- The only damaged trench is protected. With its neighbour also
     -- protected there is no order to advertise, even on a full landing.
     for _, both in ipairs({ false, true }) do
@@ -233,6 +249,22 @@ local function interruptions(confirm, make, deploy)
         confirm(protected.hud == 'Cannot edit trenches near a held flag' and protected.offers == 0)
         protected.actions.close()
     end
+    -- One refused site and one protected survivor. Neither can be turned,
+    -- but the player still needs to know that the line has a gap.
+    local gap = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[90], receipt.missing[90] = nil, 'obstructed'
+        state.editable = function()
+            return false
+        end
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(gap.hud == 'Gaps - no trench ready to turn', gap.hud)
+    gap.select(31)
+    confirm(gap.hud == 'Cannot edit trenches near a held flag' and gap.offers == 0 and gap.sales == 0)
+    gap.actions.close()
+end
+
+local function interruptions(confirm, make, deploy)
     local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids[91] = nil -- damaged, but not part of this capture
         return deploy(state, env, field, bound, receipt)
@@ -417,7 +449,7 @@ local function cards(confirm, lib, make)
             open = function(_, rules)
                 assert(rules.util == env.rt.util, 'wrong push runtime')
                 return function()
-                    return 'complete', receipt
+                    return next(receipt.missing) and 'partial' or 'complete', receipt
                 end
             end,
         }
@@ -439,6 +471,8 @@ local function cards(confirm, lib, make)
         local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
         return controls(s, driver)
     end
+    freeRestoration(confirm, make, deploy)
+    protectedTrenches(confirm, make, deploy)
     interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
     local occupied = s.link.Get_Trench_Occupied

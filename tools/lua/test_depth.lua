@@ -413,6 +413,11 @@ local function aliases(confirm, rule, integrated, rt, export)
 end
 
 local function campaignRows(confirm, rule, integrated, rt, export, header)
+    local obsolete = rule.for_region(integrated, 19, rt.util)
+    for _, title in ipairs({ 'Verdun D0', 'Verdun D1 Bois des Caures', 'D2: Beaumont' }) do
+        obsolete.sites.verduna.title = title
+        confirm(not pcall(export, obsolete, rule), title)
+    end
     local rows = expectedRows(header)
     rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
     for i = 2, #rows do
