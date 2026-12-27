@@ -15,8 +15,10 @@ def grid_registry():
     # Wine creates a group-writable prefix inside the private Copy 2 root.
     # Do not relax directory() for any other path or any other mode of the stager.
     bridge_directory(COPY2_ROOT)
-    require(COPY2_ROOT.lstat().st_gid == root.lstat().st_gid == os.getgid())
-    require(stat.S_IMODE(root.lstat().st_mode) in (0o700, 0o750, 0o755, 0o775))
+    st = root.lstat()
+    require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid())
+    require(COPY2_ROOT.lstat().st_gid == st.st_gid == os.getgid())
+    require(stat.S_IMODE(st.st_mode) in (0o700, 0o750, 0o755, 0o775))
     path = root / "user.reg"
     data = regular(path, GRID_REG_LIMIT)
     perms = stat.S_IMODE(path.lstat().st_mode)

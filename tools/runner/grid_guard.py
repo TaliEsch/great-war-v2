@@ -76,8 +76,15 @@ def grid_evidence(run):
 def grid_stage(args, game, mods, stock, log, payload, parts, saved):
     STAGE_DIR.mkdir(mode=PRIVATE)
     trees = STAGE_DIR / "mods"
+    trees.mkdir(mode=PRIVATE)
     for root, members in ((STAGE_DIR, payload), (trees, parts)):
         for name, raw in members.items():
+            # Only names from the two closed inventories reach here. Create every
+            # level privately, even if the caller supplied a permissive umask.
+            for parent in reversed(Path(name).parents):
+                path = root / parent
+                path.mkdir(mode=PRIVATE, exist_ok=True)
+                bridge_directory(path)
             write_exclusive(root / name, raw, mode=0o600)
     record = {
         "step": 4, "run_id": args.run_id, "grid_pin": args.grid_pin_sha256,
