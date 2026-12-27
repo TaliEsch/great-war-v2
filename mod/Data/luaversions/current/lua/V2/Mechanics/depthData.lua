@@ -10,6 +10,7 @@
 ---@field parent? string # Fixed approach; exact stock lookup for the dated control orientation.
 ---@field stock? boolean
 ---@field late? string
+---@field early? string # Base leaf of a fixed family. Omitted in the native-only pilot.
 
 ---@class V2DepthRoute
 ---@field frame? string # Registered play bounds and no-build strips.
@@ -49,7 +50,7 @@ return {
     victory = 'TacticalGreatVictory',
     ground = { 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2' },
     -- Played 1916 campaign (P109, P132, P135, P218a). The suffix names the art, not the attacker.
-    -- The French command stays south on both approaches. Map 02 is a source, never a replacement.
+    -- The French command stays south on both approaches. Only the player atlas fixes Map 02 on every border.
     sites = {
         opening = {
             instance = 'FAR_20X25_MAP_02_000_ALLIED_1916',

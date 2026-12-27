@@ -459,10 +459,11 @@ class CombinedTrialTest(DailyPair):
                 ],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 4)
+            self.assertEqual(len(seats), 5)
             for name, script in (
                 (march.ALLIES, "Bread"),
                 (pilot.GERMAN, "MarchLaunch"),
+                ("FAR_20X25_MAP_02_000_ALLIED", "MarchOrders"),
                 (march.HOME, "MarchOrders"),
                 (march.LATE, "MarchOrders"),
             ):

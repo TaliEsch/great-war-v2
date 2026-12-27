@@ -262,6 +262,20 @@ return function(confirm, fixture, source)
     local function make()
         return fixture_for(fixture, source, 32, 2)
     end
+    local _, _, _, lib = fixture.mechanic('depth', source)
+    local data = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    local function opening()
+        local host = fixture_for(fixture, source, 32, 1, data)
+        host.facts.age, host.facts.previous = 0, 0
+        return host
+    end
+    local wrong = opening()
+    confirm(not wrong.open() and wrong.reads == 0 and not wrong.final)
+    local early = opening()
+    early.facts.instance = data.sites.opening.early
+    confirm(early.open()())
+    early.final()
+    confirm(early.values['df.field'] == '32:1:0:0' and early.reads == 2)
     local same = make()
     return_to(confirm, same)
     same.facts.age = 18

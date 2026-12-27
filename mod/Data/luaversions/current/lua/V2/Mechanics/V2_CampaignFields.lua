@@ -5,6 +5,8 @@
 ---@return V2DepthData
 return function(data)
     -- D0 means full strength, not the first battle the player happens to see.
+    -- Every border into Thionville uses this family, including a newly opened front.
+    data.sites.opening.early = 'FAR_20X25_MAP_02_000_ALLIED'
     data.sites.bezonvaux.title = 'Thionville D1 Bezonvaux'
     data.sites.ornes.title = 'Thionville D2 Ornes'
     data.routes[19].sites = { 'verduna', 'verdunb', 'verdunc', 'verdund' }

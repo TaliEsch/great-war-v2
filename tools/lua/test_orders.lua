@@ -315,9 +315,12 @@ return function(confirm, fixture, source, player)
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true
-    local function make(reverse, fault, deploy, defending)
+    local function make(reverse, fault, deploy, defending, opening)
         return player(reverse, fault, function(s)
             local map = depth.field(routes, (reverse ~= (defending == true)) and 19 or 32, 2)
+            if opening then
+                map = assert(depth.field(opening, 32, 1, 18, 2))
+            end
             if fault == 'allies north' then
                 map.frame = 'compact'
                 map.homeX, map.homeY, map.awayX, map.awayY = 6260, 10020, -6700, -8380
@@ -327,7 +330,7 @@ return function(confirm, fixture, source, player)
                     s.list[id].name, s.list[id].facing = s.from, s.oldAngle
                 end
             end
-            local field = carry.battle(base, map, 18, 0, rt.util)
+            local field = carry.battle(base, map, 18, opening and 2 or 0, rt.util)
             board(s, field, reverse)
             local adapter, receipt = landing(s, field, reverse)
             if fault == 'enemy' then

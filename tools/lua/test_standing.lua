@@ -215,7 +215,7 @@ local function fullFront(confirm, env, transport, standing, saved)
             local report = env.carry.decode(box.values[slot], loaded.ticket, visit.field, env.rt.util)
             confirm(report.count == 192 and report.instance == visit.field.instance)
             local prefix = table.concat({ region, depth, side, '' }, ':')
-            local leaves = site.stock and { site.instance, site.late } or { 'override' }
+            local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
             for _, leaf in ipairs(leaves) do
                 confirm(
                     (box.rules[prefix .. leaf] == true) == (depth ~= hold),

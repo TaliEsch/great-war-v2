@@ -267,10 +267,14 @@ end
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 -- The mixed receipt also names the other command and one of our own rear
 -- works. Neither belongs in the captured strip the card may operate on.
-local function mixed(make, lib, confirm, reverse, defending)
+local function mixed(make, lib, confirm, reverse, defending, receiptType)
+    local routes = lib('Mechanics/depthData')
+    if receiptType then
+        routes = lib('Mechanics/V2_CampaignFields')(routes)
+    end
     local seat, army = reverse and 'GERMAN' or 'ALLIED', reverse and 'F2' or 'F1'
     local function deploy(s, env, field, bound, receipt)
-        env.depthData, env.orders = lib('Mechanics/depthData'), lib('TurnOrders')
+        env.depthData, env.orders, env.depth = routes, lib('TurnOrders'), lib('Mechanics/depth')
         local allowed = bound.guard
         bound.guard = function(target, owner)
             return allowed(target, owner == 'both' and army or owner)
@@ -302,6 +306,7 @@ local function mixed(make, lib, confirm, reverse, defending)
             return true
         end
         local wrong, opposite = true, true
+        local name = receiptType == 'native' and field.instance or nil
         local attack = field.region == 32 and 'ALLIED' or 'GERMAN'
         s.link.suppressed = function()
             return true,
@@ -309,7 +314,7 @@ local function mixed(make, lib, confirm, reverse, defending)
                 field.depth,
                 opposite and 'wrong' or attack,
                 nil,
-                wrong and 'FOREIGN' or nil
+                wrong and 'FOREIGN' or name
         end
         local offer = { standing = true, target = field }
         local open = lib('Deployment').open
@@ -317,11 +322,17 @@ local function mixed(make, lib, confirm, reverse, defending)
         opposite = false
         confirm(not open(true, env, s, offer, seat))
         wrong = false
+        if receiptType then
+            confirm(field.instance == routes.sites.opening.late)
+            field.previous = 1 -- middle band: neither a matching name nor an override suffices
+            confirm(not open(true, env, s, offer, seat))
+            field.previous = 2
+        end
         confirm(not open(true, env, s, offer, reverse and 'ALLIED' or 'GERMAN'))
         local driver = assert(open(true, env, s, offer, seat))
         return controls(s, driver)
     end
-    local s = make(reverse, 'deploy', deploy, defending)
+    local s = make(reverse, 'deploy', deploy, defending, receiptType and routes)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
     s.select(31)
@@ -466,6 +477,10 @@ return function(confirm, fixture, source, make, fresh, relief)
     mixed(make, lib, confirm, true)
     mixed(make, lib, confirm, false, true)
     mixed(make, lib, confirm, true, true)
+    for _, receiptType in ipairs({ 'native', 'substitute' }) do
+        mixed(make, lib, confirm, false, false, receiptType)
+        mixed(make, lib, confirm, true, true, receiptType)
+    end
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)

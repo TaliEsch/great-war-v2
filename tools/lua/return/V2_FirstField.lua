@@ -250,11 +250,13 @@ end
 
 -- Generated fields use their own templates. Start still selects by command position.
 local function templates(early)
-    local custom, parents = {}, {}
+    local custom, mapped = {}, {}
     local data = require('V2.Mechanics.depthData')
     for _, site in pairs(data.sites) do
-        if site.parent then
-            parents[site.instance] = site.parent
+        if site.early then
+            mapped[site.early], mapped[site.instance], mapped[site.late] = true, true, true
+        elseif site.parent then
+            mapped[site.instance] = true
         elseif not site.stock then
             custom[site.instance] = true
         end
@@ -265,7 +267,7 @@ local function templates(early)
         local id = Get_Instance_Name()
         local leaf = type(id) == 'string' and id:upper()
         if not custom[leaf] then
-            local entry = early(leaf, parents[leaf] and data)
+            local entry = early(leaf, mapped[leaf] and data)
             if entry == false then
                 return
             end

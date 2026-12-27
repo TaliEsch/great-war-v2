@@ -43,9 +43,9 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "380e85083adf1dd834986d8badc5bfb1e53445af626817c4a3f27f3ee0ad62c4",
+    "V2_FirstField": "71bd395b590d0073b04e7d83d8c4bf686016df811cffad367e3fef5fa4ff0673",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "8e8835119a751f52ae3d2158fb3a352cc08eb1e5497fed82046281a8b1707d6c",
+    "V2_MarchOrders": "9b57cb092db4bdf4f8ee7b5081438c17ac966c128f3672c7f3fe8e707db872e6",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -79,6 +79,9 @@ require('MapScripts.V2_Ground_Frost')""",
 def _register(files):
     march._maps(files)
     entries = ET.fromstring(files[march.CAMPAIGN])
+    # The bare leaf is the first age band, not a parent alias.
+    opening = ET.SubElement(entries, "Instance", Name=march.HOME.removesuffix("_1916"), Modify="")
+    ET.SubElement(opening, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchOrders.lua"
     allied = entries.find(f"Instance[@Name='{march.ALLIES}']/LuaMapScriptName")
     pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
     allied.text = r"lua\MapScripts\V2_Bread.lua"

@@ -353,7 +353,35 @@ return function(confirm, fixture, source, export)
     for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
         rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
     end
-    confirm(export(integrated, rule) == table.concat(rows))
+    rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
+    for i = 2, #rows do
+        rows[i] = rows[i]:sub(1, -2) .. ',0,0,0\n'
+    end
+    local family = 'FAR_20X25_MAP_02_000_ALLIED'
+    local function dated(age, count, suffix)
+        local map = assert(rule.field(integrated, 32, 1, age, count))
+        confirm(map.instance == family .. suffix and map.early == family)
+    end
+    dated(0, 0, '')
+    dated(0, 1, '')
+    dated(11, 0, '')
+    dated(1, 1, '_1916')
+    dated(25, 1, '_1916')
+    dated(26, 1, '_1918')
+    dated(999, 9999, '_1918')
+    confirm(not rule.field(integrated, 32, 1, -1, 0))
+    confirm(not rule.field(integrated, 32, 1, 0, -1))
+    local bad = rule.for_region(integrated, 32, rt.util)
+    for _, key in ipairs({ false, '', family .. '_1916', 'FAR_20X25_MAP_06_000_ALLIED' }) do
+        bad.sites.opening.early = key
+        confirm(not pcall(export, bad, rule))
+    end
+    rows[#rows + 1] = '32,1,ANY,' .. family .. ',-1,11,0,11\n'
+    rows[#rows + 1] = '32,1,ANY,' .. family .. '_1916,-1,11,12,36\n'
+    rows[#rows + 1] = '32,1,ANY,' .. family .. '_1918,-1,11,37,2147483647\n'
+    local columns = table.remove(rows, 1)
+    table.sort(rows)
+    confirm(export(integrated, rule) == columns .. table.concat(rows))
     regional(confirm, rt, integrated)
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({
