@@ -16,6 +16,12 @@ The pictures are the menu and the list, not a stock deployment. The [two copies]
 
 Claude checked the process record: the same client and server ran throughout. The new choice was saved with zero enabled mods, but the old selection still applied to that process. A new background is not a restart. Check the list on the next approved cold start, not in an extra launch.
 
+## What changed on a cold start
+
+**P237b · 27 Dec.** At 20:45 UTC Tester2 started the same build afresh. The ten files matched P237a. Only the run ID in the separate pin changed. This time all eight Mod Manager boxes were empty (`02`), including OvertheTop. The highlight on AI Mod was the selected row, not a tick. Tester2 cancelled and entered **Crossroads Town** as the Allies, Early War, with the starting trenches provided.
+
+On the same view of the Allied HQ, the deployment bar changed from trenches (`09`) to the infantry list (`10`), then **British Infantry** was selected (`11`). The card opened, a line pointed at the highlighted trench, and empty places appeared over the works. The game still showed **0/30**, **6,582 Supply**, **20:00** and **Begin Battle**. This was an infantry preview, not a trench order.
+
 ## What the player should see
 
 Use one unmodified offline skirmish against the computer. Keep the main menu and the Mod Manager list with nothing active or pending. Cancel without changes. Record the side and field, reach deployment, and show an infantry selection or an open unit card. If the card is only available during army selection, keep that pair and report it separately from deployment. Leave without placing the company or starting the battle. Show the return to the menu and exit normally.
