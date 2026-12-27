@@ -203,9 +203,9 @@ def _sectors(rev, files):
             parent = spec["parent"].replace("X", "x", 1)
             pkg.require(parent.endswith("_1916") and spec["leaf"].endswith("_1916"))
             for date, suffix in (("_1914", ""), ("_1916", "_1916"), ("_1918", "_1918")):
-                name = spec["leaf"].removesuffix("_1916") + date
+                alias = spec["leaf"].removesuffix("_1916") + date
                 source = parent.removesuffix("_1916") + suffix
-                entry = ET.SubElement(entries, "Instance", Name=name, Variant=source)
+                entry = ET.SubElement(entries, "Instance", Name=alias, Variant=source)
                 ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
             continue
         path = f"maps/{name}/land.json"
