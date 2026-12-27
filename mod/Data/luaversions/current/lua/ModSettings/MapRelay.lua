@@ -17,6 +17,8 @@ local M = {}
 local MOD_ID = CheatsData.mod_id
 local META_NONCE = 'relay_nonce'
 local META_SEQ = 'relay_kv_seq'
+local NO_ADDON_SUBTITLE = 'Changes here do not carry over between the campaign map and battles. '
+    .. 'Install the Great War V2 add-on for that.'
 
 local function is_return_pending(vstate)
     return not vstate.return_synced and Bridge.is_tactical_return_active(vstate)
@@ -110,9 +112,27 @@ local function forward_to_ai(get_ai_player, ai_func_name, key, new_val)
     return false
 end
 
-local function ensure_spec_registered()
-    if Server.get(MOD_ID, 'gold_bonus') == nil then
-        Server.register(Spec)
+---@param kv_available boolean
+---@return ModSettingsSpec
+local function build_effective_spec(kv_available)
+    if kv_available then
+        return Spec
+    end
+    return {
+        mod_id = Spec.mod_id,
+        title = Spec.title,
+        subtitle = NO_ADDON_SUBTITLE,
+        version = Spec.version,
+        order = Spec.order,
+        settings = Spec.settings,
+    }
+end
+
+local function ensure_spec_registered(vstate)
+    local kv_avail = Bridge.is_kv_available(vstate)
+    if Server.get(MOD_ID, 'gold_bonus') == nil or vstate.registered_kv_avail ~= kv_avail then
+        Server.register(build_effective_spec(kv_avail))
+        vstate.registered_kv_avail = kv_avail
     end
 end
 
@@ -120,7 +140,7 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
     if not vstate.before_bound then
         vstate.before_bound = true
         Server.on_before_dispatch(function(msg)
-            ensure_spec_registered()
+            ensure_spec_registered(vstate)
             if msg == 'MODSETTINGS_REQUEST_SYNC' then
                 M.sync_from_kv(mode, vstate)
             elseif msg == 'MODSETTINGS_SET' then

@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf import game_data, march, pilot
+from tools.twwf import game_data, march, pilot, player_mod_settings
 from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
@@ -36,7 +36,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "26"
+VERSION_LOW = "27"
 FRONT = (
     "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
@@ -274,6 +274,7 @@ def check_player(files):
     rest = files.copy()
     for key, pin in ADAPTERS.items():
         pkg.require(pkg.digest(rest.pop(march.SCRIPTS + key + ".lua")) == pin)
+    player_mod_settings.verify_and_strip(rest)
     pkg.player_only(rest)
     # The authenticated Relief listener observes a stock Continue choice. It
     # does not send any choice. Require its exact passive comparison once.
@@ -350,6 +351,7 @@ def assemble(rev, pair, order, art):
         ("ornes", "revised-ornes", "revised", "revised-lines"),
     ):
         pkg._southern_field(rev, files, spec)
+    player_mod_settings.attach(rev, files)
     check_player(files)
     return files
 
@@ -371,6 +373,7 @@ def replay(root, stock=None):
         "test_trench_siting",
     ):
         subprocess.run([lua, "tools/lua/" + script + ".lua", *paths, "front"], cwd=pkg.ROOT, check=True)
+    subprocess.run([lua, "tools/lua/test_ai_cheats.lua", str(root / pkg.LUA) + "/", "front"], cwd=pkg.ROOT, check=True)
 
 
 def validate(root, pair, stock, validate_pair):

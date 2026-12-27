@@ -699,6 +699,15 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsTacRelay.lua'] 
         MapData = {fields = {SideBInfo = {fields = {'PlayerRef'}}}}
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua'] = {
+    read_globals = {'require'}
+}
+files['tools/lua/V2_ModSettingsMarchRelay.lua'] = {
+    read_globals = {'require'}
+}
+files['tools/lua/V2_ModSettingsApproachRelay.lua'] = {
+    read_globals = {'require'}
+}
 files['tools/lua/V2_TESTAiCheats.lua'] = {
     read_globals = {
         V2Engine = {fields = {'Log'}}
