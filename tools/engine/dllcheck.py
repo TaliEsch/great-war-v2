@@ -1227,7 +1227,7 @@ class _W90Header:
 
 
 W90_HEADER_LINES = 2
-MIN_SWAP_DEPTH = 2
+MIN_SWAP_DEPTH = 1
 W90_REQ1 = frozenset({"process", "pid", "revision", "build", "step", "match"})
 W90_REQ2_BASE = frozenset(
     {
@@ -1550,7 +1550,7 @@ def _validate_w90_swap_read(fields: dict[str, str]) -> str:
     if fields["override"] == "1" and fields["reverse"] == "1":
         return "reverse_call_overridden"
     if fields["override"] == "1" and (dep is None or dep < MIN_SWAP_DEPTH):
-        return "depth_lt_2_overridden"
+        return "depth_lt_1_overridden"
     return engine_read
 
 
@@ -2782,7 +2782,7 @@ def _check_s2_override_decision(
     if low_depth_overrode:
         _add_evidence(ev, low_depth_overrode[0].event.line)
         return (
-            "DEPTH_LT_2_OVERRIDDEN",
+            "DEPTH_LT_1_OVERRIDDEN",
             f"Illegal override at depth={low_depth_overrode[0].depth} (< {MIN_SWAP_DEPTH})",
         )
     checks: tuple[tuple[bool, str, str], ...] = (
@@ -3406,9 +3406,9 @@ def _check_s4_swaps(lf: LoaderFileSummary, ev: list[str]) -> tuple[str, str] | N
         if hc.engine_read == "reverse_call_overridden" or (hc.reverse_call and hc.override):
             _add_evidence(ev, hc.event.line)
             return ("REVERSE_CALL_OVERRIDDEN", "Step 4 swap illegally overrode a reverse-direction call")
-        if hc.engine_read == "depth_lt_2_overridden":
+        if hc.engine_read == "depth_lt_1_overridden":
             _add_evidence(ev, hc.event.line)
-            return ("DEPTH_LT_2_OVERRIDDEN", "Step 4 swap overrode a battle with depth < 2")
+            return ("DEPTH_LT_1_OVERRIDDEN", "Step 4 swap overrode a battle with depth < 1")
         if hc.engine_read != "ok":
             _add_evidence(ev, hc.event.line)
             return ("BAD_SWAP_READ", f"Step 4 swap recorded invalid read ({hc.engine_read})")

@@ -219,7 +219,7 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         "off_place_reason": "0x18",
     }
     carry_lines = [
-        "schema=6",
+        "schema=7",
         f"build={speccheck.EXPECTED_BUILD}",
         f"image_size={hex(IMAGE_SIZE)}",
         "log_only=1",
@@ -241,7 +241,7 @@ def _build_fixture_pe_and_specs() -> tuple[bytes, str, str, str]:
         f"validate_place_rva={val_rva_s}",
         "validate_place_patch_len=5",
         f"validate_place_prologue={val_hex}",
-        *[f"{k}={helper_map.get(k, f'{gtc_rva_s}:{gtc_hex}')}" for k in speccheck.CARRYOVER_V6_HELPERS],
+        *[f"{k}={helper_map.get(k, f'{gtc_rva_s}:{gtc_hex}')}" for k in speccheck.CARRYOVER_V7_HELPERS],
         *[
             f"{k}={addr_map.get(k, hex(DATA_RVA + 0x80))}"
             for k in (
@@ -277,7 +277,7 @@ class SpecCheckTests(unittest.TestCase):
 
             r2 = speccheck.verify_step2_spec(pe, s2)
             rb = speccheck.verify_bridge_spec(pe, br, expected_log_only=1)
-            rc = speccheck.verify_carryover_spec(pe, co, speccheck.SCHEMA_CARRYOVER_V6, expected_log_only=1)
+            rc = speccheck.verify_carryover_spec(pe, co, speccheck.SCHEMA_CARRYOVER_V7, expected_log_only=1)
 
             self.assertEqual(r2.errors, [])
             self.assertEqual(rb.errors, [])
@@ -293,11 +293,11 @@ class SpecCheckTests(unittest.TestCase):
             self.assertIn("off_place_ent_size", rc.code_derived)
             self.assertIn("off_place_flags", rc.code_derived)
             self.assertTrue(rc.unproven_bounds_only)
-            self.assertEqual(speccheck.run_self_test(pe, co, speccheck.SCHEMA_CARRYOVER_V6, 1), [])
+            self.assertEqual(speccheck.run_self_test(pe, co, speccheck.SCHEMA_CARRYOVER_V7, 1), [])
 
             # Mutating a derived RTTI entry must fail with code_derivation_mismatch.
             bad_rtti = speccheck._mutate_line(co, "rva_rtti_player", "derived")
-            rc_bad = speccheck.verify_carryover_spec(pe, bad_rtti, speccheck.SCHEMA_CARRYOVER_V6, 1)
+            rc_bad = speccheck.verify_carryover_spec(pe, bad_rtti, speccheck.SCHEMA_CARRYOVER_V7, 1)
             self.assertIn("carryover.rva_rtti_player:code_derivation_mismatch", rc_bad.errors)
 
             # C++ loader parity: reject uppercase hex, decimal offsets, bridge >= 0x1000, misalignment, and bad spans.
@@ -316,13 +316,13 @@ class SpecCheckTests(unittest.TestCase):
             co_unaligned = co.replace("off_inst_obj_mgr=0x18", "off_inst_obj_mgr=0x14")
             self.assertIn(
                 "carryover.off_inst_obj_mgr:align8_invalid",
-                speccheck.verify_carryover_spec(pe, co_unaligned, speccheck.SCHEMA_CARRYOVER_V6, 1).errors,
+                speccheck.verify_carryover_spec(pe, co_unaligned, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
             )
 
             co_bad_flags = co.replace("off_place_flags=0x5320", "off_place_flags=0x5324")
             self.assertIn(
                 "carryover:place_flags_bounds_invalid",
-                speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V6, 1).errors,
+                speccheck.verify_carryover_spec(pe, co_bad_flags, speccheck.SCHEMA_CARRYOVER_V7, 1).errors,
             )
 
     def _make_bundle(self, root: Path, s2: str, br: str, co: str) -> tuple[Path, str]:
@@ -498,7 +498,7 @@ class SpecCheckTests(unittest.TestCase):
             "log_only",
             *speccheck.CARRYOVER_HOOK_KEYS,
             *speccheck.CARRYOVER_V6_EXTRA_HOOK_KEYS,
-            *speccheck.CARRYOVER_V6_HELPERS,
+            *speccheck.CARRYOVER_V7_HELPERS,
             *speccheck.CARRYOVER_V4_ADDRS,
             *speccheck.CARRYOVER_V5_EXTRA_ADDRS,
             *speccheck.CARRYOVER_V6_EXTRA_ADDRS,
@@ -521,7 +521,7 @@ class SpecCheckTests(unittest.TestCase):
             if val is not None:
                 off_vals[k] = val
         bound_errs: list[str] = []
-        speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V6, bound_errs)
+        speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V7, bound_errs)
         self.assertEqual(bound_errs, [])
 
 
