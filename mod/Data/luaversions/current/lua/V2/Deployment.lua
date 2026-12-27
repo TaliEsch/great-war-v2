@@ -145,7 +145,10 @@ local function transferred(t, receipt)
     end
 end
 local function prompt(t, status)
-    if not t.orders.available then
+    if t.orders.protected then
+        local gap = 'Gaps - held flags block turns'
+        t.host.notice(status == 'partial' and gap or 'Held flags block trench turns')
+    elseif not t.orders.available then
         local gap = 'Gaps - no trench ready to turn'
         t.host.notice(status == 'partial' and gap or 'No captured trench ready to turn')
     elseif status == 'partial' then

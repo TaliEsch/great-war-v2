@@ -247,7 +247,7 @@ local function protectedTrenches(confirm, make, deploy)
             end
             return deploy(state, env, field, bound, receipt)
         end)
-        local prompt = both and 'No captured trench ready to turn' or 'Select an empty captured trench'
+        local prompt = both and 'Held flags block trench turns' or 'Select an empty captured trench'
         confirm(protected.hud == prompt, protected.hud)
         protected.select(31)
         confirm(protected.hud == 'Cannot edit trenches near a held flag' and protected.offers == 0)
@@ -262,10 +262,18 @@ local function protectedTrenches(confirm, make, deploy)
         end
         return deploy(state, env, field, bound, receipt)
     end)
-    confirm(gap.hud == 'Gaps - no trench ready to turn', gap.hud)
+    confirm(gap.hud == 'Gaps - held flags block turns', gap.hud)
     gap.select(31)
     confirm(gap.hud == 'Cannot edit trenches near a held flag' and gap.offers == 0 and gap.sales == 0)
     gap.actions.close()
+    -- No surviving candidate is not a refusal by a held flag.
+    local absent = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[90], receipt.missing[90] = nil, 'obstructed'
+        receipt.ids[91], receipt.missing[91] = nil, 'obstructed'
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(absent.hud == 'Gaps - no trench ready to turn', absent.hud)
+    absent.actions.close()
 end
 
 local function interruptions(confirm, make, deploy)
