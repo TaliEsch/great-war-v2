@@ -11,8 +11,10 @@ from unittest import mock
 
 from PIL import Image
 
-from tools.twwf import build_assets, game_data, march, pilot, presentation
+from tools import daily
+from tools.twwf import build_assets, game_data, march, pilot, player_front, player_mod_settings, presentation
 from tools.twwf import package as pkg
+from tools.twwf.tests import test_package
 
 SAMPLE_MARCH_XML = b"""<?xml version="1.0" encoding="utf-8"?>
 <Instances>
@@ -252,6 +254,29 @@ class PresentationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 presentation.validate_extracted(unbound_root, manifest)
 
+            # Duplicate ModConfig group fails single-group verification.
+            dup_cfg = ET.fromstring(files[pkg.CONFIG])
+            mod_cfg = dup_cfg.find("ModConfig")
+            assert mod_cfg is not None
+            extra_grp = ET.SubElement(mod_cfg, "AdditionalMusicEventXMLFiles")
+            ET.SubElement(extra_grp, "Entry").text = "V2_Music.xml"
+            dup_root = root / "extracted_dup_group"
+            pkg.stage(dup_root, {**files, pkg.CONFIG: pkg.xml_bytes(dup_cfg)})
+            with self.assertRaises(ValueError):
+                presentation.validate_extracted(dup_root, manifest)
+
+            # Symlinked V2_March.xml or ModConfig.xml fails _require_no_symlinks verification.
+            for rel in (march.CAMPAIGN, pkg.CONFIG):
+                sym_root = root / f"extracted_sym_{Path(rel).stem}"
+                pkg.stage(sym_root, files)
+                target = sym_root / rel
+                real_copy = root / f"real_{Path(rel).name}"
+                real_copy.write_bytes(target.read_bytes())
+                target.unlink()
+                target.symlink_to(real_copy)
+                with self.assertRaises(ValueError):
+                    presentation.validate_extracted(sym_root, manifest)
+
     def test_real_committed_files_attach_and_check_xml(self) -> None:
         """Real committed SHIP_MANIFEST.csv, XMLs, TSV, and CREDITS.md attach and pass game_data.check_xml."""
         ship_raw = Path(presentation.MANIFEST_CSV).read_bytes()
@@ -470,6 +495,86 @@ class BuildAssetsTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as exc:
             build_assets.main([])
         self.assertEqual(exc.exception.code, 2)
+
+    def test_daily_cli_routes_presentation_media_opt_in(self) -> None:
+        """tools.daily forwards --presentation-media only on --integrated and defaults to None."""
+        media_path = Path("/abs/private/media")
+        with mock.patch.object(player_front, "build") as build_mock:
+            daily.main(["--integrated"])
+            self.assertIsNone(build_mock.call_args.kwargs["media_dir"])
+            daily.main(["--integrated", "--presentation-media", str(media_path)])
+            self.assertEqual(build_mock.call_args.kwargs["media_dir"], media_path)
+
+        for bad_argv in (
+            ["--presentation-media", str(media_path)],
+            ["--trial", "--presentation-media", str(media_path)],
+            ["--relief", "--presentation-media", str(media_path)],
+        ):
+            with self.assertRaises(SystemExit) as exc:
+                daily.main(bad_argv)
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_presentation_tsv_tone_and_length_bounds(self) -> None:
+        """Committed V2_Presentation.tsv fits fallback_labels bounds and keeps approved tone."""
+        labels = pkg.fallback_labels(Path(presentation.TEXT_TSV).read_bytes())
+        for key in ("TEXT_V2_CAMPAIGN_LOAD_DESC_CENTRAL_1916", "TEXT_V2_INTRO_F2_1916_DESC"):
+            self.assertIn("The French are hard pressed at Verdun", labels[key])
+            self.assertNotIn("bleeding", labels[key].lower())
+
+    def test_player_front_assemble_with_presentation_media(self) -> None:
+        """player_front.assemble composes Mod Settings and Tiers 2-5 media cleanly without IntroMovieName."""
+        ship_entries = presentation.parse_ship_manifest(Path(presentation.MANIFEST_CSV).read_bytes())
+        synth_media = {p: f"media:{p}".encode() for p in sorted(ship_entries)}
+        synth_manifest = _make_manifest(synth_media)
+        real_snapshot = pkg.snapshot
+
+        def _snap_with_synth_manifest(rev, paths):
+            result = real_snapshot(rev, paths)
+            if presentation.MANIFEST_CSV in result:
+                result[presentation.MANIFEST_CSV] = synth_manifest
+            return result
+
+        helper = test_package.CombinedTrialTest()
+        helper.setUp()
+        self.addCleanup(helper.tearDown)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            test_package.daily_workspace() as (rev, _),
+            mock.patch.object(pkg, "ORDER_REVISION", "HEAD"),
+            mock.patch.object(pkg, "_personalities", return_value=helper._FRONT_PERS),
+            mock.patch("tools.maps.mapformat.advance.baked", return_value={}),
+            mock.patch("tools.maps.mapformat.defence.baked", return_value={}),
+            mock.patch.object(pkg, "snapshot", side_effect=_snap_with_synth_manifest),
+        ):
+            media_root = Path(tmp) / "media"
+            _stage_media(media_root, synth_media)
+            plain = player_front.assemble(rev, helper.pair, helper.order, b"front")
+            self.assertNotIn(presentation.CREDITS, plain)
+            self.assertNotIn(presentation.INTRO_XML, plain)
+
+            with_media = player_front.assemble(rev, helper.pair, helper.order, b"front", media_dir=media_root)
+            self.assertIn(presentation.CREDITS, with_media)
+            for mod_path in synth_media:
+                self.assertIn(mod_path, with_media)
+            march_root = ET.fromstring(with_media[march.CAMPAIGN])
+            for seat, img_name, _ in presentation.STRATEGIC_SEATS:
+                (inst,) = march_root.findall(f"Instance[@Name='{seat}']")
+                self.assertTrue(inst.findtext("LuaMapScriptName"))
+                self.assertEqual(
+                    inst.findtext("LuaVictoryConditionsScriptName"),
+                    player_mod_settings.STRAT_RELAY_SCRIPT,
+                )
+                self.assertEqual(inst.findtext("BattleLoadStrategicImageName"), img_name)
+                self.assertIsNone(inst.find("IntroMovieName"))
+            rows = {r[0]: r[3] for r in pkg.rows(with_media)[1:]}
+            self.assertIn("TEXT_V2_CREDITS_HEADER", rows)
+            self.assertIn("TEXT_V2_INTRO_F1_1916_TITLE", rows)
+            self.assertIn("The French are hard pressed at Verdun", rows["TEXT_V2_INTRO_F2_1916_DESC"])
+
+            ext_root = Path(tmp) / "extracted"
+            pkg.stage(ext_root, with_media)
+            presentation.validate_extracted(ext_root, synth_manifest)
+            game_data.check_xml(ext_root, None)
 
 
 if __name__ == "__main__":
