@@ -1,6 +1,8 @@
 # V2 feature ledger · 27 December 2026 · day 10
 
-**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
+**Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
+
+27 Dec · **[Enemy commander verified](docs/tests/enemy-commander.md) (E232).** Claude credited `better_ai` on existing campaign runs: it attacks, takes ground, builds and defends. Unit effects, balance and Over the Top units remain open.
 
 27 Dec · **[First German attack](docs/tests/first-defence.md), P236a.** Both graders confirmed an ordinary Allied defence and the return of the two battle choices on 0.27. After surrender at Châtillon-sur-Marne, June still showed Faster Reinforcements off and Extra Supply explicitly Off (Fair). No repeat of the Veteran bonus measurement. The May stores order cost 200 Supply. In June Amiens paid 100 Gold after the ordinary 1,200. Stock ground, not a test of custom headings or held sectors.
 
