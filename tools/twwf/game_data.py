@@ -274,6 +274,10 @@ STRUCTURE = {
     "GapDelayMinSeconds",
     "GapDelayMaxSeconds",
     "RandomizePlayList",
+    "AudioComponent",
+    "SFXMap",
+    "key",
+    "value",
     "Entry",
     "entry",
 }
@@ -350,6 +354,10 @@ EXTERNAL = {
     "STRATEGIC_STRUCTURE_Supply_Depot_04 STRATEGIC_STRUCTURE_Supply_Depot_05 "
     "STRATEGIC_STRUCTURE_Canteen_03 STRATEGIC_STRUCTURE_Supply_Depot_01 TECH_NODE_Storage_And_Preservation_1 "
     "Bomber_Anti_Structure_Attack_Ability German_Bomber_Anti_Structure_Attack_Ability "
+    "COMPANY_Infantry_American_Raider COMPANY_Infantry_British_Flamethrower COMPANY_Infantry_British_Raider "
+    "COMPANY_Infantry_Canadian_Raider COMPANY_Infantry_French_Flamethrower COMPANY_Infantry_French_Raider "
+    "COMPANY_Infantry_German_Grenadier COMPANY_Infantry_German_Stormtrooper COMPANY_Infantry_Indian "
+    "COMPANY_Infantry_Indian_Raider "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
