@@ -113,10 +113,10 @@ probes=(
     mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsTacRelay.lua
+    tools/lua/V2_TESTAiCheats.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua
     tools/lua/V2_ModSettingsMarchRelay.lua
     tools/lua/V2_ModSettingsApproachRelay.lua
-    tools/lua/V2_TESTAiCheats.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -785,6 +785,12 @@ reject incorrect_standard_library_use 'V2Engine.Log(1, "bad")' check_selene 88 -
 forbid 88 'V2Engine.Log = nil' W122 incorrect_standard_library_use
 for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_Get V2Engine.KV_Set V2Engine.KV_Del V2Engine.KV_Clear V2Engine.Is_Tactical_Return V2Engine.Consume_Tactical_Return; do
     forbid 88 "return $bad"
+done
+
+for idx in 89 90 91; do
+    for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer VictoryData MapData; do
+        forbid "$idx" "return $bad"
+    done
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.
