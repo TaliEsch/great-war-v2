@@ -515,9 +515,8 @@ done
     echo "Workshop host store bridge writes synthetic: PASS"
 
     # Shared ClientG64.exe host + TGWV2-only bridge + ClientHostApi plugin synthetic suite.
-    "$cxx" -std=c++20 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -DTGWV2_GIT_SHA="\"$revision\"" \
-        -shared -s -o "$scratch/TGWV2_ClientHeldGround.dll" "$root/engine/tests/dummy_client_module.cpp" -lkernel32 \
-        || fail "compile dummy_client_module"
+    compile tests/dummy_client_module
+    dll TGWV2_ClientHeldGround dummy_client_module.o
     fake_client_bytes=$(stat -c %s "$scratch/fake.exe")
     fake_client_sha=$(sha256sum "$scratch/fake.exe" | awk '{print $1}')
 
