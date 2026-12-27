@@ -3316,6 +3316,7 @@ local function test_nobuild_state_lifecycle_and_owner_flip()
     local w = make_tactical_world(link.api, field, false)
     local m_a1 = w.add_magnet(941, -2000, -4000, 4, w.p_f1)
     local spy = veto_spy(w.host)
+    ---@type any
     local saved_setup = nil
     w.host.save_setup_state = function(v)
         saved_setup = v
@@ -3333,9 +3334,9 @@ local function test_nobuild_state_lifecycle_and_owner_flip()
     check(not d.can_edit_work(-2000, -4000), 'A1 blocked for paid turn')
     check(not d.can_edit_work(2000, 4000), 'G1 blocked for paid turn')
     check(has_log(logs, 'HG nobuild state count=2'), 'logs nobuild state count=2')
-    check(type(saved_setup) == 'table', 'plain setup snapshot persisted')
-    check(saved_setup.version == 1, 'setup snapshot version=1')
-    check(#saved_setup.cps == 2, 'setup snapshot carries 2 CPs')
+    local snap1 = assert(type(saved_setup) == 'table' and saved_setup, 'plain setup snapshot persisted')
+    check(snap1.version == 1, 'setup snapshot version=1')
+    check(#snap1.cps == 2, 'setup snapshot carries 2 CPs')
 
     -- Live ownership flip on A1 during setup clears BOTH UI state and server veto for A1 only
     w.cp_a1.team = w.p_f1.team
@@ -3348,9 +3349,9 @@ local function test_nobuild_state_lifecycle_and_owner_flip()
     check(d.can_edit_work(2000, 4000) == false, 'G1 still blocked for paid turn')
     check(w.cp_a1.score == 800, 'A1 score restored to 800 on flip')
     check(m_a1.states.ReinforcementSpawnMagnet == true, 'A1 magnet unlocked on flip')
-    check(type(saved_setup) == 'table', 'setup snapshot preserved for remaining CP')
-    check(#saved_setup.cps == 1, 'setup snapshot trimmed to 1 CP')
-    check(saved_setup.cps[1].cp == 'CAPTURE_POINT_GERMAN_01_000', 'remaining snapshot CP is G1')
+    local snap2 = assert(type(saved_setup) == 'table' and saved_setup, 'setup snapshot preserved')
+    check(#snap2.cps == 1, 'setup snapshot trimmed to 1 CP')
+    check(snap2.cps[1].cp == 'CAPTURE_POINT_GERMAN_01_000', 'remaining snapshot CP is G1')
 
     -- Flipping the last carried CP (G1) clears all vetoes, hides notice, and wipes snapshot
     w.cp_g1.team = w.p_f2.team
