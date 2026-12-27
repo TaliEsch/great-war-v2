@@ -135,7 +135,7 @@ class IsolateTest(unittest.TestCase):
             "time.sleep(30)"
         )
         parent = subprocess.Popen([sys.executable, "-c", parent_code])
-        child_pid = None
+        child_pidfd = None
         try:
             deadline = time.monotonic() + 8.0
             while time.monotonic() < deadline and not ready_file.is_file():
@@ -144,6 +144,9 @@ class IsolateTest(unittest.TestCase):
             self.assertTrue(ready_file.is_file(), "child did not signal post-setpriv readiness")
             child_pid = int(ready_file.read_text().strip())
             self.assertTrue(Path(f"/proc/{child_pid}").exists())
+            if hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"):
+                with suppress(OSError):
+                    child_pidfd = os.pidfd_open(child_pid, 0)
             parent.kill()
             parent.wait(timeout=4)
             deadline = time.monotonic() + 4.0
@@ -154,9 +157,12 @@ class IsolateTest(unittest.TestCase):
             if parent.poll() is None:
                 parent.kill()
                 parent.wait(timeout=4)
-            if child_pid is not None and Path(f"/proc/{child_pid}").exists():
-                with suppress(ProcessLookupError):
-                    os.kill(child_pid, signal.SIGKILL)
+            if child_pidfd is not None:
+                try:
+                    with suppress(OSError):
+                        signal.pidfd_send_signal(child_pidfd, signal.SIGKILL)
+                finally:
+                    os.close(child_pidfd)
 
     def test_write_private_refuses_existing_and_sets_0600(self):
         target = self.host / ".game-session-screen"
