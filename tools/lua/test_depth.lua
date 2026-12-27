@@ -403,7 +403,27 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '32,1,ANY,' .. family .. '_1918,-1,11,37,2147483647\n'
     local columns = table.remove(rows, 1)
     table.sort(rows)
-    confirm(export(integrated, rule) == columns .. table.concat(rows))
+    local inherited = { sites = integrated.sites, routes = integrated.routes }
+    confirm(export(inherited, rule) == columns .. table.concat(rows))
+    -- Independent of the exporter's HQ lookup. The campaign survey puts
+    -- the Allied HQ north in seven regions, including Meaux, south in five.
+    local north = { [14] = true, [16] = true, [23] = true, [24] = true, [37] = true, [91] = true, [105] = true }
+    local paired = {}
+    for _, row in ipairs(rows) do
+        local id = tonumber(row:match('^(%d+),'))
+        local marker = north[id] and 1 or 0
+        for side, index in pairs({ ALLIED = marker, GERMAN = 1 - marker }) do
+            local expected = row:gsub(',ANY,', ',' .. side .. ','):gsub(',-1,', ',' .. index .. ',')
+            paired[#paired + 1] = expected
+        end
+    end
+    table.sort(paired)
+    confirm(#paired == 106 and export(integrated, rule) == columns .. table.concat(paired))
+    for _, y in ipairs({ 0, -5000 }) do
+        local wrong = rule.for_region(integrated, 19, rt.util)
+        wrong.sites.verduna.awayY = y
+        confirm(not pcall(export, wrong, rule))
+    end
     regional(confirm, rt, integrated)
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({

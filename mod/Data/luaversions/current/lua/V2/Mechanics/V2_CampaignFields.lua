@@ -7,6 +7,7 @@ return function(data)
     -- D0 means full strength, not the first battle the player happens to see.
     -- A newly exposed approach starts at age zero, even to an old battlefield.
     data.newBorders = true
+    data.fixedBanks = true
     -- Every border into Thionville uses this family, including a newly opened front.
     data.sites.opening.early = 'FAR_20X25_MAP_02_000_ALLIED'
     data.sites.bezonvaux.title = 'Thionville D1 Bezonvaux'

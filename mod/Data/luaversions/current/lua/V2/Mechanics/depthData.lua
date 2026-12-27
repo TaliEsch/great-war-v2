@@ -33,6 +33,7 @@
 ---@field loss string
 ---@field victory string
 ---@field ground string[]
+---@field fixedBanks? boolean # Use each army’s surveyed HQ, not the incoming border marker.
 ---@field newBorders? boolean # A new approach can start at any depth.
 ---@field routes table<integer,V2DepthRoute>
 ---@field sites table<string,V2DepthSite>

@@ -1,4 +1,4 @@
-# The Great War V2 0.25 · Deep Front and campaign orders
+# The Great War V2 0.26 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The [return to Verdun](tests/held-ground.md) now loads, but the four-company warning was missing. The replacement is still for controlled tests only.
 
@@ -8,7 +8,7 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 When a line carries over, returns or has a held flag, look for the location and depth in the deployment notice. A flag limit and a trench order can take up both lines. Finish the order to see the location again. A first visit with ordinary deployment has no such notice. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
 
-Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
+Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. If you approach from another town, you still start on your army’s side of the battlefield. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
