@@ -10,6 +10,7 @@ local local_listeners = {}
 local before_dispatch_hooks = {}
 local net_bound = false
 local bound_registry_tbl = nil
+local bound_vm_tag = nil
 local bound_handler_id = 0
 local persisted_loaded = false
 local local_notified_seq = 0
@@ -33,6 +34,9 @@ local function get_registry()
     end
     if type(ModSettingsServer.dispatch_seq) ~= 'number' then
         ModSettingsServer.dispatch_seq = 0
+    end
+    if type(ModSettingsServer.meta) ~= 'table' then
+        ModSettingsServer.meta = {}
     end
     return {
         mods = ModSettingsServer.mods,
@@ -145,10 +149,18 @@ end
 local function ensure_live_primary(my_id)
     get_registry()
     if ModSettingsServer ~= bound_registry_tbl then
-        -- PG_Load replaced _G.ModSettingsServer with deserialized data; re-claim primary for this live VM.
+        -- PG_Load replaced _G.ModSettingsServer with deserialized data; claim primary once per live VM.
+        local claim_tag = tostring(bound_vm_tag) .. ':' .. tostring(ModSettingsServer)
+        if ModSettingsServer.vm_claim_tag ~= claim_tag then
+            local seq = tonumber(ModSettingsServer.dispatch_seq) or 0
+            ModSettingsServer.vm_claim_tag = claim_tag
+            ModSettingsServer.vm_claim_seq = seq
+            ModSettingsServer.handler_id = my_id
+            local_notified_seq = seq
+        else
+            local_notified_seq = tonumber(ModSettingsServer.vm_claim_seq) or 0
+        end
         bound_registry_tbl = ModSettingsServer
-        ModSettingsServer.handler_id = my_id
-        local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     end
 end
 
@@ -239,6 +251,7 @@ function M.init()
     end
     get_registry()
     bound_registry_tbl = ModSettingsServer
+    bound_vm_tag = tostring(ModSettingsServer)
     local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     local next_id = (tonumber(ModSettingsServer.handler_id) or 0) + 1
     ModSettingsServer.handler_id = next_id
@@ -345,12 +358,53 @@ function M.sync_all()
     end
 end
 
+---@return table<string, boolean|number|string>
+local function get_meta_table()
+    get_registry()
+    return ModSettingsServer.meta
+end
+
+---Read a plain primitive metadata value persisted inside `ModSettingsServer.meta`.
+---@param key string
+---@return boolean|number|string|nil
+function M.get_meta(key)
+    if type(key) ~= 'string' then
+        return nil
+    end
+    local meta = get_meta_table()
+    return meta[key]
+end
+
+---Store a plain primitive metadata value inside `ModSettingsServer.meta` (PG_Save-safe).
+---@param key string
+---@param val boolean|number|string|nil
+---@return boolean
+function M.set_meta(key, val)
+    if type(key) ~= 'string' then
+        return false
+    end
+    local vt = type(val)
+    if val ~= nil and vt ~= 'boolean' and vt ~= 'number' and vt ~= 'string' then
+        return false
+    end
+    local meta = get_meta_table()
+    meta[key] = val
+    return true
+end
+
+---Report whether this Server module instance is the active primary handler in this VM.
+---@return boolean
+function M.is_primary()
+    return net_bound and type(ModSettingsServer) == 'table' and ModSettingsServer.handler_id == bound_handler_id
+end
+
 ---Reset server registry state (used by offline tests).
 function M._reset_for_test()
     local_listeners = {}
     before_dispatch_hooks = {}
     net_bound = false
     bound_registry_tbl = nil
+    bound_vm_tag = nil
     bound_handler_id = 0
     persisted_loaded = false
     local_notified_seq = 0
