@@ -1240,18 +1240,45 @@ int handle_clear_work_veto_circles(const BridgeState& st, LuaState* state) {
     return 1;
 }
 
+const char* read_opt_region_mask_arg(const LuaApi& api, LuaState* state, int argc, std::uint32_t& out_mask) {
+    out_mask = 0U;
+    if (argc < 4 || api.type(state, 4) == bridge::kLuaTNil) {
+        return nullptr;
+    }
+    if (api.type(state, 4) != kLuaTNumber) {
+        return "ERR_ARG_VALUE: Add_Work_Veto_Circle region_mask must be a uint32 number";
+    }
+    const double raw = api.tonumber(state, 4);
+    if (!std::isfinite(raw)) {
+        return "ERR_ARG_VALUE: Add_Work_Veto_Circle region_mask must be a finite integer";
+    }
+    if (raw < 0.0 || raw > 4294967295.0) {
+        return "ERR_ARG_RANGE: Add_Work_Veto_Circle region_mask out of uint32 range";
+    }
+    const auto mask = static_cast<std::uint32_t>(raw);
+    if (static_cast<double>(mask) != raw) {
+        return "ERR_ARG_VALUE: Add_Work_Veto_Circle region_mask must be a finite integer";
+    }
+    out_mask = mask;
+    return nullptr;
+}
+
 int handle_add_work_veto_circle(const BridgeState& st, LuaState* state) {
     const LuaApi& api = st.api;
     if (!has_carryover(st) || st.host.ext->add_work_veto_circle == nullptr) {
         return push_carry_err(api, state, CarryErr::kUnavailable);
     }
-    if (api.gettop(state) != 3) {
-        return push_err(api, state, "ERR_ARG_COUNT: Add_Work_Veto_Circle expects (x, y, r)");
+    const int argc = api.gettop(state);
+    if (argc != 3 && argc != 4) {
+        return push_err(api, state, "ERR_ARG_COUNT: Add_Work_Veto_Circle expects (x, y, r [, region_mask])");
     }
     VetoCircle circle{};
     if (!read_finite_float_arg(api, state, 1, circle.x) || !read_finite_float_arg(api, state, 2, circle.y) ||
         !read_finite_float_arg(api, state, 3, circle.r)) {
         return push_err(api, state, "ERR_ARG_VALUE: Add_Work_Veto_Circle expects finite numbers (x, y, r)");
+    }
+    if (const char* mask_err = read_opt_region_mask_arg(api, state, argc, circle.region_mask); mask_err != nullptr) {
+        return push_err(api, state, mask_err);
     }
     DWORD count = 0UL;
     const CarryErr err = st.host.ext->add_work_veto_circle(circle, &count);

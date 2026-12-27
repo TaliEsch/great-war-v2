@@ -431,8 +431,8 @@ Step3Baseline capture_step3_baseline() {
     return {.orig_cg = cg[0], .orig_lc = lc[0]};
 }
 constexpr bool carryover_spec_check() {
-    constexpr std::string_view kGood6 =
-        "schema=6\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
+    constexpr std::string_view kGood7 =
+        "schema=7\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
         "recreate_rva=0x1000\nrecreate_patch_len=5\nrecreate_prologue=00112233445566778899aabbccddeeff\n"
         "cache_data_rva=0x1100\ncache_data_patch_len=5\ncache_data_prologue=00112233445566778899aabbccddeeff\n"
         "load_save_rva=0x1200\nload_save_patch_len=5\nload_save_prologue=00112233445566778899aabbccddeeff\n"
@@ -451,6 +451,7 @@ constexpr bool carryover_spec_check() {
         "fn_place_ent_default=0x13c0:0011223344556677\nfn_place_ent_init=0x13d0:0011223344556677\n"
         "fn_place_ent_dtor=0x13e0:0011223344556677\nfn_find_snap=0x13f0:0011223344556677\n"
         "fn_engine_alloc=0x1420:0011223344556677\nfn_set_clear=0x1430:0011223344556677\n"
+        "fn_get_terrain_region_bits=0x1438:0011223344556677\n"
         "rva_tactical_region_id=0x2000\nrva_comp_id_damageable=0x2010\nrva_comp_id_trench=0x2020\n"
         "rva_comp_id_structure=0x2030\nrva_vt_dmg_primary=0x2040\nrva_vt_dmg_secondary=0x2050\n"
         "rva_vt_trench_primary=0x2060\nrva_vt_trench_secondary=0x2070\nrva_ret_tactical_return=0x1400\n"
@@ -465,9 +466,9 @@ constexpr bool carryover_spec_check() {
         "off_comp_owner=0x10\noff_pos_x=0x18\noff_pos_y=0x1c\noff_place_x=0x18\noff_place_y=0x1c\n"
         "off_place_reason=0x18\n";
     tgwv2::carryover_spec::CarryoverSpec parsed{};
-    return tgwv2::carryover_spec::parse(kGood6, parsed) && parsed.schema == 6UL && parsed.log_only == 1UL &&
-           !tgwv2::carryover_spec::parse(kGood6.substr(1), parsed) &&
-           !tgwv2::carryover_spec::parse(kGood6.substr(0, kGood6.size() - 1U), parsed);
+    return tgwv2::carryover_spec::parse(kGood7, parsed) && parsed.schema == 7UL && parsed.log_only == 1UL &&
+           !tgwv2::carryover_spec::parse(kGood7.substr(1), parsed) &&
+           !tgwv2::carryover_spec::parse(kGood7.substr(0, kGood7.size() - 1U), parsed);
 }
 static_assert(carryover_spec_check());
 
