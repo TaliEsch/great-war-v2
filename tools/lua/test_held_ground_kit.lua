@@ -410,24 +410,23 @@ local function make_real_march_world(delayed_owner)
     for _, cp in pairs(cps) do
         by_id[cp.id] = cp
     end
-    local api = {
-        Log = function(_, text)
-            logs[#logs + 1] = text
-            return true
-        end,
-        KV_Get = function(k)
-            return kv[k]
-        end,
-        KV_Set = function(k, v)
-            kv[k] = v
-            return true
-        end,
-        KV_Del = function(k)
-            local had = kv[k] ~= nil
-            kv[k] = nil
-            return had
-        end,
-    }
+    local api = {}
+    function api.Log(_, text)
+        logs[#logs + 1] = text
+        return true
+    end
+    function api.KV_Get(k)
+        return kv[k]
+    end
+    function api.KV_Set(k, v)
+        kv[k] = v
+        return true
+    end
+    function api.KV_Del(k)
+        local had = kv[k] ~= nil
+        kv[k] = nil
+        return had
+    end
     local base_game = {
         Get_Object_By_Name = function(name)
             return cps[name]
@@ -563,7 +562,7 @@ local function run_real_march_freeze_and_store(delayed_owner)
         Is_Player_Human = function(p)
             return p.human
         end,
-        GamePhaseStarted_Handler = function()
+        GamePhaseStarted_Handler = function(_)
             return 'stock_ok'
         end,
         ServerTacticalStrategicScriptEvent_Handler = function() end,
