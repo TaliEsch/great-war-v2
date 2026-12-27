@@ -39,7 +39,7 @@
 ---@field connected boolean
 ---@field roster boolean
 ---@field frame? string
----@field datedOpening? boolean # Registered stock opening with multiple appearances.
+---@field early? string # First appearance of the surveyed opening family.
 ---@field newBorders? boolean # A new approach can start at age zero.
 ---@field ordinary? boolean Player field, never the scripted checks.
 ---@field maximum? integer Native capture levels on that field.

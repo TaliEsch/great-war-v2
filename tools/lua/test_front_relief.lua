@@ -81,10 +81,11 @@ local function placement(t)
     end
 end
 
-local function setup(env, make, german, region, depth, count)
-    local map = assert(env.depth.field(env.depthData, region, depth, 18, count))
+local function setup(env, make, german, region, depth, count, age)
+    age = age or 18
+    local map = assert(env.depth.field(env.depthData, region, depth, age, count))
     local t = { host = make(german, map), log = '', probes = 0, writes = 0, german = german }
-    t.field = env.carry.battle(env.carryData, map, 18, count, env.util)
+    t.field = env.carry.battle(env.carryData, map, age, count, env.util)
     t.player, t.other = t.host.sides()
     -- The player's own surveyed command decides the bank, never the faction.
     t.north = (german and map.awayY or map.homeY) > 0
@@ -515,6 +516,16 @@ return function(confirm, fixture, source, make)
     newFields(confirm, fresh, env)
     local old = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    for _, german in ipairs({ false, true }) do
+        for _, age in ipairs({ 0, 18, 37 }) do
+            local opening = setup(env, make, german, 32, 1, 0, age)
+            confirm(opening.field.early == env.depthData.sites.opening.early)
+            land(confirm, opening, 2)
+        end
+        local wrong = fresh(german, 32, 1, 0)
+        wrong.field.early = 'UNKNOWN'
+        unavailable(confirm, wrong)
+    end
     for region, route in pairs(env.depthData.routes) do
         for level, name in pairs(route.sites) do
             if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
