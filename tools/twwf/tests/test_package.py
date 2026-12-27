@@ -314,7 +314,7 @@ class CombinedTrialTest(DailyPair):
                 self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\{script}")
                 scripts.append(script)
             self.assertEqual(scripts.count(held_ground_test.HELPER), 1)
-            self.assertEqual(scripts.count("V2_ApproachOrders.lua"), 5)
+            self.assertEqual(scripts.count("V2_ApproachOrders.lua"), 15)
             root = package.WORK / "hg-test"
             stage(root, files)
             game_data.check_xml(root, None)
@@ -506,7 +506,7 @@ class CombinedTrialTest(DailyPair):
                 else:
                     self.assertEqual(entry.get("Variant"), base.attrib["Name"])
                     self.assertIsNone(entry.find("RegionEffectGenerators"))
-        self.assertEqual(len(targets), 35)
+        self.assertEqual(len(targets), 45)
         for entry in [base, *targets]:
             (regions,) = entry.findall("RegionEffectGenerators")
             self.assertEqual(regions.attrib, {"network": "server", "overwrite": ""})
@@ -537,6 +537,10 @@ class CombinedTrialTest(DailyPair):
             "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
             "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
         }
+        for middle, source in list(parents.items()):
+            family = source.removesuffix("_1916")
+            parents[middle.replace("_1916", "_1914")] = family
+            parents[middle.replace("_1916", "_1918")] = family + "_1918"
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
             self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])

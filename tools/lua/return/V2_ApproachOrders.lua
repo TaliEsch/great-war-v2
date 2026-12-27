@@ -4,7 +4,10 @@ local orders = require('MapScripts.V2_MarchOrders')
 local parents = {}
 for _, site in pairs(require('V2.Mechanics.depthData').sites) do
     if site.parent then
+        local family = assert(site.parent:match('^(.+)_1916$'))
+        parents[site.early] = family
         parents[site.instance] = site.parent
+        parents[site.late] = family .. '_1918'
     end
 end
 

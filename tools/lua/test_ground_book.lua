@@ -157,10 +157,12 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
                 projection(confirm, fixture, source, observed, env, book, region, depth + 1, mode, north)
             end
         end
-        -- Re-enter the played opening via a newly exposed border. Earlier age,
-        -- same wound and links. A second cold load must still reach Bezonvaux.
+        -- Re-enter each opening via a newly exposed border. Earlier age,
+        -- same wound and links. A second cold load must still reach the next field.
         local fresh = { campaign = true, direction = 1, returnAge = 0 }
-        projection(confirm, fixture, source, observed, env, book, 32, 1, mode, fresh)
+        for _, region in ipairs({ 16, 20, 23, 32, 33, 40 }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
+        end
         projection(confirm, fixture, source, observed, env, book, 32, 3, mode, north)
         -- Étrépilly to Chambry: French command on the north, Germans advance north.
         projection(confirm, fixture, source, observed, env, book, 19, 2, mode, {

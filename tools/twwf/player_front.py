@@ -43,9 +43,9 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "71bd395b590d0073b04e7d83d8c4bf686016df811cffad367e3fef5fa4ff0673",
+    "V2_FirstField": "c2ecc67631eeaed00a17a14377542eafe4230c6e91f772f6759b3cae6c480ed8",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "9b57cb092db4bdf4f8ee7b5081438c17ac966c128f3672c7f3fe8e707db872e6",
+    "V2_MarchOrders": "1fca245805535bab8fe06a4beae06773402182ef45bfd0f7c601448a1977a4c6",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -157,6 +157,8 @@ for _, route in pairs(data.routes) do
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
             if site.parent then
+                local stem = assert(site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$'))
+                assert(site.early == stem .. '_1914' and site.late == stem .. '_1918')
                 local side = assert(armies[route.attacker], 'unknown approach army')
                 assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
                 local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
@@ -198,8 +200,12 @@ def _sectors(rev, files):
         if "parent" in spec:
             # The dated stock variant supplies its own control, art and movement files.
             parent = spec["parent"].replace("X", "x", 1)
-            entry = ET.SubElement(entries, "Instance", Name=spec["leaf"], Variant=parent)
-            ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
+            pkg.require(parent.endswith("_1916") and spec["leaf"].endswith("_1916"))
+            for date, suffix in (("_1914", ""), ("_1916", "_1916"), ("_1918", "_1918")):
+                name = spec["leaf"].removesuffix("_1916") + date
+                source = parent.removesuffix("_1916") + suffix
+                entry = ET.SubElement(entries, "Instance", Name=name, Variant=source)
+                ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
             continue
         path = f"maps/{name}/land.json"
         pins = pkg.snapshot(rev, [path])[path]

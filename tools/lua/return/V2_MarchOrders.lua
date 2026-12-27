@@ -7,7 +7,8 @@ local function field_title(data, field, attacking)
     if not site or site.stock then
         return nil
     end
-    assert(site.instance == field.instance, 'changed field')
+    local dated = site.parent and (site.early == field.instance or site.late == field.instance)
+    assert(site.instance == field.instance or dated, 'changed field')
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
 local function make_hud()
@@ -216,9 +217,9 @@ local function returning(leaf, routes)
         if site.early then
             -- Survey matches the actual date, region and players before the first write.
             local same = leaf == site.early or leaf == site.instance or leaf == site.late
-            return same and (name == nil or name == leaf)
+            return same and (name == nil or site.stock and name == leaf)
         end
-        return name == nil and site.parent and site.instance == leaf
+        return false
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end
@@ -451,7 +452,7 @@ local function install()
             local data = env.depthData
             local route = data.routes[offer.target.region]
             local site = data.sites[route.sites[1]]
-            if site.parent or site.early then
+            if site.early then
                 assert(returning(offer.target.instance, data), 'wrong approach receipt')
             end
         end

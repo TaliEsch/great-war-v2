@@ -105,7 +105,8 @@ local function anchored(site)
         and site.instance ~= ''
         and labelled(site)
         and (site.stock == nil or type(site.stock) == 'boolean')
-        and (site.stock and distinct(site.instance, site.late) or not site.stock and site.late == nil)
+        and ((site.stock or site.parent) and distinct(site.instance, site.late)
+            or not site.stock and not site.parent and site.late == nil)
         and finite(site.homeX)
         and finite(site.homeY)
         and finite(site.awayX)
@@ -141,7 +142,7 @@ local function fits(site, route, depth)
     if not anchored(site) then
         return false
     end
-    if site.early ~= nil then
+    if site.early ~= nil and site.parent == nil then
         local side = approachArmies[route.attacker]
         return site.stock == true
             and site.parent == nil
@@ -160,7 +161,11 @@ local function fits(site, route, depth)
         return false
     end
     local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
-    return family ~= nil
+    local alias = site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$')
+    return alias ~= nil
+        and site.early == alias .. '_1914'
+        and site.late == alias .. '_1918'
+        and family ~= nil
         and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
 end
 
@@ -168,7 +173,7 @@ end
 -- surface changes with battle age, never the campaign or the saved key.
 rule.dates = { weight = 11, early = 11, middle = 36 }
 local function surface(site, age, previous)
-    if not site.stock or age == nil and previous == nil then
+    if not (site.stock or site.parent) or age == nil and previous == nil then
         return site.instance
     end
     local knownAge = level(age, 999) or site.early and age == 0

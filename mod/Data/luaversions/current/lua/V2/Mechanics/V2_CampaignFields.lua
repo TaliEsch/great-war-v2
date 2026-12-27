@@ -362,6 +362,8 @@ return function(data)
     data.sites.chateauthierrya = {
         title = 'Chateau-Thierry D0',
         instance = 'V2_CHATEAU_THIERRY_D0_APPROACH_1916',
+        early = 'V2_CHATEAU_THIERRY_D0_APPROACH_1914',
+        late = 'V2_CHATEAU_THIERRY_D0_APPROACH_1918',
         parent = 'FAR_20X22_MAP_03_000_GERMAN_1916',
         homeX = 1460,
         homeY = 10020,
@@ -376,6 +378,8 @@ return function(data)
     data.sites.metza = {
         title = 'Metz D0',
         instance = 'V2_METZ_D0_APPROACH_1916',
+        early = 'V2_METZ_D0_APPROACH_1914',
+        late = 'V2_METZ_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_06_000_ALLIED_1916',
         homeX = -8620,
         homeY = -9980,
@@ -390,6 +394,8 @@ return function(data)
     data.sites.soissonsa = {
         title = 'Soissons D0',
         instance = 'V2_SOISSONS_D0_APPROACH_1916',
+        early = 'V2_SOISSONS_D0_APPROACH_1914',
+        late = 'V2_SOISSONS_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
         homeX = 9620,
         homeY = 12420,
@@ -405,6 +411,8 @@ return function(data)
     data.sites.stenaya = {
         title = 'Stenay D0',
         instance = 'V2_STENAY_D0_APPROACH_1916',
+        early = 'V2_STENAY_D0_APPROACH_1914',
+        late = 'V2_STENAY_D0_APPROACH_1918',
         parent = 'FAR_22X25_MAP_01_000_ALLIED_1916',
         homeX = -2860,
         homeY = -13180,
@@ -419,6 +427,8 @@ return function(data)
     data.sites.peronnea = {
         title = 'Peronne D0',
         instance = 'V2_PERONNE_D0_APPROACH_1916',
+        early = 'V2_PERONNE_D0_APPROACH_1914',
+        late = 'V2_PERONNE_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_01_000_ALLIED_1916',
         homeX = 500,
         homeY = -13980,

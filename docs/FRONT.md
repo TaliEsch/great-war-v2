@@ -1,4 +1,4 @@
-# The Great War V2 0.24 · Deep Front and campaign orders
+# The Great War V2 0.25 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The [return to Verdun](tests/held-ground.md) now loads, but the four-company warning was missing. The replacement is still for controlled tests only.
 
@@ -12,7 +12,7 @@ Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. 
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
-As at Metz, these four regions each open on one of the game’s original battlefields. The choice is fixed even if you approach from a different town. At three, two and one stars, look for these places:
+As at Metz, these four regions each open on one of the game’s original battlefields. The choice is fixed even if you approach from a different town. As at Metz and Thionville, repeated fighting can change how the ground looks. You can still find your old line there. At three, two and one stars, look for these places:
 
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
