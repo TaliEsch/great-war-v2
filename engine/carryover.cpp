@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "carryover_spec.hpp"
@@ -34,6 +35,9 @@ using DamageCtxCtorFn = void*(__fastcall*)(void* ctx);
 using DamageCtxDtorFn = void(__fastcall*)(void* ctx);
 using ApplyDamageFn = float(__fastcall*)(void* damageable_comp, void* ctx);
 using SellStructureFn = bool(__fastcall*)(void* structure_comp, bool force_sell);
+using UpgradeStructureFn = std::uint32_t(__fastcall*)(void* grid, const void* target_type, void* builder_obj,
+                                                      void* old_struct_obj, void* payer, std::uint8_t check_cost,
+                                                      float build_time);
 using GetConnectorPointsFn = void*(__fastcall*)(void* trench_comp, void* out_vec);
 using GetAdjacentEdgesFn = void(__fastcall*)(const void* grid_pt, void* out_vec);
 using GetObjectOnEdgeFn = void*(__fastcall*)(void* tri_grid, const void* grid_edge);
@@ -72,6 +76,10 @@ constexpr std::size_t kPlaceTailBytes = 8U;
 constexpr std::size_t kRbNodeBytes = 0x28U;
 constexpr std::size_t kMaxRttiHops = 16U;
 constexpr float kMaxCoordAbs = 1000000.0F;
+constexpr float kMaxVetoRadius = 100000.0F;
+constexpr std::uint32_t kUpgradeRefusedId = 0xFFFFU;
+// Placement refusal reason code 13 ("Failed Additional Constraint").
+constexpr std::uint32_t kPlaceRefusedConstraint = 13U;
 constexpr float kMaxFacingAbs = 36000.0F;
 // Engine placement queries add +90 degrees to Request_Create_Structure's z_facing_degrees convention.
 constexpr float kFacingQuarterTurnDeg = 90.0F;
@@ -170,7 +178,6 @@ struct HelperFns {
     ApplyDamageFn apply_damage = nullptr;
     DamageCtxCtorFn damage_ctx_ctor = nullptr;
     DamageCtxDtorFn damage_ctx_dtor = nullptr;
-    SellStructureFn sell_structure = nullptr;
     GetConnectorPointsFn get_connector_points = nullptr;
     GetAdjacentEdgesFn get_adjacent_edges = nullptr;
     GetObjectOnEdgeFn get_object_on_edge = nullptr;
@@ -181,7 +188,6 @@ struct HelperFns {
     PlaceEntInitFn place_ent_init = nullptr;
     PlaceEntDtorFn place_ent_dtor = nullptr;
     FindSnapFn find_snap = nullptr;
-    ValidatePlaceFn validate_place = nullptr;
     EngineAllocFn engine_alloc = nullptr;
     SetClearFn set_clear = nullptr;
 };
@@ -193,11 +199,16 @@ struct CarryoverState {
     void* orig_recreate = nullptr;
     void* orig_cache_data = nullptr;
     void* orig_load_save = nullptr;
+    void* orig_sell_structure = nullptr;
+    void* orig_upgrade_structure = nullptr;
+    void* orig_validate_place = nullptr;
     std::atomic<bool> armed{false};
     SRWLOCK state_lock = SRWLOCK_INIT;
     RecreateReq recreate_req{};
     std::array<RecreateRule, kMaxRecreateRules> recreate_rules{};
     std::size_t recreate_rule_count = 0U;
+    std::array<VetoCircle, kMaxVetoCircles> veto_circles{};
+    std::atomic<std::uint32_t> veto_circle_count{0U};
     TacticalLaunchInfo last_launch{};
     SuppressedRecreateInfo last_suppressed{};
     std::atomic<bool> battle_cached{false};
@@ -222,7 +233,7 @@ unsigned long spec_off(const CarryoverSpec& sp, OffId id) {
     return sp.offsets[static_cast<std::size_t>(id)];
 }
 
-bool read_uptr(const void* base, std::size_t offset, std::uintptr_t& out) {
+template <typename T> bool read_pod_at(const void* base, std::size_t offset, T& out) {
     if (base == nullptr) {
         return false;
     }
@@ -232,6 +243,14 @@ bool read_uptr(const void* base, std::size_t offset, std::uintptr_t& out) {
     }
     std::memcpy(&out, ptr, sizeof(out));
     return true;
+}
+
+bool read_finite_float_at(const void* base, std::size_t offset, float& out) {
+    return read_pod_at(base, offset, out) && std::isfinite(out);
+}
+
+bool read_uptr(const void* base, std::size_t offset, std::uintptr_t& out) {
+    return read_pod_at(base, offset, out);
 }
 
 void* uptr_to_void(std::uintptr_t addr) {
@@ -1292,7 +1311,11 @@ CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* ou
     query_buf[flags_off + 3U] = 0U;
     PlacementRawResult raw{};
     const EngineVecGuard eff_guard(st.fns.engine_free, &raw.eff);
-    const bool valid = st.fns.validate_place(query_buf, &raw);
+    auto* validate_fn = reinterpret_cast<ValidatePlaceFn>(st.orig_validate_place);
+    if (validate_fn == nullptr) {
+        return CarryErr::kUnavailable;
+    }
+    const bool valid = validate_fn(query_buf, &raw);
     *out = {
         .valid = valid,
         .reason_code = raw.reason,
@@ -1377,10 +1400,86 @@ CarryErr op_remove_structure(DWORD obj_id) {
         emit_fmt_event(msg.data(), n, msg.size());
         return CarryErr::kLogOnly;
     }
-    const bool ok = st.fns.sell_structure(struct_comp, true);
+    auto* sell_fn = reinterpret_cast<SellStructureFn>(st.orig_sell_structure);
+    if (sell_fn == nullptr) {
+        return CarryErr::kUnavailable;
+    }
+    const bool ok = sell_fn(struct_comp, true);
     const int n = _snprintf(msg.data(), msg.size(), "event=df_remove dry_run=0 obj_id=%lu ok=%d", obj_id, ok ? 1 : 0);
     emit_fmt_event(msg.data(), n, msg.size());
     return ok ? CarryErr::kOk : CarryErr::kCallFailed;
+}
+
+std::uint32_t clear_veto_circles_locked(CarryoverState& st) {
+    const std::uint32_t prev = st.veto_circle_count.exchange(0U, std::memory_order_acq_rel);
+    return prev;
+}
+
+CarryErr op_get_region_state(DWORD region_id, RegionStateOut* out) {
+    const CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire) || out == nullptr) {
+        return CarryErr::kUnavailable;
+    }
+    return query_region_state(region_id, out);
+}
+
+CarryErr op_clear_work_veto_circles() {
+    CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire)) {
+        return CarryErr::kUnavailable;
+    }
+    std::uint32_t cleared = 0U;
+    {
+        const SrwExclusiveGuard guard(st.state_lock);
+        cleared = clear_veto_circles_locked(st);
+    }
+    const int dry = st.spec.log_only != 0UL ? 1 : 0;
+    std::array<char, 96> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_veto_clear dry_run=%d cleared=%u", dry, cleared);
+    emit_fmt_event(msg.data(), n, msg.size());
+    return CarryErr::kOk;
+}
+
+long round_to_long(float v) {
+    if (!std::isfinite(v)) {
+        return 0L;
+    }
+    const auto d = static_cast<double>(v);
+    return static_cast<long>(d >= 0.0 ? (d + 0.5) : (d - 0.5));
+}
+
+CarryErr op_add_work_veto_circle(VetoCircle circle, DWORD* out_count) {
+    CarryoverState& st = carryover_state();
+    if (!st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st)) {
+        return CarryErr::kUnavailable;
+    }
+    if (!std::isfinite(circle.x) || !std::isfinite(circle.y) || !std::isfinite(circle.r) ||
+        std::fabs(circle.x) > kMaxCoordAbs || std::fabs(circle.y) > kMaxCoordAbs || circle.r <= 0.0F ||
+        circle.r > kMaxVetoRadius) {
+        return CarryErr::kBadRange;
+    }
+    std::uint32_t idx = 0U;
+    std::uint32_t count = 0U;
+    {
+        const SrwExclusiveGuard guard(st.state_lock);
+        const std::uint32_t cur = st.veto_circle_count.load(std::memory_order_relaxed);
+        if (cur >= kMaxVetoCircles) {
+            return CarryErr::kFull;
+        }
+        idx = cur;
+        st.veto_circles[idx] = circle;
+        count = cur + 1U;
+        st.veto_circle_count.store(count, std::memory_order_release);
+    }
+    if (out_count != nullptr) {
+        *out_count = count;
+    }
+    const int dry = st.spec.log_only != 0UL ? 1 : 0;
+    std::array<char, 160> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_veto_add dry_run=%d idx=%u x=%ld y=%ld r=%ld count=%u",
+                            dry, idx, round_to_long(circle.x), round_to_long(circle.y), round_to_long(circle.r), count);
+    emit_fmt_event(msg.data(), n, msg.size());
+    return CarryErr::kOk;
 }
 
 bool op_is_tactical_return() {
@@ -1403,6 +1502,7 @@ void op_on_all_vms_closed() {
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.last_suppressed = {};
+        clear_veto_circles_locked(st);
         if (!st.last_launch.valid && !cached) {
             wipe_session = true;
         }
@@ -1622,6 +1722,7 @@ void __fastcall detour_recreate_state(void* self) {
         st.recreate_req = {.allow = true};
         st.last_launch = {};
         st.last_suppressed = {};
+        clear_veto_circles_locked(st);
     }
     if (!req.allow) {
         if (req.scoped) {
@@ -1662,6 +1763,7 @@ void __fastcall detour_cache_data(void* self) {
         // Clear after the battle-end callback so closing-census Lua can still observe the current battle's state.
         const SrwExclusiveGuard guard(st.state_lock);
         st.last_suppressed = {};
+        clear_veto_circles_locked(st);
     }
     if (st.orig_cache_data != nullptr) {
         auto* orig = reinterpret_cast<CacheDataFn>(st.orig_cache_data);
@@ -1689,6 +1791,7 @@ void handle_load_save_transition(CarryoverState& st, std::uintptr_t ret_addr) {
     {
         const SrwExclusiveGuard guard(st.state_lock);
         st.last_suppressed = {};
+        clear_veto_circles_locked(st);
         if (!is_return) {
             st.recreate_req = {.allow = true};
             st.recreate_rule_count = 0U;
@@ -1718,6 +1821,244 @@ bool __fastcall detour_load_save(void* mgr, const void* settings, void* instance
     return false;
 }
 
+struct VetoMatch {
+    bool hit = false;
+    std::uint32_t idx = 0U;
+    VetoCircle circle{};
+};
+
+VetoMatch match_veto_circle(CarryoverState& st, float x, float y) {
+    VetoMatch res{};
+    if (!std::isfinite(x) || !std::isfinite(y)) {
+        return res;
+    }
+    const SrwSharedGuard guard(st.state_lock);
+    const std::uint32_t count = st.veto_circle_count.load(std::memory_order_relaxed);
+    for (std::uint32_t i = 0U; i < count && i < kMaxVetoCircles; ++i) {
+        const VetoCircle& c = st.veto_circles[i];
+        const double dx = static_cast<double>(x) - static_cast<double>(c.x);
+        const double dy = static_cast<double>(y) - static_cast<double>(c.y);
+        const double rr = static_cast<double>(c.r) * static_cast<double>(c.r);
+        if ((dx * dx) + (dy * dy) <= rr) {
+            res = {.hit = true, .idx = i, .circle = c};
+            break;
+        }
+    }
+    return res;
+}
+
+void emit_veto_err(const char* action, const char* stage, unsigned long caller_rva) {
+    std::array<char, 160> msg{};
+    const int n = _snprintf(msg.data(), msg.size(), "event=df_work_veto_err action=%s stage=%s caller_rva=0x%lx",
+                            action, stage, caller_rva);
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
+struct VetoHitLog {
+    const char* action = "";
+    bool refused = false;
+    bool dry = false;
+    std::uint32_t obj_id = 0U;
+    float x = 0.0F;
+    float y = 0.0F;
+    VetoMatch match{};
+    unsigned long caller_rva = 0UL;
+};
+
+void emit_veto_hit(const VetoHitLog& hit) {
+    std::array<char, 256> msg{};
+    const int n = _snprintf(msg.data(), msg.size(),
+                            "event=df_work_veto action=%s refused=%d dry_run=%d obj_id=%u x=%ld y=%ld circle=%u "
+                            "cx=%ld cy=%ld r=%ld caller_rva=0x%lx",
+                            hit.action, hit.refused ? 1 : 0, hit.dry ? 1 : 0, hit.obj_id, round_to_long(hit.x),
+                            round_to_long(hit.y), hit.match.idx, round_to_long(hit.match.circle.x),
+                            round_to_long(hit.match.circle.y), round_to_long(hit.match.circle.r), hit.caller_rva);
+    emit_fmt_event(msg.data(), n, msg.size());
+}
+
+struct ObjectLoc {
+    float x = 0.0F;
+    float y = 0.0F;
+    std::uint32_t id = 0U;
+};
+
+bool extract_object_loc(const CarryoverState& st, void* obj, ObjectLoc& out) {
+    if (obj == nullptr) {
+        return false;
+    }
+    const void* const pos = lookup_component(st, obj, AddrId::kCompIdPosition);
+    if (pos == nullptr) {
+        return false;
+    }
+    std::uintptr_t pos_owner = 0U;
+    if (!read_uptr(pos, spec_off(st.spec, OffId::kCompOwner), pos_owner) || uptr_to_void(pos_owner) != obj) {
+        return false;
+    }
+    if (!read_finite_float_at(pos, spec_off(st.spec, OffId::kPosX), out.x) ||
+        !read_finite_float_at(pos, spec_off(st.spec, OffId::kPosY), out.y)) {
+        return false;
+    }
+    if (!read_pod_at(obj, spec_off(st.spec, OffId::kGoId), out.id)) {
+        out.id = 0U;
+    }
+    return true;
+}
+
+bool veto_active(const CarryoverState& st) {
+    return st.veto_circle_count.load(std::memory_order_acquire) != 0U && st.armed.load(std::memory_order_acquire) &&
+           is_tactical_instance(st);
+}
+
+bool evaluate_object_veto(CarryoverState& st, const char* action, void* obj, unsigned long caller_rva) {
+    ObjectLoc loc{};
+    if (!extract_object_loc(st, obj, loc)) {
+        emit_veto_err(action, "pos", caller_rva);
+        return false;
+    }
+    const VetoMatch m = match_veto_circle(st, loc.x, loc.y);
+    if (!m.hit) {
+        return false;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    emit_veto_hit({
+        .action = action,
+        .refused = !dry,
+        .dry = dry,
+        .obj_id = loc.id,
+        .x = loc.x,
+        .y = loc.y,
+        .match = m,
+        .caller_rva = caller_rva,
+    });
+    return !dry;
+}
+
+bool __fastcall detour_sell_structure(void* struct_comp, bool force_sell) {
+    CarryoverState& st = carryover_state();
+    if (!force_sell && veto_active(st)) {
+        const unsigned long caller_rva =
+            bounded_caller_rva(st.host, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+        if (caller_rva != spec_addr(st.spec, AddrId::kRetSellSetupOcc)) {
+            std::uintptr_t owner_addr = 0U;
+            if (!read_uptr(struct_comp, spec_off(st.spec, OffId::kCompOwner), owner_addr) || owner_addr == 0U) {
+                emit_veto_err("sell", "comp", caller_rva);
+            } else if (evaluate_object_veto(st, "sell", uptr_to_void(owner_addr), caller_rva)) {
+                return false;
+            }
+        }
+    }
+    if (st.orig_sell_structure != nullptr) {
+        auto* orig = reinterpret_cast<SellStructureFn>(st.orig_sell_structure);
+        return orig(struct_comp, force_sell);
+    }
+    return false;
+}
+
+struct UpgradeCall {
+    void* grid = nullptr;
+    const void* target_type = nullptr;
+    void* builder_obj = nullptr;
+    void* old_struct_obj = nullptr;
+    void* payer = nullptr;
+    std::uint8_t check_cost = 0U;
+    float build_time = 0.0F;
+    std::uintptr_t ret_addr = 0U;
+};
+
+std::uint32_t handle_upgrade_structure(const UpgradeCall& call) {
+    CarryoverState& st = carryover_state();
+    if (veto_active(st)) {
+        const unsigned long caller_rva = bounded_caller_rva(st.host, call.ret_addr);
+        if (evaluate_object_veto(st, "upgrade", call.old_struct_obj, caller_rva)) {
+            return kUpgradeRefusedId;
+        }
+    }
+    if (st.orig_upgrade_structure != nullptr) {
+        auto* orig = reinterpret_cast<UpgradeStructureFn>(st.orig_upgrade_structure);
+        return orig(call.grid, call.target_type, call.builder_obj, call.old_struct_obj, call.payer, call.check_cost,
+                    call.build_time);
+    }
+    return kUpgradeRefusedId;
+}
+
+template <typename... Args> std::uint32_t __fastcall detour_upgrade_structure(Args... args) {
+    const auto tup = std::make_tuple(args...);
+    return handle_upgrade_structure({
+        .grid = std::get<0>(tup),
+        .target_type = std::get<1>(tup),
+        .builder_obj = std::get<2>(tup),
+        .old_struct_obj = std::get<3>(tup),
+        .payer = std::get<4>(tup),
+        .check_cost = std::get<5>(tup),
+        .build_time = std::get<6>(tup),
+        .ret_addr = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)),
+    });
+}
+
+bool is_build_validate_caller(const CarryoverSpec& sp, unsigned long caller_rva) {
+    return caller_rva != 0UL &&
+           (caller_rva == spec_addr(sp, AddrId::kRetBuildImpl) || caller_rva == spec_addr(sp, AddrId::kRetBuildAi) ||
+            caller_rva == spec_addr(sp, AddrId::kRetBuildAlt));
+}
+
+struct ValidatePlaceCall {
+    const void* query = nullptr;
+    void* result = nullptr;
+    unsigned long caller_rva = 0UL;
+};
+
+bool try_veto_validate_place(CarryoverState& st, ValidatePlaceCall call) {
+    if (!is_build_validate_caller(st.spec, call.caller_rva)) {
+        return false;
+    }
+    float x = 0.0F;
+    float y = 0.0F;
+    if (!read_finite_float_at(call.query, spec_off(st.spec, OffId::kPlaceX), x) ||
+        !read_finite_float_at(call.query, spec_off(st.spec, OffId::kPlaceY), y)) {
+        emit_veto_err("build", "query", call.caller_rva);
+        return false;
+    }
+    const VetoMatch m = match_veto_circle(st, x, y);
+    if (!m.hit) {
+        return false;
+    }
+    const bool dry = st.spec.log_only != 0UL;
+    emit_veto_hit({
+        .action = "build",
+        .refused = !dry,
+        .dry = dry,
+        .x = x,
+        .y = y,
+        .match = m,
+        .caller_rva = call.caller_rva,
+    });
+    if (dry) {
+        return false;
+    }
+    const std::size_t reason_off = spec_off(st.spec, OffId::kPlaceReason);
+    if (call.result != nullptr && writable_range(call.result, reason_off + sizeof(std::uint32_t))) {
+        auto* dst = static_cast<unsigned char*>(call.result) + reason_off;
+        std::memcpy(dst, &kPlaceRefusedConstraint, sizeof(kPlaceRefusedConstraint));
+    }
+    return true;
+}
+
+bool __fastcall detour_validate_place(const void* query, void* result) {
+    CarryoverState& st = carryover_state();
+    if (veto_active(st)) {
+        const unsigned long caller_rva =
+            bounded_caller_rva(st.host, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+        if (try_veto_validate_place(st, {.query = query, .result = result, .caller_rva = caller_rva})) {
+            return false;
+        }
+    }
+    if (st.orig_validate_place != nullptr) {
+        auto* orig = reinterpret_cast<ValidatePlaceFn>(st.orig_validate_place);
+        return orig(query, result);
+    }
+    return false;
+}
+
 template <typename Fn> bool bind_helper(const ObserveHost& host, const CarryoverSpec& sp, HelperId id, Fn& out) {
     const ApiSpec& entry = sp.helpers[static_cast<std::size_t>(id)];
     if (!verify_code_prologue(host.image_base, host.image_size, entry.rva, entry.prologue.data(), entry.prologue_len)) {
@@ -1734,7 +2075,6 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
            bind_helper(host, sp, HelperId::kApplyDamage, fns.apply_damage) &&
            bind_helper(host, sp, HelperId::kDamageCtxCtor, fns.damage_ctx_ctor) &&
            bind_helper(host, sp, HelperId::kDamageCtxDtor, fns.damage_ctx_dtor) &&
-           bind_helper(host, sp, HelperId::kSellStructure, fns.sell_structure) &&
            bind_helper(host, sp, HelperId::kGetConnectorPoints, fns.get_connector_points) &&
            bind_helper(host, sp, HelperId::kGetAdjacentEdges, fns.get_adjacent_edges) &&
            bind_helper(host, sp, HelperId::kGetObjectOnEdge, fns.get_object_on_edge) &&
@@ -1745,7 +2085,6 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
            bind_helper(host, sp, HelperId::kPlaceEntInit, fns.place_ent_init) &&
            bind_helper(host, sp, HelperId::kPlaceEntDtor, fns.place_ent_dtor) &&
            bind_helper(host, sp, HelperId::kFindSnap, fns.find_snap) &&
-           bind_helper(host, sp, HelperId::kValidatePlace, fns.validate_place) &&
            bind_helper(host, sp, HelperId::kEngineAlloc, fns.engine_alloc) &&
            bind_helper(host, sp, HelperId::kSetClear, fns.set_clear);
 }
@@ -1776,22 +2115,24 @@ bool valid_carryover_host(const ObserveHost* host, const CarryoverSpec* layout, 
 }
 
 HookErr install_carryover_hooks(const ObserveHost& host, CarryoverState& st) {
-    const HookRequest req_rec =
-        make_hook_req(st.spec.recreate_state, reinterpret_cast<void*>(&detour_recreate_state), &st.orig_recreate);
-    const HookInstallResult res_rec = host.install_hook(&req_rec);
-    if (res_rec.ok == 0UL) {
-        return res_rec.error;
+    const std::array<HookRequest, 6> reqs = {
+        make_hook_req(st.spec.recreate_state, reinterpret_cast<void*>(&detour_recreate_state), &st.orig_recreate),
+        make_hook_req(st.spec.cache_data, reinterpret_cast<void*>(&detour_cache_data), &st.orig_cache_data),
+        make_hook_req(st.spec.load_save, reinterpret_cast<void*>(&detour_load_save), &st.orig_load_save),
+        make_hook_req(st.spec.sell_structure, reinterpret_cast<void*>(&detour_sell_structure), &st.orig_sell_structure),
+        make_hook_req(st.spec.upgrade_structure,
+                      reinterpret_cast<void*>(
+                          &detour_upgrade_structure<void*, const void*, void*, void*, void*, std::uint8_t, float>),
+                      &st.orig_upgrade_structure),
+        make_hook_req(st.spec.validate_place, reinterpret_cast<void*>(&detour_validate_place), &st.orig_validate_place),
+    };
+    for (const HookRequest& req : reqs) {
+        const HookInstallResult res = host.install_hook(&req);
+        if (res.ok == 0UL) {
+            return res.error;
+        }
     }
-    const HookRequest req_cache =
-        make_hook_req(st.spec.cache_data, reinterpret_cast<void*>(&detour_cache_data), &st.orig_cache_data);
-    const HookInstallResult res_cache = host.install_hook(&req_cache);
-    if (res_cache.ok == 0UL) {
-        return res_cache.error;
-    }
-    const HookRequest req_load =
-        make_hook_req(st.spec.load_save, reinterpret_cast<void*>(&detour_load_save), &st.orig_load_save);
-    const HookInstallResult res_load = host.install_hook(&req_load);
-    return res_load.ok == 0UL ? res_load.error : HookErr::kNone;
+    return HookErr::kNone;
 }
 
 } // namespace
@@ -1809,7 +2150,9 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         return 0UL;
     }
     if (!verify_hook_prologue(*host, layout->recreate_state) || !verify_hook_prologue(*host, layout->cache_data) ||
-        !verify_hook_prologue(*host, layout->load_save)) {
+        !verify_hook_prologue(*host, layout->load_save) || !verify_hook_prologue(*host, layout->sell_structure) ||
+        !verify_hook_prologue(*host, layout->upgrade_structure) ||
+        !verify_hook_prologue(*host, layout->validate_place)) {
         set_carry_err(hook_err, HookErr::kPrologueMismatch);
         return 0UL;
     }
@@ -1820,6 +2163,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         const SrwExclusiveGuard guard(st.state_lock);
         st.recreate_req = {.allow = true};
         st.recreate_rule_count = 0U;
+        st.veto_circle_count.store(0U, std::memory_order_relaxed);
         st.last_launch = {};
         st.last_suppressed = {};
     }
@@ -1842,8 +2186,11 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         .get_trench_occupied = &op_get_trench_occupied,
         .get_trench_links = &op_get_trench_links,
         .check_structure_placement = &op_check_structure_placement,
+        .get_region_state = &op_get_region_state,
         .set_object_health = &op_set_object_health,
         .remove_structure = &op_remove_structure,
+        .clear_work_veto_circles = &op_clear_work_veto_circles,
+        .add_work_veto_circle = &op_add_work_veto_circle,
         .is_tactical_return = &op_is_tactical_return,
         .consume_tactical_return = &op_consume_tactical_return,
         .on_all_vms_closed = &op_on_all_vms_closed,
@@ -1851,7 +2198,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
     };
     st.armed.store(true, std::memory_order_release);
     set_carry_err(hook_err, HookErr::kNone);
-    return 3UL;
+    return 6UL;
 }
 
 void record_tactical_launch(TacticalLaunchInfo info) {
@@ -1859,6 +2206,7 @@ void record_tactical_launch(TacticalLaunchInfo info) {
     st.battle_cached.store(false, std::memory_order_release);
     const SrwExclusiveGuard guard(st.state_lock);
     st.last_suppressed = {};
+    clear_veto_circles_locked(st);
     st.last_launch = info;
 }
 

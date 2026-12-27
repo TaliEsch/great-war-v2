@@ -152,15 +152,14 @@ accept 63 'return Is_Timer_Active(Create_Timer()), Get_Timer_Remaining_Time(MapD
 accept 63 'return PGGame.Get_Trench_Occupation(nil, nil), PGServer.Set_Owner_Player(nil, nil)'
 forbid 63 'MapData.MainTimer = nil' W122 incorrect_standard_library_use
 accept 63 'return PGServer.Set_Capture_Point_Owning_Team(nil, nil), PGServer.Set_Object_Attribute(nil, "ScorePointValue", 0)'
-accept 63 'return PGServer.Create_Object(nil, "V2_HeldGround_NoBuild_Zone", 0, 0, 0, false)'
 reject incorrect_standard_library_use 'V2Engine.Get_Native_Recreate_Suppressed(1)' check_selene 63 -
 reject incorrect_standard_library_use 'return PGGame.Get_Trench_Occupation(nil)' check_selene 63 -
 reject incorrect_standard_library_use 'Register_Object_Signal(nil, "ObjectCaptureEvent")' check_selene 63 -
 reject incorrect_standard_library_use 'PGServer.Set_Object_Attribute(nil, "ScorePointValue")' check_selene 63 -
 for i in 59 60 61 63; do forbid "$i" 'return V2Engine.Set_Native_Recreate'; done
+for i in 59 60 61 62 63; do forbid "$i" 'return PGServer.Create_Object'; done
 for i in 59 60 61 62; do
     forbid "$i" 'return V2Engine.Remove_Structure'
-    forbid "$i" 'return PGServer.Create_Object'
     forbid "$i" 'return PGServer.Set_Owner_Player'
     forbid "$i" 'return PGServer.Set_Capture_Point_Owning_Team'
 done

@@ -371,9 +371,8 @@ class CombinedTrialTest(DailyPair):
             player_front._tactical_ai(rev, {})
 
     def _assert_held_ground(self, files, localized):
-        self.assertEqual(files[player_front.HELD_GROUND_XML], (Path("mod") / player_front.HELD_GROUND_XML).read_bytes())
-        hg_captions = package.fallback_labels(Path(player_front.HELD_GROUND_TEXT).read_bytes())
-        self.assertEqual({k: v for k, v in localized.items() if k.startswith("TEXT_V2_HELD_GROUND_")}, hg_captions)
+        self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
+        self.assertFalse(any(k.startswith("TEXT_V2_HELD_GROUND_") for k in localized))
 
     def _assert_invalid_surveys(self, files):
         for survey in (b"relief =", b"F1 =", b"F2 ="):
@@ -402,7 +401,7 @@ class CombinedTrialTest(DailyPair):
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
                 [node.text for node in objects],
-                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_HeldGround.xml"],
+                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"],
             )
             bombers = ET.fromstring(files[player_front.BOMBERS])
             self.assertEqual(
@@ -2658,9 +2657,9 @@ class FinishTest(unittest.TestCase):
             self.assertNotIn(b"V2_TEST", files[pilot.FIELDS])
             self.assertEqual({Path(n).name for n in files if n.endswith(".lua") and "V2_TEST" in n}, set(march.SETUP))
             self.assertIn(b"V2_REVERSE_PARAPET", files["Data/XML/V2_Reverse.xml"])
-            self.assertIn(b"V2_HeldGround_NoBuild_Zone", files[march.HELD_GROUND_XML])
+            self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
             self.assertIn("Turn it: 1 Supply", files[CSV].decode("utf-16"))
-            self.assertIn("Held Ground Forward Position", files[CSV].decode("utf-16"))
+            self.assertNotIn("Held Ground Forward Position", files[CSV].decode("utf-16"))
             with self.assertRaisesRegex(ValueError, "TEST content"):
                 package.player_only(files)
             game_data.check_xml.assert_called_once()

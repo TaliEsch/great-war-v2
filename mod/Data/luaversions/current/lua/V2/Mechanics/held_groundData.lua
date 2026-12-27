@@ -16,9 +16,6 @@
 ---@field max_fields integer
 ---@field kv_prefix string
 ---@field ai_context_enabled boolean
----@field nobuild_marker_type string
----@field spawn_notice_type string
----@field marker_types table<string, boolean>
 ---@field exempt_work_prefixes string[]
 ---@field removable_work_prefixes string[]
 ---@field cp_order string[]
@@ -43,12 +40,6 @@ return {
     kv_prefix = 'df.hg',
     -- Enabled once AI VM merges V2_SetHeldGroundContext receiver in V2_BestAI_Tactical.lua.
     ai_context_enabled = false,
-    nobuild_marker_type = 'V2_HeldGround_NoBuild_Zone',
-    spawn_notice_type = 'V2_HeldGround_SpawnNotice',
-    marker_types = {
-        V2_HELDGROUND_NOBUILD_ZONE = true,
-        V2_HELDGROUND_SPAWNNOTICE = true,
-    },
     exempt_work_prefixes = {
         'CAPTURE_POINT_',
         'REINFORCEMENT_',

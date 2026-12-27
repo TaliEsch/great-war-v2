@@ -937,7 +937,7 @@ function rule.is_removable_work_type(type_name, data)
         return false
     end
     local upper = type_name:upper()
-    if (type(data.marker_types) == 'table' and data.marker_types[upper]) or data.hq_objects[upper] then
+    if data.hq_objects[upper] then
         return false
     end
     if
@@ -1385,19 +1385,33 @@ function rule.log_nobuild_remove(work_id, work_type, cp_name)
     return string.format('HG nobuild remove id=%s type=%s cp=%s', tostring(work_id), work_type, cp_name)
 end
 
----@param kind string
----@param cp_name string
----@param x number
----@param y number
+-- Plain-English Pre-Battle HUD line (<= 38 chars) explaining carried-flag unit limits.
+---@param carried table<string, 'F1'|'F2'>?
+---@param data HeldGroundData
+---@return string?
+function rule.notice_text(carried, data)
+    if type(carried) ~= 'table' or next(carried) == nil then
+        return nil
+    end
+    local count = 0
+    for _, cp_name in ipairs(data.cp_order) do
+        if carried[cp_name] then
+            count = count + 1
+        end
+    end
+    if count == 0 then
+        return nil
+    end
+    if count == 1 then
+        return 'Held flag: max 4 infantry, no tanks'
+    end
+    return 'Held flags: max 4 infantry, no tanks'
+end
+
+---@param text string
 ---@return string
-function rule.log_marker_spawn(kind, cp_name, x, y)
-    return string.format(
-        'HG marker spawn kind=%s cp=%s x=%d y=%d',
-        kind,
-        cp_name,
-        math.floor(x + 0.5),
-        math.floor(y + 0.5)
-    )
+function rule.log_notice(text)
+    return 'HG notice shown text=' .. text
 end
 
 ---@param cp_name string
