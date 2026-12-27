@@ -710,7 +710,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_start": true,
+      "fade_reason": "The spur starts on Wijtschatestraat (H02); only its far end leaves the map."
     },
     {
       "id": "H09",
@@ -824,7 +826,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Hooghofstraat ends at Kemmelstraat (H01), which carries the outward arm."
     },
     {
       "id": "H12",
@@ -978,7 +982,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "The park drive meets Dries (H21) at the green. It does not continue through to Bergstraat."
     },
     {
       "id": "H17",
@@ -1046,7 +1052,9 @@
         ]
       ],
       "class": "secondary",
-      "surface": "gravel"
+      "surface": "gravel",
+      "fade_start": true,
+      "fade_reason": "Nieuwstraat leaves the H17/H20/H21 junction, not the rim behind the green."
     },
     {
       "id": "H19",
@@ -1102,7 +1110,9 @@
         ]
       ],
       "class": "secondary",
-      "surface": "gravel"
+      "surface": "gravel",
+      "fade_end": true,
+      "fade_reason": "Bergstraat ends at H17, H18 and H21; Nieuwstraat carries the eastward arm."
     },
     {
       "id": "H21",
@@ -1136,7 +1146,10 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_start": true,
+      "fade_end": true,
+      "fade_reason": "Dries links Bergstraat (H20) to the H17/H18/H20 junction around the green. Both ends are junctions."
     },
     {
       "id": "H22",
@@ -1158,7 +1171,9 @@
         ]
       ],
       "class": "secondary",
-      "surface": "gravel"
+      "surface": "gravel",
+      "fade_start": true,
+      "fade_reason": "Lokerstraat branches from Bergstraat (H20) at the fork beyond the green."
     },
     {
       "id": "H23",
@@ -1352,7 +1367,8 @@
       "class": "track",
       "surface": "track",
       "fade_end": true,
-      "fade_reason": "Short approach from Gremmerslinde to the buildings beside the copse."
+      "fade_reason": "Short approach from Gremmerslinde to the buildings beside the copse.",
+      "fade_start": true
     }
   ],
   "streams": [

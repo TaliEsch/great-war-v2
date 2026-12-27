@@ -973,7 +973,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_start": true,
+      "fade_reason": "Galooiestraat starts at the H43/H65 junction. Only the Loker approach (H43) continues out."
     },
     {
       "id": "H45",
@@ -1277,7 +1279,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_start": true,
+      "fade_reason": "Ommegangstraat starts on Dikkebusstraat (H42); its other end leaves the field."
     },
     {
       "id": "H65",
@@ -1303,7 +1307,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Dondeyneweg ends at the H43/H44 junction. Only the Loker approach (H43) continues out."
     },
     {
       "id": "H66",
@@ -1329,7 +1335,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Lijstermolendreef joins Rodebergstraat (H46), which carries the ridge road onward."
     },
     {
       "id": "H72",
@@ -1451,7 +1459,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Holle Bergweg meets Lijstermolendreef (H66) before its junction with Rodebergstraat."
     },
     {
       "id": "H75",

@@ -515,7 +515,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Hooghofstraat ends at Kemmelstraat (H01), which carries the outward arm."
     },
     {
       "id": "H13",
@@ -1439,7 +1441,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Steenhofstraat ends at Brulozestraat (H37), not across the next field."
     },
     {
       "id": "H35",
@@ -1603,7 +1607,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Smidsedreef meets Kemmelbergweg (H27) at the bend."
     },
     {
       "id": "H40",
@@ -1625,7 +1631,9 @@
         ]
       ],
       "class": "secondary",
-      "surface": "gravel"
+      "surface": "gravel",
+      "fade_start": true,
+      "fade_reason": "Kalissestraat starts at the Brulozestraat fork (H37), separate from the Steenhofstraat junction."
     },
     {
       "id": "H67",
@@ -1647,7 +1655,9 @@
         ]
       ],
       "class": "track",
-      "surface": "track"
+      "surface": "track",
+      "fade_start": true,
+      "fade_reason": "Burgkouter branches from Oosthoekstraat (H09) on the captured edge."
     },
     {
       "id": "H75",
