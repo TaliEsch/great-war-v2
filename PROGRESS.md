@@ -114,7 +114,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.24 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
-**Next evidence:** P233f returns only to the second Verdun battle for the visible rule and the four-company cap. Rehearse the settings fix separately on the P234a logs. Neither has launch clearance from this ledger.
+**Next evidence:** P234b checks the missing AI effects and both transfers on stock ground. Then combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Neither run has clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
