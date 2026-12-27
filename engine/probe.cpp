@@ -131,39 +131,38 @@ int format_step_line1(std::array<char, 256>& line, DWORD step, HostKind kind, DW
                      pin.error);
 }
 int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kind, const ArmedStatus& status) {
-    if (kind == HostKind::kClient || step == 3UL) {
-        const char* const mode = kind == HostKind::kClient ? "client_host" : "bridge";
-        return _snprintf(line2.data(), line2.size(),
-                         "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=%s log_only=%lu "
-                         "hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-                         status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-                         spec_err_name(status.obs.spec_err), mode, status.log_only, status.obs.hooks,
+    const int head =
+        _snprintf(line2.data(), line2.size(), "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s ",
+                  status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+                  spec_err_name(status.obs.spec_err));
+    if (head <= 0 || static_cast<size_t>(head) >= line2.size()) {
+        return -1;
+    }
+    char* const dst = &line2[static_cast<size_t>(head)];
+    const size_t rem = line2.size() - static_cast<size_t>(head);
+    int tail = -1;
+    if (kind == HostKind::kClient) {
+        tail = _snprintf(dst, rem, "mode=client_host log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 4UL) {
+        tail = _snprintf(dst, rem,
+                         "table=%lu table_err=%s entries=%lu mode=carryover log_only=%lu hooks=%lu hook_err=%s "
+                         "armed=0 shutdown=%lu\n",
+                         status.table_ok, maps::table_err_name(status.table_err), status.entries, status.log_only,
+                         status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 3UL) {
+        tail = _snprintf(dst, rem, "mode=bridge log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 2UL) {
+        tail = _snprintf(dst, rem,
+                         "table=%lu table_err=%s entries=%lu mode=swap hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.table_ok, maps::table_err_name(status.table_err), status.entries, status.obs.hooks,
+                         hook_err_name(status.obs.hook_err), status.shutdown);
+    } else {
+        tail = _snprintf(dst, rem, "mode=observe hooks=%lu hook_err=%s armed=0 shutdown=%lu\n", status.obs.hooks,
                          hook_err_name(status.obs.hook_err), status.shutdown);
     }
-    if (step == 4UL) {
-        return _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
-            "mode=carryover log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
-            status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    }
-    if (step == 2UL) {
-        return _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
-            "mode=swap hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
-            status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    }
-    return _snprintf(
-        line2.data(), line2.size(),
-        "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=observe hooks=%lu hook_err=%s "
-        "armed=0 shutdown=%lu\n",
-        status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-        spec_err_name(status.obs.spec_err), status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    return (tail > 0 && static_cast<size_t>(tail) < rem) ? (head + tail) : -1;
 }
 bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, HostKind kind, const ArmedStatus& status) {
     std::array<char, 352> line2{};
