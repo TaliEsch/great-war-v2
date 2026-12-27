@@ -1,6 +1,12 @@
 # Can the client see a skirmish deployment?
 
-**P237a · agreed test, no result yet.** A held flag is meant to block trench work across its sector. A server refusal alone can leave the player aiming at apparently valid ground. Before changing the preview, find out whether the client part of the add-on sees the interface at all.
+**P237a · stopped at the menu, 27 Dec.** A held flag is meant to block trench work across its sector. A server refusal alone can leave the player aiming at apparently valid ground. Before changing the preview, find out whether the client part of the add-on sees the interface at all.
+
+## Why the test stopped
+
+At 20:23 UTC Tester2 started the isolated second copy on `257e1e3e`, with the neutral bridge and **no test archive**. The menu opened. At 20:25 the Mod Manager showed **OvertheTop** checked under **Loaded**. The other seven entries were unchecked. Not installing a test archive does not guarantee an empty list. Tester2 cancelled without changing the selection, exited normally and confirmed both programs closed at 20:25:39. There was no confirmation, restart, skirmish, infantry order or retry.
+
+The pictures are the menu and the list, not a stock deployment. The [two copies](../SANITY.md#side-job) have separate screens but share settings. Do not edit those settings by hand, remove the mod or silently count a modified game as a stock control.
 
 ## What the player should see
 
