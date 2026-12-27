@@ -521,7 +521,7 @@ function rule.battle(defaults, map, age, previous, util)
     field.awayX, field.awayY = map.awayX, map.awayY
     field.age, field.previous = age, previous
     field.newBorders = map.newBorders
-    field.datedOpening = map.early ~= nil or nil
+    field.early = map.early
     assert(configured(field, util), 'unknown battlefield')
     return field
 end

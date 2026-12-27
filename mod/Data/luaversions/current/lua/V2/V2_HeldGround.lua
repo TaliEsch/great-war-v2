@@ -1055,7 +1055,7 @@ local function activate_if_carried(env, host, sm, state)
     end
     -- The saved ticket still names the exact closing surface. Only the
     -- detached, verified packet may follow its field into another season.
-    if state.field.datedOpening and env.depth.same_opening(env.depthData, state.field, decoded.instance) then
+    if state.field.early and env.depth.same_opening(env.depthData, state.field, decoded.instance) then
         decoded.instance = state.field.instance
     end
     local matched = hg.match_for_battle(decoded, state.field, data)
