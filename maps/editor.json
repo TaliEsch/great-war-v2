@@ -158,7 +158,12 @@
     "labuissiereb": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916",
     "compiegnea": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
     "compiegneb": "V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916",
-    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916"
+    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916",
+    "hazebroucka": "V2_HAZEBROUCK_D0_WULVERGEM_1916",
+    "hazebrouckb": "V2_HAZEBROUCK_D1_KEMMELBERG_1916",
+    "hazebrouckc": "V2_HAZEBROUCK_D2_LOKER_1916",
+    "longwya": "V2_LONGWY_D0_BEUVEILLE_DONCOURT_1916",
+    "longwyb": "V2_LONGWY_D1_LA_CAURE_PRAUCOURT_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -662,6 +667,26 @@
     "compiegnec/save": {
       "mode": "crossing",
       "sha256": "8ffc0043d7aa6a583179cc940731d14633c2d862bf5b1b282ee0b6bf81789439"
+    },
+    "hazebroucka/save": {
+      "mode": "crossing",
+      "sha256": "5d04e930f90b248cbba42b22abed7bb83cc7a9ea9e0ed62c861f73ec845e88b8"
+    },
+    "hazebrouckb/save": {
+      "mode": "crossing",
+      "sha256": "3450167f07e343025eb2561102b95a1ac770ae3363175aa92930176da83db0b7"
+    },
+    "hazebrouckc/save": {
+      "mode": "crossing",
+      "sha256": "60fddbca5b8917235de832406ae00635a27b1a8271b00d14110af5df276ad857"
+    },
+    "longwya/save": {
+      "mode": "crossing",
+      "sha256": "117f1b133d5479dcf20b2947ea2ad1e66ed8d1322cc6d0f3bba6779d1ccb3e9b"
+    },
+    "longwyb/save": {
+      "mode": "crossing",
+      "sha256": "023995011347b59333b075cc596b0b8bbd380611a36b674dad2b4249cddbe9eb"
     }
   }
 }

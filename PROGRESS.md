@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. No campaign binding or play result yet.
+
 27 Dec · **[Enemy commander verified](docs/tests/enemy-commander.md) (E232).** Claude credited `better_ai` on existing campaign runs: it attacks, takes ground, builds and defends. Unit effects, balance and Over the Top units remain open.
 
 27 Dec · **[First German attack](docs/tests/first-defence.md), P236a.** Both graders confirmed an ordinary Allied defence and the return of the two battle choices on 0.27. After surrender at Châtillon-sur-Marne, June still showed Faster Reinforcements off and Extra Supply explicitly Off (Fair). No repeat of the Veteran bonus measurement. The May stores order cost 200 Supply. In June Amiens paid 100 Gold after the ordinary 1,200. Stock ground, not a test of custom headings or held sectors.
@@ -213,6 +215,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #932, medium. The [La Caure search point](maps/longwy/d1-places.json) falls between the lines. Keep it on the period farm rather than moving it to a different fork. Neither pass could place a building. The [hollow stays open](maps/crest-saves.md).
 
 - #921, low. The March Orders lint description still says `translate: false`. Accented headings on row 1 need a text key and `true`. Row 2 always takes a literal. [The callback test](tools/lua/test_march.lua) checks both. Keep the narrower lint rule until it can express that distinction without permitting translated orders.
 
