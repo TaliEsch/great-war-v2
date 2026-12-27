@@ -106,7 +106,8 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete',
                'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState',
-               'V2_HeldGround_OnCapture','V2_HeldGround_OnState'},
+               'V2_HeldGround_OnCapture','V2_HeldGround_OnState',
+               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork'},
     read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
         'Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',

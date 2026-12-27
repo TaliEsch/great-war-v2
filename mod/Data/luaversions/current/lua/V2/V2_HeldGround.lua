@@ -1716,9 +1716,9 @@ local function teardown_common(env, host, state, preserve_saved)
         return false
     end
     state.closed = true
-    unbind_signals(host, state)
     clear_nobuild_states(env, host, state, true)
     if preserve_saved ~= true then
+        unbind_signals(host, state)
         clear_setup_snapshot(host)
     end
     release_veto(host, state)
@@ -2136,8 +2136,9 @@ local function make_reload_driver(env, host, sm, state)
         teardown_common(env, host, state, preserve_saved)
     end
 
-    bind_capture_signals(env, host, state, driver.on_capture)
-    bind_player_state_signals(host, sm, state, driver.on_state)
+    -- Build 17044257 GameSignals is SaveLoad-persisted: open()'s top-level
+    -- V2_HeldGround_OnCapture/V2_HeldGround_OnState registrations survive PG_Load
+    -- automatically, so reload must not register duplicate object signal handles.
     return driver
 end
 

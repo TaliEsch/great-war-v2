@@ -1717,6 +1717,12 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, data)
 end
 
 local function validate_live_setup_match(saved, live_ctx, max_len)
+    if not is_int(saved.region, 1, 999999) or not is_int(saved.depth, 1, 999) then
+        return 'bad_state'
+    end
+    if not is_bounded_str(saved.side_a, max_len) or not is_bounded_str(saved.side_b, max_len) then
+        return 'bad_state'
+    end
     if saved.region ~= live_ctx.region or saved.depth ~= live_ctx.depth then
         return 'field_mismatch'
     end

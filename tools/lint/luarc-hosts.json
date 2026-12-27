@@ -85,6 +85,8 @@
         "V2_HeldGround_SetupState": "table?",
         "V2_HeldGround_OnCapture": "fun(ev: table)",
         "V2_HeldGround_OnState": "fun(ev: table)",
+        "V2_HeldGround_OnCompany": "fun()",
+        "V2_HeldGround_OnWork": "fun(data: table?)",
         "MapData": "{SideAInfo: table, SideBInfo: table, EnvironInfo?: {PlayerRef?: userdata}, MainTimer?: userdata}?",
         "Faction1Control": "table?",
         "Faction2Control": "table?",

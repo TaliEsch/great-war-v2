@@ -920,7 +920,9 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
             return {
                 attach = function(spec)
                     on_attach(spec)
-                    return HGRuntime.attach(spec)
+                    local attached = HGRuntime.attach(spec)
+                    env._attached_hg = attached
+                    return attached
                 end,
             }
         end
@@ -929,7 +931,11 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env._cache_cbs = {}
     env.PG = { IsLoad = false }
     env.Main_Load = function() end
-    env.GamePhaseStarted_Handler = function(_) end
+    env.GamePhaseStarted_Handler = function(data)
+        if type(env._stock_phase) == 'function' then
+            return env._stock_phase(data)
+        end
+    end
     env.Get_Is_Campaign = function()
         return true
     end
@@ -2040,6 +2046,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1, human_on_side_b
         engine = env.V2Engine,
         spy = spy,
         misc = misc,
+        global_sigs = global_sigs,
         obj_sigs = obj_sigs,
         logs = logs,
     }
@@ -3288,14 +3295,6 @@ local function has_nobuild_state(obj)
     return type(obj) == 'table' and type(obj.states) == 'table' and obj.states.V2_HeldGroundNoBuild == true
 end
 
-local function active_sig_count(tbl)
-    local n = 0
-    for _ in pairs(tbl) do
-        n = n + 1
-    end
-    return n
-end
-
 local function test_nobuild_state_lifecycle_and_owner_flip()
     local logs = {}
     local senv = make_standing_env(logs, true)
@@ -3437,20 +3436,14 @@ local function test_nobuild_state_skipped_when_unregistered()
 end
 
 local function verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
-    -- 4) Abort via On_Before_Cache_Tactical clears reloaded state and unregisters signals cleanly
+    -- 4) Abort via On_Before_Cache_Tactical clears reloaded state cleanly without duplicate signal binds
     c.env.V2_HeldGround_SetupState = persisted
     c.env.Main_Load()
-    check(
-        has_nobuild_state(c.w.cp_g1) and #spy.circles == 1 and active_sig_count(c.env._active_obj_sigs) > 0,
-        're-armed before abort'
-    )
+    check(has_nobuild_state(c.w.cp_g1) and #spy.circles == 1, 're-armed before abort')
     c.env._cache_cbs[1]()
     check(
-        not has_nobuild_state(c.w.cp_g1)
-            and #spy.circles == 0
-            and c.env.V2_HeldGround_SetupState == nil
-            and active_sig_count(c.env._active_obj_sigs) == 0,
-        'abort/close callback clears V2_HeldGroundNoBuild, vetoes, setup global, and signal handles'
+        not has_nobuild_state(c.w.cp_g1) and #spy.circles == 0 and c.env.V2_HeldGround_SetupState == nil,
+        'abort/close callback clears V2_HeldGroundNoBuild, vetoes, and setup global'
     )
 
     -- 5) Fresh-VM negative reload: open was NEVER called in this VM, yet stale setup state forces HUD hide
@@ -3485,18 +3478,35 @@ local function verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
     )
 end
 
-local function verify_reloaded_battle_score_and_recapture(verdun, persisted)
+local function verify_reloaded_battle_direct_begin_and_recapture(verdun, persisted)
+    -- Simulates real V2_FirstField direct Begin without PRE_BATTLE_EVENTS: stock_phase invokes
+    -- V2_HeldGround.attach().on_phase('GAME_PHASE_TACTICAL_BATTLE', false) -> open_driver(true) -> open_hg.
     local c2 = make_hud_march_case(verdun, false, false)
     local m2 = c2.w.add_magnet(952, 2000, 4000, 16, c2.w.p_env)
     m2.states = { ReinforcementSpawnMagnet = false }
     c2.w.cp_g1.team = c2.w.p_f1.team
     c2.w.cp_g1.score = 0
     veto_spy(c2.w.host)
+    local locate_calls = 0
+    c2.w.host.locate = function()
+        locate_calls = locate_calls + 1
+        assert(not c2.env.PG.IsLoad, 'FirstField locate must never run on PG_Load')
+        return verdun
+    end
+    c2.env._stock_phase = function(data)
+        c2.env._attached_hg.on_phase(data.PhaseName, false)
+    end
     c2.env.PG.IsLoad = true
     c2.env.V2_HeldGround_SetupState = persisted
     c2.env.Main_Load()
+    check(c2.env._sig_stats.reg == 0, 'fresh-VM Main_Load adds zero duplicate object signal handles')
+    -- Calling persisted global signal dispatchers on reload driver must be a safe no-op.
+    c2.env.V2_HeldGround_OnCompany()
+    c2.env.V2_HeldGround_OnWork({})
+    -- Direct jump to GAME_PHASE_TACTICAL_BATTLE (no PRE_BATTLE_EVENTS) must NOT kill reload driver.
     c2.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    check(c2.w.cp_g1.score == 800, 'reloaded battle restores ScorePointValue=800 at Begin')
+    check(locate_calls == 0, 'open_hg returns early on PG_Load without invoking FirstField locate')
+    check(c2.w.cp_g1.score == 800, 'direct-Begin reloaded battle restores ScorePointValue=800')
     for _ = 1, 20 do
         c2.clock.fire_tick(false)
     end
@@ -3506,13 +3516,10 @@ local function verify_reloaded_battle_score_and_recapture(verdun, persisted)
         m2.states.ReinforcementSpawnMagnet == true
             and m2.owner == c2.w.p_f2
             and has_log(c2.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=recapture elapsed=20'),
-        'reloaded battle unlocks flank magnet early on recapture via top-level dispatcher'
+        'direct-Begin reloaded battle survives FirstField phase forward and unlocks magnet on recapture'
     )
     c2.env._cache_cbs[1]()
-    check(
-        c2.clock.stopped == 1 and active_sig_count(c2.env._active_obj_sigs) == 0,
-        'reloaded battle stops timer and unregisters signals on close'
-    )
+    check(c2.clock.stopped == 1, 'reloaded battle stops timer cleanly on close')
 end
 
 local function test_march_orders_setup_load_idempotence_abort_and_negatives()
@@ -3529,9 +3536,15 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     local m_g1 = c.w.add_magnet(951, 2000, 4000, 16, c.w.p_f2)
     local spy = veto_spy(c.w.host)
     local d1 = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+    local open_regs = c.env._sig_stats.reg
     check(has_nobuild_state(c.w.cp_g1), 'fresh open marks CP')
     check(c.w.cp_g1.score == 0, 'fresh open zeros CP score')
     check(m_g1.states.ReinforcementSpawnMagnet == false, 'fresh open locks flank magnet')
+    check(open_regs > 0, 'fresh open registers top-level object signal dispatchers once')
+    check(c.obj_sigs[c.w.cp_g1].fn == c.env.V2_HeldGround_OnCapture, 'uses top-level capture dispatcher')
+    check(c.obj_sigs[c.w.p_f1].fn == c.env.V2_HeldGround_OnState, 'uses top-level state dispatcher')
+    check(c.global_sigs.CompanyObjectCreated == c.env.V2_HeldGround_OnCompany, 'top-level company dispatcher')
+    check(c.global_sigs.TrenchObjectCreated == c.env.V2_HeldGround_OnWork, 'top-level work dispatcher')
     local persisted = c.env.V2_HeldGround_SetupState
     check(type(persisted) == 'table', 'setup global saved')
     check(persisted.version == 1, 'setup global version=1')
@@ -3542,10 +3555,12 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     c.w.host.clear_work_veto()
     c.spy.visible = false
     c.spy.row1 = nil
+    c.env._stock_phase = function(data)
+        c.env._attached_hg.on_phase(data.PhaseName, false)
+    end
     c.env.PG.IsLoad = true
     c.env.V2_HeldGround_SetupState = persisted
     c.env.Main_Load()
-    local sigs_after_first = active_sig_count(c.env._active_obj_sigs)
     check(has_nobuild_state(c.w.cp_g1), 'Main_Load re-applies V2_HeldGroundNoBuild on G1')
     check(not has_nobuild_state(c.w.cp_a1), 'Main_Load leaves uncarried A1 unmarked')
     check(#spy.circles == 1, 'Main_Load re-arms 1 veto circle')
@@ -3553,21 +3568,19 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     check(c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'Main_Load restores HUD notice')
     check(c.spy.visible == true, 'Main_Load shows HUD notice')
     check(#c.env._cache_cbs == 1, 'Main_Load registers 1 cache callback')
-    check(sigs_after_first > 0, 'Main_Load registers object signals')
-    check(c.obj_sigs[c.w.cp_g1].fn == c.env.V2_HeldGround_OnCapture, 'uses top-level capture dispatcher')
-    check(c.obj_sigs[c.w.p_f1].fn == c.env.V2_HeldGround_OnState, 'uses top-level state dispatcher')
+    check(c.env._sig_stats.reg == open_regs, 'Main_Load adds zero duplicate object signal handles')
+    check(c.env._sig_stats.unreg == 0, 'same-VM reload handover preserves persisted object signals')
     check(has_log(c.logs, 'HG reload restore 19:2 count=1 states=1'), 'logs HG reload restore')
 
-    -- 2) Twice-invoked Main_Load is idempotent with zero leaked signal handles or duplicate vetoes
+    -- 2) Twice-invoked Main_Load is idempotent with zero duplicate signals or vetoes
     c.env.Main_Load()
     check(has_nobuild_state(c.w.cp_g1), 'twice-invoked Main_Load keeps G1 marked')
     check(#spy.circles == 1, 'twice-invoked Main_Load keeps single veto circle')
     check(#c.env._cache_cbs == 1, 'twice-invoked Main_Load keeps single cache callback')
-    check(active_sig_count(c.env._active_obj_sigs) == sigs_after_first, 'zero leaked signal handles')
-    check(c.env._sig_stats.unreg >= sigs_after_first, 'unregisters prior signal handles before rebind')
+    check(c.env._sig_stats.reg == open_regs, 'twice-invoked Main_Load adds zero duplicate signals')
     check(c.env.V2_HeldGround_SetupState ~= nil, 'setup global preserved across reload')
 
-    -- 3) Begin clears setup state/veto/notice, restores ScorePointValue=800, and unlocks flank magnet at 180s
+    -- 3) Direct Begin through FirstField phase forward restores ScorePointValue=800 and unlocks magnet at 180s
     c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
     check(not has_nobuild_state(c.w.cp_g1), 'Begin clears V2_HeldGroundNoBuild')
     check(#spy.circles == 0, 'Begin clears vetoes')
@@ -3586,7 +3599,7 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
         has_log(c.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
         'logs 180 s timer unlock on reloaded battle'
     )
-    verify_reloaded_battle_score_and_recapture(verdun, persisted)
+    verify_reloaded_battle_direct_begin_and_recapture(verdun, persisted)
     verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
     d1.on_close()
 end

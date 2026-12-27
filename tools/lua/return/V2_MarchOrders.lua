@@ -478,13 +478,13 @@ local function install()
             driver.selection(data, false)
         end
     end
-    local function on_company()
-        if hg_driver then
+    function V2_HeldGround_OnCompany()
+        if hg_driver and type(hg_driver.on_company) == 'function' then
             pcall(hg_driver.on_company)
         end
     end
-    local function on_work(data)
-        if hg_driver then
+    function V2_HeldGround_OnWork(data)
+        if hg_driver and type(hg_driver.on_work) == 'function' then
             pcall(hg_driver.on_work, data)
         end
     end
@@ -540,7 +540,11 @@ local function install()
         }
     end
     local function open_hg(env, link, base_game, locate, ticket)
-        if not env.held_ground_rt then
+        if
+            not env.held_ground_rt
+            or (type(PG) == 'table' and PG.IsLoad == true)
+            or (hg_driver and hg_driver.is_reload and hg_driver.is_reload())
+        then
             return nil
         end
         if hg_driver and type(hg_driver.on_close) == 'function' then
@@ -556,8 +560,8 @@ local function install()
             end
             if opened.active() and not hg_globals_armed and type(Register_Global_Signal) == 'function' then
                 hg_globals_armed = true
-                pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
-                pcall(Register_Global_Signal, 'TrenchObjectCreated', on_work)
+                pcall(Register_Global_Signal, 'CompanyObjectCreated', V2_HeldGround_OnCompany)
+                pcall(Register_Global_Signal, 'TrenchObjectCreated', V2_HeldGround_OnWork)
             end
         end
         return opened

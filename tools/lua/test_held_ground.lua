@@ -1145,6 +1145,21 @@ local function test_setup_state_pack_and_validation()
         s.depth = math.huge
     end, nil, 'bad_state')
     expect_fail(function(s)
+        s.depth = nil
+    end, function(l)
+        l.depth = nil
+    end, 'bad_state')
+    expect_fail(function(s)
+        s.region = nil
+    end, function(l)
+        l.region = nil
+    end, 'bad_state')
+    expect_fail(function(s)
+        s.side_a = nil
+    end, function(l)
+        l.side_a = nil
+    end, 'bad_state')
+    expect_fail(function(s)
         s.fn = function() end
     end, nil, 'bad_state')
     expect_fail(function(s)
