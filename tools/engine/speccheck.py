@@ -417,6 +417,7 @@ class PEImage:
 
     def __init__(self, path: Path, *, expected_sha256: str | None = EXPECTED_SERVER_SHA256) -> None:
         raw = path.read_bytes()
+        self.file_size = len(raw)
         self.sha256 = hashlib.sha256(raw).hexdigest()
         if expected_sha256 is not None and self.sha256 != expected_sha256:
             raise ValueError("server_binary_sha256_mismatch")
@@ -1305,7 +1306,7 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
     if lo in (0, 1):
         rep.log_only = lo
     fsize = parse_dec(kv["file_size"])
-    if fsize is None or fsize != len(pe.data):
+    if fsize is None or fsize != pe.file_size:
         rep.errors.append("client_host:file_size_mismatch")
     if not re.fullmatch(r"[0-9a-f]{64}", kv["file_sha256"]) or kv["file_sha256"] != pe.sha256:
         rep.errors.append("client_host:file_sha256_mismatch")
