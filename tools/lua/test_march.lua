@@ -458,14 +458,15 @@ local function checkFill(confirm, env, h, fault, configure, seen, gun, counts)
 end
 
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
-local function fill(confirm, open, values, fault, configure)
+local function fill(confirm, open, values, fault, configure, dated)
+    local alias = configure and not dated
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
     local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
-    if configure then
+    if alias then
         leaf = 'V2_METZ_D0_APPROACH_1916'
         data = 'TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02'
     end
-    local gun = configure and 'TURRET_FORT_MACHINE_GUN_GERMAN' or 'TURRET_FORT_CANNON_ALLIES'
+    local gun = alias and 'TURRET_FORT_MACHINE_GUN_GERMAN' or 'TURRET_FORT_CANNON_ALLIES'
     local seen, ticks, started = {}, 0, 0
     local function spawn(_, name, amount, saved)
         assert(amount == -1 and saved, 'unexpected seed')
@@ -473,7 +474,7 @@ local function fill(confirm, open, values, fault, configure)
     end
     local function bind(env, h)
         signals(env, h)
-        if configure then
+        if alias then
             h.expected, h.checked = 'Attacking Metz D0', true
         end
         for k, v in pairs(values) do
@@ -481,7 +482,7 @@ local function fill(confirm, open, values, fault, configure)
         end
         h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
         h.link.Get_Native_Recreate_Suppressed = function()
-            if configure then
+            if alias then
                 return true,
                     20,
                     1,
@@ -489,7 +490,12 @@ local function fill(confirm, open, values, fault, configure)
                     2,
                     fault == 'foreign' and leaf or nil
             end
-            return true, 32, 1, 'ALLIED', 2, fault == 'foreign' and 'OTHER' or leaf
+            ---@type string?
+            local name = fault == 'foreign' and 'OTHER' or leaf
+            if dated == 'replaced' and fault ~= 'foreign' then
+                name = nil
+            end
+            return true, 32, 1, fault == 'wrong' and 'GERMAN' or 'ALLIED', 2, name
         end
         h.template = {
             { ObjectType = 'FIRING_TRENCH_BASIC_03' },
@@ -497,7 +503,7 @@ local function fill(confirm, open, values, fault, configure)
         }
         env.PGServer.Request_Create_Structure = function(player, name, x, y, a, b, c)
             local home, away = h.sides()
-            local expected = configure and name ~= 'line' and away or home
+            local expected = alias and name ~= 'line' and away or home
             assert(player == expected and x == 1 and y == 2 and a == 3 and not b and c, 'unexpected placement')
             seen[#seen + 1] = name
             if fault == 'during' and name == 'line' then
@@ -508,7 +514,7 @@ local function fill(confirm, open, values, fault, configure)
             end
             return {}
         end
-        if configure then
+        if alias then
             env.InstanceInfo = {
                 GetBaseInstance = function(key)
                     return key
@@ -518,7 +524,7 @@ local function fill(confirm, open, values, fault, configure)
         end
         env.SpawnPlayerAssetsCount = spawn
         env.FillTrenchDataByInstance = function()
-            if configure then
+            if alias then
                 assert(
                     env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
                         == 'FAR_20X25_MAP_06_000_ALLIED_1916',
@@ -526,7 +532,7 @@ local function fill(confirm, open, values, fault, configure)
                 )
             end
             local home, away = h.sides()
-            env.SpawnPlayerAssetsCount(configure and away or home, data, -1, true)
+            env.SpawnPlayerAssetsCount(alias and away or home, data, -1, true)
             env.SpawnPlayerAssetsCount(h.sides(), 'TrenchTemplates.FAR_20x25_MAP_04_NOMANS_NORTH', -1, true)
             env.SpawnPlayerAssetsCount(h.sides(), 'other', -1, true)
             if fault == 'stock' then
@@ -549,10 +555,10 @@ local function fill(confirm, open, values, fault, configure)
             close = function() end,
         }
     end
-    local env, h = open(configure and 20 or 32, 1, nil, bind, { open = deploy, configure = configure })
+    local env, h = open(alias and 20 or 32, 1, nil, bind, { open = deploy, configure = configure })
     local ok = pcall(env.FillTrenchDataByInstance)
     confirm(ok == (fault ~= 'stock') and env.SpawnPlayerAssetsCount == spawn and not h.text)
-    checkFill(confirm, env, h, fault, configure, seen, gun, function()
+    checkFill(confirm, env, h, fault, alias, seen, gun, function()
         return started, ticks
     end)
 end
@@ -651,7 +657,10 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local _, _, _, lib = fixture.mechanic('depth', source)
     local configure = lib('Mechanics/V2_CampaignFields')
     for _, fault in ipairs({ 'clear', 'foreign', 'wrong', 'during', 'gun' }) do
-        fill(confirm, open, { ['df.g'] = 'index' }, fault, configure)
+        local index = { ['df.g'] = 'index' }
+        fill(confirm, open, index, fault, configure)
+        fill(confirm, open, index, fault, configure, 'native')
+        fill(confirm, open, index, fault, configure, 'replaced')
     end
     local data = configure(lib('Mechanics/depthData'))
     local lookup = lib('Mechanics/depth').field

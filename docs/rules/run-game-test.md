@@ -1,19 +1,15 @@
 when: before you brief, seal, launch, watch or grade any real game run or play-test
 paths: tools/runner/**, workers/P*, docs/tests/**, ../real-game-run
 
-- Runs may take up to 120 minutes; short targets and all heat, memory, stall, silence and STOP guards stay.
-- Both testers may play side by side once settled; keep loads separate and quiet. Never a third game or an editor beside a run. Abort on Tctl ≥95°C, ≥92°C continuously for 10 seconds, or a missing, ambiguous or invalid reading.
-- Gemini prebuilds and checks the final engine bundle before sealing; rehearse the whole chain with recorded game data. Leave out and log an unsupported object; keep the rest of the field.
-- Standing Tester1 and Tester2 play their own copies via `../real-game-run --mod <ZIP> [minutes]`.
-- Agree criteria with an independent evaluator before launch: a short dispatch for ordinary runs, a formal contract for milestones and releases. Only evaluators grade and promote `features.json`; the lead does not grade.
-- TEST state text first, screenshots as backup. The runner restores saves and retains `Player_settings_*.bin` and `remotecache.vdf`.
-- Name the checkpoint in the plan and GO. Never prelist a new name. The runner registers it after sealing. Only load a registered, verified save.
-- After a mod change, allow one normal activation and automatic restart of the assigned mod alone in the same guarded run. Check warnings and the loaded list. For a question write `paused` in the phase log. For any stop, [stop immediately](../../workers/README.md#p-workers-only).
-- After two setup failures of the same kind, no third run until the cause is fixed and rehearsed.
-- Two failed runs on one feature: no third until the missing offline check exists.
-- A retest covers only the part that failed. What has passed is not played or graded again. In a longer run keep a named save before each part that can fail, and start the retest from it.
-- No warm-ups: skip any separate test the next real test proves anyway. No test may depend on winning a battle; one side in play proves a rule.
-- Check the game's own logs before building markers.
-- Never wait on a run (Tali, 25 Dec): while a tester plays, everyone else works offline.
+- Only Tester1 and Tester2 launch their own copies: `../real-game-run --mod <ZIP> [minutes]`. Maximum 120 minutes; keep shorter targets and heat, memory, stall, silence and STOP guards.
+- Separate quiet loads; two games once settled, never three or an editor alongside. Abort on missing, ambiguous or invalid Tctl, ≥95°C or 10 continuous seconds ≥92°C.
+- Before sealing Gemini prebuilds and checks the final engine bundle. Rehearse end-to-end on recorded game data. Log and omit unsupported objects, not fields.
+- Before launch agree criteria with an independent evaluator: short dispatch normally, formal contract for milestones/releases. Only evaluators grade and promote `features.json`, never lead.
+- Name checkpoints in plan and GO. Capture `P<number>-LABEL`, no run suffix (P234b → `P234-RELAY`), label `[A-Z0-9][A-Z0-9-]{0,31}`, total ≤48 characters. Never prelist: runner registers after sealing. Load only verified registered saves.
+- Changed mod: one normal activation and automatic restart within guard, assigned mod alone. Check warnings and loaded list. Questions: log `paused` in phase.log. [Stop immediately](../../workers/README.md#p-workers-only) when required.
+- Long runs: save before each risky step. Retest from there only what failed; never replay or regrade passes. After two like setup failures, fix and rehearse before retrying; after two failures on one feature, add the missing offline check first.
+- Skip warm-ups the next test covers. One side proves a rule; never require victory.
+- Check game logs before adding markers. Prefer TEST state text; screenshots back it up. Runner restores saves, retains `Player_settings_*.bin` and `remotecache.vdf`.
+- While testers play, everyone else works offline (Tali, 25 Dec).
 
 Read: [SANITY new runs](../SANITY.md#new-runs), [runner README](../../tools/runner/README.md), [worker rules](../../workers/README.md), `../RUNNER-SAFETY.md`.

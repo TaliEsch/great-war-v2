@@ -29,6 +29,7 @@ local rule = { id = 'depth', version = 1, events = { depth_order = true, depth_p
 ---@field payload V2DepthFacts
 
 ---@class V2DepthField: V2DepthSite
+---@field newBorders? boolean
 ---@field frame? string
 ---@field defender string
 ---@field region integer
@@ -131,18 +132,19 @@ end
 
 local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 
--- A native parent supplies the original templates, never a second route.
----@param site V2DepthSite
----@param route V2DepthRoute
----@param depth integer
----@return boolean
-local function fits(site, route, depth)
-    if not anchored(site) then
-        return false
-    end
-    if site.parent == nil then
-        return true
-    end
+local function stockOpening(site, route, depth)
+    local side = approachArmies[route.attacker]
+    return site.stock == true
+        and site.parent == nil
+        and depth == 1
+        and side ~= nil
+        and type(site.early) == 'string'
+        and site.early:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '$') ~= nil
+        and site.instance == site.early .. '_1916'
+        and site.late == site.early .. '_1918'
+end
+
+local function approachAlias(site, route, depth)
     local side = approachArmies[route.attacker]
     if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
         return false
@@ -152,22 +154,42 @@ local function fits(site, route, depth)
         and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
 end
 
+-- A native parent supplies the original templates, never a second route.
+---@param site V2DepthSite
+---@param route V2DepthRoute
+---@param depth integer
+---@return boolean
+local function fits(site, route, depth)
+    if not anchored(site) then
+        return false
+    end
+    if site.early ~= nil then
+        return stockOpening(site, route, depth)
+    end
+    if site.parent == nil then
+        return true
+    end
+    return approachAlias(site, route, depth)
+end
+
 -- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
 -- surface changes with battle age, never the campaign or the saved key.
+rule.dates = { weight = 11, early = 11, middle = 36 }
 local function surface(site, age, previous)
     if not site.stock or age == nil and previous == nil then
         return site.instance
     end
-    if not (level(age, 999) and finite(previous) and level(previous + 1, 10000)) then
+    local knownAge = level(age, 999) or site.early and age == 0
+    if not (knownAge and finite(previous) and level(previous + 1, 10000)) then
         return nil
     end
-    local effective = age + 11 * previous
-    if effective > 36 then
+    local effective = age + rule.dates.weight * previous
+    if effective > rule.dates.middle then
         return site.late
-    elseif effective > 11 then
+    elseif effective > rule.dates.early then
         return site.instance
     end
-    return nil -- No verified early-war surface.
+    return site.early -- The original two-date pilot still declines the undated surface.
 end
 
 -- Identity, not permission to select a replacement. Includes the opening stock field.
@@ -197,6 +219,8 @@ function rule.field(cfg, region, depth, age, previous)
     end
     return {
         instance = leaf,
+        early = site.early,
+        newBorders = cfg.newBorders,
         frame = route.frame,
         defender = route.defender,
         region = region,
@@ -207,6 +231,29 @@ function rule.field(cfg, region, depth, age, previous)
         awayX = site.awayX,
         awayY = site.awayY,
     }
+end
+
+-- Only a surveyed fixed opening can identify a previous appearance. Never
+-- use this to accept an unexpected name on the current battle or settlement.
+---@param cfg V2DepthData
+---@param field V2CarryData
+---@param previous string
+---@return boolean
+function rule.same_opening(cfg, field, previous)
+    if not field.early or field.age == nil or field.previous == nil then
+        return false
+    end
+    local map = rule.field(cfg, field.region, field.depth, field.age, field.previous)
+    if
+        not map
+        or map.early ~= field.early
+        or map.instance ~= field.instance
+        or map.defender ~= field.defender
+    then
+        return false
+    end
+    local site = cfg.sites[cfg.routes[field.region].sites[field.depth]]
+    return previous == site.early or previous == site.instance or previous == site.late
 end
 
 ---@param snapshot V2DepthSnapshot
@@ -445,6 +492,7 @@ function rule.for_region(cfg, region, util)
         loss = cfg.loss,
         victory = cfg.victory,
         ground = cfg.ground,
+        newBorders = cfg.newBorders,
         routes = { [region] = route },
         sites = {},
     }

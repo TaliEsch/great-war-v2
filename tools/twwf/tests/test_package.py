@@ -281,7 +281,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "23")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "24")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -462,10 +462,11 @@ class CombinedTrialTest(DailyPair):
                 ],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 4)
+            self.assertEqual(len(seats), 5)
             for name, script in (
                 (march.ALLIES, "Bread"),
                 (pilot.GERMAN, "MarchLaunch"),
+                ("FAR_20X25_MAP_02_000_ALLIED", "MarchOrders"),
                 (march.HOME, "MarchOrders"),
                 (march.LATE, "MarchOrders"),
             ):

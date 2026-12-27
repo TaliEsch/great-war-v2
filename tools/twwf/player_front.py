@@ -37,15 +37,15 @@ CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
 FRONT = (
-    "PRIVATE. 1916: 40 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
+    "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "380e85083adf1dd834986d8badc5bfb1e53445af626817c4a3f27f3ee0ad62c4",
+    "V2_FirstField": "71bd395b590d0073b04e7d83d8c4bf686016df811cffad367e3fef5fa4ff0673",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "a1777f9f1031f91ed49584ec3b62de4ebed44e7c41bcf7f04a0f921d2da42c0b",
+    "V2_MarchOrders": "c197931679b9d2583972bad63a4c0d68ad1005254d63b6a5554bc61ec0e98253",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -79,6 +79,9 @@ require('MapScripts.V2_Ground_Frost')""",
 def _register(files):
     march._maps(files)
     entries = ET.fromstring(files[march.CAMPAIGN])
+    # The bare leaf is the first age band, not a parent alias.
+    opening = ET.SubElement(entries, "Instance", Name=march.HOME.removesuffix("_1916"), Modify="")
+    ET.SubElement(opening, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchOrders.lua"
     allied = entries.find(f"Instance[@Name='{march.ALLIES}']/LuaMapScriptName")
     pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
     allied.text = r"lua\MapScripts\V2_Bread.lua"
@@ -303,7 +306,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "23"
+    meta.find("ModInfo/VersionLow").text = "24"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}

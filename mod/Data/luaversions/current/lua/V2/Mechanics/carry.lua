@@ -487,7 +487,7 @@ local function configured(cfg, util)
         and cfg.instance:match('^[A-Z0-9_]+$') ~= nil
         and util.integer(cfg.region, 1, 999)
         and campaign(cfg, util)
-        and util.integer(cfg.age, 1, 999)
+        and util.integer(cfg.age, cfg.ordinary and cfg.newBorders == true and 0 or 1, 999)
         and util.integer(cfg.width, 1, 20000)
         and util.integer(cfg.height, 1, 20000)
         and anchors(cfg, util)
@@ -520,6 +520,8 @@ function rule.battle(defaults, map, age, previous, util)
     field.homeX, field.homeY = map.homeX, map.homeY
     field.awayX, field.awayY = map.awayX, map.awayY
     field.age, field.previous = age, previous
+    field.newBorders = map.newBorders
+    field.early = map.early
     assert(configured(field, util), 'unknown battlefield')
     return field
 end

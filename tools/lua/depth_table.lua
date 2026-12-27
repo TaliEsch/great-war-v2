@@ -24,21 +24,44 @@ local function probe(cfg)
     return 'schema=1\nregion,depth,faction,instance_name,marker\n' .. target .. ',2,ALLIED,' .. leaf .. ',-1\n'
 end
 
--- One schema-1 row per authored replacement. ANY covers both known factions;
--- observe.cpp rejects an unknown faction before consulting the map table.
+-- An authored replacement is unconditional. A stock family with an undated
+-- opening keeps the same three age bands even when another border supplied
+-- the original instance. Tables without such families stay on schema 1.
 local function campaign(cfg, rule)
-    local rows = {}
+    local rows, dates = {}, {}
     for region, route in pairs(cfg.routes) do
         for depth, name in pairs(route.sites) do
             local leaf = assert(rule.field(cfg, region, depth)).instance
-            if not cfg.sites[name].stock then
+            local site = cfg.sites[name]
+            local function row(instance)
+                return string.format('%d,%d,ANY,%s,-1', region, depth, instance)
+            end
+            if site.early then
+                local band = rule.dates
+                local function add(instance, low, high)
+                    local key = row(instance)
+                    dates[key] = string.format(',%d,%d,%d', band.weight, low, high)
+                    table.insert(rows, key)
+                end
+                add(site.early, 0, band.early)
+                add(leaf, band.early + 1, band.middle)
+                add(site.late, band.middle + 1, 2147483647)
+            elseif not site.stock then
                 assert(leaf:match('^V2_[A-Z0-9_]+$') and #leaf <= 128, 'invalid override')
-                table.insert(rows, string.format('%d,%d,ANY,%s,-1\n', region, depth, leaf))
+                table.insert(rows, row(leaf))
             end
         end
     end
     table.sort(rows)
-    local text = 'schema=1\nregion,depth,faction,instance_name,marker\n' .. table.concat(rows)
+    local columns = 'region,depth,faction,instance_name,marker'
+    local header = 'schema=1\n' .. columns
+    if next(dates) then
+        header = 'schema=2\n' .. columns .. ',weight,min_score,max_score'
+        for i, key in ipairs(rows) do
+            rows[i] = key .. (dates[key] or ',0,0,0')
+        end
+    end
+    local text = header .. '\n' .. table.concat(rows, '\n') .. '\n'
     -- engine/maps.hpp bounds both the record array and the parser input.
     assert(#rows > 0 and #rows <= 512 and #text < 65536, 'invalid map table size')
     return text
