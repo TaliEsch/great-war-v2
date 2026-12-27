@@ -64,7 +64,8 @@ function M.set_observer(fn, vstate)
 end
 
 local function has_observer(vstate)
-    return (type(vstate) == 'table' and type(vstate.observer) == 'function') or type(default_observer) == 'function'
+    return (type(vstate) == 'table' and type(vstate.observer) == 'function')
+        or type(default_observer) == 'function'
 end
 
 local function emit_obs(vstate, ev)
@@ -479,7 +480,16 @@ local function bind_server_listeners(rt, root, ai, vstate, on_update)
             if vstate.replaying_save then
                 return
             end
-            apply_strategic_change(rt, vstate.root or root, vstate.ai or ai, vstate, key, new_val, on_update, true)
+            apply_strategic_change(
+                rt,
+                vstate.root or root,
+                vstate.ai or ai,
+                vstate,
+                key,
+                new_val,
+                on_update,
+                true
+            )
         end)
     end
 end

@@ -1837,7 +1837,8 @@ local function test_passive_witness_logs_applied_values()
         'witness logged strat_init via V2Engine.Log'
     )
     expect(
-        joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50 diff=3 seq=1 cur_supply_rate=1%.5', 1) ~= nil,
+        joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50 diff=3 seq=1 cur_supply_rate=1%.5', 1)
+            ~= nil,
         'witness logged strat_set with live read-back rate via V2Engine.Log'
     )
     expect(
@@ -1856,15 +1857,20 @@ local function test_passive_witness_logs_applied_values()
         'witness logged gen_act activation via V2Engine.Log'
     )
     expect(
-        joined:find('%[V2_AICheats%] tactical_sync from_kv=true diff=3 seq=2 cur_supply=170 supply=50 fast=true', 1)
-            ~= nil,
+        joined:find(
+            '%[V2_AICheats%] tactical_sync from_kv=true diff=3 seq=2 cur_supply=170 supply=50 fast=true',
+            1
+        ) ~= nil,
         'witness logged tactical_sync with live supply via V2Engine.Log'
     )
     expect(
         joined:find('%[V2_AICheats%] fast_reinforce active=true applied_tick=2%.5 applied_pulse=2%.5', 1) ~= nil,
         'witness logged applied fast_reinforce ON via V2Engine.Log'
     )
-    expect(joined:find('%[V2_AICheats%] burst_spawn extra=1', 1) ~= nil, 'witness logged burst_spawn via V2Engine.Log')
+    expect(
+        joined:find('%[V2_AICheats%] burst_spawn extra=1', 1) ~= nil,
+        'witness logged burst_spawn via V2Engine.Log'
+    )
     expect(
         joined:find('%[V2_AICheats%] fast_reinforce active=false applied_tick=5 applied_pulse=5', 1) ~= nil,
         'witness logged applied fast_reinforce OFF via V2Engine.Log'
@@ -2449,7 +2455,8 @@ local function make_map_relay_sandbox(kind, v2_engine, ai_player, on_ai_rpc)
         end
     else
         stock_stubs['MapScripts.FAR_20x22_MAP_03'] = function(s)
-            s.MapData = { SideAInfo = { PlayerRef = { id = 'human_allies' } }, SideBInfo = { PlayerRef = ai_player } }
+            s.MapData =
+                { SideAInfo = { PlayerRef = { id = 'human_allies' } }, SideBInfo = { PlayerRef = ai_player } }
             s.Main_Common = function()
                 stock_common_calls = stock_common_calls + 1
                 return 'stock_tac_ok'
@@ -2587,9 +2594,16 @@ local function verify_p234a_return_and_cross_save(
     )
     expect(ret_rpc_calls == 0, 'return sync sent 0 AI RPCs')
     -- Reset Supply to preset on Strategic return -> single RPC restores exact 1.10 and adopts fast=false!
-    dispatch_server_msg(strat_h2, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    dispatch_server_msg(
+        strat_h2,
+        'MODSETTINGS_SET',
+        Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset')
+    )
     expect(ret_rpc_calls == 1, 'return Supply reset fired exactly 1 AI RPC')
-    expect(approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4), 'return reset restored exact base 1.10')
+    expect(
+        approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4),
+        'return reset restored exact base 1.10'
+    )
     local ret_slot = strat_ai2.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
     expect(
         ret_slot.values.fast_reinforce == false and ret_slot.values.supply_bonus == 'preset',
@@ -2631,10 +2645,19 @@ end
 
 local function assert_p234a_loader_lines(bridge_logs)
     local joined = table.concat(bridge_logs, '\n')
-    expect(joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil, 'loader log has strategic relay_alive')
-    expect(joined:find('%[V2_AICheats%] relay_alive mode=tactical', 1) ~= nil, 'loader log has tactical relay_alive')
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil,
+        'loader log has strategic relay_alive'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=tactical', 1) ~= nil,
+        'loader log has tactical relay_alive'
+    )
     expect(joined:find('%[V2_AICheats%] strat_init', 1) ~= nil, 'loader log has strat_init')
-    expect(joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50', 1) ~= nil, 'loader log has strat_set')
+    expect(
+        joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50', 1) ~= nil,
+        'loader log has strat_set'
+    )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',
@@ -2643,7 +2666,8 @@ local function assert_p234a_loader_lines(bridge_logs)
         'loader log has strat_attr 1.5'
     )
     expect(
-        joined:find('%[V2_AICheats%] battle_supply from_kv=true before=1100 add=400 applied_after=1500', 1) ~= nil,
+        joined:find('%[V2_AICheats%] battle_supply from_kv=true before=1100 add=400 applied_after=1500', 1)
+            ~= nil,
         'loader log has battle_supply 1500'
     )
     expect(
@@ -2696,15 +2720,22 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     strat_ai.InitializeAI(1, 1)
 
     local strat_rpc_calls = {}
-    local strat_relay, strat_h, strat_c, strat_stock_calls =
-        make_map_relay_sandbox('strategic', v2_engine, strat_ai_player, function(player, fn_name, ...)
+    local strat_relay, strat_h, strat_c, strat_stock_calls = make_map_relay_sandbox(
+        'strategic',
+        v2_engine,
+        strat_ai_player,
+        function(player, fn_name, ...)
             strat_rpc_calls[#strat_rpc_calls + 1] = { player = player, fn = fn_name, args = { ... } }
             expect(player == strat_ai_player, 'Strategic RPC targeted German AI player')
             expect(type(strat_ai[fn_name]) == 'function', 'Strategic AI exposes global ' .. tostring(fn_name))
             strat_ai[fn_name](...)
-        end)
+        end
+    )
     local _, relay1_by_fn = build_function_index_table(strat_relay)
-    expect(strat_relay.Main_Common() == 'stock_strat_ok' and strat_stock_calls() == 1, 'stock Strat Main_Common ran')
+    expect(
+        strat_relay.Main_Common() == 'stock_strat_ok' and strat_stock_calls() == 1,
+        'stock Strat Main_Common ran'
+    )
 
     -- 1. P234a 06:39:00,481: Pause -> Options -> MODS (sync only, 0 AI RPCs).
     local s_open = parse_p234a_rpc_sandbox(
@@ -2730,7 +2761,10 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     dispatch_server_msg(strat_h, 'MODSETTINGS_SET', set_supply) -- duplicate retry must NOT re-fire!
     dispatch_server_msg(strat_h, 'MODSETTINGS_REQUEST_SYNC', '') -- sync must NOT re-fire!
     expect(#strat_rpc_calls == 1, 'Click 1 + duplicate retry + sync fired EXACTLY 1 AI RPC')
-    expect(approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4), 'Click 1 scaled supply rate 1.1 -> 1.5')
+    expect(
+        approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4),
+        'Click 1 scaled supply rate 1.1 -> 1.5'
+    )
 
     -- 3. P234a 06:40:11,203: Click 2 (fast_reinforce = true) -> EXACTLY 1 more RPC!
     local s_click2 = parse_p234a_rpc_sandbox(
@@ -2756,12 +2790,16 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     )
 
     local tac_rpc_calls = 0
-    local tac_relay, tac_h, tac_c, tac_stock_calls =
-        make_map_relay_sandbox('tactical', v2_engine, tac_ai_player, function(player, fn_name, ...)
+    local tac_relay, tac_h, tac_c, tac_stock_calls = make_map_relay_sandbox(
+        'tactical',
+        v2_engine,
+        tac_ai_player,
+        function(player, fn_name, ...)
             tac_rpc_calls = tac_rpc_calls + 1
             expect(player == tac_ai_player and fn_name == 'V2_ModSetting_Tac', 'Tactical RPC targets Tac AI')
             tac_ai[fn_name](...)
-        end)
+        end
+    )
     expect(tac_relay.Main_Common() == 'stock_tac_ok' and tac_stock_calls() == 1, 'stock Tac Main_Common ran')
     local t_open = parse_p234a_rpc_sandbox(
         '[0x0000030c]:12-27-2026 06:50:27,224|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
@@ -2778,7 +2816,10 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     -- 5. Mid-battle click: turn fast_reinforce OFF -> single RPC restores 5s tick/pulse & writes KV!
     dispatch_server_msg(tac_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', false))
     expect(tac_rpc_calls == 1, 'Battle fast_reinforce OFF fired exactly 1 AI RPC')
-    expect(tac_ai.DefenseManager.DefenseTick == 5 and tac_ai.AIData.DefensePulse == 5, 'Battle toggle restored 5s')
+    expect(
+        tac_ai.DefenseManager.DefenseTick == 5 and tac_ai.AIData.DefensePulse == 5,
+        'Battle toggle restored 5s'
+    )
 
     -- 6. Strategic Return (P234a 06:54:18,078) via real PG_Load set_new_env + cross-save isolation.
     verify_p234a_return_and_cross_save(
@@ -2874,7 +2915,11 @@ local function test_map_relay_wrapper_composition()
 
     expect(sb.Main_Common() == 'stock_common', 'Main_Common called stock unchanged and returned its result')
     expect(stock_common_runs == 1, 'stock Main_Common ran exactly once')
-    dispatch_server_msg(handlers, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
+    dispatch_server_msg(
+        handlers,
+        'MODSETTINGS_SET',
+        Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true)
+    )
     expect(rpc_calls == 1, 'double-loaded TacRelay fired EXACTLY 1 AI RPC on single click')
 
     -- Also verify Strategic Relay resolves Allied AI seat cleanly in Central Powers campaign.
