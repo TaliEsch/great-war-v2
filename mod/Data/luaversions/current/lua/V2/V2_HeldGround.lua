@@ -902,9 +902,56 @@ local function hide_held_notice(host, state)
     end
 end
 
+-- Native validation also sees scripted trench creation. Never register before the
+-- restoration receipt, and keep the spawn timer independent of the work embargo.
+---@param host table
 ---@param state table
-local function arm_nobuild(state)
+local function clear_veto(host, state)
+    local ok, cleared = pcall(host.clear_work_veto)
+    if not ok or cleared ~= true then
+        log_fault_once(host, state, 'veto_clear', 'no confirmation')
+        return false
+    end
+    state.veto_pending = false
+    return true
+end
+
+---@param host table
+---@param state table
+local function release_veto(host, state)
+    if state.veto_pending and clear_veto(host, state) then
+        log_line(host, 'HG work veto cleared')
+    end
+end
+
+---@param data table
+---@param host table
+---@param state table
+local function arm_nobuild(data, host, state)
     state.nobuild_armed = true
+    if not clear_veto(host, state) then
+        return
+    end
+    local count = 0
+    for _, cp in ipairs(data.cp_order) do
+        if state.carried[cp] then
+            local pos = state.cp_positions[cp]
+            if not pos then
+                log_fault_once(host, state, 'veto_position', cp)
+                release_veto(host, state)
+                return
+            end
+            state.veto_pending = true
+            local ok, added, total = pcall(host.add_work_veto, pos.x, pos.y, data.area_radius)
+            if not ok or added ~= true or total ~= count + 1 then
+                log_fault_once(host, state, 'veto_add', cp)
+                release_veto(host, state)
+                return
+            end
+            count = total
+        end
+    end
+    log_line(host, 'HG work veto count=' .. count .. ' radius=' .. data.area_radius)
 end
 
 ---@param env table
@@ -1039,10 +1086,10 @@ local function activate_if_carried(env, host, sm, state)
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
     snapshot_initial_works(host, state)
     show_held_notice(env, host, state)
-    local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() == true
+    local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() ~= false
     state.defer_nobuild = deferred_restore
     if not deferred_restore then
-        arm_nobuild(state)
+        arm_nobuild(env.held_groundData, host, state)
     end
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
@@ -1096,9 +1143,9 @@ local function tick_pre_battle(env, host, sm, state, dt)
     -- When Deep Front restores works, defer new-work audits until host.is_restoring()
     -- confirms restoration finished (keeping tick-0 baseline + protect_work).
     if state.defer_nobuild and not state.nobuild_armed then
-        local still_restoring = type(host.is_restoring) == 'function' and host.is_restoring() == true
+        local still_restoring = type(host.is_restoring) == 'function' and host.is_restoring() ~= false
         if not still_restoring then
-            arm_nobuild(state)
+            arm_nobuild(env.held_groundData, host, state)
         end
     end
     if removal_allowed(state) then
@@ -1286,6 +1333,7 @@ function runtime.open(env, host)
         initial_sites = {},
         notice_shown = false,
         nobuild_armed = false,
+        veto_pending = false,
         defer_nobuild = false,
         baseline_ready = false,
         removal_disabled = false,
@@ -1451,6 +1499,7 @@ function runtime.open(env, host)
             state.phase = 'EVENTS'
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
             state.phase = 'BATTLE'
+            release_veto(host, state)
             hide_held_notice(host, state)
             if state.active then
                 restore_cp_scores(env, host, state.carried)
@@ -1471,6 +1520,7 @@ function runtime.open(env, host)
             return
         end
         state.closed = true
+        release_veto(host, state)
         stop_battle_timer(host, state)
         hide_held_notice(host, state)
         if state.frozen then
@@ -1571,6 +1621,21 @@ local function reconcile_book(env, link, hg_book)
     return next_book
 end
 
+---@param link table
+---@param data table
+---@return any
+local function take_closing_packet(link, data)
+    local end_key = data.kv_prefix .. '.end'
+    local raw, read_err = link.KV_Get(end_key)
+    if read_err ~= nil then
+        error('hg mailbox unreadable: ' .. tostring(read_err))
+    end
+    if raw ~= nil then
+        kv_del_checked(link, end_key)
+    end
+    return raw
+end
+
 -- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
 -- packet matches Settlement's accepted field (region, depth, instance, previous), and
 -- reconcile persisted records against live strategic region state (depth + holder) on
@@ -1589,14 +1654,7 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
         return nil
     end
     local hg_book = restored_hg_book(env, saved)
-    local end_key = data.kv_prefix .. '.end'
-    local raw, read_err = link.KV_Get(end_key)
-    if read_err ~= nil then
-        error('hg mailbox unreadable: ' .. tostring(read_err))
-    end
-    if raw ~= nil then
-        kv_del_checked(link, end_key)
-    end
+    local raw = take_closing_packet(link, data)
     if phase == 'return' and type(field) == 'table' and type(prior) == 'string' then
         -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
         -- other depth in this region so later return to the old depth cannot revive them.
@@ -1620,7 +1678,12 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
                     hq_owners = data.hq_objects,
                     cp_owners = pkt.flags,
                 }, data, env.rt.util)
-                env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
+                -- A changed front can retire the packet on this very return. Report
+                -- only flags that survived, not the pre-reconciliation mailbox.
+                hg_book = reconcile_book(env, link, hg_book)
+                local kept = hg_book.fields[hg.address(pkt.region, pkt.depth)]
+                env.log(hg.log_store(pkt.region, pkt.depth, kept and pkt.count or 0, ticket))
+                return hg_book
             end
         end
     end
