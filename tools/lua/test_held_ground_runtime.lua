@@ -2063,7 +2063,23 @@ local function test_march_orders_held_hud_contract()
     )
     d3.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c3.spy.visible == false, 'held-only stock HUD hides at Begin')
+end
 
+local function test_march_orders_held_march_hud()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    local stock_field = {
+        region = 32,
+        depth = 1,
+        instance = 'FAR_20X25_MAP_02_000_ALLIED_1916',
+        previous = 0,
+        defender = 'Faction2_Strategic',
+    }
     -- 4) Custom field WITH live March offer on row2: Held keeps row1 even after March closes
     local c4 = make_hud_march_case(verdun, true, false)
     local d4 = assert(c4.spec.open(c4.senv, c4.link.api, c4.w.host.game, c4.w.host.locate, c4.ticket))
@@ -2531,6 +2547,7 @@ test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
+test_march_orders_held_march_hud()
 test_march_orders_held_title_both_seats()
 test_march_orders_show_held_rollback()
 test_prebattle_queued_restore_capture_keeps_hud_notice()
