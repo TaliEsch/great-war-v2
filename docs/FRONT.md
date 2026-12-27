@@ -1,6 +1,6 @@
 # The Great War V2 0.23 · Deep Front and campaign orders
 
-**Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement needs a successful [return to Verdun](tests/held-ground.md) before anyone plays it outside a controlled test.
+**Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The [return to Verdun](tests/held-ground.md) now loads, but the four-company warning was missing. The replacement is still for controlled tests only.
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
@@ -28,7 +28,7 @@ In four more regions the German advance runs from the bottom of the screen towar
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
-- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours on the next fight and deployment orders list the unit limit (up to four infantry companies there, no tanks; the other side must deploy outside the area). Leave the trenches around a held flag as you found them. Neither army may build, upgrade, sell or turn them during deployment. The native build and edit blocks still need confirmation in play. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
+- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours in the next fight. Deploy up to four infantry companies there, no tanks. You still need trench space. The other side must deploy outside the area. Leave the trenches around a held flag as you found them. Neither army may build, upgrade, sell or turn them during deployment. We saw the game block an enemy trench. Player build and edit restrictions still need confirmation. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
 - **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. A damaged trench stays damaged when turned.
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
