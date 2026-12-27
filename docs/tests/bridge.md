@@ -22,7 +22,7 @@ A working menu could mean the game ignored the add-on. Match the client and serv
 
 - **Inventory.** The [Copy 2 guard](../../tools/runner/README.md) checks the ordinary eight server files plus the two client specifications. The server stays in observation mode with one inert map row. No battlefield changes, persistent store or additional modules. Check the agreed bundle before play and the return to stock afterwards.
 - **Client.** The host reports `log_only=1`, two hooks and `armed=1`. Only the bridge reports enabled and armed with two hooks. Held Ground and battle scars each report disabled and zero hooks.
-- **Callbacks.** Follow the client’s `bridge_attach` records through `bridge_detach` in the same process. Match the VM numbers in order. Expect `mode=client_tgwv2 tgwv2=0 blacklist=1` and zero calls at detach. The absent store is intentional. A server callback or an armed header does not count.
+- **Callbacks.** Follow the client’s `bridge_attach` records through `bridge_detach` in the same process. Match the VM numbers in order. Expect `mode=client_tgwv2 tgwv2=0 blacklist=1` and zero calls at detach. The absent store is intentional. A server callback or an armed header does not count. The menu interface can stay alive until the program exits. Record unpaired VMs explicitly. A missing final detach leaves the close callback unproved, not the deployment.
 - **Failures.** Look for skipped attaches, failed Lua calls, activity by a disabled module, an unexpected process or output, a map substitution, and errors in either game log. Record missing evidence rather than inferring it from an exit code.
 
 This is not evidence for a grid colour, a refused order, a settings change or campaign persistence. Leave the mechanic count alone.
