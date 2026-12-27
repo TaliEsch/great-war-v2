@@ -21,6 +21,7 @@ ORNES = "Data/XML/V2_Ornes.xml"
 GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
@@ -289,7 +290,7 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    xml_paths = (BOMBERS,)
+    xml_paths = (BOMBERS, SPECIALIST_AUDIO)
     existing = {k.casefold() for k in files}
     for xml_path in xml_paths:
         pkg.require(xml_path.casefold() not in existing)
