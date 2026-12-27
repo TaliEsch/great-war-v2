@@ -4,6 +4,8 @@
 
 27 Dec · **[Thionville](docs/FRONT.md), offline.** At full strength the destination now selects Map 02 even when the border originally led to a different map. Its three appearances share one history. The other 40 selections stay fixed. No new play result.
 
+27 Dec · **[AI settings](docs/tests/ai-cheats.md), P234a · choices lost.** On `3dfabbd2` the player could open all eight settings on Veteran, choose +50% Supply and faster reinforcements and make a new manual save. Both options showed defaults in battle and on return. Claude and Gemini confirmed the clicks reached map scripts but not the AI handler. No store write at either click, no applied bonus proved. Clean exit and restoration. Do not assume the checkpoint contains these choices.
+
 27 Dec · **[Held Ground](docs/tests/held-ground.md), P233e · partial.** Claude and Gemini graded the Verdun reload on `46c259aa`: **3 pass, 1 fail, 1 open**. A valid-looking player trench click inside A1 was refused, nothing appeared and Supply stayed at 1,013. G1 unlocked at 180 seconds. The invalid tank-state errors disappeared. **Fail:** the German attacker saw “Defending” and the stock capture objective instead of the limit. **Open:** the TEST trenches were requested before A1 changed hands; creation returned nil, so there was no fifth-company test. Clean exit, original checkpoint intact. No player release.
 
 27 Dec · **[P233d](docs/tests/held-ground.md), marker-free return.** Both graders confirmed German A1 and French G1 on the return from Metz, despite a zero count on that border. An enemy company moved out, an AI build was refused inside, a player trench cost two Supply outside, and recapture unlocked A1. The notice was hidden and a tank query flooded the error log. The expiry setup was TEST-only, not an ordinary campaign win.
@@ -112,7 +114,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.24 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
-**Next evidence:** P234a isolates AI settings on stock ground. After restoration, P233f returns only to the second Verdun battle for the visible rule and the four-company cap. Neither has launch clearance from this ledger.
+**Next evidence:** P233f returns only to the second Verdun battle for the visible rule and the four-company cap. Rehearse the settings fix separately on the P234a logs. Neither has launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 

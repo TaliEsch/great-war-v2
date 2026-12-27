@@ -22,22 +22,17 @@ local function make_hud()
         end
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
         assert(row == 'designerTextListBoxrow2', 'HUD')
-        local row1, row2
-        if state.march ~= nil then
-            row2 = state.march
-            if state.title then
-                row1 = state.held or state.title
-            end
-        else
-            row1 = state.title
-            row2 = state.held
-        end
+        local row1 = state.held or state.title
         if type(row1) == 'string' then
-            -- Stock campaign adds the heading immediately before the checked row 2.
+            -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
             Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
         end
-        assert(type(row2) == 'string', 'HUD')
-        Misc.ListBoxText_Set_Text('designerTextListBox', row, row2, false)
+        if state.march ~= nil then
+            assert(type(state.march) == 'string', 'HUD')
+            Misc.ListBoxText_Set_Text('designerTextListBox', row, state.march, false)
+        else
+            assert(type(row1) == 'string', 'HUD')
+        end
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
         state.shown = true
     end
@@ -51,7 +46,13 @@ local function make_hud()
                 render()
                 return true
             end, function()
+                local had_march = state.march ~= nil
                 state.march = nil
+                if had_march and state.held ~= nil then
+                    local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+                    assert(row == 'designerTextListBoxrow2', 'HUD')
+                    Misc.ListBoxText_Set_Text('designerTextListBox', row, '', false)
+                end
                 render()
             end
         end,
@@ -222,21 +223,45 @@ local function returning(leaf, routes)
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end
+local function human_player()
+    local md = type(MapData) == 'table' and MapData or nil
+    if not md then
+        return nil
+    end
+    local sides = { md.SideAInfo, md.SideBInfo }
+    local found = nil
+    for i = 1, 2 do
+        local side = sides[i]
+        local ref = type(side) == 'table' and side.PlayerRef or nil
+        if ref then
+            local ok, is_human = pcall(Is_Player_Human, ref)
+            if ok and is_human == true then
+                if found ~= nil then
+                    return nil
+                end
+                found = ref
+            end
+        end
+    end
+    return found
+end
 local function held_title(env, base_game, locate)
     local ok_f, field = pcall(locate)
     if not ok_f or type(field) ~= 'table' then
         return nil
     end
-    local md = type(MapData) == 'table' and MapData or nil
-    local human = md and type(md.SideAInfo) == 'table' and md.SideAInfo.PlayerRef or nil
+    if field.defender ~= 'Faction1_Strategic' and field.defender ~= 'Faction2_Strategic' then
+        return nil
+    end
+    local human = human_player()
     if not human or type(base_game.Get_Player_Faction) ~= 'function' then
         return nil
     end
     local ok_fac, fac = pcall(base_game.Get_Player_Faction, human)
-    if not ok_fac or type(fac) ~= 'string' then
+    if not ok_fac or (fac ~= 'Faction1' and fac ~= 'Faction2') then
         return nil
     end
-    local ok_t, title = pcall(field_title, env.depthData, field, field.attacker == fac .. '_Strategic')
+    local ok_t, title = pcall(field_title, env.depthData, field, field.defender ~= fac .. '_Strategic')
     return ok_t and title or nil
 end
 local function hg_host(link, base_game, locate, ticket, ops)
