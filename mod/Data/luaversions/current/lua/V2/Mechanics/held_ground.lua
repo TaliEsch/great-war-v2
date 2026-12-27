@@ -1366,14 +1366,22 @@ function rule.log_restore(region, depth, cp_name, owner, score_zeroed)
     )
 end
 
+local RELOCATE_ORDERS = {
+    requested = true,
+    no_target = true,
+    rejected = true,
+    errored = true,
+}
+
 ---@param unit_id integer|string
 ---@param unit_type string
 ---@param reason 'cap'|'tank'|'enemy_area'
 ---@param kept integer
 ---@param cap integer
+---@param status? 'requested'|'no_target'|'rejected'|'errored'
 ---@return string
-function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
-    return string.format(
+function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap, status)
+    local line = string.format(
         'HG cap relocate unit=%s type=%s reason=%s count=%d/%d',
         tostring(unit_id),
         unit_type,
@@ -1381,6 +1389,11 @@ function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
         kept,
         cap
     )
+    if status ~= nil then
+        assert(RELOCATE_ORDERS[status], 'invalid relocate order status')
+        return line .. ' order=' .. status
+    end
+    return line
 end
 
 ---@param work_id integer|string

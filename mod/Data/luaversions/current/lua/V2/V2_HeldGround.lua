@@ -557,15 +557,33 @@ local function find_rear_trench(host, sm, state, env, side)
     ) or hq_ref
 end
 
+---@param ok boolean
+---@param ret any
+---@return 'errored'|'rejected'|'requested'
+local function classify_order_call(ok, ret)
+    if not ok then
+        return 'errored'
+    end
+    if ret == false then
+        return 'rejected'
+    end
+    -- Stock order calls return nil (unknown); never claim delivery from the call.
+    return 'requested'
+end
+
 ---@param host table
 ---@param player any
 ---@param hq_ref any
 ---@param comp any
+---@return 'no_target'|'rejected'|'errored'|'requested'
 local function move_tank_near_hq(host, player, hq_ref, comp)
     local game, srv = host.game, host.server
     local hx, hy = object_xy(host, hq_ref)
-    if not hx or not hy or type(srv.Order_Company_With_Target_Position) ~= 'function' then
-        return
+    if not hx or not hy then
+        return 'no_target'
+    end
+    if type(srv.Order_Company_With_Target_Position) ~= 'function' then
+        return 'rejected'
     end
     local rx, ry = hx, hy
     if type(game.Get_Nearest_Passable_Point) == 'function' then
@@ -574,7 +592,28 @@ local function move_tank_near_hq(host, player, hq_ref, comp)
             rx, ry = px, py
         end
     end
-    pcall(srv.Order_Company_With_Target_Position, comp, 'MoveToLocation', rx, ry)
+    local ok, ret = pcall(srv.Order_Company_With_Target_Position, comp, 'MoveToLocation', rx, ry)
+    return classify_order_call(ok, ret)
+end
+
+---@param host table
+---@param sm table
+---@param state table
+---@param env table
+---@param side 'F1'|'F2'
+---@param comp any
+---@return 'no_target'|'rejected'|'errored'|'requested'
+local function garrison_rear_trench(host, sm, state, env, side, comp)
+    local srv = host.server
+    local trench = find_rear_trench(host, sm, state, env, side)
+    if not trench then
+        return 'no_target'
+    end
+    if type(srv.Order_Company_Garrison_Trench) ~= 'function' then
+        return 'rejected'
+    end
+    local ok, ret = pcall(srv.Order_Company_Garrison_Trench, comp, trench)
+    return classify_order_call(ok, ret)
 end
 
 ---@param host table
@@ -583,25 +622,30 @@ end
 ---@param env table
 ---@param rel table
 ---@param comp any
----@param should_log boolean
-local function relocate_company(host, sm, state, env, rel, comp, should_log)
-    local hg, game, srv = env.held_ground, host.game, host.server
+---@param last_status string?
+---@return 'no_target'|'rejected'|'errored'|'requested'|nil
+local function relocate_company(host, sm, state, env, rel, comp, last_status)
+    local hg, game = env.held_ground, host.game
     local side_info = sm.by_side[rel.side]
     if not comp or not side_info or not side_info.PlayerRef then
-        return
+        return nil
     end
     local hq_name = side_hq_name(env.held_groundData, rel.side)
+    local status
     if rel.reason == 'tank' or rel.is_tank == true then
-        move_tank_near_hq(host, side_info.PlayerRef, hq_name and game.Get_Object_By_Name(hq_name) or nil, comp)
-    elseif type(srv.Order_Company_Garrison_Trench) == 'function' then
-        local trench = find_rear_trench(host, sm, state, env, rel.side)
-        if trench then
-            pcall(srv.Order_Company_Garrison_Trench, comp, trench)
-        end
+        status = move_tank_near_hq(
+            host,
+            side_info.PlayerRef,
+            hq_name and game.Get_Object_By_Name(hq_name) or nil,
+            comp
+        )
+    else
+        status = garrison_rear_trench(host, sm, state, env, rel.side, comp)
     end
-    if should_log then
-        log_line(host, hg.log_cap_relocate(rel.id, rel.unit_type, rel.reason, rel.kept, rel.cap))
+    if last_status ~= status then
+        log_line(host, hg.log_cap_relocate(rel.id, rel.unit_type, rel.reason, rel.kept, rel.cap, status))
     end
+    return status
 end
 
 ---@param env table
@@ -612,7 +656,7 @@ local function company_is_tank(env, unit_type)
 end
 
 -- 10 s gives an infantry company (~200 u/s) time to walk clear of a ~2200 u carried region
--- without spamming repeat move orders every 1 Hz Pre-Battle tick; log only the first trigger.
+-- without spamming repeat move orders every 1 Hz Pre-Battle tick; log each distinct outcome once.
 local RELOCATE_COOLDOWN_TICKS = 10
 
 ---@param state table
@@ -628,10 +672,11 @@ local function apply_relocations(state, plan, host, sm, env, refs)
         active_rel[key] = true
         local last = state.relocated[key]
         if last == nil or (state.pre_ticks - last) >= RELOCATE_COOLDOWN_TICKS then
-            local first_log = not state.logged_relocate[key]
             state.relocated[key] = state.pre_ticks
-            state.logged_relocate[key] = true
-            relocate_company(host, sm, state, env, rel, refs[rel.id], first_log)
+            local status = relocate_company(host, sm, state, env, rel, refs[rel.id], state.logged_relocate[key])
+            if status ~= nil then
+                state.logged_relocate[key] = status
+            end
         end
     end
     for key in pairs(state.relocated) do
