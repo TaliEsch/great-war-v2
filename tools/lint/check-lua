@@ -673,10 +673,18 @@ for bad in V2Engine TGWV2 io os debug PGGame PGServer loadfile Force_Team_Win; d
 done
 
 accept 79 'PGServer.Set_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A"), MapData.SideAInfo.PlayerRef)'
-accept 79 'return PGServer.Request_Create_Structure(MapData.SideAInfo.PlayerRef, "FIRING_TRENCH_BASIC", -9580, -8380, 269.97802734375, false, true)'
+accept 79 'local p = MapData.SideAInfo.PlayerRef
+return PGServer.Request_Create_Structure(p, "FIRING_TRENCH_BASIC", -9580, -8380, 270, false, true)'
 accept 79 'return PGGame.Get_Capture_Point_Owning_Team(PGGame.Get_Object_By_Name("A")), MapData.SideAInfo.TeamRef'
 accept 79 'local ref = PGGame.Get_Object_By_Name("A")
-return PGGame.Is_Object_Valid(ref), PGGame.Get_Object_ID(ref), PGGame.Get_Object_Type_Name(ref), PGGame.Get_Player_Faction(PGGame.Get_Object_Owner_Player(ref)), PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref), PGGame.Get_Terrain_Region_Bits_At_Location(0, 0), PGGame.Get_Terrain_Region_Name(1), PGGame.Get_Trench_Max_Occupation(ref), PGGame.Get_Trench_Occupation(ref, MapData.SideAInfo.PlayerRef)'
+return PGGame.Is_Object_Valid(ref), PGGame.Get_Object_ID(ref), PGGame.Get_Object_Type_Name(ref)'
+accept 79 'local ref = PGGame.Get_Object_By_Name("A")
+return PGGame.Get_Player_Faction(PGGame.Get_Object_Owner_Player(ref))'
+accept 79 'local ref = PGGame.Get_Object_By_Name("A")
+return PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)'
+accept 79 'return PGGame.Get_Terrain_Region_Bits_At_Location(0, 0), PGGame.Get_Terrain_Region_Name(1)'
+accept 79 'local ref = PGGame.Get_Object_By_Name("A")
+return PGGame.Get_Trench_Max_Occupation(ref), PGGame.Get_Trench_Occupation(ref, MapData.SideAInfo.PlayerRef)'
 accept 79 'local orig = MainObjectiveTimerComplete
 function MainObjectiveTimerComplete(...)
     return orig(...)
