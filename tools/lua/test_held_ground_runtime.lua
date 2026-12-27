@@ -2094,7 +2094,11 @@ local function test_work_veto_lifetime()
             hq_fell = false,
             flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
         }, HGData)
+        -- A flank magnet can lie well beyond its flag. The terrain bit still
+        -- blocks a paid turn, but must not add a third native circle.
+        c.w.add_magnet(501, -13100, 3400, 16, c.w.p_f2)
         local d = open_veto_case(c)
+        check(not d.can_edit_work(-13100, 3400) and d.can_edit_work(-13099, 3400))
         check(spy.clears == 1 and spy.adds == 2 and #spy.circles == 2, 'two carried CPs only')
         check(has_log(c.logs, 'HG work veto count=2 radius=2200'))
         local seen = {}
