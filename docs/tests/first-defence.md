@@ -16,3 +16,9 @@ On Soldier, Off (Fair) changes the label without giving the AI extra Supply. See
 ## What counts as a defence
 
 Match the German order to the pending battle, actual deployment, live opponent and settlement. A preview or an automatic result cannot show a manual defence. Check the field name against the campaign map. Separate shelling from infantry contact. The fact that a player saw no movement on one approach says nothing about the rest of the line.
+
+## May, before the attack
+
+- **Bread for Amiens.** Frame 24 shows both June terms. Hiring carts costs 400 Gold for 50 Supply in June. Opening army stores costs 200 Supply for 100 Gold in June. The player chose stores. Frame 26 still shows 2,000 Supply behind the receipt. After Continue the map shows 1,800 Supply and the same 6,000 Gold (36).
+- **Research.** The player had two points. The Advanced MG Training tooltip offered 25% more base damage for machine gun emplacements for one point (29). No purchase or damage measurement.
+- **Settings.** In Options → Mods all four lists showed Difficulty Default and all four boxes were empty (33). After closing and reopening, only Faster Reinforcements was checked (36). Extra Supply still read Difficulty Default. The May save row was visible before the player ended the turn (41).
