@@ -9,6 +9,7 @@
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
+#include "tests/fake_client_hg.hpp"
 #include "tests/fake_step1.hpp"
 #include "tests/fake_step3.hpp"
 #include "tests/fake_step4.hpp"
@@ -527,6 +528,20 @@ int wait_for_workshop_log_line() {
     return 42;
 }
 
+int handle_write_client_hg_spec(std::string_view mode) {
+    tgwv2::Path path{};
+    if (!tgwv2::module_path(nullptr, path) || !tgwv2::sibling(path, L"tgwv2_modules\\client_held_ground.spec")) {
+        return 35;
+    }
+    const unsigned long log_only = mode == "client-hg-write-spec-dry" ? 1UL : 0UL;
+    return tgwv2::fake_client_hg::write_client_hg_spec_file(path, log_only, mode == "client-hg-write-spec-bad-pro");
+}
+
+bool is_client_hg_mode(std::string_view mode) {
+    return mode == "client-hg-live" || mode == "client-hg-dry-run" || mode == "client-hg-unmodded" ||
+           mode == "client-hg-multiplayer";
+}
+
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
            mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes" ||
@@ -547,24 +562,32 @@ int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
     return (rc == 0 && is_workshop) ? wait_for_workshop_log_line() : rc;
 }
 
-int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode,
-                 const tgwv2::fake_step1::BaselineBatch& baseline, const Step3Baseline& step3_base) {
+struct RunBaselines {
+    tgwv2::fake_step1::BaselineBatch step1{};
+    Step3Baseline step3{};
+    tgwv2::fake_client_hg::HgBaseline hg{};
+};
+
+int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mode, const RunBaselines& bases) {
     if (mode != "nocall") {
         if (const int failed = check_exports(dll); failed != 0) {
             return failed;
         }
     }
     if (mode == "step1-positive" || mode == "step1-bad-vtable") {
-        return tgwv2::fake_step1::verify_armed_readonly(baseline, mode == "step1-bad-vtable");
+        return tgwv2::fake_step1::verify_armed_readonly(bases.step1, mode == "step1-bad-vtable");
     }
     if (is_step2_armed_mode(mode)) {
-        return tgwv2::fake_step1::verify_step2_swap(baseline, mode);
+        return tgwv2::fake_step1::verify_step2_swap(bases.step1, mode);
     }
     if (is_step3_only_mode(mode)) {
-        return run_step3_mode(mode, step3_base);
+        return run_step3_mode(mode, bases.step3);
+    }
+    if (is_client_hg_mode(mode)) {
+        return tgwv2::fake_client_hg::exercise_client_hg(mode, bases.hg);
     }
     if (mode == "step4-positive" || mode == "step4-writes") {
-        return tgwv2::fake_step4::exercise_step4(mode, baseline, step3_base.orig_cg, step3_base.orig_lc);
+        return tgwv2::fake_step4::exercise_step4(mode, bases.step1, bases.step3.orig_cg, bases.step3.orig_lc);
     }
     if (FreeLibrary(dll) == 0) {
         return 8;
@@ -574,9 +597,12 @@ int finish_proxy(HMODULE dll, const tgwv2::Path& requested, std::string_view mod
 bool is_write_spec_mode(std::string_view mode) {
     return mode.starts_with("step1-write-spec") || mode.starts_with("step2-write-spec") ||
            mode.starts_with("step3-write-spec") || mode.starts_with("step4-write-spec") ||
-           mode.starts_with("client-write-spec");
+           mode.starts_with("client-write-spec") || mode.starts_with("client-hg-write-spec");
 }
 int handle_write_mode(std::string_view mode) {
+    if (mode.starts_with("client-hg-write-spec")) {
+        return handle_write_client_hg_spec(mode);
+    }
     if (mode.starts_with("step4-write-spec")) {
         return handle_write_carryover_spec(mode);
     }
@@ -585,10 +611,6 @@ int handle_write_mode(std::string_view mode) {
     }
     return handle_write_spec(mode);
 }
-struct RunBaselines {
-    tgwv2::fake_step1::BaselineBatch step1{};
-    Step3Baseline step3{};
-};
 RunBaselines prepare_baselines(std::string_view mode) {
     const bool step4_mode = mode == "step4-positive" || mode == "step4-writes";
     const bool armed_mode =
@@ -600,6 +622,8 @@ RunBaselines prepare_baselines(std::string_view mode) {
     return {
         .step1 = armed_mode ? tgwv2::fake_step1::capture_baseline() : tgwv2::fake_step1::BaselineBatch{},
         .step3 = step3_mode ? capture_step3_baseline() : Step3Baseline{},
+        .hg = is_client_hg_mode(mode) ? tgwv2::fake_client_hg::capture_hg_baseline()
+                                      : tgwv2::fake_client_hg::HgBaseline{},
     };
 }
 int exercise(std::string_view mode) {
@@ -620,7 +644,7 @@ int exercise(std::string_view mode) {
     if (!tgwv2::exact_path(dll, path)) {
         return 3;
     }
-    return finish_proxy(dll, requested, mode, bases.step1, bases.step3);
+    return finish_proxy(dll, requested, mode, bases);
 }
 } // namespace
 int main(int argc, const char* const* argv) {

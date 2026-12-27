@@ -1272,8 +1272,10 @@ CarryErr resolve_placement_inputs(const CarryoverState& st, PlacementReq req, Re
     return CarryErr::kOk;
 }
 
+void emit_place_veto_check(CarryoverState& st, const PlacementReq& req, const PlacementCheckResult& verdict);
+
 CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* out) {
-    const CarryoverState& st = carryover_state();
+    CarryoverState& st = carryover_state();
     if (out == nullptr || !st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st)) {
         return CarryErr::kUnavailable;
     }
@@ -1314,10 +1316,8 @@ CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* ou
         query_guard.mark_constructed(slot + 1U);
     }
     // Query flag bytes: {is_snapped=1, has_snap_target, ignore_upgradable=0, skip_fog_range=0}.
-    query_buf[flags_off] = 1U;
-    query_buf[flags_off + 1U] = has_snap ? 1U : 0U;
-    query_buf[flags_off + 2U] = 0U;
-    query_buf[flags_off + 3U] = 0U;
+    const std::array<unsigned char, 4> qflags = {1U, static_cast<unsigned char>(has_snap ? 1U : 0U), 0U, 0U};
+    std::memcpy(query_buf + flags_off, qflags.data(), qflags.size());
     PlacementRawResult raw{};
     const EngineVecGuard eff_guard(st.fns.engine_free, &raw.eff);
     auto* validate_fn = reinterpret_cast<ValidatePlaceFn>(st.orig_validate_place);
@@ -1330,6 +1330,7 @@ CarryErr op_check_structure_placement(PlacementReq req, PlacementCheckResult* ou
         .reason_code = raw.reason,
         .reason_text = placement_reason_name(raw.reason),
     };
+    emit_place_veto_check(st, req, *out);
     return CarryErr::kOk;
 }
 
@@ -1869,6 +1870,7 @@ VetoMatch match_veto_circle(CarryoverState& st, float x, float y) {
     if (st.veto_region_union.load(std::memory_order_acquire) != 0U && st.fns.get_terrain_region_bits != nullptr) {
         region_bits = st.fns.get_terrain_region_bits(x, y);
     }
+    res.bits = region_bits;
     const SrwSharedGuard guard(st.state_lock);
     const std::uint32_t count = st.veto_circle_count.load(std::memory_order_relaxed);
     for (std::uint32_t i = 0U; i < count && i < kMaxVetoCircles; ++i) {
@@ -1949,6 +1951,34 @@ bool extract_object_loc(const CarryoverState& st, void* obj, ObjectLoc& out) {
 bool veto_active(const CarryoverState& st) {
     return st.veto_circle_count.load(std::memory_order_acquire) != 0U && st.armed.load(std::memory_order_acquire) &&
            is_tactical_instance(st);
+}
+
+void emit_place_veto_check(CarryoverState& st, const PlacementReq& req, const PlacementCheckResult& verdict) {
+    if (!veto_active(st)) {
+        return;
+    }
+    const VetoMatch m = match_veto_circle(st, req.x, req.y);
+    const int log_only = st.spec.log_only != 0UL ? 1 : 0;
+    const int stock_valid = verdict.valid ? 1 : 0;
+    const char* reason = verdict.reason_text != nullptr ? verdict.reason_text : "Unknown";
+    std::array<char, 320> msg{};
+    int n = 0;
+    if (m.hit) {
+        n = _snprintf(msg.data(), msg.size(),
+                      "event=df_place_veto_check log_only=%d owner=%lu type=%s x=%ld y=%ld hit=1 by=%s circle=%u "
+                      "cx=%ld cy=%ld r=%ld mask=0x%x bits=0x%x stock_valid=%d stock_reason=%s",
+                      log_only, req.owner_id, req.type_name, round_to_long(req.x), round_to_long(req.y),
+                      m.by_sector ? "sector" : "circle", m.idx, round_to_long(m.circle.x), round_to_long(m.circle.y),
+                      round_to_long(m.circle.r), static_cast<unsigned>(m.circle.region_mask),
+                      static_cast<unsigned>(m.bits), stock_valid, reason);
+    } else {
+        n = _snprintf(msg.data(), msg.size(),
+                      "event=df_place_veto_check log_only=%d owner=%lu type=%s x=%ld y=%ld hit=0 bits=0x%x "
+                      "stock_valid=%d stock_reason=%s",
+                      log_only, req.owner_id, req.type_name, round_to_long(req.x), round_to_long(req.y),
+                      static_cast<unsigned>(m.bits), stock_valid, reason);
+    }
+    emit_fmt_event(msg.data(), n, msg.size());
 }
 
 bool evaluate_object_veto(CarryoverState& st, const char* action, void* obj, unsigned long caller_rva) {

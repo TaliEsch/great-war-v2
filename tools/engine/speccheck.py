@@ -396,6 +396,47 @@ CLIENT_BASELINE_PIN_ORDER = (
     "tgwv2_modules/client_bridge.spec",
 )
 
+CLIENT_HELD_GROUND_PIN_ORDER = (
+    *CLIENT_BASELINE_PIN_ORDER,
+    "tgwv2_modules/TGWV2_ClientHeldGround.dll",
+    "tgwv2_modules/client_held_ground.spec",
+)
+
+MAX_CLIENT_HG_BYTES = 4096
+CLIENT_HG_MAX_OFFSET = 0x1000
+CLIENT_HG_HOOKS = ("get_friendly_bits", "is_loc_in_mask")
+CLIENT_HG_HELPERS = (
+    "fn_get_current_instance",
+    "fn_get_object_pos",
+    "fn_get_terrain_region_bits",
+    "fn_lua_is_object_in_state",
+    "fn_lua_is_state_valid",
+    "fn_lua_get_players",
+    "fn_lua_is_player_human",
+)
+CLIENT_HG_ADDRS = (
+    "rva_ret_grid_mask",
+    "rva_ret_validate_place",
+    "rva_ret_validate_chain",
+    "rva_ret_place_region_check",
+)
+CLIENT_HG_OFFSETS = (
+    "off_player_cp_owner_vslot",
+    "off_cp_owner_tree_head",
+    "off_inst_terrain_vslot",
+    "off_inst_player_mgr_vslot",
+    "off_pmgr_begin",
+    "off_pmgr_end",
+    "off_player_is_human",
+    "off_obj_flags",
+    "off_tree_left",
+    "off_tree_parent",
+    "off_tree_right",
+    "off_tree_is_nil",
+    "off_tree_obj",
+)
+CLIENT_HG_VSLOTS = ("off_player_cp_owner_vslot", "off_inst_terrain_vslot", "off_inst_player_mgr_vslot")
+
 HEX_RE = re.compile(r"^0x[0-9a-f]{1,8}$")
 PROLOGUE_RE = re.compile(r"^[0-9a-f]{16,64}$")
 
@@ -1165,12 +1206,18 @@ def verify_pin(
     expected_archive: str | None,
     *,
     include_client: bool = False,
+    include_held_ground: bool = False,
 ) -> tuple[list[str], str]:
     """Verify bundle-dir/pin mode 0400, LF-only format, header, exact file order, and SHA-256 digests."""
     lines, errors, pin_sha = _read_pin_lines(bundle_dir / "pin")
     if lines is None:
         return errors, pin_sha
-    pin_order = CLIENT_BASELINE_PIN_ORDER if include_client else STEP4_PIN_ORDER
+    if include_client and include_held_ground:
+        pin_order = CLIENT_HELD_GROUND_PIN_ORDER
+    elif include_client:
+        pin_order = CLIENT_BASELINE_PIN_ORDER
+    else:
+        pin_order = STEP4_PIN_ORDER
     if len(lines) != 1 + len(pin_order):
         errors.append("pin:line_count_mismatch")
         return errors, pin_sha
@@ -1316,40 +1363,252 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
     return rep
 
 
+def _derive_client_hg_from_friendly(pe: PEImage, fn_rva: int) -> dict[str, int]:
+    out: dict[str, int] = {}
+    code = pe.read_rva(fn_rva, 0x300, require_exec=True)
+    if code is None:
+        return out
+    patterns: tuple[tuple[str, bytes, int, str], ...] = (
+        ("off_player_cp_owner_vslot", b"\xff\x90", 2, "<I"),
+        ("off_inst_terrain_vslot", b"\xff\x92", 2, "<I"),
+        ("off_cp_owner_tree_head", b"\x48\x8b\x86", 3, "<I"),
+        ("off_tree_obj", b"\x48\x8b\x7b", 3, "<B"),
+    )
+    for key, sig, disp_off, fmt in patterns:
+        idx = code.find(sig)
+        sz = struct.calcsize(fmt)
+        if idx >= 0 and idx + disp_off + sz <= len(code):
+            out[key] = struct.unpack_from(fmt, code, idx + disp_off)[0]
+    m_flags = re.search(b"\x48\x8b\x47(.)\x48\xc1\xe8\x3b", code, re.DOTALL)
+    if m_flags is not None:
+        out["off_obj_flags"] = m_flags.group(1)[0]
+    m_nil = re.search(b"\x48\x8b\x43(.)\x80\x78(.)\x00", code, re.DOTALL)
+    if m_nil is not None:
+        out["off_tree_right"] = m_nil.group(1)[0]
+        out["off_tree_is_nil"] = m_nil.group(2)[0]
+    m_par = re.search(b"\x48\x8b\x43(.)\x80\x78.\x00\x75.\x48\x3b\x58", code, re.DOTALL)
+    if m_par is not None:
+        out["off_tree_parent"] = m_par.group(1)[0]
+    if b"\x48\x8b\x10" in code and b"\x48\x8b\x0a" in code:
+        out["off_tree_left"] = 0
+    return out
+
+
+def _derive_client_hg_from_players(pe: PEImage, get_players_rva: int, is_human_rva: int) -> dict[str, int]:
+    out: dict[str, int] = {}
+    gp = pe.read_rva(get_players_rva, 0x80, require_exec=True)
+    if gp is not None:
+        idx_v = gp.find(b"\xff\x92")
+        if idx_v >= 0 and idx_v + 6 <= len(gp):
+            out["off_inst_player_mgr_vslot"] = struct.unpack_from("<I", gp, idx_v + 2)[0]
+        idx_b = gp.find(b"\x48\x8b\x58")
+        if idx_b >= 0 and idx_b + 4 <= len(gp):
+            out["off_pmgr_begin"] = gp[idx_b + 3]
+        idx_e = gp.find(b"\x48\x8b\x78")
+        if idx_e >= 0 and idx_e + 4 <= len(gp):
+            out["off_pmgr_end"] = gp[idx_e + 3]
+    ih = pe.read_rva(is_human_rva, 0x60, require_exec=True)
+    if ih is not None:
+        idx_h = ih.find(b"\x0f\xb6\x83")
+        if idx_h >= 0 and idx_h + 7 <= len(ih):
+            out["off_player_is_human"] = struct.unpack_from("<I", ih, idx_h + 3)[0]
+    return out
+
+
+def _parse_client_hg_scalars(pe: PEImage, kv: dict[str, str], rep: SpecReport) -> tuple[dict[str, int], dict[str, int]]:
+    addrs: dict[str, int] = {}
+    for key in CLIENT_HG_ADDRS:
+        val = parse_hex(kv[key])
+        if val is None or not pe.rva_in_image(val, require_exec=True):
+            rep.errors.append(f"client_hg.{key}:rva_invalid")
+        else:
+            addrs[key] = val
+    offs: dict[str, int] = {}
+    for key in CLIENT_HG_OFFSETS:
+        val = parse_hex(kv[key])
+        if val is None or val > CLIENT_HG_MAX_OFFSET:
+            rep.errors.append(f"client_hg.{key}:offset_invalid")
+        else:
+            offs[key] = val
+    for vkey in CLIENT_HG_VSLOTS:
+        if vkey in offs and (offs[vkey] % PTR_ALIGN) != 0:
+            rep.errors.append(f"client_hg.{vkey}:align8_invalid")
+    return addrs, offs
+
+
+@dataclass
+class _ClientHgParsed:
+    hooks: dict[str, int]
+    helpers: dict[str, int]
+    addrs: dict[str, int]
+    offs: dict[str, int]
+
+
+def _verify_client_hg_return_sites(pe: PEImage, parsed: _ClientHgParsed, derived_ok: set[str], rep: SpecReport) -> None:
+    ret_targets = {
+        "rva_ret_grid_mask": parsed.hooks.get("get_friendly_bits"),
+        "rva_ret_validate_place": parsed.hooks.get("get_friendly_bits"),
+        "rva_ret_validate_chain": parsed.hooks.get("get_friendly_bits"),
+        "rva_ret_place_region_check": parsed.hooks.get("is_loc_in_mask"),
+    }
+    for key, tgt in ret_targets.items():
+        if key not in parsed.addrs or tgt is None:
+            continue
+        if check_call_return_site(pe, parsed.addrs[key], tgt):
+            derived_ok.add(key)
+        else:
+            rep.errors.append(f"client_hg.{key}:code_derivation_mismatch")
+
+
+def _verify_client_hg_derived(pe: PEImage, parsed: _ClientHgParsed, rep: SpecReport) -> None:
+    derived_ok: set[str] = set()
+    _verify_client_hg_return_sites(pe, parsed, derived_ok, rep)
+
+    derived_offs: dict[str, int] = {}
+    if "get_friendly_bits" in parsed.hooks:
+        derived_offs.update(_derive_client_hg_from_friendly(pe, parsed.hooks["get_friendly_bits"]))
+    if "fn_lua_get_players" in parsed.helpers and "fn_lua_is_player_human" in parsed.helpers:
+        derived_offs.update(
+            _derive_client_hg_from_players(
+                pe, parsed.helpers["fn_lua_get_players"], parsed.helpers["fn_lua_is_player_human"]
+            )
+        )
+    for key in CLIENT_HG_OFFSETS:
+        if key not in parsed.offs:
+            continue
+        if derived_offs.get(key) == parsed.offs[key]:
+            derived_ok.add(key)
+        else:
+            rep.errors.append(f"client_hg.{key}:code_derivation_mismatch")
+    for key in (*CLIENT_HG_ADDRS, *CLIENT_HG_OFFSETS):
+        if key in derived_ok:
+            rep.code_derived.append(key)
+        elif key in parsed.addrs or key in parsed.offs:
+            rep.unproven_bounds_only.append(key)
+
+
+def verify_client_held_ground_spec(pe: PEImage, text: str, expected_log_only: int | None) -> SpecReport:
+    """Verify client_held_ground.spec prologues, call return sites, and code-derived offsets."""
+    rep = SpecReport()
+    order, kv, errs = parse_spec_lines(text)
+    rep.errors.extend(errs)
+    if len(text) >= MAX_CLIENT_HG_BYTES:
+        rep.errors.append("client_hg:file_too_large")
+    hook_keys = tuple(k for name in CLIENT_HG_HOOKS for k in (f"{name}_rva", f"{name}_patch_len", f"{name}_prologue"))
+    expected_keys = (
+        "schema",
+        "build",
+        "image_size",
+        "log_only",
+        *hook_keys,
+        *CLIENT_HG_HELPERS,
+        *CLIENT_HG_ADDRS,
+        *CLIENT_HG_OFFSETS,
+    )
+    if tuple(order) != expected_keys:
+        rep.errors.append("client_hg:key_order_or_set_mismatch")
+        return rep
+    rep.total_keys = len(order)
+    rep.errors.extend(check_header_common(pe, "client_hg", kv, "1", expected_log_only))
+    lo = parse_dec(kv["log_only"])
+    if lo in (0, 1):
+        rep.log_only = lo
+
+    hooks = {
+        name: rva for name in CLIENT_HG_HOOKS if (rva := _check_hook_entry(pe, "client_hg", kv, name, rep)) is not None
+    }
+    helpers: dict[str, int] = {}
+    for key in CLIENT_HG_HELPERS:
+        rva = check_api_entry(pe, f"client_hg.{key}", kv[key], rep.errors)
+        if rva is not None:
+            helpers[key] = rva
+            rep.prologue_verified.append(key)
+
+    addrs, offs = _parse_client_hg_scalars(pe, kv, rep)
+    _verify_client_hg_derived(pe, _ClientHgParsed(hooks, helpers, addrs, offs), rep)
+    return rep
+
+
+def run_client_hg_self_test(client_pe: PEImage, hg_text: str, expected_log_only: int | None) -> list[str]:
+    """Verify 1-byte mutations fail cleanly on client_held_ground.spec prologue and derived entries."""
+    errors: list[str] = []
+    rep_pro = verify_client_held_ground_spec(
+        client_pe, _mutate_line(hg_text, "fn_lua_is_object_in_state", "prologue"), expected_log_only
+    )
+    if not any("prologue_mismatch" in e for e in rep_pro.errors):
+        errors.append("self_test:client_hg_failed_to_catch_prologue_mutation")
+    rep_der = verify_client_held_ground_spec(
+        client_pe, _mutate_line(hg_text, "rva_ret_grid_mask", "derived"), expected_log_only
+    )
+    if not any("code_derivation_mismatch" in e for e in rep_der.errors):
+        errors.append("self_test:client_hg_failed_to_catch_derived_mutation")
+    return errors
+
+
+@dataclass
+class _ClientSubCtx:
+    client_pe: PEImage
+    mods: Path
+    ch_log_only: int | None
+    expected_log_only: int | None
+    summaries: list[str]
+    self_test: bool
+
+
+def _verify_client_sub_specs(ctx: _ClientSubCtx, ch_kv: dict[str, str]) -> list[str]:
+    errors: list[str] = []
+    if ch_kv["enable_bridge"] == "1":
+        cb_text, cb_err = _read_spec_ascii("client_bridge.spec", ctx.mods / "client_bridge.spec")
+        if cb_err is not None or cb_text is None:
+            errors.append(cb_err or "client_bridge.spec:read_error")
+        else:
+            rcb = verify_bridge_spec(ctx.client_pe, cb_text, ctx.expected_log_only, prefix="client_bridge")
+            ctx.summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
+            errors.extend(rcb.errors)
+            if ctx.ch_log_only is not None and rcb.log_only is not None and ctx.ch_log_only != rcb.log_only:
+                errors.append("client_host:bridge_log_only_mismatch")
+    if ch_kv["enable_held_ground"] == "1":
+        hg_text, hg_err = _read_spec_ascii("client_held_ground.spec", ctx.mods / "client_held_ground.spec")
+        if hg_err is not None or hg_text is None:
+            errors.append(hg_err or "client_held_ground.spec:read_error")
+        else:
+            rhg = verify_client_held_ground_spec(ctx.client_pe, hg_text, ctx.expected_log_only)
+            ctx.summaries.append(_format_summary("client_held_ground.spec", hg_text, rhg))
+            errors.extend(rhg.errors)
+            if ctx.ch_log_only is not None and rhg.log_only is not None and ctx.ch_log_only != rhg.log_only:
+                errors.append("client_host:held_ground_log_only_mismatch")
+            if ctx.self_test:
+                errors.extend(run_client_hg_self_test(ctx.client_pe, hg_text, ctx.expected_log_only))
+    return errors
+
+
 def _verify_optional_client_bridge(
     client_bin: Path | None,
     mods: Path,
     expected_log_only: int | None,
     summaries: list[str],
-) -> list[str]:
+    *,
+    self_test: bool = False,
+) -> tuple[list[str], bool]:
     if client_bin is None:
-        return []
+        return [], False
     if not client_bin.is_file():
-        return ["client_host:missing_client_bin"]
+        return ["client_host:missing_client_bin"], False
     ch_text, ch_err = _read_spec_ascii("client_host.spec", mods / "client_host.spec")
     if ch_err is not None or ch_text is None:
-        return [ch_err or "client_host.spec:read_error"]
+        return [ch_err or "client_host.spec:read_error"], False
     ch_order, ch_kv, ch_parse_errs = parse_spec_lines(ch_text)
     if ch_parse_errs or tuple(ch_order) != CLIENT_HOST_KEYS or not re.fullmatch(r"[0-9a-f]{64}", ch_kv["file_sha256"]):
-        return ["client_host:spec_invalid"]
+        return ["client_host:spec_invalid"], False
     try:
         client_pe = PEImage(client_bin, expected_sha256=ch_kv["file_sha256"])
     except (OSError, ValueError):
-        return ["client_host:client_binary_invalid_or_sha256_mismatch"]
+        return ["client_host:client_binary_invalid_or_sha256_mismatch"], False
     rch = verify_client_host_spec(client_pe, ch_text, expected_log_only)
     summaries.append(_format_summary("client_host.spec", ch_text, rch))
-    errors = list(rch.errors)
-    if ch_kv["enable_bridge"] == "1":
-        cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
-        if cb_err is not None or cb_text is None:
-            errors.append(cb_err or "client_bridge.spec:read_error")
-        else:
-            rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
-            summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
-            errors.extend(rcb.errors)
-            if rch.log_only is not None and rcb.log_only is not None and rch.log_only != rcb.log_only:
-                errors.append("client_host:bridge_log_only_mismatch")
-    return errors
+    sub_ctx = _ClientSubCtx(client_pe, mods, rch.log_only, expected_log_only, summaries, self_test)
+    sub_errs = _verify_client_sub_specs(sub_ctx, ch_kv)
+    return [*rch.errors, *sub_errs], ch_kv["enable_held_ground"] == "1"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1388,7 +1647,10 @@ def main(argv: list[str] | None = None) -> int:
         _format_summary("bridge.spec", br_text, rb),
         _format_summary("carryover.spec", co_text, rc),
     ]
-    all_errors.extend(_verify_optional_client_bridge(args.client_bin, mods, args.expected_log_only, summaries))
+    client_errs, hg_enabled = _verify_optional_client_bridge(
+        args.client_bin, mods, args.expected_log_only, summaries, self_test=args.self_test
+    )
+    all_errors.extend(client_errs)
 
     if args.check_pin:
         if args.bundle_dir is None:
@@ -1399,6 +1661,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.expected_run_id,
                 args.expected_archive,
                 include_client=args.client_bin is not None,
+                include_held_ground=hg_enabled,
             )
             all_errors.extend(ep)
             summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
