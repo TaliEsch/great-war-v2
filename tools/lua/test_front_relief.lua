@@ -334,7 +334,7 @@ local function outOfOrder(confirm, fresh, env)
     confirm(t.probes == 0 and t.writes == 0)
 end
 
-local function uncertain(confirm, fresh)
+local function changedDuringProbe(confirm, fresh)
     for _, change in ipairs({ 'phase', 'command' }) do
         local late = fresh()
         late.refuse = function(_, _, probe)
@@ -350,6 +350,9 @@ local function uncertain(confirm, fresh)
         local report, why, kept, blocked = late.plan()
         confirm(not report and why and not kept and not blocked and late.probes == 4 and late.writes == 0)
     end
+end
+
+local function uncertain(confirm, fresh)
     local t = fresh()
     t.adapter.preview = function()
         t.probes = t.probes + 1
@@ -530,6 +533,7 @@ return function(confirm, fixture, source, make)
     alternatives(confirm, fresh)
     refusals(confirm, fresh)
     outOfOrder(confirm, fresh, env)
+    changedDuringProbe(confirm, fresh)
     uncertain(confirm, fresh)
     surveyed(confirm, fresh, env.depthData.sites.bezonvaux)
     newFields(confirm, fresh, env)
