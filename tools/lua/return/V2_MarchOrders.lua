@@ -222,6 +222,23 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         end,
     }
 end
+local function openingReceipt(site, leaf, name)
+    if site.early then
+        -- Survey matches the actual date, region and players before the first write.
+        local same = leaf == site.early or leaf == site.instance or leaf == site.late
+        return same and (name == nil or site.stock and name == leaf)
+    end
+    return false
+end
+local function approachArmy(route, fixed, attacker, rules)
+    if not route then
+        return nil
+    end
+    if fixed == true then
+        return (attacker == route.attacker or attacker == route.defender) and rules.army(attacker)
+    end
+    return rules.army(route.attacker)
+end
 local function returning(leaf, routes, attacker, rules)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
@@ -232,19 +249,11 @@ local function returning(leaf, routes, attacker, rules)
         -- region, mapped alias and attacking army before reserving a line.
         local route = routes.routes[region]
         local site = route and routes.sites[route.sites[1]]
-        local army = route and rules.army(route.attacker)
-        if route and routes.fixedBanks == true then
-            army = (attacker == route.attacker or attacker == route.defender) and rules.army(attacker)
-        end
+        local army = approachArmy(route, routes.fixedBanks, attacker, rules)
         if not army or side ~= army or not site then
             return false
         end
-        if site.early then
-            -- Survey matches the actual date, region and players before the first write.
-            local same = leaf == site.early or leaf == site.instance or leaf == site.late
-            return same and (name == nil or site.stock and name == leaf)
-        end
-        return false
+        return openingReceipt(site, leaf, name)
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end

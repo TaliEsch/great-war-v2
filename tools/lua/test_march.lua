@@ -543,13 +543,9 @@ local function fill(confirm, open, values, fault, configure, dated, retaken)
         h.facts.instance, h.facts.age, h.facts.previous = leaf, 20, 2
         h.link.Get_Native_Recreate_Suppressed = function()
             if alias then
-                return true,
-                    20,
-                    1,
-                    german and 'GERMAN' or 'ALLIED',
-                    2,
-                    fault == 'foreign' and leaf or nil
+                return true, 20, 1, german and 'GERMAN' or 'ALLIED', 2, fault == 'foreign' and leaf or nil
             end
+            ---@type string?
             local name = fault == 'foreign' and 'OTHER' or leaf
             if dated == 'replaced' and fault ~= 'foreign' then
                 name = nil

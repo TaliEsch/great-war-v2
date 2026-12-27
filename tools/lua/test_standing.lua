@@ -87,13 +87,18 @@ local function refusals(confirm, env, transport, standing, north)
     confirm(not next(box.rules) and box.values['df.in'] == 'DF_1_3')
 end
 
+local function rearm(env, transport, standing, session)
+    local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
+    local box = bridge(transport)
+    local cold = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, cold)
+    return cold, box
+end
+
 local function deeper(confirm, env, transport, standing, north, deep)
     local session = env.ground.open(env)
     local function back(field)
-        local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
-        local box = bridge(transport)
-        local cold = standing.resume(env, box.api, state, true)
-        standing.arm(env, box.api, cold)
+        local cold, box = rearm(env, transport, standing, session)
         if field.depth ~= 1 then
             confirm(box.rules['32:' .. field.depth .. ':ALLIED:override'])
         end
@@ -135,10 +140,7 @@ local function freshBorder(confirm, env, transport, standing, north)
     end
     local session = env.ground.open(env)
     session.record(first, pair)
-    local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
-    local box = bridge(transport)
-    local cold = standing.resume(env, box.api, state, true)
-    standing.arm(env, box.api, cold)
+    local cold, box = rearm(env, transport, standing, session)
     confirm(cold.book.fields['32:1'].age == 0 and box.rules['32:2:ALLIED:override'])
     local nextMap = assert(env.depth.field(env.depthData, 32, 2, 0, 0))
     local nextField = env.carry.battle(env.carryData, nextMap, 0, 0, env.rt.util)
