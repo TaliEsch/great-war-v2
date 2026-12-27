@@ -46,7 +46,13 @@ local function make_hud()
                 render()
                 return true
             end, function()
+                local had_march = state.march ~= nil
                 state.march = nil
+                if had_march and state.held ~= nil then
+                    local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+                    assert(row == 'designerTextListBoxrow2', 'HUD')
+                    Misc.ListBoxText_Set_Text('designerTextListBox', row, '', false)
+                end
                 render()
             end
         end,
@@ -215,7 +221,8 @@ local function human_player()
         return nil
     end
     local found = nil
-    for _, side in ipairs({ md.SideAInfo, md.SideBInfo }) do
+    for i = 1, 2 do
+        local side = i == 1 and md.SideAInfo or md.SideBInfo
         local ref = type(side) == 'table' and side.PlayerRef or nil
         if ref then
             local ok, is_human = pcall(Is_Player_Human, ref)

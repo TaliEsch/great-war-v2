@@ -1963,6 +1963,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1, human_on_side_b
     env.Misc = misc
     loader('tools/lua/return/V2_MarchOrders.lua', env)
     return {
+        env = env,
         senv = senv,
         link = link,
         w = w,
@@ -2076,8 +2077,8 @@ local function test_march_orders_held_hud_contract()
     )
     m4.close()
     check(
-        c4.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c4.spy.visible == true,
-        'closing March keeps Held limit on row1 during Pre-Battle'
+        c4.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c4.spy.row2 == '' and c4.spy.visible == true,
+        'closing March clears stale row2 and keeps Held limit on row1 during Pre-Battle'
     )
     d4.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c4.spy.visible == false, 'combined custom HUD hides at Begin')
@@ -2095,8 +2096,8 @@ local function test_march_orders_held_hud_contract()
     )
     m5.close()
     check(
-        c5.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c5.spy.visible == true,
-        'closing March on stock field keeps Held limit on row1'
+        c5.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c5.spy.row2 == '' and c5.spy.visible == true,
+        'closing March on stock field clears stale row2 and keeps Held limit on row1'
     )
     d5.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c5.spy.visible == false, 'combined stock HUD hides at Begin')
@@ -2149,6 +2150,18 @@ local function test_march_orders_held_title_both_seats()
             check(cs.spy.visible == false, 'March close hides after Held hide')
         end
     end
+    -- Also verify SideAInfo == nil still checks SideBInfo (fixed index loop, no ipairs hole stop)
+    local cn = make_hud_march_case(verdun, true, false, true)
+    cn.env.MapData.SideAInfo = nil
+    local mn, show_n = run_march_offer_with_hud(cn, stock_field, true)
+    show_n('Orders')
+    local dn = assert(cn.spec.open(cn.senv, cn.link.api, cn.w.host.game, cn.w.host.locate, cn.ticket))
+    dn.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(
+        cn.spy.row1 == 'Attacking Verdun D1 Bois des Caures' and cn.spy.row2 == 'Orders',
+        'nil SideAInfo still resolves human player from SideBInfo'
+    )
+    mn.close()
 end
 
 local function veto_spy(host)
@@ -2483,8 +2496,8 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     )
     m.close()
     check(
-        c.spy.row1 == 'Held flags: max 4 infantry, no tanks' and c.spy.visible == true,
-        'closing March keeps Held limit on row 1 during Pre-Battle'
+        c.spy.row1 == 'Held flags: max 4 infantry, no tanks' and c.spy.row2 == '' and c.spy.visible == true,
+        'closing March clears stale row 2 and keeps Held limit on row 1 during Pre-Battle'
     )
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c.spy.visible == false, 'Begin battle hides Held Ground HUD cleanly')
