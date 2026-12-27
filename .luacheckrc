@@ -355,8 +355,13 @@ files['tools/lua/V2_TESTHeldGround.lua'] = {
         'Get_Is_Campaign','Get_Is_Human_Attacker','Get_Instance_Name','Is_Player_Human',
         'Create_Timer','Start_Timer','Stop_Timer',
         V2Engine = {fields = {'Log', 'KV_Get'}},
-        PGGame = {fields = {'Get_Object_By_Name','Get_Capture_Point_Owning_Team'}},
-        PGServer = {fields = {'Get_Current_Defender_Strategic_Region','Set_Capture_Point_Owning_Team'}}}
+        PGGame = {fields = {'Get_Object_By_Name','Get_Capture_Point_Owning_Team',
+            'Is_Object_Valid','Get_Object_ID','Get_Object_Type_Name','Get_Object_Owner_Player',
+            'Get_Player_Faction','Get_Object_X','Get_Object_Y',
+            'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
+            'Get_Trench_Max_Occupation','Get_Trench_Occupation'}},
+        PGServer = {fields = {'Get_Current_Defender_Strategic_Region',
+            'Set_Capture_Point_Owning_Team','Request_Create_Structure'}}}
 }
 files['tools/lua/V2_TESTFinish.lua'] = {
     globals = {'GamePhaseStarted_Handler'},

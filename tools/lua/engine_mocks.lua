@@ -42,6 +42,7 @@ M.VALID_OBJECT_STATES = {
     Dead = true,
     Damaged = true,
     CanGarrison = true,
+    ReinforcementSpawnMagnet = true,
     IsInBrush = true,
     BarrageInProgress = true,
     CombatAbilityInUse = true,
