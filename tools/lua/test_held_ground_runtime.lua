@@ -2536,8 +2536,9 @@ end
 
 local function open_carried_a1_f2(logs)
     local senv = make_standing_env(logs, false)
-    local link = make_kv_link('tactical', logs)
-    local field = stage_trench_return(senv, link.kv, 'DF_90_1', 19, 2, 1, 0)
+    local link = make_kv_link(90, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_90_1'
     link.kv['df.hg.19.2'] = HG.encode_packet('DF_90_1', {
         region = 19,
         depth = 2,
@@ -2546,7 +2547,7 @@ local function open_carried_a1_f2(logs)
         hq_fell = false,
         flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
     }, HGData)
-    local w = make_battle_world(field, link.api, false)
+    local w = make_tactical_world(link.api, field, false)
     local d = assert(HGRuntime.open(senv, w.host), 'carried A1=F2 battle opens')
     for i = 1, 5 do
         w.add_company(900 + i, w.p_f2, 'COMPANY_INFANTRY_GERMAN', -2100 - i, -4000, 4)
@@ -2614,46 +2615,26 @@ end
 
 local function test_relocate_order_rejected_errored_and_requested()
     run_relocate_outcome_case(nil, nil, 'rejected', 'missing order API')
-    run_relocate_outcome_case(
-        function()
-            return false
-        end,
-        function()
-            return false
-        end,
-        'rejected',
-        'explicit false return'
-    )
-    run_relocate_outcome_case(
-        function()
-            error('garrison failed')
-        end,
-        function()
-            error('move failed')
-        end,
-        'errored',
-        'order pcall error'
-    )
-    run_relocate_outcome_case(
-        function()
-            return nil
-        end,
-        function()
-            return nil
-        end,
-        'requested',
-        'void nil return (unknown delivery)'
-    )
-    run_relocate_outcome_case(
-        function()
-            return true
-        end,
-        function()
-            return true
-        end,
-        'requested',
-        'truthy return never claims delivery'
-    )
+    run_relocate_outcome_case(function()
+        return false
+    end, function()
+        return false
+    end, 'rejected', 'explicit false return')
+    run_relocate_outcome_case(function()
+        error('garrison failed')
+    end, function()
+        error('move failed')
+    end, 'errored', 'order pcall error')
+    run_relocate_outcome_case(function()
+        return nil
+    end, function()
+        return nil
+    end, 'requested', 'void nil return (unknown delivery)')
+    run_relocate_outcome_case(function()
+        return true
+    end, function()
+        return true
+    end, 'requested', 'truthy return never claims delivery')
 end
 
 test_full_roundtrip_and_six_proving_logs()
