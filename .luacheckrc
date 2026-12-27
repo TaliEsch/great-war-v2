@@ -59,6 +59,14 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua'] = {
                             'Get_Object_Facing'}}
     }
 }
+files['mod/Data/luaversions/current/lua/MapScripts/V2_Guided_German.lua'] = {
+    globals = {'Main','V2_GuidedStart'},
+    read_globals = {'require', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
+        TGWStrategicEventManager = {fields = {StrategicEventsFaction2 = {fields = {
+            EVENT_GUIDED_F2_CALAIS_CHAIN_05 = {read_only = false, fields = {'targetRegion','priority','requiredRegions'}},
+            EVENT_GUIDED_F2_VERDUN_CHAIN_03 = {read_only = false}
+        }}}}}
+}
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
     globals = {'Main','V2_BreadStock','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
                'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen',

@@ -129,6 +129,7 @@ if dir == repository then
     local transport = dofile('tools/lua/test_settlement.lua')(confirm, fixture, source)
     local control, campaign = dofile('tools/lua/test_return.lua')
     control(confirm, host_fixture, source, repository, transport)
+    dofile('tools/lua/test_guided.lua')(load, confirm, repository .. 'MapScripts/')
     local crossing, push = dofile('tools/lua/test_frontier.lua')
     crossing(confirm, fixture, source)
     dofile('tools/lua/test_push.lua')(confirm, fixture, source, push)

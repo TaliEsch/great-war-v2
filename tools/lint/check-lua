@@ -117,6 +117,7 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua
     tools/lua/V2_ModSettingsMarchRelay.lua
     tools/lua/V2_ModSettingsApproachRelay.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_Guided_German.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -144,6 +145,11 @@ forbid() {
     reject "${3:-W113|W143}" "$2" "${lint[@]}" --filename "${probes[$1]}" -
     reject "${4:-undefined_variable|incorrect_standard_library_use}" "$2" check_selene "$1" -
 }
+accept 92 'return TGWStrategicEventManager.StrategicEventsFaction2.EVENT_GUIDED_F2_CALAIS_CHAIN_05.targetRegion'
+forbid 92 'return TGWStrategicEventManager.StrategicEventsFaction1'
+forbid 92 'return TGWStrategicEventManager.StrategicEventsList'
+forbid 92 'return PGServer.Start_Strategic_Event'
+forbid 92 'return V2Engine.KV_Set'
 accept 61 "return require('V2.Push')"
 accept 62 'return V2Engine.Set_Native_Recreate(true)'
 accept 62 'return V2Engine.Clear_Native_Recreate_Rules()'

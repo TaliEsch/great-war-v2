@@ -58,6 +58,7 @@ while IFS= read -r -d '' file; do
         mod/*/MapScripts/V2_Ground_Frost.lua) vm=frost ;;
         mod/*/MapScripts/V2_Ground_Painted.lua) vm=painted ;;
         mod/*/MapScripts/V2_Craters.lua) vm=craters ;;
+        mod/*/MapScripts/V2_Guided_German.lua) vm=guided ;;
         mod/*/MapScripts/V2_Bread.lua) vm=bread ;;
         mod/*/MapScripts/V2_Campaign.lua) vm=campaign ;;
         tools/lua/V2_TESTSettlement.lua) vm=settlement ;;
@@ -299,6 +300,7 @@ check joints joints
 check frost frost
 check painted painted
 check craters craters
+check guided load guided
 check bread load bread
 check upkeep load upkeep
 check marchrules marchrules

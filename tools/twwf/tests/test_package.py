@@ -482,23 +482,7 @@ class CombinedTrialTest(DailyPair):
                     "V2_ModSettingsRelay.xml",
                 ],
             )
-            seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 5)
-            for name, script in (
-                (march.ALLIES, "Bread"),
-                (pilot.GERMAN, "MarchLaunch"),
-                ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
-                (march.HOME, "ModSettingsMarchRelay"),
-                (march.LATE, "ModSettingsMarchRelay"),
-            ):
-                entry = seats.find(f"Instance[@Name='{name}']")
-                self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
-            for seat_name in (march.ALLIES, pilot.GERMAN):
-                entry = seats.find(f"Instance[@Name='{seat_name}']")
-                self.assertEqual(
-                    entry.findtext("LuaVictoryConditionsScriptName"),
-                    r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
-                )
+            self._assert_campaign_entries(files)
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
@@ -512,6 +496,28 @@ class CombinedTrialTest(DailyPair):
             with self.assertRaises(ValueError):
                 package.player_only(files)
             self.reject_player_shortcuts(files)
+
+    def _assert_campaign_entries(self, files):
+        seats = ET.fromstring(files[march.CAMPAIGN])
+        self.assertEqual(len(seats), 5)
+        guided = march.SCRIPTS + "V2_Guided_German.lua"
+        self.assertEqual(files[guided], Path("mod", guided).read_bytes())
+        self.assertEqual(files[guided].count(b"require('MapScripts.V2_MarchLaunch')"), 1)
+        for name, script in (
+            (march.ALLIES, "Bread"),
+            (pilot.GERMAN, "Guided_German"),
+            ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
+            (march.HOME, "ModSettingsMarchRelay"),
+            (march.LATE, "ModSettingsMarchRelay"),
+        ):
+            entry = seats.find(f"Instance[@Name='{name}']")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
+        for seat_name in (march.ALLIES, pilot.GERMAN):
+            entry = seats.find(f"Instance[@Name='{seat_name}']")
+            self.assertEqual(
+                entry.findtext("LuaVictoryConditionsScriptName"),
+                r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
+            )
 
     def _assert_ground(self, files):
         base, *targets = ET.fromstring(files[player_front.GROUND])

@@ -1369,17 +1369,22 @@ def imports(mod, scripts, rows, stock):
             for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
             if (observer, signal) in callbacks
         )
-    # The Allied entry starts March through its real import chain. Do not let a
+    _player_campaigns(folder, rows, callbacks)
+    return callbacks
+
+
+def _player_campaigns(folder, rows, callbacks):
+    # Both player entries start March through their real import chain. Do not let a
     # similarly named script, or a missing link to the stock manager, grant Main.
     imports_by_file = {(loc.rsplit(":", 1)[0], name) for loc, kind, name in rows if kind == "import"}
-    allied = str(folder / "V2_Bread.lua")
-    if (
-        (str(folder / "V2_Return.lua"), "Main") in callbacks
-        and (str(folder / "V2_MarchLaunch.lua"), "MapScripts.V2_Return") in imports_by_file
-        and (allied, "MapScripts.V2_MarchLaunch") in imports_by_file
-    ):
-        callbacks.add((allied, "Main"))
-    return callbacks
+    if (str(folder / "V2_Return.lua"), "Main") in callbacks and (
+        str(folder / "V2_MarchLaunch.lua"),
+        "MapScripts.V2_Return",
+    ) in imports_by_file:
+        for leaf in ("V2_Bread.lua", "V2_Guided_German.lua"):
+            entry = str(folder / leaf)
+            if (entry, "MapScripts.V2_MarchLaunch") in imports_by_file:
+                callbacks.add((entry, "Main"))
 
 
 def _check_craters(rows, stock):
