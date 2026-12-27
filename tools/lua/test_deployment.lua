@@ -217,6 +217,22 @@ local function scenario(confirm, rt, lib, back, fault)
 end
 
 local function interruptions(confirm, make, deploy)
+    -- The only damaged trench is protected. With its neighbour also
+    -- protected there is no order to advertise, even on a full landing.
+    for _, both in ipairs({ false, true }) do
+        local protected = make(false, 'deploy', function(state, env, field, bound, receipt)
+            state.editable = function(x, y)
+                local kept = state.list[31]
+                return not both and (x ~= kept.x or y ~= kept.y)
+            end
+            return deploy(state, env, field, bound, receipt)
+        end)
+        local prompt = both and 'No captured trench ready to turn' or 'Select an empty captured trench'
+        confirm(protected.hud == prompt, protected.hud)
+        protected.select(31)
+        confirm(protected.hud == 'Cannot edit trenches near a held flag' and protected.offers == 0)
+        protected.actions.close()
+    end
     local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids[91] = nil -- damaged, but not part of this capture
         return deploy(state, env, field, bound, receipt)

@@ -297,15 +297,20 @@ local function prepare(t, receipt)
     guard(t, false)
     local seat = { player = id, side = t.side, heading = t.heading, works = works }
     local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
-    -- Only the verified, unoccupied captures in the human order book.
-    local damaged = 0
+    -- A held flag blocks orders even on empty captured trenches. Keep
+    -- the binding so selection can explain the refusal; never count it
+    -- in the invitation to turn. Turn checks again before any write.
+    local damaged, available = 0, false
     for _, work in pairs(works) do
-        if work.hp < work.maximum then
-            damaged = damaged + 1
+        if not t.host.editable or t.host.editable(work.x, work.rawY) == true then
+            available = true
+            if work.hp < work.maximum then
+                damaged = damaged + 1
+            end
         end
     end
     driver.damaged = damaged
-    driver.available = next(works) ~= nil
+    driver.available = available
     if not driver.available then
         log(t, 'no eligible captured trench')
     end
