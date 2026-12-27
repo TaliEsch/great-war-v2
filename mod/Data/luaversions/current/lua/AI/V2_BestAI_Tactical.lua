@@ -684,6 +684,14 @@ local function build_siting_opts(siting, persona)
     then
         run_opts.nobuild_zones = HOST.held_ground.zones
     end
+    if
+        run_opts.nobuild_regions == nil
+        and type(HOST.held_ground) == 'table'
+        and type(HOST.held_ground.blocked_regions) == 'table'
+        and next(HOST.held_ground.blocked_regions) ~= nil
+    then
+        run_opts.nobuild_regions = HOST.held_ground.blocked_regions
+    end
     return run_opts
 end
 
@@ -2129,6 +2137,24 @@ local function normalize_hg_zones(raw_zones)
     return out
 end
 
+local function normalize_hg_regions(raw_regions)
+    local out = {}
+    if type(raw_regions) ~= 'table' then
+        return out
+    end
+    local count = 0
+    for k, v in pairs(raw_regions) do
+        if type(k) == 'string' and #k > 0 and v == true and not k:find('_Home', 1, true) then
+            out[k] = true
+            count = count + 1
+            if count >= 16 then
+                break
+            end
+        end
+    end
+    return out
+end
+
 ---Receive plain Held Ground context from MapScript via `Send_AI_Function_Call(ai, 'V2_SetHeldGroundContext', ctx)`.
 ---Stored in volatile `HOST.held_ground` (never inside `V2/Store` -> zero `util.copy` budget cost).
 ---Clears to `nil` when `ctx` is nil or `ctx.active ~= true`.
@@ -2145,6 +2171,7 @@ function V2_SetHeldGroundContext(ctx)
         forward_cap_left = math.max(0, math.floor(tonumber(ctx.forward_cap_left) or 0)),
         unlock_in_s = math.max(0, tonumber(ctx.unlock_in_s) or 0),
         zones = normalize_hg_zones(ctx.zones),
+        blocked_regions = normalize_hg_regions(ctx.blocked_regions),
     }
     return true
 end

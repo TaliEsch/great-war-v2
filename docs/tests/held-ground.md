@@ -91,11 +91,36 @@ Isolated `TEST ONLY` campaign probe built verbatim over the integrated player bu
   1. **Pre-Battle client icon lag:** during Pre-Battle deployment (`hg_cap_relocate.png` and `hg_cap_relocate_after15s.png`), the client company marker remained rendered over Trench 3 until Begin, even though the server vacated Trench 3 and moved unit `2683` to German HQ before `Field begin`. Documented in player guidance; no extra refresh hack added.
   2. **Relocate log accuracy:** in `P233f`, `V2_HeldGround.lua` logged `HG cap relocate` unconditionally after `relocate_company` even if no rear target existed or the engine order call failed. Tightened in the follow-up PR to append `order=no_target|rejected|errored|requested` (with stock void/`nil` returns recorded as `order=requested`, never claiming delivery from the call) and verified across all outcomes offline in `test_held_ground_runtime.lua`.
 
-## Owner Rulings on Held Ground (27 Dec 2026, `07:38 UTC`)
+## Owner Rulings on Held Ground (27 Dec 2026)
 
-1. **No free trench & no non-trench spawning:** Inside a held flag's bubble, the owner may deploy up to 4 infantry strictly where the base game allows deployment — in existing trenches already standing there. If no trench stands inside the held area, zero units may be deployed there; Held Ground never gifts a free trench and never adds a special non-trench spawn rule. TEST trenches remain `TEST ONLY`.
-2. **Deployment-only no-build:** Because the base game only permits building trenches during Pre-Battle deployment, the Held Ground no-build rule stays deployment-only (veto circles cleared at Begin).
-3. **Code alignment:** Player Held Ground code (`V2_HeldGround.lua`, `held_ground.lua`, `V2_MarchOrders.lua`) already implements both rulings without gameplay changes.
+1. **No free trench & no non-trench spawning (`07:38 UTC`):** Inside a held flag's area, the owner may deploy up to 4 infantry strictly where the base game allows deployment — in existing trenches already standing there. If no trench stands inside the held area, zero units may be deployed there; Held Ground never gifts a free trench and never adds a special non-trench spawn rule. TEST trenches remain `TEST ONLY`.
+2. **Deployment-only no-build (`07:38 UTC`):** Because the base game only permits building trenches during Pre-Battle deployment, the Held Ground no-build rule stays deployment-only (veto entries cleared at Begin).
+3. **Whole carried sector plus 2,200 u circle (`12:23–12:42 UTC`):** Setup-only work refusal covers the exact union of each carried flag's painted `Capturable_Region_*` sector (never adding `Home` sector bits) and its 2,200 u circle for both sides and AI, while keeping true flag ownership and HQ/Home unit deployment intact. Native `V2Engine.Remove_Structure` already calls stock `Sell_Structure(comp, true)` which refunds 100% Supply on brand-new Pre-Battle works (and 0 on carried works), so script fallback never issues a second refund.
+
+## Modder Lua Hook: `V2Engine.Add_Work_Veto_Circle`
+
+Any tactical mod script can register setup-only build/wire/sell/upgrade refusal areas safely (gracefully no-oping when the add-on is absent or `log_only=1`, and falling back to 3-arg circle-only on schema-6 hosts):
+
+```lua
+-- Register a 2,200 u circle plus an optional terrain-region bitmask (0 or omitted = circle-only).
+-- Always clear on battle start / close; never pass a Home region bit in region_mask.
+local function register_no_build(cx, cy, radius, sector_bit)
+    if type(V2Engine) ~= 'table' or type(V2Engine.Add_Work_Veto_Circle) ~= 'function' then
+        return false
+    end
+    local mask = (type(sector_bit) == 'number' and sector_bit >= 0 and sector_bit <= 31) and (2 ^ sector_bit) or nil
+    local ok, added, count_or_err
+    if mask then
+        ok, added, count_or_err = pcall(V2Engine.Add_Work_Veto_Circle, cx, cy, radius, mask)
+        if ok and added == nil and tostring(count_or_err):find('ERR_ARG_COUNT', 1, true) then
+            ok, added, count_or_err = pcall(V2Engine.Add_Work_Veto_Circle, cx, cy, radius)
+        end
+    else
+        ok, added, count_or_err = pcall(V2Engine.Add_Work_Veto_Circle, cx, cy, radius)
+    end
+    return ok and added == true
+end
+```
 
 ## Proof still needed on a safe return
 
