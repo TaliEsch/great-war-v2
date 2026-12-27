@@ -1951,6 +1951,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1)
         deploy_fn = assert(captured_deploy, 'captured deploy'),
         engine = env.V2Engine,
         spy = spy,
+        misc = misc,
         logs = logs,
     }
 end
@@ -2068,6 +2069,38 @@ local function test_march_orders_held_hud_contract()
     )
     d5.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c5.spy.visible == false, 'combined stock HUD hides at Begin')
+
+    -- 6) show_held render() throw rolls back state.title & state.held so March close hides cleanly at Begin
+    local c6 = make_hud_march_case(verdun, true, false)
+    local real_set_text = c6.misc.ListBoxText_Set_Text
+    local fail_once = true
+    c6.misc.ListBoxText_Set_Text = function(...)
+        if fail_once then
+            fail_once = false
+            error('hud_set_text_failed')
+        end
+        return real_set_text(...)
+    end
+    local d6 = assert(c6.spec.open(c6.senv, c6.link.api, c6.w.host.game, c6.w.host.locate, c6.ticket))
+    local saw_fault = false
+    for _, line in ipairs(c6.logs) do
+        if line:find('HG fault notice:', 1, true) then
+            saw_fault = true
+        end
+    end
+    check(saw_fault and c6.spy.visible == nil, 'failed show_held logs fault and leaves group hidden')
+    local m6, show6 = run_march_offer_with_hud(c6, verdun, true)
+    show6('Orders')
+    check(
+        c6.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c6.spy.row2 == 'Orders'
+            and c6.spy.visible == true,
+        'rolled-back show_held does not replace custom heading during later March offer'
+    )
+    m6.close()
+    check(c6.spy.visible == false, 'March close hides HUD instead of leaking stale held text into battle')
+    d6.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c6.spy.visible == false and c6.w.spawn_attempts.count == 0, 'battle stays hidden with zero spawns')
 end
 
 local function veto_spy(host)
