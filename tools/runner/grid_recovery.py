@@ -12,11 +12,15 @@ def grid_idle():
 
 def grid_registry():
     root = _check_no_symlinks_under(COPY2_ROOT, COPY2_ROOT / "pfx")
-    directory(root)
+    # Wine creates a group-writable prefix inside the private Copy 2 root.
+    # Do not relax directory() for any other path or any other mode of the stager.
+    bridge_directory(COPY2_ROOT)
+    require(COPY2_ROOT.lstat().st_gid == root.lstat().st_gid == os.getgid())
+    require(stat.S_IMODE(root.lstat().st_mode) in (0o700, 0o750, 0o755, 0o775))
     path = root / "user.reg"
     data = regular(path, GRID_REG_LIMIT)
     perms = stat.S_IMODE(path.lstat().st_mode)
-    require(perms in (0o600, 0o644))
+    require(path.lstat().st_gid == os.getgid() and perms in (0o600, 0o644, 0o664))
     return path, data, perms
 
 
@@ -35,10 +39,11 @@ def grid_reset(record, unexpected):
     patched = grid_repaired(data, record["grid_off"].encode("ascii"))
     prior = path.with_name(".grid-before-" + record["run_id"])
     new = path.with_name(".grid-restore-" + record["run_id"])
-    for target, raw in ((prior, data), (new, patched)):
+    for target, raw, perms in ((prior, data, 0o600), (new, patched, mode)):
         if not os.path.lexists(target):
-            write_exclusive(target, raw, mode=mode)
-        require(regular(target, GRID_REG_LIMIT) == raw and stat.S_IMODE(target.lstat().st_mode) == mode)
+            write_exclusive(target, raw, mode=perms)
+        require(regular(target, GRID_REG_LIMIT) == raw and stat.S_IMODE(target.lstat().st_mode) == perms)
+        require(target.lstat().st_gid == os.getgid())
     grid_idle()
     require(grid_registry() == (path, data, mode))
     os.replace(new, path)
