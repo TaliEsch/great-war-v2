@@ -22,3 +22,9 @@ Match the German order to the pending battle, actual deployment, live opponent a
 - **Bread for Amiens.** Frame 24 shows both June terms. Hiring carts costs 400 Gold for 50 Supply in June. Opening army stores costs 200 Supply for 100 Gold in June. The player chose stores. Frame 26 still shows 2,000 Supply behind the receipt. After Continue the map shows 1,800 Supply and the same 6,000 Gold (36).
 - **Research.** The player had two points. The Advanced MG Training tooltip offered 25% more base damage for machine gun emplacements for one point (29). No purchase or damage measurement.
 - **Settings.** In Options → Mods all four lists showed Difficulty Default and all four boxes were empty (33). After closing and reopening, only Faster Reinforcements was checked (36). Extra Supply still read Difficulty Default. The May save row was visible before the player ended the turn (41).
+
+## From Rethel, but not to Château-Thierry
+
+The Germans attacked **Châtillon-sur-Marne** from Rethel. The preview (51) showed eight Central Powers corps in the region, 40 Allied infantry companies, two field and two heavy artillery units, no fatigue and a predicted minor loss. The French had 360 corps Supply and could draw another 400. The player chose Engage Battle, not the forecast.
+
+Deployment (54) showed two stars and the stock Châtillon heading. This was not the four-star [Château-Thierry field](rethel.md) reached from the same town. The deployment counters read 624 and +190. They are not a second measure of the campaign balance or evidence of an AI setting. No custom field title was due here.
