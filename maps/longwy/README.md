@@ -6,7 +6,7 @@ For [road landmarks](../production.md#farms-and-road-landmarks), pass `--places 
 
 ## Ground and approaches
 
-D0 offers a choice between crossing the brook above Beuveille to take the west road and following the higher ground under Guémont. The Crusnes valley opens off the southwest edge; the play area contains its side valleys, not a deep river barrier. D1 takes the fight uphill towards Boismont. The farm hollow at La Caure gives cover, but the saddle beside Grand Bois offers a drier approach to the road below Praucourt. Keep the steep face of Bois de la Tirmont above the eastern objective.
+D0 offers a choice between crossing the brook above Beuveille to take the west road and following the higher ground under Guémont. The Crusnes valley opens off the southwest edge; the play area contains its side valleys, not a deep river barrier. D1 takes the fight uphill towards Boismont. The [La Caure hollow](../crest-saves.md) has no farm buildings between the lines, but the saddle beside Grand Bois offers a drier approach to the road below Praucourt. Keep the steep face of Bois de la Tirmont above the eastern objective.
 
 | Field | HQs south → north (m); separation (units) | Estimated build cells S/N; ratio | Mean build heights S/N (m) |
 |---|---|---|---|
