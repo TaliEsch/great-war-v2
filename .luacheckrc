@@ -678,6 +678,7 @@ files['mod/Data/luaversions/current/lua/ModSettings/ModStore.lua'] = {
             'DLL_State_Read',
             'DLL_List_Write',
             'Request_Restart',
+            'Core_Reset_Crash_Stop',
             'Mod_Call'
         }}
     }

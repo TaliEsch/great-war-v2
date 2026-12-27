@@ -471,7 +471,7 @@ bool __stdcall workshop_api_register_lua_hook(const char* mod_id, const char* ho
 }
 
 class ActiveInitScope {
-public:
+  public:
     ActiveInitScope(std::string_view mod_id, std::wstring_view store_dir) {
         HookRegistry& reg = hook_registry();
         AcquireSRWLockExclusive(&reg.lock);
@@ -494,6 +494,8 @@ public:
     }
     ActiveInitScope(const ActiveInitScope&) = delete;
     ActiveInitScope& operator=(const ActiveInitScope&) = delete;
+    ActiveInitScope(ActiveInitScope&&) = delete;
+    ActiveInitScope& operator=(ActiveInitScope&&) = delete;
 };
 
 bool invoke_workshop_dll_init(HMODULE mod, const WorkshopConfig& cfg, const WorkshopManifest& man) {
@@ -557,8 +559,7 @@ bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& ma
     return true;
 }
 
-void pause_all_other_mods(const WorkshopConfig& cfg, EnabledDllList& entries, std::string_view crash_mod,
-                          bool& dirty) {
+void pause_all_other_mods(const WorkshopConfig& cfg, EnabledDllList& entries, std::string_view crash_mod, bool& dirty) {
     for (std::size_t i = 0; i < entries.count; ++i) {
         if (!is_core_entry(entries.items[i]) && entries.items[i].enabled) {
             entries.items[i].enabled = false;
@@ -571,6 +572,16 @@ void pause_all_other_mods(const WorkshopConfig& cfg, EnabledDllList& entries, st
                            .status = "other_mods_crash_paused",
                            .detail = "unknown_culprit_all_other_mods_disabled",
                        });
+}
+
+bool matches_crashed_entry(const EnabledDllEntry& entry, const PendingBoot& crashed) {
+    const std::string_view crash_mod = token_view(crashed.mod_id);
+    if (is_core_entry(entry) || str_view(entry.mod_id) != crash_mod) {
+        return false;
+    }
+    const std::string_view crash_wid = token_view(crashed.workshop_id);
+    const std::string_view entry_wid = str_view(entry.workshop_id);
+    return crash_wid.empty() || entry_wid.empty() || entry_wid == crash_wid;
 }
 
 void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, WorkshopSummary& out, bool& dirty) {
@@ -590,12 +601,7 @@ void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, Wo
     }
     bool matched = false;
     for (std::size_t i = 0; i < entries.count; ++i) {
-        if (is_core_entry(entries.items[i])) {
-            continue;
-        }
-        const std::string_view entry_wid = str_view(entries.items[i].workshop_id);
-        const bool wid_ok = crash_wid.empty() || entry_wid.empty() || entry_wid == crash_wid;
-        if (str_view(entries.items[i].mod_id) == crash_mod && wid_ok) {
+        if (matches_crashed_entry(entries.items[i], crashed)) {
             entries.items[i].enabled = false;
             str_assign(entries.items[i].status, "crashed_auto_disabled");
             dirty = true;
@@ -908,8 +914,8 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core
     const std::size_t cap = out_buf.data.size();
     const std::string_view test_part = is_test_kit ? R"({"is_test_kit":true,)" : R"({"is_test_kit":false,)";
     const std::string_view core_part = core_loaded ? R"("core_loaded":true,)" : R"("core_loaded":false,)";
-    const std::string_view stop_part =
-        core_crash_stopped ? R"("core_crash_stopped":true,"discovered":[)" : R"("core_crash_stopped":false,"discovered":[)";
+    const std::string_view stop_part = core_crash_stopped ? R"("core_crash_stopped":true,"discovered":[)"
+                                                          : R"("core_crash_stopped":false,"discovered":[)";
     return append_chars(d, cap, out_buf.len, test_part) && append_chars(d, cap, out_buf.len, core_part) &&
            append_chars(d, cap, out_buf.len, stop_part) && append_discovered_array(cfg, discovered, out_buf) &&
            append_chars(d, cap, out_buf.len, R"(],"persisted":)") && append_chars(d, cap, out_buf.len, pers_view) &&
@@ -957,18 +963,17 @@ bool is_core_dll_enabled(std::wstring_view store_dir) {
     return true;
 }
 
-bool invoke_workshop_lua_hook(std::string_view mod_id, std::string_view hook_name, std::string_view arg, char* out_buf,
-                              DWORD out_cap, DWORD& out_len) {
+bool invoke_workshop_lua_hook(const WorkshopHookQuery& query, char* out_buf, DWORD out_cap, DWORD& out_len) {
     out_len = 0;
-    if (out_buf == nullptr || out_cap == 0UL || !is_id_token(mod_id) || !is_id_token(hook_name) ||
-        arg.size() > kMaxWorkshopHookArgBytes) {
+    if (out_buf == nullptr || out_cap == 0UL || !is_id_token(query.mod_id) || !is_id_token(query.hook_name) ||
+        query.arg.size() > kMaxWorkshopHookArgBytes) {
         return false;
     }
     WorkshopLuaHookFn fn = nullptr;
     HookRegistry& reg = hook_registry();
     AcquireSRWLockShared(&reg.lock);
     for (const auto& slot : reg.slots) {
-        if (slot.active && str_view(slot.mod_id) == mod_id && str_view(slot.hook_name) == hook_name) {
+        if (slot.active && str_view(slot.mod_id) == query.mod_id && str_view(slot.hook_name) == query.hook_name) {
             fn = slot.fn;
             break;
         }
@@ -978,10 +983,10 @@ bool invoke_workshop_lua_hook(std::string_view mod_id, std::string_view hook_nam
         return false;
     }
     std::array<char, kMaxWorkshopHookArgBytes + 1U> arg_nul{};
-    if (!arg.empty()) {
-        std::memcpy(arg_nul.data(), arg.data(), arg.size());
+    if (!query.arg.empty()) {
+        std::memcpy(arg_nul.data(), query.arg.data(), query.arg.size());
     }
-    arg_nul[arg.size()] = '\0';
+    arg_nul[query.arg.size()] = '\0';
     const DWORD cap = out_cap <= kMaxWorkshopHookOutBytes ? out_cap : static_cast<DWORD>(kMaxWorkshopHookOutBytes);
     const DWORD written = fn(arg_nul.data(), out_buf, cap);
     if (written >= cap) {

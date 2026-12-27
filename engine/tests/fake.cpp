@@ -551,11 +551,12 @@ bool is_step3_only_mode(std::string_view mode) {
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
     if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled" ||
         mode == "client-stale-latch") {
-        return tgwv2::fake_step3::verify_client_bridge(
-            step3_base.orig_cg, step3_base.orig_lc,
-            {.log_only = mode == "client-positive",
-             .core_loaded = mode != "client-stale-latch",
-             .core_crash_stopped = mode == "client-stale-latch"});
+        return tgwv2::fake_step3::verify_client_bridge(step3_base.orig_cg, step3_base.orig_lc,
+                                                       {
+                                                           .log_only = mode == "client-positive",
+                                                           .core_loaded = mode != "client-stale-latch",
+                                                           .core_crash_stopped = mode == "client-stale-latch",
+                                                       });
     }
     const bool is_workshop = mode == "step3-workshop-host" || mode == "step3-workshop-writes";
     const bool log_only = mode != "step3-writes" && mode != "step3-workshop-writes";

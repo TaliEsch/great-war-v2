@@ -497,9 +497,9 @@ StoreBridgeErr host_dll_list_write(const char* json, DWORD length) {
     });
 }
 
-StoreBridgeErr host_invoke_mod_hook(const char* mod_id, DWORD mod_len, const char* hook_name, DWORD hook_len,
-                                    const char* arg, DWORD arg_len, StoreOut* out) {
-    if (out == nullptr || out->data == nullptr || out->cap == 0UL || mod_id == nullptr || hook_name == nullptr) {
+StoreBridgeErr host_invoke_mod_hook(const ModHookReq* req, StoreOut* out) {
+    if (req == nullptr || out == nullptr || out->data == nullptr || out->cap == 0UL || req->mod_id == nullptr ||
+        req->hook_name == nullptr) {
         return StoreBridgeErr::kInvalidJson;
     }
     out->length = 0;
@@ -510,13 +510,35 @@ StoreBridgeErr host_invoke_mod_hook(const char* mod_id, DWORD mod_len, const cha
     if (!allow) {
         return StoreBridgeErr::kUnavailable;
     }
-    const std::string_view arg_view = (arg != nullptr && arg_len > 0UL) ? std::string_view(arg, arg_len) : "";
+    const WorkshopHookQuery query{
+        .mod_id = {req->mod_id, req->mod_len},
+        .hook_name = {req->hook_name, req->hook_len},
+        .arg = (req->arg != nullptr && req->arg_len > 0UL) ? std::string_view(req->arg, req->arg_len) : "",
+    };
     DWORD written = 0;
-    if (!invoke_workshop_lua_hook({mod_id, mod_len}, {hook_name, hook_len}, arg_view, out->data, out->cap, written)) {
+    if (!invoke_workshop_lua_hook(query, out->data, out->cap, written)) {
         return StoreBridgeErr::kNotFound;
     }
     out->length = written;
     return StoreBridgeErr::kOk;
+}
+
+void request_clean_window_close() {
+    HMODULE user = LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (user == nullptr) {
+        return;
+    }
+    using GetActiveFn = HWND(WINAPI*)();
+    using PostMsgFn = BOOL(WINAPI*)(HWND, UINT, WPARAM, LPARAM);
+    auto* get_active = reinterpret_cast<GetActiveFn>(GetProcAddress(user, "GetActiveWindow"));
+    auto* post_msg = reinterpret_cast<PostMsgFn>(GetProcAddress(user, "PostMessageW"));
+    if (get_active != nullptr && post_msg != nullptr) {
+        HWND hwnd = get_active();
+        if (hwnd != nullptr) {
+            static_cast<void>(post_msg(hwnd, WM_CLOSE, 0, 0));
+        }
+    }
+    static_cast<void>(FreeLibrary(user));
 }
 
 bool host_request_restart() {
@@ -527,7 +549,7 @@ bool host_request_restart() {
     if (!allow) {
         return false;
     }
-    // Load shell32.dll dynamically so static PE imports stay strictly KERNEL32/NTDLL/ADVAPI32.
+    // Load shell32.dll/user32.dll dynamically so static PE imports stay strictly KERNEL32/NTDLL/ADVAPI32.
     HMODULE shell = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (shell == nullptr) {
         return false;
@@ -540,7 +562,25 @@ bool host_request_restart() {
         launched = reinterpret_cast<std::uintptr_t>(ret) > 32U;
     }
     static_cast<void>(FreeLibrary(shell));
+    if (launched) {
+        request_clean_window_close();
+    }
     return launched;
+}
+
+bool host_reset_core_crash_stop() {
+    HostState& state = host_state();
+    AcquireSRWLockExclusive(&state.store_lock);
+    bool ok = false;
+    if (state.workshop_spec_ok && !state.workshop_dry_run) {
+        const std::wstring_view store_dir = spec_store_dir(state.workshop_spec);
+        ok = write_store_json(store_dir, StoreFile::kClientDisabled, "{}") == StoreErr::kOk;
+        if (ok) {
+            state.core_crash_stopped = false;
+        }
+    }
+    ReleaseSRWLockExclusive(&state.store_lock);
+    return ok;
 }
 
 const WorkshopBridgeOps* workshop_bridge_ops() {
@@ -552,6 +592,7 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
         .dll_state_read = &host_dll_state_read,
         .dll_list_write = &host_dll_list_write,
         .request_restart = &host_request_restart,
+        .reset_core_crash_stop = &host_reset_core_crash_stop,
         .invoke_mod_hook = &host_invoke_mod_hook,
     };
     return &kOps;

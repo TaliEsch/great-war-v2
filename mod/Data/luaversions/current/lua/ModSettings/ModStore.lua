@@ -6,6 +6,7 @@ local Registry = require('ModSettings.Registry')
 ---@field DLL_State_Read (fun(): string?)?
 ---@field DLL_List_Write (fun(payload: string): boolean?)?
 ---@field Request_Restart (fun(): boolean?)?
+---@field Core_Reset_Crash_Stop (fun(): boolean?)?
 ---@field Mod_Call (fun(mod_id: string, hook_name: string, arg?: string): (string?, string?))?
 
 ---@class ModSettingsUiPrefs
@@ -962,14 +963,30 @@ function M.request_restart(opts)
         return 'quit_notice'
     end
     local bridge = get_bridge()
-    if bridge and type(bridge.Request_Restart) == 'function' and type(cfg.quit_fn) == 'function' then
+    if bridge and type(bridge.Request_Restart) == 'function' then
         local ok, restarted = pcall(bridge.Request_Restart)
         if ok and restarted == true then
-            pcall(cfg.quit_fn)
+            if type(cfg.quit_fn) == 'function' then
+                pcall(cfg.quit_fn)
+            end
             return 'steam_restart'
         end
     end
     return 'quit_notice'
+end
+
+---Clear Great War V2's own crash safety stop so built-in features retry on next launch.
+---@return boolean, string?
+function M.reset_core_crash_stop()
+    local bridge = get_bridge()
+    if not bridge or type(bridge.Core_Reset_Crash_Stop) ~= 'function' then
+        return false, 'no_bridge'
+    end
+    local ok, cleared = pcall(bridge.Core_Reset_Crash_Stop)
+    if not ok or cleared ~= true then
+        return false, 'reset_failed'
+    end
+    return true, nil
 end
 
 ---Invoke a bounded string hook registered by a loaded server DLL mod, if present.

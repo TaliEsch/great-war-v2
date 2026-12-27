@@ -38,7 +38,7 @@ class PlayerModSettingsTest(unittest.TestCase):
             files[player_mod_settings.KV_ADAPTER_PATH],
             Path(player_mod_settings.KV_ADAPTER_SRC).read_bytes(),
         )
-        self.assertFalse(any("v2_dllmodsui" in k.lower() for k in files))
+        self.assertTrue(any("v2_dllmodsui" in k.lower() for k in files))
         self.assertFalse(any("gameconstants" in k.lower() for k in files))
         self.assertFalse(any("v2_test" in k.lower() for k in files))
 

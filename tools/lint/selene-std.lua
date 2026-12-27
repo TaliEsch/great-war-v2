@@ -222,6 +222,7 @@ local signatures = {
     ['TGWV2.DLL_State_Read'] = '',
     ['TGWV2.DLL_List_Write'] = 'string',
     ['TGWV2.Request_Restart'] = '',
+    ['TGWV2.Core_Reset_Crash_Stop'] = '',
     ['TGWV2.Mod_Call'] = 'string string ?string',
 }
 

@@ -135,9 +135,14 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core
 // Great War V2's own built-in core starts enabled and cannot be turned off by third-party lists.
 bool is_core_dll_enabled(std::wstring_view store_dir);
 
+struct WorkshopHookQuery {
+    std::string_view mod_id;
+    std::string_view hook_name;
+    std::string_view arg;
+};
+
 // Invoke a bounded string-in / string-out hook registered by a loaded Workshop DLL on the server.
-bool invoke_workshop_lua_hook(std::string_view mod_id, std::string_view hook_name, std::string_view arg, char* out_buf,
-                              DWORD out_cap, DWORD& out_len);
+bool invoke_workshop_lua_hook(const WorkshopHookQuery& query, char* out_buf, DWORD out_cap, DWORD& out_len);
 
 // Clear all registered Workshop Lua hooks (used by unit tests).
 void reset_workshop_lua_hooks();

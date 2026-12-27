@@ -422,6 +422,39 @@ local function verify_warning_modal_interactions(h, st, bridge)
     expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core status stays Built-in Always On')
 end
 
+local function verify_tab_switches_and_clones(h, scene, st)
+    expect(st ~= nil and st.active_tab == 'mods', 'defaults to stock MODS tab')
+    expect(scene.map.Mods_ListBox.hidden == false, 'stock mod list visible on MODS tab')
+    expect(st.apply_btn.hidden == true, 'APPLY & RESTART hidden on MODS tab')
+
+    -- Switch to DLL MODS tab.
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    expect(st.active_tab == 'dlls', 'switched to DLL MODS tab')
+    expect(scene.map.Mods_ListBox.hidden == true, 'stock mod list hidden on DLL MODS tab')
+    expect(st.apply_btn.hidden == false, 'APPLY & RESTART visible on DLL MODS tab')
+
+    -- Repeated tab switches clone zero extra widgets and bind zero extra signals.
+    local clones_after_dlls = #h.clones
+    local sigs_after_dlls = #h.signals
+    for _ = 1, 3 do
+        h.fire('Button_Clicked', st.tab_mods_btn)
+        h.fire('Button_Clicked', st.tab_dlls_btn)
+    end
+    expect(#h.clones == clones_after_dlls, 'repeated tab switches cloned zero extra widgets')
+    expect(#h.signals == sigs_after_dlls, 'repeated tab switches bound zero extra signals')
+
+    -- Verify every clone cleared User_ID, cleared inherited tooltip, and called Enable(true).
+    for i = 1, #h.clones do
+        expect(h.clones[i].user_id == nil, 'clone cleared user_id: ' .. h.clones[i].name)
+        expect(h.clones[i].enabled == true, 'clone called Enable(true): ' .. h.clones[i].name)
+        expect(h.clones[i].tooltip_cleared == true, 'clone cleared tooltip: ' .. h.clones[i].name)
+    end
+    -- Verify layout measured stock Mods_Group / Mods_ListBox / Confirm_Button bounds.
+    expect(math.abs(st.layout.list_x - 0.05) < 0.001, 'measured list_x from Mods_ListBox')
+    expect(math.abs(st.layout.list_w - 0.90) < 0.001, 'measured list_w from Mods_ListBox')
+    expect(math.abs(st.layout.apply_btn.y - 0.85) < 0.001, 'measured footer_y from Confirm_Button')
+end
+
 local function test_mod_manager_tabs_warning_and_badges()
     local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
     expect(labels.TEXT_V2_DLL_WARN_TITLE == 'ENABLE CODE MOD?', 'TSV approved warning title')
@@ -513,36 +546,7 @@ local function test_mod_manager_tabs_warning_and_badges()
     expect(#h.signals == sigs_after_attach, 'double attach bound zero extra signals')
 
     local st = DllUI.get_active_state()
-    expect(st ~= nil and st.active_tab == 'mods', 'defaults to stock MODS tab')
-    expect(scene.map.Mods_ListBox.hidden == false, 'stock mod list visible on MODS tab')
-    expect(st.apply_btn.hidden == true, 'APPLY & RESTART hidden on MODS tab')
-
-    -- Switch to DLL MODS tab.
-    h.fire('Button_Clicked', st.tab_dlls_btn)
-    expect(st.active_tab == 'dlls', 'switched to DLL MODS tab')
-    expect(scene.map.Mods_ListBox.hidden == true, 'stock mod list hidden on DLL MODS tab')
-    expect(st.apply_btn.hidden == false, 'APPLY & RESTART visible on DLL MODS tab')
-
-    -- Repeated tab switches clone zero extra widgets and bind zero extra signals.
-    local clones_after_dlls = #h.clones
-    local sigs_after_dlls = #h.signals
-    for _ = 1, 3 do
-        h.fire('Button_Clicked', st.tab_mods_btn)
-        h.fire('Button_Clicked', st.tab_dlls_btn)
-    end
-    expect(#h.clones == clones_after_dlls, 'repeated tab switches cloned zero extra widgets')
-    expect(#h.signals == sigs_after_dlls, 'repeated tab switches bound zero extra signals')
-
-    -- Verify every clone cleared User_ID, cleared inherited tooltip, and called Enable(true).
-    for i = 1, #h.clones do
-        expect(h.clones[i].user_id == nil, 'clone cleared user_id: ' .. h.clones[i].name)
-        expect(h.clones[i].enabled == true, 'clone called Enable(true): ' .. h.clones[i].name)
-        expect(h.clones[i].tooltip_cleared == true, 'clone cleared tooltip: ' .. h.clones[i].name)
-    end
-    -- Verify layout measured stock Mods_Group / Mods_ListBox / Confirm_Button bounds.
-    expect(math.abs(st.layout.list_x - 0.05) < 0.001, 'measured list_x from Mods_ListBox')
-    expect(math.abs(st.layout.list_w - 0.90) < 0.001, 'measured list_w from Mods_ListBox')
-    expect(math.abs(st.layout.apply_btn.y - 0.85) < 0.001, 'measured footer_y from Confirm_Button')
+    verify_tab_switches_and_clones(h, scene, st)
 
     -- Verify defaults: row 1 is core engine BUILT-IN (ALWAYS ON); workshop DLLs DISABLED + badges rendered cleanly.
     expect(#st.entries == 6, 'core + 5 discovered entries')
@@ -616,6 +620,59 @@ local function test_mod_manager_tabs_warning_and_badges()
     DllUI._reset_for_test()
 end
 
+local function verify_persisted_status_preservation()
+    -- Persisted statuses (e.g. crashed_auto_disabled, loaded) must not be shadowed when
+    -- C++ discovery omits status or reports generic not_loaded.
+    local live_disc = {
+        { mod_id = 'pers_crash', workshop_id = '950', name = 'Pers Crash', version = '1.0', sha256 = 'hc' },
+        {
+            mod_id = 'pers_loaded',
+            workshop_id = '951',
+            name = 'Pers Loaded',
+            version = '1.0',
+            sha256 = 'hl',
+            status = 'not_loaded',
+        },
+    }
+    ModStore.set_bridge(make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            discovered = live_disc,
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'pers_crash',
+                        workshop_id = '950',
+                        enabled = false,
+                        sha256 = 'hc',
+                        status = 'crashed_auto_disabled',
+                    },
+                    {
+                        mod_id = 'pers_loaded',
+                        workshop_id = '951',
+                        enabled = true,
+                        sha256 = 'hl',
+                        status = 'loaded',
+                    },
+                },
+            },
+        })
+    ))
+    local live_entries = ModStore.load_dll_entries()
+    expect(
+        live_entries[2].mod_id == 'pers_crash' and live_entries[2].status == 'crashed_auto_disabled',
+        'omitted disc.status preserves persisted crashed_auto_disabled'
+    )
+    expect(
+        live_entries[3].mod_id == 'pers_loaded'
+            and live_entries[3].enabled == true
+            and live_entries[3].loaded == true
+            and live_entries[3].status == 'loaded',
+        'generic not_loaded disc.status preserves persisted loaded state'
+    )
+end
+
 local function test_persisted_core_disabled_and_all_status_badges()
     local statuses = {
         'missing_dependency',
@@ -674,56 +731,7 @@ local function test_persisted_core_disabled_and_all_status_badges()
         expect(entries[i + 1].status == statuses[i], 'status preserved: ' .. statuses[i])
         expect(DllUI.STATUS_LABELS[statuses[i]] ~= nil, 'TSV mapping exists for ' .. statuses[i])
     end
-    -- Persisted statuses (e.g. crashed_auto_disabled, loaded) must not be shadowed when
-    -- C++ discovery omits status or reports generic not_loaded.
-    local live_disc = {
-        { mod_id = 'pers_crash', workshop_id = '950', name = 'Pers Crash', version = '1.0', sha256 = 'hc' },
-        {
-            mod_id = 'pers_loaded',
-            workshop_id = '951',
-            name = 'Pers Loaded',
-            version = '1.0',
-            sha256 = 'hl',
-            status = 'not_loaded',
-        },
-    }
-    ModStore.set_bridge(make_mock_bridge(
-        nil,
-        ModStore.json_encode({
-            is_test_kit = false,
-            discovered = live_disc,
-            persisted = {
-                mods = {
-                    {
-                        mod_id = 'pers_crash',
-                        workshop_id = '950',
-                        enabled = false,
-                        sha256 = 'hc',
-                        status = 'crashed_auto_disabled',
-                    },
-                    {
-                        mod_id = 'pers_loaded',
-                        workshop_id = '951',
-                        enabled = true,
-                        sha256 = 'hl',
-                        status = 'loaded',
-                    },
-                },
-            },
-        })
-    ))
-    local live_entries = ModStore.load_dll_entries()
-    expect(
-        live_entries[2].mod_id == 'pers_crash' and live_entries[2].status == 'crashed_auto_disabled',
-        'omitted disc.status preserves persisted crashed_auto_disabled'
-    )
-    expect(
-        live_entries[3].mod_id == 'pers_loaded'
-            and live_entries[3].enabled == true
-            and live_entries[3].loaded == true
-            and live_entries[3].status == 'loaded',
-        'generic not_loaded disc.status preserves persisted loaded state'
-    )
+    verify_persisted_status_preservation()
     -- Spoofed Workshop manifest declaring mod_id='tgwv2_core' with non-zero workshop_id must NOT hijack core row.
     ModStore.set_bridge(make_mock_bridge(
         nil,
@@ -807,15 +815,15 @@ local function test_apply_and_restart_policies()
         'saved core entry'
     )
 
-    -- 2. Steam restart fallback ONLY fires when NOT test kit AND quit_fn clean-exit handoff is provided.
+    -- 2. Live player install (non-test-kit, SetupEmptyUI path with nil quit_fn) invokes bridge.Request_Restart.
     DllUI._reset_for_test()
     local scene2 = h.make_scene()
-    expect(DllUI.attach(scene2, { is_test_kit = false }), 'attach without quit_fn')
-    local st2_no_quit = DllUI.get_active_state()
-    h.fire('Button_Clicked', st2_no_quit.tab_dlls_btn)
-    h.fire('Button_Clicked', st2_no_quit.apply_btn)
-    expect(st2_no_quit.last_restart_mode == 'quit_notice', 'no quit_fn falls back to quit_notice')
-    expect(bridge.restart_calls == 0, 'steam:// never launched without clean exit handoff')
+    expect(DllUI.attach(scene2, { is_test_kit = false }), 'attach live SetupEmptyUI path without quit_fn')
+    local st2_live = DllUI.get_active_state()
+    h.fire('Button_Clicked', st2_live.tab_dlls_btn)
+    h.fire('Button_Clicked', st2_live.apply_btn)
+    expect(st2_live.last_restart_mode == 'steam_restart', 'live non-test-kit calls bridge.Request_Restart')
+    expect(bridge.restart_calls == 1, 'bridge.Request_Restart invoked on live APPLY AND RESTART')
 
     local quit_calls = 0
     DllUI._reset_for_test()
@@ -834,7 +842,7 @@ local function test_apply_and_restart_policies()
     h.fire('Button_Clicked', st2.tab_dlls_btn)
     h.fire('Button_Clicked', st2.apply_btn)
     expect(st2.last_restart_mode == 'steam_restart', 'fell back to steam_restart with quit_fn')
-    expect(bridge.restart_calls == 1, 'bridge.Request_Restart invoked once for non-test-kit')
+    expect(bridge.restart_calls == 2, 'bridge.Request_Restart invoked with optional quit_fn too')
     expect(quit_calls == 1, 'quit_fn invoked cleanly alongside steam_restart')
 
     -- 3. CRITICAL SAFETY: TEST kit NEVER calls bridge.Request_Restart -> returns quit_notice & opens DialogBox.
@@ -1056,6 +1064,7 @@ local function test_core_only_mount_and_no_ui_host()
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
     env.TGWV2 = nil
+    ---@type fun(path: string): (function?, string?)
     local orig_loadfile = env.loadfile
     local orig_pg_import = env.PG_Import
     local orig_script_root = env.ScriptRootPath
@@ -1066,8 +1075,10 @@ local function test_core_only_mount_and_no_ui_host()
     env.ScriptRootPath = 'stub/'
     local chunk, err = orig_loadfile('mod/Data/luaversions/current/lua/SetupEmptyUI.lua')
     expect(type(chunk) == 'function', 'load SetupEmptyUI.lua: ' .. tostring(err))
-    chunk()
-    env.loadfile = function()
+    if chunk then
+        chunk()
+    end
+    env.loadfile = function(_)
         return function() end
     end
     local scene_no_host = h.make_scene()
@@ -1090,7 +1101,10 @@ local function test_core_only_mount_and_no_ui_host()
     expect(st ~= nil and st.active_tab == 'mods', 'core-only mounts V2_DllModsUI on UI_ModManager_Scene')
     h.fire('Button_Clicked', st.tab_dlls_btn)
     expect(#st.entries == 1 and st.entries[1].mod_id == 'tgwv2_core', 'core-only shows built-in core row')
-    expect(st.rows[1].chk.checked == 1 and st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core-only Built-in Always On')
+    expect(
+        st.rows[1].chk.checked == 1 and st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN',
+        'core-only Built-in Always On'
+    )
     expect(st.notice_lbl.hidden == true, 'core-only healthy hides crash notice banner')
     env.TGWV2 = nil
     env.loadfile = orig_loadfile
@@ -1103,7 +1117,8 @@ end
 
 local function test_crash_stop_notices_and_plain_tsv()
     local h = make_gui_harness()
-    -- 1. Own crash safety stop fired: openly shows switched-off state, NEVER Always On.
+    -- 1. Own crash safety stop fired: openly shows switched-off state, NEVER Always On, with in-UI reset button.
+    local core_reset_calls = 0
     local core_stop_bridge = make_mock_bridge(
         nil,
         ModStore.json_encode({
@@ -1114,18 +1129,51 @@ local function test_crash_stop_notices_and_plain_tsv()
             persisted = { mods = {} },
         })
     )
+    core_stop_bridge.Core_Reset_Crash_Stop = function()
+        core_reset_calls = core_reset_calls + 1
+        return true
+    end
     ModStore.set_bridge(core_stop_bridge)
     DllUI._reset_for_test()
     local scene_stop = h.make_scene()
     expect(DllUI.attach(scene_stop), 'attach when own crash stop fired')
     local st_stop = DllUI.get_active_state()
     h.fire('Button_Clicked', st_stop.tab_dlls_btn)
-    expect(st_stop.entries[1].enabled == false and st_stop.entries[1].status == 'core_crashed_off', 'core crashed off state')
+    expect(
+        st_stop.entries[1].enabled == false and st_stop.entries[1].status == 'core_crashed_off',
+        'core crashed off state'
+    )
     expect(st_stop.rows[1].chk.checked == 0, 'core checkbox unchecked when own crash stop fired')
-    expect(st_stop.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_CORE_CRASHED', 'never shows Always On after own crash stop')
-    expect(st_stop.notice_lbl.hidden == false and st_stop.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH', 'own crash stop notice shown')
+    expect(
+        st_stop.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_CORE_CRASHED',
+        'never shows Always On after own crash stop'
+    )
+    expect(
+        st_stop.notice_lbl.hidden == false and st_stop.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH',
+        'own crash stop notice shown'
+    )
+    expect(
+        st_stop.core_reset_btn.hidden == false and st_stop.core_reset_btn.text == 'TEXT_V2_DLL_CORE_RESET',
+        'core reset button visible when crash stopped'
+    )
     h.fire('Button_Set_Checked', st_stop.rows[1].chk)
-    expect(st_stop.modal_open == false and st_stop.rows[1].chk.checked == 0, 'clicking crashed core stays unchecked, no warning')
+    expect(
+        st_stop.modal_open == false and st_stop.rows[1].chk.checked == 0,
+        'clicking crashed core stays unchecked, no warning'
+    )
+    -- Clicking Try Again Next Launch clears client_disabled and marks core On after restart.
+    h.fire('Button_Clicked', st_stop.core_reset_btn)
+    expect(core_reset_calls == 1, 'Core_Reset_Crash_Stop invoked')
+    expect(st_stop.meta.core_crash_stopped == false, 'core_crash_stopped cleared after reset')
+    expect(st_stop.core_reset_btn.hidden == true, 'core reset button hidden after reset')
+    expect(
+        st_stop.entries[1].enabled == true and st_stop.entries[1].status == 'pending_on',
+        'core pending_on after reset'
+    )
+    expect(
+        st_stop.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_ON',
+        'core row shows On after restart'
+    )
 
     -- 2. Unknown-culprit third-party crash: all other mods paused, notice shown, core stays Built-in Always On.
     local unk_bridge = make_mock_bridge(
@@ -1135,7 +1183,13 @@ local function test_crash_stop_notices_and_plain_tsv()
             core_loaded = true,
             core_crash_stopped = false,
             discovered = {
-                { mod_id = 'other_a', workshop_id = '201', name = 'Other Add-On', version = '1.0', sha256 = 'ha' },
+                {
+                    mod_id = 'other_a',
+                    workshop_id = '201',
+                    name = 'Other Add-On',
+                    version = '1.0',
+                    sha256 = 'ha',
+                },
             },
             persisted = {
                 mods = {
@@ -1161,13 +1215,25 @@ local function test_crash_stop_notices_and_plain_tsv()
     expect(DllUI.attach(scene_unk), 'attach on unknown-culprit crash')
     local st_unk = DllUI.get_active_state()
     h.fire('Button_Clicked', st_unk.tab_dlls_btn)
-    expect(st_unk.rows[1].chk.checked == 1 and st_unk.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core stays ON on unknown third-party crash')
-    expect(st_unk.rows[2].chk.checked == 0 and st_unk.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_OTHER_PAUSED', 'other mod paused')
-    expect(st_unk.notice_lbl.hidden == false and st_unk.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH', 'unknown-culprit notice shown')
+    expect(
+        st_unk.rows[1].chk.checked == 1 and st_unk.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN',
+        'core stays ON on unknown third-party crash'
+    )
+    expect(
+        st_unk.rows[2].chk.checked == 0 and st_unk.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_OTHER_PAUSED',
+        'other mod paused'
+    )
+    expect(
+        st_unk.notice_lbl.hidden == false and st_unk.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH',
+        'unknown-culprit notice shown'
+    )
 
     -- 3. Verify TSV player-facing strings are plain words with no file names or abbreviations.
     local f = io.open('mod/Data/Text/V2_ModSettings.tsv', 'r')
     expect(f ~= nil, 'open V2_ModSettings.tsv')
+    if not f then
+        return
+    end
     local content = f:read('*a')
     f:close()
     for line in string.gmatch(content, '[^\r\n]+') do
@@ -1180,8 +1246,127 @@ local function test_crash_stop_notices_and_plain_tsv()
             expect(not string.find(val, '%f[%a]Prev%f[%A]'), 'no Prev abbreviation in ' .. key)
         end
     end
-    expect(string.find(content, "mod maker's own program code"), 'warning states plainly it runs native program code')
+    expect(
+        string.find(content, "mod maker's own program code"),
+        'warning states plainly it runs native program code'
+    )
 
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function test_real_stock_modmanager_bui_widgets()
+    -- Build a scene matching real stock UI_MODMANAGER_SCENE.BUI + nested UI_MODLIST_ENTRY.BUI names.
+    local h = make_gui_harness()
+    local base_scene = h.make_scene()
+    local map = {}
+    local function mk(name, rect)
+        local n = base_scene.map.Confirm_Button:Clone(base_scene.map.Mods_Group, name)
+        n.world_rect = rect
+        n.hidden = false
+        map[name] = n
+        return n
+    end
+    map.Mods_Group = base_scene.map.Mods_Group
+    map.ShadedBG = base_scene.map.ShadedBG
+    map.Black_BG = base_scene.map.Black_BG
+    map.Quad_1 = mk('Quad_1')
+    map.ModReference_Center_Quad = mk('ModReference_Center_Quad')
+    map.ModReference_Button_Text = mk('ModReference_Button_Text')
+    map.ModList = mk('ModList', { x = 0.14, y = 0.24, width = 0.44, height = 0.50 })
+    map.ModListColumnHeaders_Group = mk('ModListColumnHeaders_Group')
+    map.ModDetails_Group = mk('ModDetails_Group')
+    map.MoveUp_Button = mk('MoveUp_Button')
+    map.MoveDown_Button = mk('MoveDown_Button')
+    map.Refresh_Button = mk('Refresh_Button')
+    map.ModsFolder_Button = mk('ModsFolder_Button')
+    map.Workshop_Button = mk('Workshop_Button')
+    map.ModListStatusTypes_Groups = mk('ModListStatusTypes_Groups')
+    map.ModListLegalText = mk('ModListLegalText')
+    map.Confirm_Button = mk('Confirm_Button', { x = 0.64, y = 0.80, width = 0.20, height = 0.05 })
+    map.Cancel_Button = mk('Cancel_Button', { x = 0.42, y = 0.80, width = 0.20, height = 0.05 })
+    -- Nested UI_ModList_Entry.bui templates under ModList -> ModListEntry_Example.
+    local entry_map = {
+        ModListBG_0 = mk('ModListBG_0'),
+        ModListBG_1 = mk('ModListBG_1'),
+        ModListEntryNotLoaded_Button = mk('ModListEntryNotLoaded_Button'),
+        ModListEntry_Text = mk('ModListEntry_Text'),
+        ModListType_Text = mk('ModListType_Text'),
+    }
+    local entry_example = {}
+    function entry_example.Get_Local_Component(_, name)
+        return entry_map[name]
+    end
+    function map.ModList.Get_Local_Component(_, name)
+        if name == 'ModListEntry_Example' then
+            return entry_example
+        end
+        return nil
+    end
+    local stock_scene = { valid = true }
+    function stock_scene.Get_Local_Component(_, name)
+        return map[name]
+    end
+    function stock_scene:Is_Valid()
+        return self.valid
+    end
+
+    local bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            core_loaded = true,
+            core_crash_stopped = false,
+            discovered = {
+                { mod_id = 'ex_a', workshop_id = '2001', name = 'Example A', version = '1.0', sha256 = 'ha' },
+            },
+            persisted = { mods = {} },
+        })
+    )
+    ModStore.set_bridge(bridge)
+    DllUI._reset_for_test()
+    expect(DllUI.attach(stock_scene), 'attach to real UI_MODMANAGER_SCENE.BUI tree')
+    local st = DllUI.get_active_state()
+    -- Measure layout from real ModList (x=0.14 in Mods_Group x=0.10..0.90 -> local x=0.05, width=0.55).
+    expect(math.abs(st.layout.list_x - 0.05) < 0.001, 'measured list_x from real ModList')
+    expect(math.abs(st.layout.list_w - 0.55) < 0.001, 'measured list_w from real ModList')
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    local hidden_names = {
+        'ModList',
+        'ModListColumnHeaders_Group',
+        'ModDetails_Group',
+        'MoveUp_Button',
+        'MoveDown_Button',
+        'Refresh_Button',
+        'ModsFolder_Button',
+        'Workshop_Button',
+        'ModListStatusTypes_Groups',
+        'ModListLegalText',
+        'Confirm_Button',
+    }
+    for i = 1, #hidden_names do
+        expect(map[hidden_names[i]].hidden == true, 'real stock widget hidden on DLL MODS: ' .. hidden_names[i])
+    end
+    expect(
+        st.rows[1].bg.template == 'ModListBG_0',
+        'row 1 clones real ModListBG_0 (never ModReference_Center_Quad)'
+    )
+    expect(st.rows[2].bg.template == 'ModListBG_1', 'row 2 clones real ModListBG_1 alternating row bg')
+    expect(
+        st.rows[1].chk.template == 'ModListEntryNotLoaded_Button',
+        'rows clone real stock Mods toggle button'
+    )
+    expect(st.rows[1].name_lbl.template == 'ModListEntry_Text', 'row name clones real ModListEntry_Text')
+    expect(st.rows[1].status_lbl.template == 'ModListType_Text', 'row status clones real ModListType_Text')
+    -- Open warning modal and verify panel clones Black_BG (never ModReference_Center_Quad).
+    h.fire('Button_Set_Checked', st.rows[2].chk)
+    expect(st.modal_open == true and st.modal.panel.template == 'Black_BG', 'modal panel clones real Black_BG')
+    h.fire('Button_Clicked', st.modal.cancel_btn)
+    -- Switch back to stock MODS tab -> all 11 real stock widgets restored.
+    h.fire('Button_Clicked', st.tab_mods_btn)
+    for i = 1, #hidden_names do
+        expect(map[hidden_names[i]].hidden == false, 'real stock widget restored on MODS: ' .. hidden_names[i])
+    end
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
 end
@@ -1195,4 +1380,5 @@ test_save_failures_and_pagination()
 test_client_spec_persistence()
 test_core_only_mount_and_no_ui_host()
 test_crash_stop_notices_and_plain_tsv()
+test_real_stock_modmanager_bui_widgets()
 print('test_dll_mods: OK')
