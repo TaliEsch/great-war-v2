@@ -200,6 +200,19 @@ struct TrenchLinksResult {
     std::array<TrenchPointLinks, kMaxTrenchPoints> points{};
 };
 inline constexpr std::size_t kMaxTypeNameBytes = 128U;
+inline constexpr std::size_t kMaxVetoCircles = 32U;
+struct VetoCircle {
+    float x = 0.0F;
+    float y = 0.0F;
+    float r = 0.0F;
+};
+struct RegionStateOut {
+    DWORD region = 0;
+    std::int32_t cur_stars = 0;
+    std::int32_t max_stars = 0;
+    std::int32_t depth = 0;
+    maps::FactionKey owner = maps::FactionKey::kAny;
+};
 struct PlacementReq {
     const char* type_name = nullptr;
     DWORD owner_id = 0;
@@ -239,8 +252,11 @@ struct CarryoverOps {
     CarryErr (*get_trench_occupied)(DWORD obj_id, bool* out_occupied) = nullptr;
     CarryErr (*get_trench_links)(DWORD obj_id, TrenchLinksResult* out) = nullptr;
     CarryErr (*check_structure_placement)(PlacementReq req, PlacementCheckResult* out) = nullptr;
+    CarryErr (*get_region_state)(DWORD region_id, RegionStateOut* out) = nullptr;
     CarryErr (*set_object_health)(SetHealthReq req) = nullptr;
     CarryErr (*remove_structure)(DWORD obj_id) = nullptr;
+    CarryErr (*clear_work_veto_circles)() = nullptr;
+    CarryErr (*add_work_veto_circle)(VetoCircle circle, DWORD* out_count) = nullptr;
     bool (*is_tactical_return)() = nullptr;
     bool (*consume_tactical_return)() = nullptr;
     void (*on_all_vms_closed)() = nullptr;
@@ -476,6 +492,7 @@ HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, 
 DWORD arm_observer(const ObserveHost* host, const spec::Step1Spec* layout, HookErr* hook_err);
 DWORD arm_swapper(const ObserveHost* host, const spec::Step1Spec* layout, const maps::MapTable* table,
                   HookErr* hook_err);
+CarryErr query_region_state(DWORD region_id, RegionStateOut* out);
 DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec* layout, CarryoverOps* ops_out,
                     HookErr* hook_err);
 DWORD arm_bridge(const ObserveHost* host, const bridge_spec::BridgeSpec* layout, HookErr* hook_err);

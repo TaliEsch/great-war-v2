@@ -188,17 +188,18 @@ def _step3_log(*, blacklist: int = 1, extra_lines: list[str] | None = None) -> s
 def _step4_log(
     *,
     armed: int = 1,
+    hooks: int | None = None,
     hook_err: str = "none",
     swap_spec: tuple[int, int, int] = (2, 1, 0),
     extra_lines: list[str] | None = None,
 ) -> str:
     swap_depth, swap_override, swap_reverse = swap_spec
-    hooks = 6 if armed else 0
+    hook_count = (9 if armed else 0) if hooks is None else hooks
     lines = [
         f"utc={UTC0} process=InstanceServerG64.exe pid=420 revision={REV40} build=17044257 "
         f"step=4 trigger=attach marker=1 path=1 match=1 pin_err=0",
         f"host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none "
-        f"entries=1 mode=carryover log_only=0 hooks={hooks} hook_err={hook_err} armed={armed} "
+        f"entries=1 mode=carryover log_only=0 hooks={hook_count} hook_err={hook_err} armed={armed} "
         f"shutdown={0 if armed else 1}",
     ]
     if armed:
@@ -307,12 +308,28 @@ class DllCheckTests(unittest.TestCase):
             ok_dir = Path(tmp) / "P109ok"
             _write_common_engine_logs(ok_dir)
             (ok_dir / "loader").mkdir(parents=True)
-            (ok_dir / "loader" / "step4-420.log").write_text(_step4_log(), encoding="utf-8")
+            veto_lines = [
+                f"utc={UTC1} event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 count=1",
+                (
+                    f"utc={UTC1} event=df_work_veto action=sell refused=1 dry_run=0 "
+                    "obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x1234"
+                ),
+                f"utc={UTC2} event=df_veto_clear dry_run=0 cleared=1",
+            ]
+            (ok_dir / "loader" / "step4-420.log").write_text(_step4_log(extra_lines=veto_lines), encoding="utf-8")
             self.assertEqual(self._grade(ok_dir, step=4, expected_log_only=0).verdict, "PASS")
+
+            # Legacy schema-5 Step 4 logs (hooks=6) remain backward-compatible.
+            ok_legacy = Path(tmp) / "P109ok6"
+            _write_common_engine_logs(ok_legacy)
+            (ok_legacy / "loader").mkdir(parents=True)
+            (ok_legacy / "loader" / "step4-420.log").write_text(_step4_log(hooks=6), encoding="utf-8")
+            self.assertEqual(self._grade(ok_legacy, step=4, expected_log_only=0).verdict, "PASS")
 
             for tag, line in (
                 ("links", f"utc={UTC2} event=df_links_err obj_id=74 stage=peer_vtable err=9 pt=0 peer=30"),
                 ("place", f"utc={UTC2} event=df_place_err owner_id=9 stage=type_lookup err=10"),
+                ("veto", f"utc={UTC2} event=df_work_veto_err action=sell stage=pos caller_rva=0x1234"),
             ):
                 err_dir = Path(tmp) / f"P109_{tag}"
                 _write_common_engine_logs(err_dir)

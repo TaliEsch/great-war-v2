@@ -13,7 +13,7 @@
 namespace tgwv2 {
 namespace {
 
-constexpr DWORD kMaxHooks = 8UL;
+constexpr DWORD kMaxHooks = 12UL;
 
 struct HostState {
     SRWLOCK lock = SRWLOCK_INIT;
@@ -466,6 +466,9 @@ bool preflight_carryover_specs(const unsigned char* base, DWORD image_size, cons
     const bool hooks_ok =
         preflight_hook_spec(base, image_size, cs.recreate_state) &&
         preflight_hook_spec(base, image_size, cs.cache_data) && preflight_hook_spec(base, image_size, cs.load_save) &&
+        preflight_hook_spec(base, image_size, cs.sell_structure) &&
+        preflight_hook_spec(base, image_size, cs.upgrade_structure) &&
+        preflight_hook_spec(base, image_size, cs.validate_place) &&
         verify_code_prologue(base, image_size, s2.hook_rva, s2.prologue.data(), s2.prologue_len) &&
         preflight_hook_spec(base, image_size, bs.call_global) && preflight_hook_spec(base, image_size, bs.lua_close);
     if (!hooks_ok) {
