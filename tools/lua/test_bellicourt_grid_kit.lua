@@ -139,6 +139,9 @@ local function make_bellicourt_env(opts)
         end,
         Is_Object_In_State = function(o, st)
             EngineMocks.assert_valid_object_state(st)
+            if cfg.cp_y_nil and o == cp_y then
+                return nil
+            end
             return type(o) == 'table' and o.states[st] == true
         end,
     }
@@ -280,7 +283,8 @@ local function test_bellicourt_grid_negative_guards()
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
         { label = 'state_readback', opts = { drop_add_state = true }, stop = 'stop reason=state_readback' },
-        { label = 'crossing_y_marked', opts = { cp_y_marked = true }, stop = 'stop reason=crossing_y_marked' },
+        { label = 'crossing_y_marked', opts = { cp_y_marked = true }, stop = 'stop reason=crossing_y_state' },
+        { label = 'crossing_y_nil', opts = { cp_y_nil = true }, stop = 'stop reason=crossing_y_state' },
         {
             label = 'stock_illegal',
             opts = { illegal_site = { 4340, 2020 } },

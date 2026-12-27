@@ -270,8 +270,8 @@ local function apply_and_verify_state(cp_x, cp_y)
         return false
     end
     local ok_y, y_marked = pcall(PGGame.Is_Object_In_State, cp_y.ref, NOBUILD_STATE)
-    if not ok_y or y_marked == true then
-        stop('crossing_y_marked', 'clear', ok_y and tostring(y_marked) or 'error')
+    if not ok_y or y_marked ~= false then
+        stop('crossing_y_state', 'false', ok_y and tostring(y_marked) or 'error')
         return false
     end
     return true
