@@ -194,6 +194,10 @@ local function verify_cp(name, expected_team)
     return { ref = ref, id = id, team = team, x = x, y = y }
 end
 
+local function valid_nonneg_id(v)
+    return type(v) == 'number' and v >= 0 and math.floor(v) == v
+end
+
 local function check_skirmish_context()
     if Get_Is_Campaign() ~= false then
         stop('mode', 'skirmish', 'campaign')
@@ -225,11 +229,12 @@ local function check_skirmish_context()
         return nil
     end
     local human_id = Get_Object_ID(human.PlayerRef)
-    if type(human_id) ~= 'number' then
-        stop('player_id', 'number', human_id)
+    local ai_id = Get_Object_ID(ai.PlayerRef)
+    if not valid_nonneg_id(human_id) or not valid_nonneg_id(ai_id) or ai_id == human_id then
+        stop('player_id', 'distinct_nonneg_ids', tostring(human_id) .. '/' .. tostring(ai_id))
         return nil
     end
-    return { human = human, human_id = human_id }
+    return { human = human, human_id = human_id, ai_id = ai_id }
 end
 
 local function probe_sites(ctx, cp_x, cp_y)
@@ -419,7 +424,7 @@ local function arm_grid_after_template()
     armed = true
     emit(
         string.format(
-            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%d x_state=true crossing_y=clear y_x=%d y_y=%d',
+            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%d x_state=true crossing_y=clear y_x=%d y_y=%d ai_id=%d',
             CP_X,
             tostring(cp_x.id),
             tostring(cp_x.team),
@@ -428,7 +433,8 @@ local function arm_grid_after_template()
             bit_g1,
             mask_g1,
             math.floor(cp_y.x + 0.5),
-            math.floor(cp_y.y + 0.5)
+            math.floor(cp_y.y + 0.5),
+            ctx.ai_id
         )
     )
     if not probe_sites(ctx, cp_x, cp_y) then

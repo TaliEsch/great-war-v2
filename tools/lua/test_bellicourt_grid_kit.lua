@@ -81,7 +81,8 @@ local function make_bellicourt_env(opts)
             [24] = 'Capturable_Region_German_02',
             [27] = 'Capturable_Region_German_Home',
         }
-    local human_ref, ai_ref = { id = 2001 }, { id = 2002 }
+    local human_ref = { id = cfg.human_id ~= nil and cfg.human_id or 2001 }
+    local ai_ref = { id = cfg.ai_id ~= nil and cfg.ai_id or 2002 }
     local supply = cfg.supply or 6750
     local stock_events, timers = 0, {}
     local env = H.sandbox()
@@ -299,7 +300,10 @@ local function test_bellicourt_grid_positive_and_teardown()
         ),
         'verifies exact 6 player sites, human owner_id=2001, and 12 Supply debit'
     )
-    check(has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear'), 'logs X readback + Y clear')
+    check(
+        has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear y_x=4200 y_y=-8380 ai_id=2002'),
+        'logs X readback, Y clear, and distinct nonnegative ai_id=2002'
+    )
     check(has_log(c.logs, 'name=held_x owner_id=2001 x=4340 y=2020'), 'probes held_x with human owner_id=2001')
     check(
         has_log(c.logs, 'stock_legal=true stock_why=ok stock_err=0 supply=6738'),
@@ -361,6 +365,8 @@ local function test_bellicourt_grid_negative_guards()
             stop = 'stop reason=human_check',
             early = true,
         },
+        { label = 'ai_id_negative', opts = { ai_id = -1 }, stop = 'stop reason=player_id', early = true },
+        { label = 'ai_id_same', opts = { ai_id = 2001 }, stop = 'stop reason=player_id', early = true },
         { label = 'missing_site', opts = { template_count = 5 }, stop = 'stop reason=template_verify' },
         { label = 'wrong_debit', opts = { template_debit = 10 }, stop = 'stop reason=template_verify' },
         { label = 'opponent_sixth', opts = { opponent_sixth = true }, stop = 'stop reason=template_verify' },
