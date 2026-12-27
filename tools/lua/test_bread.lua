@@ -12,6 +12,8 @@ return function(trial, confirm, path)
         ['off turn'] = 'shown need=player-turn got=inactive',
         next = 'shown need=player-turn got=inactive',
         ['grant first'] = 'shown need=ordered-opening got=mismatch',
+        ['unknown intro'] = 'shown need=ordered-opening got=mismatch',
+        ['ott slot2'] = 'shown need=ordered-opening got=mismatch',
         ['extra objective'] = 'shown need=ordered-opening got=mismatch',
         ['still eligible'] = 'shown need=ordered-opening got=mismatch',
         ['wrong kind'] = 'shown need=ordered-opening got=mismatch',
@@ -248,7 +250,11 @@ return function(trial, confirm, path)
             if fault == 'grant first' then
                 shown(grant)
             end
-            shown(intro)
+            local first = fault == 'ott intro' and 'OTT_CAMPAIGN_INTRO'
+                or fault == 'unknown intro' and 'EVENT_UNKNOWN_MOD_INTRO'
+                or intro
+            local second_report = fault == 'ott slot2' and 'OTT_CAMPAIGN_INTRO' or grant
+            shown(first)
             if host.signals[names.round] then
                 local pending = e.V2_BreadPending
                 emit(host, 'round', { Round = 18 })
@@ -257,9 +263,9 @@ return function(trial, confirm, path)
             if fault == 'early report' then
                 emit(host, 'round', { Round = 19 })
             end
-            closed(intro)
-            shown(grant)
-            closed(grant)
+            closed(first)
+            shown(second_report)
+            closed(second_report)
         end
         deliver()
         if host.missions then
@@ -303,7 +309,10 @@ return function(trial, confirm, path)
         shown(grant)
         closed(grant)
         local function check_offer()
-            local offered = fault == 'ok' or fault == 'refusal' or fault == 'choice error'
+            local offered = fault == 'ok'
+                or fault == 'ott intro'
+                or fault == 'refusal'
+                or fault == 'choice error'
             confirm(
                 requests == (offered and 1 or 0) and timers <= (host.expected or 1) and not e.V2_BreadPending,
                 fault
@@ -313,7 +322,7 @@ return function(trial, confirm, path)
             end
             check_stop(host, fault)
             if offered then
-                local expected = fault == 'ok' and 'V2 bread requested'
+                local expected = (fault == 'ok' or fault == 'ott intro') and 'V2 bread requested'
                     or 'V2 bread stop reason=' .. stops[fault]
                 confirm(marks[#marks] == expected)
             end
@@ -323,6 +332,9 @@ return function(trial, confirm, path)
     end
     for _, fault in ipairs({
         'ok',
+        'ott intro',
+        'unknown intro',
+        'ott slot2',
         'refusal',
         'opening',
         'changed',
