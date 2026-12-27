@@ -175,6 +175,11 @@ def verify_and_strip(rest):
     require(KV_ADAPTER_PATH in rest, "missing pinned ModSettings/AICheatsKV.lua adapter")
     require(pkg.digest(rest.pop(KV_ADAPTER_PATH)) == KV_ADAPTER_PIN, "AICheatsKV.lua pin mismatch")
     require(XML_PATH in rest, "missing expanded Data/XML/V2_AICheats.xml")
+    gen_count = sum(1 for el in ET.fromstring(rest[XML_PATH]) if el.tag == "EffectGeneratorTypeClass")
+    require(
+        gen_count == ai_cheats.EXPECTED_GENERATORS,
+        f"expected {ai_cheats.EXPECTED_GENERATORS} expanded EffectGenerators in {XML_PATH}, got {gen_count}",
+    )
     require(RELAY_XML_PATH in rest, "missing additive Data/XML/V2_ModSettingsRelay.xml")
     require(
         not any("gameconstants" in k.lower() for k in rest),
@@ -186,7 +191,13 @@ def verify_and_strip(rest):
     )
     relay_root = ET.fromstring(rest[RELAY_XML_PATH])
     names_cf = {(el.get("Name") or "").casefold() for el in relay_root if el.tag == "Instance"}
-    require("v2_belleau" not in names_cf and "v2_cambrai" not in names_cf, "skirmishes must stay isolated")
+    skirmish_names_cf = {"v2_belleau", "v2_cambrai"}
+    if pkg.FIELDS in rest:
+        skirmish_names_cf |= {
+            (el.get("Name") or "").casefold() for el in ET.fromstring(rest[pkg.FIELDS]) if el.tag == "Instance"
+        }
+    skirmish_names_cf.discard("")
+    require(names_cf.isdisjoint(skirmish_names_cf), "skirmishes must stay isolated")
     # Every strategic seat must have V2_ModSettingsStratRelay bound (either in V2_March.xml or V2_ModSettingsRelay.xml).
     bound_seats = set()
     for xml_path in (march.CAMPAIGN, RELAY_XML_PATH):

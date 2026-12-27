@@ -160,19 +160,30 @@ class PlayerModSettingsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GameConstants"):
             player_front.check_player(bad_gc)
 
-        # Skirmish sneaking into V2_ModSettingsRelay.xml is rejected.
-        bad_skirm = dict(files)
-        injected = (
-            b'<Instance Name="V2_BELLEAU" Modify="">'
-            b"<LuaMapScriptName>lua\\MapScripts\\V2_ModSettingsTacRelay.lua</LuaMapScriptName>"
-            b"</Instance></Instances>"
-        )
-        bad_skirm[player_mod_settings.RELAY_XML_PATH] = files[player_mod_settings.RELAY_XML_PATH].replace(
-            b"</Instances>",
-            injected,
-        )
-        with self.assertRaisesRegex(ValueError, "skirmishes"):
-            player_front.check_player(bad_skirm)
+        # Truncated V2_AICheats.xml (missing expanded generators) is rejected.
+        bad_gens = dict(files)
+        bad_gens[player_mod_settings.XML_PATH] = b"<GameObjectList/>"
+        with self.assertRaisesRegex(ValueError, "expanded EffectGenerators"):
+            player_front.check_player(bad_gens)
+
+        # Any shipped skirmish instance from Data/XML/V2_Fields.xml sneaking into V2_ModSettingsRelay.xml is rejected.
+        shipped_skirmishes = [
+            el.get("Name") for el in ET.fromstring(files[package.FIELDS]) if el.tag == "Instance" and el.get("Name")
+        ]
+        self.assertTrue(shipped_skirmishes)
+        for skirm_name in (shipped_skirmishes[0], "V2_BELLEAU"):
+            bad_skirm = dict(files)
+            injected = (
+                f'<Instance Name="{skirm_name}" Modify="">'
+                r"<LuaMapScriptName>lua\MapScripts\V2_ModSettingsTacRelay.lua</LuaMapScriptName>"
+                "</Instance></Instances>"
+            ).encode()
+            bad_skirm[player_mod_settings.RELAY_XML_PATH] = files[player_mod_settings.RELAY_XML_PATH].replace(
+                b"</Instances>",
+                injected,
+            )
+            with self.assertRaisesRegex(ValueError, "skirmishes"):
+                player_front.check_player(bad_skirm)
 
         # Verify all 4 March adapter pins stayed untouched.
         for name, expected_pin in player_front.ADAPTERS.items():

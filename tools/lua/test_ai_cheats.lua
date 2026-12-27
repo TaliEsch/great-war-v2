@@ -1179,18 +1179,42 @@ local function verify_pager_buttons(env, mg, signals, mods_btn, game_btn)
     )
 end
 
+local function verify_subtitle_header_render(net_handlers, mg)
+    local sub = 'Changes here do not carry over between the campaign map and battles. '
+        .. 'Install the Great War V2 add-on for that.'
+    local payload = Registry.encode_spec({
+        mod_id = Spec.mod_id,
+        title = Spec.title,
+        subtitle = sub,
+        version = Spec.version,
+        order = Spec.order,
+        settings = Spec.settings,
+    })
+    expect(type(payload) == 'string' and #net_handlers >= 1, 'subtitle spec encoded and UI handler bound')
+    for i = 1, #net_handlers do
+        net_handlers[i](nil, 'MODSETTINGS_REGISTER', payload)
+    end
+    local hdr1 = mg.children.V2ModHdr_1
+    local hdr2 = mg.children.V2ModHdr_2
+    expect(hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'AI Cheats', 'AI Cheats title header rendered')
+    expect(hdr2 ~= nil and hdr2.hidden == false and hdr2.text == sub, 'no-add-on subtitle header rendered below title')
+end
+
 local function test_ui_renders_all_8_ai_cheat_rows()
     local env = getfenv(0)
     local saved_pggame = env.PGGame
     local saved_reg = env.Register_GUI_Event_Signal
     local saved_sfx = env.Client_Start_SFX_Event_2D
     local signals = {}
+    local net_handlers = {}
     env.Register_GUI_Event_Signal = function(ev, target, fn, ud)
         signals[#signals + 1] = { event = ev, target = target, fn = fn, ud = ud }
     end
     env.Client_Start_SFX_Event_2D = function() end
     env.PGGame = {
-        Register_Network_Message_Handler = function() end,
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
         Server_Send_Network_Message = function() end,
     }
 
@@ -1378,6 +1402,7 @@ local function test_ui_renders_all_8_ai_cheat_rows()
         expect(chk.bounds.y >= 0 and chk.bounds.y + chk.bounds.height <= 1.001, 'bool row fits Main_Group')
     end
     verify_pager_buttons(env, mg, signals, mods_btn, comps.Game_Settings_Button)
+    verify_subtitle_header_render(net_handlers, mg)
 
     UI._reset_for_test()
     env.PGGame = saved_pggame
@@ -3387,8 +3412,8 @@ local function find_registered_spec(client_msgs)
 end
 
 local function test_backfilled_slot_recovery_and_no_dll_honest_title()
-    -- 1. #912 medium regression: pre-cheats schema=3 save (blank backfilled slots.ai_cheats, initialized==nil)
-    -- returning from battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
+    -- 1. Legacy schema=3 save without slots.ai_cheats (backfilled with initialized==nil) returning from
+    -- battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
     -- OnBattleReturn / OnAIClearedToStart recovers the blank slot cleanly instead of wedging at {}.
     local kv_store = {}
     local kv_writes = 0
@@ -3425,8 +3450,8 @@ local function test_backfilled_slot_recovery_and_no_dll_honest_title()
         'post-PG_Load OnBattleReturn recovered blank backfilled schema=3 slot instead of wedging'
     )
 
-    -- 2. Honest no-add-on fallback: without V2Engine, MapRelay keeps heading 'AI Cheats' and adds Claude's
-    -- player-facing notice line under it; with add-on live, subtitle is omitted.
+    -- 2. Honest no-add-on fallback: without a live engine bridge, MapRelay keeps heading 'AI Cheats'
+    -- and adds the player-facing notice line under it; with the add-on live, subtitle is omitted.
     local expected_sub = 'Changes here do not carry over between the campaign map and battles. '
         .. 'Install the Great War V2 add-on for that.'
     local _, h_nodll, c_nodll = make_map_relay_sandbox('strategic', nil, ai_p, noop_fn)
