@@ -604,18 +604,10 @@ local function relocate_company(host, sm, state, env, rel, comp, should_log)
     end
 end
 
----@param host table
 ---@param env table
----@param obj any
 ---@param unit_type string
 ---@return boolean
-local function company_is_tank(host, env, obj, unit_type)
-    if type(host.game.Is_Object_In_State) == 'function' then
-        local ok, armored = pcall(host.game.Is_Object_In_State, obj, 'Armor_Tank')
-        if ok and armored == true then
-            return true
-        end
-    end
+local function company_is_tank(env, unit_type)
     return env.held_ground.is_tank_type(unit_type, env.held_groundData)
 end
 
@@ -690,7 +682,7 @@ local function run_forward_audit(env, host, sm, state)
                 id = oid,
                 side = side,
                 unit_type = unit_type,
-                is_tank = company_is_tank(host, env, obj, unit_type),
+                is_tank = company_is_tank(env, unit_type),
                 x = x,
                 y = y,
                 regions = regions_at(host, hg, x, y),
@@ -1481,7 +1473,9 @@ function runtime.open(env, host)
         if state.frozen then
             return
         end
-        hide_held_notice(host, state)
+        if state.phase == 'BATTLE' then
+            hide_held_notice(host, state)
+        end
         handle_live_recapture(env, host, sm, state, cp_name)
     end
 

@@ -56,6 +56,9 @@ local function make_kv_getter(opts)
         if key == 'df.hg.19.2' then
             return opts.saved_hg
         end
+        if key == 'df.in' then
+            return opts.ticket
+        end
         return nil
     end
 end
@@ -77,8 +80,8 @@ local function make_timer_api(opts, scheduled)
 end
 
 local function make_factions(opts)
-    local p_allied = { name = 'allied', human = opts.allied_human == true, team = 1 }
-    local p_german = { name = 'german', human = opts.german_human ~= false, team = 2 }
+    local p_allied = { name = 'allied', human = opts.allied_human == true, team = 1, faction = 'Faction1' }
+    local p_german = { name = 'german', human = opts.german_human ~= false, team = 2, faction = 'Faction2' }
     local side_a = { FactionRef = 'Faction1', PlayerRef = p_allied, TeamRef = 1 }
     local side_b = { FactionRef = 'Faction2', PlayerRef = p_german, TeamRef = 2 }
     if opts.german_side_a then
@@ -87,8 +90,20 @@ local function make_factions(opts)
     return side_a, side_b
 end
 
+local function make_signed_hg(ticket, flags, holder)
+    return HG.encode_packet(ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        holder = holder or 'F1',
+        hq_fell = false,
+        flags = flags,
+    }, HGData)
+end
+
 local function run_case(opts)
-    local logs, flips, phases, scheduled, stopped = {}, {}, {}, {}, {}
+    local logs, flips, phases, scheduled, stopped, created = {}, {}, {}, {}, {}, {}
     local owners = { CAPTURE_POINT_ALLIED_01_000 = 1, CAPTURE_POINT_GERMAN_01_000 = 2 }
     local pending_owners = {}
     local cp_a1 = not opts.missing_a1 and { name = 'CAPTURE_POINT_ALLIED_01_000' } or nil
@@ -97,10 +112,39 @@ local function run_case(opts)
     local complete_calls, complete_args = 0, nil
     local side_a, side_b = make_factions(opts)
     local create_t, start_t = make_timer_api(opts, scheduled)
+    local next_id = 500
+    local create_struct
+    if not opts.missing_create_struct then
+        create_struct = function(player, kind, x, y, facing, pop, persist)
+            if opts.create_refuse then
+                return nil, 'blocked_terrain'
+            end
+            next_id = next_id + 1
+            local rec = {
+                id = next_id,
+                valid = true,
+                owner = opts.wrong_owner
+                        and (player == side_a.PlayerRef and side_b.PlayerRef or side_a.PlayerRef)
+                    or player,
+                kind = opts.wrong_kind or kind,
+                x = x + (opts.shift_x or 0),
+                y = y,
+                facing = facing,
+                pop = pop,
+                persist = persist,
+                cap = opts.wrong_cap or 2,
+                occ = opts.wrong_occ or 0,
+            }
+            created[#created + 1] = rec
+            return rec
+        end
+    end
     local env = {
         type = type,
         pcall = pcall,
         tostring = tostring,
+        ipairs = ipairs,
+        math = math,
         select = select,
         unpack = unpack,
         PG = { IsLoad = opts.is_load == true },
@@ -123,6 +167,42 @@ local function run_case(opts)
             Get_Capture_Point_Owning_Team = function(ref)
                 return owners[ref.name]
             end,
+            Is_Object_Valid = function(ref)
+                return ref and ref.valid == true
+            end,
+            Get_Object_ID = function(ref)
+                return ref.id
+            end,
+            Get_Object_Type_Name = function(ref)
+                return ref.kind
+            end,
+            Get_Object_Owner_Player = function(ref)
+                return ref.owner
+            end,
+            Get_Player_Faction = function(p)
+                return p.faction
+            end,
+            Get_Object_X = function(ref)
+                return ref.x
+            end,
+            Get_Object_Y = function(ref)
+                return ref.y
+            end,
+            Get_Terrain_Region_Bits_At_Location = function(x, _)
+                if opts.tip_outside and x < -10500 then
+                    return 0
+                end
+                return 1048576
+            end,
+            Get_Terrain_Region_Name = function(bit)
+                return bit == 20 and 'Capturable_Region_Allied_01' or nil
+            end,
+            Get_Trench_Max_Occupation = function(ref)
+                return ref.cap
+            end,
+            Get_Trench_Occupation = function(ref, _)
+                return ref.occ
+            end,
         },
         PGServer = {
             Get_Current_Defender_Strategic_Region = function()
@@ -142,6 +222,7 @@ local function run_case(opts)
                     owners[ref.name] = player.team
                 end
             end,
+            Request_Create_Structure = create_struct,
         },
         Create_Timer = create_t,
         Start_Timer = start_t,
@@ -173,10 +254,18 @@ local function run_case(opts)
             return 'ended_ok'
         end,
         require = function(name)
-            check(name == 'MapScripts.V2_MarchOrders', 'only imports V2_MarchOrders')
-            return function()
-                return armed_flag
+            if name == 'MapScripts.V2_MarchOrders' then
+                return function()
+                    return armed_flag
+                end
             end
+            if name == 'V2.Mechanics.held_ground' then
+                return HG
+            end
+            if name == 'V2.Mechanics.held_groundData' then
+                return HGData
+            end
+            error('unexpected require: ' .. tostring(name))
         end,
     }
     local chunk = assert(loadfile(script_path), 'load V2_TESTHeldGround')
@@ -216,6 +305,7 @@ local function run_case(opts)
         stopped = stopped,
         timer = env.Phase01_ObjectiveObjects.MainObjective.main_timer_count,
         flips = flips,
+        created = created,
         logs = logs,
         phases = phases,
     }
@@ -291,9 +381,13 @@ local function test_single_call_guards_and_fallbacks()
 end
 
 local function test_battle2_and_early_exit()
-    -- 3a. Battle 2 (df.hg.19.2 exists): 100% silent transparent pass-through
-    local b2 = run_case({ german_side_a = true, saved_hg = 'HG1:DF_7_2:19:2:...' })
-    check(b2.timer == 1800 and #b2.scheduled == 0 and #b2.flips == 0 and #b2.logs == 0, 'Battle 2 stays silent')
+    -- 3a. Battle 2 with signed G1-only packet (no A1=F2): 100% silent transparent pass-through
+    local g1_only = make_signed_hg('DF_7_2', { CAPTURE_POINT_GERMAN_01_000 = 'F1' })
+    local b2 = run_case({ german_side_a = true, ticket = 'DF_7_2', saved_hg = g1_only })
+    check(
+        b2.timer == 1800 and #b2.scheduled == 0 and #b2.flips == 0 and #b2.created == 0 and #b2.logs == 0,
+        'Battle 2 without A1=F2 stays 100% silent with zero fixture placements'
+    )
     check(b2.complete_calls == 1 and b2.r_end == 'ended_ok', 'Battle 2 forwards MainObjectiveTimerComplete')
 
     -- 3b. Early battle exit before 1 s settle fires: Stop_Timer disarms and delayed cb never calls complete
@@ -303,6 +397,92 @@ local function test_battle2_and_early_exit()
         early.stopped[1] == early.scheduled[1].handle and early.complete_calls == 0,
         'early exit disarms settle timer and suppresses delayed completion'
     )
+end
+
+local function test_battle2_fixture_and_controls()
+    local both = make_signed_hg('DF_7_2', {
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+    })
+    -- Positive: signed A1=F2 packet places 3 stock FIRING_TRENCH_BASIC works (facing 269.978..., false, true)
+    local ok = run_case({ german_side_a = true, ticket = 'DF_7_2', saved_hg = both })
+    check(
+        ok.timer == 1800 and #ok.flips == 0 and ok.complete_calls == 1,
+        'Battle 2 leaves clock & end untouched'
+    )
+    check(#ok.created == 3, 'Battle 2 places 3 TEST trenches inside A1')
+    for _, w in ipairs(ok.created) do
+        check(
+            w.kind == 'FIRING_TRENCH_BASIC'
+                and w.owner.faction == 'Faction2'
+                and w.facing == 269.97802734375
+                and w.pop == false
+                and w.persist == true,
+            'each TEST trench uses stock FIRING_TRENCH_BASIC north facing and (false, true)'
+        )
+    end
+    check(
+        has_log(
+            ok.logs,
+            'HG TEST battle2 fixture count=3 cap=6 type=FIRING_TRENCH_BASIC region=Capturable_Region_Allied_01'
+        ),
+        'Battle 2 fixture logs canonical count/cap/type/region receipt'
+    )
+
+    -- Negative controls: unsigned packet, missing/wrong ticket, wrong holder, create/type/owner/footprint/cap/occ/api
+    local wrong_holder = make_signed_hg('DF_7_2', { CAPTURE_POINT_ALLIED_01_000 = 'F2' }, 'F2')
+    local cases = {
+        {
+            opts = { saved_hg = 'plain_string', ticket = 'DF_7_2' },
+            prefix = 'HG TEST stop reason=fixture_packet',
+        },
+        { opts = { saved_hg = both }, prefix = 'HG TEST stop reason=fixture_ticket' },
+        { opts = { saved_hg = both, ticket = 'DF_WRONG' }, prefix = 'HG TEST stop reason=fixture_packet' },
+        {
+            opts = { saved_hg = wrong_holder, ticket = 'DF_7_2' },
+            prefix = 'HG TEST stop reason=fixture_packet',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', create_refuse = true },
+            prefix = 'HG TEST stop reason=fixture_create',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', wrong_kind = 'FIRING_TRENCH_BASIC_02' },
+            prefix = 'HG TEST stop reason=fixture_type',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', wrong_owner = true },
+            prefix = 'HG TEST stop reason=fixture_faction',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', shift_x = 40 },
+            prefix = 'HG TEST stop reason=fixture_footprint',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', tip_outside = true },
+            prefix = 'HG TEST stop reason=fixture_footprint',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', wrong_cap = 1 },
+            prefix = 'HG TEST stop reason=fixture_cap',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', wrong_occ = 1 },
+            prefix = 'HG TEST stop reason=fixture_occ',
+        },
+        {
+            opts = { saved_hg = both, ticket = 'DF_7_2', missing_create_struct = true },
+            prefix = 'HG TEST stop reason=fixture_api',
+        },
+    }
+    for _, tc in ipairs(cases) do
+        tc.opts.german_side_a = true
+        local res = run_case(tc.opts)
+        check(
+            has_log_prefix(res.logs, tc.prefix) and res.complete_calls == 1,
+            'fixture control logs ' .. tc.prefix .. ' and keeps Battle 2 alive'
+        )
+    end
 end
 
 local function test_refusals()
@@ -686,6 +866,7 @@ end
 test_battle1_immediate_and_delayed()
 test_single_call_guards_and_fallbacks()
 test_battle2_and_early_exit()
+test_battle2_fixture_and_controls()
 test_refusals()
 test_kv_faults_and_ineligible()
 test_real_march_freeze_and_storage()
