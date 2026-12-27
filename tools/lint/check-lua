@@ -109,7 +109,7 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Frost.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Painted.lua
     mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua
-    mod/Data/luaversions/current/lua/ModSettings/AICheatsKV.lua
+    tools/lua/V2_AICheatsKV.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.

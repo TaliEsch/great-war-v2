@@ -10,6 +10,7 @@
 --      plus fresh-campaign isolation and unreadable/missing KV fail-closed guarantees
 
 package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
+package.preload['ModSettings.AICheatsKV'] = assert(loadfile('tools/lua/V2_AICheatsKV.lua'))
 
 local Core = require('V2.Core')
 local Store = require('V2.Store')
@@ -1452,8 +1453,8 @@ local function verify_tactical_vm_phase(env, kv_store)
 
     local want_add = math.floor(125 * ((1.50 / 1.10) - 1.0) + 0.5)
     expect(want_add == 45 and tac_supply.val == 170, 'odd S0=125 scaled by exact rounded delta 45 -> 170')
-    local sup_ev = find_obs(tac_obs, 'battle_supply')
-    expect(sup_ev ~= nil and sup_ev.from_kv == true, 'battle_supply observer recorded from_kv')
+    local sup_ev = assert(find_obs(tac_obs, 'battle_supply'), 'battle_supply observer recorded')
+    expect(sup_ev.from_kv == true, 'battle_supply observer recorded from_kv')
     expect(
         sup_ev.before == 125 and sup_ev.add == 45 and sup_ev.applied_after == 170,
         'read-back applied_after=170'
@@ -1468,8 +1469,9 @@ local function verify_tactical_vm_phase(env, kv_store)
         #tac_updates == 1 and tac_updates[1].fast_reinforce == nil,
         'mid-battle toggle updated tactical live'
     )
-    local mid_dec = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
-    expect(mid_dec ~= nil and mid_dec.src == 'T' and mid_dec.kv_seq == 3, 'tactical writeback src=T seq=3')
+    local mid_dec =
+        assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData), 'tactical writeback decoded')
+    expect(mid_dec.src == 'T' and mid_dec.kv_seq == 3, 'tactical writeback src=T seq=3')
     expect(mid_dec.values.fast_reinforce == false, 'tactical writeback recorded fast_reinforce=false')
 end
 
@@ -1488,7 +1490,9 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, save
     local ret_res = Bridge.sync_strategic(rt, ret_root, ai, ret_vstate)
     expect(ret_res.fast_reinforce == nil, 'Strategic return adopted mid-battle fast_reinforce=false')
     expect(approx(ret_res.strat_supply_delta, 1.50 / 1.10), 'Strategic return kept supply_bonus=50')
-    expect(ret_root.slots.ai_cheats.data.kv_seq == 3, 'Strategic store adopted kv_seq=3')
+    local ret_slot = ret_root.slots.ai_cheats.data
+    ---@cast ret_slot table
+    expect(ret_slot.kv_seq == 3, 'Strategic store adopted kv_seq=3')
     expect(
         Server.get('v2_ai_cheats', 'fast_reinforce') == false,
         'Strategic Server synced fast_reinforce=false'
@@ -1562,7 +1566,7 @@ local function test_two_vm_production_kv_handoff_and_return()
 
     local rt = make_runtime()
     local root = Store.start(rt, 0, nil, false)
-    local ai = { AIPlayer = { id = 'ai_hard' } }
+    local ai = { AIPlayer = { id = 'ai_hard' }, StrategicSupplyBalance = 320 }
     local strat_obs = {}
     local strat_vstate = {}
     Bridge.set_observer(function(ev)
@@ -1571,6 +1575,14 @@ local function test_two_vm_production_kv_handoff_and_return()
 
     local init_res = Bridge.sync_strategic(rt, root, ai, strat_vstate)
     expect(next(init_res) == nil, 'Hard campaign defaults start all 8 off')
+    local init_ev = find_obs(strat_obs, 'strat_init')
+    expect(
+        init_ev ~= nil
+            and approx(init_ev.base_supply_rate, 1.10)
+            and init_ev.base_gold_rate == 110
+            and init_ev.strat_supply == 320,
+        'strat_init observer recorded baseline OFF supply/gold/rate before any toggle'
+    )
     expect(approx(strat_attrs.ResourceToSupplyConversionRate, 1.10), 'stock supply rate untouched at defaults')
     expect(strat_attrs.StrategicResourcesPerTurn == 110, 'stock gold untouched at defaults')
     expect(kv_store['v2.ai_cheats'] ~= nil, 'production AICheatsKV wrote initial CHEAT2 packet automatically')
@@ -1583,7 +1595,9 @@ local function test_two_vm_production_kv_handoff_and_return()
     )
     local attr_ev = find_obs(strat_obs, 'strat_attr')
     expect(attr_ev ~= nil and approx(attr_ev.applied, 1.50, 1e-4), 'observer recorded read-back applied attr')
-    expect(root.slots.ai_cheats.data.kv_seq == 2, 'strategic kv_seq advanced to 2')
+    local strat_slot = root.slots.ai_cheats.data
+    ---@cast strat_slot table
+    expect(strat_slot.kv_seq == 2, 'strategic kv_seq advanced to 2')
 
     local saved_prebattle = Util.copy(root)
     verify_tactical_vm_phase(env, kv_store)
@@ -1672,7 +1686,10 @@ local function test_passive_witness_logs_applied_values()
     expect(w.kv_bridge == nil, 'passive witness never supplies kv_bridge')
     w.cheat_observer({
         kind = 'strat_init',
-        difficulty = 3,
+        difficulty = 2,
+        base_supply_rate = 1.1,
+        base_gold_rate = 110,
+        strat_supply = 320,
         values = CheatsData.defaults,
     })
     w.cheat_observer({
@@ -1703,7 +1720,13 @@ local function test_passive_witness_logs_applied_values()
     })
 
     local joined = table.concat(lines, '\n')
-    expect(joined:find('%[V2_AICheats%] strat_init diff=3', 1) ~= nil, 'witness logged strat_init')
+    expect(
+        joined:find(
+            '%[V2_AICheats%] strat_init diff=2 base_supply_rate=1%.1 base_gold_rate=110 strat_supply=320',
+            1
+        ) ~= nil,
+        'witness logged strat_init with baseline OFF supply/rate'
+    )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',

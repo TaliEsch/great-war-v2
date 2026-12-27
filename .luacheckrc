@@ -656,7 +656,7 @@ files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
 files['mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua'] = {
     read_globals = {'require'}
 }
-files['mod/Data/luaversions/current/lua/ModSettings/AICheatsKV.lua'] = {
+files['tools/lua/V2_AICheatsKV.lua'] = {
     read_globals = {
         V2Engine = {fields = {'KV_Get', 'KV_Set'}}
     }

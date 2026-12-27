@@ -26,7 +26,7 @@ while IFS= read -r -d '' file; do
         mod/*/ModSettings/Specs/*.lua) vm=pure ;;
         mod/*/ModSettings/ModStore.lua) vm=modsettings_store ;;
         mod/*/ModSettings/Server.lua) vm=modsettings_srv ;;
-        mod/*/ModSettings/AICheatsKV.lua) vm=modsettings_ai_cheats_kv ;;
+        tools/lua/V2_AICheatsKV.lua) vm=modsettings_ai_cheats_kv ;;
         mod/*/ModSettings/AICheatsBridge.lua) vm=modsettings_ai_cheats ;;
         mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
@@ -164,8 +164,6 @@ if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
 if root.name in ('modsettings_probe_b', 'modsettings_ai_cheats'):
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
-if root.name == 'modsettings_ai_cheats':
-    config['workspace.library'].append(str(root.parent / 'modsettings_ai_cheats_kv/mod'))
 if root.name in ('aistage1', 'aistage6'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ai_cheats/mod'))
 if root.name == 'setupui':

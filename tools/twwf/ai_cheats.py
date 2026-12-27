@@ -16,6 +16,7 @@ XML_PATH = "Data/XML/V2_AICheats.xml"
 TEXT_PATH = "Data/Text/V2_ModSettings.tsv"
 WITNESS_SRC = "tools/lua/V2_TESTAiCheats.lua"
 WITNESS_DEST = package.LUA + "AI/V2_TESTAiCheats.lua"
+KV_ADAPTER_SRC = "tools/lua/V2_AICheatsKV.lua"
 KV_ADAPTER_PATH = package.LUA + "ModSettings/AICheatsKV.lua"
 # Pin the exact reviewed single-key KV adapter bytes; tamper or absence fails kit sealing.
 KV_ADAPTER_PIN = "326ad3f4bbebefb8fcc6f599221be5284a5e2bc4c9c5e884cbfe8eb56872abd6"
@@ -41,7 +42,6 @@ KIT_MOD_LUA = (
     package.LUA + "ModSettings/Registry.lua",
     package.LUA + "ModSettings/ModStore.lua",
     package.LUA + "ModSettings/Server.lua",
-    package.LUA + "ModSettings/AICheatsKV.lua",
     package.LUA + "ModSettings/AICheatsBridge.lua",
     package.LUA + "ModSettings/Specs/Index.lua",
     package.LUA + "ModSettings/Specs/V2_AICheatsSpec.lua",
@@ -158,6 +158,7 @@ def payload(rev):
         "mod/" + TEXT_PATH,
         "mod/" + XML_PATH,
         *("mod/" + p for p in KIT_MOD_LUA),
+        KV_ADAPTER_SRC,
         WITNESS_SRC,
     ]
     source = package.snapshot(rev, wanted)
@@ -180,6 +181,7 @@ def payload(rev):
         XML_PATH: expand_xml(source["mod/" + XML_PATH]),
         "Data/XML/AIDefaultPersonalities.xml": personalities,
         **{p: source["mod/" + p] for p in KIT_MOD_LUA},
+        KV_ADAPTER_PATH: source[KV_ADAPTER_SRC],
         WITNESS_DEST: source[WITNESS_SRC],
     }
     files[package.AI_STRATEGIC_ENTRY] = files[package.AI_STRATEGIC_ENTRY].rstrip(b"\n") + STRAT_HOOK

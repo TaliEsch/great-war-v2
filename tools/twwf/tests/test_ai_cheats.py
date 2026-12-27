@@ -130,7 +130,7 @@ class AICheatsTests(unittest.TestCase):
 
     def test_kv_adapter_pin_and_kit_tamper_refusals(self):
         """Pinned AICheatsKV adapter matches disk; tamper, absence, witness V2Engine, and GameConstants fail."""
-        kv_bytes = (MOD / ai_cheats.KV_ADAPTER_PATH).read_bytes()
+        kv_bytes = (ROOT / ai_cheats.KV_ADAPTER_SRC).read_bytes()
         self.assertEqual(pkg.digest(kv_bytes), ai_cheats.KV_ADAPTER_PIN)
 
         pers_fixture = (

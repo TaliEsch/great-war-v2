@@ -1191,6 +1191,7 @@ OPTIONAL_AI_CHEATS_IMPORTS = {
     "V2.Mechanics.ai_cheatsData",
     "ModSettings.AICheatsBridge",
 }
+OPTIONAL_KV_ADAPTER_IMPORT = "ModSettings.AICheatsKV"
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1302,6 +1303,11 @@ def imports(mod, scripts, rows, stock):
             repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
             require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
+        if name == OPTIONAL_KV_ADAPTER_IMPORT:
+            bridge = str(mod / package.LUA / "ModSettings/AICheatsBridge.lua")
+            require(loc.rsplit(":", 1)[0] == bridge, f"{loc}: unexpected optional KV adapter import {name}")
+            require((package.ROOT / "tools/lua/V2_AICheatsKV.lua").is_file(), f"{loc}: unresolved require {name}")
+            continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
         offered = _map_callbacks(mod, source, name)
@@ -1402,6 +1408,7 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.Set_Object_Health",
     }
     allowed[str(mod / package.LUA / "ModSettings/AICheatsKV.lua")] = {
+        "V2Engine",
         "V2Engine.KV_Get",
         "V2Engine.KV_Set",
     }
@@ -1497,11 +1504,6 @@ MODSETTINGS_SRV_READS = {
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
 }
-MODSETTINGS_AI_CHEATS_KV_READS = {
-    "V2Engine",
-    "V2Engine.KV_Get",
-    "V2Engine.KV_Set",
-}
 MODSETTINGS_AI_CHEATS_READS = {
     "Misc",
     "Misc.GetDifficulty",
@@ -1526,7 +1528,6 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
-        str(lua / "ModSettings/AICheatsKV.lua"): ((), MODSETTINGS_AI_CHEATS_KV_READS),
         str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
     }
     pair = rules.get(path)

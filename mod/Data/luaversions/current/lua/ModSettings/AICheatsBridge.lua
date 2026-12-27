@@ -60,7 +60,9 @@ local function discover_production_kv(vstate)
     if type(vstate) == 'table' and vstate.prod_kv_probed == true then
         return vstate.prod_kv
     end
-    local ok, mod = pcall(require, 'ModSettings.AICheatsKV')
+    local ok, mod = pcall(function()
+        return require('ModSettings.AICheatsKV')
+    end)
     local valid = (ok and type(mod) == 'table' and type(mod.get) == 'function' and type(mod.set) == 'function')
             and mod
         or nil
@@ -325,7 +327,15 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate)
     return updated, true
 end
 
-local function ensure_strategic_slot(rt, root, vstate)
+local function read_optional_attr(ai_player, attr)
+    if ai_player == nil or type(PGGame) ~= 'table' or type(PGGame.Get_Object_Attribute_Value) ~= 'function' then
+        return nil
+    end
+    local ok, val = pcall(PGGame.Get_Object_Attribute_Value, ai_player, attr)
+    return (ok and type(val) == 'number') and val or nil
+end
+
+local function ensure_strategic_slot(rt, root, ai, vstate)
     local cur = get_cheat_slot(root)
     if cur == nil then
         return nil, false
@@ -342,9 +352,13 @@ local function ensure_strategic_slot(rt, root, vstate)
         vstate.server_synced = true
         local fresh = get_cheat_slot(root)
         if fresh then
+            local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
             emit_obs(vstate, {
                 kind = 'strat_init',
                 difficulty = fresh.difficulty,
+                base_supply_rate = read_optional_attr(ai_player, 'ResourceToSupplyConversionRate'),
+                base_gold_rate = read_optional_attr(ai_player, 'StrategicResourcesPerTurn'),
+                strat_supply = type(ai) == 'table' and ai.StrategicSupplyBalance or nil,
                 values = fresh.values,
             })
         end
@@ -378,7 +392,7 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
         Server.rebind()
     end
     bind_server_listeners(rt, root, ai, vstate, on_update)
-    local st, fresh_init = ensure_strategic_slot(rt, root, vstate)
+    local st, fresh_init = ensure_strategic_slot(rt, root, ai, vstate)
     if st == nil then
         return {}, CheatsData
     end

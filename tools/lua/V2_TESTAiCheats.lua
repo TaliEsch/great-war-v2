@@ -29,7 +29,16 @@ local function format_observer_event(ev)
         return nil
     end
     if ev.kind == 'strat_init' then
-        return '[V2_AICheats] strat_init diff=' .. tostring(ev.difficulty) .. ' ' .. fmt_values(ev.values)
+        return '[V2_AICheats] strat_init diff='
+            .. tostring(ev.difficulty)
+            .. ' base_supply_rate='
+            .. tostring(ev.base_supply_rate)
+            .. ' base_gold_rate='
+            .. tostring(ev.base_gold_rate)
+            .. ' strat_supply='
+            .. tostring(ev.strat_supply)
+            .. ' '
+            .. fmt_values(ev.values)
     end
     if ev.kind == 'strat_return' then
         local v = type(ev.values) == 'table' and ev.values or {}
