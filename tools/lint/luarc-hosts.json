@@ -278,10 +278,10 @@
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
     "hgsetup": {
-        "require": "fun(name: 'MapScripts.V2_MarchOrders'): any",
+        "require": "fun(name: 'MapScripts.V2_MarchOrders'|'V2.Mechanics.held_ground'|'V2.Mechanics.held_groundData'): any",
         "V2Engine": "{Log: (fun(level: 'INFO', text: string): boolean?), KV_Get?: (fun(key: string): string?, string?)}",
-        "PGGame": "{Get_Object_By_Name: (fun(name: string): userdata?), Get_Capture_Point_Owning_Team: (fun(obj: userdata): integer?)?}",
-        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer?), Set_Capture_Point_Owning_Team: (fun(ref: userdata, player: userdata))}",
+        "PGGame": "{Get_Object_By_Name: (fun(name: string): userdata?), Get_Capture_Point_Owning_Team: (fun(obj: userdata): integer?)?, Is_Object_Valid: (fun(obj: userdata): boolean)?, Get_Object_ID: (fun(obj: userdata): integer?)?, Get_Object_Type_Name: (fun(obj: userdata): string?)?, Get_Object_Owner_Player: (fun(obj: userdata): userdata?)?, Get_Player_Faction: (fun(player: userdata): string?)?, Get_Object_X: (fun(obj: userdata): number?)?, Get_Object_Y: (fun(obj: userdata): number?)?, Get_Terrain_Region_Bits_At_Location: (fun(x: number, y: number): integer?)?, Get_Terrain_Region_Name: (fun(bit: integer): string?)?, Get_Trench_Max_Occupation: (fun(obj: userdata): integer?)?, Get_Trench_Occupation: (fun(obj: userdata, player: userdata): integer?)?}",
+        "PGServer": "{Get_Current_Defender_Strategic_Region: (fun(): integer?), Set_Capture_Point_Owning_Team: (fun(ref: userdata, player: userdata)), Request_Create_Structure: (fun(player: userdata, kind: 'FIRING_TRENCH_BASIC', x: number, y: number, facing: number, population: false, persistence: true): userdata?, string?)?}",
         "Phase01_ObjectiveObjects": "{MainObjective: {main_timer_count: integer}}",
         "Create_Timer": "fun(): userdata?",
         "Start_Timer": "fun(timer: userdata, repeating: boolean, seconds: number, callback: fun())",
