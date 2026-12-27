@@ -392,6 +392,24 @@ class CombinedTrialTest(DailyPair):
     def _assert_held_ground(self, files, localized):
         self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
         self.assertFalse(any(k.startswith("TEXT_V2_HELD_GROUND_") for k in localized))
+        (states_node,) = ET.fromstring(files[package.CONFIG]).findall("ModConfig/AdditionalObjectStateXMLFiles")
+        self.assertEqual([n.text for n in states_node], ["V2_HeldGroundState.xml"])
+        self.assertEqual(
+            files[player_front.HELD_GROUND_STATE],
+            (Path("mod") / player_front.HELD_GROUND_STATE).read_bytes(),
+        )
+        root = ET.fromstring(files[player_front.HELD_GROUND_STATE])
+        self.assertEqual(
+            [
+                (
+                    n.attrib.get("Name"),
+                    n.findtext("IsRefCounted"),
+                    n.findtext("ShouldClientBeAware"),
+                )
+                for n in root
+            ],
+            [("V2_HeldGroundNoBuild", "false", "true")],
+        )
 
     def _assert_invalid_surveys(self, files):
         for survey in (b"relief =", b"F1 =", b"F2 ="):

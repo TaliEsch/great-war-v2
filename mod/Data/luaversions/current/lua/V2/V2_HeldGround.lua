@@ -1137,10 +1137,144 @@ end
 
 ---@param env table
 ---@param host table
+---@param state table?
+---@param clear_all boolean?
+local function clear_nobuild_states(env, host, state, clear_all)
+    local data, game = env.held_groundData, host.game
+    local remove_state = host.server and host.server.Remove_Object_State
+    local st_name = data and data.nobuild_state
+    if type(remove_state) ~= 'function' or type(st_name) ~= 'string' or #st_name == 0 then
+        if state then
+            state.nobuild_cps = {}
+        end
+        return
+    end
+    local marked = state and state.nobuild_cps or nil
+    for _, cp_name in ipairs(data.cp_order) do
+        if clear_all or (marked and marked[cp_name]) then
+            local cp_ref = game.Get_Object_By_Name(cp_name)
+            if cp_ref then
+                pcall(remove_state, cp_ref, st_name)
+            end
+        end
+    end
+    if state then
+        state.nobuild_cps = {}
+    end
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@return integer
+local function apply_nobuild_states(env, host, state)
+    local hg, data, game = env.held_ground, env.held_groundData, host.game
+    local add_state = host.server and host.server.Add_Object_State
+    local st_name = data and data.nobuild_state
+    state.nobuild_cps = {}
+    if type(add_state) ~= 'function' or type(st_name) ~= 'string' or #st_name == 0 then
+        return 0
+    end
+    local count = 0
+    for _, cp_name in ipairs(data.cp_order) do
+        if state.carried[cp_name] then
+            local cp_ref = game.Get_Object_By_Name(cp_name)
+            if cp_ref then
+                local ok = pcall(add_state, cp_ref, st_name)
+                if ok then
+                    state.nobuild_cps[cp_name] = true
+                    count = count + 1
+                end
+            end
+        end
+    end
+    if count > 0 then
+        log_line(host, hg.log_nobuild_state(count))
+    end
+    return count
+end
+
+---@param host table
+local function clear_setup_snapshot(host)
+    if type(host.save_setup_state) == 'function' then
+        pcall(host.save_setup_state, nil)
+    end
+end
+
+---@param host table
+---@param sm table
+---@return table?
+local function live_side_pair(host, sm)
+    local sa = type(sm.side_a) == 'table' and player_side(host, sm.side_a.PlayerRef) or nil
+    local sb = type(sm.side_b) == 'table' and player_side(host, sm.side_b.PlayerRef) or nil
+    if not sa or not sb or sa == sb then
+        return nil
+    end
+    return { side_a = sa, side_b = sb }
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+local function save_setup_snapshot(env, host, sm, state)
+    if type(host.save_setup_state) ~= 'function' then
+        return
+    end
+    local sides = live_side_pair(host, sm)
+    if not sides then
+        clear_setup_snapshot(host)
+        return
+    end
+    local active_carried = {}
+    for _, cp_name in ipairs(env.held_groundData.cp_order) do
+        if state.carried[cp_name] and (not state.nobuild_cps or state.nobuild_cps[cp_name]) then
+            active_carried[cp_name] = state.carried[cp_name]
+        end
+    end
+    local bit_map = discover_region_bits(host.game)
+    local packed = env.held_ground.pack_setup_state(
+        state.field,
+        active_carried,
+        state.cp_positions,
+        sides,
+        bit_map,
+        env.held_groundData
+    )
+    pcall(host.save_setup_state, packed)
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+---@param cp_name string
+local function clear_cp_nobuild_state(env, host, sm, state, cp_name)
+    if not state.nobuild_cps or not state.nobuild_cps[cp_name] then
+        return
+    end
+    state.nobuild_cps[cp_name] = nil
+    local remove_state = host.server and host.server.Remove_Object_State
+    local st_name = env.held_groundData.nobuild_state
+    if type(remove_state) == 'function' and type(st_name) == 'string' then
+        local cp_ref = host.game.Get_Object_By_Name(cp_name)
+        if cp_ref then
+            pcall(remove_state, cp_ref, st_name)
+        end
+    end
+    if state.phase == 'PRE_BATTLE' then
+        save_setup_snapshot(env, host, sm, state)
+    end
+end
+
+---@param env table
+---@param host table
 ---@param sm table
 ---@param state table
 local function activate_if_carried(env, host, sm, state)
     local hg, data = env.held_ground, env.held_groundData
+    clear_nobuild_states(env, host, state, true)
+    clear_setup_snapshot(host)
     local raw = host.link.KV_Get(hg.kv_key(state.field.region, state.field.depth, data))
     if type(raw) ~= 'string' then
         return
@@ -1181,6 +1315,8 @@ local function activate_if_carried(env, host, sm, state)
     state.suppress_capture = true
     restore_carried_cps(env, host, sm, state.field, state.carried)
     state.suppress_capture = false
+    apply_nobuild_states(env, host, state)
+    save_setup_snapshot(env, host, sm, state)
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
     snapshot_initial_works(host, state)
     show_held_notice(env, host, state)
@@ -1398,6 +1534,34 @@ local function handle_live_recapture(env, host, sm, state, cp_name)
     end
 end
 
+---@param host table
+---@param event_data table
+---@return string
+local function event_cp_name(host, event_data)
+    if event_data.Object then
+        local ok_n, raw_name = pcall(host.game.Get_Object_Name, event_data.Object)
+        if ok_n and type(raw_name) == 'string' and #raw_name > 0 then
+            return raw_name
+        end
+    end
+    return 'UNKNOWN'
+end
+
+---@param env table
+---@param host table
+---@param state table
+---@param x number?
+---@param y number?
+---@return boolean
+local function can_edit_work_at(env, host, state, x, y)
+    if state.closed or not state.active then
+        return true
+    end
+    local regs = type(x) == 'number' and type(y) == 'number' and regions_at(host, env.held_ground, x, y) or nil
+    return env.held_ground.can_edit_work(x, y, regs, state.cp_positions, state.carried, env.held_groundData)
+        == true
+end
+
 ---@param env table
 ---@param host table
 ---@return table?
@@ -1427,6 +1591,7 @@ function runtime.open(env, host)
         suppress_capture = false,
         carried = {},
         cp_positions = {},
+        nobuild_cps = {},
         initial_works = {},
         initial_sites = {},
         notice_shown = false,
@@ -1477,12 +1642,7 @@ function runtime.open(env, host)
     end
 
     function driver.can_edit_work(x, y)
-        if state.closed or not state.active then
-            return true
-        end
-        local regs = type(x) == 'number' and type(y) == 'number' and regions_at(host, hg, x, y) or nil
-        local allowed = hg.can_edit_work(x, y, regs, state.cp_positions, state.carried, data)
-        return allowed == true
+        return can_edit_work_at(env, host, state, x, y)
     end
 
     function driver.on_work(event_data)
@@ -1556,13 +1716,7 @@ function runtime.open(env, host)
         if event_data.CaptureEventType ~= 'Captured' then
             return
         end
-        local cp_name = 'UNKNOWN'
-        if event_data.Object then
-            local ok_n, raw_name = pcall(host.game.Get_Object_Name, event_data.Object)
-            if ok_n and type(raw_name) == 'string' and #raw_name > 0 then
-                cp_name = raw_name
-            end
-        end
+        local cp_name = event_cp_name(host, event_data)
         local owner = cp_owner_side(host, sm, event_data.Object) or 'UNKNOWN'
         log_line(
             host,
@@ -1578,6 +1732,9 @@ function runtime.open(env, host)
         )
         if state.frozen then
             return
+        end
+        if state.nobuild_cps and state.nobuild_cps[cp_name] and owner ~= state.carried[cp_name] then
+            clear_cp_nobuild_state(env, host, sm, state, cp_name)
         end
         if state.phase == 'BATTLE' then
             hide_held_notice(host, state)
@@ -1599,6 +1756,8 @@ function runtime.open(env, host)
             state.phase = 'EVENTS'
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
             state.phase = 'BATTLE'
+            clear_nobuild_states(env, host, state, true)
+            clear_setup_snapshot(host)
             release_veto(host, state)
             hide_held_notice(host, state)
             if state.active then
@@ -1615,11 +1774,15 @@ function runtime.open(env, host)
         end
     end
 
-    function driver.on_close()
+    function driver.on_close(preserve_saved)
         if state.closed then
             return
         end
         state.closed = true
+        clear_nobuild_states(env, host, state, true)
+        if preserve_saved ~= true then
+            clear_setup_snapshot(host)
+        end
         release_veto(host, state)
         stop_battle_timer(host, state)
         hide_held_notice(host, state)
@@ -1660,6 +1823,220 @@ function runtime.open(env, host)
     bind_player_state_signals(host, sm, state, driver.on_decision)
 
     return driver
+end
+
+---@param env table
+---@param host table
+---@param region integer?
+---@param instance string?
+---@return integer?
+local function resolve_live_depth(env, host, region, instance)
+    local depth_mod, depth_data = env.depth, env.depthData
+    if type(depth_mod) ~= 'table' or type(depth_data) ~= 'table' or type(region) ~= 'number' then
+        return nil
+    end
+    local route = depth_data.routes and depth_data.routes[region]
+    if type(route) ~= 'table' or type(instance) ~= 'string' then
+        return nil
+    end
+    local ok_a, age = pcall(host.live_age)
+    local ok_p, prev = pcall(host.live_previous)
+    if not ok_a or not ok_p or type(age) ~= 'number' or type(prev) ~= 'number' then
+        return nil
+    end
+    local matched
+    for i = 1, route.maximum do
+        local field = depth_mod.field(depth_data, region, i, age, prev)
+        if field and field.instance == instance then
+            if matched ~= nil then
+                return nil
+            end
+            matched = i
+        end
+    end
+    return matched
+end
+
+---@param host table
+---@param sm table
+---@return boolean
+local function live_battle_active(host, sm)
+    if not live_side_pair(host, sm) then
+        return false
+    end
+    local a_ref, b_ref = sm.side_a.PlayerRef, sm.side_b.PlayerRef
+    if type(host.human) == 'function' then
+        local ok_a, ha = pcall(host.human, a_ref)
+        local ok_b, hb = pcall(host.human, b_ref)
+        if not ok_a or not ok_b or ha == hb then
+            return false
+        end
+    end
+    return check_terminal_player_state(host, sm) == nil
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@return table<string, 'F1'|'F2'>
+local function collect_live_cp_owners(env, host, sm)
+    local cp_owners = {}
+    for _, cp_name in ipairs(env.held_groundData.cp_order) do
+        local ref = host.game.Get_Object_By_Name(cp_name)
+        local owner = cp_owner_side(host, sm, ref)
+        if owner then
+            cp_owners[cp_name] = owner
+        end
+    end
+    return cp_owners
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@return table
+local function collect_live_reload_ctx(env, host, sm)
+    local ok_c, camp = pcall(host.is_campaign)
+    local ok_p, pre = pcall(host.is_pre_battle)
+    local ok_r, raw_region = pcall(host.live_region)
+    local ok_i, raw_inst = pcall(host.live_instance)
+    local region = ok_r and raw_region or nil
+    local inst = ok_i and type(raw_inst) == 'string' and raw_inst:upper() or nil
+    local sides = live_side_pair(host, sm)
+    return {
+        campaign = ok_c and camp == true,
+        phase = (ok_p and pre == true) and 'PRE_BATTLE' or 'BATTLE',
+        active_battle = live_battle_active(host, sm),
+        region = region,
+        depth = resolve_live_depth(env, host, region, inst),
+        instance = inst,
+        side_a = sides and sides.side_a or nil,
+        side_b = sides and sides.side_b or nil,
+        cp_owners = collect_live_cp_owners(env, host, sm),
+    }
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
+---@return table
+local function make_reload_driver(env, host, sm, state)
+    local driver = {}
+
+    function driver.active()
+        return state.active and not state.closed
+    end
+
+    function driver.is_reload()
+        return true
+    end
+
+    function driver.can_edit_work(x, y)
+        return can_edit_work_at(env, host, state, x, y)
+    end
+
+    function driver.on_capture(event_data)
+        if state.closed or type(event_data) ~= 'table' or event_data.CaptureEventType ~= 'Captured' then
+            return
+        end
+        local cp_name = event_cp_name(host, event_data)
+        local owner = cp_owner_side(host, sm, event_data.Object)
+        if state.nobuild_cps[cp_name] and owner ~= state.carried[cp_name] then
+            clear_cp_nobuild_state(env, host, sm, state, cp_name)
+        end
+    end
+
+    function driver.on_phase(phase_name)
+        if state.closed then
+            return
+        end
+        if phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
+            state.phase = 'BATTLE'
+            clear_nobuild_states(env, host, state, true)
+            clear_setup_snapshot(host)
+            release_veto(host, state)
+            hide_held_notice(host, state)
+        end
+    end
+
+    function driver.on_close(preserve_saved)
+        if state.closed then
+            return
+        end
+        state.closed = true
+        clear_nobuild_states(env, host, state, true)
+        if preserve_saved ~= true then
+            clear_setup_snapshot(host)
+        end
+        release_veto(host, state)
+        hide_held_notice(host, state)
+    end
+
+    bind_capture_signals(env, host, state, driver.on_capture)
+    bind_player_state_signals(host, sm, state, function()
+        driver.on_close(false)
+    end)
+    return driver
+end
+
+-- Thin tactical save-in-setup reload path (PG_Load only; never replays terrain, orders, or payments).
+-- Always clears any stale V2_HeldGroundNoBuild / work vetoes / notice first, then re-applies ONLY
+-- if validated plain saved data matches live campaign, Pre-Battle phase, field, sides, and CP owners.
+---@param env table
+---@param host table
+---@return table?, string?
+function runtime.on_setup_load(env, host)
+    local hg, data = env.held_ground, env.held_groundData
+    if not hg or not data then
+        return nil, 'missing_rules'
+    end
+    clear_nobuild_states(env, host, nil, true)
+    if type(host.clear_work_veto) == 'function' then
+        pcall(host.clear_work_veto)
+    end
+    if type(host.hide_notice) == 'function' then
+        pcall(host.hide_notice)
+    end
+    local saved = type(host.read_setup_state) == 'function' and host.read_setup_state() or nil
+    if saved == nil then
+        return nil, 'no_saved_state'
+    end
+    local sm = side_map(host)
+    local live_ctx = collect_live_reload_ctx(env, host, sm)
+    local entries, why = hg.validate_setup_state(saved, live_ctx, data)
+    if not entries then
+        clear_setup_snapshot(host)
+        log_line(host, hg.log_reload_skip(why or 'invalid'))
+        return nil, why
+    end
+    local carried, cp_positions = {}, {}
+    for i = 1, #entries do
+        local row = entries[i]
+        carried[row.cp] = row.owner
+        cp_positions[row.cp] = { x = row.x, y = row.y }
+    end
+    local state = {
+        field = { region = live_ctx.region, depth = live_ctx.depth, instance = live_ctx.instance },
+        phase = 'PRE_BATTLE',
+        active = true,
+        closed = false,
+        carried = carried,
+        cp_positions = cp_positions,
+        nobuild_cps = {},
+        lock = hg.init_lockout(carried, data),
+        by_flag = {},
+        notice_shown = false,
+        nobuild_armed = false,
+        veto_pending = false,
+        faults = {},
+    }
+    local states_count = apply_nobuild_states(env, host, state)
+    arm_nobuild(data, host, state, hg)
+    show_held_notice(env, host, state)
+    push_ai_context(env, host, sm, state)
+    log_line(host, hg.log_reload_restore(live_ctx.region, live_ctx.depth, #entries, states_count))
+    return make_reload_driver(env, host, sm, state), nil
 end
 
 ---@param link table

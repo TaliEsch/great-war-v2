@@ -1034,6 +1034,120 @@ local function test_chateau_thierry_seam_and_ai_blocked_regions()
     check(#hq_plan.relocate == 0, 'German_Home HQ unit deployment remains exempt from relocation')
 end
 
+local function make_valid_setup_live_ctx()
+    return {
+        campaign = true,
+        phase = 'PRE_BATTLE',
+        active_battle = true,
+        region = 19,
+        depth = 2,
+        instance = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916',
+        side_a = 'F2',
+        side_b = 'F1',
+        cp_owners = {
+            CAPTURE_POINT_ALLIED_01_000 = 'F2',
+            CAPTURE_POINT_GERMAN_01_000 = 'F1',
+        },
+    }
+end
+
+local function test_setup_state_pack_and_validation()
+    check(HGData.nobuild_state == 'V2_HeldGroundNoBuild', 'single replicated state name')
+    check(HGData.setup_state_max_str == 128, '128-byte plain string cap')
+    local field = { region = 19, depth = 2, instance = 'v2_verdun_d1_bois_des_caures_1916' }
+    local carried = {
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+    }
+    local pos = {
+        CAPTURE_POINT_ALLIED_01_000 = { x = -6600, y = -8080 },
+        CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
+    }
+    local bits = { Capturable_Region_Allied_01 = 20, Capturable_Region_German_01 = 23 }
+    local packed = assert(
+        HG.pack_setup_state(field, carried, pos, { side_a = 'F2', side_b = 'F1' }, bits, HGData),
+        'pack_setup_state builds valid plain table'
+    )
+    local live = make_valid_setup_live_ctx()
+    local entries, err = HG.validate_setup_state(packed, live, HGData)
+    check(
+        entries ~= nil
+            and err == nil
+            and #entries == 2
+            and entries[1].cp == 'CAPTURE_POINT_ALLIED_01_000'
+            and entries[1].bit == 20
+            and entries[2].cp == 'CAPTURE_POINT_GERMAN_01_000'
+            and entries[2].bit == 23,
+        'valid setup snapshot passes strict validation'
+    )
+
+    -- Negative checks: phase, active battle, field, instance, sides, actual ownership, >128B string/key
+    local function expect_fail(mod_saved, mod_live, expected_why)
+        local s = {
+            version = packed.version,
+            active = packed.active,
+            phase = packed.phase,
+            region = packed.region,
+            depth = packed.depth,
+            instance = packed.instance,
+            side_a = packed.side_a,
+            side_b = packed.side_b,
+            cps = {
+                { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = -6600, y = -8080, bit = 20 },
+            },
+        }
+        local l = make_valid_setup_live_ctx()
+        if mod_saved then
+            mod_saved(s)
+        end
+        if mod_live then
+            mod_live(l)
+        end
+        local ok_e, why = HG.validate_setup_state(s, l, HGData)
+        check(ok_e == nil and why == expected_why, 'expected ' .. expected_why .. ', got ' .. tostring(why))
+    end
+
+    expect_fail(nil, function(l)
+        l.phase = 'BATTLE'
+    end, 'not_pre_battle')
+    expect_fail(nil, function(l)
+        l.active_battle = false
+    end, 'inactive_battle')
+    expect_fail(nil, function(l)
+        l.region = 20
+    end, 'field_mismatch')
+    expect_fail(nil, function(l)
+        l.depth = 3
+    end, 'field_mismatch')
+    expect_fail(nil, function(l)
+        l.instance = 'V2_VERDUN_D2_BEAUMONT_1916'
+    end, 'instance_mismatch')
+    expect_fail(nil, function(l)
+        l.side_a = 'F1'
+    end, 'sides_mismatch')
+    expect_fail(nil, function(l)
+        l.cp_owners.CAPTURE_POINT_ALLIED_01_000 = 'F1'
+    end, 'owner_mismatch')
+    expect_fail(function(s)
+        s.extra = string.rep('x', 129)
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s[string.rep('k', 129)] = 1
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.fn = function() end
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.cps[1].bit = 32
+    end, nil, 'bad_cp_bit')
+    expect_fail(function(s)
+        s.cps[2] = { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = -6600, y = -8080 }
+    end, nil, 'invalid_cp')
+    check(HG.log_nobuild_state(2) == 'HG nobuild state count=2', 'log_nobuild_state')
+    check(HG.log_reload_restore(19, 2, 2, 2) == 'HG reload restore 19:2 count=2 states=2', 'log_reload_restore')
+    check(HG.log_reload_skip('not_pre_battle') == 'HG reload skip reason=not_pre_battle', 'log_reload_skip')
+end
+
 test_defaults_and_config_validation()
 test_evaluate_end_symmetric_and_hq_rules()
 test_evaluate_end_hq_and_sweep_rules()
@@ -1050,4 +1164,5 @@ test_spawn_lockout_timer_and_recapture()
 test_reconcile_ai_context_and_log_lines()
 test_area_radius_enemy_relocation_and_work_edit_rules()
 test_chateau_thierry_seam_and_ai_blocked_regions()
+test_setup_state_pack_and_validation()
 print('test_held_ground: PASS')

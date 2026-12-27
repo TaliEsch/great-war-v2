@@ -122,6 +122,25 @@ local function register_no_build(cx, cy, radius, sector_bit)
 end
 ```
 
+## Modder Lua Hook: `V2_HeldGroundNoBuild` (Replicated Setup No-Build State)
+
+Any tactical server script can mark a non-Home capture point as setup-blocked for the client placement grid using standard stock `PGServer.Add_Object_State` / `Remove_Object_State` with `V2_HeldGroundNoBuild` (defined in `V2_HeldGroundState.xml`, `IsRefCounted=false`, `ShouldClientBeAware=true`). When the client grid add-on is absent or disabled, the state is harmlessly ignored and server refusal still applies:
+
+```lua
+-- Mark a capture point's painted sector + 2,200 u circle during Pre-Battle setup only.
+-- Always clear on battle start, close, abort, or capture-point owner change.
+local function set_cp_setup_nobuild(cp_ref, blocked)
+    if not cp_ref then
+        return
+    end
+    if blocked then
+        pcall(PGServer.Add_Object_State, cp_ref, 'V2_HeldGroundNoBuild')
+    else
+        pcall(PGServer.Remove_Object_State, cp_ref, 'V2_HeldGroundNoBuild')
+    end
+end
+```
+
 ## Proof still needed on a safe return
 
 - `P233d`, `P233e`, and `P233f` have now proved end-to-end Battle-1 decision freeze/store, Battle-2 differing-border restore (`score_zeroed=true`), Pre-Battle row-1 HUD notice + Begin hide, native player & AI new-build work veto (`df_work_veto action=build refused=1`, zero trench/Supply loss, outside rear control trench clean, `df_veto_clear` at Begin without releasing the independent 180 s timer unlock), 4-infantry forward cap relocation (`Field begin` occupancy + live empty Trench 3), enemy-area relocation, 180 s timer unlock (`G1`), early recapture unlock (`A1`), and `ALL_ZERO` hygiene.

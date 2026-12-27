@@ -888,7 +888,7 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
                         return link.api, w.host.game
                     end,
                     region = function()
-                        return 19
+                        return w.host.locate().region
                     end,
                     depth_data = function()
                         return senv.depthData
@@ -898,6 +898,11 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
                     end,
                     locate = function()
                         return w.host.locate
+                    end,
+                    register_cache = function(cb)
+                        if type(env._cache_cbs) == 'table' then
+                            env._cache_cbs[#env._cache_cbs + 1] = cb
+                        end
                     end,
                 })
                 return function()
@@ -918,6 +923,16 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
         end
         error('unexpected require: ' .. tostring(name))
     end
+    env._cache_cbs = {}
+    env.PG = { IsLoad = false }
+    env.Main_Load = function() end
+    env.GamePhaseStarted_Handler = function(_) end
+    env.Get_Is_Campaign = function()
+        return true
+    end
+    env.Get_Instance_Name = function()
+        return w.host.locate().instance
+    end
     env.ServerTacticalStrategicScriptEvent_Handler = function() end
     env.Is_Player_Human = w.host.human
     env.Register_Global_Signal = function(sig, fn)
@@ -936,6 +951,15 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env.PGGame = w.host.game
     env.PGServer = setmetatable({
         Set_Owner_Player = w.host.set_owner,
+        Get_Current_Defender_Strategic_Region = function()
+            return w.host.locate().region
+        end,
+        Get_Current_Front_Age = function()
+            return w.host.locate().age or 17
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return w.host.locate().previous or 0
+        end,
         Create_Object = function()
             w.spawn_attempts.count = w.spawn_attempts.count + 1
             return nil
@@ -944,6 +968,12 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env.V2Engine = {
         Get_Native_Recreate_Suppressed = function()
             return false
+        end,
+        Clear_Work_Veto_Circles = function()
+            return w.host.clear_work_veto()
+        end,
+        Add_Work_Veto_Circle = function(...)
+            return w.host.add_work_veto(...)
         end,
         Remove_Structure = w.host.remove_work,
     }
@@ -3234,6 +3264,167 @@ local function test_ai_receiver_malformed_blocked_regions()
     check(ai_env.V2_BestAI_GetHeldGroundContext() == nil, 'cleared receiver returns nil')
 end
 
+local function has_nobuild_state(obj)
+    return type(obj) == 'table' and type(obj.states) == 'table' and obj.states.V2_HeldGroundNoBuild == true
+end
+
+local function test_nobuild_state_lifecycle_and_owner_flip()
+    local logs = {}
+    local senv = make_standing_env(logs, true)
+    local link = make_kv_link(94, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1, age = 17 }
+    link.kv['df.in'] = 'DF_94_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_94_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = {
+            CAPTURE_POINT_ALLIED_01_000 = 'F2',
+            CAPTURE_POINT_GERMAN_01_000 = 'F1',
+        },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, false)
+    local saved_setup = nil
+    w.host.save_setup_state = function(v)
+        saved_setup = v
+    end
+    w.host.read_setup_state = function()
+        return saved_setup
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'nobuild state lifecycle opens')
+    check(
+        has_nobuild_state(w.cp_a1)
+            and has_nobuild_state(w.cp_g1)
+            and not has_nobuild_state(w.cp_a2)
+            and not has_nobuild_state(w.hq_f1)
+            and not has_nobuild_state(w.hq_f2),
+        'V2_HeldGroundNoBuild applied ONLY to carried CPs (never uncarried CPs or HQs)'
+    )
+    check(has_log(logs, 'HG nobuild state count=2'), 'logs nobuild state count=2')
+    check(
+        type(saved_setup) == 'table' and saved_setup.version == 1 and #saved_setup.cps == 2,
+        'plain setup snapshot persisted on active Pre-Battle open'
+    )
+
+    -- Live ownership flip on A1 during setup removes V2_HeldGroundNoBuild from A1 only and trims snapshot
+    w.cp_a1.team = w.p_f1.team
+    d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_a1 })
+    check(
+        not has_nobuild_state(w.cp_a1)
+            and has_nobuild_state(w.cp_g1)
+            and type(saved_setup) == 'table'
+            and #saved_setup.cps == 1
+            and saved_setup.cps[1].cp == 'CAPTURE_POINT_GERMAN_01_000',
+        'CP owner flip in setup clears V2_HeldGroundNoBuild on flipped CP and updates snapshot'
+    )
+
+    -- Begin clears remaining V2_HeldGroundNoBuild and wipes saved setup snapshot
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(
+        not has_nobuild_state(w.cp_a1) and not has_nobuild_state(w.cp_g1) and saved_setup == nil,
+        'GAME_PHASE_TACTICAL_BATTLE clears V2_HeldGroundNoBuild and setup snapshot'
+    )
+    d.on_close()
+end
+
+local function verify_setup_load_abort_and_negatives(c, spy, persisted)
+    -- 4) Abort via On_Before_Cache_Tactical clears reloaded state cleanly
+    c.env.V2_HeldGround_SetupState = persisted
+    c.env.Main_Load()
+    check(has_nobuild_state(c.w.cp_g1) and #spy.circles == 1, 're-armed before abort')
+    c.env._cache_cbs[1]()
+    check(
+        not has_nobuild_state(c.w.cp_g1) and #spy.circles == 0 and c.env.V2_HeldGround_SetupState == nil,
+        'abort/close callback clears V2_HeldGroundNoBuild, vetoes, and setup global'
+    )
+
+    -- 5) Negative controls: post-Begin MainTimer and changed live CP ownership -> clear stale & refuse
+    c.w.cp_g1.states.V2_HeldGroundNoBuild = true
+    c.env.MapData.MainTimer = {}
+    c.env.V2_HeldGround_SetupState = persisted
+    c.env.Main_Load()
+    check(
+        not has_nobuild_state(c.w.cp_g1)
+            and #spy.circles == 0
+            and c.env.V2_HeldGround_SetupState == nil
+            and has_log(c.logs, 'HG reload skip reason=not_pre_battle'),
+        'post-Begin save clears stale state and refuses re-apply'
+    )
+    c.env.MapData.MainTimer = nil
+    c.w.cp_g1.team = c.w.p_f2.team
+    c.w.cp_g1.states.V2_HeldGroundNoBuild = true
+    c.env.V2_HeldGround_SetupState = persisted
+    c.env.Main_Load()
+    check(
+        not has_nobuild_state(c.w.cp_g1)
+            and #spy.circles == 0
+            and has_log(c.logs, 'HG reload skip reason=owner_mismatch'),
+        'changed live CP ownership refuses reload re-apply'
+    )
+end
+
+local function test_march_orders_setup_load_idempotence_abort_and_negatives()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        age = 17,
+        defender = 'Faction1_Strategic',
+    }
+    -- 1) Open fresh battle -> capture V2_HeldGround_SetupState -> simulate RAM wipe + load with PG.IsLoad=true
+    local c = make_hud_march_case(verdun, true, false)
+    local spy = veto_spy(c.w.host)
+    local d1 = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+    check(has_nobuild_state(c.w.cp_g1), 'fresh MarchOrders open applies V2_HeldGroundNoBuild')
+    local persisted = c.env.V2_HeldGround_SetupState
+    check(type(persisted) == 'table' and persisted.version == 1 and #persisted.cps == 1, 'setup global saved')
+    check(#spy.circles == 1, 'fresh veto armed')
+    -- Simulate save-load into a fresh tactical VM: clear RAM vetoes, ObjectStates, HUD, and set PG.IsLoad=true
+    c.w.cp_g1.states.V2_HeldGroundNoBuild = nil
+    c.w.host.clear_work_veto()
+    c.spy.visible = false
+    c.spy.row1 = nil
+    c.env.PG.IsLoad = true
+    c.env.V2_HeldGround_SetupState = persisted
+    c.env.Main_Load()
+    check(
+        has_nobuild_state(c.w.cp_g1)
+            and not has_nobuild_state(c.w.cp_a1)
+            and #spy.circles == 1
+            and spy.circles[1].region_mask == 16
+            and c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
+            and c.spy.visible == true
+            and #c.env._cache_cbs == 1,
+        'Main_Load with PG.IsLoad=true re-applies V2_HeldGroundNoBuild, sector veto, and notice'
+    )
+    check(has_log(c.logs, 'HG reload restore 19:2 count=1 states=1'), 'logs HG reload restore')
+
+    -- 2) Twice-invoked Main_Load is idempotent: no duplicate veto circles or cache hooks, snapshot kept
+    c.env.Main_Load()
+    check(
+        has_nobuild_state(c.w.cp_g1)
+            and #spy.circles == 1
+            and #c.env._cache_cbs == 1
+            and c.env.V2_HeldGround_SetupState ~= nil,
+        'twice-invoked Main_Load is idempotent with zero duplicate vetoes or cache callbacks'
+    )
+
+    -- 3) Battle start via GamePhaseStarted_Handler clears V2_HeldGroundNoBuild, vetoes, notice, and snapshot
+    c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    check(
+        not has_nobuild_state(c.w.cp_g1)
+            and #spy.circles == 0
+            and c.spy.visible == false
+            and c.env.V2_HeldGround_SetupState == nil,
+        'reloaded driver clears V2_HeldGroundNoBuild, vetoes, notice, and setup global at Begin'
+    )
+    verify_setup_load_abort_and_negatives(c, spy, persisted)
+    d1.on_close()
+end
+
 test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
@@ -3267,6 +3458,8 @@ test_relocate_order_rejected_errored_and_requested()
 test_sender_to_ai_receiver_both_seats_and_veto_fallback()
 test_chateau_thierry_d2_seam_and_schema6_fallback()
 test_ai_receiver_malformed_blocked_regions()
+test_nobuild_state_lifecycle_and_owner_flip()
+test_march_orders_setup_load_idempotence_abort_and_negatives()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
