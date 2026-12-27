@@ -125,16 +125,6 @@ def _build_remaining_relay_xml(declared_cf, seats_bound_cf):
     return pkg.xml_bytes(root)
 
 
-def _merge_labels(files, tsv_bytes):
-    """Append V2_ModSettings.tsv rows to Data/Text/V2.csv with zero key collisions."""
-    base_rows = pkg.rows(files)
-    extra_rows = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(tsv_bytes))})
-    require(extra_rows[0] == base_rows[0], "ModSettings CSV header mismatch")
-    combined = base_rows + extra_rows[1:]
-    require(len({row[0].casefold() for row in combined}) == len(combined), "duplicate ModSettings text key")
-    files[pkg.CSV] = pkg.encode_rows(combined)
-
-
 def attach(rev, files):
     """Attach Mod Settings, AI Cheats, pinned AICheatsKV, and additive relays to player_front files."""
     sources = [*(f"mod/{p}" for p in MOD_LUA), *WRAPPER_LUA, KV_ADAPTER_SRC, "mod/" + XML_PATH, TEXT_SRC]
@@ -160,7 +150,7 @@ def attach(rev, files):
 
     declared_cf, seats_bound_cf = _rewrite_existing_xmls(files)
     files[RELAY_XML_PATH] = _build_remaining_relay_xml(declared_cf, seats_bound_cf)
-    _merge_labels(files, blobs[TEXT_SRC])
+    files[pkg.CSV] = pkg.merge_labels(files, blobs[TEXT_SRC], kind="ModSettings")
 
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")

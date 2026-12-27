@@ -536,11 +536,22 @@ local function test_tactical_late_sync_fires_effects()
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
 
+    local kv_mem = {}
+    local kv_bridge = {
+        get = function(k)
+            return kv_mem[k]
+        end,
+        set = function(k, v)
+            kv_mem[k] = v
+            return true
+        end,
+    }
     local vstate = {}
     local res0 = Bridge.init_tactical('AI_LATE', vstate, function()
         upd_count = upd_count + 1
-    end)
+    end, kv_bridge)
     expect(next(res0) == nil and #activated == 0 and #supply_deltas == 0, 'default late-sync starts inert')
+    expect(vstate.applied_battle_supply == true, 'init_tactical closes one-shot battle Supply window')
     Server.set('v2_ai_cheats', 'health_bonus', '50')
     Server.set('v2_ai_cheats', 'supply_bonus', '50')
     expect(upd_count == 2, 'late Server.set fired tactical on_update')
@@ -549,7 +560,18 @@ local function test_tactical_late_sync_fires_effects()
         'late sync activated health generator'
     )
     expect(activated[1].player == 'AI_LATE', 'app struct bound AI_LATE player')
-    expect(#supply_deltas == 1 and supply_deltas[1] == 500, 'late sync applied one-shot +500 battle supply')
+    expect(#supply_deltas == 0, 'mid-battle supply_bonus change must not mutate live AI Supply')
+    local decoded_late = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        decoded_late ~= nil and decoded_late.values.supply_bonus == '50',
+        'mid-battle supply_bonus change persisted to KV for next battle/campaign return'
+    )
+    Bridge.apply_tactical_setting('AI_LATE', vstate, 'supply_bonus', 'off')
+    local decoded_off = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        #supply_deltas == 0 and decoded_off ~= nil and decoded_off.values.supply_bonus == 'off',
+        'apply_tactical_setting supply_bonus toggle persists via KV without mutating live currency'
+    )
 
     -- Changing health_bonus mid-battle must deactivate previous generator ID before activating the new one.
     Server.set('v2_ai_cheats', 'health_bonus', '25')
