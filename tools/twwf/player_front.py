@@ -21,6 +21,7 @@ ORNES = "Data/XML/V2_Ornes.xml"
 GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
+HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
 SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
@@ -46,7 +47,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "8129e75bbc8d7a1937b4b5d1336cf2cfa6df7127fa9bb37da1a7c463912989e7",
+    "V2_MarchOrders": "a9f5ec8b559eff7cfda1b602ba1ea2252017961e11bc186337a3760001e5b636",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -304,6 +305,18 @@ def _tactical_objects(rev, files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
+def _held_ground_state(rev, files):
+    pkg.require(HELD_GROUND_STATE.casefold() not in {k.casefold() for k in files})
+    files[HELD_GROUND_STATE] = pkg.snapshot(rev, ["mod/" + HELD_GROUND_STATE])["mod/" + HELD_GROUND_STATE]
+    links = ET.fromstring(files[pkg.CONFIG])
+    config = links.find("ModConfig")
+    states = config.find("AdditionalObjectStateXMLFiles")
+    if states is None:
+        states = ET.SubElement(config, "AdditionalObjectStateXMLFiles")
+    ET.SubElement(states, "Entry").text = Path(HELD_GROUND_STATE).name
+    files[pkg.CONFIG] = pkg.xml_bytes(links)
+
+
 def _tactical_ai(rev, files):
     # Promote tested Stage 1+2(+3b)+5 tactical, Stage 4 personas, and Stage 6a+6b strategic AI verbatim:
     # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
@@ -348,6 +361,7 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     _captions(rev, files, headings)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _tactical_objects(rev, files)
+    _held_ground_state(rev, files)
     _tactical_ai(rev, files)
     for spec in (
         ("bezonvaux", "revised-bezonvaux", "revised", "salient"),

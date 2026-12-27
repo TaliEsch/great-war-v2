@@ -113,8 +113,12 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
         'Set_Native_Recreate_Rule','Clear_Native_Recreate_Rules','Get_Region_State'}}}
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
-    globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete'},
+    globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete',
+               'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState',
+               'V2_HeldGround_OnCapture','V2_HeldGround_OnState',
+               'V2_HeldGround_OnCompany','V2_HeldGround_OnWork'},
     read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
+        'Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',
         'Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo','MainTimer'}},
@@ -126,11 +130,14 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
                             'Get_Capture_Point_Owning_Team','Get_Object_Name',
                             'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
                             'Collect_Objects_By_Type','Get_Nearest_Passable_Point',
-                            'Get_Trench_Occupation','Get_Trench_Max_Occupation'}},
+                            'Get_Trench_Occupation','Get_Trench_Max_Occupation',
+                            'Is_Object_State_String_Valid'}},
         PGServer = {fields = {'Request_Create_Structure','Set_Capture_Point_Owning_Team',
                               'Set_Object_Attribute','Remove_Object_State','Add_Object_State',
                               'Set_Owner_Player','Order_Company_Garrison_Trench',
-                              'Order_Company_With_Target_Position','Send_AI_Function_Call'}},
+                              'Order_Company_With_Target_Position','Send_AI_Function_Call',
+                              'Get_Current_Defender_Strategic_Region','Get_Current_Front_Age',
+                              'Get_Current_Front_Battle_Count'}},
         V2Engine = {fields = {'Get_Native_Recreate_Suppressed','Check_Structure_Placement',
                               'Clear_Work_Veto_Circles','Add_Work_Veto_Circle',
                               'Remove_Structure','Set_Object_Health'}}}
