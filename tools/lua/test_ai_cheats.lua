@@ -3089,6 +3089,33 @@ local function test_map_relay_manual_load_and_inflight_isolation()
     )
     expect(#ret_rpcs == 3, 'post-return 3-click sequence forwarded all 3 distinct RPCs')
 
+    -- 2b. AI-first after PG_Load on authenticated tactical return: V2_BestAI_Strategic adopts src=T
+    -- and re-publishes same-nonce newer src=S at AICheatsBridge.sync_strategic before first Options sync.
+    tac_ret_box.val = true
+    local ai_first_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    local ai_first_sb = make_strat_ai_sandbox(eng, ai_first_attrs, ai_p)
+    local relay_af, h_af, c_af = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    local ai_slot = ai_first_sb.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    ai_slot.initialized = true
+    ai_slot.campaign_nonce = 777
+    ai_slot.kv_seq = 2
+    ai_slot.values = { supply_bonus = '50', fast_reinforce = true }
+    seed_saved_ms(relay_af, { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset' }, 777, 0)
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(battle_pkt, CheatsData, 'T')
+    -- AI return signal fires BEFORE Options opens, re-publishing KV with src='S' and kv_seq=3!
+    ai_first_sb.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_first_sb.TGWStrategicAI })
+    local republished = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(
+        republished.src == 'S' and republished.kv_seq == 3 and republished.values.fast_reinforce == false,
+        'AI-first return re-published battle fast_reinforce=false as src=S'
+    )
+    tac_ret_box.val = false -- engine flag already consumed; relay top-level latch still authenticates return!
+    dispatch_server_msg(h_af, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_af, 'fast_reinforce', false) and has_sync_val(c_af, 'supply_bonus', '50'),
+        'MapRelay accepted AI-first re-published same-nonce newer src=S on authenticated tactical return'
+    )
+
     -- 3. Tactical battle & Skirmish (campaign_nonce=0): single KV import per battle; rapid clicks/reopen never clobber.
     tac_ret_box.val = false
     counts.kv_get = 0

@@ -26,7 +26,10 @@ local function should_accept_strategic_kv(dec, tactical_ret)
     local saved_nonce = tonumber(Server.get_meta(META_NONCE))
     local saved_seq = tonumber(Server.get_meta(META_SEQ)) or -1
     if saved_nonce ~= nil and saved_nonce > 0 then
-        if not tactical_ret or dec.src ~= 'T' then
+        if not tactical_ret then
+            return false
+        end
+        if dec.src ~= 'T' and dec.src ~= 'S' then
             return false
         end
         if (dec.campaign_nonce or 0) ~= saved_nonce then
