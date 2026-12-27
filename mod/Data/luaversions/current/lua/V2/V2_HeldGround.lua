@@ -1621,6 +1621,21 @@ local function reconcile_book(env, link, hg_book)
     return next_book
 end
 
+---@param link table
+---@param data table
+---@return any
+local function take_closing_packet(link, data)
+    local end_key = data.kv_prefix .. '.end'
+    local raw, read_err = link.KV_Get(end_key)
+    if read_err ~= nil then
+        error('hg mailbox unreadable: ' .. tostring(read_err))
+    end
+    if raw ~= nil then
+        kv_del_checked(link, end_key)
+    end
+    return raw
+end
+
 -- Strategic Standing hook: consume df.hg.end ONLY on an accepted tactical return whose
 -- packet matches Settlement's accepted field (region, depth, instance, previous), and
 -- reconcile persisted records against live strategic region state (depth + holder) on
@@ -1639,14 +1654,7 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
         return nil
     end
     local hg_book = restored_hg_book(env, saved)
-    local end_key = data.kv_prefix .. '.end'
-    local raw, read_err = link.KV_Get(end_key)
-    if read_err ~= nil then
-        error('hg mailbox unreadable: ' .. tostring(read_err))
-    end
-    if raw ~= nil then
-        kv_del_checked(link, end_key)
-    end
+    local raw = take_closing_packet(link, data)
     if phase == 'return' and type(field) == 'table' and type(prior) == 'string' then
         -- Front moved to field.depth (stars changed): permanently drop stale carried flags on any
         -- other depth in this region so later return to the old depth cannot revive them.
