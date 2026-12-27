@@ -9,6 +9,12 @@ local function field_title(data, field, attacking)
     end
     local dated = site.parent and (site.early == field.instance or site.late == field.instance)
     assert(site.instance == field.instance or dated, 'changed field')
+    -- The raw client widget takes char*, not a documented UTF-8 string.
+    -- Send ASCII keys for accented names. Both roles use the game's UTF-16 table.
+    if site.title:find('[\128-\255]') then
+        local role = attacking and 'ATTACK' or 'DEFEND'
+        return 'TEXT_V2_FIELD_' .. role .. '_' .. field.region .. '_' .. field.depth
+    end
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
 local function make_hud()
@@ -26,7 +32,8 @@ local function make_hud()
         local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
+            local translate = row1:find('^TEXT_V2_FIELD_') ~= nil
+            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, translate)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')

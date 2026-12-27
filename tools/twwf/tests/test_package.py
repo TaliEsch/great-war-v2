@@ -370,6 +370,25 @@ class CombinedTrialTest(DailyPair):
         ):
             player_front._tactical_ai(rev, {})
 
+    def _assert_headings(self, files):
+        # Match both roles, all depths and every language slot, including aliases.
+        sites = {
+            16: ["Château-Thierry", "Château-Thierry: Monthiers", "Château-Thierry: Givry", "Château-Thierry: Belleau"],
+            24: ["Compiègne: Dives", "Compiègne: Thiescourt", "Compiègne: Ridge 171"],
+            32: [None, None, None, "Thionville: Grémilly"],
+            40: ["Péronne", "Péronne: Hardécourt", "Péronne: Maurepas", "Péronne: Combles"],
+            91: [None, "Meaux: Étrépilly"],
+            105: ["Labuissière: Loos", "Labuissière: Crassier"],
+        }
+        expected = {
+            f"TEXT_V2_FIELD_{role}_{region}_{level}": [f"{prefix} {site}"] * len(package.LANGUAGES)
+            for region, titles in sites.items()
+            for level, site in enumerate(titles, 1)
+            if site
+            for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending"))
+        }
+        self.assertEqual({r[0]: r[3:] for r in package.rows(files) if r[0].startswith("TEXT_V2_FIELD_")}, expected)
+
     def _assert_held_ground(self, files, localized):
         self.assertNotIn("Data/XML/V2_HeldGround.xml", files)
         self.assertFalse(any(k.startswith("TEXT_V2_HELD_GROUND_") for k in localized))
@@ -439,6 +458,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual(files[player_front.BREAD], (Path("mod") / player_front.BREAD).read_bytes())
             captions = package.fallback_labels(Path("mod/Data/Text/V2_Bread.tsv").read_bytes())
             self.assertEqual({r[0]: r[3] for r in rows(files) if r[0].startswith("TEXT_V2_BREAD_")}, captions)
+            self._assert_headings(files)
             self._assert_held_ground(files, localized)
             hooks = package.LUA + "V2/Hooks.lua"
             corrupt = self.order[hooks].replace(b"function hooks.battle(", b"function hooks.battle( ")

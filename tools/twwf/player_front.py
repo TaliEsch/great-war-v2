@@ -46,7 +46,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "f5ef93bae94de8d818b861e91bc681d3eacd7a6703c8b3aee4e6544af2e15b32",
+    "V2_MarchOrders": "2c076daa7cbb56731a9e0e62c13513e1bd0d8c5a1847df843b30189f261b5bd5",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -134,7 +134,7 @@ def _ground(files):
     files[pkg.CONFIG] = pkg.xml_bytes(links)
 
 
-def _surveys(files):
+def _surveys(files, headings=None):
     # Read the same Lua that will ship. Pilot fields have no surveyed reserve
     # line and retain their original, separately pinned deployment recipes.
     lua, _ = pilot.replay_inputs(pkg.ROOT, None)
@@ -148,7 +148,7 @@ local function centres(points)
     return table.concat(list, ';')
 end
 local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
-for _, route in pairs(data.routes) do
+for region, route in pairs(data.routes) do
     for level, name in pairs(route.sites) do
         local site = assert(data.sites[name])
         if name ~= 'opening' and name ~= 'bezonvaux' and name ~= 'ornes' then
@@ -166,7 +166,7 @@ for _, route in pairs(data.routes) do
                 assert(family:match('^FAR_%d+X%d+_MAP_%d%d$') or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$'))
             end
             print(name, site.instance, site.homeX, site.homeY, site.awayX, site.awayY,
-                centres(home), centres(away), site.parent or '-')
+                centres(home), centres(away), site.parent or '-', region, level, site.title)
         end
     end
 end
@@ -176,8 +176,14 @@ end
     def line(text):
         return [list(map(int, pair.split(","))) for pair in text.split(";") if pair]
 
-    for row in sorted(raw.decode("ascii").splitlines()):
-        name, leaf, x, y, u, v, south, north, parent = row.split("\t")
+    for row in sorted(raw.decode("utf-8").splitlines()):
+        name, leaf, x, y, u, v, south, north, parent, region, level, title = row.split("\t")
+        if headings is not None and not title.isascii():
+            pkg.require(title.isprintable() and len(title.encode("utf-8")) <= 28)
+            for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending")):
+                tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
+                pkg.require(tag not in headings)
+                headings[tag] = f"{prefix} {title}"
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
@@ -197,7 +203,8 @@ def _sectors(rev, files):
     pkg.require(base.count(b"return {") == 1 and SECTORS not in files)
     files[ROUTES] = base.replace(b"return {", b"return require('V2.Mechanics.V2_CampaignFields') {")
     entries = ET.Element("Instances")
-    for name, spec in _surveys(files):
+    headings = {}
+    for name, spec in _surveys(files, headings):
         if "parent" in spec:
             # The dated stock variant supplies its own control, art and movement files.
             parent = spec["parent"].replace("X", "x", 1)
@@ -218,9 +225,10 @@ def _sectors(rev, files):
         entries.append(entry)
     pkg.require(len(entries) > 0)
     files[SECTORS] = pkg.xml_bytes(entries)
+    return headings
 
 
-def _captions(rev, files):
+def _captions(rev, files, headings):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
@@ -234,7 +242,9 @@ def _captions(rev, files):
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
     pkg.require(extra[0] == labels[0])
-    combined = labels + card[1:] + extra[1:]
+    fields = pkg.rows({pkg.CSV: pkg.english_table(headings)})
+    pkg.require(fields[0] == labels[0])
+    combined = labels + card[1:] + extra[1:] + fields[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
 
@@ -329,9 +339,9 @@ def assemble(rev, pair, order, art):
     _entries(files)
     _allied(rev, files)
     _register(files)
-    _sectors(rev, files)
+    headings = _sectors(rev, files)
     _ground(files)
-    _captions(rev, files)
+    _captions(rev, files, headings)
     pkg.add_campaign_rules(rev, files, NATIVE)
     _tactical_objects(rev, files)
     _tactical_ai(rev, files)

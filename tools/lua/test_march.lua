@@ -111,8 +111,12 @@ local function signals(env, h)
         return 'stock', data, nil, ...
     end
     env.Misc = {
-        ListBoxText_Set_Text = function(box, row, text, hidden)
-            assert(box == 'designerTextListBox' and hidden == false, 'unexpected deployment callback')
+        ListBoxText_Set_Text = function(box, row, text, translate)
+            assert(box == 'designerTextListBox' and translate == (text == h.textId), 'unexpected deployment callback')
+            if h.textId and row == 'designerTextListBoxrow1' then
+                assert(translate and text == h.textId, 'expected translated heading')
+                text = h.expected
+            end
             if row == 'designerTextListBoxrow1' then
                 h.heading = text
             else
@@ -315,6 +319,16 @@ local function originalLookup(env, h)
 end
 
 -- P229a reached the right part of Metz without ever seeing Vionville.
+local function expectedTitle(h, region, depth, title, defending)
+    if title then
+        h.expected = (defending and 'Defending ' or 'Attacking ') .. title
+        if title:find('[^ -~]') then
+            local role = defending and 'DEFEND' or 'ATTACK'
+            h.textId = string.format('TEXT_V2_FIELD_%s_%d_%d', role, region, depth)
+        end
+    end
+end
+
 -- Native placement needs a heading, not the March order handlers or a new objective.
 local function nativeTitle(confirm, open, exercise, configure, region, depth, title, defending, fault)
     local function bind(env, h)
@@ -323,7 +337,7 @@ local function nativeTitle(confirm, open, exercise, configure, region, depth, ti
             originalLookup(env, h)
         end
         h.stock, h.text = 'Capture objectives', 'Capture objectives'
-        h.expected = title and ((defending and 'Defending ' or 'Attacking ') .. title)
+        expectedTitle(h, region, depth, title, defending)
         h.values['df.g'] = 'index'
         if defending then
             local a, b = h.sides()
@@ -444,7 +458,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
         if approach then
             originalLookup(env, h)
         end
-        h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
+        expectedTitle(h, region, depth, titles[depth], defending)
         h.values['df.g'] = 'index'
         h.link.Get_Native_Recreate_Suppressed = function()
             return true, region, depth, alliedAttack and 'ALLIED' or 'GERMAN'
