@@ -160,9 +160,11 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         -- Re-enter each opening via a newly exposed border. Earlier age,
         -- same wound and links. A second cold load must still reach the next field.
         local fresh = { campaign = true, direction = 1, returnAge = 0 }
-        for _, region in ipairs({ 16, 20, 23, 32, 33, 40 }) do
+        for _, region in ipairs({ 16, 20, 23, 32, 33, 40, 57, 85 }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
         end
+        -- A new direction of attack can expose Kemmelberg, not just Wulvergem.
+        projection(confirm, fixture, source, observed, env, book, 57, 2, mode, fresh)
         projection(confirm, fixture, source, observed, env, book, 32, 3, mode, north)
         -- Étrépilly to Chambry: French command on the north, Germans advance north.
         projection(confirm, fixture, source, observed, env, book, 19, 2, mode, {
