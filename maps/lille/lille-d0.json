@@ -252,6 +252,8 @@
     },
     {
       "id": "R06",
+      "fade_start": true,
+      "fade_reason": "The south lane starts at the fork on Vangerie farm lane (R05), not at the rim behind it.",
       "name": "Vangerie south lane",
       "width_u": 120,
       "surface": "track",
@@ -280,6 +282,8 @@
     },
     {
       "id": "R08",
+      "fade_start": true,
+      "fade_reason": "Rue du Vieux Moulin starts on R02 at La Vangerie. Only R02 continues to the rear edge.",
       "name": "Rue du Vieux Moulin",
       "width_u": 240,
       "surface": "gravel",
@@ -361,6 +365,8 @@
     },
     {
       "id": "R13",
+      "fade_start": true,
+      "fade_reason": "The La Bicotte ride starts on Rue de Leval (R11), just beyond the playable edge. Keep the same fork on D1.",
       "name": "La Bicotte ride",
       "width_u": 160,
       "surface": "track",

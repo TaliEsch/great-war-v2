@@ -343,6 +343,8 @@
     },
     {
       "id": "R19",
+      "fade_start": true,
+      "fade_reason": "The Aubers cross lane starts at the bend on the ridge farm road (R18), not beyond the junction.",
       "name": "Aubers cross lane",
       "width_u": 200,
       "surface": "track",
