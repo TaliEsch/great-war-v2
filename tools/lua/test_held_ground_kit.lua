@@ -446,7 +446,7 @@ local function test_battle2_and_early_exit()
     )
 end
 
-local function test_battle2_fixture_positive()
+local function test_battle2_fixture_immediate()
     local both = make_signed_hg('DF_7_2', {
         CAPTURE_POINT_ALLIED_01_000 = 'F2',
         CAPTURE_POINT_GERMAN_01_000 = 'F1',
@@ -482,7 +482,13 @@ local function test_battle2_fixture_positive()
         ),
         'Battle 2 fixture logs canonical count/cap/type/region receipt'
     )
+end
 
+local function test_battle2_fixture_deferred()
+    local both = make_signed_hg('DF_7_2', {
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+    })
     -- Positive 2: 1-tick fog/territory lag on Check_Structure_Placement defers 0.5 s and places before SetObjectiveText
     local lag = run_case({ german_side_a = true, ticket = 'DF_7_2', saved_hg = both, defer_fog_once = true })
     check(
@@ -987,7 +993,8 @@ end
 test_battle1_immediate_and_delayed()
 test_single_call_guards_and_fallbacks()
 test_battle2_and_early_exit()
-test_battle2_fixture_positive()
+test_battle2_fixture_immediate()
+test_battle2_fixture_deferred()
 test_battle2_fixture_controls()
 test_refusals()
 test_kv_faults_and_ineligible()
