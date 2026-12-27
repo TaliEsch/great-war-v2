@@ -2115,7 +2115,7 @@ local function test_held_before_native_title()
             d = held()
             driver.close()
         end
-        check(c.spy.visible and c.spy.row1 == 'Held flag: max 4 infantry, no tanks', 'limit takes priority')
+        check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit takes priority')
         check(c.spy.row2 == nil, 'stock objective untouched')
         d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
         check(c.spy.visible == false, 'no title after Begin')
@@ -2791,6 +2791,9 @@ local function make_tactical_ai_vm(faction_name, start_supply, trench_cost, regi
     local cur = start_supply
     local spawned = {}
     local function req_mod(name)
+        if name == 'AI.TGWAI' then
+            return true
+        end
         return loader(mod_root .. name:gsub('%.', '/') .. '.lua', sandbox())
     end
     env.require = req_mod
@@ -2802,7 +2805,12 @@ local function make_tactical_ai_vm(faction_name, start_supply, trench_cost, regi
     }
     env.InitializeAI = function() end
     env.LoadGameplayData = function() end
-    env.OffenseManager = { Init = function() end, Director = function() end }
+    env.OffenseManager = {
+        Init = function() end,
+        Director = function() end,
+        ScoutCheck = function() end,
+        CoordinateAttackers = function() end,
+    }
     env.DefenseManager = { AllocateDefenses = function() end, AllocateTrenches = function() end }
     env.AbilityManager = { LaunchAirMission = function() end, RequestArtillery = function() end }
     env.Misc = {
@@ -2843,6 +2851,12 @@ local function make_tactical_ai_vm(faction_name, start_supply, trench_cost, regi
         end,
         Get_Object_Type_Cost = function()
             return trench_cost
+        end,
+        Get_Default_Attribute_Value = function(_, attr)
+            if attr == 'TACTICALPRICE' then
+                return trench_cost
+            end
+            return 0
         end,
         Get_Campaign_Date_Year = function()
             return 1916
@@ -3011,10 +3025,7 @@ local function verify_sender_to_receiver_seat(spec)
     )
     ai_env.PreBattleManager:PurchaseTrenches(1, 100, layout)
     local hg_blk, hg_safe = count_blocked_and_safe(ai_spawns)
-    check(
-        hg_blk == 0 and hg_safe == 1,
-        spec.label .. ': AI skips outer-sector + circle and builds legal site'
-    )
+    check(hg_blk == 0 and hg_safe == 1, spec.label .. ': AI skips outer-sector + circle and builds legal site')
 end
 
 local function test_sender_to_ai_receiver_both_seats_and_veto_fallback()
