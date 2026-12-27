@@ -603,5 +603,88 @@ return function(data)
             F2 = { { -4780, -3580 }, { 5780, -3580 } },
         },
     }
+    -- German approach from Lille. On crossing the ridge the captured HQ
+    -- changes army, but the firing banks still belong to their physical end.
+    data.routes[57] = {
+        source = 43,
+        frame = 'standard',
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        originMaximum = 2,
+        maximum = 3,
+        year = 1916,
+        sites = { 'hazebroucka', 'hazebrouckb', 'hazebrouckc' },
+    }
+    data.sites.hazebroucka = {
+        title = 'Hazebrouck: Wulvergem',
+        instance = 'V2_HAZEBROUCK_D0_WULVERGEM_1916',
+        homeX = -4300,
+        homeY = 11620,
+        awayX = 500,
+        awayY = -12380,
+        relief = {
+            F1 = { { -7660, 4420 }, { -1420, 5220 }, { 8180, 3620 } },
+            F2 = { { -8140, -5980 }, { 1460, -5980 }, { 5300, -4380 } },
+        },
+    }
+    data.sites.hazebrouckb = {
+        title = 'Hazebrouck: Kemmelberg',
+        instance = 'V2_HAZEBROUCK_D1_KEMMELBERG_1916',
+        homeX = -6220,
+        homeY = 11620,
+        awayX = -4300,
+        awayY = -10780,
+        relief = {
+            F1 = { { -9580, 7620 }, { 5780, 7620 } },
+            F2 = { { -5260, -5980 }, { 8660, -3580 } },
+        },
+    }
+    data.sites.hazebrouckc = {
+        title = 'Hazebrouck: Loker',
+        instance = 'V2_HAZEBROUCK_D2_LOKER_1916',
+        homeX = 3380,
+        homeY = 11620,
+        awayX = -6220,
+        awayY = -10780,
+        relief = {
+            F1 = { { -7660, 4420 }, { 2420, 6820 } },
+            F2 = { { -4780, -3580 }, { 3380, -5980 } },
+        },
+    }
+    -- The French approach from Verdun uses the wider Longwy valley.
+    data.routes[85] = {
+        source = 19,
+        frame = 'wide',
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+        originMaximum = 4,
+        maximum = 2,
+        year = 1916,
+        sites = { 'longwya', 'longwyb' },
+    }
+    data.sites.longwya = {
+        title = 'Longwy: Beuveille',
+        instance = 'V2_LONGWY_D0_BEUVEILLE_DONCOURT_1916',
+        homeX = 500,
+        homeY = -10780,
+        awayX = -4300,
+        awayY = 11620,
+        relief = {
+            F1 = { { -5740, -3580 }, { 5780, -3580 } },
+            F2 = { { -8140, 3620 }, { 2900, 4420 } },
+        },
+    }
+    data.sites.longwyb = {
+        title = 'Longwy: La Caure',
+        instance = 'V2_LONGWY_D1_LA_CAURE_PRAUCOURT_1916',
+        homeX = -4300,
+        homeY = -10780,
+        awayX = -9100,
+        awayY = 13220,
+        relief = {
+            F1 = { { -8620, -3580 }, { -1900, -3580 } },
+            F2 = { { -4300, 5220 }, { 4820, 4420 } },
+        },
+    }
     return data
 end

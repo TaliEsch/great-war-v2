@@ -38,7 +38,7 @@ TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "27"
 FRONT = (
-    "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
+    "PRIVATE. 1916: 46 fixed battlefields in fourteen regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,

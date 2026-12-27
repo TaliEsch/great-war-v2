@@ -362,7 +362,7 @@ end
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
+    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true, [85] = true })[region] == true
     local reversed = fault == 'retaken'
     alliedAttack = alliedAttack ~= reversed
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
@@ -416,6 +416,8 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Peronne D2 Maurepas',
                 'Peronne D3 Combles',
             },
+            [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
+            [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
                 'Meaux D0 Trocy-en-Multien',
                 'Meaux D1 Etrepilly',
@@ -733,11 +735,11 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
-    for _, region in ipairs({ 24, 37 }) do
+    for _, region in ipairs({ 24, 37, 57 }) do
         confirm(lookup(data, region, 3) and not lookup(data, region, 4))
         levels[region] = { 1, 2, 3 }
     end
-    for _, region in ipairs({ 14, 105 }) do
+    for _, region in ipairs({ 14, 85, 105 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end

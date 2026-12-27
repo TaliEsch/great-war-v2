@@ -19,7 +19,8 @@ local function setup(fixture, source, region, shape, first)
     end
     first = first or 2
     local from, target = field(first), field(first + 1)
-    local allied = ({ [20] = true, [32] = true, [33] = true, [40] = true })[region] == true
+    local allied = ({ [20] = true, [32] = true, [33] = true, [40] = true, [85] = true })[region]
+        == true
     local dir, side, other = allied and 1 or -1, allied and 'F2' or 'F1', allied and 'F1' or 'F2'
     if shape then
         dir = shape.direction
