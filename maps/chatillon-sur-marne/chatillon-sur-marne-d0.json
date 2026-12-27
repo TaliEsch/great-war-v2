@@ -1,0 +1,458 @@
+{
+  "schema_version": "1.1",
+  "map_id": "chatillon-sur-marne-d0",
+  "leaf": "V2_CHATILLON_SUR_MARNE_D0_JONQUERY_1916",
+  "region": {
+    "slug": "chatillon-sur-marne",
+    "name": "Châtillon-sur-Marne",
+    "region_id": 15,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 200.0,
+    "stock_map_family": "FAR_20X25_MAP_02",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Jonquery and the Signal ridge",
+  "previous_map": null,
+  "battle_summary": "Take the open saddle between Bonval and the Gruerie wood, or work round the flank above Jonquery. The defenders can counterattack from Olizy towards the Signal crest.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 745,
+    "playable_rows": 776,
+    "playable_cols": 683,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-13660, -15520],
+      [13660, 15520]
+    ],
+    "full_bounds_xy": [
+      [-14880, -16760],
+      [14880, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [756545.678, 6894524.408]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 28,
+    "side_edge_u": 1120,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -12380],
+      "reason": "The open approach between the two wooded spurs, with room to form up before the Signal climb.",
+      "elevation_m": 202.97
+    },
+    "N": {
+      "xy": [-3340, 11620],
+      "reason": "The fields above the Jonquery hollow, short of the lane to Violaine and clear of the houses at Olizy.",
+      "elevation_m": 207.63
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5720, -5820],
+        "reason": "On the open shoulder beyond the head of Bois de Bonval, covering the descent to Jonquery.",
+        "elevation_m": 212.14
+      },
+      "B": {
+        "xy": [3720, -4160],
+        "reason": "The near lip of the Signal approach beside the Gruerie wood. Infantry can come out of cover here to meet the central push.",
+        "elevation_m": 246.23
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-9260, 6140],
+        "reason": "On the rising ground above the Jonquery meadows, controlling the way out of the village.",
+        "elevation_m": 158.24
+      },
+      "Y": {
+        "xy": [7320, 7440],
+        "reason": "On the upper approach to Olizy beyond the little wood of Clos Paillot.",
+        "elevation_m": 226.83
+      }
+    }
+  },
+  "front_lines": [
+    [-13660, -2270, 3490],
+    [-10400, -2460, 3300],
+    [-7000, -2330, 3430],
+    [-4600, -2160, 3600],
+    [-2000, -2270, 3490],
+    [1240, -2410, 3350],
+    [4500, -2300, 3460],
+    [7900, -2080, 3680],
+    [10600, -2120, 3640],
+    [13660, -2330, 3430]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-4140, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7040, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, -3740],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [13100, -3340],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7380, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [6730, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, 4760],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [13100, 4860],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The Fismes road past Gruerie and Olizy",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [12224.705882, -16760],
+        [12440, -15540],
+        [12320, -13700],
+        [12920, -11660],
+        [13200, -9580],
+        [13560, -7540],
+        [13880, -6340],
+        [14000, -5220],
+        [13720, -3420],
+        [13000, -2220],
+        [12360, -1100],
+        [11720, 1020],
+        [11520, 2860],
+        [11680, 4300],
+        [11520, 6340],
+        [11442.9, 6880],
+        [11240, 8300],
+        [11000, 9420],
+        [11160, 10020],
+        [11360, 10820],
+        [11160, 11940],
+        [11120, 12780],
+        [11280, 13300],
+        [11120, 14780],
+        [11036.2, 15520],
+        [10895.846377, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Road from Olizy through Violaine to Cuisles",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11280, 13300],
+        [10280, 12980],
+        [9280, 13220],
+        [8040, 14060],
+        [7000, 14620],
+        [6080, 14580],
+        [5320, 14500],
+        [4320, 14500],
+        [3600, 14700],
+        [2280, 15260],
+        [1646.2, 15520],
+        [720, 15900],
+        [-200, 16700],
+        [-305.714286, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Jonquery meadow road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 2523.703704],
+        [-13880, 2820],
+        [-12920, 3180],
+        [-11840, 3660],
+        [-11160, 4220],
+        [-11120, 4780],
+        [-11600, 5420],
+        [-12320, 5980],
+        [-12640, 6540],
+        [-12649.7, 6880],
+        [-12680, 7940],
+        [-12400, 9180],
+        [-12200, 10820],
+        [-11960, 12700],
+        [-11840, 13860],
+        [-11560, 15300],
+        [-11484.4, 15520],
+        [-11120, 16580],
+        [-11086.666667, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The mill lane below Jonquery",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11120, 4780],
+        [-10800, 5700],
+        [-10960, 6620],
+        [-10995.9, 6880],
+        [-11120, 7780],
+        [-11240, 8860],
+        [-11280, 9940],
+        [-11240, 10940],
+        [-11080, 11860],
+        [-10800, 12820],
+        [-10480, 13740],
+        [-10320, 14820],
+        [-9779.1, 15520],
+        [-9640, 15700],
+        [-8880, 16300],
+        [-7720, 16700],
+        [-7360, 16760]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The church lane at Olizy",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11360, 10820],
+        [12120, 10900],
+        [12640, 10980],
+        [13320, 10940],
+        [14080, 11460],
+        [14880, 12225.217391]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The houses above the vines",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11000, 9420],
+        [11760, 9700],
+        [12400, 9620],
+        [13000, 9500],
+        [13560, 9860],
+        [14080, 10540],
+        [14600, 10820],
+        [14880, 10904]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Through La Maquerelle",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [5320, 14500],
+        [5155.5, 15520],
+        [5120, 15740],
+        [5305.454545, 16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "From Jonquery to the Signal saddle",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11160, 4220],
+        [-10600, 3420],
+        [-9920, 3020],
+        [-9160, 2820],
+        [-8400, 2500],
+        [-7760, 2380],
+        [-7200, 2020],
+        [-6240, 1100],
+        [-5120, 540],
+        [-4120, 300],
+        [-2880, 220],
+        [-2040, 420],
+        [-1240, 660],
+        [-440, 380],
+        [-40, 20],
+        [200, -460],
+        [560, -1860],
+        [1000, -3940],
+        [1680, -5660],
+        [2880, -7140],
+        [4320, -8580],
+        [5680, -9580],
+        [6960, -10780],
+        [7800, -11900],
+        [8680, -13620],
+        [8920, -15180],
+        [9324.186047, -16760]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Bonval ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8400, 2500],
+        [-8120, 1100],
+        [-8080, -420],
+        [-8040, -1900],
+        [-7960, -4100],
+        [-8360, -6100],
+        [-8560, -7940],
+        [-8800, -10020],
+        [-9200, -12540],
+        [-9720, -14740],
+        [-10692.592593, -16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "The Jonquery hollow track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -2175.2],
+        [-13960, -1660],
+        [-12680, -1060],
+        [-11640, 100],
+        [-10760, 1260],
+        [-10040, 2060],
+        [-9920, 3020]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Olizy upper fork",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13320, 10940],
+        [13400, 10380],
+        [13560, 9860]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Jonquery meadow brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 64,
+      "pts_xy": [
+        [-11640, 5780],
+        [-11542.9, 6880],
+        [-11520, 7140],
+        [-11600, 8260],
+        [-11560, 9780],
+        [-11760, 11380],
+        [-11680, 12740],
+        [-11640, 13940],
+        [-11440, 14740],
+        [-11377.6, 15520],
+        [-11360, 15740],
+        [-11160, 16620],
+        [-11129.565217, 16760]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-11640, 5780],
+      "kind": "marsh",
+      "evidence": "The narrow wet bottom begins among the streamside plots below Jonquery on the État-major sheet and widens into the blue meadow at Cuisles."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 15.087,
+    "kept_blocking_wood_pct": 4.584,
+    "open_trees_pct": 1.366
+  },
+  "places": [
+    {
+      "name": "Jonquery",
+      "xy": [-11080, 4340],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Olizy",
+      "xy": [12240, 10900],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Violaine",
+      "xy": [5360, 14420],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5260, -4380],
+    "B": [4340, -2780],
+    "X": [-9580, 4420],
+    "Y": [8660, 6020]
+  }
+}
