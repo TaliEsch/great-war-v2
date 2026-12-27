@@ -112,7 +112,10 @@ local function signals(env, h)
     end
     env.Misc = {
         ListBoxText_Set_Text = function(box, row, text, translate)
-            assert(box == 'designerTextListBox' and translate == (text == h.textId), 'unexpected deployment callback')
+            assert(
+                box == 'designerTextListBox' and translate == (text == h.textId),
+                'unexpected deployment callback'
+            )
             if h.textId and row == 'designerTextListBoxrow1' then
                 assert(translate and text == h.textId, 'expected translated heading')
                 text = h.expected
