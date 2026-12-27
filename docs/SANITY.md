@@ -29,7 +29,7 @@ Combine independent checks where possible. Grade each separately. Log missed det
 
 ## Side job
 
-**27 Dec, Claude.** The [P237a stop](tests/bridge.md) found a mod still active from the previous test. Plan time to leave **all mods off** at the end of each modded Copy 2 run. Use the test copy's Mod Manager, not file edits. Allow the approved ordinary restart and photograph the empty list. No extra start or change after a stop. If a guard or the exit margin prevents cleanup, report the unresolved list before any new booking. A clean kit withdrawal alone does not prove a stock mod selection.
+**27 Dec, Claude.** The [P237a stop](tests/bridge.md) found a mod still active from the previous test. Plan time to leave **all mods off** at the end of each modded Copy 2 run. Use the test copy's Mod Manager, not file edits. If cleared to do so, untick the mod, confirm once and exit fully. The menu can reload without restarting the game. A hatched **Off – Pending Restart** is not a clean list. On the next authorised stock start, photograph every row off before playing. No separate warm-up. No extra start or change after a stop. If a guard or the exit margin prevents cleanup, report the unresolved list before any new booking. A clean kit withdrawal alone does not prove a stock mod selection.
 
 **24 Dec, Claude.** Tester1 plays copy 1, Tester2 copy 2. Both isolated starts proven. Coordinate quiet, separate loads. Play may overlap once settled; no trial starts. Reviews, merges and single-core checks may continue outside loads. Gemini and Claude grade independently. Earlier ordering rules below are historical.
 

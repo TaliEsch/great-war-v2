@@ -10,6 +10,12 @@ At 20:23 UTC Tester2 started the isolated second copy on `257e1e3e`, with the ne
 
 The pictures are the menu and the list, not a stock deployment. The [two copies](../SANITY.md#side-job) have separate screens but share settings. Do not edit those settings by hand, remove the mod or silently count a modified game as a stock control.
 
+## Why the box stayed hatched
+
+**P237-PREP · 20:31–20:36 UTC.** On the isolated copy without the add-on, only OvertheTop had a yellow check (`02`). Tester2 unticked it (`03`) and confirmed once at 20:33:47. The menu background changed (`03b`) but the row was still hatched (`04`): **Off – Pending Restart**. Tester2 cancelled and exited, without confirming twice or playing.
+
+Claude checked the process record: the same client and server ran throughout. The new choice was saved with zero enabled mods, but the old selection still applied to that process. A new background is not a restart. Check the list on the next approved cold start, not in an extra launch.
+
 ## What the player should see
 
 Use one unmodified offline skirmish against the computer. Keep the main menu and the Mod Manager list with nothing active or pending. Cancel without changes. Record the side and field, reach deployment, and show an infantry selection or an open unit card. If the card is only available during army selection, keep that pair and report it separately from deployment. Leave without placing the company or starting the battle. Show the return to the menu and exit normally.
