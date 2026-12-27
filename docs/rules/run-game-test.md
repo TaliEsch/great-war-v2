@@ -7,7 +7,7 @@ paths: tools/runner/**, workers/P*, docs/tests/**, ../real-game-run
 - Standing Tester1 and Tester2 play their own copies via `../real-game-run --mod <ZIP> [minutes]`.
 - Agree criteria with an independent evaluator before launch: a short dispatch for ordinary runs, a formal contract for milestones and releases. Only evaluators grade and promote `features.json`; the lead does not grade.
 - TEST state text first, screenshots as backup. The runner restores saves and retains `Player_settings_*.bin` and `remotecache.vdf`.
-- Name the checkpoint in the plan and GO. Never prelist a new name. The runner registers it after sealing. Only load a registered, verified save.
+- Name the checkpoint in the plan and GO. For capture use `P<number>-LABEL` with the run number only, no run suffix: P234b takes `P234-RELAY`. Use 1–32 uppercase letters, digits or hyphens in the label, first alphanumeric, at most 48 characters overall. Never prelist a new name. The runner registers it after sealing. Only load a registered, verified save.
 - After a mod change, allow one normal activation and automatic restart of the assigned mod alone in the same guarded run. Check warnings and the loaded list. For a question write `paused` in the phase log. For any stop, [stop immediately](../../workers/README.md#p-workers-only).
 - After two setup failures of the same kind, no third run until the cause is fixed and rehearsed.
 - Two failed runs on one feature: no third until the missing offline check exists.
