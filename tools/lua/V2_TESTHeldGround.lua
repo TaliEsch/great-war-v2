@@ -1,20 +1,34 @@
 -- Private Held Ground TEST setup only. Loads the full player V2_MarchOrders entry first.
--- Acts ONLY on Battle 1 of Verdun 19:2 (V2_VERDUN_D1_BOIS_DES_CAURES_1916) when no closing
--- Held Ground packet (df.hg.19.2) exists yet (never checks border battle_count): shortens
--- Battle 1 clock 1800 -> 45 s and wraps MainObjectiveTimerComplete outside V2_MarchOrders so
--- at battle timer expiry it flips A1 -> F2 and G1 -> F1, logs an immediate owner read-back,
--- waits 1 s on a one-shot settle timer (so any 1-tick-delayed ownership write lands before the
--- adjacent garrison can recapture A1), logs a second owner read-back, and then calls the prior
--- MainObjectiveTimerComplete (V2_MarchOrders decision freeze + stock battle end) exactly once.
--- On any flip or timer error, calls the prior MainObjectiveTimerComplete immediately and once.
--- On Battle 2 (whether same border or differing approach such as Metz->Verdun), df.hg.19.2
--- is present and this script stays 100% silent so pure unmodified player code runs.
+-- Battle 1 of Verdun 19:2 (when df.hg.19.2 is absent, never reading border battle_count):
+-- shortens clock 1800 -> 45 s and wraps MainObjectiveTimerComplete outside V2_MarchOrders to
+-- flip A1 -> F2 and G1 -> F1, log read1, wait 1 s on a one-shot settle timer, log read2, and
+-- call the prior MainObjectiveTimerComplete (freeze + stock end) exact once (falling back
+-- immediately and once on any refusal, flip error, or timer failure).
+-- Battle 2 of Verdun 19:2 (when df.hg.19.2 decodes against signed df.in with A1=F2): places
+-- three stock horizontal north FIRING_TRENCH_BASIC works (3 x 2 = 6 seats) at surveyed
+-- Capturable_Region_Allied_01 sites during GAME_PHASE_TACTICAL_PRE_BATTLE (before
+-- SetObjectiveText arms native work vetoes) and verifies faction, full footprint, capacity,
+-- and clear occupant counts so the 4-infantry forward cap can be tested without touching
+-- player code or gifting trenches in the normal build.
 local armed = require('MapScripts.V2_MarchOrders')
 
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D1_KEY = 'df.hg.19.2'
+local TICKET_KEY = 'df.in'
 local BATTLE1_TIMER_S = 45
 local SETTLE_DELAY_S = 1
+local FIXTURE_TYPE = 'FIRING_TRENCH_BASIC'
+local FIXTURE_FACING = 269.97802734375
+local FIXTURE_HALF_LEN = 960
+local FIXTURE_POS_TOL = 5
+local FIXTURE_MIN_CAP = 5
+local FIXTURE_WORK_CAP = 2
+local FIXTURE_REGION = 'Capturable_Region_Allied_01'
+local FIXTURE_SITES = {
+    { x = -9580, y = -8380 },
+    { x = -10060, y = -5980 },
+    { x = -6220, y = -4380 },
+}
 
 local function emit(text)
     if type(V2Engine) == 'table' and type(V2Engine.Log) == 'function' then
@@ -26,14 +40,26 @@ local function stop(reason, need, got)
     emit('stop reason=' .. reason .. ' need=' .. need .. ' got=' .. tostring(got):sub(1, 64))
 end
 
-local function missing_saved_hg()
+local function read_kv(key, api_reason, read_reason)
     if type(V2Engine) ~= 'table' or type(V2Engine.KV_Get) ~= 'function' then
-        stop('kv_api', 'V2Engine.KV_Get', type(V2Engine) == 'table' and type(V2Engine.KV_Get) or type(V2Engine))
-        return false
+        stop(
+            api_reason,
+            'V2Engine.KV_Get',
+            type(V2Engine) == 'table' and type(V2Engine.KV_Get) or type(V2Engine)
+        )
+        return false, nil
     end
-    local ok, val, err = pcall(V2Engine.KV_Get, VERDUN_D1_KEY)
+    local ok, val, err = pcall(V2Engine.KV_Get, key)
     if not ok or err ~= nil then
-        stop('kv_read', 'nil_or_packet', ok and err or val)
+        stop(read_reason, 'nil_or_packet', ok and err or val)
+        return false, nil
+    end
+    return true, val
+end
+
+local function missing_saved_hg()
+    local ok, val = read_kv(VERDUN_D1_KEY, 'kv_api', 'kv_read')
+    if not ok then
         return false
     end
     if val == nil then
@@ -46,7 +72,7 @@ local function missing_saved_hg()
     return false
 end
 
-local function battle1_eligible()
+local function is_verdun_d1_campaign()
     if not PG or PG.IsLoad or Get_Is_Campaign() ~= true then
         return false
     end
@@ -56,10 +82,11 @@ local function battle1_eligible()
     if Get_Instance_Name():upper() ~= VERDUN_D1 then
         return false
     end
-    if PGServer.Get_Current_Defender_Strategic_Region() ~= 19 then
-        return false
-    end
-    return missing_saved_hg()
+    return PGServer.Get_Current_Defender_Strategic_Region() == 19
+end
+
+local function battle1_eligible()
+    return is_verdun_d1_campaign() and missing_saved_hg()
 end
 
 local function resolve_factions()
@@ -97,6 +124,199 @@ local function shorten_timer()
     obj.main_timer_count = BATTLE1_TIMER_S
     emit('battle1 timer=45')
     return true
+end
+
+local function load_signed_a1_packet(raw_hg)
+    local ok_tk, ticket = read_kv(TICKET_KEY, 'fixture_ticket_api', 'fixture_ticket_read')
+    if not ok_tk or type(ticket) ~= 'string' or #ticket == 0 then
+        if ok_tk then
+            stop('fixture_ticket', 'signed_df_in', type(ticket))
+        end
+        return nil, nil
+    end
+    local ok_mod, hg = pcall(require, 'V2.Mechanics.held_ground')
+    local ok_data, hg_data = pcall(require, 'V2.Mechanics.held_groundData')
+    if not ok_mod or not ok_data or type(hg) ~= 'table' or type(hg_data) ~= 'table' then
+        stop('fixture_module', 'held_ground', ok_mod and hg_data or hg)
+        return nil, nil
+    end
+    local pkt = hg.decode_packet(raw_hg, ticket, hg_data)
+    if type(pkt) ~= 'table' then
+        stop('fixture_packet', 'signed_packet', 'invalid')
+        return nil, nil
+    end
+    if pkt.region ~= 19 or pkt.depth ~= 2 or pkt.instance ~= VERDUN_D1 or pkt.hq_fell ~= false then
+        stop('fixture_packet', 'verdun_d1_intact', tostring(pkt.region) .. ':' .. tostring(pkt.depth))
+        return nil, nil
+    end
+    if type(pkt.flags) ~= 'table' or pkt.flags.CAPTURE_POINT_ALLIED_01_000 ~= 'F2' then
+        return nil, nil
+    end
+    return pkt, hg
+end
+
+local function point_in_region(hg, x, y, region_name)
+    local ok, mask = pcall(PGGame.Get_Terrain_Region_Bits_At_Location, x, y)
+    if not ok or type(mask) ~= 'number' then
+        return false
+    end
+    local regions = hg.decode_regions(mask, PGGame.Get_Terrain_Region_Name)
+    return regions[region_name] == true
+end
+
+local function verify_fixture_footprint(ref, site, hg)
+    local ax, ay = PGGame.Get_Object_X(ref), PGGame.Get_Object_Y(ref)
+    local dx = type(ax) == 'number' and math.abs(ax - site.x) or nil
+    local dy = type(ay) == 'number' and math.abs(ay - site.y) or nil
+    if not dx or not dy or dx > FIXTURE_POS_TOL or dy > FIXTURE_POS_TOL then
+        stop('fixture_footprint', 'xy_tol_5', tostring(ax) .. ',' .. tostring(ay))
+        return false
+    end
+    if
+        not point_in_region(hg, ax, ay, FIXTURE_REGION)
+        or not point_in_region(hg, ax - FIXTURE_HALF_LEN, ay, FIXTURE_REGION)
+        or not point_in_region(hg, ax + FIXTURE_HALF_LEN, ay, FIXTURE_REGION)
+    then
+        stop('fixture_footprint', FIXTURE_REGION, tostring(ax) .. ',' .. tostring(ay))
+        return false
+    end
+    return true
+end
+
+local function verify_fixture_work(ref, why, site, allied, german, hg)
+    if not ref or PGGame.Is_Object_Valid(ref) ~= true then
+        stop('fixture_create', 'valid_ref', why or 'nil')
+        return nil
+    end
+    if type(PGGame.Get_Object_ID(ref)) ~= 'number' then
+        stop('fixture_id', 'number', type(PGGame.Get_Object_ID(ref)))
+        return nil
+    end
+    local kind = PGGame.Get_Object_Type_Name(ref)
+    if kind ~= FIXTURE_TYPE then
+        stop('fixture_type', FIXTURE_TYPE, kind)
+        return nil
+    end
+    local owner = PGGame.Get_Object_Owner_Player(ref)
+    local fac = owner and PGGame.Get_Player_Faction(owner) or nil
+    if owner ~= german.PlayerRef or fac ~= 'Faction2' then
+        stop('fixture_faction', 'Faction2', fac)
+        return nil
+    end
+    if not verify_fixture_footprint(ref, site, hg) then
+        return nil
+    end
+    local cap = PGGame.Get_Trench_Max_Occupation(ref)
+    if type(cap) ~= 'number' or cap ~= FIXTURE_WORK_CAP then
+        stop('fixture_cap', tostring(FIXTURE_WORK_CAP), cap)
+        return nil
+    end
+    local occ_g = PGGame.Get_Trench_Occupation(ref, german.PlayerRef)
+    local occ_a = PGGame.Get_Trench_Occupation(ref, allied.PlayerRef)
+    if occ_g ~= 0 or occ_a ~= 0 then
+        stop('fixture_occ', '0,0', tostring(occ_g) .. ',' .. tostring(occ_a))
+        return nil
+    end
+    return cap
+end
+
+local function fixture_apis_ready()
+    if type(PGServer.Request_Create_Structure) ~= 'function' then
+        stop('fixture_api', 'Request_Create_Structure', type(PGServer.Request_Create_Structure))
+        return false
+    end
+    for _, name in ipairs({
+        'Is_Object_Valid',
+        'Get_Object_ID',
+        'Get_Object_Type_Name',
+        'Get_Object_Owner_Player',
+        'Get_Player_Faction',
+        'Get_Object_X',
+        'Get_Object_Y',
+        'Get_Terrain_Region_Bits_At_Location',
+        'Get_Terrain_Region_Name',
+        'Get_Trench_Max_Occupation',
+        'Get_Trench_Occupation',
+    }) do
+        if type(PGGame[name]) ~= 'function' then
+            stop('fixture_api', 'PGGame.' .. name, type(PGGame[name]))
+            return false
+        end
+    end
+    return true
+end
+
+local function maybe_place_b2_fixture(raw_hg)
+    local allied, german = resolve_factions()
+    if not allied or not german then
+        return false
+    end
+    local pkt, hg = load_signed_a1_packet(raw_hg)
+    if not pkt or not hg then
+        return false
+    end
+    if not fixture_apis_ready() then
+        return false
+    end
+    local placed, total_cap = 0, 0
+    for _, site in ipairs(FIXTURE_SITES) do
+        local ref, why = PGServer.Request_Create_Structure(
+            german.PlayerRef,
+            FIXTURE_TYPE,
+            site.x,
+            site.y,
+            FIXTURE_FACING,
+            false,
+            true
+        )
+        local cap = verify_fixture_work(ref, why, site, allied, german, hg)
+        if not cap then
+            return false
+        end
+        placed = placed + 1
+        total_cap = total_cap + cap
+    end
+    if placed ~= #FIXTURE_SITES or total_cap < FIXTURE_MIN_CAP then
+        stop(
+            'fixture_total',
+            tostring(#FIXTURE_SITES) .. '/' .. tostring(FIXTURE_MIN_CAP),
+            placed .. '/' .. total_cap
+        )
+        return false
+    end
+    emit(
+        'battle2 fixture count='
+            .. placed
+            .. ' cap='
+            .. total_cap
+            .. ' type='
+            .. FIXTURE_TYPE
+            .. ' region='
+            .. FIXTURE_REGION
+    )
+    return true
+end
+
+local function handle_prebattle()
+    if not is_verdun_d1_campaign() then
+        return false
+    end
+    local ok_kv, raw_hg = read_kv(VERDUN_D1_KEY, 'kv_api', 'kv_read')
+    if not ok_kv then
+        return false
+    end
+    if raw_hg == nil then
+        return shorten_timer()
+    end
+    if type(raw_hg) ~= 'string' or #raw_hg == 0 then
+        stop('kv_value', 'nil_or_nonempty_string', type(raw_hg))
+        return false
+    end
+    local ok_fx, err_fx = pcall(maybe_place_b2_fixture, raw_hg)
+    if not ok_fx then
+        stop('fixture_error', 'ok', err_fx)
+    end
+    return false
 end
 
 local function arm_state()
@@ -242,6 +462,7 @@ local function install()
         return
     end
     local state = {
+        prebattle_done = false,
         shortened = false,
         in_battle = false,
         triggered = false,
@@ -251,8 +472,9 @@ local function install()
     local function on_phase(data, ...)
         if type(data) == 'table' then
             local name = data.PhaseName
-            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not state.shortened then
-                local ok, done = pcall(shorten_timer)
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not state.prebattle_done then
+                state.prebattle_done = true
+                local ok, done = pcall(handle_prebattle)
                 if not ok then
                     stop('timer_error', 'ok', done)
                 end
