@@ -170,6 +170,13 @@ function M.read_kv_packet(vstate)
     return CheatsRule.decode_kv(raw, CheatsData)
 end
 
+---Report whether the reviewed `AICheatsKV` adapter detects a live engine bridge in this VM.
+---@param vstate table?
+---@return boolean
+function M.is_kv_available(vstate)
+    return kv_is_tactical_return(vstate) ~= nil
+end
+
 ---Report whether an engine tactical-return transition is active or latched on `vstate`.
 ---@param vstate table?
 ---@return boolean
@@ -566,8 +573,8 @@ local function ensure_strategic_slot(rt, root, ai, vstate)
     return cur, false
 end
 
-local function is_provisional_tactical_return(root, tactical_ret)
-    if not tactical_ret then
+local function is_provisional_tactical_return(root, tactical_ret, from_init)
+    if from_init ~= true or not tactical_ret then
         return false
     end
     local cur = get_cheat_slot(root)
@@ -582,8 +589,9 @@ end
 ---@param vstate table
 ---@param on_update (fun(cheats: table, data: table))?
 ---@param kv_bridge table?
+---@param from_init boolean?
 ---@return table, table
-function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
+function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge, from_init)
     if type(rt) ~= 'table' or type(root) ~= 'table' or type(vstate) ~= 'table' then
         return {}, CheatsData
     end
@@ -601,9 +609,9 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     bind_server_listeners(rt, root, ai, vstate, on_update)
     local tactical_ret = is_tactical_return_active(vstate)
     -- On a battle-to-strategic return the engine runs throwaway InitializeAI() BEFORE PG_Load
-    -- restores the saved V2_BestAI_StratState root. Never clear the latch or overwrite Battle's
-    -- v2.ai_cheats KV packet during that provisional pre-PG_Load init.
-    if is_provisional_tactical_return(root, tactical_ret) then
+    -- restores the saved V2_BestAI_StratState root. Only defer on explicit `from_init == true`
+    -- so post-PG_Load OnBattleReturn/OnAIClearedToStart still initialize blank/backfilled slots.
+    if is_provisional_tactical_return(root, tactical_ret, from_init) then
         return {}, CheatsData
     end
     local st, fresh_init = ensure_strategic_slot(rt, root, ai, vstate)

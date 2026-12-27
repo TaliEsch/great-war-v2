@@ -15,6 +15,7 @@ if lua_root:sub(-1) ~= '/' then
     lua_root = lua_root .. '/'
 end
 local extracted_mode = type(arg) == 'table' and type(arg[1]) == 'string' and #arg[1] > 0
+local front_mode = extracted_mode and arg[2] == 'front'
 package.path = lua_root .. '?.lua;' .. package.path
 if not extracted_mode then
     package.preload['ModSettings.AICheatsKV'] = assert(loadfile('tools/lua/V2_AICheatsKV.lua'))
@@ -2099,10 +2100,12 @@ local function test_strategic_return_through_bestai_and_edge_cases()
         env.V2_BestAI_Strat_AttachWitness(load_witness_module().create())
     end
     env.InitializeAI(1, 1)
-    expect(
-        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_init', 1) ~= nil,
-        'V2_BestAI_Strategic logged strat_init via V2Engine.Log witness'
-    )
+    if not front_mode then
+        expect(
+            table.concat(printed, '\n'):find('%[V2_AICheats%] strat_init', 1) ~= nil,
+            'V2_BestAI_Strategic logged strat_init via V2Engine.Log witness'
+        )
+    end
     expect(signals1.ServerStrategicRegionCaptured ~= nil, 'registered ServerStrategicRegionCaptured')
     expect(signals1.ServerStrategicRegionDefended ~= nil, 'registered ServerStrategicRegionDefended')
     broadcast_set(handlers1, 'supply_bonus', '50')
@@ -2142,10 +2145,12 @@ local function test_strategic_return_through_bestai_and_edge_cases()
         has_sync_val(synced2, 'fast_reinforce', false) and has_sync_val(synced2, 'supply_bonus', '50'),
         'PG_Load return synced fast_reinforce=false and supply_bonus=50 without InitializeAI/OnAIClearedToStart'
     )
-    expect(
-        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
-        'PG_Load return logged strat_return via V2_BestAI_Strategic'
-    )
+    if not front_mode then
+        expect(
+            table.concat(printed, '\n'):find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'PG_Load return logged strat_return via V2_BestAI_Strategic'
+        )
+    end
     broadcast_set(handlers2, 'supply_bonus', 'preset')
     expect(
         approx(attrs2.ResourceToSupplyConversionRate, 1.10, 1e-4),
@@ -2652,21 +2657,26 @@ local function verify_p234a_return_and_cross_save(
         has_sync_val(c_b, 'supply_bonus', 'preset') and has_sync_val(c_b, 'fast_reinforce', false),
         'MapRelay manual load of Save B rejected stale Campaign A / abandoned src=T KV'
     )
-    local joined = table.concat(bridge_logs, '\n')
-    expect(
-        joined:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
-        'loader log captured strat_return on same-kit PG_Load return'
-    )
-    expect(
-        joined:find(
-            '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.1000',
-            1
-        ) ~= nil,
-        'loader log captured exact 1.1000 restoration'
-    )
+    if not front_mode then
+        local joined = table.concat(bridge_logs, '\n')
+        expect(
+            joined:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'loader log captured strat_return on same-kit PG_Load return'
+        )
+        expect(
+            joined:find(
+                '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.1000',
+                1
+            ) ~= nil,
+            'loader log captured exact 1.1000 restoration'
+        )
+    end
 end
 
 local function assert_p234a_loader_lines(bridge_logs)
+    if front_mode then
+        return
+    end
     local joined = table.concat(bridge_logs, '\n')
     expect(
         joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil,
@@ -3282,11 +3292,13 @@ local function test_p234b_provisional_init_return_trace()
         slot_a.values.supply_bonus == 'preset' and slot_a.values.fast_reinforce == false,
         'P234b Case A: reset preserved fast_reinforce=false'
     )
-    local joined_a = table.concat(bridge_logs, '\n')
-    expect(
-        joined_a:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
-        'P234b Case A logged strat_return'
-    )
+    if not front_mode then
+        local joined_a = table.concat(bridge_logs, '\n')
+        expect(
+            joined_a:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'P234b Case A logged strat_return'
+        )
+    end
 
     -- Case B: AI-first after PG_Load (OnBattleReturn runs BEFORE MapRelay first Options sync).
     local ai_b, _, h_b, c_b, attrs_b = boot_p234b_return_pair(
@@ -3360,6 +3372,79 @@ local function test_p234b_provisional_init_return_trace()
     )
 end
 
+local function find_registered_spec(client_msgs)
+    local found = nil
+    for i = 1, #client_msgs do
+        local m = client_msgs[i]
+        if m.msg == 'MODSETTINGS_REGISTER' and type(m.param) == 'string' then
+            local dec = Registry.decode_spec(m.param)
+            if type(dec) == 'table' and dec.mod_id == 'v2_ai_cheats' then
+                found = dec
+            end
+        end
+    end
+    return found
+end
+
+local function test_backfilled_slot_recovery_and_no_dll_honest_title()
+    -- 1. #912 medium regression: pre-cheats schema=3 save (blank backfilled slots.ai_cheats, initialized==nil)
+    -- returning from battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
+    -- OnBattleReturn / OnAIClearedToStart recovers the blank slot cleanly instead of wedging at {}.
+    local kv_store = {}
+    local kv_writes = 0
+    local tac_ret_box = { val = true }
+    local eng = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            kv_writes = kv_writes + 1
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = noop_fn,
+    }
+    local ai_p = { id = 'german_strat_ai' }
+    local attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 0.30 }
+    local ai_sb = make_strat_ai_sandbox(eng, attrs, ai_p)
+    -- Provisional pre-PG_Load InitializeAI still defers (0 KV writes).
+    ai_sb.InitializeAI(1, 1)
+    expect(kv_writes == 0, 'backfilled test: provisional InitializeAI deferred with 0 KV writes')
+    -- Simulate PG_Load restoring a legacy schema=3 save that lacks slots.ai_cheats (backfilled with initialized==nil).
+    local legacy_root = copy_engine_save(ai_sb.V2_BestAI_Strat_StoreRoot())
+    legacy_root.slots.ai_cheats = nil
+    ai_sb.V2_BestAI_StratState = { disabled = false, root = legacy_root }
+    -- Post-PG_Load OnBattleReturn (from_init ~= true) must initialize the blank backfilled slot cleanly!
+    ai_sb.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_sb.TGWStrategicAI })
+    local recovered = ai_sb.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        recovered.initialized == true and (recovered.campaign_nonce or 0) > 0 and kv_writes == 1,
+        'post-PG_Load OnBattleReturn recovered blank backfilled schema=3 slot instead of wedging'
+    )
+
+    -- 2. Honest no-add-on fallback: without V2Engine, MapRelay keeps heading 'AI Cheats' and adds Claude's
+    -- player-facing notice line under it; with add-on live, subtitle is omitted.
+    local expected_sub = 'Changes here do not carry over between the campaign map and battles. '
+        .. 'Install the Great War V2 add-on for that.'
+    local _, h_nodll, c_nodll = make_map_relay_sandbox('strategic', nil, ai_p, noop_fn)
+    dispatch_server_msg(h_nodll, 'MODSETTINGS_REQUEST_SYNC', '')
+    local nodll_spec = find_registered_spec(c_nodll)
+    expect(
+        type(nodll_spec) == 'table' and nodll_spec.title == 'AI Cheats' and nodll_spec.subtitle == expected_sub,
+        'no-add-on MapRelay registered heading AI Cheats + player-facing carry-over subtitle'
+    )
+    local _, h_dll, c_dll = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    dispatch_server_msg(h_dll, 'MODSETTINGS_REQUEST_SYNC', '')
+    local dll_spec = find_registered_spec(c_dll)
+    expect(
+        type(dll_spec) == 'table' and dll_spec.title == 'AI Cheats' and dll_spec.subtitle == nil,
+        'add-on-present MapRelay registered heading AI Cheats with no carry-over warning subtitle'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -3371,10 +3456,16 @@ test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()
 test_two_vm_production_kv_handoff_and_return()
 test_unreadable_kv_leaves_stock_ai_unchanged()
-test_passive_witness_logs_applied_values()
+if front_mode then
+    local ok_witness = pcall(require, 'AI.V2_TESTAiCheats')
+    expect(not ok_witness, 'player front extraction must omit TEST witness V2_TESTAiCheats')
+else
+    test_passive_witness_logs_applied_values()
+end
 test_strategic_return_through_bestai_and_edge_cases()
 test_p234a_log_replay_and_three_sandbox_routing()
 test_map_relay_wrapper_composition()
 test_map_relay_manual_load_and_inflight_isolation()
 test_p234b_provisional_init_return_trace()
+test_backfilled_slot_recovery_and_no_dll_honest_title()
 print('test_ai_cheats: OK')

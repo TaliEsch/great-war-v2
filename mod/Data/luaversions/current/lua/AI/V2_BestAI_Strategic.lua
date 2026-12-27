@@ -402,7 +402,7 @@ local function apply_free_tech_policy(ai, cheats)
     end
 end
 
-local function sync_ai_cheats(ai, tactical_return)
+local function sync_ai_cheats(ai, tactical_return, from_init)
     if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync then
         return HOST.cheats
     end
@@ -428,7 +428,8 @@ local function sync_ai_cheats(ai, tactical_return)
             HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
             apply_free_tech_policy(ai, HOST.cheats)
         end,
-        HOST.cheat_vstate.kv_bridge
+        HOST.cheat_vstate.kv_bridge,
+        from_init == true
     )
     HOST.cheat_vstate.in_sync = false
     if ok and type(resolved) == 'table' then
@@ -1028,7 +1029,7 @@ function InitializeAI(player_id, faction_type)
                 { self = TGWStrategicAI }
             )
         end
-        sync_ai_cheats(TGWStrategicAI)
+        sync_ai_cheats(TGWStrategicAI, false, true)
         local sd = analyze_front_and_set_limits(TGWStrategicAI)
         emit_witness('on_init', TGWStrategicAI, sd)
     end

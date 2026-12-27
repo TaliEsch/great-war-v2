@@ -1,4 +1,4 @@
-# The Great War V2 0.26 · Deep Front and campaign orders
+# The Great War V2 0.27 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -76,6 +76,14 @@ Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00.
 ## Battle & campaign · Enemy Commander (Stage 1+2+5 tactical + Stage 4 personas + Stage 6a+6b strategic)
 
 Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both pairing Stage 4 general personas (`general_personas{,Data}.lua`) at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: Stage 5 Design-C doctrine-and-persona tactical trench siting (`trench_siting{,Data}.lua` + `V2_AI_TrenchSiting.lua`, zero free-Supply supplements, strict kept-trench & wrong-way capture protection), yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus four locked-pole seeded personas with decaying fog-legal habit adaptation, dynamic campaign corps/attack limits with two-tier gold floors, and need-based frontline building (capped at 2 structures/turn).
+
+## Campaign & battle · Mod Settings and AI Cheats
+
+Open the **MODS** button from the campaign or battle options menu to view **AI Cheats**. Every setting starts off or on its ordinary difficulty preset, so nothing changes in a normal campaign or skirmish unless you turn an option on.
+
+- **Available options.** Adjust campaign AI Supply conversion, AI battle Supply bonus, faster AI reinforcement cadence, two-company reinforcement bursts, and AI unit health or damage modifiers. Skirmishes keep their usual rules and do not load the campaign settings relays.
+- **Without the add-on.** You can still open and change the settings on the current screen, and the panel notes that changes will not carry over between the campaign map and battles unless the Great War V2 add-on is installed.
+- **Test status.** Campaign and mid-battle toggles, live Supply and reinforcement changes, and mid-battle resets passed in [isolated play](tests/ai-cheats.md). Returning a mid-battle toggle back to the campaign map with the post-test fix is verified offline only and has not yet been checked in a live campaign.
 
 ## Internal access only
 

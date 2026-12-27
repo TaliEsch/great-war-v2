@@ -288,6 +288,44 @@ PAINTED = (
     ),
     *(f"FAR_MAP_{letter}_{order}_SIDE_{side}" for letter in "KLM" for order in ("NORMAL", "REVERSED") for side in "AB"),
 )
+# Build 17044257: all 195 instantiable stock campaign battlefields (FAR_20x22_MAP_03.lua),
+# excluding multiplayer (*_MP) and POC test maps. Verified against Instances.xml when stock is present.
+_CAMPAIGN_FAMILIES = (
+    ("FAR_20x22_MAP_03", ("1916", "1918")),
+    ("FAR_20x22_MAP_04", ("1915", "1917")),
+    ("FAR_20x22_MAP_05", ("1916", "1918")),
+    ("FAR_20x22_MAP_06", ("1916", "1918")),
+    ("FAR_20x25_MAP_01", ("1916", "1918")),
+    ("FAR_20x25_MAP_02", ("1916", "1918")),
+    ("FAR_20x25_MAP_02_V1", ("1916", "1918")),
+    ("FAR_20x25_MAP_03", ("1916", "1918")),
+    ("FAR_20x25_MAP_03_V1", ("1916", "1918")),
+    ("FAR_20x25_MAP_04", ("1916", "1918")),
+    ("FAR_20x25_MAP_05", ("1916", "1918")),
+    ("FAR_20x25_MAP_06", ("1916", "1918")),
+    ("FAR_22x25_MAP_01", ("1916", "1918")),
+    ("FAR_25x22_MAP_01", ("1916", "1918")),
+    ("FAR_30x22_MAP_01", ("1916", "1918")),
+)
+CAMPAIGN_BATTLEFIELDS = (
+    *(
+        name
+        for fam, yrs in _CAMPAIGN_FAMILIES
+        for name in (
+            fam,
+            *(f"{fam}_{y}" for y in yrs),
+            *(f"{fam}_000_{army}" for army in ("ALLIED", "GERMAN")),
+            *(f"{fam}_000_{army}_{y}" for army in ("ALLIED", "GERMAN") for y in yrs),
+        )
+    ),
+    *(f"FAR_20x22_MAP_{n}" for n in ("07", "08", "09", "10")),
+    *(
+        f"FAR_MAP_{letter}_{order}_SIDE_{side}"
+        for letter in (*"ABCDEFGHIJKLM", "I_V1")
+        for order in ("NORMAL", "REVERSED")
+        for side in "AB"
+    ),
+)
 GROUND_AURAS = {
     **{
         f"Capturable_Region_{army}_{flag}": f"Capture_Point_{army}_01_Aura_Effect_Generator"
@@ -319,14 +357,9 @@ EXTERNAL = {
     "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
-    "Instance": "FAR_20x25_MAP_02_000_ALLIED "
-    "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
-    "FAR_20x22_MAP_03_000_GERMAN FAR_20x22_MAP_03_000_GERMAN_1916 FAR_20x22_MAP_03_000_GERMAN_1918 "
-    "FAR_20x25_MAP_03_V1_000_GERMAN FAR_20x25_MAP_03_V1_000_GERMAN_1916 FAR_20x25_MAP_03_V1_000_GERMAN_1918 "
-    "FAR_22x25_MAP_01_000_ALLIED FAR_22x25_MAP_01_000_ALLIED_1916 FAR_22x25_MAP_01_000_ALLIED_1918 "
-    "FAR_20x25_MAP_01_000_ALLIED FAR_20x25_MAP_01_000_ALLIED_1916 FAR_20x25_MAP_01_000_ALLIED_1918 "
-    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
-    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(PAINTED),
+    "Instance": "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance "
+    "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
