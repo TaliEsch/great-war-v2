@@ -29,7 +29,7 @@ In five more regions the German advance runs from the bottom of the screen towar
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
 - **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
 
-At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. Try the farm hollow or the drier saddle beside Grand Bois.
+At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
