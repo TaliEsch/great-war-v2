@@ -545,9 +545,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
-    elseif mode == 'partial' then
+    elseif mode == 'partial' or mode == 'blocked' then
+        -- Both sites passed planning. One or both now fail before writing.
         t.refuse = function(_, _, probe)
-            return probe == 3
+            return probe == 3 or mode == 'blocked' and probe == 4
         end
     end
     local offer = { target = t.field, standing = true, relief = true }
@@ -560,9 +561,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
         confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
         confirm(t.log:find('DF deployment stock line kept', 1, true))
     else
-        local partial = mode == 'partial'
-        confirm(t.writes == (partial and 1 or 2) and t.probes == 4, t.log)
-        confirm(notices[#notices] == (partial and 'Reserve line incomplete' or 'Reserve trenches built'), t.log)
+        local expected = { complete = 2, partial = 1, blocked = 0 }
+        confirm(t.writes == expected[mode] and t.probes == 4, t.log)
+        local prefix = mode == 'complete' and 'Reserve' or 'Gaps - reserve'
+        confirm(notices[#notices] == prefix .. ' trenches built: ' .. t.writes, t.log)
     end
     confirm(not t.log:find('stop reason=', 1, true))
 end
@@ -570,7 +572,7 @@ end
 return function(confirm, fixture, source, make, fresh, relief)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
-    for _, mode in ipairs({ 'stock', 'partial', 'complete' }) do
+    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked' }) do
         fallback(confirm, lib, fresh, relief, true, mode)
         fallback(confirm, lib, fresh, relief, false, mode)
     end

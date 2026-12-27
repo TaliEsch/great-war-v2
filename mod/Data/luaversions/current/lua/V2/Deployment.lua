@@ -163,7 +163,8 @@ local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
     if t.relief then
-        t.host.notice(status == 'complete' and 'Reserve trenches built' or 'Reserve line incomplete')
+        local prefix = status == 'partial' and 'Gaps - reserve' or 'Reserve'
+        t.host.notice(prefix .. ' trenches built: ' .. receipt.trenches[t.player])
         return
     end
     -- A mixed audit can be partial because of the other army alone,
