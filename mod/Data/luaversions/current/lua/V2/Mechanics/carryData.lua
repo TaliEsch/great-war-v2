@@ -39,7 +39,8 @@
 ---@field connected boolean
 ---@field roster boolean
 ---@field frame? string
----@field datedOpening? boolean # A new border can start at age zero.
+---@field datedOpening? boolean # Registered stock opening with multiple appearances.
+---@field newBorders? boolean # A new approach can start at age zero.
 ---@field ordinary? boolean Player field, never the scripted checks.
 ---@field maximum? integer Native capture levels on that field.
 ---@field defender? string Strategic faction from the matched approach.

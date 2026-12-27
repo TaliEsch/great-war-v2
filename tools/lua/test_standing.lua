@@ -124,6 +124,29 @@ local function defender(route)
     return route.defender == 'Faction1_Strategic' and 'F1' or 'F2'
 end
 
+-- A brand-new border can reach an old battlefield. Arming the next depth
+-- previews it with the age on the closing report, not a fabricated later age.
+local function freshBorder(confirm, env, transport, standing, north)
+    local map = assert(env.depth.field(env.depthData, 32, 1, 0, 0))
+    local first = env.carry.battle(env.carryData, map, 0, 0, env.rt.util)
+    local pair = env.rt.util.copy(north.first)
+    for _, report in ipairs({ pair.opening, pair.report }) do
+        report.instance, report.age, report.previous = first.instance, 0, 0
+    end
+    local session = env.ground.open(env)
+    session.record(first, pair)
+    local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
+    local box = bridge(transport)
+    local cold = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, cold)
+    confirm(cold.book.fields['32:1'].age == 0 and box.rules['32:2:ALLIED:override'])
+    local nextMap = assert(env.depth.field(env.depthData, 32, 2, 0, 0))
+    local nextField = env.carry.battle(env.carryData, nextMap, 0, 0, env.rt.util)
+    local plan = standing.plan(env, box.api, cold.ticket, nextField)
+    confirm(not plan.returning and plan.count == 2 and plan.report.age == 0)
+    confirm(not pcall(env.carry.battle, env.carryData, nextMap, -1, 0, env.rt.util))
+end
+
 -- Publish one contested result per region alongside the full works history.
 -- Capture names exercise the protocol, not a physical census of these fields.
 local function disputed(env, saved)
@@ -262,6 +285,7 @@ return function(confirm, env, transport, lib, north, south, deep, campaign)
     env.ground = lib('V2_Front_GroundBook')
     local original = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    freshBorder(confirm, env, transport, standing, north)
     env.held_ground = lib('Mechanics/held_ground')
     env.held_groundData = lib('Mechanics/held_groundData')
     env.held_ground_rt = lib('V2_HeldGround')
