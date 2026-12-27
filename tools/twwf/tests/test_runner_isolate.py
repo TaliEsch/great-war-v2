@@ -308,14 +308,14 @@ class IsolateTest(unittest.TestCase):
             probe.bind(("127.0.0.1", 0))
             return probe.getsockname()[1]
 
-    def _wait_net_tokens(self, proc, net_file, timeout=4.0):
+    def _wait_net_tokens(self, proc, net_file, expected=3, timeout=4.0):
         deadline = time.monotonic() + timeout
         tokens = []
         while time.monotonic() < deadline:
             self.assertIsNone(proc.poll(), "link-inner exited before publishing net anchor")
             if net_file.is_file():
                 tokens = net_file.read_text().split()
-                if len(tokens) == 3:
+                if len(tokens) == expected:
                     return tokens
             time.sleep(0.05)
         return tokens
