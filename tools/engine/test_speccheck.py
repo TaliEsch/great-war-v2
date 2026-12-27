@@ -484,9 +484,10 @@ class SpecCheckTests(unittest.TestCase):
     def test_client_bridge_cli(self) -> None:
         pe_bytes, s2, br, co = _build_fixture_pe_and_specs()
         pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        _, br_kv, _ = speccheck.parse_spec_lines(br)
         ch_spec = (
             f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
-            f"file_sha256={pe_sha}\nimage_size=0x10000\nlog_only=1\n"
+            f"file_sha256={pe_sha}\nimage_size={br_kv['image_size']}\nlog_only=1\n"
             "enable_bridge=1\nenable_held_ground=0\nenable_scars=0\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
