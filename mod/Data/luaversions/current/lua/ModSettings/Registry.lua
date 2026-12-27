@@ -334,6 +334,15 @@ local function build_values(items, prev)
     return vals
 end
 
+---@param v any
+---@return string?
+local function optional_nonempty_string(v)
+    if type(v) == 'string' and #v > 0 then
+        return v
+    end
+    return nil
+end
+
 ---@param reg ModSettingsRegistry
 ---@param spec any
 ---@return boolean, string
@@ -352,11 +361,10 @@ function M.register(reg, spec)
     if not items or not by_key then
         return false, err or 'invalid settings'
     end
-    local subtitle = (type(spec.subtitle) == 'string' and #spec.subtitle > 0) and spec.subtitle or nil
     reg.mods[spec.mod_id] = {
         mod_id = spec.mod_id,
         title = spec.title,
-        subtitle = subtitle,
+        subtitle = optional_nonempty_string(spec.subtitle),
         version = type(spec.version) == 'string' and spec.version or '0.0',
         order = order,
         settings = items,
