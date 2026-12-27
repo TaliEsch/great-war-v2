@@ -60,8 +60,9 @@ fields rather than changing the surface at the limit of the ridge woods.
 ## Forks and relief to verify before saving
 
 R08 starts on R07 beyond the southern limit of play. R16 finishes on
-R01, 440 units short of the east edge of D1. Pin those two junctions
-against automatic rim projection. Keep full widths through the fork;
+R01, 440 units short of the east edge of D1. R17 ends on the centre
+line of R16, 260 units short of the north rim. Pin all three junctions
+against automatic rim projection. Keep full widths through each fork;
 there is no extra arm to the rim. Review R12 at the transfer against
 the *built* parent, not a new spline across the old ground.
 
