@@ -2206,7 +2206,7 @@ DWORD arm_carryover(const ObserveHost* host, const carryover_spec::CarryoverSpec
         const SrwExclusiveGuard guard(st.state_lock);
         st.recreate_req = {.allow = true};
         st.recreate_rule_count = 0U;
-        st.veto_circle_count.store(0U, std::memory_order_relaxed);
+        clear_veto_circles_locked(st);
         st.last_launch = {};
         st.last_suppressed = {};
     }
