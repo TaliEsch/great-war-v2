@@ -481,16 +481,118 @@ class SpecCheckTests(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn("non_lf_or_missing_trailing_newline", out.getvalue())
 
+    def test_client_bridge_cli(self) -> None:
+        pe_bytes, s2, br, co = _build_fixture_pe_and_specs()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        _, br_kv, _ = speccheck.parse_spec_lines(br)
+        ch_spec = (
+            f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
+            f"file_sha256={pe_sha}\nimage_size={br_kv['image_size']}\nlog_only=1\n"
+            "enable_bridge=1\nenable_held_ground=0\nenable_scars=0\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            srv = root / "server.bin"
+            cli = root / "client.bin"
+            srv.write_bytes(pe_bytes)
+            cli.write_bytes(pe_bytes)
+            specs = root / "specs"
+            specs.mkdir()
+            (specs / "step2.spec").write_text(s2, "ascii")
+            (specs / "bridge.spec").write_text(br, "ascii")
+            (specs / "carryover.spec").write_text(co, "ascii")
+            (specs / "client_host.spec").write_text(ch_spec, "ascii")
+            (specs / "client_bridge.spec").write_text(br, "ascii")
+
+            with mock.patch.object(speccheck, "EXPECTED_SERVER_SHA256", pe_sha):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(["--server-bin", str(srv), "--client-bin", str(cli), "--spec-dir", str(specs)])
+                self.assertEqual(rc, 0, out.getvalue())
+                self.assertIn("client_host.spec", out.getvalue())
+                self.assertIn("client_bridge.spec", out.getvalue())
+                self.assertIn("VERDICT: PASS", out.getvalue())
+
+                # Tampered client binary fails SHA-256 check cleanly against client_host.spec
+                bad_cli = root / "bad_client.bin"
+                bad_cli.write_bytes(pe_bytes + b"\x00")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(
+                        ["--server-bin", str(srv), "--client-bin", str(bad_cli), "--spec-dir", str(specs)]
+                    )
+                self.assertEqual(rc, 1)
+                self.assertIn("client_host:client_binary_invalid_or_sha256_mismatch", out.getvalue())
+
+    def test_client_baseline_10_entry_pin_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle"
+            mods = bundle / "tgwv2_modules"
+            mods.mkdir(parents=True)
+            for rel in speccheck.CLIENT_BASELINE_PIN_ORDER:
+                fp = bundle / rel
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_bytes(f"synthetic:{rel}\n".encode("ascii"))
+
+            def _write_pin(entries: tuple[str, ...]) -> None:
+                pin_path = bundle / "pin"
+                if pin_path.exists():
+                    pin_path.chmod(0o600)
+                lines = ["P237a " + ("a" * 64)]
+                for rel in entries:
+                    dig = hashlib.sha256((bundle / rel).read_bytes()).hexdigest()
+                    lines.append(f"{dig}  {rel}")
+                pin_path.write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+                pin_path.chmod(0o400)
+
+            # 8-entry server pin passes include_client=False, fails include_client=True.
+            _write_pin(speccheck.STEP4_PIN_ORDER)
+            errs8_srv, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=False)
+            self.assertEqual(errs8_srv, [])
+            errs8_cli, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertIn("pin:line_count_mismatch", errs8_cli)
+
+            # 10-entry client baseline pin passes include_client=True, fails include_client=False.
+            _write_pin(speccheck.CLIENT_BASELINE_PIN_ORDER)
+            errs10_cli, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertEqual(errs10_cli, [])
+            errs10_srv, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=False)
+            self.assertIn("pin:line_count_mismatch", errs10_srv)
+
+            # Tampering client_host.spec breaks the 10-entry pin cleanly.
+            (bundle / "tgwv2_modules/client_host.spec").write_bytes(b"tampered\n")
+            errs10_bad, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertIn("pin:tgwv2_modules/client_host.spec:sha256_mismatch", errs10_bad)
+
     def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
         s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))
         br_order, br_kv, br_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "bridge.spec").read_text("ascii"))
+        ch_order, ch_kv, ch_errs = speccheck.parse_spec_lines(
+            (ENGINE_SPECS_DIR / "client_host.spec").read_text("ascii")
+        )
+        cb_order, cb_kv, cb_errs = speccheck.parse_spec_lines(
+            (ENGINE_SPECS_DIR / "client_bridge.spec").read_text("ascii")
+        )
         co_order, co_kv, co_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "carryover.spec").read_text("ascii"))
 
         self.assertEqual(s2_errs, [])
         self.assertEqual(br_errs, [])
+        self.assertEqual(ch_errs, [])
+        self.assertEqual(cb_errs, [])
         self.assertEqual(co_errs, [])
         self.assertEqual(tuple(s2_order), speccheck.STEP2_REQUIRED_KEYS)
         self.assertEqual(tuple(br_order), speccheck.BRIDGE_KEYS)
+        self.assertEqual(tuple(ch_order), speccheck.CLIENT_HOST_KEYS)
+        self.assertEqual(ch_kv["schema"], "1")
+        self.assertEqual(ch_kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(ch_kv["log_only"], "1")
+        self.assertEqual(ch_kv["enable_bridge"], "1")
+        self.assertEqual(ch_kv["enable_held_ground"], "0")
+        self.assertEqual(ch_kv["enable_scars"], "0")
+        self.assertEqual(ch_kv["image_size"], cb_kv["image_size"])
+        self.assertEqual(tuple(cb_order), speccheck.BRIDGE_KEYS)
+        self.assertEqual(cb_kv["build"], speccheck.EXPECTED_BUILD)
+        self.assertEqual(cb_kv["log_only"], "1")
         expected_co_keys = (
             "schema",
             "build",

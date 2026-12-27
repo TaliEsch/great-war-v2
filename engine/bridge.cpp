@@ -148,8 +148,13 @@ struct BridgeState {
     std::array<VmSlot, kMaxVms> vms{};
 };
 
+bool is_client_only(const BridgeState& st) {
+    return st.host.client_only;
+}
+
 bool has_carryover(const BridgeState& st) {
-    return st.host.ext != nullptr && st.host.ext->abi == kAbi && st.host.ext->size == sizeof(CarryoverOps);
+    return !is_client_only(st) && st.host.ext != nullptr && st.host.ext->abi == kAbi &&
+           st.host.ext->size == sizeof(CarryoverOps);
 }
 
 bool has_workshop_bridge(const BridgeState& st) {
@@ -1573,13 +1578,17 @@ SandboxSlots require_sandbox_table(const LuaApi& api, LuaState* state) {
 
 bool build_and_bind_sandbox(const BridgeState& st, LuaState* state, SandboxSlots slots, int blacklist_idx) {
     const LuaApi& api = st.api;
+    const bool expose_v2 = !is_client_only(st);
+    const bool expose_tgwv2 = has_workshop_bridge(st);
     api.createtable(state, 0, 1);
-    api.createtable(state, 0, has_workshop_bridge(st) ? 2 : 1);
-    if (!push_v2engine_proxy(st, state, blacklist_idx)) {
-        return false;
+    api.createtable(state, 0, (expose_v2 ? 1 : 0) + (expose_tgwv2 ? 1 : 0));
+    if (expose_v2) {
+        if (!push_v2engine_proxy(st, state, blacklist_idx)) {
+            return false;
+        }
+        api.setfield(state, -2, "V2Engine");
     }
-    api.setfield(state, -2, "V2Engine");
-    if (has_workshop_bridge(st)) {
+    if (expose_tgwv2) {
         if (!push_tgwv2_store_proxy(st, state, blacklist_idx)) {
             return false;
         }
@@ -1635,7 +1644,11 @@ void install_sandbox_hook(const BridgeState& st, LuaState* state) {
     const DWORD vm_id = finalize_vm_slot(state);
     std::array<char, 128> body{};
     const int n =
-        _snprintf(body.data(), body.size(), "event=bridge_attach vm=%lu mode=sandbox_metatable blacklist=1", vm_id);
+        is_client_only(st)
+            ? _snprintf(body.data(), body.size(), "event=bridge_attach vm=%lu mode=client_tgwv2 tgwv2=%u blacklist=1",
+                        vm_id, has_workshop_bridge(st) ? 1U : 0U)
+            : _snprintf(body.data(), body.size(), "event=bridge_attach vm=%lu mode=sandbox_metatable blacklist=1",
+                        vm_id);
     if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
         emit_utc_event({body.data(), static_cast<std::size_t>(n)});
     }
@@ -1825,6 +1838,9 @@ DWORD arm_bridge(const ObserveHost* host, const BridgeSpec* layout, HookErr* hoo
         return 0UL;
     }
     st.host = *host;
+    if (st.host.client_only) {
+        st.host.ext = nullptr;
+    }
     st.spec = *layout;
     st.api = bound_api;
     st.before_cache_vm.store(nullptr, std::memory_order_release);

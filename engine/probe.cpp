@@ -8,12 +8,37 @@
 
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
+#include "client_host_spec.hpp"
 #include "maps.hpp"
 #include "marker.hpp"
 #include "spec.hpp"
 #include "step.hpp"
 namespace tgwv2 {
 namespace {
+enum class HostKind : std::uint8_t {
+    kServer = 1,
+    kClient = 2,
+};
+bool detect_host_kind(const Path& exe, HostKind& kind) {
+    const std::wstring_view view(exe.data());
+    if (view.ends_with(L"\\InstanceServerG64.exe")) {
+        kind = HostKind::kServer;
+        return true;
+    }
+    if (view.ends_with(L"\\ClientG64.exe")) {
+        kind = HostKind::kClient;
+        return true;
+    }
+    return false;
+}
+const char* host_process_name(HostKind kind) {
+    return kind == HostKind::kClient ? "ClientG64.exe" : "InstanceServerG64.exe";
+}
+bool file_exists_no_reparse(const Path& path) {
+    const DWORD attrs = GetFileAttributesW(path.data());
+    constexpr DWORD kBad = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & kBad) == 0UL;
+}
 std::atomic<bool>& attach_trigger() {
     static constinit std::atomic<bool> flag{false};
     return flag;
@@ -26,7 +51,11 @@ struct WorkerScratch {
     bridge_spec::BridgeSpec bridge_layout{};
     std::array<char, carryover_spec::kMaxSpecBytes> raw_carryover_spec{};
     carryover_spec::CarryoverSpec carryover_layout{};
+    std::array<char, client_host_spec::kMaxSpecBytes> raw_client_host_spec{};
+    client_host_spec::ClientHostSpec client_host_layout{};
     spec::Step1Spec swap_layout{};
+    std::array<char, 768> disarmed_diag{};
+    DWORD disarmed_diag_len = 0;
 };
 WorkerScratch& worker_scratch() {
     static WorkerScratch scratch{};
@@ -92,51 +121,54 @@ bool record_step0(HANDLE log, const Status& status) {
     return size > 0 && static_cast<size_t>(size) < line.size() &&
            write_flushed(log, line.data(), static_cast<DWORD>(size));
 }
-int format_step_line1(std::array<char, 256>& line, DWORD step, DWORD path_ok, PinStatus pin) {
+int format_step_line1(std::array<char, 256>& line, DWORD step, HostKind kind, DWORD path_ok, PinStatus pin) {
     SYSTEMTIME time{};
     GetSystemTime(&time);
     const char* const trigger = attach_trigger().load(std::memory_order_acquire) ? "attach" : "forward";
     return _snprintf(line.data(), line.size(),
-                     "utc=%04d-%02d-%02dT%02d:%02d:%02dZ process=InstanceServerG64.exe pid=%lu revision=%s "
+                     "utc=%04d-%02d-%02dT%02d:%02d:%02dZ process=%s pid=%lu revision=%s "
                      "build=17044257 step=%lu trigger=%s marker=1 path=%lu match=%lu pin_err=%lu\n",
-                     time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond, GetCurrentProcessId(),
-                     kGit, step, trigger, path_ok, pin.matched, pin.error);
+                     time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond,
+                     host_process_name(kind), GetCurrentProcessId(), kGit, step, trigger, path_ok, pin.matched,
+                     pin.error);
 }
-bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, const ArmedStatus& status) {
-    std::array<char, 352> line2{};
-    int size = 0;
-    if (step == 4UL) {
-        size = _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
-            "mode=carryover log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
-            status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    } else if (step == 3UL) {
-        size = _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=bridge log_only=%lu hooks=%lu "
-            "hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err),
-            status.shutdown);
-    } else if (step == 2UL) {
-        size = _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s table=%lu table_err=%s entries=%lu "
-            "mode=swap hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
-            status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    } else {
-        size = _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=observe hooks=%lu hook_err=%s "
-            "armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kind, const ArmedStatus& status) {
+    const int head =
+        _snprintf(line2.data(), line2.size(), "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s ",
+                  status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+                  spec_err_name(status.obs.spec_err));
+    if (head <= 0 || static_cast<size_t>(head) >= line2.size()) {
+        return -1;
     }
+    char* const dst = &line2[static_cast<size_t>(head)];
+    const size_t rem = line2.size() - static_cast<size_t>(head);
+    int tail = -1;
+    if (kind == HostKind::kClient) {
+        tail = _snprintf(dst, rem, "mode=client_host log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 4UL) {
+        tail = _snprintf(dst, rem,
+                         "table=%lu table_err=%s entries=%lu mode=carryover log_only=%lu hooks=%lu hook_err=%s "
+                         "armed=0 shutdown=%lu\n",
+                         status.table_ok, maps::table_err_name(status.table_err), status.entries, status.log_only,
+                         status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 3UL) {
+        tail = _snprintf(dst, rem, "mode=bridge log_only=%lu hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
+    } else if (step == 2UL) {
+        tail = _snprintf(dst, rem,
+                         "table=%lu table_err=%s entries=%lu mode=swap hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.table_ok, maps::table_err_name(status.table_err), status.entries, status.obs.hooks,
+                         hook_err_name(status.obs.hook_err), status.shutdown);
+    } else {
+        tail = _snprintf(dst, rem, "mode=observe hooks=%lu hook_err=%s armed=0 shutdown=%lu\n", status.obs.hooks,
+                         hook_err_name(status.obs.hook_err), status.shutdown);
+    }
+    return (tail > 0 && std::cmp_less(tail, rem)) ? (head + tail) : -1;
+}
+bool record_disarmed(HANDLE log, std::string_view line1, DWORD step, HostKind kind, const ArmedStatus& status) {
+    std::array<char, 352> line2{};
+    const int size = format_disarmed_line2(line2, step, kind, status);
     return size > 0 && static_cast<size_t>(size) < line2.size() &&
            write_flushed(log, line1.data(), static_cast<DWORD>(line1.size())) &&
            write_flushed(log, line2.data(), static_cast<DWORD>(size));
@@ -228,10 +260,24 @@ SpecErr read_carryover_spec(const Path& path, WorkerScratch& scratch) {
                ? SpecErr::kNone
                : SpecErr::kParse;
 }
-HANDLE open_log(const marker::Config& cfg) {
+SpecErr read_client_host_spec(const Path& path, WorkerScratch& scratch) {
+    const SmallFileRead res =
+        read_small_file(path, scratch.raw_client_host_spec.data(), scratch.raw_client_host_spec.size());
+    if (!res.opened) {
+        return SpecErr::kOpen;
+    }
+    if (!res.ok) {
+        return SpecErr::kRead;
+    }
+    return client_host_spec::parse({scratch.raw_client_host_spec.data(), res.count}, scratch.client_host_layout)
+               ? SpecErr::kNone
+               : SpecErr::kParse;
+}
+HANDLE open_log(const marker::Config& cfg, HostKind kind) {
     std::array<char, MAX_PATH> name{};
-    const int size = _snprintf(name.data(), name.size(), "%.*s\\step%lu-%lu.log", static_cast<int>(cfg.log_dir.size()),
-                               cfg.log_dir.data(), cfg.step, GetCurrentProcessId());
+    const char* const prefix = kind == HostKind::kClient ? "client-step" : "step";
+    const int size = _snprintf(name.data(), name.size(), "%.*s\\%s%lu-%lu.log", static_cast<int>(cfg.log_dir.size()),
+                               cfg.log_dir.data(), prefix, cfg.step, GetCurrentProcessId());
     if (size <= 0 || static_cast<size_t>(size) >= name.size()) {
         debug_fail(cfg.step, "log_path", 0);
         return INVALID_HANDLE_VALUE;
@@ -263,6 +309,7 @@ Status probe_step0(const Path& exe, HMODULE self) {
 }
 struct ArmContext {
     DWORD step = 1UL;
+    HostKind kind = HostKind::kServer;
     HANDLE log = INVALID_HANDLE_VALUE;
     std::string_view line1;
 };
@@ -280,9 +327,10 @@ bool load_step2_inputs(Path& path, ArmedStatus& status, const maps::MapTable*& t
     table_out = &scratch.map_table;
     return true;
 }
-bool arm_bridge_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status) {
+bool arm_bridge_spec_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status,
+                          std::wstring_view leaf) {
     WorkerScratch& scratch = worker_scratch();
-    const SpecErr spec_err = sibling(path, L"bridge.spec") ? read_bridge_spec(path, scratch) : SpecErr::kOpen;
+    const SpecErr spec_err = sibling(path, leaf) ? read_bridge_spec(path, scratch) : SpecErr::kOpen;
     if (spec_err != SpecErr::kNone) {
         status.obs.spec_ok = 0;
         status.obs.spec_err = spec_err;
@@ -295,6 +343,34 @@ bool arm_bridge_step(const HostApi& api, Path& path, const ArmContext& ctx, Arme
         .line1_len = static_cast<DWORD>(ctx.line1.size()),
         .mode = RunMode::kBridge,
         .bridge_layout = &scratch.bridge_layout,
+    };
+    status.obs = api.observe(&args);
+    return status.obs.armed != 0UL;
+}
+bool arm_client_host_step(const HostApi& api, const Path& path, const ArmContext& ctx, ArmedStatus& status) {
+    WorkerScratch& scratch = worker_scratch();
+    const bridge_spec::BridgeSpec* bridge_ptr = nullptr;
+    SpecErr bridge_err = SpecErr::kNone;
+    if (scratch.client_host_layout.enable_bridge != 0UL) {
+        Path bridge_path = path;
+        bridge_err =
+            sibling(bridge_path, L"client_bridge.spec") ? read_bridge_spec(bridge_path, scratch) : SpecErr::kOpen;
+        if (bridge_err == SpecErr::kNone) {
+            bridge_ptr = &scratch.bridge_layout;
+        }
+    }
+    scratch.disarmed_diag_len = 0UL;
+    const ObserveArgs args{
+        .log = ctx.log,
+        .line1 = ctx.line1.data(),
+        .line1_len = static_cast<DWORD>(ctx.line1.size()),
+        .mode = RunMode::kClientHost,
+        .bridge_layout = bridge_ptr,
+        .client_host_layout = &scratch.client_host_layout,
+        .client_bridge_spec_err = bridge_err,
+        .disarmed_diag = scratch.disarmed_diag.data(),
+        .disarmed_diag_cap = static_cast<DWORD>(scratch.disarmed_diag.size()),
+        .disarmed_diag_len = &scratch.disarmed_diag_len,
     };
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
@@ -352,11 +428,14 @@ bool arm_host_step(HMODULE host, Path& path, const ArmContext& ctx, ArmedStatus&
         return false;
     }
     status.host_abi = kAbi;
+    if (ctx.kind == HostKind::kClient) {
+        return arm_client_host_step(*api, path, ctx, status);
+    }
     if (ctx.step == 4UL) {
         return arm_carryover_step(*api, path, ctx, status);
     }
     if (ctx.step == 3UL) {
-        return arm_bridge_step(*api, path, ctx, status);
+        return arm_bridge_spec_step(*api, path, ctx, status, L"bridge.spec");
     }
     spec::Step1Spec layout{};
     const std::wstring_view spec_leaf = ctx.step == 2UL ? L"step2.spec" : L"step1.spec";
@@ -399,32 +478,90 @@ bool try_arm_step(Path& path, const ArmContext& ctx, ArmedStatus& status) {
     status.shutdown = (host_freed && mod_clean) ? 1UL : 0UL;
     return false;
 }
-bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step) {
+bool verify_armed_pin(const Path& exe, HostKind kind, ArmedStatus& status) {
+    if (kind != HostKind::kClient) {
+        status.pin = verify_pin(exe);
+        return true;
+    }
+    Path host_spec_path = exe;
+    WorkerScratch& scratch = worker_scratch();
+    const SpecErr host_err = sibling(host_spec_path, L"tgwv2_modules\\client_host.spec")
+                                 ? read_client_host_spec(host_spec_path, scratch)
+                                 : SpecErr::kOpen;
+    if (host_err != SpecErr::kNone) {
+        status.obs.spec_ok = 0;
+        status.obs.spec_err = host_err;
+        return false;
+    }
+    status.obs.spec_ok = 1;
+    status.obs.spec_err = SpecErr::kNone;
+    status.log_only = scratch.client_host_layout.log_only;
+    status.pin = verify_client_pin(exe, scratch.client_host_layout.file_size,
+                                   client_host_spec::sha256_view(scratch.client_host_layout));
+    return true;
+}
+bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step, HostKind kind) {
     Path path = exe;
     ArmedStatus status{};
+    bool spec_ready = true;
     if (sibling(path, L"version.dll") && exact_path(self, path)) {
         status.path_ok = 1;
-        status.pin = verify_pin(exe);
+        spec_ready = verify_armed_pin(exe, kind, status);
     }
     std::array<char, 256> line1{};
-    const int line1_len = format_step_line1(line1, step, status.path_ok, status.pin);
+    const int line1_len = format_step_line1(line1, step, kind, status.path_ok, status.pin);
     if (line1_len <= 0 || static_cast<size_t>(line1_len) >= line1.size()) {
         static_cast<void>(CloseHandle(log));
         return false;
     }
+    worker_scratch().disarmed_diag_len = 0UL;
     const std::string_view line1_view(line1.data(), static_cast<size_t>(line1_len));
-    const ArmContext ctx{.step = step, .log = log, .line1 = line1_view};
-    if (status.path_ok != 0 && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
+    const ArmContext ctx{.step = step, .kind = kind, .log = log, .line1 = line1_view};
+    if (status.path_ok != 0 && spec_ready && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
         return true;
     }
-    const bool wrote = record_disarmed(log, line1_view, step, status);
+    bool wrote = record_disarmed(log, line1_view, step, kind, status);
+    const WorkerScratch& scratch = worker_scratch();
+    if (wrote && kind == HostKind::kClient && scratch.disarmed_diag_len != 0UL &&
+        scratch.disarmed_diag_len <= scratch.disarmed_diag.size()) {
+        wrote = write_flushed(log, scratch.disarmed_diag.data(), scratch.disarmed_diag_len);
+    }
     return CloseHandle(log) != 0 && wrote;
+}
+bool run_client_bridge(const Path& exe, HMODULE self) {
+    // Client add-on is strictly opt-in: absent client_host.spec means no client add-on activity
+    // (0 logs, 0 DLL loads, 0 hooks); this worker thread returns and ClientG64.exe continues into stock play.
+    Path spec_path = exe;
+    if (!sibling(spec_path, L"tgwv2_modules\\client_host.spec") || !file_exists_no_reparse(spec_path)) {
+        return true;
+    }
+    Path marker_path = exe;
+    if (!sibling(marker_path, L"tgwv2_run.marker")) {
+        return false;
+    }
+    Marker bytes{};
+    const auto cfg = read_marker(marker_path, bytes);
+    if (cfg.log_dir.empty()) {
+        return false;
+    }
+    if (cfg.step != 3UL && cfg.step != 4UL) {
+        return true;
+    }
+    HANDLE log = open_log(cfg, HostKind::kClient);
+    if (log == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    return run_armed_step(exe, self, log, cfg.step, HostKind::kClient);
 }
 bool run(HMODULE self) {
     Path exe{};
-    if (!module_path(nullptr, exe)) {
+    HostKind kind = HostKind::kServer;
+    if (!module_path(nullptr, exe) || !detect_host_kind(exe, kind)) {
         debug_fail(0UL, "exe_path", GetLastError());
         return false;
+    }
+    if (kind == HostKind::kClient) {
+        return run_client_bridge(exe, self);
     }
     Path marker_path = exe;
     if (!sibling(marker_path, L"tgwv2_run.marker")) {
@@ -436,12 +573,12 @@ bool run(HMODULE self) {
     if (cfg.log_dir.empty()) {
         return false;
     }
-    HANDLE log = open_log(cfg);
+    HANDLE log = open_log(cfg, HostKind::kServer);
     if (log == INVALID_HANDLE_VALUE) {
         return false;
     }
     if (cfg.step >= 1UL && cfg.step <= 4UL) {
-        return run_armed_step(exe, self, log, cfg.step);
+        return run_armed_step(exe, self, log, cfg.step, HostKind::kServer);
     }
     const bool wrote = record_step0(log, probe_step0(exe, self));
     return CloseHandle(log) != 0 && wrote;
@@ -458,7 +595,8 @@ void start_probe(HMODULE self, bool from_attach) {
         return;
     }
     Path exe{};
-    if (!module_path(nullptr, exe) || !std::wstring_view(exe.data()).ends_with(L"\\InstanceServerG64.exe")) {
+    HostKind kind = HostKind::kServer;
+    if (!module_path(nullptr, exe) || !detect_host_kind(exe, kind)) {
         return;
     }
     attach_trigger().store(from_attach, std::memory_order_release);
