@@ -903,16 +903,8 @@ local function matching_cp_region(region_names, carried, data)
     return nil, nil
 end
 
----@param x number?
----@param y number?
----@param region_names table<string, boolean>?
----@param cp_positions table<string, {x:number,y:number}>?
----@param carried table<string, 'F1'|'F2'>
----@param data HeldGroundData
----@param exempt_side string?
----@return string?, ('F1'|'F2')?
-function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exempt_side)
-    if type(carried) ~= 'table' or in_home_region(region_names, data, exempt_side) then
+local function match_held_area(x, y, region_names, cp_positions, carried, data)
+    if type(carried) ~= 'table' then
         return nil, nil
     end
     local cp_name, owner = matching_cp_region(region_names, carried, data)
@@ -926,6 +918,21 @@ function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exem
     return matching_cp_radius(x, y, r * r, cp_positions, carried, data)
 end
 
+---@param x number?
+---@param y number?
+---@param region_names table<string, boolean>?
+---@param cp_positions table<string, {x:number,y:number}>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@param exempt_side string?
+---@return string?, ('F1'|'F2')?
+function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exempt_side)
+    if in_home_region(region_names, data, exempt_side) then
+        return nil, nil
+    end
+    return match_held_area(x, y, region_names, cp_positions, carried, data)
+end
+
 -- Work-veto predicate: exact union of carried painted sectors (Home never added as a sector)
 -- and 2,200 u circles (matching the native Step 4 server work veto while keeping HQ/Home unit
 -- deployment separate in rule.in_held_area).
@@ -937,18 +944,7 @@ end
 ---@param data HeldGroundData
 ---@return string?, ('F1'|'F2')?
 function rule.in_work_veto_area(x, y, region_names, cp_positions, carried, data)
-    if type(carried) ~= 'table' then
-        return nil, nil
-    end
-    local cp_name, owner = matching_cp_region(region_names, carried, data)
-    if cp_name then
-        return cp_name, owner
-    end
-    local r = type(data.area_radius) == 'number' and data.area_radius or 0
-    if type(x) ~= 'number' or type(y) ~= 'number' or r <= 0 or type(cp_positions) ~= 'table' then
-        return nil, nil
-    end
-    return matching_cp_radius(x, y, r * r, cp_positions, carried, data)
+    return match_held_area(x, y, region_names, cp_positions, carried, data)
 end
 
 -- Read-only permission query for paid turns and work edits: false inside any active work-veto area.
@@ -1273,6 +1269,30 @@ local function flag_cap_left(by_flag, cp_name, data)
     return info and info.remaining or data.forward_cap_per_flag
 end
 
+local function cp_non_home_region(cp_name, data)
+    local meta = data.control_points[cp_name]
+    local reg = meta and meta.region or nil
+    if type(reg) ~= 'string' or #reg == 0 then
+        return nil, false
+    end
+    return reg, not data.home_regions[reg]
+end
+
+local function make_ai_zone(cp_name, owner, reg, cp_positions, data)
+    local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
+    if type(pos) ~= 'table' or type(pos.x) ~= 'number' or type(pos.y) ~= 'number' then
+        return nil
+    end
+    return {
+        cp = cp_name,
+        owner = owner,
+        region = reg,
+        x = pos.x,
+        y = pos.y,
+        radius = data.area_radius,
+    }
+end
+
 -- Plain-data AI context getter (zero CObjectRefs, nil when inactive; matches Gemini contract).
 ---@param carried table<string, 'F1'|'F2'>?
 ---@param lock_state HeldGroundLockState?
@@ -1295,21 +1315,13 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data, cp_positio
             if owner == ai_side then
                 cap_left = cap_left + flag_cap_left(by_flag, cp_name, data)
             end
-            local meta = data.control_points[cp_name]
-            local reg = meta and meta.region or nil
-            if type(reg) == 'string' and #reg > 0 and not data.home_regions[reg] then
+            local reg, is_blocked = cp_non_home_region(cp_name, data)
+            if is_blocked and reg then
                 blocked_regions[reg] = true
             end
-            local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
-            if type(pos) == 'table' and type(pos.x) == 'number' and type(pos.y) == 'number' then
-                zones[#zones + 1] = {
-                    cp = cp_name,
-                    owner = owner,
-                    region = reg,
-                    x = pos.x,
-                    y = pos.y,
-                    radius = data.area_radius,
-                }
+            local zone = make_ai_zone(cp_name, owner, reg, cp_positions, data)
+            if zone then
+                zones[#zones + 1] = zone
             end
         end
     end

@@ -944,6 +944,50 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
     local ctx = assert(HG.ai_context(carried, lock, plan.by_flag, 'F2', HGData, cp_pos))
     check(#ctx.zones == 2 and ctx.zones[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and ctx.zones[1].radius == 2200)
     check(ctx.zones[2].cp == 'CAPTURE_POINT_GERMAN_01_000' and ctx.zones[2].owner == 'F1')
+
+    -- New log formatters
+    check(
+        HG.log_nobuild_remove(99, 'FIRING_TRENCH_BASIC', 'CAPTURE_POINT_GERMAN_01_000')
+            == 'HG nobuild remove id=99 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'
+    )
+    -- Safe Pre-Battle HUD notice formatting (plain English, <= 38 chars)
+    check(HG.notice_text({}, HGData) == nil, 'empty carried -> nil notice')
+    local t1 = assert(HG.notice_text({ CAPTURE_POINT_GERMAN_01_000 = 'F1' }, HGData))
+    check(t1 == 'Held: no works, 4 infantry, no tanks' and #t1 <= 38, '1-flag notice')
+    local t2 = assert(HG.notice_text(carried, HGData))
+    check(t2 == 'Held: no works, 4 infantry, no tanks' and #t2 <= 38, '2-flag notice')
+    check(HG.log_notice(t1) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
+    check(HG.log_notice(t2) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
+    check(
+        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F2', 41.2, 3.8, false)
+            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false'
+    )
+    check(
+        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F1', 45, nil, true)
+            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F1 t=45 rem=na frozen=true'
+    )
+    check(
+        HG.log_freeze(19, 2, 'timer_complete', 2, 45, 0)
+            == 'HG freeze 19:2 reason=timer_complete count=2 t=45 rem=0'
+    )
+    check(
+        HG.log_freeze_skip(19, 2, 'early', 'PRE_BATTLE') == 'HG freeze skip 19:2 reason=early phase=PRE_BATTLE'
+    )
+    check(HG.log_close(19, 2, true, false, 2) == 'HG close 19:2 frozen=true fallback=false count=2')
+    check(HG.log_close(19, 2, false, true, 1) == 'HG close 19:2 frozen=false fallback=true count=1')
+end
+
+local function test_chateau_thierry_seam_and_ai_blocked_regions()
+    local carried = {
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+    }
+    local cp_pos = {
+        CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
+        CAPTURE_POINT_ALLIED_01_000 = { x = -2000, y = -4000 },
+    }
+    local lock = HG.init_lockout(carried, HGData)
+    local ctx = assert(HG.ai_context(carried, lock, {}, 'F2', HGData, cp_pos))
     check(
         ctx.blocked_regions.Capturable_Region_Allied_01 == true
             and ctx.blocked_regions.Capturable_Region_German_01 == true
@@ -988,37 +1032,6 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
         },
     }, ct_car, HGData, ct_pos)
     check(#hq_plan.relocate == 0, 'German_Home HQ unit deployment remains exempt from relocation')
-
-    -- New log formatters
-    check(
-        HG.log_nobuild_remove(99, 'FIRING_TRENCH_BASIC', 'CAPTURE_POINT_GERMAN_01_000')
-            == 'HG nobuild remove id=99 type=FIRING_TRENCH_BASIC cp=CAPTURE_POINT_GERMAN_01_000'
-    )
-    -- Safe Pre-Battle HUD notice formatting (plain English, <= 38 chars)
-    check(HG.notice_text({}, HGData) == nil, 'empty carried -> nil notice')
-    local t1 = assert(HG.notice_text({ CAPTURE_POINT_GERMAN_01_000 = 'F1' }, HGData))
-    check(t1 == 'Held: no works, 4 infantry, no tanks' and #t1 <= 38, '1-flag notice')
-    local t2 = assert(HG.notice_text(carried, HGData))
-    check(t2 == 'Held: no works, 4 infantry, no tanks' and #t2 <= 38, '2-flag notice')
-    check(HG.log_notice(t1) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
-    check(HG.log_notice(t2) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
-    check(
-        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F2', 41.2, 3.8, false)
-            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false'
-    )
-    check(
-        HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F1', 45, nil, true)
-            == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F1 t=45 rem=na frozen=true'
-    )
-    check(
-        HG.log_freeze(19, 2, 'timer_complete', 2, 45, 0)
-            == 'HG freeze 19:2 reason=timer_complete count=2 t=45 rem=0'
-    )
-    check(
-        HG.log_freeze_skip(19, 2, 'early', 'PRE_BATTLE') == 'HG freeze skip 19:2 reason=early phase=PRE_BATTLE'
-    )
-    check(HG.log_close(19, 2, true, false, 2) == 'HG close 19:2 frozen=true fallback=false count=2')
-    check(HG.log_close(19, 2, false, true, 1) == 'HG close 19:2 frozen=false fallback=true count=1')
 end
 
 test_defaults_and_config_validation()
@@ -1036,4 +1049,5 @@ test_antitank_enemy_home_and_infinite_dt()
 test_spawn_lockout_timer_and_recapture()
 test_reconcile_ai_context_and_log_lines()
 test_area_radius_enemy_relocation_and_work_edit_rules()
+test_chateau_thierry_seam_and_ai_blocked_regions()
 print('test_held_ground: PASS')

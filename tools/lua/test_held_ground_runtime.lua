@@ -2803,27 +2803,25 @@ local function make_tactical_ai_vm(faction_name, start_supply, trench_cost, regi
         Assets = { DefensiveTrenches = {}, ARTILLERY_HEAVY = {}, ARTILLERY_LIGHT = {}, SPUR = {} },
         MySpurs = {},
     }
-    env.InitializeAI = function() end
-    env.LoadGameplayData = function() end
-    env.OffenseManager = {
-        Init = function() end,
-        Director = function() end,
-        ScoutCheck = function() end,
-        CoordinateAttackers = function() end,
-    }
-    env.DefenseManager = { AllocateDefenses = function() end, AllocateTrenches = function() end }
-    env.AbilityManager = { LaunchAirMission = function() end, RequestArtillery = function() end }
+    local function noop(...)
+        return ...
+    end
+    env.InitializeAI = noop
+    env.LoadGameplayData = noop
+    env.OffenseManager = { Init = noop, Director = noop, ScoutCheck = noop, CoordinateAttackers = noop }
+    env.DefenseManager = { AllocateDefenses = noop, AllocateTrenches = noop }
+    env.AbilityManager = { LaunchAirMission = noop, RequestArtillery = noop }
     env.Misc = {
-        GetObjectsInRadius = function()
-            return {}
-        end,
         IsObjectValid = function()
             return true
         end,
+        GetObjectsInRadius = function()
+            return {}
+        end,
     }
     env.PreBattleManager = {
-        PurchaseTrenches = function()
-            return 0
+        PurchaseTrenches = function(...)
+            return 0, ...
         end,
         Supplement = function()
             return 0
