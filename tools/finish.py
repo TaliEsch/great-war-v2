@@ -7,7 +7,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from tools.twwf import ai_cheats, breach, game_data, held_ground_test
+from tools.twwf import ai_cheats, bellicourt_grid_test, breach, game_data, held_ground_test
 from tools.twwf import package as pkg
 
 
@@ -35,6 +35,9 @@ def _build_standalone(winner, scale):
     if winner == "held-ground":
         pkg.require(scale is None)
         return held_ground_test.build()
+    if winner == "hg-grid":
+        pkg.require(scale is None)
+        return bellicourt_grid_test.build()
     return None
 
 
@@ -337,6 +340,7 @@ if __name__ == "__main__":
             "modsettings",
             "ai-cheats",
             "held-ground",
+            "hg-grid",
             "entry",
             "route",
             "march",

@@ -3693,3 +3693,43 @@ class BombersStockTest(unittest.TestCase):
             seen[name] = entries
             self.assertEqual(entries, expected[name])
         self.assertEqual(set(seen), set(expected))
+
+    def test_bellicourt_grid_test_payload_closed_allowlist(self):
+        from tools.twwf import bellicourt_grid_test
+
+        with daily_workspace() as (rev, _):
+            bellicourt = {
+                k: b"pin-" + k.encode()
+                for k in bellicourt_grid_test.EXPECTED_FILES
+                if k not in {bellicourt_grid_test.STATE_XML, march.SCRIPTS + bellicourt_grid_test.HELPER}
+            }
+            bellicourt[package.CONFIG] = (
+                b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
+                b"<Entry>V2_Fields.xml</Entry>"
+                b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+            )
+            bellicourt[package.FIELDS] = (
+                b"<Instances><Instance Name='V2_BELLICOURT_00'>"
+                b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
+                b"</Instance></Instances>"
+            )
+            bellicourt[package.META] = (
+                b"<GreatWarMods><ModInfo><Name>V2</Name><Description>d</Description></ModInfo></GreatWarMods>"
+            )
+            bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+            files = bellicourt_grid_test.payload(rev, bellicourt)
+            self.assertEqual(tuple(sorted(files)), bellicourt_grid_test.EXPECTED_FILES)
+            self.assertEqual(
+                [
+                    e.text
+                    for e in ET.fromstring(files[package.CONFIG]).findall(
+                        "ModConfig/AdditionalObjectStateXMLFiles/Entry"
+                    )
+                ],
+                ["V2_HeldGroundState.xml"],
+            )
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTBellicourtGrid.lua",
+            )
+            bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)

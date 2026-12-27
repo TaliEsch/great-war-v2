@@ -181,6 +181,7 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_runtime.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_kit.lua
+"$v/usr/bin/lua5.1" tools/lua/test_bellicourt_grid_kit.lua
 "$v/usr/bin/lua5.1" tools/lua/test_route.lua
 "$v/usr/bin/lua5.1" tools/lua/test_wallet.lua
 "$v/usr/bin/lua5.1" tools/lua/bounds.lua

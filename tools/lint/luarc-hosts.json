@@ -294,6 +294,25 @@
         "Get_Is_Human_Attacker": "fun(): boolean",
         "Is_Player_Human": "fun(ref: userdata): boolean"
     },
+    "hggrid": {
+        "require": "fun(name: 'MapScripts.V2_BELLICOURT_00'): any",
+        "V2Engine": "{Log?: (fun(level: 'INFO', text: string): boolean?), Clear_Work_Veto_Circles?: (fun(): boolean?, string?), Add_Work_Veto_Circle?: (fun(x: number, y: number, radius: number, mask?: integer): boolean?, integer|string?), Check_Structure_Placement?: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?), On_Before_Cache_Tactical?: (fun(callback: function): boolean?, string?)}?",
+        "SetObjectiveText": "fun(...: any): ...",
+        "GamePhaseStarted_Handler": "fun(data: table, ...: any): ...",
+        "MapData": "{SideAInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}, SideBInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}}?",
+        "Get_Is_Campaign": "fun(): boolean",
+        "Get_Instance_Name": "fun(): string",
+        "Get_Object_By_Name": "fun(name: string): userdata?",
+        "Is_Object_Valid": "fun(obj: userdata): boolean",
+        "Get_Object_ID": "fun(obj: userdata): integer?",
+        "Get_Object_Name": "fun(obj: userdata): string?",
+        "Get_Capture_Point_Owning_Team": "fun(obj: userdata): integer?",
+        "Get_Object_X": "fun(obj: userdata): number?",
+        "Get_Object_Y": "fun(obj: userdata): number?",
+        "Register_Global_Signal": "fun(kind: 'TrenchObjectCreated', fn: function): userdata?",
+        "PGGame": "{Get_Terrain_Region_Name: (fun(bit: integer): string?), Get_Terrain_Region_Bits_At_Location: (fun(x: number, y: number): integer?), Get_Player_Currency: (fun(player: userdata): integer?), Get_Object_Type_Name: (fun(obj: userdata): string?), Is_Object_In_State: (fun(obj: userdata, state: string): boolean?)}",
+        "PGServer": "{Add_Object_State: (fun(obj: userdata, state: string)), Remove_Object_State: (fun(obj: userdata, state: string))}"
+    },
     "hgsetup": {
         "require": "fun(name: 'MapScripts.V2_MarchOrders'|'V2.Mechanics.held_ground'|'V2.Mechanics.held_groundData'): any",
         "V2Engine": "{Log: (fun(level: 'INFO', text: string): boolean?), KV_Get?: (fun(key: string): string?, string?), Check_Structure_Placement?: (fun(name: string, player: integer, x: number, y: number, angle: number): boolean?, string?, integer?)}",
