@@ -88,6 +88,12 @@ class PlayerModSettingsTest(unittest.TestCase):
             if skirmish_el.tag == "Instance" and skirmish_el.get("Name"):
                 self.assertNotIn(skirmish_el.get("Name").casefold(), relay_names_cf)
 
+        # Real assembled V2.csv keeps translated field-heading pairs alongside campaign Mod Settings keys.
+        csv_by_id = {row[0]: row[3] for row in package.rows(files)[1:]}
+        self.assertEqual(csv_by_id["TEXT_V2_FIELD_ATTACK_16_1"], "Attacking Château-Thierry")
+        self.assertEqual(csv_by_id["TEXT_V2_FIELD_DEFEND_16_1"], "Defending Château-Thierry")
+        self.assertEqual(csv_by_id["TEXT_V2_MODS_TAB"], "MODS")
+
         self._assert_026_extracted_entries(files)
 
     def _assert_026_extracted_entries(self, files):
@@ -160,19 +166,30 @@ class PlayerModSettingsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GameConstants"):
             player_front.check_player(bad_gc)
 
-        # Skirmish sneaking into V2_ModSettingsRelay.xml is rejected.
-        bad_skirm = dict(files)
-        injected = (
-            b'<Instance Name="V2_BELLEAU" Modify="">'
-            b"<LuaMapScriptName>lua\\MapScripts\\V2_ModSettingsTacRelay.lua</LuaMapScriptName>"
-            b"</Instance></Instances>"
-        )
-        bad_skirm[player_mod_settings.RELAY_XML_PATH] = files[player_mod_settings.RELAY_XML_PATH].replace(
-            b"</Instances>",
-            injected,
-        )
-        with self.assertRaisesRegex(ValueError, "skirmishes"):
-            player_front.check_player(bad_skirm)
+        # Truncated V2_AICheats.xml (missing expanded generators) is rejected.
+        bad_gens = dict(files)
+        bad_gens[player_mod_settings.XML_PATH] = b"<GameObjectList/>"
+        with self.assertRaisesRegex(ValueError, "expanded EffectGenerators"):
+            player_front.check_player(bad_gens)
+
+        # Any shipped skirmish instance from Data/XML/V2_Fields.xml sneaking into V2_ModSettingsRelay.xml is rejected.
+        shipped_skirmishes = [
+            el.get("Name") for el in ET.fromstring(files[package.FIELDS]) if el.tag == "Instance" and el.get("Name")
+        ]
+        self.assertTrue(shipped_skirmishes)
+        for skirm_name in (shipped_skirmishes[0], "V2_BELLEAU"):
+            bad_skirm = dict(files)
+            injected = (
+                f'<Instance Name="{skirm_name}" Modify="">'
+                r"<LuaMapScriptName>lua\MapScripts\V2_ModSettingsTacRelay.lua</LuaMapScriptName>"
+                "</Instance></Instances>"
+            ).encode()
+            bad_skirm[player_mod_settings.RELAY_XML_PATH] = files[player_mod_settings.RELAY_XML_PATH].replace(
+                b"</Instances>",
+                injected,
+            )
+            with self.assertRaisesRegex(ValueError, "skirmishes"):
+                player_front.check_player(bad_skirm)
 
         # Verify all 4 March adapter pins stayed untouched.
         for name, expected_pin in player_front.ADAPTERS.items():
@@ -211,3 +228,32 @@ class PlayerModSettingsTest(unittest.TestCase):
         self.assertNotIn("v2_thionville_d2_test_1918", relay_names)
         self.assertIn("campaign_strategic_allies_00", relay_names)
         self.assertIn("campaign_strategic_central_powers_00", relay_names)
+
+    def test_merge_labels_coexists_field_headings_and_campaign_settings(self):
+        """package.merge_labels preserves literal + translated field headings alongside Mod Settings keys."""
+        base_headings = {
+            "TEXT_V2_FIELD_ATTACK_1_2": "Attacking Kemmelberg",
+            "TEXT_V2_FIELD_DEFEND_1_2": "Defending Kemmelberg",
+            "TEXT_V2_FIELD_ATTACK_16_1": "Attacking Château-Thierry",
+            "TEXT_V2_FIELD_DEFEND_16_1": "Defending Château-Thierry",
+        }
+        files = {package.CSV: package.english_table(base_headings)}
+        merged = {
+            package.CSV: package.merge_labels(
+                files,
+                Path(player_mod_settings.TEXT_SRC).read_bytes(),
+                kind="ModSettings",
+            )
+        }
+        rows_by_id = {row[0]: row[3:] for row in package.rows(merged)[1:]}
+        for key, label in base_headings.items():
+            self.assertEqual(rows_by_id[key], [label] * len(package.LANGUAGES))
+        self.assertEqual(rows_by_id["TEXT_V2_MODS_TAB"], ["MODS"] * len(package.LANGUAGES))
+        self.assertEqual(
+            rows_by_id["TEXT_V2_MODS_TOOLTIP"],
+            ["Configure mod settings."] * len(package.LANGUAGES),
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate ModSettings text key"):
+            package.merge_labels(merged, b"text_v2_field_attack_16_1\tCollision\n", kind="ModSettings")
+        with self.assertRaisesRegex(ValueError, "duplicate presentation text key"):
+            package.merge_labels(merged, b"text_v2_mods_tab\tCollision\n", kind="presentation")
