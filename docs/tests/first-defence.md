@@ -34,3 +34,13 @@ Deployment (54) showed two stars and the stock Châtillon heading. This was not 
 The player put one French infantry company into an existing trench. Deployment changed from 40 to 39 companies available, 624 to 621 Supply, and still +190 (56). After Begin (58), Battle Options → Mods showed **On** and **Difficulty Default** (63). The player unticked Faster Reinforcements (64) and chose **Off (Fair)** for Extra Supply (66). After closing the page and letting the battle run, reopening it at 24:27 still showed **Off** and **Off (Fair)** (70).
 
 With the clock running down on the test, the player chose **Surrender** (78–80). This was a manual battle, not the predicted minor loss, a cease-fire or a defence played out to its conclusion. Do not judge the balance of a normal defence from one company or this result.
+
+## The first June map
+
+Châtillon fell from two stars to one. Three screens stood between the battle and the first chance to open Options:
+
+1. **New Turn Begins** (84) offered 1,200 Gold and two research points. The balance still read 6,000 Gold, 2,000 Supply and two points. The next screen showed 7,200 Gold and four points.
+2. **Spies Everywhere** (85) cost five National Will. The Allied total fell from 579 to 574. That was not the cost of surrender.
+3. **Amiens Repays the Army** (86) promised 100 Gold. After Continue (87), Gold went from 7,200 to 7,300. Supply stayed at 2,000. Count that payment once, separately from ordinary income. These two screens do not explain the intervening change in Supply since May.
+
+Before giving any orders the player opened Options → Mods (88). **Faster Reinforcements was unchecked and Extra Supply read Off (Fair).** This was neither the earlier May pair nor the default pair. Only after that picture did the player put Extra Supply back on Difficulty Default (89). The test ended without a second save or a reload.
