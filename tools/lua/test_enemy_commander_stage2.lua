@@ -2,6 +2,7 @@
 -- planner, exact XML fire-support economy & persona margin, and Early/Mid/Late eras.
 
 local fixture, check = dofile('tools/lua/harness.lua')
+local Mocks = dofile('tools/lua/engine_mocks.lua')
 local root_lua = (arg[1] and arg[1] ~= '') and arg[1] or 'mod/Data/luaversions/current/lua/'
 local load_mod, make_env = fixture((arg[2] or ''):match('.+'))
 
@@ -51,21 +52,8 @@ if arg[3] == 'front' then
                     return set[i]
                 end
             end,
-            Create_Timer = function()
-                return { active = false }
-            end,
-            Start_Timer = function(t)
-                t.active = true
-            end,
-            Is_Timer_Active = function(t)
-                return type(t) == 'table' and t.active == true
-            end,
-            Stop_Timer = function(t)
-                if type(t) == 'table' then
-                    t.active = false
-                end
-            end,
         }
+        Mocks.attach_timer_api(env.PGGame)
         env.PGServer = {
             Can_See_Position = function()
                 return true
@@ -2956,45 +2944,7 @@ end
 local function test_p223c_util_copy_budget_and_slot_disabled_fallback()
     -- (1) P223c regression: 150 enemy objects (60 unused TRENCH_CONNECTOR + 60 works + 30 spotted companies)
     -- plus 20 AI companies MUST stay well under V2/Util.lua's 2048-node util.copy budget (zero slot disable).
-    local enemies = {
-        { id = 9001, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = -6000, y = -6000 },
-    }
-    for i = 1, 60 do
-        enemies[#enemies + 1] = {
-            id = 9100 + i,
-            owner = 2,
-            kind = 'TRENCH_CONNECTOR_ALLIED',
-            x = -6000 + i * 50,
-            y = -5000,
-        }
-    end
-    for i = 1, 60 do
-        enemies[#enemies + 1] = {
-            id = 9200 + i,
-            owner = 2,
-            kind = i % 2 == 0 and 'FIRING_TRENCH_ALLIED' or 'TRENCH_SPUR_MG_ALLIED',
-            x = -6000 + i * 60,
-            y = -5500,
-        }
-    end
-    for i = 1, 30 do
-        enemies[#enemies + 1] = {
-            id = 9300 + i,
-            owner = 2,
-            kind = 'COMPANY_INF_BRITISH_00',
-            x = -6000 + i * 80,
-            y = -5800,
-        }
-    end
-    for i = 1, 100 do
-        enemies[#enemies + 1] = {
-            id = 9400 + i,
-            owner = 2,
-            kind = 'GRID_PLACE_RAZORWIRE_00',
-            x = -5000 + i * 40,
-            y = -4800,
-        }
-    end
+    local enemies = Mocks.late_war_enemy_crowd()
     local lenv, lgd, _, _, lreceipts = make_late_smoke_env(nil, enemies, false, 20)
     local def_list = lgd.Assets.DefensiveCompanies
     lgd.Assets.DefensiveCompanies = {
@@ -3059,6 +3009,92 @@ local function test_p223c_util_copy_budget_and_slot_disabled_fallback()
     confirm(has_receipt(lreceipts, 'AI.V2_TEST2_atk_fallback'))
 end
 
+local function boot_shared_attack_world(enemies, company_count)
+    local world = Mocks.new_tactical_world({
+        offensive = true,
+        supply = 3000,
+        hq = { id = 7000, owner = 1, kind = 'TRENCH_HQ_GERMAN', x = 0, y = 0 },
+        attack_targets = { enemies[1] },
+    })
+    world.add_object(world.data.MyHQTrench, 'trench')
+    for i = 1, (company_count or 12) do
+        world.add_object({
+            id = 7100 + i,
+            owner = 1,
+            kind = 'COMPANY_INF_GERMAN_00',
+            x = (i - 6) * 120,
+            y = 1800,
+            hp = 1.0,
+        }, 'ai_company')
+    end
+    for i = 1, #enemies do
+        world.add_object(enemies[i], 'enemy')
+    end
+    local env = make_env()
+    Mocks.bind_tactical_env(env, world, function(name)
+        return load_mod(root_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
+    end)
+    load_mod(root_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    return env, world
+end
+
+local function test_engine_contract_p222c_p223b_p223c_via_shared_mocks()
+    -- P222c + P223b: empty SpottedEnemyCompanies, absent PGGame.Get_Object_By_ID, IsInBrush == nil,
+    -- nil-HP callbacks, and 46 per-soldier 6->0 ObjectHealthChanged callbacks.
+    local enemy_cp = { id = 8601, owner = 2, kind = 'CAPTURE_POINT_ALLIED_01_000', x = 0, y = 4200 }
+    local enemy_inf = { id = 8602, owner = 2, kind = 'COMPANY_INF_BRITISH_00', x = 0, y = 4000, hp = 1.0 }
+    local env, world = boot_shared_attack_world({ enemy_cp, enemy_inf }, 12)
+    confirm(world.game.Get_Object_By_ID == nil)
+    confirm(world.game.Is_Object_In_State(enemy_inf, 'IsInBrush') == nil)
+    confirm(next(world.data.SpottedEnemyCompanies) == nil)
+
+    -- P222c: visible defender discovered from EnemyForces/Collect_Player_Objects triggers Attack
+    -- (not MoveToLocation-only).
+    local ctx = {
+        game = world.game,
+        server = world.server,
+        data = world.data,
+        defense = Defense,
+        attack_rule = AttackRule,
+    }
+    local vis = AttackAdapter.collect_visible_enemy_refs(ctx)
+    confirm(#vis >= 1)
+    local sent, _, engaged = AttackAdapter.execute_wave(
+        ctx,
+        { world.ai_companies[1] },
+        { id = 8601, x = 0, y = 4200, kind = 'CONTROL_POINT' },
+        1,
+        3,
+        vis,
+        { x = 0, y = 0 },
+        0.25
+    )
+    confirm(sent == 1 and engaged == 1 and #world.orders.attacks == 1)
+
+    -- P222c nil-HP callbacks + P223b 46 per-soldier 6->0 callbacks must NOT call off wave prematurely.
+    env.OffenseManager:Init(1, world.data)
+    for _ = 1, 5 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local lead = world.ai_companies[1]
+    world.emit_nil_hp_hits(lead, 25)
+    world.emit_soldier_deaths(lead, 46, 6.0)
+    lead.hp = 0.80
+    env.V2_BestAI_DefenseTick()
+    local atk = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(atk.called_off ~= true and atk.phase ~= 'HOLD_REBUILD')
+
+    -- P223c: 251-object Late-War crowd routed through real V2/Core + V2/Util 2048-node budget never disables slot.
+    local crowd_env, _ = boot_shared_attack_world(Mocks.late_war_enemy_crowd(), 20)
+    crowd_env.OffenseManager:Init(1, crowd_env.AIData)
+    for _ = 1, 12 do
+        crowd_env.V2_BestAI_DefenseTick()
+    end
+    local crowd_slot = crowd_env.V2_BestAI_StoreRoot().slots.enemy_commander_attack
+    confirm(crowd_slot ~= nil and crowd_slot.disabled ~= true)
+    confirm(crowd_env.V2_BestAI_State.attack_fallback ~= true)
+end
+
 test_stage3b_pruned_136_wave_mass_smoke_and_cp_priority()
 test_stage3b_live_smoke_ttl_and_wave_mass()
 test_stage3b_chained_cp_clears_smoke_ttl()
@@ -3074,6 +3110,7 @@ test_p222c_nil_hp_and_destroyed_company_live()
 test_p222c_stall_pullback_and_witness_receipts()
 test_p223b_soldier_scale_and_long_range_flank_engage()
 test_p223c_util_copy_budget_and_slot_disabled_fallback()
+test_engine_contract_p222c_p223b_p223c_via_shared_mocks()
 
 local function test_patch01_arty_target_filter()
     local k1, r1 = AttackRule.classify_object('COMPANY_ARTY_ALLIED_00')
