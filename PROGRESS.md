@@ -2,11 +2,15 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Held Ground](docs/tests/held-ground.md), P233f · both remaining points passed.** Claude and Gemini confirmed the Verdun return on `d28f34a4`. The four-infantry limit stayed above the stock objective until Begin. The player paid five Supply for a fifth company and still saw its icon in the third TEST trench. At Begin that trench was empty, the other two and German HQ were occupied and all five companies were alive. Occupancy does not identify a company. The icon and order log need care. Clean exit, original checkpoint and resting pin restored. No new mechanic or release.
+
+27 Dec · **[AI settings](docs/tests/ai-cheats.md), P234a · choices lost.** On `3dfabbd2` the player could open all eight settings on Veteran, choose +50% Supply and faster reinforcements and make a new manual save. Both options showed defaults in battle and on return. Claude and Gemini confirmed the clicks reached map scripts but not the AI handler. No store write at either click, no applied bonus proved. Clean exit and restoration. Do not assume the checkpoint contains these choices.
+
 27 Dec · **[Held Ground](docs/tests/held-ground.md), P233e · partial.** Claude and Gemini graded the Verdun reload on `46c259aa`: **3 pass, 1 fail, 1 open**. A valid-looking player trench click inside A1 was refused, nothing appeared and Supply stayed at 1,013. G1 unlocked at 180 seconds. The invalid tank-state errors disappeared. **Fail:** the German attacker saw “Defending” and the stock capture objective instead of the limit. **Open:** the TEST trenches were requested before A1 changed hands; creation returned nil, so there was no fifth-company test. Clean exit, original checkpoint intact. No player release.
 
 27 Dec · **[P233d](docs/tests/held-ground.md), marker-free return.** Both graders confirmed German A1 and French G1 on the return from Metz, despite a zero count on that border. An enemy company moved out, an AI build was refused inside, a player trench cost two Supply outside, and recapture unlocked A1. The notice was hidden and a tank query flooded the error log. The expiry setup was TEST-only, not an ordinary campaign win.
 
-27 Dec · **[Four approaches](maps/grove-saves.md), offline.** Ten new fields and five replacements saved in isolation. Both main meshes connect all sites and entrances. Four fields retain rear-reserve Brush overlaps. The 52 recorded works still fit on the revised Bezonvaux and Ornes. No campaign bindings or play result in this batch.
+27 Dec · **[Four approaches](maps/grove-saves.md), offline.** Ten new fields and five replacements saved in isolation. Both main meshes connect all sites and entrances. Four fields retain rear-reserve Brush overlaps. The 52 recorded works still fit on the revised Bezonvaux and Ornes. Campaign bindings followed in 0.23, not a play result.
 
 27 Dec · **[Held Ground](docs/tests/held-ground.md), Verdun.** Gemini graded P233c **FAIL (crash)**. A1 changed hands while the clock was paused, before the decision, as in P233b. Only G1 persisted. Unlike P233a, the return from Metz restored G1 despite a zero border count. The server crashed just after the notice and no-build zone appeared in the log. No deployment, cap or unlock proof. Keep these objects out of play. The operator dismissed the dialog instead of stopping. The guard restored the machine, but its normal exit code was not a clean battle exit. Keep the earlier checkpoint sealed.
 
@@ -108,9 +112,9 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. Master has 30 overrides in eight regions. The ten new fields and five replacement exports are not bound yet. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.23 candidate has 40 overrides in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
-**Next evidence:** P234a isolates AI settings on stock ground. After restoration, P233f returns only to the second Verdun battle for the visible rule and the four-company cap. Neither has launch clearance from this ledger.
+**Next evidence:** P234b checks the missing AI effects and both transfers on stock ground. Then combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Neither run has clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 

@@ -1,6 +1,7 @@
 -- Offline composition only. No native handles, launch permission or persistence hooks.
 -- The core sees only the public ports of the injected pure rules.
 ---@class V2HistoryDepth: V2Rule
+---@field for_region fun(data:V2RuleData,region:integer,util:V2Util):V2RuleData
 ---@field field fun(data:V2RuleData,region:integer,depth:integer,age?:integer,previous?:integer):table?,string?
 
 ---@class V2HistoryCarry: V2Rule
@@ -70,7 +71,8 @@ end
 
 -- Resolve *settlement*, never order. The final native flip has a region but no new playable field.
 local function resolve(env, item)
-    local rt = single(env, env.depth, env.depthData)
+    local route = env.depth.for_region(env.depthData, item.before.dest, env.rt.util)
+    local rt = single(env, env.depth, route)
     local root = rt.store.start(rt, 0)
     local data =
         dispatch(rt, root, { kind = 'depth_progress', round = 0, result = item.result, payload = item })
@@ -78,7 +80,7 @@ local function resolve(env, item)
     assert(p.region and p.holder, p.reason or 'not a settlement')
     local map
     if p.depth then
-        map = assert(env.depth.field(env.depthData, p.region, p.depth))
+        map = assert(env.depth.field(route, p.region, p.depth))
     end
     return env.history.key(p.region, p.depth), p.holder, map
 end

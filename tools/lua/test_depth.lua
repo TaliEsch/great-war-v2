@@ -229,18 +229,23 @@ end
 -- Nancy has only two stars. Metz has four, starting with a fixed approach.
 -- Meaux has three stars and swaps at full strength, even for the same order.
 local function regional(confirm, rt, integrated)
+    local first = rt.modules[1]
+    local previous = first.data
     local function advance(origin, dest, french, stars, maximum, depth, limit)
         local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
+        local capacity = limit or (french and 2 or 4)
         local start = {
             source = origin,
             dest = dest,
             attacker = french and allied or german,
             defender = french and german or allied,
-            origin = limit or (french and 2 or 4),
-            originMaximum = limit or (french and 2 or 4),
+            origin = capacity,
+            originMaximum = capacity,
             stars = stars,
             maximum = maximum,
         }
+        first.data = first.rule.for_region(integrated, dest, rt.util)
+        confirm(first.data.routes[origin] == nil and (first.data.sites.opening == nil) == (dest ~= 32))
         local history = { confirmed = true, continuous = true, year = 1916, before = start }
         local root = rt.store.start(rt, 0)
         local event = { kind = 'depth_progress', result = 'order', round = 0, payload = history }
@@ -254,9 +259,6 @@ local function regional(confirm, rt, integrated)
             confirm(not value.region and value.reason == 'unmapped depth')
         end
     end
-    local first = rt.modules[1]
-    local previous = first.data
-    first.data = integrated
     advance(13, 20, true, 4, 4, 1)
     for stars = 3, 1, -1 do
         advance(13, 20, true, stars, 4, 5 - stars)
@@ -274,8 +276,35 @@ local function regional(confirm, rt, integrated)
             advance(from, to, french, stars, 4, 5 - stars, limit)
         end
     end
+    for _, road in ipairs({ { 33, 14, 4, 2 }, { 38, 24, 2, 3 }, { 40, 37, 4, 3 }, { 57, 105, 3, 2 } }) do
+        local from, to, limit, maximum = unpack(road)
+        for stars = maximum, 1, -1 do
+            advance(from, to, false, stars, maximum, maximum + 1 - stars, limit)
+        end
+    end
     advance(19, 32, true, 1, 4, 4, 4)
     first.data = previous
+end
+
+local function routeChecks(confirm, rt, rule, integrated)
+    local function rejectParent(value)
+        local data = rule.for_region(integrated, 20, rt.util)
+        data.sites.metza.parent = value
+        confirm(not rule.field(data, 20, 1))
+    end
+    confirm(rule.valid({}, integrated, 0, rt.util))
+    confirm(not pcall(rule.for_region, integrated, 999, rt.util))
+    local incomplete = rule.for_region(integrated, 20, rt.util)
+    incomplete.sites.metza = nil
+    confirm(not pcall(rule.for_region, incomplete, 20, rt.util))
+    confirm(integrated.sites.metza and integrated.routes[20].sites[1] == 'metza')
+    local unknown = rule.for_region(integrated, 16, rt.util)
+    unknown.routes[16].attacker = 'Faction3_Strategic'
+    confirm(not rule.field(unknown, 16, 1))
+    rejectParent(false)
+    rejectParent('FAR_20X25_MAP_06_000_GERMAN_1916')
+    rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
+    rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
 end
 
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
@@ -288,19 +317,12 @@ return function(confirm, fixture, source, export)
     local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
     fixed(confirm, export, cfg, rule, rt, header)
     local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    local function rejectParent(value)
-        local data = rt.util.copy(integrated)
-        data.sites.metza.parent = value
-        confirm(not rule.field(data, 20, 1))
-    end
-    local unknown = rt.util.copy(integrated)
-    unknown.routes[16].attacker = 'Faction3_Strategic'
-    confirm(not rule.field(unknown, 16, 1))
-    rejectParent(false)
-    rejectParent('FAR_20X25_MAP_06_000_GERMAN_1916')
-    rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
-    rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
+    routeChecks(confirm, rt, rule, integrated)
     local rows = { header }
+    rows[#rows + 1] = '105,1,ANY,V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916,-1\n'
+    rows[#rows + 1] = '105,2,ANY,V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916,-1\n'
+    rows[#rows + 1] = '14,1,ANY,V2_SAINTE_MENEHOULD_D0_CHEPPY_1916,-1\n'
+    rows[#rows + 1] = '14,2,ANY,V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916,-1\n'
     rows[#rows + 1] = '16,1,ANY,V2_CHATEAU_THIERRY_D0_APPROACH_1916,-1\n'
     rows[#rows + 1] = '16,2,ANY,V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916,-1\n'
     rows[#rows + 1] = '16,3,ANY,V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916,-1\n'
@@ -316,6 +338,9 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '23,2,ANY,V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916,-1\n'
     rows[#rows + 1] = '23,3,ANY,V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916,-1\n'
     rows[#rows + 1] = '23,4,ANY,V2_SOISSONS_D3_AIZY_JOUY_1916,-1\n'
+    rows[#rows + 1] = '24,1,ANY,V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916,-1\n'
+    rows[#rows + 1] = '24,2,ANY,V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916,-1\n'
+    rows[#rows + 1] = '24,3,ANY,V2_COMPIEGNE_D2_THIESCOURT_CREST_1916,-1\n'
     rows[#rows + 1] = '32,2,ANY,V2_THIONVILLE_EXT_SLICE2_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,3,ANY,V2_THIONVILLE_EXT_SLICE3_ALLIED_1916,-1\n'
     rows[#rows + 1] = '32,4,ANY,V2_THIONVILLE_D3_GREMILLY_AZANNES_1916,-1\n'
@@ -323,6 +348,9 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '33,2,ANY,V2_STENAY_D1_CHASSOGNE_1916,-1\n'
     rows[#rows + 1] = '33,3,ANY,V2_STENAY_D2_VILLERS_1916,-1\n'
     rows[#rows + 1] = '33,4,ANY,V2_STENAY_D3_TAILLY_1916,-1\n'
+    rows[#rows + 1] = '37,1,ANY,V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916,-1\n'
+    rows[#rows + 1] = '37,2,ANY,V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916,-1\n'
+    rows[#rows + 1] = '37,3,ANY,V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916,-1\n'
     rows[#rows + 1] = '40,1,ANY,V2_PERONNE_D0_APPROACH_1916,-1\n'
     rows[#rows + 1] = '40,2,ANY,V2_PERONNE_D1_HARDECOURT_1916,-1\n'
     rows[#rows + 1] = '40,3,ANY,V2_PERONNE_D2_MAUREPAS_1916,-1\n'
