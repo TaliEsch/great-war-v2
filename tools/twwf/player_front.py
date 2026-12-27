@@ -36,6 +36,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
+VERSION_LOW = "25"
 FRONT = (
     "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
@@ -312,7 +313,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "24"
+    meta.find("ModInfo/VersionLow").text = VERSION_LOW
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
