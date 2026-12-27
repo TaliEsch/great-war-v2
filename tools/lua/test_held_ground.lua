@@ -647,6 +647,30 @@ local function test_reconcile_ai_context_and_log_lines()
         'log_cap_relocate format'
     )
     check(
+        HG.log_cap_relocate(105, 'INF', 'cap', 4, 4, 'requested')
+            == 'HG cap relocate unit=105 type=INF reason=cap count=4/4 order=requested',
+        'log_cap_relocate requested format'
+    )
+    check(
+        HG.log_cap_relocate(105, 'INF', 'cap', 4, 4, 'no_target')
+            == 'HG cap relocate unit=105 type=INF reason=cap count=4/4 order=no_target',
+        'log_cap_relocate no_target format'
+    )
+    check(
+        HG.log_cap_relocate(105, 'INF', 'cap', 4, 4, 'rejected')
+            == 'HG cap relocate unit=105 type=INF reason=cap count=4/4 order=rejected',
+        'log_cap_relocate rejected format'
+    )
+    check(
+        HG.log_cap_relocate(105, 'INF', 'cap', 4, 4, 'errored')
+            == 'HG cap relocate unit=105 type=INF reason=cap count=4/4 order=errored',
+        'log_cap_relocate errored format'
+    )
+    check(
+        not pcall(HG.log_cap_relocate, 105, 'INF', 'cap', 4, 4, 'delivered'),
+        'invalid relocate status rejected'
+    )
+    check(
         HG.log_spawn_lock('CAPTURE_POINT_GERMAN_01_000', 1, 180)
             == 'HG spawn lock cp=CAPTURE_POINT_GERMAN_01_000 magnets=1 dur=180',
         'log_spawn_lock format'

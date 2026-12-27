@@ -536,11 +536,14 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
         d2.on_tick(1)
     end
     check(
-        count_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4') == 1,
+        count_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4 order=requested') == 1,
         'proving log 4a: 5th infantry cap relocate logged once'
     )
     check(
-        count_log(logs, 'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4') == 1,
+        count_log(
+            logs,
+            'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4 order=requested'
+        ) == 1,
         'proving log 4b: tank relocate logged once'
     )
     check(
@@ -679,11 +682,11 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     w.add_company(206, w.p_f2, 'COMPANY_GERMAN_A7V', -2200, -4000, 4)
     d.on_company()
     check(
-        has_log(logs, 'HG cap relocate unit=205 type=GERMAN_INFANTRY reason=cap count=4/4'),
+        has_log(logs, 'HG cap relocate unit=205 type=GERMAN_INFANTRY reason=cap count=4/4 order=requested'),
         'AI 5th inf relocated'
     )
     check(
-        has_log(logs, 'HG cap relocate unit=206 type=COMPANY_GERMAN_A7V reason=tank count=4/4'),
+        has_log(logs, 'HG cap relocate unit=206 type=COMPANY_GERMAN_A7V reason=tank count=4/4 order=requested'),
         'AI tank relocated'
     )
     check(w.ai_calls[#w.ai_calls].ctx.forward_cap_left == 4, 'AI has 0+4=4 slots left after filling A1')
@@ -1136,11 +1139,17 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0)
     d.on_company()
     check(
-        has_log(logs, 'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0'),
+        has_log(
+            logs,
+            'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0 order=requested'
+        ),
         'non-owner infantry relocated'
     )
     check(
-        has_log(logs, 'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0'),
+        has_log(
+            logs,
+            'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0 order=requested'
+        ),
         'non-owner tank relocated'
     )
     check(
@@ -2662,6 +2671,109 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     )
 end
 
+local function open_carried_a1_f2(logs)
+    local senv = make_standing_env(logs, false)
+    local link = make_kv_link(90, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_90_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_90_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, false)
+    local d = assert(HGRuntime.open(senv, w.host), 'carried A1=F2 battle opens')
+    for i = 1, 5 do
+        w.add_company(900 + i, w.p_f2, 'COMPANY_INFANTRY_GERMAN', -2100 - i, -4000, 4)
+    end
+    w.add_company(906, w.p_f2, 'COMPANY_GERMAN_A7V', -2200, -4000, 4)
+    return w, d
+end
+
+local function test_relocate_order_no_target_and_recovery()
+    local logs = {}
+    local w, d = open_carried_a1_f2(logs)
+    w.host.remove_work(32)
+    local orig_by_name = w.host.game.Get_Object_By_Name
+    local hide_hq = true
+    w.host.game.Get_Object_By_Name = function(n)
+        if hide_hq and n == 'GERMAN_COMMAND_TRNCH' then
+            return nil
+        end
+        return orig_by_name(n)
+    end
+
+    d.on_company()
+    for _ = 1, 12 do
+        d.on_tick(1)
+    end
+    local inf_prefix = 'HG cap relocate unit=905 type=COMPANY_INFANTRY_GERMAN reason=cap count=4/4 '
+    local tank_prefix = 'HG cap relocate unit=906 type=COMPANY_GERMAN_A7V reason=tank count=4/4 '
+    check(count_log(logs, inf_prefix .. 'order=no_target') == 1, 'infantry logs no_target once without HQ/rear')
+    check(count_log(logs, tank_prefix .. 'order=no_target') == 1, 'tank logs no_target once without HQ')
+    check(#w.orders == 0, 'zero orders issued when no legal target exists')
+
+    -- Once a legal rear trench and HQ exist, next cooldown tick requests orders and logs requested once.
+    local rear = w.add_building(950, w.p_f2, 'FIRING_TRENCH_BASIC', 6000, 6000, 0)
+    rear.states = { CanGarrison = true }
+    rear.occ = { [w.p_f1] = 0, [w.p_f2] = 0 }
+    rear.max_occ = 2
+    hide_hq = false
+    for _ = 1, 10 do
+        d.on_tick(1)
+    end
+    check(count_log(logs, inf_prefix .. 'order=requested') == 1, 'infantry logs requested once target appears')
+    check(count_log(logs, tank_prefix .. 'order=requested') == 1, 'tank logs requested once HQ appears')
+    check(
+        #w.orders == 2
+            and w.orders[1].kind == 'MoveToLocation'
+            and w.orders[2].kind == 'garrison'
+            and w.orders[2].target == 950,
+        'orders sent once targets appear'
+    )
+end
+
+local function run_relocate_outcome_case(garrison_fn, move_fn, want_status, label)
+    local logs = {}
+    local w, d = open_carried_a1_f2(logs)
+    w.host.server.Order_Company_Garrison_Trench = garrison_fn
+    w.host.server.Order_Company_With_Target_Position = move_fn
+    d.on_company()
+    local inf_line = 'HG cap relocate unit=905 type=COMPANY_INFANTRY_GERMAN reason=cap count=4/4 order='
+        .. want_status
+    local tank_line = 'HG cap relocate unit=906 type=COMPANY_GERMAN_A7V reason=tank count=4/4 order='
+        .. want_status
+    check(count_log(logs, inf_line) == 1, label .. ': infantry order=' .. want_status)
+    check(count_log(logs, tank_line) == 1, label .. ': tank order=' .. want_status)
+end
+
+local function test_relocate_order_rejected_errored_and_requested()
+    run_relocate_outcome_case(nil, nil, 'rejected', 'missing order API')
+    run_relocate_outcome_case(function()
+        return false
+    end, function()
+        return false
+    end, 'rejected', 'explicit false return')
+    run_relocate_outcome_case(function()
+        error('garrison failed')
+    end, function()
+        error('move failed')
+    end, 'errored', 'order pcall error')
+    run_relocate_outcome_case(function()
+        return nil
+    end, function()
+        return nil
+    end, 'requested', 'void nil return (unknown delivery)')
+    run_relocate_outcome_case(function()
+        return true
+    end, function()
+        return true
+    end, 'requested', 'truthy return never claims delivery')
+end
+
 test_dated_opening_flags()
 test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
@@ -2691,6 +2803,8 @@ test_march_orders_held_march_hud()
 test_march_orders_held_title_both_seats()
 test_march_orders_show_held_rollback()
 test_prebattle_queued_restore_capture_keeps_hud_notice()
+test_relocate_order_no_target_and_recovery()
+test_relocate_order_rejected_errored_and_requested()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
