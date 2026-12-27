@@ -376,14 +376,16 @@ local function receipt(t)
     guard(t)
     local result = { ids = t.util.copy(t.ids), missing = t.util.copy(t.missing), side = t.plan.side }
     if result.side == 'both' then
-        local trenches = { F1 = 0, F2 = 0 }
+        local trenches, gaps = { F1 = 0, F2 = 0 }, {}
         for key, site in pairs(t.sites) do
             local work = site.original
-            if work.tag ~= 'H' and not result.missing[key] then
+            if result.missing[key] then
+                gaps[work.side] = true
+            elseif work.tag ~= 'H' then
                 trenches[work.side] = trenches[work.side] + 1
             end
         end
-        result.trenches = trenches
+        result.trenches, result.gaps = trenches, gaps
     end
     return result
 end

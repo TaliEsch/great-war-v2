@@ -66,7 +66,8 @@ local function adapter(s, h, target, owner)
             end
             if s.step == 12 then
                 local trenches = { F1 = 17, F2 = 9 }
-                return s.partial and 'partial' or 'complete', { side = owner, trenches = trenches }
+                local gaps = { [s.gap or 'F1'] = s.partial }
+                return s.partial and 'partial' or 'complete', { side = owner, trenches = trenches, gaps = gaps }
             end
             return 'audit'
         end,
@@ -186,6 +187,7 @@ end
 
 local function scenario(confirm, rt, lib, back, fault, reverse)
     local s, e, host = setup(rt, back, fault)
+    s.gap = reverse and 'F2' or 'F1'
     local open = lib('Deployment').open
     confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
     local ctrl, why = open(true, e, host, {}, reverse and 'GERMAN' or 'ALLIED')
@@ -337,7 +339,7 @@ end
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 -- The mixed receipt also names the other command and one of our own rear
 -- works. Neither belongs in the captured strip the card may operate on.
-local function mixed(make, lib, confirm, reverse, defending, receiptType)
+local function mixed(make, lib, confirm, reverse, defending, receiptType, gap)
     local routes = lib('Mechanics/depthData')
     if receiptType then
         routes = lib('Mechanics/V2_CampaignFields')(routes)
@@ -361,10 +363,11 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
             end,
         }
         receipt.side, receipt.ids[99] = 'both', reverse and 1 or 2
+        receipt.gaps = { [gap or army] = gap ~= nil }
         env.push = {
             back = function()
                 return function()
-                    return 'complete', receipt
+                    return gap and 'partial' or 'complete', receipt
                 end
             end,
         }
@@ -417,7 +420,8 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         return controls(s, driver)
     end
     local s = make(reverse, 'deploy', deploy, defending, receiptType and routes, receiptType == 'alias' and 20)
-    confirm(s.hud == 'Select captured trench (1 damaged)', s.hud)
+    local normal = 'Select captured trench (1 damaged)'
+    confirm(s.hud == (gap == army and 'Gaps - select empty captured trench' or normal), s.hud)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
     s.select(31)
@@ -567,6 +571,10 @@ return function(confirm, fixture, source, make, fresh, relief)
     mixed(make, lib, confirm, true)
     mixed(make, lib, confirm, false, true)
     mixed(make, lib, confirm, true, true)
+    for _, gap in ipairs({ 'F1', 'F2' }) do
+        mixed(make, lib, confirm, true, true, nil, gap)
+        mixed(make, lib, confirm, false, false, nil, gap)
+    end
     for _, receiptType in ipairs({ 'native', 'substitute', 'alias' }) do
         mixed(make, lib, confirm, false, false, receiptType)
         mixed(make, lib, confirm, true, true, receiptType)

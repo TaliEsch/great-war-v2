@@ -303,10 +303,9 @@ local function recovery(confirm, fixture, source, make)
         controller.close()
         local restored = fault == 'upgrade' or fault == 'pair'
         local trace = table.concat(h.logs, ';')
-        confirm(
-            h.hud == (restored and 'Your trenches restored: 0' or 'Gaps - your trenches restored: 0'),
-            fault .. trace
-        )
+        -- Failures on the other bank do not change the player's report.
+        confirm(h.hud == 'Your trenches restored: 0', fault .. trace)
+        confirm(not h.receipt.gaps.F1 and (not h.receipt.gaps.F2) == restored, fault)
         confirm(
             h.scans == (fault == 'human' and 0 or 1)
                 and h.writes == 2

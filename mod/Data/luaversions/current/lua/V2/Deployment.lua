@@ -163,10 +163,14 @@ local function release(t, status, receipt)
         t.host.notice(status == 'complete' and 'Reserve trenches built' or 'Reserve line incomplete')
         return
     end
+    -- A mixed audit can be partial because of the other army alone,
+    -- or because emplacements were deliberately withdrawn on capture.
+    if t.back and status == 'partial' and not receipt.gaps[t.player] then
+        status = 'complete'
+    end
     local orders = transferred(t, receipt)
     if t.back and not orders then
-        -- Both commands are required, not two trench lines. Never count
-        -- the opponent's works on the player's deployment screen.
+        -- Both commands are required, not two trench lines.
         local prefix = status == 'partial' and 'Gaps - your' or 'Your'
         t.host.notice(prefix .. ' trenches restored: ' .. receipt.trenches[t.player])
         return
