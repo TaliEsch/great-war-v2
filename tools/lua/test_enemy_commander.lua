@@ -1,5 +1,6 @@
 -- Offline unit, lifecycle, failure/rollback, and stock-TGWAI replay tests for Stage 1 Enemy Commander.
 local host_fixture, confirm = dofile('tools/lua/harness.lua')
+local Mocks = dofile('tools/lua/engine_mocks.lua')
 local dir, source = arg[1], arg[2]
 local load, sandbox = host_fixture(source)
 local mod_lua = dir or 'mod/Data/luaversions/current/lua/'
@@ -1934,6 +1935,91 @@ local function test_missing_hp_callback_and_missing_get_object_by_id_no_fake_los
     confirm(p_cap.hits == 46 and p_cap.sector_loss == 3.0 and totals_cap[502] == 3.0)
 end
 
+local function boot_shared_defense_world(setup)
+    local world = Mocks.new_tactical_world({
+        offensive = false,
+        hq = setup.hq,
+        can_see = function(_, _, y)
+            return y > -1500
+        end,
+    })
+    world.add_object(setup.hq, 'trench')
+    world.add_object(setup.fwd_trench, 'trench')
+    world.add_object(setup.rear_trench, 'trench')
+    for i = 1, 4 do
+        world.add_object({
+            id = 3000 + i,
+            owner = 1,
+            kind = 'COMPANY_INFANTRY_GERMAN_00',
+            x = setup.fwd_trench.x + (i * 40),
+            y = setup.fwd_trench.y,
+            hp = 1.0,
+        }, 'ai_company')
+    end
+    local env = sandbox()
+    Mocks.bind_tactical_env(env, world, function(name)
+        return load(mod_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
+    end, function()
+        world.run_stock_scout_check(3)
+    end)
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    return env, world
+end
+
+local function test_engine_contract_p220b_d_e_via_shared_mocks()
+    local setup = Mocks.french_woods_defense_setup()
+    local env, world = boot_shared_defense_world(setup)
+    -- Stand-in contract assertions matching build 17044257 logs.
+    confirm(world.game.Get_Object_By_ID == nil)
+    confirm(world.game.Is_Object_In_State(setup.assault_tank, 'IsInBrush') == nil)
+    -- P233d: unknown ObjectStateIndexType names (e.g. 'Armor_Tank') must fail loudly.
+    local ok_bad_state, err_bad_state = pcall(world.game.Is_Object_In_State, setup.assault_tank, 'Armor_Tank')
+    confirm(ok_bad_state == false and string.find(tostring(err_bad_state), 'Armor_Tank', 1, true) ~= nil)
+
+    -- P220b: stock ScoutCheck transferring 3 living companies with 0 damage must stay HOLD (and stay suppressed).
+    env.OffenseManager:Init(1, world.data)
+    env.OffenseManager:ScoutCheck()
+    confirm(#world.manual_attack == 0)
+    world.run_stock_scout_check(3)
+    confirm(#world.manual_attack == 3)
+    for _ = 1, 5 do
+        env.V2_BestAI_DefenseTick()
+    end
+    local slot = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(slot.yielded ~= true and slot.losses_per_min == 0)
+
+    -- P220d/P220e: empty SpottedEnemyCompanies + IsInBrush == nil + real French Woods coordinates.
+    -- South-bank parked tank at (5311, -2774) must NOT trip tank_threat; advancing Mark IV at (5377, 218) MUST.
+    world.add_object(setup.south_tank, 'enemy')
+    local ctx = { game = world.game, server = world.server, data = world.data }
+    local quiet_tank, quiet_contested = Defense.observe_threat(ctx, setup.fwd_trench)
+    confirm(quiet_tank == false and quiet_contested == false)
+    world.add_object(setup.assault_tank, 'enemy')
+    world.add_object(setup.assault_inf, 'enemy')
+    local fwd, rear = Defense.find_threatened_forward_and_rear(ctx)
+    confirm(fwd ~= nil and fwd.id == setup.fwd_trench.id)
+    confirm(rear ~= nil and rear.id == setup.rear_trench.id)
+    local hot_tank, hot_contested, hot_vis = Defense.observe_threat(ctx, fwd)
+    confirm(hot_tank == true and hot_contested == true and hot_vis >= 2)
+
+    -- P220d: company moved into ManualAttackCompanies taking HP loss near trench still registers sector loss.
+    local transferred = world.manual_attack[1]
+    local _, _, prev_hp, prev_alive, prev_sec = Defense.read_company_health_map(world.game, world.data)
+    transferred.hp = 0.2
+    local _, _, cur_hp, cur_alive, cur_sec = Defense.read_company_health_map(world.game, world.data)
+    local sec_loss = Defense.compute_classified_hp_loss(
+        prev_hp,
+        cur_hp,
+        prev_hp,
+        cur_alive,
+        prev_sec,
+        cur_sec,
+        prev_alive,
+        world.game
+    )
+    confirm(sec_loss > 2.0)
+end
+
 test_personas()
 test_defense_reducer()
 test_store_validation()
@@ -1952,6 +2038,7 @@ test_p220f_wave2_object_damaged_and_wiped_company_replay()
 test_non_forced_persona_locks_across_battle()
 test_stock_tgwai_replay()
 test_missing_hp_callback_and_missing_get_object_by_id_no_fake_losses()
+test_engine_contract_p220b_d_e_via_shared_mocks()
 
 local function test_patch07_solo_tank_yield_guard()
     local elastic = Commander.get_persona(CommanderData, 'ELASTIC_COUNTERPUNCHER')
