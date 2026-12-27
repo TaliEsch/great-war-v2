@@ -37,7 +37,7 @@ CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
 FRONT = (
-    "PRIVATE. 1916: 30 fixed battlefields in eight regions. Relief and Bread. Belleau and Bellicourt. New games only."
+    "PRIVATE. 1916: 40 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
@@ -303,7 +303,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "22"
+    meta.find("ModInfo/VersionLow").text = "23"
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
@@ -325,7 +325,10 @@ def assemble(rev, pair, order, art):
     pkg.add_campaign_rules(rev, files, NATIVE)
     _tactical_objects(rev, files)
     _tactical_ai(rev, files)
-    for spec in (("bezonvaux", "land-bezonvaux", "land", "salient"), ("ornes", "land-ornes", "land", "advance")):
+    for spec in (
+        ("bezonvaux", "revised-bezonvaux", "revised", "salient"),
+        ("ornes", "revised-ornes", "revised", "revised-lines"),
+    ):
         pkg._southern_field(rev, files, spec)
     check_player(files)
     return files

@@ -1,4 +1,4 @@
-# The Great War V2 0.22 · Deep Front and campaign orders
+# The Great War V2 0.23 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement needs a successful [return to Verdun](tests/held-ground.md) before anyone plays it outside a controlled test.
 
@@ -6,9 +6,9 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-**Next build:** read the deployment heading to see how far the front has moved. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
+When a line carries over, returns or has a held flag, look for the location and depth in the deployment notice. A flag limit and a trench order can take up both lines. Finish the order to see the location again. A first visit with ordinary deployment has no such notice. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
 
-Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. For the four-star opening at Thionville, attack from Verdun. Other approaches can still give you a different starting battlefield.
+Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. For the four-star opening at Thionville, attack from Verdun. Other approaches can still give you a different starting battlefield.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
@@ -19,14 +19,21 @@ As at Metz, these four regions each open on one of the game’s original battlef
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
+In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+
+- **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
+- **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
+- **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
+- **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
+
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
-- **Hold a flag.** If the front stays put, a flag you captured stays yours on the next fight and deployment orders list the unit limit (up to four infantry companies there, no tanks; the other side must deploy outside the area). Leave the trenches around a held flag as you found them. Neither army may build, upgrade, sell or turn them during deployment. The native build and edit blocks still need confirmation in play. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
+- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours on the next fight and deployment orders list the unit limit (up to four infantry companies there, no tanks; the other side must deploy outside the area). Leave the trenches around a held flag as you found them. Neither army may build, upgrade, sell or turn them during deployment. The native build and edit blocks still need confirmation in play. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
 - **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. A damaged trench stays damaged when turned.
 - **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. The new fields and fixed openings since 0.19 have not been tested in a campaign. The campaign feature needs the matching map table and separately guarded engine. It is not included in the ZIP. The other campaign orders and skirmishes do not depend on it.
+A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. The new fields and fixed openings since 0.19 have not been tested in a campaign. Deep Front needs the matching map table and a separately guarded engine. The ZIP does not include that engine. The other campaign orders and skirmishes do not depend on it.
 
 ## Campaign · ground under fire
 

@@ -16,12 +16,29 @@
 
 ## Saved field · 26 December
 
-`ridge-thionvilled`. [Six layer hashes](land.json). Mesh 15: 494,845 cells in the main open component.
+`ridge-thionvilled`. [Six layer hashes](pre-grove.json). Mesh 15: 494,845 cells in the main open component.
 The editor kept all 16 shared objects in place (maximum vertical change 0.009138 units).
 The editor kept the source bounds. See [movement checks](../ridge-saves.md) before using this field.
 
 SHARED SOB before Save As: `157e007401f807b01bd4b3a1d8bc18ecef52e15c54419c7deab12c57fb875aee`.
 Raw saved SHARED SOB: `1d829b0e8e9e4fdf276a28e39a892c547b1509f3adb9dccf1318ba2973c525f6`.
+
+## From the Orne meadows to the forest
+
+Use the [revised Ornes](../ornes/revised.json) as the parent. For `--baked` copy the keys from [the original descriptor](../ornes/next.json) into a fresh private directory. Set `survey` to a file containing the four `previous.survey` hashes from [canopy.json](canopy.json), and `land` to the six revised hashes. Supply the matching six files from the editor export. Keep the original descriptor unchanged.
+
+Verify the `gq-layout-meaux` d3 layout against `survey_sha256`. Set `region.previous_real_map_hashes` to the same four survey hashes. Use the [period mask procedure](../ornes/README.md#period-woods-on-the-campaign-route), `d3-join` and `d3-water` from [Thionville](../thionville/README.md). Of the 36.8% wooded on the period sheet, three stands survive the road, water, deployment and reserve clearances. Blocking woods cover 2.76% of the field and open trees 2.42%.
+
+The revised field matches the 216 captured rows on all 13 terrain layers and preserves the Brush groups. Only 137 movement cells on the outside rim differ. The five road ends remain at the side boundaries. No unpaired road mouths or wet gaps. Both banks have paid starts. The small-scale relief RMS is 13.68. No new field visit.
+
+## Saved field · 27 December
+
+`grove-thionvilled`. [Six layer hashes](land.json). Mesh 15: 502,298 cells in the main open component.
+The editor kept all 16 shared objects in place (maximum vertical change 0.009138 units).
+The editor kept the source bounds. See [movement checks](../grove-saves.md) before using this field.
+
+SHARED SOB before Save As: `6e8678fb0d8b9c5930aa302822b5e2140e19f9819b492aaeb3953d3c601c9d72`.
+Raw saved SHARED SOB: `4127ff97d87696f35518b10e588c91ee02cb4dacd5826b9eb3c66f6dcb1d36b0`.
 
 ## Superseded input · 24 December
 

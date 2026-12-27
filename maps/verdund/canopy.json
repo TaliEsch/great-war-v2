@@ -1,0 +1,36 @@
+{
+  "map_id": "verdun-d3",
+  "region_id": 19,
+  "depth": 3,
+  "attack_direction": "south",
+  "leaf": "V2_VERDUN_D3_LOUVEMONT_1916",
+  "rules_sha256": "706d63465201e213fb2364c872047ef452cd20db56678d8279cc0bc14aff672e",
+  "survey_sha256": "f14da93f858fa678866f1bdf3d892c6c56e303f301a27b83a534fe8f45a5267f",
+  "woods": {
+    "shape": [
+      838,
+      745
+    ],
+    "wood_ha_playable": 112.5,
+    "wood_pct_playable": 13.3,
+    "iou_vs_v3_raster": 0.986,
+    "sha256": "fe635c258271ba5fc21dfa52fa6c427f004a0f63248030902f226528984215bb"
+  },
+  "previous": {
+    "key": "verdunc",
+    "land": "land.json",
+    "survey": {
+      "V2_VERDUN_D2_BEAUMONT_1916.ted": "c8e57da77684df6b9ab3ab629448c130be777c6aa86f8a97f7eaebb14e0e8b40",
+      "V2_VERDUN_D2_BEAUMONT_1916_CTRL.sob": "597cabac9144598a31e442867accfcddd67d126a65032d8f5bfbd466c55c0f13",
+      "V2_VERDUN_D2_BEAUMONT_1916_SHARED.cpd": "47f53268b8d63732ea2378643a35efa6584b3d12b3e8346b4da3af0fda33175e",
+      "V2_VERDUN_D2_BEAUMONT_1916_SHARED.sob": "4f429db0962cac2356c54a918395551f7869217debcd75a8a482c3ebac22640a"
+    }
+  },
+  "dry": {
+    "V2_VERDUN_D3_LOUVEMONT_1916.ted": "68e1b9f0708c5e84a25668bd3dcac1a172b556af888ca8f3f26f029ac62823a7",
+    "V2_VERDUN_D3_LOUVEMONT_1916.tga": "e0c3b7018479f864e32f329d5f5fc5d5061d79965a13c33e9be5362d2806577e",
+    "V2_VERDUN_D3_LOUVEMONT_1916_CTRL.sob": "3a2c1f39b8c555f067d0841eaf368af77495937905f97153eea9172eb843e42d",
+    "V2_VERDUN_D3_LOUVEMONT_1916_SHARED.cpd": "da054c76744bed3e71602d953a4db7db1ed091394cc1a9238954e1a95a6249ee",
+    "V2_VERDUN_D3_LOUVEMONT_1916_SHARED.sob": "4970a64e6b472bf4a0d71061b420f9df3d481f675a0bc8906c66b192d57ad942"
+  }
+}
