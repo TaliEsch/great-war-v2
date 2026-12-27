@@ -51,6 +51,7 @@ PORTS = {
     "V2_MarchLaunch": (
         b"assert(V2Engine.Set_Native_Recreate(true) == true, 'native reset failed')",
         b"link.recreate = V2Engine.Set_Native_Recreate",
+        b"link.region_state = V2Engine.Get_Region_State",
         b"link.rule = assert(V2Engine.Set_Native_Recreate_Rule, 'missing standing rules')",
         b"local clear = V2Engine.Clear_Native_Recreate_Rules",
         b"local reset = V2Engine.Clear_Native_Recreate_Rules",
@@ -58,6 +59,8 @@ PORTS = {
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
         b"local remove_work = V2Engine.Remove_Structure",
+        b"clear_work_veto = V2Engine.Clear_Work_Veto_Circles,",
+        b"add_work_veto = V2Engine.Add_Work_Veto_Circle,",
         b"host.wound = V2Engine.Set_Object_Health",
         b"host.place = PGServer.Request_Create_Structure",
         b"host.set_owner = PGServer.Set_Owner_Player",
