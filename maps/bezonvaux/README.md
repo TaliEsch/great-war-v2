@@ -57,3 +57,12 @@ sha256sum "$d/$n.ted" "$a".{sob,cpd,gpd} > "$p/before.sha256"
 Campaign calculations return bytes in memory only. Keep any copies in fresh private scratch, separate from all crossing assets.
 [Save review](../../docs/tests/route.md#save-as-review) · [route.json](route.json) pins eight files, one straight trench per flag (±1 adds a bend, 0 leaves the east Allied start clear), eastern flag check and tracking radius for the [private crossing](../../workers/P63-contract.md). Do not repeat Save As.
 Private room, run evidence and one new triplet only. Lead records final sizes and SHA-256, verifies extracted bytes. One private base skirmish: use pinned TED, TGA and CTRL triplet at staged paths; replace only SHARED with corrected SOB and native CPD/GPD. Bind CTRL server, SHARED art and SHARED passability prefix. No staged XML, alternates, carryover templates, campaign edits or stock overrides. No play claim.
+
+## Saved field · 27 December
+
+`grove-meuse`. [Six layer hashes](revised.json). Mesh 15: 461,640 cells in the main open component.
+The editor kept all 39 shared objects in place (maximum vertical change 0.009969 units).
+The editor kept the source bounds. See [movement checks](../grove-saves.md) before using this field.
+
+SHARED SOB before Save As: `6251812a0a1d4008381f1d06602f7f0feed3dc7d109528b408c45a23077927ce`.
+Raw saved SHARED SOB: `384588fa070edb1ba268a552573dbcf9bd114e30fe13f6f99863f4aa55e67373`.

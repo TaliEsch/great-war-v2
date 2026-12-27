@@ -1,0 +1,36 @@
+{
+  "map_id": "thionville-d3",
+  "region_id": 32,
+  "depth": 3,
+  "attack_direction": "north",
+  "leaf": "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916",
+  "rules_sha256": "706d63465201e213fb2364c872047ef452cd20db56678d8279cc0bc14aff672e",
+  "survey_sha256": "77cf1babdcbc80faedd54af7af1cfe4fab02788267c2d01114a82cd8e4eb06e2",
+  "woods": {
+    "shape": [
+      838,
+      745
+    ],
+    "wood_ha_playable": 312.4,
+    "wood_pct_playable": 36.8,
+    "iou_vs_v3_raster": 0.9957,
+    "sha256": "6ab5052bd26b76b68915f6c4ac6bc87a2621a485deda662d832e205fe1718117"
+  },
+  "previous": {
+    "key": "ornes",
+    "land": "revised.json",
+    "survey": {
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916.ted": "a54eb3b555a4e8f70b37eeebf7a370288a4b6b5375345f0a40e50fc670b264ff",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_SHARED.cpd": "5ba3c8827af36124d452e36bf706038f51310913dcd34d5309f2e49373bf1f8a",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_CTRL.sob": "60142ddd93cd53660b70d8836d00110a04901b4ce810a0123fe25a3d4bc068fa",
+      "V2_THIONVILLE_EXT_SLICE3_ALLIED_1916_SHARED.sob": "c88a6d719f60e650ab165a0a61d9dec099432f519853ce00a9c6ae39e4f7e963"
+    }
+  },
+  "dry": {
+    "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916.ted": "fdf6f04d2da6961dcad7f19d9004fa4810f4189532f92f5e38bac75a30bb82a6",
+    "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916.tga": "5be56d0d10f3a03c3fb6dba3c110b08af1107b4633539fe92ccfe00f07b2b7ff",
+    "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916_CTRL.sob": "c89833cc74e281c208f15ed24b80ac610d2be113aa916f554bdfd225837c1c0f",
+    "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916_SHARED.cpd": "7d49e7ca3345202bf2a264464ab323bff5bc508aa42c7b883f7d40ea15378b9e",
+    "V2_THIONVILLE_D3_GREMILLY_AZANNES_1916_SHARED.sob": "6e8678fb0d8b9c5930aa302822b5e2140e19f9819b492aaeb3953d3c601c9d72"
+  }
+}

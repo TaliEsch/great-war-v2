@@ -75,3 +75,12 @@ One recorded SHARED Save As, 20:35 UTC, after a separate clean editor start. [Si
 ## One Save As, SHARED only
 
 Use the [Meuse procedure](../meuse/README.md#side-effects) with a new lead-only room, `ornes-init` and `ornes-save`, the Ornes hashes and [steps](editor/save.steps). Independent dry GPD **input** `c0421e36dc06311a74b93c9b97fa23705e57ac33129e7882fc0b83f0406d59ec` only. Stop if the editor presents a warning or a different title. Check both locks and the game, take one editor slot under heavy. No concurrent launches. Record the editor views, file digests and temperature, require no unplanned output or changed input, verify the new triplet against eight entrances (not seven), six sites, every claim and all four strips. Require unchanged passability and heights. No terrain save or second pass. A load still needs a separate agreement.
+
+## Saved field · 27 December
+
+`grove-ornes`. [Six layer hashes](revised.json). Mesh 15: 498,208 cells in the main open component.
+The editor kept all 39 shared objects in place (maximum vertical change 0.009924 units).
+The editor kept the source bounds. See [movement checks](../grove-saves.md) before using this field.
+
+SHARED SOB before Save As: `c88a6d719f60e650ab165a0a61d9dec099432f519853ce00a9c6ae39e4f7e963`.
+Raw saved SHARED SOB: `931236a66ee3da45e826711d9f0d38daee00fd972af28969273c78eb0eb16b17`.

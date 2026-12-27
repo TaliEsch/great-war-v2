@@ -25,4 +25,13 @@ Raw saved SHARED SOB: `20ed8803076e9262bf6acd770b9974ee6fef38c00f755bd53050a651d
 
 Keep the saved control above. Use the [new survey](canopy.json) with `gq-layout-meaux-2` and the [production procedure](../production.md). The period mask `wood_em` in `gq-woods-built` has **zero** woodland inside the playable boundary. The 5% in the old generator's descriptive field is a default, not a measurement. Use the empty mask, not that number, for the new ground. Keep the existing `d2-roads` and `d2-places` inputs.
 
-Use `copse.select` on the south-first study grid with empty trailing windows, label the blocking patches and pass the blocking, context and open masks to production. Run the proof modules with the new masks only, not the old cached masks. Authenticate the four source layers of Étrépilly and pass its six [saved layers](../meauxb/land.json) as `--baked`. All 13 terrain layers, movement and brush match across 216 rows. No change to the water connections. Both sides have paid starts. No new navigation or player visit claimed.
+Use `copse.select` on the south-first study grid with empty trailing windows, label the blocking patches and pass the blocking, context and open masks to production. Run the proof modules with the new masks only, not the old cached masks. Authenticate the four source layers of Étrépilly and pass its six [saved layers](../meauxb/land.json) as `--baked`. All 13 terrain layers, movement and brush match across 216 rows. No change to the water connections. Both sides have paid starts. Navigation follows below. No player visit claimed.
+
+## Saved field · 27 December
+
+`grove-meauxc`. [Six layer hashes](revised.json). Mesh 15: 477,714 cells in the main open component.
+The editor kept all 16 shared objects in place (maximum vertical change 0.009222 units).
+Restored the source bounds after 20 units of editor rounding. See [movement checks](../grove-saves.md) before using this field.
+
+SHARED SOB before Save As: `95dbcf686c53b74b8f6109f494ee43788ad4decfb5ebb86047155e1ed4d9a347`.
+Raw saved SHARED SOB: `12230d25cb3858327d5f3a3831fb76a61aae9affb0efb568cd4c89a664b67f01`.
