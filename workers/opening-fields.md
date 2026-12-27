@@ -10,6 +10,8 @@ Read `docs/rules/{maps,new-package,merge}.md`, `docs/designs/map-layout.md` (ele
 
 Use `~/setup/agent-push-lead.sh "[W123] …"` with your own ID to request a slot, send private overlay locations and release your slot. Stop at the request and wait for a direct reply. Never queue a heavy job in advance.
 
+Keep **every flag at least 5,000 units from both HQs**, measured centre to centre in the map plane. Give the closest pair and distance for each layout. Keep the captured HQ fixed.
+
 Send D0 orientation, style compatibility and period overlay first. Show every main road on its dated sheet and account for every junction arm. If a road is not on the early sheet, supply evidence from 1866–1918 or leave it out. Then D1 and, on three-star fronts only, D2. Check both deployments, HQs, entrances, exits, banks, legal flags, the real and kept wood shares and all eleven points as observable on paper. Keep private overlay sheets and survey masks for lead. No credit for later terrain, navigation or play. Raise missing common operations with an example; no per-field Python, hand fixes or lowered gates.
 
 Commit original layout JSON with local game coordinates, reasons, sources and reproducible notes only under `maps/SLUG/` plus `workers/ID-report.md`. No stock records, third-party datasets, art, binaries or private paths. Hold PR until lead reviews the overlays and clears submission. Then follow the merge card.
