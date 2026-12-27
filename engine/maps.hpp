@@ -35,6 +35,7 @@ inline constexpr std::int32_t kMinRegionId = 1;
 inline constexpr std::int32_t kMaxRegionId = 999;
 inline constexpr std::int32_t kMinSwapDepth = 1;
 inline constexpr std::int32_t kMaxSwapDepth = 16;
+inline constexpr std::int32_t kMaxScore = 2147483647;
 
 struct LeafName {
     std::uint8_t len = 0;
@@ -126,7 +127,11 @@ struct MapEntry {
     std::uint16_t region = 0;
     std::uint8_t depth = 0;
     FactionKey faction = FactionKey::kAny;
+    bool bounded = false;
     std::int16_t marker = 0;
+    std::int32_t weight = 0;
+    std::int32_t min_score = 0;
+    std::int32_t max_score = 0;
     std::uint32_t crc32 = 0;
     std::uint8_t name_len = 0;
     std::array<char, kMaxMapNameLen + 1U> name{};
@@ -141,6 +146,8 @@ struct LookupKey {
     std::int32_t region = 0;
     std::int32_t depth = 0;
     FactionKey faction = FactionKey::kAny;
+    std::int32_t front_age = -1;
+    std::int32_t battle_count = -1;
 };
 
 namespace detail {
@@ -253,7 +260,50 @@ constexpr bool copy_upper_name(std::string_view tok, MapEntry& dst) {
     return true;
 }
 
-constexpr TableErr parse_row(std::string_view row, MapEntry& out) {
+constexpr bool parse_nonneg_i32(std::string_view tok, std::int32_t& out) {
+    if (tok.empty() || tok.size() > 10U || (tok.size() > 1U && tok.front() == '0')) {
+        return false;
+    }
+    std::int64_t acc = 0;
+    for (const char c : tok) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+        acc = (acc * 10) + static_cast<std::int64_t>(c - '0');
+        if (acc > kMaxScore) {
+            return false;
+        }
+    }
+    out = static_cast<std::int32_t>(acc);
+    return true;
+}
+
+constexpr TableErr parse_score_cols(std::string_view row, MapEntry& out) {
+    std::string_view c_wt;
+    std::string_view c_min;
+    std::string_view c_max;
+    std::int32_t wt = 0;
+    std::int32_t min_s = 0;
+    std::int32_t max_s = 0;
+    if (!next_col(row, c_wt, false) || !next_col(row, c_min, false) || !next_col(row, c_max, true) ||
+        !parse_nonneg_i32(c_wt, wt) || !parse_nonneg_i32(c_min, min_s) || !parse_nonneg_i32(c_max, max_s)) {
+        return TableErr::kRow;
+    }
+    if (wt == 0 && min_s == 0 && max_s == 0) {
+        out.bounded = false;
+        return TableErr::kNone;
+    }
+    if (wt < 1 || min_s > max_s) {
+        return TableErr::kRow;
+    }
+    out.bounded = true;
+    out.weight = wt;
+    out.min_score = min_s;
+    out.max_score = max_s;
+    return TableErr::kNone;
+}
+
+constexpr TableErr parse_row(std::string_view row, std::uint8_t schema, MapEntry& out) {
     out = {};
     std::string_view c_reg;
     std::string_view c_dep;
@@ -261,7 +311,7 @@ constexpr TableErr parse_row(std::string_view row, MapEntry& out) {
     std::string_view c_map;
     std::string_view c_mrk;
     if (!next_col(row, c_reg, false) || !next_col(row, c_dep, false) || !next_col(row, c_fac, false) ||
-        !next_col(row, c_map, false) || !next_col(row, c_mrk, true)) {
+        !next_col(row, c_map, false) || !next_col(row, c_mrk, schema == 1U)) {
         return TableErr::kRow;
     }
     std::int32_t region = 0;
@@ -277,41 +327,58 @@ constexpr TableErr parse_row(std::string_view row, MapEntry& out) {
     }
     out.region = static_cast<std::uint16_t>(region);
     out.depth = static_cast<std::uint8_t>(depth);
+    return schema == 2U ? parse_score_cols(row, out) : TableErr::kNone;
+}
+
+constexpr TableErr check_entry_conflict(const MapTable& table, const MapEntry& cand) {
+    for (std::size_t i = 0; i < table.count; ++i) {
+        const MapEntry& cur = table.entries[i];
+        if (cur.region != cand.region || cur.depth != cand.depth || cur.faction != cand.faction) {
+            continue;
+        }
+        if (!cur.bounded || !cand.bounded) {
+            return TableErr::kDuplicate;
+        }
+        if (cur.weight != cand.weight) {
+            return TableErr::kRow;
+        }
+        if (cand.min_score <= cur.max_score && cur.min_score <= cand.max_score) {
+            return TableErr::kDuplicate;
+        }
+    }
     return TableErr::kNone;
 }
 
-constexpr bool has_duplicate(const MapTable& table, const MapEntry& cand) {
-    for (std::size_t i = 0; i < table.count; ++i) {
-        const MapEntry& cur = table.entries[i];
-        if (cur.region == cand.region && cur.depth == cand.depth && cur.faction == cand.faction) {
-            return true;
-        }
-    }
-    return false;
-}
-
-constexpr bool consume_header(std::string_view& text) {
+constexpr bool consume_header(std::string_view& text, std::uint8_t& schema) {
     std::string_view line;
-    if (!next_line(text, line) || line != "schema=1") {
+    if (!next_line(text, line)) {
+        return false;
+    }
+    if (line == "schema=1") {
+        schema = 1U;
+    } else if (line == "schema=2") {
+        schema = 2U;
+    } else {
         return false;
     }
     if (!skip_comments(text, line)) {
         return false;
     }
-    return line == "region,depth,faction,instance_name,marker";
+    return schema == 1U ? (line == "region,depth,faction,instance_name,marker")
+                        : (line == "region,depth,faction,instance_name,marker,weight,min_score,max_score");
 }
 
-constexpr TableErr append_line(std::string_view line, MapTable& out) {
+constexpr TableErr append_line(std::string_view line, std::uint8_t schema, MapTable& out) {
     if (!line.empty() && line.front() == '#') {
         return printable_comment(line) ? TableErr::kNone : TableErr::kRow;
     }
     MapEntry entry{};
-    const TableErr row_err = parse_row(line, entry);
+    const TableErr row_err = parse_row(line, schema, entry);
     if (row_err != TableErr::kNone) {
         return row_err;
     }
-    if (has_duplicate(out, entry)) {
-        return TableErr::kDuplicate;
+    if (const TableErr conf = check_entry_conflict(out, entry); conf != TableErr::kNone) {
+        return conf;
     }
     if (out.count >= kMaxMapEntries) {
         return TableErr::kOverflow;
@@ -319,6 +386,33 @@ constexpr TableErr append_line(std::string_view line, MapTable& out) {
     out.entries[out.count] = entry;
     ++out.count;
     return TableErr::kNone;
+}
+
+constexpr const MapEntry* lookup_faction_bucket(const MapTable& table, LookupKey key, FactionKey target_faction,
+                                                bool& found_key) {
+    found_key = false;
+    const bool score_ok = key.front_age >= 0 && key.battle_count >= 0;
+    for (std::size_t i = 0; i < table.count; ++i) {
+        const MapEntry& cur = table.entries[i];
+        if (std::cmp_not_equal(cur.region, key.region) || std::cmp_not_equal(cur.depth, key.depth) ||
+            cur.faction != target_faction) {
+            continue;
+        }
+        found_key = true;
+        if (!cur.bounded) {
+            return &cur;
+        }
+        if (!score_ok) {
+            return nullptr;
+        }
+        const std::int64_t score =
+            static_cast<std::int64_t>(key.front_age) +
+            (static_cast<std::int64_t>(cur.weight) * static_cast<std::int64_t>(key.battle_count));
+        if (score >= cur.min_score && score <= cur.max_score) {
+            return &cur;
+        }
+    }
+    return nullptr;
 }
 
 } // namespace detail
@@ -329,7 +423,8 @@ constexpr TableErr parse(std::string_view text, MapTable& out) {
         text.find('\r') != std::string_view::npos) {
         return TableErr::kHeader;
     }
-    if (!detail::consume_header(text)) {
+    std::uint8_t schema = 0U;
+    if (!detail::consume_header(text, schema)) {
         return TableErr::kHeader;
     }
     std::string_view line;
@@ -338,7 +433,7 @@ constexpr TableErr parse(std::string_view text, MapTable& out) {
             out.count = 0U;
             return TableErr::kRow;
         }
-        const TableErr err = detail::append_line(line, out);
+        const TableErr err = detail::append_line(line, schema, out);
         if (err != TableErr::kNone) {
             out.count = 0U;
             return err;
@@ -352,20 +447,15 @@ constexpr const MapEntry* lookup(const MapTable& table, LookupKey key) {
         key.depth > kMaxSwapDepth) {
         return nullptr;
     }
-    const MapEntry* fallback = nullptr;
-    for (std::size_t i = 0; i < table.count; ++i) {
-        const MapEntry& cur = table.entries[i];
-        if (std::cmp_not_equal(cur.region, key.region) || std::cmp_not_equal(cur.depth, key.depth)) {
-            continue;
-        }
-        if (cur.faction == key.faction && key.faction != FactionKey::kAny) {
-            return &cur;
-        }
-        if (cur.faction == FactionKey::kAny) {
-            fallback = &cur;
+    if (key.faction != FactionKey::kAny) {
+        bool found_exact = false;
+        const MapEntry* exact = detail::lookup_faction_bucket(table, key, key.faction, found_exact);
+        if (found_exact) {
+            return exact;
         }
     }
-    return fallback;
+    bool found_any = false;
+    return detail::lookup_faction_bucket(table, key, FactionKey::kAny, found_any);
 }
 
 } // namespace maps
