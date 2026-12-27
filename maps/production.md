@@ -2,6 +2,8 @@
 
 For the first Verdun battlefield and the advances that follow it. Use the accepted Round 4 study read-only. Put a **new** directory per depth under a private, physical 0700 parent. Generate in order. Do not rename the outputs: review opens the actual preceding field at its recorded path. All artwork, masks, diagnostics and intermediate layouts stay private.
 
+**Check control positions first.** For a field already saved, the [corrected centres](hq-approaches.md) take precedence over the original paper sites. Use the current `land.json` to check the parent. Do not redraw an inherited strip.
+
 ```bash
 umask 077
 s=$(realpath ../gq-proof-maps-4/work)
