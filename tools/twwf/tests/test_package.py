@@ -281,7 +281,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "27")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "28")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -566,7 +566,9 @@ class CombinedTrialTest(DailyPair):
         counts = {
             "chateauthierry": [0, 2, 3, 2],
             "compiegne": [3, 2, 3],
+            "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
+            "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
             "peronne": [0, 2, 2, 3],
@@ -623,6 +625,7 @@ class CombinedTrialTest(DailyPair):
                 "saintemenehould",
                 "compiegne",
                 "labuissiere",
+                "hazebrouck",
             }
             self.assertEqual(spec["home"][1] > 0, north)
             advance = {"verdun": -22400, "chateauthierry": 19200}.get(city, 22400)

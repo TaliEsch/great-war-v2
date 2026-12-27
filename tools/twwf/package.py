@@ -329,6 +329,18 @@ def english_table(strings):
     return encode_rows([header, *lines])
 
 
+def merge_labels(files, tsv_bytes, *, kind="text"):
+    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+    existing = rows(files)
+    extra = rows({CSV: english_table(fallback_labels(tsv_bytes))})
+    if existing[0] != extra[0]:
+        raise ValueError(f"{kind} CSV header mismatch")
+    combined = existing + extra[1:]
+    if len({row[0].casefold() for row in combined}) != len(combined):
+        raise ValueError(f"duplicate {kind} text key")
+    return encode_rows(combined)
+
+
 def xml_bytes(root):
     """Format a generated game XML document consistently."""
     ET.indent(root)

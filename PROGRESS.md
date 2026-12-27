@@ -2,6 +2,10 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. No campaign binding or play result yet.
+
+27 Dec · **[Client bridge](docs/tests/bridge.md), P237b.** Claude and Gemini passed the stock skirmish with no mods selected. Tester2 opened the British Infantry card on Crossroads Town. Three client interfaces closed with matching callbacks. The final menu had no recorded close. Held Ground and scars were off. Both copies returned to stock. No mechanic credit.
+
 27 Dec · **[Enemy commander verified](docs/tests/enemy-commander.md) (E232).** Claude credited `better_ai` on existing campaign runs: it attacks, takes ground, builds and defends. Unit effects, balance and Over the Top units remain open.
 
 27 Dec · **[First German attack](docs/tests/first-defence.md), P236a.** Both graders confirmed an ordinary Allied defence and the return of the two battle choices on 0.27. After surrender at Châtillon-sur-Marne, June still showed Faster Reinforcements off and Extra Supply explicitly Off (Fair). No repeat of the Veteran bonus measurement. The May stores order cost 200 Supply. In June Amiens paid 100 Gold after the ordinary 1,200. Stock ground, not a test of custom headings or held sectors.
@@ -130,9 +134,9 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.27 candidate has 41 fixed battlefields in twelve regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.28 candidate has 46 fixed battlefields in fourteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Next evidence:** Check the neutral client bridge without mods in a stock skirmish before adding a preview. On a normal campaign visit to custom ground, look for the field name and check a held sector outside the circle if the opportunity arises. No separate heading or settings drill. No launch clearance from this ledger.
+**Next evidence:** Compare the held-sector preview and the actual price of a Basic trench on each side of the limit at Bellicourt. On a normal campaign visit to custom ground, look for the field name and check a held sector outside the circle if the opportunity arises. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
@@ -213,6 +217,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- #932, medium. The [La Caure search point](maps/longwy/d1-places.json) falls between the lines. Keep it on the period farm rather than moving it to a different fork. Neither pass could place a building. The [hollow stays open](maps/crest-saves.md).
 
 - #921, low. The March Orders lint description still says `translate: false`. Accented headings on row 1 need a text key and `true`. Row 2 always takes a literal. [The callback test](tools/lua/test_march.lua) checks both. Keep the narrower lint rule until it can express that distinction without permitting translated orders.
 
