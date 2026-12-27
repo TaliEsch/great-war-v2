@@ -239,6 +239,7 @@ enum class CarryErr : std::uint8_t {
     kBadType = 10,
     kDuplicate = 11,
     kFull = 12,
+    kVetoFull = 13,
 };
 using BeforeCacheNotifyFn = void (*)();
 struct CarryoverOps {
