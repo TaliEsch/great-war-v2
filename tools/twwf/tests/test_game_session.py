@@ -284,7 +284,7 @@ exit 1""",
         self.assertIn("FAILED: incomplete engine log evidence", result.stdout)
         self.assertFalse((self.root / ".game-run-active").exists())
 
-    def test_operator_stop_drains_before_cleanup(self):
+    def step_drain_clock(self):
         # Bash SECONDS ticks at a wall-clock boundary. Even one pgrep can use
         # up the compressed one-second grace period. Step only this fake drain.
         path = self.root / "game-session"
@@ -294,6 +294,9 @@ exit 1""",
         self.assertEqual(body.count("sleep 1 || :"), 1)
         clocked = body.replace("SECONDS", "tick").replace("sleep 1 || :", "tick=$((tick + 1))")
         path.write_text(before + start + "    local tick=0\n" + clocked + end + after)
+
+    def test_operator_stop_drains_before_cleanup(self):
+        self.step_drain_clock()
         result, events = self.play(REQUEST="stop", DRAIN="lingering")
         self.assertEqual(result.returncode, 75, result.stderr)
         self.assertIn("operator STOP", result.stdout)
@@ -318,6 +321,7 @@ exit 1""",
         return events
 
     def test_crash_instead_of_stop(self):
+        self.step_drain_clock()
         events = self.assert_crash_stop(REQUEST="crash", DRAIN="lingering")
         self.assertIn("-TERM", events)
         self.assertIn("-KILL", events)
@@ -454,7 +458,7 @@ wait "$child"
         self.assertFalse(self.events.read_text())
 
     def test_omitted_minutes(self):
-        self.phase.write_text("STOPPED is not a command")
+        self.phase.write_text("STOPPED is not a command; CRASHSERVER=disabled; crashing; stop")
         result, _ = self.play(mode="", minutes=None)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("session limit: 15 min", result.stdout)
