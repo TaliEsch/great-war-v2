@@ -517,6 +517,21 @@ local function make_effect_server_mock(activated, deactivated, supply_deltas, op
     }
 end
 
+local function verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
+    expect(#supply_deltas == 0, 'mid-battle supply_bonus change must not mutate live AI Supply')
+    local decoded_late = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        decoded_late ~= nil and decoded_late.values.supply_bonus == '50',
+        'mid-battle supply_bonus change persisted to KV for next battle/campaign return'
+    )
+    Bridge.apply_tactical_setting('AI_LATE', vstate, 'supply_bonus', 'off')
+    local decoded_off = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        #supply_deltas == 0 and decoded_off ~= nil and decoded_off.values.supply_bonus == 'off',
+        'apply_tactical_setting supply_bonus toggle persists via KV without mutating live currency'
+    )
+end
+
 local function test_tactical_late_sync_fires_effects()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
@@ -536,11 +551,22 @@ local function test_tactical_late_sync_fires_effects()
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
 
+    local kv_mem = {}
+    local kv_bridge = {
+        get = function(k)
+            return kv_mem[k]
+        end,
+        set = function(k, v)
+            kv_mem[k] = v
+            return true
+        end,
+    }
     local vstate = {}
     local res0 = Bridge.init_tactical('AI_LATE', vstate, function()
         upd_count = upd_count + 1
-    end)
+    end, kv_bridge)
     expect(next(res0) == nil and #activated == 0 and #supply_deltas == 0, 'default late-sync starts inert')
+    expect(vstate.applied_battle_supply == true, 'init_tactical closes one-shot battle Supply window')
     Server.set('v2_ai_cheats', 'health_bonus', '50')
     Server.set('v2_ai_cheats', 'supply_bonus', '50')
     expect(upd_count == 2, 'late Server.set fired tactical on_update')
@@ -549,7 +575,7 @@ local function test_tactical_late_sync_fires_effects()
         'late sync activated health generator'
     )
     expect(activated[1].player == 'AI_LATE', 'app struct bound AI_LATE player')
-    expect(#supply_deltas == 1 and supply_deltas[1] == 500, 'late sync applied one-shot +500 battle supply')
+    verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
 
     -- Changing health_bonus mid-battle must deactivate previous generator ID before activating the new one.
     Server.set('v2_ai_cheats', 'health_bonus', '25')
@@ -1179,18 +1205,48 @@ local function verify_pager_buttons(env, mg, signals, mods_btn, game_btn)
     )
 end
 
+local function verify_subtitle_header_render(net_handlers, mg)
+    local sub = 'Changes here do not carry over between the campaign map and battles. '
+        .. 'Install the Great War V2 add-on for that.'
+    local payload = Registry.encode_spec({
+        mod_id = Spec.mod_id,
+        title = Spec.title,
+        subtitle = sub,
+        version = Spec.version,
+        order = Spec.order,
+        settings = Spec.settings,
+    })
+    expect(type(payload) == 'string' and #net_handlers >= 1, 'subtitle spec encoded and UI handler bound')
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_REGISTER', payload)
+    end
+    local hdr1 = mg.children.V2ModHdr_1
+    local hdr2 = mg.children.V2ModHdr_2
+    expect(
+        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_MODS_RAW:AI Cheats',
+        'AI Cheats title header rendered'
+    )
+    expect(
+        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == ('TEXT_V2_MODS_RAW:' .. sub),
+        'no-add-on subtitle header rendered below title'
+    )
+end
+
 local function test_ui_renders_all_8_ai_cheat_rows()
     local env = getfenv(0)
     local saved_pggame = env.PGGame
     local saved_reg = env.Register_GUI_Event_Signal
     local saved_sfx = env.Client_Start_SFX_Event_2D
     local signals = {}
+    local net_handlers = {}
     env.Register_GUI_Event_Signal = function(ev, target, fn, ud)
         signals[#signals + 1] = { event = ev, target = target, fn = fn, ud = ud }
     end
     env.Client_Start_SFX_Event_2D = function() end
     env.PGGame = {
-        Register_Network_Message_Handler = function() end,
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
         Server_Send_Network_Message = function() end,
     }
 
@@ -1378,6 +1434,7 @@ local function test_ui_renders_all_8_ai_cheat_rows()
         expect(chk.bounds.y >= 0 and chk.bounds.y + chk.bounds.height <= 1.001, 'bool row fits Main_Group')
     end
     verify_pager_buttons(env, mg, signals, mods_btn, comps.Game_Settings_Button)
+    verify_subtitle_header_render(net_handlers, mg)
 
     UI._reset_for_test()
     env.PGGame = saved_pggame
@@ -3387,8 +3444,8 @@ local function find_registered_spec(client_msgs)
 end
 
 local function test_backfilled_slot_recovery_and_no_dll_honest_title()
-    -- 1. #912 medium regression: pre-cheats schema=3 save (blank backfilled slots.ai_cheats, initialized==nil)
-    -- returning from battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
+    -- 1. Legacy schema=3 save without slots.ai_cheats (backfilled with initialized==nil) returning from
+    -- battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
     -- OnBattleReturn / OnAIClearedToStart recovers the blank slot cleanly instead of wedging at {}.
     local kv_store = {}
     local kv_writes = 0
@@ -3425,8 +3482,8 @@ local function test_backfilled_slot_recovery_and_no_dll_honest_title()
         'post-PG_Load OnBattleReturn recovered blank backfilled schema=3 slot instead of wedging'
     )
 
-    -- 2. Honest no-add-on fallback: without V2Engine, MapRelay keeps heading 'AI Cheats' and adds Claude's
-    -- player-facing notice line under it; with add-on live, subtitle is omitted.
+    -- 2. Honest no-add-on fallback: without a live engine bridge, MapRelay keeps heading 'AI Cheats'
+    -- and adds the player-facing notice line under it; with the add-on live, subtitle is omitted.
     local expected_sub = 'Changes here do not carry over between the campaign map and battles. '
         .. 'Install the Great War V2 add-on for that.'
     local _, h_nodll, c_nodll = make_map_relay_sandbox('strategic', nil, ai_p, noop_fn)

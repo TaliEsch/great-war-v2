@@ -2,15 +2,9 @@
 
 ## Interface
 - Apply the [eleven flag moves](hq-approaches.md) to older survey inputs before using them as the current control positions.
-- [editor.json](editor.json) is read at import by [tools.maps.mapio](../tools/maps/mapio.py).
-  `configuration(doc)` checks the registry and returns it as `MODEL`.
-- Example from the repo root: `from tools.maps import mapio, drive`;
-  `job = mapio.recipe('bourlon/height')`; `drive.validate(job.steps, job.mode)` returns action lines.
-- `recipe(name, version=None)` returns a Job with field, mode, steps, options and version.
-  Use `field/step`; the legacy `tools/editor/STEP.steps` spelling aliases `quentin/STEP`.
-  Version selects an allowed overlay, not a map revision. `author` writes only a new
-  sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD
-  byte counts and digests; use `sparse` for the matching read-only reopen.
+- [editor.json](editor.json) is read at import by [tools.maps.mapio](../tools/maps/mapio.py). `configuration(doc)` checks the registry and returns it as `MODEL`.
+- Example from the repo root: `from tools.maps import mapio, drive`; `job = mapio.recipe('bourlon/height')`; `drive.validate(job.steps, job.mode)` returns action lines.
+- `recipe(name, version=None)` returns a Job with field, mode, steps, options and version. Use `field/step`; the legacy `tools/editor/STEP.steps` spelling aliases `quentin/STEP`. Version selects an allowed overlay, not a map revision. `author` writes only a new sparse duplicate. Optional `layer` pins an earlier run tag and its SHARED CPD/GPD byte counts and digests; use `sparse` for the matching read-only reopen.
 - [Thionville](thionville/README.md) records exact tags, portal transport, both layer saves and readback.
 - [Bezonvaux](bezonvaux/README.md) (`bezonvaux/save`) is the archived skirmish. [Meuse](meuse/README.md)
   (`meuse/save`) is its campaign advance. [Ornes](ornes/README.md) (`ornes/save`) is the next field.
@@ -21,6 +15,7 @@
 - [First saves](first-saves.md): the first fourteen fields, ten still current.
 - [River fields](ridge-saves.md): four replacements and nine more western fields, each with its own six-layer pins.
 - [Wooded approaches](grove-saves.md): ten saved fields including the Loos spoil banks, plus five separate corrections.
+- [Kemmelberg and Longwy](crest-saves.md): five fields across two ridges, with three inherited strips.
 - [Played land](played-land.md): campaign input pins and trench checks for the detailed Bezonvaux and Ornes layers.
 
 ## Invariants
