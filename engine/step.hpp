@@ -287,6 +287,8 @@ struct WorkshopBridgeOps {
     StoreBridgeErr (*dll_state_read)(StoreOut* out) = nullptr;
     StoreBridgeErr (*dll_list_write)(const char* json, DWORD length) = nullptr;
     bool (*request_restart)() = nullptr;
+    StoreBridgeErr (*invoke_mod_hook)(const char* mod_id, DWORD mod_len, const char* hook_name, DWORD hook_len,
+                                      const char* arg, DWORD arg_len, StoreOut* out) = nullptr;
 };
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);

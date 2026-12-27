@@ -155,11 +155,10 @@ class PlayerModSettingsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             player_front.check_player(bad_relay)
 
-        # Unfinished DLL Mods UI or GameConstants overrides are rejected.
-        bad_dll_ui = dict(files)
-        bad_dll_ui[package.LUA + "UI/V2_DllModsUI.lua"] = b"return {}"
-        with self.assertRaisesRegex(ValueError, "DLL Mods UI"):
-            player_front.check_player(bad_dll_ui)
+        # Missing DLL Mods UI or injected GameConstants overrides are rejected.
+        no_dll_ui = {k: v for k, v in files.items() if k != package.LUA + "UI/V2_DllModsUI.lua"}
+        with self.assertRaisesRegex(ValueError, "V2_DllModsUI"):
+            player_front.check_player(no_dll_ui)
 
         bad_gc = dict(files)
         bad_gc["Data/XML/GameConstants.xml"] = b"<GameConstants/>"

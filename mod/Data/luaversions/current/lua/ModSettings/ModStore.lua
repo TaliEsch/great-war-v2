@@ -6,6 +6,7 @@ local Registry = require('ModSettings.Registry')
 ---@field DLL_State_Read (fun(): string?)?
 ---@field DLL_List_Write (fun(payload: string): boolean?)?
 ---@field Request_Restart (fun(): boolean?)?
+---@field Mod_Call (fun(mod_id: string, hook_name: string, arg?: string): (string?, string?))?
 
 ---@class ModSettingsUiPrefs
 ---@field do_not_show_dll_warning boolean
@@ -23,6 +24,9 @@ local Registry = require('ModSettings.Registry')
 
 ---@class DllStateMeta
 ---@field is_test_kit boolean
+---@field core_crash_stopped boolean
+---@field crashed_mod_names string[]
+---@field other_mods_crash_paused boolean
 
 ---@class RestartOptions
 ---@field is_test_kit boolean?
@@ -41,11 +45,14 @@ M.MAX_BYTES = MAX_BYTES
 M.CORE_MOD_ID = CORE_MOD_ID
 
 local VALID_STATUS = {
+    builtin = true,
+    core_crashed_off = true,
     loaded = true,
     pending_on = true,
     pending_off = true,
     not_loaded = true,
     crashed_auto_disabled = true,
+    other_mods_crash_paused = true,
     paused_updated_reconfirm = true,
     incompatible_build = true,
     missing_dependency = true,
@@ -55,9 +62,12 @@ local VALID_STATUS = {
 }
 
 local FORCED_OFF_STATUS = {
+    core_crashed_off = true,
     crashed_auto_disabled = true,
+    other_mods_crash_paused = true,
     paused_updated_reconfirm = true,
     incompatible_build = true,
+    init_failed = true,
 }
 
 local ESCAPE_MAP = {
@@ -603,7 +613,7 @@ local function make_default_core()
         is_core = true,
         enabled = true,
         loaded = true,
-        status = 'loaded',
+        status = 'builtin',
         sha256 = '',
     }
 end
@@ -672,14 +682,11 @@ local function resolve_status(enabled, loaded, explicit_status)
 end
 
 ---@param disc table?
----@param pers table?
 ---@param core_loaded boolean?
+---@param core_crash_stopped boolean?
 ---@return DllModEntry
-local function build_core_entry(disc, pers, core_loaded)
+local function build_core_entry(disc, core_loaded, core_crash_stopped)
     local entry = make_default_core()
-    if type(core_loaded) == 'boolean' then
-        entry.loaded = core_loaded
-    end
     if type(disc) == 'table' then
         if type(disc.name) == 'string' and #disc.name > 0 then
             entry.name = disc.name
@@ -687,24 +694,20 @@ local function build_core_entry(disc, pers, core_loaded)
         if type(disc.version) == 'string' and #disc.version > 0 then
             entry.version = disc.version
         end
-        if type(disc.loaded) == 'boolean' then
-            entry.loaded = disc.loaded
-        end
         if type(disc.sha256) == 'string' then
             entry.sha256 = disc.sha256
         end
     end
-    -- Core engine starts enabled by default unless explicitly persisted false.
-    if type(pers) == 'table' and pers.enabled == false then
+    -- Great War V2's own features stay always on unless our own crash safety stop fired.
+    if core_crash_stopped == true or core_loaded == false then
         entry.enabled = false
+        entry.loaded = false
+        entry.status = 'core_crashed_off'
     else
         entry.enabled = true
+        entry.loaded = true
+        entry.status = 'builtin'
     end
-    local explicit = (type(disc) == 'table' and disc.status) or (type(pers) == 'table' and pers.status)
-    if FORCED_OFF_STATUS[explicit] then
-        entry.enabled = false
-    end
-    entry.status = resolve_status(entry.enabled, entry.loaded, explicit)
     return entry
 end
 
@@ -851,7 +854,12 @@ end
 ---@return DllModEntry[], DllStateMeta
 function M.load_dll_entries()
     local bridge = get_bridge()
-    local meta = { is_test_kit = false }
+    local meta = {
+        is_test_kit = false,
+        core_crash_stopped = false,
+        crashed_mod_names = {},
+        other_mods_crash_paused = false,
+    }
     if not bridge or type(bridge.DLL_State_Read) ~= 'function' then
         return { make_default_core() }, meta
     end
@@ -867,11 +875,17 @@ function M.load_dll_entries()
     meta.is_test_kit = is_test_kit
     local core_disc, others = collect_discovered_entries(discovered, persisted_pair, persisted_id)
     local core_loaded = doc.core_loaded ~= false
-    local core_pers =
-        find_persisted_entry(CORE_MOD_ID, entry_identity_key(CORE_MOD_ID, '0'), persisted_pair, persisted_id)
-    local entries = { build_core_entry(core_disc, core_pers, core_loaded) }
+    local core_crash_stopped = doc.core_crash_stopped == true or not core_loaded
+    meta.core_crash_stopped = core_crash_stopped
+    local entries = { build_core_entry(core_disc, core_loaded, core_crash_stopped) }
     for i = 1, #others do
-        entries[#entries + 1] = others[i]
+        local item = others[i]
+        entries[#entries + 1] = item
+        if item.status == 'crashed_auto_disabled' then
+            meta.crashed_mod_names[#meta.crashed_mod_names + 1] = item.name
+        elseif item.status == 'other_mods_crash_paused' then
+            meta.other_mods_crash_paused = true
+        end
     end
     return entries, meta
 end
@@ -886,14 +900,26 @@ local function serialize_dll_entries(entries)
     for i = 1, #entries do
         local e = entries[i]
         if type(e) == 'table' and type(e.mod_id) == 'string' and #e.mod_id > 0 then
-            local st = (type(e.status) == 'string' and VALID_STATUS[e.status]) and e.status or 'not_loaded'
-            mods[#mods + 1] = {
-                mod_id = e.mod_id,
-                workshop_id = tostring(e.workshop_id or '0'),
-                enabled = e.enabled == true,
-                sha256 = non_empty_str(e.sha256, ''),
-                status = st,
-            }
+            local wid = tostring(e.workshop_id or '0')
+            local is_core = e.mod_id == CORE_MOD_ID and (wid == '' or wid == '0')
+            if is_core then
+                mods[#mods + 1] = {
+                    mod_id = CORE_MOD_ID,
+                    workshop_id = '0',
+                    enabled = true,
+                    sha256 = non_empty_str(e.sha256, ''),
+                    status = 'loaded',
+                }
+            else
+                local st = (type(e.status) == 'string' and VALID_STATUS[e.status]) and e.status or 'not_loaded'
+                mods[#mods + 1] = {
+                    mod_id = e.mod_id,
+                    workshop_id = wid,
+                    enabled = e.enabled == true,
+                    sha256 = non_empty_str(e.sha256, ''),
+                    status = st,
+                }
+            end
         end
     end
     return mods
@@ -944,6 +970,23 @@ function M.request_restart(opts)
         end
     end
     return 'quit_notice'
+end
+
+---Invoke a bounded string hook registered by a loaded server DLL mod, if present.
+---@param mod_id string
+---@param hook_name string
+---@param arg string?
+---@return string?, string?
+function M.call_mod_hook(mod_id, hook_name, arg)
+    local bridge = get_bridge()
+    if not bridge or type(bridge.Mod_Call) ~= 'function' then
+        return nil, 'no_bridge'
+    end
+    local ok, res, err = pcall(bridge.Mod_Call, mod_id, hook_name, arg)
+    if not ok then
+        return nil, 'call_failed'
+    end
+    return res, err
 end
 
 return M

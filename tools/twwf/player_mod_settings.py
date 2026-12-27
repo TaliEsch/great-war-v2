@@ -39,7 +39,7 @@ SCRIPT_WRAPPERS = {
     r"lua\MapScripts\V2_Ground_Painted.lua".casefold(): PAINTED_RELAY_SCRIPT,
 }
 
-# Player-clean Lua modules from mod/ (strictly excludes V2_DllModsUI and all TEST files).
+# Player-clean Lua modules from mod/ (strictly excludes all TEST files).
 MOD_LUA = (
     pkg.LUA + "SetupEmptyUI.lua",
     pkg.LUA + "ModSettings/Registry.lua",
@@ -51,6 +51,7 @@ MOD_LUA = (
     pkg.LUA + "ModSettings/Specs/V2_AICheatsSpec.lua",
     pkg.LUA + "UI/V2_UiCommon.lua",
     pkg.LUA + "UI/V2_ModSettingsUI.lua",
+    pkg.LUA + "UI/V2_DllModsUI.lua",
     pkg.LUA + "V2/Mechanics/ai_cheats.lua",
     pkg.LUA + "V2/Mechanics/ai_cheatsData.lua",
     march.SCRIPTS + "V2_ModSettingsStratRelay.lua",
@@ -176,8 +177,8 @@ def verify_and_strip(rest):
         "player build must not ship GameConstants overrides",
     )
     require(
-        not any("v2_dllmodsui" in k.lower() for k in rest),
-        "player build must not ship unfinished DLL Mods UI",
+        (pkg.LUA + "UI/V2_DllModsUI.lua") in rest,
+        "missing UI/V2_DllModsUI.lua in player build",
     )
     relay_root = ET.fromstring(rest[RELAY_XML_PATH])
     names_cf = {(el.get("Name") or "").casefold() for el in relay_root if el.tag == "Instance"}

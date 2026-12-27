@@ -50,6 +50,7 @@ local function make_gui_harness()
             event_src = false,
             auto = false,
             tint = { 1, 1, 1, 1 },
+            tint_called = false,
             rect = { 0, 0, 0.1, 0.05 },
             world_rect = nil,
             tooltip_cleared = false,
@@ -80,6 +81,7 @@ local function make_gui_harness()
         end
         function n:Set_Tint(r, g, b, a)
             self.tint = { r, g, b, a }
+            self.tint_called = true
         end
         function n:Set_Text(t)
             self.text = t
@@ -115,6 +117,7 @@ local function make_gui_harness()
         end
         function n:Clone(new_parent, new_name)
             local c = new_node(new_name, new_parent)
+            c.template = self.name
             c.user_id = self.user_id
             c.enabled = false
             new_parent.kids[new_name] = c
@@ -408,30 +411,26 @@ local function verify_warning_modal_interactions(h, st, bridge)
     expect(st.modal_open == false, 'unticking needs no warning')
     expect(st.entries[2].enabled == false and st.entries[2].status == 'not_loaded', 'Alpha back to Not Loaded')
 
-    -- Unticking core engine needs NO warning -> Off - Pending Restart; re-ticking core opens warning!
+    -- Core engine stays locked ON on any click/uncheck attempt and never opens the third-party warning.
     h.fire('Button_Set_Unchecked', st.rows[1].chk)
-    expect(st.modal_open == false, 'unticking core needs no warning')
+    expect(st.modal_open == false, 'core uncheck never opens warning')
     expect(
-        st.entries[1].enabled == false and st.entries[1].status == 'pending_off',
-        'core Off - Pending Restart'
+        st.entries[1].enabled == true and st.entries[1].status == 'builtin',
+        'core stays Built-in Always On after uncheck attempt'
     )
-    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_PENDING_OFF', 'core status Off - Pending Restart')
-    h.fire('Button_Set_Checked', st.rows[1].chk)
-    expect(st.modal_open == true, 're-ticking core respects warning modal')
-    expect(st.rows[1].chk.checked == 0, 'core stays visually unchecked until confirmed')
-    h.fire('Button_Clicked', st.modal.confirm_btn)
-    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core restored to Loaded')
+    expect(st.rows[1].chk.checked == 1, 'core checkbox stays checked')
+    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core status stays Built-in Always On')
 end
 
 local function test_mod_manager_tabs_warning_and_badges()
     local labels = load_tsv_labels('mod/Data/Text/V2_ModSettings.tsv')
-    expect(labels.TEXT_V2_DLL_WARN_TITLE == 'ENABLE DLL MOD?', 'TSV approved warning title')
-    local expected_body = 'DLL mods run native code with full access to your PC. '
-        .. 'Only enable DLL mods from authors you trust — a bad or broken DLL '
-        .. 'can crash the game or harm your files.'
+    expect(labels.TEXT_V2_DLL_WARN_TITLE == 'ENABLE CODE MOD?', 'TSV approved warning title')
+    local expected_body = "This mod runs the mod maker's own program code on your computer. "
+        .. 'Only turn it on if you trust the author. '
+        .. 'A broken mod can crash the game or harm your files.'
     expect(labels.TEXT_V2_DLL_WARN_BODY == expected_body, 'TSV approved warning body verbatim')
-    expect(labels.TEXT_V2_DLL_WARN_DONT_SHOW == 'Do not show this again', 'TSV approved checkbox label')
-    expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'Confirm', 'TSV approved Confirm button')
+    expect(labels.TEXT_V2_DLL_WARN_DONT_SHOW == 'Do not ask again', 'TSV approved checkbox label')
+    expect(labels.TEXT_V2_DLL_WARN_CONFIRM == 'Turn On', 'TSV approved Confirm button')
     expect(labels.TEXT_V2_DLL_WARN_CANCEL == 'Cancel', 'TSV approved Cancel button')
 
     local dll_state = ModStore.json_encode({
@@ -545,13 +544,24 @@ local function test_mod_manager_tabs_warning_and_badges()
     expect(math.abs(st.layout.list_w - 0.90) < 0.001, 'measured list_w from Mods_ListBox')
     expect(math.abs(st.layout.apply_btn.y - 0.85) < 0.001, 'measured footer_y from Confirm_Button')
 
-    -- Verify defaults: row 1 is core engine ENABLED; workshop DLLs DISABLED + badges rendered cleanly.
+    -- Verify defaults: row 1 is core engine BUILT-IN (ALWAYS ON); workshop DLLs DISABLED + badges rendered cleanly.
     expect(#st.entries == 6, 'core + 5 discovered entries')
     expect(st.entries[1].mod_id == 'tgwv2_core', 'core entry listed FIRST')
     expect(st.entries[1].name == 'The Great War V2 Engine', 'core entry exact name')
-    expect(st.entries[1].enabled == true and st.entries[1].status == 'loaded', 'core enabled & loaded')
+    expect(st.entries[1].enabled == true and st.entries[1].status == 'builtin', 'core built-in & always on')
     expect(st.rows[1].chk.checked == 1, 'core checkbox checked')
-    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_LOADED', 'core status Loaded')
+    expect(st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core status Built-in (Always On)')
+    -- Clicking built-in core row keeps it checked ON and never opens third-party warning modal.
+    h.fire('Button_Set_Checked', st.rows[1].chk)
+    expect(st.modal_open == false and st.entries[1].enabled == true, 'core row locked ON, no modal')
+    expect(st.rows[1].chk.checked == 1, 'core checkbox remains checked after click')
+    -- Named third-party crash notice is visible on DLL MODS tab using stock templates (no bespoke tint).
+    expect(st.notice_lbl.hidden == false, 'named third-party crash notice shown on DLL MODS tab')
+    expect(
+        st.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_MOD_CRASH:Crashy Mod',
+        'named third-party crash notice names Crashy Mod'
+    )
+    expect(st.notice_bg.tint_called == false, 'notice background reuses stock template without bespoke tint')
 
     -- Alpha Tactics DLL is row 2 (alphabetical) and starts DISABLED.
     expect(st.entries[2].mod_id == 'ws_alpha' and st.entries[2].enabled == false, 'workshop DLL starts off')
@@ -576,6 +586,11 @@ local function test_mod_manager_tabs_warning_and_badges()
     -- Ticking Alpha ON with "Do not show this again" + Confirm persists pref and skips later modals.
     h.fire('Button_Set_Checked', st.rows[2].chk)
     expect(st.modal_open == true, 'modal open before dont_show')
+    expect(
+        st.modal.backdrop.tint_called == false and st.modal.panel.tint_called == false,
+        'warning modal uses stock look without custom tints'
+    )
+    expect(st.modal.cancel_btn.template == 'Cancel_Button', 'warning Cancel button reuses stock Cancel_Button')
     h.fire('Button_Set_Checked', st.modal.dont_show_chk)
     expect(st.modal_dont_show == true and st.modal.dont_show_chk.checked == 1, 'dont_show ticked')
     h.fire('Button_Clicked', st.modal.confirm_btn)
@@ -639,8 +654,22 @@ local function test_persisted_core_disabled_and_all_status_badges()
     )
     ModStore.set_bridge(bridge)
     local entries = ModStore.load_dll_entries()
-    expect(entries[1].mod_id == 'tgwv2_core' and entries[1].enabled == false, 'persisted core=false respected')
-    expect(entries[1].status == 'pending_off', 'loaded core disabled -> pending_off')
+    expect(
+        entries[1].mod_id == 'tgwv2_core' and entries[1].enabled == true and entries[1].status == 'builtin',
+        'persisted core=false in third-party list is ignored; core stays always on'
+    )
+    entries[1].enabled = false
+    entries[1].status = 'pending_off'
+    local ok_save = ModStore.save_dll_entries(entries)
+    expect(ok_save == true, 'save_dll_entries succeeds when normalizing core')
+    local saved_list = ModStore.json_decode(bridge.dll_list_json)
+    expect(
+        saved_list
+            and saved_list.mods[1].mod_id == 'tgwv2_core'
+            and saved_list.mods[1].enabled == true
+            and saved_list.mods[1].status == 'loaded',
+        'serialize_dll_entries never persists tgwv2_core enabled=false'
+    )
     for i = 1, #statuses do
         expect(entries[i + 1].status == statuses[i], 'status preserved: ' .. statuses[i])
         expect(DllUI.STATUS_LABELS[statuses[i]] ~= nil, 'TSV mapping exists for ' .. statuses[i])
@@ -1020,6 +1049,143 @@ local function test_client_spec_persistence()
     UI._reset_for_test()
 end
 
+local function test_core_only_mount_and_no_ui_host()
+    local env = getfenv(0)
+    local h = make_gui_harness()
+    -- 1. No-UI-host (no TGWV2 bridge): SetupEmptyUI Load_User_UI_File leaves stock Mod Manager untouched.
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+    env.TGWV2 = nil
+    local orig_loadfile = env.loadfile
+    local orig_pg_import = env.PG_Import
+    local orig_script_root = env.ScriptRootPath
+    local orig_load_ui = env.Load_User_UI_File
+    env.PG_Import = function()
+        return {}
+    end
+    env.ScriptRootPath = 'stub/'
+    local chunk, err = orig_loadfile('mod/Data/luaversions/current/lua/SetupEmptyUI.lua')
+    expect(type(chunk) == 'function', 'load SetupEmptyUI.lua: ' .. tostring(err))
+    chunk()
+    env.loadfile = function()
+        return function() end
+    end
+    local scene_no_host = h.make_scene()
+    env.Load_User_UI_File('UI_ModManager_Scene', scene_no_host)
+    expect(#h.clones == 0 and #h.signals == 0, 'no-UI-host leaves stock Mod Manager untouched')
+    expect(DllUI.get_active_state() == nil, 'no-UI-host does not mount V2_DllModsUI')
+
+    -- 2. Core-only (TGWV2 present, zero third-party mods, no prior Options/General visit): mounts cleanly.
+    local core_only_state = ModStore.json_encode({
+        is_test_kit = false,
+        core_loaded = true,
+        core_crash_stopped = false,
+        discovered = {},
+        persisted = { mods = {} },
+    })
+    env.TGWV2 = make_mock_bridge(nil, core_only_state)
+    local scene_core = h.make_scene()
+    env.Load_User_UI_File('UI_ModManager_Scene', scene_core)
+    local st = DllUI.get_active_state()
+    expect(st ~= nil and st.active_tab == 'mods', 'core-only mounts V2_DllModsUI on UI_ModManager_Scene')
+    h.fire('Button_Clicked', st.tab_dlls_btn)
+    expect(#st.entries == 1 and st.entries[1].mod_id == 'tgwv2_core', 'core-only shows built-in core row')
+    expect(st.rows[1].chk.checked == 1 and st.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core-only Built-in Always On')
+    expect(st.notice_lbl.hidden == true, 'core-only healthy hides crash notice banner')
+    env.TGWV2 = nil
+    env.loadfile = orig_loadfile
+    env.PG_Import = orig_pg_import
+    env.ScriptRootPath = orig_script_root
+    env.Load_User_UI_File = orig_load_ui
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
+local function test_crash_stop_notices_and_plain_tsv()
+    local h = make_gui_harness()
+    -- 1. Own crash safety stop fired: openly shows switched-off state, NEVER Always On.
+    local core_stop_bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            core_loaded = false,
+            core_crash_stopped = true,
+            discovered = {},
+            persisted = { mods = {} },
+        })
+    )
+    ModStore.set_bridge(core_stop_bridge)
+    DllUI._reset_for_test()
+    local scene_stop = h.make_scene()
+    expect(DllUI.attach(scene_stop), 'attach when own crash stop fired')
+    local st_stop = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_stop.tab_dlls_btn)
+    expect(st_stop.entries[1].enabled == false and st_stop.entries[1].status == 'core_crashed_off', 'core crashed off state')
+    expect(st_stop.rows[1].chk.checked == 0, 'core checkbox unchecked when own crash stop fired')
+    expect(st_stop.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_CORE_CRASHED', 'never shows Always On after own crash stop')
+    expect(st_stop.notice_lbl.hidden == false and st_stop.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_CORE_CRASH', 'own crash stop notice shown')
+    h.fire('Button_Set_Checked', st_stop.rows[1].chk)
+    expect(st_stop.modal_open == false and st_stop.rows[1].chk.checked == 0, 'clicking crashed core stays unchecked, no warning')
+
+    -- 2. Unknown-culprit third-party crash: all other mods paused, notice shown, core stays Built-in Always On.
+    local unk_bridge = make_mock_bridge(
+        nil,
+        ModStore.json_encode({
+            is_test_kit = false,
+            core_loaded = true,
+            core_crash_stopped = false,
+            discovered = {
+                { mod_id = 'other_a', workshop_id = '201', name = 'Other Add-On', version = '1.0', sha256 = 'ha' },
+            },
+            persisted = {
+                mods = {
+                    {
+                        mod_id = 'other_a',
+                        workshop_id = '201',
+                        enabled = false,
+                        sha256 = 'ha',
+                        status = 'other_mods_crash_paused',
+                    },
+                },
+            },
+        })
+    )
+    unk_bridge.Mod_Call = function(mid, hname, arg)
+        return mid .. ':' .. hname .. ':' .. tostring(arg or '')
+    end
+    ModStore.set_bridge(unk_bridge)
+    local hook_res = ModStore.call_mod_hook('core_lib', 'echo', 'v2')
+    expect(hook_res == 'core_lib:echo:v2', 'ModStore.call_mod_hook forwards to bridge.Mod_Call')
+    DllUI._reset_for_test()
+    local scene_unk = h.make_scene()
+    expect(DllUI.attach(scene_unk), 'attach on unknown-culprit crash')
+    local st_unk = DllUI.get_active_state()
+    h.fire('Button_Clicked', st_unk.tab_dlls_btn)
+    expect(st_unk.rows[1].chk.checked == 1 and st_unk.rows[1].status_lbl.text == 'TEXT_V2_DLL_STATUS_BUILTIN', 'core stays ON on unknown third-party crash')
+    expect(st_unk.rows[2].chk.checked == 0 and st_unk.rows[2].status_lbl.text == 'TEXT_V2_DLL_STATUS_OTHER_PAUSED', 'other mod paused')
+    expect(st_unk.notice_lbl.hidden == false and st_unk.notice_lbl.text == 'TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH', 'unknown-culprit notice shown')
+
+    -- 3. Verify TSV player-facing strings are plain words with no file names or abbreviations.
+    local f = io.open('mod/Data/Text/V2_ModSettings.tsv', 'r')
+    expect(f ~= nil, 'open V2_ModSettings.tsv')
+    local content = f:read('*a')
+    f:close()
+    for line in string.gmatch(content, '[^\r\n]+') do
+        local key, val = string.match(line, '^(TEXT_V2_DLL_%S+)\t(.+)$')
+        if key and key ~= 'TEXT_V2_DLL_TAB_DLLS' then
+            expect(not string.find(val, '%.json'), 'no .json filename in ' .. key)
+            expect(not string.find(val, '%.dll'), 'no .dll filename in ' .. key)
+            expect(not string.find(val, '%.txt'), 'no .txt filename in ' .. key)
+            expect(not string.find(val, 'DLL'), 'no DLL abbreviation in ' .. key)
+            expect(not string.find(val, '%f[%a]Prev%f[%A]'), 'no Prev abbreviation in ' .. key)
+        end
+    end
+    expect(string.find(content, "mod maker's own program code"), 'warning states plainly it runs native program code')
+
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+end
+
 test_json_and_size_cap()
 test_options_server_persistence()
 test_mod_manager_tabs_warning_and_badges()
@@ -1027,4 +1193,6 @@ test_persisted_core_disabled_and_all_status_badges()
 test_apply_and_restart_policies()
 test_save_failures_and_pagination()
 test_client_spec_persistence()
+test_core_only_mount_and_no_ui_host()
+test_crash_stop_notices_and_plain_tsv()
 print('test_dll_mods: OK')

@@ -23,6 +23,56 @@ struct ModLogEvent {
     std::string_view detail;
 };
 
+struct WorkshopHookSlot {
+    bool active = false;
+    FixedStr<64> mod_id{};
+    FixedStr<64> hook_name{};
+    WorkshopLuaHookFn fn = nullptr;
+};
+
+struct HookRegistry {
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::array<WorkshopHookSlot, kMaxWorkshopLuaHooks> slots{};
+    FixedStr<64> active_mod_id{};
+    StorePath active_store_dir{};
+    std::size_t active_store_len = 0;
+};
+
+HookRegistry& hook_registry() {
+    static HookRegistry reg{};
+    return reg;
+}
+
+void clear_mod_hooks_locked(HookRegistry& reg, std::string_view mod_id) {
+    for (auto& slot : reg.slots) {
+        if (slot.active && str_view(slot.mod_id) == mod_id) {
+            slot = {};
+        }
+    }
+}
+
+std::size_t count_mod_hooks_locked(const HookRegistry& reg, std::string_view mod_id) {
+    std::size_t count = 0;
+    for (const auto& slot : reg.slots) {
+        if (slot.active && str_view(slot.mod_id) == mod_id) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool append_sanitized_msg(char* dst, std::size_t cap, std::size_t& pos, std::string_view msg) {
+    const std::size_t limit = msg.size() <= kMaxWorkshopLogMsgBytes ? msg.size() : kMaxWorkshopLogMsgBytes;
+    if (pos + limit > cap) {
+        return false;
+    }
+    for (std::size_t i = 0; i < limit; ++i) {
+        const auto u = static_cast<unsigned char>(msg[i]);
+        dst[pos++] = (u < 0x20U || u == 0x7FU) ? ' ' : msg[i];
+    }
+    return true;
+}
+
 bool is_id_token(std::string_view s) {
     if (s.empty() || s.size() > 64U) {
         return false;
@@ -346,6 +396,122 @@ bool verify_enabled_candidate(const WorkshopConfig& cfg, const WorkshopManifest&
     return true;
 }
 
+bool __stdcall workshop_api_write_log(const char* mod_id, const char* msg) {
+    if (mod_id == nullptr || msg == nullptr) {
+        return false;
+    }
+    const std::string_view mid(mod_id);
+    if (!is_id_token(mid)) {
+        return false;
+    }
+    HookRegistry& reg = hook_registry();
+    AcquireSRWLockShared(&reg.lock);
+    const bool ok_ctx = reg.active_store_len > 0U && str_view(reg.active_mod_id) == mid;
+    StorePath store_copy{};
+    const std::size_t slen = reg.active_store_len;
+    if (ok_ctx) {
+        std::memcpy(store_copy.data(), reg.active_store_dir.data(), (slen + 1U) * sizeof(wchar_t));
+    }
+    ReleaseSRWLockShared(&reg.lock);
+    if (!ok_ctx) {
+        return false;
+    }
+    std::array<char, kMaxReportLineBytes> line{};
+    std::size_t pos = 0;
+    const bool built = append_chars(line.data(), line.size(), pos, "[TGWV2] mod_log mod=") &&
+                       append_chars(line.data(), line.size(), pos, mid) &&
+                       append_chars(line.data(), line.size(), pos, " msg=") &&
+                       append_sanitized_msg(line.data(), line.size(), pos, msg);
+    if (!built) {
+        return false;
+    }
+    return append_loader_report(std::wstring_view(store_copy.data(), slen), std::string_view(line.data(), pos)) ==
+           StoreErr::kOk;
+}
+
+int find_free_hook_slot_locked(const HookRegistry& reg, std::string_view mid, std::string_view hname) {
+    int free_idx = -1;
+    for (std::size_t i = 0; i < reg.slots.size(); ++i) {
+        if (reg.slots[i].active) {
+            if (str_view(reg.slots[i].mod_id) == mid && str_view(reg.slots[i].hook_name) == hname) {
+                return -1;
+            }
+        } else if (free_idx < 0) {
+            free_idx = static_cast<int>(i);
+        }
+    }
+    return free_idx;
+}
+
+bool __stdcall workshop_api_register_lua_hook(const char* mod_id, const char* hook_name, WorkshopLuaHookFn fn) {
+    if (mod_id == nullptr || hook_name == nullptr || fn == nullptr) {
+        return false;
+    }
+    const std::string_view mid(mod_id);
+    const std::string_view hname(hook_name);
+    if (!is_id_token(mid) || !is_id_token(hname)) {
+        return false;
+    }
+    HookRegistry& reg = hook_registry();
+    AcquireSRWLockExclusive(&reg.lock);
+    bool added = false;
+    if (str_view(reg.active_mod_id) == mid && count_mod_hooks_locked(reg, mid) < kMaxHooksPerWorkshopMod) {
+        const int free_idx = find_free_hook_slot_locked(reg, mid, hname);
+        if (free_idx >= 0) {
+            auto& dst = reg.slots[static_cast<std::size_t>(free_idx)];
+            dst.active = true;
+            str_assign(dst.mod_id, mid);
+            str_assign(dst.hook_name, hname);
+            dst.fn = fn;
+            added = true;
+        }
+    }
+    ReleaseSRWLockExclusive(&reg.lock);
+    return added;
+}
+
+class ActiveInitScope {
+public:
+    ActiveInitScope(std::string_view mod_id, std::wstring_view store_dir) {
+        HookRegistry& reg = hook_registry();
+        AcquireSRWLockExclusive(&reg.lock);
+        str_assign(reg.active_mod_id, mod_id);
+        reg.active_store_len = 0;
+        if (!store_dir.empty() && store_dir.size() < reg.active_store_dir.size()) {
+            std::memcpy(reg.active_store_dir.data(), store_dir.data(), store_dir.size() * sizeof(wchar_t));
+            reg.active_store_dir[store_dir.size()] = L'\0';
+            reg.active_store_len = store_dir.size();
+        }
+        ReleaseSRWLockExclusive(&reg.lock);
+    }
+    ~ActiveInitScope() {
+        HookRegistry& reg = hook_registry();
+        AcquireSRWLockExclusive(&reg.lock);
+        reg.active_mod_id = {};
+        reg.active_store_len = 0;
+        reg.active_store_dir[0] = L'\0';
+        ReleaseSRWLockExclusive(&reg.lock);
+    }
+    ActiveInitScope(const ActiveInitScope&) = delete;
+    ActiveInitScope& operator=(const ActiveInitScope&) = delete;
+};
+
+bool invoke_workshop_dll_init(HMODULE mod, const WorkshopConfig& cfg, const WorkshopManifest& man) {
+    static constexpr WorkshopHostApi kHostApi{
+        .abi = kWorkshopLoaderAbi,
+        .size = sizeof(WorkshopHostApi),
+        .write_log = &workshop_api_write_log,
+        .register_lua_hook = &workshop_api_register_lua_hook,
+    };
+    auto* host_init = reinterpret_cast<WorkshopInitHostFn>(GetProcAddress(mod, "tgwv2_workshop_init_host"));
+    if (host_init != nullptr) {
+        const ActiveInitScope scope(str_view(man.mod_id), cfg.store_dir);
+        return host_init(&kHostApi, man.mod_id.data.data()) != 0UL;
+    }
+    auto* init_fn = reinterpret_cast<WorkshopInitFn>(GetProcAddress(mod, "tgwv2_workshop_init"));
+    return init_fn == nullptr || init_fn(cfg.loader_abi, man.mod_id.data.data()) != 0UL;
+}
+
 bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& man, EnabledDllEntry& entry) {
     if (cfg.dry_run) {
         return true;
@@ -371,9 +537,13 @@ bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& ma
             cfg, {.mod_id = str_view(man.mod_id), .status = str_view(entry.status), .detail = "LoadLibraryExW_failed"});
         return false;
     }
-    auto* init_fn = reinterpret_cast<WorkshopInitFn>(GetProcAddress(mod, "tgwv2_workshop_init"));
-    if (init_fn != nullptr && init_fn(cfg.loader_abi, man.mod_id.data.data()) == 0UL) {
+    if (!invoke_workshop_dll_init(mod, cfg, man)) {
+        HookRegistry& reg = hook_registry();
+        AcquireSRWLockExclusive(&reg.lock);
+        clear_mod_hooks_locked(reg, str_view(man.mod_id));
+        ReleaseSRWLockExclusive(&reg.lock);
         static_cast<void>(FreeLibrary(mod));
+        entry.enabled = false;
         str_assign(entry.status, "init_failed");
         log_mod_event(cfg, {
                                .mod_id = str_view(man.mod_id),
@@ -387,6 +557,22 @@ bool load_one_workshop_dll(const WorkshopConfig& cfg, const WorkshopManifest& ma
     return true;
 }
 
+void pause_all_other_mods(const WorkshopConfig& cfg, EnabledDllList& entries, std::string_view crash_mod,
+                          bool& dirty) {
+    for (std::size_t i = 0; i < entries.count; ++i) {
+        if (!is_core_entry(entries.items[i]) && entries.items[i].enabled) {
+            entries.items[i].enabled = false;
+            str_assign(entries.items[i].status, "other_mods_crash_paused");
+            dirty = true;
+        }
+    }
+    log_mod_event(cfg, {
+                           .mod_id = crash_mod.empty() ? "unknown" : crash_mod,
+                           .status = "other_mods_crash_paused",
+                           .detail = "unknown_culprit_all_other_mods_disabled",
+                       });
+}
+
 void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, WorkshopSummary& out, bool& dirty) {
     PendingBoot crashed{};
     const bool found =
@@ -395,16 +581,29 @@ void apply_crash_recovery(const WorkshopConfig& cfg, EnabledDllList& entries, Wo
         return;
     }
     out.crash_recovered = true;
-    str_assign(out.recovered_mod_id, token_view(crashed.mod_id));
+    const std::string_view crash_mod = token_view(crashed.mod_id);
     const std::string_view crash_wid = token_view(crashed.workshop_id);
+    str_assign(out.recovered_mod_id, crash_mod);
+    // Third-party crash recovery never disables Great War V2's own built-in core.
+    if (crash_mod == kCoreModId && (crash_wid.empty() || crash_wid == "0")) {
+        return;
+    }
+    bool matched = false;
     for (std::size_t i = 0; i < entries.count; ++i) {
+        if (is_core_entry(entries.items[i])) {
+            continue;
+        }
         const std::string_view entry_wid = str_view(entries.items[i].workshop_id);
         const bool wid_ok = crash_wid.empty() || entry_wid.empty() || entry_wid == crash_wid;
-        if (str_view(entries.items[i].mod_id) == token_view(crashed.mod_id) && wid_ok) {
+        if (str_view(entries.items[i].mod_id) == crash_mod && wid_ok) {
             entries.items[i].enabled = false;
             str_assign(entries.items[i].status, "crashed_auto_disabled");
             dirty = true;
+            matched = true;
         }
+    }
+    if (!matched) {
+        pause_all_other_mods(cfg, entries, crash_mod, dirty);
     }
 }
 
@@ -534,9 +733,9 @@ bool collect_verified_candidates(const WorkshopConfig& cfg, const WorkshopManife
     for (std::size_t i = 0; i < entries.count; ++i) {
         auto& e = entries.items[i];
         if (is_core_entry(e)) {
-            const std::string_view want = e.enabled ? "loaded" : "not_loaded";
-            if (str_view(e.status) != want) {
-                str_assign(e.status, want);
+            if (!e.enabled || str_view(e.status) != "loaded") {
+                e.enabled = true;
+                str_assign(e.status, "loaded");
                 core_dirty = true;
             }
         } else if (e.enabled) {
@@ -693,7 +892,8 @@ bool append_discovered_array(const WorkshopConfig& cfg, const WorkshopManifestLi
 
 } // namespace
 
-bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf) {
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf,
+                          bool core_crash_stopped) {
     out_buf.len = 0;
     static WorkshopManifestList discovered{};
     scan_workshop_manifests(cfg.workshop_root, discovered);
@@ -707,10 +907,11 @@ bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core
     auto* d = out_buf.data.data();
     const std::size_t cap = out_buf.data.size();
     const std::string_view test_part = is_test_kit ? R"({"is_test_kit":true,)" : R"({"is_test_kit":false,)";
-    const std::string_view core_part =
-        core_loaded ? R"("core_loaded":true,"discovered":[)" : R"("core_loaded":false,"discovered":[)";
+    const std::string_view core_part = core_loaded ? R"("core_loaded":true,)" : R"("core_loaded":false,)";
+    const std::string_view stop_part =
+        core_crash_stopped ? R"("core_crash_stopped":true,"discovered":[)" : R"("core_crash_stopped":false,"discovered":[)";
     return append_chars(d, cap, out_buf.len, test_part) && append_chars(d, cap, out_buf.len, core_part) &&
-           append_discovered_array(cfg, discovered, out_buf) &&
+           append_chars(d, cap, out_buf.len, stop_part) && append_discovered_array(cfg, discovered, out_buf) &&
            append_chars(d, cap, out_buf.len, R"(],"persisted":)") && append_chars(d, cap, out_buf.len, pers_view) &&
            append_chars(d, cap, out_buf.len, "}");
 }
@@ -722,6 +923,13 @@ StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_v
     static EnabledDllList parsed{};
     if (!parse_enabled_dlls_json(json_text, parsed)) {
         return StoreErr::kInvalidJson;
+    }
+    // Third-party list writes can never disable Great War V2's own built-in core.
+    for (std::size_t i = 0; i < parsed.count; ++i) {
+        if (is_core_entry(parsed.items[i])) {
+            parsed.items[i].enabled = true;
+            str_assign(parsed.items[i].status, "loaded");
+        }
     }
     static JsonBuffer clean_buf{};
     if (!serialize_enabled_dlls_json(parsed, clean_buf)) {
@@ -745,20 +953,55 @@ bool parse_workshop_manifest(std::string_view json_text, std::string_view worksh
 }
 
 bool is_core_dll_enabled(std::wstring_view store_dir) {
-    static JsonBuffer raw{};
-    if (read_store_file(store_dir, StoreFile::kEnabledDlls, raw) != StoreErr::kOk) {
-        return true;
+    static_cast<void>(store_dir);
+    return true;
+}
+
+bool invoke_workshop_lua_hook(std::string_view mod_id, std::string_view hook_name, std::string_view arg, char* out_buf,
+                              DWORD out_cap, DWORD& out_len) {
+    out_len = 0;
+    if (out_buf == nullptr || out_cap == 0UL || !is_id_token(mod_id) || !is_id_token(hook_name) ||
+        arg.size() > kMaxWorkshopHookArgBytes) {
+        return false;
     }
-    static EnabledDllList list{};
-    if (!parse_enabled_dlls_json(buf_view(raw), list)) {
-        return true;
-    }
-    for (std::size_t i = 0; i < list.count; ++i) {
-        if (is_core_entry(list.items[i])) {
-            return list.items[i].enabled;
+    WorkshopLuaHookFn fn = nullptr;
+    HookRegistry& reg = hook_registry();
+    AcquireSRWLockShared(&reg.lock);
+    for (const auto& slot : reg.slots) {
+        if (slot.active && str_view(slot.mod_id) == mod_id && str_view(slot.hook_name) == hook_name) {
+            fn = slot.fn;
+            break;
         }
     }
+    ReleaseSRWLockShared(&reg.lock);
+    if (fn == nullptr) {
+        return false;
+    }
+    std::array<char, kMaxWorkshopHookArgBytes + 1U> arg_nul{};
+    if (!arg.empty()) {
+        std::memcpy(arg_nul.data(), arg.data(), arg.size());
+    }
+    arg_nul[arg.size()] = '\0';
+    const DWORD cap = out_cap <= kMaxWorkshopHookOutBytes ? out_cap : static_cast<DWORD>(kMaxWorkshopHookOutBytes);
+    const DWORD written = fn(arg_nul.data(), out_buf, cap);
+    if (written >= cap) {
+        return false;
+    }
+    out_buf[written] = '\0';
+    out_len = written;
     return true;
+}
+
+void reset_workshop_lua_hooks() {
+    HookRegistry& reg = hook_registry();
+    AcquireSRWLockExclusive(&reg.lock);
+    for (auto& slot : reg.slots) {
+        slot = {};
+    }
+    reg.active_mod_id = {};
+    reg.active_store_len = 0;
+    reg.active_store_dir[0] = L'\0';
+    ReleaseSRWLockExclusive(&reg.lock);
 }
 
 bool parse_enabled_dlls_json(std::string_view json_text, EnabledDllList& out) {

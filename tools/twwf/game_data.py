@@ -1546,6 +1546,7 @@ MODSETTINGS_STORE_READS = {
     "TGWV2.DLL_State_Read",
     "TGWV2.DLL_List_Write",
     "TGWV2.Request_Restart",
+    "TGWV2.Mod_Call",
 }
 MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer",

@@ -523,7 +523,7 @@
     },
     "modsettings_store": {
         "require": "fun(name: string): any",
-        "TGWV2": "{Settings_Read?: (fun(): string?), Settings_Write?: (fun(payload: string): boolean?), DLL_State_Read?: (fun(): string?), DLL_List_Write?: (fun(payload: string): boolean?), Request_Restart?: (fun(): boolean?)}?"
+        "TGWV2": "{Settings_Read?: (fun(): string?), Settings_Write?: (fun(payload: string): boolean?), DLL_State_Read?: (fun(): string?), DLL_List_Write?: (fun(payload: string): boolean?), Request_Restart?: (fun(): boolean?), Mod_Call?: (fun(mod_id: string, hook_name: string, arg?: string): (string?, string?))}?"
     },
     "modsettings_srv": {
         "require": "fun(name: string): any",

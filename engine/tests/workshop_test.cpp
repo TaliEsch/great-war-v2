@@ -136,7 +136,7 @@ void verify_one_status(const tgwv2::EnabledDllEntry& e) {
             {.mod_id = "removed_mod", .status = "removed_auto_disabled", .enabled = false},
             {.mod_id = "wrong_wid_mod", .status = "removed_auto_disabled", .enabled = false},
             {.mod_id = "crashy_mod", .status = "crashed_auto_disabled", .enabled = false},
-            {.mod_id = "fail_init_mod", .status = "init_failed", .enabled = true},
+            {.mod_id = "fail_init_mod", .status = "init_failed", .enabled = false},
             {.mod_id = "dep_of_fail", .status = "missing_dependency", .enabled = true},
             {.mod_id = "trans_mid", .status = "missing_dependency", .enabled = true},
             {.mod_id = "trans_leaf", .status = "missing_dependency", .enabled = true},
@@ -170,10 +170,22 @@ void verify_persisted_results(std::wstring_view store_dir) {
     const std::string_view rpt = tgwv2::buf_view(report);
     require_true(rpt.find("CRASH_RECOVERY auto-disabled mod=crashy_mod") != std::string_view::npos,
                  "report contains crash recovery");
+    require_true(rpt.find("mod=core_lib status=loaded") != std::string_view::npos &&
+                     rpt.find("mod_log mod=core_lib msg=core_lib ready") != std::string_view::npos,
+                 "report contains core_lib loaded and WorkshopHostApi log line");
     const std::size_t core_pos = rpt.find("mod=core_lib status=loaded");
     const std::size_t dep_pos = rpt.find("mod=dep_mod status=loaded");
     require_true(core_pos != std::string_view::npos && dep_pos != std::string_view::npos && core_pos < dep_pos,
                  "core_lib loaded before dep_mod");
+    std::array<char, 128> hook_out{};
+    DWORD hook_len = 0;
+    require_true(tgwv2::invoke_workshop_lua_hook("core_lib", "echo", "v2", hook_out.data(),
+                                                 static_cast<DWORD>(hook_out.size()), hook_len) &&
+                     std::string_view(hook_out.data(), hook_len) == "core_lib:v2",
+                 "WorkshopHostApi registered echo hook returns core_lib:v2");
+    require_true(!tgwv2::invoke_workshop_lua_hook("core_lib", "missing", "v2", hook_out.data(),
+                                                  static_cast<DWORD>(hook_out.size()), hook_len),
+                 "unknown hook returns false");
     require_true(rpt.find("mod=fail_init_mod status=init_failed") != std::string_view::npos,
                  "report contains fail_init_mod");
     require_true(rpt.find("mod=dep_of_fail status=missing_dependency detail=dependency_load_failed") !=
@@ -288,7 +300,7 @@ void verify_dry_run_readonly(std::wstring_view store_dir, std::wstring_view work
     };
     const tgwv2::WorkshopSummary s2 = tgwv2::run_workshop_loader(dry_cfg);
     require_true(s2.crash_recovered && tgwv2::str_view(s2.recovered_mod_id) == "dep_mod", "dry_run peeks latch");
-    require_true(s2.discovered == 14UL && s2.enabled == 10UL && s2.loaded == 4UL && s2.skipped == 6UL,
+    require_true(s2.discovered == 14UL && s2.enabled == 9UL && s2.loaded == 2UL && s2.skipped == 7UL,
                  "dry_run summary matches read-only evaluation");
     static tgwv2::JsonBuffer enabled_after{};
     static tgwv2::JsonBuffer report_after{};
@@ -309,6 +321,58 @@ void verify_dry_run_readonly(std::wstring_view store_dir, std::wstring_view work
     require_true(tgwv2::clear_boot_latch(store_dir) == tgwv2::StoreErr::kOk, "clean up dry-run test latch");
 }
 
+void verify_always_on_core_and_crash_isolation(std::wstring_view store_dir, std::wstring_view workshop_root) {
+    const tgwv2::WorkshopConfig live_cfg{
+        .store_dir = store_dir,
+        .workshop_root = workshop_root,
+        .game_build = kTestBuild,
+        .loader_abi = tgwv2::kWorkshopLoaderAbi,
+        .dry_run = false,
+    };
+    static tgwv2::JsonBuffer after_core{};
+    static tgwv2::EnabledDllList parsed_after{};
+    // Forged third-party list trying to disable tgwv2_core must NEVER turn our built-in core off.
+    constexpr std::string_view kCoreOff =
+        R"({"mods":[{"mod_id":"tgwv2_core","workshop_id":"0","enabled":false,"sha256":"","status":"pending_off"}]})";
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, kCoreOff) == tgwv2::StoreErr::kOk,
+                 "write_validated_enabled_dlls normalizes forged tgwv2_core enabled=false");
+    require_true(tgwv2::is_core_dll_enabled(store_dir), "tgwv2_core remains enabled even after forged disable");
+    static_cast<void>(tgwv2::run_workshop_loader(live_cfg));
+    require_true(
+        tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) == tgwv2::StoreErr::kOk &&
+            tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) && parsed_after.count == 1U &&
+            parsed_after.items[0].enabled && tgwv2::str_view(parsed_after.items[0].status) == "loaded",
+        "tgwv2_core stays enabled=true status=loaded across reboot");
+    // Stale third-party latch naming tgwv2_core must NEVER disable tgwv2_core.
+    require_true(tgwv2::arm_boot_latch(store_dir, "tgwv2_core", "0") == tgwv2::StoreErr::kOk,
+                 "plant forged core latch");
+    static_cast<void>(tgwv2::run_workshop_loader(live_cfg));
+    require_true(
+        tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) == tgwv2::StoreErr::kOk &&
+            tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) && parsed_after.count == 1U &&
+            parsed_after.items[0].enabled && tgwv2::str_view(parsed_after.items[0].status) == "loaded",
+        "forged third-party latch cannot disable tgwv2_core");
+    // Unknown-culprit third-party crash pauses all other enabled third-party mods while keeping tgwv2_core ON.
+    constexpr std::string_view kUnknownCrashList =
+        R"({"mods":[)"
+        R"({"mod_id":"tgwv2_core","workshop_id":"0","enabled":true,"sha256":"","status":"loaded"},)"
+        R"({"mod_id":"fork_mod","workshop_id":"1015","enabled":true,"sha256":"","status":"loaded"})"
+        R"(]})";
+    require_true(tgwv2::write_validated_enabled_dlls(store_dir, kUnknownCrashList) == tgwv2::StoreErr::kOk,
+                 "seed unknown-culprit list");
+    require_true(tgwv2::arm_boot_latch(store_dir, "ghost_mod", "7777") == tgwv2::StoreErr::kOk,
+                 "plant unknown-culprit stale latch");
+    const tgwv2::WorkshopSummary s_unk = tgwv2::run_workshop_loader(live_cfg);
+    require_true(s_unk.crash_recovered &&
+                     tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) ==
+                         tgwv2::StoreErr::kOk &&
+                     tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) &&
+                     parsed_after.count == 2U && parsed_after.items[0].enabled &&
+                     tgwv2::str_view(parsed_after.items[0].status) == "loaded" && !parsed_after.items[1].enabled &&
+                     tgwv2::str_view(parsed_after.items[1].status) == "other_mods_crash_paused",
+                 "unknown-culprit crash pauses all other third-party mods while keeping tgwv2_core ON");
+}
+
 void verify_bridge_store_helpers(std::wstring_view store_dir, std::wstring_view workshop_root) {
     static tgwv2::JsonBuffer orig_enabled{};
     require_true(tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, orig_enabled) ==
@@ -325,9 +389,14 @@ void verify_bridge_store_helpers(std::wstring_view store_dir, std::wstring_view 
     require_true(tgwv2::build_dll_state_json(cfg, false, true, state_json), "build_dll_state_json succeeds");
     const std::string_view sv = tgwv2::buf_view(state_json);
     require_true(tgwv2::is_valid_json_object(sv), "dll state snapshot is valid json object");
-    require_true(sv.starts_with(R"({"is_test_kit":false,"core_loaded":true,"discovered":[)") &&
+    require_true(sv.starts_with(R"({"is_test_kit":false,"core_loaded":true,"core_crash_stopped":false,"discovered":[)") &&
                      sv.find(R"("persisted":{)") != std::string_view::npos,
-                 "dll state has is_test_kit, core_loaded, discovered, and persisted sections");
+                 "dll state has is_test_kit, core_loaded, core_crash_stopped, discovered, and persisted sections");
+    require_true(tgwv2::build_dll_state_json(cfg, false, false, state_json, true) &&
+                     tgwv2::buf_view(state_json)
+                         .starts_with(
+                             R"({"is_test_kit":false,"core_loaded":false,"core_crash_stopped":true,"discovered":[)"),
+                 "own crash stop reports core_loaded=false and core_crash_stopped=true");
     require_true(sv.find(R"("mod_id":"core_lib")") != std::string_view::npos &&
                      sv.find(R"("status":"incompatible_build")") != std::string_view::npos &&
                      sv.find(R"("workshop_id":"1015")") != std::string_view::npos,
@@ -361,17 +430,7 @@ void verify_bridge_store_helpers(std::wstring_view store_dir, std::wstring_view 
     require_true(tgwv2::str_view(parsed_after.items[0].mod_id) == "tgwv2_core" && parsed_after.items[0].enabled &&
                      tgwv2::str_view(parsed_after.items[0].status) == "loaded",
                  "tgwv2_core stays enabled=true status=loaded (never removed_auto_disabled)");
-    constexpr std::string_view kCoreOff =
-        R"({"mods":[{"mod_id":"tgwv2_core","workshop_id":"0","enabled":false,"sha256":"","status":"pending_off"}]})";
-    require_true(tgwv2::write_validated_enabled_dlls(store_dir, kCoreOff) == tgwv2::StoreErr::kOk,
-                 "write tgwv2_core disabled");
-    require_true(!tgwv2::is_core_dll_enabled(store_dir), "tgwv2_core enabled=false reads false");
-    static_cast<void>(tgwv2::run_workshop_loader(live_cfg));
-    require_true(
-        tgwv2::read_store_file(store_dir, tgwv2::StoreFile::kEnabledDlls, after_core) == tgwv2::StoreErr::kOk &&
-            tgwv2::parse_enabled_dlls_json(tgwv2::buf_view(after_core), parsed_after) && parsed_after.count == 1U &&
-            !parsed_after.items[0].enabled && tgwv2::str_view(parsed_after.items[0].status) == "not_loaded",
-        "tgwv2_core disabled settles to not_loaded across reboot");
+    verify_always_on_core_and_crash_isolation(store_dir, workshop_root);
     require_true(tgwv2::write_validated_enabled_dlls(store_dir, R"({"mods":[]})") == tgwv2::StoreErr::kOk,
                  "write_validated_enabled_dlls writes clean empty list");
     require_true(tgwv2::is_core_dll_enabled(store_dir), "absent tgwv2_core defaults enabled=true");

@@ -1051,7 +1051,8 @@ inline bool expect_tgwv2_str(FakeVm& vm, const char* fn, std::string_view expect
 
 inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
     if (!expect_tgwv2_str(vm, "Settings_Read", "{", true) ||
-        !expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true)) {
+        !expect_tgwv2_str(vm, "DLL_State_Read",
+                          R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":false,"discovered":[)", true)) {
         return false;
     }
     const FakeVal obj = make_str(R"({"schema":1})");
@@ -1061,22 +1062,41 @@ inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
            expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0);
 }
 
-inline bool check_tgwv2_writes(FakeVm& vm, bool expect_core_loaded = true) {
+inline bool expect_mod_call_unavailable(FakeVm& vm) {
+    const std::array<FakeVal, 3> args = {make_str("core_lib"), make_str("echo"), make_str("v2")};
+    if (invoke_tgwv2(vm, "Mod_Call", args.data(), 3, LuaNResults::kTwo) != kLuaOk) {
+        return false;
+    }
+    const FakeVal first = read_slot(&vm, -2);
+    const FakeVal second = read_slot(&vm, -1);
+    vm.top -= 2;
+    return first.type == kLuaTNil && second.type == kLuaTString &&
+           std::string_view(second.str.data(), second.str_len).starts_with("ERR_MOD_HOOK_UNAVAILABLE");
+}
+
+inline bool check_tgwv2_writes(FakeVm& vm, bool expect_core_loaded = true, bool expect_core_crash_stopped = false,
+                               bool client_mode = false) {
     const FakeVal bad = make_str("not-json");
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
     const FakeVal good = make_str(kSaved);
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
-    const std::string_view expected_state = expect_core_loaded
-                                                ? R"({"is_test_kit":true,"core_loaded":true,"discovered":[)"
-                                                : R"({"is_test_kit":true,"core_loaded":false,"discovered":[)";
+    const std::string_view expected_state =
+        expect_core_loaded
+            ? (expect_core_crash_stopped
+                   ? R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":true,"discovered":[)"
+                   : R"({"is_test_kit":true,"core_loaded":true,"core_crash_stopped":false,"discovered":[)")
+            : (expect_core_crash_stopped
+                   ? R"({"is_test_kit":true,"core_loaded":false,"core_crash_stopped":true,"discovered":[)"
+                   : R"({"is_test_kit":true,"core_loaded":false,"core_crash_stopped":false,"discovered":[)");
     // Even with log_only=0, a runner tgwv2_run.marker forces is_test_kit=true and refuses Steam restart.
-    return expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
-           expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
-           expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
-           expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
-           expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
-           expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
-           expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
+    const bool base_ok = expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
+                         expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
+                         expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
+                         expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
+                         expect_tgwv2_str(vm, "Settings_Read", kSaved, false) &&
+                         expect_tgwv2_bool(vm, "DLL_List_Write", &bad, LuaNResults::kTwo, 0) &&
+                         expect_tgwv2_bool(vm, "DLL_List_Write", &empty_mods, LuaNResults::kOne, 1);
+    return base_ok && (!client_mode || expect_mod_call_unavailable(vm));
 }
 
 inline bool check_workshop_store_if_requested(FakeVm& vm, bool expect_log_only, bool expect_workshop_store) {
@@ -1129,6 +1149,7 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
 struct ClientBridgeExpect {
     bool log_only;
     bool core_loaded;
+    bool core_crash_stopped;
 };
 
 inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, const ClientBridgeExpect& expect) {
@@ -1157,8 +1178,9 @@ inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, co
     if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2") {
         return 85;
     }
-    const bool store_ok =
-        expect.log_only ? check_tgwv2_read_and_dryrun(w.vm1) : check_tgwv2_writes(w.vm1, expect.core_loaded);
+    const bool store_ok = expect.log_only
+                              ? check_tgwv2_read_and_dryrun(w.vm1)
+                              : check_tgwv2_writes(w.vm1, expect.core_loaded, expect.core_crash_stopped, true);
     if (!store_ok) {
         return 86;
     }

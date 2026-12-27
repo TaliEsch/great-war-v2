@@ -33,6 +33,8 @@ struct HostState {
     bool workshop_dry_run = true;
     bool workshop_has_marker = true;
     bool core_dll_enabled = true;
+    bool core_crash_stopped = false;
+    bool is_client_host = false;
     bool client_arming_active = false;
 };
 
@@ -481,8 +483,9 @@ StoreBridgeErr host_settings_write(const char* json, DWORD length) {
 
 StoreBridgeErr host_dll_state_read(StoreOut* out) {
     return with_store_read(out, [](const HostState& st, JsonBuffer& buf) {
-        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st),
-                                    st.core_dll_enabled, buf)
+        const bool core_loaded = st.core_dll_enabled && !st.core_crash_stopped;
+        return build_dll_state_json(make_workshop_cfg(st.workshop_spec, true), is_test_kit_mode(st), core_loaded, buf,
+                                    st.core_crash_stopped)
                    ? StoreBridgeErr::kOk
                    : StoreBridgeErr::kTooLarge;
     });
@@ -492,6 +495,28 @@ StoreBridgeErr host_dll_list_write(const char* json, DWORD length) {
     return with_store_write(json, length, [](const WorkshopSpec& spec, std::string_view view) {
         return write_validated_enabled_dlls(spec_store_dir(spec), view);
     });
+}
+
+StoreBridgeErr host_invoke_mod_hook(const char* mod_id, DWORD mod_len, const char* hook_name, DWORD hook_len,
+                                    const char* arg, DWORD arg_len, StoreOut* out) {
+    if (out == nullptr || out->data == nullptr || out->cap == 0UL || mod_id == nullptr || hook_name == nullptr) {
+        return StoreBridgeErr::kInvalidJson;
+    }
+    out->length = 0;
+    HostState& state = host_state();
+    AcquireSRWLockShared(&state.store_lock);
+    const bool allow = state.workshop_spec_ok && !state.is_client_host;
+    ReleaseSRWLockShared(&state.store_lock);
+    if (!allow) {
+        return StoreBridgeErr::kUnavailable;
+    }
+    const std::string_view arg_view = (arg != nullptr && arg_len > 0UL) ? std::string_view(arg, arg_len) : "";
+    DWORD written = 0;
+    if (!invoke_workshop_lua_hook({mod_id, mod_len}, {hook_name, hook_len}, arg_view, out->data, out->cap, written)) {
+        return StoreBridgeErr::kNotFound;
+    }
+    out->length = written;
+    return StoreBridgeErr::kOk;
 }
 
 bool host_request_restart() {
@@ -527,6 +552,7 @@ const WorkshopBridgeOps* workshop_bridge_ops() {
         .dll_state_read = &host_dll_state_read,
         .dll_list_write = &host_dll_list_write,
         .request_restart = &host_request_restart,
+        .invoke_mod_hook = &host_invoke_mod_hook,
     };
     return &kOps;
 }
@@ -1078,6 +1104,9 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
         .disabled = load_and_recover_client_disabled(state, use_latch),
         .use_latch = use_latch,
     };
+    AcquireSRWLockExclusive(&state.store_lock);
+    state.core_crash_stopped = ctx.disabled.bridge || ctx.disabled.held_ground || ctx.disabled.scars;
+    ReleaseSRWLockExclusive(&state.store_lock);
     std::array<ClientSlotRecord, 3> slots{};
     HookErr last_err = HookErr::kSkipped;
     arm_client_bridge_slot(ctx, slots[0], last_err);
@@ -1164,6 +1193,8 @@ void init_workshop_state(const ObserveArgs& args) {
     state.workshop_dry_run = is_workshop_dry_run(args);
     state.workshop_has_marker = true;
     state.core_dll_enabled = true;
+    state.core_crash_stopped = false;
+    state.is_client_host = (args.mode == RunMode::kClientHost);
     HMODULE host = nullptr;
     constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     if (GetModuleHandleExW(kOwn, reinterpret_cast<LPCWSTR>(&init_workshop_state), &host) != 0) {

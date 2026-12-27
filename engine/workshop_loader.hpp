@@ -15,9 +15,26 @@ namespace tgwv2 {
 
 inline constexpr std::size_t kMaxWorkshopMods = 64U;
 inline constexpr std::size_t kMaxWorkshopDeps = 8U;
+inline constexpr std::size_t kMaxWorkshopLuaHooks = 16U;
+inline constexpr std::size_t kMaxHooksPerWorkshopMod = 4U;
+inline constexpr std::size_t kMaxWorkshopLogMsgBytes = 256U;
+inline constexpr std::size_t kMaxWorkshopHookArgBytes = 256U;
+inline constexpr std::size_t kMaxWorkshopHookOutBytes = 512U;
 inline constexpr DWORD kWorkshopLoaderAbi = 1UL;
 
 using WorkshopInitFn = DWORD(__stdcall*)(DWORD abi, const char* mod_id);
+// Bounded string-in / string-out callback registered by a Workshop DLL (never receives lua_State*).
+// Note: Workshop DLLs are native code and are NOT sandboxed.
+using WorkshopLuaHookFn = DWORD(__stdcall*)(const char* arg, char* out_buf, DWORD out_cap);
+
+struct WorkshopHostApi {
+    DWORD abi = 0;
+    DWORD size = 0;
+    bool(__stdcall* write_log)(const char* mod_id, const char* msg) = nullptr;
+    bool(__stdcall* register_lua_hook)(const char* mod_id, const char* hook_name, WorkshopLuaHookFn fn) = nullptr;
+};
+
+using WorkshopInitHostFn = DWORD(__stdcall*)(const WorkshopHostApi* host, const char* mod_id);
 
 template <std::size_t Cap> struct FixedStr {
     std::array<char, Cap + 1U> data{};
@@ -112,10 +129,18 @@ void sort_workshop_manifests(const WorkshopManifestList& input, WorkshopManifest
                              DepFailureList& out_failed);
 
 // Build a read-only JSON snapshot combining discovered Workshop DLLs and persisted enabled_dlls.json.
-bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf);
+bool build_dll_state_json(const WorkshopConfig& cfg, bool is_test_kit, bool core_loaded, JsonBuffer& out_buf,
+                          bool core_crash_stopped = false);
 
-// Return false only when tgwv2_core is explicitly persisted as enabled=false in enabled_dlls.json.
+// Great War V2's own built-in core starts enabled and cannot be turned off by third-party lists.
 bool is_core_dll_enabled(std::wstring_view store_dir);
+
+// Invoke a bounded string-in / string-out hook registered by a loaded Workshop DLL on the server.
+bool invoke_workshop_lua_hook(std::string_view mod_id, std::string_view hook_name, std::string_view arg, char* out_buf,
+                              DWORD out_cap, DWORD& out_len);
+
+// Clear all registered Workshop Lua hooks (used by unit tests).
+void reset_workshop_lua_hooks();
 
 // Validate enabled_dlls JSON against the Workshop schema and atomically persist it to enabled_dlls.json.
 StoreErr write_validated_enabled_dlls(std::wstring_view store_dir, std::string_view json_text);
