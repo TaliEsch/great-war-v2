@@ -14,6 +14,8 @@ return function(trial, confirm, path)
         ['grant first'] = 'shown need=ordered-opening got=mismatch',
         ['unknown intro'] = 'shown need=ordered-opening got=mismatch',
         ['ott slot2'] = 'shown need=ordered-opening got=mismatch',
+        ['cross intro'] = 'closed need=ordered-opening got=mismatch',
+        ['cross ott'] = 'closed need=ordered-opening got=mismatch',
         ['extra objective'] = 'shown need=ordered-opening got=mismatch',
         ['still eligible'] = 'shown need=ordered-opening got=mismatch',
         ['wrong kind'] = 'shown need=ordered-opening got=mismatch',
@@ -73,7 +75,11 @@ return function(trial, confirm, path)
         local valid = r.modules[1].rule.valid
         for _, bad in ipairs({
             { phase = 0 },
+            { phase = 1 },
+            { phase = 1, intro = 'OTHER' },
+            { phase = 2, intro = intro },
             { phase = 6 },
+            { phase = 6, choice = 0, intro = intro },
             { phase = 4, extra = 0 },
             { request = data.card },
             { phase = 4, request = data.card },
@@ -86,6 +92,8 @@ return function(trial, confirm, path)
             bad.seat = 71
             confirm(not valid(bad, data, 18, r.util))
         end
+        confirm(valid({ seat = 71, phase = 1, intro = intro }, data, 18, r.util))
+        confirm(valid({ seat = 71, phase = 1, intro = 'OTT_CAMPAIGN_INTRO' }, data, 18, r.util))
     end
     local excluded = { load = true, opening = true, year = true, month = true, ['bad id'] = true }
     local names = {
@@ -296,9 +304,12 @@ return function(trial, confirm, path)
             if fault == 'grant first' then
                 shown(grant)
             end
-            local first = fault == 'ott intro' and 'OTT_CAMPAIGN_INTRO'
+            local first = (fault == 'ott intro' or fault == 'cross ott') and 'OTT_CAMPAIGN_INTRO'
                 or fault == 'unknown intro' and 'EVENT_UNKNOWN_MOD_INTRO'
                 or intro
+            local first_close = fault == 'cross intro' and 'OTT_CAMPAIGN_INTRO'
+                or fault == 'cross ott' and intro
+                or first
             local second_report = fault == 'ott slot2' and 'OTT_CAMPAIGN_INTRO' or grant
             shown(first)
             if host.signals[names.round] then
@@ -309,7 +320,7 @@ return function(trial, confirm, path)
             if fault == 'early report' then
                 emit(host, 'round', { Round = 19 })
             end
-            closed(first)
+            closed(first_close)
             shown(second_report)
             closed(second_report)
         end
@@ -381,6 +392,8 @@ return function(trial, confirm, path)
         'ott intro',
         'unknown intro',
         'ott slot2',
+        'cross intro',
+        'cross ott',
         'refusal',
         'opening',
         'changed',
