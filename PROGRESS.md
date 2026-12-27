@@ -126,7 +126,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.26 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.27 candidate has 41 fixed battlefields in twelve regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. The return from battle with changed settings still needs a live check. No second-win drill or change to Day 10.
 
 **Next evidence:** Defend against the first German attack in a normal Allied Soldier campaign. Keep a picture of the deployment heading. Change the AI settings in battle, then check both values on the campaign map before touching either. No replay of the paid trench, scouting or bonus rates. No launch clearance from this ledger.
 
