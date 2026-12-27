@@ -144,6 +144,90 @@ constexpr bool maps_check() {
            tgwv2::maps::parse(kEmpty, tbl) == tgwv2::maps::TableErr::kEmpty;
 }
 static_assert(maps_check());
+constexpr bool maps_schema2_match(const tgwv2::maps::MapTable& tbl, tgwv2::maps::LookupKey key,
+                                  std::string_view expected) {
+    const auto* hit = tgwv2::maps::lookup(tbl, key);
+    return hit != nullptr && std::string_view(hit->name.data(), hit->name_len) == expected;
+}
+constexpr bool maps_schema2_lookup_check() {
+    constexpr std::string_view kSchema2 = "schema=2\n# Bounded score selector\n"
+                                          "region,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+                                          "20,2,ALLIED,MAP_LEGACY,-1,0,0,0\n"
+                                          "32,1,ANY,MAP_1914,-1,11,0,11\n"
+                                          "32,1,ANY,MAP_1916,-1,11,12,36\n"
+                                          "32,1,ANY,MAP_1918,-1,11,37,2147483647\n"
+                                          "19,2,GERMAN,MAP_EXACT,-1,5,10,20\n"
+                                          "19,2,ANY,MAP_ANY_FALLBACK,-1,0,0,0\n";
+    tgwv2::maps::MapTable tbl{};
+    if (tgwv2::maps::parse(kSchema2, tbl) != tgwv2::maps::TableErr::kNone || tbl.count != 6U) {
+        return false;
+    }
+    using F = tgwv2::maps::FactionKey;
+    const bool legacy_ok = maps_schema2_match(
+        tbl, {.region = 20, .depth = 2, .faction = F::kAllied, .front_age = -1, .battle_count = -1}, "MAP_LEGACY");
+    const bool bands_ok =
+        maps_schema2_match(tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 0, .battle_count = 0},
+                           "MAP_1914") &&
+        maps_schema2_match(tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 11, .battle_count = 0},
+                           "MAP_1914") &&
+        maps_schema2_match(tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 1, .battle_count = 1},
+                           "MAP_1916") &&
+        maps_schema2_match(tbl, {.region = 32, .depth = 1, .faction = F::kGerman, .front_age = 14, .battle_count = 2},
+                           "MAP_1916") &&
+        maps_schema2_match(tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 15, .battle_count = 2},
+                           "MAP_1918") &&
+        maps_schema2_match(
+            tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 2147483647, .battle_count = 0},
+            "MAP_1918") &&
+        tgwv2::maps::lookup(
+            tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 2147483647, .battle_count = 1}) ==
+            nullptr;
+    const bool bad_read_pass =
+        tgwv2::maps::lookup(
+            tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = -1, .battle_count = 0}) == nullptr &&
+        tgwv2::maps::lookup(
+            tbl, {.region = 32, .depth = 1, .faction = F::kAllied, .front_age = 10, .battle_count = -1}) == nullptr;
+    const bool exact_wins =
+        maps_schema2_match(tbl, {.region = 19, .depth = 2, .faction = F::kGerman, .front_age = 10, .battle_count = 0},
+                           "MAP_EXACT") &&
+        tgwv2::maps::lookup(
+            tbl, {.region = 19, .depth = 2, .faction = F::kGerman, .front_age = 5, .battle_count = 0}) == nullptr &&
+        maps_schema2_match(tbl, {.region = 19, .depth = 2, .faction = F::kAllied, .front_age = -1, .battle_count = -1},
+                           "MAP_ANY_FALLBACK");
+    return legacy_ok && bands_ok && bad_read_pass && exact_wins;
+}
+constexpr bool maps_schema2_reject_check() {
+    tgwv2::maps::MapTable tbl{};
+    constexpr std::string_view kHdr =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n";
+    constexpr std::string_view kOverlap =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,11,0,12\n32,1,ANY,MAP_B,-1,11,12,36\n";
+    constexpr std::string_view kMixWild =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,0,0,0\n32,1,ANY,MAP_B,-1,11,0,11\n";
+    constexpr std::string_view kWeightMismatch =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,11,0,11\n32,1,ANY,MAP_B,-1,10,12,36\n";
+    constexpr std::string_view kZeroWtBound =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,0,0,11\n";
+    constexpr std::string_view kInverted =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,11,20,10\n";
+    constexpr std::string_view kOverflow =
+        "schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n"
+        "32,1,ANY,MAP_A,-1,11,0,2147483648\n";
+    return tgwv2::maps::parse(kHdr, tbl) == tgwv2::maps::TableErr::kEmpty &&
+           tgwv2::maps::parse(kOverlap, tbl) == tgwv2::maps::TableErr::kDuplicate &&
+           tgwv2::maps::parse(kMixWild, tbl) == tgwv2::maps::TableErr::kDuplicate &&
+           tgwv2::maps::parse(kWeightMismatch, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kZeroWtBound, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kInverted, tbl) == tgwv2::maps::TableErr::kRow &&
+           tgwv2::maps::parse(kOverflow, tbl) == tgwv2::maps::TableErr::kRow;
+}
+static_assert(maps_schema2_lookup_check());
+static_assert(maps_schema2_reject_check());
 constexpr bool bridge_spec_check() {
     constexpr std::string_view kGoodBridge =
         "schema=3\nbuild=17044257\nimage_size=0x10000\nlog_only=1\n"
