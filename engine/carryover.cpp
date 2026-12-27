@@ -53,6 +53,7 @@ using FindSnapFn = void(__fastcall*)(const void* obj_type, const void* player, c
 using ValidatePlaceFn = bool(__fastcall*)(const void* query, void* result);
 using EngineAllocFn = void*(__fastcall*)(std::size_t bytes);
 using SetClearFn = void(__fastcall*)(void* tree, void* tree_copy);
+using GetTerrainRegionBitsFn = std::uint32_t(__fastcall*)(float x, float y);
 using NoArgVCallFn = void*(__fastcall*)(void* self);
 
 // Sentinel written to the engine's current tactical region ID when no tactical battle is active.
@@ -190,6 +191,7 @@ struct HelperFns {
     FindSnapFn find_snap = nullptr;
     EngineAllocFn engine_alloc = nullptr;
     SetClearFn set_clear = nullptr;
+    GetTerrainRegionBitsFn get_terrain_region_bits = nullptr;
 };
 
 struct CarryoverState {
@@ -209,6 +211,7 @@ struct CarryoverState {
     std::size_t recreate_rule_count = 0U;
     std::array<VetoCircle, kMaxVetoCircles> veto_circles{};
     std::atomic<std::uint32_t> veto_circle_count{0U};
+    std::atomic<std::uint32_t> veto_region_union{0U};
     TacticalLaunchInfo last_launch{};
     SuppressedRecreateInfo last_suppressed{};
     std::atomic<bool> battle_cached{false};
@@ -1417,6 +1420,7 @@ CarryErr op_remove_structure(DWORD obj_id) {
 }
 
 std::uint32_t clear_veto_circles_locked(CarryoverState& st) {
+    st.veto_region_union.store(0U, std::memory_order_release);
     const std::uint32_t prev = st.veto_circle_count.exchange(0U, std::memory_order_acq_rel);
     return prev;
 }
@@ -1459,8 +1463,9 @@ CarryErr op_add_work_veto_circle(VetoCircle circle, DWORD* out_count) {
     if (!st.armed.load(std::memory_order_acquire) || !is_tactical_instance(st)) {
         return CarryErr::kUnavailable;
     }
+    const bool r_ok = circle.region_mask != 0U ? (circle.r >= 0.0F) : (circle.r > 0.0F);
     if (!std::isfinite(circle.x) || !std::isfinite(circle.y) || !std::isfinite(circle.r) ||
-        std::fabs(circle.x) > kMaxCoordAbs || std::fabs(circle.y) > kMaxCoordAbs || circle.r <= 0.0F ||
+        std::fabs(circle.x) > kMaxCoordAbs || std::fabs(circle.y) > kMaxCoordAbs || !r_ok ||
         circle.r > kMaxVetoRadius) {
         return CarryErr::kBadRange;
     }
@@ -1474,6 +1479,9 @@ CarryErr op_add_work_veto_circle(VetoCircle circle, DWORD* out_count) {
         }
         idx = cur;
         st.veto_circles[idx] = circle;
+        if (circle.region_mask != 0U) {
+            st.veto_region_union.fetch_or(circle.region_mask, std::memory_order_acq_rel);
+        }
         count = cur + 1U;
         st.veto_circle_count.store(count, std::memory_order_release);
     }
@@ -1481,9 +1489,11 @@ CarryErr op_add_work_veto_circle(VetoCircle circle, DWORD* out_count) {
         *out_count = count;
     }
     const int dry = st.spec.log_only != 0UL ? 1 : 0;
-    std::array<char, 160> msg{};
-    const int n = _snprintf(msg.data(), msg.size(), "event=df_veto_add dry_run=%d idx=%u x=%ld y=%ld r=%ld count=%u",
-                            dry, idx, round_to_long(circle.x), round_to_long(circle.y), round_to_long(circle.r), count);
+    std::array<char, 192> msg{};
+    const int n =
+        _snprintf(msg.data(), msg.size(), "event=df_veto_add dry_run=%d idx=%u x=%ld y=%ld r=%ld mask=0x%x count=%u",
+                  dry, idx, round_to_long(circle.x), round_to_long(circle.y), round_to_long(circle.r),
+                  static_cast<unsigned>(circle.region_mask), count);
     emit_fmt_event(msg.data(), n, msg.size());
     return CarryErr::kOk;
 }
@@ -1829,24 +1839,46 @@ bool __fastcall detour_load_save(void* mgr, const void* settings, void* instance
 
 struct VetoMatch {
     bool hit = false;
+    bool by_sector = false;
     std::uint32_t idx = 0U;
+    std::uint32_t bits = 0U;
     VetoCircle circle{};
 };
+
+struct VetoPoint {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+bool point_in_veto_circle(const VetoCircle& c, VetoPoint pt) {
+    if (c.r <= 0.0F) {
+        return false;
+    }
+    const double dx = static_cast<double>(pt.x) - static_cast<double>(c.x);
+    const double dy = static_cast<double>(pt.y) - static_cast<double>(c.y);
+    const double rr = static_cast<double>(c.r) * static_cast<double>(c.r);
+    return (dx * dx) + (dy * dy) <= rr;
+}
 
 VetoMatch match_veto_circle(CarryoverState& st, float x, float y) {
     VetoMatch res{};
     if (!std::isfinite(x) || !std::isfinite(y)) {
         return res;
     }
+    std::uint32_t region_bits = 0U;
+    if (st.veto_region_union.load(std::memory_order_acquire) != 0U && st.fns.get_terrain_region_bits != nullptr) {
+        region_bits = st.fns.get_terrain_region_bits(x, y);
+    }
     const SrwSharedGuard guard(st.state_lock);
     const std::uint32_t count = st.veto_circle_count.load(std::memory_order_relaxed);
     for (std::uint32_t i = 0U; i < count && i < kMaxVetoCircles; ++i) {
         const VetoCircle& c = st.veto_circles[i];
-        const double dx = static_cast<double>(x) - static_cast<double>(c.x);
-        const double dy = static_cast<double>(y) - static_cast<double>(c.y);
-        const double rr = static_cast<double>(c.r) * static_cast<double>(c.r);
-        if ((dx * dx) + (dy * dy) <= rr) {
-            res = {.hit = true, .idx = i, .circle = c};
+        if (point_in_veto_circle(c, {.x = x, .y = y})) {
+            res = {.hit = true, .by_sector = false, .idx = i, .bits = region_bits, .circle = c};
+            break;
+        }
+        if ((region_bits & c.region_mask) != 0U) {
+            res = {.hit = true, .by_sector = true, .idx = i, .bits = region_bits, .circle = c};
             break;
         }
     }
@@ -1872,13 +1904,15 @@ struct VetoHitLog {
 };
 
 void emit_veto_hit(const VetoHitLog& hit) {
-    std::array<char, 256> msg{};
+    std::array<char, 288> msg{};
     const int n = _snprintf(msg.data(), msg.size(),
                             "event=df_work_veto action=%s refused=%d dry_run=%d obj_id=%u x=%ld y=%ld circle=%u "
-                            "cx=%ld cy=%ld r=%ld caller_rva=0x%lx",
+                            "cx=%ld cy=%ld r=%ld mask=0x%x bits=0x%x by=%s caller_rva=0x%lx",
                             hit.action, hit.refused ? 1 : 0, hit.dry ? 1 : 0, hit.obj_id, round_to_long(hit.x),
                             round_to_long(hit.y), hit.match.idx, round_to_long(hit.match.circle.x),
-                            round_to_long(hit.match.circle.y), round_to_long(hit.match.circle.r), hit.caller_rva);
+                            round_to_long(hit.match.circle.y), round_to_long(hit.match.circle.r),
+                            static_cast<unsigned>(hit.match.circle.region_mask), static_cast<unsigned>(hit.match.bits),
+                            hit.match.by_sector ? "sector" : "circle", hit.caller_rva);
     emit_fmt_event(msg.data(), n, msg.size());
 }
 
@@ -2094,7 +2128,8 @@ bool bind_all_helpers(const ObserveHost& host, const CarryoverSpec& sp, HelperFn
            bind_helper(host, sp, HelperId::kPlaceEntDtor, fns.place_ent_dtor) &&
            bind_helper(host, sp, HelperId::kFindSnap, fns.find_snap) &&
            bind_helper(host, sp, HelperId::kEngineAlloc, fns.engine_alloc) &&
-           bind_helper(host, sp, HelperId::kSetClear, fns.set_clear);
+           bind_helper(host, sp, HelperId::kSetClear, fns.set_clear) &&
+           bind_helper(host, sp, HelperId::kGetTerrainRegionBits, fns.get_terrain_region_bits);
 }
 
 bool verify_hook_prologue(const ObserveHost& host, const HookSpec& h) {

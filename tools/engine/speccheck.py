@@ -133,6 +133,7 @@ PIN_REQUIRED_MODE = 0o400
 SCHEMA_CARRYOVER_V4 = 4
 SCHEMA_CARRYOVER_V5 = 5
 SCHEMA_CARRYOVER_V6 = 6
+SCHEMA_CARRYOVER_V7 = 7
 MIN_PLACE_REASON_OFF = 0x18
 
 STEP2_REQUIRED_KEYS = (
@@ -300,6 +301,8 @@ CARRYOVER_V6_HELPERS = tuple(
     for k in (CARRYOVER_V4_HELPERS + CARRYOVER_V5_EXTRA_HELPERS)
     if k not in {"fn_sell_structure", "fn_validate_place"}
 )
+CARRYOVER_V7_EXTRA_HELPERS = ("fn_get_terrain_region_bits",)
+CARRYOVER_V7_HELPERS = CARRYOVER_V6_HELPERS + CARRYOVER_V7_EXTRA_HELPERS
 CARRYOVER_V4_ADDRS = (
     "rva_tactical_region_id",
     "rva_comp_id_damageable",
@@ -977,6 +980,14 @@ def _carryover_schema_sets(
     expected_schema: int,
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...], tuple[str, ...]] | None:
     base_hooks = ("recreate", "cache_data", "load_save")
+    if expected_schema == SCHEMA_CARRYOVER_V7:
+        return (
+            (*base_hooks, "sell_structure", "upgrade_structure", "validate_place"),
+            CARRYOVER_HOOK_KEYS + CARRYOVER_V6_EXTRA_HOOK_KEYS,
+            CARRYOVER_V7_HELPERS,
+            CARRYOVER_V4_ADDRS + CARRYOVER_V5_EXTRA_ADDRS + CARRYOVER_V6_EXTRA_ADDRS,
+            CARRYOVER_V4_OFFSETS + CARRYOVER_V5_EXTRA_OFFSETS + CARRYOVER_V6_EXTRA_OFFSETS,
+        )
     if expected_schema == SCHEMA_CARRYOVER_V6:
         return (
             (*base_hooks, "sell_structure", "upgrade_structure", "validate_place"),
@@ -1159,7 +1170,11 @@ def _mutate_line(text: str, key: str, mode: str) -> str:
 def run_self_test(pe: PEImage, co_text: str, schema: int, expected_log_only: int | None) -> list[str]:
     """Verify 1-byte mutations fail cleanly on both a prologue entry and a code-derived entry."""
     errors: list[str] = []
-    pro_key = "fn_place_ent_dtor" if schema >= SCHEMA_CARRYOVER_V5 else "fn_engine_free"
+    pro_key = (
+        "fn_get_terrain_region_bits"
+        if schema >= SCHEMA_CARRYOVER_V7
+        else ("fn_place_ent_dtor" if schema >= SCHEMA_CARRYOVER_V5 else "fn_engine_free")
+    )
     rep_pro = verify_carryover_spec(pe, _mutate_line(co_text, pro_key, "prologue"), schema, expected_log_only)
     if not any("prologue_mismatch" in e for e in rep_pro.errors):
         errors.append("self_test:failed_to_catch_1byte_prologue_mutation")
@@ -1211,8 +1226,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--expected-carryover-schema",
         type=int,
-        choices=(SCHEMA_CARRYOVER_V4, SCHEMA_CARRYOVER_V5, SCHEMA_CARRYOVER_V6),
-        default=SCHEMA_CARRYOVER_V6,
+        choices=(SCHEMA_CARRYOVER_V4, SCHEMA_CARRYOVER_V5, SCHEMA_CARRYOVER_V6, SCHEMA_CARRYOVER_V7),
+        default=SCHEMA_CARRYOVER_V7,
     )
     ap.add_argument("--expected-log-only", type=int, choices=(0, 1), default=None)
     ap.add_argument("--check-pin", action="store_true", help="Also verify bundle-dir/pin hashes and mode 0400")
