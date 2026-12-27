@@ -122,7 +122,7 @@ local function signals(env, h)
         end,
         ListBoxText_Set_Hidden = function(group, flag)
             assert(group == 'designerTextGroup' and type(flag) == 'boolean', 'unexpected deployment callback')
-            local expectedText = h.checked and 'Checked' or 'Orders'
+            local expectedText = h.stock or (h.checked and 'Checked' or 'Orders')
             assert(
                 flag
                     or (h.heading == (h.expected or 'Attacking Ornes') and h.text == expectedText)
@@ -299,6 +299,64 @@ local function checkApproach(confirm, env, h, region)
     )
 end
 
+local function originalLookup(env, h)
+    h.original = {
+        GetBaseInstance = function(key)
+            return 'base:' .. key
+        end,
+        GetTxtTagInstance = function(key)
+            return 'title:' .. key
+        end,
+    }
+    env.InstanceInfo = h.original
+    env.FillTrenchDataByInstance = function()
+        return env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
+    end
+end
+
+-- P229a reached the right part of Metz without ever seeing Vionville.
+-- Native placement needs a heading, not the March order handlers or a new objective.
+local function nativeTitle(confirm, open, exercise, configure, region, depth, title, defending, fault)
+    local function bind(env, h)
+        signals(env, h)
+        if region == 16 then
+            originalLookup(env, h)
+        end
+        h.stock, h.text = 'Capture objectives', 'Capture objectives'
+        h.expected = title and ((defending and 'Defending ' or 'Attacking ') .. title)
+        h.values['df.g'] = 'index'
+        if defending then
+            local a, b = h.sides()
+            env.MapData.SideAInfo.PlayerRef, env.MapData.SideBInfo.PlayerRef = b, a
+            env.Is_Player_Human = function(p)
+                return p == b
+            end
+            env.Get_Is_Human_Attacker = function()
+                return false
+            end
+        end
+        if fault == 'row' then
+            env.Phase01_ObjectiveObjects.Bonus_01.Obj = 'other'
+        end
+        h.link.Get_Native_Recreate_Suppressed = function()
+            if fault ~= 'missing' then
+                return false
+            end
+        end
+    end
+    local env, h = open(region, depth, nil, bind, { open = error, configure = configure })
+    exercise(confirm, env, h)
+    local log = table.concat(h.messages, ';')
+    if title and not fault then
+        confirm(h.heading == h.expected and h.visible == false and log:find('DF native field ', 1, true), log)
+    else
+        confirm(not h.heading and h.visible == nil, log)
+    end
+    confirm(h.text == h.stock and not h.signals.ObjectSelected and not h.signals.ObjectUnselected, log)
+    assert(h.final, log)()
+    confirm(h.values['df.field'] == region .. ':' .. depth .. ':18:1', log)
+end
+
 -- A German human can defend an Allied advance and vice versa. The role is
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
@@ -383,18 +441,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
             end
         end
         if approach then
-            h.original = {
-                GetBaseInstance = function(key)
-                    return 'base:' .. key
-                end,
-                GetTxtTagInstance = function(key)
-                    return 'title:' .. key
-                end,
-            }
-            env.InstanceInfo = h.original
-            env.FillTrenchDataByInstance = function()
-                return env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
-            end
+            originalLookup(env, h)
         end
         h.expected = (defending and 'Defending ' or 'Attacking ') .. titles[depth]
         h.values['df.g'] = 'index'
@@ -676,6 +723,14 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         fill(confirm, open, index, fault, configure, nil, true)
         fill(confirm, open, index, fault, configure, 'native', true)
         fill(confirm, open, index, fault, configure, 'replaced', true)
+    end
+    for _, defending in ipairs({ false, true }) do
+        nativeTitle(confirm, open, exercise, configure, 16, 1, 'Chateau-Thierry D0', defending)
+        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz D1 Vionville', defending)
+        nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
+    end
+    for _, fault in ipairs({ 'row', 'missing' }) do
+        nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz D1 Vionville', false, fault)
     end
     local data = configure(lib('Mechanics/depthData'))
     local lookup = lib('Mechanics/depth').field
