@@ -16,6 +16,7 @@ local Core, Store, Util, CommanderData, Commander, Fortify, Defense
 local AttackData, AttackRule, AttackAdapter
 local PersonasData, PersonasRule
 local SitingData, SitingRule, SitingAdapter
+local UnitTraitsData, UnitTraits
 local CheatsBridge
 local deps_ok = stock_ok
 
@@ -112,6 +113,23 @@ local function load_modules()
         PersonasData, PersonasRule = nil, nil
     end
     load_siting_modules()
+    UnitTraitsData = load_optional_dep(function()
+        return require('V2.Mechanics.unit_traitsData')
+    end)
+    UnitTraits = load_optional_dep(function()
+        return require('AI.V2_Strategies.V2_AI_UnitTraits')
+    end)
+    if UnitTraitsData and UnitTraits and type(UnitTraits.set_config) == 'function' then
+        UnitTraits.set_config(UnitTraitsData)
+        if Defense and type(Defense.set_unit_traits) == 'function' then
+            Defense.set_unit_traits(UnitTraits)
+        end
+        if AttackAdapter and type(AttackAdapter.set_unit_traits) == 'function' then
+            AttackAdapter.set_unit_traits(UnitTraits)
+        end
+    else
+        UnitTraitsData, UnitTraits = nil, nil
+    end
     CheatsBridge = load_optional_dep(function()
         return require('ModSettings.AICheatsBridge')
     end)
@@ -149,6 +167,9 @@ local HOST = {
     AttackAdapter = AttackAdapter,
     PersonasData = PersonasData,
     PersonasRule = PersonasRule,
+    UnitTraitsData = UnitTraitsData,
+    UnitTraits = UnitTraits,
+    trait_cache = {},
     CheatsBridge = CheatsBridge,
     cheats = {},
     cheats_data = nil,
@@ -419,7 +440,15 @@ local function build_ctx()
         misc = Misc,
         data = AIData,
         spawn_attempted = false,
+        traits = HOST.UnitTraits,
+        trait_cache = HOST.trait_cache,
     }
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_overrides) == 'table' then
+        ctx.trait_overrides = HOST.witness.trait_overrides
+    end
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_stats) == 'table' then
+        ctx.trait_stats = HOST.witness.trait_stats
+    end
     if HOST.cheats.free_vision == true then
         ctx.free_vision = true
     end
@@ -635,6 +664,7 @@ function V2_BestAI_Rollback()
         HOST.Defense.unregister_damage_signals(PGGame, HOST.dmg_signal_handles)
     end
     HOST.company_refs = {}
+    HOST.trait_cache = {}
     HOST.ground_bits = nil
     HOST.held_ground = nil
     HOST.pruned_def_allocs = {}
@@ -654,6 +684,9 @@ function V2_BestAI_LoadGameplayData(data_name)
         return
     end
     HOST.Fortify.zero_supplements(AIData)
+    if HOST.UnitTraits and type(HOST.UnitTraits.sync_tracked_types) == 'function' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
@@ -982,6 +1015,9 @@ local function activate_mode()
     local persona = select_persona()
     assert(persona ~= nil, 'persona selection failed')
     HOST.Fortify.zero_supplements(AIData)
+    if HOST.UnitTraits and type(HOST.UnitTraits.sync_tracked_types) == 'function' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
     if HOST.AttackAdapter then
         HOST.AttackAdapter.sanitize_passive_flags(AIData, is_campaign_battle())
     end
@@ -1527,7 +1563,15 @@ local function build_attack_ctx(s)
         scouted_ids = s.scouted_ids,
         suppressed_ids = s.suppressed_ids,
         failed_fire_ids = s.failed_fire_ids,
+        traits = HOST.UnitTraits,
+        trait_cache = HOST.trait_cache,
     }
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_overrides) == 'table' then
+        ctx.trait_overrides = HOST.witness.trait_overrides
+    end
+    if type(HOST.witness) == 'table' and type(HOST.witness.trait_stats) == 'table' then
+        ctx.trait_stats = HOST.witness.trait_stats
+    end
     if HOST.cheats.free_vision == true then
         ctx.free_vision = true
     end
@@ -1603,13 +1647,37 @@ local function effective_wave_cap(base_cap)
     return base_cap
 end
 
-local function dispatch_wave_order(ctx, s, next_st, forces, order)
+local function axis_has_wire(enemies, ax, ay)
+    if type(enemies) ~= 'table' or type(ax) ~= 'number' or type(ay) ~= 'number' then
+        return false
+    end
+    local r2 = 3600 * 3600
+    for i = 1, #enemies do
+        local e = enemies[i]
+        if e.kind == 'WIRE' and e.destroyed ~= true and type(e.x) == 'number' and type(e.y) == 'number' then
+            local dx, dy = e.x - ax, e.y - ay
+            if dx * dx + dy * dy <= r2 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function dispatch_wave_order(ctx, s, next_st, forces, order, enemies)
     -- Refresh CLOSING_WAVE every 2 ticks (4 s) so advancing infantry switch to Attack promptly on contact.
     if wave_throttle_skip(s, order) then
         return { order = order, executed = true, sent = 0, support = next_st.last_support }
     end
     local wave = combine_wave_units(forces)
-    local axis = { id = next_st.axis_id, x = next_st.axis_x, y = next_st.axis_y, kind = next_st.axis_kind }
+    local axis = {
+        id = next_st.axis_id,
+        x = next_st.axis_x,
+        y = next_st.axis_y,
+        kind = next_st.axis_kind,
+        has_wire = axis_has_wire(enemies, next_st.axis_x, next_st.axis_y),
+        smoked = (s.attack_ticks or 0) < (s.smoke_until_tick or 0),
+    }
     local min_w = order == 'CLOSING_WAVE' and 1 or HOST.AttackData.min_wave_size
     local cap = effective_wave_cap(next_st.wave_cap or HOST.AttackData.max_wave_size)
     local visible_refs = HOST.AttackAdapter.collect_visible_enemy_refs(ctx)
@@ -1655,18 +1723,18 @@ local function execute_call_off_order(ctx, s, prev_active_ids, forces, hold_tick
     return { order = 'CALL_OFF_HOLD', executed = true, called_off = true, pulled = pulled }
 end
 
-local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
+local function execute_fire_support_order(ctx, s, next_st, forces, bats, tgt, enemies)
     local spec = HOST.AttackData.fire_support[next_st.last_support]
     local bat = HOST.AttackAdapter.select_battery_for_support(bats, next_st.last_support)
     local ok = HOST.AttackAdapter.execute_fire_support(ctx, bat, spec, tgt)
     record_fire_outcome(s, tgt.id, ok, next_st.last_support)
     if next_st.wave_launched == true then
-        dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE', enemies)
     end
     return { order = 'FIRE_SUPPORT', executed = ok, support = next_st.last_support }
 end
 
-local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids, enemies)
     -- Filter shattered (<25%) infantry before HQ scramble so SCRAMBLE_HQ always picks a healthy company.
     HOST.AttackAdapter.retreat_shattered_infantry(ctx, forces, HOST.AttackData.wounded_retreat_hp_frac or 0.25)
     HOST.AttackAdapter.execute_rebalance(ctx, next_st.rebalance_action, forces)
@@ -1696,14 +1764,14 @@ local function execute_attack_order(ctx, s, next_st, forces, bats, prev_active_i
         end
         return { order = order, executed = ok, support = next_st.last_support }
     elseif order == 'FIRE_SUPPORT' then
-        return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt)
+        return execute_fire_support_order(ctx, s, next_st, forces, bats, tgt, enemies)
     elseif order == 'ADVANCE_WAVE' or order == 'CLOSING_WAVE' then
-        local res = dispatch_wave_order(ctx, s, next_st, forces, order)
+        local res = dispatch_wave_order(ctx, s, next_st, forces, order, enemies)
         res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         return res
     elseif order == 'WAVE_ARRIVED' then
         -- Keep pressing into contact after arrival so wave companies engage defenders instead of stalling.
-        local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE')
+        local res = dispatch_wave_order(ctx, s, next_st, forces, 'CLOSING_WAVE', enemies)
         res.flank_pin_fired = dispatch_flank_pin_order(ctx, next_st, bats)
         res.order = order
         res.arrived = true
@@ -2066,7 +2134,7 @@ local function run_attack_tick_body()
         s.last_axis_x, s.last_axis_y = next_st.axis_x, next_st.axis_y
     end
     handle_axis_transition(ctx, s, prev_axis_id, next_st)
-    local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids)
+    local exec = execute_attack_order(ctx, s, next_st, forces, bats, prev_active_ids, enemies)
     if HOST.witness ~= nil then
         payload.polled_hp = s.company_hp
         payload.polled_peak_hp = s.company_peak_hp
@@ -2318,6 +2386,22 @@ function V2_SetHeldGroundContext(ctx)
         blocked_regions = normalize_hg_regions(ctx.blocked_regions),
     }
     return true
+end
+
+---Register custom unit capability rows for third-party mods (safe validation; malformed entries ignored).
+---Stored in volatile module registry (never inside `V2/Store`), resetting the per-battle capability cache.
+---@param entries table<string, table>
+---@return integer
+function V2_RegisterUnitTraits(entries)
+    if HOST.UnitTraits == nil or type(HOST.UnitTraits.register_traits) ~= 'function' then
+        return 0
+    end
+    HOST.trait_cache = {}
+    local added = HOST.UnitTraits.register_traits(entries)
+    if added > 0 and type(HOST.UnitTraits.sync_tracked_types) == 'function' and type(AIData) == 'table' then
+        HOST.UnitTraits.sync_tracked_types(AIData)
+    end
+    return added
 end
 
 ---Expose current volatile Held Ground context (or `nil` when inactive) for tests and diagnostics.

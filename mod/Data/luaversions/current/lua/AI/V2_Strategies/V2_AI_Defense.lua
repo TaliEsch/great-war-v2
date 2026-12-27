@@ -3,6 +3,14 @@
 -- killbox (fail-closed), zero defensive bombers, and reserve-gated counterattack.
 local M = {}
 
+local unit_traits = nil
+
+---Attach the shared `V2_AI_UnitTraits` module (optional; keeps standalone tests working if nil).
+---@param traits table?
+function M.set_unit_traits(traits)
+    unit_traits = type(traits) == 'table' and traits or nil
+end
+
 local LIGHT_SUPPRESSION = 'UNIVERSAL_LIGHT_ARTILLERY_SUPPRESSION_BARRAGE_ABILITY_ITEM'
 local HEAVY_AREA = 'UNIVERSAL_ARTILLERY_AREA_BARRAGE_ABILITY_ITEM'
 -- Assault detection radii around any owned forward trench, aligned to real stock
@@ -934,7 +942,10 @@ local ROLE_PATTERNS = {
 ---@param data table?
 ---@param ref any
 ---@return 'infantry'|'tank'|'artillery'|'support', boolean
-function M.classify_company_role(game, data, ref)
+function M.classify_company_role(game, data, ref, cache)
+    if unit_traits ~= nil and type(unit_traits.classify_role) == 'function' then
+        return unit_traits.classify_role(game, data, ref, cache)
+    end
     local name = ref and type(game.Get_Object_Type_Name) == 'function' and game.Get_Object_Type_Name(ref) or nil
     if type(name) == 'string' then
         local tracked = type(data) == 'table'
