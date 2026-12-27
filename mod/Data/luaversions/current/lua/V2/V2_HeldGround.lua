@@ -656,7 +656,7 @@ local function company_is_tank(env, unit_type)
 end
 
 -- 10 s gives an infantry company (~200 u/s) time to walk clear of a ~2200 u carried region
--- without spamming repeat move orders every 1 Hz Pre-Battle tick; log each distinct outcome once.
+-- without spamming repeat move orders every 1 Hz Pre-Battle tick; log on status changes.
 local RELOCATE_COOLDOWN_TICKS = 10
 
 ---@param state table
