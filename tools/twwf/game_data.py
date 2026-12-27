@@ -66,6 +66,7 @@ SCALARS = {
     "BattleLoadStrategicDateTextID": "text",
     "TextID": "text",
     "LuaMapScriptName": "script",
+    "LuaVictoryConditionsScriptName": "script",
     "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
 }
@@ -1175,6 +1176,7 @@ BUILTINS = {
 MAP_DATA = {
     "InstanceInfo",
     "MapData",
+    "VictoryData",
     "Phase01_ObjectiveObjects",
     "Faction1Control",
     "Faction2Control",
@@ -1198,6 +1200,7 @@ MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
+    "MapScripts.TGW_Strategic_Victory_Conditions": {"Main", "Main_Common"},
     "MapScripts.FAR_20x22_MAP_03": {
         "Main",
         "GamePhaseStarted_Handler",
@@ -1415,6 +1418,10 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.KV_Set",
         "V2Engine.Is_Tactical_Return",
     }
+    allowed[str(mod / package.LUA / "AI/V2_TESTAiCheats.lua")] = {
+        "V2Engine",
+        "V2Engine.Log",
+    }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
     allowed[setup_ui] = {"PG_Import", "@lazy"}
@@ -1494,6 +1501,9 @@ MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
+    "ModSettingsServer.meta",
 }
 MODSETTINGS_SRV_READS = {
     "ModSettingsServer",
@@ -1503,9 +1513,16 @@ MODSETTINGS_SRV_READS = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
+    "ModSettingsServer.meta",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
+}
+MODSETTINGS_MAP_RELAY_READS = {
+    "PGServer",
+    "PGServer.Send_AI_Function_Call",
 }
 MODSETTINGS_AI_CHEATS_READS = {
     "Misc",
@@ -1532,6 +1549,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
         str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
+        str(lua / "ModSettings/MapRelay.lua"): ((), MODSETTINGS_MAP_RELAY_READS),
     }
     pair = rules.get(path)
     return pair is not None and name in pair[0 if kind == "write" else 1]
@@ -1623,6 +1641,7 @@ def _extra_local_calls(mod, calls):
             "PGServer.Deactivate_Effect_Generator",
             "PGServer.Modify_Player_Currency",
         },
+        str(lua / "ModSettings/MapRelay.lua"): calls | {"PGServer.Send_AI_Function_Call"},
     }
 
 
