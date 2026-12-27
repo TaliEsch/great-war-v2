@@ -581,7 +581,8 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_DefenseTick',
         'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
-        'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot'
+        'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot', 'V2_ModSetting_Tac',
+        'V2_SetHeldGroundContext', 'V2_BestAI_GetHeldGroundContext'
     },
     read_globals = {
         'require', 'InitializeAI',
@@ -680,6 +681,38 @@ files['mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'] = {
         }}
     }
 }
+files['mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua'] = {
+    read_globals = {
+        'require',
+        PGServer = {fields = {'Send_AI_Function_Call'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua'] = {
+    read_globals = {
+        'require',
+        VictoryData = {fields = {'AlliedPlayer', 'GermanPlayer', 'AlliedPlayerIsAI', 'GermanPlayerIsAI'}}
+    }
+}
+files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsTacRelay.lua'] = {
+    read_globals = {
+        'require',
+        MapData = {fields = {SideBInfo = {fields = {'PlayerRef'}}}}
+    }
+}
+files['mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua'] = {
+    read_globals = {'require'}
+}
+files['tools/lua/V2_ModSettingsMarchRelay.lua'] = {
+    read_globals = {'require'}
+}
+files['tools/lua/V2_ModSettingsApproachRelay.lua'] = {
+    read_globals = {'require'}
+}
+files['tools/lua/V2_TESTAiCheats.lua'] = {
+    read_globals = {
+        V2Engine = {fields = {'Log'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/UI/V2_UiCommon.lua'] = {
     read_globals = {
         'Register_GUI_Event_Signal',
@@ -718,6 +751,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
         'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_StoreRoot',
         'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
         'V2_BestAI_Strat_StrategicAttackFinished', 'V2_BestAI_Strat_OnBattleReturn',
+        'V2_ModSetting_Strat',
         'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
         'V2_BestAI_Strat_Purchase', 'V2_BestAI_Strat_PurchaseUnits',
         'V2_BestAI_Strat_PlanAttacks', 'V2_BestAI_Strat_ConductMovement',

@@ -5,6 +5,11 @@
 ---@return V2DepthData
 return function(data)
     -- D0 means full strength, not the first battle the player happens to see.
+    -- A newly exposed approach starts at age zero, even to an old battlefield.
+    data.newBorders = true
+    data.fixedBanks = true
+    -- Every border into Thionville uses this family, including a newly opened front.
+    data.sites.opening.early = 'FAR_20X25_MAP_02_000_ALLIED'
     data.sites.bezonvaux.title = 'Thionville D1 Bezonvaux'
     data.sites.ornes.title = 'Thionville D2 Ornes'
     data.routes[19].sites = { 'verduna', 'verdunb', 'verdunc', 'verdund' }
@@ -219,7 +224,7 @@ return function(data)
         awayY = -9980,
         relief = {
             F1 = { { -7660, 7620 }, { 1460, 3620 } },
-            F2 = { { -8140, -5980 }, { 6740, -3580 } },
+            F2 = { { -8140, -5980 }, { 7220, -4380 } },
         },
     }
     data.sites.soissonsc = {
@@ -255,8 +260,8 @@ return function(data)
         awayX = 20,
         awayY = 12420,
         relief = {
-            F1 = { { -2860, -3580 }, { 4820, -3580 } },
-            F2 = { { -7180, 3620 }, { 1940, 6020 } },
+            F1 = { { -2860, -3580 }, { 1460, -5980 } },
+            F2 = { { -7180, 3620 }, { -940, 6020 } },
         },
     }
     data.routes[33] = {
@@ -358,6 +363,8 @@ return function(data)
     data.sites.chateauthierrya = {
         title = 'Chateau-Thierry D0',
         instance = 'V2_CHATEAU_THIERRY_D0_APPROACH_1916',
+        early = 'V2_CHATEAU_THIERRY_D0_APPROACH_1914',
+        late = 'V2_CHATEAU_THIERRY_D0_APPROACH_1918',
         parent = 'FAR_20X22_MAP_03_000_GERMAN_1916',
         homeX = 1460,
         homeY = 10020,
@@ -372,6 +379,8 @@ return function(data)
     data.sites.metza = {
         title = 'Metz D0',
         instance = 'V2_METZ_D0_APPROACH_1916',
+        early = 'V2_METZ_D0_APPROACH_1914',
+        late = 'V2_METZ_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_06_000_ALLIED_1916',
         homeX = -8620,
         homeY = -9980,
@@ -386,6 +395,8 @@ return function(data)
     data.sites.soissonsa = {
         title = 'Soissons D0',
         instance = 'V2_SOISSONS_D0_APPROACH_1916',
+        early = 'V2_SOISSONS_D0_APPROACH_1914',
+        late = 'V2_SOISSONS_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
         homeX = 9620,
         homeY = 12420,
@@ -401,6 +412,8 @@ return function(data)
     data.sites.stenaya = {
         title = 'Stenay D0',
         instance = 'V2_STENAY_D0_APPROACH_1916',
+        early = 'V2_STENAY_D0_APPROACH_1914',
+        late = 'V2_STENAY_D0_APPROACH_1918',
         parent = 'FAR_22X25_MAP_01_000_ALLIED_1916',
         homeX = -2860,
         homeY = -13180,
@@ -415,6 +428,8 @@ return function(data)
     data.sites.peronnea = {
         title = 'Peronne D0',
         instance = 'V2_PERONNE_D0_APPROACH_1916',
+        early = 'V2_PERONNE_D0_APPROACH_1914',
+        late = 'V2_PERONNE_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_01_000_ALLIED_1916',
         homeX = 500,
         homeY = -13980,

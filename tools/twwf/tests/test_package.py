@@ -281,7 +281,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "23")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "27")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -306,15 +306,15 @@ class CombinedTrialTest(DailyPair):
             sectors = ET.fromstring(files[player_front.SECTORS])
             scripts = []
             for entry in sectors:
-                script = "V2_MarchOrders.lua"
+                script = "V2_ModSettingsMarchRelay.lua"
                 if entry.attrib["Name"] == held_ground_test.LEAF:
                     script = held_ground_test.HELPER
                 elif entry.find("MapFileName") is None:
-                    script = "V2_ApproachOrders.lua"
+                    script = "V2_ModSettingsApproachRelay.lua"
                 self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\{script}")
                 scripts.append(script)
             self.assertEqual(scripts.count(held_ground_test.HELPER), 1)
-            self.assertEqual(scripts.count("V2_ApproachOrders.lua"), 5)
+            self.assertEqual(scripts.count("V2_ModSettingsApproachRelay.lua"), 15)
             root = package.WORK / "hg-test"
             stage(root, files)
             game_data.check_xml(root, None)
@@ -324,7 +324,7 @@ class CombinedTrialTest(DailyPair):
                 {march.SCRIPTS + "V2_TESTExtra.lua": b"return 1"},
                 {
                     player_front.SECTORS: files[player_front.SECTORS].replace(
-                        b"V2_MarchOrders.lua", b"V2_TESTHeldGround.lua", 1
+                        b"V2_ModSettingsMarchRelay.lua", b"V2_TESTHeldGround.lua", 1
                     )
                 },
                 {march.SCRIPTS + "V2_MarchOrders.lua": files[march.SCRIPTS + "V2_MarchOrders.lua"] + b" -- altered"},
@@ -410,7 +410,7 @@ class CombinedTrialTest(DailyPair):
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
                 [node.text for node in objects],
-                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml"],
+                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_AICheats.xml"],
             )
             bombers = ET.fromstring(files[player_front.BOMBERS])
             self.assertEqual(
@@ -459,24 +459,32 @@ class CombinedTrialTest(DailyPair):
                     "V2_Ornes.xml",
                     "V2_CampaignFields.xml",
                     "V2_Fields.xml",
+                    "V2_ModSettingsRelay.xml",
                 ],
             )
             seats = ET.fromstring(files[march.CAMPAIGN])
-            self.assertEqual(len(seats), 4)
+            self.assertEqual(len(seats), 5)
             for name, script in (
                 (march.ALLIES, "Bread"),
                 (pilot.GERMAN, "MarchLaunch"),
-                (march.HOME, "MarchOrders"),
-                (march.LATE, "MarchOrders"),
+                ("FAR_20X25_MAP_02_000_ALLIED", "ModSettingsMarchRelay"),
+                (march.HOME, "ModSettingsMarchRelay"),
+                (march.LATE, "ModSettingsMarchRelay"),
             ):
                 entry = seats.find(f"Instance[@Name='{name}']")
                 self.assertEqual(entry.findtext("LuaMapScriptName"), rf"lua\MapScripts\V2_{script}.lua")
+            for seat_name in (march.ALLIES, pilot.GERMAN):
+                entry = seats.find(f"Instance[@Name='{seat_name}']")
+                self.assertEqual(
+                    entry.findtext("LuaVictoryConditionsScriptName"),
+                    r"lua\MapScripts\V2_ModSettingsStratRelay.lua",
+                )
             for path, leaf in (
                 (pilot.FIELDS, march.TARGET),
                 (player_front.ORNES, march.TARGET.replace(b"SLICE2", b"SLICE3")),
             ):
                 self.assertEqual(files[path].count(leaf), package.CAMPAIGN_LEAF_REFERENCES)
-                self.assertEqual(files[path].count(b"V2_MarchOrders.lua"), 1)
+                self.assertEqual(files[path].count(b"V2_ModSettingsMarchRelay.lua"), 1)
             root = package.WORK / "integrated"
             stage(root, files)
             game_data.check_lua(root, None, None)
@@ -499,7 +507,7 @@ class CombinedTrialTest(DailyPair):
             expected.remove(target.attrib["Name"])
             self.assertEqual(target.attrib, {"Name": target.attrib["Name"], "Modify": ""})
             self.assertEqual([part.tag for part in target], ["RegionEffectGenerators", "LuaMapScriptName"])
-            self.assertEqual(target.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_Ground_Painted.lua")
+            self.assertEqual(target.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ModSettingsPaintedRelay.lua")
         self.assertFalse(expected)
         for path in (pilot.FIELDS, player_front.ORNES, player_front.SECTORS):
             for entry in ET.fromstring(files[path]):
@@ -508,7 +516,7 @@ class CombinedTrialTest(DailyPair):
                 else:
                     self.assertEqual(entry.get("Variant"), base.attrib["Name"])
                     self.assertIsNone(entry.find("RegionEffectGenerators"))
-        self.assertEqual(len(targets), 35)
+        self.assertEqual(len(targets), 45)
         for entry in [base, *targets]:
             (regions,) = entry.findall("RegionEffectGenerators")
             self.assertEqual(regions.attrib, {"network": "server", "overwrite": ""})
@@ -539,10 +547,14 @@ class CombinedTrialTest(DailyPair):
             "V2_STENAY_D0_APPROACH_1916": "FAR_22x25_MAP_01_000_ALLIED_1916",
             "V2_PERONNE_D0_APPROACH_1916": "FAR_20x25_MAP_01_000_ALLIED_1916",
         }
+        for middle, source in list(parents.items()):
+            family = source.removesuffix("_1916")
+            parents[middle.replace("_1916", "_1914")] = family
+            parents[middle.replace("_1916", "_1918")] = family + "_1918"
         for entry in [node for node in fields if node.find("MapFileName") is None]:
             self.assertEqual(entry.attrib["Variant"], parents.pop(entry.attrib["Name"]))
             self.assertEqual([node.tag for node in entry], ["LuaMapScriptName", "RegionEffectGenerators"])
-            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ApproachOrders.lua")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ModSettingsApproachRelay.lua")
         self.assertFalse(parents)
         fields = [entry for entry in fields if "Variant" not in entry.attrib or entry.find("MapFileName") is not None]
         last = {"thionville": (6740, 12420)}  # Ornes
@@ -560,7 +572,7 @@ class CombinedTrialTest(DailyPair):
             self.assertTrue(leaf.startswith(f"V2_{slug}_D{depth}_"))
             self.assertEqual(spec["leaf"], leaf)
             self.assertEqual(entry.findtext("MapFileName"), leaf + ".ted")
-            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_MarchOrders.lua")
+            self.assertEqual(entry.findtext("LuaMapScriptName"), r"lua\MapScripts\V2_ModSettingsMarchRelay.lua")
             for bank, sign in (("NORTH", 1), ("SOUTH", -1)):
                 starts = spec["starts"][bank]
                 self.assertEqual(len(starts), count)

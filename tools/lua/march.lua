@@ -19,17 +19,22 @@ local function observe(target)
         return true
     end
     function target.api.Set_Native_Recreate_Rule(region, depth, side, leaf)
-        confirm(region == 32 and side == 'ALLIED' or region == 19 and side == 'GERMAN' and not leaf)
-        local name = leaf or tostring(region)
+        confirm(region == 32 or region == 19 and not leaf)
+        confirm(side == 'ALLIED' or side == 'GERMAN')
+        local name = side .. ':' .. (leaf or tostring(region))
         confirm(not scopes[name])
         scopes[name] = depth
         return true
     end
     target.api.Set_Native_Recreate = reset
     return function()
-        local prefix = 'FAR_20X25_MAP_02_000_ALLIED_'
-        confirm(scopes[prefix .. '1916'] == 1 and scopes[prefix .. '1918'] == 1)
-        confirm(scopes['19'] == 2)
+        for _, side in ipairs({ 'ALLIED:', 'GERMAN:' }) do
+            local prefix = side .. 'FAR_20X25_MAP_02_000_ALLIED'
+            for _, year in ipairs({ '', '_1916', '_1918' }) do
+                confirm(scopes[prefix .. year] == 1, prefix .. year)
+            end
+            confirm(scopes[side .. '32'] == 1 and scopes[side .. '19'] == 2)
+        end
     end
 end
 local check = player and observe(box)

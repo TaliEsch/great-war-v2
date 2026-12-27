@@ -6,7 +6,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from tools.twwf import game_data, march, pilot, player_front
+from tools.twwf import game_data, march, pilot, player_front, player_mod_settings
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/held-ground.md"
@@ -22,7 +22,7 @@ def payload(rev, pair, order, art):
     files[helper_path] = pkg.snapshot(rev, ["tools/lua/" + HELPER])["tools/lua/" + HELPER]
     sectors = ET.fromstring(files[player_front.SECTORS])
     entry = sectors.find(f"Instance[@Name='{LEAF}']/LuaMapScriptName")
-    pkg.require(entry is not None and entry.text == r"lua\MapScripts\V2_MarchOrders.lua")
+    pkg.require(entry is not None and entry.text == player_mod_settings.MARCH_RELAY_SCRIPT)
     entry.text = rf"lua\MapScripts\{HELPER}"
     files[player_front.SECTORS] = pkg.xml_bytes(sectors)
     pkg._test_identity(

@@ -38,8 +38,8 @@ return {
     cp_score_value = 800,
     max_fields = 64,
     kv_prefix = 'df.hg',
-    -- Enabled once AI VM merges V2_SetHeldGroundContext receiver in V2_BestAI_Tactical.lua.
-    ai_context_enabled = false,
+    -- Enabled now that AI VM carries V2_SetHeldGroundContext in V2_BestAI_Tactical.lua.
+    ai_context_enabled = true,
     exempt_work_prefixes = {
         'CAPTURE_POINT_',
         'REINFORCEMENT_',

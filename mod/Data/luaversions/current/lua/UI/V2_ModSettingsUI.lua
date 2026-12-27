@@ -1009,6 +1009,9 @@ local function build_row_entries(mods)
         for m = 1, #mods do
             local rec = mods[m]
             entries[#entries + 1] = { kind = 'header', text = rec.title }
+            if type(rec.subtitle) == 'string' and #rec.subtitle > 0 then
+                entries[#entries + 1] = { kind = 'header', text = rec.subtitle }
+            end
             for s = 1, #rec.settings do
                 entries[#entries + 1] = { kind = 'setting', mod_id = rec.mod_id, item = rec.settings[s] }
             end

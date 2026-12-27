@@ -110,6 +110,13 @@ probes=(
     mod/Data/luaversions/current/lua/MapScripts/V2_Ground_Painted.lua
     mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua
     tools/lua/V2_AICheatsKV.lua
+    mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsTacRelay.lua
+    tools/lua/V2_TESTAiCheats.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua
+    tools/lua/V2_ModSettingsMarchRelay.lua
+    tools/lua/V2_ModSettingsApproachRelay.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"
 # Resolve custom standards only in private scratch, not from the project tree.
@@ -752,6 +759,38 @@ forbid 84 'V2Engine.KV_Set = nil' W122 incorrect_standard_library_use
 forbid 84 'V2Engine.Is_Tactical_Return = nil' W122 incorrect_standard_library_use
 for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_Del V2Engine.KV_Clear V2Engine.Consume_Tactical_Return V2Engine.Remove_Structure V2Engine.Set_Object_Health; do
     forbid 84 "return $bad"
+done
+
+accept 85 'PGServer.Send_AI_Function_Call(nil, "V2_ModSetting_Strat", "supply_bonus", "50")'
+reject incorrect_standard_library_use 'PGServer.Send_AI_Function_Call(nil, 123)' check_selene 85 -
+forbid 85 'PGServer.Send_AI_Function_Call = nil' W122 incorrect_standard_library_use
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer.Set_Object_Attribute PGServer.Kill_Object; do
+    forbid 85 "return $bad"
+done
+
+accept 86 'return VictoryData.GermanPlayer, VictoryData.AlliedPlayerIsAI'
+forbid 86 'VictoryData.GermanPlayer = nil' W122 incorrect_standard_library_use
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer MapData; do
+    forbid 86 "return $bad"
+done
+
+accept 87 'return MapData.SideBInfo.PlayerRef'
+forbid 87 'MapData.SideBInfo = nil' W122 incorrect_standard_library_use
+for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer VictoryData; do
+    forbid 87 "return $bad"
+done
+
+accept 88 'return V2Engine.Log("INFO", "[V2_AICheats] ok")'
+reject incorrect_standard_library_use 'V2Engine.Log(1, "bad")' check_selene 88 -
+forbid 88 'V2Engine.Log = nil' W122 incorrect_standard_library_use
+for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_Get V2Engine.KV_Set V2Engine.KV_Del V2Engine.KV_Clear V2Engine.Is_Tactical_Return V2Engine.Consume_Tactical_Return; do
+    forbid 88 "return $bad"
+done
+
+for idx in 89 90 91; do
+    for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer VictoryData MapData; do
+        forbid "$idx" "return $bad"
+    done
 done
 
 # Collect both sets of diagnostics even during the initial cleanup.

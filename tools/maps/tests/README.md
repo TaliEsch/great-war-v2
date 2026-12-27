@@ -2,7 +2,7 @@
 ## Interface
 - `test_defence.py` checks numbered starts in both army orientations, footprint and prop clearance, impossible assignments, invalid layers and paired Lua offers on synthetic fields.
 - `test_copse.py` bounds corridor-wide paper woods, depth alignment and sampling pitch.
-- `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, invalid input refusal and batch exit status.
+- `test_command_grade.py` checks synthetic binary control layers (including V1), XML spawners and both layout formats, the exact 7×7 measurement, independent caps, flag clearance to both HQs before generation and after export, invalid input refusal and batch exit status.
 - `test_crater_rows` includes one changed height at each extreme of a reflected window and a one-row straddle.
 - `test_cpd.py` checks the shorter movement wall and unchanged side cells. `test_ford.py` checks the dry crossing and wet banks after encoding. `test_junctions.py` checks surveyed approaches. `test_production.py` checks real end selection, inherited trees and paths, period masks, privacy, TED rear bounds, rear zones and farm exclusions. `test_grading.py` covers protected surfaces, mirrored advances, meadow lighting, cut wood floors and shadows stopping at the first obstruction and the edge of a wood.
 - `test_hamlet.py` checks synthetic visual links and scale, both movement grids, whole-row transfer, bilinear height, protected margins, repeat placement, trunks and foundation support.
