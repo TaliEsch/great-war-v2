@@ -210,6 +210,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
+- #921, low. The March Orders lint description still says `translate: false`. Accented headings on row 1 need a text key and `true`. Row 2 always takes a literal. [The callback test](tools/lua/test_march.lua) checks both. Keep the narrower lint rule until it can express that distinction without permitting translated orders.
+
 - #873. The live bridge now takes its army names from `depth.army`. Only the approach entry indexes aliases by parent and may rebind `InstanceInfo`; its two members stay read-only. Keep the packager’s army and opening checks independent of the Lua it checks and the named lint permission narrow.
 
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
