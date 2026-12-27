@@ -185,17 +185,7 @@ local function stopped(confirm, s, fault, ctrl)
     confirm(s.step < 3 and not s.available and message == s.last)
 end
 
-local function scenario(confirm, rt, lib, back, fault, reverse)
-    local s, e, host = setup(rt, back, fault)
-    s.gap = reverse and 'F2' or 'F1'
-    local open = lib('Deployment').open
-    confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
-    local ctrl, why = open(true, e, host, {}, reverse and 'GERMAN' or 'ALLIED')
-    if fault == 'refused' then
-        confirm(not ctrl and s.step == 0 and s.last:match('denied'))
-        return
-    end
-    s.controller = confirm(ctrl, why)
+local function advance(confirm, s, ctrl, fault)
     confirm(s.step == 1 and not s.available)
     if fault == 'lost' then
         s.lost = true
@@ -207,14 +197,32 @@ local function scenario(confirm, rt, lib, back, fault, reverse)
     end
     confirm(not s.available)
     ctrl.tick()
+end
+
+local function restored(confirm, s, reverse)
+    local expected = s.partial and 'Gaps - your trenches restored: ' or 'Your trenches restored: '
+    confirm(not s.available and s.hud == expected .. (reverse and '9' or '17'), s.hud)
+end
+
+local function scenario(confirm, rt, lib, back, fault, reverse)
+    local s, e, host = setup(rt, back, fault)
+    s.gap = reverse and 'F2' or 'F1'
+    local open = lib('Deployment').open
+    confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
+    local ctrl, why = open(true, e, host, {}, reverse and 'GERMAN' or 'ALLIED')
+    if fault == 'refused' then
+        confirm(not ctrl and s.step == 0 and s.last:match('denied'))
+        return
+    end
+    s.controller = confirm(ctrl, why)
+    advance(confirm, s, ctrl, fault)
     if fault == 'lost' or fault == 'early' then
         stopped(confirm, s, fault, ctrl)
         return
     end
     confirm(s.step == 12)
     if back then
-        local expected = s.partial and 'Gaps - your trenches restored: ' or 'Your trenches restored: '
-        confirm(not s.available and s.hud == expected .. (reverse and '9' or '17'), s.hud)
+        restored(confirm, s, reverse)
         return
     end
     choose(confirm, s, ctrl, fault)
