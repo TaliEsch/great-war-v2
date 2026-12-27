@@ -1184,6 +1184,19 @@ function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_tar
     return first
 end
 
+local function is_live_burst_entry(entry)
+    if
+        type(entry) ~= 'table'
+        or entry.gameReference == nil
+        or type(PGGame) ~= 'table'
+        or type(PGGame.Is_Object_Valid) ~= 'function'
+    then
+        return false
+    end
+    local ok, valid = pcall(PGGame.Is_Object_Valid, entry.gameReference)
+    return ok and valid == true
+end
+
 local function drain_burst_companies(list)
     local extras = HOST.burst_extra_companies
     if type(extras) ~= 'table' or #extras == 0 then
@@ -1197,7 +1210,9 @@ local function drain_burst_companies(list)
         end
     end
     for i = 1, #extras do
-        merged[#merged + 1] = extras[i]
+        if is_live_burst_entry(extras[i]) then
+            merged[#merged + 1] = extras[i]
+        end
     end
     return merged
 end

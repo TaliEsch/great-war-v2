@@ -1024,19 +1024,22 @@ local function ensure_pager(state)
     if state.pager then
         return state.pager
     end
-    -- Clone a real stock push button (Okay/Cancel/tab) rather than the narrow ConstrainCursorButton
-    -- checkbox toggle; fall back to ConstrainCursorButton only for minimal mock scenes.
-    local btn_tpl = state.scene:Get_Local_Component('Okay_Button')
+    -- Clone a real stock push button (Okay/Cancel) with its native caption rather than the narrow
+    -- ConstrainCursorButton checkbox toggle; attach separate text overlays only on fallback templates
+    -- so stock scenes never risk double-drawn button captions.
+    local native_btn = state.scene:Get_Local_Component('Okay_Button')
         or state.scene:Get_Local_Component('Cancel_Button')
+    local btn_tpl = native_btn
         or state.scene:Get_Local_Component('Game_Settings_Button')
         or state.scene:Get_Local_Component('ConstrainCursorButton')
+    local use_overlay = native_btn == nil
     local lbl_tpl = state.scene:Get_Local_Component('ConstrainCursorText')
     local pager = {
         prev_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModPrev_Button'),
-        prev_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModPrev_Text'),
+        prev_lbl = use_overlay and clone_leaf(lbl_tpl, state.main_group, 'V2ModPrev_Text') or nil,
         page_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModPage_Text'),
         next_btn = clone_leaf(btn_tpl, state.main_group, 'V2ModNext_Button'),
-        next_lbl = clone_leaf(lbl_tpl, state.main_group, 'V2ModNext_Text'),
+        next_lbl = use_overlay and clone_leaf(lbl_tpl, state.main_group, 'V2ModNext_Text') or nil,
     }
     if pager.prev_lbl then
         pager.prev_lbl:Enable_Mouse_Collision(false)
@@ -1083,7 +1086,9 @@ end
 local function place_pager_button(btn, lbl, x, y, w, h, lbl_dy, lbl_h, text, enabled)
     if btn then
         btn:Set_Bounds(x, y, w, h)
-        set_text_label(btn, text)
+        if not lbl then
+            set_text_label(btn, text)
+        end
         btn:Enable(enabled)
         btn:Set_Hidden(false)
     end

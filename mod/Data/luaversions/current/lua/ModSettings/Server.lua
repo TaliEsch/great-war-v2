@@ -207,6 +207,7 @@ function M.init()
         return
     end
     get_registry()
+    local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     local next_id = (tonumber(ModSettingsServer.handler_id) or 0) + 1
     ModSettingsServer.handler_id = next_id
     net_bound = true

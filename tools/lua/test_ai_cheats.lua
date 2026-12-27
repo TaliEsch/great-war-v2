@@ -928,6 +928,9 @@ local function test_strategic_and_tactical_hook_integration()
     env.PGGame.Get_Player_Currency = function()
         return tac_currency
     end
+    env.PGGame.Is_Object_Valid = function(obj)
+        return type(obj) == 'table' and obj.dead ~= true
+    end
     local tac_act, tac_deact, tac_sup = {}, {}, {}
     local tac_srv = make_effect_server_mock(tac_act, tac_deact, tac_sup)
     local orig_mod_cur = tac_srv.Modify_Player_Currency
@@ -1008,6 +1011,12 @@ local function test_strategic_and_tactical_hook_integration()
     expect(#first_sp == 1 and #added_def_companies == 1, '2nd burst company registered in DefensiveCompanies')
     env.DefenseManager:AllocateTrenches({ { gameReference = first_sp[1] } })
     expect(allocated_list_len == 2, 'AllocateTrenches allocated trenches for BOTH burst companies')
+    -- Step 4b: Burst company destroyed before AllocateToTrenches timer fires must be filtered out (zero dead handles!).
+    local second_sp = env.DefenseManager:SpawnDefenders(1)
+    expect(#added_def_companies == 2, 'queued second burst company')
+    added_def_companies[2].gameReference.dead = true
+    env.DefenseManager:AllocateTrenches({ { gameReference = second_sp[1] } })
+    expect(allocated_list_len == 1, 'dead burst defender stripped before stock AllocateTrenches')
     env.V2_BestAI_Rollback()
     expect(
         env.DefenseManager.Init == orig_def_init and env.DefenseManager.SpawnDefenders == orig_spawn_def,
@@ -1118,8 +1127,8 @@ local function verify_pager_buttons(env, mg, signals, mods_btn)
     expect(prev_b ~= nil and prev_b.cloned_from == 'Okay_Button', 'V2ModPrev_Button cloned from Okay_Button')
     expect(next_b ~= nil and next_b.cloned_from == 'Okay_Button', 'V2ModNext_Button cloned from Okay_Button')
     expect(
-        prev_t ~= nil and prev_t.hidden == false and next_t ~= nil and next_t.hidden == false,
-        'pager text overlays rendered visibly'
+        prev_b.text ~= nil and next_b.text ~= nil and prev_t == nil and next_t == nil,
+        'native Okay_Button pager renders single caption without duplicate text overlay'
     )
 end
 
