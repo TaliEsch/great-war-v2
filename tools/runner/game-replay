@@ -323,7 +323,9 @@ class Playback:
         data = files["regular"](self.phase, PHASE_LIMIT)
         now = self.phase.lstat()
         require(os.path.samestat(old, now) and len(data) == now.st_size and data.startswith(self.previous))
-        require(not re.search(rb"\bSTOP\b", data))
+        if re.search(rb"\b(?:STOP|(?i:crash(?:ed)?))\b", data):
+            log("stop reason=operator need=active got=stop-or-crash")
+            raise ValueError
         self.previous = data
 
     def __call__(self, tool, *args):
