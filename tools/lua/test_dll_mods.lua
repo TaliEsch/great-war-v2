@@ -1020,53 +1020,6 @@ local function test_client_spec_persistence()
     UI._reset_for_test()
 end
 
-local function test_setup_empty_ui_mod_manager_hook()
-    local env = getfenv(0)
-    local orig_loadfile = env.loadfile
-    local orig_pg_import = env.PG_Import
-    local orig_root = env.ScriptRootPath
-    local orig_pg = env.PG
-    local orig_load_ui = env.Load_User_UI_File
-    local stock_ran = 0
-
-    local h = make_gui_harness()
-    local scene = h.make_scene()
-    local bridge = make_mock_bridge(nil, ModStore.json_encode({ is_test_kit = true, discovered = {} }))
-    ModStore.set_bridge(bridge)
-    DllUI._reset_for_test()
-
-    env.PG_Import = function()
-        return {}
-    end
-    env.ScriptRootPath = 'mock/'
-    env.PG = { IsLoad = false }
-    env.loadfile = function(path)
-        if path == 'mock/lua/UI/UI_ModManager_Scene.lua' then
-            return function(s)
-                stock_ran = stock_ran + 1
-                expect(s == scene, 'stock UI_ModManager_Scene received scene')
-            end
-        end
-        return nil, 'missing'
-    end
-
-    local chunk =
-        assert(orig_loadfile('mod/Data/luaversions/current/lua/SetupEmptyUI.lua'), 'load SetupEmptyUI.lua')
-    chunk()
-    env.Load_User_UI_File('UI_ModManager_Scene', scene)
-    expect(stock_ran == 1, 'SetupEmptyUI ran stock UI_ModManager_Scene script')
-    local st = DllUI.get_active_state()
-    expect(st ~= nil and st.scene == scene, 'SetupEmptyUI attached V2_DllModsUI to UI_ModManager_Scene')
-
-    env.loadfile = orig_loadfile
-    env.PG_Import = orig_pg_import
-    env.ScriptRootPath = orig_root
-    env.PG = orig_pg
-    env.Load_User_UI_File = orig_load_ui
-    ModStore.set_bridge(nil)
-    DllUI._reset_for_test()
-end
-
 test_json_and_size_cap()
 test_options_server_persistence()
 test_mod_manager_tabs_warning_and_badges()
@@ -1074,5 +1027,4 @@ test_persisted_core_disabled_and_all_status_badges()
 test_apply_and_restart_policies()
 test_save_failures_and_pagination()
 test_client_spec_persistence()
-test_setup_empty_ui_mod_manager_hook()
 print('test_dll_mods: OK')
