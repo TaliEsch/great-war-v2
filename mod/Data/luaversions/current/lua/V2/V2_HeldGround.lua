@@ -1332,6 +1332,20 @@ end
 ---@param host table
 ---@param sm table
 ---@param state table
+---@param cp_name string
+---@param owner string?
+local function maybe_clear_flipped_cp(env, host, sm, state, cp_name, owner)
+    local tracked = state.nobuild_cps[cp_name]
+        or (state.phase == 'PRE_BATTLE' and state.carried[cp_name] ~= nil)
+    if tracked and owner ~= state.carried[cp_name] then
+        clear_cp_nobuild_state(env, host, sm, state, cp_name)
+    end
+end
+
+---@param env table
+---@param host table
+---@param sm table
+---@param state table
 local function activate_if_carried(env, host, sm, state)
     local hg, data = env.held_ground, env.held_groundData
     clear_nobuild_states(env, host, state, true)
@@ -1678,6 +1692,9 @@ end
 ---@param state table
 ---@param on_tick fun(dt: number)
 local function enter_battle_phase(env, host, state, on_tick)
+    if state.closed or state.phase == 'BATTLE' then
+        return
+    end
     state.phase = 'BATTLE'
     clear_nobuild_states(env, host, state, true)
     clear_setup_snapshot(host)
@@ -1693,7 +1710,11 @@ end
 ---@param host table
 ---@param state table
 ---@param preserve_saved boolean?
+---@return boolean
 local function teardown_common(env, host, state, preserve_saved)
+    if state.closed then
+        return false
+    end
     state.closed = true
     unbind_signals(host, state)
     clear_nobuild_states(env, host, state, true)
@@ -1703,6 +1724,7 @@ local function teardown_common(env, host, state, preserve_saved)
     release_veto(host, state)
     stop_battle_timer(host, state)
     hide_held_notice(host, state)
+    return true
 end
 
 ---@param env table
@@ -1897,12 +1919,7 @@ function runtime.open(env, host)
         if state.frozen then
             return
         end
-        if
-            (state.nobuild_cps[cp_name] or (state.phase == 'PRE_BATTLE' and state.carried[cp_name] ~= nil))
-            and owner ~= state.carried[cp_name]
-        then
-            clear_cp_nobuild_state(env, host, sm, state, cp_name)
-        end
+        maybe_clear_flipped_cp(env, host, sm, state, cp_name, owner)
         if state.phase == 'BATTLE' then
             hide_held_notice(host, state)
         end
@@ -1921,16 +1938,15 @@ function runtime.open(env, host)
             audit_forward_cap(env, host, sm, state)
             push_ai_context(env, host, sm, state)
             state.phase = 'EVENTS'
-        elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
+        elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
             enter_battle_phase(env, host, state, driver.on_tick)
         end
     end
 
     function driver.on_close(preserve_saved)
-        if state.closed then
+        if not teardown_common(env, host, state, preserve_saved) then
             return
         end
-        teardown_common(env, host, state, preserve_saved)
         if state.frozen then
             if state.frozen_packet then
                 pcall(host.link.KV_Set, data.kv_prefix .. '.end', state.frozen_packet)
@@ -2106,28 +2122,17 @@ local function make_reload_driver(env, host, sm, state)
         end
         local cp_name = event_cp_name(host, event_data)
         local owner = cp_owner_side(host, sm, event_data.Object)
-        if
-            (state.nobuild_cps[cp_name] or (state.phase == 'PRE_BATTLE' and state.carried[cp_name] ~= nil))
-            and owner ~= state.carried[cp_name]
-        then
-            clear_cp_nobuild_state(env, host, sm, state, cp_name)
-        end
+        maybe_clear_flipped_cp(env, host, sm, state, cp_name, owner)
         handle_live_recapture(env, host, sm, state, cp_name)
     end
 
     function driver.on_phase(phase_name)
-        if state.closed then
-            return
-        end
-        if phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
+        if phase_name == 'GAME_PHASE_TACTICAL_BATTLE' then
             enter_battle_phase(env, host, state, driver.on_tick)
         end
     end
 
     function driver.on_close(preserve_saved)
-        if state.closed then
-            return
-        end
         teardown_common(env, host, state, preserve_saved)
     end
 

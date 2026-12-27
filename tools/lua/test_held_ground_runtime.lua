@@ -3324,53 +3324,43 @@ local function test_nobuild_state_lifecycle_and_owner_flip()
         return saved_setup
     end
     local d = assert(HGRuntime.open(senv, w.host), 'nobuild state lifecycle opens')
-    check(
-        has_nobuild_state(w.cp_a1)
-            and has_nobuild_state(w.cp_g1)
-            and not has_nobuild_state(w.cp_a2)
-            and not has_nobuild_state(w.hq_f1)
-            and not has_nobuild_state(w.hq_f2)
-            and #spy.circles == 2
-            and not d.can_edit_work(-2000, -4000)
-            and not d.can_edit_work(2000, 4000),
-        'V2_HeldGroundNoBuild and server vetoes applied ONLY to carried CPs'
-    )
+    check(has_nobuild_state(w.cp_a1), 'A1 marked with V2_HeldGroundNoBuild')
+    check(has_nobuild_state(w.cp_g1), 'G1 marked with V2_HeldGroundNoBuild')
+    check(not has_nobuild_state(w.cp_a2), 'uncarried A2 unmarked')
+    check(not has_nobuild_state(w.hq_f1), 'Allied HQ unmarked')
+    check(not has_nobuild_state(w.hq_f2), 'German HQ unmarked')
+    check(#spy.circles == 2, '2 server veto circles armed')
+    check(not d.can_edit_work(-2000, -4000), 'A1 blocked for paid turn')
+    check(not d.can_edit_work(2000, 4000), 'G1 blocked for paid turn')
     check(has_log(logs, 'HG nobuild state count=2'), 'logs nobuild state count=2')
-    check(
-        type(saved_setup) == 'table' and saved_setup.version == 1 and #saved_setup.cps == 2,
-        'plain setup snapshot persisted on active Pre-Battle open'
-    )
+    check(type(saved_setup) == 'table', 'plain setup snapshot persisted')
+    check(saved_setup.version == 1, 'setup snapshot version=1')
+    check(#saved_setup.cps == 2, 'setup snapshot carries 2 CPs')
 
     -- Live ownership flip on A1 during setup clears BOTH UI state and server veto for A1 only
     w.cp_a1.team = w.p_f1.team
     d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_a1 })
-    check(
-        not has_nobuild_state(w.cp_a1)
-            and has_nobuild_state(w.cp_g1)
-            and #spy.circles == 1
-            and spy.circles[1].x == 2000
-            and d.can_edit_work(-2000, -4000) == true
-            and d.can_edit_work(2000, 4000) == false
-            and w.cp_a1.score == 800
-            and m_a1.states.ReinforcementSpawnMagnet == true
-            and type(saved_setup) == 'table'
-            and #saved_setup.cps == 1
-            and saved_setup.cps[1].cp == 'CAPTURE_POINT_GERMAN_01_000',
-        'Pre-Battle CP flip syncs UI state, server veto, can_edit_work, score, magnet, and snapshot'
-    )
+    check(not has_nobuild_state(w.cp_a1), 'A1 UI state cleared on flip')
+    check(has_nobuild_state(w.cp_g1), 'G1 UI state preserved on A1 flip')
+    check(#spy.circles == 1, 'server veto reduced to 1 circle')
+    check(spy.circles[1].x == 2000, 'remaining server veto belongs to G1')
+    check(d.can_edit_work(-2000, -4000) == true, 'A1 unblocked for paid turn')
+    check(d.can_edit_work(2000, 4000) == false, 'G1 still blocked for paid turn')
+    check(w.cp_a1.score == 800, 'A1 score restored to 800 on flip')
+    check(m_a1.states.ReinforcementSpawnMagnet == true, 'A1 magnet unlocked on flip')
+    check(type(saved_setup) == 'table', 'setup snapshot preserved for remaining CP')
+    check(#saved_setup.cps == 1, 'setup snapshot trimmed to 1 CP')
+    check(saved_setup.cps[1].cp == 'CAPTURE_POINT_GERMAN_01_000', 'remaining snapshot CP is G1')
 
     -- Flipping the last carried CP (G1) clears all vetoes, hides notice, and wipes snapshot
     w.cp_g1.team = w.p_f2.team
     d.on_capture({ CaptureEventType = 'Captured', Object = w.cp_g1 })
-    check(
-        not has_nobuild_state(w.cp_g1)
-            and #spy.circles == 0
-            and d.can_edit_work(2000, 4000) == true
-            and w.cp_g1.score == 800
-            and #w.hidden_notices >= 1
-            and saved_setup == nil,
-        'flipping last carried CP clears server veto, restores score, hides notice, and wipes snapshot'
-    )
+    check(not has_nobuild_state(w.cp_g1), 'G1 UI state cleared on last flip')
+    check(#spy.circles == 0, 'all server vetoes cleared on last flip')
+    check(d.can_edit_work(2000, 4000) == true, 'G1 unblocked on last flip')
+    check(w.cp_g1.score == 800, 'G1 score restored to 800 on last flip')
+    check(#w.hidden_notices >= 1, 'HUD notice hidden on last flip')
+    check(saved_setup == nil, 'setup snapshot wiped on last flip')
     d.on_close()
 end
 
@@ -3465,7 +3455,7 @@ local function verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
     -- 5) Fresh-VM negative reload: open was NEVER called in this VM, yet stale setup state forces HUD hide
     local cf = make_hud_march_case(verdun, false, false)
     local spy_f = veto_spy(cf.w.host)
-    cf.w.cp_g1.states.V2_HeldGroundNoBuild = true
+    cf.w.cp_g1.states = { V2_HeldGroundNoBuild = true }
     cf.env.MapData.MainTimer = {}
     cf.env.PG.IsLoad = true
     cf.env.V2_HeldGround_SetupState = persisted
@@ -3538,10 +3528,13 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     local m_g1 = c.w.add_magnet(951, 2000, 4000, 16, c.w.p_f2)
     local spy = veto_spy(c.w.host)
     local d1 = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
-    check(has_nobuild_state(c.w.cp_g1) and c.w.cp_g1.score == 0, 'fresh open marks CP and zeros score')
+    check(has_nobuild_state(c.w.cp_g1), 'fresh open marks CP')
+    check(c.w.cp_g1.score == 0, 'fresh open zeros CP score')
     check(m_g1.states.ReinforcementSpawnMagnet == false, 'fresh open locks flank magnet')
     local persisted = c.env.V2_HeldGround_SetupState
-    check(type(persisted) == 'table' and persisted.version == 1 and #persisted.cps == 1, 'setup global saved')
+    check(type(persisted) == 'table', 'setup global saved')
+    check(persisted.version == 1, 'setup global version=1')
+    check(#persisted.cps == 1, 'setup global carries 1 CP')
     check(#spy.circles == 1, 'fresh veto armed')
     -- Simulate save-load into a fresh tactical VM: clear RAM vetoes, ObjectStates, HUD, and set PG.IsLoad=true
     c.w.cp_g1.states.V2_HeldGroundNoBuild = nil
@@ -3552,54 +3545,45 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     c.env.V2_HeldGround_SetupState = persisted
     c.env.Main_Load()
     local sigs_after_first = active_sig_count(c.env._active_obj_sigs)
-    check(
-        has_nobuild_state(c.w.cp_g1)
-            and not has_nobuild_state(c.w.cp_a1)
-            and #spy.circles == 1
-            and spy.circles[1].region_mask == 16
-            and c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
-            and c.spy.visible == true
-            and #c.env._cache_cbs == 1
-            and sigs_after_first > 0
-            and c.obj_sigs[c.w.cp_g1].fn == c.env.V2_HeldGround_OnCapture
-            and c.obj_sigs[c.w.p_f1].fn == c.env.V2_HeldGround_OnState,
-        'Main_Load re-applies state, veto, notice, and save-safe top-level signal dispatchers'
-    )
+    check(has_nobuild_state(c.w.cp_g1), 'Main_Load re-applies V2_HeldGroundNoBuild on G1')
+    check(not has_nobuild_state(c.w.cp_a1), 'Main_Load leaves uncarried A1 unmarked')
+    check(#spy.circles == 1, 'Main_Load re-arms 1 veto circle')
+    check(spy.circles[1].region_mask == 16, 'Main_Load re-arms G1 sector mask')
+    check(c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'Main_Load restores HUD notice')
+    check(c.spy.visible == true, 'Main_Load shows HUD notice')
+    check(#c.env._cache_cbs == 1, 'Main_Load registers 1 cache callback')
+    check(sigs_after_first > 0, 'Main_Load registers object signals')
+    check(c.obj_sigs[c.w.cp_g1].fn == c.env.V2_HeldGround_OnCapture, 'uses top-level capture dispatcher')
+    check(c.obj_sigs[c.w.p_f1].fn == c.env.V2_HeldGround_OnState, 'uses top-level state dispatcher')
     check(has_log(c.logs, 'HG reload restore 19:2 count=1 states=1'), 'logs HG reload restore')
 
     -- 2) Twice-invoked Main_Load is idempotent with zero leaked signal handles or duplicate vetoes
     c.env.Main_Load()
-    check(
-        has_nobuild_state(c.w.cp_g1)
-            and #spy.circles == 1
-            and #c.env._cache_cbs == 1
-            and active_sig_count(c.env._active_obj_sigs) == sigs_after_first
-            and c.env._sig_stats.unreg >= sigs_after_first
-            and c.env.V2_HeldGround_SetupState ~= nil,
-        'twice-invoked Main_Load unregisters prior signal handles cleanly with zero leaks'
-    )
+    check(has_nobuild_state(c.w.cp_g1), 'twice-invoked Main_Load keeps G1 marked')
+    check(#spy.circles == 1, 'twice-invoked Main_Load keeps single veto circle')
+    check(#c.env._cache_cbs == 1, 'twice-invoked Main_Load keeps single cache callback')
+    check(active_sig_count(c.env._active_obj_sigs) == sigs_after_first, 'zero leaked signal handles')
+    check(c.env._sig_stats.unreg >= sigs_after_first, 'unregisters prior signal handles before rebind')
+    check(c.env.V2_HeldGround_SetupState ~= nil, 'setup global preserved across reload')
 
     -- 3) Begin clears setup state/veto/notice, restores ScorePointValue=800, and unlocks flank magnet at 180s
     c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    check(
-        not has_nobuild_state(c.w.cp_g1)
-            and #spy.circles == 0
-            and c.spy.visible == false
-            and c.env.V2_HeldGround_SetupState == nil
-            and c.w.cp_g1.score == 800
-            and m_g1.states.ReinforcementSpawnMagnet == false,
-        'reloaded driver clears setup state and restores ScorePointValue=800 at Begin'
-    )
+    check(not has_nobuild_state(c.w.cp_g1), 'Begin clears V2_HeldGroundNoBuild')
+    check(#spy.circles == 0, 'Begin clears vetoes')
+    check(c.spy.visible == false, 'Begin hides HUD notice')
+    check(c.env.V2_HeldGround_SetupState == nil, 'Begin clears setup global')
+    check(c.w.cp_g1.score == 800, 'Begin restores ScorePointValue=800')
+    check(m_g1.states.ReinforcementSpawnMagnet == false, 'magnet stays locked at Begin')
     for _ = 1, 179 do
         c.clock.fire_tick(false)
     end
     check(m_g1.states.ReinforcementSpawnMagnet == false, 'reloaded magnet still locked at 179 s')
     c.clock.fire_tick(false)
+    check(m_g1.states.ReinforcementSpawnMagnet == true, 'reloaded magnet unlocks at 180 s')
+    check(m_g1.owner == c.w.p_f1, 'reloaded magnet owner restored to CP owner')
     check(
-        m_g1.states.ReinforcementSpawnMagnet == true
-            and m_g1.owner == c.w.p_f1
-            and has_log(c.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
-        'reloaded battle unlocks flank spawn magnet at 180 s'
+        has_log(c.logs, 'HG spawn unlock cp=CAPTURE_POINT_GERMAN_01_000 reason=timer elapsed=180'),
+        'logs 180 s timer unlock on reloaded battle'
     )
     verify_reloaded_battle_score_and_recapture(verdun, persisted)
     verify_setup_load_abort_and_negatives(c, spy, persisted, verdun)
