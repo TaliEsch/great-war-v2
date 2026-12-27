@@ -3,8 +3,7 @@
 ## Interface
 - These scripts bind player observations to the reviewed engine bridge.
 - `V2_Return.lua` wraps the German 1916 campaign. Load the stock script first.
-- Run stock Main before arming one named callback for the next frame.
-- Check the instance, load status and registration before taking the ticket.
+- Run stock Main before arming one named callback for the next frame. Check the instance, load status and registration before taking the ticket.
 - Use `V2.Settlement` for mailbox transfer and the saved record.
 
 - `V2_FirstField.lua` loads the stock map. Read both armies after ten timer callbacks. Each refusal identifies the phase. Omit unreadable works symmetrically, never a command. Count gun companies outside the line.

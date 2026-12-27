@@ -16,6 +16,7 @@ GUIDE = "docs/FRONT.md"
 SECTORS = "Data/XML/V2_CampaignFields.xml"
 ROUTES = pkg.LUA + "V2/Mechanics/depthData.lua"
 SURVEY = pkg.LUA + "V2/Mechanics/V2_CampaignFields.lua"
+FIELD_TITLE_BYTES = 28
 ORNES = "Data/XML/V2_Ornes.xml"
 GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
@@ -179,7 +180,7 @@ end
     for row in sorted(raw.decode("utf-8").splitlines()):
         name, leaf, x, y, u, v, south, north, parent, region, level, title = row.split("\t")
         if headings is not None and not title.isascii():
-            pkg.require(title.isprintable() and len(title.encode("utf-8")) <= 28)
+            pkg.require(title.isprintable() and len(title.encode("utf-8")) <= FIELD_TITLE_BYTES)
             for role, prefix in (("ATTACK", "Attacking"), ("DEFEND", "Defending")):
                 tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
                 pkg.require(tag not in headings)
