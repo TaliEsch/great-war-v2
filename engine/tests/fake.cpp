@@ -475,15 +475,15 @@ constexpr bool carryover_spec_check() {
 }
 static_assert(carryover_spec_check());
 constexpr bool client_host_spec_check() {
-    constexpr std::string_view kGood =
+    constexpr std::string_view kGoodClientHost =
         "schema=1\nbuild=17044257\nfile_size=65536\n"
         "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
         "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\n";
     tgwv2::client_host_spec::ClientHostSpec parsed{};
-    return tgwv2::client_host_spec::parse(kGood, parsed) && parsed.schema == 1UL && parsed.file_size == 65536UL &&
-           parsed.enable_bridge == 1UL && parsed.enable_held_ground == 0UL && parsed.enable_scars == 0UL &&
-           !tgwv2::client_host_spec::parse(kGood.substr(1), parsed) &&
-           !tgwv2::client_host_spec::parse(kGood.substr(0, kGood.size() - 1U), parsed);
+    return tgwv2::client_host_spec::parse(kGoodClientHost, parsed) && parsed.schema == 1UL &&
+           parsed.file_size == 65536UL && parsed.enable_bridge == 1UL && parsed.enable_held_ground == 0UL &&
+           parsed.enable_scars == 0UL && !tgwv2::client_host_spec::parse(kGoodClientHost.substr(1), parsed) &&
+           !tgwv2::client_host_spec::parse(kGoodClientHost.substr(0, kGoodClientHost.size() - 1U), parsed);
 }
 static_assert(client_host_spec_check());
 

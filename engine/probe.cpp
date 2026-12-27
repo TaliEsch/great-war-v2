@@ -355,7 +355,7 @@ bool arm_bridge_spec_step(const HostApi& api, Path& path, const ArmContext& ctx,
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
 }
-bool arm_client_host_step(const HostApi& api, Path& path, const ArmContext& ctx, ArmedStatus& status) {
+bool arm_client_host_step(const HostApi& api, const Path& path, const ArmContext& ctx, ArmedStatus& status) {
     WorkerScratch& scratch = worker_scratch();
     const bridge_spec::BridgeSpec* bridge_ptr = nullptr;
     if (scratch.client_host_layout.enable_bridge != 0UL) {
@@ -478,32 +478,35 @@ bool try_arm_step(Path& path, const ArmContext& ctx, ArmedStatus& status) {
     status.shutdown = (host_freed && mod_clean) ? 1UL : 0UL;
     return false;
 }
+bool verify_armed_pin(const Path& exe, HostKind kind, ArmedStatus& status) {
+    if (kind != HostKind::kClient) {
+        status.pin = verify_pin(exe);
+        return true;
+    }
+    Path host_spec_path = exe;
+    WorkerScratch& scratch = worker_scratch();
+    const SpecErr host_err = sibling(host_spec_path, L"tgwv2_modules\\client_host.spec")
+                                 ? read_client_host_spec(host_spec_path, scratch)
+                                 : SpecErr::kOpen;
+    if (host_err != SpecErr::kNone) {
+        status.obs.spec_ok = 0;
+        status.obs.spec_err = host_err;
+        return false;
+    }
+    status.obs.spec_ok = 1;
+    status.obs.spec_err = SpecErr::kNone;
+    status.log_only = scratch.client_host_layout.log_only;
+    status.pin = verify_client_pin(exe, scratch.client_host_layout.file_size,
+                                   client_host_spec::sha256_view(scratch.client_host_layout));
+    return true;
+}
 bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step, HostKind kind) {
     Path path = exe;
     ArmedStatus status{};
     bool spec_ready = true;
     if (sibling(path, L"version.dll") && exact_path(self, path)) {
         status.path_ok = 1;
-        if (kind == HostKind::kClient) {
-            Path host_spec_path = exe;
-            WorkerScratch& scratch = worker_scratch();
-            const SpecErr host_err = sibling(host_spec_path, L"tgwv2_modules\\client_host.spec")
-                                         ? read_client_host_spec(host_spec_path, scratch)
-                                         : SpecErr::kOpen;
-            if (host_err != SpecErr::kNone) {
-                spec_ready = false;
-                status.obs.spec_ok = 0;
-                status.obs.spec_err = host_err;
-            } else {
-                status.obs.spec_ok = 1;
-                status.obs.spec_err = SpecErr::kNone;
-                status.log_only = scratch.client_host_layout.log_only;
-                status.pin = verify_client_pin(exe, scratch.client_host_layout.file_size,
-                                               client_host_spec::sha256_view(scratch.client_host_layout));
-            }
-        } else {
-            status.pin = verify_pin(exe);
-        }
+        spec_ready = verify_armed_pin(exe, kind, status);
     }
     std::array<char, 256> line1{};
     const int line1_len = format_step_line1(line1, step, kind, status.path_ok, status.pin);

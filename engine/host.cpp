@@ -1,8 +1,10 @@
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <ranges>
 #include <string_view>
 #include <utility>
 
@@ -174,13 +176,8 @@ bool valid_client_spec_name(std::string_view name) {
         return false;
     }
     const std::string_view stem = name.substr(0, name.size() - kSuffix.size());
-    for (const char c : stem) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(stem,
+                               [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
 }
 
 bool host_sibling_path(std::wstring_view leaf, Path& out) {
@@ -200,17 +197,51 @@ bool sibling_spec_exists(std::wstring_view leaf) {
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & kBad) == 0UL;
 }
 
-bool find_spec_value(std::string_view text, std::string_view key, std::string_view& val_out) {
+struct SpecLookup {
+    std::string_view text;
+    std::string_view key;
+};
+
+bool find_spec_value(SpecLookup query, std::string_view& val_out) {
+    std::string_view text = query.text;
     while (!text.empty()) {
         const auto nl = text.find('\n');
         const std::string_view line = nl == std::string_view::npos ? text : text.substr(0, nl);
         text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1U);
-        if (line.size() > key.size() + 1U && line.starts_with(key) && line[key.size()] == '=') {
-            val_out = line.substr(key.size() + 1U);
+        if (line.size() > query.key.size() + 1U && line.starts_with(query.key) && line[query.key.size()] == '=') {
+            val_out = line.substr(query.key.size() + 1U);
             return true;
         }
     }
     return false;
+}
+
+bool read_sibling_spec_bytes(std::string_view name_sv, std::array<char, kMaxPluginSpecBytes>& buf, DWORD& read_n) {
+    read_n = 0UL;
+    std::array<wchar_t, 56> wide_name{};
+    for (std::size_t i = 0; i < name_sv.size(); ++i) {
+        wide_name[i] = static_cast<wchar_t>(static_cast<unsigned char>(name_sv[i]));
+    }
+    Path path{};
+    if (!host_sibling_path({wide_name.data(), name_sv.size()}, path)) {
+        return false;
+    }
+    constexpr DWORD kBad = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+    const DWORD attrs = GetFileAttributesW(path.data());
+    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & kBad) != 0UL) {
+        return false;
+    }
+    HANDLE file = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                              FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    LARGE_INTEGER sz{};
+    const bool ok = GetFileSizeEx(file, &sz) != 0 && sz.QuadPart > 0 && std::cmp_less(sz.QuadPart, buf.size()) &&
+                    ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &read_n, nullptr) != 0 &&
+                    std::cmp_equal(read_n, sz.QuadPart);
+    static_cast<void>(CloseHandle(file));
+    return ok;
 }
 
 bool host_read_spec_key(const char* spec_name, const char* key, char* out, DWORD cap, DWORD* out_len) {
@@ -225,32 +256,11 @@ bool host_read_spec_key(const char* spec_name, const char* key, char* out, DWORD
     if (!valid_client_spec_name(name_sv) || key_sv.empty() || key_sv.size() > 64U) {
         return false;
     }
-    std::array<wchar_t, 56> wide_name{};
-    for (std::size_t i = 0; i < name_sv.size(); ++i) {
-        wide_name[i] = static_cast<wchar_t>(static_cast<unsigned char>(name_sv[i]));
-    }
-    Path path{};
-    if (!host_sibling_path({wide_name.data(), name_sv.size()}, path)) {
-        return false;
-    }
-    const DWORD attrs = GetFileAttributesW(path.data());
-    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0UL) {
-        return false;
-    }
-    HANDLE file = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                              FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        return false;
-    }
     static std::array<char, kMaxPluginSpecBytes> buf{};
-    LARGE_INTEGER sz{};
     DWORD read_n = 0UL;
-    const bool ok = GetFileSizeEx(file, &sz) != 0 && sz.QuadPart > 0 && std::cmp_less(sz.QuadPart, buf.size()) &&
-                    ReadFile(file, buf.data(), static_cast<DWORD>(buf.size()), &read_n, nullptr) != 0 &&
-                    std::cmp_equal(read_n, sz.QuadPart);
-    static_cast<void>(CloseHandle(file));
     std::string_view val{};
-    if (!ok || !find_spec_value({buf.data(), read_n}, key_sv, val) || val.size() >= cap) {
+    if (!read_sibling_spec_bytes(name_sv, buf, read_n) ||
+        !find_spec_value({.text = {buf.data(), read_n}, .key = key_sv}, val) || val.size() >= cap) {
         return false;
     }
     if (!val.empty()) {
@@ -703,8 +713,8 @@ struct ClientPluginDesc {
 };
 
 struct ClientArmContext {
-    HostState& state;
-    const ObserveArgs& args;
+    const HostState* state = nullptr;
+    const ObserveArgs* args = nullptr;
     std::string_view crashed_mod;
     bool use_latch = false;
 };
@@ -725,9 +735,26 @@ ClientHostApi build_client_host_api(const HostState& state, bool dry_run) {
     };
 }
 
-void arm_client_bridge_slot(ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err) {
+DWORD invoke_client_bridge_dll(const ClientArmContext& ctx, HMODULE br, HookErr& mod_err) {
+    auto* bridge_fn = reinterpret_cast<ModuleBridge>(GetProcAddress(br, "tgwv2_module_bridge"));
+    if (bridge_fn == nullptr) {
+        return 0UL;
+    }
+    if (ctx.use_latch) {
+        static_cast<void>(arm_boot_latch(spec_store_dir(ctx.state->workshop_spec), "bridge", "client",
+                                         StoreFile::kClientBootPending));
+    }
+    const ObserveHost iface = build_observe_host(ctx.state->image_base, ctx.state->image_size, nullptr, true);
+    const DWORD hooks = bridge_fn(&iface, ctx.args->bridge_layout, &mod_err);
+    if (ctx.use_latch) {
+        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state->workshop_spec), StoreFile::kClientBootPending));
+    }
+    return hooks;
+}
+
+void arm_client_bridge_slot(const ClientArmContext& ctx, ClientSlotRecord& rec, HookErr& last_err) {
     rec.name = "bridge";
-    const auto& ch = *ctx.args.client_host_layout;
+    const auto& ch = *ctx.args->client_host_layout;
     rec.enabled = ch.enable_bridge;
     if (ch.enable_bridge == 0UL) {
         rec.reason = "disabled";
@@ -737,12 +764,12 @@ void arm_client_bridge_slot(ClientArmContext& ctx, ClientSlotRecord& rec, HookEr
         rec.reason = "crashed_auto_disabled";
         return;
     }
-    if (ctx.args.bridge_layout == nullptr) {
+    if (ctx.args->bridge_layout == nullptr) {
         rec.reason = "spec_absent";
         return;
     }
-    if (ctx.args.bridge_layout->image_size != ctx.state.image_size ||
-        ctx.args.bridge_layout->log_only != ch.log_only) {
+    if (ctx.args->bridge_layout->image_size != ctx.state->image_size ||
+        ctx.args->bridge_layout->log_only != ch.log_only) {
         rec.reason = "spec_mismatch";
         return;
     }
@@ -756,25 +783,11 @@ void arm_client_bridge_slot(ClientArmContext& ctx, ClientSlotRecord& rec, HookEr
         rec.reason = "abi_mismatch";
         return;
     }
-    auto* bridge_fn = reinterpret_cast<ModuleBridge>(GetProcAddress(br, "tgwv2_module_bridge"));
-    if (bridge_fn == nullptr) {
-        static_cast<void>(FreeLibrary(br));
-        rec.reason = "abi_mismatch";
-        return;
-    }
-    if (ctx.use_latch) {
-        static_cast<void>(
-            arm_boot_latch(spec_store_dir(ctx.state.workshop_spec), "bridge", "client", StoreFile::kClientBootPending));
-    }
-    const ObserveHost iface = build_observe_host(ctx.state.image_base, ctx.state.image_size, nullptr, true);
     HookErr mod_err = HookErr::kSkipped;
-    const DWORD hooks = bridge_fn(&iface, ctx.args.bridge_layout, &mod_err);
-    if (ctx.use_latch) {
-        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state.workshop_spec), StoreFile::kClientBootPending));
-    }
+    const DWORD hooks = invoke_client_bridge_dll(ctx, br, mod_err);
     if (hooks == 0UL) {
         static_cast<void>(FreeLibrary(br));
-        rec.reason = hook_err_name(mod_err);
+        rec.reason = mod_err == HookErr::kSkipped ? "abi_mismatch" : hook_err_name(mod_err);
         last_err = mod_err;
         return;
     }
@@ -784,7 +797,7 @@ void arm_client_bridge_slot(ClientArmContext& ctx, ClientSlotRecord& rec, HookEr
     rec.module = br;
 }
 
-void arm_client_plugin_slot(ClientArmContext& ctx, const ClientPluginDesc& desc, ClientSlotRecord& rec,
+void arm_client_plugin_slot(const ClientArmContext& ctx, const ClientPluginDesc& desc, ClientSlotRecord& rec,
                             HookErr& last_err) {
     rec.name = desc.name;
     rec.enabled = desc.enabled ? 1UL : 0UL;
@@ -792,7 +805,7 @@ void arm_client_plugin_slot(ClientArmContext& ctx, const ClientPluginDesc& desc,
         rec.reason = "disabled";
         return;
     }
-    if (!ctx.state.core_dll_enabled) {
+    if (!ctx.state->core_dll_enabled) {
         rec.reason = "core_disabled";
         return;
     }
@@ -817,14 +830,14 @@ void arm_client_plugin_slot(ClientArmContext& ctx, const ClientPluginDesc& desc,
         return;
     }
     if (ctx.use_latch) {
-        static_cast<void>(arm_boot_latch(spec_store_dir(ctx.state.workshop_spec), desc.name, "client",
+        static_cast<void>(arm_boot_latch(spec_store_dir(ctx.state->workshop_spec), desc.name, "client",
                                          StoreFile::kClientBootPending));
     }
-    const ClientHostApi api = build_client_host_api(ctx.state, ctx.args.client_host_layout->log_only != 0UL);
+    const ClientHostApi api = build_client_host_api(*ctx.state, ctx.args->client_host_layout->log_only != 0UL);
     HookErr mod_err = HookErr::kSkipped;
     const DWORD hooks = arm_fn(&api, &mod_err);
     if (ctx.use_latch) {
-        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state.workshop_spec), StoreFile::kClientBootPending));
+        static_cast<void>(clear_boot_latch(spec_store_dir(ctx.state->workshop_spec), StoreFile::kClientBootPending));
     }
     if (hooks == 0UL) {
         static_cast<void>(FreeLibrary(mod));
@@ -842,9 +855,9 @@ void emit_client_module_records(const std::array<ClientSlotRecord, 3>& slots) {
     const ObserveHost log_host{.write_log = &host_write_log};
     for (const auto& rec : slots) {
         std::array<char, 192> body{};
-        const int n = _snprintf(body.data(), body.size(),
-                                "event=client_module name=%s enabled=%lu armed=%lu hooks=%lu reason=%s", rec.name,
-                                rec.enabled, rec.armed, rec.hooks, rec.reason);
+        const int n =
+            _snprintf(body.data(), body.size(), "event=client_module name=%s enabled=%lu armed=%lu hooks=%lu reason=%s",
+                      rec.name, rec.enabled, rec.armed, rec.hooks, rec.reason);
         if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
             emit_utc_log_line(log_host, {body.data(), static_cast<std::size_t>(n)});
         }
@@ -863,11 +876,11 @@ ObserveResult arm_client_host(const ObserveArgs& args, const unsigned char* base
     const DWORD hooks_before = state.hook_count;
     const bool use_latch = state.workshop_spec_ok && !state.workshop_dry_run;
     PendingBoot stale{};
-    const bool recovered =
-        use_latch && recover_stale_boot_latch(spec_store_dir(state.workshop_spec), stale, StoreFile::kClientBootPending);
-    ClientArmContext ctx{
-        .state = state,
-        .args = args,
+    const bool recovered = use_latch && recover_stale_boot_latch(spec_store_dir(state.workshop_spec), stale,
+                                                                 StoreFile::kClientBootPending);
+    const ClientArmContext ctx{
+        .state = &state,
+        .args = &args,
         .crashed_mod = recovered ? token_view(stale.mod_id) : std::string_view{},
         .use_latch = use_latch,
     };
