@@ -92,7 +92,7 @@ def _build_synthetic_host(tmp_root: Path) -> tuple[Path, Path, Path, Path, Path]
 
     manifest_lines: list[str] = []
     for rel in STEP_FILES[4]:
-        raw = (b"MZ_SYNTH_" if rel.endswith(".dll") else b"schema=5\n") + rel.encode("ascii") + b"\n"
+        raw = (b"MZ_SYNTH_" if rel.endswith(".dll") else b"schema=6\n") + rel.encode("ascii") + b"\n"
         dst = bundle_dir / rel
         dst.write_bytes(raw)
         dst.chmod(0o600)
@@ -179,8 +179,18 @@ class OwnerDllInstallTests(unittest.TestCase):
             self.assertEqual(main(["install", str(bundle), "--run-id", "P900"], context_factory=_factory), 0)
             # Speccheck must have verified the sealed staged directory, never the raw source bundle.
             argv_lines = seen_args.read_text("ascii").splitlines()
-            spec_dir_idx = argv_lines.index("--spec-dir") + 1
-            self.assertEqual(argv_lines[spec_dir_idx], str(host / ".owner-dll-stage" / "tgwv2_modules"))
+            self.assertEqual(
+                argv_lines,
+                [
+                    "--server-bin",
+                    str(game / "InstanceServerG64.exe"),
+                    "--spec-dir",
+                    str(host / ".owner-dll-stage" / "tgwv2_modules"),
+                    "--expected-carryover-schema",
+                    "6",
+                    "--self-test",
+                ],
+            )
             self.assertEqual(main(["verify"], context_factory=_factory), 0)
             self.assertEqual(main(["uninstall"], context_factory=_factory), 0)
             self.assertEqual(_snapshot(game), before)
