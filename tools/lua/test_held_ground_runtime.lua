@@ -3488,10 +3488,12 @@ local function verify_reloaded_battle_direct_begin_and_recapture(verdun, persist
     c2.w.cp_g1.score = 0
     veto_spy(c2.w.host)
     local locate_calls = 0
-    c2.w.host.locate = function()
-        locate_calls = locate_calls + 1
-        assert(not c2.env.PG.IsLoad, 'FirstField locate must never run on PG_Load')
-        return verdun
+    c2.spec.locate = function()
+        return function()
+            locate_calls = locate_calls + 1
+            assert(not c2.env.PG.IsLoad, 'FirstField locate must never run on PG_Load')
+            return verdun
+        end
     end
     c2.env._stock_phase = function(data)
         c2.env._attached_hg.on_phase(data.PhaseName, false)
