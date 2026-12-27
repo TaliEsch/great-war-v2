@@ -694,7 +694,7 @@ template <typename... Args>
     const auto tup = std::make_tuple(args...);
     const float x = std::get<0>(tup);
     const float y = std::get<1>(tup);
-    // Synthetic Château-Thierry d2 seam (lead 27 Dec 12:28):
+    // Synthetic Château-Thierry d2 seam:
     // G1 bit 23: (-1800, -5320) flag & (-4280, -5320) sector-only
     // G2 bit 24: (+360, -5320) circle-only & (+520, -5320) adjacent legal
     // German_Home bit 27: (-1800, -5920)

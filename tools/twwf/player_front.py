@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from importlib import import_module
 from pathlib import Path
 
-from tools.twwf import game_data, march, pilot, player_mod_settings
+from tools.twwf import game_data, march, pilot, player_mod_settings, presentation
 from tools.twwf import package as pkg
 
 GUIDE = "docs/FRONT.md"
@@ -319,7 +319,7 @@ def _tactical_ai(rev, files):
     )
 
 
-def assemble(rev, pair, order, art):
+def assemble(rev, pair, order, art, *, media_dir=None):
     """Start with the verified old build. Replace its one campaign binding, not Relief itself."""
     files = pkg.combine(pair, order, art)
     pkg.verify_trial(files, pair, order, art)
@@ -353,6 +353,7 @@ def assemble(rev, pair, order, art):
     ):
         pkg._southern_field(rev, files, spec)
     player_mod_settings.attach(rev, files)
+    presentation.attach(rev, files, media_dir)
     check_player(files)
     return files
 
@@ -377,11 +378,13 @@ def replay(root, stock=None):
     subprocess.run([lua, "tools/lua/test_ai_cheats.lua", str(root / pkg.LUA) + "/", "front"], cwd=pkg.ROOT, check=True)
 
 
-def validate(root, pair, stock, validate_pair):
+def validate(root, pair, stock, validate_pair, *, manifest_raw=None):
     """Check the actual combined registrations, then replay each unmodified skirmish."""
     files = pkg.readback(root)
     check_player(files)
     game_data.check_xml(root, stock)
+    if manifest_raw is not None:
+        presentation.validate_extracted(root, manifest_raw)
     pkg.rain_rule(files["Data/XML/V2_Rain.xml"])
     labels = pkg.rows(pair)
     pkg.require(pkg.rows(files)[: len(labels)] == labels)
@@ -410,16 +413,23 @@ def checked_stock():
     return stock
 
 
-def build(art, validate_pair):
+def build(art, validate_pair, *, media_dir=None):
     """One clean revision and one checked extraction. No installer or launch path."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
     rev = pkg.revision(GUIDE)
     stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
-    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art)
+    files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art, media_dir=media_dir)
+    manifest_raw = (
+        None if media_dir is None else pkg.snapshot(rev, [presentation.MANIFEST_CSV])[presentation.MANIFEST_CSV]
+    )
     bundle = pkg._manifest(pkg.payload(files), rev, GUIDE)
     out = Path(tempfile.mkdtemp(prefix="integrated-", dir=pkg.WORK))
     return pkg._seal(
-        bundle, out, f"V2-integrated-{rev[:12]}.zip", lambda root: validate(root, pair, stock, validate_pair), "V2"
+        bundle,
+        out,
+        f"V2-integrated-{rev[:12]}.zip",
+        lambda root: validate(root, pair, stock, validate_pair, manifest_raw=manifest_raw),
+        "V2",
     )
