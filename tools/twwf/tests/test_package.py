@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily, finish
-from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
+from tools.twwf import bellicourt_grid_test, game_data, held_ground_test, march, package, pilot, player_front
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -3695,8 +3695,6 @@ class BombersStockTest(unittest.TestCase):
         self.assertEqual(set(seen), set(expected))
 
     def test_bellicourt_grid_test_payload_closed_allowlist(self):
-        from tools.twwf import bellicourt_grid_test
-
         with daily_workspace() as (rev, _):
             bellicourt = {
                 k: b"pin-" + k.encode()
