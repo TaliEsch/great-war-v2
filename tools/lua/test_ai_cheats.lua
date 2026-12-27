@@ -4,8 +4,10 @@
 --   3. Default `'preset'` / OFF zero-action & zero-engine-call guarantee (Misc.GetDifficulty never called)
 --   4. Campaign save lock-in via V2/Store + reload without clobbering ModStore JSON
 --   5. Mid-campaign live override (non-compounding attributes + exact restore on `'preset'`)
---   6. CHEAT1 KV wire round-trip (< 140B) + malformed packet rejection
+--   6. CHEAT2/CHEAT1 KV wire round-trip (< 200B) + malformed packet rejection
 --   7. Full V2_BestAI_Strategic + V2_BestAI_Tactical + V2_AI_Attack/Defense integration
+--   8. Two-VM production KV handoff (Strategic -> Tactical -> mid-battle toggle -> Strategic return)
+--      plus fresh-campaign isolation and unreadable/missing KV fail-closed guarantees
 
 package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
 
@@ -197,19 +199,39 @@ local function test_kv_codec_and_validation()
             fast_reinforce = false,
         },
     }
-    local pkt = CheatsRule.encode_kv(st, CheatsData)
-    expect(type(pkt) == 'string' and #pkt < 200, 'compact CHEAT1 packet < 200B, got ' .. tostring(#pkt))
+    local pkt = CheatsRule.encode_kv(st, CheatsData, 'S')
+    expect(type(pkt) == 'string' and #pkt < 200, 'compact CHEAT2 packet < 200B, got ' .. tostring(#pkt))
+    expect(pkt:sub(1, 7) == 'CHEAT2|', 'CHEAT2 header emitted')
     local dec = CheatsRule.decode_kv(pkt, CheatsData)
-    expect(dec ~= nil and dec.difficulty == 3, 'decoded difficulty')
+    expect(dec ~= nil and dec.difficulty == 3 and dec.kv_seq == 0 and dec.src == 'S', 'decoded CHEAT2 header')
     expect(dec.values.gold_bonus == '50' and dec.values.health_bonus == 'off', 'decoded enums')
     expect(dec.values.free_vision == true and dec.values.free_tech == false, 'decoded bools')
     expect(dec.values.relaxed_limits == true and dec.values.fast_reinforce == false, 'decoded bools 2')
 
-    -- Reject malformed / truncated / unknown-key / duplicate-key packets.
+    -- Tactical writeback tag + monotonic sequence round-trip.
+    st.kv_seq = 7
+    local tpkt = CheatsRule.encode_kv(st, CheatsData, 'T')
+    local tdec = CheatsRule.decode_kv(tpkt, CheatsData)
+    expect(tdec ~= nil and tdec.kv_seq == 7 and tdec.src == 'T', 'decoded CHEAT2 tactical seq+src')
+
+    -- Legacy CHEAT1 backward-compatible decode.
+    local legacy = 'CHEAT1|3|gold_bonus=50|supply_bonus=preset|health_bonus=off|damage_bonus=25'
+        .. '|free_vision=true|free_tech=false|relaxed_limits=true|fast_reinforce=false'
+    local ldec = CheatsRule.decode_kv(legacy, CheatsData)
+    expect(
+        ldec ~= nil and ldec.difficulty == 3 and ldec.kv_seq == 0 and ldec.src == 'S',
+        'legacy CHEAT1 decode'
+    )
+    expect(ldec.values.gold_bonus == '50' and ldec.values.damage_bonus == '25', 'legacy CHEAT1 values')
+
+    -- Reject malformed / truncated / unknown-key / duplicate-key / bad-seq / bad-src packets.
     expect(CheatsRule.decode_kv('', CheatsData) == nil, 'empty packet rejected')
     expect(CheatsRule.decode_kv('BAD|1|2', CheatsData) == nil, 'bad header rejected')
     expect(CheatsRule.decode_kv('CHEAT1|3|gold_bonus=50', CheatsData) == nil, 'truncated packet rejected')
     expect(CheatsRule.decode_kv(pkt .. '|extra=1', CheatsData) == nil, 'unknown key rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|-1|S|', 1), CheatsData) == nil, 'negative seq rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|1.5|S|', 1), CheatsData) == nil, 'float seq rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|0|X|', 1), CheatsData) == nil, 'bad src tag rejected')
     expect(
         CheatsRule.decode_kv(pkt:gsub('fast_reinforce=false', 'gold_bonus=50'), CheatsData) == nil,
         'dup key rejected'
@@ -1353,6 +1375,290 @@ local function test_ui_renders_all_8_ai_cheat_rows()
     env.Client_Start_SFX_Event_2D = saved_sfx
 end
 
+local function make_two_vm_server_env(env, net_handlers, synced_msgs, attrs, supply_box, gen_calls)
+    env.PGGame = {
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
+        Client_Send_Network_Message = function(_, msg, param)
+            synced_msgs[#synced_msgs + 1] = { msg = msg, param = param }
+        end,
+        Get_Object_Attribute_Value = function(_, attr)
+            return attrs[attr]
+        end,
+        Get_Player_Currency = function()
+            return supply_box.val
+        end,
+    }
+    env.PGServer = {
+        Set_Object_Attribute = function(_, attr, val)
+            attrs[attr] = val
+        end,
+        Modify_Player_Currency = function(_, delta)
+            supply_box.val = supply_box.val + delta
+        end,
+        Create_EffectApplicationStruct = function()
+            return {}
+        end,
+        Activate_Effect_Generator = function(name)
+            gen_calls[#gen_calls + 1] = name
+            return #gen_calls
+        end,
+        Deactivate_Effect_Generator = function()
+            return true
+        end,
+    }
+end
+
+local function broadcast_set(net_handlers, key, val)
+    local payload = Registry.encode_set('v2_ai_cheats', key, val)
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_SET', payload)
+    end
+end
+
+local function find_obs(events, kind)
+    for i = #events, 1, -1 do
+        if events[i].kind == kind then
+            return events[i]
+        end
+    end
+    return nil
+end
+
+local function assert_sync_value_broadcast(msgs)
+    for i = 1, #msgs do
+        if msgs[i].msg == 'MODSETTINGS_SYNC_VALUE' then
+            return
+        end
+    end
+    error('expected MODSETTINGS_SYNC_VALUE broadcast to Client UI')
+end
+
+local function verify_tactical_vm_phase(env, kv_store)
+    local tac_handlers, tac_synced, tac_gens = {}, {}, {}
+    local tac_supply = { val = 125 }
+    make_two_vm_server_env(env, tac_handlers, tac_synced, {}, tac_supply, tac_gens)
+    Server._reset_for_test()
+    local tac_obs = {}
+    local tac_vstate = {}
+    Bridge.set_observer(function(ev)
+        tac_obs[#tac_obs + 1] = ev
+    end, tac_vstate)
+    local tac_updates = {}
+    local tac_res = Bridge.init_tactical({ id = 'ai_tac' }, tac_vstate, function(upd)
+        tac_updates[#tac_updates + 1] = upd
+    end)
+
+    local want_add = math.floor(125 * ((1.50 / 1.10) - 1.0) + 0.5)
+    expect(want_add == 45 and tac_supply.val == 170, 'odd S0=125 scaled by exact rounded delta 45 -> 170')
+    local sup_ev = find_obs(tac_obs, 'battle_supply')
+    expect(sup_ev ~= nil and sup_ev.from_kv == true, 'battle_supply observer recorded from_kv')
+    expect(
+        sup_ev.before == 125 and sup_ev.add == 45 and sup_ev.applied_after == 170,
+        'read-back applied_after=170'
+    )
+    expect(tac_res.fast_reinforce == true and #tac_gens == 0, 'tactical got fast_reinforce and 0 unused gens')
+    expect(Server.get('v2_ai_cheats', 'supply_bonus') == '50', 'tactical UI synced supply_bonus=50')
+    expect(Server.get('v2_ai_cheats', 'fast_reinforce') == true, 'tactical UI synced fast_reinforce=true')
+    assert_sync_value_broadcast(tac_synced)
+
+    broadcast_set(tac_handlers, 'fast_reinforce', false)
+    expect(
+        #tac_updates == 1 and tac_updates[1].fast_reinforce == nil,
+        'mid-battle toggle updated tactical live'
+    )
+    local mid_dec = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
+    expect(mid_dec ~= nil and mid_dec.src == 'T' and mid_dec.kv_seq == 3, 'tactical writeback src=T seq=3')
+    expect(mid_dec.values.fast_reinforce == false, 'tactical writeback recorded fast_reinforce=false')
+end
+
+local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, saved_prebattle)
+    local ret_handlers, ret_synced, ret_gens = {}, {}, {}
+    local ret_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    make_two_vm_server_env(env, ret_handlers, ret_synced, ret_attrs, { val = 0 }, ret_gens)
+    Server._reset_for_test()
+    local ret_root = Store.start(rt, 0, saved_prebattle, true)
+    local ret_obs = {}
+    local ret_vstate = {}
+    Bridge.set_observer(function(ev)
+        ret_obs[#ret_obs + 1] = ev
+    end, ret_vstate)
+
+    local ret_res = Bridge.sync_strategic(rt, ret_root, ai, ret_vstate)
+    expect(ret_res.fast_reinforce == nil, 'Strategic return adopted mid-battle fast_reinforce=false')
+    expect(approx(ret_res.strat_supply_delta, 1.50 / 1.10), 'Strategic return kept supply_bonus=50')
+    expect(ret_root.slots.ai_cheats.data.kv_seq == 3, 'Strategic store adopted kv_seq=3')
+    expect(
+        Server.get('v2_ai_cheats', 'fast_reinforce') == false,
+        'Strategic Server synced fast_reinforce=false'
+    )
+    expect(Server.get('v2_ai_cheats', 'supply_bonus') == '50', 'Strategic Server kept supply_bonus=50')
+    local ret_ev = find_obs(ret_obs, 'strat_return')
+    expect(ret_ev ~= nil and ret_ev.kv_applied == true, 'observer recorded strat_return adoption')
+    local consumed = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
+    expect(consumed ~= nil and consumed.src == 'S' and consumed.kv_seq == 3, 'Strategic consumed src=T tag')
+
+    broadcast_set(ret_handlers, 'supply_bonus', 'preset')
+    expect(approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4), 'supply rate restored to exact 1.10')
+
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv({
+        difficulty = 3,
+        kv_seq = 99,
+        values = {
+            gold_bonus = '50',
+            supply_bonus = '50',
+            health_bonus = 'preset',
+            damage_bonus = 'preset',
+            free_vision = true,
+            free_tech = true,
+            relaxed_limits = true,
+            fast_reinforce = true,
+        },
+    }, CheatsData, 'T')
+    local fresh_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    make_two_vm_server_env(env, {}, {}, fresh_attrs, { val = 0 }, {})
+    Server._reset_for_test()
+    local fresh_root = Store.start(rt, 0, nil, false)
+    local fresh_res = Bridge.sync_strategic(rt, fresh_root, ai, {})
+    expect(next(fresh_res) == nil, 'fresh Campaign B ignores stale prior-campaign tactical KV')
+    expect(
+        approx(fresh_attrs.ResourceToSupplyConversionRate, 1.10),
+        'fresh Campaign B leaves stock attrs untouched'
+    )
+    local fresh_kv = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
+    expect(
+        fresh_kv ~= nil and fresh_kv.src == 'S' and fresh_kv.kv_seq == 0,
+        'fresh Campaign B reset KV cleanly'
+    )
+end
+
+local function test_two_vm_production_kv_handoff_and_return()
+    local env = getfenv(0)
+    local saved_misc, saved_game, saved_srv, saved_v2 = env.Misc, env.PGGame, env.PGServer, env.V2Engine
+    local kv_store = {}
+    env.V2Engine = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+    }
+    env.Misc = {
+        GetDifficulty = function()
+            return 3
+        end,
+    }
+
+    local strat_handlers, strat_synced, strat_gens = {}, {}, {}
+    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    make_two_vm_server_env(env, strat_handlers, strat_synced, strat_attrs, { val = 0 }, strat_gens)
+    Server._reset_for_test()
+    ModStore.set_bridge(nil)
+    Bridge.set_kv_bridge(nil)
+    Bridge.set_observer(nil)
+
+    local rt = make_runtime()
+    local root = Store.start(rt, 0, nil, false)
+    local ai = { AIPlayer = { id = 'ai_hard' } }
+    local strat_obs = {}
+    local strat_vstate = {}
+    Bridge.set_observer(function(ev)
+        strat_obs[#strat_obs + 1] = ev
+    end, strat_vstate)
+
+    local init_res = Bridge.sync_strategic(rt, root, ai, strat_vstate)
+    expect(next(init_res) == nil, 'Hard campaign defaults start all 8 off')
+    expect(approx(strat_attrs.ResourceToSupplyConversionRate, 1.10), 'stock supply rate untouched at defaults')
+    expect(strat_attrs.StrategicResourcesPerTurn == 110, 'stock gold untouched at defaults')
+    expect(kv_store['v2.ai_cheats'] ~= nil, 'production AICheatsKV wrote initial CHEAT2 packet automatically')
+
+    broadcast_set(strat_handlers, 'supply_bonus', '50')
+    broadcast_set(strat_handlers, 'fast_reinforce', true)
+    expect(
+        approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4),
+        'strategic supply rate scaled to 1.50'
+    )
+    local attr_ev = find_obs(strat_obs, 'strat_attr')
+    expect(attr_ev ~= nil and approx(attr_ev.applied, 1.50, 1e-4), 'observer recorded read-back applied attr')
+    expect(root.slots.ai_cheats.data.kv_seq == 2, 'strategic kv_seq advanced to 2')
+
+    local saved_prebattle = Util.copy(root)
+    verify_tactical_vm_phase(env, kv_store)
+    verify_strategic_return_and_isolation(env, rt, ai, kv_store, saved_prebattle)
+
+    Bridge.set_kv_bridge(nil)
+    Bridge.set_observer(nil)
+    Server._reset_for_test()
+    env.Misc, env.PGGame, env.PGServer, env.V2Engine = saved_misc, saved_game, saved_srv, saved_v2
+end
+
+local function test_unreadable_kv_leaves_stock_ai_unchanged()
+    local env = getfenv(0)
+    local saved_misc, saved_game, saved_srv, saved_v2 = env.Misc, env.PGGame, env.PGServer, env.V2Engine
+    local AICheatsKV = require('ModSettings.AICheatsKV')
+    local kv_cases = {
+        { label = 'V2Engine absent', v2 = nil },
+        {
+            label = 'KV_Get returns ERR_LOG_ONLY',
+            v2 = {
+                KV_Get = function()
+                    return nil, 'ERR_LOG_ONLY'
+                end,
+                KV_Set = function()
+                    return nil, 'ERR_LOG_ONLY'
+                end,
+            },
+        },
+        {
+            label = 'KV_Get throws',
+            v2 = {
+                KV_Get = function()
+                    error('kv fault')
+                end,
+                KV_Set = function()
+                    error('kv fault')
+                end,
+            },
+        },
+        {
+            label = 'KV_Get returns corrupt garbage',
+            v2 = {
+                KV_Get = function()
+                    return 'CORRUPT|99|bad'
+                end,
+                KV_Set = function()
+                    return true
+                end,
+            },
+        },
+    }
+    for i = 1, #kv_cases do
+        local c = kv_cases[i]
+        env.V2Engine = c.v2
+        expect(AICheatsKV.get('df.in') == nil, c.label .. ': disallowed key get rejected')
+        expect(AICheatsKV.set('df.in', 'x') == false, c.label .. ': disallowed key set rejected')
+        local supply_box = { val = 200 }
+        local gen_calls = {}
+        make_two_vm_server_env(env, {}, {}, {}, supply_box, gen_calls)
+        env.Misc = {
+            GetDifficulty = function()
+                error('GetDifficulty must not run when KV unreadable and defaults active')
+            end,
+        }
+        Server._reset_for_test()
+        Bridge.set_kv_bridge(nil)
+        Bridge.set_observer(nil)
+        local res = Bridge.init_tactical({ id = 'ai_failclosed' }, {})
+        expect(next(res) == nil, c.label .. ': tactical fails closed to empty defaults')
+        expect(supply_box.val == 200 and #gen_calls == 0, c.label .. ': stock AI untouched (0 mutations)')
+    end
+    Server._reset_for_test()
+    env.Misc, env.PGGame, env.PGServer, env.V2Engine = saved_misc, saved_game, saved_srv, saved_v2
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -1362,4 +1668,6 @@ test_tactical_late_sync_fires_effects()
 test_tactical_effects_and_fog_bypass()
 test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()
+test_two_vm_production_kv_handoff_and_return()
+test_unreadable_kv_leaves_stock_ai_unchanged()
 print('test_ai_cheats: OK')

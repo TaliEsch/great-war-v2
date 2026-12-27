@@ -488,6 +488,9 @@
         "ModSettingsServer": "table?",
         "PGGame": "{Register_Network_Message_Handler: (fun(fn: fun(msg: any, param: any))), Client_Send_Network_Message: (fun(broadcast: boolean, msg: string, param: string))}?"
     },
+    "modsettings_ai_cheats_kv": {
+        "V2Engine": "{KV_Get?: (fun(key: string): string?, string?), KV_Set?: (fun(key: string, val: string): boolean?, string?)}?"
+    },
     "modsettings_ai_cheats": {
         "require": "fun(name: string): any",
         "Misc": "{GetDifficulty?: (fun(index?: integer): number?)}?",

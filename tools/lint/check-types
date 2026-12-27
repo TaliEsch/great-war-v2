@@ -26,6 +26,7 @@ while IFS= read -r -d '' file; do
         mod/*/ModSettings/Specs/*.lua) vm=pure ;;
         mod/*/ModSettings/ModStore.lua) vm=modsettings_store ;;
         mod/*/ModSettings/Server.lua) vm=modsettings_srv ;;
+        mod/*/ModSettings/AICheatsKV.lua) vm=modsettings_ai_cheats_kv ;;
         mod/*/ModSettings/AICheatsBridge.lua) vm=modsettings_ai_cheats ;;
         mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
@@ -163,6 +164,8 @@ if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
 if root.name in ('modsettings_probe_b', 'modsettings_ai_cheats'):
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
+if root.name == 'modsettings_ai_cheats':
+    config['workspace.library'].append(str(root.parent / 'modsettings_ai_cheats_kv/mod'))
 if root.name in ('aistage1', 'aistage6'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ai_cheats/mod'))
 if root.name == 'setupui':
@@ -265,6 +268,7 @@ check aistage1test aistage1test
 check setupui setupui
 check modsettings_store modsettings_store
 check modsettings_srv modsettings_srv
+check modsettings_ai_cheats_kv modsettings_ai_cheats_kv
 check modsettings_ai_cheats modsettings_ai_cheats
 check modsettings_ui_common modsettings_ui_common
 check modsettings_ui modsettings_ui
