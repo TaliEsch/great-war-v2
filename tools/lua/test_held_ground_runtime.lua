@@ -2526,6 +2526,59 @@ local function test_dated_opening_flags()
     visit(site.early .. '_1917', 18, 2, false)
 end
 
+-- The armies have traded places at Chateau-Thierry. The French return
+-- to their captured German flag on a later appearance of the same field.
+local function test_retaken_approach_flags()
+    local logs = {}
+    local env = make_standing_env(logs)
+    local site = env.depthData.sites.chateauthierrya
+    local survey = load_mod('V2/Survey.lua')
+    local field = survey.locate(env, {
+        field = function()
+            return {
+                fresh = true,
+                campaign = true,
+                confirmed = true,
+                region = 16,
+                depth = 1,
+                year = 1916,
+                age = 17,
+                previous = 2,
+                instance = site.late,
+                attacker = 'Faction1_Strategic',
+                defender = 'Faction2_Strategic',
+            }
+        end,
+    })
+    local function visit(saved, holder, wanted)
+        local link = make_kv_link(21, logs)
+        local ticket = 'DF_8_3'
+        local raw = HG.encode_packet(ticket, {
+            region = 16,
+            depth = 1,
+            instance = saved,
+            previous = 1,
+            holder = holder,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+        link.kv['df.in'], link.kv['df.hg.16.1'] = ticket, raw
+        local w = make_tactical_world(link.api, field, false)
+        local driver = assert(HGRuntime.open(env, w.host))
+        check(driver.active() == wanted and w.cp_g1.team == (wanted and 1 or 2), 'retaken ' .. saved)
+        driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        driver.on_close()
+        local closing = assert(HG.decode_packet(link.kv['df.hg.end'], ticket, HGData))
+        check(closing.holder == 'F2' and closing.instance == site.late, 'current owner and appearance')
+        check((closing.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1') == wanted, 'actual flag at close')
+        check(link.kv['df.hg.16.1'] == raw, 'prior closing appearance intact')
+    end
+    visit(site.instance, 'F2', true)
+    visit(site.instance, 'F1', false)
+    visit(site.parent, 'F2', false)
+    visit(env.depthData.sites.soissonsa.instance, 'F2', false)
+end
+
 local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     -- P233d/P233e regression: engine dispatches ObjectCaptureEvent asynchronously after
     -- restore_carried_cps() returns (still in PRE_BATTLE, t=0 rem=na), and stock's capture
@@ -2610,6 +2663,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
 end
 
 test_dated_opening_flags()
+test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()
