@@ -272,6 +272,7 @@ local function invitation(t, driver, works)
     end
     driver.damaged = damaged
     driver.available = available
+    driver.protected = not available and next(works) ~= nil
     if not driver.available then
         log(t, 'no eligible captured trench')
     end
