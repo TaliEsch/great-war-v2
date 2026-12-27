@@ -124,13 +124,13 @@ end
 
 ## Modder Lua Hook: `V2_HeldGroundNoBuild` (Replicated Setup No-Build State)
 
-Any tactical server script can mark a non-Home capture point as setup-blocked for the client placement grid using standard stock `PGServer.Add_Object_State` / `Remove_Object_State` with `V2_HeldGroundNoBuild` (defined in `V2_HeldGroundState.xml`, `IsRefCounted=false`, `ShouldClientBeAware=true`). When the client grid add-on is absent or disabled, the state is harmlessly ignored and server refusal still applies:
+Any tactical server script can mark a non-Home capture point as setup-blocked for the client placement grid using standard stock `PGServer.Add_Object_State` / `Remove_Object_State` with `V2_HeldGroundNoBuild` (defined in `V2_HeldGroundState.xml`, `IsRefCounted=false`, omitting `<SyncType>` for default server-to-client replication). Guard with `PGGame.Is_Object_State_String_Valid` so kits that do not ship `V2_HeldGroundState.xml` skip cleanly without enum-parse errors; when the client grid add-on is absent or disabled, the state is harmlessly ignored and server refusal still applies:
 
 ```lua
 -- Mark a capture point's painted sector + 2,200 u circle during Pre-Battle setup only.
 -- Always clear on battle start, close, abort, or capture-point owner change.
 local function set_cp_setup_nobuild(cp_ref, blocked)
-    if not cp_ref then
+    if not cp_ref or not PGGame.Is_Object_State_String_Valid('V2_HeldGroundNoBuild') then
         return
     end
     if blocked then

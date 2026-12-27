@@ -1063,11 +1063,11 @@ local function test_setup_state_pack_and_validation()
         CAPTURE_POINT_ALLIED_01_000 = { x = -6600, y = -8080 },
         CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
     }
-    local bits = { Capturable_Region_Allied_01 = 20, Capturable_Region_German_01 = 23 }
     local packed = assert(
-        HG.pack_setup_state(field, carried, pos, { side_a = 'F2', side_b = 'F1' }, bits, HGData),
+        HG.pack_setup_state(field, carried, pos, { side_a = 'F2', side_b = 'F1' }, HGData),
         'pack_setup_state builds valid plain table'
     )
+    check(packed.cps[1].bit == nil and packed.cps[2].bit == nil, 'setup snapshot omits bit field')
     local live = make_valid_setup_live_ctx()
     local entries, err = HG.validate_setup_state(packed, live, HGData)
     check(
@@ -1075,13 +1075,14 @@ local function test_setup_state_pack_and_validation()
             and err == nil
             and #entries == 2
             and entries[1].cp == 'CAPTURE_POINT_ALLIED_01_000'
-            and entries[1].bit == 20
+            and entries[1].bit == nil
             and entries[2].cp == 'CAPTURE_POINT_GERMAN_01_000'
-            and entries[2].bit == 23,
+            and entries[2].bit == nil,
         'valid setup snapshot passes strict validation'
     )
 
-    -- Negative checks: phase, active battle, field, instance, sides, actual ownership, >128B string/key
+    -- Negative checks: phase, active battle, field, instance, sides, actual ownership,
+    -- unknown keys, nested tables, non-finite numbers, >128B strings, duplicate CPs
     local function expect_fail(mod_saved, mod_live, expected_why)
         local s = {
             version = packed.version,
@@ -1093,7 +1094,7 @@ local function test_setup_state_pack_and_validation()
             side_a = packed.side_a,
             side_b = packed.side_b,
             cps = {
-                { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = -6600, y = -8080, bit = 20 },
+                { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = -6600, y = -8080 },
             },
         }
         local l = make_valid_setup_live_ctx()
@@ -1129,17 +1130,38 @@ local function test_setup_state_pack_and_validation()
         l.cp_owners.CAPTURE_POINT_ALLIED_01_000 = 'F1'
     end, 'owner_mismatch')
     expect_fail(function(s)
-        s.extra = string.rep('x', 129)
+        s.extra = 1
     end, nil, 'bad_state')
     expect_fail(function(s)
-        s[string.rep('k', 129)] = 1
+        s.nested = { a = 1 }
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.instance = string.rep('X', 129)
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.region = 0 / 0
+    end, nil, 'bad_state')
+    expect_fail(function(s)
+        s.depth = math.huge
     end, nil, 'bad_state')
     expect_fail(function(s)
         s.fn = function() end
     end, nil, 'bad_state')
     expect_fail(function(s)
-        s.cps[1].bit = 32
-    end, nil, 'bad_cp_bit')
+        s.cps[1].bit = 20
+    end, nil, 'bad_cp_row')
+    expect_fail(function(s)
+        s.cps[1].extra = 'nope'
+    end, nil, 'bad_cp_row')
+    expect_fail(function(s)
+        s.cps[1].nested = {}
+    end, nil, 'bad_cp_row')
+    expect_fail(function(s)
+        s.cps[1].x = 0 / 0
+    end, nil, 'bad_cp_row')
+    expect_fail(function(s)
+        s.cps[1].y = -math.huge
+    end, nil, 'bad_cp_row')
     expect_fail(function(s)
         s.cps[2] = { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = -6600, y = -8080 }
     end, nil, 'invalid_cp')

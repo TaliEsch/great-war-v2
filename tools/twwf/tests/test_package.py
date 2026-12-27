@@ -404,11 +404,11 @@ class CombinedTrialTest(DailyPair):
                 (
                     n.attrib.get("Name"),
                     n.findtext("IsRefCounted"),
-                    n.findtext("ShouldClientBeAware"),
+                    n.find("ShouldClientBeAware"),
                 )
                 for n in root
             ],
-            [("V2_HeldGroundNoBuild", "false", "true")],
+            [("V2_HeldGroundNoBuild", "false", None)],
         )
 
     def _assert_invalid_surveys(self, files):

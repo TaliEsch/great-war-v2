@@ -105,9 +105,10 @@ files['tools/lua/return/V2_MarchLaunch.lua'] = {
 }
 files['tools/lua/return/V2_MarchOrders.lua'] = {
     globals = {'ServerTacticalStrategicScriptEvent_Handler','MainObjectiveTimerComplete',
-               'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState'},
+               'Main_Load','GamePhaseStarted_Handler','V2_HeldGround_SetupState',
+               'V2_HeldGround_OnCapture','V2_HeldGround_OnState'},
     read_globals = {'require','print','Is_Player_Human','Register_Global_Signal','Register_Object_Signal',
-        'Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
+        'Unregister_Object_Signal','Get_Is_Campaign','Get_Instance_Name', PG = {fields = {'IsLoad'}},
         'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active','Get_Timer_Remaining_Time',
         'Faction1Control','Faction2Control',
         MapData = {fields = {'SideAInfo','SideBInfo','EnvironInfo','MainTimer'}},
@@ -119,7 +120,8 @@ files['tools/lua/return/V2_MarchOrders.lua'] = {
                             'Get_Capture_Point_Owning_Team','Get_Object_Name',
                             'Get_Terrain_Region_Bits_At_Location','Get_Terrain_Region_Name',
                             'Collect_Objects_By_Type','Get_Nearest_Passable_Point',
-                            'Get_Trench_Occupation','Get_Trench_Max_Occupation'}},
+                            'Get_Trench_Occupation','Get_Trench_Max_Occupation',
+                            'Is_Object_State_String_Valid'}},
         PGServer = {fields = {'Request_Create_Structure','Set_Capture_Point_Owning_Team',
                               'Set_Object_Attribute','Remove_Object_State','Add_Object_State',
                               'Set_Owner_Player','Order_Company_Garrison_Trench',

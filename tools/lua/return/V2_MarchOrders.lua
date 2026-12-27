@@ -109,11 +109,16 @@ local function make_hud()
             end
             return true
         end,
-        hide_held = function()
-            if state.held == nil then
+        hide_held = function(force)
+            if state.held == nil and force ~= true then
                 return
             end
             state.held = nil
+            if force == true and not state.native and state.march == nil then
+                Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+                state.shown = false
+                return
+            end
             render()
         end,
     }
@@ -327,6 +332,7 @@ local function hg_host(link, base_game, locate, ticket, ops)
     game.Get_Nearest_Passable_Point = PGGame.Get_Nearest_Passable_Point
     game.Get_Trench_Occupation = PGGame.Get_Trench_Occupation
     game.Get_Trench_Max_Occupation = PGGame.Get_Trench_Max_Occupation
+    game.Is_Object_State_String_Valid = PGGame.Is_Object_State_String_Valid
     local timers
     if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
         timers = {
@@ -370,16 +376,9 @@ local function hg_host(link, base_game, locate, ticket, ops)
         live_previous = ops.live_previous,
         clear_work_veto = V2Engine.Clear_Work_Veto_Circles,
         add_work_veto = V2Engine.Add_Work_Veto_Circle,
-        register_capture = function(ref, fn)
-            if type(Register_Object_Signal) == 'function' then
-                pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
-            end
-        end,
-        register_state = function(ref, fn)
-            if type(Register_Object_Signal) == 'function' then
-                pcall(Register_Object_Signal, ref, 'ObjectStateChanged', fn)
-            end
-        end,
+        register_capture = ops.register_capture,
+        register_state = ops.register_state,
+        unregister_signal = ops.unregister_signal,
         remaining_time = function()
             local timer = type(MapData) == 'table' and MapData.MainTimer or nil
             if not timer or type(Get_Timer_Remaining_Time) ~= 'function' then
@@ -416,7 +415,8 @@ local function install()
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, hg_driver, hg_spec, reload_cache_armed, active, restored_ready, uncertain_place
+    local driver, hg_driver, hg_spec, reload_cache_armed, hg_globals_armed
+    local active, restored_ready, uncertain_place
     local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
     local function save_setup_state(val)
@@ -488,6 +488,36 @@ local function install()
             pcall(hg_driver.on_work, data)
         end
     end
+    function V2_HeldGround_OnCapture(ev)
+        if hg_driver and type(hg_driver.on_capture) == 'function' then
+            pcall(hg_driver.on_capture, ev)
+        end
+    end
+    function V2_HeldGround_OnState(ev)
+        if hg_driver and type(hg_driver.on_state) == 'function' then
+            pcall(hg_driver.on_state, ev)
+        end
+    end
+    local function register_obj_signal(ref, kind, fn)
+        if type(Register_Object_Signal) == 'function' then
+            local ok, handle = pcall(Register_Object_Signal, ref, kind, fn)
+            if ok then
+                return handle
+            end
+        end
+        return nil
+    end
+    local function register_capture(ref)
+        return register_obj_signal(ref, 'ObjectCaptureEvent', V2_HeldGround_OnCapture)
+    end
+    local function register_state(ref)
+        return register_obj_signal(ref, 'ObjectStateChanged', V2_HeldGround_OnState)
+    end
+    local function unregister_signal(handle)
+        if handle ~= nil and type(Unregister_Object_Signal) == 'function' then
+            pcall(Unregister_Object_Signal, handle)
+        end
+    end
     local function hg_ops(title)
         return {
             remove_work = remove_work,
@@ -500,6 +530,9 @@ local function install()
             live_instance = Get_Instance_Name,
             live_age = PGServer.Get_Current_Front_Age,
             live_previous = PGServer.Get_Current_Front_Battle_Count,
+            register_capture = register_capture,
+            register_state = register_state,
+            unregister_signal = unregister_signal,
             show_notice = function(text)
                 return hud.show_held(text, title)
             end,
@@ -521,7 +554,8 @@ local function install()
             if uncertain_place then
                 opened.disable_removal('uncertain restore placement')
             end
-            if opened.active() and type(Register_Global_Signal) == 'function' then
+            if opened.active() and not hg_globals_armed and type(Register_Global_Signal) == 'function' then
+                hg_globals_armed = true
                 pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
                 pcall(Register_Global_Signal, 'TrenchObjectCreated', on_work)
             end

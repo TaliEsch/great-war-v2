@@ -1599,27 +1599,52 @@ local function is_bounded_str(v, max_len)
     return type(v) == 'string' and #v > 0 and #v <= max_len
 end
 
-local function is_plain_flat_table(tbl, max_len)
+local SETUP_STATE_KEYS = {
+    version = 'number',
+    active = 'boolean',
+    phase = 'string',
+    region = 'number',
+    depth = 'number',
+    instance = 'string',
+    side_a = 'string',
+    side_b = 'string',
+    cps = 'table',
+}
+
+local SETUP_CP_KEYS = {
+    cp = 'string',
+    owner = 'string',
+    x = 'number',
+    y = 'number',
+}
+
+local function valid_schema_value(v, expected, max_len)
+    if type(v) ~= expected then
+        return false
+    end
+    if expected == 'string' then
+        return is_bounded_str(v, max_len)
+    end
+    if expected == 'number' then
+        return is_finite_num(v)
+    end
+    return true
+end
+
+local function valid_schema_table(tbl, schema, max_len)
     if type(tbl) ~= 'table' then
         return false
     end
     for k, v in pairs(tbl) do
-        local key_ok = is_bounded_str(k, max_len) or (type(k) == 'number' and k >= 1 and math.floor(k) == k)
-        if not key_ok then
-            return false
-        end
-        local tv = type(v)
-        if tv == 'string' and #v > max_len then
-            return false
-        end
-        if tv ~= 'string' and tv ~= 'number' and tv ~= 'boolean' and tv ~= 'table' then
+        local expected = type(k) == 'string' and schema[k] or nil
+        if not expected or not valid_schema_value(v, expected, max_len) then
             return false
         end
     end
     return true
 end
 
-local function pack_setup_cp(cp_name, owner, cp_positions, bit_map, data, max_len)
+local function pack_setup_cp(cp_name, owner, cp_positions, data, max_len)
     local meta = data.control_points[cp_name]
     if not meta or data.home_regions[meta.region] then
         return nil
@@ -1631,9 +1656,7 @@ local function pack_setup_cp(cp_name, owner, cp_positions, bit_map, data, max_le
     if not is_bounded_str(cp_name, max_len) or not data.sides[owner] then
         return nil
     end
-    local raw_bit = type(bit_map) == 'table' and bit_map[meta.region] or nil
-    local bit = rule.region_bit_mask(raw_bit) and raw_bit or nil
-    return { cp = cp_name, owner = owner, x = pos.x, y = pos.y, bit = bit }
+    return { cp = cp_name, owner = owner, x = pos.x, y = pos.y }
 end
 
 local function valid_setup_pack_instance(field, carried, sides, max_len)
@@ -1658,10 +1681,9 @@ end
 ---@param carried table<string, 'F1'|'F2'>
 ---@param cp_positions table<string, {x:number,y:number}>
 ---@param sides {side_a:string, side_b:string}
----@param bit_map table<string, integer>?
 ---@param data HeldGroundData
 ---@return table?
-function rule.pack_setup_state(field, carried, cp_positions, sides, bit_map, data)
+function rule.pack_setup_state(field, carried, cp_positions, sides, data)
     local max_len = data.setup_state_max_str or 128
     local inst = valid_setup_pack_instance(field, carried, sides, max_len)
     if not inst then
@@ -1671,7 +1693,7 @@ function rule.pack_setup_state(field, carried, cp_positions, sides, bit_map, dat
     for _, cp_name in ipairs(data.cp_order) do
         local owner = carried[cp_name]
         if owner then
-            local row = pack_setup_cp(cp_name, owner, cp_positions, bit_map, data, max_len)
+            local row = pack_setup_cp(cp_name, owner, cp_positions, data, max_len)
             if not row then
                 return nil
             end
@@ -1708,7 +1730,7 @@ local function validate_live_setup_match(saved, live_ctx, max_len)
 end
 
 local function validate_setup_header(saved, live_ctx, max_len)
-    if not is_plain_flat_table(saved, max_len) then
+    if not valid_schema_table(saved, SETUP_STATE_KEYS, max_len) then
         return 'bad_state'
     end
     if saved.version ~= 1 or saved.active ~= true or saved.phase ~= 'PRE_BATTLE' then
@@ -1724,7 +1746,7 @@ local function validate_setup_header(saved, live_ctx, max_len)
 end
 
 local function validate_setup_cp(row, live_owners, data, seen, max_len)
-    if not is_plain_flat_table(row, max_len) or not is_bounded_str(row.cp, max_len) then
+    if not valid_schema_table(row, SETUP_CP_KEYS, max_len) or not is_bounded_str(row.cp, max_len) then
         return nil, 'bad_cp_row'
     end
     local meta = data.control_points[row.cp]
@@ -1734,14 +1756,11 @@ local function validate_setup_cp(row, live_owners, data, seen, max_len)
     if not data.sides[row.owner] or not is_finite_num(row.x) or not is_finite_num(row.y) then
         return nil, 'bad_cp_fields'
     end
-    if row.bit ~= nil and rule.region_bit_mask(row.bit) == nil then
-        return nil, 'bad_cp_bit'
-    end
     if type(live_owners) ~= 'table' or live_owners[row.cp] ~= row.owner then
         return nil, 'owner_mismatch'
     end
     seen[row.cp] = true
-    return { cp = row.cp, owner = row.owner, x = row.x, y = row.y, bit = row.bit }, nil
+    return { cp = row.cp, owner = row.owner, x = row.x, y = row.y }, nil
 end
 
 -- Strictly validate a saved setup snapshot against live tactical state on PG_Load.
