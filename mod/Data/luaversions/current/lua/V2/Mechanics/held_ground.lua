@@ -505,7 +505,7 @@ end
 -- change), changed holder, or failed to read (fail towards dropping one flag, never disabling
 -- Held Ground). An auto-resolve tie or quiet month leaving depth and holder unchanged keeps it.
 ---@param state HeldGroundBookState?
----@param probe fun(region:integer):{depth?:integer,holder?:string}?
+---@param probe fun(region:integer):{region:integer,depth?:integer,holder?:string}?
 ---@param util V2Util
 ---@return HeldGroundBookState, {region:integer,depth:integer,reason:string}[]
 function rule.reconcile_regions(state, probe, util)
@@ -521,7 +521,13 @@ function rule.reconcile_regions(state, probe, util)
         local ok, cur = pcall(probe, rec.region)
         local cur_holder = ok and type(cur) == 'table' and norm_holder(cur.holder) or nil
         local why = nil
-        if not ok or type(cur) ~= 'table' or not is_int(cur.depth, 1, 32) or not cur_holder then
+        if
+            not ok
+            or type(cur) ~= 'table'
+            or cur.region ~= rec.region
+            or not is_int(cur.depth, 1, 32)
+            or not cur_holder
+        then
             why = 'probe_error'
         elseif cur.depth ~= rec.depth then
             why = 'depth_changed'

@@ -1571,6 +1571,9 @@ local function test_march_launch_region_state()
     end, false)
     check(has_log(logs, 'HG drop 19:2 reason=probe_error'))
     resume(74, nil, true)
+    resume(75, function()
+        return { region = 20, depth = 2, holder = 'F1' }
+    end, false)
 end
 
 local function test_autoresolve_holder_and_quiet_star_retirement()
@@ -1585,9 +1588,9 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
         local lk = make_kv_link(serial, logs)
         lk.api.region_state = function(reg)
             if reg == 19 then
-                return { depth = cur_depth, holder = cur_holder }
+                return { region = reg, depth = cur_depth, holder = cur_holder }
             end
-            return { depth = 2, holder = 'F1' }
+            return { region = reg, depth = 2, holder = 'F1' }
         end
         local next_saved, ph = Standing.resume(senv, lk.api, Util.copy(saved_state), true)
         Standing.arm(senv, lk.api, next_saved)
