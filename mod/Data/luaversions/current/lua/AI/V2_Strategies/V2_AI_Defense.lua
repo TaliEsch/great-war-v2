@@ -1679,4 +1679,239 @@ function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     return sent
 end
 
+---Compute affordable infantry/stormtrooper reinforcement companies from `AvailableReinforcements`.
+---Fixes stock `OffenseManager.lua:954-970`, which charged 10/20 once per company TYPE (including
+---0-amount rows left behind by `DefenseManager:378-388`) instead of per company. Budgets cheapest
+---first (`INFANTRY` at 10 Supply, then `INFANTRY_STORMTROOPER` at 20 Supply).
+---@param gd table?
+---@param currency number?
+---@return integer
+function M.reinforcements_available(gd, currency)
+    if
+        type(gd) ~= 'table'
+        or type(gd.AvailableReinforcements) ~= 'table'
+        or type(gd.ObjectsToTrack) ~= 'table'
+    then
+        return 0
+    end
+    local budget = tonumber(currency) or 0
+    if budget < 10 then
+        return 0
+    end
+    local inf_avail, storm_avail = 0, 0
+    for company_type, amount in pairs(gd.AvailableReinforcements) do
+        local qty = tonumber(amount) or 0
+        if qty > 0 then
+            local track = gd.ObjectsToTrack[company_type]
+            if track == 'INFANTRY' then
+                inf_avail = inf_avail + math.floor(qty)
+            elseif track == 'INFANTRY_STORMTROOPER' then
+                storm_avail = storm_avail + math.floor(qty)
+            end
+        end
+    end
+    local buy_inf = math.min(inf_avail, math.floor(budget / 10))
+    local rem = budget - (buy_inf * 10)
+    local buy_storm = math.min(storm_avail, math.floor(rem / 20))
+    return buy_inf + buy_storm
+end
+
+local function director_target_totals(targets)
+    local true_total = 0
+    for i = 1, #targets do
+        local entry = targets[i]
+        true_total = true_total + (type(entry) == 'table' and tonumber(entry.value) or 0)
+    end
+    local first_val = type(targets[1]) == 'table' and tonumber(targets[1].value) or 0
+    return true_total, first_val * #targets
+end
+
+local function execute_director_rush(om, gd, targets)
+    local ci = tonumber(gd.CombatIntensity) or 0
+    gd.CombatIntensity = math.min(math.max(math.floor(ci * 0.5), 0), 4)
+    local assets = om.Assets
+    local af = assets and assets.AttackForce and assets.AttackForce:Count() or 0
+    local rf = assets and assets.RallyForce and assets.RallyForce:Count() or 0
+    if af + rf > 0 and type(om.ReturnAttackers) == 'function' then
+        om:ReturnAttackers()
+    end
+    local success = true
+    while assets and assets.DefensiveCompanies and assets.DefensiveCompanies:Count() > 0 and success do
+        local pick = targets[math.random(1, #targets)]
+        success = om:ManualAttack({
+            AnyInfantryCount = 1,
+            Target = pick and pick.target or nil,
+        })
+    end
+end
+
+local function director_rush_inputs(game, om)
+    local gd = type(om) == 'table' and om.GameplayData or nil
+    if
+        type(gd) ~= 'table'
+        or not gd.IsNotHistorical
+        or gd.DisableAttack
+        or type(game) ~= 'table'
+        or type(game.Get_Player_Currency) ~= 'function'
+        or type(game.Get_Player_Population) ~= 'function'
+        or type(om.GetPriorityTargets) ~= 'function'
+        or type(gd.EnemyForces) ~= 'table'
+        or type(gd.EnemyForces.Count) ~= 'function'
+    then
+        return nil
+    end
+    local pop = tonumber(game.Get_Player_Population(om.Player)) or 0
+    local enemy_fielded = tonumber(gd.EnemyForces:Count()) or 0
+    local enemy_reinf = tonumber(gd.EnemyReinforcementCount) or 0
+    local enemy_curr = tonumber(game.Get_Player_Currency(gd.HumanPlayer)) or 0
+    local enemy_potential = enemy_fielded + math.min(enemy_reinf, enemy_curr * 0.1)
+    if enemy_potential >= math.ceil(pop * 0.25) then
+        return nil
+    end
+    local targets = om:GetPriorityTargets(false, nil, nil, true)
+    if type(targets) ~= 'table' or #targets == 0 then
+        return nil
+    end
+    local curr = tonumber(game.Get_Player_Currency(om.Player)) or 0
+    local reinf = type(om.ReinforcementsAvailable) == 'function'
+            and (tonumber(om:ReinforcementsAvailable(curr)) or 0)
+        or M.reinforcements_available(gd, curr)
+    return gd, targets, pop, reinf
+end
+
+---Guard stock `OffenseManager.Director` against `OffenseManager.lua:463` (`targets[1].value`
+---instead of `targets[i].value` in the weak-opponent rush check), handling both false-positive
+---rushes (e.g. `{0, 4, 6}` summing 0 instead of 10) and false-negative rushes (`{4, 0, 0}`).
+---@param game table?
+---@param data table?
+---@param orig_director fun(data: table?): any
+---@return any
+function M.run_director_with_rush_fix(game, data, orig_director)
+    local om = type(data) == 'table' and data.self or nil
+    local gd, targets, pop, reinf = director_rush_inputs(game, om)
+    if gd == nil then
+        return orig_director(data)
+    end
+    local true_total, buggy_total = director_target_totals(targets)
+    local min_rush = tonumber(gd.TavEvalMinimumRushScore) or 0
+    local min_def = tonumber(gd.MinNumberDefenders) or 0
+    local want_rush = (true_total < min_rush) and (pop + reinf >= math.max(min_def, true_total * 3))
+    local buggy_rush = (buggy_total < min_rush) and (pop + reinf >= math.max(min_def, buggy_total * 3))
+    if buggy_rush and not want_rush then
+        local saved = gd.TavEvalMinimumRushScore
+        gd.TavEvalMinimumRushScore = -math.huge
+        local ok, res = pcall(orig_director, data)
+        gd.TavEvalMinimumRushScore = saved
+        if not ok then
+            error(res)
+        end
+        return res
+    end
+    if want_rush and not buggy_rush then
+        execute_director_rush(om, gd, targets)
+        return nil
+    end
+    return orig_director(data)
+end
+
+local function count_manual_attack_companies(gd)
+    local n = 0
+    if type(gd) == 'table' and type(gd.ManualAttackCompanies) == 'table' then
+        for _, v in pairs(gd.ManualAttackCompanies) do
+            if v then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+local function pick_unscouted_target(om, targets)
+    local candidate = targets[math.random(1, #targets)]
+    local target = type(candidate) == 'table' and candidate.target or nil
+    if target ~= nil and not om.ScoutedTargets[target] then
+        return target
+    end
+    for _, entry in pairs(targets) do
+        local alt = type(entry) == 'table' and entry.target or nil
+        if alt ~= nil and not om.ScoutedTargets[alt] then
+            return alt
+        end
+    end
+    return nil
+end
+
+---Fallback-only `OffenseManager:ScoutCheck` fix (`OffenseManager.lua:910-952`):
+---marks a target scouted and completes the initial scouting pass ONLY when `ManualAttack`
+---actually dispatches a company into `GameplayData.ManualAttackCompanies` (catching stock
+---`OffenseManager.lua:1556-1570`, where `ManualAttack` can return `true` after `Attack()` returns nil).
+---@param om table?
+---@param reinforcements number?
+---@param orig_scout? fun(self: table?, reinforcements: number?): any
+---@return integer
+function M.run_fallback_scout_check(om, reinforcements, orig_scout)
+    local gd = type(om) == 'table' and om.GameplayData or nil
+    local assets = type(om) == 'table' and om.Assets or nil
+    if
+        type(gd) ~= 'table'
+        or type(assets) ~= 'table'
+        or type(om.GetPriorityTargets) ~= 'function'
+        or type(om.ManualAttack) ~= 'function'
+    then
+        if type(orig_scout) == 'function' then
+            orig_scout(om, reinforcements)
+        end
+        return 0
+    end
+    if (tonumber(om.ScoutTimer) or 0) > 0 then
+        om.ScoutTimer = om.ScoutTimer - 1
+        return 0
+    end
+    if (tonumber(gd.EnemyIsAdvancing) or 0) > 0 then
+        return 0
+    end
+    if (assets.AttackForce:Count() + assets.RallyForce:Count()) > 0 then
+        return 0
+    end
+    if
+        (assets.DefensiveCompanies:Count() + (tonumber(reinforcements) or 0))
+        < (gd.ScoutingPermissionMinimumCompanies or 25)
+    then
+        return 0
+    end
+    if count_manual_attack_companies(gd) > 0 then
+        return 0
+    end
+    local targets = om:GetPriorityTargets(false, gd.Distance_ScoutTarget, nil, true)
+    if type(targets) ~= 'table' or not next(targets) then
+        return 0
+    end
+    local missions = om.FirstScoutingMissionsComplete and 1 or 3
+    local dispatched = 0
+    for _ = 1, missions do
+        local target = pick_unscouted_target(om, targets)
+        if target == nil then
+            break
+        end
+        local before = count_manual_attack_companies(gd)
+        local ok = om:ManualAttack({
+            AnyInfantryCount = 1,
+            Target = target,
+            SkipAttackSignal = true,
+        })
+        local after = count_manual_attack_companies(gd)
+        if ok and after > before then
+            om.ScoutedTargets[target] = true
+            dispatched = dispatched + 1
+        else
+            break
+        end
+    end
+    if dispatched > 0 then
+        om.FirstScoutingMissionsComplete = true
+        om.ScoutTimer = math.random(4, 10)
+    end
+    return dispatched
+end
+
 return M

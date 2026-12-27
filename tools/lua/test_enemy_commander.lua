@@ -2160,6 +2160,157 @@ local function test_patch07_live_rear_killbox_and_other_sector_bleed()
     confirm(cleared)
 end
 
+local function test_offense_manager_bugfixes()
+    -- Bug 2 (OffenseManager.lua:954-970): per-company cheapest-first budgeting, skipping 0 rows.
+    local gd_r = {
+        AvailableReinforcements = { a = 32 },
+        ObjectsToTrack = { a = 'INFANTRY', b = 'INFANTRY', s = 'INFANTRY_STORMTROOPER' },
+    }
+    confirm(Defense.reinforcements_available(gd_r, 0) == 0)
+    confirm(Defense.reinforcements_available(gd_r, 9) == 0)
+    confirm(Defense.reinforcements_available(gd_r, 10) == 1)
+    confirm(Defense.reinforcements_available(gd_r, 100) == 10)
+    confirm(Defense.reinforcements_available(gd_r, 320) == 32)
+    gd_r.AvailableReinforcements = { a = 0, b = 32 }
+    confirm(Defense.reinforcements_available(gd_r, 10) == 1)
+    gd_r.AvailableReinforcements = { s = 5, a = 3 }
+    confirm(Defense.reinforcements_available(gd_r, 50) == 4) -- 3 inf (30) + 1 storm (20)
+
+    -- Bug 1 (OffenseManager.lua:463): false-positive rush ({0, 4, 6} sums 0 in stock, 10 real) blocked.
+    local function make_director_om(targets, def_count)
+        local rushes = 0
+        local remaining = def_count
+        local gd = {
+            IsNotHistorical = true,
+            DisableAttack = false,
+            CombatIntensity = 2,
+            EnemyForces = {
+                Count = function()
+                    return 0
+                end,
+            },
+            EnemyReinforcementCount = 0,
+            HumanPlayer = 2,
+            TavEvalMinimumRushScore = 8,
+            MinNumberDefenders = 5,
+            AvailableReinforcements = {},
+            ObjectsToTrack = {},
+        }
+        local om = {
+            Player = 1,
+            GameplayData = gd,
+            Assets = {
+                AttackForce = {
+                    Count = function()
+                        return 0
+                    end,
+                },
+                RallyForce = {
+                    Count = function()
+                        return 0
+                    end,
+                },
+                DefensiveCompanies = {
+                    Count = function()
+                        return remaining
+                    end,
+                },
+            },
+            GetPriorityTargets = function()
+                return targets
+            end,
+            ReinforcementsAvailable = function(self, c)
+                return Defense.reinforcements_available(self.GameplayData, c)
+            end,
+            ManualAttack = function()
+                rushes = rushes + 1
+                remaining = remaining - 1
+                return true
+            end,
+        }
+        return om, gd, function()
+            return rushes
+        end
+    end
+    local fake_game = {
+        Get_Player_Population = function()
+            return 24
+        end,
+        Get_Player_Currency = function()
+            return 0
+        end,
+    }
+    -- Stock buggy Director would rush when targets[1].value * #targets < TavEvalMinimumRushScore.
+    local saw_thresh = nil
+    local orig_buggy_director = function(data)
+        local om = data.self
+        saw_thresh = om.GameplayData.TavEvalMinimumRushScore
+        local ts = om:GetPriorityTargets(false, nil, nil, true)
+        local total = ts[1].value * #ts
+        if total < om.GameplayData.TavEvalMinimumRushScore then
+            om:ManualAttack({ AnyInfantryCount = 1, Target = ts[1].target })
+        end
+        return 'orig_ran'
+    end
+    local om_fp, gd_fp, get_fp_rushes =
+        make_director_om({ { value = 0, target = 1 }, { value = 4, target = 2 }, { value = 6, target = 3 } }, 4)
+    local res_fp = Defense.run_director_with_rush_fix(fake_game, { self = om_fp }, orig_buggy_director)
+    confirm(res_fp == 'orig_ran' and get_fp_rushes() == 0)
+    confirm(saw_thresh == -math.huge and gd_fp.TavEvalMinimumRushScore == 8)
+
+    -- Bug 1 false-negative ({4, 0, 0} sums 12 in stock, 4 real < 8): rush executes cleanly.
+    local om_fn, _, get_fn_rushes =
+        make_director_om({ { value = 4, target = 1 }, { value = 0, target = 2 }, { value = 0, target = 3 } }, 3)
+    Defense.run_director_with_rush_fix(fake_game, { self = om_fn }, orig_buggy_director)
+    confirm(get_fn_rushes() == 3)
+
+    -- Bug 3 (OffenseManager.lua:910-952 + :1556-1570 caveat) on Attack fallback:
+    local function make_scout_om(manual_fn)
+        local zero = {
+            Count = function()
+                return 0
+            end,
+        }
+        return {
+            ScoutTimer = 0,
+            ScoutedTargets = {},
+            Assets = { AttackForce = zero, RallyForce = zero, DefensiveCompanies = zero },
+            GameplayData = {
+                EnemyIsAdvancing = 0,
+                ScoutingPermissionMinimumCompanies = 25,
+                ManualAttackCompanies = {},
+            },
+            GetPriorityTargets = function()
+                return { { target = 101 }, { target = 102 }, { target = 103 } }
+            end,
+            ManualAttack = manual_fn,
+        }
+    end
+    -- Case A: ManualAttack returns false -> zero targets marked scouted, FirstScoutingMissionsComplete stays nil.
+    local om_s1 = make_scout_om(function()
+        return false
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s1, 25) == 0)
+    confirm(next(om_s1.ScoutedTargets) == nil and not om_s1.FirstScoutingMissionsComplete)
+    -- Case B (Digger :1556-70 caveat): ManualAttack returns true but adds nothing to ManualAttackCompanies.
+    local om_s2 = make_scout_om(function()
+        return true
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s2, 25) == 0)
+    confirm(next(om_s2.ScoutedTargets) == nil and not om_s2.FirstScoutingMissionsComplete)
+    -- Case C: Genuine dispatch adds to ManualAttackCompanies -> marks target scouted and sets timer.
+    local next_cid = 500
+    local om_s3 = make_scout_om(function(self, d)
+        next_cid = next_cid + 1
+        self.GameplayData.ManualAttackCompanies[next_cid] = { Target = d.Target }
+        return true
+    end)
+    confirm(Defense.run_fallback_scout_check(om_s3, 25) == 3)
+    confirm(om_s3.ScoutedTargets[101] and om_s3.ScoutedTargets[102] and om_s3.ScoutedTargets[103])
+    confirm(om_s3.FirstScoutingMissionsComplete == true and om_s3.ScoutTimer >= 4)
+end
+
 test_patch07_solo_tank_yield_guard()
 test_patch07_live_rear_killbox_and_other_sector_bleed()
+test_offense_manager_bugfixes()
 print('test_enemy_commander: PASS')

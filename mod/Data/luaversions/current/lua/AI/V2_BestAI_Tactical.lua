@@ -170,6 +170,7 @@ local HOST = {
     orig_offense_init = nil,
     orig_offense_director = nil,
     orig_scout_check = nil,
+    orig_reinforcements_available = nil,
     orig_coordinate_attackers = nil,
     orig_defense_init = nil,
     orig_spawn_defenders = nil,
@@ -617,6 +618,7 @@ function V2_BestAI_Rollback()
     restore_field(OffenseManager, 'Init', HOST.orig_offense_init)
     restore_field(OffenseManager, 'Director', HOST.orig_offense_director)
     restore_field(OffenseManager, 'ScoutCheck', HOST.orig_scout_check)
+    restore_field(OffenseManager, 'ReinforcementsAvailable', HOST.orig_reinforcements_available)
     restore_field(OffenseManager, 'CoordinateAttackers', HOST.orig_coordinate_attackers)
     restore_field(DefenseManager, 'Init', HOST.orig_defense_init)
     restore_field(DefenseManager, 'SpawnDefenders', HOST.orig_spawn_defenders)
@@ -1018,27 +1020,64 @@ function V2_BestAI_OffenseInit(self, player, gd)
 end
 
 ---Switch off stock OffenseManager:Director in attack mode while V2 owns attack planning.
----Automatically falls back to stock on V2 error, missing snapshot, Historical, or Tutorial battles.
----@param self table
+---On normal Defence (and Attack fallback), guards stock `OffenseManager.lua:463` (`targets[1]` sum bug).
+---Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 rollback.
+---@param data table?
 ---@param ... any
 ---@return any
-function V2_BestAI_OffenseDirector(self, ...)
+function V2_BestAI_OffenseDirector(data, ...)
     if v2_attack_active() then
         return nil
     end
-    return HOST.orig_offense_director(self, ...)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.run_director_with_rush_fix) == 'function'
+    then
+        return HOST.Defense.run_director_with_rush_fix(PGGame, data, HOST.orig_offense_director)
+    end
+    return HOST.orig_offense_director(data, ...)
+end
+
+---Budget affordable infantry/stormtrooper reinforcements per company (cheapest first, skipping 0 rows).
+---Fixes stock `OffenseManager.lua:954-970` on normal Defence and Attack fallback; Historical/Tutorial stay stock.
+---@param self table
+---@param currency number?
+---@return integer
+function V2_BestAI_ReinforcementsAvailable(self, currency)
+    local s = ensure_state()
+    if
+        not s.disabled
+        and is_normal_battle()
+        and HOST.Defense
+        and type(HOST.Defense.reinforcements_available) == 'function'
+        and type(self) == 'table'
+    then
+        return HOST.Defense.reinforcements_available(self.GameplayData, currency)
+    end
+    return HOST.orig_reinforcements_available(self, currency)
 end
 
 ---Switch off stock OffenseManager:ScoutCheck on defence (and on attack while V2 owns recon).
----Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 error.
+---On Attack fallback, requires actual order dispatch before marking targets scouted (`OffenseManager.lua:910-952`).
+---Preserves Historical Battles and Tutorials untouched and falls back to stock on V2 rollback.
 ---@param self table
 ---@param ... any
 ---@return any
 function V2_BestAI_ScoutCheck(self, ...)
     local s = ensure_state()
-    if not s.disabled and is_normal_battle() and (s.mode == 'defend' or v2_attack_active()) then
-        notify_witness('on_scout_suppressed', s.mode)
-        return nil
+    if not s.disabled and is_normal_battle() then
+        if s.mode == 'defend' or v2_attack_active() then
+            notify_witness('on_scout_suppressed', s.mode)
+            return nil
+        end
+        if s.attack_fallback and HOST.Defense and type(HOST.Defense.run_fallback_scout_check) == 'function' then
+            local reinforcements = ...
+            HOST.Defense.run_fallback_scout_check(self, reinforcements, HOST.orig_scout_check)
+            return nil
+        end
     end
     return HOST.orig_scout_check(self, ...)
 end
@@ -2049,6 +2088,10 @@ local function install_hooks()
         if type(OffenseManager.ScoutCheck) == 'function' then
             HOST.orig_scout_check = OffenseManager.ScoutCheck
             OffenseManager.ScoutCheck = V2_BestAI_ScoutCheck
+        end
+        if type(OffenseManager.ReinforcementsAvailable) == 'function' then
+            HOST.orig_reinforcements_available = OffenseManager.ReinforcementsAvailable
+            OffenseManager.ReinforcementsAvailable = V2_BestAI_ReinforcementsAvailable
         end
         if type(OffenseManager.CoordinateAttackers) == 'function' then
             HOST.orig_coordinate_attackers = OffenseManager.CoordinateAttackers
