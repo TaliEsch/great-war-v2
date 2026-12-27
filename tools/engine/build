@@ -6,16 +6,17 @@ out=$1
 prepare "${out%/*}"
 (
     cd "$scratch"
-    for unit in bridge bridge_module carryover crash_latch entry host hook module observe settings_store version probe workshop_loader workshop_spec; do compile "$unit"; done
+    for unit in bridge bridge_module carryover client_held_ground crash_latch entry host hook module observe settings_store version probe workshop_loader workshop_spec; do compile "$unit"; done
     proxy
     dll TGWV2Host entry.o host.o hook.o settings_store.o crash_latch.o workshop_loader.o workshop_spec.o -ladvapi32
     dll TGWV2_DeepFront entry.o module.o observe.o carryover.o
     dll TGWV2_LuaBridge entry.o bridge_module.o bridge.o
+    dll TGWV2_ClientHeldGround entry.o client_held_ground.o
     bash "$root/tools/engine/audit" "$revision"
 )
 stage=$scratch/stage
 mkdir -m 700 -- "$stage" "$stage/tgwv2_modules"
-install -m 600 "$scratch/"TGWV2{Host,_DeepFront,_LuaBridge}.dll "$stage/tgwv2_modules/"
+install -m 600 "$scratch/"TGWV2{Host,_DeepFront,_LuaBridge,_ClientHeldGround}.dll "$stage/tgwv2_modules/"
 install -m 600 "$scratch/version.dll" "$stage/"
 clean
 # Same filesystem; -n can report success after skipping a late destination.
