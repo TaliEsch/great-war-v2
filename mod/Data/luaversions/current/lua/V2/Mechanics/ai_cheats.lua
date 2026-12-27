@@ -10,6 +10,7 @@ local M = {
     events = {
         cheat_init = true,
         cheat_set = true,
+        cheat_sync = true,
         cheat_applied = true,
     },
 }
@@ -40,6 +41,7 @@ local ORDERED_KEYS = {
 }
 
 local DELTA_EPS = 1e-6
+local MAX_NONCE = 2147483646
 
 local function clamp_difficulty(d)
     local n = tonumber(d)
@@ -88,15 +90,28 @@ local function default_applied_delta(st, key)
     return is_valid_applied_delta(v) and v or 1.0
 end
 
+local function is_valid_int_range(n, lo, hi)
+    return type(n) == 'number' and n >= lo and (hi == nil or n <= hi) and math.floor(n) == n
+end
+
+local function int_or_zero(st, key, hi)
+    if type(st) == 'table' and is_valid_int_range(st[key], 0, hi) then
+        return st[key]
+    end
+    return 0
+end
+
 local function clone_state(st, cfg)
-    local has = type(st) == 'table'
+    local tbl = type(st) == 'table' and st or {}
     return {
-        schema = (has and st.schema) or (cfg and cfg.schema) or 1,
-        initialized = has and st.initialized == true or false,
-        difficulty = clamp_difficulty(has and st.difficulty or 2),
-        applied_gold_delta = default_applied_delta(st, 'applied_gold_delta'),
-        applied_supply_delta = default_applied_delta(st, 'applied_supply_delta'),
-        values = copy_values(has and st.values or nil, cfg),
+        schema = tbl.schema or (cfg and cfg.schema) or 1,
+        initialized = tbl.initialized == true,
+        difficulty = clamp_difficulty(tbl.difficulty or 2),
+        kv_seq = int_or_zero(tbl, 'kv_seq', nil),
+        campaign_nonce = int_or_zero(tbl, 'campaign_nonce', MAX_NONCE),
+        applied_gold_delta = default_applied_delta(tbl, 'applied_gold_delta'),
+        applied_supply_delta = default_applied_delta(tbl, 'applied_supply_delta'),
+        values = copy_values(tbl.values, cfg),
     }
 end
 
@@ -125,10 +140,6 @@ function M.has_stock_override(state, cfg)
         end
     end
     return false
-end
-
-local function is_valid_int_range(n, lo, hi)
-    return type(n) == 'number' and n >= lo and (hi == nil or n <= hi) and math.floor(n) == n
 end
 
 local function valid_values_table(values, cfg)
@@ -169,6 +180,8 @@ function M.valid(state, cfg, round, util)
     if
         not valid_optional_delta(state.applied_gold_delta)
         or not valid_optional_delta(state.applied_supply_delta)
+        or (state.kv_seq ~= nil and not is_valid_int_range(state.kv_seq, 0, nil))
+        or (state.campaign_nonce ~= nil and not is_valid_int_range(state.campaign_nonce, 0, MAX_NONCE))
     then
         return false
     end
@@ -184,7 +197,67 @@ local function apply_applied_deltas(next_st, p)
     end
 end
 
----Pure state transition for `cheat_init`, `cheat_set`, and `cheat_applied` (persisted delta tracking).
+local function copy_valid_choices_into(dst, src, cfg)
+    if type(src) ~= 'table' then
+        return
+    end
+    for i = 1, #ORDERED_KEYS do
+        local k = ORDERED_KEYS[i]
+        local v = src[k]
+        if is_valid_choice(k, v, cfg) then
+            dst[k] = v
+        end
+    end
+end
+
+local function step_init(next_st, p, cfg)
+    if next_st.initialized and p.force ~= true then
+        if next_st.campaign_nonce == 0 and is_valid_int_range(p.campaign_nonce, 1, MAX_NONCE) then
+            next_st.campaign_nonce = p.campaign_nonce
+        end
+        return
+    end
+    next_st.difficulty = clamp_difficulty(p.difficulty)
+    next_st.kv_seq = is_valid_int_range(p.kv_seq, 0, nil) and p.kv_seq or 0
+    if is_valid_int_range(p.campaign_nonce, 0, MAX_NONCE) then
+        next_st.campaign_nonce = p.campaign_nonce
+    end
+    copy_valid_choices_into(next_st.values, p.values, cfg)
+    next_st.initialized = true
+end
+
+local function step_set(next_st, p, cfg)
+    if p.difficulty ~= nil then
+        next_st.difficulty = clamp_difficulty(p.difficulty)
+    end
+    if type(p.key) == 'string' and is_valid_choice(p.key, p.value, cfg) then
+        next_st.values[p.key] = p.value
+        next_st.kv_seq = next_st.kv_seq + 1
+        next_st.initialized = true
+    end
+end
+
+local function step_sync(next_st, p, cfg)
+    local p_nonce = p.campaign_nonce
+    local nonce_ok = next_st.campaign_nonce > 0
+        and is_valid_int_range(p_nonce, 1, MAX_NONCE)
+        and p_nonce == next_st.campaign_nonce
+    if
+        nonce_ok
+        and is_valid_int_range(p.kv_seq, 0, nil)
+        and p.kv_seq > next_st.kv_seq
+        and type(p.values) == 'table'
+    then
+        if p.difficulty ~= nil then
+            next_st.difficulty = clamp_difficulty(p.difficulty)
+        end
+        copy_valid_choices_into(next_st.values, p.values, cfg)
+        next_st.kv_seq = p.kv_seq
+        next_st.initialized = true
+    end
+end
+
+---Pure state transition for `cheat_init`, `cheat_set`, `cheat_sync`, and `cheat_applied`.
 ---@param state table
 ---@param event table
 ---@param cfg table
@@ -193,33 +266,13 @@ function M.step(state, event, cfg)
     local next_st = clone_state(state, cfg)
     local p = type(event) == 'table' and type(event.payload) == 'table' and event.payload or {}
     if event.kind == 'cheat_init' then
-        if next_st.initialized and p.force ~= true then
-            return next_st, {}
-        end
-        next_st.difficulty = clamp_difficulty(p.difficulty)
-        if type(p.values) == 'table' then
-            for i = 1, #ORDERED_KEYS do
-                local k = ORDERED_KEYS[i]
-                local v = p.values[k]
-                if is_valid_choice(k, v, cfg) then
-                    next_st.values[k] = v
-                end
-            end
-        end
-        next_st.initialized = true
-        return next_st, {}
+        step_init(next_st, p, cfg)
     elseif event.kind == 'cheat_set' then
-        if p.difficulty ~= nil then
-            next_st.difficulty = clamp_difficulty(p.difficulty)
-        end
-        if type(p.key) == 'string' and is_valid_choice(p.key, p.value, cfg) then
-            next_st.values[p.key] = p.value
-            next_st.initialized = true
-        end
-        return next_st, {}
+        step_set(next_st, p, cfg)
+    elseif event.kind == 'cheat_sync' then
+        step_sync(next_st, p, cfg)
     elseif event.kind == 'cheat_applied' then
         apply_applied_deltas(next_st, p)
-        return next_st, {}
     end
     return next_st, {}
 end
@@ -302,10 +355,18 @@ end
 ---Encode plain campaign cheat state into a compact ASCII wire packet for cross-VM KV sync.
 ---@param state table
 ---@param cfg table
+---@param src ('S'|'T')?
 ---@return string
-function M.encode_kv(state, cfg)
+function M.encode_kv(state, cfg, src)
     local st = clone_state(state, cfg)
-    local parts = { 'CHEAT1', tostring(st.difficulty) }
+    local tag = (src == 'T') and 'T' or 'S'
+    local parts = {
+        'CHEAT2',
+        tostring(st.difficulty),
+        tostring(st.kv_seq),
+        tag,
+        tostring(st.campaign_nonce),
+    }
     for i = 1, #ORDERED_KEYS do
         local k = ORDERED_KEYS[i]
         parts[#parts + 1] = k .. '=' .. tostring(st.values[k])
@@ -356,7 +417,33 @@ local function parse_kv_entry(entry, values, cfg)
     return true
 end
 
----Decode wire packet produced by `encode_kv`; returns nil on malformed input (fail closed).
+local function parse_kv_header(parts)
+    local hdr = parts[1]
+    if hdr == 'CHEAT2' and #parts == (#ORDERED_KEYS + 5) then
+        local diff = tonumber(parts[2])
+        local seq = tonumber(parts[3])
+        local src = parts[4]
+        local nonce = tonumber(parts[5])
+        if
+            is_valid_int_range(diff, 0, 4)
+            and is_valid_int_range(seq, 0, nil)
+            and (src == 'S' or src == 'T')
+            and is_valid_int_range(nonce, 0, MAX_NONCE)
+        then
+            return diff, seq, src, nonce, 6
+        end
+        return nil
+    end
+    if hdr == 'CHEAT1' and #parts == (#ORDERED_KEYS + 2) then
+        local diff = tonumber(parts[2])
+        if is_valid_int_range(diff, 0, 4) then
+            return diff, 0, 'S', 0, 3
+        end
+    end
+    return nil
+end
+
+---Decode wire packet produced by `encode_kv` (`CHEAT2` or legacy `CHEAT1`); returns nil on malformed input.
 ---@param raw any
 ---@param cfg table
 ---@return table?
@@ -365,15 +452,12 @@ function M.decode_kv(raw, cfg)
         return nil
     end
     local parts = split_pipe(raw)
-    if #parts ~= (#ORDERED_KEYS + 2) or parts[1] ~= 'CHEAT1' then
-        return nil
-    end
-    local diff = tonumber(parts[2])
-    if diff == nil or diff < 0 or diff > 4 or math.floor(diff) ~= diff then
+    local diff, seq, src, nonce, start_idx = parse_kv_header(parts)
+    if diff == nil then
         return nil
     end
     local values = {}
-    for i = 3, #parts do
+    for i = start_idx, #parts do
         if not parse_kv_entry(parts[i], values, cfg) then
             return nil
         end
@@ -382,6 +466,9 @@ function M.decode_kv(raw, cfg)
         schema = (cfg and cfg.schema) or 1,
         initialized = true,
         difficulty = diff,
+        kv_seq = seq,
+        src = src,
+        campaign_nonce = nonce,
         values = values,
     }
 end

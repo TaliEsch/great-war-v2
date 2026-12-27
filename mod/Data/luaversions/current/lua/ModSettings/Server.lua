@@ -6,7 +6,11 @@ local M = {}
 
 ---@type table<string, table<string, fun(mod_id: string, key: string, new_val: any, old_val: any)[]>>
 local local_listeners = {}
+---@type (fun(msg: string, param: any))[]
+local before_dispatch_hooks = {}
 local net_bound = false
+local bound_registry_tbl = nil
+local bound_handler_id = 0
 local persisted_loaded = false
 local local_notified_seq = 0
 ---@type table<string, table<string, any>>
@@ -138,12 +142,33 @@ local function apply_primary_set(mod_id, key, raw_val, param)
 end
 
 ---@param my_id integer
+local function ensure_live_primary(my_id)
+    get_registry()
+    if ModSettingsServer ~= bound_registry_tbl then
+        -- PG_Load replaced _G.ModSettingsServer with deserialized data; re-claim primary for this live VM.
+        bound_registry_tbl = ModSettingsServer
+        ModSettingsServer.handler_id = my_id
+        local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
+    end
+end
+
+---@param msg any
+---@param param any
+local function run_before_dispatch(msg, param)
+    for i = 1, #before_dispatch_hooks do
+        pcall(before_dispatch_hooks[i], msg, param)
+    end
+end
+
+---@param my_id integer
 ---@param msg any
 ---@param param any
 local function handle_network_message(my_id, msg, param)
+    ensure_live_primary(my_id)
     local is_primary = type(ModSettingsServer) == 'table' and ModSettingsServer.handler_id == my_id
     if msg == 'MODSETTINGS_REQUEST_SYNC' then
         if is_primary then
+            run_before_dispatch(msg, param)
             M.sync_all()
         end
         return
@@ -156,9 +181,11 @@ local function handle_network_message(my_id, msg, param)
         return
     end
     if not is_primary then
+        run_before_dispatch(msg, param)
         notify_local_only(mod_id, key, raw_val, param)
         return
     end
+    run_before_dispatch(msg, param)
     apply_primary_set(mod_id, key, raw_val, param)
 end
 
@@ -203,17 +230,37 @@ end
 
 ---Ensure the server network handler is bound once for the live PGGame instance.
 function M.init()
-    if net_bound or not (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function') then
+    if not (PGGame and type(PGGame.Register_Network_Message_Handler) == 'function') then
+        return
+    end
+    if net_bound then
+        ensure_live_primary(bound_handler_id)
         return
     end
     get_registry()
+    bound_registry_tbl = ModSettingsServer
     local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     local next_id = (tonumber(ModSettingsServer.handler_id) or 0) + 1
     ModSettingsServer.handler_id = next_id
+    bound_handler_id = next_id
     net_bound = true
     PGGame.Register_Network_Message_Handler(function(msg, param)
         handle_network_message(next_id, msg, param)
     end)
+end
+
+---Register a hook invoked before handling `MODSETTINGS_REQUEST_SYNC` or `MODSETTINGS_SET`.
+---@param fn fun(msg: string, param: any)
+function M.on_before_dispatch(fn)
+    if type(fn) ~= 'function' then
+        return
+    end
+    for i = 1, #before_dispatch_hooks do
+        if before_dispatch_hooks[i] == fn then
+            return
+        end
+    end
+    before_dispatch_hooks[#before_dispatch_hooks + 1] = fn
 end
 
 ---Idempotently ensure the server network handler is bound on live session start or save load.
@@ -301,7 +348,10 @@ end
 ---Reset server registry state (used by offline tests).
 function M._reset_for_test()
     local_listeners = {}
+    before_dispatch_hooks = {}
     net_bound = false
+    bound_registry_tbl = nil
+    bound_handler_id = 0
     persisted_loaded = false
     local_notified_seq = 0
     persisted_mods = {}

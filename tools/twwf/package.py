@@ -3261,6 +3261,7 @@ def _test_archive(rev, out, files, name, validate):
         "layers": LAYERS_GUIDE,
         "bombers": BOMBERS_GUIDE,
         "modsettings": MODSETTINGS_GUIDE,
+        "ai-cheats": "docs/tests/ai-cheats.md",
         "held-ground": "docs/tests/held-ground.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)

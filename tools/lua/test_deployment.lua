@@ -308,11 +308,17 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         local wrong, opposite = true, true
         local name = receiptType == 'native' and field.instance or nil
         local attack = field.region == 32 and 'ALLIED' or 'GERMAN'
+        -- In the fixed Thionville opening, a German attacker means the
+        -- player has recaptured the region. The command banks do not move.
+        if receiptType and reverse ~= defending then
+            field.holder = routes.routes[field.region].attacker
+            attack = 'GERMAN'
+        end
         s.link.suppressed = function()
             return true,
                 field.region,
                 field.depth,
-                opposite and 'wrong' or attack,
+                opposite and (attack == 'GERMAN' and 'ALLIED' or 'GERMAN') or attack,
                 nil,
                 wrong and 'FOREIGN' or name
         end
@@ -480,6 +486,8 @@ return function(confirm, fixture, source, make, fresh, relief)
     for _, receiptType in ipairs({ 'native', 'substitute' }) do
         mixed(make, lib, confirm, false, false, receiptType)
         mixed(make, lib, confirm, true, true, receiptType)
+        mixed(make, lib, confirm, false, true, receiptType)
+        mixed(make, lib, confirm, true, false, receiptType)
     end
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
