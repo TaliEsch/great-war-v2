@@ -6,7 +6,7 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-Look for the location and depth above the objective during deployment, even on your first visit. If you hold a flag behind enemy lines, the four-company limit takes priority over the location. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
+During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, the four-company limit takes priority. The original Thionville opening keeps its usual name.
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. If you approach from another town, you still start on your army’s side of the battlefield. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
 
@@ -17,7 +17,7 @@ As at Metz, these four regions each open on one of the game’s original battlef
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
-- **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
+- **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
 In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 

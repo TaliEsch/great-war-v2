@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Château-Thierry](docs/FRONT.md), P235a · partial.** Claude and Gemini confirmed that Army Intel from Rethel cost 300 Gold (6,000 → 5,700) and revealed four French infantry corps. The German attack from Rethel cost 100 Supply. Preview, commitment and deployment agreed on the four-star opening at age 17, with the German HQ south and the Allied HQ north. A basic firing trench and its infantry cost 2 and 5 Supply (1,067 → 1,065 → 1,060). The opening record shows the intact trench at Begin. A connection outage cut the run short before settlement. The runner restored the profile but kept no checkpoint. No new verification. The next build drops depth codes from deployment headings and keeps the campaign map’s accents.
+
 27 Dec · **[Command sides](docs/FRONT.md), offline.** Each army starts at its own end, even after retaking a region. Deployment names the field on first arrival unless a held flag needs the space. Captured trenches show damage at handover and remaining health after an order. Check these notices as they come up in play.
 
 27 Dec · **[Other stock openings](docs/FRONT.md), offline.** Château-Thierry, Metz, Soissons, Stenay and Péronne now keep the same approach and use all three stages of wear. A new appearance does not add a battlefield or a second history. No play result.
@@ -124,7 +126,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.26 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
-**Next evidence:** Combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Check the missing battle-to-campaign setting only when the integrated build includes the page. No launch clearance from this ledger.
+**Next evidence:** Follow a paid, occupied trench through live fighting and a real settlement back to the campaign. Recreate only that order and its approach, not the intelligence mission. Check the missing battle-to-campaign setting only when the integrated build includes the page. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
