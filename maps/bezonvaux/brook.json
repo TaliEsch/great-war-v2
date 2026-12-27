@@ -1,0 +1,31 @@
+{
+  "layout": "salient.json",
+  "south": "south.json",
+  "baseline": "land.json",
+  "region_id": 32,
+  "depth": 1,
+  "survey": {
+    "rules_sha256": "840d6b7a3da21bf53f6f240c7d5a34e9e34b0dbd07f0d5dc479a8e79a8e8eaa2",
+    "layers": {
+      "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916.ted": "344e46988e6686078b071d69285094a59489f6af9dd402db6aae303aabdf9147",
+      "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_CTRL.sob": "abb08449b6076d7663c2974f8e891555dc8289e8a6792335072c120d5ea8bf08",
+      "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED.cpd": "0d993855cbf50d27e1e364cf49c800ad58412edd0eae0c769ce24d6a87602966",
+      "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED.sob": "b732c76e7f92eeab93c84f9c4cf44d79e2ef8cbc26bdd2db44f6d4d8ff843acf"
+    }
+  },
+  "water": {
+    "source_sha256": "558c5732ee762b4d9b8019f81d80aac709ac8fe60cbc20092f0015f72272fa85",
+    "osm_id": "way/946115395",
+    "width_u": 80,
+    "movement": "open"
+  },
+  "dry": {
+    "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916.ted": "344e46988e6686078b071d69285094a59489f6af9dd402db6aae303aabdf9147",
+    "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_CTRL.sob": "abb08449b6076d7663c2974f8e891555dc8289e8a6792335072c120d5ea8bf08",
+    "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED.cpd": "0d993855cbf50d27e1e364cf49c800ad58412edd0eae0c769ce24d6a87602966",
+    "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916_SHARED.sob": "6251812a0a1d4008381f1d06602f7f0feed3dc7d109528b408c45a23077927ce"
+  },
+  "minimap": {
+    "V2_THIONVILLE_EXT_SLICE2_ALLIED_1916.tga": "8266c0a1e0b5a0549efc3d94579b8380c404448659cc13e34f056e07445f8575"
+  }
+}
