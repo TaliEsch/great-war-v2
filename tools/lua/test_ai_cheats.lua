@@ -517,6 +517,21 @@ local function make_effect_server_mock(activated, deactivated, supply_deltas, op
     }
 end
 
+local function verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
+    expect(#supply_deltas == 0, 'mid-battle supply_bonus change must not mutate live AI Supply')
+    local decoded_late = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        decoded_late ~= nil and decoded_late.values.supply_bonus == '50',
+        'mid-battle supply_bonus change persisted to KV for next battle/campaign return'
+    )
+    Bridge.apply_tactical_setting('AI_LATE', vstate, 'supply_bonus', 'off')
+    local decoded_off = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
+    expect(
+        #supply_deltas == 0 and decoded_off ~= nil and decoded_off.values.supply_bonus == 'off',
+        'apply_tactical_setting supply_bonus toggle persists via KV without mutating live currency'
+    )
+end
+
 local function test_tactical_late_sync_fires_effects()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
@@ -560,18 +575,7 @@ local function test_tactical_late_sync_fires_effects()
         'late sync activated health generator'
     )
     expect(activated[1].player == 'AI_LATE', 'app struct bound AI_LATE player')
-    expect(#supply_deltas == 0, 'mid-battle supply_bonus change must not mutate live AI Supply')
-    local decoded_late = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
-    expect(
-        decoded_late ~= nil and decoded_late.values.supply_bonus == '50',
-        'mid-battle supply_bonus change persisted to KV for next battle/campaign return'
-    )
-    Bridge.apply_tactical_setting('AI_LATE', vstate, 'supply_bonus', 'off')
-    local decoded_off = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
-    expect(
-        #supply_deltas == 0 and decoded_off ~= nil and decoded_off.values.supply_bonus == 'off',
-        'apply_tactical_setting supply_bonus toggle persists via KV without mutating live currency'
-    )
+    verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
 
     -- Changing health_bonus mid-battle must deactivate previous generator ID before activating the new one.
     Server.set('v2_ai_cheats', 'health_bonus', '25')
