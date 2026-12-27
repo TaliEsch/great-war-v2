@@ -390,6 +390,12 @@ STEP4_PIN_ORDER = (
     "version.dll",
 )
 
+CLIENT_BASELINE_PIN_ORDER = (
+    *STEP4_PIN_ORDER,
+    "tgwv2_modules/client_host.spec",
+    "tgwv2_modules/client_bridge.spec",
+)
+
 HEX_RE = re.compile(r"^0x[0-9a-f]{1,8}$")
 PROLOGUE_RE = re.compile(r"^[0-9a-f]{16,64}$")
 
@@ -1127,9 +1133,13 @@ def _read_pin_lines(pin_path: Path) -> tuple[list[str] | None, list[str], str]:
     return text[:-1].split("\n"), errors, pin_sha
 
 
-def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
+def _verify_pin_entries(
+    bundle_dir: Path,
+    entry_lines: list[str],
+    pin_order: tuple[str, ...] = STEP4_PIN_ORDER,
+) -> list[str]:
     errors: list[str] = []
-    for line, rel in zip(entry_lines, STEP4_PIN_ORDER, strict=True):
+    for line, rel in zip(entry_lines, pin_order, strict=True):
         parts = line.split("  ", 1)
         if len(parts) != PAIR_LEN or parts[1] != rel:
             errors.append(f"pin:{rel}:entry_order_mismatch")
@@ -1148,12 +1158,19 @@ def _verify_pin_entries(bundle_dir: Path, entry_lines: list[str]) -> list[str]:
     return errors
 
 
-def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: str | None) -> tuple[list[str], str]:
+def verify_pin(
+    bundle_dir: Path,
+    expected_run_id: str | None,
+    expected_archive: str | None,
+    *,
+    include_client: bool = False,
+) -> tuple[list[str], str]:
     """Verify bundle-dir/pin mode 0400, LF-only format, header, exact file order, and SHA-256 digests."""
     lines, errors, pin_sha = _read_pin_lines(bundle_dir / "pin")
     if lines is None:
         return errors, pin_sha
-    if len(lines) != 1 + len(STEP4_PIN_ORDER):
+    pin_order = CLIENT_BASELINE_PIN_ORDER if include_client else STEP4_PIN_ORDER
+    if len(lines) != 1 + len(pin_order):
         errors.append("pin:line_count_mismatch")
         return errors, pin_sha
     header = lines[0].split(" ")
@@ -1165,7 +1182,7 @@ def verify_pin(bundle_dir: Path, expected_run_id: str | None, expected_archive: 
         errors.append("pin:run_id_mismatch")
     if expected_archive is not None and archive_sha != expected_archive:
         errors.append("pin:archive_sha256_mismatch")
-    errors.extend(_verify_pin_entries(bundle_dir, lines[1:]))
+    errors.extend(_verify_pin_entries(bundle_dir, lines[1:], pin_order))
     return errors, pin_sha
 
 
@@ -1376,7 +1393,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.bundle_dir is None:
             all_errors.append("pin:bundle_dir_required")
         else:
-            ep, pin_sha = verify_pin(args.bundle_dir, args.expected_run_id, args.expected_archive)
+            ep, pin_sha = verify_pin(
+                args.bundle_dir,
+                args.expected_run_id,
+                args.expected_archive,
+                include_client=args.client_bin is not None,
+            )
             all_errors.extend(ep)
             summaries.append(f"pin sha256={pin_sha} status={'PASS' if not ep else 'FAIL'}")
 

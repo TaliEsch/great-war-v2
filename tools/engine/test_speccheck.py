@@ -523,6 +523,46 @@ class SpecCheckTests(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn("client_host:client_binary_invalid_or_sha256_mismatch", out.getvalue())
 
+    def test_client_baseline_10_entry_pin_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "bundle"
+            mods = bundle / "tgwv2_modules"
+            mods.mkdir(parents=True)
+            for rel in speccheck.CLIENT_BASELINE_PIN_ORDER:
+                fp = bundle / rel
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_bytes(f"synthetic:{rel}\n".encode("ascii"))
+
+            def _write_pin(entries: tuple[str, ...]) -> None:
+                pin_path = bundle / "pin"
+                if pin_path.exists():
+                    pin_path.chmod(0o600)
+                lines = ["P237a " + ("a" * 64)]
+                for rel in entries:
+                    dig = hashlib.sha256((bundle / rel).read_bytes()).hexdigest()
+                    lines.append(f"{dig}  {rel}")
+                pin_path.write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+                pin_path.chmod(0o400)
+
+            # 8-entry server pin passes include_client=False, fails include_client=True.
+            _write_pin(speccheck.STEP4_PIN_ORDER)
+            errs8_srv, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=False)
+            self.assertEqual(errs8_srv, [])
+            errs8_cli, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertIn("pin:line_count_mismatch", errs8_cli)
+
+            # 10-entry client baseline pin passes include_client=True, fails include_client=False.
+            _write_pin(speccheck.CLIENT_BASELINE_PIN_ORDER)
+            errs10_cli, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertEqual(errs10_cli, [])
+            errs10_srv, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=False)
+            self.assertIn("pin:line_count_mismatch", errs10_srv)
+
+            # Tampering client_host.spec breaks the 10-entry pin cleanly.
+            (bundle / "tgwv2_modules/client_host.spec").write_bytes(b"tampered\n")
+            errs10_bad, _ = speccheck.verify_pin(bundle, "P237a", "a" * 64, include_client=True)
+            self.assertIn("pin:tgwv2_modules/client_host.spec:sha256_mismatch", errs10_bad)
+
     def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
         s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))
         br_order, br_kv, br_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "bridge.spec").read_text("ascii"))
