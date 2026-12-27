@@ -515,6 +515,7 @@ done
     echo "Workshop host store bridge writes synthetic: PASS"
 
     # Shared ClientG64.exe host + TGWV2-only bridge + ClientHostApi plugin synthetic suite.
+    cd "$scratch"
     compile tests/dummy_client_module
     dll TGWV2_ClientHeldGround dummy_client_module.o
     fake_client_bytes=$(stat -c %s "$scratch/fake.exe")
