@@ -44,3 +44,10 @@ Châtillon fell from two stars to one. Three screens stood between the battle an
 3. **Amiens Repays the Army** (86) promised 100 Gold. After Continue (87), Gold went from 7,200 to 7,300. Supply stayed at 2,000. Count that payment once, separately from ordinary income. These two screens do not explain the intervening change in Supply since May.
 
 Before giving any orders the player opened Options → Mods (88). **Faster Reinforcements was unchecked and Extra Supply read Off (Fair).** This was neither the earlier May pair nor the default pair. Only after that picture did the player put Extra Supply back on Difficulty Default (89). The test ended without a second save or a reload.
+
+## Match the screens to the log
+
+- **May.** In the active session’s `step4-704.log`, the first campaign environment (VM 1) wrote `v2.ai_cheats` at 17:12:28, 17:31:51 and 17:35:11 UTC. The battle (VM 4) wrote twice at 17:42:14. These are writes to the same key. Do not turn two writes into a count of applied bonuses.
+- **Return.** At 17:46:36 the tactical return kept the settings (`kv_cleared=0`, line 127). The next three environments restored their tables at 17:46:37–38 (VMs 6, 7 and 8, lines 129, 131 and 135). Only VM 6 wrote the key, at 17:47:28 (238), after its own table was ready. Unlike P234b there was no early write. Frames 70 and 88 give the values.
+- **Contact.** The damage reader covered both rotations from deployment at 17:38:34 to settlement at 17:46:06. The first hit on a German unit came at 17:43:09. All 137 hits were **on** `AIPLAYER` units: 84 on infantry, 46 on stormtroopers and seven on grenadiers. None was on a German structure. The six groups approaching the line at 21:51 on the battle clock (78) are not six confirmed attacks. Neither file established a German infantry or rifle hit on a French unit before surrender.
+- **Exit.** The guard ran from 16:59:34 to 17:51:03, returned zero and confirmed removal. The May checkpoint `P236-MARNE` was sealed. The log reader found no Lua errors. The checkpoint does not contain the subsequent battle orders.
