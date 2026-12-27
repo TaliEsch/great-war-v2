@@ -175,7 +175,7 @@ bool valid_client_spec_name(std::string_view name) {
     if (name.size() <= kSuffix.size() || name.size() > 48U || !name.ends_with(kSuffix)) {
         return false;
     }
-    const std::string_view stem = name.substr(0, name.size() - kSuffix.size());
+    const std::string_view stem = sv_slice(name, {.pos = 0U, .count = name.size() - kSuffix.size()});
     return std::ranges::all_of(stem,
                                [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
 }
@@ -206,10 +206,10 @@ bool find_spec_value(SpecLookup query, std::string_view& val_out) {
     std::string_view text = query.text;
     while (!text.empty()) {
         const auto nl = text.find('\n');
-        const std::string_view line = nl == std::string_view::npos ? text : text.substr(0, nl);
-        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1U);
+        const std::string_view line = nl == std::string_view::npos ? text : sv_slice(text, {.pos = 0U, .count = nl});
+        text = nl == std::string_view::npos ? std::string_view{} : sv_slice(text, {.pos = nl + 1U});
         if (line.size() > query.key.size() + 1U && line.starts_with(query.key) && line[query.key.size()] == '=') {
-            val_out = line.substr(query.key.size() + 1U);
+            val_out = sv_slice(line, {.pos = query.key.size() + 1U});
             return true;
         }
     }
