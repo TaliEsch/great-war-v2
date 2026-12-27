@@ -135,6 +135,7 @@ end
 ---@param load_module fun(name: string): any
 ---@param scout_hook fun()?
 ---@return table
+---@return table
 function M.bind_tactical_env(env, world, load_module, scout_hook)
     env.PGGame = world.game
     env.PGServer = world.server
@@ -158,13 +159,15 @@ function M.bind_tactical_env(env, world, load_module, scout_hook)
     }
     env.DefenseManager = { AllocateDefenses = noop, AllocateTrenches = noop }
     env.AbilityManager = { LaunchAirMission = noop, RequestArtillery = noop }
-    env.require = M.non_caching_require(function(name)
+    local req, req_stats = M.non_caching_require(function(name)
         if name == 'AI.TGWAI' then
             return true
         end
         return load_module(name)
     end)
-    return env
+    env.require = req
+    world.require_stats = req_stats
+    return env, req_stats
 end
 
 local function build_tactical_pg_game(world, opts)
@@ -217,7 +220,13 @@ local function build_tactical_pg_game(world, opts)
         end,
         Get_Object_Attribute_Value = function(_, attr)
             if attr == 'InfantryCompanyCount' then
-                return #world.ai_companies
+                local alive = 0
+                for i = 1, #world.owned_companies do
+                    if world.owned_companies[i].destroyed ~= true then
+                        alive = alive + 1
+                    end
+                end
+                return alive
             end
             return world.attributes[attr] or 0
         end,
@@ -257,8 +266,19 @@ local function build_tactical_pg_game(world, opts)
                 return set[i]
             end
         end,
-        Get_Companies_Occupying_Trench = function(trench)
-            return type(trench) == 'table' and trench.occupants or {}
+        Get_Companies_Occupying_Trench = function(trench, set)
+            if type(trench) ~= 'table' or type(trench.occupants) ~= 'table' then
+                return
+            end
+            if type(set) ~= 'table' then
+                return
+            end
+            for i = 1, #trench.occupants do
+                local occ = trench.occupants[i]
+                if type(occ) == 'table' and occ.destroyed ~= true then
+                    set[#set + 1] = occ
+                end
+            end
         end,
         Get_Trench_Occupied_By_Company = function(co)
             return type(co) == 'table' and co.trench or nil
@@ -295,8 +315,13 @@ local function build_tactical_pg_server(world, opts)
             end
             return true
         end,
-        Order_Company_With_Target_Position = function(co, x, y, mode)
-            world.orders.moves[#world.orders.moves + 1] = { id = co.id, x = x, y = y, mode = mode }
+        Order_Company_With_Target_Position = function(co, action, x, y)
+            world.orders.moves[#world.orders.moves + 1] = {
+                id = co and co.id or nil,
+                action = action,
+                x = x,
+                y = y,
+            }
             return true
         end,
         Order_Company_With_Target_Object = function(co, action, tgt)
@@ -321,12 +346,13 @@ local function build_tactical_pg_server(world, opts)
         Can_Ability_Target_Position = function()
             return true
         end,
-        Use_Ability_Item_With_Target_Position = function(bat, ability, x, y)
+        Use_Ability_Item_With_Target_Position = function(bat, ability, x, y, facing)
             world.orders.abilities[#world.orders.abilities + 1] = {
                 bat = bat and bat.id or nil,
                 ability = ability,
                 x = x,
                 y = y,
+                facing = facing,
             }
             return true
         end,
@@ -353,6 +379,7 @@ function M.new_tactical_world(opts)
         supply = cfg.supply or 1000,
         attributes = cfg.attributes or {},
         ai_companies = {},
+        owned_companies = {},
         manual_attack = {},
         trenches = {},
         enemies = {},
@@ -381,7 +408,7 @@ function M.new_tactical_world(opts)
             ManualAttackCompanies = make_asset_box(world.manual_attack),
             DefensiveTrenches = world.trenches,
         },
-        OwnedForces = make_asset_box(world.ai_companies),
+        OwnedForces = make_asset_box(world.owned_companies),
         EnemyForces = make_asset_box(world.enemies),
     }
 
@@ -390,6 +417,7 @@ function M.new_tactical_world(opts)
         world.by_id[obj.id] = obj
         if bucket == 'ai_company' then
             world.ai_companies[#world.ai_companies + 1] = obj
+            world.owned_companies[#world.owned_companies + 1] = obj
         elseif bucket == 'trench' then
             world.trenches[#world.trenches + 1] = obj
         elseif bucket == 'enemy' then
@@ -425,18 +453,24 @@ function M.new_tactical_world(opts)
     end
 
     ---Emit `count` per-soldier deaths (OldHealth=6 -> NewHealth=0, P223b).
+    ---@return integer
     function world.emit_soldier_deaths(obj, count, soldier_hp)
         local hp = soldier_hp or 6.0
+        local fired = 0
         for _ = 1, (count or 1) do
-            world.emit_health_changed(obj, hp, 0.0)
+            fired = fired + world.emit_health_changed(obj, hp, 0.0)
         end
+        return fired
     end
 
     ---Emit `count` ObjectHealthChanged callbacks with nil OldHealth/NewHealth (P222c).
+    ---@return integer
     function world.emit_nil_hp_hits(obj, count)
+        local fired = 0
         for _ = 1, (count or 1) do
-            world.emit_health_changed(obj, nil, nil)
+            fired = fired + world.emit_health_changed(obj, nil, nil)
         end
+        return fired
     end
 
     return world
