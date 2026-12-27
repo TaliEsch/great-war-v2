@@ -7,6 +7,7 @@ from pathlib import Path
 from tools.runner import bridge_baseline as gate
 from tools.runner import bridge_guard
 from tools.runner.guard_files import digest
+from tools.twwf.tests import registered
 
 RUN = "P42a"
 MODS = gate.BRIDGE_MODULES
@@ -117,3 +118,58 @@ class BridgeBaseline(unittest.TestCase):
         self.assertRaises(ValueError, gate.bridge_record, record, SERVER)
         del record["bridge_pin"]
         self.assertRaises(ValueError, gate.bridge_record, record, SERVER)
+
+    def staged(self):
+        self.pin.unlink()
+        marker = self.root / gate.BRIDGE_MARKER
+        marker.write_bytes(RUN.encode())
+        marker.chmod(0o600)
+        files = {}
+        for rel in (*self.order, gate.BRIDGE_MARKER):
+            path = self.root / rel
+            info = path.stat()
+            files[rel] = [info.st_dev, info.st_ino, digest(path.read_bytes())]
+        return dict(
+            run_id=RUN,
+            bridge_pin=self.approval,
+            bridge_log_id=[1, 2],
+            files=files,
+            mod_tops=[],
+            mod_files={},
+            mod_slot_ids={},
+            mod_zip=None,
+            mod_sha256=None,
+        )
+
+    def test_verify_staged_bytes_and_preserve_unapproved_content(self):
+        record = self.staged()
+        gate.bridge_check(self.root, SERVER, record)
+        extra = self.folder / "unknown"
+        extra.write_bytes(b"keep")
+        self.assertRaises(ValueError, gate.bridge_check, self.root, SERVER, record)
+        self.assertEqual(extra.read_bytes(), b"keep")
+        extra.unlink()
+        entry = self.root / gate.BRIDGE_ENTRY
+        original = entry.read_bytes()
+        entry.write_bytes(original + b"changed")
+        self.assertRaises(ValueError, gate.bridge_check, self.root, SERVER, record)
+        entry.write_bytes(original)
+        gate.bridge_check(self.root, SERVER, record)
+
+    def test_cleanup_refuses_changed_first_file_or_unknown_sibling(self):
+        files = self.staged()["files"]
+        sibling = self.root / "keep"
+        sibling.touch()
+        self.assertRaises(ValueError, gate.bridge_discard, self.root, files)
+        sibling.unlink()
+        path = self.root / next(iter(files))
+        original = path.read_bytes()
+        path.write_bytes(b"changed")
+        self.assertRaises(ValueError, gate.bridge_discard, self.root, files)
+        self.assertEqual(path.read_bytes(), b"changed")
+        path.write_bytes(original)
+        gate.bridge_discard(self.root, files)
+        self.assertFalse(self.root.exists())
+
+
+load_tests = registered(BridgeBaseline)
