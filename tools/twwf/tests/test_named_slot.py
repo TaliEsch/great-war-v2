@@ -312,6 +312,16 @@ esac""",
         self.assertIn("stop reason=engine-pin need=unchanged got=changed-or-unavailable", self.session.log.read_text())
         self.assertIn("step-remove", events)
 
+    def test_crash_does_not_seal_checkpoint(self):
+        self.extension()
+        self.engine()
+        (self.saves / "dig.sav").write_bytes(b"field")
+        events = self.run_slot(CAPTURE, 75, REQUEST="crash")
+        self.assertIn("operator STOP", self.session.log.read_text())
+        self.assertIn("step-remove", events)
+        self.assertNotIn("register", events)
+        self.assertFalse((self.store / SLOT).exists())
+
     def test_capture_and_cold_load(self):
         self.extension()
         self.engine()
