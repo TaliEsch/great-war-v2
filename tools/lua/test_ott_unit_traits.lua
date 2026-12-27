@@ -193,7 +193,7 @@ do
         assert(row.speed == exp.speed and row.min_range == exp.min_range, key .. ' speed/range mismatch')
         assert(row.tags.overwatch == true and row.tags.suppression == true and row.tags.brittle == true, key)
         assert(row.tags.storm == false and row.tags.morale_hold == false, key .. ' must clear storm flags')
-        assert(row.tags.mortar_standoff == exp.mortar, key .. ' mortar_standoff mismatch')
+        assert(row.tags.mortar_support == exp.mortar, key .. ' mortar_support mismatch')
     end
 end
 
