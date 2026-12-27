@@ -11,7 +11,7 @@
 ---@field occupied fun(id:integer):boolean?
 ---@field links fun(id:integer):table?,string?
 ---@field show fun(card:string)
----@field kept? fun(id:integer) # Called only after a confirmed free Keep.
+---@field kept? fun(id:integer, work:table) # Called only after a confirmed free Keep.
 ---@field declined? fun(reason:string,id:integer,phase:string) # Player refusal only; absent on strict controls.
 ---@field sell fun(id:integer):boolean?,string?
 ---@field preview fun(name:string, player:integer, x:number, y:number, angle:number):boolean?,string?,integer?
@@ -484,7 +484,7 @@ local function answer(t, event, button)
     elseif phase == 'kept' then
         t.order = nil
         if t.host.kept then
-            t.host.kept(q.old.id)
+            t.host.kept(q.old.id, q.old)
         end
     end
 end

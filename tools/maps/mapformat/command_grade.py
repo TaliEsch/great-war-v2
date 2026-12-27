@@ -4,7 +4,7 @@ import argparse
 import json
 import re
 from hashlib import sha256
-from math import isfinite
+from math import hypot, isfinite
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +20,7 @@ from .cpd import CELL_SIZE
 # 13 dated terrains and 31 control layers, not just a plausible file count.
 STOCK = "72a50c0ab456492f4b6994b8def8a2d474dc23a85cd6dc75694a77e06b8da88a"
 TERRAINS, CONTROLS, STOCK_FLAGS = 13, 31, 141
+FLAG_CLEARANCE = 5000
 LEGACY = 0.085
 RADIUS = 3
 SPAWN_LIST = 3799588479
@@ -107,6 +108,25 @@ def _pad(gradient, xy):
     return dict(xy=xy, row=row, column=col, mean=value)
 
 
+def spacing(hqs, flags):
+    """Compare every capture centre to both command posts in the deployment plane."""
+    require(hqs.keys() == {"S", "N"} and flags, "missing command or flag positions")
+    pairs = []
+    for side, (x, y) in hqs.items():
+        for flag, (a, b) in flags.items():
+            distance = hypot(x - a, y - b)
+            require(isfinite(distance), "invalid flag spacing")
+            pairs.append((distance, flag, side))
+    minimum, flag, hq = min(pairs)
+    return dict(
+        minimum=minimum,
+        required=FLAG_CLEARANCE,
+        flag=flag,
+        hq=hq,
+        status="PASS" if minimum >= FLAG_CLEARANCE else "FAIL",
+    )
+
+
 def _samples(gradient, sites):
     hqs, flags = {}, {}
     positions = set()
@@ -123,7 +143,8 @@ def _samples(gradient, sites):
             require(FLAG.fullmatch(kind) and kind not in flags, "invalid capture point")
             flags[kind] = sample
     require(hqs.keys() == {"S", "N"} and flags, "missing command or flag pads")
-    return dict(hqs=hqs, flags=flags)
+    gap = spacing({k: p["xy"] for k, p in hqs.items()}, {k: p["xy"] for k, p in flags.items()})
+    return dict(hqs=hqs, flags=flags, spacing=gap)
 
 
 def calibrate(stock):
@@ -206,7 +227,7 @@ def _review(folder, limit):
     pads = _samples(gradient, _actual(doc))
     _layout(spec, meta["flags_per_side"], pads)
     hq, flag = (max(p["mean"] for p in pads[k].values()) for k in ("hqs", "flags"))
-    checks = dict(hq=_check(hq, limit), flag=_check(flag, LEGACY))
+    checks = dict(hq=_check(hq, limit), flag=_check(flag, LEGACY), spacing=pads["spacing"])
     return dict(
         field=folder.name,
         terrain_sha256=sha256(terrain).hexdigest(),

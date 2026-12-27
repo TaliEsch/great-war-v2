@@ -60,6 +60,13 @@ local prompts = {
     ['occupied trench'] = 'Empty this trench before turning it',
     ['held ground'] = 'Cannot edit trenches near a held flag',
 }
+local function condition(text, work)
+    if not work or work.hp == work.maximum then
+        return text
+    end
+    local percent = math.floor(100 * work.hp / work.maximum)
+    return text .. ' - ' .. (percent == 0 and '<1' or percent) .. '% HP'
+end
 local function orderHost(t)
     local host, game = t.host, t.host.game
     local function guard(locked)
@@ -81,7 +88,11 @@ local function orderHost(t)
         assert(t.retired == old and guard(true), 'lost replacement')
         t.retired, t.locked = nil, false
         note(t, 'changed ' .. old .. ' -> ' .. work.line)
-        pcall(host.notice, turned and 'Trench turned - 1 Supply' or 'Original facing restored - free')
+        local text = turned and 'Trench turned - 1 Supply' or 'Original facing restored - free'
+        if not turned and work.hp < work.maximum then
+            text = 'Facing restored - free'
+        end
+        pcall(host.notice, condition(text, work))
         return true
     end
     return {
@@ -98,11 +109,11 @@ local function orderHost(t)
                 host.notice(prompts[why] or 'Trench not verified - no charge')
             end
         end,
-        released = function(kept)
+        released = function(kept, work)
             assert(t.locked and not t.retired, 'wrong card release')
             t.locked = false
             local text = kept and 'Facing kept - free' or 'Order declined - no charge'
-            assert(host.notice(text) == true, 'no release notice')
+            assert(host.notice(condition(text, work)) == true, 'no release notice')
         end,
         changed = changed,
         preview = host.preview,
@@ -156,6 +167,8 @@ local function release(t, status, receipt)
         t.host.notice('No captured trench ready to turn')
     elseif status == 'partial' then
         t.host.notice('Gaps - select empty captured trench')
+    elseif t.orders.damaged and t.orders.damaged > 0 then
+        t.host.notice('Select captured trench (' .. t.orders.damaged .. ' damaged)')
     else
         t.host.notice('Select an empty captured trench')
     end
@@ -222,12 +235,17 @@ local function callbacks(t)
     }
 end
 -- Engine rules identify the attacking faction. The human can be defending.
-local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 local function standing(t, offer, player)
     local e, field = t.env, offer.target
     local route = e.depthData.routes[field.region]
     local site = e.depthData.sites[route.sites[field.depth]]
-    local attacker = assert(armies[route.attacker], 'unknown front')
+    local reversed = field.holder ~= nil
+    if reversed then
+        assert(e.depthData.fixedBanks == true and field.holder == route.attacker, 'unknown defender')
+    end
+    local army = e.depth.army
+    local attacker = assert(army(reversed and route.defender or route.attacker), 'unknown front')
+    local defender = assert(army(field.holder or route.defender), 'unknown holder')
     t.defending = attacker ~= player
     local human, other = t.host.sides()
     local function custody()
@@ -238,14 +256,15 @@ local function standing(t, offer, player)
         end
         return t.host.human(a) == true
             and t.host.human(b) == false
-            and armies[game.Get_Player_Faction(a) .. '_Strategic'] == player
-            and armies[game.Get_Player_Faction(b) .. '_Strategic']
-                == (t.defending and attacker or armies[route.defender])
+            and army(game.Get_Player_Faction(a) .. '_Strategic') == player
+            and army(game.Get_Player_Faction(b) .. '_Strategic') == (t.defending and attacker or defender)
     end
     local function receipt(leaf)
         if site.early then
             local map = e.depth.field(e.depthData, field.region, field.depth, field.age, field.previous)
-            return map and map.instance == field.instance and (leaf == nil or leaf == map.instance)
+            return map
+                and map.instance == field.instance
+                and (leaf == nil or site.stock and leaf == map.instance)
         end
         return leaf == (site.stock and field.instance or nil)
     end

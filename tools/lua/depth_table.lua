@@ -24,7 +24,7 @@ local function probe(cfg)
     return 'schema=1\nregion,depth,faction,instance_name,marker\n' .. target .. ',2,ALLIED,' .. leaf .. ',-1\n'
 end
 
--- An authored replacement is unconditional. A stock family with an undated
+-- A custom landscape is unconditional. A stock family with an undated
 -- opening keeps the same three age bands even when another border supplied
 -- the original instance. Tables without such families stay on schema 1.
 local function campaign(cfg, rule)
@@ -33,22 +33,31 @@ local function campaign(cfg, rule)
         for depth, name in pairs(route.sites) do
             local leaf = assert(rule.field(cfg, region, depth)).instance
             local site = cfg.sites[name]
-            local function row(instance)
-                return string.format('%d,%d,ANY,%s,-1', region, depth, instance)
+            local function add(instance, low, high)
+                assert(#instance <= 128, 'long map name')
+                local function place(faction, marker)
+                    local key = string.format('%d,%d,%s,%s,%d', region, depth, faction, instance, marker)
+                    if low then
+                        dates[key] = string.format(',%d,%d,%d', rule.dates.weight, low, high)
+                    end
+                    table.insert(rows, key)
+                end
+                if not cfg.fixedBanks then
+                    return place('ANY', -1)
+                end
+                -- 000 is south. Home is Allied even where the German HQ is south.
+                assert(site.homeY * site.awayY < 0, 'opposing HQs required')
+                place('ALLIED', site.homeY < 0 and 0 or 1)
+                place('GERMAN', site.awayY < 0 and 0 or 1)
             end
             if site.early then
                 local band = rule.dates
-                local function add(instance, low, high)
-                    local key = row(instance)
-                    dates[key] = string.format(',%d,%d,%d', band.weight, low, high)
-                    table.insert(rows, key)
-                end
                 add(site.early, 0, band.early)
                 add(leaf, band.early + 1, band.middle)
                 add(site.late, band.middle + 1, 2147483647)
             elseif not site.stock then
-                assert(leaf:match('^V2_[A-Z0-9_]+$') and #leaf <= 128, 'invalid override')
-                table.insert(rows, row(leaf))
+                assert(leaf:match('^V2_[A-Z0-9_]+$'), 'invalid override')
+                add(leaf)
             end
         end
     end

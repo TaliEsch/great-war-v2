@@ -10,7 +10,7 @@
 ---@field parent? string # Fixed approach; exact stock lookup for the dated control orientation.
 ---@field stock? boolean
 ---@field late? string
----@field early? string # Base leaf of a fixed family. Omitted in the native-only pilot.
+---@field early? string # First bare stock name or regional alias. Absent in the native-only pilot.
 
 ---@class V2DepthRoute
 ---@field frame? string # Registered play bounds and no-build strips.
@@ -33,6 +33,7 @@
 ---@field loss string
 ---@field victory string
 ---@field ground string[]
+---@field fixedBanks? boolean # Use each army’s surveyed HQ, not the incoming border marker.
 ---@field newBorders? boolean # A new approach can start at any depth.
 ---@field routes table<integer,V2DepthRoute>
 ---@field sites table<string,V2DepthSite>

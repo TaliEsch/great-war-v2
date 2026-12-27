@@ -1,6 +1,7 @@
 # Field inputs and editor registry
 
 ## Interface
+- Apply the [eleven flag moves](hq-approaches.md) to older survey inputs before using them as the current control positions.
 - [editor.json](editor.json) is read at import by [tools.maps.mapio](../tools/maps/mapio.py).
   `configuration(doc)` checks the registry and returns it as `MODEL`.
 - Example from the repo root: `from tools.maps import mapio, drive`;

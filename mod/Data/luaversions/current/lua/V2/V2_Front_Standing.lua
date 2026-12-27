@@ -1,7 +1,6 @@
 -- The strategic book is durable. RAM packets and standing requests are
 -- disposable: publish a complete new selection after every load and return.
 local standing = {}
-local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 
 local function accepted(ok, reason)
     assert(ok == true and reason == nil, reason or 'bridge refused')
@@ -75,11 +74,18 @@ local function possible(env, session, region, depth)
 end
 
 local function request(env, link, region, depth, route)
-    local side = assert(armies[route.attacker], 'unknown army')
     local site = env.depthData.sites[route.sites[depth]]
-    local function add(leaf)
+    local function offer(faction, leaf)
+        local side = assert(env.depth.army(faction), 'unknown army')
         accepted(link.rule(region, depth, side, leaf))
         env.log('DF rule ' .. region .. ':' .. depth .. ' ' .. side .. ' ' .. (leaf or 'override'))
+    end
+    local function add(leaf)
+        offer(route.attacker, leaf)
+        -- The enemy can retake this sector before the next tactical visit.
+        if env.depthData.fixedBanks == true then
+            offer(route.defender, leaf)
+        end
     end
     if site.stock then
         add(site.instance)
