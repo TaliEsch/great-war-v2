@@ -2020,9 +2020,7 @@ local function test_march_orders_held_hud_contract()
     local c1 = make_hud_march_case(verdun, true, false)
     local d1 = assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket))
     check(
-        c1.spy.row1 == 'Held flag: max 4 infantry, no tanks'
-            and c1.spy.row2 == nil
-            and c1.spy.visible == true,
+        c1.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c1.spy.row2 == nil and c1.spy.visible == true,
         'held-only custom field puts limit on row 1 and leaves row 2 to stock objective'
     )
     -- Late stock objective rewrite on row 2 must leave row 1 intact
@@ -2059,9 +2057,7 @@ local function test_march_orders_held_hud_contract()
     local c3 = make_hud_march_case(stock_field, true, true)
     local d3 = assert(c3.spec.open(c3.senv, c3.link.api, c3.w.host.game, c3.w.host.locate, c3.ticket))
     check(
-        c3.spy.row1 == 'Held flag: max 4 infantry, no tanks'
-            and c3.spy.row2 == nil
-            and c3.spy.visible == true,
+        c3.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c3.spy.row2 == nil and c3.spy.visible == true,
         'held-only stock field puts limit on row 1 and leaves row 2 to stock objective'
     )
     d3.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -2443,9 +2439,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
         'open two-flag held ground'
     )
     check(
-        c.spy.visible == true
-            and c.spy.row1 == 'Held flags: max 4 infantry, no tanks'
-            and c.spy.row2 == nil,
+        c.spy.visible == true and c.spy.row1 == 'Held flags: max 4 infantry, no tanks' and c.spy.row2 == nil,
         'initial Pre-Battle HUD puts plural limit on row 1 and leaves row 2 to stock'
     )
     -- Replay queued async ObjectCaptureEvent callbacks AND stock's late row-2 objective write

@@ -121,8 +121,7 @@ local function make_struct_factory(opts, owners, side_a, side_b, created)
         local rec = {
             id = next_id,
             valid = true,
-            owner = opts.wrong_owner
-                    and (player == side_a.PlayerRef and side_b.PlayerRef or side_a.PlayerRef)
+            owner = opts.wrong_owner and (player == side_a.PlayerRef and side_b.PlayerRef or side_a.PlayerRef)
                 or player,
             kind = opts.wrong_kind or kind,
             x = x + (opts.shift_x or 0),
