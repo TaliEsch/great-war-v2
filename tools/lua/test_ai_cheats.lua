@@ -2986,6 +2986,148 @@ local function test_map_relay_wrapper_composition()
     expect(cp_rpcs == 1, 'CP StratRelay dispatched exactly 1 RPC to Allied AI player')
 end
 
+local function make_relay_test_engine(kv_store, tac_ret_box, counts)
+    return {
+        KV_Get = function(k)
+            counts.kv_get = counts.kv_get + 1
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = noop_fn,
+    }
+end
+
+local function seed_saved_ms(relay_sb, vals, nonce, seq)
+    relay_sb.require('ModSettings.Server').register(Spec)
+    local ms = relay_sb.ModSettingsServer
+    for k, v in pairs(vals) do
+        ms.values.v2_ai_cheats[k] = v
+    end
+    ms.meta = nonce ~= nil and { relay_nonce = nonce, relay_kv_seq = seq } or {}
+end
+
+local function test_map_relay_manual_load_and_inflight_isolation()
+    local kv_store = {}
+    local tac_ret_box = { val = false }
+    local counts = { kv_get = 0 }
+    local eng = make_relay_test_engine(kv_store, tac_ret_box, counts)
+    local ai_p = { id = 'german_ai' }
+
+    -- 1. Same-campaign manual load (nonce=777, Is_Tactical_Return()==false) must reject later-timeline src=S KV.
+    local later_pkt = {
+        difficulty = 2,
+        kv_seq = 5,
+        campaign_nonce = 777,
+        values = { supply_bonus = '25', fast_reinforce = true, gold_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(later_pkt, CheatsData, 'S')
+    local relay_m, h_m, c_m = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    seed_saved_ms(relay_m, { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset' }, 777, 0)
+    dispatch_server_msg(h_m, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_m, 'supply_bonus', '50'),
+        'same-campaign manual load rejected later-timeline src=S KV'
+    )
+    -- Rapid in-flight Strategic click + reopen sync must NOT clobber the unapplied click.
+    dispatch_server_msg(h_m, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_m, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_m, 'gold_bonus', '25') and has_sync_val(c_m, 'supply_bonus', '50'),
+        'rapid Strategic click + reopen sync kept in-flight gold_bonus=25'
+    )
+
+    -- 2. Post-return rapid 3-click sequence: Click 1 updates KV, Click 2 queued (not yet in KV), Click 3 arrives.
+    -- Even if Is_Tactical_Return() stays true after return sync, Click 2 must NOT be clobbered by pre-Click-2 KV!
+    tac_ret_box.val = true
+    local battle_pkt = {
+        difficulty = 2,
+        kv_seq = 3,
+        campaign_nonce = 777,
+        values = { supply_bonus = '50', fast_reinforce = false, gold_bonus = 'preset', health_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(battle_pkt, CheatsData, 'T')
+    local ret_rpcs = {}
+    local relay_r, h_r, c_r = make_map_relay_sandbox('strategic', eng, ai_p, function(_, _, k, v)
+        ret_rpcs[#ret_rpcs + 1] = { k = k, v = v }
+        if k == 'supply_bonus' then
+            -- Simulate Click 1 finishing and writing KV (kv_seq=4) BEFORE Click 2 applies.
+            local after_c1 = {
+                difficulty = 2,
+                kv_seq = 4,
+                campaign_nonce = 777,
+                values = {
+                    supply_bonus = 'preset',
+                    fast_reinforce = false,
+                    gold_bonus = 'preset',
+                    health_bonus = 'preset',
+                },
+            }
+            kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(after_c1, CheatsData, 'S')
+        end
+    end)
+    seed_saved_ms(
+        relay_r,
+        { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset', health_bonus = 'preset' },
+        777,
+        0
+    )
+    dispatch_server_msg(h_r, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_r, 'fast_reinforce', false), 'return sync adopted battle fast_reinforce=false')
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'health_bonus', '50'))
+    local rv = relay_r.ModSettingsServer.values.v2_ai_cheats
+    expect(
+        rv.supply_bonus == 'preset' and rv.gold_bonus == '25' and rv.health_bonus == '50',
+        'post-return 3-click sequence kept queued Click 2 (gold_bonus=25) intact'
+    )
+    expect(#ret_rpcs == 3, 'post-return 3-click sequence forwarded all 3 distinct RPCs')
+
+    -- 3. Tactical battle & Skirmish (campaign_nonce=0): single KV import per battle; rapid clicks/reopen never clobber.
+    tac_ret_box.val = false
+    counts.kv_get = 0
+    local camp_pkt = {
+        difficulty = 2,
+        kv_seq = 2,
+        campaign_nonce = 0, -- Skirmish / zero-nonce case
+        values = { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset', health_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(camp_pkt, CheatsData, 'S')
+    local relay_t, h_t, c_t = make_map_relay_sandbox('tactical', eng, ai_p, function(_, _, k)
+        if k == 'fast_reinforce' then
+            local after_t1 = {
+                difficulty = 2,
+                kv_seq = 3,
+                campaign_nonce = 0,
+                values = {
+                    supply_bonus = '50',
+                    fast_reinforce = false,
+                    gold_bonus = 'preset',
+                    health_bonus = 'preset',
+                },
+            }
+            kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(after_t1, CheatsData, 'T')
+        end
+    end)
+    dispatch_server_msg(h_t, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_t, 'supply_bonus', '50') and counts.kv_get == 1, 'tactical initial sync read KV once')
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', false))
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'health_bonus', '50'))
+    dispatch_server_msg(h_t, 'MODSETTINGS_REQUEST_SYNC', '')
+    local tv = relay_t.ModSettingsServer.values.v2_ai_cheats
+    expect(
+        tv.fast_reinforce == false and tv.gold_bonus == '25' and tv.health_bonus == '50' and counts.kv_get == 1,
+        'tactical rapid clicks and reopen never re-read KV or clobbered queued Click 2'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -3001,4 +3143,5 @@ test_passive_witness_logs_applied_values()
 test_strategic_return_through_bestai_and_edge_cases()
 test_p234a_log_replay_and_three_sandbox_routing()
 test_map_relay_wrapper_composition()
+test_map_relay_manual_load_and_inflight_isolation()
 print('test_ai_cheats: OK')

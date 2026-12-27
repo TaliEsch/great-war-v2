@@ -18,32 +18,33 @@ local MOD_ID = CheatsData.mod_id
 local META_NONCE = 'relay_nonce'
 local META_SEQ = 'relay_kv_seq'
 
-local function should_accept_strategic_kv(dec, vstate)
-    local tactical_ret = Bridge.is_tactical_return_active(vstate)
-    if dec.src == 'T' and not tactical_ret then
-        return false
-    end
+local function is_return_pending(vstate)
+    return not vstate.return_synced and Bridge.is_tactical_return_active(vstate)
+end
+
+local function should_accept_strategic_kv(dec, tactical_ret)
     local saved_nonce = tonumber(Server.get_meta(META_NONCE))
     local saved_seq = tonumber(Server.get_meta(META_SEQ)) or -1
     if saved_nonce ~= nil and saved_nonce > 0 then
+        if not tactical_ret or dec.src ~= 'T' then
+            return false
+        end
         if (dec.campaign_nonce or 0) ~= saved_nonce then
             return false
         end
         return (dec.kv_seq or 0) > saved_seq
     end
-    return dec.src == 'S' or (dec.src == 'T' and tactical_ret)
+    if dec.src == 'T' then
+        return tactical_ret
+    end
+    return dec.src == 'S'
 end
 
-local function should_accept_tactical_kv(dec)
-    if dec.src ~= 'S' and dec.src ~= 'T' then
-        return false
+local function should_accept_kv(mode, dec, tactical_ret)
+    if mode == 'tactical' then
+        return dec.src == 'S' or dec.src == 'T'
     end
-    local saved_nonce = tonumber(Server.get_meta(META_NONCE))
-    local saved_seq = tonumber(Server.get_meta(META_SEQ)) or -1
-    if saved_nonce == nil then
-        return true
-    end
-    return (dec.kv_seq or 0) > saved_seq
+    return should_accept_strategic_kv(dec, tactical_ret)
 end
 
 local function replay_kv_values(vals, vstate)
@@ -69,17 +70,18 @@ function M.sync_from_kv(mode, vstate)
     if type(vstate) ~= 'table' then
         return false
     end
-    local dec = Bridge.read_kv_packet(vstate)
-    if type(dec) ~= 'table' then
+    if mode == 'tactical' and vstate.tactical_synced then
         return false
     end
-    local ok
+    local tactical_ret = mode == 'strategic' and is_return_pending(vstate)
+    local dec = Bridge.read_kv_packet(vstate)
     if mode == 'tactical' then
-        ok = should_accept_tactical_kv(dec)
-    else
-        ok = should_accept_strategic_kv(dec, vstate)
+        vstate.tactical_synced = true
+    elseif tactical_ret then
+        vstate.pending_tactical_return = false
+        vstate.return_synced = true
     end
-    if not ok then
+    if type(dec) ~= 'table' or not should_accept_kv(mode, dec, tactical_ret) then
         return false
     end
     replay_kv_values(dec.values, vstate)
@@ -119,8 +121,12 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
             if msg == 'MODSETTINGS_REQUEST_SYNC' then
                 M.sync_from_kv(mode, vstate)
             elseif msg == 'MODSETTINGS_SET' then
-                local need_sync = Server.get_meta(META_NONCE) == nil
-                    or (mode == 'strategic' and Bridge.is_tactical_return_active(vstate))
+                local need_sync
+                if mode == 'tactical' then
+                    need_sync = not vstate.tactical_synced
+                else
+                    need_sync = Server.get_meta(META_NONCE) == nil or is_return_pending(vstate)
+                end
                 if need_sync then
                     M.sync_from_kv(mode, vstate)
                 end
