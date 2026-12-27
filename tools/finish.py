@@ -7,9 +7,16 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from tools.twwf import ai_cheats, bellicourt_grid_test, breach, game_data, held_ground_test
-from tools.twwf import package as pkg
-
+from tools.twwf import (
+    ai_cheats,
+    bellicourt_grid_test,
+    breach,
+    game_data,
+    held_ground_test,
+)
+from tools.twwf import (
+    package as pkg,
+)
 
 _MODULE_BUILDERS = {
     "ai-cheats": ai_cheats.build,

@@ -198,30 +198,7 @@ local function valid_nonneg_id(v)
     return type(v) == 'number' and v >= 0 and math.floor(v) == v
 end
 
-local function check_skirmish_context()
-    if Get_Is_Campaign() ~= false then
-        stop('mode', 'skirmish', 'campaign')
-        return nil
-    end
-    local inst = Get_Instance_Name()
-    if inst ~= INSTANCE then
-        stop('instance', INSTANCE, inst)
-        return nil
-    end
-    local human = type(MapData) == 'table' and MapData.SideAInfo or nil
-    local ai = type(MapData) == 'table' and MapData.SideBInfo or nil
-    if
-        type(human) ~= 'table'
-        or type(ai) ~= 'table'
-        or human.FactionRef ~= 'Faction2'
-        or ai.FactionRef ~= 'Faction1'
-        or human.TeamRef == nil
-        or ai.TeamRef == nil
-        or human.TeamRef == ai.TeamRef
-    then
-        stop('sides', 'Faction2_human_vs_Faction1_ai', human and human.FactionRef or 'nil')
-        return nil
-    end
+local function check_player_ids(human, ai)
     local ok_h, h_is_human = pcall(Is_Player_Human, human.PlayerRef)
     local ok_a, a_is_human = pcall(Is_Player_Human, ai.PlayerRef)
     if not ok_h or not ok_a or h_is_human ~= true or a_is_human ~= false then
@@ -235,6 +212,39 @@ local function check_skirmish_context()
         return nil
     end
     return { human = human, human_id = human_id, ai_id = ai_id }
+end
+
+local function check_sides_and_players()
+    local human = type(MapData) == 'table' and MapData.SideAInfo or nil
+    local ai = type(MapData) == 'table' and MapData.SideBInfo or nil
+    if type(human) ~= 'table' or type(ai) ~= 'table' then
+        stop('sides', 'Faction2_human_vs_Faction1_ai', 'nil')
+        return nil
+    end
+    if
+        human.FactionRef ~= 'Faction2'
+        or ai.FactionRef ~= 'Faction1'
+        or human.TeamRef == nil
+        or ai.TeamRef == nil
+        or human.TeamRef == ai.TeamRef
+    then
+        stop('sides', 'Faction2_human_vs_Faction1_ai', human.FactionRef)
+        return nil
+    end
+    return check_player_ids(human, ai)
+end
+
+local function check_skirmish_context()
+    if Get_Is_Campaign() ~= false then
+        stop('mode', 'skirmish', 'campaign')
+        return nil
+    end
+    local inst = Get_Instance_Name()
+    if inst ~= INSTANCE then
+        stop('instance', INSTANCE, inst)
+        return nil
+    end
+    return check_sides_and_players()
 end
 
 local function probe_sites(ctx, cp_x, cp_y)
@@ -323,29 +333,44 @@ local function teardown()
     emit('cleared')
 end
 
+local function safe_owner_id(obj)
+    local ok_o, owner = pcall(PGGame.Get_Object_Owner_Player, obj)
+    if ok_o and owner then
+        return Get_Object_ID(owner)
+    end
+    return -1
+end
+
+local function current_human_supply()
+    if type(MapData) ~= 'table' or type(MapData.SideAInfo) ~= 'table' then
+        return -1
+    end
+    local human = MapData.SideAInfo.PlayerRef
+    return human and read_supply(human) or -1
+end
+
 local function on_trench_created(data)
     if not armed or type(data) ~= 'table' or not data.Object then
         return
     end
     local obj = data.Object
     local oid = Get_Object_ID(obj)
-    local ok_o, owner = pcall(PGGame.Get_Object_Owner_Player, obj)
-    local owner_id = (ok_o and owner) and Get_Object_ID(owner) or -1
     local ok_t, wtype = pcall(PGGame.Get_Object_Type_Name, obj)
     local x, y = Get_Object_X(obj), Get_Object_Y(obj)
-    local mask = (type(x) == 'number' and type(y) == 'number') and region_bits_at(x, y) or -1
-    local human = type(MapData) == 'table' and MapData.SideAInfo and MapData.SideAInfo.PlayerRef or nil
-    local cur = human and read_supply(human) or -1
+    local mask = -1
+    if type(x) == 'number' and type(y) == 'number' then
+        mask = region_bits_at(x, y)
+    end
     emit(
         string.format(
             'created id=%s owner_id=%s type=%s x=%s y=%s mask=%d supply=%d',
             tostring(oid),
-            tostring(owner_id),
+            tostring(safe_owner_id(obj)),
             ok_t and tostring(wtype) or 'unknown',
             tostring(x),
             tostring(y),
             mask,
-            cur
+            current_human_supply()
         )
     )
 end
@@ -399,6 +424,28 @@ local function apply_and_verify_state(cp_x, cp_y)
     return true
 end
 
+local function resolve_target_cps(ctx)
+    local cp_x = verify_cp(CP_X, ctx.human.TeamRef)
+    if not cp_x then
+        return nil, nil
+    end
+    local cp_y = verify_cp(CP_Y, ctx.human.TeamRef)
+    if not cp_y or cp_x.id == cp_y.id then
+        return nil, nil
+    end
+    return cp_x, cp_y
+end
+
+local function bind_post_arm_hooks()
+    if not created_bound and type(Register_Global_Signal) == 'function' then
+        created_bound = true
+        pcall(Register_Global_Signal, 'TrenchObjectCreated', on_trench_created)
+    end
+    if type(V2Engine) == 'table' and type(V2Engine.On_Before_Cache_Tactical) == 'function' then
+        pcall(V2Engine.On_Before_Cache_Tactical, teardown)
+    end
+end
+
 local function arm_grid_after_template()
     if armed or in_battle then
         return
@@ -407,9 +454,8 @@ local function arm_grid_after_template()
     if not ctx or not verify_template_and_debit(ctx) then
         return
     end
-    local cp_x = verify_cp(CP_X, ctx.human.TeamRef)
-    local cp_y = cp_x and verify_cp(CP_Y, ctx.human.TeamRef) or nil
-    if not cp_x or not cp_y or cp_x.id == cp_y.id then
+    local cp_x, cp_y = resolve_target_cps(ctx)
+    if not cp_x then
         return
     end
     local bit_g1, mask_g1 = discover_region_bit(REGION_G1)
@@ -441,13 +487,7 @@ local function arm_grid_after_template()
         teardown()
         return
     end
-    if not created_bound and type(Register_Global_Signal) == 'function' then
-        created_bound = true
-        pcall(Register_Global_Signal, 'TrenchObjectCreated', on_trench_created)
-    end
-    if type(V2Engine) == 'table' and type(V2Engine.On_Before_Cache_Tactical) == 'function' then
-        pcall(V2Engine.On_Before_Cache_Tactical, teardown)
-    end
+    bind_post_arm_hooks()
 end
 
 local function snapshot_before_template()

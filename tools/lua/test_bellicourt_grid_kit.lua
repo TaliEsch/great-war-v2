@@ -7,13 +7,13 @@ local SCRIPT_PATH = arg and arg[1] or 'tools/lua/V2_TESTBellicourtGrid.lua'
 local CHOICE_01 = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_01_Continue'
 local CHOICE_02 = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_02_Continue'
 
-local TEMPLATE_SITES = {
-    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = 7620 },
-    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = 9220 },
-    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -1980 },
-    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -380 },
-    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -9980 },
-    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -8380 },
+local NORTH_Y_SUFFIX = {
+    { 7620, '05' },
+    { 9220, '04' },
+    { -1980, '05' },
+    { -380, '04' },
+    { -9980, '05' },
+    { -8380, '04' },
 }
 
 local function has_log(logs, needle)
@@ -43,25 +43,106 @@ local function populate_template_buildings(buildings, human_ref, ai_ref, cfg)
     buildings[#buildings + 1] = {
         id = 800,
         owner = ai_ref,
-        kind = TEMPLATE_SITES[1].kind,
-        x = TEMPLATE_SITES[1].x,
-        y = TEMPLATE_SITES[1].y,
+        kind = 'FIRING_TRENCH_BASIC_' .. NORTH_Y_SUFFIX[1][2],
+        x = 4820,
+        y = NORTH_Y_SUFFIX[1][1],
     }
-    local count = cfg.template_count or #TEMPLATE_SITES
+    local count = cfg.template_count or #NORTH_Y_SUFFIX
     for i = 1, count do
-        local s = TEMPLATE_SITES[i]
+        local row = NORTH_Y_SUFFIX[i]
         local owner = (cfg.opponent_sixth and i == 6) and ai_ref or human_ref
-        buildings[#buildings + 1] = { id = 900 + i, owner = owner, kind = s.kind, x = s.x, y = s.y }
+        buildings[#buildings + 1] = {
+            id = 900 + i,
+            owner = owner,
+            kind = 'FIRING_TRENCH_BASIC_' .. row[2],
+            x = 4820,
+            y = row[1],
+        }
     end
 end
 
-local function make_bellicourt_env(opts)
-    local cfg = type(opts) == 'table' and opts or {}
-    local logs, vetoes, cache_cbs, signals, buildings = {}, {}, {}, {}, {}
+local function make_pg_game(reg_names, buildings, cp_y, cfg, get_supply)
+    return {
+        Get_Terrain_Region_Name = function(bit)
+            return reg_names[bit]
+        end,
+        Get_Terrain_Region_Bits_At_Location = site_mask,
+        Get_Player_Currency = get_supply,
+        Get_Object_Type_Name = function(o)
+            return o.kind or 'FIRING_TRENCH_BASIC'
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Create_ObjectSet = function()
+            return { items = {} }
+        end,
+        Collect_Objects_By_Classification = function(set, cls)
+            if cls == 'Building' then
+                for i = 1, #buildings do
+                    set.items[#set.items + 1] = buildings[i]
+                end
+            end
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set.items[i]
+            end
+        end,
+        Is_Object_In_State = function(o, st)
+            EngineMocks.assert_valid_object_state(st)
+            if cfg.cp_y_nil and o == cp_y then
+                return nil
+            end
+            return type(o) == 'table' and o.states[st] == true
+        end,
+    }
+end
+
+local function make_v2_engine(logs, vetoes, cache_cbs, cfg)
+    return {
+        Log = function(level, text)
+            check(level == 'INFO', 'INFO level only')
+            logs[#logs + 1] = text
+            return true
+        end,
+        Clear_Work_Veto_Circles = function()
+            for i = #vetoes, 1, -1 do
+                vetoes[i] = nil
+            end
+            return true
+        end,
+        Add_Work_Veto_Circle = function(x, y, r, mask)
+            vetoes[#vetoes + 1] = { x = x, y = y, r = r, mask = mask }
+            return true, #vetoes
+        end,
+        Check_Structure_Placement = function(_, _, x, y, _)
+            if cfg.illegal_site and cfg.illegal_site[1] == x and cfg.illegal_site[2] == y then
+                return false, 'terrain_blocked', 5
+            end
+            return true, 'ok', 0
+        end,
+        On_Before_Cache_Tactical = function(cb)
+            cache_cbs[#cache_cbs + 1] = cb
+            return true
+        end,
+    }
+end
+
+local function opt_or(val, fallback)
+    if val ~= nil then
+        return val
+    end
+    return fallback
+end
+
+local function make_cps(cfg)
     local cp_x = {
         id = 101,
         name = 'CAPTURE_POINT_GERMAN_01_000',
-        team = cfg.cp_x_team ~= nil and cfg.cp_x_team or 0,
+        team = opt_or(cfg.cp_x_team, 0),
         x = 320,
         y = 400,
         states = {},
@@ -69,21 +150,26 @@ local function make_bellicourt_env(opts)
     local cp_y = {
         id = 102,
         name = 'CAPTURE_POINT_GERMAN_02_000',
-        team = cfg.cp_y_team ~= nil and cfg.cp_y_team or 0,
+        team = opt_or(cfg.cp_y_team, 0),
         x = 4200,
         y = -8380,
         states = cfg.cp_y_marked and { V2_HeldGroundNoBuild = true } or {},
     }
-    local objs = { [cp_x.name] = cp_x, [cp_y.name] = cp_y }
-    local reg_names = cfg.reg_names
-        or {
-            [23] = 'Capturable_Region_German_01',
-            [24] = 'Capturable_Region_German_02',
-            [27] = 'Capturable_Region_German_Home',
-        }
-    local human_ref = { id = cfg.human_id ~= nil and cfg.human_id or 2001 }
-    local ai_ref = { id = cfg.ai_id ~= nil and cfg.ai_id or 2002 }
-    local supply = cfg.supply or 6750
+    return cp_x, cp_y, { [cp_x.name] = cp_x, [cp_y.name] = cp_y }
+end
+
+local function make_bellicourt_env(opts)
+    local cfg = type(opts) == 'table' and opts or {}
+    local logs, vetoes, cache_cbs, signals, buildings = {}, {}, {}, {}, {}
+    local cp_x, cp_y, objs = make_cps(cfg)
+    local reg_names = opt_or(cfg.reg_names, {
+        [23] = 'Capturable_Region_German_01',
+        [24] = 'Capturable_Region_German_02',
+        [27] = 'Capturable_Region_German_Home',
+    })
+    local human_ref = { id = opt_or(cfg.human_id, 2001) }
+    local ai_ref = { id = opt_or(cfg.ai_id, 2002) }
+    local supply = opt_or(cfg.supply, 6750)
     local stock_events, timers = 0, {}
     local env = sandbox()
     env.require = function(name)
@@ -147,45 +233,9 @@ local function make_bellicourt_env(opts)
         SideAInfo = { FactionRef = cfg.human_faction or 'Faction2', TeamRef = 0, PlayerRef = human_ref },
         SideBInfo = { FactionRef = cfg.ai_faction or 'Faction1', TeamRef = 1, PlayerRef = ai_ref },
     }
-    env.PGGame = {
-        Get_Terrain_Region_Name = function(bit)
-            return reg_names[bit]
-        end,
-        Get_Terrain_Region_Bits_At_Location = site_mask,
-        Get_Player_Currency = function()
-            return supply
-        end,
-        Get_Object_Type_Name = function(o)
-            return o.kind or 'FIRING_TRENCH_BASIC'
-        end,
-        Get_Object_Owner_Player = function(o)
-            return o.owner
-        end,
-        Create_ObjectSet = function()
-            return { items = {} }
-        end,
-        Collect_Objects_By_Classification = function(set, cls)
-            if cls == 'Building' then
-                for i = 1, #buildings do
-                    set.items[#set.items + 1] = buildings[i]
-                end
-            end
-        end,
-        ObjectSet_Values = function(set)
-            local i = 0
-            return function()
-                i = i + 1
-                return set.items[i]
-            end
-        end,
-        Is_Object_In_State = function(o, st)
-            EngineMocks.assert_valid_object_state(st)
-            if cfg.cp_y_nil and o == cp_y then
-                return nil
-            end
-            return type(o) == 'table' and o.states[st] == true
-        end,
-    }
+    env.PGGame = make_pg_game(reg_names, buildings, cp_y, cfg, function()
+        return supply
+    end)
     env.PGServer = {
         Add_Object_State = function(o, st)
             EngineMocks.assert_valid_object_state(st)
@@ -198,33 +248,7 @@ local function make_bellicourt_env(opts)
             o.states[st] = false
         end,
     }
-    env.V2Engine = {
-        Log = function(level, text)
-            check(level == 'INFO', 'INFO level only')
-            logs[#logs + 1] = text
-            return true
-        end,
-        Clear_Work_Veto_Circles = function()
-            for i = #vetoes, 1, -1 do
-                vetoes[i] = nil
-            end
-            return true
-        end,
-        Add_Work_Veto_Circle = function(x, y, r, mask)
-            vetoes[#vetoes + 1] = { x = x, y = y, r = r, mask = mask }
-            return true, #vetoes
-        end,
-        Check_Structure_Placement = function(_, _, x, y, _)
-            if cfg.illegal_site and cfg.illegal_site[1] == x and cfg.illegal_site[2] == y then
-                return false, 'terrain_blocked', 5
-            end
-            return true, 'ok', 0
-        end,
-        On_Before_Cache_Tactical = function(cb)
-            cache_cbs[#cache_cbs + 1] = cb
-            return true
-        end,
-    }
+    env.V2Engine = make_v2_engine(logs, vetoes, cache_cbs, cfg)
     env.ServerTacticalStrategicScriptEvent_Handler = function(data)
         stock_events = stock_events + 1
         if type(data) == 'table' and data.ScriptString == CHOICE_01 then
@@ -233,7 +257,7 @@ local function make_bellicourt_env(opts)
         end
         return 'ev_ok'
     end
-    env.GamePhaseStarted_Handler = function()
+    env.GamePhaseStarted_Handler = function(_data)
         return 'phase_ok'
     end
     loader(SCRIPT_PATH, env)
@@ -296,7 +320,8 @@ local function test_bellicourt_grid_positive_and_teardown()
     check(
         has_log(
             c.logs,
-            'HG GRID template owner_id=2001 matched=6/6 supply_before=6750 supply_after=6738 debit=12 new_player_works=6'
+            'HG GRID template owner_id=2001 matched=6/6'
+                .. ' supply_before=6750 supply_after=6738 debit=12 new_player_works=6'
         ),
         'verifies exact 6 player sites, human owner_id=2001, and 12 Supply debit'
     )
