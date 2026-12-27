@@ -120,6 +120,8 @@ if [[ $(grep -c ready events) -ge 3 && ! -f seen && -f .game-session-net ]]; the
   case ${REQUEST:-} in
     stop) echo '11:39:42.105 248971.31 STOP unchanged notice' >>play-evidence/P64b/phase.log
           echo 'no more actions' >>play-evidence/P64b/phase.log; touch cancelled;;
+    crash) echo '00:06:45Z 26_b2_loaded shows CRASH DIALOG' >>play-evidence/P64b/phase.log
+           echo 'next action' >>play-evidence/P64b/phase.log; touch cancelled;;
     truncate) : >play-evidence/P64b/phase.log;;
     swap) mv play-evidence/P64b/phase.log old; touch play-evidence/P64b/phase.log;;
     disconnect) rm play-evidence/P64b/phase.log;;
@@ -304,6 +306,28 @@ exit 1""",
         self.assertEqual(events[3:-3], ["-TERM", "-KILL"])
         self.assertEqual(events[-3:], ["remove", "restore", "check"])
         self.assertNotIn("game stopped: time limit", result.stdout)
+
+    def assert_crash_stop(self, **settings):
+        result, events = self.play(**settings)
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn("stop reason=operator need=active got=stop-or-crash", result.stdout)
+        self.assertNotIn("game ended: closed", result.stdout)
+        self.assertNotIn("capture", events)
+        self.assertNotIn("register", events)
+        self.assertEqual(events[-3:], ["remove", "restore", "check"])
+        return events
+
+    def test_crash_instead_of_stop(self):
+        events = self.assert_crash_stop(REQUEST="crash", DRAIN="lingering")
+        self.assertIn("-TERM", events)
+        self.assertIn("-KILL", events)
+
+    def test_crash_at_teardown(self):
+        path = self.root / "game-session"
+        teardown = "teardown_isolation || exit 75"
+        self.assertEqual(path.read_text().count(teardown), 1)
+        path.write_text(path.read_text().replace(teardown, teardown + '\necho "Crashed!" >>"$phase"'))
+        self.assert_crash_stop()
 
     def test_spike_during_stop_drain(self):
         # Longer than the whole simulated drain. Escalation cannot be the grace timeout.

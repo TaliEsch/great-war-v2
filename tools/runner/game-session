@@ -154,8 +154,12 @@ operator_active() {
     # Cover the quiet 180 s startup window plus 45 s for marker and frame delays.
     if (( SECONDS - progress >= 225 )); then echo 'operator progress expired'; return 1; fi
     # Re-read the bounded log: a later line must never hide the stop request.
-    LC_ALL=C timeout -k 1 1 grep -awq STOP -- "$phase" || rc=$?
-    if (( rc == 0 )); then echo 'operator STOP'; fi
+    # A crash report can precede (or replace) the operator's explicit command.
+    LC_ALL=C timeout -k 1 1 grep -aEwq 'STOP|[Cc][Rr][Aa][Ss][Hh]([Ee][Dd])?' -- "$phase" || rc=$?
+    if (( rc == 0 )); then
+        echo 'operator STOP'
+        echo 'stop reason=operator need=active got=stop-or-crash'
+    fi
     (( rc == 1 ))
 }
 check_operator() {
@@ -444,6 +448,8 @@ while :; do
 done
 launched=0
 teardown_isolation || exit 75
+# A final report can arrive while the isolated screen is closing.
+check_operator
 echo 'game ended: closed'
 if [[ $mode == --capture-fixture ]]; then
     admit
