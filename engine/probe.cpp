@@ -131,14 +131,14 @@ int format_step_line1(std::array<char, 256>& line, DWORD step, HostKind kind, DW
                      pin.error);
 }
 int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kind, const ArmedStatus& status) {
-    if (kind == HostKind::kClient) {
-        return _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=client_host log_only=%lu "
-            "hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err),
-            status.shutdown);
+    if (kind == HostKind::kClient || step == 3UL) {
+        const char* const mode = kind == HostKind::kClient ? "client_host" : "bridge";
+        return _snprintf(line2.data(), line2.size(),
+                         "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=%s log_only=%lu "
+                         "hooks=%lu hook_err=%s armed=0 shutdown=%lu\n",
+                         status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
+                         spec_err_name(status.obs.spec_err), mode, status.log_only, status.obs.hooks,
+                         hook_err_name(status.obs.hook_err), status.shutdown);
     }
     if (step == 4UL) {
         return _snprintf(
@@ -148,15 +148,6 @@ int format_disarmed_line2(std::array<char, 352>& line2, DWORD step, HostKind kin
             status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
             spec_err_name(status.obs.spec_err), status.table_ok, maps::table_err_name(status.table_err), status.entries,
             status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err), status.shutdown);
-    }
-    if (step == 3UL) {
-        return _snprintf(
-            line2.data(), line2.size(),
-            "host=%lu host_abi=%lu module=%lu module_abi=%lu spec=%lu spec_err=%s mode=bridge log_only=%lu hooks=%lu "
-            "hook_err=%s armed=0 shutdown=%lu\n",
-            status.host, status.host_abi, status.obs.module, status.obs.module_abi, status.obs.spec_ok,
-            spec_err_name(status.obs.spec_err), status.log_only, status.obs.hooks, hook_err_name(status.obs.hook_err),
-            status.shutdown);
     }
     if (step == 2UL) {
         return _snprintf(
