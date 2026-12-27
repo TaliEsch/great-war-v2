@@ -1,34 +1,79 @@
 -- Tactical entry for the mapped 1916 campaigns. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
 -- Stock supplies its own campaign heading only for maps in InstanceInfo.
-local function notices(data, field, attacking)
-    local route = data.routes[field.region]
-    local site = data.sites[route.sites[field.depth]]
-    local title
-    if not site.stock then
-        assert(site.instance == field.instance, 'changed field')
-        title = (attacking and 'Attacking ' or 'Defending ') .. site.title
+local function field_title(data, field, attacking)
+    local route = type(data) == 'table' and data.routes and data.routes[field.region] or nil
+    local site = route and data.sites and data.sites[route.sites[field.depth]] or nil
+    if not site or site.stock then
+        return nil
     end
-    local shown = false
-    local function hide()
-        if shown then
-            Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
-            shown = false
+    assert(site.instance == field.instance, 'changed field')
+    return (attacking and 'Attacking ' or 'Defending ') .. site.title
+end
+local function make_hud()
+    local state = { title = nil, march = nil, held = nil, shown = false }
+    local function render()
+        if state.march == nil and state.held == nil then
+            if state.shown then
+                Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+                state.shown = false
+            end
+            return
         end
-    end
-    local function show(text)
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
-        assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
-        if title then
-            -- Stock campaign adds the heading immediately before the checked row 2.
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', title, false)
+        assert(row == 'designerTextListBoxrow2', 'HUD')
+        local row1, row2
+        if state.march ~= nil then
+            row2 = state.march
+            if state.title then
+                row1 = state.held or state.title
+            end
+        else
+            row1 = state.title
+            row2 = state.held
         end
-        Misc.ListBoxText_Set_Text('designerTextListBox', row, text, false)
-        shown = true
+        if type(row1) == 'string' then
+            -- Stock campaign adds the heading immediately before the checked row 2.
+            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
+        end
+        assert(type(row2) == 'string', 'HUD')
+        Misc.ListBoxText_Set_Text('designerTextListBox', row, row2, false)
+        state.shown = true
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
-        return true
     end
-    return show, hide
+    return {
+        bind_march = function(title)
+            state.title = title
+            return function(text)
+                local row = Phase01_ObjectiveObjects.Bonus_02.Obj
+                assert(row == 'designerTextListBoxrow2' and #text <= 38, 'HUD')
+                state.march = text
+                render()
+                return true
+            end, function()
+                state.march = nil
+                render()
+            end
+        end,
+        show_held = function(text, title)
+            if type(text) ~= 'string' or #text == 0 or #text > 38 then
+                return false
+            end
+            if state.title == nil and type(title) == 'string' and #title > 0 then
+                state.title = title
+            end
+            state.held = text
+            render()
+            return true
+        end,
+        hide_held = function()
+            if state.held == nil then
+                return
+            end
+            state.held = nil
+            render()
+        end,
+    }
 end
 local function debit(player, price)
     assert(price == 1, 'unexpected price')
@@ -161,18 +206,24 @@ local function returning(leaf, routes)
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end
-local HG_MARKERS = {
-    V2_HeldGround_NoBuild_Zone = true,
-    V2_HeldGround_SpawnNotice = true,
-}
-local function spawn_hg_marker(player, kind, x, y)
-    assert(HG_MARKERS[kind] == true, 'disallowed marker')
-    if type(PGServer.Create_Object) ~= 'function' then
+local function held_title(env, base_game, locate)
+    local ok_f, field = pcall(locate)
+    if not ok_f or type(field) ~= 'table' then
         return nil
     end
-    return PGServer.Create_Object(player, kind, x, y, 0, false)
+    local md = type(MapData) == 'table' and MapData or nil
+    local human = md and type(md.SideAInfo) == 'table' and md.SideAInfo.PlayerRef or nil
+    if not human or type(base_game.Get_Player_Faction) ~= 'function' then
+        return nil
+    end
+    local ok_fac, fac = pcall(base_game.Get_Player_Faction, human)
+    if not ok_fac or type(fac) ~= 'string' then
+        return nil
+    end
+    local ok_t, title = pcall(field_title, env.depthData, field, field.attacker == fac .. '_Strategic')
+    return ok_t and title or nil
 end
-local function hg_host(link, base_game, locate, ticket, remove_work, is_restoring)
+local function hg_host(link, base_game, locate, ticket, ops)
     local game = {}
     for k, v in pairs(base_game) do
         game[k] = v
@@ -215,9 +266,10 @@ local function hg_host(link, base_game, locate, ticket, remove_work, is_restorin
         ticket = ticket,
         human = Is_Player_Human,
         timers = timers,
-        spawn_marker = spawn_hg_marker,
-        remove_work = remove_work,
-        is_restoring = is_restoring,
+        show_notice = ops.show_notice,
+        hide_notice = ops.hide_notice,
+        remove_work = ops.remove_work,
+        is_restoring = ops.is_restoring,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -265,6 +317,7 @@ local function install()
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
     local driver, hg_driver, active, restored_ready, uncertain_place
+    local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
     local function is_restoring()
         if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
@@ -334,8 +387,18 @@ local function install()
             pcall(hg_driver.on_close)
         end
         hg_driver = nil
-        local opened =
-            env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, remove_work, is_restoring))
+        local title = held_title(env, base_game, locate)
+        local opened = env.held_ground_rt.open(
+            env,
+            hg_host(link, base_game, locate, ticket, {
+                remove_work = remove_work,
+                is_restoring = is_restoring,
+                show_notice = function(text)
+                    return hud.show_held(text, title)
+                end,
+                hide_notice = hud.hide_held,
+            })
+        )
         if opened then
             hg_driver = opened
             if uncertain_place then
@@ -386,7 +449,7 @@ local function install()
         assert(Register_Global_Signal('ObjectSelected', select), 'selection unavailable')
         assert(Register_Global_Signal('ObjectUnselected', release), 'release unavailable')
         local hide
-        host.notice, hide = notices(env.depthData, offer.target, attacking)
+        host.notice, hide = hud.bind_march(field_title(env.depthData, offer.target, attacking))
         host.editable = function(x, y)
             return not hg_driver or hg_driver.can_edit_work(x, y)
         end

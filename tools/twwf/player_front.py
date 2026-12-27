@@ -20,8 +20,6 @@ ORNES = "Data/XML/V2_Ornes.xml"
 GROUND = "Data/XML/V2_GroundEffects.xml"
 BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
-HELD_GROUND_XML = "Data/XML/V2_HeldGround.xml"
-HELD_GROUND_TEXT = "mod/Data/Text/V2_HeldGround.tsv"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
 TACTICAL_AI_FILES = (
     pkg.AI_ENTRY,
@@ -47,7 +45,7 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 ADAPTERS = {
     "V2_FirstField": "380e85083adf1dd834986d8badc5bfb1e53445af626817c4a3f27f3ee0ad62c4",
     "V2_MarchLaunch": "9159f9893acdcb9dbb62cb431079cd6a1673dac6915d00a4eb17a8cb854f61ac",
-    "V2_MarchOrders": "902a2caeb1169d41d59f782efb6943d5bd153f7bd5d8415e132e44c82f93206c",
+    "V2_MarchOrders": "188812b2bbfcfe405c01456449bfec7ac7fa6aa02cf7f490a366f76b24ba202b",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -216,7 +214,7 @@ def _captions(rev, files):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
-    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread, HELD_GROUND_TEXT])
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
@@ -226,9 +224,7 @@ def _captions(rev, files):
     pkg.require(card[0] == labels[0])
     extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[bread]))})
     pkg.require(extra[0] == labels[0])
-    hg_text = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(docs[HELD_GROUND_TEXT]))})
-    pkg.require(hg_text[0] == labels[0])
-    combined = labels + card[1:] + extra[1:] + hg_text[1:]
+    combined = labels + card[1:] + extra[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
 
@@ -273,7 +269,7 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    xml_paths = (BOMBERS, HELD_GROUND_XML)
+    xml_paths = (BOMBERS,)
     existing = {k.casefold() for k in files}
     for xml_path in xml_paths:
         pkg.require(xml_path.casefold() not in existing)

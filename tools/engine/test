@@ -352,11 +352,11 @@ check_step4_case() (
         step4-positive)
             write_s4_base step3-write-spec step4-write-spec
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=1 hooks=9 hook_err=none armed=1 shutdown=0' ;;
         step4-writes)
             write_s4_base step3-write-spec-writes step4-write-spec-writes
             line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
-            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=6 hook_err=none armed=1 shutdown=0' ;;
+            line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none table=1 table_err=none entries=6 mode=carryover log_only=0 hooks=9 hook_err=none armed=1 shutdown=0' ;;
     esac
     timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/$exe" "$name" >wine-output 2>&1 || fail "$name: step4 test ($?)"
     shopt -s nullglob dotglob
@@ -381,6 +381,11 @@ check_step4_case() (
         grep -q 'event=df_set_health dry_run=1 obj_id=10 ' "${files[0]}" || fail "$name: hp dry_run"
         grep -q 'event=df_remove dry_run=1 obj_id=10$' "${files[0]}" || fail "$name: remove dry_run"
         grep -q 'event=df_remove_refused reason=occupied obj_id=20$' "${files[0]}" || fail "$name: occ refused"
+        grep -q 'event=df_veto_add dry_run=1 idx=0 x=100 y=200 r=150 count=1$' "${files[0]}" || fail "$name: veto add dry_run"
+        grep -q 'event=df_work_veto action=sell refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell dry_run"
+        grep -q 'event=df_work_veto action=upgrade refused=0 dry_run=1 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade dry_run"
+        grep -q 'event=df_work_veto action=build refused=0 dry_run=1 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build dry_run"
+        grep -q 'event=df_veto_clear dry_run=1 cleared=1$' "${files[0]}" || fail "$name: veto clear dry_run"
         grep -q 'event=df_before_cache region=32$' "${files[0]}" || fail "$name: before_cache"
     elif [[ $name == step4-writes ]]; then
         grep -q 'event=swap .* override=1 reason=override_applied$' "${files[0]}" || fail "$name: swap"
@@ -417,6 +422,11 @@ check_step4_case() (
         grep -q 'event=df_remove_refused reason=unverified obj_id=30$' "${files[0]}" || fail "$name: bad vt refused"
         grep -q 'event=df_remove dry_run=0 obj_id=40 ok=1$' "${files[0]}" || fail "$name: non-trench ok"
         grep -q 'event=df_remove dry_run=0 obj_id=10 ok=1$' "${files[0]}" || fail "$name: remove ok"
+        grep -q 'event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 count=1$' "${files[0]}" || fail "$name: veto add live"
+        grep -q 'event=df_work_veto action=sell refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto sell live"
+        grep -q 'event=df_work_veto action=upgrade refused=1 dry_run=0 obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto upgrade live"
+        grep -q 'event=df_work_veto action=build refused=1 dry_run=0 obj_id=0 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x[0-9a-f]\+$' "${files[0]}" || fail "$name: veto build live"
+        grep -q 'event=df_veto_clear dry_run=0 cleared=32$' "${files[0]}" || fail "$name: veto clear cap"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=0 in_region=1$' "${files[0]}" || fail "$name: strategic exit cached=0"
         grep -q 'event=df_load_save kind=tactical_return kv_cleared=0 caller_rva=0x[0-9a-f]\+ cached=1 in_region=1$' "${files[0]}" || fail "$name: tactical return"
         grep -q 'event=df_load_save kind=manual_load kv_cleared=1 caller_rva=0x[0-9a-f]\+ cached=1 in_region=0$' "${files[0]}" || fail "$name: reset manual load clear"
