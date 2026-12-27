@@ -3,6 +3,7 @@ paths: tools/runner/**, workers/P*, docs/tests/**, ../real-game-run
 
 - Only Tester1 and Tester2 launch their own copies: `../real-game-run --mod <ZIP> [minutes]`. Maximum 120 minutes; keep shorter targets and heat, memory, stall, silence and STOP guards.
 - Separate quiet loads; two games once settled, never three or an editor alongside. Abort on missing, ambiguous or invalid Tctl, ≥95°C or 10 continuous seconds ≥92°C.
+- Editor saves may run beside ordinary checks, never beside a game. Start below 85°C. If an installer test trips `Possible game process`, wait a few seconds and retry through the same guard; never bypass it.
 - Before sealing Gemini prebuilds and checks the final engine bundle. Rehearse end-to-end on recorded game data. Log and omit unsupported objects, not fields.
 - Before launch agree criteria with an independent evaluator: short dispatch normally, formal contract for milestones/releases. Only evaluators grade and promote `features.json`, never lead.
 - Name checkpoints in plan and GO. Capture `P<number>-LABEL`, no run suffix (P234b → `P234-RELAY`), label `[A-Z0-9][A-Z0-9-]{0,31}`, total ≤48 characters. Never prelist: runner registers after sealing. Load only verified registered saves.
