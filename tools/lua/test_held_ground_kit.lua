@@ -1,5 +1,12 @@
--- Offline verification of tools/lua/V2_TESTHeldGround.lua (Battle 1 setup vs Battle 2 pass-through).
+-- Offline verification of tools/lua/V2_TESTHeldGround.lua (Battle 1 setup, 1 s settle wrap,
+-- failure/duplicate-callback single-call guards, Battle 2 pass-through, and real March freeze/store).
 local script_path = (arg and arg[1]) or 'tools/lua/V2_TESTHeldGround.lua'
+local HGData =
+    assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_groundData.lua'), 'load HGData')
+local HG = assert(dofile('mod/Data/luaversions/current/lua/V2/Mechanics/held_ground.lua'), 'load HG')
+local V2HG = assert(dofile('mod/Data/luaversions/current/lua/V2/V2_HeldGround.lua'), 'load V2HG')
+
+local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 
 local function check(ok, msg)
     if not ok then
@@ -14,6 +21,25 @@ local function has_log(logs, needle)
         end
     end
     return false
+end
+
+local function has_log_prefix(logs, prefix)
+    for _, line in ipairs(logs) do
+        if line:sub(1, #prefix) == prefix then
+            return true
+        end
+    end
+    return false
+end
+
+local function count_logs(logs, needle)
+    local n = 0
+    for _, line in ipairs(logs) do
+        if line == needle then
+            n = n + 1
+        end
+    end
+    return n
 end
 
 local function make_kv_getter(opts)
@@ -43,15 +69,18 @@ local function make_timer_api(opts, scheduled)
     end
     local function start_t(handle, repeating, seconds, cb)
         scheduled[#scheduled + 1] = { handle = handle, repeating = repeating, seconds = seconds, cb = cb }
+        if opts.start_timer_error then
+            error('start_timer_failed', 0)
+        end
     end
     return create_t, start_t
 end
 
 local function make_factions(opts)
-    local p_allied = { name = 'allied', human = opts.allied_human == true }
-    local p_german = { name = 'german', human = opts.german_human ~= false }
-    local side_a = { FactionRef = 'Faction1', PlayerRef = p_allied }
-    local side_b = { FactionRef = 'Faction2', PlayerRef = p_german }
+    local p_allied = { name = 'allied', human = opts.allied_human == true, team = 1 }
+    local p_german = { name = 'german', human = opts.german_human ~= false, team = 2 }
+    local side_a = { FactionRef = 'Faction1', PlayerRef = p_allied, TeamRef = 1 }
+    local side_b = { FactionRef = 'Faction2', PlayerRef = p_german, TeamRef = 2 }
     if opts.german_side_a then
         side_a, side_b = side_b, side_a
     end
@@ -60,15 +89,20 @@ end
 
 local function run_case(opts)
     local logs, flips, phases, scheduled, stopped = {}, {}, {}, {}, {}
+    local owners = { CAPTURE_POINT_ALLIED_01_000 = 1, CAPTURE_POINT_GERMAN_01_000 = 2 }
+    local pending_owners = {}
     local cp_a1 = not opts.missing_a1 and { name = 'CAPTURE_POINT_ALLIED_01_000' } or nil
     local cp_g1 = not opts.missing_g1 and { name = 'CAPTURE_POINT_GERMAN_01_000' } or nil
     local armed_flag = false
+    local complete_calls, complete_args = 0, nil
     local side_a, side_b = make_factions(opts)
     local create_t, start_t = make_timer_api(opts, scheduled)
     local env = {
         type = type,
         pcall = pcall,
         tostring = tostring,
+        select = select,
+        unpack = unpack,
         PG = { IsLoad = opts.is_load == true },
         MapData = { CurrentModeStringCheck = opts.mode or 'CAMPAIGN', SideAInfo = side_a, SideBInfo = side_b },
         Phase01_ObjectiveObjects = { MainObjective = { main_timer_count = opts.timer or 1800 } },
@@ -86,6 +120,9 @@ local function run_case(opts)
                 end
                 return name == 'CAPTURE_POINT_GERMAN_01_000' and cp_g1 or nil
             end,
+            Get_Capture_Point_Owning_Team = function(ref)
+                return owners[ref.name]
+            end,
         },
         PGServer = {
             Get_Current_Defender_Strategic_Region = function()
@@ -95,7 +132,15 @@ local function run_case(opts)
                 error('V2_TESTHeldGround must not read border battle_count', 0)
             end,
             Set_Capture_Point_Owning_Team = function(ref, player)
+                if opts.flip_error then
+                    error('flip_c_failed', 0)
+                end
                 flips[#flips + 1] = { cp = ref.name, player = player.name }
+                if opts.delayed_owner then
+                    pending_owners[ref.name] = player.team
+                else
+                    owners[ref.name] = player.team
+                end
             end,
         },
         Create_Timer = create_t,
@@ -110,7 +155,7 @@ local function run_case(opts)
             return opts.human_attacker ~= false
         end,
         Get_Instance_Name = function()
-            return opts.instance or 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
+            return opts.instance or VERDUN_D1
         end,
         Is_Player_Human = function(p)
             return p.human
@@ -122,6 +167,11 @@ local function run_case(opts)
             end
             return 'stock_ok'
         end,
+        MainObjectiveTimerComplete = function(...)
+            complete_calls = complete_calls + 1
+            complete_args = { ... }
+            return 'ended_ok'
+        end,
         require = function(name)
             check(name == 'MapScripts.V2_MarchOrders', 'only imports V2_MarchOrders')
             return function()
@@ -129,22 +179,39 @@ local function run_case(opts)
             end
         end,
     }
-    local chunk = assert(loadfile(script_path))
+    local chunk = assert(loadfile(script_path), 'load V2_TESTHeldGround')
     setfenv(chunk, env)
     chunk()
     local r1 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
     local r2 = env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
-    local flips_before_timer = #flips
+    local flips_before_complete = #flips
+    local scheduled_before_complete = #scheduled
+    local r_end = env.MainObjectiveTimerComplete('tok', 7)
+    if opts.second_complete then
+        env.MainObjectiveTimerComplete('tok2', 8)
+    end
+    local complete_before_timer = complete_calls
     if opts.early_exit then
         env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_POST_BATTLE' })
     end
+    for cp_name, team in pairs(pending_owners) do
+        owners[cp_name] = team
+    end
     for _, t in ipairs(scheduled) do
         t.cb()
+        if opts.fire_timer_twice then
+            t.cb()
+        end
     end
     return {
         r1 = r1,
         r2 = r2,
-        flips_before_timer = flips_before_timer,
+        r_end = r_end,
+        flips_before_complete = flips_before_complete,
+        scheduled_before_complete = scheduled_before_complete,
+        complete_before_timer = complete_before_timer,
+        complete_calls = complete_calls,
+        complete_args = complete_args,
         scheduled = scheduled,
         stopped = stopped,
         timer = env.Phase01_ObjectiveObjects.MainObjective.main_timer_count,
@@ -154,108 +221,161 @@ local function run_case(opts)
     }
 end
 
-local function test_battle1_setup()
-    -- 1a. Battle 1 (no saved df.hg.19.2; never calls Get_Current_Front_Battle_Count)
+local function test_battle1_immediate_and_delayed()
+    -- 1a. Immediate owner update: flips inside MainObjectiveTimerComplete, waits 1 s, reads back twice, ends once
     local b1 = run_case({})
     check(b1.r1 == 'stock_ok' and b1.r2 == 'stock_ok', 'forwards stock phase handler return values')
     check(b1.timer == 45, 'Battle 1 shortens timer to 45 s')
     check(
-        b1.flips_before_timer == 0 and #b1.scheduled == 1 and b1.scheduled[1].seconds == 41,
-        'Battle 1 schedules one-shot live timer at 41 s (4 s positive stock time before 00:00)'
-    )
-    check(b1.scheduled[1].repeating == false, 'Battle 1 flip timer is one-shot')
-    check(#b1.flips == 2, 'Battle 1 flips both flank CPs')
-    check(
-        b1.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000' and b1.flips[1].player == 'german',
-        'Battle 1 flips A1->german'
+        b1.flips_before_complete == 0 and b1.scheduled_before_complete == 0,
+        'Battle 1 waits until MainObjectiveTimerComplete before flipping or starting settle timer'
     )
     check(
-        b1.flips[2].cp == 'CAPTURE_POINT_GERMAN_01_000' and b1.flips[2].player == 'allied',
-        'Battle 1 flips G1->allied'
+        #b1.scheduled == 1 and b1.scheduled[1].seconds == 1 and b1.scheduled[1].repeating == false,
+        'Battle 1 schedules one-shot 1 s settle timer inside MainObjectiveTimerComplete'
+    )
+    check(b1.complete_before_timer == 0 and b1.complete_calls == 1, 'prior complete runs once after settle')
+    check(
+        b1.complete_args[1] == 'tok' and b1.complete_args[2] == 7,
+        'prior complete forwards original arguments'
+    )
+    check(
+        #b1.flips == 2
+            and b1.flips[1].cp == 'CAPTURE_POINT_ALLIED_01_000'
+            and b1.flips[1].player == 'german'
+            and b1.flips[2].cp == 'CAPTURE_POINT_GERMAN_01_000'
+            and b1.flips[2].player == 'allied',
+        'Battle 1 flips A1->german and G1->allied'
+    )
+    check(
+        has_log(b1.logs, 'HG TEST battle1 read1 A1=F2 G1=F1')
+            and has_log(b1.logs, 'HG TEST battle1 read2 A1=F2 G1=F1'),
+        'immediate owner write logs F2/F1 on both read1 and read2'
     )
 
-    -- 1b. Battle 1 real Central Powers layout (human SideA=Faction2, AI SideB=Faction1)
-    local b1_cp = run_case({ german_side_a = true })
-    check(b1_cp.timer == 45 and b1_cp.flips_before_timer == 0, 'CP SideA delays flip to 41 s')
+    -- 1b. Central Powers SideA layout with 1-tick-delayed owner update: read1 sees old, read2 sees new
+    local b1_late = run_case({ german_side_a = true, delayed_owner = true })
+    check(b1_late.complete_before_timer == 0 and b1_late.complete_calls == 1, 'delayed case ends once')
     check(
-        #b1_cp.flips == 2 and b1_cp.flips[1].player == 'german',
-        'CP SideA layout flips both flank CPs with A1->german'
+        has_log(b1_late.logs, 'HG TEST battle1 read1 A1=F1 G1=F2')
+            and has_log(b1_late.logs, 'HG TEST battle1 read2 A1=F2 G1=F1'),
+        '1-tick-delayed owner write logs old owners at read1 and flipped owners at read2'
+    )
+end
+
+local function test_single_call_guards_and_fallbacks()
+    -- 2a. Timer callback firing twice + duplicate MainObjectiveTimerComplete: stock end runs exact once
+    local dup = run_case({ german_side_a = true, fire_timer_twice = true, second_complete = true })
+    check(dup.complete_calls == 1, 'double-firing timer and duplicate trigger call prior complete once')
+    check(count_logs(dup.logs, 'HG TEST battle1 read2 A1=F2 G1=F1') == 1, 'read2 logged once on double fire')
+
+    -- 2b. Failed Start_Timer whose late callback still fires later: immediate fallback runs once, late cb ignored
+    local late_fail = run_case({ german_side_a = true, start_timer_error = true })
+    check(
+        late_fail.complete_before_timer == 1 and late_fail.complete_calls == 1,
+        'failed Start_Timer falls back immediately and ignores late callback'
+    )
+    check(
+        has_log(late_fail.logs, 'HG TEST stop reason=schedule_error need=ok got=start_timer_failed')
+            and count_logs(late_fail.logs, 'HG TEST battle1 read2 A1=F2 G1=F1') == 0,
+        'failed Start_Timer logs schedule_error and suppresses late read2'
+    )
+
+    -- 2c. Flip throw falls back immediately to prior complete once
+    local flip_fail = run_case({ flip_error = true })
+    check(flip_fail.complete_before_timer == 1 and flip_fail.complete_calls == 1, 'flip throw ends battle once')
+    check(
+        has_log(flip_fail.logs, 'HG TEST stop reason=flip_error need=ok got=flip_c_failed'),
+        'flip throw logs canonical flip_error'
     )
 end
 
 local function test_battle2_and_early_exit()
-    -- 2. Battle 2 (df.hg.19.2 exists — whether same border or Metz->Verdun): 100% silent pass-through
+    -- 3a. Battle 2 (df.hg.19.2 exists): 100% silent transparent pass-through
     local b2 = run_case({ german_side_a = true, saved_hg = 'HG1:DF_7_2:19:2:...' })
-    check(b2.timer == 1800 and #b2.scheduled == 0, 'Battle 2 leaves timer untouched')
-    check(#b2.flips == 0 and #b2.logs == 0, 'Battle 2 with df.hg.19.2 stays 100% silent')
+    check(b2.timer == 1800 and #b2.scheduled == 0 and #b2.flips == 0 and #b2.logs == 0, 'Battle 2 stays silent')
+    check(b2.complete_calls == 1 and b2.r_end == 'ended_ok', 'Battle 2 forwards MainObjectiveTimerComplete')
 
-    -- 2b. Early battle exit disarms timer via Stop_Timer and delayed callback never flips
+    -- 3b. Early battle exit before 1 s settle fires: Stop_Timer disarms and delayed cb never calls complete
     local early = run_case({ german_side_a = true, early_exit = true })
     check(#early.scheduled == 1 and #early.stopped == 1, 'early exit calls Stop_Timer once')
     check(
-        early.stopped[1] == early.scheduled[1].handle and #early.flips == 0,
-        'early exit disarms timer and delayed callback never flips'
+        early.stopped[1] == early.scheduled[1].handle and early.complete_calls == 0,
+        'early exit disarms settle timer and suppresses delayed completion'
     )
 end
 
 local function test_refusals()
-    -- 3. Refusal stop logs: unarmed Begin, missing CP, seat mismatch, non-1800 timer, timer API
+    -- 4. Refusal stops still call prior complete immediately and once so the battle always ends
     local unarmed = run_case({ armed = false })
     check(
         #unarmed.flips == 0
+            and unarmed.complete_calls == 1
             and has_log(unarmed.logs, 'HG TEST stop reason=unarmed need=precache_armed got=false'),
-        'unarmed Begin logs canonical stop reason'
+        'unarmed Begin logs canonical stop and ends battle once'
     )
     local missing = run_case({ missing_a1 = true })
     check(
         #missing.flips == 0
+            and missing.complete_calls == 1
             and has_log(missing.logs, 'HG TEST stop reason=missing_cp need=a1_and_g1 got=nil,g1'),
-        'missing CP logs canonical stop reason'
+        'missing CP logs canonical stop and ends battle once'
     )
     local bad_seats = run_case({ allied_human = true, german_human = false })
     check(
         #bad_seats.flips == 0
+            and bad_seats.complete_calls == 1
             and has_log(bad_seats.logs, 'HG TEST stop reason=seats need=human_f2_ai_f1 got=mismatch'),
-        'seat mismatch logs canonical stop reason'
+        'seat mismatch logs canonical stop and still forwards battle end'
     )
     local bad_timer = run_case({ timer = 900 })
     check(
-        #bad_timer.flips == 0 and has_log(bad_timer.logs, 'HG TEST stop reason=timer need=1800 got=900'),
-        'non-1800 timer logs canonical stop reason'
+        #bad_timer.flips == 0
+            and bad_timer.complete_calls == 1
+            and has_log(bad_timer.logs, 'HG TEST stop reason=timer need=1800 got=900'),
+        'non-1800 timer logs canonical stop and still forwards battle end'
     )
     local no_timer_api = run_case({ missing_timer_api = true })
     check(
-        #no_timer_api.flips == 0
+        no_timer_api.complete_before_timer == 1
+            and no_timer_api.complete_calls == 1
             and has_log(
                 no_timer_api.logs,
                 'HG TEST stop reason=timer_api need=Create_Timer+Start_Timer got=missing'
             ),
-        'missing timer API fails closed'
+        'missing timer API falls back immediately and ends battle once'
+    )
+    local nil_handle = run_case({ nil_timer_handle = true })
+    check(
+        nil_handle.complete_before_timer == 1
+            and nil_handle.complete_calls == 1
+            and has_log(nil_handle.logs, 'HG TEST stop reason=timer_handle need=userdata got=nil'),
+        'nil timer handle falls back immediately and ends battle once'
     )
 end
 
 local function test_kv_faults_and_ineligible()
     local kv_fault = run_case({ kv_error = true })
-    check(kv_fault.timer == 1800 and #kv_fault.flips == 0, 'KV throw leaves Battle 1 unarmed')
+    check(kv_fault.timer == 1800 and #kv_fault.flips == 0 and kv_fault.complete_calls == 1, 'KV throw pass')
     check(
         has_log(kv_fault.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=kv_unavailable'),
         'KV read throw logs kv_read'
     )
     local kv_err = run_case({ kv_err_ret = true })
-    check(kv_err.timer == 1800 and #kv_err.flips == 0, 'KV error return leaves Battle 1 unarmed')
+    check(kv_err.timer == 1800 and #kv_err.flips == 0 and kv_err.complete_calls == 1, 'KV err pass')
     check(
         has_log(kv_err.logs, 'HG TEST stop reason=kv_read need=nil_or_packet got=ERR_KV_LOCKED'),
         'KV read error return logs kv_read'
     )
     local no_kv = run_case({ missing_kv_get = true })
-    check(no_kv.timer == 1800 and #no_kv.flips == 0, 'missing KV_Get leaves Battle 1 unarmed')
+    check(no_kv.timer == 1800 and #no_kv.flips == 0 and no_kv.complete_calls == 1, 'missing KV_Get pass')
     check(
         has_log(no_kv.logs, 'HG TEST stop reason=kv_api need=V2Engine.KV_Get got=nil'),
         'missing V2Engine.KV_Get logs kv_api'
     )
     for _, bad_val in ipairs({ '', 123, false }) do
         local bad_kv = run_case({ saved_hg = bad_val })
-        check(bad_kv.timer == 1800 and #bad_kv.flips == 0, 'malformed KV_Get leaves Battle 1 unarmed')
+        check(bad_kv.timer == 1800 and #bad_kv.flips == 0 and bad_kv.complete_calls == 1, 'bad KV value pass')
         check(
             has_log(
                 bad_kv.logs,
@@ -264,20 +384,310 @@ local function test_kv_faults_and_ineligible()
             'malformed KV_Get value logs kv_value'
         )
     end
-
-    -- 4. Reload, wrong map, wrong region: silent pass-through
     for _, bad in ipairs({
         { is_load = true },
         { instance = 'V2_VERDUN_D2_BEAUMONT_1916' },
         { region = 32 },
     }) do
         local res = run_case(bad)
-        check(#res.flips == 0 and #res.logs == 0, 'ineligible case flips and logs nothing')
+        check(#res.flips == 0 and #res.logs == 0 and res.complete_calls == 1, 'ineligible stays silent')
     end
 end
 
-test_battle1_setup()
+local function make_real_march_world(delayed_owner)
+    local kv, logs, pending, settle_timers = {}, {}, {}, {}
+    local p_german = { name = 'german', human = true, team = 2, faction = 'Faction2' }
+    local p_allied = { name = 'allied', human = false, team = 1, faction = 'Faction1' }
+    local side_a = { FactionRef = 'Faction2', PlayerRef = p_german, TeamRef = 2 }
+    local side_b = { FactionRef = 'Faction1', PlayerRef = p_allied, TeamRef = 1 }
+    local cps = {
+        CAPTURE_POINT_ALLIED_01_000 = { id = 11, name = 'CAPTURE_POINT_ALLIED_01_000', team = 1 },
+        CAPTURE_POINT_GERMAN_01_000 = { id = 12, name = 'CAPTURE_POINT_GERMAN_01_000', team = 2 },
+        PLAYER_COMMAND_TRENCH = { id = 13, name = 'PLAYER_COMMAND_TRENCH', team = 1 },
+        GERMAN_COMMAND_TRNCH = { id = 14, name = 'GERMAN_COMMAND_TRNCH', team = 2 },
+    }
+    local by_id = {}
+    for _, cp in pairs(cps) do
+        by_id[cp.id] = cp
+    end
+    local api = {
+        Log = function(_, text)
+            logs[#logs + 1] = text
+            return true
+        end,
+        KV_Get = function(k)
+            return kv[k]
+        end,
+        KV_Set = function(k, v)
+            kv[k] = v
+            return true
+        end,
+        KV_Del = function(k)
+            local had = kv[k] ~= nil
+            kv[k] = nil
+            return had
+        end,
+    }
+    local base_game = {
+        Get_Object_By_Name = function(name)
+            return cps[name]
+        end,
+        Get_Object_ID = function(obj)
+            return obj.id
+        end,
+        Is_Object_Valid = function(obj)
+            return obj ~= nil
+        end,
+        Get_Player_Faction = function(p)
+            return p.faction
+        end,
+    }
+    return {
+        kv = kv,
+        logs = logs,
+        pending = pending,
+        settle_timers = settle_timers,
+        side_a = side_a,
+        side_b = side_b,
+        cps = cps,
+        by_id = by_id,
+        api = api,
+        base_game = base_game,
+        delayed_owner = delayed_owner,
+    }
+end
+
+local function run_real_march_freeze_and_store(delayed_owner)
+    local w = make_real_march_world(delayed_owner)
+    local stock_calls, stock_arg, hg_spec = 0, nil, nil
+    local env
+    env = {
+        type = type,
+        pcall = pcall,
+        pairs = pairs,
+        ipairs = ipairs,
+        tostring = tostring,
+        assert = assert,
+        error = error,
+        print = function() end,
+        select = select,
+        unpack = unpack,
+        PG = { IsLoad = false },
+        MapData = {
+            CurrentModeStringCheck = 'CAMPAIGN',
+            SideAInfo = w.side_a,
+            SideBInfo = w.side_b,
+            MainTimer = { kind = 'main' },
+        },
+        Phase01_ObjectiveObjects = {
+            MainObjective = { main_timer_count = 1800 },
+            Bonus_02 = { Obj = 'designerTextListBoxrow2' },
+        },
+        V2Engine = {
+            Log = w.api.Log,
+            KV_Get = w.api.KV_Get,
+            KV_Set = w.api.KV_Set,
+            KV_Del = w.api.KV_Del,
+            Get_Native_Recreate_Suppressed = function()
+                return false
+            end,
+            Remove_Structure = function()
+                return true
+            end,
+        },
+        PGGame = {
+            Get_Object_By_Name = w.base_game.Get_Object_By_Name,
+            Get_Object_By_ID = function(id)
+                return w.by_id[id]
+            end,
+            Get_Capture_Point_Owning_Team = function(ref)
+                return ref.team
+            end,
+            Get_Object_Name = function(ref)
+                return ref.name
+            end,
+            Collect_Objects_By_Type = function() end,
+            Get_Terrain_Region_Bits_At_Location = function()
+                return 0
+            end,
+            Get_Terrain_Region_Name = function()
+                return nil
+            end,
+            Get_Nearest_Passable_Point = function(_, _, x, y)
+                return true, x, y
+            end,
+            Get_Trench_Occupation = function()
+                return 0
+            end,
+            Get_Trench_Max_Occupation = function()
+                return 0
+            end,
+        },
+        PGServer = {
+            Get_Current_Defender_Strategic_Region = function()
+                return 19
+            end,
+            Set_Capture_Point_Owning_Team = function(ref, player)
+                if w.delayed_owner then
+                    w.pending[ref.name] = player.team
+                else
+                    ref.team = player.team
+                end
+            end,
+        },
+        Misc = {
+            ListBoxText_Set_Text = function() end,
+            ListBoxText_Set_Hidden = function() end,
+        },
+        Create_Timer = function()
+            return { kind = 't' }
+        end,
+        Start_Timer = function(handle, repeating, seconds, cb)
+            if not repeating then
+                w.settle_timers[#w.settle_timers + 1] = { handle = handle, seconds = seconds, cb = cb }
+            end
+        end,
+        Stop_Timer = function() end,
+        Get_Timer_Remaining_Time = function()
+            return 0
+        end,
+        Get_Is_Campaign = function()
+            return true
+        end,
+        Get_Is_Human_Attacker = function()
+            return true
+        end,
+        Get_Instance_Name = function()
+            return VERDUN_D1
+        end,
+        Is_Player_Human = function(p)
+            return p.human
+        end,
+        GamePhaseStarted_Handler = function()
+            return 'stock_ok'
+        end,
+        ServerTacticalStrategicScriptEvent_Handler = function() end,
+        MainObjectiveTimerComplete = function(tok)
+            stock_calls = stock_calls + 1
+            stock_arg = tok
+            return 'stock_done'
+        end,
+    }
+    env.require = function(name)
+        if name == 'MapScripts.V2_MarchOrders' then
+            local march = assert(loadfile('tools/lua/return/V2_MarchOrders.lua'), 'load V2_MarchOrders')
+            setfenv(march, env)
+            return march()
+        end
+        if name == 'MapScripts.V2_FirstField' then
+            return function(_, _, _, _, bind_hg)
+                local spec = {}
+                bind_hg(spec)
+                hg_spec = spec
+                return function()
+                    return true
+                end
+            end
+        end
+        if name == 'MapScripts.V2_MarchRules' then
+            return {}
+        end
+        if name == 'V2.V2_HeldGround' then
+            return V2HG
+        end
+        error('unexpected require: ' .. tostring(name))
+    end
+    local chunk = assert(loadfile(script_path), 'load V2_TESTHeldGround')
+    setfenv(chunk, env)
+    chunk()
+    assert(hg_spec ~= nil, 'real V2_MarchOrders bound V2_HeldGround')
+
+    local function copy_tbl(v)
+        if type(v) ~= 'table' then
+            return v
+        end
+        local out = {}
+        for k, val in pairs(v) do
+            out[k] = copy_tbl(val)
+        end
+        return out
+    end
+    local senv = {
+        held_ground_rt = V2HG,
+        held_ground = HG,
+        held_groundData = HGData,
+        depthData = { routes = { [19] = { sites = { [2] = 'VERDUN_D1' } } } },
+        rt = { util = { copy = copy_tbl, deep_copy = copy_tbl } },
+        log = function(text)
+            w.logs[#w.logs + 1] = text
+            return true
+        end,
+    }
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+        holder = 'Faction1_Strategic',
+    }
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_PRE_BATTLE' })
+    local drv = assert(
+        hg_spec.open(senv, w.api, w.base_game, function()
+            return field
+        end, 'DF_REAL_1'),
+        'open real HG driver'
+    )
+    env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' })
+    drv.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    env.MainObjectiveTimerComplete('end_tok')
+    check(stock_calls == 0 and #w.settle_timers == 1, 'real March freeze waits for 1 s settle timer')
+    for cp_name, team in pairs(w.pending) do
+        w.cps[cp_name].team = team
+    end
+    w.settle_timers[1].cb()
+    w.settle_timers[1].cb()
+    check(stock_calls == 1 and stock_arg == 'end_tok', 'stock MainObjectiveTimerComplete runs once')
+    drv.on_close()
+    local hg_book = V2HG.standing_resume(senv, w.api, nil, 'DF_REAL_1', 'DF_REAL_2', field, 'return')
+    V2HG.standing_publish(senv, w.api, 'DF_REAL_2', hg_book)
+    return w
+end
+
+local function test_real_march_freeze_and_storage()
+    for _, delayed in ipairs({ false, true }) do
+        local w = run_real_march_freeze_and_store(delayed)
+        local expect_read1 = delayed and 'HG TEST battle1 read1 A1=F1 G1=F2'
+            or 'HG TEST battle1 read1 A1=F2 G1=F1'
+        check(has_log(w.logs, expect_read1), 'real March read1 matches ownership timing')
+        check(has_log(w.logs, 'HG TEST battle1 read2 A1=F2 G1=F1'), 'real March read2 sees both flipped flags')
+        check(
+            has_log_prefix(w.logs, 'HG freeze 19:2 reason=timer_complete count=2'),
+            'real V2_MarchOrders decision freeze records count=2'
+        )
+        check(
+            has_log(w.logs, 'HG close 19:2 frozen=true fallback=false count=2'),
+            'real V2_HeldGround close keeps frozen count=2'
+        )
+        check(
+            has_log_prefix(w.logs, 'HG store 19:2 count=2'),
+            'real V2_HeldGround standing_resume persists count=2'
+        )
+        local decoded =
+            assert(HG.decode_packet(w.kv['df.hg.19.2'], 'DF_REAL_2', HGData), 'decode stored df.hg.19.2')
+        check(
+            decoded.flags.CAPTURE_POINT_ALLIED_01_000 == 'F2'
+                and decoded.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1',
+            'stored df.hg.19.2 packet holds A1=F2 and G1=F1'
+        )
+    end
+end
+
+test_battle1_immediate_and_delayed()
+test_single_call_guards_and_fallbacks()
 test_battle2_and_early_exit()
 test_refusals()
 test_kv_faults_and_ineligible()
+test_real_march_freeze_and_storage()
 print('test_held_ground_kit: PASS')
