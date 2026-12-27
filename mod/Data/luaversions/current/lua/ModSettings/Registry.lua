@@ -17,6 +17,7 @@
 ---@class ModSettingsSpec
 ---@field mod_id string
 ---@field title string
+---@field subtitle string?
 ---@field version string?
 ---@field order number?
 ---@field settings ModSettingsItemSpec[]
@@ -24,6 +25,7 @@
 ---@class ModSettingsRecord
 ---@field mod_id string
 ---@field title string
+---@field subtitle string?
 ---@field version string
 ---@field order number
 ---@field settings ModSettingsItemSpec[]
@@ -350,9 +352,11 @@ function M.register(reg, spec)
     if not items or not by_key then
         return false, err or 'invalid settings'
     end
+    local subtitle = (type(spec.subtitle) == 'string' and #spec.subtitle > 0) and spec.subtitle or nil
     reg.mods[spec.mod_id] = {
         mod_id = spec.mod_id,
         title = spec.title,
+        subtitle = subtitle,
         version = type(spec.version) == 'string' and spec.version or '0.0',
         order = order,
         settings = items,
@@ -567,14 +571,18 @@ function M.encode_spec(spec)
         return nil, err
     end
     local rec = tmp.mods[spec.mod_id]
+    local head_fields = {
+        'SPEC1',
+        esc(rec.mod_id),
+        esc(rec.title),
+        esc(rec.version),
+        tostring(rec.order),
+    }
+    if type(rec.subtitle) == 'string' and #rec.subtitle > 0 then
+        head_fields[6] = esc(rec.subtitle)
+    end
     local lines = {
-        table.concat({
-            'SPEC1',
-            esc(rec.mod_id),
-            esc(rec.title),
-            esc(rec.version),
-            tostring(rec.order),
-        }, '|'),
+        table.concat(head_fields, '|'),
     }
     for i = 1, #rec.settings do
         local it = rec.settings[i]
@@ -637,13 +645,14 @@ function M.decode_spec(payload)
     end
     local lines = split(payload, '\n')
     local head = split(lines[1], '|')
-    if #head ~= 5 or head[1] ~= 'SPEC1' then
+    if (#head ~= 5 and #head ~= 6) or head[1] ~= 'SPEC1' then
         return nil, 'invalid spec header'
     end
     local order = tonumber(head[5])
     if not is_finite_number(order) then
         return nil, 'invalid spec order'
     end
+    local raw_sub = #head == 6 and unesc(head[6]) or ''
     local settings = {}
     for i = 2, #lines do
         local item = decode_item_fields(split(lines[i], '|'))
@@ -655,6 +664,7 @@ function M.decode_spec(payload)
     return {
         mod_id = unesc(head[2]),
         title = unesc(head[3]),
+        subtitle = #raw_sub > 0 and raw_sub or nil,
         version = unesc(head[4]),
         order = order,
         settings = settings,

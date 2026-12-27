@@ -113,6 +113,9 @@ probes=(
     mod/Data/luaversions/current/lua/ModSettings/MapRelay.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsStratRelay.lua
     mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsTacRelay.lua
+    mod/Data/luaversions/current/lua/MapScripts/V2_ModSettingsPaintedRelay.lua
+    tools/lua/V2_ModSettingsMarchRelay.lua
+    tools/lua/V2_ModSettingsApproachRelay.lua
     tools/lua/V2_TESTAiCheats.lua
 )
 "$lua" tools/lint/selene-std.lua "$out" "${probes[@]}" "${files[@]}"

@@ -510,6 +510,9 @@
         "require": "fun(name: string): any",
         "MapData": "{SideBInfo?: {PlayerRef?: any}}?"
     },
+    "modsettings_relay_wrap": {
+        "require": "fun(name: string): any"
+    },
     "ai_cheats_witness": {
         "V2Engine": "{Log?: (fun(level: 'INFO', message: string): boolean?, string?)}?"
     },
