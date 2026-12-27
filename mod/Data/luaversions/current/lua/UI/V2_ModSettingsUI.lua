@@ -650,6 +650,8 @@ local function hide_slot_list(list)
     end
 end
 
+local PAGER_NODE_KEYS = { 'prev_btn', 'prev_lbl', 'page_lbl', 'next_btn', 'next_lbl' }
+
 ---@param state ModSettingsUIState
 ---@param hidden boolean
 local function set_pager_hidden(state, hidden)
@@ -657,10 +659,10 @@ local function set_pager_hidden(state, hidden)
     if not pager then
         return
     end
-    local nodes = { pager.prev_btn, pager.prev_lbl, pager.page_lbl, pager.next_btn, pager.next_lbl }
-    for i = 1, #nodes do
-        if nodes[i] then
-            nodes[i]:Set_Hidden(hidden)
+    for i = 1, #PAGER_NODE_KEYS do
+        local node = pager[PAGER_NODE_KEYS[i]]
+        if node then
+            node:Set_Hidden(hidden)
         end
     end
 end
