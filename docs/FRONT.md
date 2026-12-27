@@ -19,12 +19,15 @@ As at Metz, these four regions each open on one of the game’s original battlef
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
 - **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In five more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
 - **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
 - **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
+- **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
+
+At **Longwy** the French advance from the bottom. With two stars, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. Try the farm hollow or the drier saddle beside Grand Bois.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
