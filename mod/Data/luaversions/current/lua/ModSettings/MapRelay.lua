@@ -127,20 +127,12 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
             end
         end)
     end
-    if vstate.listeners_bound then
-        return
-    end
-    vstate.listeners_bound = true
-    local keys = CheatsRule.ordered_keys()
-    for i = 1, #keys do
-        local k = keys[i]
-        Server.on_change(MOD_ID, k, function(_, key, new_val)
-            if vstate.replaying or not Server.is_primary() then
-                return
-            end
-            forward_to_ai(get_ai_player, ai_func_name, key, new_val)
-        end)
-    end
+    Bridge.bind_each_setting(Server, vstate, function(key, new_val)
+        if vstate.replaying or not Server.is_primary() then
+            return
+        end
+        forward_to_ai(get_ai_player, ai_func_name, key, new_val)
+    end)
 end
 
 ---Bind `ModSettings.Server` network reception at script load (before `PG_Load`) and forward

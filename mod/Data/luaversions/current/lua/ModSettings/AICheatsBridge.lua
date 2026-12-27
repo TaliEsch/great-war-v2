@@ -366,20 +366,24 @@ local function read_optional_currency(ai_player)
     return (ok and type(val) == 'number') and val or nil
 end
 
+local function is_fresh_tactical_kv(dec, st)
+    if dec == nil or dec.src ~= 'T' then
+        return false
+    end
+    local st_nonce = type(st) == 'table' and (st.campaign_nonce or 0) or 0
+    if st_nonce <= 0 or dec.campaign_nonce ~= st_nonce then
+        return false
+    end
+    return (dec.kv_seq or 0) > (st.kv_seq or 0)
+end
+
 local function maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
     local raw = kv_read(vstate)
     if raw == nil then
         return st, false
     end
     local dec = CheatsRule.decode_kv(raw, CheatsData)
-    local st_nonce = type(st) == 'table' and (st.campaign_nonce or 0) or 0
-    if
-        dec == nil
-        or dec.src ~= 'T'
-        or st_nonce <= 0
-        or dec.campaign_nonce ~= st_nonce
-        or (dec.kv_seq or 0) <= (st.kv_seq or 0)
-    then
+    if not is_fresh_tactical_kv(dec, st) then
         return st, false
     end
     rt.core.dispatch(rt, root, {
@@ -394,8 +398,8 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
     })
     local updated = get_cheat_slot(root) or st
     vstate.server_synced = false
-    local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
     if has_observer(vstate) then
+        local ai_player = type(ai) == 'table' and ai.AIPlayer or nil
         emit_obs(vstate, {
             kind = 'strat_return',
             kv_applied = true,
@@ -408,31 +412,47 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
     return updated, true
 end
 
+local function clone_values_with(values, key, new_val)
+    local out = {}
+    if type(values) == 'table' then
+        for ck, cv in pairs(values) do
+            out[ck] = cv
+        end
+    end
+    out[key] = new_val
+    return out
+end
+
+local function adopt_pending_return(rt, cur_root, cur_ai, vstate, cur_slot, key, new_val, replay_merged)
+    if cur_slot == nil or not is_tactical_return_active(vstate) then
+        return cur_slot
+    end
+    local adopted, did_adopt = maybe_adopt_tactical_kv(rt, cur_root, cur_slot, vstate, cur_ai)
+    vstate.pending_tactical_return = false
+    if not (did_adopt and type(adopted) == 'table') then
+        return cur_slot
+    end
+    if replay_merged then
+        replay_values_to_server(clone_values_with(adopted.values, key, new_val), vstate)
+        vstate.server_synced = true
+    end
+    return adopted
+end
+
 local function apply_strategic_change(rt, cur_root, cur_ai, vstate, key, new_val, on_update, replay_merged)
-    local cur_slot = get_cheat_slot(cur_root)
-    if cur_slot ~= nil and is_tactical_return_active(vstate) then
-        local adopted, did_adopt = maybe_adopt_tactical_kv(rt, cur_root, cur_slot, vstate, cur_ai)
-        vstate.pending_tactical_return = false
-        if did_adopt and type(adopted) == 'table' then
-            cur_slot = adopted
-            if replay_merged then
-                local merged = {}
-                for ck, cv in pairs(adopted.values) do
-                    merged[ck] = cv
-                end
-                merged[key] = new_val
-                replay_values_to_server(merged, vstate)
-                vstate.server_synced = true
-            end
-        end
-    end
-    local next_probe = { values = {} }
-    if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
-        for ck, cv in pairs(cur_slot.values) do
-            next_probe.values[ck] = cv
-        end
-    end
-    next_probe.values[key] = new_val
+    local cur_slot = adopt_pending_return(
+        rt,
+        cur_root,
+        cur_ai,
+        vstate,
+        get_cheat_slot(cur_root),
+        key,
+        new_val,
+        replay_merged
+    )
+    local next_probe = {
+        values = clone_values_with(type(cur_slot) == 'table' and cur_slot.values or nil, key, new_val),
+    }
     local payload = { key = key, value = new_val }
     if CheatsRule.has_stock_override(next_probe, CheatsData) then
         payload.difficulty = read_difficulty()
@@ -449,8 +469,8 @@ local function apply_strategic_change(rt, cur_root, cur_ai, vstate, key, new_val
     kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData, 'S'))
     local resolved = resolve_from_slot(updated)
     apply_strategic_effects(rt, cur_root, cur_ai, resolved, vstate)
-    local ai_player = type(cur_ai) == 'table' and cur_ai.AIPlayer or nil
     if has_observer(vstate) then
+        local ai_player = type(cur_ai) == 'table' and cur_ai.AIPlayer or nil
         emit_obs(vstate, {
             kind = 'strat_set',
             key = key,
@@ -468,30 +488,37 @@ local function apply_strategic_change(rt, cur_root, cur_ai, vstate, key, new_val
     return resolved, CheatsData
 end
 
-local function bind_server_listeners(rt, root, ai, vstate, on_update)
-    if vstate.listeners_bound then
+---Bind one `on_change` callback per ordered AI Cheat key on the caller's `Server` instance.
+---@param srv table
+---@param vstate table
+---@param on_key_change fun(key: string, new_val: any)
+function M.bind_each_setting(srv, vstate, on_key_change)
+    if
+        type(srv) ~= 'table'
+        or type(srv.on_change) ~= 'function'
+        or type(vstate) ~= 'table'
+        or type(on_key_change) ~= 'function'
+        or vstate.listeners_bound
+    then
         return
     end
     vstate.listeners_bound = true
     local keys = CheatsRule.ordered_keys()
     for i = 1, #keys do
         local k = keys[i]
-        Server.on_change(MOD_ID, k, function(_, key, new_val)
-            if vstate.replaying_save then
-                return
-            end
-            apply_strategic_change(
-                rt,
-                vstate.root or root,
-                vstate.ai or ai,
-                vstate,
-                key,
-                new_val,
-                on_update,
-                true
-            )
+        srv.on_change(MOD_ID, k, function(_, key, new_val)
+            on_key_change(key, new_val)
         end)
     end
+end
+
+local function bind_server_listeners(rt, root, ai, vstate, on_update)
+    M.bind_each_setting(Server, vstate, function(key, new_val)
+        if vstate.replaying_save then
+            return
+        end
+        apply_strategic_change(rt, vstate.root or root, vstate.ai or ai, vstate, key, new_val, on_update, true)
+    end)
 end
 
 local function ensure_strategic_slot(rt, root, ai, vstate)

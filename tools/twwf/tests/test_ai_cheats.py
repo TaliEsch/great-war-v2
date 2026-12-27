@@ -128,6 +128,47 @@ class AICheatsTests(unittest.TestCase):
         for name in entries:
             self.assertIn(name, stock_types, f"Unknown stock damage type: {name}")
 
+    def _assert_kit_tamper_refusals(self, files, kv_bytes):
+        """Verify tamper, missing files, forbidden witness globals, and GameConstants are rejected."""
+        tampered = dict(files)
+        tampered[ai_cheats.KV_ADAPTER_PATH] = kv_bytes + b"\n"
+        with self.assertRaisesRegex(ValueError, "pin mismatch"):
+            ai_cheats.check_kit(tampered)
+
+        absent = {k: v for k, v in files.items() if k != ai_cheats.KV_ADAPTER_PATH}
+        with self.assertRaisesRegex(ValueError, "missing pinned"):
+            ai_cheats.check_kit(absent)
+
+        bad_witness_kv_get = dict(files)
+        bad_witness_kv_get[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.KV_Get\n"
+        with self.assertRaisesRegex(ValueError, "kv_get"):
+            ai_cheats.check_kit(bad_witness_kv_get)
+
+        bad_witness_other = dict(files)
+        bad_witness_other[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.Ping\n"
+        with self.assertRaisesRegex(ValueError, "only call V2Engine.Log"):
+            ai_cheats.check_kit(bad_witness_other)
+
+        bad_witness_kv = dict(files)
+        bad_witness_kv[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- set_kv_bridge\n"
+        with self.assertRaisesRegex(ValueError, "wire KV"):
+            ai_cheats.check_kit(bad_witness_kv)
+
+        bad_relay = dict(files)
+        relay_key = pkg.LUA + "ModSettings/MapRelay.lua"
+        bad_relay[relay_key] = files[relay_key] + b"\n-- V2Engine\n"
+        with self.assertRaises(ValueError):
+            ai_cheats.check_kit(bad_relay)
+
+        no_relay_xml = {k: v for k, v in files.items() if k != ai_cheats.RELAY_XML_PATH}
+        with self.assertRaisesRegex(ValueError, "V2_AICheatsRelay.xml"):
+            ai_cheats.check_kit(no_relay_xml)
+
+        bad_gc = dict(files)
+        bad_gc["Data/XML/GameConstants.xml"] = b"<GameConstants/>"
+        with self.assertRaisesRegex(ValueError, "GameConstants"):
+            ai_cheats.check_kit(bad_gc)
+
     def test_kv_adapter_pin_and_kit_tamper_refusals(self):
         """Pinned AICheatsKV adapter matches disk; tamper, absence, witness V2Engine, and GameConstants fail."""
         kv_bytes = (ROOT / ai_cheats.KV_ADAPTER_SRC).read_bytes()
@@ -161,50 +202,7 @@ class AICheatsTests(unittest.TestCase):
         self.assertNotIn("&", spec_text)
         self.assertIn("+50% (Campaign and Battle)", spec_text)
 
-        # Tampered KV adapter must fail pin verification.
-        tampered = dict(files)
-        tampered[ai_cheats.KV_ADAPTER_PATH] = kv_bytes + b"\n"
-        with self.assertRaisesRegex(ValueError, "pin mismatch"):
-            ai_cheats.check_kit(tampered)
-
-        # Absent KV adapter must fail verification.
-        absent = {k: v for k, v in files.items() if k != ai_cheats.KV_ADAPTER_PATH}
-        with self.assertRaisesRegex(ValueError, "missing pinned"):
-            ai_cheats.check_kit(absent)
-
-        # Witness calling any V2Engine field besides Log, or wiring KV, must fail verification.
-        bad_witness_kv_get = dict(files)
-        bad_witness_kv_get[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.KV_Get\n"
-        with self.assertRaisesRegex(ValueError, "kv_get"):
-            ai_cheats.check_kit(bad_witness_kv_get)
-
-        bad_witness_other = dict(files)
-        bad_witness_other[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- V2Engine.Ping\n"
-        with self.assertRaisesRegex(ValueError, "only call V2Engine.Log"):
-            ai_cheats.check_kit(bad_witness_other)
-
-        bad_witness_kv = dict(files)
-        bad_witness_kv[ai_cheats.WITNESS_DEST] = files[ai_cheats.WITNESS_DEST] + b"\n-- set_kv_bridge\n"
-        with self.assertRaisesRegex(ValueError, "wire KV"):
-            ai_cheats.check_kit(bad_witness_kv)
-
-        # Relay mod files must stay 100% player_only-clean (no V2Engine anywhere in mod/).
-        bad_relay = dict(files)
-        relay_key = pkg.LUA + "ModSettings/MapRelay.lua"
-        bad_relay[relay_key] = files[relay_key] + b"\n-- V2Engine\n"
-        with self.assertRaises(ValueError):
-            ai_cheats.check_kit(bad_relay)
-
-        # Missing relay XML must fail verification.
-        no_relay_xml = {k: v for k, v in files.items() if k != ai_cheats.RELAY_XML_PATH}
-        with self.assertRaisesRegex(ValueError, "V2_AICheatsRelay.xml"):
-            ai_cheats.check_kit(no_relay_xml)
-
-        # Any GameConstants XML file must be rejected.
-        bad_gc = dict(files)
-        bad_gc["Data/XML/GameConstants.xml"] = b"<GameConstants/>"
-        with self.assertRaisesRegex(ValueError, "GameConstants"):
-            ai_cheats.check_kit(bad_gc)
+        self._assert_kit_tamper_refusals(files, kv_bytes)
 
         # Replay game_data.check_xml and test_ai_cheats.lua directly against the staged archive tree.
         with tempfile.TemporaryDirectory() as tmp:

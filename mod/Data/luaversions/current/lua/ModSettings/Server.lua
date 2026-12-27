@@ -358,6 +358,12 @@ function M.sync_all()
     end
 end
 
+---@return table<string, boolean|number|string>
+local function get_meta_table()
+    get_registry()
+    return ModSettingsServer.meta
+end
+
 ---Read a plain primitive metadata value persisted inside `ModSettingsServer.meta`.
 ---@param key string
 ---@return boolean|number|string|nil
@@ -365,8 +371,8 @@ function M.get_meta(key)
     if type(key) ~= 'string' then
         return nil
     end
-    local reg = get_registry()
-    return reg.meta[key]
+    local meta = get_meta_table()
+    return meta[key]
 end
 
 ---Store a plain primitive metadata value inside `ModSettingsServer.meta` (PG_Save-safe).
@@ -381,8 +387,8 @@ function M.set_meta(key, val)
     if val ~= nil and vt ~= 'boolean' and vt ~= 'number' and vt ~= 'string' then
         return false
     end
-    local reg = get_registry()
-    reg.meta[key] = val
+    local meta = get_meta_table()
+    meta[key] = val
     return true
 end
 

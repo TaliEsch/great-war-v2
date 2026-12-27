@@ -2518,19 +2518,39 @@ local function build_function_index_table(sb)
     return by_idx, by_fn, keys
 end
 
+local SAVE_SKIP_GLOBALS = {
+    PGGame = true,
+    PGServer = true,
+    PGAI = true,
+    V2Engine = true,
+    math = true,
+    string = true,
+    table = true,
+    Misc = true,
+}
+
+local function serialize_saved_value(v, by_fn)
+    local vt = type(v)
+    if vt == 'function' then
+        local idx = by_fn[v]
+        return idx ~= nil and { __pg_fn_idx = idx } or nil
+    end
+    if vt == 'table' then
+        return copy_engine_save(v)
+    end
+    if vt ~= 'userdata' then
+        return v
+    end
+    return nil
+end
+
 local function simulate_pg_save_globals(sb, by_fn)
     local saved = {}
     for k, v in pairs(sb) do
-        if type(k) == 'string' and k ~= 'PGGame' and k ~= 'PGServer' and k ~= 'PGAI' and k ~= 'V2Engine' then
-            if type(v) == 'function' then
-                local idx = by_fn[v]
-                if idx ~= nil then
-                    saved[k] = { __pg_fn_idx = idx }
-                end
-            elseif type(v) == 'table' and k ~= 'math' and k ~= 'string' and k ~= 'table' and k ~= 'Misc' then
-                saved[k] = copy_engine_save(v)
-            elseif type(v) ~= 'table' and type(v) ~= 'userdata' then
-                saved[k] = v
+        if type(k) == 'string' and not SAVE_SKIP_GLOBALS[k] then
+            local enc = serialize_saved_value(v, by_fn)
+            if enc ~= nil then
+                saved[k] = enc
             end
         end
     end
@@ -2575,7 +2595,7 @@ local function verify_p234a_return_and_cross_save(
                 type(p) == 'table' and p.id == strat_ai_player.id and fn == 'V2_ModSetting_Strat',
                 'return RPC targets Strat AI'
             )
-            strat_ai2[fn](...)
+            return strat_ai2[fn](...)
         end
     )
     local ai2_by_idx = build_function_index_table(strat_ai2)
@@ -2731,7 +2751,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
             strat_rpc_calls[#strat_rpc_calls + 1] = { player = player, fn = fn_name, args = { ... } }
             expect(player == strat_ai_player, 'Strategic RPC targeted German AI player')
             expect(type(strat_ai[fn_name]) == 'function', 'Strategic AI exposes global ' .. tostring(fn_name))
-            strat_ai[fn_name](...)
+            return strat_ai[fn_name](...)
         end
     )
     local _, relay1_by_fn = build_function_index_table(strat_relay)
@@ -2800,7 +2820,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
         function(player, fn_name, ...)
             tac_rpc_calls = tac_rpc_calls + 1
             expect(player == tac_ai_player and fn_name == 'V2_ModSetting_Tac', 'Tactical RPC targets Tac AI')
-            tac_ai[fn_name](...)
+            return tac_ai[fn_name](...)
         end
     )
     expect(tac_relay.Main_Common() == 'stock_tac_ok' and tac_stock_calls() == 1, 'stock Tac Main_Common ran')
@@ -2956,9 +2976,8 @@ local function test_map_relay_wrapper_composition()
             return true
         end,
     })
-    local cp_stock_common = nil
     run_file_in_sandbox(cp_sb, 'MapScripts/V2_ModSettingsStratRelay.lua')
-    cp_stock_common = cp_sb.Main_Common
+    local cp_stock_common = cp_sb.Main_Common
     expect(
         type(cp_stock_common) == 'function' and cp_stock_common() == 'cp_stock_ok',
         'CP StratRelay kept stock Main_Common'
