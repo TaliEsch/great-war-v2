@@ -282,6 +282,10 @@ local function regional(confirm, rt, integrated)
             advance(from, to, false, stars, maximum, maximum + 1 - stars, limit)
         end
     end
+    -- In May both sides of the Verdun–Stenay front have three stars.
+    -- A fourth star at Verdun changes nothing on the German bank.
+    advance(19, 33, true, 3, 4, 2, 4, 3)
+    advance(19, 33, true, 4, 4, 1, 4, 3)
     -- In May Verdun starts one star down. Longwy is still at full strength.
     -- Neither the home loss nor an order from a restored HQ skips Beuveille.
     for stars = 2, 1, -1 do
