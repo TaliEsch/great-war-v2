@@ -304,7 +304,7 @@ local function recovery(confirm, fixture, source, make)
         local restored = fault == 'upgrade' or fault == 'pair'
         local trace = table.concat(h.logs, ';')
         confirm(
-            h.hud == (restored and 'Both lines restored' or 'Some works could not be restored'),
+            h.hud == (restored and 'Your trenches restored: 0' or 'Gaps - your trenches restored: 0'),
             fault .. trace
         )
         confirm(
@@ -314,6 +314,7 @@ local function recovery(confirm, fixture, source, make)
                 and not h.receipt.ids[601]
         )
         confirm((h.receipt.missing[601] == nil) == restored, fault)
+        confirm(h.receipt.trenches.F1 == 0 and (h.receipt.trenches.F2 == 2) == restored, fault)
         confirm((trace:find('Push audit upgraded 601 653 -> 791', 1, true) ~= nil) == restored, fault)
     end
 end

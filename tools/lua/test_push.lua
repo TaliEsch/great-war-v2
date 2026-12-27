@@ -492,6 +492,7 @@ end
 local function returnedLine(confirm, rule, f, run)
     local phase, receipt, t = run('traffic')
     confirm(phase == 'complete' and receipt.side == 'both' and t.ready.side == 'both', tostring(receipt))
+    confirm(receipt.trenches.F1 == 1 and receipt.trenches.F2 == 2)
     confirm(
         receipt.ids[1] == 51
             and receipt.ids[2] == 52
@@ -558,6 +559,7 @@ local function returns(confirm, fixture, source, setup)
     returnedLine(confirm, rule, f, run)
     local state, mixed, trial = run('mixed')
     confirm(state == 'partial' and mixed.ids[5] == 85 and trial.hits == 2 and trial.creates == 3)
+    confirm(mixed.trenches.F1 == 1 and mixed.trenches.F2 == 2)
     for i, tag in ipairs({ 'M', 'M02', 'T', 'R' }) do
         confirm(not mixed.ids[i + 5] and mixed.missing[i + 5] == tag .. ' withdrawn on capture')
         confirm(
@@ -567,6 +569,7 @@ local function returns(confirm, fixture, source, setup)
     for _, fault in ipairs({ 'staffed', 'sold', 'unknownID' }) do
         local status, partial, test = run(fault)
         confirm(status == 'partial' and partial.missing[3] and not partial.ids[3] and test.hits == 1, fault)
+        confirm(partial.trenches.F2 < 2 and partial.trenches.F1 == 1, fault)
     end
     for _, fault in ipairs({ 'flip', 'paid', 'fee', 'missingHQ', 'anchor' }) do
         confirm(run(fault) == 'stopped', fault)

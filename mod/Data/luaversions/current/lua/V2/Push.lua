@@ -370,9 +370,22 @@ local function restore(t, work)
     assert(not after or owned(t, after) == expected(t, key, false), 'damage mismatch')
 end
 
+-- Report audited sites, not handles. An enemy upgrade can pass the final
+-- check without giving the replacement any authority over the old site.
 local function receipt(t)
     guard(t)
-    return { ids = t.util.copy(t.ids), missing = t.util.copy(t.missing), side = t.plan.side }
+    local result = { ids = t.util.copy(t.ids), missing = t.util.copy(t.missing), side = t.plan.side }
+    if result.side == 'both' then
+        local trenches = { F1 = 0, F2 = 0 }
+        for key, site in pairs(t.sites) do
+            local work = site.original
+            if work.tag ~= 'H' and not result.missing[key] then
+                trenches[work.side] = trenches[work.side] + 1
+            end
+        end
+        result.trenches = trenches
+    end
+    return result
 end
 
 -- Verification of a later placement can release an earlier patient.

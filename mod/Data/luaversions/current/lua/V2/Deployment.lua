@@ -165,7 +165,10 @@ local function release(t, status, receipt)
     end
     local orders = transferred(t, receipt)
     if t.back and not orders then
-        t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
+        -- Both commands are required, not two trench lines. Never count
+        -- the opponent's works on the player's deployment screen.
+        local prefix = status == 'partial' and 'Gaps - your' or 'Your'
+        t.host.notice(prefix .. ' trenches restored: ' .. receipt.trenches[t.player])
         return
     end
     assert(t.adapter.guard(t.target, t.side), 'lost deployment')

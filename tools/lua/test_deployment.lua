@@ -65,7 +65,8 @@ local function adapter(s, h, target, owner)
                 return 'ready', { side = owner }
             end
             if s.step == 12 then
-                return s.partial and 'partial' or 'complete', { side = owner }
+                local trenches = { F1 = 17, F2 = 9 }
+                return s.partial and 'partial' or 'complete', { side = owner, trenches = trenches }
             end
             return 'audit'
         end,
@@ -183,11 +184,11 @@ local function stopped(confirm, s, fault, ctrl)
     confirm(s.step < 3 and not s.available and message == s.last)
 end
 
-local function scenario(confirm, rt, lib, back, fault)
+local function scenario(confirm, rt, lib, back, fault, reverse)
     local s, e, host = setup(rt, back, fault)
     local open = lib('Deployment').open
     confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
-    local ctrl, why = open(true, e, host, {}, 'ALLIED')
+    local ctrl, why = open(true, e, host, {}, reverse and 'GERMAN' or 'ALLIED')
     if fault == 'refused' then
         confirm(not ctrl and s.step == 0 and s.last:match('denied'))
         return
@@ -210,7 +211,8 @@ local function scenario(confirm, rt, lib, back, fault)
     end
     confirm(s.step == 12)
     if back then
-        confirm(not s.available and s.hud:match('restored'))
+        local expected = s.partial and 'Gaps - your trenches restored: ' or 'Your trenches restored: '
+        confirm(not s.available and s.hud == expected .. (reverse and '9' or '17'), s.hud)
         return
     end
     choose(confirm, s, ctrl, fault)
@@ -571,6 +573,8 @@ return function(confirm, fixture, source, make, fresh, relief)
         mixed(make, lib, confirm, false, true, receiptType)
         mixed(make, lib, confirm, true, false, receiptType)
     end
+    scenario(confirm, rt, lib, true, 'normal', true)
+    scenario(confirm, rt, lib, true, 'partial', true)
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)
