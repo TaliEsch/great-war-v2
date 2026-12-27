@@ -204,7 +204,6 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 - #838, medium. The shallow-mouth check assumes every water-region bit at a wet join belongs to a measured open reach. A mixed join (wet hollow, Pit or unmeasured channel alongside a shallow course) could reject a valid bank or continue a dry channel. None of the 23 fields has one: only the Ornes → Thionville join has region water there, all seven cells on the surveyed shallows. Before admitting a mixed join, distinguish its water sources and test its actual widths. Do not loosen the existing gate.
 
-- #686, low. If forward `Deployment.open` fails after showing its stop notice, it returns no driver to hide the group on phase close. Cover that path in the pending upgrade-display fix with a failed-opening double. Avoid hiding unrelated stock objectives when no notice was shown. The existing correction covers successful opens, not this refusal.
 
 - #681, low. The late-anchor test checks eventual detection, not the exact sample number. A slow test host can see the delayed anchor on its third sample. Do not reintroduce a timing race for this assertion. Check sample order if the harness gets an explicit synchronisation point.
 
