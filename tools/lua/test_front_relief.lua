@@ -214,7 +214,9 @@ local function alternatives(confirm, fresh)
     denied.refuse = function()
         return true
     end
-    confirm(not denied.plan() and denied.probes == 4 and denied.writes == 0)
+    local report, why, kept, blocked = denied.plan()
+    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
+    confirm(denied.probes == 4 and denied.writes == 0)
     local _, n = denied.log:gsub('blocked', '')
     confirm(n == 4 and denied.log:find('no clear sites', 1, true))
 end
@@ -333,6 +335,21 @@ local function outOfOrder(confirm, fresh, env)
 end
 
 local function uncertain(confirm, fresh)
+    for _, change in ipairs({ 'phase', 'command' }) do
+        local late = fresh()
+        late.refuse = function(_, _, probe)
+            if probe == 4 then
+                if change == 'phase' then
+                    late.closed = true
+                else
+                    late.host.units[1] = nil
+                end
+            end
+            return true
+        end
+        local report, why, kept, blocked = late.plan()
+        confirm(not report and why and not kept and not blocked and late.probes == 4 and late.writes == 0)
+    end
     local t = fresh()
     t.adapter.preview = function()
         t.probes = t.probes + 1
@@ -432,7 +449,9 @@ local function surveyed(confirm, fresh, site)
     denied.refuse = function()
         return true
     end
-    confirm(not denied.plan() and denied.probes == 2 and denied.writes == 0)
+    local report, why, kept, blocked = denied.plan()
+    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
+    confirm(denied.probes == 2 and denied.writes == 0)
     t = fresh(true)
     t.add('Supply Dump', t.other, north[2][1], north[2][2])
     land(confirm, t, 1)

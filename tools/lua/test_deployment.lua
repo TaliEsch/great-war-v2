@@ -553,6 +553,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
+    elseif mode == 'denied' then
+        t.refuse = function()
+            return true
+        end
     elseif mode == 'partial' or mode == 'blocked' then
         -- Both sites passed planning. One or both now fail before writing.
         t.refuse = function(_, _, probe)
@@ -564,8 +568,13 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     for _ = 1, 11 do
         driver.tick()
     end
+    confirm(driver.restored(), t.log)
     driver.close()
-    if mode == 'stock' then
+    confirm(not driver.restored())
+    if mode == 'denied' then
+        confirm(#notices == 1 and notices[1] == 'Reserve blocked - dig elsewhere', t.log)
+        confirm(t.probes == 4 and t.writes == 0 and t.log:find('DF deployment no reserve site', 1, true))
+    elseif mode == 'stock' then
         confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
         confirm(t.log:find('DF deployment stock line kept', 1, true))
     else
@@ -580,7 +589,7 @@ end
 return function(confirm, fixture, source, make, fresh, relief)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
-    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked' }) do
+    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked', 'denied' }) do
         fallback(confirm, lib, fresh, relief, true, mode)
         fallback(confirm, lib, fresh, relief, false, mode)
     end
