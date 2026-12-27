@@ -315,11 +315,11 @@ return function(confirm, fixture, source, player)
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true
-    local function make(reverse, fault, deploy, defending, opening)
+    local function make(reverse, fault, deploy, defending, opening, region)
         return player(reverse, fault, function(s)
             local map = depth.field(routes, (reverse ~= (defending == true)) and 19 or 32, 2)
             if opening then
-                map = assert(depth.field(opening, 32, 1, 18, 2))
+                map = assert(depth.field(opening, region or 32, 1, 18, 2))
             end
             if fault == 'allies north' then
                 map.frame = 'compact'

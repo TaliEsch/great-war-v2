@@ -343,8 +343,8 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         end
         local wrong, opposite = true, true
         local name = receiptType == 'native' and field.instance or nil
-        local attack = field.region == 32 and 'ALLIED' or 'GERMAN'
-        -- In the fixed Thionville opening, a German attacker means the
+        local attack = field.region == 19 and 'GERMAN' or 'ALLIED'
+        -- At Thionville and Metz a German attack means the
         -- player has recaptured the region. The command banks do not move.
         if receiptType and reverse ~= defending then
             field.holder = routes.routes[field.region].attacker
@@ -365,7 +365,15 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         confirm(not open(true, env, s, offer, seat))
         wrong = false
         if receiptType then
-            confirm(field.instance == routes.sites.opening.late)
+            local site = routes.sites[routes.routes[field.region].sites[1]]
+            confirm(field.instance == site.late)
+            if receiptType == 'alias' then
+                -- Same dated map, but a non-nil native name is not proof of substitution.
+                confirm(field.region == 20 and not site.stock)
+                name = field.instance
+                confirm(not open(true, env, s, offer, seat))
+                name = nil
+            end
             field.previous = 1 -- middle band: neither a matching name nor an override suffices
             confirm(not open(true, env, s, offer, seat))
             field.previous = 2
@@ -374,7 +382,7 @@ local function mixed(make, lib, confirm, reverse, defending, receiptType)
         local driver = assert(open(true, env, s, offer, seat))
         return controls(s, driver)
     end
-    local s = make(reverse, 'deploy', deploy, defending, receiptType and routes)
+    local s = make(reverse, 'deploy', deploy, defending, receiptType and routes, receiptType == 'alias' and 20)
     confirm(s.hud == 'Select captured trench (1 damaged)', s.hud)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
@@ -523,7 +531,7 @@ return function(confirm, fixture, source, make, fresh, relief)
     mixed(make, lib, confirm, true)
     mixed(make, lib, confirm, false, true)
     mixed(make, lib, confirm, true, true)
-    for _, receiptType in ipairs({ 'native', 'substitute' }) do
+    for _, receiptType in ipairs({ 'native', 'substitute', 'alias' }) do
         mixed(make, lib, confirm, false, false, receiptType)
         mixed(make, lib, confirm, true, true, receiptType)
         mixed(make, lib, confirm, false, true, receiptType)
