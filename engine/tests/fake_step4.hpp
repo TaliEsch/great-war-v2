@@ -1393,8 +1393,45 @@ inline bool expect_region_state(fake_step3::FakeVm& vm, RegionExpect exp) {
            std::string_view(hld.str.data(), hld.str_len) == exp.holder;
 }
 
+class StrategicScope {
+  public:
+    explicit StrategicScope(std::uintptr_t& target) : slot_(&target), prev_(target) {
+        *slot_ = 1U;
+    }
+    ~StrategicScope() {
+        *slot_ = prev_;
+    }
+    StrategicScope(const StrategicScope&) = delete;
+    StrategicScope& operator=(const StrategicScope&) = delete;
+    StrategicScope(StrategicScope&&) = delete;
+    StrategicScope& operator=(StrategicScope&&) = delete;
+
+  private:
+    std::uintptr_t* slot_;
+    std::uintptr_t prev_;
+};
+
+inline bool verify_step4_region_state_non_strategic(fake_step3::FakeVm& vm) {
+    Step4World& w = world4();
+    const fake_step3::FakeVal r19{.type = bridge::kLuaTNumber, .num_val = 19.0};
+    // Tactical instance (strategic_ptr == 0) and missing settings (menu) must fail closed with ERR_UNAVAILABLE.
+    if (!expect_err_prefix(vm, "Get_Region_State", &r19, 1, "ERR_UNAVAILABLE")) {
+        return false;
+    }
+    FakeSettings* const saved_settings = w.instance.settings;
+    w.instance.settings = nullptr;
+    const bool no_settings_refused = expect_err_prefix(vm, "Get_Region_State", &r19, 1, "ERR_UNAVAILABLE");
+    w.instance.settings = saved_settings;
+    return no_settings_refused;
+}
+
 inline int verify_step4_region_state(fake_step3::FakeVm& vm) {
     using fake_step3::FakeVal;
+    if (!verify_step4_region_state_non_strategic(vm)) {
+        return 177;
+    }
+    const StrategicScope strat_guard(world4().settings.strategic_ptr);
+    const FakeVal r19{.type = bridge::kLuaTNumber, .num_val = 19.0};
     if (!expect_region_state(
             vm,
             {.region = 19.0, .cur_stars = 3.0, .max_stars = 4.0, .depth = 2.0, .faction = "ALLIED", .holder = "F1"}) ||
@@ -1438,7 +1475,6 @@ inline int verify_step4_region_state(fake_step3::FakeVm& vm) {
     }
     const std::uint64_t saved_vt = w1.att_comp.vtable;
     w1.att_comp.vtable = 0U;
-    const FakeVal r19{.type = bridge::kLuaTNumber, .num_val = 19.0};
     const bool bad_vt_refused = expect_err_prefix(vm, "Get_Region_State", &r19, 1, "ERR_BAD_COMPONENT");
     w1.att_comp.vtable = saved_vt;
     return bad_vt_refused ? 0 : 181;
@@ -1705,7 +1741,7 @@ inline int verify_step4_work_veto_args_and_cap(fake_step3::FakeVm& vm) {
             return 167;
         }
     }
-    if (!expect_err_prefix(vm, "Add_Work_Veto_Circle", ok_args.data(), 3, "ERR_RULES_FULL") ||
+    if (!expect_err_prefix(vm, "Add_Work_Veto_Circle", ok_args.data(), 3, "ERR_VETO_FULL") ||
         !expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true)) {
         return 168;
     }
@@ -1720,7 +1756,12 @@ inline int verify_step4_veto_sell_and_upgrade(Step4World& w) {
     const bool sell_out_ok = call_sell_user(&w.struct20, false) && w.struct20.sell_count == sell20 + 1;
     const bool sell_occ_ok = call_sell_setup_occ(&w.struct10, false) && w.struct10.sell_count == sell10 + 1;
     const bool sell_force_ok = call_sell_user(&w.struct10, true) && w.struct10.sell_count == sell10 + 2;
-    if (!sell_in_refused || !sell_out_ok || !sell_occ_ok || !sell_force_ok) {
+    // Unreadable owner pointer on struct_comp must fail closed without faulting and pass through to orig sell.
+    FakeStructure bad_owner_struct{};
+    constexpr std::uintptr_t kUnreadableAddr = 0x1000U;
+    std::memcpy(static_cast<void*>(&bad_owner_struct.owner), &kUnreadableAddr, sizeof(bad_owner_struct.owner));
+    const bool sell_bad_owner_ok = call_sell_user(&bad_owner_struct, false) && bad_owner_struct.sell_count == 1;
+    if (!sell_in_refused || !sell_out_ok || !sell_occ_ok || !sell_force_ok || !sell_bad_owner_ok) {
         return 170;
     }
     // 2) Upgrade: inside circle refused (returns 0xFFFF invalid sentinel); outside allowed (returns 777).

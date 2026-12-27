@@ -3416,8 +3416,8 @@ def _check_s4_swaps(lf: LoaderFileSummary, ev: list[str]) -> tuple[str, str] | N
 
 
 def eval_s4_c2_carryover_armed(bundle: RunBundle) -> CriterionResult:
-    """Step 4 C2: Combined carry-over stack armed (6 hooks, table loaded, VMs attached)."""
-    name = "Carry-over stack armed (6 hooks, map table, Lua VMs)"
+    """Step 4 C2: Combined carry-over stack armed (hooks, table loaded, VMs attached)."""
+    name = "Carry-over stack armed (hooks, map table, Lua VMs)"
     lf, ev, missing = _select_loader_with_hook_evidence(bundle, name)
     if missing is not None or lf is None:
         return missing or CriterionResult("C2", name, "FAIL", "LOADER_NOT_LOADED", "No loader log found")
