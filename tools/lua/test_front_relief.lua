@@ -193,6 +193,16 @@ local function banks(confirm, env, make)
     end
 end
 
+local function noClearSite(confirm, denied, probes)
+    denied.refuse = function()
+        return true
+    end
+    local report, why, kept, blocked = denied.plan()
+    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
+    confirm(denied.probes == probes and denied.writes == 0)
+    return denied.log
+end
+
 local function alternatives(confirm, fresh)
     local t = fresh()
     t.add('TURRET_FORT_MACHINE_GUN_ALLIES', t.player, -3820, -9980)
@@ -210,15 +220,9 @@ local function alternatives(confirm, fresh)
     t.add('Supply Dump', t.other, 980, -9980)
     land(confirm, t, 1)
     confirm(t.probes == 2 and t.log:find('planned=1', 1, true))
-    local denied = fresh()
-    denied.refuse = function()
-        return true
-    end
-    local report, why, kept, blocked = denied.plan()
-    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
-    confirm(denied.probes == 4 and denied.writes == 0)
-    local _, n = denied.log:gsub('blocked', '')
-    confirm(n == 4 and denied.log:find('no clear sites', 1, true))
+    local log = noClearSite(confirm, fresh(), 4)
+    local _, n = log:gsub('blocked', '')
+    confirm(n == 4 and log:find('no clear sites', 1, true))
 end
 
 local function refusals(confirm, fresh)
@@ -448,13 +452,7 @@ local function surveyed(confirm, fresh, site)
     end
     delivered(confirm, t, { south[2] })
     confirm(t.probes == 4)
-    local denied = fresh(true)
-    denied.refuse = function()
-        return true
-    end
-    local report, why, kept, blocked = denied.plan()
-    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
-    confirm(denied.probes == 2 and denied.writes == 0)
+    noClearSite(confirm, fresh(true), 2)
     t = fresh(true)
     t.add('Supply Dump', t.other, north[2][1], north[2][2])
     land(confirm, t, 1)
