@@ -1,0 +1,1989 @@
+{
+  "schema_version": "1.1",
+  "map_id": "hazebrouck-d2",
+  "leaf": "V2_HAZEBROUCK_D2_LOKER_1916",
+  "region": {
+    "slug": "hazebrouck",
+    "name": "Hazebrouck",
+    "region_id": 57,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 288.9361,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 2,
+  "label": "Loker and the western ridge",
+  "previous_map": "hazebrouck-d1",
+  "template_archetype": "2v2 · Diagonal across the Hellebeek basin",
+  "battle_summary": "Two roads diverge under Loker. Move up through the village below Rodeberg or turn Scherpenberg on the far side and cut the road along the ridge.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": 38400,
+    "origin_en_epsg2154": [
+      688410.692,
+      7075618.166
+    ],
+    "vertical_scale": 0.16,
+    "z_min_m": 27.98
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "front_lines": [
+    [
+      -12440,
+      -2930,
+      2740
+    ],
+    [
+      -9470,
+      -3170,
+      2610
+    ],
+    [
+      -6110,
+      -2820,
+      2960
+    ],
+    [
+      -2980,
+      -2630,
+      3120
+    ],
+    [
+      710,
+      -2940,
+      2820
+    ],
+    [
+      3490,
+      -3130,
+      2690
+    ],
+    [
+      6610,
+      -2800,
+      2970
+    ],
+    [
+      9340,
+      -2520,
+      3160
+    ],
+    [
+      12440,
+      -2860,
+      2900
+    ]
+  ],
+  "hqs": {
+    "S": {
+      "xy": [
+        -6220,
+        -10780
+      ],
+      "fixed_from_previous_N": [
+        -6220,
+        11620
+      ],
+      "reason": "The former command above Lindebeek now feeds both Hellebeek crossings."
+    },
+    "N": {
+      "xy": [
+        3380,
+        11620
+      ],
+      "reason": "Beyond the lateral road between the two wooded heights, off the crest and clear of the Scherpenbergbeek head."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -8110,
+          -5260
+        ],
+        "reason": "Hold the outer shoulder of the Hellebeek crossing on the village road."
+      },
+      "B": {
+        "xy": [
+          3010,
+          -4450
+        ],
+        "reason": "Protect the turn into the diagonal Scherpenberg approach from Brulooze."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7720,
+          6400
+        ],
+        "reason": "Keep the Loker street fan and road towards Rodeberg out of German hands."
+      },
+      "Y": {
+        "xy": [
+          2550,
+          4890
+        ],
+        "reason": "Cover the lane between the wooded spur and the open centre of the ridge."
+      }
+    }
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [
+          -9340,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [
+          5260,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          -4040
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3910
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [
+          -8810,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [
+          7180,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [
+          -11800,
+          3760
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [
+          11800,
+          4030
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "H17",
+      "name": "Reningelststraat",
+      "width_u": 320,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          10931.4,
+          -16760
+        ],
+        [
+          11260,
+          -16120
+        ],
+        [
+          13660,
+          -12240
+        ]
+      ],
+      "class": "primary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H22",
+      "name": "Lokerstraat",
+      "width_u": 260,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -1360,
+          -16760
+        ],
+        [
+          -1500,
+          -16480
+        ],
+        [
+          -2660,
+          -14920
+        ],
+        [
+          -3300,
+          -14280
+        ],
+        [
+          -4180,
+          -13720
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H27",
+      "name": "Kemmelbergweg",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -4061.4,
+          -16760
+        ],
+        [
+          -4300,
+          -15480
+        ],
+        [
+          -4180,
+          -13720
+        ],
+        [
+          -3620,
+          -8880
+        ],
+        [
+          -3060,
+          -6560
+        ],
+        [
+          -2660,
+          -5600
+        ],
+        [
+          -2180,
+          -4440
+        ],
+        [
+          -1820,
+          -3160
+        ],
+        [
+          -2100,
+          -2520
+        ],
+        [
+          -2780,
+          -1360
+        ],
+        [
+          -3460,
+          -560
+        ],
+        [
+          -6140,
+          2480
+        ],
+        [
+          -9060,
+          5480
+        ],
+        [
+          -9620,
+          5920
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H32",
+      "name": "Klareputstraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -369.8,
+          -16760
+        ],
+        [
+          460,
+          -15320
+        ],
+        [
+          1500,
+          -13720
+        ],
+        [
+          1940,
+          -13520
+        ],
+        [
+          2660,
+          -13800
+        ],
+        [
+          4900,
+          -13920
+        ],
+        [
+          7020,
+          -13640
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H33",
+      "name": "Noordstraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          12582.9,
+          -16760
+        ],
+        [
+          12500,
+          -16720
+        ],
+        [
+          11260,
+          -16120
+        ],
+        [
+          9420,
+          -14720
+        ],
+        [
+          7780,
+          -14280
+        ],
+        [
+          7020,
+          -13640
+        ],
+        [
+          5660,
+          -12440
+        ],
+        [
+          4380,
+          -11040
+        ],
+        [
+          4060,
+          -10400
+        ],
+        [
+          4020,
+          -9880
+        ],
+        [
+          2620,
+          -8160
+        ],
+        [
+          1980,
+          -7600
+        ],
+        [
+          -1180,
+          -6320
+        ],
+        [
+          -2660,
+          -5600
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H34",
+      "name": "Steenhofstraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          4020,
+          -9880
+        ],
+        [
+          5340,
+          -8720
+        ],
+        [
+          6620,
+          -7000
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H35",
+      "name": "Godtschalckstraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -4860,
+          -14040
+        ],
+        [
+          -6020,
+          -12520
+        ],
+        [
+          -6540,
+          -11440
+        ],
+        [
+          -6660,
+          -10320
+        ],
+        [
+          -7060,
+          -9160
+        ],
+        [
+          -7700,
+          -8080
+        ],
+        [
+          -8180,
+          -7320
+        ],
+        [
+          -8900,
+          -5400
+        ],
+        [
+          -9100,
+          -4080
+        ],
+        [
+          -9740,
+          -2600
+        ],
+        [
+          -9780,
+          -80
+        ],
+        [
+          -10420,
+          2480
+        ],
+        [
+          -9900,
+          3920
+        ],
+        [
+          -9060,
+          5480
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H36",
+      "name": "Montebergstraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -8322.9,
+          -16760
+        ],
+        [
+          -7060,
+          -16240
+        ],
+        [
+          -5820,
+          -15080
+        ],
+        [
+          -4860,
+          -14040
+        ],
+        [
+          -4180,
+          -13720
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H37",
+      "name": "Brulozestraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -1820,
+          -3160
+        ],
+        [
+          300,
+          -4640
+        ],
+        [
+          1500,
+          -5280
+        ],
+        [
+          4700,
+          -5720
+        ],
+        [
+          6380,
+          -6840
+        ],
+        [
+          6620,
+          -7000
+        ],
+        [
+          8220,
+          -7600
+        ],
+        [
+          10300,
+          -7880
+        ],
+        [
+          11620,
+          -8120
+        ],
+        [
+          13660,
+          -8240
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H38",
+      "name": "Smidsedreef",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -2100,
+          -2520
+        ],
+        [
+          -2540,
+          -2920
+        ],
+        [
+          -3060,
+          -4640
+        ],
+        [
+          -3620,
+          -5840
+        ],
+        [
+          -3660,
+          -6160
+        ],
+        [
+          -3460,
+          -6400
+        ],
+        [
+          -3060,
+          -6560
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H39",
+      "name": "Ronsevaalstraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -1820,
+          -3160
+        ],
+        [
+          -1220,
+          -1960
+        ],
+        [
+          -700,
+          360
+        ],
+        [
+          -660,
+          1160
+        ],
+        [
+          -900,
+          2280
+        ],
+        [
+          -660,
+          3360
+        ],
+        [
+          -700,
+          4600
+        ],
+        [
+          -420,
+          5600
+        ],
+        [
+          -100,
+          6720
+        ],
+        [
+          -180,
+          7360
+        ],
+        [
+          20,
+          8040
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H40",
+      "name": "Kalissestraat",
+      "width_u": 240,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          6380,
+          -6840
+        ],
+        [
+          7220,
+          -5440
+        ],
+        [
+          7180,
+          -3720
+        ],
+        [
+          6700,
+          -2320
+        ],
+        [
+          4980,
+          -600
+        ],
+        [
+          4100,
+          480
+        ],
+        [
+          2940,
+          1440
+        ],
+        [
+          1980,
+          2920
+        ],
+        [
+          380,
+          4880
+        ],
+        [
+          -420,
+          5600
+        ],
+        [
+          -1300,
+          6160
+        ],
+        [
+          -2860,
+          7840
+        ],
+        [
+          -4180,
+          8560
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H41",
+      "name": "Scherpenbergweg",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          4100,
+          480
+        ],
+        [
+          4020,
+          2160
+        ],
+        [
+          4220,
+          2760
+        ],
+        [
+          4620,
+          2920
+        ],
+        [
+          5620,
+          2560
+        ],
+        [
+          7380,
+          3480
+        ],
+        [
+          7740,
+          4560
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H42",
+      "name": "Douanestraat and Dikkebusstraat",
+      "width_u": 320,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -13660,
+          6680
+        ],
+        [
+          -11500,
+          5840
+        ],
+        [
+          -10380,
+          5400
+        ],
+        [
+          -9620,
+          5920
+        ],
+        [
+          -8740,
+          6600
+        ],
+        [
+          -6660,
+          7280
+        ],
+        [
+          -4620,
+          8480
+        ],
+        [
+          -4180,
+          8560
+        ],
+        [
+          -2260,
+          8640
+        ],
+        [
+          -1260,
+          8520
+        ],
+        [
+          -460,
+          8240
+        ],
+        [
+          20,
+          8040
+        ],
+        [
+          5940,
+          5440
+        ],
+        [
+          7740,
+          4560
+        ],
+        [
+          11620,
+          760
+        ],
+        [
+          11860,
+          360
+        ],
+        [
+          12500,
+          -760
+        ],
+        [
+          13060,
+          -2600
+        ],
+        [
+          13660,
+          -3400
+        ]
+      ],
+      "class": "primary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H43",
+      "name": "Loker approach",
+      "width_u": 260,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -13660,
+          3200
+        ],
+        [
+          -12660,
+          3920
+        ],
+        [
+          -10380,
+          5400
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H44",
+      "name": "Galooiestraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -12660,
+          3920
+        ],
+        [
+          -12020,
+          4840
+        ],
+        [
+          -11500,
+          5840
+        ],
+        [
+          -11180,
+          7080
+        ],
+        [
+          -10140,
+          8360
+        ],
+        [
+          -9020,
+          9400
+        ],
+        [
+          -8500,
+          10080
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H45",
+      "name": "Gildestraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -13660,
+          16120
+        ],
+        [
+          -13260,
+          14400
+        ],
+        [
+          -12860,
+          12360
+        ],
+        [
+          -12100,
+          11040
+        ],
+        [
+          -11460,
+          9680
+        ],
+        [
+          -10140,
+          8360
+        ],
+        [
+          -9460,
+          7640
+        ],
+        [
+          -8740,
+          6600
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H46",
+      "name": "Rodebergstraat",
+      "width_u": 300,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -9860,
+          16760
+        ],
+        [
+          -9380,
+          16040
+        ],
+        [
+          -9220,
+          15800
+        ],
+        [
+          -7460,
+          14000
+        ],
+        [
+          -7060,
+          13680
+        ],
+        [
+          -5740,
+          11480
+        ],
+        [
+          -5220,
+          10880
+        ],
+        [
+          -3940,
+          9880
+        ],
+        [
+          -2140,
+          9120
+        ],
+        [
+          -1260,
+          8520
+        ]
+      ],
+      "class": "primary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H47",
+      "name": "Sulferbergstraat",
+      "width_u": 260,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -460,
+          8240
+        ],
+        [
+          20,
+          9160
+        ],
+        [
+          1540,
+          12240
+        ],
+        [
+          1860,
+          13560
+        ],
+        [
+          1780,
+          14840
+        ],
+        [
+          1380,
+          15920
+        ],
+        [
+          1380,
+          16760
+        ]
+      ],
+      "class": "secondary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H48",
+      "name": "Goeberg and Lokerseweg",
+      "width_u": 280,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          20,
+          9160
+        ],
+        [
+          2340,
+          9800
+        ],
+        [
+          4700,
+          10560
+        ],
+        [
+          6300,
+          11400
+        ],
+        [
+          7580,
+          12520
+        ],
+        [
+          8860,
+          13120
+        ],
+        [
+          11780,
+          14720
+        ],
+        [
+          13660,
+          15400
+        ]
+      ],
+      "class": "primary",
+      "surface": "gravel"
+    },
+    {
+      "id": "H49",
+      "name": "Hellegatstraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -4620,
+          8480
+        ],
+        [
+          -4420,
+          9400
+        ],
+        [
+          -3940,
+          9880
+        ],
+        [
+          -3700,
+          10600
+        ],
+        [
+          -3700,
+          11520
+        ],
+        [
+          -3340,
+          11960
+        ],
+        [
+          -2380,
+          12920
+        ],
+        [
+          -2060,
+          14160
+        ],
+        [
+          -2140,
+          15280
+        ],
+        [
+          -2580,
+          16000
+        ],
+        [
+          -2540,
+          16760
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H50",
+      "name": "Lokerseweg spur",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          11780,
+          14720
+        ],
+        [
+          11980,
+          15640
+        ],
+        [
+          12780,
+          16760
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H51",
+      "name": "Zandberg",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          7740,
+          4560
+        ],
+        [
+          8340,
+          5280
+        ],
+        [
+          10620,
+          7080
+        ],
+        [
+          12500,
+          8120
+        ],
+        [
+          13660,
+          7840
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H52",
+      "name": "Ommegangstraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          11860,
+          360
+        ],
+        [
+          12420,
+          1240
+        ],
+        [
+          12860,
+          1600
+        ],
+        [
+          13660,
+          1440
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H65",
+      "name": "Dondeyneweg",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -10420,
+          2480
+        ],
+        [
+          -11380,
+          3360
+        ],
+        [
+          -12020,
+          3800
+        ],
+        [
+          -12660,
+          3920
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H66",
+      "name": "Lijstermolendreef",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -10700,
+          16760
+        ],
+        [
+          -10020,
+          16200
+        ],
+        [
+          -9740,
+          16080
+        ],
+        [
+          -9380,
+          16040
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H72",
+      "name": "Hofstraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -13660,
+          -1360
+        ],
+        [
+          -12260,
+          -2880
+        ],
+        [
+          -10860,
+          -5000
+        ],
+        [
+          -10500,
+          -5160
+        ],
+        [
+          -9820,
+          -5120
+        ],
+        [
+          -8900,
+          -5400
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H73",
+      "name": "Oude Bellestraat",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -13660,
+          12120
+        ],
+        [
+          -12860,
+          12360
+        ],
+        [
+          -11940,
+          12440
+        ],
+        [
+          -11020,
+          12200
+        ],
+        [
+          -10020,
+          11600
+        ],
+        [
+          -8860,
+          10640
+        ],
+        [
+          -8500,
+          10080
+        ],
+        [
+          -6940,
+          9160
+        ],
+        [
+          -5300,
+          8680
+        ],
+        [
+          -4620,
+          8480
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H74",
+      "name": "Holle Bergweg",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -8860,
+          10640
+        ],
+        [
+          -9100,
+          11600
+        ],
+        [
+          -9260,
+          12640
+        ],
+        [
+          -9860,
+          13560
+        ],
+        [
+          -10260,
+          14680
+        ],
+        [
+          -10220,
+          15200
+        ],
+        [
+          -9740,
+          16080
+        ]
+      ],
+      "class": "track",
+      "surface": "track"
+    },
+    {
+      "id": "H75",
+      "name": "Lindebeek farm lane",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -6540,
+          -11440
+        ],
+        [
+          -7940,
+          -12520
+        ],
+        [
+          -8380,
+          -12760
+        ],
+        [
+          -9140,
+          -13320
+        ]
+      ],
+      "class": "track",
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Ends at the farm beyond the Lindebeek crossing west of Godtschalckstraat."
+    },
+    {
+      "id": "H77",
+      "name": "Rodeberg summit lane",
+      "width_u": 140,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -7460,
+          14000
+        ],
+        [
+          -6660,
+          14360
+        ],
+        [
+          -6020,
+          14280
+        ],
+        [
+          -5380,
+          14040
+        ]
+      ],
+      "class": "track",
+      "surface": "track",
+      "fade_end": true,
+      "fade_reason": "Short ridge lane serving the hilltop buildings, not a second through road across the wood."
+    }
+  ],
+  "streams": [
+    {
+      "id": "H58",
+      "name": "Lindebeek",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -7060,
+          -15400
+        ],
+        [
+          -7220,
+          -14520
+        ],
+        [
+          -7500,
+          -13760
+        ],
+        [
+          -7620,
+          -13120
+        ],
+        [
+          -7940,
+          -12520
+        ],
+        [
+          -8900,
+          -11840
+        ],
+        [
+          -9940,
+          -11440
+        ],
+        [
+          -10700,
+          -11240
+        ],
+        [
+          -11420,
+          -11400
+        ],
+        [
+          -11700,
+          -11200
+        ],
+        [
+          -12420,
+          -11080
+        ],
+        [
+          -13660,
+          -10760
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    },
+    {
+      "id": "H59",
+      "name": "Kleine Kemmelbeek",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          2220,
+          -16760
+        ],
+        [
+          2300,
+          -16680
+        ],
+        [
+          2700,
+          -16720
+        ],
+        [
+          3580,
+          -16400
+        ],
+        [
+          4100,
+          -16480
+        ],
+        [
+          4411.1,
+          -16760
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    },
+    {
+      "id": "H61",
+      "name": "Kasteelbeek",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -380,
+          -10720
+        ],
+        [
+          380,
+          -11160
+        ],
+        [
+          1420,
+          -10880
+        ],
+        [
+          2820,
+          -10720
+        ],
+        [
+          3300,
+          -10800
+        ],
+        [
+          3620,
+          -10720
+        ],
+        [
+          4380,
+          -11040
+        ],
+        [
+          6220,
+          -11440
+        ],
+        [
+          6780,
+          -11280
+        ],
+        [
+          7340,
+          -11480
+        ],
+        [
+          8100,
+          -11440
+        ],
+        [
+          8660,
+          -11760
+        ],
+        [
+          8860,
+          -11560
+        ],
+        [
+          9140,
+          -11560
+        ],
+        [
+          10340,
+          -12400
+        ],
+        [
+          11820,
+          -12760
+        ],
+        [
+          12300,
+          -12960
+        ],
+        [
+          12780,
+          -13800
+        ],
+        [
+          13100,
+          -14040
+        ],
+        [
+          13660,
+          -14240
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    },
+    {
+      "id": "H62",
+      "name": "Brulooze drain",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          10260,
+          -6320
+        ],
+        [
+          10020,
+          -6840
+        ],
+        [
+          10300,
+          -7880
+        ],
+        [
+          10540,
+          -8080
+        ],
+        [
+          10380,
+          -9440
+        ],
+        [
+          10380,
+          -10120
+        ],
+        [
+          10620,
+          -11120
+        ],
+        [
+          11140,
+          -11520
+        ],
+        [
+          11380,
+          -11920
+        ],
+        [
+          11700,
+          -12240
+        ],
+        [
+          11820,
+          -12760
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    },
+    {
+      "id": "H63",
+      "name": "Hellebeek",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          -2060,
+          2040
+        ],
+        [
+          -2540,
+          680
+        ],
+        [
+          -3460,
+          -560
+        ],
+        [
+          -4180,
+          -920
+        ],
+        [
+          -4700,
+          -920
+        ],
+        [
+          -5340,
+          -520
+        ],
+        [
+          -5940,
+          -640
+        ],
+        [
+          -6260,
+          -1040
+        ],
+        [
+          -6460,
+          -1760
+        ],
+        [
+          -7060,
+          -2600
+        ],
+        [
+          -7220,
+          -3280
+        ],
+        [
+          -8100,
+          -3760
+        ],
+        [
+          -9100,
+          -4080
+        ],
+        [
+          -10860,
+          -5000
+        ],
+        [
+          -12420,
+          -6000
+        ],
+        [
+          -12260,
+          -6400
+        ],
+        [
+          -12980,
+          -6720
+        ],
+        [
+          -13180,
+          -7000
+        ],
+        [
+          -13660,
+          -7240
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    },
+    {
+      "id": "H64",
+      "name": "Scherpenbergbeek",
+      "width_u": 40,
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)",
+      "pts_xy": [
+        [
+          6620,
+          8640
+        ],
+        [
+          6980,
+          8920
+        ],
+        [
+          7420,
+          9040
+        ],
+        [
+          8540,
+          9720
+        ],
+        [
+          8780,
+          10040
+        ],
+        [
+          9460,
+          10480
+        ],
+        [
+          9980,
+          10640
+        ],
+        [
+          10140,
+          10520
+        ],
+        [
+          10740,
+          10760
+        ],
+        [
+          11620,
+          11280
+        ],
+        [
+          12820,
+          11280
+        ],
+        [
+          13060,
+          11560
+        ],
+        [
+          13660,
+          11960
+        ]
+      ],
+      "kind": "stream",
+      "movement": "open"
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -7060,
+        -15400
+      ],
+      "kind": "spring",
+      "evidence": "Surveyed first reach: Drain starts below Montebergstraat on the outer spur."
+    },
+    {
+      "xy": [
+        -380,
+        -10720
+      ],
+      "kind": "spring",
+      "evidence": "Surveyed first reach: West hollow above the two wooded parcels on the approach to Noordstraat."
+    },
+    {
+      "xy": [
+        10260,
+        -6320
+      ],
+      "kind": "spring",
+      "evidence": "Surveyed first reach: Head across Brulozestraat, draining south into Kasteelbeek."
+    },
+    {
+      "xy": [
+        -2060,
+        2040
+      ],
+      "kind": "spring",
+      "evidence": "Surveyed first reach: First drainage in the hollow between Ronsevaal and the Loker road."
+    },
+    {
+      "xy": [
+        6620,
+        8640
+      ],
+      "kind": "spring",
+      "evidence": "Surveyed first reach: Start of the surveyed runnel in the dip beyond the Scherpenberg road."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_period_wood_pct": 7.92,
+    "note": "Vandermaelen replacement stands. Brook beds and crossings remain open.",
+    "kept_blocking_wood_pct": 4.78,
+    "kept_open_tree_pct": 0
+  },
+  "places": [
+    {
+      "name": "Monteberg turn",
+      "xy": [
+        -4860,
+        -14040
+      ],
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)"
+    },
+    {
+      "name": "La Brulooze",
+      "xy": [
+        -1820,
+        -3160
+      ],
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)"
+    },
+    {
+      "name": "Loker",
+      "xy": [
+        -8740,
+        6600
+      ],
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)"
+    },
+    {
+      "name": "Rodeberg turn",
+      "xy": [
+        -1260,
+        8520
+      ],
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)"
+    },
+    {
+      "name": "Scherpenberg crossroads",
+      "xy": [
+        7740,
+        4560
+      ],
+      "source": "Vandermaelen, 1846–54 (Digitaal Vlaanderen)"
+    }
+  ]
+}
