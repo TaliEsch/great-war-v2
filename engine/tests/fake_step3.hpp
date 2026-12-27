@@ -1061,13 +1061,16 @@ inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
            expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0);
 }
 
-inline bool check_tgwv2_writes(FakeVm& vm) {
+inline bool check_tgwv2_writes(FakeVm& vm, bool expect_core_loaded = true) {
     const FakeVal bad = make_str("not-json");
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
     const FakeVal good = make_str(kSaved);
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
+    const std::string_view expected_state = expect_core_loaded
+                                                ? R"({"is_test_kit":true,"core_loaded":true,"discovered":[)"
+                                                : R"({"is_test_kit":true,"core_loaded":false,"discovered":[)";
     // Even with log_only=0, a runner tgwv2_run.marker forces is_test_kit=true and refuses Steam restart.
-    return expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true) &&
+    return expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
            expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
            expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
            expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
@@ -1118,6 +1121,46 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
     }
     if (!check_workshop_store_if_requested(w.vm1, expect_log_only, expect_workshop_store)) {
         return 57;
+    }
+    fake_lua_close(as_lua(&w.vm1));
+    return 0;
+}
+
+struct ClientBridgeExpect {
+    bool log_only;
+    bool core_loaded;
+};
+
+inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, const ClientBridgeExpect& expect) {
+    if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
+        return 81;
+    }
+    Sleep(20);
+    Step3World& w = world();
+    fake_call_global_function(&w.managed1, "PG_Initialize_Sandbox", nullptr);
+    const int env_mt = w.vm1.tables[static_cast<std::size_t>(w.vm1.localg_tid)].mt_id;
+    const FakeVal idx_tbl = table_get_str(&w.vm1, env_mt, "__index");
+    if (env_mt < 0 || idx_tbl.type != kLuaTTable) {
+        return 82;
+    }
+    // Client bridge MUST NEVER expose V2Engine or load TGWV2_DeepFront.dll.
+    if (table_get_str(&w.vm1, idx_tbl.table_id, "V2Engine").type != kLuaTNil ||
+        GetModuleHandleW(L"TGWV2_DeepFront.dll") != nullptr) {
+        return 83;
+    }
+    const FakeVal tgwv2 = table_get_str(&w.vm1, idx_tbl.table_id, "TGWV2");
+    if (tgwv2.type != kLuaTTable || tgwv2.table_id < 0 || w.vm1.blacklisted_count < 6) {
+        return 84;
+    }
+    const int proxy_mt = w.vm1.tables[static_cast<std::size_t>(tgwv2.table_id)].mt_id;
+    const FakeVal mt_tag = table_get_str(&w.vm1, proxy_mt, "__metatable");
+    if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2") {
+        return 85;
+    }
+    const bool store_ok =
+        expect.log_only ? check_tgwv2_read_and_dryrun(w.vm1) : check_tgwv2_writes(w.vm1, expect.core_loaded);
+    if (!store_ok) {
+        return 86;
     }
     fake_lua_close(as_lua(&w.vm1));
     return 0;
