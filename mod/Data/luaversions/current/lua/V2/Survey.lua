@@ -237,10 +237,8 @@ local function start(env, host)
     assert(env.rt.config.effects == false and env.rt.config.receipt == false, 'observer only')
     local prior = consume(env, host.link)
     local field = locate(env, host)
-    emit(
-        host.link,
-        'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. (field.holder or field.defender)
-    )
+    local holder = field.holder or field.defender
+    emit(host.link, 'visit ' .. prior.ticket .. ' ' .. address(field) .. ' ' .. field.instance .. ' ' .. holder)
     local candidate
     if prior.name then
         candidate = compare(env, field, prior, host)

@@ -336,7 +336,7 @@ local function nativeTitle(confirm, open, exercise, configure, region, depth, ti
             end
         end
         if fault == 'row' then
-            env.Phase01_ObjectiveObjects.Bonus_01.Obj = 'other'
+            env.Phase01_ObjectiveObjects.Bonus_02.Obj = 'other'
         end
         h.link.Get_Native_Recreate_Suppressed = function()
             if fault ~= 'missing' then
@@ -352,6 +352,7 @@ local function nativeTitle(confirm, open, exercise, configure, region, depth, ti
     else
         confirm(not h.heading and h.visible == nil, log)
     end
+    confirm(env.Phase01_ObjectiveObjects.Bonus_01.Obj == 'designerTextListBoxrow1', log)
     confirm(h.text == h.stock and not h.signals.ObjectSelected and not h.signals.ObjectUnselected, log)
     assert(h.final, log)()
     confirm(h.values['df.field'] == region .. ':' .. depth .. ':18:1', log)

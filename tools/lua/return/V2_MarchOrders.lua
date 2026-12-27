@@ -44,8 +44,8 @@ local function make_hud()
             if not title or state.held then
                 return
             end
-            local objectives = Phase01_ObjectiveObjects
-            assert(objectives.Bonus_01.Obj == 'designerTextListBoxrow1', 'HUD')
+            -- Stock creates the heading immediately before the goal. As for a
+            -- held flag, render checks for the second row before writing either.
             state.native = title
             local ok, why = pcall(render)
             if not ok then
@@ -493,22 +493,21 @@ local function install()
         spec.open = open_hg
         return require('V2.V2_HeldGround').attach(spec)
     end
+    local function native_field(env, host, target, suppressed)
+        -- An unavailable receipt proves neither native fill nor completed restoration.
+        restored_ready = suppressed == false
+        local status = restored_ready and 'native field ' or 'unknown restoration '
+        assert(env.log('DF ' .. status .. target.region .. ':' .. target.depth) == true, 'lost log')
+        if restored_ready and not host.entry and host.guard() then
+            local _, _, attacking = host.role()
+            return hud.native(field_title(env.depthData, target, attacking))
+        end
+    end
     return bind(function(env, host, offer)
         if offer.standing then
             local suppressed = V2Engine.Get_Native_Recreate_Suppressed()
             if suppressed ~= true then
-                -- An unavailable receipt proves neither native fill nor completed restoration.
-                restored_ready = suppressed == false
-                local status = restored_ready and 'native field ' or 'unknown restoration '
-                assert(
-                    env.log('DF ' .. status .. offer.target.region .. ':' .. offer.target.depth) == true,
-                    'lost log'
-                )
-                if restored_ready and not host.entry and host.guard() then
-                    local _, _, attacking = host.role()
-                    return hud.native(field_title(env.depthData, offer.target, attacking))
-                end
-                return
+                return native_field(env, host, offer.target, suppressed)
             end
         end
         if offer.standing and offer.target.depth == 1 then

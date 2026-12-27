@@ -257,6 +257,25 @@ local function adapter(t)
         end,
     }
 end
+local function invitation(t, driver, works)
+    -- A held flag blocks orders even on empty captured trenches. Keep
+    -- the binding so selection can explain the refusal; never count it
+    -- in the invitation to turn. Turn checks again before any write.
+    local damaged, available = 0, false
+    for _, work in pairs(works) do
+        if not t.host.editable or t.host.editable(work.x, work.rawY) == true then
+            available = true
+            if work.hp < work.maximum then
+                damaged = damaged + 1
+            end
+        end
+    end
+    driver.damaged = damaged
+    driver.available = available
+    if not driver.available then
+        log(t, 'no eligible captured trench')
+    end
+end
 local function prepare(t, receipt)
     local e, g = t.env, t.host.game
     for _, name in ipairs({
@@ -297,23 +316,7 @@ local function prepare(t, receipt)
     guard(t, false)
     local seat = { player = id, side = t.side, heading = t.heading, works = works }
     local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
-    -- A held flag blocks orders even on empty captured trenches. Keep
-    -- the binding so selection can explain the refusal; never count it
-    -- in the invitation to turn. Turn checks again before any write.
-    local damaged, available = 0, false
-    for _, work in pairs(works) do
-        if not t.host.editable or t.host.editable(work.x, work.rawY) == true then
-            available = true
-            if work.hp < work.maximum then
-                damaged = damaged + 1
-            end
-        end
-    end
-    driver.damaged = damaged
-    driver.available = available
-    if not driver.available then
-        log(t, 'no eligible captured trench')
-    end
+    invitation(t, driver, works)
     return driver
 end
 ---@param enabled boolean
