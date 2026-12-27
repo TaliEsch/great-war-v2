@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "../workshop_loader.hpp"
+#include "workshop_loader.hpp"
 
 namespace {
 
