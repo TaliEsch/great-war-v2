@@ -18,3 +18,11 @@ A working menu could mean the game ignored the add-on. Match the client and serv
 - **Failures.** Look for skipped attaches, failed Lua calls, activity by a disabled module, an unexpected process or output, a map substitution, and errors in either game log. Record missing evidence rather than inferring it from an exit code.
 
 This is not evidence for a grid colour, a refused order, a settings change or campaign persistence. Leave the mechanic count alone.
+
+## What would distinguish a sector from the old rule?
+
+The [Verdun refusal](held-ground.md) was inside the old 2,200-unit circle. Repeating it would not establish that the rest of the sector is protected. For the next comparison, use an isolated TEST skirmish on Copy 2, not a carried campaign record. Choose two otherwise legal Basic positions across one sector boundary on the same bank. Keep both footprints clear of every protected circle, the front line, water, buildings, roads and existing works. Record the sector bits and distances before play. Do not move the point or change its owner to make the test work.
+
+Use one replicated `V2_HeldGroundNoBuild` mark on the TEST point. The game must show its own orange grid and refused preview on the marked side, white and usable on the other. Keep the same tool and facing. Click inside first: no work, charge or refund. Click outside: one work and its normal charge. Match the pictures to the order record and Supply. A client-side rejection need not send a server order; distinguish that case from a logged server veto. The server check must still independently reject the protected site. No new markers or scenery.
+
+This comparison cannot show that a campaign remembers a point. Only on Copy 1, in an ordinary campaign and if stock permits a save during deployment, check that loading that save restores **both** the visible limit and server refusal before the next order. A save on the strategic map before battle takes a different path. These are evidence requirements, not launch instructions.
