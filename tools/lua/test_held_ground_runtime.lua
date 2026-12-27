@@ -2009,7 +2009,7 @@ local function run_march_offer_with_hud(c, field, attacking)
 end
 
 local function test_march_orders_held_hud_contract()
-    -- Real Survey.locate -> carry.battle supplies field.defender only (field.attacker is nil).
+    -- Survey supplies field.defender; field.holder identifies a retaken sector.
     local verdun = {
         region = 19,
         depth = 2,
@@ -2144,7 +2144,14 @@ local function test_march_orders_held_title_both_seats()
         previous = 0,
         defender = 'Faction2_Strategic',
     }
+    local retaken = {}
+    for k, v in pairs(verdun) do
+        retaken[k] = v
+    end
+    retaken.holder = 'Faction2_Strategic'
     local seat_cases = {
+        { field = retaken, human_f1 = true, want = 'Attacking Verdun D1 Bois des Caures' },
+        { field = retaken, human_f1 = false, want = 'Defending Verdun D1 Bois des Caures' },
         { field = verdun, human_f1 = false, want = 'Attacking Verdun D1 Bois des Caures' },
         { field = verdun, human_f1 = true, want = 'Defending Verdun D1 Bois des Caures' },
         { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville D1 Bezonvaux' },

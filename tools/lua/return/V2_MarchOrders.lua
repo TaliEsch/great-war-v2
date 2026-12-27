@@ -14,7 +14,7 @@ end
 local function make_hud()
     local state = { title = nil, march = nil, held = nil, shown = false }
     local function render()
-        if state.march == nil and state.held == nil then
+        if not state.native and state.march == nil and state.held == nil then
             if state.shown then
                 Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
                 state.shown = false
@@ -23,7 +23,7 @@ local function make_hud()
         end
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
         assert(row == 'designerTextListBoxrow2', 'HUD')
-        local row1 = state.held or state.title
+        local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
             Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
@@ -38,6 +38,28 @@ local function make_hud()
         state.shown = true
     end
     return {
+        -- An ordinary deployment has a stock goal but no March orders. Never
+        -- replace that goal or displace a held-flag limit with the field name.
+        native = function(title)
+            if not title or state.held then
+                return
+            end
+            local objectives = Phase01_ObjectiveObjects
+            assert(objectives.Bonus_01.Obj == 'designerTextListBoxrow1', 'HUD')
+            state.native = title
+            local ok, why = pcall(render)
+            if not ok then
+                state.native = nil
+                error(why)
+            end
+            return {
+                tick = function() end,
+                close = function()
+                    state.native = nil
+                    render()
+                end,
+            }
+        end,
         bind_march = function(title)
             state.title = title
             return function(text)
@@ -253,7 +275,8 @@ local function held_title(env, base_game, locate)
     if not ok_f or type(field) ~= 'table' then
         return nil
     end
-    if field.defender ~= 'Faction1_Strategic' and field.defender ~= 'Faction2_Strategic' then
+    local holder = field.holder or field.defender
+    if holder ~= 'Faction1_Strategic' and holder ~= 'Faction2_Strategic' then
         return nil
     end
     local human = human_player()
@@ -264,7 +287,7 @@ local function held_title(env, base_game, locate)
     if not ok_fac or (fac ~= 'Faction1' and fac ~= 'Faction2') then
         return nil
     end
-    local ok_t, title = pcall(field_title, env.depthData, field, field.defender ~= fac .. '_Strategic')
+    local ok_t, title = pcall(field_title, env.depthData, field, holder ~= fac .. '_Strategic')
     return ok_t and title or nil
 end
 local function hg_host(link, base_game, locate, ticket, ops)
@@ -472,6 +495,10 @@ local function install()
                     env.log('DF ' .. status .. offer.target.region .. ':' .. offer.target.depth) == true,
                     'lost log'
                 )
+                if restored_ready and not host.entry and host.guard() then
+                    local _, _, attacking = host.role()
+                    return hud.native(field_title(env.depthData, offer.target, attacking))
+                end
                 return
             end
         end
