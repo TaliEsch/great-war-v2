@@ -667,4 +667,73 @@ done
     for scenario in client-no-spec client-step2-skip client-bad-pin client-all-disabled client-bad-bridge-spec client-positive client-writes client-core-disabled client-stale-latch; do
         check_client_case "$scenario"
     done
+
+    # Production TGWV2_ClientHeldGround.dll synthetic Wine suite.
+    check_client_hg_case() (
+        local name=$1 line1='' line2=''
+        mkdir -p "$scratch/cases/$name/play-evidence/P107h/loader"
+        cd "$scratch/cases/$name"
+        local dir=$PWD/play-evidence/P107h/loader
+        cp -r "$prod/tgwv2_modules" .
+        cp "$scratch/version.dll" .
+        cp "$scratch/fake.exe" ClientG64.exe
+        printf 'enable=1\nstep=4\nrun_id=P107h\nlog_dir=Z:%s\n' "${dir//\//\\}" > tgwv2_run.marker
+        case $name in
+            client-hg-live|client-hg-unmodded|client-hg-multiplayer)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=4 hook_err=none armed=1 shutdown=0' ;;
+            client-hg-dry-run)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-dry >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 1 1 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=1 hooks=4 hook_err=none armed=1 shutdown=0' ;;
+            client-hg-log-only-mismatch)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-dry >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 0 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=bounds armed=0 shutdown=1' ;;
+            client-hg-bad-prologue)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write bridge spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec-bad-pro >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                write_client_host_spec 0 0 1 0
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=0 module_abi=0 spec=1 spec_err=none mode=client_host log_only=0 hooks=0 hook_err=prologue_mismatch armed=0 shutdown=1' ;;
+        esac
+        timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" "$name" >wine-output 2>&1 || fail "$name: client hg test ($?)"
+        shopt -s nullglob dotglob
+        local files=("$dir"/*)
+        [[ ${#files[@]} == 1 && ${files[0]##*/} =~ ^client-step4-([1-9][0-9]*)\.log$ ]] || fail "$name: expected one client-step4 log"
+        local pid=${BASH_REMATCH[1]} utc
+        utc=$(head -n 1 "${files[0]}" | cut -d' ' -f1)
+        [[ $utc =~ ^utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "$name: UTC"
+        printf '%s process=ClientG64.exe pid=%s revision=%s build=17044257 %s\n%s\n' \
+            "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
+        if [[ $name == client-hg-live ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: hg module armed"
+            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}" || fail "$name: grid mask"
+            grep -q 'event=hg_client_mask caller=validate orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}" || fail "$name: validate mask"
+            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x0 out=0x9800000 dry_run=0$' "${files[0]}" || fail "$name: reload clear"
+            grep -q 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9000000 blocked=0x800000 allowed=0 dry_run=0$' "${files[0]}" || fail "$name: preview x refused"
+            grep -q 'event=hg_client_preview x=4340 y=5220 site_bits=0x8000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}" || fail "$name: preview home allowed"
+            grep -q 'event=hg_client_preview x=7700 y=-8380 site_bits=0x1000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}" || fail "$name: preview y allowed"
+        elif [[ $name == client-hg-dry-run ]]; then
+            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9800000 dry_run=1$' "${files[0]}" || fail "$name: dry grid mask"
+            grep -q 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9800000 blocked=0x800000 allowed=1 dry_run=1$' "${files[0]}" || fail "$name: dry preview x"
+        elif [[ $name == client-hg-unmodded || $name == client-hg-multiplayer ]]; then
+            if grep -q 'event=hg_client_' "${files[0]}"; then fail "$name: unexpected hg_client event"; fi
+        elif [[ $name == client-hg-log-only-mismatch ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=bounds$' "${files[0]}" || fail "$name: mismatch diag"
+        elif [[ $name == client-hg-bad-prologue ]]; then
+            grep -q 'event=client_module name=held_ground enabled=1 armed=0 hooks=0 reason=prologue_mismatch$' "${files[0]}" || fail "$name: bad pro diag"
+        fi
+        echo "Client held-ground synthetic: $name"
+    )
+    for scenario in client-hg-live client-hg-dry-run client-hg-unmodded client-hg-multiplayer client-hg-log-only-mismatch client-hg-bad-prologue; do
+        check_client_hg_case "$scenario"
+    done
 )
