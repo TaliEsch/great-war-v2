@@ -229,9 +229,9 @@ local function adapter(t)
                 h.unavailable(why)
             end
         end,
-        kept = function(id)
+        kept = function(id, work)
             log(t, 'kept ' .. id)
-            h.released(true)
+            h.released(true, work)
         end,
         sell = function(id)
             return sell(t, id)
@@ -256,6 +256,26 @@ local function adapter(t)
             h.stop(why)
         end,
     }
+end
+local function invitation(t, driver, works)
+    -- A held flag blocks orders even on empty captured trenches. Keep
+    -- the binding so selection can explain the refusal; never count it
+    -- in the invitation to turn. Turn checks again before any write.
+    local damaged, available = 0, false
+    for _, work in pairs(works) do
+        if not t.host.editable or t.host.editable(work.x, work.rawY) == true then
+            available = true
+            if work.hp < work.maximum then
+                damaged = damaged + 1
+            end
+        end
+    end
+    driver.damaged = damaged
+    driver.available = available
+    driver.protected = not available and next(works) ~= nil
+    if not driver.available then
+        log(t, 'no eligible captured trench')
+    end
 end
 local function prepare(t, receipt)
     local e, g = t.env, t.host.game
@@ -283,7 +303,8 @@ local function prepare(t, receipt)
     -- Only Deployment's filtered mixed receipt can return the defender's own
     -- strip. Ordinary one-sided landings still belong to the attacking army.
     local defender = receipt.recaptured == true and t.army.faction or t.army.enemy
-    assert(t.field.ordinary == true and t.field.defender == defender .. '_Strategic', 'wrong front')
+    local holder = t.field.holder or t.field.defender
+    assert(t.field.ordinary == true and holder == defender .. '_Strategic', 'wrong front')
     t.player, t.other = t.host.sides()
     commanders(g, t.player, t.other)
     local id = g.Get_Object_ID(t.player)
@@ -296,10 +317,7 @@ local function prepare(t, receipt)
     guard(t, false)
     local seat = { player = id, side = t.side, heading = t.heading, works = works }
     local driver = assert(e.turn.open(true, adapter(t), seat, e.carry, rt), 'missing orders')
-    driver.available = next(works) ~= nil
-    if not driver.available then
-        log(t, 'no eligible captured trench')
-    end
+    invitation(t, driver, works)
     return driver
 end
 ---@param enabled boolean

@@ -87,13 +87,18 @@ local function refusals(confirm, env, transport, standing, north)
     confirm(not next(box.rules) and box.values['df.in'] == 'DF_1_3')
 end
 
+local function rearm(env, transport, standing, session)
+    local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
+    local box = bridge(transport)
+    local cold = standing.resume(env, box.api, state, true)
+    standing.arm(env, box.api, cold)
+    return cold, box
+end
+
 local function deeper(confirm, env, transport, standing, north, deep)
     local session = env.ground.open(env)
     local function back(field)
-        local state = { version = 3, ticket = 'DF_1_7', book = session.save() }
-        local box = bridge(transport)
-        local cold = standing.resume(env, box.api, state, true)
-        standing.arm(env, box.api, cold)
+        local cold, box = rearm(env, transport, standing, session)
         if field.depth ~= 1 then
             confirm(box.rules['32:' .. field.depth .. ':ALLIED:override'])
         end
@@ -122,6 +127,26 @@ end
 
 local function defender(route)
     return route.defender == 'Faction1_Strategic' and 'F1' or 'F2'
+end
+
+-- A brand-new border can reach an old battlefield. Arming the next depth
+-- previews it with the age on the closing report, not a fabricated later age.
+local function freshBorder(confirm, env, transport, standing, north)
+    local map = assert(env.depth.field(env.depthData, 32, 1, 0, 0))
+    local first = env.carry.battle(env.carryData, map, 0, 0, env.rt.util)
+    local pair = env.rt.util.copy(north.first)
+    for _, report in ipairs({ pair.opening, pair.report }) do
+        report.instance, report.age, report.previous = first.instance, 0, 0
+    end
+    local session = env.ground.open(env)
+    session.record(first, pair)
+    local cold, box = rearm(env, transport, standing, session)
+    confirm(cold.book.fields['32:1'].age == 0 and box.rules['32:2:ALLIED:override'])
+    local nextMap = assert(env.depth.field(env.depthData, 32, 2, 0, 0))
+    local nextField = env.carry.battle(env.carryData, nextMap, 0, 0, env.rt.util)
+    local plan = standing.plan(env, box.api, cold.ticket, nextField)
+    confirm(not plan.returning and plan.count == 2 and plan.report.age == 0)
+    confirm(not pcall(env.carry.battle, env.carryData, nextMap, -1, 0, env.rt.util))
 end
 
 -- Publish one contested result per region alongside the full works history.
@@ -172,25 +197,26 @@ local function checkFlags(confirm, env, box, state, loaded)
 end
 
 local function checkReturns(confirm, env, standing, session, box, ticket)
+    local function takeRules(region, depth, held, site)
+        local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
+        for _, side in ipairs({ 'ALLIED', 'GERMAN' }) do
+            for _, leaf in ipairs(leaves) do
+                local key = table.concat({ region, depth, side, leaf }, ':')
+                confirm((box.rules[key] == true) == (depth ~= held), key .. ' hold=' .. held)
+                box.rules[key] = nil
+            end
+        end
+    end
     local returns = 0
     for region, route in pairs(env.depthData.routes) do
         local hold = session.latest(region)
-        local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
         for depth, name in pairs(route.sites) do
             local site = env.depthData.sites[name]
             local slot = 'df.g.' .. region .. '.' .. depth
             local visit = assert(session.visit(region, depth), 'missing saved visit')
             local report = env.carry.decode(box.values[slot], ticket, visit.field, env.rt.util)
             confirm(report.count == 192 and report.instance == visit.field.instance)
-            local prefix = table.concat({ region, depth, side, '' }, ':')
-            local leaves = site.stock and { site.instance, site.late } or { 'override' }
-            for _, leaf in ipairs(leaves) do
-                confirm(
-                    (box.rules[prefix .. leaf] == true) == (depth ~= hold),
-                    prefix .. leaf .. ' hold=' .. hold
-                )
-                box.rules[prefix .. leaf] = nil
-            end
+            takeRules(region, depth, hold, site)
             if depth ~= hold then
                 local plan = standing.plan(env, box.api, ticket, visit.field)
                 confirm(plan.returning and plan.count > 0 and plan.report.instance == visit.field.instance)
@@ -266,6 +292,7 @@ return function(confirm, env, transport, lib, north, south, deep, campaign)
     env.ground = lib('V2_Front_GroundBook')
     local original = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    freshBorder(confirm, env, transport, standing, north)
     env.held_ground = lib('Mechanics/held_ground')
     env.held_groundData = lib('Mechanics/held_groundData')
     env.held_ground_rt = lib('V2_HeldGround')

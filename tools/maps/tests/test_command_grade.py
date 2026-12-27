@@ -7,11 +7,12 @@ from contextlib import redirect_stdout
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 
-from tools.maps.mapformat import ch
+from tools.maps.mapformat import ch, field_recipe
 from tools.maps.mapformat import command_grade as grade
 from tools.twwf.tests import registered
 
@@ -83,6 +84,8 @@ class StockTest(unittest.TestCase):
             read.assert_called_once_with(b"dated")
         self.assertEqual(len(report["layers"]), 3)
         self.assertEqual(report["layers"][0]["flags"]["CAPTURE_POINT_ALLIED_01"]["mean"], 1)
+        self.assertEqual(report["layers"][0]["spacing"]["status"], "FAIL")
+        self.assertAlmostEqual(report["layers"][0]["spacing"]["minimum"], np.hypot(400, 160))
         winner = report["winner"]
         self.assertEqual(winner["control"], "FAR_A_V1_000_ALLIED_CTRL.SOB")
         self.assertEqual((winner["terrain"], winner["side"], winner["mean"]), (ted.name, "N", 7 / 49))
@@ -114,10 +117,10 @@ class FieldTest(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory())) / "hill-d1"
         (self.root / "input").mkdir(parents=True)
         (self.root / "clean").mkdir()
-        meta = dict(leaf="V2_HILL_1916", depth=1, shape=[41, 41], map_id=self.root.name, flags_per_side=[2, 2])
+        meta = dict(leaf="V2_HILL_1916", depth=1, shape=[321, 321], map_id=self.root.name, flags_per_side=[2, 2])
         (self.root / "clean" / grade.finish.META).write_text(json.dumps(meta))
-        hqs = {"S": dict(xy=[0, -600]), "N": dict(xy=[0, 600])}
-        flags = {side: [dict(xy=[x, y]) for x in (-400, 400)] for side, y in [("south", -200), ("north", 200)]}
+        hqs = {"S": dict(xy=[0, -6000]), "N": dict(xy=[0, 6000])}
+        flags = {side: [dict(xy=[x, y]) for x in (-3000, 3000)] for side, y in [("south", -2000), ("north", 2000)]}
         self.layout = self.root / "input" / "hill-d1.json"
         self.spec = dict(meta, hqs=hqs, flags=flags)
         self.layout.write_text(json.dumps(self.spec))
@@ -128,22 +131,57 @@ class FieldTest(unittest.TestCase):
                 objects.append(_xml(len(objects), "SPAWNER", (0, 0), capture))
         header = "".join(
             field(f"GameModeClass::MAP_{k}_CHUNK", v)
-            for k, v in [("WIDTH", 1640), ("HEIGHT", 1640), ("MIN_BOUNDS", "-820 -820 0"), ("MAX_BOUNDS", "820 820 0")]
+            for k, v in [
+                ("WIDTH", 12840),
+                ("HEIGHT", 12840),
+                ("MIN_BOUNDS", "-6420 -6420 0"),
+                ("MAX_BOUNDS", "6420 6420 0"),
+            ]
         )
         self.xml = f"<ChunkFile><Chunk>{header}</Chunk>{''.join(objects)}</ChunkFile>".encode()
         self.files = {"V2_HILL_1916.ted": b"height", "V2_HILL_1916_CTRL.sob": self.xml}
-        self.slope = np.zeros((41, 41))
-        self.slope[20, 20] = 49  # all spawner origins
+        self.slope = np.zeros((321, 321))
+        self.slope[160, 160] = 49  # all spawner origins
         self.enterContext(patch.object(grade.finish, "members", return_value=self.files))
         self.enterContext(patch.object(grade, "_gradient", return_value=self.slope))
 
+    def test_deployment_distance(self):
+        result = grade._review(self.root, 0.11)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["checks"]["spacing"]["minimum"], 5000)
+        self.spec["flags"]["south"][0]["xy"][0] += 1
+        self.layout.write_text(json.dumps(self.spec))
+        self.files["V2_HILL_1916_CTRL.sob"] = self.xml.replace(b"-3000 -2000 0", b"-2999 -2000 0")
+        failed = grade._review(self.root, 0.11)
+        self.assertEqual(failed["status"], "FAIL")
+        gap = failed["checks"]["spacing"]
+        self.assertEqual((gap["status"], gap["hq"], gap["flag"]), ("FAIL", "S", "CAPTURE_POINT_ALLIED_01"))
+
+    def test_both_headquarters(self):
+        spec = SimpleNamespace(
+            hqs={k: SimpleNamespace(**v) for k, v in self.spec["hqs"].items()},
+            flags_north=[SimpleNamespace(**v) for v in self.spec["flags"]["north"]],
+            flags_south=[SimpleNamespace(**v) for v in self.spec["flags"]["south"]],
+        )
+        field_recipe.check_flags(spec)
+        spec.flags_north.append(SimpleNamespace(xy=(7000, 1000)))
+        spec.flags_south.append(SimpleNamespace(xy=(-7000, -1000)))
+        field_recipe.check_flags(spec)
+        for point, side in [((0, 1000.01), "N"), ((0, -1010), "S")]:
+            spec.flags_north[-1].xy = point
+            with self.assertRaisesRegex(ValueError, f"flag N3 too near HQ {side}"):
+                field_recipe.check_flags(spec)
+        spec.flags_north[-1].xy = (0, np.nan)
+        with self.assertRaisesRegex(ValueError, "invalid flag spacing"):
+            field_recipe.check_flags(spec)
+
     def test_independent_caps(self):
-        self.slope[5, 20] = 4.9
+        self.slope[10, 160] = 4.9
         result = grade._review(self.root, 0.11)
         self.assertEqual(result["legacy_site_pad_max_slope"]["status"], "FAIL")
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(grade._review(self.root, 0.09)["status"], "FAIL")
-        self.slope[15, 10] = 0.085001 * 49
+        self.slope[110, 85] = 0.085001 * 49
         failed = grade._review(self.root, 0.11)
         self.assertEqual(failed["status"], "FAIL")
         self.assertEqual(failed["checks"]["flag"]["status"], "FAIL")

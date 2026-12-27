@@ -15,6 +15,7 @@ if lua_root:sub(-1) ~= '/' then
     lua_root = lua_root .. '/'
 end
 local extracted_mode = type(arg) == 'table' and type(arg[1]) == 'string' and #arg[1] > 0
+local front_mode = extracted_mode and arg[2] == 'front'
 package.path = lua_root .. '?.lua;' .. package.path
 if not extracted_mode then
     package.preload['ModSettings.AICheatsKV'] = assert(loadfile('tools/lua/V2_AICheatsKV.lua'))
@@ -1740,95 +1741,152 @@ local function load_witness_module()
 end
 
 local function test_passive_witness_logs_applied_values()
+    local env = getfenv(0)
+    local saved_v2 = env.V2Engine
     local Witness = load_witness_module()
     local lines = {}
-    local w = Witness.create(function(line)
+    local v2_lines = {}
+    env.V2Engine = {
+        Log = function(level, line)
+            expect(level == 'INFO', 'default V2Engine.Log uses INFO level')
+            v2_lines[#v2_lines + 1] = line
+            return true
+        end,
+    }
+    local w_custom = Witness.create(function(line)
         lines[#lines + 1] = line
     end)
-    expect(w.kv_bridge == nil, 'passive witness never supplies kv_bridge')
-    w.cheat_observer({
-        kind = 'strat_init',
-        difficulty = 2,
-        base_supply_rate = 1.1,
-        base_gold_rate = 110,
-        strat_supply = 320,
-        values = CheatsData.defaults,
-    })
-    w.cheat_observer({
-        kind = 'strat_attr',
-        attr = 'ResourceToSupplyConversionRate',
-        orig = 1.1,
-        applied = 1.5,
-        delta = 1.5 / 1.1,
-    })
-    w.cheat_observer({
-        kind = 'battle_supply',
-        from_kv = true,
-        before = 125,
-        add = 45,
-        applied_after = 170,
-        delta = 1.5 / 1.1,
-    })
-    w.cheat_observer({ kind = 'gen_act', name = 'V2_AI_Cheat_Health_P20', id = 7 })
-    w.cheat_observer({ kind = 'tactical_sync', from_kv = true, difficulty = 3, kv_seq = 2 })
-    w.on_cheat_flags({ fast_reinforce = true }, { DefenseTick = 2.5 }, { DefensePulse = 2.5 })
-    w.on_burst_spawn(1)
-    w.on_cheat_flags({}, { DefenseTick = 5 }, { DefensePulse = 5 })
-    w.cheat_observer({
-        kind = 'strat_return',
-        kv_applied = true,
-        difficulty = 3,
-        kv_seq = 3,
-        values = { fast_reinforce = false, supply_bonus = '50' },
-    })
+    local w_default = Witness.create()
+    expect(w_custom.kv_bridge == nil and w_default.kv_bridge == nil, 'passive witness never supplies kv_bridge')
+    local events = {
+        {
+            kind = 'strat_init',
+            difficulty = 2,
+            base_supply_rate = 1.1,
+            base_gold_rate = 110,
+            strat_supply = 320,
+            values = CheatsData.defaults,
+        },
+        {
+            kind = 'strat_set',
+            key = 'supply_bonus',
+            value = '50',
+            difficulty = 3,
+            kv_seq = 1,
+            cur_supply_rate = 1.5,
+            cur_gold_rate = 110,
+            values = { fast_reinforce = false, supply_bonus = '50' },
+        },
+        {
+            kind = 'strat_attr',
+            attr = 'ResourceToSupplyConversionRate',
+            orig = 1.1,
+            applied = 1.5,
+            delta = 1.5 / 1.1,
+        },
+        {
+            kind = 'battle_supply',
+            from_kv = true,
+            before = 125,
+            add = 45,
+            applied_after = 170,
+            delta = 1.5 / 1.1,
+        },
+        { kind = 'gen_act', name = 'V2_AI_Cheat_Health_P20', id = 7 },
+        {
+            kind = 'tactical_sync',
+            from_kv = true,
+            difficulty = 3,
+            kv_seq = 2,
+            cur_supply = 170,
+            values = { supply_bonus = '50', fast_reinforce = true },
+        },
+        {
+            kind = 'strat_return',
+            kv_applied = true,
+            difficulty = 3,
+            kv_seq = 3,
+            cur_supply_rate = 1.5,
+            values = { fast_reinforce = false, supply_bonus = '50' },
+        },
+    }
+    for _, w in ipairs({ w_custom, w_default }) do
+        for i = 1, #events do
+            w.cheat_observer(events[i])
+        end
+        w.on_cheat_flags({ fast_reinforce = true }, { DefenseTick = 2.5 }, { DefensePulse = 2.5 })
+        w.on_burst_spawn(1)
+        w.on_cheat_flags({}, { DefenseTick = 5 }, { DefensePulse = 5 })
+    end
+    Witness.log_relay_alive('strategic', function(line)
+        lines[#lines + 1] = line
+    end)
+    Witness.log_relay_alive('strategic')
+    env.V2Engine = saved_v2
 
-    local joined = table.concat(lines, '\n')
+    expect(#lines == #v2_lines and #v2_lines == 11, 'default V2Engine.Log route captured all 11 witness lines')
+    local joined = table.concat(v2_lines, '\n')
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil,
+        'witness logged relay_alive via V2Engine.Log'
+    )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_init diff=2 base_supply_rate=1%.1 base_gold_rate=110 strat_supply=320',
             1
         ) ~= nil,
-        'witness logged strat_init with baseline OFF supply/rate'
+        'witness logged strat_init via V2Engine.Log'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50 diff=3 seq=1 cur_supply_rate=1%.5', 1)
+            ~= nil,
+        'witness logged strat_set with live read-back rate via V2Engine.Log'
     )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',
             1
         ) ~= nil,
-        'witness logged applied strat_attr'
+        'witness logged applied strat_attr via V2Engine.Log'
     )
     expect(
         joined:find('%[V2_AICheats%] battle_supply from_kv=true before=125 add=45 applied_after=170', 1) ~= nil,
-        'witness logged applied battle_supply'
+        'witness logged applied battle_supply via V2Engine.Log'
     )
     expect(
         joined:find('%[V2_AICheats%] gen_act name=V2_AI_Cheat_Health_P20 id=7', 1) ~= nil,
-        'witness logged gen_act activation'
+        'witness logged gen_act activation via V2Engine.Log'
+    )
+    expect(
+        joined:find(
+            '%[V2_AICheats%] tactical_sync from_kv=true diff=3 seq=2 cur_supply=170 supply=50 fast=true',
+            1
+        ) ~= nil,
+        'witness logged tactical_sync with live supply via V2Engine.Log'
     )
     expect(
         joined:find('%[V2_AICheats%] fast_reinforce active=true applied_tick=2%.5 applied_pulse=2%.5', 1) ~= nil,
-        'witness logged applied fast_reinforce ON'
+        'witness logged applied fast_reinforce ON via V2Engine.Log'
     )
-    expect(joined:find('%[V2_AICheats%] burst_spawn extra=1', 1) ~= nil, 'witness logged burst_spawn')
+    expect(
+        joined:find('%[V2_AICheats%] burst_spawn extra=1', 1) ~= nil,
+        'witness logged burst_spawn via V2Engine.Log'
+    )
     expect(
         joined:find('%[V2_AICheats%] fast_reinforce active=false applied_tick=5 applied_pulse=5', 1) ~= nil,
-        'witness logged applied fast_reinforce OFF'
+        'witness logged applied fast_reinforce OFF via V2Engine.Log'
     )
     expect(
-        joined:find('%[V2_AICheats%] strat_return kv_applied=true diff=3 seq=3 fast=false supply=50', 1) ~= nil,
-        'witness logged strat_return'
+        joined:find(
+            '%[V2_AICheats%] strat_return kv_applied=true diff=3 seq=3 cur_supply_rate=1%.5 fast=false supply=50',
+            1
+        ) ~= nil,
+        'witness logged strat_return with live supply rate via V2Engine.Log'
     )
 end
 
-local function make_bestai_return_env(env, net_handlers, synced_msgs, global_signals, attrs)
-    make_two_vm_server_env(env, net_handlers, synced_msgs, attrs, { val = 0 }, {})
-    env.PGGame.Register_Global_Signal = function(name, fn, params)
-        global_signals[name] = { fn = fn, params = params }
-    end
-    env.PGGame.Char_Ptr_To_LuaString = function(s)
-        return tostring(s)
-    end
-    env.PGAI = {
+local function make_stub_pgai()
+    return {
         AIUtilStrategic_Get_Buildable_Object_List_Count = function()
             return 0
         end,
@@ -1862,32 +1920,47 @@ local function make_bestai_return_env(env, net_handlers, synced_msgs, global_sig
     }
 end
 
+local function make_stub_strat_ai(ai_player)
+    return {
+        AIPlayer = ai_player,
+        GameRound = 1,
+        StrategicGoldBalance = 2000,
+        StrategicSupplyBalance = 320,
+        TotalOwnedRegions = 4,
+        OwnedRegions = {},
+        EnemyRegions = {},
+        AssaultsPlanned = {},
+        HeatMapSize = 0,
+        EnforcedTechProgression = true,
+        UpdateCurrency = noop_fn,
+        UpdateSupply = noop_fn,
+        BuildCorpsShoppingList = noop_fn,
+        OnAIClearedToStart = noop_fn,
+        StrategicAttackFinished = noop_fn,
+        EndTurn = noop_fn,
+        ConductMovement = noop_fn,
+        CanMoveCorps = noop_fn,
+        PlanAttacks = noop_fn,
+        ConductEspionage = noop_fn,
+        BuildStructures = noop_fn,
+    }
+end
+
+local function make_bestai_return_env(env, net_handlers, synced_msgs, global_signals, attrs)
+    make_two_vm_server_env(env, net_handlers, synced_msgs, attrs, { val = 0 }, {})
+    env.PGGame.Register_Global_Signal = function(name, fn, params)
+        global_signals[name] = { fn = fn, params = params }
+    end
+    env.PGGame.Char_Ptr_To_LuaString = function(s)
+        return tostring(s)
+    end
+    env.PGAI = make_stub_pgai()
+end
+
 local function install_stock_strat_stub(env, preload_saved, loaded_saved)
     package.loaded['AI.TGWStrategicAI'] = nil
     package.preload['AI.TGWStrategicAI'] = function()
-        env.TGWStrategicAI = {
-            AIPlayer = { id = 'ai_hard' },
-            GameRound = 1,
-            StrategicGoldBalance = 2000,
-            StrategicSupplyBalance = 320,
-            TotalOwnedRegions = 4,
-            OwnedRegions = {},
-            EnemyRegions = {},
-            AssaultsPlanned = {},
-            HeatMapSize = 0,
-            EnforcedTechProgression = true,
-            UpdateCurrency = noop_fn,
-            UpdateSupply = noop_fn,
-            BuildCorpsShoppingList = noop_fn,
-            OnAIClearedToStart = noop_fn,
-            StrategicAttackFinished = noop_fn,
-            EndTurn = noop_fn,
-            ConductMovement = noop_fn,
-            CanMoveCorps = noop_fn,
-            PlanAttacks = noop_fn,
-            ConductEspionage = noop_fn,
-            BuildStructures = noop_fn,
-        }
+        env.TGWStrategicAI = make_stub_strat_ai({ id = 'ai_hard' })
         env.InitializeAI = noop_fn
         return true
     end
@@ -1916,6 +1989,27 @@ local function has_sync_val(msgs, key, val)
         end
     end
     return false
+end
+
+local function verify_manual_load_autoresolve_isolation(env, kv_store, res_pkt, saved_strat, saved_ms, attrs)
+    res_pkt.kv_seq = 15
+    res_pkt.values.fast_reinforce = false
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    local handlers4, synced4, signals4 = {}, {}, {}
+    make_bestai_return_env(env, handlers4, synced4, signals4, attrs)
+    Server._reset_for_test()
+    env.V2_BestAI_StratState = nil
+    package.loaded['AI.TGWStrategicAI'] = nil
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
+    env.V2_BestAI_StratState = Util.copy(saved_strat)
+    env.ModSettingsServer = copy_engine_save(saved_ms)
+    env.V2_BestAI_Strat_OnBattleReturn(nil, { self = env.TGWStrategicAI })
+    env.TGWStrategicAI.StrategicAttackFinished(nil, { self = env.TGWStrategicAI })
+    local slot = env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(slot.values.fast_reinforce == true, 'manual PG_Load + auto-resolve kept saved fast_reinforce=true')
+    expect(slot.kv_seq == 2, 'manual PG_Load + auto-resolve kept saved kv_seq=2')
+    local ar_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(ar_dec.src == 'S' and ar_dec.kv_seq == 2, 'manual PG_Load + auto-resolve reset stale KV to seq=2')
 end
 
 local function test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, nonce)
@@ -1964,7 +2058,13 @@ local function test_strategic_return_through_bestai_and_edge_cases()
 
     local kv_store, tac_ret = {}, false
     local write_fail_box = { val = false }
+    local printed = {}
     env.V2Engine = {
+        Log = function(level, line)
+            expect(level == 'INFO', 'STRAT_HOOK witness logs at INFO')
+            printed[#printed + 1] = tostring(line)
+            return true
+        end,
         KV_Get = function(k)
             return kv_store[k]
         end,
@@ -1995,24 +2095,17 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     Bridge.set_observer(nil)
     env.V2_BestAI_StratState = nil
 
-    local printed = {}
-    if extracted_mode then
-        env.print = function(line)
-            printed[#printed + 1] = tostring(line)
-        end
-    end
     dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
     if not extracted_mode then
-        local w = load_witness_module().create(function(line)
-            printed[#printed + 1] = line
-        end)
-        env.V2_BestAI_Strat_AttachWitness(w)
+        env.V2_BestAI_Strat_AttachWitness(load_witness_module().create())
     end
     env.InitializeAI(1, 1)
-    expect(
-        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_init', 1) ~= nil,
-        'V2_BestAI_Strategic logged strat_init via witness/STRAT_HOOK'
-    )
+    if not front_mode then
+        expect(
+            table.concat(printed, '\n'):find('%[V2_AICheats%] strat_init', 1) ~= nil,
+            'V2_BestAI_Strategic logged strat_init via V2Engine.Log witness'
+        )
+    end
     expect(signals1.ServerStrategicRegionCaptured ~= nil, 'registered ServerStrategicRegionCaptured')
     expect(signals1.ServerStrategicRegionDefended ~= nil, 'registered ServerStrategicRegionDefended')
     broadcast_set(handlers1, 'supply_bonus', '50')
@@ -2039,9 +2132,7 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     tac_ret = true
     dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
     if not extracted_mode then
-        env.V2_BestAI_Strat_AttachWitness(load_witness_module().create(function(line)
-            printed[#printed + 1] = line
-        end))
+        env.V2_BestAI_Strat_AttachWitness(load_witness_module().create())
     end
     -- Even if Deep Front consumes Is_Tactical_Return to false before Pause -> Options opens, latch persists!
     tac_ret = false
@@ -2054,10 +2145,12 @@ local function test_strategic_return_through_bestai_and_edge_cases()
         has_sync_val(synced2, 'fast_reinforce', false) and has_sync_val(synced2, 'supply_bonus', '50'),
         'PG_Load return synced fast_reinforce=false and supply_bonus=50 without InitializeAI/OnAIClearedToStart'
     )
-    expect(
-        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
-        'PG_Load return logged strat_return via V2_BestAI_Strategic'
-    )
+    if not front_mode then
+        expect(
+            table.concat(printed, '\n'):find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'PG_Load return logged strat_return via V2_BestAI_Strategic'
+        )
+    end
     broadcast_set(handlers2, 'supply_bonus', 'preset')
     expect(
         approx(attrs2.ResourceToSupplyConversionRate, 1.10, 1e-4),
@@ -2068,12 +2161,14 @@ local function test_strategic_return_through_bestai_and_edge_cases()
         'PG_Load return advanced kv_seq to 4'
     )
 
-    -- Phase 3: Resident VM returning from battle via StrategicAttackFinished, RegionDefended, and MODSETTINGS_SET.
+    -- Phase 3: Resident VM returning from battle via StrategicAttackFinished and immediate MODSETTINGS_SET.
     local res_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
     res_pkt.kv_seq = 5
     res_pkt.values.fast_reinforce = true
     kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    tac_ret = true
     env.TGWStrategicAI.StrategicAttackFinished(nil, { self = env.TGWStrategicAI })
+    tac_ret = false
     expect(
         Server.get('v2_ai_cheats', 'fast_reinforce') == true
             and env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data.kv_seq == 5,
@@ -2116,6 +2211,9 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     local reset_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
     expect(reset_dec.src == 'S' and reset_dec.kv_seq == 2, 'true manual PG_Load reset stale KV to seq=2')
 
+    -- Phase 4b: Manual PG_Load (tac_ret=false) followed by auto-resolve BEFORE opening Options MUST NOT adopt KV.
+    verify_manual_load_autoresolve_isolation(env, kv_store, res_pkt, saved_strat, saved_ms, attrs2)
+
     -- Phase 5: Tactical monotonic kv_seq on failed kv_write, gen_act emission, and difficulty persistence.
     test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, pre_dec.campaign_nonce)
 
@@ -2132,6 +2230,1221 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     Server._reset_for_test()
 end
 
+local function parse_p234a_rpc_sandbox(log_line)
+    local sandbox, fn = log_line:match('LUA_RPC %-%- Sandbox: ([^,]+), Function: (%S+)')
+    expect(sandbox ~= nil and fn == 'Server_Send_Network_Message', 'valid P234a LUA_RPC line: ' .. log_line)
+    return sandbox:match('([^\\]+)$')
+end
+
+local function make_isolated_sandbox(extra, stock_stubs, non_caching)
+    local sb = {
+        assert = assert,
+        error = error,
+        ipairs = ipairs,
+        next = next,
+        pairs = pairs,
+        pcall = pcall,
+        print = noop_fn,
+        select = select,
+        tonumber = tonumber,
+        tostring = tostring,
+        type = type,
+        unpack = unpack,
+        xpcall = xpcall,
+        math = math,
+        string = string,
+        table = table,
+    }
+    for k, v in pairs(extra or {}) do
+        sb[k] = v
+    end
+    local loaded = {}
+    sb.require = function(mod_name)
+        if type(stock_stubs) == 'table' and stock_stubs[mod_name] then
+            return stock_stubs[mod_name](sb)
+        end
+        if not non_caching and loaded[mod_name] ~= nil then
+            return loaded[mod_name]
+        end
+        local path
+        if mod_name == 'ModSettings.AICheatsKV' and not extracted_mode then
+            path = 'tools/lua/V2_AICheatsKV.lua'
+        elseif mod_name == 'AI.V2_TESTAiCheats' and not extracted_mode then
+            path = 'tools/lua/V2_TESTAiCheats.lua'
+        else
+            path = lua_root .. mod_name:gsub('%.', '/') .. '.lua'
+        end
+        local chunk = assert(loadfile(path))
+        setfenv(chunk, sb)
+        local res = chunk()
+        local out = res == nil and true or res
+        if not non_caching then
+            loaded[mod_name] = out
+        end
+        return out
+    end
+    return sb
+end
+
+local function run_file_in_sandbox(sb, rel_path)
+    local chunk = assert(loadfile(lua_root .. rel_path))
+    setfenv(chunk, sb)
+    return chunk()
+end
+
+local function make_strat_ai_sandbox(v2_engine, attrs, ai_player)
+    local signals = {}
+    local sb = make_isolated_sandbox({
+        V2Engine = v2_engine,
+        Misc = {
+            GetDifficulty = function()
+                return 3
+            end,
+        },
+        PGGame = {
+            Register_Network_Message_Handler = function()
+                -- Engine NEVER delivers Server_Send_Network_Message to ServerAI VMs!
+            end,
+            Client_Send_Network_Message = noop_fn,
+            Register_Global_Signal = function(name, fn, params)
+                signals[name] = { fn = fn, params = params }
+            end,
+            Get_Object_Attribute_Value = function(_, attr)
+                return attrs[attr]
+            end,
+            Char_Ptr_To_LuaString = tostring,
+        },
+        PGServer = {
+            Set_Object_Attribute = function(_, attr, val)
+                attrs[attr] = val
+            end,
+        },
+        PGAI = make_stub_pgai(),
+    }, {
+        ['AI.TGWStrategicAI'] = function(s)
+            s.TGWStrategicAI = make_stub_strat_ai(ai_player)
+            s.InitializeAI = noop_fn
+            return true
+        end,
+    })
+    run_file_in_sandbox(sb, 'AI/V2_BestAI_Strategic.lua')
+    if not extracted_mode then
+        sb.V2_BestAI_Strat_AttachWitness(sb.require('AI.V2_TESTAiCheats').create())
+    end
+    return sb, signals
+end
+
+local function make_tac_ai_sandbox(v2_engine, supply_box, ai_player)
+    local timer_starts = {}
+    local sb = make_isolated_sandbox({
+        V2Engine = v2_engine,
+        Misc = {
+            GetDifficulty = function()
+                return 3
+            end,
+            GetObjectsInRadius = function()
+                return {}
+            end,
+            IsObjectValid = function()
+                return true
+            end,
+        },
+        PGGame = {
+            Register_Network_Message_Handler = function()
+                -- Engine NEVER delivers Server_Send_Network_Message to ServerAI VMs!
+            end,
+            Client_Send_Network_Message = noop_fn,
+            Get_Is_Campaign = function()
+                return true
+            end,
+            Is_Object_Valid = function()
+                return true
+            end,
+            Get_Player_Currency = function()
+                return supply_box.val
+            end,
+            Create_Timer = function()
+                return {}
+            end,
+            Start_Timer = noop_fn,
+            Is_Timer_Active = function()
+                return false
+            end,
+            Stop_Timer = noop_fn,
+        },
+        PGServer = {
+            Get_Current_Front_Battle_Count = function()
+                return 0
+            end,
+            Modify_Player_Currency = function(_, delta)
+                supply_box.val = supply_box.val + delta
+            end,
+            Create_EffectApplicationStruct = function()
+                return {
+                    Set_Source_Object = noop_fn,
+                    Set_Target_Object = noop_fn,
+                    Set_Original_Source_Object = noop_fn,
+                    Set_Original_Target_Object = noop_fn,
+                    Set_Original_Player = noop_fn,
+                }
+            end,
+            Activate_Effect_Generator = function()
+                return 1
+            end,
+            Deactivate_Effect_Generator = function()
+                return true
+            end,
+        },
+    }, {
+        ['AI.TGWAI'] = function(s)
+            s.AIData = {
+                AIPlayer = ai_player,
+                HumanPlayer = { id = 'human_allies' },
+                IsNotHistorical = true,
+                TutorialActive = false,
+                MaxActiveTanks = 4,
+                DefensePulse = 5,
+                OffensiveMode = false,
+                GamePhase = 'GAME_PHASE_TACTICAL_PRE_BATTLE',
+                ObjectsToTrack = {},
+            }
+            s.DefenseManager = {
+                DefenseTick = 5,
+                UpdateTimer = {
+                    func = noop_fn,
+                    data = {},
+                    Stop = noop_fn,
+                    Start = function(_, rep, secs, cb)
+                        timer_starts[#timer_starts + 1] = { rep = rep, secs = secs, cb = cb }
+                    end,
+                },
+                Init = function(self)
+                    self.DefenseTick = 5
+                    return true
+                end,
+                AllocateDefenses = noop_fn,
+                AllocateTrenches = noop_fn,
+            }
+            s.PreBattleManager = { PurchaseTrenches = noop_fn, Supplement = noop_fn }
+            s.OffenseManager = { Init = noop_fn, ScoutCheck = noop_fn }
+            s.CompanyBehaviors = { SetBehaviors = noop_fn }
+            s.AbilityManager = { LaunchAirMission = noop_fn }
+            s.InitializeAI = noop_fn
+            s.LoadGameplayData = noop_fn
+            return true
+        end,
+    })
+    run_file_in_sandbox(sb, 'AI/V2_BestAI_Tactical.lua')
+    if not extracted_mode then
+        sb.V2_BestAI_AttachWitness(sb.require('AI.V2_TESTAiCheats').create())
+    end
+    return sb, timer_starts
+end
+
+local function make_map_relay_sandbox(kind, v2_engine, ai_player, on_ai_rpc)
+    local server_handlers, client_msgs, stock_common_calls = {}, {}, 0
+    local stock_stubs = {}
+    if kind == 'strategic' then
+        stock_stubs['MapScripts.TGW_Strategic_Victory_Conditions'] = function(s)
+            s.VictoryData = {
+                AlliedPlayer = { id = 'human_allies' },
+                GermanPlayer = ai_player,
+                AlliedPlayerIsAI = false,
+                GermanPlayerIsAI = true,
+            }
+            s.Main_Common = function()
+                stock_common_calls = stock_common_calls + 1
+                return 'stock_strat_ok'
+            end
+            return true
+        end
+    else
+        stock_stubs['MapScripts.FAR_20x22_MAP_03'] = function(s)
+            s.MapData =
+                { SideAInfo = { PlayerRef = { id = 'human_allies' } }, SideBInfo = { PlayerRef = ai_player } }
+            s.Main_Common = function()
+                stock_common_calls = stock_common_calls + 1
+                return 'stock_tac_ok'
+            end
+            return true
+        end
+    end
+    local sb = make_isolated_sandbox({
+        V2Engine = v2_engine,
+        PGGame = {
+            Register_Network_Message_Handler = function(fn)
+                server_handlers[#server_handlers + 1] = fn
+            end,
+            Client_Send_Network_Message = function(_, msg, param)
+                client_msgs[#client_msgs + 1] = { msg = msg, param = param }
+            end,
+        },
+        PGServer = {
+            Send_AI_Function_Call = function(target_player, fn_name, ...)
+                on_ai_rpc(target_player, fn_name, ...)
+            end,
+        },
+    }, stock_stubs)
+    local rel = kind == 'strategic' and 'MapScripts/V2_ModSettingsStratRelay.lua'
+        or 'MapScripts/V2_ModSettingsTacRelay.lua'
+    run_file_in_sandbox(sb, rel)
+    if not extracted_mode then
+        sb.require('AI.V2_TESTAiCheats').log_relay_alive(kind)
+    end
+    return sb, server_handlers, client_msgs, function()
+        return stock_common_calls
+    end
+end
+
+local function dispatch_server_msg(handlers, msg, param)
+    for i = 1, #handlers do
+        handlers[i](msg, param)
+    end
+end
+
+local function build_function_index_table(sb)
+    -- Mirrors pglua/Utils/SaveLoad/Functions.lua: alphabetical key sort over sandbox globals.
+    local keys = {}
+    for k in pairs(sb) do
+        if type(k) == 'string' then
+            keys[#keys + 1] = k
+        end
+    end
+    table.sort(keys)
+    local by_idx, by_fn = {}, {}
+    for i = 1, #keys do
+        local v = sb[keys[i]]
+        if type(v) == 'function' and by_fn[v] == nil then
+            local idx = #by_idx + 1
+            by_idx[idx] = v
+            by_fn[v] = idx
+        end
+    end
+    return by_idx, by_fn, keys
+end
+
+local SAVE_SKIP_GLOBALS = {
+    PGGame = true,
+    PGServer = true,
+    PGAI = true,
+    V2Engine = true,
+    math = true,
+    string = true,
+    table = true,
+    Misc = true,
+}
+
+local function serialize_saved_value(v, by_fn)
+    local vt = type(v)
+    if vt == 'function' then
+        local idx = by_fn[v]
+        return idx ~= nil and { __pg_fn_idx = idx } or nil
+    end
+    if vt == 'table' then
+        return copy_engine_save(v)
+    end
+    if vt ~= 'userdata' then
+        return v
+    end
+    return nil
+end
+
+local function simulate_pg_save_globals(sb, by_fn)
+    local saved = {}
+    for k, v in pairs(sb) do
+        if type(k) == 'string' and not SAVE_SKIP_GLOBALS[k] then
+            local enc = serialize_saved_value(v, by_fn)
+            if enc ~= nil then
+                saved[k] = enc
+            end
+        end
+    end
+    return saved
+end
+
+local function simulate_pg_load_set_new_env(sb, saved_globals, new_by_idx)
+    -- Mirrors Sandbox:set_new_env(globals_table): wipes saved keys in localg and restores serialized entries.
+    for k, v in pairs(saved_globals) do
+        if type(v) == 'table' and type(v.__pg_fn_idx) == 'number' then
+            sb[k] = assert(new_by_idx[v.__pg_fn_idx], 'missing FunctionIndex ' .. tostring(v.__pg_fn_idx))
+        elseif type(v) == 'table' then
+            sb[k] = copy_engine_save(v)
+        else
+            sb[k] = v
+        end
+    end
+end
+
+local function verify_p234a_return_and_cross_save(
+    v2_engine,
+    kv_store,
+    tac_ret_box,
+    strat_ai_player,
+    saved_ai_globals,
+    saved_relay_globals,
+    bridge_logs
+)
+    local ret_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    -- Top-level script load runs BEFORE PG_Load while Is_Tactical_Return() == true; then PG_Load runs
+    -- set_new_env WITHOUT calling Main_Common() or InitializeAI(), and Is_Tactical_Return() is cleared.
+    tac_ret_box.val = true
+    local strat_ai2 = make_strat_ai_sandbox(v2_engine, ret_attrs, strat_ai_player)
+    local ret_rpc_calls = 0
+    local strat_relay2, strat_h2, strat_c2 = make_map_relay_sandbox(
+        'strategic',
+        v2_engine,
+        strat_ai_player,
+        function(p, fn, ...)
+            ret_rpc_calls = ret_rpc_calls + 1
+            expect(
+                type(p) == 'table' and p.id == strat_ai_player.id and fn == 'V2_ModSetting_Strat',
+                'return RPC targets Strat AI'
+            )
+            return strat_ai2[fn](...)
+        end
+    )
+    local ai2_by_idx = build_function_index_table(strat_ai2)
+    local relay2_by_idx = build_function_index_table(strat_relay2)
+    simulate_pg_load_set_new_env(strat_ai2, saved_ai_globals, ai2_by_idx)
+    simulate_pg_load_set_new_env(strat_relay2, saved_relay_globals, relay2_by_idx)
+    tac_ret_box.val = false -- consumed before Pause -> Options opens; top-level latch must survive!
+
+    -- Replay real P234a 06:54:18,078 return sync WITHOUT calling Main_Common() or InitializeAI().
+    local ret_sandbox = parse_p234a_rpc_sandbox(
+        '[0x0000030c]:12-27-2026 06:54:18,078|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
+            .. '\\LUA\\MAPSCRIPTS\\TGW_STRATEGIC_VICTORY_CONDITIONS.LUA, Function: Server_Send_Network_Message'
+    )
+    expect(ret_sandbox == 'TGW_STRATEGIC_VICTORY_CONDITIONS.LUA', 'parsed P234a 06:54:18 sandbox')
+    dispatch_server_msg(strat_h2, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(strat_c2, 'supply_bonus', '50') and has_sync_val(strat_c2, 'fast_reinforce', false),
+        'same-kit PG_Load return synced fast_reinforce=false and supply_bonus=50 without Main_Common/InitializeAI'
+    )
+    expect(ret_rpc_calls == 0, 'return sync sent 0 AI RPCs')
+    -- Reset Supply to preset on Strategic return -> single RPC restores exact 1.10 and adopts fast=false!
+    dispatch_server_msg(
+        strat_h2,
+        'MODSETTINGS_SET',
+        Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset')
+    )
+    expect(ret_rpc_calls == 1, 'return Supply reset fired exactly 1 AI RPC')
+    expect(
+        approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4),
+        'return reset restored exact base 1.10'
+    )
+    local ret_slot = strat_ai2.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        ret_slot.values.fast_reinforce == false and ret_slot.values.supply_bonus == 'preset',
+        'return reset preserved battle fast_reinforce=false while resetting supply_bonus=preset'
+    )
+
+    -- Cross-campaign / manual-load isolation in MapRelay: Save B (nonce=999999) rejects Save A KV and abandoned src=T.
+    tac_ret_box.val = false
+    local stale_t = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    stale_t.kv_seq = 99
+    stale_t.values.supply_bonus = '50'
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(stale_t, CheatsData, 'T')
+    local save_b_ms = copy_engine_save(saved_relay_globals.ModSettingsServer)
+    save_b_ms.values.v2_ai_cheats.supply_bonus = 'preset'
+    save_b_ms.values.v2_ai_cheats.fast_reinforce = false
+    save_b_ms.meta = { relay_nonce = 999999, relay_kv_seq = 1 }
+    local relay_b, h_b, c_b = make_map_relay_sandbox('strategic', v2_engine, strat_ai_player, function()
+        error('sync must never forward RPCs')
+    end)
+    relay_b.ModSettingsServer = save_b_ms
+    dispatch_server_msg(h_b, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_b, 'supply_bonus', 'preset') and has_sync_val(c_b, 'fast_reinforce', false),
+        'MapRelay manual load of Save B rejected stale Campaign A / abandoned src=T KV'
+    )
+    if not front_mode then
+        local joined = table.concat(bridge_logs, '\n')
+        expect(
+            joined:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'loader log captured strat_return on same-kit PG_Load return'
+        )
+        expect(
+            joined:find(
+                '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.1000',
+                1
+            ) ~= nil,
+            'loader log captured exact 1.1000 restoration'
+        )
+    end
+end
+
+local function assert_p234a_loader_lines(bridge_logs)
+    if front_mode then
+        return
+    end
+    local joined = table.concat(bridge_logs, '\n')
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=strategic', 1) ~= nil,
+        'loader log has strategic relay_alive'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] relay_alive mode=tactical', 1) ~= nil,
+        'loader log has tactical relay_alive'
+    )
+    expect(joined:find('%[V2_AICheats%] strat_init', 1) ~= nil, 'loader log has strat_init')
+    expect(
+        joined:find('%[V2_AICheats%] strat_set key=supply_bonus val=50', 1) ~= nil,
+        'loader log has strat_set'
+    )
+    expect(
+        joined:find(
+            '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.5000',
+            1
+        ) ~= nil,
+        'loader log has strat_attr 1.5'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] battle_supply from_kv=true before=1100 add=400 applied_after=1500', 1)
+            ~= nil,
+        'loader log has battle_supply 1500'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] fast_reinforce active=true applied_tick=2%.5 applied_pulse=2%.5', 1) ~= nil,
+        'loader log has fast_reinforce ON'
+    )
+    expect(
+        joined:find('%[V2_AICheats%] fast_reinforce active=false applied_tick=5 applied_pulse=5', 1) ~= nil,
+        'loader log has fast_reinforce OFF'
+    )
+end
+
+local function test_p234a_log_replay_and_three_sandbox_routing()
+    -- Replay the exact real P234a InstanceLog_16000.txt Server_Send_Network_Message lines across
+    -- 3 distinct VMs: Client UI -> "Server" MapScript Relay -> "ServerAI" AI VM (AI NEVER gets net msgs).
+    local kv_store, bridge_logs = {}, {}
+    local tac_ret_box = { val = false }
+    local v2_engine = {
+        Log = function(level, line)
+            expect(level == 'INFO', 'loader log level must be INFO')
+            bridge_logs[#bridge_logs + 1] = line
+            return true
+        end,
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val
+        end,
+    }
+    local strat_ai_player = { id = 'german_strat_ai' }
+    local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    local strat_ai = make_strat_ai_sandbox(v2_engine, strat_attrs, strat_ai_player)
+    local _, ai1_by_fn, ai1_keys = build_function_index_table(strat_ai)
+    -- Verify V2_ModSetting_Strat sorts strictly after all existing V2_BestAI_Strat_* globals (0 index shift).
+    local mod_setting_idx = assert(ai1_by_fn[strat_ai.V2_ModSetting_Strat], 'V2_ModSetting_Strat indexed')
+    for i = 1, #ai1_keys do
+        local k = ai1_keys[i]
+        if k:sub(1, 16) == 'V2_BestAI_Strat_' and type(strat_ai[k]) == 'function' then
+            expect(
+                ai1_by_fn[strat_ai[k]] < mod_setting_idx,
+                'V2_ModSetting_Strat must sort after ' .. k .. ' to avoid FunctionIndex shifts'
+            )
+        end
+    end
+    strat_ai.InitializeAI(1, 1)
+
+    local strat_rpc_calls = {}
+    local strat_relay, strat_h, strat_c, strat_stock_calls = make_map_relay_sandbox(
+        'strategic',
+        v2_engine,
+        strat_ai_player,
+        function(player, fn_name, ...)
+            strat_rpc_calls[#strat_rpc_calls + 1] = { player = player, fn = fn_name, args = { ... } }
+            expect(player == strat_ai_player, 'Strategic RPC targeted German AI player')
+            expect(type(strat_ai[fn_name]) == 'function', 'Strategic AI exposes global ' .. tostring(fn_name))
+            return strat_ai[fn_name](...)
+        end
+    )
+    local _, relay1_by_fn = build_function_index_table(strat_relay)
+    expect(
+        strat_relay.Main_Common() == 'stock_strat_ok' and strat_stock_calls() == 1,
+        'stock Strat Main_Common ran'
+    )
+
+    -- 1. P234a 06:39:00,481: Pause -> Options -> MODS (sync only, 0 AI RPCs).
+    local s_open = parse_p234a_rpc_sandbox(
+        '[0x0000030c]:12-27-2026 06:39:00,481|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
+            .. '\\LUA\\MAPSCRIPTS\\TGW_STRATEGIC_VICTORY_CONDITIONS.LUA, Function: Server_Send_Network_Message'
+    )
+    expect(s_open == 'TGW_STRATEGIC_VICTORY_CONDITIONS.LUA', 'parsed P234a 06:39:00 sandbox')
+    dispatch_server_msg(strat_h, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(strat_c, 'supply_bonus', 'preset') and has_sync_val(strat_c, 'fast_reinforce', false),
+        '06:39:00 sync showed defaults'
+    )
+    expect(#strat_rpc_calls == 0, '06:39:00 sync sent 0 AI RPCs')
+
+    -- 2. P234a 06:40:10,200: Click 1 (supply_bonus = 50) + duplicate retry + reopen sync -> EXACTLY 1 RPC!
+    local s_click1 = parse_p234a_rpc_sandbox(
+        '[0x0000030c]:12-27-2026 06:40:10,200|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
+            .. '\\LUA\\MAPSCRIPTS\\TGW_STRATEGIC_VICTORY_CONDITIONS.LUA, Function: Server_Send_Network_Message'
+    )
+    expect(s_click1 == 'TGW_STRATEGIC_VICTORY_CONDITIONS.LUA', 'parsed P234a 06:40:10 sandbox')
+    local set_supply = Registry.encode_set('v2_ai_cheats', 'supply_bonus', '50')
+    dispatch_server_msg(strat_h, 'MODSETTINGS_SET', set_supply)
+    dispatch_server_msg(strat_h, 'MODSETTINGS_SET', set_supply) -- duplicate retry must NOT re-fire!
+    dispatch_server_msg(strat_h, 'MODSETTINGS_REQUEST_SYNC', '') -- sync must NOT re-fire!
+    expect(#strat_rpc_calls == 1, 'Click 1 + duplicate retry + sync fired EXACTLY 1 AI RPC')
+    expect(
+        approx(strat_attrs.ResourceToSupplyConversionRate, 1.50, 1e-4),
+        'Click 1 scaled supply rate 1.1 -> 1.5'
+    )
+
+    -- 3. P234a 06:40:11,203: Click 2 (fast_reinforce = true) -> EXACTLY 1 more RPC!
+    local s_click2 = parse_p234a_rpc_sandbox(
+        '[0x0000030c]:12-27-2026 06:40:11,203|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
+            .. '\\LUA\\MAPSCRIPTS\\TGW_STRATEGIC_VICTORY_CONDITIONS.LUA, Function: Server_Send_Network_Message'
+    )
+    expect(s_click2 == 'TGW_STRATEGIC_VICTORY_CONDITIONS.LUA', 'parsed P234a 06:40:11 sandbox')
+    dispatch_server_msg(strat_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
+    expect(#strat_rpc_calls == 2, 'Click 2 fired exactly 1 more AI RPC (total 2)')
+    local saved_ai_globals = simulate_pg_save_globals(strat_ai, ai1_by_fn)
+    local saved_relay_globals = simulate_pg_save_globals(strat_relay, relay1_by_fn)
+
+    -- 4. Tactical Battle: V2_BestAI_Tactical boots from KV, then P234a 06:50:27,224 Battle Options opens.
+    local tac_ai_player = { id = 'german_tac_ai' }
+    local supply_box = { val = 1100 }
+    local tac_ai = make_tac_ai_sandbox(v2_engine, supply_box, tac_ai_player)
+    tac_ai.LoadGameplayData('DEFEND')
+    tac_ai.DefenseManager:Init(tac_ai_player, {}, {})
+    expect(supply_box.val == 1500, 'Tactical AI received +400 battle supply delta (1100 -> 1500) from KV')
+    expect(
+        tac_ai.DefenseManager.DefenseTick == 2.5 and tac_ai.AIData.DefensePulse == 2.5,
+        'Tactical AI applied 2.5s fast_reinforce'
+    )
+
+    local tac_rpc_calls = 0
+    local tac_relay, tac_h, tac_c, tac_stock_calls = make_map_relay_sandbox(
+        'tactical',
+        v2_engine,
+        tac_ai_player,
+        function(player, fn_name, ...)
+            tac_rpc_calls = tac_rpc_calls + 1
+            expect(player == tac_ai_player and fn_name == 'V2_ModSetting_Tac', 'Tactical RPC targets Tac AI')
+            return tac_ai[fn_name](...)
+        end
+    )
+    expect(tac_relay.Main_Common() == 'stock_tac_ok' and tac_stock_calls() == 1, 'stock Tac Main_Common ran')
+    local t_open = parse_p234a_rpc_sandbox(
+        '[0x0000030c]:12-27-2026 06:50:27,224|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
+            .. '\\LUA\\MAPSCRIPTS\\FAR_20X22_MAP_03.LUA, Function: Server_Send_Network_Message'
+    )
+    expect(t_open == 'FAR_20X22_MAP_03.LUA', 'parsed P234a 06:50:27 sandbox')
+    dispatch_server_msg(tac_h, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(tac_c, 'supply_bonus', '50') and has_sync_val(tac_c, 'fast_reinforce', true),
+        '06:50:27 Battle MODS tab displayed campaign supply_bonus=50 and fast_reinforce=true'
+    )
+    expect(tac_rpc_calls == 0, 'Battle sync sent 0 AI RPCs')
+
+    -- 5. Mid-battle click: turn fast_reinforce OFF -> single RPC restores 5s tick/pulse & writes KV!
+    dispatch_server_msg(tac_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', false))
+    expect(tac_rpc_calls == 1, 'Battle fast_reinforce OFF fired exactly 1 AI RPC')
+    expect(
+        tac_ai.DefenseManager.DefenseTick == 5 and tac_ai.AIData.DefensePulse == 5,
+        'Battle toggle restored 5s'
+    )
+
+    -- 6. Strategic Return (P234a 06:54:18,078) via real PG_Load set_new_env + cross-save isolation.
+    verify_p234a_return_and_cross_save(
+        v2_engine,
+        kv_store,
+        tac_ret_box,
+        strat_ai_player,
+        saved_ai_globals,
+        saved_relay_globals,
+        bridge_logs
+    )
+    assert_p234a_loader_lines(bridge_logs)
+end
+
+local function test_map_relay_wrapper_composition()
+    -- Prove Claude point #1: V2_ModSettingsTacRelay composes cleanly when stock FAR_20x22_MAP_03
+    -- is ALREADY wrapped by V2_FirstField, V2_MarchOrders, V2_ApproachOrders, and V2_Ground_Frost,
+    -- AND even when required twice under non-caching require (single RPC per click, 0 clobbered hooks).
+    local stock_loads, stock_common_runs, rpc_calls = 0, 0, 0
+    local handlers = {}
+    local ai_player = { id = 'tac_ai_composed' }
+    local sb = make_isolated_sandbox({
+        PGGame = {
+            Register_Network_Message_Handler = function(fn)
+                handlers[#handlers + 1] = fn
+            end,
+            Client_Send_Network_Message = noop_fn,
+        },
+        PGServer = {
+            Send_AI_Function_Call = function(p, fn, k, v)
+                rpc_calls = rpc_calls + 1
+                expect(
+                    p == ai_player and fn == 'V2_ModSetting_Tac' and k == 'fast_reinforce' and v == true,
+                    'composed TacRelay RPC matched AI player and args'
+                )
+            end,
+        },
+    }, {
+        ['MapScripts.FAR_20x22_MAP_03'] = function(s)
+            stock_loads = stock_loads + 1
+            s.MapData = { SideAInfo = { PlayerRef = { id = 'human' } }, SideBInfo = { PlayerRef = ai_player } }
+            s.Main_Common = function()
+                stock_common_runs = stock_common_runs + 1
+                return 'stock_common'
+            end
+            return true
+        end,
+    }, true)
+
+    -- Simulate FirstField + MarchOrders + ApproachOrders + Ground_Frost already wrapping FAR_20x22_MAP_03.
+    sb.require('MapScripts.FAR_20x22_MAP_03')
+    sb.GamePhaseStarted_Handler = function()
+        return 'firstfield_phase'
+    end
+    sb.SetObjectiveText = function()
+        return 'firstfield_obj'
+    end
+    sb.CTrenchPauseTimer = function()
+        return 'firstfield_pause'
+    end
+    sb.FillTrenchDataByInstance = function()
+        return 'firstfield_fill'
+    end
+    sb.ServerTacticalStrategicScriptEvent_Handler = function()
+        return 'march_event'
+    end
+    sb.MainObjectiveTimerComplete = function()
+        return 'march_timer'
+    end
+    sb.InstanceInfo = {
+        GetBaseInstance = function()
+            return 'approach_base'
+        end,
+    }
+    sb.Check_Weather = function()
+        return 'frost_weather'
+    end
+
+    -- Load V2_ModSettingsTacRelay TWICE (simulating non-caching require composition).
+    local orig_common = sb.Main_Common
+    run_file_in_sandbox(sb, 'MapScripts/V2_ModSettingsTacRelay.lua')
+    run_file_in_sandbox(sb, 'MapScripts/V2_ModSettingsTacRelay.lua')
+    expect(stock_loads == 1, 'FAR_20x22_MAP_03 was imported ONLY ONCE (never clobbered prior wrappers)')
+    expect(sb.Main_Common == orig_common, 'TacRelay left stock Main_Common 100% untouched (no closure wrapper)')
+    expect(sb.GamePhaseStarted_Handler() == 'firstfield_phase', 'FirstField phase hook intact')
+    expect(sb.SetObjectiveText() == 'firstfield_obj', 'FirstField objective hook intact')
+    expect(sb.CTrenchPauseTimer() == 'firstfield_pause', 'FirstField pause hook intact')
+    expect(sb.FillTrenchDataByInstance() == 'firstfield_fill', 'FirstField fill hook intact')
+    expect(sb.ServerTacticalStrategicScriptEvent_Handler() == 'march_event', 'MarchOrders event hook intact')
+    expect(sb.MainObjectiveTimerComplete() == 'march_timer', 'MarchOrders timer hook intact')
+    expect(sb.InstanceInfo.GetBaseInstance() == 'approach_base', 'ApproachOrders InstanceInfo intact')
+    expect(sb.Check_Weather() == 'frost_weather', 'Ground_Frost weather hook intact')
+
+    expect(sb.Main_Common() == 'stock_common', 'Main_Common called stock unchanged and returned its result')
+    expect(stock_common_runs == 1, 'stock Main_Common ran exactly once')
+    dispatch_server_msg(
+        handlers,
+        'MODSETTINGS_SET',
+        Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true)
+    )
+    expect(rpc_calls == 1, 'double-loaded TacRelay fired EXACTLY 1 AI RPC on single click')
+
+    -- Also verify Strategic Relay resolves Allied AI seat cleanly in Central Powers campaign.
+    local cp_ai = { id = 'allied_strat_ai' }
+    local cp_rpcs = 0
+    local cp_h = {}
+    local cp_sb = make_isolated_sandbox({
+        PGGame = {
+            Register_Network_Message_Handler = function(fn)
+                cp_h[#cp_h + 1] = fn
+            end,
+            Client_Send_Network_Message = noop_fn,
+        },
+        PGServer = {
+            Send_AI_Function_Call = function(p, fn)
+                cp_rpcs = cp_rpcs + 1
+                expect(p == cp_ai and fn == 'V2_ModSetting_Strat', 'CP campaign targeted Allied AI player')
+            end,
+        },
+    }, {
+        ['MapScripts.TGW_Strategic_Victory_Conditions'] = function(s)
+            s.VictoryData = {
+                AlliedPlayer = cp_ai,
+                GermanPlayer = { id = 'human_cp' },
+                AlliedPlayerIsAI = true,
+                GermanPlayerIsAI = false,
+            }
+            s.Main_Common = function()
+                return 'cp_stock_ok'
+            end
+            return true
+        end,
+    })
+    run_file_in_sandbox(cp_sb, 'MapScripts/V2_ModSettingsStratRelay.lua')
+    local cp_stock_common = cp_sb.Main_Common
+    expect(
+        type(cp_stock_common) == 'function' and cp_stock_common() == 'cp_stock_ok',
+        'CP StratRelay kept stock Main_Common'
+    )
+    dispatch_server_msg(cp_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    expect(cp_rpcs == 1, 'CP StratRelay dispatched exactly 1 RPC to Allied AI player')
+end
+
+local function make_relay_test_engine(kv_store, tac_ret_box, counts)
+    return {
+        KV_Get = function(k)
+            counts.kv_get = counts.kv_get + 1
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = noop_fn,
+    }
+end
+
+local function seed_saved_ms(relay_sb, vals, nonce, seq)
+    relay_sb.require('ModSettings.Server').register(Spec)
+    local ms = relay_sb.ModSettingsServer
+    for k, v in pairs(vals) do
+        ms.values.v2_ai_cheats[k] = v
+    end
+    ms.meta = nonce ~= nil and { relay_nonce = nonce, relay_kv_seq = seq } or {}
+end
+
+local function test_map_relay_manual_load_and_inflight_isolation()
+    local kv_store = {}
+    local tac_ret_box = { val = false }
+    local counts = { kv_get = 0 }
+    local eng = make_relay_test_engine(kv_store, tac_ret_box, counts)
+    local ai_p = { id = 'german_ai' }
+
+    -- 1. Same-campaign manual load (nonce=777, Is_Tactical_Return()==false) must reject later-timeline src=S KV.
+    local later_pkt = {
+        difficulty = 2,
+        kv_seq = 5,
+        campaign_nonce = 777,
+        values = { supply_bonus = '25', fast_reinforce = true, gold_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(later_pkt, CheatsData, 'S')
+    local relay_m, h_m, c_m = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    seed_saved_ms(relay_m, { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset' }, 777, 0)
+    dispatch_server_msg(h_m, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_m, 'supply_bonus', '50'),
+        'same-campaign manual load rejected later-timeline src=S KV'
+    )
+    -- Rapid in-flight Strategic click + reopen sync must NOT clobber the unapplied click.
+    dispatch_server_msg(h_m, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_m, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_m, 'gold_bonus', '25') and has_sync_val(c_m, 'supply_bonus', '50'),
+        'rapid Strategic click + reopen sync kept in-flight gold_bonus=25'
+    )
+
+    -- 2. Post-return rapid 3-click sequence: Click 1 updates KV, Click 2 queued (not yet in KV), Click 3 arrives.
+    -- Even if Is_Tactical_Return() stays true after return sync, Click 2 must NOT be clobbered by pre-Click-2 KV!
+    tac_ret_box.val = true
+    local battle_pkt = {
+        difficulty = 2,
+        kv_seq = 3,
+        campaign_nonce = 777,
+        values = { supply_bonus = '50', fast_reinforce = false, gold_bonus = 'preset', health_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(battle_pkt, CheatsData, 'T')
+    local ret_rpcs = {}
+    local relay_r, h_r, c_r = make_map_relay_sandbox('strategic', eng, ai_p, function(_, _, k, v)
+        ret_rpcs[#ret_rpcs + 1] = { k = k, v = v }
+        if k == 'supply_bonus' then
+            -- Simulate Click 1 finishing and writing KV (kv_seq=4) BEFORE Click 2 applies.
+            local after_c1 = {
+                difficulty = 2,
+                kv_seq = 4,
+                campaign_nonce = 777,
+                values = {
+                    supply_bonus = 'preset',
+                    fast_reinforce = false,
+                    gold_bonus = 'preset',
+                    health_bonus = 'preset',
+                },
+            }
+            kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(after_c1, CheatsData, 'S')
+        end
+    end)
+    seed_saved_ms(
+        relay_r,
+        { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset', health_bonus = 'preset' },
+        777,
+        0
+    )
+    dispatch_server_msg(h_r, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_r, 'fast_reinforce', false), 'return sync adopted battle fast_reinforce=false')
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_r, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'health_bonus', '50'))
+    local rv = relay_r.ModSettingsServer.values.v2_ai_cheats
+    expect(
+        rv.supply_bonus == 'preset' and rv.gold_bonus == '25' and rv.health_bonus == '50',
+        'post-return 3-click sequence kept queued Click 2 (gold_bonus=25) intact'
+    )
+    expect(#ret_rpcs == 3, 'post-return 3-click sequence forwarded all 3 distinct RPCs')
+
+    -- 2b. AI-first after PG_Load on authenticated tactical return: V2_BestAI_Strategic adopts src=T
+    -- and re-publishes same-nonce newer src=S at AICheatsBridge.sync_strategic before first Options sync.
+    tac_ret_box.val = true
+    local ai_first_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    local ai_first_sb = make_strat_ai_sandbox(eng, ai_first_attrs, ai_p)
+    local relay_af, h_af, c_af = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    local ai_slot = ai_first_sb.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    ai_slot.initialized = true
+    ai_slot.campaign_nonce = 777
+    ai_slot.kv_seq = 2
+    ai_slot.values = { supply_bonus = '50', fast_reinforce = true }
+    seed_saved_ms(relay_af, { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset' }, 777, 0)
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(battle_pkt, CheatsData, 'T')
+    -- AI return signal fires BEFORE Options opens, re-publishing KV with src='S' and kv_seq=3!
+    ai_first_sb.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_first_sb.TGWStrategicAI })
+    local republished = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(
+        republished.src == 'S' and republished.kv_seq == 3 and republished.values.fast_reinforce == false,
+        'AI-first return re-published battle fast_reinforce=false as src=S'
+    )
+    tac_ret_box.val = false -- engine flag already consumed; relay top-level latch still authenticates return!
+    dispatch_server_msg(h_af, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_af, 'fast_reinforce', false) and has_sync_val(c_af, 'supply_bonus', '50'),
+        'MapRelay accepted AI-first re-published same-nonce newer src=S on authenticated tactical return'
+    )
+
+    -- 3. Tactical battle & Skirmish (campaign_nonce=0): single KV import per battle; rapid clicks/reopen never clobber.
+    tac_ret_box.val = false
+    counts.kv_get = 0
+    local camp_pkt = {
+        difficulty = 2,
+        kv_seq = 2,
+        campaign_nonce = 0, -- Skirmish / zero-nonce case
+        values = { supply_bonus = '50', fast_reinforce = true, gold_bonus = 'preset', health_bonus = 'preset' },
+    }
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(camp_pkt, CheatsData, 'S')
+    local relay_t, h_t, c_t = make_map_relay_sandbox('tactical', eng, ai_p, function(_, _, k)
+        if k == 'fast_reinforce' then
+            local after_t1 = {
+                difficulty = 2,
+                kv_seq = 3,
+                campaign_nonce = 0,
+                values = {
+                    supply_bonus = '50',
+                    fast_reinforce = false,
+                    gold_bonus = 'preset',
+                    health_bonus = 'preset',
+                },
+            }
+            kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(after_t1, CheatsData, 'T')
+        end
+    end)
+    dispatch_server_msg(h_t, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_t, 'supply_bonus', '50') and counts.kv_get == 1, 'tactical initial sync read KV once')
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', false))
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
+    dispatch_server_msg(h_t, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'health_bonus', '50'))
+    dispatch_server_msg(h_t, 'MODSETTINGS_REQUEST_SYNC', '')
+    local tv = relay_t.ModSettingsServer.values.v2_ai_cheats
+    expect(
+        tv.fast_reinforce == false and tv.gold_bonus == '25' and tv.health_bonus == '50' and counts.kv_get == 1,
+        'tactical rapid clicks and reopen never re-read KV or clobbered queued Click 2'
+    )
+end
+
+local function make_p234b_return_fixture(kv_store, tac_ret_box, strat_ai_player)
+    local kv_writes = {}
+    local bridge_logs = {}
+    local eng = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            kv_writes[#kv_writes + 1] = { key = k, val = v }
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = function(_, msg)
+            bridge_logs[#bridge_logs + 1] = tostring(msg)
+        end,
+    }
+    -- Build real pre-battle saved globals from Turn 1 Veteran (base_supply_rate=0.3, diff=3 -> 0.4091).
+    local t1_attrs = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 }
+    local strat_ai1 = make_strat_ai_sandbox(eng, t1_attrs, strat_ai_player)
+    local _, ai1_by_fn = build_function_index_table(strat_ai1)
+    strat_ai1.InitializeAI(1, 1)
+    local strat_relay1, h1 = make_map_relay_sandbox('strategic', eng, strat_ai_player, function(_, fn, ...)
+        return strat_ai1[fn](...)
+    end)
+    local _, relay1_by_fn = build_function_index_table(strat_relay1)
+    dispatch_server_msg(h1, 'MODSETTINGS_REQUEST_SYNC', '')
+    dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', '50'))
+    dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
+    expect(
+        approx(t1_attrs.ResourceToSupplyConversionRate, 0.30 * (1.50 / 1.10), 1e-4),
+        'P234b T1 scaled 0.30->0.4091'
+    )
+    local saved_ai = simulate_pg_save_globals(strat_ai1, ai1_by_fn)
+    local saved_relay = simulate_pg_save_globals(strat_relay1, relay1_by_fn)
+    -- Step4 L31 (09:53:21Z): Battle OFF writes src='T', same campaign_nonce, seq=3, supply=50, fast=false.
+    local pre_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    local battle_off_pkt = {
+        difficulty = 3,
+        kv_seq = 3,
+        campaign_nonce = pre_pkt.campaign_nonce,
+        values = { supply_bonus = '50', fast_reinforce = false, gold_bonus = 'preset' },
+    }
+    local battle_kv = CheatsRule.encode_kv(battle_off_pkt, CheatsData, 'T')
+    return eng, kv_writes, bridge_logs, saved_ai, saved_relay, battle_kv, pre_pkt.campaign_nonce
+end
+
+local function boot_p234b_return_pair(
+    eng,
+    kv_store,
+    kv_writes,
+    bridge_logs,
+    ai_player,
+    saved_ai,
+    saved_relay,
+    battle_kv
+)
+    -- Exact P234b step4-704.log order:
+    -- L37 (09:55:20Z) tactical_return kv_cleared=0 -> L38 attach vm=6 -> L39-40 provisional InitializeAI() BEFORE
+    -- L41 PG_Load vm=6 -> L45-46 relay_alive + PG_Load vm=8.
+    kv_store['v2.ai_cheats'] = battle_kv
+    local writes_before = #kv_writes
+    local logs_before = #bridge_logs
+    local ret_attrs =
+        { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local strat_ai2 = make_strat_ai_sandbox(eng, ret_attrs, ai_player)
+    local ai2_by_idx = build_function_index_table(strat_ai2)
+    -- L39-40 (09:55:21Z): engine invokes provisional InitializeAI() on throwaway root BEFORE PG_Load!
+    strat_ai2.InitializeAI(1, 1)
+    expect(#kv_writes == writes_before, 'provisional pre-PG_Load InitializeAI must NOT overwrite Battle T KV')
+    expect(
+        kv_store['v2.ai_cheats'] == battle_kv,
+        'Battle seq=3 fast=false KV stayed byte-identical through provisional init'
+    )
+    expect(
+        #bridge_logs == logs_before,
+        'provisional pre-PG_Load InitializeAI emitted zero throwaway strat_init logs'
+    )
+    -- L41 (09:55:21Z): PG_Load restores saved pre-battle V2_BestAI_StratState onto vm=6.
+    simulate_pg_load_set_new_env(strat_ai2, saved_ai, ai2_by_idx)
+    -- L45-46 (09:55:22Z): vm=8 MapRelay loads top-level (relay_alive) and PG_Load restores ModSettingsServer.
+    local relay2, h2, c2 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return strat_ai2[fn](...)
+    end)
+    local relay2_by_idx = build_function_index_table(relay2)
+    simulate_pg_load_set_new_env(relay2, saved_relay, relay2_by_idx)
+    return strat_ai2, relay2, h2, c2, ret_attrs
+end
+
+local function test_p234b_provisional_init_return_trace()
+    local kv_store = {}
+    local tac_ret_box = { val = false }
+    local ai_player = { id = 'german_strat_ai' }
+    local eng, kv_writes, bridge_logs, saved_ai, saved_relay, battle_kv, orig_nonce =
+        make_p234b_return_fixture(kv_store, tac_ret_box, ai_player)
+
+    -- Case A: Exact P234b order (native Is_Tactical_Return stays true until 09:58:03Z L54):
+    -- MapRelay Options sync -> AI OnBattleReturn (09:56:45Z L47) -> Supply reset (09:57:18Z L48-50).
+    tac_ret_box.val = true
+    local ai_a, _, h_a, c_a, attrs_a = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    dispatch_server_msg(h_a, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_a, 'supply_bonus', '50') and has_sync_val(c_a, 'fast_reinforce', false),
+        'P234b Case A: MapRelay saw Battle fast_reinforce=false and supply_bonus=50 after provisional AI init'
+    )
+    ai_a.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_a.TGWStrategicAI })
+    dispatch_server_msg(h_a, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    local slot_a = ai_a.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        approx(attrs_a.ResourceToSupplyConversionRate, 0.30, 1e-4),
+        'P234b Case A: reset restored exact 0.3000'
+    )
+    expect(
+        slot_a.values.supply_bonus == 'preset' and slot_a.values.fast_reinforce == false,
+        'P234b Case A: reset preserved fast_reinforce=false'
+    )
+    if not front_mode then
+        local joined_a = table.concat(bridge_logs, '\n')
+        expect(
+            joined_a:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+            'P234b Case A logged strat_return'
+        )
+    end
+
+    -- Case B: AI-first after PG_Load (OnBattleReturn runs BEFORE MapRelay first Options sync).
+    local ai_b, _, h_b, c_b, attrs_b = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    ai_b.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_b.TGWStrategicAI })
+    local after_ai_b = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(
+        after_ai_b.src == 'S' and after_ai_b.values.fast_reinforce == false and after_ai_b.kv_seq == 3,
+        'P234b Case B: AI-first adopted T before publishing S'
+    )
+    dispatch_server_msg(h_b, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_b, 'supply_bonus', '50') and has_sync_val(c_b, 'fast_reinforce', false),
+        'P234b Case B: MapRelay accepted AI-first S with fast_reinforce=false'
+    )
+    dispatch_server_msg(h_b, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    expect(
+        approx(attrs_b.ResourceToSupplyConversionRate, 0.30, 1e-4),
+        'P234b Case B: reset restored exact 0.3000'
+    )
+
+    -- Case C: Immediate Supply reset BEFORE OnBattleReturn fires (V2_ModSetting_Strat adopts T first).
+    local ai_c, _, h_c, c_c, attrs_c = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    dispatch_server_msg(h_c, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_c, 'fast_reinforce', false), 'P234b Case C: UI synced fast_reinforce=false')
+    dispatch_server_msg(h_c, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    local slot_c = ai_c.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        approx(attrs_c.ResourceToSupplyConversionRate, 0.30, 1e-4) and slot_c.values.fast_reinforce == false,
+        'P234b Case C: immediate Supply reset adopted T first and kept fast_reinforce=false'
+    )
+
+    -- Case D: Manual-load veto preserved after df_vm_empty cleared_tactical_return=1 (Is_Tactical_Return==false).
+    tac_ret_box.val = false
+    kv_store['v2.ai_cheats'] = battle_kv -- abandoned Battle T packet from same campaign nonce
+    local attrs_d = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local ai_d = make_strat_ai_sandbox(eng, attrs_d, ai_player)
+    local ai_d_idx = build_function_index_table(ai_d)
+    ai_d.InitializeAI(1, 1) -- manual load (not tactical_return)
+    simulate_pg_load_set_new_env(ai_d, saved_ai, ai_d_idx)
+    local relay_d, h_d, c_d = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return ai_d[fn](...)
+    end)
+    simulate_pg_load_set_new_env(relay_d, saved_relay, build_function_index_table(relay_d))
+    kv_store['v2.ai_cheats'] = battle_kv -- even if abandoned T is still present on manual load
+    dispatch_server_msg(h_d, 'MODSETTINGS_REQUEST_SYNC', '')
+    ai_d.V2_BestAI_Strat_OnAIClearedToStart(nil, { self = ai_d.TGWStrategicAI })
+    local slot_d = ai_d.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        has_sync_val(c_d, 'fast_reinforce', true)
+            and slot_d.values.fast_reinforce == true
+            and slot_d.campaign_nonce == orig_nonce,
+        'P234b Case D: manual-load veto still rejects abandoned T packet when Is_Tactical_Return==false'
+    )
+end
+
+local function find_registered_spec(client_msgs)
+    local found = nil
+    for i = 1, #client_msgs do
+        local m = client_msgs[i]
+        if m.msg == 'MODSETTINGS_REGISTER' and type(m.param) == 'string' then
+            local dec = Registry.decode_spec(m.param)
+            if type(dec) == 'table' and dec.mod_id == 'v2_ai_cheats' then
+                found = dec
+            end
+        end
+    end
+    return found
+end
+
+local function test_backfilled_slot_recovery_and_no_dll_honest_title()
+    -- 1. #912 medium regression: pre-cheats schema=3 save (blank backfilled slots.ai_cheats, initialized==nil)
+    -- returning from battle with Is_Tactical_Return()==true: provisional InitializeAI defers, then post-PG_Load
+    -- OnBattleReturn / OnAIClearedToStart recovers the blank slot cleanly instead of wedging at {}.
+    local kv_store = {}
+    local kv_writes = 0
+    local tac_ret_box = { val = true }
+    local eng = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            kv_writes = kv_writes + 1
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = noop_fn,
+    }
+    local ai_p = { id = 'german_strat_ai' }
+    local attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 0.30 }
+    local ai_sb = make_strat_ai_sandbox(eng, attrs, ai_p)
+    -- Provisional pre-PG_Load InitializeAI still defers (0 KV writes).
+    ai_sb.InitializeAI(1, 1)
+    expect(kv_writes == 0, 'backfilled test: provisional InitializeAI deferred with 0 KV writes')
+    -- Simulate PG_Load restoring a legacy schema=3 save that lacks slots.ai_cheats (backfilled with initialized==nil).
+    local legacy_root = copy_engine_save(ai_sb.V2_BestAI_Strat_StoreRoot())
+    legacy_root.slots.ai_cheats = nil
+    ai_sb.V2_BestAI_StratState = { disabled = false, root = legacy_root }
+    -- Post-PG_Load OnBattleReturn (from_init ~= true) must initialize the blank backfilled slot cleanly!
+    ai_sb.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_sb.TGWStrategicAI })
+    local recovered = ai_sb.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        recovered.initialized == true and (recovered.campaign_nonce or 0) > 0 and kv_writes == 1,
+        'post-PG_Load OnBattleReturn recovered blank backfilled schema=3 slot instead of wedging'
+    )
+
+    -- 2. Honest no-add-on fallback: without V2Engine, MapRelay keeps heading 'AI Cheats' and adds Claude's
+    -- player-facing notice line under it; with add-on live, subtitle is omitted.
+    local expected_sub = 'Changes here do not carry over between the campaign map and battles. '
+        .. 'Install the Great War V2 add-on for that.'
+    local _, h_nodll, c_nodll = make_map_relay_sandbox('strategic', nil, ai_p, noop_fn)
+    dispatch_server_msg(h_nodll, 'MODSETTINGS_REQUEST_SYNC', '')
+    local nodll_spec = find_registered_spec(c_nodll)
+    expect(
+        type(nodll_spec) == 'table' and nodll_spec.title == 'AI Cheats' and nodll_spec.subtitle == expected_sub,
+        'no-add-on MapRelay registered heading AI Cheats + player-facing carry-over subtitle'
+    )
+    local _, h_dll, c_dll = make_map_relay_sandbox('strategic', eng, ai_p, noop_fn)
+    dispatch_server_msg(h_dll, 'MODSETTINGS_REQUEST_SYNC', '')
+    local dll_spec = find_registered_spec(c_dll)
+    expect(
+        type(dll_spec) == 'table' and dll_spec.title == 'AI Cheats' and dll_spec.subtitle == nil,
+        'add-on-present MapRelay registered heading AI Cheats with no carry-over warning subtitle'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -2143,6 +3456,16 @@ test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()
 test_two_vm_production_kv_handoff_and_return()
 test_unreadable_kv_leaves_stock_ai_unchanged()
-test_passive_witness_logs_applied_values()
+if front_mode then
+    local ok_witness = pcall(require, 'AI.V2_TESTAiCheats')
+    expect(not ok_witness, 'player front extraction must omit TEST witness V2_TESTAiCheats')
+else
+    test_passive_witness_logs_applied_values()
+end
 test_strategic_return_through_bestai_and_edge_cases()
+test_p234a_log_replay_and_three_sandbox_routing()
+test_map_relay_wrapper_composition()
+test_map_relay_manual_load_and_inflight_isolation()
+test_p234b_provisional_init_return_trace()
+test_backfilled_slot_recovery_and_no_dll_honest_title()
 print('test_ai_cheats: OK')

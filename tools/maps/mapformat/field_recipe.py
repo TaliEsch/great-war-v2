@@ -11,7 +11,7 @@ import numpy as np
 from tools.maps import mapio
 from tools.twwf.validation import integer, number, require, unique
 
-from . import finish, grading, junctions, route, streams
+from . import command_grade, finish, grading, junctions, route, streams
 
 # Survey Two stores all corridors under one index, with different extents
 # for the IGN height grid and the period sheet. Modern OSM is exclusion only.
@@ -98,6 +98,20 @@ def reserve(spec):
     mask[bottom:top, left:right] = True
     mask[bottom + back : top - back, left + edge : right - edge] = False
     return mask
+
+
+def check_flags(spec):
+    """Do not let carried deployments start on top of either HQ, even at depth zero."""
+    flags = {}
+    for bank, group in (("S", spec.flags_south), ("N", spec.flags_north)):
+        require(len(group) in (2, 3) and len(group) == len(spec.flags_south), "invalid flag counts")
+        for i, site in enumerate(group, 1):
+            flags[f"{bank}{i}"] = site.xy
+    gap = command_grade.spacing({key: site.xy for key, site in spec.hqs.items()}, flags)
+    require(
+        gap["status"] == "PASS",
+        f"flag {gap['flag']} too near HQ {gap['hq']}: {gap['minimum']} < {gap['required']}",
+    )
 
 
 def lines(spec):
@@ -245,7 +259,9 @@ def prepare(engine, args, work):
     layout = work / src.name
     layout.write_text(json.dumps(raw, indent=2))
     spec = engine.load_layout_spec(layout, facts, cfg)
-    lines(align(spec, raw.get("grid")))
+    spec = align(spec, raw.get("grid"))
+    check_flags(spec)
+    lines(spec)
     require(spec.map_id == name and spec.attack_direction in ("north", "south"), "layout mismatch")
     require(re.fullmatch(r"V2_[A-Za-z0-9_]+", spec.leaf), "invalid output leaf")
     require(spec.leaf == raw["leaf"] and spec.depth == raw["depth"], "wrong output field")

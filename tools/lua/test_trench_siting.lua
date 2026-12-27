@@ -955,6 +955,115 @@ local function test_wrapper_bypass_and_missing_spawn_asset()
     check(env_nospawn.V2_BestAI_State.disabled == true, 'missing SpawnAsset triggers V2_BestAI_Rollback')
 end
 
+local function count_in_circle(list, zx, zy, zr)
+    local n = 0
+    local r2 = zr * zr
+    for i = 1, #list do
+        local b = list[i]
+        local dx, dy = b.x - zx, b.y - zy
+        if (dx * dx + dy * dy) <= r2 then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function test_held_ground_nobuild_zones()
+    -- Baseline control run without nobuild_zones places >= 1 work inside zone_cp; with
+    -- nobuild_zones (plus NaN/inf inputs that must be ignored), zero works land inside zone_cp
+    -- and double_dig_prevented stays 0.
+    local layout = make_stock_layout()
+    local ctx_base, _ = make_adapter_ctx({ supply = 2400 })
+    local built_base, _ = SitingAdapter.run(
+        Siting,
+        SitingData,
+        ctx_base,
+        1,
+        layout,
+        { side = 'NORTH', faction = 'Faction2', seed = 1916 }
+    )
+    check(#built_base > 0, 'baseline siting builds works without nobuild_zones')
+    local anchor = built_base[1]
+    local zone_cp =
+        { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = anchor.x, y = anchor.y, radius = 2200 }
+    check(
+        count_in_circle(built_base, zone_cp.x, zone_cp.y, zone_cp.radius) >= 1,
+        'baseline control builds inside zone_cp before exclusion'
+    )
+    local ctx_raw, st_raw = make_adapter_ctx({ supply = 2400 })
+    local nan_val = math.huge - math.huge
+    local built_hg, stats_hg = SitingAdapter.run(Siting, SitingData, ctx_raw, 1, layout, {
+        side = 'NORTH',
+        faction = 'Faction2',
+        seed = 1916,
+        nobuild_zones = {
+            zone_cp,
+            { cp = 'NAN_X', owner = 'F2', x = nan_val, y = 0, radius = 2200 },
+            { cp = 'INF_R', owner = 'F2', x = 0, y = 0, radius = math.huge },
+        },
+    })
+    check(#built_hg > 0 and #st_raw.created > 0, 'siting still builds outside Held Ground no-build circle')
+    check(stats_hg.double_dig_prevented == 0, 'no-build exclusions do not inflate double_dig_prevented')
+    check(
+        count_in_circle(built_hg, zone_cp.x, zone_cp.y, zone_cp.radius) == 0,
+        'built works strictly outside Held Ground zone'
+    )
+end
+
+local function test_held_ground_context_receiver()
+    -- Live V2_BestAI_Tactical wrapper: V2_SetHeldGroundContext validates (rejecting <=0, NaN, inf),
+    -- defensively copies, forwards zones to PurchaseTrenches, stays volatile, and clears on nil/rollback.
+    local layout = make_stock_layout()
+    local env, st = make_wrapper_env(false)
+    load_mod(base_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    check(env.V2_BestAI_GetHeldGroundContext() == nil, 'held_ground starts nil')
+    check(env.V2_SetHeldGroundContext(nil) == false, 'nil context returns false')
+    check(env.V2_SetHeldGroundContext({ active = false }) == false, 'inactive context returns false')
+    local zx, zy, zr = -3820, 2020, 2200
+    local nan_val = math.huge - math.huge
+    local raw_ctx = {
+        active = true,
+        locked_cps = { CAPTURE_POINT_ALLIED_01_000 = true },
+        forward_cap_left = 4,
+        unlock_in_s = 180,
+        zones = {
+            { cp = 'CAPTURE_POINT_ALLIED_01_000', owner = 'F2', x = zx, y = zy, radius = zr },
+            { cp = 'BAD', owner = 'F2', x = 0, y = 0, radius = -50 },
+            { cp = 'NAN', owner = 'F2', x = nan_val, y = 0, radius = 2200 },
+            { cp = 'INF', owner = 'F2', x = 0, y = 0, radius = math.huge },
+        },
+    }
+    check(env.V2_SetHeldGroundContext(raw_ctx) == true, 'active Held Ground context accepted')
+    raw_ctx.forward_cap_left = 99
+    raw_ctx.zones[1].x = 99999
+    local stored = env.V2_BestAI_GetHeldGroundContext()
+    check(stored ~= nil and stored.active == true and stored.forward_cap_left == 4, 'defensive copy kept cap')
+    check(
+        stored.unlock_in_s == 180 and stored.locked_cps.CAPTURE_POINT_ALLIED_01_000 == true,
+        'locked_cps kept'
+    )
+    check(
+        #stored.zones == 1 and stored.zones[1].x == zx,
+        'invalid/NaN/inf zones filtered and valid zone copied'
+    )
+    check(env.V2_BestAI_State.held_ground == nil, 'held_ground stays volatile outside V2_BestAI_State')
+
+    env.LoadGameplayData('AI.data.DefaultData')
+    local spent = env.PreBattleManager:PurchaseTrenches(1, 2400, layout)
+    check(type(spent) == 'number' and spent > 0 and st.created > 0, 'wrapper PurchaseTrenches succeeds with HG')
+    check(
+        count_in_circle(st.bstate.created, zx, zy, zr) == 0,
+        'wrapper spawned zero works inside Held Ground zone'
+    )
+    check(
+        env.V2_SetHeldGroundContext(nil) == false and env.V2_BestAI_GetHeldGroundContext() == nil,
+        'nil clears'
+    )
+    check(env.V2_SetHeldGroundContext(raw_ctx) == true, 're-set before rollback')
+    env.V2_BestAI_Rollback()
+    check(env.V2_BestAI_GetHeldGroundContext() == nil, 'rollback clears volatile held_ground')
+end
+
 test_hq_matching_and_doctrine()
 test_core_store_contract_and_reload()
 test_kept_trenches_refusal_and_factions()
@@ -963,4 +1072,6 @@ test_seed_variety_and_template_normalization()
 test_adapter_e1_probe_and_witness_fail_closed()
 test_wrapper_trench_siting_wiring()
 test_wrapper_bypass_and_missing_spawn_asset()
+test_held_ground_nobuild_zones()
+test_held_ground_context_receiver()
 print('test_trench_siting: PASS')

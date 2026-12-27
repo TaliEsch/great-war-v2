@@ -799,6 +799,15 @@ function rule.has_region_bit(mask, bit_index)
     return (math.floor(u / (2 ^ bit_index)) % 2) == 1
 end
 
+---@param bit_index any
+---@return integer?
+function rule.region_bit_mask(bit_index)
+    if not is_int(bit_index, 0, 31) then
+        return nil
+    end
+    return 2 ^ bit_index
+end
+
 ---@param mask any
 ---@param name_of fun(index:integer):string?
 ---@return table<string, boolean>
@@ -894,16 +903,8 @@ local function matching_cp_region(region_names, carried, data)
     return nil, nil
 end
 
----@param x number?
----@param y number?
----@param region_names table<string, boolean>?
----@param cp_positions table<string, {x:number,y:number}>?
----@param carried table<string, 'F1'|'F2'>
----@param data HeldGroundData
----@param exempt_side string?
----@return string?, ('F1'|'F2')?
-function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exempt_side)
-    if type(carried) ~= 'table' or in_home_region(region_names, data, exempt_side) then
+local function match_held_area(x, y, region_names, cp_positions, carried, data)
+    if type(carried) ~= 'table' then
         return nil, nil
     end
     local cp_name, owner = matching_cp_region(region_names, carried, data)
@@ -917,7 +918,36 @@ function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exem
     return matching_cp_radius(x, y, r * r, cp_positions, carried, data)
 end
 
--- Read-only permission query for paid turns and work edits: false inside any active held area.
+---@param x number?
+---@param y number?
+---@param region_names table<string, boolean>?
+---@param cp_positions table<string, {x:number,y:number}>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@param exempt_side string?
+---@return string?, ('F1'|'F2')?
+function rule.in_held_area(x, y, region_names, cp_positions, carried, data, exempt_side)
+    if in_home_region(region_names, data, exempt_side) then
+        return nil, nil
+    end
+    return match_held_area(x, y, region_names, cp_positions, carried, data)
+end
+
+-- Work-veto predicate: exact union of carried painted sectors (Home never added as a sector)
+-- and 2,200 u circles (matching the native Step 4 server work veto while keeping HQ/Home unit
+-- deployment separate in rule.in_held_area).
+---@param x number?
+---@param y number?
+---@param region_names table<string, boolean>?
+---@param cp_positions table<string, {x:number,y:number}>?
+---@param carried table<string, 'F1'|'F2'>
+---@param data HeldGroundData
+---@return string?, ('F1'|'F2')?
+function rule.in_work_veto_area(x, y, region_names, cp_positions, carried, data)
+    return match_held_area(x, y, region_names, cp_positions, carried, data)
+end
+
+-- Read-only permission query for paid turns and work edits: false inside any active work-veto area.
 ---@param x number?
 ---@param y number?
 ---@param region_names table<string, boolean>?
@@ -926,7 +956,7 @@ end
 ---@param data HeldGroundData
 ---@return boolean, string?
 function rule.can_edit_work(x, y, region_names, cp_positions, carried, data)
-    local cp_name = rule.in_held_area(x, y, region_names, cp_positions, carried, data)
+    local cp_name = rule.in_work_veto_area(x, y, region_names, cp_positions, carried, data)
     if cp_name then
         return false, cp_name
     end
@@ -1239,6 +1269,30 @@ local function flag_cap_left(by_flag, cp_name, data)
     return info and info.remaining or data.forward_cap_per_flag
 end
 
+local function cp_non_home_region(cp_name, data)
+    local meta = data.control_points[cp_name]
+    local reg = meta and meta.region or nil
+    if type(reg) ~= 'string' or #reg == 0 then
+        return nil, false
+    end
+    return reg, not data.home_regions[reg]
+end
+
+local function make_ai_zone(cp_name, owner, reg, cp_positions, data)
+    local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
+    if type(pos) ~= 'table' or type(pos.x) ~= 'number' or type(pos.y) ~= 'number' then
+        return nil
+    end
+    return {
+        cp = cp_name,
+        owner = owner,
+        region = reg,
+        x = pos.x,
+        y = pos.y,
+        radius = data.area_radius,
+    }
+end
+
 -- Plain-data AI context getter (zero CObjectRefs, nil when inactive; matches Gemini contract).
 ---@param carried table<string, 'F1'|'F2'>?
 ---@param lock_state HeldGroundLockState?
@@ -1251,7 +1305,7 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data, cp_positio
     if type(carried) ~= 'table' or next(carried) == nil then
         return nil
     end
-    local locked_cps, zones, cap_left = {}, {}, 0
+    local locked_cps, zones, blocked_regions, cap_left = {}, {}, {}, 0
     for _, cp_name in ipairs(data.cp_order) do
         local owner = carried[cp_name]
         if owner then
@@ -1261,15 +1315,13 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data, cp_positio
             if owner == ai_side then
                 cap_left = cap_left + flag_cap_left(by_flag, cp_name, data)
             end
-            local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
-            if type(pos) == 'table' and type(pos.x) == 'number' and type(pos.y) == 'number' then
-                zones[#zones + 1] = {
-                    cp = cp_name,
-                    owner = owner,
-                    x = pos.x,
-                    y = pos.y,
-                    radius = data.area_radius,
-                }
+            local reg, is_blocked = cp_non_home_region(cp_name, data)
+            if is_blocked and reg then
+                blocked_regions[reg] = true
+            end
+            local zone = make_ai_zone(cp_name, owner, reg, cp_positions, data)
+            if zone then
+                zones[#zones + 1] = zone
             end
         end
     end
@@ -1279,6 +1331,7 @@ function rule.ai_context(carried, lock_state, by_flag, ai_side, data, cp_positio
         forward_cap_left = cap_left,
         unlock_in_s = lock_state and lock_state.remaining_s or 0,
         zones = zones,
+        blocked_regions = blocked_regions,
     }
 end
 
@@ -1366,14 +1419,22 @@ function rule.log_restore(region, depth, cp_name, owner, score_zeroed)
     )
 end
 
+local RELOCATE_ORDERS = {
+    requested = true,
+    no_target = true,
+    rejected = true,
+    errored = true,
+}
+
 ---@param unit_id integer|string
 ---@param unit_type string
 ---@param reason 'cap'|'tank'|'enemy_area'
 ---@param kept integer
 ---@param cap integer
+---@param status? 'requested'|'no_target'|'rejected'|'errored'
 ---@return string
-function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
-    return string.format(
+function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap, status)
+    local line = string.format(
         'HG cap relocate unit=%s type=%s reason=%s count=%d/%d',
         tostring(unit_id),
         unit_type,
@@ -1381,6 +1442,11 @@ function rule.log_cap_relocate(unit_id, unit_type, reason, kept, cap)
         kept,
         cap
     )
+    if status ~= nil then
+        assert(RELOCATE_ORDERS[status], 'invalid relocate order status')
+        return line .. ' order=' .. status
+    end
+    return line
 end
 
 ---@param work_id integer|string
@@ -1391,7 +1457,7 @@ function rule.log_nobuild_remove(work_id, work_type, cp_name)
     return string.format('HG nobuild remove id=%s type=%s cp=%s', tostring(work_id), work_type, cp_name)
 end
 
--- Plain-English Pre-Battle HUD line (<= 38 chars) explaining carried-flag unit limits.
+-- Plain-English Pre-Battle HUD line (<= 38 chars) explaining carried-flag build and unit limits.
 ---@param carried table<string, 'F1'|'F2'>?
 ---@param data HeldGroundData
 ---@return string?
@@ -1399,19 +1465,12 @@ function rule.notice_text(carried, data)
     if type(carried) ~= 'table' or next(carried) == nil then
         return nil
     end
-    local count = 0
     for _, cp_name in ipairs(data.cp_order) do
         if carried[cp_name] then
-            count = count + 1
+            return 'Held: no works, 4 infantry, no tanks'
         end
     end
-    if count == 0 then
-        return nil
-    end
-    if count == 1 then
-        return 'Held flag: max 4 infantry, no tanks'
-    end
-    return 'Held flags: max 4 infantry, no tanks'
+    return nil
 end
 
 ---@param text string

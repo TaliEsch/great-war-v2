@@ -66,6 +66,7 @@ SCALARS = {
     "BattleLoadStrategicDateTextID": "text",
     "TextID": "text",
     "LuaMapScriptName": "script",
+    "LuaVictoryConditionsScriptName": "script",
     "LuaFilename": "script",
     "StrategicRegionsFileName": "regions",
 }
@@ -287,6 +288,44 @@ PAINTED = (
     ),
     *(f"FAR_MAP_{letter}_{order}_SIDE_{side}" for letter in "KLM" for order in ("NORMAL", "REVERSED") for side in "AB"),
 )
+# Build 17044257: all 195 instantiable stock campaign battlefields (FAR_20x22_MAP_03.lua),
+# excluding multiplayer (*_MP) and POC test maps. Verified against Instances.xml when stock is present.
+_CAMPAIGN_FAMILIES = (
+    ("FAR_20x22_MAP_03", ("1916", "1918")),
+    ("FAR_20x22_MAP_04", ("1915", "1917")),
+    ("FAR_20x22_MAP_05", ("1916", "1918")),
+    ("FAR_20x22_MAP_06", ("1916", "1918")),
+    ("FAR_20x25_MAP_01", ("1916", "1918")),
+    ("FAR_20x25_MAP_02", ("1916", "1918")),
+    ("FAR_20x25_MAP_02_V1", ("1916", "1918")),
+    ("FAR_20x25_MAP_03", ("1916", "1918")),
+    ("FAR_20x25_MAP_03_V1", ("1916", "1918")),
+    ("FAR_20x25_MAP_04", ("1916", "1918")),
+    ("FAR_20x25_MAP_05", ("1916", "1918")),
+    ("FAR_20x25_MAP_06", ("1916", "1918")),
+    ("FAR_22x25_MAP_01", ("1916", "1918")),
+    ("FAR_25x22_MAP_01", ("1916", "1918")),
+    ("FAR_30x22_MAP_01", ("1916", "1918")),
+)
+CAMPAIGN_BATTLEFIELDS = (
+    *(
+        name
+        for fam, yrs in _CAMPAIGN_FAMILIES
+        for name in (
+            fam,
+            *(f"{fam}_{y}" for y in yrs),
+            *(f"{fam}_000_{army}" for army in ("ALLIED", "GERMAN")),
+            *(f"{fam}_000_{army}_{y}" for army in ("ALLIED", "GERMAN") for y in yrs),
+        )
+    ),
+    *(f"FAR_20x22_MAP_{n}" for n in ("07", "08", "09", "10")),
+    *(
+        f"FAR_MAP_{letter}_{order}_SIDE_{side}"
+        for letter in (*"ABCDEFGHIJKLM", "I_V1")
+        for order in ("NORMAL", "REVERSED")
+        for side in "AB"
+    ),
+)
 GROUND_AURAS = {
     **{
         f"Capturable_Region_{army}_{flag}": f"Capture_Point_{army}_01_Aura_Effect_Generator"
@@ -318,11 +357,9 @@ EXTERNAL = {
     "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",
-    "Instance": "FAR_20x25_MAP_02_000_ALLIED_1916 FAR_20x25_MAP_02_000_ALLIED_1918 FAR_20x25_MAP_02_V1_000_ALLIED_1916 "
-    "FAR_20x22_MAP_03_000_GERMAN_1916 FAR_20x25_MAP_06_000_ALLIED_1916 FAR_20x25_MAP_03_V1_000_GERMAN_1916 "
-    "FAR_22x25_MAP_01_000_ALLIED_1916 FAR_20x25_MAP_01_000_ALLIED_1916 "
-    "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance CAMPAIGN_STRATEGIC_ALLIES_01 "
-    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(PAINTED),
+    "Instance": "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance "
+    "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
+    "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
     "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
@@ -1174,6 +1211,7 @@ BUILTINS = {
 MAP_DATA = {
     "InstanceInfo",
     "MapData",
+    "VictoryData",
     "Phase01_ObjectiveObjects",
     "Faction1Control",
     "Faction2Control",
@@ -1197,6 +1235,7 @@ MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
     "MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01": {"Main"},
+    "MapScripts.TGW_Strategic_Victory_Conditions": {"Main", "Main_Common"},
     "MapScripts.FAR_20x22_MAP_03": {
         "Main",
         "GamePhaseStarted_Handler",
@@ -1414,6 +1453,10 @@ def _observer_calls(mod, stock, rows):
         "V2Engine.KV_Set",
         "V2Engine.Is_Tactical_Return",
     }
+    allowed[str(mod / package.LUA / "AI/V2_TESTAiCheats.lua")] = {
+        "V2Engine",
+        "V2Engine.Log",
+    }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
     allowed[setup_ui] = {"PG_Import", "@lazy"}
@@ -1493,6 +1536,9 @@ MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
+    "ModSettingsServer.meta",
 }
 MODSETTINGS_SRV_READS = {
     "ModSettingsServer",
@@ -1502,9 +1548,16 @@ MODSETTINGS_SRV_READS = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
+    "ModSettingsServer.meta",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",
+}
+MODSETTINGS_MAP_RELAY_READS = {
+    "PGServer",
+    "PGServer.Send_AI_Function_Call",
 }
 MODSETTINGS_AI_CHEATS_READS = {
     "Misc",
@@ -1531,6 +1584,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
         str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),
+        str(lua / "ModSettings/MapRelay.lua"): ((), MODSETTINGS_MAP_RELAY_READS),
     }
     pair = rules.get(path)
     return pair is not None and name in pair[0 if kind == "write" else 1]
@@ -1622,6 +1676,7 @@ def _extra_local_calls(mod, calls):
             "PGServer.Deactivate_Effect_Generator",
             "PGServer.Modify_Player_Currency",
         },
+        str(lua / "ModSettings/MapRelay.lua"): calls | {"PGServer.Send_AI_Function_Call"},
     }
 
 

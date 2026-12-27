@@ -16,8 +16,7 @@ end
 -- below is only a lower bound for planning, never a result or map selection.
 local function back(env, field, pair, earlier, current)
     local route = env.depthData.routes[field.region]
-    local side =
-        assert(({ Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' })[route.attacker], 'wrong army')
+    local side = assert(env.depth.army(route.attacker), 'wrong army')
     local depth, previous = field.depth - 1, field.previous + 1
     local map = assert(
         env.depth.field(env.depthData, field.region, depth, current and current.age or field.age, previous)

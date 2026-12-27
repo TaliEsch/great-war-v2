@@ -100,6 +100,9 @@ local function projection(confirm, fixture, source, observed, env, book, region,
     session.record(run.there, run.second)
     session = book.open(env, session.save())
     -- Another front can have a lower count, even after two tactical battles.
+    if shape and shape.returnAge then
+        run.target.age = shape.returnAge
+    end
     run.target.previous = 0
     run.target.instance = assert(env.depth.field(env.depthData, region, depth, run.target.age, 0)).instance
     local plan = assert(book.plan(env, session, run.target))
@@ -153,6 +156,12 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
             for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
                 projection(confirm, fixture, source, observed, env, book, region, depth + 1, mode, north)
             end
+        end
+        -- Re-enter each opening via a newly exposed border. Earlier age,
+        -- same wound and links. A second cold load must still reach the next field.
+        local fresh = { campaign = true, direction = 1, returnAge = 0 }
+        for _, region in ipairs({ 16, 20, 23, 32, 33, 40 }) do
+            projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
         end
         projection(confirm, fixture, source, observed, env, book, 32, 3, mode, north)
         -- Étrépilly to Chambry: French command on the north, Germans advance north.

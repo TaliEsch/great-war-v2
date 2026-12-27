@@ -205,6 +205,7 @@ struct VetoCircle {
     float x = 0.0F;
     float y = 0.0F;
     float r = 0.0F;
+    std::uint32_t region_mask = 0U;
 };
 struct RegionStateOut {
     DWORD region = 0;

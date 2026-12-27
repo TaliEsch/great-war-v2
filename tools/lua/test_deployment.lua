@@ -65,7 +65,9 @@ local function adapter(s, h, target, owner)
                 return 'ready', { side = owner }
             end
             if s.step == 12 then
-                return s.partial and 'partial' or 'complete', { side = owner }
+                local trenches = { F1 = 17, F2 = 9 }
+                local gaps = { [s.gap or 'F1'] = s.partial }
+                return s.partial and 'partial' or 'complete', { side = owner, trenches = trenches, gaps = gaps }
             end
             return 'audit'
         end,
@@ -85,7 +87,7 @@ local function orders(s, h, receipt)
         end,
         answer = function(event, button)
             assert(event == 'card' and button == 'ok' and h.guard(true) and h.sell(30), 'wrong answer')
-            s.changed = h.changed(30, { line = '31|B03' }, true)
+            s.changed = h.changed(30, { line = '31|B03', hp = 800, maximum = 800 }, true)
         end,
         close = function()
             s.closed = true
@@ -183,16 +185,7 @@ local function stopped(confirm, s, fault, ctrl)
     confirm(s.step < 3 and not s.available and message == s.last)
 end
 
-local function scenario(confirm, rt, lib, back, fault)
-    local s, e, host = setup(rt, back, fault)
-    local open = lib('Deployment').open
-    confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
-    local ctrl, why = open(true, e, host, {}, 'ALLIED')
-    if fault == 'refused' then
-        confirm(not ctrl and s.step == 0 and s.last:match('denied'))
-        return
-    end
-    s.controller = confirm(ctrl, why)
+local function advance(confirm, s, ctrl, fault)
     confirm(s.step == 1 and not s.available)
     if fault == 'lost' then
         s.lost = true
@@ -204,24 +197,119 @@ local function scenario(confirm, rt, lib, back, fault)
     end
     confirm(not s.available)
     ctrl.tick()
+end
+
+local function restored(confirm, s, reverse)
+    local expected = s.partial and 'Gaps - your trenches restored: ' or 'Your trenches restored: '
+    confirm(not s.available and s.hud == expected .. (reverse and '9' or '17'), s.hud)
+end
+
+local function scenario(confirm, rt, lib, back, fault, reverse)
+    local s, e, host = setup(rt, back, fault)
+    s.gap = reverse and 'F2' or 'F1'
+    local open = lib('Deployment').open
+    confirm(not open(false, e, host, {}, 'ALLIED') and not open(true, e, host, nil, 'ALLIED'))
+    local ctrl, why = open(true, e, host, {}, reverse and 'GERMAN' or 'ALLIED')
+    if fault == 'refused' then
+        confirm(not ctrl and s.step == 0 and s.last:match('denied'))
+        return
+    end
+    s.controller = confirm(ctrl, why)
+    advance(confirm, s, ctrl, fault)
     if fault == 'lost' or fault == 'early' then
         stopped(confirm, s, fault, ctrl)
         return
     end
     confirm(s.step == 12)
     if back then
-        confirm(not s.available and s.hud:match('restored'))
+        restored(confirm, s, reverse)
         return
     end
     choose(confirm, s, ctrl, fault)
 end
 
+local function freeRestoration(confirm, make, deploy)
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = make(false, 'deploy', deploy)
+        s.fault = fault
+        s.select()
+        s.buy()
+        s.wait(12)
+        local trench = assert(s.list[s.right], 'missing restored trench')
+        confirm(s.right ~= 31 and trench.hp == 401.5 and trench.facing == s.oldAngle)
+        confirm(trench.name == s.from and s.wounds == 1)
+        confirm(s.sales == 1 and s.bills == 0 and s.funds == 2)
+        confirm(s.hud == 'Facing restored - free - 50% HP', s.hud)
+        s.actions.close()
+    end
+end
+
+local function protectedTrenches(confirm, make, deploy)
+    -- The only damaged trench is protected. With its neighbour also
+    -- protected there is no order to advertise, even on a full landing.
+    for _, both in ipairs({ false, true }) do
+        local protected = make(false, 'deploy', function(state, env, field, bound, receipt)
+            state.editable = function(x, y)
+                local kept = state.list[31]
+                return not both and (x ~= kept.x or y ~= kept.y)
+            end
+            return deploy(state, env, field, bound, receipt)
+        end)
+        local prompt = both and 'Held flags block trench turns' or 'Select an empty captured trench'
+        confirm(protected.hud == prompt, protected.hud)
+        protected.select(31)
+        confirm(protected.hud == 'Cannot edit trenches near a held flag' and protected.offers == 0)
+        protected.actions.close()
+    end
+    -- One refused site and one protected survivor. Neither can be turned,
+    -- but the player still needs to know that the line has a gap.
+    local gap = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[90], receipt.missing[90] = nil, 'obstructed'
+        state.editable = function()
+            return false
+        end
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(gap.hud == 'Gaps - held flags block turns', gap.hud)
+    gap.select(31)
+    confirm(gap.hud == 'Cannot edit trenches near a held flag' and gap.offers == 0 and gap.sales == 0)
+    gap.actions.close()
+    -- No surviving candidate is not a refusal by a held flag.
+    local absent = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[90], receipt.missing[90] = nil, 'obstructed'
+        receipt.ids[91], receipt.missing[91] = nil, 'obstructed'
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(absent.hud == 'Gaps - no trench ready to turn', absent.hud)
+    absent.actions.close()
+end
+
 local function interruptions(confirm, make, deploy)
+    local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
+        receipt.ids[91] = nil -- damaged, but not part of this capture
+        return deploy(state, env, field, bound, receipt)
+    end)
+    confirm(intact.hud == 'Select an empty captured trench', intact.hud)
+    intact.select(30)
+    intact.choose('KEEP')
+    intact.choose('KEEP_CONFIRM')
+    confirm(intact.hud == 'Facing kept - free' and intact.sales == 0, intact.hud)
+    intact.actions.close()
+    -- A surviving half point must not look like a destroyed trench.
+    local critical = make(false, 'deploy', function(state, env, field, bound, receipt)
+        state.list[31].hp = 0.5
+        return deploy(state, env, field, bound, receipt)
+    end)
+    critical.select()
+    critical.choose('KEEP')
+    critical.choose('KEEP_CONFIRM')
+    confirm(critical.hud == 'Facing kept - free - <1% HP' and critical.sales == 0, critical.hud)
+    critical.actions.close()
     local interrupted = make(false, 'deploy', deploy)
     -- P218b June, vm10: the live bridge accepted this receipt before selection.
     confirm(
         interrupted.signals[1] == 'DF deployment complete F1'
-            and interrupted.hud == 'Select an empty captured trench'
+            and interrupted.hud == 'Select captured trench (1 damaged)'
     )
     interrupted.select()
     interrupted.buy()
@@ -239,7 +327,7 @@ local function interruptions(confirm, make, deploy)
     silent.buy()
     silent.wait(12)
     confirm(silent.missed and silent.sales == 1 and silent.bills == 1)
-    confirm(silent.hud == 'Trench turned - 1 Supply', silent.hud)
+    confirm(silent.hud == 'Trench turned - 1 Supply - 50% HP', silent.hud)
     silent.actions.close()
     local none = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids = { [80] = 1, [95] = 55 }
@@ -267,10 +355,14 @@ end
 -- Keep the landing result fixed here; use real Orders, Turn, Roster and Parapet.
 -- The mixed receipt also names the other command and one of our own rear
 -- works. Neither belongs in the captured strip the card may operate on.
-local function mixed(make, lib, confirm, reverse, defending)
+local function mixed(make, lib, confirm, reverse, defending, receiptType, gap)
+    local routes = lib('Mechanics/depthData')
+    if receiptType then
+        routes = lib('Mechanics/V2_CampaignFields')(routes)
+    end
     local seat, army = reverse and 'GERMAN' or 'ALLIED', reverse and 'F2' or 'F1'
     local function deploy(s, env, field, bound, receipt)
-        env.depthData, env.orders = lib('Mechanics/depthData'), lib('TurnOrders')
+        env.depthData, env.orders, env.depth = routes, lib('TurnOrders'), lib('Mechanics/depth')
         local allowed = bound.guard
         bound.guard = function(target, owner)
             return allowed(target, owner == 'both' and army or owner)
@@ -287,10 +379,11 @@ local function mixed(make, lib, confirm, reverse, defending)
             end,
         }
         receipt.side, receipt.ids[99] = 'both', reverse and 1 or 2
+        receipt.gaps = { [gap or army] = gap ~= nil }
         env.push = {
             back = function()
                 return function()
-                    return 'complete', receipt
+                    return gap and 'partial' or 'complete', receipt
                 end
             end,
         }
@@ -302,14 +395,21 @@ local function mixed(make, lib, confirm, reverse, defending)
             return true
         end
         local wrong, opposite = true, true
-        local attack = field.region == 32 and 'ALLIED' or 'GERMAN'
+        local name = receiptType == 'native' and field.instance or nil
+        local attack = field.region == 19 and 'GERMAN' or 'ALLIED'
+        -- At Thionville and Metz a German attack means the
+        -- player has recaptured the region. The command banks do not move.
+        if receiptType and reverse ~= defending then
+            field.holder = routes.routes[field.region].attacker
+            attack = 'GERMAN'
+        end
         s.link.suppressed = function()
             return true,
                 field.region,
                 field.depth,
-                opposite and 'wrong' or attack,
+                opposite and (attack == 'GERMAN' and 'ALLIED' or 'GERMAN') or attack,
                 nil,
-                wrong and 'FOREIGN' or nil
+                wrong and 'FOREIGN' or name
         end
         local offer = { standing = true, target = field }
         local open = lib('Deployment').open
@@ -317,11 +417,27 @@ local function mixed(make, lib, confirm, reverse, defending)
         opposite = false
         confirm(not open(true, env, s, offer, seat))
         wrong = false
+        if receiptType then
+            local site = routes.sites[routes.routes[field.region].sites[1]]
+            confirm(field.instance == site.late)
+            if receiptType == 'alias' then
+                -- Same dated map, but a non-nil native name is not proof of substitution.
+                confirm(field.region == 20 and not site.stock)
+                name = field.instance
+                confirm(not open(true, env, s, offer, seat))
+                name = nil
+            end
+            field.previous = 1 -- middle band: neither a matching name nor an override suffices
+            confirm(not open(true, env, s, offer, seat))
+            field.previous = 2
+        end
         confirm(not open(true, env, s, offer, reverse and 'ALLIED' or 'GERMAN'))
         local driver = assert(open(true, env, s, offer, seat))
         return controls(s, driver)
     end
-    local s = make(reverse, 'deploy', deploy, defending)
+    local s = make(reverse, 'deploy', deploy, defending, receiptType and routes, receiptType == 'alias' and 20)
+    local normal = 'Select captured trench (1 damaged)'
+    confirm(s.hud == (gap == army and 'Gaps - select empty captured trench' or normal), s.hud)
     s.select(30)
     confirm(s.offers == 0 and s.sales == 0)
     s.select(31)
@@ -330,7 +446,7 @@ local function mixed(make, lib, confirm, reverse, defending)
     s.wait(11)
     confirm(s.sales == 1 and s.bills == 0, s.hud)
     s.wait(1)
-    confirm(s.bills == 1 and s.funds == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    confirm(s.bills == 1 and s.funds == 1 and s.hud == 'Trench turned - 1 Supply - 50% HP', s.hud)
     s.actions.close()
 end
 
@@ -355,7 +471,7 @@ local function cards(confirm, lib, make)
             open = function(_, rules)
                 assert(rules.util == env.rt.util, 'wrong push runtime')
                 return function()
-                    return 'complete', receipt
+                    return next(receipt.missing) and 'partial' or 'complete', receipt
                 end
             end,
         }
@@ -377,6 +493,8 @@ local function cards(confirm, lib, make)
         local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
         return controls(s, driver)
     end
+    freeRestoration(confirm, make, deploy)
+    protectedTrenches(confirm, make, deploy)
     interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
     local occupied = s.link.Get_Trench_Occupied
@@ -402,7 +520,7 @@ local function cards(confirm, lib, make)
     s.select()
     s.choose('KEEP')
     s.choose('KEEP_CONFIRM')
-    confirm(s.hud == 'Facing kept - free' and s.sales == 0, s.hud)
+    confirm(s.hud == 'Facing kept - free - 50% HP' and s.sales == 0, s.hud)
     s.buy()
     s.select()
     s.choose('TURN')
@@ -414,7 +532,10 @@ local function cards(confirm, lib, make)
     s.buy()
     confirm(s.hud == 'Checking trench - wait to deploy' and s.bills == 0, s.hud)
     s.wait(12)
-    confirm(s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply', s.hud)
+    confirm(
+        s.offers == 3 and s.sales == 1 and s.bills == 1 and s.hud == 'Trench turned - 1 Supply - 50% HP',
+        s.hud
+    )
     s.actions.close()
     confirm(not table.concat(s.signals):match('need=settlement'))
 end
@@ -432,9 +553,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
-    elseif mode == 'partial' then
+    elseif mode == 'partial' or mode == 'blocked' then
+        -- Both sites passed planning. One or both now fail before writing.
         t.refuse = function(_, _, probe)
-            return probe == 3
+            return probe == 3 or mode == 'blocked' and probe == 4
         end
     end
     local offer = { target = t.field, standing = true, relief = true }
@@ -447,9 +569,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
         confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
         confirm(t.log:find('DF deployment stock line kept', 1, true))
     else
-        local partial = mode == 'partial'
-        confirm(t.writes == (partial and 1 or 2) and t.probes == 4, t.log)
-        confirm(notices[#notices] == (partial and 'Reserve line incomplete' or 'Reserve trenches built'), t.log)
+        local expected = { complete = 2, partial = 1, blocked = 0 }
+        confirm(t.writes == expected[mode] and t.probes == 4, t.log)
+        local prefix = mode == 'complete' and 'Reserve' or 'Gaps - reserve'
+        confirm(notices[#notices] == prefix .. ' trenches built: ' .. t.writes, t.log)
     end
     confirm(not t.log:find('stop reason=', 1, true))
 end
@@ -457,7 +580,7 @@ end
 return function(confirm, fixture, source, make, fresh, relief)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
-    for _, mode in ipairs({ 'stock', 'partial', 'complete' }) do
+    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked' }) do
         fallback(confirm, lib, fresh, relief, true, mode)
         fallback(confirm, lib, fresh, relief, false, mode)
     end
@@ -466,6 +589,18 @@ return function(confirm, fixture, source, make, fresh, relief)
     mixed(make, lib, confirm, true)
     mixed(make, lib, confirm, false, true)
     mixed(make, lib, confirm, true, true)
+    for _, gap in ipairs({ 'F1', 'F2' }) do
+        mixed(make, lib, confirm, true, true, nil, gap)
+        mixed(make, lib, confirm, false, false, nil, gap)
+    end
+    for _, receiptType in ipairs({ 'native', 'substitute', 'alias' }) do
+        mixed(make, lib, confirm, false, false, receiptType)
+        mixed(make, lib, confirm, true, true, receiptType)
+        mixed(make, lib, confirm, false, true, receiptType)
+        mixed(make, lib, confirm, true, false, receiptType)
+    end
+    scenario(confirm, rt, lib, true, 'normal', true)
+    scenario(confirm, rt, lib, true, 'partial', true)
     for _, back in ipairs({ false, true }) do
         for _, fault in ipairs({ 'normal', 'partial', 'refused', 'stale', 'early', 'lost' }) do
             scenario(confirm, rt, lib, back, fault)

@@ -402,7 +402,7 @@ local function apply_free_tech_policy(ai, cheats)
     end
 end
 
-local function sync_ai_cheats(ai, tactical_return)
+local function sync_ai_cheats(ai, tactical_return, from_init)
     if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync then
         return HOST.cheats
     end
@@ -411,7 +411,11 @@ local function sync_ai_cheats(ai, tactical_return)
         return HOST.cheats
     end
     if tactical_return == true then
-        HOST.cheat_vstate.pending_tactical_return = true
+        if type(HOST.cheats_bridge.mark_battle_return) == 'function' then
+            HOST.cheats_bridge.mark_battle_return(HOST.cheat_vstate)
+        else
+            HOST.cheat_vstate.pending_tactical_return = true
+        end
     end
     HOST.cheat_vstate.in_sync = true
     local ok, resolved = pcall(
@@ -424,7 +428,8 @@ local function sync_ai_cheats(ai, tactical_return)
             HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
             apply_free_tech_policy(ai, HOST.cheats)
         end,
-        HOST.cheat_vstate.kv_bridge
+        HOST.cheat_vstate.kv_bridge,
+        from_init == true
     )
     HOST.cheat_vstate.in_sync = false
     if ok and type(resolved) == 'table' then
@@ -468,6 +473,44 @@ local function arm_strategic_cheats()
     if HOST.deps_ok and HOST.cheats_bridge and type(HOST.cheats_bridge.arm_strategic) == 'function' then
         HOST.cheats_bridge.arm_strategic(HOST.cheat_vstate, on_before_modsettings_msg)
     end
+end
+
+---Global `"ServerAI"` RPC receiver invoked by `V2_ModSettingsStratRelay` via `PGServer.Send_AI_Function_Call`.
+---Named `V2_ModSetting_Strat` so it sorts alphabetically after all `V2_BestAI_Strat_*` globals in
+---`SaveLoad/Functions.lua`, avoiding `FunctionIndex` shifts in existing saves.
+---@param key string
+---@param new_val any
+function V2_ModSetting_Strat(key, new_val)
+    if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync or not HOST.deps_ok then
+        return
+    end
+    if type(TGWStrategicAI) ~= 'table' or type(HOST.cheats_bridge.apply_strategic_setting) ~= 'function' then
+        return
+    end
+    local s = ensure_state()
+    if not (HOST.runtime and s.root) then
+        return
+    end
+    HOST.cheat_vstate.in_sync = true
+    local ok, resolved = pcall(
+        HOST.cheats_bridge.apply_strategic_setting,
+        HOST.runtime,
+        s.root,
+        TGWStrategicAI,
+        HOST.cheat_vstate,
+        key,
+        new_val,
+        function(next_cheats)
+            HOST.cheats = type(next_cheats) == 'table' and next_cheats or {}
+            apply_free_tech_policy(TGWStrategicAI, HOST.cheats)
+        end
+    )
+    HOST.cheat_vstate.in_sync = false
+    if ok and type(resolved) == 'table' then
+        HOST.cheats = resolved
+        HOST.hydrated_root = s.root
+    end
+    apply_free_tech_policy(TGWStrategicAI, HOST.cheats)
 end
 
 local function analyze_front_and_set_limits(ai)
@@ -986,7 +1029,7 @@ function InitializeAI(player_id, faction_type)
                 { self = TGWStrategicAI }
             )
         end
-        sync_ai_cheats(TGWStrategicAI)
+        sync_ai_cheats(TGWStrategicAI, false, true)
         local sd = analyze_front_and_set_limits(TGWStrategicAI)
         emit_witness('on_init', TGWStrategicAI, sd)
     end

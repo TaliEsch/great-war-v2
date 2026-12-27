@@ -253,6 +253,31 @@ local function failed_writes(confirm, make)
     confirm(host.values['df.end'] == 'other' and not host.values['df.begin'] and not host.values['df.field'])
 end
 
+-- A retaken region keeps its geography, not its original defending army.
+local function retaken(confirm, fixture, source, data)
+    for _, region in ipairs({ 19, 32, 91 }) do
+        local h = fixture_for(fixture, source, region, 2, data)
+        local f, route = h.facts, data.routes[region]
+        f.attacker, f.defender = f.defender, f.attacker
+        local census = h.census
+        function h.census(field)
+            confirm(field.holder == route.attacker and field.defender == route.defender)
+            return census(field)
+        end
+        confirm(h.open()())
+        h.final()
+        confirm(h.reads == 2 and h.values['df.field'] == region .. ':2:18:1')
+        confirm(h.messages[1]:match(' ' .. route.attacker .. '$') ~= nil)
+        local bad = fixture_for(fixture, source, region, 2, data)
+        bad.facts.attacker = bad.facts.defender
+        confirm(not bad.open() and bad.reads == 0)
+    end
+    local pilot = fixture_for(fixture, source, 32, 2)
+    local f = pilot.facts
+    f.attacker, f.defender = f.defender, f.attacker
+    confirm(not pilot.open() and pilot.reads == 0)
+end
+
 return function(confirm, fixture, source)
     for _, region in ipairs({ 19, 32 }) do
         for depth = region == 32 and 1 or 2, 3 do
@@ -261,6 +286,36 @@ return function(confirm, fixture, source)
     end
     local function make()
         return fixture_for(fixture, source, 32, 2)
+    end
+    local _, _, _, lib = fixture.mechanic('depth', source)
+    local data = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    retaken(confirm, fixture, source, data)
+    local function opening()
+        local host = fixture_for(fixture, source, 32, 1, data)
+        host.facts.age, host.facts.previous = 0, 0
+        return host
+    end
+    local wrong = opening()
+    confirm(not wrong.open() and wrong.reads == 0 and not wrong.final)
+    local early = opening()
+    early.facts.instance = data.sites.opening.early
+    confirm(early.open()())
+    early.final()
+    confirm(early.values['df.field'] == '32:1:0:0' and early.reads == 2)
+    for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
+        for _, visit in ipairs({ { 0, 0, '1914' }, { 1, 1, '1916' }, { 4, 3, '1918' } }) do
+            local h = fixture_for(fixture, source, region, 1, data)
+            local f = h.facts
+            f.age, f.previous = visit[1], visit[2]
+            f.instance = f.instance:gsub('1916$', visit[3])
+            confirm(h.open()())
+            h.final()
+            confirm(h.values['df.field'] == region .. ':1:' .. visit[1] .. ':' .. visit[2])
+            local stale = fixture_for(fixture, source, region, 1, data)
+            stale.facts.instance = f.instance
+            stale.facts.age, stale.facts.previous = visit[3] == '1914' and 12 or 0, 0
+            confirm(not stale.open() and stale.reads == 0 and not stale.final)
+        end
     end
     local same = make()
     return_to(confirm, same)

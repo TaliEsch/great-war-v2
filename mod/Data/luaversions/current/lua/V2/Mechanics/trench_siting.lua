@@ -542,16 +542,57 @@ local function register_existing_work(board, w, player, side, cfg)
     end
 end
 
+local function is_finite_num(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
+local function normalize_nobuild_zones(zones)
+    local out = {}
+    if type(zones) ~= 'table' then
+        return out
+    end
+    for i = 1, #zones do
+        if #out >= 16 then
+            break
+        end
+        local z = zones[i]
+        if type(z) == 'table' then
+            local x, y = tonumber(z.x), tonumber(z.y)
+            local r = tonumber(z.radius or z.r)
+            if is_finite_num(x) and is_finite_num(y) and is_finite_num(r) and r > 0 then
+                out[#out + 1] = { x = x, y = y, r2 = r * r }
+            end
+        end
+    end
+    return out
+end
+
+local function in_nobuild_zone(zones, x, y)
+    if type(zones) ~= 'table' or #zones == 0 then
+        return false
+    end
+    for i = 1, #zones do
+        local z = zones[i]
+        local dx, dy = x - z.x, y - z.y
+        if (dx * dx + dy * dy) <= z.r2 then
+            return true
+        end
+    end
+    return false
+end
+
 ---Initialize pure transient board geometry from plain existing-work snapshots (no handles).
 ---@param existing table[]
 ---@param player any
 ---@param side string
 ---@param cfg V2TrenchSitingData
+---@param nobuild_zones table[]?
 ---@return table
-function M.init_board(existing, player, side, cfg)
+function M.init_board(existing, player, side, cfg, nobuild_zones)
     local board = {
         occupied_edges = {},
         occupied_points = {},
+        nobuild_zones = normalize_nobuild_zones(nobuild_zones),
         live_vertices = {},
         uf = make_uf(),
         hq_vertex = nil,
@@ -846,7 +887,9 @@ function M.select_next_candidate(slot_data, board, pool, cfg)
     for i = 1, #list do
         local c = list[i]
         if not c._used then
-            if is_blocked(board, c, spec.clear_r) then
+            if in_nobuild_zone(board.nobuild_zones, c.x, c.y) then
+                c._used = true
+            elseif is_blocked(board, c, spec.clear_r) then
                 c._used = true
                 if spec.count_dd then
                     dd = dd + 1

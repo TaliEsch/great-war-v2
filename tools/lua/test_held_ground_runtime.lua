@@ -41,8 +41,8 @@ local function make_standing_env(logs, ai_enabled)
     cfg.enabled = true
     local ddata = CampaignFields(Util.copy(DepthData))
     local hdata = Util.copy(HGData)
-    if ai_enabled == true then
-        hdata.ai_context_enabled = true
+    if ai_enabled ~= nil then
+        hdata.ai_context_enabled = ai_enabled == true
     end
     return {
         rt = { config = cfg, core = Core, store = Store, util = Util, log = Log },
@@ -536,11 +536,14 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
         d2.on_tick(1)
     end
     check(
-        count_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4') == 1,
+        count_log(logs, 'HG cap relocate unit=105 type=INFANTRY reason=cap count=4/4 order=requested') == 1,
         'proving log 4a: 5th infantry cap relocate logged once'
     )
     check(
-        count_log(logs, 'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4') == 1,
+        count_log(
+            logs,
+            'HG cap relocate unit=106 type=COMPANY_BRITISH_TANK_MARK_IV reason=tank count=4/4 order=requested'
+        ) == 1,
         'proving log 4b: tank relocate logged once'
     )
     check(
@@ -679,11 +682,11 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     w.add_company(206, w.p_f2, 'COMPANY_GERMAN_A7V', -2200, -4000, 4)
     d.on_company()
     check(
-        has_log(logs, 'HG cap relocate unit=205 type=GERMAN_INFANTRY reason=cap count=4/4'),
+        has_log(logs, 'HG cap relocate unit=205 type=GERMAN_INFANTRY reason=cap count=4/4 order=requested'),
         'AI 5th inf relocated'
     )
     check(
-        has_log(logs, 'HG cap relocate unit=206 type=COMPANY_GERMAN_A7V reason=tank count=4/4'),
+        has_log(logs, 'HG cap relocate unit=206 type=COMPANY_GERMAN_A7V reason=tank count=4/4 order=requested'),
         'AI tank relocated'
     )
     check(w.ai_calls[#w.ai_calls].ctx.forward_cap_left == 4, 'AI has 0+4=4 slots left after filling A1')
@@ -709,10 +712,18 @@ local function test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
     d.on_close()
     check(has_log(logs, 'HG record 19:1 cp=NONE owner=NONE hq_fell=true'), 'stock surrender HQ flip clears')
 
-    -- Default ai_context_enabled=false emits zero AI RPC calls before AI handler lands
+    -- Default ai_context_enabled=true pushes V2_SetHeldGroundContext; explicit false emits zero AI RPC calls
+    local senv_on = make_standing_env(logs)
+    local w_on =
+        make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
+    local d_on = assert(HGRuntime.open(senv_on, w_on.host), 'default AI-on runtime opens')
+    check(
+        d_on.active() and #w_on.ai_calls >= 1 and w_on.ai_calls[1].fn == 'V2_SetHeldGroundContext',
+        'default ai_context_enabled=true emits AI RPC'
+    )
     local w_off =
         make_tactical_world(link.api, { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }, true)
-    local d_off = assert(HGRuntime.open(senv_default, w_off.host), 'default AI-off runtime opens')
+    local d_off = assert(HGRuntime.open(senv_default, w_off.host), 'explicit AI-off runtime opens')
     check(d_off.active() and #w_off.ai_calls == 0, 'no AI RPC when ai_context_enabled=false')
 end
 
@@ -1119,10 +1130,10 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     -- Safe Pre-Battle HUD notice shown without spawning any XML marker objects
     check(#w.shown_notices == 1, 'shown 1 Pre-Battle HUD notice')
     check(
-        w.shown_notices[1].text == 'Held flags: max 4 infantry, no tanks' and #w.shown_notices[1].text <= 38,
+        w.shown_notices[1].text == 'Held: no works, 4 infantry, no tanks' and #w.shown_notices[1].text <= 38,
         'Pre-Battle HUD notice shows plain-English held-flag unit limits'
     )
-    check(has_log(logs, 'HG notice shown text=Held flags: max 4 infantry, no tanks'), 'HG notice shown logged')
+    check(has_log(logs, 'HG notice shown text=Held: no works, 4 infantry, no tanks'), 'HG notice shown logged')
     check(#w.ai_calls >= 1 and #w.ai_calls[1].ctx.zones == 2, 'AI context carries 2 held-ground zones')
 
     -- Protected restored work (from Deep Front Push.back via protect_work) is NEVER rolled back
@@ -1136,11 +1147,17 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0)
     d.on_company()
     check(
-        has_log(logs, 'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0'),
+        has_log(
+            logs,
+            'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0 order=requested'
+        ),
         'non-owner infantry relocated'
     )
     check(
-        has_log(logs, 'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0'),
+        has_log(
+            logs,
+            'HG cap relocate unit=812 type=COMPANY_GERMAN_A7V reason=enemy_area count=0/0 order=requested'
+        ),
         'non-owner tank relocated'
     )
     check(
@@ -1290,7 +1307,7 @@ local function test_baseline_failure_latches_removal_and_protects_non_trench()
     end
     local d = assert(HGRuntime.open(senv, w.host), 'runtime opens despite baseline failure')
     check(
-        #w.shown_notices == 1 and w.shown_notices[1].text == 'Held flag: max 4 infantry, no tanks',
+        #w.shown_notices == 1 and w.shown_notices[1].text == 'Held: no works, 4 infantry, no tanks',
         'HUD notice still shown after baseline failure'
     )
     check(d.can_edit_work(2400, 4000) == false, 'passive paid-turn veto stays active')
@@ -2009,7 +2026,7 @@ local function run_march_offer_with_hud(c, field, attacking)
 end
 
 local function test_march_orders_held_hud_contract()
-    -- Real Survey.locate -> carry.battle supplies field.defender only (field.attacker is nil).
+    -- Survey supplies field.defender; field.holder identifies a retaken sector.
     local verdun = {
         region = 19,
         depth = 2,
@@ -2021,7 +2038,7 @@ local function test_march_orders_held_hud_contract()
     local c1 = make_hud_march_case(verdun, true, false)
     local d1 = assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket))
     check(
-        c1.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c1.spy.row2 == nil and c1.spy.visible == true,
+        c1.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c1.spy.row2 == nil and c1.spy.visible == true,
         'held-only custom field puts limit on row 1 and leaves row 2 to stock objective'
     )
     -- Late stock objective rewrite on row 2 must leave row 1 intact
@@ -2032,7 +2049,7 @@ local function test_march_orders_held_hud_contract()
         false
     )
     check(
-        c1.spy.row1 == 'Held flag: max 4 infantry, no tanks'
+        c1.spy.row1 == 'Held: no works, 4 infantry, no tanks'
             and c1.spy.row2 == 'Capture ALL Control Points to Secure Region (3/6)'
             and c1.spy.visible == true,
         'late stock row 2 write preserves Held limit on row 1'
@@ -2058,11 +2075,51 @@ local function test_march_orders_held_hud_contract()
     local c3 = make_hud_march_case(stock_field, true, true)
     local d3 = assert(c3.spec.open(c3.senv, c3.link.api, c3.w.host.game, c3.w.host.locate, c3.ticket))
     check(
-        c3.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c3.spy.row2 == nil and c3.spy.visible == true,
+        c3.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c3.spy.row2 == nil and c3.spy.visible == true,
         'held-only stock field puts limit on row 1 and leaves row 2 to stock objective'
     )
     d3.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c3.spy.visible == false, 'held-only stock HUD hides at Begin')
+end
+
+local function test_held_before_native_title()
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    for _, first in ipairs({ true, false }) do
+        local c = make_hud_march_case(field, true, false)
+        c.env.Phase01_ObjectiveObjects.Bonus_01 = { Obj = 'designerTextListBoxrow1' }
+        c.engine.Get_Native_Recreate_Suppressed = function()
+            return false
+        end
+        local function held()
+            return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        end
+        local d = first and held()
+        local driver = c.deploy_fn(c.senv, {
+            guard = function()
+                return true
+            end,
+            role = function()
+                return c.w.p_f2, c.w.p_f1, true
+            end,
+        }, { target = field, standing = true })
+        if first then
+            check(not driver, 'no competing native title while held')
+        else
+            check(driver and c.spy.row1 == 'Attacking Verdun: Bois des Caures', 'first native title')
+            d = held()
+            driver.close()
+        end
+        check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit takes priority')
+        check(c.spy.row2 == nil, 'stock objective untouched')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(c.spy.visible == false, 'no title after Begin')
+    end
 end
 
 local function test_march_orders_held_march_hud()
@@ -2086,14 +2143,14 @@ local function test_march_orders_held_march_hud()
     local m4, show4 = run_march_offer_with_hud(c4, verdun, true)
     show4('Orders')
     check(
-        c4.spy.row1 == 'Held flag: max 4 infantry, no tanks'
+        c4.spy.row1 == 'Held: no works, 4 infantry, no tanks'
             and c4.spy.row2 == 'Orders'
             and c4.spy.visible == true,
         'live March offer stays on row2 while Held limit stays on row1'
     )
     m4.close()
     check(
-        c4.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c4.spy.row2 == '' and c4.spy.visible == true,
+        c4.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c4.spy.row2 == '' and c4.spy.visible == true,
         'closing March clears stale row2 and keeps Held limit on row1 during Pre-Battle'
     )
     d4.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -2105,14 +2162,14 @@ local function test_march_orders_held_march_hud()
     local m5, show5 = run_march_offer_with_hud(c5, stock_field, true)
     show5('Orders')
     check(
-        c5.spy.row1 == 'Held flag: max 4 infantry, no tanks'
+        c5.spy.row1 == 'Held: no works, 4 infantry, no tanks'
             and c5.spy.row2 == 'Orders'
             and c5.spy.visible == true,
         'stock field with live March offer keeps Held limit on row1 and March on row2'
     )
     m5.close()
     check(
-        c5.spy.row1 == 'Held flag: max 4 infantry, no tanks' and c5.spy.row2 == '' and c5.spy.visible == true,
+        c5.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c5.spy.row2 == '' and c5.spy.visible == true,
         'closing March on stock field clears stale row2 and keeps Held limit on row1'
     )
     d5.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -2144,11 +2201,18 @@ local function test_march_orders_held_title_both_seats()
         previous = 0,
         defender = 'Faction2_Strategic',
     }
+    local retaken = {}
+    for k, v in pairs(verdun) do
+        retaken[k] = v
+    end
+    retaken.holder = 'Faction2_Strategic'
     local seat_cases = {
-        { field = verdun, human_f1 = false, want = 'Attacking Verdun D1 Bois des Caures' },
-        { field = verdun, human_f1 = true, want = 'Defending Verdun D1 Bois des Caures' },
-        { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville D1 Bezonvaux' },
-        { field = thionville_d1, human_f1 = false, want = 'Defending Thionville D1 Bezonvaux' },
+        { field = retaken, human_f1 = true, want = 'Attacking Verdun: Bois des Caures' },
+        { field = retaken, human_f1 = false, want = 'Defending Verdun: Bois des Caures' },
+        { field = verdun, human_f1 = false, want = 'Attacking Verdun: Bois des Caures' },
+        { field = verdun, human_f1 = true, want = 'Defending Verdun: Bois des Caures' },
+        { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville: Bezonvaux' },
+        { field = thionville_d1, human_f1 = false, want = 'Defending Thionville: Bezonvaux' },
     }
     for _, sc in ipairs(seat_cases) do
         for _, on_b in ipairs({ false, true }) do
@@ -2156,7 +2220,7 @@ local function test_march_orders_held_title_both_seats()
             local ms, show_s = run_march_offer_with_hud(cs, stock_field, true)
             show_s('Orders')
             local ds = assert(cs.spec.open(cs.senv, cs.link.api, cs.w.host.game, cs.w.host.locate, cs.ticket))
-            check(cs.spy.row1 == 'Held flag: max 4 infantry, no tanks', 'held limit on row1 before hide')
+            check(cs.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'held limit on row1 before hide')
             ds.on_phase('GAME_PHASE_TACTICAL_BATTLE')
             check(
                 cs.spy.row1 == sc.want and cs.spy.row2 == 'Orders' and cs.spy.visible == true,
@@ -2174,7 +2238,7 @@ local function test_march_orders_held_title_both_seats()
     local dn = assert(cn.spec.open(cn.senv, cn.link.api, cn.w.host.game, cn.w.host.locate, cn.ticket))
     dn.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(
-        cn.spy.row1 == 'Attacking Verdun D1 Bois des Caures' and cn.spy.row2 == 'Orders',
+        cn.spy.row1 == 'Attacking Verdun: Bois des Caures' and cn.spy.row2 == 'Orders',
         'nil SideAInfo still resolves human player from SideBInfo'
     )
     mn.close()
@@ -2190,9 +2254,12 @@ local function veto_spy(host)
         spy.circles = {}
         return true
     end
-    host.add_work_veto = function(x, y, r)
+    host.add_work_veto = function(x, y, r, mask)
+        if spy.legacy_3arg and mask ~= nil then
+            return nil, 'ERR_ARG_COUNT: Add_Work_Veto_Circle expects 3 arguments'
+        end
         spy.adds = spy.adds + 1
-        spy.circles[#spy.circles + 1] = { x = x, y = y, r = r }
+        spy.circles[#spy.circles + 1] = { x = x, y = y, r = r, region_mask = mask }
         return true, #spy.circles
     end
     return spy
@@ -2223,7 +2290,7 @@ local function test_work_veto_lifetime()
         local d = open_veto_case(c)
         check(not d.can_edit_work(-13100, 3400) and d.can_edit_work(-13099, 3400))
         check(spy.clears == 1 and spy.adds == 2 and #spy.circles == 2, 'two carried CPs only')
-        check(has_log(c.logs, 'HG work veto count=2 radius=2200'))
+        check(has_log(c.logs, 'HG work veto count=2 radius=2200 sectors=2'))
         local seen = {}
         for _, zone in ipairs(spy.circles) do
             check(zone.r == 2200 and zone.y == zone.x * 2, 'actual CP centre and radius')
@@ -2431,7 +2498,7 @@ local function test_march_orders_show_held_rollback()
     local m6, show6 = run_march_offer_with_hud(c6, verdun, true)
     show6('Orders')
     check(
-        c6.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+        c6.spy.row1 == 'Attacking Verdun: Bois des Caures'
             and c6.spy.row2 == 'Orders'
             and c6.spy.visible == true,
         'rolled-back show_held does not replace custom heading during later March offer'
@@ -2440,6 +2507,96 @@ local function test_march_orders_show_held_rollback()
     check(c6.spy.visible == false, 'March close hides HUD instead of leaking stale held text into battle')
     d6.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c6.spy.visible == false and c6.w.spawn_attempts.count == 0, 'battle stays hidden with zero spawns')
+end
+
+local function test_dated_opening_flags()
+    local logs = {}
+    local env = make_standing_env(logs)
+    local site = env.depthData.sites.opening
+    local function visit(saved, age, previous, wanted, holder, mismatch)
+        local map = assert(Depth.field(env.depthData, 32, 1, age, previous))
+        local field = Carry.battle(CarryData, map, age, previous, Util)
+        local link = make_kv_link(20, logs)
+        local ticket = 'DF_7_2'
+        local raw = HG.encode_packet(ticket, {
+            region = 32,
+            depth = 1,
+            instance = saved,
+            previous = 0,
+            holder = holder or 'F2',
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+        link.kv['df.in'], link.kv['df.hg.32.1'] = ticket, raw
+        if mismatch then
+            field.instance = site.instance
+        end
+        local w = make_tactical_world(link.api, field, true)
+        local driver = assert(HGRuntime.open(env, w.host))
+        check(driver.active() == wanted and w.cp_g1.team == (wanted and 1 or 2), 'opening ' .. saved)
+        check(link.kv['df.hg.32.1'] == raw, 'ticket still names original appearance')
+        driver.on_close()
+    end
+    visit(site.early, 12, 0, true)
+    visit(site.instance, 15, 2, true)
+    visit(site.late, 0, 0, true)
+    visit(site.early, 18, 2, false, 'F1')
+    visit(site.early, 18, 2, false, 'F2', true)
+    visit(VERDUN_D0, 18, 2, false)
+    visit(site.early .. '_1917', 18, 2, false)
+end
+
+-- The armies have traded places at Chateau-Thierry. The French return
+-- to their captured German flag on a later appearance of the same field.
+local function test_retaken_approach_flags()
+    local logs = {}
+    local env = make_standing_env(logs)
+    local site = env.depthData.sites.chateauthierrya
+    local survey = load_mod('V2/Survey.lua')
+    local field = survey.locate(env, {
+        field = function()
+            return {
+                fresh = true,
+                campaign = true,
+                confirmed = true,
+                region = 16,
+                depth = 1,
+                year = 1916,
+                age = 17,
+                previous = 2,
+                instance = site.late,
+                attacker = 'Faction1_Strategic',
+                defender = 'Faction2_Strategic',
+            }
+        end,
+    })
+    local function visit(saved, holder, wanted)
+        local link = make_kv_link(21, logs)
+        local ticket = 'DF_8_3'
+        local raw = HG.encode_packet(ticket, {
+            region = 16,
+            depth = 1,
+            instance = saved,
+            previous = 1,
+            holder = holder,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+        link.kv['df.in'], link.kv['df.hg.16.1'] = ticket, raw
+        local w = make_tactical_world(link.api, field, false)
+        local driver = assert(HGRuntime.open(env, w.host))
+        check(driver.active() == wanted and w.cp_g1.team == (wanted and 1 or 2), 'retaken ' .. saved)
+        driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        driver.on_close()
+        local closing = assert(HG.decode_packet(link.kv['df.hg.end'], ticket, HGData))
+        check(closing.holder == 'F2' and closing.instance == site.late, 'current owner and appearance')
+        check((closing.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1') == wanted, 'actual flag at close')
+        check(link.kv['df.hg.16.1'] == raw, 'prior closing appearance intact')
+    end
+    visit(site.instance, 'F2', true)
+    visit(site.instance, 'F1', false)
+    visit(site.parent, 'F2', false)
+    visit(env.depthData.sites.soissonsa.instance, 'F2', false)
 end
 
 local function test_prebattle_queued_restore_capture_keeps_hud_notice()
@@ -2468,7 +2625,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
         'open two-flag held ground'
     )
     check(
-        c.spy.visible == true and c.spy.row1 == 'Held flags: max 4 infantry, no tanks' and c.spy.row2 == nil,
+        c.spy.visible == true and c.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c.spy.row2 == nil,
         'initial Pre-Battle HUD puts plural limit on row 1 and leaves row 2 to stock'
     )
     -- Replay queued async ObjectCaptureEvent callbacks AND stock's late row-2 objective write
@@ -2494,7 +2651,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     )
     check(
         c.spy.visible == true
-            and c.spy.row1 == 'Held flags: max 4 infantry, no tanks'
+            and c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
             and c.spy.row2 == 'Capture ALL Control Points to Secure Region (3/6)',
         'queued PRE_BATTLE ObjectCaptureEvent and late stock row-2 write keep row-1 limit visible'
     )
@@ -2505,14 +2662,14 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     local m, show_offer = run_march_offer_with_hud(c, verdun, true)
     show_offer('Orders')
     check(
-        c.spy.row1 == 'Held flags: max 4 infantry, no tanks'
+        c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
             and c.spy.row2 == 'Orders'
             and c.spy.visible == true,
         'live March offer stays on row 2 while Held limit stays on row 1'
     )
     m.close()
     check(
-        c.spy.row1 == 'Held flags: max 4 infantry, no tanks' and c.spy.row2 == '' and c.spy.visible == true,
+        c.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c.spy.row2 == '' and c.spy.visible == true,
         'closing March clears stale row 2 and keeps Held limit on row 1 during Pre-Battle'
     )
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -2525,6 +2682,559 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     )
 end
 
+local function open_carried_a1_f2(logs)
+    local senv = make_standing_env(logs, false)
+    local link = make_kv_link(90, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_90_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_90_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, false)
+    local d = assert(HGRuntime.open(senv, w.host), 'carried A1=F2 battle opens')
+    for i = 1, 5 do
+        w.add_company(900 + i, w.p_f2, 'COMPANY_INFANTRY_GERMAN', -2100 - i, -4000, 4)
+    end
+    w.add_company(906, w.p_f2, 'COMPANY_GERMAN_A7V', -2200, -4000, 4)
+    return w, d
+end
+
+local function test_relocate_order_no_target_and_recovery()
+    local logs = {}
+    local w, d = open_carried_a1_f2(logs)
+    w.host.remove_work(32)
+    local orig_by_name = w.host.game.Get_Object_By_Name
+    local hide_hq = true
+    w.host.game.Get_Object_By_Name = function(n)
+        if hide_hq and n == 'GERMAN_COMMAND_TRNCH' then
+            return nil
+        end
+        return orig_by_name(n)
+    end
+
+    d.on_company()
+    for _ = 1, 12 do
+        d.on_tick(1)
+    end
+    local inf_prefix = 'HG cap relocate unit=905 type=COMPANY_INFANTRY_GERMAN reason=cap count=4/4 '
+    local tank_prefix = 'HG cap relocate unit=906 type=COMPANY_GERMAN_A7V reason=tank count=4/4 '
+    check(count_log(logs, inf_prefix .. 'order=no_target') == 1, 'infantry logs no_target once without HQ/rear')
+    check(count_log(logs, tank_prefix .. 'order=no_target') == 1, 'tank logs no_target once without HQ')
+    check(#w.orders == 0, 'zero orders issued when no legal target exists')
+
+    -- Once a legal rear trench and HQ exist, next cooldown tick requests orders and logs requested once.
+    local rear = w.add_building(950, w.p_f2, 'FIRING_TRENCH_BASIC', 6000, 6000, 0)
+    rear.states = { CanGarrison = true }
+    rear.occ = { [w.p_f1] = 0, [w.p_f2] = 0 }
+    rear.max_occ = 2
+    hide_hq = false
+    for _ = 1, 10 do
+        d.on_tick(1)
+    end
+    check(count_log(logs, inf_prefix .. 'order=requested') == 1, 'infantry logs requested once target appears')
+    check(count_log(logs, tank_prefix .. 'order=requested') == 1, 'tank logs requested once HQ appears')
+    check(
+        #w.orders == 2
+            and w.orders[1].kind == 'MoveToLocation'
+            and w.orders[2].kind == 'garrison'
+            and w.orders[2].target == 950,
+        'orders sent once targets appear'
+    )
+end
+
+local function run_relocate_outcome_case(garrison_fn, move_fn, want_status, label)
+    local logs = {}
+    local w, d = open_carried_a1_f2(logs)
+    w.host.server.Order_Company_Garrison_Trench = garrison_fn
+    w.host.server.Order_Company_With_Target_Position = move_fn
+    d.on_company()
+    local inf_line = 'HG cap relocate unit=905 type=COMPANY_INFANTRY_GERMAN reason=cap count=4/4 order='
+        .. want_status
+    local tank_line = 'HG cap relocate unit=906 type=COMPANY_GERMAN_A7V reason=tank count=4/4 order='
+        .. want_status
+    check(count_log(logs, inf_line) == 1, label .. ': infantry order=' .. want_status)
+    check(count_log(logs, tank_line) == 1, label .. ': tank order=' .. want_status)
+end
+
+local function test_relocate_order_rejected_errored_and_requested()
+    run_relocate_outcome_case(nil, nil, 'rejected', 'missing order API')
+    run_relocate_outcome_case(function()
+        return false
+    end, function()
+        return false
+    end, 'rejected', 'explicit false return')
+    run_relocate_outcome_case(function()
+        error('garrison failed')
+    end, function()
+        error('move failed')
+    end, 'errored', 'order pcall error')
+    run_relocate_outcome_case(function()
+        return nil
+    end, function()
+        return nil
+    end, 'requested', 'void nil return (unknown delivery)')
+    run_relocate_outcome_case(function()
+        return true
+    end, function()
+        return true
+    end, 'requested', 'truthy return never claims delivery')
+end
+
+test_dated_opening_flags()
+local function make_tactical_ai_vm(faction_name, start_supply, trench_cost, region_bits_at, region_name_of)
+    local env = sandbox()
+    local cur = start_supply
+    local spawned = {}
+    local function req_mod(name)
+        if name == 'AI.TGWAI' then
+            return true
+        end
+        return loader(mod_root .. name:gsub('%.', '/') .. '.lua', sandbox())
+    end
+    env.require = req_mod
+    env.AIData = {
+        AIPlayer = 1,
+        OffensiveMode = false,
+        Assets = { DefensiveTrenches = {}, ARTILLERY_HEAVY = {}, ARTILLERY_LIGHT = {}, SPUR = {} },
+        MySpurs = {},
+    }
+    local function noop(...)
+        return ...
+    end
+    env.InitializeAI = noop
+    env.LoadGameplayData = noop
+    env.OffenseManager = { Init = noop, Director = noop, ScoutCheck = noop, CoordinateAttackers = noop }
+    env.DefenseManager = { AllocateDefenses = noop, AllocateTrenches = noop }
+    env.AbilityManager = { LaunchAirMission = noop, RequestArtillery = noop }
+    env.Misc = {
+        IsObjectValid = function()
+            return true
+        end,
+        GetObjectsInRadius = function()
+            return {}
+        end,
+    }
+    env.PreBattleManager = {
+        PurchaseTrenches = function(...)
+            return 0, ...
+        end,
+        Supplement = function()
+            return 0
+        end,
+        GetBaseObjectType = function(_, asset)
+            return asset
+        end,
+        SpawnAsset = function(_, _, asset)
+            if cur < trench_cost then
+                return nil
+            end
+            cur = cur - trench_cost
+            local pos = asset.Position or { X = 0, Y = 0 }
+            local obj = { x = pos.X, y = pos.Y, kind = asset.ObjectType, facing = asset.Facing or 0 }
+            spawned[#spawned + 1] = obj
+            return obj
+        end,
+    }
+    env.PGGame = {
+        Get_Player_Currency = function()
+            return cur
+        end,
+        Get_Player_Faction = function()
+            return faction_name
+        end,
+        Get_Object_Type_Cost = function()
+            return trench_cost
+        end,
+        Get_Default_Attribute_Value = function(_, attr)
+            if attr == 'TACTICALPRICE' then
+                return trench_cost
+            end
+            return 0
+        end,
+        Get_Campaign_Date_Year = function()
+            return 1916
+        end,
+        Get_Is_Campaign = function()
+            return true
+        end,
+        Is_Object_In_State = function()
+            return false
+        end,
+        Can_Build_Object_Type = function()
+            return true
+        end,
+        Player_Has_Technology = function()
+            return false
+        end,
+        Create_ObjectSet = function()
+            return { items = {} }
+        end,
+        Collect_Objects_In_Range_Of_Point = function() end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set.items[i]
+            end
+        end,
+        Get_Object_Classification = function()
+            return 'Building'
+        end,
+        Get_Object_Type_Name = function(o)
+            return o.kind or 'FIRING_TRENCH_BASIC'
+        end,
+        Get_Object_X = function(o)
+            return o.x
+        end,
+        Get_Object_Y = function(o)
+            return o.y
+        end,
+        Get_Object_Facing = function(o)
+            return o.facing or 0
+        end,
+        Get_Object_Owner_Player = function()
+            return 1
+        end,
+        Get_Terrain_Region_Bits_At_Location = function(x, y)
+            if type(region_bits_at) == 'function' then
+                return region_bits_at(x, y)
+            end
+            return 0
+        end,
+        Get_Terrain_Region_Name = function(bit)
+            if type(region_name_of) == 'function' then
+                return region_name_of(bit)
+            end
+            return nil
+        end,
+        Is_Timer_Active = function()
+            return false
+        end,
+        Stop_Timer = function() end,
+    }
+    env.PGServer = {
+        Get_Current_Front_Age = function()
+            return 1
+        end,
+        Get_Current_Front_Battle_Count = function()
+            return 0
+        end,
+    }
+    loader(mod_root .. 'AI/V2_BestAI_Tactical.lua', env)
+    env.LoadGameplayData('AI.data.DefaultData')
+    return env, spawned
+end
+
+local function verify_sender_to_receiver_seat(spec)
+    local layout = {
+        {
+            ObjectType = 'FIRING_TRENCH_BASIC',
+            Position = { X = spec.sector_x, Y = spec.sector_y },
+            Facing = spec.facing,
+        },
+        {
+            ObjectType = 'FIRING_TRENCH_BASIC',
+            Position = { X = spec.circle_x, Y = spec.circle_y },
+            Facing = spec.facing,
+        },
+        {
+            ObjectType = 'FIRING_TRENCH_BASIC',
+            Position = { X = spec.safe_x, Y = spec.safe_y },
+            Facing = spec.facing,
+        },
+    }
+    local function reg_bits(x, y)
+        if x == spec.sector_x and y == spec.sector_y then
+            return 2 ^ spec.sector_bit
+        end
+        return 2 ^ spec.adj_bit
+    end
+    local function reg_name(bit)
+        if bit == spec.sector_bit then
+            return spec.sector_name
+        end
+        if bit == spec.adj_bit then
+            return spec.adj_name
+        end
+        return nil
+    end
+    local function count_blocked_and_safe(spawns)
+        local blocked, safe = 0, 0
+        for i = 1, #spawns do
+            local s = spawns[i]
+            if s.x == spec.safe_x and s.y == spec.safe_y then
+                safe = safe + 1
+            else
+                blocked = blocked + 1
+            end
+        end
+        return blocked, safe
+    end
+    -- Control run without Held Ground proves the AI picks a blocked candidate first (outer-sector/circle).
+    local ctrl_env, ctrl_spawns = make_tactical_ai_vm(spec.ai_faction, 100, 40, reg_bits, reg_name)
+    ctrl_env.PreBattleManager:PurchaseTrenches(1, 100, layout)
+    local ctrl_blk, ctrl_safe = count_blocked_and_safe(ctrl_spawns)
+    check(
+        ctrl_blk == 1 and ctrl_safe == 0,
+        spec.label .. ': control picks blocked first (blk=' .. ctrl_blk .. ' safe=' .. ctrl_safe .. ')'
+    )
+
+    -- Live Held Ground sender -> real V2_BestAI_Tactical receiver via default ai_context_enabled=true.
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(91, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_91_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_91_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { [spec.cp_name] = spec.cp_owner },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, spec.human_is_f1)
+    local ai_env, ai_spawns = make_tactical_ai_vm(spec.ai_faction, 100, 40, reg_bits, reg_name)
+    local delivered = 0
+    w.host.server.Send_AI_Function_Call = function(player, fn, ctx)
+        local expected_ai = spec.human_is_f1 and w.p_f2 or w.p_f1
+        check(player == expected_ai and fn == 'V2_SetHeldGroundContext', spec.label .. ': target AI RPC')
+        delivered = delivered + 1
+        return ai_env[fn](ctx)
+    end
+    local d = assert(HGRuntime.open(senv, w.host), spec.label .. ': Held Ground opens')
+    check(d.active() and delivered >= 1, spec.label .. ': sender delivered context by default')
+    local stored = ai_env.V2_BestAI_GetHeldGroundContext()
+    check(
+        type(stored) == 'table'
+            and stored.active == true
+            and #stored.zones == 1
+            and stored.zones[1].cp == spec.cp_name
+            and stored.zones[1].x == spec.cp_x
+            and stored.zones[1].y == spec.cp_y
+            and stored.zones[1].radius == 2200
+            and stored.blocked_regions[spec.sector_name] == true,
+        spec.label .. ': receiver stored exact carried zone and sector'
+    )
+    ai_env.PreBattleManager:PurchaseTrenches(1, 100, layout)
+    local hg_blk, hg_safe = count_blocked_and_safe(ai_spawns)
+    check(hg_blk == 0 and hg_safe == 1, spec.label .. ': AI skips outer-sector + circle and builds legal site')
+end
+
+local function test_sender_to_ai_receiver_both_seats_and_veto_fallback()
+    verify_sender_to_receiver_seat({
+        label = 'seat1 F1-human/F2-AI',
+        human_is_f1 = true,
+        ai_faction = 'Faction2',
+        cp_name = 'CAPTURE_POINT_GERMAN_01_000',
+        cp_owner = 'F1',
+        cp_x = 2000,
+        cp_y = 4000,
+        sector_x = -800,
+        sector_y = 4000,
+        sector_bit = 23,
+        sector_name = 'Capturable_Region_German_01',
+        circle_x = 4100,
+        circle_y = 4000,
+        safe_x = 6000,
+        safe_y = 6500,
+        adj_bit = 24,
+        adj_name = 'Capturable_Region_German_02',
+        facing = 270,
+    })
+    verify_sender_to_receiver_seat({
+        label = 'seat2 F2-human/F1-AI',
+        human_is_f1 = false,
+        ai_faction = 'Faction1',
+        cp_name = 'CAPTURE_POINT_ALLIED_01_000',
+        cp_owner = 'F2',
+        cp_x = -2000,
+        cp_y = -4000,
+        sector_x = 800,
+        sector_y = -4000,
+        sector_bit = 20,
+        sector_name = 'Capturable_Region_Allied_01',
+        circle_x = -4100,
+        circle_y = -4000,
+        safe_x = -6000,
+        safe_y = -6500,
+        adj_bit = 21,
+        adj_name = 'Capturable_Region_Allied_02',
+        facing = 90,
+    })
+
+    -- Even if AI RPC delivery throws, native work veto remains authoritative and clears cleanly at Battle.
+    local logs = {}
+    local senv = make_standing_env(logs)
+    local link = make_kv_link(92, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_92_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_92_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, false)
+    local spy = veto_spy(w.host)
+    w.host.server.Send_AI_Function_Call = function()
+        error('simulated AI RPC delivery failure')
+    end
+    local d = assert(HGRuntime.open(senv, w.host), 'Held Ground still opens when AI RPC errors')
+    check(d.active(), 'Held Ground stays active after AI RPC error')
+    check(
+        #spy.circles == 1
+            and spy.circles[1].x == -2000
+            and spy.circles[1].y == -4000
+            and spy.circles[1].r == 2200
+            and spy.circles[1].region_mask == 4,
+        'authoritative native work veto + sector mask still armed despite AI RPC delivery failure'
+    )
+    check(d.can_edit_work(-2000, -4000) == false, 'paid-turn gate still blocks inside carried circle')
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#spy.circles == 0 and spy.clears >= 2, 'native work veto still clears cleanly on Battle start')
+end
+
+local function make_ct_d2_seam_world(logs, legacy_3arg)
+    local senv = make_standing_env(logs, false)
+    local link = make_kv_link(93, logs)
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 1 }
+    link.kv['df.in'] = 'DF_93_1'
+    link.kv['df.hg.19.2'] = HG.encode_packet('DF_93_1', {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+    local w = make_tactical_world(link.api, field, true)
+    -- Chateau-Thierry d2 (lead 12:28): G1 at (-1800, -5320) bit 23; G2 bit 24; German_Home bit 27.
+    w.cp_g1.x, w.cp_g1.y = -1800, -5320
+    local ct_names = {
+        [23] = 'Capturable_Region_German_01',
+        [24] = 'Capturable_Region_German_02',
+        [27] = 'Capturable_Region_German_Home',
+    }
+    local ct_bits = {
+        ['-4280,-5320'] = 2 ^ 23,
+        ['360,-5320'] = 2 ^ 24,
+        ['520,-5320'] = 2 ^ 24,
+        ['-1800,-5920'] = 2 ^ 27,
+        ['-1800,-9000'] = 2 ^ 27,
+    }
+    w.host.game.Get_Terrain_Region_Name = function(bit)
+        return ct_names[bit]
+    end
+    w.host.game.Get_Terrain_Region_Bits_At_Location = function(x, y)
+        return ct_bits[tostring(x) .. ',' .. tostring(y)] or 0
+    end
+    local spy = veto_spy(w.host)
+    spy.legacy_3arg = legacy_3arg == true
+    local d = assert(HGRuntime.open(senv, w.host), 'CT d2 seam battle opens')
+    return w, d, spy
+end
+
+local function test_chateau_thierry_d2_seam_and_schema6_fallback()
+    -- Schema-7 4-arg sector+circle veto on exact Chateau-Thierry d2 seam (lead 12:28)
+    local logs = {}
+    local w, d, spy = make_ct_d2_seam_world(logs, false)
+    check(has_log(logs, 'HG work veto count=1 radius=2200 sectors=1'), 'schema-7 logs sectors=1')
+    check(
+        #spy.circles == 1
+            and spy.circles[1].x == -1800
+            and spy.circles[1].y == -5320
+            and spy.circles[1].r == 2200
+            and spy.circles[1].region_mask == (2 ^ 23),
+        'native veto passes exact G1 bit 23 only (never G2 bit 24 or German_Home bit 27)'
+    )
+    check(not d.can_edit_work(-4280, -5320), '(-4280,-5320) G1 sector-only blocked')
+    check(not d.can_edit_work(360, -5320), '(+360,-5320) G2 circle-only blocked')
+    check(d.can_edit_work(520, -5320), '(+520,-5320) G2 outside both legal')
+    check(not d.can_edit_work(-1800, -5920), '(-1800,-5920) German_Home inside 2200u circle work-vetoed')
+    check(d.can_edit_work(-1800, -9000), '(-1800,-9000) German_Home outside 2200u circle legal')
+
+    -- German HQ unit deployment in German_Home at (-1800,-5920) stays safe/exempt from relocation
+    w.add_company(970, w.p_f2, 'COMPANY_INFANTRY_GERMAN', -1800, -5920, 2 ^ 27)
+    d.on_company()
+    check(#w.orders == 0, 'German_Home HQ unit deployment never relocated by nearby G1 work circle')
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#spy.circles == 0 and spy.clears >= 2, 'CT d2 veto cleared at Begin')
+
+    -- Schema-6 3-arg fallback on ERR_ARG_COUNT keeps circle veto active cleanly with sectors=0
+    local logs6 = {}
+    local _, d6, spy6 = make_ct_d2_seam_world(logs6, true)
+    check(has_log(logs6, 'HG work veto count=1 radius=2200 sectors=0'), 'schema-6 fallback logs sectors=0')
+    check(
+        #spy6.circles == 1 and spy6.circles[1].r == 2200 and spy6.circles[1].region_mask == nil,
+        'schema-6 fallback arms 3-arg circle veto cleanly'
+    )
+    d6.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(#spy6.circles == 0, 'schema-6 fallback clears at Begin')
+end
+
+local function test_ai_receiver_malformed_blocked_regions()
+    local ai_env = make_tactical_ai_vm('Faction2', 100, 40)
+    -- Non-table blocked_regions degrades cleanly to an empty table.
+    check(
+        ai_env.V2_SetHeldGroundContext({ active = true, blocked_regions = 'invalid' }) == true,
+        'malformed non-table blocked_regions accepted with empty table'
+    )
+    local s_bad = ai_env.V2_BestAI_GetHeldGroundContext()
+    check(
+        type(s_bad) == 'table' and type(s_bad.blocked_regions) == 'table' and next(s_bad.blocked_regions) == nil,
+        'non-table blocked_regions normalizes to empty'
+    )
+
+    -- Mixed *_Home, empty/non-string keys, non-boolean values, and >16 valid entries.
+    local raw = {
+        Capturable_Region_German_Home = true,
+        Capturable_Region_Allied_Home = true,
+        [''] = true,
+        [42] = true,
+        Capturable_Region_German_02 = false,
+        Capturable_Region_Allied_02 = 1,
+        Capturable_Region_Allied_03 = 'true',
+    }
+    for i = 1, 18 do
+        raw[string.format('Capturable_Region_Valid_%02d', i)] = true
+    end
+    check(
+        ai_env.V2_SetHeldGroundContext({ active = true, blocked_regions = raw }) == true,
+        'mixed blocked_regions normalized cleanly'
+    )
+    local stored = ai_env.V2_BestAI_GetHeldGroundContext()
+    local regs = stored and stored.blocked_regions or {}
+    check(regs.Capturable_Region_German_Home == nil, 'German_Home rejected by normalize_hg_regions')
+    check(regs.Capturable_Region_Allied_Home == nil, 'Allied_Home rejected by normalize_hg_regions')
+    check(regs[''] == nil and regs[42] == nil, 'empty and numeric keys rejected')
+    check(
+        regs.Capturable_Region_German_02 == nil
+            and regs.Capturable_Region_Allied_02 == nil
+            and regs.Capturable_Region_Allied_03 == nil,
+        'false and non-boolean values rejected'
+    )
+    local count = 0
+    for k, v in pairs(regs) do
+        check(
+            type(k) == 'string' and k:find('^Capturable_Region_Valid_') == 1 and v == true,
+            'only valid non-Home true entries survive: ' .. tostring(k)
+        )
+        count = count + 1
+    end
+    check(count == 16, 'normalize_hg_regions enforces 16-entry cap (got ' .. tostring(count) .. ')')
+    check(ai_env.V2_SetHeldGroundContext(nil) == false, 'nil clears receiver context')
+    check(ai_env.V2_BestAI_GetHeldGroundContext() == nil, 'cleared receiver returns nil')
+end
+
+test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()
@@ -2547,10 +3257,16 @@ test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
+test_held_before_native_title()
 test_march_orders_held_march_hud()
 test_march_orders_held_title_both_seats()
 test_march_orders_show_held_rollback()
 test_prebattle_queued_restore_capture_keeps_hud_notice()
+test_relocate_order_no_target_and_recovery()
+test_relocate_order_rejected_errored_and_requested()
+test_sender_to_ai_receiver_both_seats_and_veto_fallback()
+test_chateau_thierry_d2_seam_and_schema6_fallback()
+test_ai_receiver_malformed_blocked_regions()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '

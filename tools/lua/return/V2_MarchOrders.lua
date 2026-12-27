@@ -1,19 +1,33 @@
 -- Tactical entry for the mapped 1916 campaigns. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
 -- Stock supplies its own campaign heading only for maps in InstanceInfo.
-local function field_title(data, field, attacking)
+local function custom_site(data, field)
     local route = type(data) == 'table' and data.routes and data.routes[field.region] or nil
     local site = route and data.sites and data.sites[route.sites[field.depth]] or nil
     if not site or site.stock then
         return nil
     end
-    assert(site.instance == field.instance, 'changed field')
+    local dated = site.parent and (site.early == field.instance or site.late == field.instance)
+    assert(site.instance == field.instance or dated, 'changed field')
+    return site
+end
+local function field_title(data, field, attacking)
+    local site = custom_site(data, field)
+    if not site then
+        return nil
+    end
+    -- The raw client widget takes char*, not a documented UTF-8 string.
+    -- Send ASCII keys for accented names. Both roles use the game's UTF-16 table.
+    if site.title:find('[\128-\255]') then
+        local role = attacking and 'ATTACK' or 'DEFEND'
+        return 'TEXT_V2_FIELD_' .. role .. '_' .. field.region .. '_' .. field.depth
+    end
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
 local function make_hud()
     local state = { title = nil, march = nil, held = nil, shown = false }
     local function render()
-        if state.march == nil and state.held == nil then
+        if not state.native and state.march == nil and state.held == nil then
             if state.shown then
                 Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
                 state.shown = false
@@ -22,10 +36,11 @@ local function make_hud()
         end
         local row = Phase01_ObjectiveObjects.Bonus_02.Obj
         assert(row == 'designerTextListBoxrow2', 'HUD')
-        local row1 = state.held or state.title
+        local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
+            local translate = row1:find('^TEXT_V2_FIELD_') ~= nil
+            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, translate)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')
@@ -37,6 +52,28 @@ local function make_hud()
         state.shown = true
     end
     return {
+        -- An ordinary deployment has a stock goal but no March orders. Never
+        -- replace that goal or displace a held-flag limit with the field name.
+        native = function(title)
+            if not title or state.held then
+                return
+            end
+            -- Stock creates the heading immediately before the goal. As for a
+            -- held flag, render checks for the second row before writing either.
+            state.native = title
+            local ok, why = pcall(render)
+            if not ok then
+                state.native = nil
+                error(why)
+            end
+            return {
+                tick = function() end,
+                close = function()
+                    state.native = nil
+                    render()
+                end,
+            }
+        end,
         bind_march = function(title)
             state.title = title
             return function(text)
@@ -199,8 +236,24 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         end,
     }
 end
-local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
-local function returning(leaf, routes)
+local function openingReceipt(site, leaf, name)
+    if site.early then
+        -- Survey matches the actual date, region and players before the first write.
+        local same = leaf == site.early or leaf == site.instance or leaf == site.late
+        return same and (name == nil or site.stock and name == leaf)
+    end
+    return false
+end
+local function approachArmy(route, fixed, attacker, rules)
+    if not route then
+        return nil
+    end
+    if fixed == true then
+        return (attacker == route.attacker or attacker == route.defender) and rules.army(attacker)
+    end
+    return rules.army(route.attacker)
+end
+local function returning(leaf, routes, attacker, rules)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
         return false
@@ -210,8 +263,11 @@ local function returning(leaf, routes)
         -- region, mapped alias and attacking army before reserving a line.
         local route = routes.routes[region]
         local site = route and routes.sites[route.sites[1]]
-        local army = route and approachArmies[route.attacker]
-        return army ~= nil and side == army and name == nil and site and site.parent and site.instance == leaf
+        local army = approachArmy(route, routes.fixedBanks, attacker, rules)
+        if not army or side ~= army or not site then
+            return false
+        end
+        return openingReceipt(site, leaf, name)
     end
     return region == 32 and side == 'ALLIED' and name == leaf
 end
@@ -242,7 +298,8 @@ local function held_title(env, base_game, locate)
     if not ok_f or type(field) ~= 'table' then
         return nil
     end
-    if field.defender ~= 'Faction1_Strategic' and field.defender ~= 'Faction2_Strategic' then
+    local holder = field.holder or field.defender
+    if holder ~= 'Faction1_Strategic' and holder ~= 'Faction2_Strategic' then
         return nil
     end
     local human = human_player()
@@ -253,7 +310,7 @@ local function held_title(env, base_game, locate)
     if not ok_fac or (fac ~= 'Faction1' and fac ~= 'Faction2') then
         return nil
     end
-    local ok_t, title = pcall(field_title, env.depthData, field, field.defender ~= fac .. '_Strategic')
+    local ok_t, title = pcall(field_title, env.depthData, field, holder ~= fac .. '_Strategic')
     return ok_t and title or nil
 end
 local function hg_host(link, base_game, locate, ticket, ops)
@@ -450,34 +507,38 @@ local function install()
         spec.open = open_hg
         return require('V2.V2_HeldGround').attach(spec)
     end
+    local function native_field(env, host, target, suppressed)
+        -- An unavailable receipt proves neither native fill nor completed restoration.
+        restored_ready = suppressed == false
+        local status = restored_ready and 'native field ' or 'unknown restoration '
+        assert(env.log('DF ' .. status .. target.region .. ':' .. target.depth) == true, 'lost log')
+        if restored_ready and not host.entry and host.guard() then
+            local _, _, attacking = host.role()
+            return hud.native(field_title(env.depthData, target, attacking))
+        end
+    end
     return bind(function(env, host, offer)
         if offer.standing then
             local suppressed = V2Engine.Get_Native_Recreate_Suppressed()
             if suppressed ~= true then
-                -- An unavailable receipt proves neither native fill nor completed restoration.
-                restored_ready = suppressed == false
-                local status = restored_ready and 'native field ' or 'unknown restoration '
-                assert(
-                    env.log('DF ' .. status .. offer.target.region .. ':' .. offer.target.depth) == true,
-                    'lost log'
-                )
-                return
+                return native_field(env, host, offer.target, suppressed)
             end
         end
         if offer.standing and offer.target.depth == 1 then
             local data = env.depthData
             local route = data.routes[offer.target.region]
-            if data.sites[route.sites[1]].parent then
-                assert(returning(offer.target.instance, data), 'wrong approach receipt')
+            local site = data.sites[route.sites[1]]
+            if site.early then
+                local attacking = offer.target.holder and route.defender or route.attacker
+                assert(returning(offer.target.instance, data, attacking, env.depth), 'wrong approach receipt')
             end
         end
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
         local attacker, defender, attacking = host.role()
-        local seats = { Faction1 = 'ALLIED', Faction2 = 'GERMAN' }
-        local seat =
-            assert(seats[host.game.Get_Player_Faction(attacking and attacker or defender)], 'unknown player')
+        local faction = host.game.Get_Player_Faction(attacking and attacker or defender)
+        local seat = assert(env.depth.army(faction .. '_Strategic'), 'unknown player')
         assert(attacking or offer.standing, 'legacy attack only')
         host.guard = function()
             if not active or not current() then

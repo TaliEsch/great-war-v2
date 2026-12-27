@@ -483,6 +483,59 @@ local function build_stats(final_sd, game, player)
     }
 end
 
+local function resolve_nobuild_bits(game, nobuild_regions)
+    local bits = {}
+    if
+        type(game) ~= 'table'
+        or type(nobuild_regions) ~= 'table'
+        or next(nobuild_regions) == nil
+        or type(game.Get_Terrain_Region_Bits_At_Location) ~= 'function'
+        or type(game.Get_Terrain_Region_Name) ~= 'function'
+    then
+        return bits
+    end
+    for i = 0, 31 do
+        local ok, name = pcall(game.Get_Terrain_Region_Name, i)
+        if ok and type(name) == 'string' and nobuild_regions[name] == true then
+            bits[#bits + 1] = i
+        end
+    end
+    return bits
+end
+
+local function in_nobuild_region(game, x, y, bits)
+    if type(x) ~= 'number' or type(y) ~= 'number' then
+        return false
+    end
+    local ok, mask = pcall(game.Get_Terrain_Region_Bits_At_Location, x, y)
+    if not ok or type(mask) ~= 'number' then
+        return false
+    end
+    -- Get_Terrain_Region_Bits_At_Location returns a signed 32-bit bitmask (BUG-028).
+    local u = mask < 0 and (mask + 4294967296) or mask
+    for i = 1, #bits do
+        if (math.floor(u / (2 ^ bits[i])) % 2) == 1 then
+            return true
+        end
+    end
+    return false
+end
+
+local function filter_nobuild_regions(game, pool_list, nobuild_regions)
+    local bits = resolve_nobuild_bits(game, nobuild_regions)
+    if #bits == 0 then
+        return pool_list
+    end
+    local out = {}
+    for i = 1, #pool_list do
+        local cand = pool_list[i]
+        if type(cand) == 'table' and not in_nobuild_region(game, cand.x, cand.y, bits) then
+            out[#out + 1] = cand
+        end
+    end
+    return out
+end
+
 ---Execute Stage 5 Design-C siting routed through `V2/Core` + `V2/Store`.
 ---Returns `(built, stats, refs)` where `refs` holds kept + newly created `CObjectRef` handles
 ---for populating `AIData.Assets` and `AIData.MySpurs` (never stored in `V2/Store`).
@@ -509,9 +562,10 @@ function M.run(siting_rule, siting_data, ctx, player, templates_or_pool, opts)
     local side = o.side or M.detect_side(existing, player, norm_input, siting_rule.is_hq_type)
     local faction = o.faction or read_faction(ctx.game, player)
     local ftypes = siting_rule.resolve_faction_types(siting_data, faction, o)
-    local pool_list = is_pool and templates_or_pool
+    local raw_pool = is_pool and templates_or_pool
         or siting_rule.merge_template_pool({ norm_input }, side, ftypes)
-    local board = siting_rule.init_board(existing, player, side, siting_data)
+    local pool_list = filter_nobuild_regions(ctx.game, raw_pool, o.nobuild_regions)
+    local board = siting_rule.init_board(existing, player, side, siting_data, o.nobuild_zones)
     local refs = seed_kept_refs(existing, player, side, siting_rule)
     local runtime, root = resolve_runtime(ctx, siting_rule, siting_data)
     runtime.core.dispatch(runtime, root, {

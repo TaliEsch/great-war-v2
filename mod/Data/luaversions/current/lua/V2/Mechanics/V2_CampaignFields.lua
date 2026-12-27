@@ -4,12 +4,18 @@
 ---@param data V2DepthData
 ---@return V2DepthData
 return function(data)
-    -- D0 means full strength, not the first battle the player happens to see.
-    data.sites.bezonvaux.title = 'Thionville D1 Bezonvaux'
-    data.sites.ornes.title = 'Thionville D2 Ornes'
+    -- Use the campaign name, then a distinct battlefield after a colon.
+    -- Keep the region intact; shorten only the battlefield to fit 28 bytes.
+    -- A newly exposed approach starts at age zero, even to an old battlefield.
+    data.newBorders = true
+    data.fixedBanks = true
+    -- Every border into Thionville uses this family, including a newly opened front.
+    data.sites.opening.early = 'FAR_20X25_MAP_02_000_ALLIED'
+    data.sites.bezonvaux.title = 'Thionville: Bezonvaux'
+    data.sites.ornes.title = 'Thionville: Ornes'
     data.routes[19].sites = { 'verduna', 'verdunb', 'verdunc', 'verdund' }
     data.sites.verduna = {
-        title = 'Verdun D0 Ville-dvt-Chaumont',
+        title = 'Verdun: Ville-dvt-Chaumont',
         instance = 'V2_VERDUN_D0_VILLE_DEVANT_CHAUMONT_1916',
         homeX = 8180,
         homeY = -10780,
@@ -21,7 +27,7 @@ return function(data)
         },
     }
     data.sites.verdunb = {
-        title = 'Verdun D1 Bois des Caures',
+        title = 'Verdun: Bois des Caures',
         instance = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916',
         homeX = -5740,
         homeY = -11580,
@@ -33,7 +39,7 @@ return function(data)
         },
     }
     data.sites.verdunc = {
-        title = 'Verdun D2 Beaumont',
+        title = 'Verdun: Beaumont',
         instance = 'V2_VERDUN_D2_BEAUMONT_1916',
         homeX = -6700,
         homeY = -11580,
@@ -45,7 +51,7 @@ return function(data)
         },
     }
     data.sites.verdund = {
-        title = 'Verdun D3 Louvemont',
+        title = 'Verdun: Louvemont',
         instance = 'V2_VERDUN_D3_LOUVEMONT_1916',
         homeX = 4340,
         homeY = -12380,
@@ -80,7 +86,7 @@ return function(data)
         sites = { 'meauxa', 'meauxb', 'meauxc' },
     }
     data.sites.metzb = {
-        title = 'Metz D1 Vionville',
+        title = 'Metz: Vionville',
         instance = 'V2_METZ_D1_VIONVILLE_FLAVIGNY_1916',
         homeX = -1420,
         homeY = -10780,
@@ -92,7 +98,7 @@ return function(data)
         },
     }
     data.sites.metzc = {
-        title = 'Metz D2 Rezonville',
+        title = 'Metz: Rezonville',
         instance = 'V2_METZ_D2_REZONVILLE_1916',
         homeX = 5300,
         homeY = -10780,
@@ -104,7 +110,7 @@ return function(data)
         },
     }
     data.sites.metzd = {
-        title = 'Metz D3 Gravelotte',
+        title = 'Metz: Gravelotte',
         instance = 'V2_METZ_D3_REZONVILLE_GRAVELOTTE_1916',
         homeX = -6220,
         homeY = -10780,
@@ -116,7 +122,7 @@ return function(data)
         },
     }
     data.sites.meauxa = {
-        title = 'Meaux D0 Trocy-en-Multien',
+        title = 'Meaux: Trocy-en-Multien',
         instance = 'V2_MEAUX_D0_TROCY_EN_MULTIEN_1916',
         homeX = -9100,
         homeY = 11620,
@@ -128,7 +134,7 @@ return function(data)
         },
     }
     data.sites.meauxb = {
-        title = 'Meaux D1 Etrepilly',
+        title = 'Meaux: Étrépilly',
         instance = 'V2_MEAUX_D1_ETREPILLY_THEROUANNE_1916',
         homeX = 7220,
         homeY = 11620,
@@ -140,7 +146,7 @@ return function(data)
         },
     }
     data.sites.meauxc = {
-        title = 'Meaux D2 Barcy-Chambry',
+        title = 'Meaux: Barcy-Chambry',
         instance = 'V2_MEAUX_D2_BARCY_CHAMBRY_1916',
         homeX = -5740,
         homeY = 12420,
@@ -165,7 +171,7 @@ return function(data)
         sites = { [2] = 'chateauthierryb', [3] = 'chateauthierryc', [4] = 'chateauthierryd' },
     }
     data.sites.chateauthierryb = {
-        title = 'Chateau-Thierry D1 Monthiers',
+        title = 'Château-Thierry: Monthiers',
         instance = 'V2_CHATEAU_THIERRY_D1_MONTHIERS_HILL193_1916',
         homeX = -9580,
         homeY = 10820,
@@ -177,7 +183,7 @@ return function(data)
         },
     }
     data.sites.chateauthierryc = {
-        title = 'Chateau-Thierry D2 Givry',
+        title = 'Château-Thierry: Givry',
         instance = 'V2_CHATEAU_THIERRY_D2_CLIGNON_BELLEAU_1916',
         homeX = 6260,
         homeY = 10020,
@@ -189,7 +195,7 @@ return function(data)
         },
     }
     data.sites.chateauthierryd = {
-        title = 'Chateau-Thierry D3 Belleau',
+        title = 'Château-Thierry: Belleau',
         instance = 'V2_CHATEAU_THIERRY_D3_BOIS_DE_BELLEAU_LUCY_1916',
         homeX = -4300,
         homeY = 10020,
@@ -211,7 +217,7 @@ return function(data)
         sites = { [2] = 'soissonsb', [3] = 'soissonsc', [4] = 'soissonsd' },
     }
     data.sites.soissonsb = {
-        title = 'Soissons D1 Pargny',
+        title = 'Soissons: Pargny',
         instance = 'V2_SOISSONS_D1_CHAVIGNON_PARGNY_1916',
         homeX = -5740,
         homeY = 12420,
@@ -219,11 +225,11 @@ return function(data)
         awayY = -9980,
         relief = {
             F1 = { { -7660, 7620 }, { 1460, 3620 } },
-            F2 = { { -8140, -5980 }, { 6740, -3580 } },
+            F2 = { { -8140, -5980 }, { 7220, -4380 } },
         },
     }
     data.sites.soissonsc = {
-        title = 'Soissons D2 Chemin des Dames',
+        title = 'Soissons: Chemin des Dames',
         instance = 'V2_SOISSONS_D2_CHEMIN_DES_DAMES_1916',
         homeX = -5740,
         homeY = 12420,
@@ -235,7 +241,7 @@ return function(data)
         },
     }
     data.sites.soissonsd = {
-        title = 'Soissons D3 Aizy-Jouy',
+        title = 'Soissons: Aizy-Jouy',
         instance = 'V2_SOISSONS_D3_AIZY_JOUY_1916',
         homeX = -9100,
         homeY = 13220,
@@ -248,15 +254,15 @@ return function(data)
     }
     data.routes[32].sites[4] = 'thionvilled'
     data.sites.thionvilled = {
-        title = 'Thionville D3 Gremilly',
+        title = 'Thionville: Grémilly',
         instance = 'V2_THIONVILLE_D3_GREMILLY_AZANNES_1916',
         homeX = 6740,
         homeY = -9980,
         awayX = 20,
         awayY = 12420,
         relief = {
-            F1 = { { -2860, -3580 }, { 4820, -3580 } },
-            F2 = { { -7180, 3620 }, { 1940, 6020 } },
+            F1 = { { -2860, -3580 }, { 1460, -5980 } },
+            F2 = { { -7180, 3620 }, { -940, 6020 } },
         },
     }
     data.routes[33] = {
@@ -270,7 +276,7 @@ return function(data)
         sites = { [2] = 'stenayb', [3] = 'stenayc', [4] = 'stenayd' },
     }
     data.sites.stenayb = {
-        title = 'Stenay D1 Chassogne',
+        title = 'Stenay: Chassogne',
         instance = 'V2_STENAY_D1_CHASSOGNE_1916',
         homeX = 2420,
         homeY = -9180,
@@ -282,7 +288,7 @@ return function(data)
         },
     }
     data.sites.stenayc = {
-        title = 'Stenay D2 Villers-devant-Dun',
+        title = 'Stenay: Villers-devant-Dun',
         instance = 'V2_STENAY_D2_VILLERS_1916',
         homeX = -8620,
         homeY = -9980,
@@ -294,7 +300,7 @@ return function(data)
         },
     }
     data.sites.stenayd = {
-        title = 'Stenay D3 Bois de Tailly',
+        title = 'Stenay: Bois de Tailly',
         instance = 'V2_STENAY_D3_TAILLY_1916',
         homeX = 6260,
         homeY = -10780,
@@ -316,7 +322,7 @@ return function(data)
         sites = { [2] = 'peronneb', [3] = 'peronnec', [4] = 'peronned' },
     }
     data.sites.peronneb = {
-        title = 'Peronne D1 Hardecourt',
+        title = 'Péronne: Hardécourt',
         instance = 'V2_PERONNE_D1_HARDECOURT_1916',
         homeX = 5780,
         homeY = -9980,
@@ -328,7 +334,7 @@ return function(data)
         },
     }
     data.sites.peronnec = {
-        title = 'Peronne D2 Maurepas',
+        title = 'Péronne: Maurepas',
         instance = 'V2_PERONNE_D2_MAUREPAS_1916',
         homeX = -2380,
         homeY = -10780,
@@ -340,7 +346,7 @@ return function(data)
         },
     }
     data.sites.peronned = {
-        title = 'Peronne D3 Combles',
+        title = 'Péronne: Combles',
         instance = 'V2_PERONNE_D3_COMBLES_1916',
         homeX = 7700,
         homeY = -9980,
@@ -356,8 +362,10 @@ return function(data)
     -- banks, not the English labels embedded in the terrain regions.
     data.routes[16].sites[1] = 'chateauthierrya'
     data.sites.chateauthierrya = {
-        title = 'Chateau-Thierry D0',
+        title = 'Château-Thierry',
         instance = 'V2_CHATEAU_THIERRY_D0_APPROACH_1916',
+        early = 'V2_CHATEAU_THIERRY_D0_APPROACH_1914',
+        late = 'V2_CHATEAU_THIERRY_D0_APPROACH_1918',
         parent = 'FAR_20X22_MAP_03_000_GERMAN_1916',
         homeX = 1460,
         homeY = 10020,
@@ -370,8 +378,10 @@ return function(data)
     }
     data.routes[20].sites[1] = 'metza'
     data.sites.metza = {
-        title = 'Metz D0',
+        title = 'Metz',
         instance = 'V2_METZ_D0_APPROACH_1916',
+        early = 'V2_METZ_D0_APPROACH_1914',
+        late = 'V2_METZ_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_06_000_ALLIED_1916',
         homeX = -8620,
         homeY = -9980,
@@ -384,8 +394,10 @@ return function(data)
     }
     data.routes[23].sites[1] = 'soissonsa'
     data.sites.soissonsa = {
-        title = 'Soissons D0',
+        title = 'Soissons',
         instance = 'V2_SOISSONS_D0_APPROACH_1916',
+        early = 'V2_SOISSONS_D0_APPROACH_1914',
+        late = 'V2_SOISSONS_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_03_V1_000_GERMAN_1916',
         homeX = 9620,
         homeY = 12420,
@@ -399,8 +411,10 @@ return function(data)
     }
     data.routes[33].sites[1] = 'stenaya'
     data.sites.stenaya = {
-        title = 'Stenay D0',
+        title = 'Stenay',
         instance = 'V2_STENAY_D0_APPROACH_1916',
+        early = 'V2_STENAY_D0_APPROACH_1914',
+        late = 'V2_STENAY_D0_APPROACH_1918',
         parent = 'FAR_22X25_MAP_01_000_ALLIED_1916',
         homeX = -2860,
         homeY = -13180,
@@ -413,8 +427,10 @@ return function(data)
     }
     data.routes[40].sites[1] = 'peronnea'
     data.sites.peronnea = {
-        title = 'Peronne D0',
+        title = 'Péronne',
         instance = 'V2_PERONNE_D0_APPROACH_1916',
+        early = 'V2_PERONNE_D0_APPROACH_1914',
+        late = 'V2_PERONNE_D0_APPROACH_1918',
         parent = 'FAR_20X25_MAP_01_000_ALLIED_1916',
         homeX = 500,
         homeY = -13980,
@@ -439,7 +455,7 @@ return function(data)
         sites = { 'saintemenehoulda', 'saintemenehouldb' },
     }
     data.sites.saintemenehoulda = {
-        title = 'Ste-Menehould D0 Cheppy',
+        title = 'Sainte-Menehould: Cheppy',
         instance = 'V2_SAINTE_MENEHOULD_D0_CHEPPY_1916',
         homeX = 4340,
         homeY = 10020,
@@ -451,7 +467,7 @@ return function(data)
         },
     }
     data.sites.saintemenehouldb = {
-        title = 'Ste-Menehould D1 Vauquois',
+        title = 'Sainte-Menehould: Vauquois',
         instance = 'V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916',
         homeX = -7180,
         homeY = 11620,
@@ -473,7 +489,7 @@ return function(data)
         sites = { 'compiegnea', 'compiegneb', 'compiegnec' },
     }
     data.sites.compiegnea = {
-        title = 'Compiegne D0 Dives',
+        title = 'Compiègne: Dives',
         instance = 'V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916',
         homeX = 7220,
         homeY = 11620,
@@ -485,7 +501,7 @@ return function(data)
         },
     }
     data.sites.compiegneb = {
-        title = 'Compiegne D1 Thiescourt',
+        title = 'Compiègne: Thiescourt',
         instance = 'V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916',
         homeX = -5260,
         homeY = 11620,
@@ -497,7 +513,7 @@ return function(data)
         },
     }
     data.sites.compiegnec = {
-        title = 'Compiegne D2 Ridge 171',
+        title = 'Compiègne: Ridge 171',
         instance = 'V2_COMPIEGNE_D2_THIESCOURT_CREST_1916',
         homeX = 7220,
         homeY = 11620,
@@ -519,7 +535,7 @@ return function(data)
         sites = { 'villersbretonneuxa', 'villersbretonneuxb', 'villersbretonneuxc' },
     }
     data.sites.villersbretonneuxa = {
-        title = 'Villers-B. D0 Bois du Sart',
+        title = 'Villers-Bretonneux: Sart',
         instance = 'V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916',
         homeX = -4300,
         homeY = 11620,
@@ -531,7 +547,7 @@ return function(data)
         },
     }
     data.sites.villersbretonneuxb = {
-        title = 'Villers-B. D1 Bayonvillers',
+        title = 'Villers-Bretonneux: Bayonv.',
         instance = 'V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916',
         homeX = 6740,
         homeY = 10820,
@@ -543,7 +559,7 @@ return function(data)
         },
     }
     data.sites.villersbretonneuxc = {
-        title = 'Villers-B. D2 Lamotte',
+        title = 'Villers-Bretonneux: Lamotte',
         instance = 'V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916',
         homeX = -8140,
         homeY = 11620,
@@ -565,7 +581,7 @@ return function(data)
         sites = { 'labuissierea', 'labuissiereb' },
     }
     data.sites.labuissierea = {
-        title = 'Labuissiere D0 Loos',
+        title = 'Labuissière: Loos',
         instance = 'V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916',
         homeX = -7180,
         homeY = 11620,
@@ -577,7 +593,7 @@ return function(data)
         },
     }
     data.sites.labuissiereb = {
-        title = 'Labuissiere D1 Crassier',
+        title = 'Labuissière: Crassier',
         instance = 'V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916',
         homeX = 8660,
         homeY = 12420,

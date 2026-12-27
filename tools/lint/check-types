@@ -28,6 +28,13 @@ while IFS= read -r -d '' file; do
         mod/*/ModSettings/Server.lua) vm=modsettings_srv ;;
         tools/lua/V2_AICheatsKV.lua) vm=modsettings_ai_cheats_kv ;;
         mod/*/ModSettings/AICheatsBridge.lua) vm=modsettings_ai_cheats ;;
+        mod/*/ModSettings/MapRelay.lua) vm=modsettings_map_relay ;;
+        mod/*/MapScripts/V2_ModSettingsStratRelay.lua) vm=modsettings_strat_relay ;;
+        mod/*/MapScripts/V2_ModSettingsTacRelay.lua) vm=modsettings_tac_relay ;;
+        mod/*/MapScripts/V2_ModSettingsPaintedRelay.lua) vm=modsettings_relay_wrap ;;
+        tools/lua/V2_ModSettingsMarchRelay.lua) vm=modsettings_relay_wrap ;;
+        tools/lua/V2_ModSettingsApproachRelay.lua) vm=modsettings_relay_wrap ;;
+        tools/lua/V2_TESTAiCheats.lua) vm=ai_cheats_witness ;;
         mod/*/UI/V2_UiCommon.lua) vm=modsettings_ui_common ;;
         mod/*/UI/V2_ModSettingsUI.lua) vm=modsettings_ui ;;
         mod/*/UI/V2_DllModsUI.lua) vm=modsettings_dll_ui ;;
@@ -74,7 +81,7 @@ while IFS= read -r -d '' file; do
         tools/lua/V2_TESTArrival.lua) vm=arrival ;;
         tools/lua/V2_TESTRoute.lua) vm=route ;;
         tools/lua/V2_TESTAiStage1.lua) vm=aistage1test ;;
-        tools/lua/V2_TESTAiStage2.lua|tools/lua/V2_TESTAiStage5.lua|tools/lua/V2_TESTAiStage6.lua|tools/lua/V2_TESTAiCheats.lua|tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
+        tools/lua/V2_TESTAiStage2.lua|tools/lua/V2_TESTAiStage5.lua|tools/lua/V2_TESTAiStage6.lua|tools/lua/V2_TESTPersona.lua|tools/lua/V2_TESTPerception.lua|tools/lua/V2_TESTRecovery.lua|tools/lua/V2_TESTCrossing.lua) vm=pure ;;
         tools/lua/V2_TESTEntry.lua) vm=entry ;;
         tools/lua/V2_TESTWallet.lua) vm=wallet ;;
         tools/lua/V2_TESTSurvey.lua) vm=survey ;;
@@ -156,16 +163,18 @@ if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep
     config['workspace.library'] = [str(root.parent / 'core/mod')]
 if root.name in ('approach', 'aistage1', 'aistage6', 'craters', 'bread', 'upkeep', 'commission', 'returning', 'firstfield', 'campaign', 'handover', 'salvage', 'offset', 'settlement', 'carry', 'report'):
     config['workspace.library'].append(str(root.parent / 'pure/mod'))
-if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ai_cheats', 'modsettings_ui', 'modsettings_dll_ui', 'setupui', 'modsettings_probe_b'):
+if root.name in ('modsettings_store', 'modsettings_srv', 'modsettings_ai_cheats', 'modsettings_map_relay', 'modsettings_ui', 'modsettings_dll_ui', 'setupui', 'modsettings_probe_b'):
     config['workspace.library'] = [str(root.parent / 'pure/mod')]
 if root.name in ('modsettings_srv', 'modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_store/mod'))
 if root.name in ('modsettings_ui', 'modsettings_dll_ui'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ui_common/mod'))
-if root.name in ('modsettings_probe_b', 'modsettings_ai_cheats'):
+if root.name in ('modsettings_probe_b', 'modsettings_ai_cheats', 'modsettings_map_relay'):
     config['workspace.library'].append(str(root.parent / 'modsettings_srv/mod'))
-if root.name in ('aistage1', 'aistage6'):
+if root.name in ('aistage1', 'aistage6', 'modsettings_map_relay'):
     config['workspace.library'].append(str(root.parent / 'modsettings_ai_cheats/mod'))
+if root.name in ('modsettings_strat_relay', 'modsettings_tac_relay'):
+    config['workspace.library'] = [str(root.parent / 'modsettings_map_relay/mod')]
 if root.name == 'setupui':
     config['workspace.library'].append(str(root.parent / 'modsettings_ui/mod'))
 for library in config.get('workspace.library', []):
@@ -268,6 +277,10 @@ check modsettings_store modsettings_store
 check modsettings_srv modsettings_srv
 check modsettings_ai_cheats_kv modsettings_ai_cheats_kv
 check modsettings_ai_cheats modsettings_ai_cheats
+check modsettings_map_relay modsettings_map_relay
+check modsettings_strat_relay modsettings_strat_relay
+check modsettings_tac_relay modsettings_tac_relay
+check ai_cheats_witness ai_cheats_witness
 check modsettings_ui_common modsettings_ui_common
 check modsettings_ui modsettings_ui
 check modsettings_dll_ui modsettings_dll_ui
