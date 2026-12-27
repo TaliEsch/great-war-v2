@@ -2139,7 +2139,7 @@ local function test_work_veto_restore()
     check(spy.adds == 1 and spy.clears == 1, 'restoration complete')
     spy.no_clear = true
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
-    check(has_log(logs, 'HG fault veto_clear'))
+    check(has_log(logs, 'HG fault veto_clear: no confirmation'))
     spy.no_clear = false
     d.on_close()
     check(spy.clears == 3 and #spy.circles == 0, 'retry failed release on close')
@@ -2180,7 +2180,16 @@ local function test_veto_rollback()
         local d = assert(HGRuntime.open(senv, w.host))
         d.on_tick(1)
         check(d.active() and #spy.circles == 0, 'no partial veto on ' .. fault)
-        check(has_log(logs, 'HG fault veto_') and not has_log(logs, 'HG work veto count='))
+        local reason = 'veto_add: CAPTURE_POINT_GERMAN_01_000'
+        if fault == 'missing' then
+            reason = 'veto_position: CAPTURE_POINT_GERMAN_01_000'
+        elseif fault == 'clear' then
+            reason = 'veto_clear: no confirmation'
+        end
+        check(has_log(logs, 'HG fault ' .. reason), table.concat(logs, ';'))
+        for _, line in ipairs(logs) do
+            check(not line:find('HG work veto count=', 1, true))
+        end
         check(not d.can_edit_work(-2000, -4000), 'paid-turn backstop still works')
         d.on_close()
     end
