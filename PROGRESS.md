@@ -1,6 +1,6 @@
 # V2 feature ledger · 27 December 2026 · day 10
 
-**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. The 48-hour mark passed on 26 Dec at 16:47 UTC. No new promotion or complete system (8/14 mechanics, 0/8 systems).
+**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
 27 Dec · **[Held Ground](docs/tests/held-ground.md), P233e · partial.** Claude and Gemini graded the Verdun reload on `46c259aa`: **3 pass, 1 fail, 1 open**. A valid-looking player trench click inside A1 was refused, nothing appeared and Supply stayed at 1,013. G1 unlocked at 180 seconds. The invalid tank-state errors disappeared. **Fail:** the German attacker saw “Defending” and the stock capture objective instead of the limit. **Open:** the TEST trenches were requested before A1 changed hands; creation returned nil, so there was no fifth-company test. Clean exit, original checkpoint intact. No player release.
 
