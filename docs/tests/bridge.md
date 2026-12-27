@@ -6,6 +6,8 @@
 
 At 20:23 UTC Tester2 started the isolated second copy on `257e1e3e`, with the neutral bridge and **no test archive**. The menu opened. At 20:25 the Mod Manager showed **OvertheTop** checked under **Loaded**. The other seven entries were unchecked. Not installing a test archive does not guarantee an empty list. Tester2 cancelled without changing the selection, exited normally and confirmed both programs closed at 20:25:39. There was no confirmation, restart, skirmish, infantry order or retry.
 
+**Claude and Gemini: inconclusive.** The client armed two hooks. The bridge attached to VM 1 at 20:23:26 with `tgwv2=0 blacklist=1`. Held Ground and scars remained disabled. The server armed nine hooks. Neither log records a skipped attach or Lua error. There was no client detach line. The bridge logs a detach [when the game closes a registered VM](../../engine/bridge.cpp), not just because the process exited. Do not infer that the close hook ran. Gemini withdrew the kit and verified stock, settings restored and no residue.
+
 The pictures are the menu and the list, not a stock deployment. The [two copies](../SANITY.md#side-job) have separate screens but share settings. Do not edit those settings by hand, remove the mod or silently count a modified game as a stock control.
 
 ## What the player should see

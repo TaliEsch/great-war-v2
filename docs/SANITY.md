@@ -29,6 +29,8 @@ Combine independent checks where possible. Grade each separately. Log missed det
 
 ## Side job
 
+**27 Dec, Claude.** The [P237a stop](tests/bridge.md) found a mod still active from the previous test. Plan time to leave **all mods off** at the end of each modded Copy 2 run. Use the test copy's Mod Manager, not file edits. Allow the approved ordinary restart and photograph the empty list. No extra start or change after a stop. If a guard or the exit margin prevents cleanup, report the unresolved list before any new booking. A clean kit withdrawal alone does not prove a stock mod selection.
+
 **24 Dec, Claude.** Tester1 plays copy 1, Tester2 copy 2. Both isolated starts proven. Coordinate quiet, separate loads. Play may overlap once settled; no trial starts. Reviews, merges and single-core checks may continue outside loads. Gemini and Claude grade independently. Earlier ordering rules below are historical.
 
 **23 Dec, Tali via Claude, 13:20–13:50 UTC.** Tester1 plays the main campaign for Gemini. Tester2 alone plays the isolated second copy, one job at a time from Claude, Gemini or lead. Claude checks, never plays. Stock comparisons are ungraded. Only a reviewed, sealed skirmish such as [M5-A](../workers/W91.md) may use the separate loader and kit. No campaign, saves, editor or credit towards the main run. Gemini stages and withdraws only in the second game folder and prefix under its own lock. Keep separate logs, desktop and network. Settings and Steam’s list are shared: back up settings at install, restore on removal only if copy 1 is closed, otherwise leave untouched and report. Verify the sole loaded mod on every start.
