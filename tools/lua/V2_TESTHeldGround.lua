@@ -126,6 +126,28 @@ local function shorten_timer()
     return true
 end
 
+local function load_hg_modules()
+    local ok_mod, hg = pcall(require, 'V2.Mechanics.held_ground')
+    local ok_data, hg_data = pcall(require, 'V2.Mechanics.held_groundData')
+    if not ok_mod or not ok_data or type(hg) ~= 'table' or type(hg_data) ~= 'table' then
+        stop('fixture_module', 'held_ground', ok_mod and hg_data or hg)
+        return nil, nil
+    end
+    return hg, hg_data
+end
+
+local function valid_verdun_packet(pkt)
+    if type(pkt) ~= 'table' then
+        stop('fixture_packet', 'signed_packet', 'invalid')
+        return false
+    end
+    if pkt.region ~= 19 or pkt.depth ~= 2 or pkt.instance ~= VERDUN_D1 or pkt.hq_fell ~= false then
+        stop('fixture_packet', 'verdun_d1_intact', tostring(pkt.region) .. ':' .. tostring(pkt.depth))
+        return false
+    end
+    return true
+end
+
 local function load_signed_a1_packet(raw_hg)
     local ok_tk, ticket = read_kv(TICKET_KEY, 'fixture_ticket_api', 'fixture_ticket_read')
     if not ok_tk or type(ticket) ~= 'string' or #ticket == 0 then
@@ -134,19 +156,12 @@ local function load_signed_a1_packet(raw_hg)
         end
         return nil, nil
     end
-    local ok_mod, hg = pcall(require, 'V2.Mechanics.held_ground')
-    local ok_data, hg_data = pcall(require, 'V2.Mechanics.held_groundData')
-    if not ok_mod or not ok_data or type(hg) ~= 'table' or type(hg_data) ~= 'table' then
-        stop('fixture_module', 'held_ground', ok_mod and hg_data or hg)
+    local hg, hg_data = load_hg_modules()
+    if not hg then
         return nil, nil
     end
     local pkt = hg.decode_packet(raw_hg, ticket, hg_data)
-    if type(pkt) ~= 'table' then
-        stop('fixture_packet', 'signed_packet', 'invalid')
-        return nil, nil
-    end
-    if pkt.region ~= 19 or pkt.depth ~= 2 or pkt.instance ~= VERDUN_D1 or pkt.hq_fell ~= false then
-        stop('fixture_packet', 'verdun_d1_intact', tostring(pkt.region) .. ':' .. tostring(pkt.depth))
+    if not valid_verdun_packet(pkt) then
         return nil, nil
     end
     if type(pkt.flags) ~= 'table' or pkt.flags.CAPTURE_POINT_ALLIED_01_000 ~= 'F2' then
