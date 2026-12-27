@@ -3180,6 +3180,60 @@ local function test_chateau_thierry_d2_seam_and_schema6_fallback()
     check(#spy6.circles == 0, 'schema-6 fallback clears at Begin')
 end
 
+local function test_ai_receiver_malformed_blocked_regions()
+    local ai_env = make_tactical_ai_vm('Faction2', 100, 40)
+    -- Non-table blocked_regions degrades cleanly to an empty table.
+    check(
+        ai_env.V2_SetHeldGroundContext({ active = true, blocked_regions = 'invalid' }) == true,
+        'malformed non-table blocked_regions accepted with empty table'
+    )
+    local s_bad = ai_env.V2_BestAI_GetHeldGroundContext()
+    check(
+        type(s_bad) == 'table' and type(s_bad.blocked_regions) == 'table' and next(s_bad.blocked_regions) == nil,
+        'non-table blocked_regions normalizes to empty'
+    )
+
+    -- Mixed *_Home, empty/non-string keys, non-boolean values, and >16 valid entries.
+    local raw = {
+        Capturable_Region_German_Home = true,
+        Capturable_Region_Allied_Home = true,
+        [''] = true,
+        [42] = true,
+        Capturable_Region_German_02 = false,
+        Capturable_Region_Allied_02 = 1,
+        Capturable_Region_Allied_03 = 'true',
+    }
+    for i = 1, 18 do
+        raw[string.format('Capturable_Region_Valid_%02d', i)] = true
+    end
+    check(
+        ai_env.V2_SetHeldGroundContext({ active = true, blocked_regions = raw }) == true,
+        'mixed blocked_regions normalized cleanly'
+    )
+    local stored = ai_env.V2_BestAI_GetHeldGroundContext()
+    local regs = stored and stored.blocked_regions or {}
+    check(regs.Capturable_Region_German_Home == nil, 'German_Home rejected by normalize_hg_regions')
+    check(regs.Capturable_Region_Allied_Home == nil, 'Allied_Home rejected by normalize_hg_regions')
+    check(regs[''] == nil and regs[42] == nil, 'empty and numeric keys rejected')
+    check(
+        regs.Capturable_Region_German_02 == nil
+            and regs.Capturable_Region_Allied_02 == nil
+            and regs.Capturable_Region_Allied_03 == nil,
+        'false and non-boolean values rejected'
+    )
+    local count = 0
+    for k, v in pairs(regs) do
+        check(
+            type(k) == 'string' and k:find('^Capturable_Region_Valid_') == 1 and v == true,
+            'only valid non-Home true entries survive: ' .. tostring(k)
+        )
+        count = count + 1
+    end
+    check(count == 16, 'normalize_hg_regions enforces 16-entry cap (got ' .. tostring(count) .. ')')
+    check(ai_env.V2_SetHeldGroundContext(nil) == false, 'nil clears receiver context')
+    check(ai_env.V2_BestAI_GetHeldGroundContext() == nil, 'cleared receiver returns nil')
+end
+
 test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
@@ -3212,6 +3266,7 @@ test_relocate_order_no_target_and_recovery()
 test_relocate_order_rejected_errored_and_requested()
 test_sender_to_ai_receiver_both_seats_and_veto_fallback()
 test_chateau_thierry_d2_seam_and_schema6_fallback()
+test_ai_receiver_malformed_blocked_regions()
 check(
     #unexpected_state_queries == 0,
     'zero unknown ObjectStateIndexType queries during runtime suite: '
