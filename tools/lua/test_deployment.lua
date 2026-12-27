@@ -232,7 +232,7 @@ local function freeRestoration(confirm, make, deploy)
     end
 end
 
-local function interruptions(confirm, make, deploy)
+local function protectedTrenches(confirm, make, deploy)
     -- The only damaged trench is protected. With its neighbour also
     -- protected there is no order to advertise, even on a full landing.
     for _, both in ipairs({ false, true }) do
@@ -262,6 +262,9 @@ local function interruptions(confirm, make, deploy)
     gap.select(31)
     confirm(gap.hud == 'Cannot edit trenches near a held flag' and gap.offers == 0 and gap.sales == 0)
     gap.actions.close()
+end
+
+local function interruptions(confirm, make, deploy)
     local intact = make(false, 'deploy', function(state, env, field, bound, receipt)
         receipt.ids[91] = nil -- damaged, but not part of this capture
         return deploy(state, env, field, bound, receipt)
@@ -469,6 +472,7 @@ local function cards(confirm, lib, make)
         return controls(s, driver)
     end
     freeRestoration(confirm, make, deploy)
+    protectedTrenches(confirm, make, deploy)
     interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
     local occupied = s.link.Get_Trench_Occupied
