@@ -303,6 +303,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
     if level then
         titles = ({
+            [14] = { 'Ste-Menehould D0 Cheppy', 'Ste-Menehould D1 Vauquois' },
             [16] = {
                 'Chateau-Thierry D0',
                 'Chateau-Thierry D1 Monthiers',
@@ -327,6 +328,7 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Soissons D2 Chemin des Dames',
                 'Soissons D3 Aizy-Jouy',
             },
+            [24] = { 'Compiegne D0 Dives', 'Compiegne D1 Thiescourt', 'Compiegne D2 Ridge 171' },
             [32] = {
                 [2] = 'Thionville D1 Bezonvaux',
                 [3] = 'Thionville D2 Ornes',
@@ -337,6 +339,11 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Stenay D1 Chassogne',
                 'Stenay D2 Villers-devant-Dun',
                 'Stenay D3 Bois de Tailly',
+            },
+            [37] = {
+                'Villers-B. D0 Bois du Sart',
+                'Villers-B. D1 Bayonvillers',
+                'Villers-B. D2 Lamotte',
             },
             [40] = {
                 'Peronne D0',
@@ -349,9 +356,11 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Meaux D1 Etrepilly',
                 'Meaux D2 Barcy-Chambry',
             },
+            [105] = { 'Labuissiere D0 Loos', 'Labuissiere D1 Crassier' },
         })[region]
     end
-    local approach = level == 1 and not ({ [19] = true, [91] = true })[region]
+    local approach = level == 1
+        and ({ [16] = true, [20] = true, [23] = true, [33] = true, [40] = true })[region]
     local attacking = not defending
     local function bind(env, h)
         signals(env, h)
@@ -648,6 +657,14 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     local lookup = lib('Mechanics/depth').field
     confirm(lookup(data, 20, 1) and not lookup(data, 91, 4))
     local levels = { [19] = { 1, 2, 3, 4 }, [20] = { 1, 2, 3, 4 }, [91] = { 1, 2, 3 } }
+    for _, region in ipairs({ 24, 37 }) do
+        confirm(lookup(data, region, 3) and not lookup(data, region, 4))
+        levels[region] = { 1, 2, 3 }
+    end
+    for _, region in ipairs({ 14, 105 }) do
+        confirm(lookup(data, region, 2) and not lookup(data, region, 3))
+        levels[region] = { 1, 2 }
+    end
     levels[32] = { 2, 3, 4 }
     for _, region in ipairs({ 16, 23, 33, 40 }) do
         confirm(lookup(data, region, 1) and not lookup(data, region, 5))

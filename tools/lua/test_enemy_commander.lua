@@ -1966,26 +1966,59 @@ local function boot_shared_defense_world(setup)
     return env, world
 end
 
-local function test_engine_contract_p220b_d_e_via_shared_mocks()
-    local setup = Mocks.french_woods_defense_setup()
-    local env, world = boot_shared_defense_world(setup)
-    -- Stand-in contract assertions matching build 17044257 logs.
+local function assert_shared_mock_contracts(world, setup)
     confirm(world.game.Get_Object_By_ID == nil)
     confirm(world.game.Is_Object_In_State(setup.assault_tank, 'IsInBrush') == nil)
+    -- Non-caching Sandbox:restricted_require contract: repeated calls must re-execute without caching.
+    local load_runs = 0
+    local nc_req, nc_stats = Mocks.non_caching_require(function(name)
+        load_runs = load_runs + 1
+        return { name = name, run = load_runs }
+    end)
+    local first_load = nc_req('V2.Probe')
+    local second_load = nc_req('V2.Probe')
+    confirm(first_load ~= second_load and nc_stats.calls['V2.Probe'] == 2 and nc_stats.total == 2)
+    confirm(world.require_stats ~= nil and world.require_stats.calls['AI.TGWAI'] == 1)
+    -- Build-17044257 Get_Companies_Occupying_Trench populates the provided ObjectSet (not returning a table).
+    local occ_set = world.game.Create_ObjectSet()
+    setup.fwd_trench.occupants = { world.ai_companies[1], { id = 9999, destroyed = true } }
+    world.game.Get_Companies_Occupying_Trench(setup.fwd_trench, occ_set)
+    local occ_count = 0
+    for occ in world.game.ObjectSet_Values(occ_set) do
+        occ_count = occ_count + 1
+        confirm(occ.id == world.ai_companies[1].id)
+    end
+    confirm(occ_count == 1)
+    setup.fwd_trench.occupants = nil
     -- P233d: unknown ObjectStateIndexType names (e.g. 'Armor_Tank') must fail loudly.
     local ok_bad_state, err_bad_state = pcall(world.game.Is_Object_In_State, setup.assault_tank, 'Armor_Tank')
     confirm(ok_bad_state == false and string.find(tostring(err_bad_state), 'Armor_Tank', 1, true) ~= nil)
+end
 
-    -- P220b: stock ScoutCheck transferring 3 living companies with 0 damage must stay HOLD (and stay suppressed).
+local function test_engine_contract_p220b_d_e_via_shared_mocks()
+    local setup = Mocks.french_woods_defense_setup()
+    local env, world = boot_shared_defense_world(setup)
+    assert_shared_mock_contracts(world, setup)
+    local boot_requires = world.require_stats.total
+
+    -- P220b: stock ScoutCheck transferring 3 living companies with 0 damage must stay HOLD (and stay suppressed),
+    -- while OwnedForces and InfantryCompanyCount keep counting all 4 living owned companies.
     env.OffenseManager:Init(1, world.data)
     env.OffenseManager:ScoutCheck()
     confirm(#world.manual_attack == 0)
     world.run_stock_scout_check(3)
-    confirm(#world.manual_attack == 3)
-    for _ = 1, 5 do
+    confirm(#world.manual_attack == 3 and #world.ai_companies == 1)
+    confirm(#world.data.OwnedForces:GetObjects() == 4)
+    confirm(world.game.Get_Object_Attribute_Value(1, 'InfantryCompanyCount') == 4)
+    env.V2_BestAI_DefenseTick()
+    local after_tick1_requires = world.require_stats.total
+    confirm(after_tick1_requires <= boot_requires + 1)
+    for _ = 2, 5 do
         env.V2_BestAI_DefenseTick()
     end
+    confirm(world.require_stats.total == after_tick1_requires)
     local slot = env.V2_BestAI_StoreRoot().slots.enemy_commander.data
+    confirm(env.V2_BestAI_State.disabled == false and slot.live_ticks == 5)
     confirm(slot.yielded ~= true and slot.losses_per_min == 0)
 
     -- P220d/P220e: empty SpottedEnemyCompanies + IsInBrush == nil + real French Woods coordinates.

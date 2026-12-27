@@ -426,6 +426,34 @@ local function configured(cfg, util)
         and util.integer(cfg.levels, 2, 5)
 end
 
+-- A depth decision concerns one destination, even when the source is also
+-- mapped. Never pass the whole static atlas through Store or Core as state.
+---@param cfg V2DepthData
+---@param region integer
+---@param util V2Util
+---@return V2DepthData
+function rule.for_region(cfg, region, util)
+    local route = assert(cfg.routes[region], 'unknown destination')
+    local scope = {
+        source = cfg.source,
+        dest = cfg.dest,
+        attacker = cfg.attacker,
+        defender = cfg.defender,
+        origin = cfg.origin,
+        originMaximum = cfg.originMaximum,
+        levels = cfg.levels,
+        loss = cfg.loss,
+        victory = cfg.victory,
+        ground = cfg.ground,
+        routes = { [region] = route },
+        sites = {},
+    }
+    for _, name in pairs(route.sites) do
+        scope.sites[name] = assert(cfg.sites[name], 'missing destination site')
+    end
+    return util.copy(scope)
+end
+
 ---@param state V2DepthState
 ---@param cfg V2DepthData
 ---@param round integer

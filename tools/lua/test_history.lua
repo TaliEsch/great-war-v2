@@ -15,7 +15,7 @@ local function setup(fixture, source)
     local function open(saved, campaign)
         return history.open(env, campaign or 'front', saved, saved ~= nil)
     end
-    return env, open, history
+    return env, open, history, lib
 end
 
 local function facts(e, region, result, stars, after)
@@ -228,7 +228,7 @@ local function interleaved(confirm, e, open)
 end
 
 return function(confirm, fixture, source)
-    local env, open, history = setup(fixture, source)
+    local env, open, history, lib = setup(fixture, source)
     confirm(not open(nil, 'unsafe ticket'))
     confirm(not history.open(env, 'front', nil, true))
     local manual = advance(confirm, env, open)
@@ -247,6 +247,14 @@ return function(confirm, fixture, source)
         confirm(old.latest.lower == false and not old.battle and not old.pair)
         confirm(not s.record(3, 27, nil, facts(env, region, 'auto', 4, 3)))
     end
+    -- Same ledger and copy limits with the entire player catalogue in memory.
+    env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    local ledger = assert(open())
+    confirm(ledger.record(1, 25, nil, facts(env, 37, 'auto', 3, 2)))
+    confirm(ledger.record(2, 25, nil, facts(env, 19, 'auto', 3, 2)))
+    local loaded = assert(open(ledger.save()))
+    confirm(loaded.read(37, 1).latest.before.dest == 37)
+    confirm(loaded.read(19, 2).latest.before.dest == 19)
 end,
     setup,
     facts
