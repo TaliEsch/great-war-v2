@@ -661,6 +661,11 @@ files['mod/Data/luaversions/current/lua/ModSettings/Server.lua'] = {
 files['mod/Data/luaversions/current/lua/ModSettings/Specs/Index.lua'] = {
     read_globals = {'require'}
 }
+files['tools/lua/V2_AICheatsKV.lua'] = {
+    read_globals = {
+        V2Engine = {fields = {'KV_Get', 'KV_Set', 'Is_Tactical_Return'}}
+    }
+}
 files['mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'] = {
     read_globals = {
         'require',
@@ -712,6 +717,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
         'InitializeAI', 'V2_BestAI_StratState',
         'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_StoreRoot',
         'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
+        'V2_BestAI_Strat_StrategicAttackFinished', 'V2_BestAI_Strat_OnBattleReturn',
         'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
         'V2_BestAI_Strat_Purchase', 'V2_BestAI_Strat_PurchaseUnits',
         'V2_BestAI_Strat_PlanAttacks', 'V2_BestAI_Strat_ConductMovement',
@@ -749,6 +755,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             GameOver = {read_only = false},
             OnStrategicVictoryDetected = {read_only = false},
             OnAIClearedToStart = {read_only = false},
+            StrategicAttackFinished = {read_only = false},
             EndTurn = {read_only = false},
             ConvertCurrencyToSupply = {read_only = false},
             Purchase = {read_only = false},
@@ -761,7 +768,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             EnforcedTechProgression = {read_only = false},
             UpdateSupply = {read_only = false},
         }},
-        PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString'}},
+        PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString', 'Register_Global_Signal'}},
         PGAI = {fields = {
             'AIUtilStrategic_Get_Buildable_Object_List_Count',
             'AIUtilStrategic_Get_Buildable_Object_List',

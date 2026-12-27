@@ -895,6 +895,7 @@ local function sync_tactical_cheat_flags(s, resolved, cdata)
     s.fog_honest = not s.free_vision
     sync_aidata_cheats(HOST.cheats, HOST.cheats_data)
     sync_defense_tick_timer(HOST.defense_mgr or DefenseManager)
+    notify_witness('on_cheat_flags', HOST.cheats, HOST.defense_mgr or DefenseManager, AIData)
 end
 
 function apply_tactical_cheats(s, player_override)
@@ -1179,6 +1180,7 @@ function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_tar
         if entry ~= nil then
             HOST.burst_extra_companies = HOST.burst_extra_companies or {}
             HOST.burst_extra_companies[#HOST.burst_extra_companies + 1] = entry
+            notify_witness('on_burst_spawn', 1)
         end
     end
     return first
@@ -2036,14 +2038,20 @@ local function install_hooks()
     end
 end
 
+local function attach_cheat_witness_hooks(witness)
+    local is_tbl = type(witness) == 'table'
+    HOST.cheat_vstate.kv_bridge = (is_tbl and type(witness.kv_bridge) == 'table') and witness.kv_bridge or nil
+    HOST.cheat_vstate.observer = (is_tbl and type(witness.cheat_observer) == 'function')
+            and witness.cheat_observer
+        or nil
+end
+
 ---Attach an optional witness table (used only by offline tests or sealed TEST kits).
 ---@param witness table?
 ---@return boolean
 function V2_BestAI_AttachWitness(witness)
     HOST.witness = witness
-    HOST.cheat_vstate.kv_bridge = (type(witness) == 'table' and type(witness.kv_bridge) == 'table')
-            and witness.kv_bridge
-        or nil
+    attach_cheat_witness_hooks(witness)
     local s = ensure_state()
     if s.mode == 'pending' then
         s.attack_ticks = 0
