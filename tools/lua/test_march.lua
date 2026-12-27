@@ -490,6 +490,7 @@ local function fill(confirm, open, values, fault, configure, dated)
                     2,
                     fault == 'foreign' and leaf or nil
             end
+            ---@type string?
             local name = fault == 'foreign' and 'OTHER' or leaf
             if dated == 'replaced' and fault ~= 'foreign' then
                 name = nil

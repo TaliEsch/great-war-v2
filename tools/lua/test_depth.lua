@@ -307,17 +307,7 @@ local function routeChecks(confirm, rt, rule, integrated)
     rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
 end
 
--- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
-return function(confirm, fixture, source, export)
-    local rule, cfg, rt, lib = fixture.mechanic('depth', source)
-    confirm(not rt.config.enabled and not rt.config.effects)
-    rt.modules = { { rule = rule, data = cfg } }
-    rt.config.enabled = true
-    local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
-    local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
-    fixed(confirm, export, cfg, rule, rt, header)
-    local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    routeChecks(confirm, rt, rule, integrated)
+local function expectedRows(header)
     local rows = { header }
     rows[#rows + 1] = '105,1,ANY,V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916,-1\n'
     rows[#rows + 1] = '105,2,ANY,V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916,-1\n'
@@ -358,10 +348,10 @@ return function(confirm, fixture, source, export)
     for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
         rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
     end
-    rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
-    for i = 2, #rows do
-        rows[i] = rows[i]:sub(1, -2) .. ',0,0,0\n'
-    end
+    return rows
+end
+
+local function datedRows(rows, confirm, rule, integrated, rt, export)
     local family = 'FAR_20X25_MAP_02_000_ALLIED'
     local function dated(age, count, suffix)
         local map = assert(rule.field(integrated, 32, 1, age, count))
@@ -385,9 +375,32 @@ return function(confirm, fixture, source, export)
     rows[#rows + 1] = '32,1,ANY,' .. family .. ',-1,11,0,11\n'
     rows[#rows + 1] = '32,1,ANY,' .. family .. '_1916,-1,11,12,36\n'
     rows[#rows + 1] = '32,1,ANY,' .. family .. '_1918,-1,11,37,2147483647\n'
+end
+
+local function campaignRows(confirm, rule, integrated, rt, export, header)
+    local rows = expectedRows(header)
+    rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
+    for i = 2, #rows do
+        rows[i] = rows[i]:sub(1, -2) .. ',0,0,0\n'
+    end
+    datedRows(rows, confirm, rule, integrated, rt, export)
     local columns = table.remove(rows, 1)
     table.sort(rows)
     confirm(export(integrated, rule) == columns .. table.concat(rows))
+end
+
+-- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
+return function(confirm, fixture, source, export)
+    local rule, cfg, rt, lib = fixture.mechanic('depth', source)
+    confirm(not rt.config.enabled and not rt.config.effects)
+    rt.modules = { { rule = rule, data = cfg } }
+    rt.config.enabled = true
+    local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
+    local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
+    fixed(confirm, export, cfg, rule, rt, header)
+    local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    routeChecks(confirm, rt, rule, integrated)
+    campaignRows(confirm, rule, integrated, rt, export, header)
     regional(confirm, rt, integrated)
     confirm(export(cfg) == header .. '32,2,ALLIED,' .. deeper .. '_ALLIED_1916,-1\n')
     for key, bad in pairs({

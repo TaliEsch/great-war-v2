@@ -132,6 +132,28 @@ end
 
 local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 
+local function stockOpening(site, route, depth)
+    local side = approachArmies[route.attacker]
+    return site.stock == true
+        and site.parent == nil
+        and depth == 1
+        and side ~= nil
+        and type(site.early) == 'string'
+        and site.early:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '$') ~= nil
+        and site.instance == site.early .. '_1916'
+        and site.late == site.early .. '_1918'
+end
+
+local function approachAlias(site, route, depth)
+    local side = approachArmies[route.attacker]
+    if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
+        return false
+    end
+    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
+    return family ~= nil
+        and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
+end
+
 -- A native parent supplies the original templates, never a second route.
 ---@param site V2DepthSite
 ---@param route V2DepthRoute
@@ -142,26 +164,12 @@ local function fits(site, route, depth)
         return false
     end
     if site.early ~= nil then
-        local side = approachArmies[route.attacker]
-        return site.stock == true
-            and site.parent == nil
-            and depth == 1
-            and side ~= nil
-            and type(site.early) == 'string'
-            and site.early:match('^FAR_%d+X%d+_MAP_%d%d_000_' .. side .. '$') ~= nil
-            and site.instance == site.early .. '_1916'
-            and site.late == site.early .. '_1918'
+        return stockOpening(site, route, depth)
     end
     if site.parent == nil then
         return true
     end
-    local side = approachArmies[route.attacker]
-    if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
-        return false
-    end
-    local family = site.parent:match('^(.-)_000_' .. side .. '_1916$')
-    return family ~= nil
-        and (family:match('^FAR_%d+X%d+_MAP_%d%d$') ~= nil or family:match('^FAR_%d+X%d+_MAP_%d%d_V1$') ~= nil)
+    return approachAlias(site, route, depth)
 end
 
 -- GameConstants.xml:2863–2902, Instances.xml:13148–13226. The stock
