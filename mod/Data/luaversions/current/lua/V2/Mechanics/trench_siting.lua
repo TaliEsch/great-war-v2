@@ -542,6 +542,10 @@ local function register_existing_work(board, w, player, side, cfg)
     end
 end
 
+local function is_finite_num(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
 local function normalize_nobuild_zones(zones)
     local out = {}
     if type(zones) ~= 'table' then
@@ -555,7 +559,7 @@ local function normalize_nobuild_zones(zones)
         if type(z) == 'table' then
             local x, y = tonumber(z.x), tonumber(z.y)
             local r = tonumber(z.radius or z.r)
-            if x and y and r and r > 0 then
+            if is_finite_num(x) and is_finite_num(y) and is_finite_num(r) and r > 0 then
                 out[#out + 1] = { x = x, y = y, r2 = r * r }
             end
         end
