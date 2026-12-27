@@ -1310,6 +1310,7 @@ def _map_callbacks(mod, source, name):
                 "FillTrenchDataByInstance",
                 "SpawnPlayerAssetsCount",
                 "Check_Weather",
+                "Main_Load",
             }
         elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
             offered = offered | {"Check_Weather"}
@@ -1374,7 +1375,12 @@ def imports(mod, scripts, rows, stock):
     ):
         callbacks.update(
             (orders, signal)
-            for signal in ("ServerTacticalStrategicScriptEvent_Handler", "MainObjectiveTimerComplete")
+            for signal in (
+                "ServerTacticalStrategicScriptEvent_Handler",
+                "MainObjectiveTimerComplete",
+                "Main_Load",
+                "GamePhaseStarted_Handler",
+            )
             if (observer, signal) in callbacks
         )
     # The Allied entry starts March through its real import chain. Do not let a
@@ -1620,6 +1626,7 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Nearest_Passable_Point",
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
+            "PGGame.Is_Object_State_String_Valid",
             "PGServer.Request_Create_Structure",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
@@ -1629,9 +1636,15 @@ def _extra_local_calls(mod, calls):
             "PGServer.Order_Company_Garrison_Trench",
             "PGServer.Order_Company_With_Target_Position",
             "PGServer.Send_AI_Function_Call",
+            "PGServer.Get_Current_Defender_Strategic_Region",
+            "PGServer.Get_Current_Front_Age",
+            "PGServer.Get_Current_Front_Battle_Count",
+            "Get_Is_Campaign",
+            "Get_Instance_Name",
             "Is_Player_Human",
             "Is_Timer_Active",
             "Register_Object_Signal",
+            "Unregister_Object_Signal",
             "Misc.StartTacticalStrategicGameEvent",
             "Misc.GiveTacticalSupply",
         },
