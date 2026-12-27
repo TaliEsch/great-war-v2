@@ -1,12 +1,12 @@
 [
   {
     "name": "La Caure",
-    "xy": [-11160, -1060],
-    "source": "IGN État-major 1820–1866, La Caure farm on R17 immediately east of the R18 fork."
+    "xy": [-12280, -1180],
+    "source": "IGN État-major 1820–1866, La Caure, R17 × R18, southwest corner of the small farm enclosure, red farm buildings just northeast."
   },
   {
     "name": "Praucourt",
-    "xy": [-4440, 6740],
-    "source": "IGN État-major 1820–1866, Praucourt hamlet at the head of the R12 climb where it joins R15."
+    "xy": [-3000, 5620],
+    "source": "IGN État-major 1820–1866, Praucourt, R15 × R22, southeast corner of the enclosed village plots, lane northeast towards Tirmont, red houses immediately northwest inside the enclosure."
   }
 ]
