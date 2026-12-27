@@ -184,3 +184,18 @@ class AICheatsTests(unittest.TestCase):
         bad_gc["Data/XML/GameConstants.xml"] = b"<GameConstants/>"
         with self.assertRaisesRegex(ValueError, "GameConstants"):
             ai_cheats.check_kit(bad_gc)
+
+        # Replay test_ai_cheats.lua directly against the staged archive tree (with STRAT_HOOK/TAC_HOOK + AICheatsKV).
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / "extracted"
+            pkg.stage(stage, files)
+            extracted_lua = str(stage / pkg.LUA) + "/"
+            res = subprocess.run(
+                [str(test_mod_settings.lua51()), "tools/lua/test_ai_cheats.lua", extracted_lua],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("test_ai_cheats: OK", res.stdout)

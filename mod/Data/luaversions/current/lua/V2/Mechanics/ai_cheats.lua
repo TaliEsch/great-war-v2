@@ -41,6 +41,7 @@ local ORDERED_KEYS = {
 }
 
 local DELTA_EPS = 1e-6
+local MAX_NONCE = 2147483646
 
 local function clamp_difficulty(d)
     local n = tonumber(d)
@@ -93,17 +94,24 @@ local function is_valid_int_range(n, lo, hi)
     return type(n) == 'number' and n >= lo and (hi == nil or n <= hi) and math.floor(n) == n
 end
 
+local function int_or_zero(st, key, hi)
+    if type(st) == 'table' and is_valid_int_range(st[key], 0, hi) then
+        return st[key]
+    end
+    return 0
+end
+
 local function clone_state(st, cfg)
-    local has = type(st) == 'table'
-    local seq = (has and is_valid_int_range(st.kv_seq, 0, nil)) and st.kv_seq or 0
+    local tbl = type(st) == 'table' and st or {}
     return {
-        schema = (has and st.schema) or (cfg and cfg.schema) or 1,
-        initialized = has and st.initialized == true or false,
-        difficulty = clamp_difficulty(has and st.difficulty or 2),
-        kv_seq = seq,
-        applied_gold_delta = default_applied_delta(st, 'applied_gold_delta'),
-        applied_supply_delta = default_applied_delta(st, 'applied_supply_delta'),
-        values = copy_values(has and st.values or nil, cfg),
+        schema = tbl.schema or (cfg and cfg.schema) or 1,
+        initialized = tbl.initialized == true,
+        difficulty = clamp_difficulty(tbl.difficulty or 2),
+        kv_seq = int_or_zero(tbl, 'kv_seq', nil),
+        campaign_nonce = int_or_zero(tbl, 'campaign_nonce', MAX_NONCE),
+        applied_gold_delta = default_applied_delta(tbl, 'applied_gold_delta'),
+        applied_supply_delta = default_applied_delta(tbl, 'applied_supply_delta'),
+        values = copy_values(tbl.values, cfg),
     }
 end
 
@@ -173,6 +181,7 @@ function M.valid(state, cfg, round, util)
         not valid_optional_delta(state.applied_gold_delta)
         or not valid_optional_delta(state.applied_supply_delta)
         or (state.kv_seq ~= nil and not is_valid_int_range(state.kv_seq, 0, nil))
+        or (state.campaign_nonce ~= nil and not is_valid_int_range(state.campaign_nonce, 0, MAX_NONCE))
     then
         return false
     end
@@ -203,10 +212,16 @@ end
 
 local function step_init(next_st, p, cfg)
     if next_st.initialized and p.force ~= true then
+        if next_st.campaign_nonce == 0 and is_valid_int_range(p.campaign_nonce, 1, MAX_NONCE) then
+            next_st.campaign_nonce = p.campaign_nonce
+        end
         return
     end
     next_st.difficulty = clamp_difficulty(p.difficulty)
     next_st.kv_seq = is_valid_int_range(p.kv_seq, 0, nil) and p.kv_seq or 0
+    if is_valid_int_range(p.campaign_nonce, 0, MAX_NONCE) then
+        next_st.campaign_nonce = p.campaign_nonce
+    end
     copy_valid_choices_into(next_st.values, p.values, cfg)
     next_st.initialized = true
 end
@@ -223,7 +238,16 @@ local function step_set(next_st, p, cfg)
 end
 
 local function step_sync(next_st, p, cfg)
-    if is_valid_int_range(p.kv_seq, 0, nil) and p.kv_seq > next_st.kv_seq and type(p.values) == 'table' then
+    local p_nonce = p.campaign_nonce
+    local nonce_ok = next_st.campaign_nonce > 0
+        and is_valid_int_range(p_nonce, 1, MAX_NONCE)
+        and p_nonce == next_st.campaign_nonce
+    if
+        nonce_ok
+        and is_valid_int_range(p.kv_seq, 0, nil)
+        and p.kv_seq > next_st.kv_seq
+        and type(p.values) == 'table'
+    then
         if p.difficulty ~= nil then
             next_st.difficulty = clamp_difficulty(p.difficulty)
         end
@@ -336,7 +360,13 @@ end
 function M.encode_kv(state, cfg, src)
     local st = clone_state(state, cfg)
     local tag = (src == 'T') and 'T' or 'S'
-    local parts = { 'CHEAT2', tostring(st.difficulty), tostring(st.kv_seq), tag }
+    local parts = {
+        'CHEAT2',
+        tostring(st.difficulty),
+        tostring(st.kv_seq),
+        tag,
+        tostring(st.campaign_nonce),
+    }
     for i = 1, #ORDERED_KEYS do
         local k = ORDERED_KEYS[i]
         parts[#parts + 1] = k .. '=' .. tostring(st.values[k])
@@ -389,23 +419,25 @@ end
 
 local function parse_kv_header(parts)
     local hdr = parts[1]
-    if hdr == 'CHEAT2' and #parts == (#ORDERED_KEYS + 4) then
+    if hdr == 'CHEAT2' and #parts == (#ORDERED_KEYS + 5) then
         local diff = tonumber(parts[2])
         local seq = tonumber(parts[3])
         local src = parts[4]
+        local nonce = tonumber(parts[5])
         if
             is_valid_int_range(diff, 0, 4)
             and is_valid_int_range(seq, 0, nil)
             and (src == 'S' or src == 'T')
+            and is_valid_int_range(nonce, 0, MAX_NONCE)
         then
-            return diff, seq, src, 5
+            return diff, seq, src, nonce, 6
         end
         return nil
     end
     if hdr == 'CHEAT1' and #parts == (#ORDERED_KEYS + 2) then
         local diff = tonumber(parts[2])
         if is_valid_int_range(diff, 0, 4) then
-            return diff, 0, 'S', 3
+            return diff, 0, 'S', 0, 3
         end
     end
     return nil
@@ -420,7 +452,7 @@ function M.decode_kv(raw, cfg)
         return nil
     end
     local parts = split_pipe(raw)
-    local diff, seq, src, start_idx = parse_kv_header(parts)
+    local diff, seq, src, nonce, start_idx = parse_kv_header(parts)
     if diff == nil then
         return nil
     end
@@ -436,6 +468,7 @@ function M.decode_kv(raw, cfg)
         difficulty = diff,
         kv_seq = seq,
         src = src,
+        campaign_nonce = nonce,
         values = values,
     }
 end

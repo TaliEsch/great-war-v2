@@ -79,6 +79,7 @@ local signatures = {
     Get_Object_Y = 'any',
     Get_Terrain_Region_Bits_At_Location = 'number number',
     Register_Global_Signal = 'string function table?',
+    ['PGGame.Register_Global_Signal'] = 'string function table?',
     Unregister_Global_Signal = 'any',
     Register_Object_Signal = 'any string function table?',
     ['Misc.StartTacticalStrategicGameEvent'] = 'string',

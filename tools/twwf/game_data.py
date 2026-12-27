@@ -1131,6 +1131,7 @@ AI_STRATEGIC_CALLS = {
     "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
     "PGAI.AIUtilStrategic_Build_Object",
     "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
+    "PGGame.Register_Global_Signal",
 }
 AI_STRATEGIC_WRITES = {
     "InitializeAI",
@@ -1411,6 +1412,7 @@ def _observer_calls(mod, stock, rows):
         "V2Engine",
         "V2Engine.KV_Get",
         "V2Engine.KV_Set",
+        "V2Engine.Is_Tactical_Return",
     }
     frames = set()
     setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")

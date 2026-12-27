@@ -72,6 +72,9 @@ local function format_observer_event(ev)
             tonumber(ev.delta) or 1
         )
     end
+    if ev.kind == 'gen_act' then
+        return '[V2_AICheats] gen_act name=' .. tostring(ev.name) .. ' id=' .. tostring(ev.id)
+    end
     if ev.kind == 'tactical_sync' then
         return '[V2_AICheats] tactical_sync from_kv='
             .. tostring(ev.from_kv == true)

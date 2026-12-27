@@ -9,8 +9,16 @@
 --   8. Two-VM production KV handoff (Strategic -> Tactical -> mid-battle toggle -> Strategic return)
 --      plus fresh-campaign isolation and unreadable/missing KV fail-closed guarantees
 
-package.path = 'mod/Data/luaversions/current/lua/?.lua;' .. package.path
-package.preload['ModSettings.AICheatsKV'] = assert(loadfile('tools/lua/V2_AICheatsKV.lua'))
+local lua_root = (type(arg) == 'table' and type(arg[1]) == 'string' and #arg[1] > 0) and arg[1]
+    or 'mod/Data/luaversions/current/lua/'
+if lua_root:sub(-1) ~= '/' then
+    lua_root = lua_root .. '/'
+end
+local extracted_mode = type(arg) == 'table' and type(arg[1]) == 'string' and #arg[1] > 0
+package.path = lua_root .. '?.lua;' .. package.path
+if not extracted_mode then
+    package.preload['ModSettings.AICheatsKV'] = assert(loadfile('tools/lua/V2_AICheatsKV.lua'))
+end
 
 local Core = require('V2.Core')
 local Store = require('V2.Store')
@@ -184,11 +192,31 @@ local function test_delta_math_all_difficulties()
     expect(next(CheatsRule.resolve(plus50, 4, CheatsData)) == nil, 'VH +50 matches stock (no-op)')
 end
 
+local function assert_malformed_kv_rejected(pkt)
+    expect(CheatsRule.decode_kv('', CheatsData) == nil, 'empty packet rejected')
+    expect(CheatsRule.decode_kv('BAD|1|2', CheatsData) == nil, 'bad header rejected')
+    expect(CheatsRule.decode_kv('CHEAT1|3|gold_bonus=50', CheatsData) == nil, 'truncated packet rejected')
+    expect(CheatsRule.decode_kv(pkt .. '|extra=1', CheatsData) == nil, 'unknown key rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|-1|S|', 1), CheatsData) == nil, 'negative seq rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|1.5|S|', 1), CheatsData) == nil, 'float seq rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|0|X|', 1), CheatsData) == nil, 'bad src tag rejected')
+    expect(CheatsRule.decode_kv(pkt:gsub('|424242|', '|-5|', 1), CheatsData) == nil, 'bad nonce rejected')
+    expect(
+        CheatsRule.decode_kv(pkt:gsub('fast_reinforce=false', 'gold_bonus=50'), CheatsData) == nil,
+        'dup key rejected'
+    )
+    expect(
+        CheatsRule.decode_kv(pkt:gsub('gold_bonus=50', 'gold_bonus=999'), CheatsData) == nil,
+        'bad enum rejected'
+    )
+end
+
 local function test_kv_codec_and_validation()
     local st = {
         schema = 1,
         initialized = true,
         difficulty = 3,
+        campaign_nonce = 424242,
         values = {
             gold_bonus = '50',
             supply_bonus = '25',
@@ -203,44 +231,27 @@ local function test_kv_codec_and_validation()
     local pkt = CheatsRule.encode_kv(st, CheatsData, 'S')
     expect(type(pkt) == 'string' and #pkt < 200, 'compact CHEAT2 packet < 200B, got ' .. tostring(#pkt))
     expect(pkt:sub(1, 7) == 'CHEAT2|', 'CHEAT2 header emitted')
-    local dec = CheatsRule.decode_kv(pkt, CheatsData)
-    expect(dec ~= nil and dec.difficulty == 3 and dec.kv_seq == 0 and dec.src == 'S', 'decoded CHEAT2 header')
+    local dec = assert(CheatsRule.decode_kv(pkt, CheatsData), 'decoded CHEAT2')
+    expect(dec.difficulty == 3 and dec.kv_seq == 0 and dec.src == 'S', 'decoded CHEAT2 header')
+    expect(dec.campaign_nonce == 424242, 'decoded CHEAT2 campaign_nonce')
     expect(dec.values.gold_bonus == '50' and dec.values.health_bonus == 'off', 'decoded enums')
     expect(dec.values.free_vision == true and dec.values.free_tech == false, 'decoded bools')
     expect(dec.values.relaxed_limits == true and dec.values.fast_reinforce == false, 'decoded bools 2')
 
-    -- Tactical writeback tag + monotonic sequence round-trip.
+    -- Tactical writeback tag + monotonic sequence + campaign_nonce round-trip.
     st.kv_seq = 7
     local tpkt = CheatsRule.encode_kv(st, CheatsData, 'T')
-    local tdec = CheatsRule.decode_kv(tpkt, CheatsData)
-    expect(tdec ~= nil and tdec.kv_seq == 7 and tdec.src == 'T', 'decoded CHEAT2 tactical seq+src')
+    local tdec = assert(CheatsRule.decode_kv(tpkt, CheatsData), 'decoded tactical CHEAT2')
+    expect(tdec.kv_seq == 7 and tdec.src == 'T' and tdec.campaign_nonce == 424242, 'decoded tactical fields')
 
     -- Legacy CHEAT1 backward-compatible decode.
     local legacy = 'CHEAT1|3|gold_bonus=50|supply_bonus=preset|health_bonus=off|damage_bonus=25'
         .. '|free_vision=true|free_tech=false|relaxed_limits=true|fast_reinforce=false'
-    local ldec = CheatsRule.decode_kv(legacy, CheatsData)
-    expect(
-        ldec ~= nil and ldec.difficulty == 3 and ldec.kv_seq == 0 and ldec.src == 'S',
-        'legacy CHEAT1 decode'
-    )
-    expect(ldec.values.gold_bonus == '50' and ldec.values.damage_bonus == '25', 'legacy CHEAT1 values')
+    local ldec = assert(CheatsRule.decode_kv(legacy, CheatsData), 'legacy CHEAT1 decode')
+    expect(ldec.difficulty == 3 and ldec.kv_seq == 0 and ldec.src == 'S', 'legacy CHEAT1 header')
+    expect(ldec.campaign_nonce == 0 and ldec.values.gold_bonus == '50', 'legacy CHEAT1 values')
 
-    -- Reject malformed / truncated / unknown-key / duplicate-key / bad-seq / bad-src packets.
-    expect(CheatsRule.decode_kv('', CheatsData) == nil, 'empty packet rejected')
-    expect(CheatsRule.decode_kv('BAD|1|2', CheatsData) == nil, 'bad header rejected')
-    expect(CheatsRule.decode_kv('CHEAT1|3|gold_bonus=50', CheatsData) == nil, 'truncated packet rejected')
-    expect(CheatsRule.decode_kv(pkt .. '|extra=1', CheatsData) == nil, 'unknown key rejected')
-    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|-1|S|', 1), CheatsData) == nil, 'negative seq rejected')
-    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|1.5|S|', 1), CheatsData) == nil, 'float seq rejected')
-    expect(CheatsRule.decode_kv(pkt:gsub('|0|S|', '|0|X|', 1), CheatsData) == nil, 'bad src tag rejected')
-    expect(
-        CheatsRule.decode_kv(pkt:gsub('fast_reinforce=false', 'gold_bonus=50'), CheatsData) == nil,
-        'dup key rejected'
-    )
-    expect(
-        CheatsRule.decode_kv(pkt:gsub('gold_bonus=50', 'gold_bonus=999'), CheatsData) == nil,
-        'bad enum rejected'
-    )
+    assert_malformed_kv_rejected(pkt)
 end
 
 local function test_zero_calls_under_defaults()
@@ -808,7 +819,7 @@ local function test_strategic_and_tactical_hook_integration()
     Bridge.set_kv_bridge(nil)
     env.V2_BestAI_StratState = nil
 
-    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
     env.InitializeAI(1, 1)
     expect(
         env.TGWStrategicAI.EnforcedTechProgression == false,
@@ -976,17 +987,14 @@ local function test_strategic_and_tactical_hook_integration()
     }
     env.require = function(mod_name)
         if mod_name == 'ModSettings.AICheatsBridge' then
-            return assert(
-                loadfile('mod/Data/luaversions/current/lua/ModSettings/AICheatsBridge.lua'),
-                'load bridge'
-            )()
+            return assert(loadfile(lua_root .. 'ModSettings/AICheatsBridge.lua'), 'load bridge')()
         end
         return saved_require(mod_name)
     end
     -- Strategic writes CHEAT1 into shared_kv_bridge via witness (no module-local kv_bridge needed!).
     env.V2_BestAI_StratState = nil
     Server._reset_for_test()
-    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
     env.V2_BestAI_Strat_AttachWitness({ kv_bridge = shared_kv_bridge })
     env.Misc = {
         GetDifficulty = function()
@@ -1002,7 +1010,7 @@ local function test_strategic_and_tactical_hook_integration()
 
     -- Tactical loads fresh non-cached AICheatsBridge, reads CHEAT1 via witness.kv_bridge.
     env.V2_BestAI_State = nil
-    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua')
+    dofile(lua_root .. 'AI/V2_BestAI_Tactical.lua')
     env.V2_BestAI_AttachWitness({ kv_bridge = shared_kv_bridge })
     env.LoadGameplayData('AI.data.DEFEND')
     -- Step 1: PreBattleManager:PurchaseTrenches scales FULL starting Supply (1000 -> +500 = 1500) BEFORE spending!
@@ -1094,7 +1102,7 @@ local function test_strategic_and_tactical_hook_integration()
     )
     local load_flag = nil
     env.V2_BestAI_StratState = nil
-    dofile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
     env.V2_BestAI_Strat_AttachWitness({
         on_save_loaded = function(ok_flag)
             load_flag = ok_flag
@@ -1475,7 +1483,7 @@ local function verify_tactical_vm_phase(env, kv_store)
     expect(mid_dec.values.fast_reinforce == false, 'tactical writeback recorded fast_reinforce=false')
 end
 
-local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, saved_prebattle)
+local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, tac_ret_box, saved_prebattle)
     local ret_handlers, ret_synced, ret_gens = {}, {}, {}
     local ret_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
     make_two_vm_server_env(env, ret_handlers, ret_synced, ret_attrs, { val = 0 }, ret_gens)
@@ -1487,6 +1495,7 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, save
         ret_obs[#ret_obs + 1] = ev
     end, ret_vstate)
 
+    tac_ret_box.val = true
     local ret_res = Bridge.sync_strategic(rt, ret_root, ai, ret_vstate)
     expect(ret_res.fast_reinforce == nil, 'Strategic return adopted mid-battle fast_reinforce=false')
     expect(approx(ret_res.strat_supply_delta, 1.50 / 1.10), 'Strategic return kept supply_bonus=50')
@@ -1506,9 +1515,44 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, save
     broadcast_set(ret_handlers, 'supply_bonus', 'preset')
     expect(approx(ret_attrs.ResourceToSupplyConversionRate, 1.10, 1e-4), 'supply rate restored to exact 1.10')
 
+    -- True manual reload of pre-battle save P234-SETTINGS after abandoned battle toggle MUST NOT adopt KV.
+    local pre_slot = saved_prebattle.slots.ai_cheats.data
+    ---@cast pre_slot table
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv({
+        difficulty = 3,
+        kv_seq = 9,
+        campaign_nonce = pre_slot.campaign_nonce,
+        values = {
+            gold_bonus = 'preset',
+            supply_bonus = 'preset',
+            health_bonus = 'preset',
+            damage_bonus = 'preset',
+            free_vision = false,
+            free_tech = false,
+            relaxed_limits = false,
+            fast_reinforce = false,
+        },
+    }, CheatsData, 'T')
+    tac_ret_box.val = false
+    Server._reset_for_test()
+    local reload_root = Store.start(rt, 0, saved_prebattle, true)
+    local reload_res = Bridge.sync_strategic(rt, reload_root, ai, {})
+    expect(reload_res.fast_reinforce == true, 'manual reload of pre-battle save ignores abandoned battle KV')
+    local reload_kv = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
+    expect(
+        reload_kv ~= nil and reload_kv.src == 'S' and reload_kv.kv_seq == 2,
+        'manual reload reset stale KV back to loaded save seq=2'
+    )
+
+    -- Saved Campaign B (initialized=true, different campaign_nonce) rejects mismatched nonce even if tac_ret=true.
+    local camp_b_root = Store.start(rt, 0, nil, false)
+    Server._reset_for_test()
+    Bridge.sync_strategic(rt, camp_b_root, ai, {})
+    local saved_b = Util.copy(camp_b_root)
     kv_store['v2.ai_cheats'] = CheatsRule.encode_kv({
         difficulty = 3,
         kv_seq = 99,
+        campaign_nonce = pre_slot.campaign_nonce,
         values = {
             gold_bonus = '50',
             supply_bonus = '50',
@@ -1520,20 +1564,27 @@ local function verify_strategic_return_and_isolation(env, rt, ai, kv_store, save
             fast_reinforce = true,
         },
     }, CheatsData, 'T')
+    tac_ret_box.val = true
+    Server._reset_for_test()
+    local loaded_b = Store.start(rt, 0, saved_b, true)
+    local res_b = Bridge.sync_strategic(rt, loaded_b, ai, {})
+    expect(next(res_b) == nil, 'saved Campaign B rejects mismatched campaign_nonce tactical KV')
+
+    -- Fresh Campaign C ignores stale tactical KV and resets KV cleanly.
     local fresh_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
     make_two_vm_server_env(env, {}, {}, fresh_attrs, { val = 0 }, {})
     Server._reset_for_test()
     local fresh_root = Store.start(rt, 0, nil, false)
     local fresh_res = Bridge.sync_strategic(rt, fresh_root, ai, {})
-    expect(next(fresh_res) == nil, 'fresh Campaign B ignores stale prior-campaign tactical KV')
+    expect(next(fresh_res) == nil, 'fresh Campaign C ignores stale prior-campaign tactical KV')
     expect(
         approx(fresh_attrs.ResourceToSupplyConversionRate, 1.10),
-        'fresh Campaign B leaves stock attrs untouched'
+        'fresh Campaign C leaves stock attrs untouched'
     )
     local fresh_kv = CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData)
     expect(
         fresh_kv ~= nil and fresh_kv.src == 'S' and fresh_kv.kv_seq == 0,
-        'fresh Campaign B reset KV cleanly'
+        'fresh Campaign C reset KV cleanly'
     )
 end
 
@@ -1541,6 +1592,7 @@ local function test_two_vm_production_kv_handoff_and_return()
     local env = getfenv(0)
     local saved_misc, saved_game, saved_srv, saved_v2 = env.Misc, env.PGGame, env.PGServer, env.V2Engine
     local kv_store = {}
+    local tac_ret_box = { val = false }
     env.V2Engine = {
         KV_Get = function(k)
             return kv_store[k]
@@ -1548,6 +1600,9 @@ local function test_two_vm_production_kv_handoff_and_return()
         KV_Set = function(k, v)
             kv_store[k] = v
             return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val
         end,
     }
     env.Misc = {
@@ -1601,7 +1656,7 @@ local function test_two_vm_production_kv_handoff_and_return()
 
     local saved_prebattle = Util.copy(root)
     verify_tactical_vm_phase(env, kv_store)
-    verify_strategic_return_and_isolation(env, rt, ai, kv_store, saved_prebattle)
+    verify_strategic_return_and_isolation(env, rt, ai, kv_store, tac_ret_box, saved_prebattle)
 
     Bridge.set_kv_bridge(nil)
     Bridge.set_observer(nil)
@@ -1673,12 +1728,19 @@ local function test_unreadable_kv_leaves_stock_ai_unchanged()
     env.Misc, env.PGGame, env.PGServer, env.V2Engine = saved_misc, saved_game, saved_srv, saved_v2
 end
 
-local function test_passive_witness_logs_applied_values()
+local function load_witness_module()
+    if extracted_mode then
+        return require('AI.V2_TESTAiCheats')
+    end
     local orig_path = package.path
     package.path = 'tools/lua/?.lua;' .. package.path
-    local Witness = require('V2_TESTAiCheats')
+    local mod = require('V2_TESTAiCheats')
     package.path = orig_path
+    return mod
+end
 
+local function test_passive_witness_logs_applied_values()
+    local Witness = load_witness_module()
     local lines = {}
     local w = Witness.create(function(line)
         lines[#lines + 1] = line
@@ -1707,6 +1769,7 @@ local function test_passive_witness_logs_applied_values()
         applied_after = 170,
         delta = 1.5 / 1.1,
     })
+    w.cheat_observer({ kind = 'gen_act', name = 'V2_AI_Cheat_Health_P20', id = 7 })
     w.cheat_observer({ kind = 'tactical_sync', from_kv = true, difficulty = 3, kv_seq = 2 })
     w.on_cheat_flags({ fast_reinforce = true }, { DefenseTick = 2.5 }, { DefensePulse = 2.5 })
     w.on_burst_spawn(1)
@@ -1739,6 +1802,10 @@ local function test_passive_witness_logs_applied_values()
         'witness logged applied battle_supply'
     )
     expect(
+        joined:find('%[V2_AICheats%] gen_act name=V2_AI_Cheat_Health_P20 id=7', 1) ~= nil,
+        'witness logged gen_act activation'
+    )
+    expect(
         joined:find('%[V2_AICheats%] fast_reinforce active=true applied_tick=2%.5 applied_pulse=2%.5', 1) ~= nil,
         'witness logged applied fast_reinforce ON'
     )
@@ -1753,6 +1820,318 @@ local function test_passive_witness_logs_applied_values()
     )
 end
 
+local function make_bestai_return_env(env, net_handlers, synced_msgs, global_signals, attrs)
+    make_two_vm_server_env(env, net_handlers, synced_msgs, attrs, { val = 0 }, {})
+    env.PGGame.Register_Global_Signal = function(name, fn, params)
+        global_signals[name] = { fn = fn, params = params }
+    end
+    env.PGGame.Char_Ptr_To_LuaString = function(s)
+        return tostring(s)
+    end
+    env.PGAI = {
+        AIUtilStrategic_Get_Buildable_Object_List_Count = function()
+            return 0
+        end,
+        AIUtilStrategic_Get_Buildable_Object_List = function()
+            return {}
+        end,
+        AIUtilStrategic_Get_Region_Corps_Type_Count = function()
+            return 0
+        end,
+        AIUtilStrategic_Get_Buildable_Structure_List = function()
+            return {}
+        end,
+        AIUtilStrategic_Get_Buildable_Structure_List_Count = function()
+            return 0
+        end,
+        AIUtilStrategic_Get_Region_Structures = function()
+            return {}
+        end,
+        AIUtilStrategic_Get_Region_Structures_Count = function()
+            return 0
+        end,
+        AIUtilStrategic_Get_Espionage_Mission_Resource_Cost = function()
+            return 0
+        end,
+        AIUtilStrategic_Convert_Resources_To_Supply = function()
+            return false
+        end,
+        AIUtilStrategic_Build_Object = function()
+            return false
+        end,
+    }
+end
+
+local function install_stock_strat_stub(env, preload_saved, loaded_saved)
+    package.loaded['AI.TGWStrategicAI'] = nil
+    package.preload['AI.TGWStrategicAI'] = function()
+        env.TGWStrategicAI = {
+            AIPlayer = { id = 'ai_hard' },
+            GameRound = 1,
+            StrategicGoldBalance = 2000,
+            StrategicSupplyBalance = 320,
+            TotalOwnedRegions = 4,
+            OwnedRegions = {},
+            EnemyRegions = {},
+            AssaultsPlanned = {},
+            HeatMapSize = 0,
+            EnforcedTechProgression = true,
+            UpdateCurrency = noop_fn,
+            UpdateSupply = noop_fn,
+            BuildCorpsShoppingList = noop_fn,
+            OnAIClearedToStart = noop_fn,
+            StrategicAttackFinished = noop_fn,
+            EndTurn = noop_fn,
+            ConductMovement = noop_fn,
+            CanMoveCorps = noop_fn,
+            PlanAttacks = noop_fn,
+            ConductEspionage = noop_fn,
+            BuildStructures = noop_fn,
+        }
+        env.InitializeAI = noop_fn
+        return true
+    end
+    return preload_saved, loaded_saved
+end
+
+local function copy_engine_save(v)
+    if type(v) ~= 'table' then
+        if type(v) == 'string' then
+            expect(#v <= 253, 'engine SaveLoad single-string cap <= 253B')
+        end
+        return v
+    end
+    local out = {}
+    for k, val in pairs(v) do
+        out[copy_engine_save(k)] = copy_engine_save(val)
+    end
+    return out
+end
+
+local function has_sync_val(msgs, key, val)
+    local want = Registry.encode_set('v2_ai_cheats', key, val)
+    for i = #msgs, 1, -1 do
+        if msgs[i].msg == 'MODSETTINGS_SYNC_VALUE' and msgs[i].param == want then
+            return true
+        end
+    end
+    return false
+end
+
+local function test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, nonce)
+    local tac_h, tac_s, tac_g = {}, {}, {}
+    make_two_vm_server_env(env, tac_h, tac_s, {}, { val = 200 }, tac_g)
+    Server._reset_for_test()
+    local tac_obs, tac_vs = {}, {}
+    Bridge.set_observer(function(ev)
+        tac_obs[#tac_obs + 1] = ev
+    end, tac_vs)
+    -- Seed KV with default Hard battle (difficulty=2 under defaults, kv_seq=2).
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv({
+        difficulty = 2,
+        kv_seq = 2,
+        campaign_nonce = nonce,
+        values = CheatsData.defaults,
+    }, CheatsData, 'S')
+    Bridge.init_tactical({ id = 'ai_tac' }, tac_vs)
+    expect(find_obs(tac_obs, 'gen_act') == nil, 'zero gen_act emitted at defaults')
+    -- Pre-Battle toggle increments kv_seq to 3 while KV_Set fails; next init_tactical MUST NOT revert it!
+    write_fail_box.val = true
+    broadcast_set(tac_h, 'health_bonus', '50')
+    expect(find_obs(tac_obs, 'gen_act') ~= nil, 'health_bonus override emitted gen_act observer event')
+    Bridge.init_tactical({ id = 'ai_tac' }, tac_vs)
+    expect(
+        Server.get('v2_ai_cheats', 'health_bonus') == '50' and tac_vs.kv_seq == 3,
+        'monotonic load_tactical_state preserved Pre-Battle toggle after failed kv_write'
+    )
+    -- Clearing override after resolving Hard difficulty=3 keeps vstate.difficulty=3 in subsequent packets!
+    write_fail_box.val = false
+    broadcast_set(tac_h, 'health_bonus', 'preset')
+    local cleared_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(
+        cleared_dec.difficulty == 3 and cleared_dec.kv_seq == 4,
+        'bind_tactical_listeners persisted resolved difficulty=3 across subsequent clear'
+    )
+end
+
+local function test_strategic_return_through_bestai_and_edge_cases()
+    local env = getfenv(0)
+    local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
+    local saved_v2, saved_pgai, saved_ai = env.V2Engine, env.PGAI, env.TGWStrategicAI
+    local saved_init, saved_state, saved_print = env.InitializeAI, env.V2_BestAI_StratState, env.print
+    local saved_preload, saved_loaded =
+        install_stock_strat_stub(env, package.preload['AI.TGWStrategicAI'], package.loaded['AI.TGWStrategicAI'])
+
+    local kv_store, tac_ret = {}, false
+    local write_fail_box = { val = false }
+    env.V2Engine = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            if write_fail_box.val then
+                return false
+            end
+            kv_store[k] = v
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret
+        end,
+    }
+    env.Misc = {
+        GetDifficulty = function()
+            return 3
+        end,
+    }
+
+    -- Phase 1: Boot V2_BestAI_Strategic, toggle cheats pre-battle, snapshot PG_Save tables.
+    local handlers1, synced1, signals1 = {}, {}, {}
+    local attrs1 = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
+    make_bestai_return_env(env, handlers1, synced1, signals1, attrs1)
+    Server._reset_for_test()
+    ModStore.set_bridge(nil)
+    Bridge.set_kv_bridge(nil)
+    Bridge.set_observer(nil)
+    env.V2_BestAI_StratState = nil
+
+    local printed = {}
+    if extracted_mode then
+        env.print = function(line)
+            printed[#printed + 1] = tostring(line)
+        end
+    end
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
+    if not extracted_mode then
+        local w = load_witness_module().create(function(line)
+            printed[#printed + 1] = line
+        end)
+        env.V2_BestAI_Strat_AttachWitness(w)
+    end
+    env.InitializeAI(1, 1)
+    expect(
+        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_init', 1) ~= nil,
+        'V2_BestAI_Strategic logged strat_init via witness/STRAT_HOOK'
+    )
+    expect(signals1.ServerStrategicRegionCaptured ~= nil, 'registered ServerStrategicRegionCaptured')
+    expect(signals1.ServerStrategicRegionDefended ~= nil, 'registered ServerStrategicRegionDefended')
+    broadcast_set(handlers1, 'supply_bonus', '50')
+    broadcast_set(handlers1, 'fast_reinforce', true)
+    expect(approx(attrs1.ResourceToSupplyConversionRate, 1.50, 1e-4), 'pre-battle supply_bonus=50 applied')
+    local saved_strat = Util.copy(env.V2_BestAI_StratState)
+    local saved_ms = copy_engine_save(env.ModSettingsServer)
+    saved_ms.handler_id = 99 -- simulate stale serialized handler_id from saved VM
+
+    -- Tactical writes mid-battle toggle fast_reinforce=false (src=T, seq=3) with same campaign_nonce.
+    local pre_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData), 'pre-battle KV')
+    expect(pre_dec.campaign_nonce > 0 and pre_dec.kv_seq == 2, 'pre-battle nonce and seq=2 recorded')
+    pre_dec.kv_seq = 3
+    pre_dec.values.fast_reinforce = false
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(pre_dec, CheatsData, 'T')
+
+    -- Phase 2: PG_Load-reloaded Strategic VM on battle return (NEVER calls InitializeAI or OnAIClearedToStart!).
+    local handlers2, synced2, signals2 = {}, {}, {}
+    local attrs2 = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    make_bestai_return_env(env, handlers2, synced2, signals2, attrs2)
+    Server._reset_for_test()
+    env.V2_BestAI_StratState = nil
+    package.loaded['AI.TGWStrategicAI'] = nil
+    tac_ret = true
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
+    if not extracted_mode then
+        env.V2_BestAI_Strat_AttachWitness(load_witness_module().create(function(line)
+            printed[#printed + 1] = line
+        end))
+    end
+    -- Even if Deep Front consumes Is_Tactical_Return to false before Pause -> Options opens, latch persists!
+    tac_ret = false
+    env.V2_BestAI_StratState = Util.copy(saved_strat)
+    env.ModSettingsServer = copy_engine_save(saved_ms)
+    for i = 1, #handlers2 do
+        handlers2[i]('MODSETTINGS_REQUEST_SYNC', '')
+    end
+    expect(
+        has_sync_val(synced2, 'fast_reinforce', false) and has_sync_val(synced2, 'supply_bonus', '50'),
+        'PG_Load return synced fast_reinforce=false and supply_bonus=50 without InitializeAI/OnAIClearedToStart'
+    )
+    expect(
+        table.concat(printed, '\n'):find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+        'PG_Load return logged strat_return via V2_BestAI_Strategic'
+    )
+    broadcast_set(handlers2, 'supply_bonus', 'preset')
+    expect(
+        approx(attrs2.ResourceToSupplyConversionRate, 1.10, 1e-4),
+        'PG_Load return MODSETTINGS_SET restored supply rate to exact 1.10'
+    )
+    expect(
+        env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data.kv_seq == 4,
+        'PG_Load return advanced kv_seq to 4'
+    )
+
+    -- Phase 3: Resident VM returning from battle via StrategicAttackFinished, RegionDefended, and MODSETTINGS_SET.
+    local res_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    res_pkt.kv_seq = 5
+    res_pkt.values.fast_reinforce = true
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    env.TGWStrategicAI.StrategicAttackFinished(nil, { self = env.TGWStrategicAI })
+    expect(
+        Server.get('v2_ai_cheats', 'fast_reinforce') == true
+            and env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data.kv_seq == 5,
+        'StrategicAttackFinished adopted tactical toggle on resident VM'
+    )
+    res_pkt.kv_seq = 6
+    res_pkt.values.fast_reinforce = false
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    tac_ret = true
+    broadcast_set(handlers2, 'supply_bonus', '25')
+    tac_ret = false
+    local after_set = env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        after_set.values.fast_reinforce == false
+            and after_set.values.supply_bonus == '25'
+            and after_set.kv_seq == 7,
+        'resident MODSETTINGS_SET adopted src=T before cheat_set instead of clobbering it'
+    )
+
+    -- Phase 4: True manual PG_Load (tac_ret=false) of saved_strat ignores abandoned battle KV and resets KV.
+    res_pkt.kv_seq = 12
+    res_pkt.values.fast_reinforce = false
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    local handlers3, synced3, signals3 = {}, {}, {}
+    make_bestai_return_env(env, handlers3, synced3, signals3, attrs2)
+    Server._reset_for_test()
+    env.V2_BestAI_StratState = nil
+    package.loaded['AI.TGWStrategicAI'] = nil
+    tac_ret = false
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
+    env.V2_BestAI_StratState = Util.copy(saved_strat)
+    env.ModSettingsServer = copy_engine_save(saved_ms)
+    for i = 1, #handlers3 do
+        handlers3[i]('MODSETTINGS_REQUEST_SYNC', '')
+    end
+    expect(
+        has_sync_val(synced3, 'fast_reinforce', true),
+        'true manual PG_Load preserved saved fast_reinforce=true and rejected abandoned battle KV'
+    )
+    local reset_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(reset_dec.src == 'S' and reset_dec.kv_seq == 2, 'true manual PG_Load reset stale KV to seq=2')
+
+    -- Phase 5: Tactical monotonic kv_seq on failed kv_write, gen_act emission, and difficulty persistence.
+    test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, pre_dec.campaign_nonce)
+
+    env.print = saved_print
+    env.TGWStrategicAI = saved_ai
+    env.InitializeAI = saved_init
+    env.V2_BestAI_StratState = saved_state
+    package.preload['AI.TGWStrategicAI'] = saved_preload
+    package.loaded['AI.TGWStrategicAI'] = saved_loaded
+    env.Misc, env.PGGame, env.PGServer, env.V2Engine, env.PGAI =
+        saved_misc, saved_game, saved_srv, saved_v2, saved_pgai
+    Bridge.set_kv_bridge(nil)
+    Bridge.set_observer(nil)
+    Server._reset_for_test()
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -1765,4 +2144,5 @@ test_ui_renders_all_8_ai_cheat_rows()
 test_two_vm_production_kv_handoff_and_return()
 test_unreadable_kv_leaves_stock_ai_unchanged()
 test_passive_witness_logs_applied_values()
+test_strategic_return_through_bestai_and_edge_cases()
 print('test_ai_cheats: OK')

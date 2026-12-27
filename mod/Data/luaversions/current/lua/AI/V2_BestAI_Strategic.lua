@@ -97,6 +97,7 @@ local function capture_stock_origs(host)
         return
     end
     host.orig_on_cleared = TGWStrategicAI.OnAIClearedToStart
+    host.orig_attack_finished = TGWStrategicAI.StrategicAttackFinished
     host.orig_end_turn = TGWStrategicAI.EndTurn
     host.orig_conduct_move = TGWStrategicAI.ConductMovement
     host.orig_can_move = TGWStrategicAI.CanMoveCorps
@@ -401,14 +402,18 @@ local function apply_free_tech_policy(ai, cheats)
     end
 end
 
-local function sync_ai_cheats(ai)
-    if HOST.cheats_bridge == nil then
+local function sync_ai_cheats(ai, tactical_return)
+    if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync then
         return HOST.cheats
     end
     local s = ensure_state()
     if not (HOST.runtime and s.root) then
         return HOST.cheats
     end
+    if tactical_return == true then
+        HOST.cheat_vstate.pending_tactical_return = true
+    end
+    HOST.cheat_vstate.in_sync = true
     local ok, resolved = pcall(
         HOST.cheats_bridge.sync_strategic,
         HOST.runtime,
@@ -421,6 +426,7 @@ local function sync_ai_cheats(ai)
         end,
         HOST.cheat_vstate.kv_bridge
     )
+    HOST.cheat_vstate.in_sync = false
     if ok and type(resolved) == 'table' then
         HOST.cheats = resolved
         HOST.hydrated_root = s.root
@@ -429,6 +435,39 @@ local function sync_ai_cheats(ai)
     end
     apply_free_tech_policy(ai, HOST.cheats)
     return HOST.cheats
+end
+
+local function has_initialized_cheats_slot()
+    local s = V2_BestAI_StratState
+    local root = type(s) == 'table' and s.root or nil
+    if type(root) ~= 'table' then
+        return false
+    end
+    if root ~= HOST.hydrated_root then
+        return true
+    end
+    local slots = root.slots
+    local slot = type(slots) == 'table' and slots.ai_cheats or nil
+    return type(slot) == 'table' and type(slot.data) == 'table' and slot.data.initialized == true
+end
+
+local function on_before_modsettings_msg()
+    if HOST.cheat_vstate.in_sync or not (HOST.deps_ok and type(TGWStrategicAI) == 'table') then
+        return
+    end
+    if
+        HOST.cheat_vstate.registered
+        or HOST.cheat_vstate.pending_tactical_return
+        or has_initialized_cheats_slot()
+    then
+        sync_ai_cheats(TGWStrategicAI)
+    end
+end
+
+local function arm_strategic_cheats()
+    if HOST.deps_ok and HOST.cheats_bridge and type(HOST.cheats_bridge.arm_strategic) == 'function' then
+        HOST.cheats_bridge.arm_strategic(HOST.cheat_vstate, on_before_modsettings_msg)
+    end
 end
 
 local function analyze_front_and_set_limits(ai)
@@ -578,6 +617,7 @@ function V2_BestAI_Strat_AttachWitness(w)
     HOST.cheat_vstate.observer = (type(w) == 'table' and type(w.cheat_observer) == 'function')
             and w.cheat_observer
         or nil
+    arm_strategic_cheats()
 end
 
 function V2_BestAI_Strat_StoreRoot()
@@ -609,6 +649,23 @@ function V2_BestAI_Strat_OnAIClearedToStart(data, params)
     emit_witness('on_turn_cleared', ai, sd)
     if type(HOST.orig_on_cleared) == 'function' then
         return HOST.orig_on_cleared(data, params)
+    end
+end
+
+function V2_BestAI_Strat_StrategicAttackFinished(data, params)
+    local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
+    if type(ai) == 'table' then
+        sync_ai_cheats(ai, true)
+    end
+    if type(HOST.orig_attack_finished) == 'function' then
+        return HOST.orig_attack_finished(data, params)
+    end
+end
+
+function V2_BestAI_Strat_OnBattleReturn(_, params)
+    local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
+    if type(ai) == 'table' then
+        sync_ai_cheats(ai, true)
     end
 end
 
@@ -891,6 +948,7 @@ local function install_hooks(ai)
     end
     ai.ConductEspionage = V2_BestAI_Strat_ConductEspionage
     ai.OnAIClearedToStart = V2_BestAI_Strat_OnAIClearedToStart
+    ai.StrategicAttackFinished = V2_BestAI_Strat_StrategicAttackFinished
     ai.EndTurn = V2_BestAI_Strat_EndTurn
     ai.ConvertCurrencyToSupply = V2_BestAI_Strat_ConvertCurrency
     ai.Purchase = V2_BestAI_Strat_Purchase
@@ -906,6 +964,7 @@ end
 if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
     install_hooks(TGWStrategicAI)
 end
+arm_strategic_cheats()
 
 function InitializeAI(player_id, faction_type)
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
@@ -915,6 +974,18 @@ function InitializeAI(player_id, faction_type)
         HOST.orig_init(player_id, faction_type)
     end
     if HOST.deps_ok and type(TGWStrategicAI) == 'table' then
+        if type(PGGame) == 'table' and type(PGGame.Register_Global_Signal) == 'function' then
+            PGGame.Register_Global_Signal(
+                'ServerStrategicRegionCaptured',
+                V2_BestAI_Strat_OnBattleReturn,
+                { self = TGWStrategicAI }
+            )
+            PGGame.Register_Global_Signal(
+                'ServerStrategicRegionDefended',
+                V2_BestAI_Strat_OnBattleReturn,
+                { self = TGWStrategicAI }
+            )
+        end
         sync_ai_cheats(TGWStrategicAI)
         local sd = analyze_front_and_set_limits(TGWStrategicAI)
         emit_witness('on_init', TGWStrategicAI, sd)

@@ -19,7 +19,7 @@ WITNESS_DEST = package.LUA + "AI/V2_TESTAiCheats.lua"
 KV_ADAPTER_SRC = "tools/lua/V2_AICheatsKV.lua"
 KV_ADAPTER_PATH = package.LUA + "ModSettings/AICheatsKV.lua"
 # Pin the exact reviewed single-key KV adapter bytes; tamper or absence fails kit sealing.
-KV_ADAPTER_PIN = "326ad3f4bbebefb8fcc6f599221be5284a5e2bc4c9c5e884cbfe8eb56872abd6"
+KV_ADAPTER_PIN = "9bd7296dc4d8ab64d9eccefce76292004a2cff612e87337334eebb293c920db8"
 
 # Exact delta-on-stock variants (chosen_mult / stock_mult - 1) matching ai_cheatsData.lua.
 HEALTH_VARIANTS = (
@@ -205,8 +205,8 @@ def _validate(root, src):
         lua_stage = Path(tmp) / "lua"
         package.stage(lua_stage, {k: v for k, v in files.items() if k.endswith(".lua")})
         game_data.check_lua(lua_stage, src, package.WORK / "web/manual.txt")
-    lua, _ = pilot.replay_inputs(root, src)
-    subprocess.run([lua, "tools/lua/test_ai_cheats.lua"], cwd=package.ROOT, check=True)
+    lua, paths = pilot.replay_inputs(root, src)
+    subprocess.run([lua, "tools/lua/test_ai_cheats.lua", paths[0]], cwd=package.ROOT, check=True)
 
 
 def build():

@@ -739,10 +739,11 @@ for bad in io os debug V2Engine TGWV2 PG_Import loadfile Force_Team_Win PGServer
     forbid 83 "return $bad"
 done
 
-accept 84 'return V2Engine.KV_Get("v2.ai_cheats"), V2Engine.KV_Set("v2.ai_cheats", "CHEAT2")'
+accept 84 'return V2Engine.KV_Get("v2.ai_cheats"), V2Engine.KV_Set("v2.ai_cheats", "CHEAT2"), V2Engine.Is_Tactical_Return()'
 forbid 84 'V2Engine.KV_Get = nil' W122 incorrect_standard_library_use
 forbid 84 'V2Engine.KV_Set = nil' W122 incorrect_standard_library_use
-for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_Del V2Engine.KV_Clear V2Engine.Remove_Structure V2Engine.Set_Object_Health; do
+forbid 84 'V2Engine.Is_Tactical_Return = nil' W122 incorrect_standard_library_use
+for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_Del V2Engine.KV_Clear V2Engine.Consume_Tactical_Return V2Engine.Remove_Structure V2Engine.Set_Object_Health; do
     forbid 84 "return $bad"
 done
 

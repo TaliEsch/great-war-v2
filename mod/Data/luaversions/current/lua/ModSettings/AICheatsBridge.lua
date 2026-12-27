@@ -16,11 +16,26 @@ local M = {}
 
 local MOD_ID = CheatsData.mod_id
 local KV_KEY = CheatsData.kv_key
+local MAX_NONCE = 2147483646
+local nonce_seq = 0
 
----@type {get?: (fun(key: string): string?), set?: (fun(key: string, val: string): boolean?)}?
+---@type table?
 local default_kv_bridge = nil
 ---@type (fun(ev: table))?
 local default_observer = nil
+
+local function make_campaign_nonce(root, ai)
+    nonce_seq = nonce_seq + 1
+    local acc = (nonce_seq * 1000003) % MAX_NONCE
+    local tag = tostring(root) .. ':' .. tostring(ai) .. ':' .. tostring(nonce_seq)
+    for i = 1, #tag do
+        acc = (acc * 131 + string.byte(tag, i)) % MAX_NONCE
+    end
+    if type(ai) == 'table' and type(ai.Seeded) == 'number' then
+        acc = (acc + math.floor(math.abs(ai.Seeded)) * 37) % MAX_NONCE
+    end
+    return acc > 0 and acc or 1
+end
 
 ---Inject or clear an optional cross-VM KV bridge `{ get = fn, set = fn }`.
 ---Pass `vstate` (or pass `kv_bridge` directly to `sync_strategic`/`init_tactical`) so the bridge
@@ -118,6 +133,42 @@ local function kv_read(vstate)
         return raw
     end
     return nil
+end
+
+local function kv_is_tactical_return(vstate)
+    local br = active_kv_bridge(vstate)
+    if type(br) ~= 'table' or type(br.is_tactical_return) ~= 'function' then
+        return nil
+    end
+    local ok, res = pcall(br.is_tactical_return)
+    if ok and type(res) == 'boolean' then
+        return res
+    end
+    return nil
+end
+
+local function is_tactical_return_active(vstate)
+    if type(vstate) == 'table' and vstate.pending_tactical_return == true then
+        return true
+    end
+    return kv_is_tactical_return(vstate) == true
+end
+
+---Bind ModSettings.Server network reception early (at script load, prior to PG_Load) and latch
+---engine tactical-return status so post-PG_Load UI syncs and toggles run before AI turns.
+---@param vstate table
+---@param on_before_msg (fun(msg: string, param: any))?
+function M.arm_strategic(vstate, on_before_msg)
+    if type(vstate) ~= 'table' then
+        return
+    end
+    Server.init()
+    if type(on_before_msg) == 'function' then
+        Server.on_before_dispatch(on_before_msg)
+    end
+    if kv_is_tactical_return(vstate) == true then
+        vstate.pending_tactical_return = true
+    end
 end
 
 local function get_cheat_slot(root)
@@ -249,48 +300,6 @@ local function resolve_from_slot(slot_data)
     return CheatsRule.resolve(slot_data, diff ~= nil and diff or read_difficulty(), CheatsData)
 end
 
-local function bind_server_listeners(rt, root, ai, vstate, on_update)
-    if vstate.listeners_bound then
-        return
-    end
-    vstate.listeners_bound = true
-    local keys = CheatsRule.ordered_keys()
-    for i = 1, #keys do
-        local k = keys[i]
-        Server.on_change(MOD_ID, k, function(_, key, new_val)
-            if vstate.replaying_save then
-                return
-            end
-            local cur_slot = get_cheat_slot(vstate.root or root)
-            local next_probe = { values = {} }
-            if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
-                for ck, cv in pairs(cur_slot.values) do
-                    next_probe.values[ck] = cv
-                end
-            end
-            next_probe.values[key] = new_val
-            local payload = { key = key, value = new_val }
-            if CheatsRule.has_stock_override(next_probe, CheatsData) then
-                payload.difficulty = read_difficulty()
-            end
-            rt.core.dispatch(rt, vstate.root or root, {
-                kind = 'cheat_set',
-                round = 0,
-                payload = payload,
-            })
-            local updated = get_cheat_slot(vstate.root or root)
-            if updated then
-                kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData, 'S'))
-                local resolved = resolve_from_slot(updated)
-                apply_strategic_effects(rt, vstate.root or root, vstate.ai or ai, resolved, vstate)
-                if type(on_update) == 'function' then
-                    pcall(on_update, resolved, CheatsData)
-                end
-            end
-        end)
-    end
-end
-
 local function replay_values_to_server(values, vstate)
     vstate.replaying_save = true
     pcall(push_saved_to_server, values)
@@ -303,7 +312,14 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate)
         return st, false
     end
     local dec = CheatsRule.decode_kv(raw, CheatsData)
-    if dec == nil or dec.src ~= 'T' or (dec.kv_seq or 0) <= (st.kv_seq or 0) then
+    local st_nonce = type(st) == 'table' and (st.campaign_nonce or 0) or 0
+    if
+        dec == nil
+        or dec.src ~= 'T'
+        or st_nonce <= 0
+        or dec.campaign_nonce ~= st_nonce
+        or (dec.kv_seq or 0) <= (st.kv_seq or 0)
+    then
         return st, false
     end
     rt.core.dispatch(rt, root, {
@@ -312,6 +328,7 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate)
         payload = {
             difficulty = dec.difficulty,
             kv_seq = dec.kv_seq,
+            campaign_nonce = dec.campaign_nonce,
             values = dec.values,
         },
     })
@@ -325,6 +342,63 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate)
         values = updated.values,
     })
     return updated, true
+end
+
+local function bind_server_listeners(rt, root, ai, vstate, on_update)
+    if vstate.listeners_bound then
+        return
+    end
+    vstate.listeners_bound = true
+    local keys = CheatsRule.ordered_keys()
+    for i = 1, #keys do
+        local k = keys[i]
+        Server.on_change(MOD_ID, k, function(_, key, new_val)
+            if vstate.replaying_save then
+                return
+            end
+            local cur_root = vstate.root or root
+            local cur_slot = get_cheat_slot(cur_root)
+            if cur_slot ~= nil and is_tactical_return_active(vstate) then
+                local adopted, did_adopt = maybe_adopt_tactical_kv(rt, cur_root, cur_slot, vstate)
+                vstate.pending_tactical_return = false
+                if did_adopt and type(adopted) == 'table' then
+                    cur_slot = adopted
+                    local merged = {}
+                    for ck, cv in pairs(adopted.values) do
+                        merged[ck] = cv
+                    end
+                    merged[key] = new_val
+                    replay_values_to_server(merged, vstate)
+                    vstate.server_synced = true
+                end
+            end
+            local next_probe = { values = {} }
+            if type(cur_slot) == 'table' and type(cur_slot.values) == 'table' then
+                for ck, cv in pairs(cur_slot.values) do
+                    next_probe.values[ck] = cv
+                end
+            end
+            next_probe.values[key] = new_val
+            local payload = { key = key, value = new_val }
+            if CheatsRule.has_stock_override(next_probe, CheatsData) then
+                payload.difficulty = read_difficulty()
+            end
+            rt.core.dispatch(rt, cur_root, {
+                kind = 'cheat_set',
+                round = 0,
+                payload = payload,
+            })
+            local updated = get_cheat_slot(cur_root)
+            if updated then
+                kv_write(vstate, CheatsRule.encode_kv(updated, CheatsData, 'S'))
+                local resolved = resolve_from_slot(updated)
+                apply_strategic_effects(rt, cur_root, vstate.ai or ai, resolved, vstate)
+                if type(on_update) == 'function' then
+                    pcall(on_update, resolved, CheatsData)
+                end
+            end
+        end)
+    end
 end
 
 local function read_optional_attr(ai_player, attr)
@@ -347,7 +421,12 @@ local function ensure_strategic_slot(rt, root, ai, vstate)
         rt.core.dispatch(rt, root, {
             kind = 'cheat_init',
             round = 0,
-            payload = { difficulty = diff, kv_seq = 0, values = vals },
+            payload = {
+                difficulty = diff,
+                kv_seq = 0,
+                campaign_nonce = make_campaign_nonce(root, ai),
+                values = vals,
+            },
         })
         vstate.server_synced = true
         local fresh = get_cheat_slot(root)
@@ -363,6 +442,14 @@ local function ensure_strategic_slot(rt, root, ai, vstate)
             })
         end
         return fresh, true
+    end
+    if (cur.campaign_nonce or 0) == 0 then
+        rt.core.dispatch(rt, root, {
+            kind = 'cheat_init',
+            round = 0,
+            payload = { campaign_nonce = make_campaign_nonce(root, ai) },
+        })
+        cur = get_cheat_slot(root) or cur
     end
     return cur, false
 end
@@ -385,7 +472,7 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     if type(kv_bridge) == 'table' then
         vstate.kv_bridge = kv_bridge
     end
-    if not vstate.registered then
+    if not vstate.registered or Server.get(MOD_ID, 'gold_bonus') == nil then
         Server.register(Spec)
         vstate.registered = true
     else
@@ -396,7 +483,9 @@ function M.sync_strategic(rt, root, ai, vstate, on_update, kv_bridge)
     if st == nil then
         return {}, CheatsData
     end
-    if not fresh_init then
+    local tactical_ret = is_tactical_return_active(vstate)
+    vstate.pending_tactical_return = false
+    if not fresh_init and tactical_ret then
         st = maybe_adopt_tactical_kv(rt, root, st, vstate)
     end
     if not vstate.server_synced then
@@ -467,6 +556,7 @@ local function sync_effect_generator(ai_player, gen_name, vstate, name_key, id_k
     if ok and type(gen_id) == 'number' and gen_id > 0 then
         vstate[name_key] = want
         vstate[id_key] = gen_id
+        emit_obs(vstate, { kind = 'gen_act', name = want, id = gen_id })
     end
 end
 
@@ -529,14 +619,26 @@ local function load_tactical_state(vstate)
         local decoded = CheatsRule.decode_kv(raw, CheatsData)
         if decoded ~= nil then
             local seq = decoded.kv_seq or 0
-            if not vstate.tactical_kv_synced or vstate.kv_seq ~= seq then
+            local cur_seq = vstate.kv_seq or 0
+            if not vstate.tactical_kv_synced or seq > cur_seq then
                 replay_values_to_server(decoded.values, vstate)
                 vstate.tactical_kv_synced = true
+                vstate.kv_seq = seq
+                vstate.difficulty = decoded.difficulty
+                vstate.campaign_nonce = decoded.campaign_nonce or 0
+                vstate.from_kv = true
+                return decoded, true
             end
-            vstate.kv_seq = seq
-            vstate.difficulty = decoded.difficulty
-            vstate.from_kv = true
-            return decoded, true
+            return {
+                schema = CheatsData.schema,
+                initialized = true,
+                difficulty = vstate.difficulty or decoded.difficulty,
+                kv_seq = cur_seq,
+                campaign_nonce = vstate.campaign_nonce or decoded.campaign_nonce or 0,
+                src = 'T',
+                values = read_server_values(),
+            },
+                vstate.from_kv == true
         end
     end
     vstate.from_kv = false
@@ -546,6 +648,7 @@ local function load_tactical_state(vstate)
         initialized = true,
         difficulty = vstate.difficulty or 2,
         kv_seq = vstate.kv_seq or 0,
+        campaign_nonce = vstate.campaign_nonce or 0,
         src = 'S',
         values = vals,
     },
@@ -576,14 +679,18 @@ local function bind_tactical_listeners(vstate, on_update)
             local vals = read_server_values()
             local probe = { values = vals }
             local base_diff = vstate.difficulty or 2
-            local diff = CheatsRule.has_stock_override(probe, CheatsData) and read_difficulty(base_diff)
-                or base_diff
+            local diff = base_diff
+            if CheatsRule.has_stock_override(probe, CheatsData) then
+                diff = read_difficulty(base_diff)
+                vstate.difficulty = diff
+            end
             vstate.kv_seq = (vstate.kv_seq or 0) + 1
             local st = {
                 schema = CheatsData.schema,
                 initialized = true,
                 difficulty = diff,
                 kv_seq = vstate.kv_seq,
+                campaign_nonce = vstate.campaign_nonce or 0,
                 src = 'T',
                 values = vals,
             }
@@ -626,6 +733,7 @@ function M.init_tactical(ai_player, vstate, on_update, kv_bridge)
     local diff = 2
     if has_override then
         diff = (from_kv and type(st.difficulty) == 'number') and st.difficulty or read_difficulty(st.difficulty)
+        vstate.difficulty = diff
     end
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
     apply_tactical_effects(ai_player, resolved, vstate)
