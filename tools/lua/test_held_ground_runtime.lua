@@ -2317,6 +2317,51 @@ local function test_relief_completion_before_veto()
     check(#spy.circles == 0, 'released on direct close before combat')
 end
 
+local function test_march_orders_show_held_rollback()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+    }
+    -- 6) show_held render() throw rolls back state.title & state.held so March close hides cleanly at Begin
+    local c6 = make_hud_march_case(verdun, true, false)
+    local real_set_text = c6.misc.ListBoxText_Set_Text
+    local fail_once = true
+    c6.misc.ListBoxText_Set_Text = function(...)
+        if fail_once then
+            fail_once = false
+            error('hud_set_text_failed')
+        end
+        return real_set_text(...)
+    end
+    local d6 = assert(
+        c6.spec.open(c6.senv, c6.link.api, c6.w.host.game, c6.w.host.locate, c6.ticket),
+        'open held ground'
+    )
+    local saw_fault = false
+    for _, line in ipairs(c6.logs) do
+        if line:find('HG fault notice:', 1, true) then
+            saw_fault = true
+        end
+    end
+    check(saw_fault and c6.spy.visible == nil, 'failed show_held logs fault and leaves group hidden')
+    local m6, show6 = run_march_offer_with_hud(c6, verdun, true)
+    show6('Orders')
+    check(
+        c6.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c6.spy.row2 == 'Orders'
+            and c6.spy.visible == true,
+        'rolled-back show_held does not replace custom heading during later March offer'
+    )
+    m6.close()
+    check(c6.spy.visible == false, 'March close hides HUD instead of leaking stale held text into battle')
+    d6.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c6.spy.visible == false and c6.w.spawn_attempts.count == 0, 'battle stays hidden with zero spawns')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()
@@ -2339,4 +2384,5 @@ test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
+test_march_orders_show_held_rollback()
 print('test_held_ground_runtime: PASS')
