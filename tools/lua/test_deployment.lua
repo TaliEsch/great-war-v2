@@ -216,6 +216,22 @@ local function scenario(confirm, rt, lib, back, fault)
     choose(confirm, s, ctrl, fault)
 end
 
+local function freeRestoration(confirm, make, deploy)
+    for _, fault in ipairs({ 'blocked', 'refuse' }) do
+        local s = make(false, 'deploy', deploy)
+        s.fault = fault
+        s.select()
+        s.buy()
+        s.wait(12)
+        local trench = assert(s.list[s.right])
+        confirm(s.right ~= 31 and trench.hp == 401.5 and trench.facing == s.oldAngle)
+        confirm(trench.name == s.from and s.wounds == 1)
+        confirm(s.sales == 1 and s.bills == 0 and s.funds == 2)
+        confirm(s.hud == 'Facing restored - free - 50% HP', s.hud)
+        s.actions.close()
+    end
+end
+
 local function interruptions(confirm, make, deploy)
     -- The only damaged trench is protected. With its neighbour also
     -- protected there is no order to advertise, even on a full landing.
@@ -439,6 +455,7 @@ local function cards(confirm, lib, make)
         local driver = assert(lib('Deployment').open(true, env, s, {}, 'ALLIED'))
         return controls(s, driver)
     end
+    freeRestoration(confirm, make, deploy)
     interruptions(confirm, make, deploy)
     local s = make(false, 'deploy', deploy)
     local occupied = s.link.Get_Trench_Occupied
