@@ -38,8 +38,8 @@ local function make_hud()
         end
         assert(type(row2) == 'string', 'HUD')
         Misc.ListBoxText_Set_Text('designerTextListBox', row, row2, false)
-        state.shown = true
         Misc.ListBoxText_Set_Hidden('designerTextGroup', false)
+        state.shown = true
     end
     return {
         bind_march = function(title)
@@ -59,11 +59,16 @@ local function make_hud()
             if type(text) ~= 'string' or #text == 0 or #text > 38 then
                 return false
             end
+            local prev_title, prev_held = state.title, state.held
             if state.title == nil and type(title) == 'string' and #title > 0 then
                 state.title = title
             end
             state.held = text
-            render()
+            local ok, err = pcall(render)
+            if not ok then
+                state.title, state.held = prev_title, prev_held
+                error(err)
+            end
             return true
         end,
         hide_held = function()
