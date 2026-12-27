@@ -2,6 +2,8 @@
 
 **Can I change the enemy’s settings in battle and keep that choice back on the campaign map?** In [P234b](ai-cheats.md), the battle adopted the change, then the campaign lost it. This time the player is defending as the Allies on Soldier in the ordinary [0.27 build](../FRONT.md), `6df58e99`. No scripted attack, forced result or settings probe.
 
+**27 Dec · Claude and Gemini both confirmed the first defence and the return of both choices.** No new measurement of bonus effects. No custom heading or held-sector refusal on this stock field.
+
 ## What distinguishes a return from a reset
 
 | When | Faster Reinforcements | Extra Supply |
