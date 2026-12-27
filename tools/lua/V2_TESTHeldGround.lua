@@ -1,9 +1,12 @@
 -- Private Held Ground TEST setup only. Loads the full player V2_MarchOrders entry first.
 -- Acts ONLY on Battle 1 of Verdun 19:2 (V2_VERDUN_D1_BOIS_DES_CAURES_1916) when no closing
 -- Held Ground packet (df.hg.19.2) exists yet (never checks border battle_count): shortens
--- Battle 1 clock 1800 -> 45 s and schedules a one-shot live timer at 41 s (4 s of positive
--- stock battle time remaining before true stock closing) to flip A1 -> F2 and G1 -> F1
--- (exact 3-3 draw, HQs intact, zero force after close).
+-- Battle 1 clock 1800 -> 45 s and wraps MainObjectiveTimerComplete outside V2_MarchOrders so
+-- at battle timer expiry it flips A1 -> F2 and G1 -> F1, logs an immediate owner read-back,
+-- waits 1 s on a one-shot settle timer (so any 1-tick-delayed ownership write lands before the
+-- adjacent garrison can recapture A1), logs a second owner read-back, and then calls the prior
+-- MainObjectiveTimerComplete (V2_MarchOrders decision freeze + stock battle end) exactly once.
+-- On any flip or timer error, calls the prior MainObjectiveTimerComplete immediately and once.
 -- On Battle 2 (whether same border or differing approach such as Metz->Verdun), df.hg.19.2
 -- is present and this script stays 100% silent so pure unmodified player code runs.
 local armed = require('MapScripts.V2_MarchOrders')
@@ -11,7 +14,7 @@ local armed = require('MapScripts.V2_MarchOrders')
 local VERDUN_D1 = 'V2_VERDUN_D1_BOIS_DES_CAURES_1916'
 local VERDUN_D1_KEY = 'df.hg.19.2'
 local BATTLE1_TIMER_S = 45
-local FLIP_DELAY_S = 41
+local SETTLE_DELAY_S = 1
 
 local function emit(text)
     if type(V2Engine) == 'table' and type(V2Engine.Log) == 'function' then
@@ -100,33 +103,65 @@ local function arm_state()
     return type(armed) == 'function' and tostring(armed()) or type(armed)
 end
 
+local function team_label(team, allied, german)
+    if team == nil then
+        return 'nil'
+    end
+    if allied.TeamRef ~= nil and team == allied.TeamRef then
+        return 'F1'
+    end
+    if german.TeamRef ~= nil and team == german.TeamRef then
+        return 'F2'
+    end
+    return tostring(team)
+end
+
+local function read_owner(cp, allied, german)
+    if type(PGGame) ~= 'table' or type(PGGame.Get_Capture_Point_Owning_Team) ~= 'function' then
+        return 'no_api'
+    end
+    local ok, team = pcall(PGGame.Get_Capture_Point_Owning_Team, cp)
+    if not ok then
+        return 'err'
+    end
+    return team_label(team, allied, german)
+end
+
+local function log_readback(tag, ctx)
+    local a1 = read_owner(ctx.a1, ctx.allied, ctx.german)
+    local g1 = read_owner(ctx.g1, ctx.allied, ctx.german)
+    emit('battle1 ' .. tag .. ' A1=' .. a1 .. ' G1=' .. g1)
+end
+
 local function flip_flank_cps()
     if not battle1_eligible() then
         stop('ineligible', 'verdun_d1_battle1', Get_Instance_Name())
-        return false
+        return nil
     end
     if type(armed) ~= 'function' or armed() ~= true then
         stop('unarmed', 'precache_armed', arm_state())
-        return false
+        return nil
     end
     local allied, german = resolve_factions()
     if not allied or not german then
         stop('seats', 'human_f2_ai_f1', 'mismatch')
-        return false
+        return nil
     end
     local cp_a1 = PGGame.Get_Object_By_Name('CAPTURE_POINT_ALLIED_01_000')
     local cp_g1 = PGGame.Get_Object_By_Name('CAPTURE_POINT_GERMAN_01_000')
     if not cp_a1 or not cp_g1 then
         stop('missing_cp', 'a1_and_g1', (cp_a1 and 'a1' or 'nil') .. ',' .. (cp_g1 and 'g1' or 'nil'))
-        return false
+        return nil
     end
     PGServer.Set_Capture_Point_Owning_Team(cp_a1, german.PlayerRef)
     PGServer.Set_Capture_Point_Owning_Team(cp_g1, allied.PlayerRef)
-    emit('battle1 flip A1=F2 G1=F1 timer=45 delay=41')
-    return true
+    local ctx = { a1 = cp_a1, g1 = cp_g1, allied = allied, german = german }
+    emit('battle1 flip A1=F2 G1=F1 timer=45 settle=1')
+    pcall(log_readback, 'read1', ctx)
+    return ctx
 end
 
-local function schedule_late_flip(on_flip)
+local function schedule_settle(on_settle)
     if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
         stop('timer_api', 'Create_Timer+Start_Timer', 'missing')
         return nil
@@ -136,7 +171,7 @@ local function schedule_late_flip(on_flip)
         stop('timer_handle', 'userdata', type(handle))
         return nil
     end
-    Start_Timer(handle, false, FLIP_DELAY_S, on_flip)
+    Start_Timer(handle, false, SETTLE_DELAY_S, on_settle)
     return handle
 end
 
@@ -146,47 +181,88 @@ local function disarm_timer(handle)
     end
 end
 
+local function make_complete_runner(state, prior_complete)
+    return function(...)
+        if not (state.shortened and state.in_battle) then
+            return prior_complete(...)
+        end
+        if state.triggered then
+            return
+        end
+        state.triggered = true
+        local argc, args = select('#', ...), { ... }
+        local function finish_once()
+            if state.completed then
+                return
+            end
+            state.completed = true
+            local handle = state.timer_handle
+            state.timer_handle = nil
+            disarm_timer(handle)
+            return prior_complete(unpack(args, 1, argc))
+        end
+        local ok_flip, ctx = pcall(flip_flank_cps)
+        if not ok_flip then
+            stop('flip_error', 'ok', ctx)
+            return finish_once()
+        end
+        if type(ctx) ~= 'table' then
+            return finish_once()
+        end
+        local function on_settle()
+            if state.completed or not state.in_battle then
+                return
+            end
+            state.timer_handle = nil
+            pcall(log_readback, 'read2', ctx)
+            finish_once()
+        end
+        local ok_sched, handle = pcall(schedule_settle, on_settle)
+        if not ok_sched or not handle then
+            if not ok_sched then
+                stop('schedule_error', 'ok', handle)
+            end
+            return finish_once()
+        end
+        if not state.completed then
+            state.timer_handle = handle
+        end
+    end
+end
+
 local function install()
     local stock_phase = GamePhaseStarted_Handler
     if type(stock_phase) ~= 'function' then
         stop('handler', 'GamePhaseStarted_Handler', type(stock_phase))
         return
     end
-    local shortened, scheduled, in_battle, flipped = false, false, false, false
-    local timer_handle = nil
-    local function on_late_flip()
-        if flipped or not in_battle then
-            return
-        end
-        flipped = true
-        timer_handle = nil
-        local ok, err = pcall(flip_flank_cps)
-        if not ok then
-            stop('flip_error', 'ok', err)
-        end
+    local prior_complete = MainObjectiveTimerComplete
+    if type(prior_complete) ~= 'function' then
+        stop('complete_handler', 'MainObjectiveTimerComplete', type(prior_complete))
+        return
     end
+    local state = {
+        shortened = false,
+        in_battle = false,
+        triggered = false,
+        completed = false,
+        timer_handle = nil,
+    }
     local function on_phase(data, ...)
         if type(data) == 'table' then
             local name = data.PhaseName
-            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not shortened then
+            if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not state.shortened then
                 local ok, done = pcall(shorten_timer)
                 if not ok then
                     stop('timer_error', 'ok', done)
                 end
-                shortened = ok and done == true
-            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and shortened and not scheduled then
-                scheduled, in_battle = true, true
-                local ok, handle = pcall(schedule_late_flip, on_late_flip)
-                if not ok then
-                    in_battle = false
-                    stop('schedule_error', 'ok', handle)
-                else
-                    timer_handle = handle
-                end
-            elseif in_battle and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
-                in_battle, flipped = false, true
-                disarm_timer(timer_handle)
-                timer_handle = nil
+                state.shortened = ok and done == true
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and state.shortened and not state.triggered then
+                state.in_battle = true
+            elseif state.in_battle and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
+                state.in_battle = false
+                disarm_timer(state.timer_handle)
+                state.timer_handle = nil
             end
         end
         return ...
@@ -194,6 +270,7 @@ local function install()
     function GamePhaseStarted_Handler(data, ...)
         return on_phase(data, stock_phase(data, ...))
     end
+    MainObjectiveTimerComplete = make_complete_runner(state, prior_complete)
 end
 
 if not pcall(install) then
