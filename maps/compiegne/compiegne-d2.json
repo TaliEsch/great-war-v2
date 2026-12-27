@@ -1,0 +1,425 @@
+{
+  "schema_version": "1.0",
+  "map_id": "compiegne-d2",
+  "depth": 2,
+  "previous_map": "compiegne-d1",
+  "region": {
+    "slug": "compiegne",
+    "name": "Compiègne",
+    "region_id": 24,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 215
+  },
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [[-12440,-15520],[12440,15520]],
+    "full_bounds_xy": [[-13660,-16760],[13660,16760]],
+    "origin_en_epsg2154": [690953.554,6940979.055],
+    "corridor_y_center": 38400
+  },
+  "shift": {"rows":560,"units":22400,"overlap_playable_rows":216,"overlap_units":8640,"captured_seam_y":-6880},
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "label": "Beyond the Thiescourt crest",
+  "leaf": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916",
+  "battle_summary": "Four tracks climb from the captured plateau. Turn the hollow way by the western ridge, cut through the farm, or take the opposite spur towards the mill houses.",
+  "hqs": {
+    "S": {"xy":[-5260,-10780],"reason":"Retain the command post behind the captured wooded slope."},
+    "N": {"xy":[7220,11620],"reason":"On the reverse slope of the eastern spur above the mill road, back from the stream."}
+  },
+  "flags": {
+    "attacker": {
+      "A": {"xy":[-8820,-5040],"reason":"Guard the fork below the western ridge road."},
+      "B": {"xy":[-2060,-4240],"reason":"Keep the descent to the head of the hollow open."},
+      "C": {"xy":[4440,-5520],"reason":"The eastern shoulder commands the approach to the saddle track."}
+    },
+    "defender": {
+      "X": {"xy":[-7840,6660],"reason":"Control the western fields where the hillside tracks meet the ridge road."},
+      "Y": {"xy":[1460,5420],"reason":"Hold the farm approach on the shelf above the spring."},
+      "Z": {"xy":[5200,7080],"reason":"Hold the cross lane before the road drops to the mill houses."}
+    }
+  },
+  "sector_splits": {"attacker_x":[-6300,2720],"defender_x":[-3540,3920]},
+  "water_sources": [
+    {
+      "kind": "spring",
+      "xy": [8040,-12960],
+      "evidence": "Captured head of the wet re-entrant below the wood, west of the houses on the État-Major sheet."
+    },
+    {
+      "kind": "spring",
+      "xy": [-920,6800],
+      "evidence": "The wet strip below the farm starts between two steep spurs on the État-Major sheet and falls towards the north edge of play."
+    }
+  ],
+  "woods_and_water": {
+    "real_1820_1866_wood_pct": 65.70,
+    "real_1820_1866_wood_mid_pct": 86.39,
+    "paper_pct": {
+      "whole": {"blocking":10.3163,"open":7.7299,"canopy":18.0462},
+      "middle": {"blocking":17.8957,"open":7.1671,"canopy":25.0628}
+    },
+    "priority": "Carry the crest wood forward. Keep larger stands and passable fringe on both slopes of the hollow by ridge 171, with the 160 and 171 ridge ways open."
+  },
+  "front_lines": [
+    [-12440,-2720,3040],
+    [-9600,-2680,3080],
+    [-6400,-2720,3040],
+    [-3200,-3080,2680],
+    [0,-3120,2640],
+    [3200,-3000,2760],
+    [6400,-2780,2980],
+    [9600,-2660,3100],
+    [12440,-2740,3020]
+  ],
+  "entrances": {
+    "attacker": [
+      {"id":"GERMAN_BACK_W","edge":"south","xy":[-7060,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_BACK_E","edge":"south","xy":[4960,-15000],"has_map_spawn_zone":true},
+      {"id":"GERMAN_W","edge":"west","xy":[-11760,-3820],"has_map_spawn_zone":true},
+      {"id":"GERMAN_E","edge":"east","xy":[12000,-5420],"has_map_spawn_zone":true}
+    ],
+    "defender": [
+      {"id":"ALLIED_BACK_W","edge":"north","xy":[-4120,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_BACK_E","edge":"north","xy":[6870,15000],"has_map_spawn_zone":true},
+      {"id":"ALLIED_W","edge":"west","xy":[-11760,4640],"has_map_spawn_zone":true},
+      {"id":"ALLIED_E","edge":"east","xy":[11760,4180],"has_map_spawn_zone":true}
+    ]
+  },
+  "roads": [
+    {
+      "id": "R41",
+      "name": "Track down the eastern spur",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [2474.8,-6880],
+        [2480,-6480],
+        [2000,-5960],
+        [2240,-5400],
+        [2920,-4560],
+        [3200,-3520],
+        [3360,-1560],
+        [3640,-80],
+        [4120,1400],
+        [4480,3000],
+        [5000,4640],
+        [5360,6360],
+        [5440,7680],
+        [5400,9120],
+        [5040,10600],
+        [4800,12080],
+        [4800,13840],
+        [5480,15520],
+        [5800,16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Continue the captured road at the join."
+    },
+    {
+      "id": "R43",
+      "name": "Hollow way to the farm",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-4642.4,-6880],
+        [-3920,-6240],
+        [-3800,-5080],
+        [-3880,-3320],
+        [-3960,-1960],
+        [-3560,-960],
+        [-2880,-280],
+        [-2520,1160],
+        [-2240,2960],
+        [-1880,4560],
+        [-1360,6200],
+        [-960,7120],
+        [-720,8280],
+        [-560,10040],
+        [-160,11680],
+        [-40,13280],
+        [40,14960],
+        [280,16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Continue the captured road at the join."
+    },
+    {
+      "id": "R48",
+      "name": "Western shoulder",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-11436.8,-6880],[-11600,-5600],[-11960,-4440],[-12720,-3440],[-13660,-2040]],
+      "fade_start": true,
+      "fade_reason": "Continue the captured road at the join."
+    },
+    {
+      "id": "R51",
+      "name": "Road along the ridge",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-6265.6,-6880],
+        [-6320,-5360],
+        [-6360,-3880],
+        [-6400,-2280],
+        [-6480,-1000],
+        [-6560,720],
+        [-6560,1960],
+        [-6400,3600],
+        [-6280,5160],
+        [-6400,6680],
+        [-6400,7760],
+        [-6240,9320],
+        [-6160,10920],
+        [-6280,12440],
+        [-6400,14000],
+        [-6640,15480],
+        [-7000,16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Continue the captured road at the join."
+    },
+    {
+      "id": "R56",
+      "name": "Farm above the western ravine",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,10680],[-12880,10480],[-11840,10040],[-10960,9880],[-11120,8720],[-11880,7600],[-12720,6480],[-13660,4400]]
+    },
+    {
+      "id": "R57",
+      "name": "High pasture fork",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,2760],[-12400,2240],[-10920,1640],[-9400,1120],[-8520,1400],[-7520,1680],[-6560,1960]]
+    },
+    {
+      "id": "R58",
+      "name": "Western descent",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-13660,400],
+        [-12200,560],
+        [-10720,760],
+        [-9400,1120],
+        [-9560,2600],
+        [-9640,4240],
+        [-9480,6040],
+        [-9320,7800],
+        [-9520,9200],
+        [-10000,10280],
+        [-11160,11040],
+        [-12080,11800],
+        [-12480,13080],
+        [-12080,14560],
+        [-11520,16000],
+        [-11640,16760]
+      ]
+    },
+    {
+      "id": "R59",
+      "name": "Lower farm lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13660,13160],[-13120,13080],[-12480,13080]]
+    },
+    {
+      "id": "R60",
+      "name": "Orchard and steep lane",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [-10000,10280],
+        [-9000,9920],
+        [-8160,9280],
+        [-7320,8480],
+        [-6400,7760],
+        [-5440,8800],
+        [-4720,9840],
+        [-3560,10840],
+        [-2960,12000],
+        [-2760,13680],
+        [-2800,15320],
+        [-2640,16760]
+      ]
+    },
+    {
+      "id": "R61",
+      "name": "Plateau fork",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-11960,-4440],[-10960,-4560],[-9960,-4160],[-8520,-3520],[-7480,-2760],[-6400,-2280]]
+    },
+    {
+      "id": "R62",
+      "name": "West of the hollow",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-6400,7760],[-5720,6440],[-5200,5040],[-5400,3560],[-6560,1960]]
+    },
+    {
+      "id": "R63",
+      "name": "Eastern saddle",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [3200,-3520],
+        [4440,-4280],
+        [5760,-5080],
+        [7240,-5040],
+        [8440,-4000],
+        [9320,-2040],
+        [10360,-1200],
+        [10520,440],
+        [11600,680],
+        [12800,200],
+        [13660,-240]
+      ]
+    },
+    {
+      "id": "R64",
+      "name": "Lower houses",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [
+        [5360,6360],
+        [6040,7520],
+        [7120,8320],
+        [8240,9200],
+        [9720,10120],
+        [10840,11840],
+        [11600,13520],
+        [12080,14640],
+        [12560,15960],
+        [12960,16760]
+      ]
+    },
+    {
+      "id": "R65",
+      "name": "Village and mill road",
+      "surface": "gravel",
+      "width_u": 240,
+      "source": "IGN État-Major 1820–66: lane from the houses via the mill fork to the ridge; minor gravel road inferred from its role, not a surveyed surface.",
+      "pts_xy": [
+        [13660,13280],
+        [12680,14040],
+        [12080,14640],
+        [10760,15160],
+        [9200,15160],
+        [8240,14320],
+        [7280,13320],
+        [6000,12280],
+        [5040,10600]
+      ]
+    },
+    {
+      "id": "R66",
+      "name": "Mill branch",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[9200,15160],[8720,15840],[8520,16760]]
+    },
+    {
+      "id": "R67",
+      "name": "Farm approach",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-1360,6200],[-800,6360],[-80,7040],[560,8120],[2000,9440],[3440,10320],[5040,10600]]
+    },
+    {
+      "id": "R68",
+      "name": "Between the two heads",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[9720,10120],[10520,9120],[11560,8560],[12680,8040],[13660,7240]]
+    },
+    {
+      "id": "R44",
+      "name": "Crest track beyond the western edge",
+      "surface": "track",
+      "width_u": 140,
+      "source": "IGN État-Major 1820–66",
+      "pts_xy": [[-13389.2,-6880],[-13520,-6760],[-13660,-6640]],
+      "fade_start": true,
+      "fade_reason": "Continue the captured road at the join."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Mill brook",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 60,
+      "pts_xy": [
+        [9760,16760],
+        [10080,16480],
+        [10440,16320],
+        [10880,15800],
+        [11160,15280],
+        [11560,15160],
+        [11880,14880],
+        [12240,14840],
+        [12600,14560],
+        [13440,14360],
+        [13660,14160]
+      ]
+    },
+    {
+      "name": "Farm spring",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [
+        [-920,6800],
+        [-1000,7360],
+        [-920,7880],
+        [-760,8320],
+        [-760,9040],
+        [-640,9760],
+        [-560,11200],
+        [-120,12480],
+        [280,13640],
+        [600,15280],
+        [560,16760]
+      ]
+    },
+    {
+      "name": "Ravine brook",
+      "kind": "brook",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [[7951.8,-16760.0],[7680.0,-15440.0],[7560.0,-14520.0],[7840.0,-13560.0],[8040.0,-12960.0]]
+    }
+  ]
+}
