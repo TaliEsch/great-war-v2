@@ -2,6 +2,8 @@
 
 **Paper layout, region 85.** Verdun is the Allied approach in 1914: French south, German north, +Y at 30°. Both fields are new. Use `FAR_20X25_MAP_02_1916` for style and frame, not the friendly Thionville edge (06) or a stock predecessor. Feed [D0](longwy-d0.json) then [D1](longwy-d1.json) to the [field recipe](../production.md#inputs) with the continuous survey and private masks; D1 needs D0's finished parent.
 
+For [road landmarks](../production.md#farms-and-road-landmarks), pass `--places maps/longwy/d0-places.json` or `--places maps/longwy/d1-places.json` with the stock and bounds inputs. These are search origins only. Check the resulting village silhouettes from both approaches; do not move roads, clear woods or alter captured ground to force a group.
+
 ## Ground and approaches
 
 D0 offers a choice between crossing the brook above Beuveille to take the west road and following the higher ground under Guémont. The Crusnes valley opens off the southwest edge; the play area contains its side valleys, not a deep river barrier. D1 takes the fight uphill towards Boismont. The farm hollow at La Caure gives cover, but the saddle beside Grand Bois offers a drier approach to the road below Praucourt. Keep the steep face of Bois de la Tirmont above the eastern objective.
