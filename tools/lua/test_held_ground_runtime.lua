@@ -1489,6 +1489,19 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
         hq_fell = false,
         flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
     }, HGData)
+    local changed = make_kv_link(76, logs)
+    for k, v in pairs(link_tie.kv) do
+        changed.kv[k] = v
+    end
+    changed.api.region_state = function(region)
+        return { region = region, depth = 3, holder = 'F1' }
+    end
+    changed.set_returned(true)
+    local retired, phase = Standing.resume(senv, changed.api, Util.copy(reloaded), true)
+    check(phase == 'return' and retired.book.fields['19:2'] and not retired.held_ground.fields['19:2'])
+    check(has_log(logs, 'HG store 19:2 count=0 ticket=' .. retired.ticket))
+    check(not has_log(logs, 'HG store 19:2 count=1 ticket=' .. retired.ticket))
+
     link_tie.set_returned(true)
     local after_tie, tie_phase = Standing.resume(senv, link_tie.api, Util.copy(reloaded), true)
     check(
@@ -1520,6 +1533,62 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
     check(not d_return.active(), 'returning to 19:2 after 19:3 does not revive stale flags')
 end
 
+-- Replay the real campaign adapter, not just the region_state test port. In particular,
+-- an unavailable read must not leave a packet in the next ticket or erase the trenches.
+local function test_march_launch_region_state()
+    local logs = {}
+    local senv = make_standing_env(logs)
+    senv.standing = Standing
+    local seeded = seed_flag_and_trenches(senv)
+    seeded.held_ground.fields['19:2'].holder = 'F1'
+    local function resume(serial, reader, keep)
+        local lk = make_kv_link(serial, logs)
+        local frame = {
+            V2Engine = {
+                Clear_Native_Recreate_Rules = lk.api.clear,
+                Set_Native_Recreate_Rule = lk.api.rule,
+                Get_Region_State = reader,
+            },
+            require = function(name)
+                if name == 'MapScripts.V2_MarchRules' then
+                    return function()
+                        return senv
+                    end
+                end
+                check(name == 'MapScripts.V2_Return')
+            end,
+            assert = assert,
+        }
+        local chunk = assert(loadfile('tools/lua/return/V2_MarchLaunch.lua'))
+        setfenv(chunk, frame)
+        chunk()
+        local rules = frame.V2_ReturnRoute('modules', lk.api)
+        local next_state = rules.resume(rules, lk.api, Util.copy(seeded), true)
+        Standing.arm(rules, lk.api, next_state)
+        check(next_state.book.fields['19:2'] ~= nil, 'regional check must not erase works')
+        check((next_state.held_ground.fields['19:2'] ~= nil) == keep, 'campaign book at ' .. serial)
+        check((lk.kv['df.hg.19.2'] ~= nil) == keep, 'campaign publication at ' .. serial)
+    end
+    local reads = 0
+    resume(71, function(region)
+        check(region == 19)
+        reads = reads + 1
+        return { region = region, depth = 2, max_stars = 4, cur_stars = 3, faction = 'ALLIED', holder = 'F1' }
+    end, true)
+    check(reads == 1, 'read only the region with held flags')
+    resume(72, function()
+        return { region = 19, depth = 2, holder = 'F2' }
+    end, false)
+    resume(73, function()
+        return nil, 'ERR_UNAVAILABLE'
+    end, false)
+    check(has_log(logs, 'HG drop 19:2 reason=probe_error'))
+    resume(74, nil, true)
+    resume(75, function()
+        return { region = 20, depth = 2, holder = 'F1' }
+    end, false)
+end
+
 local function test_autoresolve_holder_and_quiet_star_retirement()
     -- Exercises saved-book retirement on auto-resolve depth shifts, quiet star shifts, and holder
     -- changes (never resurrected after save/load, trench history preserved) while ties keep flags.
@@ -1532,9 +1601,9 @@ local function test_autoresolve_holder_and_quiet_star_retirement()
         local lk = make_kv_link(serial, logs)
         lk.api.region_state = function(reg)
             if reg == 19 then
-                return { depth = cur_depth, holder = cur_holder }
+                return { region = reg, depth = cur_depth, holder = cur_holder }
             end
-            return { depth = 2, holder = 'F1' }
+            return { region = reg, depth = 2, holder = 'F1' }
         end
         local next_saved, ph = Standing.resume(senv, lk.api, Util.copy(saved_state), true)
         Standing.arm(senv, lk.api, next_saved)
@@ -1880,6 +1949,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1)
         ticket = ticket,
         spec = assert(captured_spec, 'captured spec'),
         deploy_fn = assert(captured_deploy, 'captured deploy'),
+        engine = env.V2Engine,
         spy = spy,
         misc = misc,
         logs = logs,
@@ -2001,6 +2071,223 @@ local function test_march_orders_held_hud_contract()
     check(c5.spy.visible == false, 'combined stock HUD hides at Begin')
 end
 
+local function veto_spy(host)
+    local spy = { circles = {}, adds = 0, clears = 0 }
+    host.clear_work_veto = function()
+        spy.clears = spy.clears + 1
+        if spy.no_clear then
+            return nil, 'ERR_UNAVAILABLE'
+        end
+        spy.circles = {}
+        return true
+    end
+    host.add_work_veto = function(x, y, r)
+        spy.adds = spy.adds + 1
+        spy.circles[#spy.circles + 1] = { x = x, y = y, r = r }
+        return true, #spy.circles
+    end
+    return spy
+end
+
+local function open_veto_case(c)
+    return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+end
+
+local function test_work_veto_lifetime()
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }
+    for _, seat in ipairs({ true, false }) do
+        local c = make_hud_march_case(field, true, seat)
+        local spy = veto_spy(c.w.host)
+        c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+        c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+        c.link.kv['df.hg.19.2'] = HG.encode_packet(c.ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        }, HGData)
+        -- A flank magnet can lie well beyond its flag. The terrain bit still
+        -- blocks a paid turn, but must not add a third native circle.
+        c.w.add_magnet(501, -13100, 3400, 16, c.w.p_f2)
+        local d = open_veto_case(c)
+        check(not d.can_edit_work(-13100, 3400) and d.can_edit_work(-13099, 3400))
+        check(spy.clears == 1 and spy.adds == 2 and #spy.circles == 2, 'two carried CPs only')
+        check(has_log(c.logs, 'HG work veto count=2 radius=2200'))
+        local seen = {}
+        for _, zone in ipairs(spy.circles) do
+            check(zone.r == 2200 and zone.y == zone.x * 2, 'actual CP centre and radius')
+            seen[zone.x] = true
+            check(not d.can_edit_work(zone.x + 2200, zone.y) and d.can_edit_work(zone.x + 2201, zone.y))
+        end
+        check(seen[-2000] and seen[2000], 'both owners')
+        d.on_tick(1)
+        d.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS')
+        check(spy.adds == 2 and spy.clears == 1, 'registration not duplicated')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(#spy.circles == 0 and spy.clears == 2, 'released at combat start')
+        d.on_close()
+        check(spy.clears == 2)
+    end
+    local empty = make_hud_march_case(field, false, true)
+    local spy = veto_spy(empty.w.host)
+    empty.engine.Clear_Work_Veto_Circles = empty.w.host.clear_work_veto
+    empty.engine.Add_Work_Veto_Circle = empty.w.host.add_work_veto
+    local d = open_veto_case(empty)
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    d.on_close()
+    check(spy.clears == 0 and spy.adds == 0, 'no veto API on a fresh field')
+end
+
+local function test_work_veto_restore()
+    local logs, senv, _, _, w = make_verdun_g1_case(49, false)
+    local spy = veto_spy(w.host)
+    ---@type boolean?
+    local busy = true
+    w.host.is_restoring = function()
+        return busy
+    end
+    local d = assert(HGRuntime.open(senv, w.host))
+    d.on_tick(1)
+    busy = nil
+    d.on_tick(1)
+    check(spy.adds == 0 and spy.clears == 0, 'pending or unreadable restoration stays clear')
+    busy = false
+    d.on_tick(1)
+    check(spy.adds == 1 and spy.clears == 1, 'restoration complete')
+    spy.no_clear = true
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(has_log(logs, 'HG fault veto_clear: no confirmation'))
+    spy.no_clear = false
+    d.on_close()
+    check(spy.clears == 3 and #spy.circles == 0, 'retry failed release on close')
+end
+
+local function test_veto_rollback()
+    for _, fault in ipairs({ 'throw', 'refuse', 'count', 'clear', 'missing' }) do
+        local logs, senv, link, ticket, w = make_verdun_g1_case(50, false)
+        link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        }, HGData)
+        local spy = veto_spy(w.host)
+        spy.no_clear = fault == 'clear'
+        if fault == 'missing' then
+            w.cp_g1.x = nil
+        end
+        local add = w.host.add_work_veto
+        w.host.add_work_veto = function(...)
+            local success, n = add(...)
+            if n == 2 then
+                if fault == 'throw' then
+                    error('fault after write')
+                end
+                if fault == 'refuse' then
+                    return nil, 'ERR_FULL'
+                end
+                if fault == 'count' then
+                    return true, 1
+                end
+            end
+            return success, n
+        end
+        local d = assert(HGRuntime.open(senv, w.host))
+        d.on_tick(1)
+        check(d.active() and #spy.circles == 0, 'no partial veto on ' .. fault)
+        local reason = 'veto_add: CAPTURE_POINT_GERMAN_01_000'
+        if fault == 'missing' then
+            reason = 'veto_position: CAPTURE_POINT_GERMAN_01_000'
+        elseif fault == 'clear' then
+            reason = 'veto_clear: no confirmation'
+        end
+        check(has_log(logs, 'HG fault ' .. reason), table.concat(logs, ';'))
+        for _, line in ipairs(logs) do
+            check(not line:find('HG work veto count=', 1, true))
+        end
+        check(not d.can_edit_work(-2000, -4000), 'paid-turn backstop still works')
+        d.on_close()
+    end
+end
+
+local function test_missing_suppression_receipt()
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }
+    local c = make_hud_march_case(field, true, false)
+    local spy = veto_spy(c.w.host)
+    c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+    c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+    local unavailable = true
+    c.engine.Get_Native_Recreate_Suppressed = function()
+        if not unavailable then
+            return false
+        end
+        return nil, 'ERR_UNAVAILABLE'
+    end
+    check(not c.deploy_fn(c.senv, {}, { target = field, standing = true }))
+    check(has_log(c.logs, 'DF unknown restoration 19:2'))
+    local d = open_veto_case(c)
+    local work = c.w.add_building(551, c.w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_tick(1)
+    d.on_work({ Object = work })
+    check(spy.clears == 0 and #c.w.removed_works == 0, 'unknown receipt cannot arm veto or remove works')
+    unavailable = false
+    d.on_tick(1)
+    check(spy.adds == 1, 'confirmed native fill enables work veto')
+    d.on_close()
+end
+
+local function test_relief_completion_before_veto()
+    local field = { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }
+    local c = make_hud_march_case(field, true, true)
+    local spy = veto_spy(c.w.host)
+    c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+    c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+    c.engine.Get_Native_Recreate_Suppressed = function()
+        return true
+    end
+    local filled, ready = 0, false
+    c.senv.deployment = {
+        open = function()
+            filled = filled + 1
+            return {
+                restored = function()
+                    return ready
+                end,
+                tick = function() end,
+                close = function() end,
+            }
+        end,
+    }
+    local entry = { filled = true }
+    local driver = assert(c.deploy_fn(c.senv, {
+        guard = function()
+            return true
+        end,
+        role = function()
+            return c.w.p_f1, c.w.p_f2, true
+        end,
+        game = c.w.host.game,
+        link = c.link.api,
+        entry = entry,
+    }, { target = field, standing = true, relief = true }))
+    local d = open_veto_case(c)
+    d.on_tick(1)
+    check(filled == 0 and spy.adds == 0 and entry.deferred, 'deferred stock fill')
+    driver.tick()
+    d.on_tick(1)
+    check(filled == 1 and spy.adds == 0, 'no veto during placement')
+    ready = true
+    d.on_tick(1)
+    check(spy.adds == 1 and #spy.circles == 1, 'relief wrapper forwards restoration receipt')
+    d.on_close()
+    driver.close()
+    check(#spy.circles == 0, 'released on direct close before combat')
+end
+
 local function test_march_orders_show_held_rollback()
     local verdun = {
         region = 19,
@@ -2047,6 +2334,11 @@ local function test_march_orders_show_held_rollback()
 end
 
 test_full_roundtrip_and_six_proving_logs()
+test_relief_completion_before_veto()
+test_missing_suppression_receipt()
+test_work_veto_lifetime()
+test_work_veto_restore()
+test_veto_rollback()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()
@@ -2057,6 +2349,7 @@ test_restore_failure_latches_and_positive_readiness()
 test_baseline_failure_latches_removal_and_protects_non_trench()
 test_differing_approach_swapped_roles_and_tank_passable_fallback()
 test_save_reload_tie_in_between_and_stars_change_invalidation()
+test_march_launch_region_state()
 test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
