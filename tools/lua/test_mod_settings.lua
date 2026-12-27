@@ -948,6 +948,22 @@ local function run_rebind_order_tests()
         #b_events == 2 and b_events[2].nv == false and b_events[2].ov == true,
         'primary fired once on secondary-first dispatch'
     )
+    -- Late-loaded instance initialized after dispatch_seq > 0, superseded by a 3rd rebind, must NOT
+    -- falsely replay stale last_change when a duplicate no-op MODSETTINGS_SET arrives.
+    package.loaded['ModSettings.Server'] = nil
+    local srv_c = require('ModSettings.Server')
+    package.loaded['ModSettings.Server'] = nil
+    local srv_d = require('ModSettings.Server')
+    package.loaded['ModSettings.Server'] = Server
+    srv_c.rebind()
+    local c_events = {}
+    srv_c.on_change('rebind_mod', 'flag', function(_, _, nv, ov)
+        c_events[#c_events + 1] = { nv = nv, ov = ov }
+    end)
+    srv_d.rebind()
+    handlers[4]('MODSETTINGS_SET', p2)
+    handlers[3]('MODSETTINGS_SET', p2)
+    check(#c_events == 0, 'late-loaded secondary did NOT falsely replay stale last_change on no-op duplicate')
     env.PGGame = saved_pggame
     Server._reset_for_test()
 end
@@ -1004,6 +1020,13 @@ local function run_pagination_tests()
     check(mg.V2ModPage_Text ~= nil and mg.V2ModPage_Text.hidden == false, 'pager visible on overflow')
     check(mg.V2ModPage_Text.text == 'TEXT_V2_MODS_RAW:Page 1 / 2', 'initial page is 1 / 2')
     check(mg.V2ModPrev_Button.enabled == false and mg.V2ModNext_Button.enabled == true, 'page 1 buttons')
+    check(
+        mg.V2ModPrev_Text ~= nil
+            and mg.V2ModNext_Text ~= nil
+            and mg.V2ModPrev_Button.text == nil
+            and mg.V2ModNext_Button.text == nil,
+        'fallback pager renders single caption on overlay labels without setting button text'
+    )
     click(mg.V2ModNext_Button)
     check(mg.V2ModPage_Text.text == 'TEXT_V2_MODS_RAW:Page 2 / 2', 'advanced to page 2 / 2')
     check(mg.V2ModPrev_Button.enabled == true and mg.V2ModNext_Button.enabled == false, 'page 2 buttons')
