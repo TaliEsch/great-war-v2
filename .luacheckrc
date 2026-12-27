@@ -367,7 +367,7 @@ files['tools/lua/V2_TESTBellicourtGrid.lua'] = {
     globals = {'GamePhaseStarted_Handler','SetObjectiveText'},
     read_globals = {'require',
         MapData = {fields = {SideAInfo = hg_test_side, SideBInfo = hg_test_side}},
-        'Get_Is_Campaign','Get_Instance_Name','Get_Object_By_Name','Is_Object_Valid',
+        'Get_Is_Campaign','Get_Instance_Name','Is_Player_Human','Get_Object_By_Name','Is_Object_Valid',
         'Get_Object_ID','Get_Object_Name','Get_Capture_Point_Owning_Team',
         'Get_Object_X','Get_Object_Y','Register_Global_Signal',
         V2Engine = {fields = {'Log','Clear_Work_Veto_Circles','Add_Work_Veto_Circle',

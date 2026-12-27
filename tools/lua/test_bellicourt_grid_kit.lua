@@ -21,7 +21,7 @@ local function make_bellicourt_env(opts)
     local cp_x = {
         id = 101,
         name = 'CAPTURE_POINT_GERMAN_01_000',
-        team = cfg.cp_x_team or 2,
+        team = cfg.cp_x_team ~= nil and cfg.cp_x_team or 0,
         x = 320,
         y = 400,
         states = {},
@@ -29,7 +29,7 @@ local function make_bellicourt_env(opts)
     local cp_y = {
         id = 102,
         name = 'CAPTURE_POINT_GERMAN_02_000',
-        team = cfg.cp_y_team or 2,
+        team = cfg.cp_y_team ~= nil and cfg.cp_y_team or 0,
         x = 4200,
         y = -8380,
         states = {},
@@ -74,6 +74,15 @@ local function make_bellicourt_env(opts)
     env.Get_Instance_Name = function()
         return cfg.instance or 'V2_BELLICOURT_00'
     end
+    env.Is_Player_Human = function(ref)
+        if ref == human_ref then
+            return cfg.human_is_human ~= false
+        end
+        if ref == ai_ref then
+            return cfg.ai_is_human == true
+        end
+        return false
+    end
     env.Get_Object_By_Name = function(n)
         return objs[n]
     end
@@ -106,7 +115,7 @@ local function make_bellicourt_env(opts)
     env.MapData = {
         SideAInfo = {
             FactionRef = cfg.human_faction or 'Faction2',
-            TeamRef = 2,
+            TeamRef = 0,
             PlayerRef = human_ref,
         },
         SideBInfo = {
@@ -200,7 +209,7 @@ local function test_bellicourt_grid_positive_and_teardown()
     check(c.env.SetObjectiveText() == 'obj_ok', 'forwards stock SetObjectiveText')
     check(c.cp_x.states.V2_HeldGroundNoBuild == true, 'Village X marked with V2_HeldGroundNoBuild')
     check(c.cp_y.states.V2_HeldGroundNoBuild ~= true, 'Crossing Y strictly clear')
-    check(c.cp_x.team == 2 and c.cp_y.team == 2, 'zero capture-point ownership mutation')
+    check(c.cp_x.team == 0 and c.cp_y.team == 0, 'zero capture-point ownership mutation')
     check(
         #c.vetoes == 1
             and c.vetoes[1].x == 320
@@ -264,6 +273,8 @@ local function test_bellicourt_grid_negative_guards()
             opts = { human_faction = 'Faction1', ai_faction = 'Faction2' },
             stop = 'stop reason=sides',
         },
+        { label = 'human_not_human', opts = { human_is_human = false }, stop = 'stop reason=human_check' },
+        { label = 'ai_is_human', opts = { ai_is_human = true }, stop = 'stop reason=human_check' },
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
         {

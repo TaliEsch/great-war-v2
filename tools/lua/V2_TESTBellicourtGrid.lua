@@ -107,9 +107,16 @@ local function check_skirmish_context()
         or human.FactionRef ~= 'Faction2'
         or ai.FactionRef ~= 'Faction1'
         or human.TeamRef == nil
+        or ai.TeamRef == nil
         or human.TeamRef == ai.TeamRef
     then
         stop('sides', 'Faction2_human_vs_Faction1_ai', human and human.FactionRef or 'nil')
+        return nil
+    end
+    local ok_h, h_is_human = pcall(Is_Player_Human, human.PlayerRef)
+    local ok_a, a_is_human = pcall(Is_Player_Human, ai.PlayerRef)
+    if not ok_h or not ok_a or h_is_human ~= true or a_is_human ~= false then
+        stop('human_check', 'SideA_human_SideB_ai', tostring(h_is_human) .. '/' .. tostring(a_is_human))
         return nil
     end
     local human_id = Get_Object_ID(human.PlayerRef)

@@ -302,6 +302,7 @@
         "MapData": "{SideAInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}, SideBInfo?: {PlayerRef?: userdata, TeamRef?: integer, FactionRef?: string}}?",
         "Get_Is_Campaign": "fun(): boolean",
         "Get_Instance_Name": "fun(): string",
+        "Is_Player_Human": "fun(ref: userdata): boolean",
         "Get_Object_By_Name": "fun(name: string): userdata?",
         "Is_Object_Valid": "fun(obj: userdata): boolean",
         "Get_Object_ID": "fun(obj: userdata): integer?",
