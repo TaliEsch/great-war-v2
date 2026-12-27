@@ -742,8 +742,21 @@ local function can_modify_currency()
         and type(PGServer.Modify_Player_Currency) == 'function'
 end
 
+local function compute_battle_supply_delta(cur, delta)
+    local amt = math.floor((cur * (delta - 1.0)) + 0.5)
+    if amt < -cur then
+        return -math.floor(cur)
+    end
+    return amt
+end
+
 local function apply_battle_supply_once(ai_player, delta, vstate)
-    if type(delta) ~= 'number' or math.abs(delta - 1.0) < 1e-6 or vstate.applied_battle_supply then
+    if
+        type(delta) ~= 'number'
+        or math.abs(delta - 1.0) < 1e-6
+        or vstate.applied_battle_supply
+        or vstate.battle_supply_window_closed
+    then
         return
     end
     if not can_modify_currency() then
@@ -753,23 +766,24 @@ local function apply_battle_supply_once(ai_player, delta, vstate)
     if not ok_r or type(cur) ~= 'number' or cur <= 0 then
         return
     end
-    local amt = math.floor((cur * (delta - 1.0)) + 0.5)
-    if amt < -cur then
-        amt = -math.floor(cur)
+    local amt = compute_battle_supply_delta(cur, delta)
+    if amt == 0 then
+        return
+    end
+    local ok_mod = pcall(PGServer.Modify_Player_Currency, ai_player, amt)
+    if not ok_mod then
+        return
     end
     vstate.applied_battle_supply = true
-    if amt ~= 0 then
-        pcall(PGServer.Modify_Player_Currency, ai_player, amt)
-        local ok_after, after = pcall(PGGame.Get_Player_Currency, ai_player)
-        emit_obs(vstate, {
-            kind = 'battle_supply',
-            from_kv = vstate.from_kv == true,
-            before = cur,
-            add = amt,
-            applied_after = (ok_after and type(after) == 'number') and after or nil,
-            delta = delta,
-        })
-    end
+    local ok_after, after = pcall(PGGame.Get_Player_Currency, ai_player)
+    emit_obs(vstate, {
+        kind = 'battle_supply',
+        from_kv = vstate.from_kv == true,
+        before = cur,
+        add = amt,
+        applied_after = (ok_after and type(after) == 'number') and after or nil,
+        delta = delta,
+    })
 end
 
 local function load_tactical_state(vstate)
@@ -934,9 +948,11 @@ function M.init_tactical(ai_player, vstate, on_update, kv_bridge)
     end
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
     apply_tactical_effects(ai_player, resolved, vstate, true)
-    -- Close the one-shot battle Supply window once init_tactical completes so mid-battle supply_bonus
-    -- edits persist via KV for the next battle/campaign return without mutating live currency.
-    vstate.applied_battle_supply = true
+    -- Close the one-shot battle Supply window once init_tactical finishes with a real ai_player,
+    -- keeping applied_battle_supply true ONLY when PGServer.Modify_Player_Currency actually succeeded.
+    if ai_player ~= nil then
+        vstate.battle_supply_window_closed = true
+    end
     if has_observer(vstate) then
         emit_obs(vstate, {
             kind = 'tactical_sync',
