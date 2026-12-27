@@ -459,13 +459,13 @@ local function checkFill(confirm, env, h, fault, configure, seen, gun, counts)
             or (
                 h.text == 'Checked'
                 and h.visible
-                and (configure and h.heading == 'Attacking Metz D0' or not configure and not h.heading)
+                and (configure and h.heading == h.expected or not configure and not h.heading)
             )
     )
 end
 
 -- P218b: the stock fort occupied 517 during fill, before the +10 survey.
-local function fill(confirm, open, values, fault, configure, dated)
+local function fill(confirm, open, values, fault, configure, dated, retaken)
     local alias = configure and not dated
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
     local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
@@ -481,8 +481,14 @@ local function fill(confirm, open, values, fault, configure, dated)
     end
     local function bind(env, h)
         signals(env, h)
+        -- Same human and fort on the same bank, but after a change of control
+        -- the human now defends it against a German counterattack.
+        local german = (retaken == true) ~= (fault == 'wrong')
+        function env.Get_Is_Human_Attacker()
+            return not retaken
+        end
         if alias then
-            h.expected, h.checked = 'Attacking Metz D0', true
+            h.expected, h.checked = retaken and 'Defending Metz D0' or 'Attacking Metz D0', true
         end
         for k, v in pairs(values) do
             h.values[k] = v
@@ -493,7 +499,7 @@ local function fill(confirm, open, values, fault, configure, dated)
                 return true,
                     20,
                     1,
-                    fault == 'wrong' and 'GERMAN' or 'ALLIED',
+                    german and 'GERMAN' or 'ALLIED',
                     2,
                     fault == 'foreign' and leaf or nil
             end
@@ -501,7 +507,7 @@ local function fill(confirm, open, values, fault, configure, dated)
             if dated == 'replaced' and fault ~= 'foreign' then
                 name = nil
             end
-            return true, 32, 1, fault == 'wrong' and 'GERMAN' or 'ALLIED', 2, name
+            return true, 32, 1, german and 'GERMAN' or 'ALLIED', 2, name
         end
         h.template = {
             { ObjectType = 'FIRING_TRENCH_BASIC_03' },
@@ -667,6 +673,9 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         fill(confirm, open, index, fault, configure)
         fill(confirm, open, index, fault, configure, 'native')
         fill(confirm, open, index, fault, configure, 'replaced')
+        fill(confirm, open, index, fault, configure, nil, true)
+        fill(confirm, open, index, fault, configure, 'native', true)
+        fill(confirm, open, index, fault, configure, 'replaced', true)
     end
     local data = configure(lib('Mechanics/depthData'))
     local lookup = lib('Mechanics/depth').field
