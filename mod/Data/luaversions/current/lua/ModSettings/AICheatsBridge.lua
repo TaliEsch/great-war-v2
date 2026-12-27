@@ -171,6 +171,19 @@ function M.arm_strategic(vstate, on_before_msg)
     end
 end
 
+---Latch a battle-return signal only when the engine bridge does not explicitly report
+---`Is_Tactical_Return() == false` (blocking auto-resolve after a manual load from adopting
+---stale abandoned-battle KV, while preserving the `arm_strategic` latch on real PG_Load returns).
+---@param vstate table
+function M.mark_battle_return(vstate)
+    if type(vstate) ~= 'table' then
+        return
+    end
+    if kv_is_tactical_return(vstate) ~= false then
+        vstate.pending_tactical_return = true
+    end
+end
+
 local function get_cheat_slot(root)
     local slot = type(root) == 'table' and type(root.slots) == 'table' and root.slots.ai_cheats or nil
     if type(slot) == 'table' and slot.disabled ~= true and type(slot.data) == 'table' then

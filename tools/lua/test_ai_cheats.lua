@@ -1918,6 +1918,27 @@ local function has_sync_val(msgs, key, val)
     return false
 end
 
+local function verify_manual_load_autoresolve_isolation(env, kv_store, res_pkt, saved_strat, saved_ms, attrs)
+    res_pkt.kv_seq = 15
+    res_pkt.values.fast_reinforce = false
+    kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    local handlers4, synced4, signals4 = {}, {}, {}
+    make_bestai_return_env(env, handlers4, synced4, signals4, attrs)
+    Server._reset_for_test()
+    env.V2_BestAI_StratState = nil
+    package.loaded['AI.TGWStrategicAI'] = nil
+    dofile(lua_root .. 'AI/V2_BestAI_Strategic.lua')
+    env.V2_BestAI_StratState = Util.copy(saved_strat)
+    env.ModSettingsServer = copy_engine_save(saved_ms)
+    env.V2_BestAI_Strat_OnBattleReturn(nil, { self = env.TGWStrategicAI })
+    env.TGWStrategicAI.StrategicAttackFinished(nil, { self = env.TGWStrategicAI })
+    local slot = env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(slot.values.fast_reinforce == true, 'manual PG_Load + auto-resolve kept saved fast_reinforce=true')
+    expect(slot.kv_seq == 2, 'manual PG_Load + auto-resolve kept saved kv_seq=2')
+    local ar_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(ar_dec.src == 'S' and ar_dec.kv_seq == 2, 'manual PG_Load + auto-resolve reset stale KV to seq=2')
+end
+
 local function test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, nonce)
     local tac_h, tac_s, tac_g = {}, {}, {}
     make_two_vm_server_env(env, tac_h, tac_s, {}, { val = 200 }, tac_g)
@@ -2068,12 +2089,14 @@ local function test_strategic_return_through_bestai_and_edge_cases()
         'PG_Load return advanced kv_seq to 4'
     )
 
-    -- Phase 3: Resident VM returning from battle via StrategicAttackFinished, RegionDefended, and MODSETTINGS_SET.
+    -- Phase 3: Resident VM returning from battle via StrategicAttackFinished and immediate MODSETTINGS_SET.
     local res_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
     res_pkt.kv_seq = 5
     res_pkt.values.fast_reinforce = true
     kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(res_pkt, CheatsData, 'T')
+    tac_ret = true
     env.TGWStrategicAI.StrategicAttackFinished(nil, { self = env.TGWStrategicAI })
+    tac_ret = false
     expect(
         Server.get('v2_ai_cheats', 'fast_reinforce') == true
             and env.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data.kv_seq == 5,
@@ -2115,6 +2138,9 @@ local function test_strategic_return_through_bestai_and_edge_cases()
     )
     local reset_dec = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
     expect(reset_dec.src == 'S' and reset_dec.kv_seq == 2, 'true manual PG_Load reset stale KV to seq=2')
+
+    -- Phase 4b: Manual PG_Load (tac_ret=false) followed by auto-resolve BEFORE opening Options MUST NOT adopt KV.
+    verify_manual_load_autoresolve_isolation(env, kv_store, res_pkt, saved_strat, saved_ms, attrs2)
 
     -- Phase 5: Tactical monotonic kv_seq on failed kv_write, gen_act emission, and difficulty persistence.
     test_tactical_monotonic_gen_act_and_difficulty(env, kv_store, write_fail_box, pre_dec.campaign_nonce)

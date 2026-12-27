@@ -1052,9 +1052,100 @@ local function run_pagination_tests()
     package.preload['ModSettings.Specs.Index'] = saved_index_preload
 end
 
+local function copy_plain_table(v)
+    if type(v) ~= 'table' then
+        return v
+    end
+    local out = {}
+    for k, val in pairs(v) do
+        out[copy_plain_table(k)] = copy_plain_table(val)
+    end
+    return out
+end
+
+local function count_sync_values(sent)
+    local n = 0
+    for i = 1, #sent do
+        if sent[i].msg == 'MODSETTINGS_SYNC_VALUE' then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+local function run_multi_instance_post_load_tests()
+    local env = getfenv(0)
+    local saved_pggame = env.PGGame
+    local net_handlers, sent = {}, {}
+    env.PGGame = {
+        Register_Network_Message_Handler = function(fn)
+            net_handlers[#net_handlers + 1] = fn
+        end,
+        Client_Send_Network_Message = function(_, msg, param)
+            sent[#sent + 1] = { msg = msg, param = param }
+        end,
+    }
+    Server._reset_for_test()
+    ModStore.set_bridge(nil)
+
+    local spec = {
+        mod_id = 'multi_post_load',
+        title = 'Multi Post Load',
+        version = '0.1',
+        order = 50,
+        settings = { { key = 'flag', label = 'Flag', type = 'bool', default = false } },
+    }
+    local s1 = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    local s2 = dofile('mod/Data/luaversions/current/lua/ModSettings/Server.lua')
+    check(s1.register(spec), 's1 register')
+    s2.init()
+    local hits1, hits2 = 0, 0
+    s1.on_change('multi_post_load', 'flag', function(_, _, nv, ov)
+        check(nv == true and ov == false, 's1 saw exact false->true transition')
+        hits1 = hits1 + 1
+    end)
+    s2.on_change('multi_post_load', 'flag', function(_, _, nv, ov)
+        check(nv == true and ov == false, 's2 saw exact false->true transition')
+        hits2 = hits2 + 1
+    end)
+
+    -- Simulate PG_Load replacing _G.ModSettingsServer with deserialized state (stale handler_id=99).
+    local saved_tbl = copy_plain_table(env.ModSettingsServer)
+    saved_tbl.handler_id = 99
+    env.ModSettingsServer = copy_plain_table(saved_tbl)
+    sent = {}
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_REQUEST_SYNC', '')
+    end
+    check(
+        count_sync_values(sent) == 1,
+        'multi-instance post-PG_Load sync emits exactly one SYNC_VALUE (no duplicate)'
+    )
+
+    local set_payload = Registry.encode_set('multi_post_load', 'flag', true)
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_SET', set_payload)
+    end
+    check(hits1 == 1 and hits2 == 1, 'both non-cached Server instances fired local_listeners post-PG_Load')
+
+    -- Repeated in-session PG_Load of a table carrying an older claim tag re-claims cleanly without duplicate sync.
+    local saved_after = copy_plain_table(env.ModSettingsServer)
+    saved_after.handler_id = 77
+    env.ModSettingsServer = copy_plain_table(saved_after)
+    sent = {}
+    for i = 1, #net_handlers do
+        net_handlers[i]('MODSETTINGS_REQUEST_SYNC', '')
+    end
+    check(count_sync_values(sent) == 1, 'second in-session PG_Load re-claims cleanly with zero duplicate sync')
+
+    env.PGGame = saved_pggame
+    Server._reset_for_test()
+end
+
 run_registry_tests()
 run_codec_and_pending_tests()
 run_ui_and_rpc_tests()
 run_rebind_order_tests()
 run_pagination_tests()
+run_multi_instance_post_load_tests()
 print('test_mod_settings: OK')

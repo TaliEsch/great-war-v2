@@ -1493,6 +1493,8 @@ MODSETTINGS_SRV_WRITES = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
 }
 MODSETTINGS_SRV_READS = {
     "ModSettingsServer",
@@ -1502,6 +1504,8 @@ MODSETTINGS_SRV_READS = {
     "ModSettingsServer.handler_id",
     "ModSettingsServer.dispatch_seq",
     "ModSettingsServer.last_change",
+    "ModSettingsServer.vm_claim_tag",
+    "ModSettingsServer.vm_claim_seq",
     "PGGame",
     "PGGame.Register_Network_Message_Handler",
     "PGGame.Client_Send_Network_Message",

@@ -411,7 +411,11 @@ local function sync_ai_cheats(ai, tactical_return)
         return HOST.cheats
     end
     if tactical_return == true then
-        HOST.cheat_vstate.pending_tactical_return = true
+        if type(HOST.cheats_bridge.mark_battle_return) == 'function' then
+            HOST.cheats_bridge.mark_battle_return(HOST.cheat_vstate)
+        else
+            HOST.cheat_vstate.pending_tactical_return = true
+        end
     end
     HOST.cheat_vstate.in_sync = true
     local ok, resolved = pcall(

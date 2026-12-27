@@ -10,6 +10,7 @@ local local_listeners = {}
 local before_dispatch_hooks = {}
 local net_bound = false
 local bound_registry_tbl = nil
+local bound_vm_tag = nil
 local bound_handler_id = 0
 local persisted_loaded = false
 local local_notified_seq = 0
@@ -145,10 +146,18 @@ end
 local function ensure_live_primary(my_id)
     get_registry()
     if ModSettingsServer ~= bound_registry_tbl then
-        -- PG_Load replaced _G.ModSettingsServer with deserialized data; re-claim primary for this live VM.
+        -- PG_Load replaced _G.ModSettingsServer with deserialized data; claim primary once per live VM.
+        local claim_tag = tostring(bound_vm_tag) .. ':' .. tostring(ModSettingsServer)
+        if ModSettingsServer.vm_claim_tag ~= claim_tag then
+            local seq = tonumber(ModSettingsServer.dispatch_seq) or 0
+            ModSettingsServer.vm_claim_tag = claim_tag
+            ModSettingsServer.vm_claim_seq = seq
+            ModSettingsServer.handler_id = my_id
+            local_notified_seq = seq
+        else
+            local_notified_seq = tonumber(ModSettingsServer.vm_claim_seq) or 0
+        end
         bound_registry_tbl = ModSettingsServer
-        ModSettingsServer.handler_id = my_id
-        local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     end
 end
 
@@ -239,6 +248,7 @@ function M.init()
     end
     get_registry()
     bound_registry_tbl = ModSettingsServer
+    bound_vm_tag = tostring(ModSettingsServer)
     local_notified_seq = tonumber(ModSettingsServer.dispatch_seq) or 0
     local next_id = (tonumber(ModSettingsServer.handler_id) or 0) + 1
     ModSettingsServer.handler_id = next_id
@@ -351,6 +361,7 @@ function M._reset_for_test()
     before_dispatch_hooks = {}
     net_bound = false
     bound_registry_tbl = nil
+    bound_vm_tag = nil
     bound_handler_id = 0
     persisted_loaded = false
     local_notified_seq = 0
