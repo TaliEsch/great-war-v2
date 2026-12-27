@@ -446,7 +446,7 @@ local function test_battle2_and_early_exit()
     )
 end
 
-local function test_battle2_fixture_and_controls()
+local function test_battle2_fixture_positive()
     local both = make_signed_hg('DF_7_2', {
         CAPTURE_POINT_ALLIED_01_000 = 'F2',
         CAPTURE_POINT_GERMAN_01_000 = 'F1',
@@ -500,7 +500,13 @@ local function test_battle2_fixture_and_controls()
             ),
         'deferred 0.5 s timer places all 3 verified TEST trenches before SetObjectiveText'
     )
+end
 
+local function test_battle2_fixture_controls()
+    local both = make_signed_hg('DF_7_2', {
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+    })
     -- Negative: SetObjectiveText fires before 0.5 s timer -> disarms cleanly and logs fixture_late
     local late = run_case({
         german_side_a = true,
@@ -981,7 +987,8 @@ end
 test_battle1_immediate_and_delayed()
 test_single_call_guards_and_fallbacks()
 test_battle2_and_early_exit()
-test_battle2_fixture_and_controls()
+test_battle2_fixture_positive()
+test_battle2_fixture_controls()
 test_refusals()
 test_kv_faults_and_ineligible()
 test_real_march_freeze_and_storage()

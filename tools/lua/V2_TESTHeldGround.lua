@@ -228,14 +228,17 @@ local function probe_placement(german, site)
     return false, detail
 end
 
+local function create_failure_detail(why, german, site)
+    if why ~= nil then
+        return why
+    end
+    local _, probed = probe_placement(german, site)
+    return probed or 'nil'
+end
+
 local function verify_fixture_work(ref, why, site, allied, german, hg)
     if not ref or PGGame.Is_Object_Valid(ref) ~= true then
-        local detail = why
-        if detail == nil then
-            local _, probed = probe_placement(german, site)
-            detail = probed
-        end
-        stop('fixture_create', 'valid_ref', detail or 'nil')
+        stop('fixture_create', 'valid_ref', create_failure_detail(why, german, site))
         return nil
     end
     if type(PGGame.Get_Object_ID(ref)) ~= 'number' then
