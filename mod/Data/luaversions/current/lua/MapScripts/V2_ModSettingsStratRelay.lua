@@ -1,9 +1,10 @@
 -- Additive Strategic VictoryConditions relay for Mod Settings (`V2_ModSettingsStratRelay.lua`).
--- Wraps unmodified stock `MapScripts.TGW_Strategic_Victory_Conditions` (separate from
--- `FAR_STRATEGIC_EVENTS_FACTION_01` and March adapters) and forwards client `MODSETTINGS_*`
--- RPCs from this `"Server"` VM to `V2_BestAI_Strategic` via `PGServer.Send_AI_Function_Call`.
+-- Imports unmodified stock `MapScripts.TGW_Strategic_Victory_Conditions` (leaving `Main_Common`
+-- and all stock globals 100% untouched for `PG_Save`/`PG_Load`) and binds `MapRelay` at script
+-- load (before `PG_Load`) so both fresh campaigns and post-battle `PG_Load` returns receive
+-- client `MODSETTINGS_*` RPCs and forward updates to `V2_BestAI_Strategic` via `Send_AI_Function_Call`.
 
-if type(VictoryData) ~= 'table' or type(Main_Common) ~= 'function' then
+if type(VictoryData) ~= 'table' then
     require('MapScripts.TGW_Strategic_Victory_Conditions')
 end
 
@@ -23,10 +24,4 @@ local function find_strategic_ai_player()
     return nil
 end
 
-Main_Common = MapRelay.wrap_main_common(
-    Main_Common,
-    'strategic',
-    find_strategic_ai_player,
-    'V2_BestAI_Strat_OnModSetting',
-    RELAY_VSTATE
-)
+MapRelay.attach('strategic', find_strategic_ai_player, 'V2_ModSetting_Strat', RELAY_VSTATE)

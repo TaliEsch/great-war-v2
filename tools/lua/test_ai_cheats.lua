@@ -2479,16 +2479,72 @@ local function dispatch_server_msg(handlers, msg, param)
     end
 end
 
+local function build_function_index_table(sb)
+    -- Mirrors pglua/Utils/SaveLoad/Functions.lua: alphabetical key sort over sandbox globals.
+    local keys = {}
+    for k in pairs(sb) do
+        if type(k) == 'string' then
+            keys[#keys + 1] = k
+        end
+    end
+    table.sort(keys)
+    local by_idx, by_fn = {}, {}
+    for i = 1, #keys do
+        local v = sb[keys[i]]
+        if type(v) == 'function' and by_fn[v] == nil then
+            local idx = #by_idx + 1
+            by_idx[idx] = v
+            by_fn[v] = idx
+        end
+    end
+    return by_idx, by_fn, keys
+end
+
+local function simulate_pg_save_globals(sb, by_fn)
+    local saved = {}
+    for k, v in pairs(sb) do
+        if type(k) == 'string' and k ~= 'PGGame' and k ~= 'PGServer' and k ~= 'PGAI' and k ~= 'V2Engine' then
+            if type(v) == 'function' then
+                local idx = by_fn[v]
+                if idx ~= nil then
+                    saved[k] = { __pg_fn_idx = idx }
+                end
+            elseif type(v) == 'table' and k ~= 'math' and k ~= 'string' and k ~= 'table' and k ~= 'Misc' then
+                saved[k] = copy_engine_save(v)
+            elseif type(v) ~= 'table' and type(v) ~= 'userdata' then
+                saved[k] = v
+            end
+        end
+    end
+    return saved
+end
+
+local function simulate_pg_load_set_new_env(sb, saved_globals, new_by_idx)
+    -- Mirrors Sandbox:set_new_env(globals_table): wipes saved keys in localg and restores serialized entries.
+    for k, v in pairs(saved_globals) do
+        if type(v) == 'table' and type(v.__pg_fn_idx) == 'number' then
+            sb[k] = assert(new_by_idx[v.__pg_fn_idx], 'missing FunctionIndex ' .. tostring(v.__pg_fn_idx))
+        elseif type(v) == 'table' then
+            sb[k] = copy_engine_save(v)
+        else
+            sb[k] = v
+        end
+    end
+end
+
 local function verify_p234a_return_and_cross_save(
     v2_engine,
     kv_store,
     tac_ret_box,
     strat_ai_player,
-    saved_strat_ai,
-    saved_relay_ms,
+    saved_ai_globals,
+    saved_relay_globals,
     bridge_logs
 )
     local ret_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.50 }
+    -- Top-level script load runs BEFORE PG_Load while Is_Tactical_Return() == true; then PG_Load runs
+    -- set_new_env WITHOUT calling Main_Common() or InitializeAI(), and Is_Tactical_Return() is cleared.
+    tac_ret_box.val = true
     local strat_ai2 = make_strat_ai_sandbox(v2_engine, ret_attrs, strat_ai_player)
     local ret_rpc_calls = 0
     local strat_relay2, strat_h2, strat_c2 = make_map_relay_sandbox(
@@ -2497,15 +2553,17 @@ local function verify_p234a_return_and_cross_save(
         strat_ai_player,
         function(p, fn, ...)
             ret_rpc_calls = ret_rpc_calls + 1
-            expect(p == strat_ai_player and fn == 'V2_BestAI_Strat_OnModSetting', 'return RPC targets Strat AI')
+            expect(p == strat_ai_player and fn == 'V2_ModSetting_Strat', 'return RPC targets Strat AI')
             strat_ai2[fn](...)
         end
     )
-    tac_ret_box.val = true
-    strat_ai2.V2_BestAI_StratState = Util.copy(saved_strat_ai)
-    strat_relay2.ModSettingsServer = copy_engine_save(saved_relay_ms)
-    expect(strat_relay2.Main_Common() == 'stock_strat_ok', 'return Main_Common ran stock unchanged')
-    -- Replay real P234a 06:54:18,078 return sync BEFORE OnBattleReturn fires.
+    local ai2_by_idx = build_function_index_table(strat_ai2)
+    local relay2_by_idx = build_function_index_table(strat_relay2)
+    simulate_pg_load_set_new_env(strat_ai2, saved_ai_globals, ai2_by_idx)
+    simulate_pg_load_set_new_env(strat_relay2, saved_relay_globals, relay2_by_idx)
+    tac_ret_box.val = false -- consumed before Pause -> Options opens; top-level latch must survive!
+
+    -- Replay real P234a 06:54:18,078 return sync WITHOUT calling Main_Common() or InitializeAI().
     local ret_sandbox = parse_p234a_rpc_sandbox(
         '[0x0000030c]:12-27-2026 06:54:18,078|  LUA_RPC -- Sandbox: DATA\\SCRIPTS\\\\LUAVERSIONS\\CURRENT'
             .. '\\LUA\\MAPSCRIPTS\\TGW_STRATEGIC_VICTORY_CONDITIONS.LUA, Function: Server_Send_Network_Message'
@@ -2514,7 +2572,7 @@ local function verify_p234a_return_and_cross_save(
     dispatch_server_msg(strat_h2, 'MODSETTINGS_REQUEST_SYNC', '')
     expect(
         has_sync_val(strat_c2, 'supply_bonus', '50') and has_sync_val(strat_c2, 'fast_reinforce', false),
-        'return sync showed fast_reinforce=false and supply_bonus=50 before OnBattleReturn'
+        'same-kit PG_Load return synced fast_reinforce=false and supply_bonus=50 without Main_Common/InitializeAI'
     )
     expect(ret_rpc_calls == 0, 'return sync sent 0 AI RPCs')
     -- Reset Supply to preset on Strategic return -> single RPC restores exact 1.10 and adopts fast=false!
@@ -2533,7 +2591,7 @@ local function verify_p234a_return_and_cross_save(
     stale_t.kv_seq = 99
     stale_t.values.supply_bonus = '50'
     kv_store['v2.ai_cheats'] = CheatsRule.encode_kv(stale_t, CheatsData, 'T')
-    local save_b_ms = copy_engine_save(saved_relay_ms)
+    local save_b_ms = copy_engine_save(saved_relay_globals.ModSettingsServer)
     save_b_ms.values.v2_ai_cheats.supply_bonus = 'preset'
     save_b_ms.values.v2_ai_cheats.fast_reinforce = false
     save_b_ms.meta = { relay_nonce = 999999, relay_kv_seq = 1 }
@@ -2541,13 +2599,16 @@ local function verify_p234a_return_and_cross_save(
         error('sync must never forward RPCs')
     end)
     relay_b.ModSettingsServer = save_b_ms
-    relay_b.Main_Common()
     dispatch_server_msg(h_b, 'MODSETTINGS_REQUEST_SYNC', '')
     expect(
         has_sync_val(c_b, 'supply_bonus', 'preset') and has_sync_val(c_b, 'fast_reinforce', false),
         'MapRelay manual load of Save B rejected stale Campaign A / abandoned src=T KV'
     )
     local joined = table.concat(bridge_logs, '\n')
+    expect(
+        joined:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+        'loader log captured strat_return on same-kit PG_Load return'
+    )
     expect(
         joined:find(
             '%[V2_AICheats%] strat_attr attr=ResourceToSupplyConversionRate orig=1%.1000 applied=1%.1000',
@@ -2607,6 +2668,18 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     local strat_ai_player = { id = 'german_strat_ai' }
     local strat_attrs = { StrategicResourcesPerTurn = 110, ResourceToSupplyConversionRate = 1.10 }
     local strat_ai = make_strat_ai_sandbox(v2_engine, strat_attrs, strat_ai_player)
+    local _, ai1_by_fn, ai1_keys = build_function_index_table(strat_ai)
+    -- Verify V2_ModSetting_Strat sorts strictly after all existing V2_BestAI_Strat_* globals (0 index shift).
+    local mod_setting_idx = assert(ai1_by_fn[strat_ai.V2_ModSetting_Strat], 'V2_ModSetting_Strat indexed')
+    for i = 1, #ai1_keys do
+        local k = ai1_keys[i]
+        if k:sub(1, 16) == 'V2_BestAI_Strat_' and type(strat_ai[k]) == 'function' then
+            expect(
+                ai1_by_fn[strat_ai[k]] < mod_setting_idx,
+                'V2_ModSetting_Strat must sort after ' .. k .. ' to avoid FunctionIndex shifts'
+            )
+        end
+    end
     strat_ai.InitializeAI(1, 1)
 
     local strat_rpc_calls = {}
@@ -2617,6 +2690,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
             expect(type(strat_ai[fn_name]) == 'function', 'Strategic AI exposes global ' .. tostring(fn_name))
             strat_ai[fn_name](...)
         end)
+    local _, relay1_by_fn = build_function_index_table(strat_relay)
     expect(strat_relay.Main_Common() == 'stock_strat_ok' and strat_stock_calls() == 1, 'stock Strat Main_Common ran')
 
     -- 1. P234a 06:39:00,481: Pause -> Options -> MODS (sync only, 0 AI RPCs).
@@ -2653,8 +2727,8 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     expect(s_click2 == 'TGW_STRATEGIC_VICTORY_CONDITIONS.LUA', 'parsed P234a 06:40:11 sandbox')
     dispatch_server_msg(strat_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
     expect(#strat_rpc_calls == 2, 'Click 2 fired exactly 1 more AI RPC (total 2)')
-    local saved_strat_ai = Util.copy(strat_ai.V2_BestAI_StratState)
-    local saved_relay_ms = copy_engine_save(strat_relay.ModSettingsServer)
+    local saved_ai_globals = simulate_pg_save_globals(strat_ai, ai1_by_fn)
+    local saved_relay_globals = simulate_pg_save_globals(strat_relay, relay1_by_fn)
 
     -- 4. Tactical Battle: V2_BestAI_Tactical boots from KV, then P234a 06:50:27,224 Battle Options opens.
     local tac_ai_player = { id = 'german_tac_ai' }
@@ -2672,7 +2746,7 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     local tac_relay, tac_h, tac_c, tac_stock_calls =
         make_map_relay_sandbox('tactical', v2_engine, tac_ai_player, function(player, fn_name, ...)
             tac_rpc_calls = tac_rpc_calls + 1
-            expect(player == tac_ai_player and fn_name == 'V2_BestAI_Tac_OnModSetting', 'Tactical RPC targets Tac AI')
+            expect(player == tac_ai_player and fn_name == 'V2_ModSetting_Tac', 'Tactical RPC targets Tac AI')
             tac_ai[fn_name](...)
         end)
     expect(tac_relay.Main_Common() == 'stock_tac_ok' and tac_stock_calls() == 1, 'stock Tac Main_Common ran')
@@ -2693,14 +2767,14 @@ local function test_p234a_log_replay_and_three_sandbox_routing()
     expect(tac_rpc_calls == 1, 'Battle fast_reinforce OFF fired exactly 1 AI RPC')
     expect(tac_ai.DefenseManager.DefenseTick == 5 and tac_ai.AIData.DefensePulse == 5, 'Battle toggle restored 5s')
 
-    -- 6. Strategic Return (P234a 06:54:18,078) + cross-campaign/manual-load isolation.
+    -- 6. Strategic Return (P234a 06:54:18,078) via real PG_Load set_new_env + cross-save isolation.
     verify_p234a_return_and_cross_save(
         v2_engine,
         kv_store,
         tac_ret_box,
         strat_ai_player,
-        saved_strat_ai,
-        saved_relay_ms,
+        saved_ai_globals,
+        saved_relay_globals,
         bridge_logs
     )
     assert_p234a_loader_lines(bridge_logs)
@@ -2724,7 +2798,7 @@ local function test_map_relay_wrapper_composition()
             Send_AI_Function_Call = function(p, fn, k, v)
                 rpc_calls = rpc_calls + 1
                 expect(
-                    p == ai_player and fn == 'V2_BestAI_Tac_OnModSetting' and k == 'fast_reinforce' and v == true,
+                    p == ai_player and fn == 'V2_ModSetting_Tac' and k == 'fast_reinforce' and v == true,
                     'composed TacRelay RPC matched AI player and args'
                 )
             end,
@@ -2771,9 +2845,11 @@ local function test_map_relay_wrapper_composition()
     end
 
     -- Load V2_ModSettingsTacRelay TWICE (simulating non-caching require composition).
+    local orig_common = sb.Main_Common
     run_file_in_sandbox(sb, 'MapScripts/V2_ModSettingsTacRelay.lua')
     run_file_in_sandbox(sb, 'MapScripts/V2_ModSettingsTacRelay.lua')
     expect(stock_loads == 1, 'FAR_20x22_MAP_03 was imported ONLY ONCE (never clobbered prior wrappers)')
+    expect(sb.Main_Common == orig_common, 'TacRelay left stock Main_Common 100% untouched (no closure wrapper)')
     expect(sb.GamePhaseStarted_Handler() == 'firstfield_phase', 'FirstField phase hook intact')
     expect(sb.SetObjectiveText() == 'firstfield_obj', 'FirstField objective hook intact')
     expect(sb.CTrenchPauseTimer() == 'firstfield_pause', 'FirstField pause hook intact')
@@ -2802,7 +2878,7 @@ local function test_map_relay_wrapper_composition()
         PGServer = {
             Send_AI_Function_Call = function(p, fn)
                 cp_rpcs = cp_rpcs + 1
-                expect(p == cp_ai and fn == 'V2_BestAI_Strat_OnModSetting', 'CP campaign targeted Allied AI player')
+                expect(p == cp_ai and fn == 'V2_ModSetting_Strat', 'CP campaign targeted Allied AI player')
             end,
         },
     }, {
@@ -2819,8 +2895,13 @@ local function test_map_relay_wrapper_composition()
             return true
         end,
     })
+    local cp_stock_common = nil
     run_file_in_sandbox(cp_sb, 'MapScripts/V2_ModSettingsStratRelay.lua')
-    expect(cp_sb.Main_Common() == 'cp_stock_ok', 'CP StratRelay preserved stock Main_Common')
+    cp_stock_common = cp_sb.Main_Common
+    expect(
+        type(cp_stock_common) == 'function' and cp_stock_common() == 'cp_stock_ok',
+        'CP StratRelay kept stock Main_Common'
+    )
     dispatch_server_msg(cp_h, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'gold_bonus', '25'))
     expect(cp_rpcs == 1, 'CP StratRelay dispatched exactly 1 RPC to Allied AI player')
 end

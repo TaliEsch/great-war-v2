@@ -751,7 +751,7 @@ for bad in io os debug require TGWV2 PG_Import PGGame PGServer Misc V2Engine.KV_
     forbid 84 "return $bad"
 done
 
-accept 85 'PGServer.Send_AI_Function_Call(nil, "V2_BestAI_Strat_OnModSetting", "supply_bonus", "50")'
+accept 85 'PGServer.Send_AI_Function_Call(nil, "V2_ModSetting_Strat", "supply_bonus", "50")'
 reject incorrect_standard_library_use 'PGServer.Send_AI_Function_Call(nil, 123)' check_selene 85 -
 forbid 85 'PGServer.Send_AI_Function_Call = nil' W122 incorrect_standard_library_use
 for bad in io os debug V2Engine TGWV2 PG_Import loadfile Misc PGGame PGServer.Set_Object_Attribute PGServer.Kill_Object; do

@@ -1269,8 +1269,6 @@ def _map_callbacks(mod, source, name):
             }
         elif source == str(mod / package.LUA / "MapScripts/V2_Ground_Painted.lua"):
             offered = offered | {"Check_Weather"}
-        elif source == str(mod / package.LUA / "MapScripts/V2_ModSettingsTacRelay.lua"):
-            offered = offered | {"Main_Common"}
     return offered
 
 

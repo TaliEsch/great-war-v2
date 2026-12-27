@@ -475,9 +475,11 @@ local function arm_strategic_cheats()
 end
 
 ---Global `"ServerAI"` RPC receiver invoked by `V2_ModSettingsStratRelay` via `PGServer.Send_AI_Function_Call`.
+---Named `V2_ModSetting_Strat` so it sorts alphabetically after all `V2_BestAI_Strat_*` globals in
+---`SaveLoad/Functions.lua`, avoiding `FunctionIndex` shifts in existing saves.
 ---@param key string
 ---@param new_val any
-function V2_BestAI_Strat_OnModSetting(key, new_val)
+function V2_ModSetting_Strat(key, new_val)
     if HOST.cheats_bridge == nil or HOST.cheat_vstate.in_sync or not HOST.deps_ok then
         return
     end

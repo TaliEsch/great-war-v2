@@ -1,8 +1,9 @@
 -- Shared `"Server"` MapScript relay for Mod Settings (`ModSettings/MapRelay.lua`).
 -- Stock `PGGame.Server_Send_Network_Message` delivers only to `"Server"` VMs (MapScript and
--- VictoryConditions), never to `"ServerAI"` AI VMs. This module binds `ModSettings.Server` inside
--- a `"Server"` MapScript, refreshes UI values from `v2.ai_cheats` KV via `AICheatsBridge`, and
--- forwards each changed setting once to the AI VM via `PGServer.Send_AI_Function_Call` (`"ServerAI"`).
+-- VictoryConditions), never to `"ServerAI"` AI VMs. This module binds `ModSettings.Server` at
+-- script load (before `PG_Load`, without wrapping `Main_Common`), refreshes UI values from
+-- `v2.ai_cheats` KV via `AICheatsBridge`, and forwards each changed setting once to the AI VM
+-- via `PGServer.Send_AI_Function_Call` (`"ServerAI"`).
 -- Strictly `player_only`-clean (zero direct `V2Engine` globals).
 
 local Spec = require('ModSettings.Specs.V2_AICheatsSpec')
@@ -104,10 +105,17 @@ local function forward_to_ai(get_ai_player, ai_func_name, key, new_val)
     return false
 end
 
+local function ensure_spec_registered()
+    if Server.get(MOD_ID, 'gold_bonus') == nil then
+        Server.register(Spec)
+    end
+end
+
 local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
     if not vstate.before_bound then
         vstate.before_bound = true
         Server.on_before_dispatch(function(msg)
+            ensure_spec_registered()
             if msg == 'MODSETTINGS_REQUEST_SYNC' then
                 M.sync_from_kv(mode, vstate)
             elseif msg == 'MODSETTINGS_SET' then
@@ -135,7 +143,8 @@ local function bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
     end
 end
 
----Bind `ModSettings.Server` in this `"Server"` MapScript VM and forward AI Cheat updates once per click.
+---Bind `ModSettings.Server` network reception at script load (before `PG_Load`) and forward
+---each changed AI Cheat setting once to the AI VM via `PGServer.Send_AI_Function_Call`.
 ---@param mode 'strategic'|'tactical'
 ---@param get_ai_player fun(): any
 ---@param ai_func_name string
@@ -151,33 +160,9 @@ function M.attach(mode, get_ai_player, ai_func_name, vstate)
     if mode == 'strategic' then
         Bridge.latch_tactical_return(vstate)
     end
-    if not vstate.registered or Server.get(MOD_ID, 'gold_bonus') == nil then
-        Server.register(Spec)
-        vstate.registered = true
-    else
-        Server.rebind()
-    end
+    Server.init()
     bind_relay_listeners(mode, get_ai_player, ai_func_name, vstate)
-    M.sync_from_kv(mode, vstate)
     return true
-end
-
----Wrap an existing `Main_Common` callback so prior stock/V2 logic runs unchanged before relay attachment.
----@param prev_fn (fun(...: any): any)?
----@param mode 'strategic'|'tactical'
----@param get_ai_player fun(): any
----@param ai_func_name string
----@param vstate table
----@return fun(...: any): any
-function M.wrap_main_common(prev_fn, mode, get_ai_player, ai_func_name, vstate)
-    return function(...)
-        local res
-        if type(prev_fn) == 'function' then
-            res = prev_fn(...)
-        end
-        M.attach(mode, get_ai_player, ai_func_name, vstate)
-        return res
-    end
 end
 
 return M

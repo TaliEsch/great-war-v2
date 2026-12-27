@@ -926,7 +926,7 @@ end
 ---Global `"ServerAI"` RPC receiver invoked by `V2_ModSettingsTacRelay` via `PGServer.Send_AI_Function_Call`.
 ---@param key string
 ---@param new_val any
-function V2_BestAI_Tac_OnModSetting(key, new_val)
+function V2_ModSetting_Tac(key, new_val)
     local s = ensure_state()
     if s.disabled or HOST.CheatsBridge == nil or not is_normal_battle() then
         return
