@@ -422,7 +422,7 @@ return function(confirm, fixture, source, export)
         local id = tonumber(row:match('^(%d+),'))
         local marker = north[id] and 1 or 0
         for side, index in pairs({ ALLIED = marker, GERMAN = 1 - marker }) do
-            local expected = row:gsub(',ANY,', ',' .. side .. ','):gsub(',-1,', ',' .. index .. ',')
+            local expected = row:gsub(',ANY,', ',' .. side .. ','):gsub(',%-1,', ',' .. index .. ',')
             paired[#paired + 1] = expected
         end
     end
