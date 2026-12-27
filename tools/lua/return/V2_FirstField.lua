@@ -255,8 +255,6 @@ local function templates(early)
     for _, site in pairs(data.sites) do
         if site.early then
             mapped[site.early], mapped[site.instance], mapped[site.late] = true, true, true
-        elseif site.parent then
-            mapped[site.instance] = true
         elseif not site.stock then
             custom[site.instance] = true
         end

@@ -288,6 +288,10 @@ local function checkApproach(confirm, env, h, region)
     local key = env.Get_Instance_Name()
     confirm(env.FillTrenchDataByInstance() == 'base:' .. parents[region])
     confirm(env.InstanceInfo.GetTxtTagInstance(key) == 'title:' .. parents[region])
+    local clean = key:gsub('1916$', '1914')
+    local late = key:gsub('1916$', '1918')
+    confirm(env.InstanceInfo.GetBaseInstance(clean) == 'base:' .. parents[region]:gsub('_1916$', ''))
+    confirm(env.InstanceInfo.GetTxtTagInstance(late) == 'title:' .. parents[region]:gsub('1916$', '1918'))
     confirm(env.InstanceInfo.GetTxtTagInstance('other') == 'title:other')
     confirm(
         h.original.GetBaseInstance(key) == 'base:' .. key
@@ -463,7 +467,7 @@ local function fill(confirm, open, values, fault, configure, dated)
     local leaf = 'FAR_20X25_MAP_02_000_ALLIED_1918'
     local data = 'TrenchTemplates.FAR_20x25_MAP_02_TMP_FORT_A_01'
     if alias then
-        leaf = 'V2_METZ_D0_APPROACH_1916'
+        leaf = 'V2_METZ_D0_APPROACH_1918'
         data = 'TrenchTemplates.FAR_20x25_MAP_06_TMP_FORT_02'
     end
     local gun = alias and 'TURRET_FORT_MACHINE_GUN_GERMAN' or 'TURRET_FORT_CANNON_ALLIES'
@@ -527,7 +531,7 @@ local function fill(confirm, open, values, fault, configure, dated)
             if alias then
                 assert(
                     env.InstanceInfo.GetBaseInstance(env.Get_Instance_Name())
-                        == 'FAR_20X25_MAP_06_000_ALLIED_1916',
+                        == 'FAR_20X25_MAP_06_000_ALLIED_1918',
                     'wrong Metz parent'
                 )
             end

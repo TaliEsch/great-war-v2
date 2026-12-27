@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Other stock openings](docs/FRONT.md), offline.** Château-Thierry, Metz, Soissons, Stenay and Péronne now keep the same approach and use all three stages of wear. A new appearance does not add a battlefield or a second history. No play result.
+
 27 Dec · **[Thionville](docs/FRONT.md), offline.** At full strength the destination now selects Map 02 even when the border originally led to a different map. Its three appearances share one history. The other 40 selections stay fixed. No new play result.
 
 27 Dec · **[AI settings](docs/tests/ai-cheats.md), P234b · return lost.** On `c4d3407d` the Veteran AI’s Supply conversion rose from 0.3000 to 0.4091 and its battle Supply from 1,337 to 1,823. The reinforcement interval fell from five seconds to 2.5. Switching it off in battle restored five seconds, but the campaign page showed it on again. Resetting Supply restored 0.3000. No extra company observed. Clean exit, new `P234-RELAY` checkpoint. No verification credit.
@@ -118,7 +120,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.24 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.25 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
 **Next evidence:** Combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Check the missing battle-to-campaign setting only when the integrated build includes the page. No launch clearance from this ledger.
 

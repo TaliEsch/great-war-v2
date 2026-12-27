@@ -245,7 +245,9 @@ local function standing(t, offer, player)
     local function receipt(leaf)
         if site.early then
             local map = e.depth.field(e.depthData, field.region, field.depth, field.age, field.previous)
-            return map and map.instance == field.instance and (leaf == nil or leaf == map.instance)
+            return map
+                and map.instance == field.instance
+                and (leaf == nil or site.stock and leaf == map.instance)
         end
         return leaf == (site.stock and field.instance or nil)
     end

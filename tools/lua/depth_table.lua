@@ -24,7 +24,7 @@ local function probe(cfg)
     return 'schema=1\nregion,depth,faction,instance_name,marker\n' .. target .. ',2,ALLIED,' .. leaf .. ',-1\n'
 end
 
--- An authored replacement is unconditional. A stock family with an undated
+-- A custom landscape is unconditional. A stock family with an undated
 -- opening keeps the same three age bands even when another border supplied
 -- the original instance. Tables without such families stay on schema 1.
 local function campaign(cfg, rule)
@@ -39,6 +39,7 @@ local function campaign(cfg, rule)
             if site.early then
                 local band = rule.dates
                 local function add(instance, low, high)
+                    assert(#instance <= 128, 'long dated name')
                     local key = row(instance)
                     dates[key] = string.format(',%d,%d,%d', band.weight, low, high)
                     table.insert(rows, key)

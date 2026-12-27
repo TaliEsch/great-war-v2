@@ -36,6 +36,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
+VERSION_LOW = "25"
 FRONT = (
     "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
@@ -43,9 +44,9 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "71bd395b590d0073b04e7d83d8c4bf686016df811cffad367e3fef5fa4ff0673",
+    "V2_FirstField": "c2ecc67631eeaed00a17a14377542eafe4230c6e91f772f6759b3cae6c480ed8",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "c197931679b9d2583972bad63a4c0d68ad1005254d63b6a5554bc61ec0e98253",
+    "V2_MarchOrders": "4d95863a881471f0cfdd4bee0bb6267401d93d62e9fcea86123c71b0e49560ad",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -157,6 +158,8 @@ for _, route in pairs(data.routes) do
             assert(site.homeY * site.awayY < 0)
             if site.homeY > 0 then home, away = away, home end
             if site.parent then
+                local stem = assert(site.instance:match('^(V2_[A-Z_]+_D0_APPROACH)_1916$'))
+                assert(site.early == stem .. '_1914' and site.late == stem .. '_1918')
                 local side = assert(armies[route.attacker], 'unknown approach army')
                 assert(level == 1 and route.maximum == 4 and site.homeY * (side == 'ALLIED' and 1 or -1) < 0)
                 local family = assert(site.parent:match('^(.-)_000_' .. side .. '_1916$'))
@@ -198,8 +201,12 @@ def _sectors(rev, files):
         if "parent" in spec:
             # The dated stock variant supplies its own control, art and movement files.
             parent = spec["parent"].replace("X", "x", 1)
-            entry = ET.SubElement(entries, "Instance", Name=spec["leaf"], Variant=parent)
-            ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
+            pkg.require(parent.endswith("_1916") and spec["leaf"].endswith("_1916"))
+            for date, suffix in (("_1914", ""), ("_1916", "_1916"), ("_1918", "_1918")):
+                alias = spec["leaf"].removesuffix("_1916") + date
+                source = parent.removesuffix("_1916") + suffix
+                entry = ET.SubElement(entries, "Instance", Name=alias, Variant=source)
+                ET.SubElement(entry, "LuaMapScriptName").text = r"lua\MapScripts\V2_ApproachOrders.lua"
             continue
         path = f"maps/{name}/land.json"
         pins = pkg.snapshot(rev, [path])[path]
@@ -306,7 +313,7 @@ def assemble(rev, pair, order, art):
     pkg.verify_trial(files, pair, order, art)
     del files[pkg.RELIEF_XML]
     meta = ET.fromstring(files[pkg.META])
-    meta.find("ModInfo/VersionLow").text = "24"
+    meta.find("ModInfo/VersionLow").text = VERSION_LOW
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
