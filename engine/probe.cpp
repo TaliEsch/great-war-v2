@@ -54,6 +54,8 @@ struct WorkerScratch {
     std::array<char, client_host_spec::kMaxSpecBytes> raw_client_host_spec{};
     client_host_spec::ClientHostSpec client_host_layout{};
     spec::Step1Spec swap_layout{};
+    std::array<char, 768> disarmed_diag{};
+    DWORD disarmed_diag_len = 0;
 };
 WorkerScratch& worker_scratch() {
     static WorkerScratch scratch{};
@@ -348,12 +350,16 @@ bool arm_bridge_spec_step(const HostApi& api, Path& path, const ArmContext& ctx,
 bool arm_client_host_step(const HostApi& api, const Path& path, const ArmContext& ctx, ArmedStatus& status) {
     WorkerScratch& scratch = worker_scratch();
     const bridge_spec::BridgeSpec* bridge_ptr = nullptr;
+    SpecErr bridge_err = SpecErr::kNone;
     if (scratch.client_host_layout.enable_bridge != 0UL) {
         Path bridge_path = path;
-        if (sibling(bridge_path, L"client_bridge.spec") && read_bridge_spec(bridge_path, scratch) == SpecErr::kNone) {
+        bridge_err =
+            sibling(bridge_path, L"client_bridge.spec") ? read_bridge_spec(bridge_path, scratch) : SpecErr::kOpen;
+        if (bridge_err == SpecErr::kNone) {
             bridge_ptr = &scratch.bridge_layout;
         }
     }
+    scratch.disarmed_diag_len = 0UL;
     const ObserveArgs args{
         .log = ctx.log,
         .line1 = ctx.line1.data(),
@@ -361,6 +367,10 @@ bool arm_client_host_step(const HostApi& api, const Path& path, const ArmContext
         .mode = RunMode::kClientHost,
         .bridge_layout = bridge_ptr,
         .client_host_layout = &scratch.client_host_layout,
+        .client_bridge_spec_err = bridge_err,
+        .disarmed_diag = scratch.disarmed_diag.data(),
+        .disarmed_diag_cap = static_cast<DWORD>(scratch.disarmed_diag.size()),
+        .disarmed_diag_len = &scratch.disarmed_diag_len,
     };
     status.obs = api.observe(&args);
     return status.obs.armed != 0UL;
@@ -504,12 +514,18 @@ bool run_armed_step(const Path& exe, HMODULE self, HANDLE log, DWORD step, HostK
         static_cast<void>(CloseHandle(log));
         return false;
     }
+    worker_scratch().disarmed_diag_len = 0UL;
     const std::string_view line1_view(line1.data(), static_cast<size_t>(line1_len));
     const ArmContext ctx{.step = step, .kind = kind, .log = log, .line1 = line1_view};
     if (status.path_ok != 0 && spec_ready && status.pin.matched != 0 && try_arm_step(path, ctx, status)) {
         return true;
     }
-    const bool wrote = record_disarmed(log, line1_view, step, kind, status);
+    bool wrote = record_disarmed(log, line1_view, step, kind, status);
+    const WorkerScratch& scratch = worker_scratch();
+    if (wrote && kind == HostKind::kClient && scratch.disarmed_diag_len != 0UL &&
+        scratch.disarmed_diag_len <= scratch.disarmed_diag.size()) {
+        wrote = write_flushed(log, scratch.disarmed_diag.data(), scratch.disarmed_diag_len);
+    }
     return CloseHandle(log) != 0 && wrote;
 }
 bool run_client_bridge(const Path& exe, HMODULE self) {

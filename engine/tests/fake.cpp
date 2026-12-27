@@ -54,9 +54,9 @@ constexpr bool length_check() {
     std::array<char, MAX_PATH> text{};
     text.fill('x');
     std::ranges::copy(std::string_view("Z:\\"), text.begin());
-    for (const std::size_t length : {238U, 239U}) {
+    for (const std::size_t length : {231U, 232U}) {
         std::ranges::copy(kEnd, text.begin() + static_cast<std::ptrdiff_t>(length - kEnd.size()));
-        if (tgwv2::marker::route({text.data(), length}, "P1") != (length == 238U)) {
+        if (tgwv2::marker::route({text.data(), length}, "P1") != (length == 231U)) {
             return false;
         }
     }
@@ -530,11 +530,12 @@ int wait_for_workshop_log_line() {
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
            mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes" ||
-           mode == "client-core-disabled";
+           mode == "client-core-disabled" || mode == "client-stale-latch";
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
-    if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled") {
+    if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled" ||
+        mode == "client-stale-latch") {
         return tgwv2::fake_step3::verify_client_bridge(
             step3_base.orig_cg, step3_base.orig_lc,
             {.log_only = mode == "client-positive", .core_loaded = mode != "client-core-disabled"});

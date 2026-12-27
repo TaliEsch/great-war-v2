@@ -307,6 +307,9 @@ struct ObserveHost {
     bool client_only = false;
 };
 inline constexpr DWORD kClientHostAbi = 1UL;
+// Versioned host interface passed to client plugins (held_ground, scars) during tgwv2_client_module_arm.
+// - install_hook and read_spec_key are init-time-only (valid only during tgwv2_client_module_arm).
+// - write_log is for runtime hooks after arming completes (do not invoke during tgwv2_client_module_arm).
 struct ClientHostApi {
     DWORD abi = 0;
     DWORD size = 0;
@@ -332,6 +335,10 @@ struct ObserveArgs {
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
     const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
     const client_host_spec::ClientHostSpec* client_host_layout = nullptr;
+    SpecErr client_bridge_spec_err = SpecErr::kNone;
+    char* disarmed_diag = nullptr;
+    DWORD disarmed_diag_cap = 0;
+    DWORD* disarmed_diag_len = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -464,17 +471,13 @@ inline bool valid_observe_host(const ObserveHost* host, DWORD expected_image_siz
            kRevision == host->revision && host->image_base != nullptr && host->image_size == expected_image_size &&
            host->install_hook != nullptr && host->write_log != nullptr;
 }
-inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
-    if (host.write_log == nullptr || body.empty()) {
-        return;
+inline std::size_t format_utc_log_line(std::array<char, 768>& line, std::string_view body) {
+    constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
+    if (body.empty() || body.size() + kPrefix + 1U >= line.size()) {
+        return 0U;
     }
     SYSTEMTIME t{};
     GetSystemTime(&t);
-    constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
-    std::array<char, 768> line{};
-    if (body.size() + kPrefix + 1U >= line.size()) {
-        return;
-    }
     const auto put2 = [&](std::size_t pos, WORD val) {
         line[pos] = static_cast<char>('0' + ((val / 10U) % 10U));
         line[pos + 1U] = static_cast<char>('0' + (val % 10U));
@@ -500,7 +503,17 @@ inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
     std::ranges::copy(body, line.begin() + static_cast<std::ptrdiff_t>(kPrefix));
     const std::size_t total = kPrefix + body.size();
     line[total] = '\n';
-    static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(total + 1U)));
+    return total + 1U;
+}
+inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
+    if (host.write_log == nullptr) {
+        return;
+    }
+    std::array<char, 768> line{};
+    const std::size_t len = format_utc_log_line(line, body);
+    if (len != 0U) {
+        static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(len)));
+    }
 }
 inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     DWORD written = 0;
