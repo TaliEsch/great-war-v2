@@ -221,7 +221,8 @@ local function make_tactical_world(kv_api, field, human_is_f1)
     set_pos_mask(500, -9000, 1)
     set_pos_mask(500, 9000, 2)
     local capture_handlers, state_handlers, timer_state = {}, {}, { started = 0, stopped = 0, active = false }
-    local spawned_markers, removed_works, next_marker_id = {}, {}, 9000
+    local shown_notices, hidden_notices, removed_works = {}, {}, {}
+    local spawn_attempts = { count = 0 }
     local clock_rem = { value = nil }
 
     local host = {
@@ -238,13 +239,17 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         set_owner = function(obj, p)
             obj.owner = p
         end,
-        spawn_marker = function(player, kind, x, y)
-            next_marker_id = next_marker_id + 1
-            local m =
-                reg_obj({ id = next_marker_id, owner = player, unit_type = kind, x = x, y = y, states = {} })
-            buildings[#buildings + 1] = m
-            spawned_markers[#spawned_markers + 1] = { id = m.id, player = player, kind = kind, x = x, y = y }
-            return m
+        -- Sentinel: runtime must never attempt to spawn marker objects even if a host provides the callback.
+        spawn_marker = function()
+            spawn_attempts.count = spawn_attempts.count + 1
+            return nil
+        end,
+        show_notice = function(text)
+            shown_notices[#shown_notices + 1] = { text = text }
+            return true
+        end,
+        hide_notice = function()
+            hidden_notices[#hidden_notices + 1] = true
         end,
         remove_work = function(oid)
             removed_works[#removed_works + 1] = oid
@@ -404,7 +409,9 @@ local function make_tactical_world(kv_api, field, human_is_f1)
         state_handlers = state_handlers,
         clock_rem = clock_rem,
         timer_state = timer_state,
-        spawned_markers = spawned_markers,
+        shown_notices = shown_notices,
+        hidden_notices = hidden_notices,
+        spawn_attempts = spawn_attempts,
         removed_works = removed_works,
         add_building = function(id, owner, unit_type, x, y, mask)
             set_pos_mask(x, y, mask or 0)
@@ -840,11 +847,14 @@ local function make_stock_timer_clock()
     return clock
 end
 
-local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, on_attach)
+local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, on_attach, on_deploy)
     local env = sandbox()
     env.require = function(name)
         if name == 'MapScripts.V2_FirstField' then
-            return function(_, _, _, _, bind_hg)
+            return function(deploy_fn, _, _, _, bind_hg)
+                if type(on_deploy) == 'function' then
+                    on_deploy(deploy_fn)
+                end
                 bind_hg({
                     bridge = function()
                         return link.api, w.host.game
@@ -898,8 +908,9 @@ local function make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs
     env.PGGame = w.host.game
     env.PGServer = setmetatable({
         Set_Owner_Player = w.host.set_owner,
-        Create_Object = function(p, kind, x, y)
-            return w.host.spawn_marker(p, kind, x, y)
+        Create_Object = function()
+            w.spawn_attempts.count = w.spawn_attempts.count + 1
+            return nil
         end,
     }, { __index = w.host.server })
     env.V2Engine = {
@@ -1088,20 +1099,13 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     w.add_building(401, w.p_f1, 'FIRING_TRENCH_BASIC', 2500, 4000, 0)
     local d = assert(HGRuntime.open(senv, w.host), 'area-rules runtime opens')
 
-    -- Rules (2a) & (3a): 2 SpawnNotice markers (G1 magnet + G2 CP fallback) + 2 NoBuild_Zone markers (G1, G2)
-    check(#w.spawned_markers == 4, 'spawned 2 spawn notices + 2 no-build zones')
+    -- Safe Pre-Battle HUD notice shown without spawning any XML marker objects
+    check(#w.shown_notices == 1, 'shown 1 Pre-Battle HUD notice')
     check(
-        w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[1].x == 2300,
-        'G1 notice placed on flank magnet'
+        w.shown_notices[1].text == 'Held flags: max 4 infantry, no tanks' and #w.shown_notices[1].text <= 38,
+        'Pre-Battle HUD notice shows plain-English held-flag unit limits'
     )
-    check(
-        w.spawned_markers[2].kind == 'V2_HeldGround_SpawnNotice' and w.spawned_markers[2].x == 0,
-        '0-magnet G2 notice placed on CP'
-    )
-    check(
-        w.spawned_markers[3].kind == 'V2_HeldGround_NoBuild_Zone' and w.spawned_markers[3].player == w.p_env,
-        'G1 no-build zone owned by env player'
-    )
+    check(has_log(logs, 'HG notice shown text=Held flags: max 4 infantry, no tanks'), 'HG notice shown logged')
     check(#w.ai_calls >= 1 and #w.ai_calls[1].ctx.zones == 2, 'AI context carries 2 held-ground zones')
 
     -- Protected restored work (from Deep Front Push.back via protect_work) is NEVER rolled back
@@ -1144,9 +1148,11 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
     )
     verify_paid_turn_gate(d)
 
-    -- Markers are cleaned up before live battle so they never leak into battle or native tactical cache
+    -- HUD notice clears cleanly on entering live battle
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
-    check(#w.removed_works == 5, 'all 4 spawned markers removed at battle start')
+    check(#w.hidden_notices == 1, 'Pre-Battle HUD notice hidden at battle start')
+    check(#w.removed_works == 1, 'no extra object removals at battle start')
+    check(w.spawn_attempts.count == 0, 'zero marker spawn attempts across full Pre-Battle/Battle lifecycle')
 end
 
 local function test_deferred_nobuild_during_deep_front_restore()
@@ -1156,11 +1162,8 @@ local function test_deferred_nobuild_during_deep_front_restore()
         return restoring
     end
     local d = assert(HGRuntime.open(senv, w.host), 'restoring runtime opens')
-    -- Spawn notice appears immediately, but NoBuild_Zone waits until host.is_restoring() flips false
-    check(
-        #w.spawned_markers == 1 and w.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice',
-        'NoBuild_Zone deferred while Push.back restores'
-    )
+    -- HUD notice appears immediately, while script no-build audit waits until host.is_restoring() flips false
+    check(#w.shown_notices == 1, 'HUD notice shown while Push.back restores')
     local restored = w.add_building(501, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
     d.protect_work(restored)
     local sneaky_new = w.add_building(502, w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
@@ -1168,48 +1171,39 @@ local function test_deferred_nobuild_during_deep_front_restore()
     for _ = 1, 20 do
         d.on_tick(1)
     end
-    check(#w.spawned_markers == 1 and #w.removed_works == 0, 'nothing removed while restore is still active')
-    -- When Push.back finishes (is_restoring -> false), NoBuild_Zone spawns and sneaky build is removed,
+    check(#w.removed_works == 0, 'nothing removed while restore is still active')
+    -- When Push.back finishes (is_restoring -> false), script no-build arms and sneaky build is removed,
     -- while Deep Front protected work 501 (and any in-place upgrade at its site) stays untouched!
     restoring = false
     d.on_tick(1)
-    check(
-        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
-        'NoBuild_Zone spawned when restore finishes'
-    )
     check(
         #w.removed_works == 1 and w.removed_works[1] == 502,
         'sneaky pre-restore build removed; restored kept'
     )
 
-    -- Closing during PRE_BATTLE removes all remaining markers before native caching
+    -- Closing during PRE_BATTLE clears the HUD notice cleanly
     d.on_close()
-    check(#w.removed_works == 3, 'on_close cleans up both markers during PRE_BATTLE')
+    check(#w.hidden_notices == 1, 'on_close hides HUD notice during PRE_BATTLE')
+    check(w.spawn_attempts.count == 0, 'zero marker spawn attempts across deferred restore')
 
-    -- Flank magnet spawn failure logs one-shot fault and falls back to CP position
+    -- Failing HUD notice logs a one-shot fault without breaking cap, magnet lock, no-build, or paid-turn rules
     local logs_fb, senv_fb, _, _, w_fb = make_verdun_g1_case(15, true)
     w_fb.add_magnet(901, 2300, 4200, 16, w_fb.p_f2)
-    local real_spawn = w_fb.host.spawn_marker
-    local fail_first = true
-    w_fb.host.spawn_marker = function(player, kind, x, y)
-        if fail_first and kind == 'V2_HeldGround_SpawnNotice' then
-            fail_first = false
-            return nil
-        end
-        return real_spawn(player, kind, x, y)
+    w_fb.host.show_notice = function()
+        error('hud unavailable')
     end
-    local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'fallback runtime opens')
-    check(
-        w_fb.spawned_markers[1].kind == 'V2_HeldGround_SpawnNotice' and w_fb.spawned_markers[1].x == 2000,
-        'failed flank notice falls back to CP'
-    )
-    local marker_fault = false
+    local d_fb = assert(HGRuntime.open(senv_fb, w_fb.host), 'notice-fault runtime still opens')
+    local notice_fault = false
     for _, line in ipairs(logs_fb) do
-        if line:find('HG fault marker:', 1, true) then
-            marker_fault = true
+        if line:find('HG fault notice:', 1, true) then
+            notice_fault = true
         end
     end
-    check(marker_fault, 'failed marker spawn logged fault once')
+    check(notice_fault, 'failed HUD notice logged fault once')
+    check(d_fb.can_edit_work(2500, 4000) == false, 'paid-turn guard still active on notice fault')
+    local sneaky_fb = w_fb.add_building(902, w_fb.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d_fb.on_work({ Object = sneaky_fb })
+    check(#w_fb.removed_works == 1 and w_fb.removed_works[1] == 902, 'script veto still active on notice fault')
     d_fb.on_close()
     check(#logs >= 1, 'restore logs recorded')
 end
@@ -1266,7 +1260,7 @@ end
 
 local function test_baseline_failure_latches_removal_and_protects_non_trench()
     -- Case 1: transient Collect failure at open() followed by success later must latch removal OFF,
-    -- protecting ALL old works while keeping passive NoBuild_Zone marker and paid-turn veto active.
+    -- protecting ALL old works while keeping HUD notice and paid-turn veto active.
     local logs, senv, link, _, w = make_verdun_g1_case(14, true)
     local old_work = w.add_building(601, w.p_f1, 'FIRING_TRENCH_BASIC', 2400, 4000, 0)
     local real_collect = w.host.game.Collect_Objects_By_Classification
@@ -1279,8 +1273,8 @@ local function test_baseline_failure_latches_removal_and_protects_non_trench()
     end
     local d = assert(HGRuntime.open(senv, w.host), 'runtime opens despite baseline failure')
     check(
-        #w.spawned_markers == 2 and w.spawned_markers[2].kind == 'V2_HeldGround_NoBuild_Zone',
-        'passive markers still spawned after baseline failure'
+        #w.shown_notices == 1 and w.shown_notices[1].text == 'Held flag: max 4 infantry, no tanks',
+        'HUD notice still shown after baseline failure'
     )
     check(d.can_edit_work(2400, 4000) == false, 'passive paid-turn veto stays active')
     -- Collect recovers on later ticks/signals: removal must stay latched OFF so old work 601 is NEVER deleted
@@ -1826,6 +1820,186 @@ local function test_march_orders_decision_wrapper_and_same_vm_cleanup()
     d2.on_close()
 end
 
+local function make_hud_spy()
+    local spy = { row1 = nil, row2 = nil, visible = nil, calls = 0 }
+    local misc = {
+        ListBoxText_Set_Text = function(box, row, text, translate)
+            check(box == 'designerTextListBox' and translate == false, 'exact designerTextListBox contract')
+            spy.calls = spy.calls + 1
+            if row == 'designerTextListBoxrow1' then
+                spy.row1 = text
+            elseif row == 'designerTextListBoxrow2' then
+                spy.row2 = text
+            else
+                error('unexpected HUD row: ' .. tostring(row))
+            end
+        end,
+        ListBoxText_Set_Hidden = function(group, hidden)
+            check(
+                group == 'designerTextGroup' and type(hidden) == 'boolean',
+                'exact designerTextGroup contract'
+            )
+            spy.visible = not hidden
+        end,
+    }
+    return spy, misc
+end
+
+local function make_hud_march_case(field, has_flag, human_is_f1)
+    local logs = {}
+    local senv = make_standing_env(logs, false)
+    local link = make_kv_link(30, logs)
+    local ticket = 'DF_HUD_1'
+    link.kv['df.in'] = ticket
+    if has_flag then
+        local key = HG.kv_key(field.region, field.depth, HGData)
+        link.kv[key] = HG.encode_packet(ticket, {
+            region = field.region,
+            depth = field.depth,
+            instance = field.instance,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+    end
+    local w = make_tactical_world(link.api, field, human_is_f1)
+    local clock, global_sigs, obj_sigs = make_stock_timer_clock(), {}, {}
+    local captured_spec, captured_deploy = nil, nil
+    local env = make_march_orders_env(senv, link, w, clock, global_sigs, obj_sigs, function(spec)
+        captured_spec = spec
+    end, function(deploy_fn)
+        captured_deploy = deploy_fn
+    end)
+    local spy, misc = make_hud_spy()
+    env.Misc = misc
+    loader('tools/lua/return/V2_MarchOrders.lua', env)
+    return {
+        senv = senv,
+        link = link,
+        w = w,
+        ticket = ticket,
+        spec = assert(captured_spec, 'captured spec'),
+        deploy_fn = assert(captured_deploy, 'captured deploy'),
+        spy = spy,
+        logs = logs,
+    }
+end
+
+local function run_march_offer_with_hud(c, field, attacking)
+    local captured_notice = nil
+    c.senv.deployment = {
+        open = function(_, _, host)
+            captured_notice = host.notice
+            return {
+                tick = function() end,
+                answer = function() end,
+                selection = function() end,
+                close = function() end,
+            }
+        end,
+    }
+    local p_att = attacking and c.w.side_a.PlayerRef or c.w.side_b.PlayerRef
+    local p_def = attacking and c.w.side_b.PlayerRef or c.w.side_a.PlayerRef
+    local mhost = {
+        guard = function()
+            return true
+        end,
+        role = function()
+            return p_att, p_def, attacking
+        end,
+        game = c.w.host.game,
+        link = c.link.api,
+        locate = c.w.host.locate,
+    }
+    local drv = assert(c.deploy_fn(c.senv, mhost, { target = field, standing = false }), 'deploy driver')
+    return drv, assert(captured_notice, 'captured march notice')
+end
+
+local function test_march_orders_held_hud_contract()
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+    }
+    -- 1) 1 restored flag, custom field, held-only (no March offer): keeps heading + row 2, hides at Begin
+    local c1 = make_hud_march_case(verdun, true, false)
+    local d1 = assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket))
+    check(
+        c1.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c1.spy.row2 == 'Held flag: max 4 infantry, no tanks'
+            and c1.spy.visible == true,
+        'held-only custom field preserves heading and shows unit limit on row 2'
+    )
+    d1.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c1.spy.visible == false, 'held-only HUD hides at Begin')
+    check(c1.w.spawn_attempts.count == 0, 'V2_MarchOrders makes zero Create_Object attempts')
+
+    -- 2) 0 restored flags on custom field: HUD completely untouched
+    local c0 = make_hud_march_case(verdun, false, false)
+    local d0 = assert(c0.spec.open(c0.senv, c0.link.api, c0.w.host.game, c0.w.host.locate, c0.ticket))
+    check(c0.spy.calls == 0 and c0.spy.visible == nil, 'no restored flags leaves HUD untouched')
+    d0.on_close()
+
+    -- 3) 1 restored flag on stock field (native heading), held-only: row1 untouched, row2 shows limit, hides at Begin
+    local stock_field = {
+        region = 32,
+        depth = 1,
+        instance = 'FAR_20X25_MAP_02_000_ALLIED_1916',
+        previous = 0,
+        attacker = 'Faction1_Strategic',
+        defender = 'Faction2_Strategic',
+    }
+    local c3 = make_hud_march_case(stock_field, true, true)
+    local d3 = assert(c3.spec.open(c3.senv, c3.link.api, c3.w.host.game, c3.w.host.locate, c3.ticket))
+    check(
+        c3.spy.row1 == nil and c3.spy.row2 == 'Held flag: max 4 infantry, no tanks' and c3.spy.visible == true,
+        'held-only stock field leaves native row1 untouched and shows limit on row 2'
+    )
+    d3.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c3.spy.visible == false, 'held-only stock HUD hides at Begin')
+
+    -- 4) Custom field WITH live March offer on row2: March keeps row2, Held replaces custom row1, restores on close
+    local c4 = make_hud_march_case(verdun, true, false)
+    local d4 = assert(c4.spec.open(c4.senv, c4.link.api, c4.w.host.game, c4.w.host.locate, c4.ticket))
+    local m4, show4 = run_march_offer_with_hud(c4, verdun, true)
+    show4('Orders')
+    check(
+        c4.spy.row1 == 'Held flag: max 4 infantry, no tanks'
+            and c4.spy.row2 == 'Orders'
+            and c4.spy.visible == true,
+        'live March offer stays on row2 while Held limit replaces custom heading on row1'
+    )
+    m4.close()
+    check(
+        c4.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c4.spy.row2 == 'Held flag: max 4 infantry, no tanks'
+            and c4.spy.visible == true,
+        'closing March restores custom heading + Held limit on row2 during Pre-Battle'
+    )
+    d4.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c4.spy.visible == false, 'combined custom HUD hides at Begin')
+
+    -- 5) Stock field WITH live March offer on row2: native row1 untouched, March keeps row2, Held returns on close
+    local c5 = make_hud_march_case(stock_field, true, true)
+    local d5 = assert(c5.spec.open(c5.senv, c5.link.api, c5.w.host.game, c5.w.host.locate, c5.ticket))
+    local m5, show5 = run_march_offer_with_hud(c5, stock_field, true)
+    show5('Orders')
+    check(
+        c5.spy.row1 == nil and c5.spy.row2 == 'Orders' and c5.spy.visible == true,
+        'stock field with live March offer never overwrites native row1 or live row2'
+    )
+    m5.close()
+    check(
+        c5.spy.row1 == nil and c5.spy.row2 == 'Held flag: max 4 infantry, no tanks' and c5.spy.visible == true,
+        'closing March on stock field restores Held limit on row2'
+    )
+    d5.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c5.spy.visible == false, 'combined stock HUD hides at Begin')
+end
+
 test_full_roundtrip_and_six_proving_logs()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
@@ -1841,4 +2015,5 @@ test_autoresolve_holder_and_quiet_star_retirement()
 test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
+test_march_orders_held_hud_contract()
 print('test_held_ground_runtime: PASS')

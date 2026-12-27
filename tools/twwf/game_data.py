@@ -1543,7 +1543,6 @@ def _extra_local_calls(mod, calls):
             "PGGame.Get_Trench_Occupation",
             "PGGame.Get_Trench_Max_Occupation",
             "PGServer.Request_Create_Structure",
-            "PGServer.Create_Object",
             "PGServer.Set_Capture_Point_Owning_Team",
             "PGServer.Set_Object_Attribute",
             "PGServer.Remove_Object_State",
