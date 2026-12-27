@@ -284,6 +284,8 @@
       "width_u": 240,
       "surface": "gravel",
       "source": "IGN État-major 1820–1866",
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R07.",
       "pts_xy": [
         [-1360, -15660],
         [40, -14300],

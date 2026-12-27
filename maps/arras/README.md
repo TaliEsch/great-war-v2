@@ -56,3 +56,20 @@ These are survey checks, **not** a promise of an issued start. Keep the
 trench grade ceiling at 0.154. Check the rendered layers and both sets
 of paid positions before the editor. Use the open plateau family on both
 fields rather than changing the surface at the limit of the ridge woods.
+
+## Forks and relief to verify before saving
+
+R08 starts on R07 beyond the southern limit of play. R16 finishes on
+R01, 440 units short of the east edge of D1. Pin those two junctions
+against automatic rim projection. Keep full widths through the fork;
+there is no extra arm to the rim. Review R12 at the transfer against
+the *built* parent, not a new spline across the old ground.
+
+The first dry survey kept four measured depressions but obscured the
+crest under unrelated knolls. **Not cleared for the editor.** Compare
+the revised relief with the IGN section across Hill 145. Keep a clear
+rise from the German plain below La Folie to the high Allied position,
+then a broad plateau. Protect the mine chain from extra shell pockets.
+Check the slope of each paid position again on the actual terrain; move
+a start rather than cutting into the scarp. These layouts describe the
+paper survey only, not a saved battlefield or a campaign binding.
