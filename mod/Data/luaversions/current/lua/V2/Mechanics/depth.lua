@@ -97,6 +97,14 @@ local function labelled(site)
     return type(site.title) == 'string' and site.title:match('%S') ~= nil and #site.title <= 28
 end
 
+-- Only original terrain and its regional aliases change with the front's age.
+local function datedSurface(site)
+    if site.stock or site.parent then
+        return distinct(site.instance, site.late)
+    end
+    return site.late == nil
+end
+
 ---@param site V2DepthSite
 ---@return boolean
 local function anchored(site)
@@ -105,7 +113,7 @@ local function anchored(site)
         and site.instance ~= ''
         and labelled(site)
         and (site.stock == nil or type(site.stock) == 'boolean')
-        and ((site.stock or site.parent) and distinct(site.instance, site.late) or not site.stock and not site.parent and site.late == nil)
+        and datedSurface(site)
         and finite(site.homeX)
         and finite(site.homeY)
         and finite(site.awayX)
