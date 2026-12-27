@@ -455,7 +455,7 @@ local function arm_grid_after_template()
         return
     end
     local cp_x, cp_y = resolve_target_cps(ctx)
-    if not cp_x then
+    if not cp_x or not cp_y then
         return
     end
     local bit_g1, mask_g1 = discover_region_bit(REGION_G1)

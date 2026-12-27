@@ -257,7 +257,8 @@ local function make_bellicourt_env(opts)
         end
         return 'ev_ok'
     end
-    env.GamePhaseStarted_Handler = function(_data)
+    env.GamePhaseStarted_Handler = function(data)
+        check(type(data) == 'table', 'phase event table')
         return 'phase_ok'
     end
     loader(SCRIPT_PATH, env)
