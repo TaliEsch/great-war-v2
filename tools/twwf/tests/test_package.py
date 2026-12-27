@@ -2943,6 +2943,11 @@ class FinishTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package._about(rev, turn)
 
+    def test_work_veto_is_not_a_general_player_permission(self):
+        for name in (b"Add_Work_Veto_Circle", b"Clear_Work_Veto_Circles"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                package.player_only({"check.lua": b"return api." + name})
+
     def test_landing_read_only(self):
         with patch.object(package, "_allied_instance", return_value="CAMPAIGN_STRATEGIC_ALLIES_01"):
             files = package.landing_files("HEAD")

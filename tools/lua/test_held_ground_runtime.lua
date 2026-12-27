@@ -1880,6 +1880,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1)
         ticket = ticket,
         spec = assert(captured_spec, 'captured spec'),
         deploy_fn = assert(captured_deploy, 'captured deploy'),
+        engine = env.V2Engine,
         spy = spy,
         logs = logs,
     }
@@ -2000,7 +2001,188 @@ local function test_march_orders_held_hud_contract()
     check(c5.spy.visible == false, 'combined stock HUD hides at Begin')
 end
 
+local function veto_spy(host)
+    local spy = { circles = {}, adds = 0, clears = 0 }
+    host.clear_work_veto = function()
+        spy.clears = spy.clears + 1
+        if spy.no_clear then
+            return nil, 'ERR_UNAVAILABLE'
+        end
+        spy.circles = {}
+        return true
+    end
+    host.add_work_veto = function(x, y, r)
+        spy.adds = spy.adds + 1
+        spy.circles[#spy.circles + 1] = { x = x, y = y, r = r }
+        return true, #spy.circles
+    end
+    return spy
+end
+
+local function open_veto_case(c)
+    return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+end
+
+local function test_work_veto_lifetime()
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }
+    for _, seat in ipairs({ true, false }) do
+        local c = make_hud_march_case(field, true, seat)
+        local spy = veto_spy(c.w.host)
+        c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+        c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+        c.link.kv['df.hg.19.2'] = HG.encode_packet(c.ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        }, HGData)
+        local d = open_veto_case(c)
+        check(spy.clears == 1 and spy.adds == 2 and #spy.circles == 2, 'two carried CPs only')
+        check(has_log(c.logs, 'HG work veto count=2 radius=2200'))
+        local seen = {}
+        for _, zone in ipairs(spy.circles) do
+            check(zone.r == 2200 and zone.y == zone.x * 2, 'actual CP centre and radius')
+            seen[zone.x] = true
+            check(not d.can_edit_work(zone.x + 2200, zone.y) and d.can_edit_work(zone.x + 2201, zone.y))
+        end
+        check(seen[-2000] and seen[2000], 'both owners')
+        d.on_tick(1)
+        d.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS')
+        check(spy.adds == 2 and spy.clears == 1, 'registration not duplicated')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(#spy.circles == 0 and spy.clears == 2, 'released at combat start')
+        d.on_close()
+        check(spy.clears == 2)
+    end
+    local empty = make_hud_march_case(field, false, true)
+    local spy = veto_spy(empty.w.host)
+    empty.engine.Clear_Work_Veto_Circles = empty.w.host.clear_work_veto
+    empty.engine.Add_Work_Veto_Circle = empty.w.host.add_work_veto
+    local d = open_veto_case(empty)
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    d.on_close()
+    check(spy.clears == 0 and spy.adds == 0, 'no veto API on a fresh field')
+end
+
+local function test_work_veto_restore()
+    local logs, senv, _, _, w = make_verdun_g1_case(49, false)
+    local spy = veto_spy(w.host)
+    local busy = true
+    w.host.is_restoring = function()
+        return busy
+    end
+    local d = assert(HGRuntime.open(senv, w.host))
+    d.on_tick(1)
+    busy = nil
+    d.on_tick(1)
+    check(spy.adds == 0 and spy.clears == 0, 'pending or unreadable restoration stays clear')
+    busy = false
+    d.on_tick(1)
+    check(spy.adds == 1 and spy.clears == 1, 'restoration complete')
+    spy.no_clear = true
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(has_log(logs, 'HG fault veto_clear'))
+    spy.no_clear = false
+    d.on_close()
+    check(spy.clears == 3 and #spy.circles == 0, 'retry failed release on close')
+end
+
+local function test_veto_rollback()
+    for _, fault in ipairs({ 'throw', 'refuse', 'count', 'clear', 'missing' }) do
+        local logs, senv, link, ticket, w = make_verdun_g1_case(50, false)
+        link.kv['df.hg.19.2'] = HG.encode_packet(ticket, {
+            region = 19,
+            depth = 2,
+            instance = VERDUN_D1,
+            previous = 0,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
+        }, HGData)
+        local spy = veto_spy(w.host)
+        spy.no_clear = fault == 'clear'
+        if fault == 'missing' then
+            w.cp_g1.x = nil
+        end
+        local add = w.host.add_work_veto
+        w.host.add_work_veto = function(...)
+            local success, n = add(...)
+            if n == 2 then
+                if fault == 'throw' then
+                    error('fault after write')
+                end
+                if fault == 'refuse' then
+                    return nil, 'ERR_FULL'
+                end
+                if fault == 'count' then
+                    return true, 1
+                end
+            end
+            return success, n
+        end
+        local d = assert(HGRuntime.open(senv, w.host))
+        d.on_tick(1)
+        check(d.active() and #spy.circles == 0, 'no partial veto on ' .. fault)
+        check(has_log(logs, 'HG fault veto_') and not has_log(logs, 'HG work veto count='))
+        check(not d.can_edit_work(-2000, -4000), 'paid-turn backstop still works')
+        d.on_close()
+    end
+end
+
+local function test_relief_completion_before_veto()
+    local field = { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }
+    local c = make_hud_march_case(field, true, true)
+    local spy = veto_spy(c.w.host)
+    c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+    c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+    c.engine.Get_Native_Recreate_Suppressed = function()
+        return true
+    end
+    local filled, ready = 0, false
+    c.senv.deployment = {
+        open = function()
+            filled = filled + 1
+            return {
+                restored = function()
+                    return ready
+                end,
+                tick = function() end,
+                close = function() end,
+            }
+        end,
+    }
+    local entry = { filled = true }
+    local driver = assert(c.deploy_fn(c.senv, {
+        guard = function()
+            return true
+        end,
+        role = function()
+            return c.w.p_f1, c.w.p_f2, true
+        end,
+        game = c.w.host.game,
+        link = c.link.api,
+        entry = entry,
+    }, { target = field, standing = true, relief = true }))
+    local d = open_veto_case(c)
+    d.on_tick(1)
+    check(filled == 0 and spy.adds == 0 and entry.deferred, 'deferred stock fill')
+    driver.tick()
+    d.on_tick(1)
+    check(filled == 1 and spy.adds == 0, 'no veto during placement')
+    ready = true
+    d.on_tick(1)
+    check(spy.adds == 1 and #spy.circles == 1, 'relief wrapper forwards restoration receipt')
+    d.on_close()
+    driver.close()
+    check(#spy.circles == 0, 'released on direct close before combat')
+end
+
 test_full_roundtrip_and_six_proving_logs()
+test_relief_completion_before_veto()
+test_work_veto_lifetime()
+test_work_veto_restore()
+test_veto_rollback()
 test_symmetric_ai_early_recapture_zero_magnet_and_legacy_save()
 test_standing_refusal_and_mismatch()
 test_standing_kv_fault_isolation()

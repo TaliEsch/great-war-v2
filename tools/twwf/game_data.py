@@ -1395,6 +1395,8 @@ def _observer_calls(mod, stock, rows):
     allowed[str(folder / "V2_MarchOrders.lua")] = {
         receipt,
         "V2Engine.Check_Structure_Placement",
+        "V2Engine.Clear_Work_Veto_Circles",
+        "V2Engine.Add_Work_Veto_Circle",
         "V2Engine.Remove_Structure",
         "V2Engine.Set_Object_Health",
     }

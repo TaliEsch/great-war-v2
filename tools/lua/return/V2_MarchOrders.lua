@@ -172,6 +172,9 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
                 driver.tick()
             end
         end,
+        restored = function()
+            return not pending and driver ~= nil and driver.restored() == true
+        end,
         answer = function(data)
             if driver then
                 driver.answer(data)
@@ -270,6 +273,8 @@ local function hg_host(link, base_game, locate, ticket, ops)
         hide_notice = ops.hide_notice,
         remove_work = ops.remove_work,
         is_restoring = ops.is_restoring,
+        clear_work_veto = V2Engine.Clear_Work_Veto_Circles,
+        add_work_veto = V2Engine.Add_Work_Veto_Circle,
         register_capture = function(ref, fn)
             if type(Register_Object_Signal) == 'function' then
                 pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
@@ -320,7 +325,7 @@ local function install()
     local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
     local function is_restoring()
-        if V2Engine.Get_Native_Recreate_Suppressed() ~= true then
+        if V2Engine.Get_Native_Recreate_Suppressed() == false then
             return false
         end
         if restored_ready then

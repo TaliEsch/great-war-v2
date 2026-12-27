@@ -58,6 +58,8 @@ PORTS = {
     "V2_MarchOrders": (
         b"host.preview = V2Engine.Check_Structure_Placement",
         b"local remove_work = V2Engine.Remove_Structure",
+        b"clear_work_veto = V2Engine.Clear_Work_Veto_Circles,",
+        b"add_work_veto = V2Engine.Add_Work_Veto_Circle,",
         b"host.wound = V2Engine.Set_Object_Health",
         b"host.place = PGServer.Request_Create_Structure",
         b"host.set_owner = PGServer.Set_Owner_Player",
