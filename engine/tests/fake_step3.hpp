@@ -1061,13 +1061,16 @@ inline bool check_tgwv2_read_and_dryrun(FakeVm& vm) {
            expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0);
 }
 
-inline bool check_tgwv2_writes(FakeVm& vm) {
+inline bool check_tgwv2_writes(FakeVm& vm, bool expect_core_loaded = true) {
     const FakeVal bad = make_str("not-json");
     constexpr std::string_view kSaved = R"({"schema":1,"ui":{"do_not_show_dll_warning":true},"mods":{}})";
     const FakeVal good = make_str(kSaved);
     const FakeVal empty_mods = make_str(R"({"mods":[]})");
+    const std::string_view expected_state = expect_core_loaded
+                                                ? R"({"is_test_kit":true,"core_loaded":true,"discovered":[)"
+                                                : R"({"is_test_kit":true,"core_loaded":false,"discovered":[)";
     // Even with log_only=0, a runner tgwv2_run.marker forces is_test_kit=true and refuses Steam restart.
-    return expect_tgwv2_str(vm, "DLL_State_Read", R"({"is_test_kit":true,"core_loaded":true,"discovered":[)", true) &&
+    return expect_tgwv2_str(vm, "DLL_State_Read", expected_state, true) &&
            expect_tgwv2_bool(vm, "Request_Restart", nullptr, LuaNResults::kOne, 0) &&
            expect_tgwv2_bool(vm, "Settings_Write", &bad, LuaNResults::kTwo, 0) &&
            expect_tgwv2_bool(vm, "Settings_Write", &good, LuaNResults::kOne, 1) &&
@@ -1123,7 +1126,12 @@ inline int verify_step3_bridge(unsigned char orig_cg, unsigned char orig_lc, boo
     return 0;
 }
 
-inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, bool expect_log_only) {
+struct ClientBridgeExpect {
+    bool log_only;
+    bool core_loaded;
+};
+
+inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, const ClientBridgeExpect& expect) {
     if (!wait_for_bridge_patch(orig_cg, orig_lc)) {
         return 81;
     }
@@ -1149,7 +1157,9 @@ inline int verify_client_bridge(unsigned char orig_cg, unsigned char orig_lc, bo
     if (std::string_view(mt_tag.str.data(), mt_tag.str_len) != "TGWV2") {
         return 85;
     }
-    if (!check_workshop_store_if_requested(w.vm1, expect_log_only, true)) {
+    const bool store_ok =
+        expect.log_only ? check_tgwv2_read_and_dryrun(w.vm1) : check_tgwv2_writes(w.vm1, expect.core_loaded);
+    if (!store_ok) {
         return 86;
     }
     fake_lua_close(as_lua(&w.vm1));
