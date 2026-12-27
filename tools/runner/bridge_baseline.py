@@ -5,10 +5,12 @@ import stat
 from tools.runner.guard_files import digest, directory, regular, require
 
 # Standalone checks below also run in the private guard, with the same four file primitives.
+# engine/specs/step2.maps is the single inert row: logging only, no campaign map swap.
 NEUTRAL_TABLE = "76eda941fc11ae2f44e904c29e3cb58e832b55a94b2f0d6427837b2c02bb2aa8"
 BRIDGE_MODULES = "tgwv2_modules"
 BRIDGE_ENTRY = "version.dll"
 BRIDGE_PRIVATE = 0o700
+BRIDGE_ID_FIELDS = 2
 BRIDGE_MARKER = "tgwv2_run.marker"
 BRIDGE_FIELDS = {
     "step2.spec": {"schema": "2"},
@@ -52,7 +54,7 @@ def bridge_spec(raw, expected):
         require(sep and key.isidentifier() and key not in fields)
         require(value.isprintable() and value.strip() == value and value)
         fields[key] = value
-    require(fields["build"] == "17044257" and expected.items() <= fields.items())
+    require(fields.get("build") == "17044257" and expected.items() <= fields.items())
     require(all(not key.startswith("enable_") or key in expected for key in fields))
 
 
@@ -92,6 +94,9 @@ def bridge_record(record, server):
     order = bridge_order(server) if approved is not None else server
     require(set(record["files"]) == {*order, BRIDGE_MARKER})
     if approved is not None:
+        log_id = record["bridge_log_id"]
+        require(isinstance(log_id, list) and len(log_id) == BRIDGE_ID_FIELDS)
+        require(all(type(n) is int and n >= 0 for n in log_id))
         require(isinstance(approved, str) and len(approved) == len(NEUTRAL_TABLE))
         require(all(c in "0123456789abcdef" for c in approved))
         require(not record["mod_tops"] and not record["mod_files"] and not record["mod_slot_ids"])
@@ -110,10 +115,18 @@ def bridge_check(root, server, record):
 def bridge_discard(root, files):
     # Called only after entry-first withdrawal. No recursive deletion, even on a failed start.
     bridge_directory(root, {BRIDGE_ENTRY, BRIDGE_MARKER, BRIDGE_MODULES})
+    modules = root / BRIDGE_MODULES
+    members = set(files) - {BRIDGE_ENTRY, BRIDGE_MARKER}
+    require(set(files) == members | {BRIDGE_ENTRY, BRIDGE_MARKER})
+    names = {rel.removeprefix(f"{BRIDGE_MODULES}/") for rel in members}
+    require(members == {f"{BRIDGE_MODULES}/{name}" for name in names})
+    bridge_directory(modules, names)
     for rel in files:
         path = root / rel
         info = path.lstat()
         require([info.st_dev, info.st_ino, digest(bridge_read(path))] == files[rel])
-        path.unlink()
-    (root / BRIDGE_MODULES).rmdir()
+    # Do not remove even the first member before the entire inventory agrees.
+    for rel in files:
+        (root / rel).unlink()
+    modules.rmdir()
     root.rmdir()

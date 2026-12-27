@@ -72,6 +72,7 @@ class BridgeBaseline(unittest.TestCase):
 
     def test_resealed_disallowed_modes(self):
         for name, before, after in (
+            ("client_host.spec", b"build=17044257\n", b""),
             ("client_host.spec", b"held_ground=0", b"held_ground=1"),
             ("client_host.spec", b"scars=0", b"scars=1"),
             ("client_host.spec", b"bridge=1", b"bridge=0"),
@@ -114,6 +115,8 @@ class BridgeBaseline(unittest.TestCase):
         record.update(mod_tops=[], mod_files={}, mod_slot_ids={}, mod_zip=None, mod_sha256=None)
         record["files"] = dict.fromkeys((*self.order, gate.BRIDGE_MARKER))
         self.assertEqual(gate.bridge_record(record, SERVER), self.approval)
+        for bad in (None, "12", [1], [1, 2, 3], [True, 1], [1, False], [-1, 1], [1, "2"], [1, 2.0]):
+            self.assertRaises(ValueError, gate.bridge_record, dict(record, bridge_log_id=bad), SERVER)
         record["mod_tops"] = ["V2"]
         self.assertRaises(ValueError, gate.bridge_record, record, SERVER)
         del record["bridge_pin"]
@@ -155,6 +158,26 @@ class BridgeBaseline(unittest.TestCase):
         self.assertRaises(ValueError, gate.bridge_check, self.root, SERVER, record)
         entry.write_bytes(original)
         gate.bridge_check(self.root, SERVER, record)
+
+    def test_no_partial_discard_on_late_failure(self):
+        files = self.staged()["files"]
+        last = self.root / next(reversed(files))
+        first = self.root / next(iter(files))
+        original = last.read_bytes()
+        last.write_bytes(b"keep")
+        self.assertRaises(ValueError, gate.bridge_discard, self.root, files)
+        self.assertEqual(last.read_bytes(), b"keep")
+        self.assertEqual(digest(first.read_bytes()), files[next(iter(files))][2])
+        last.write_bytes(original)
+        extra = self.folder / "unexpected"
+        extra.touch()
+        self.assertRaises(ValueError, gate.bridge_discard, self.root, files)
+        self.assertTrue(extra.exists())
+        extra.unlink()
+        for rel, meta in files.items():
+            self.assertEqual(digest((self.root / rel).read_bytes()), meta[2])
+        gate.bridge_discard(self.root, files)
+        self.assertFalse(self.root.exists())
 
     def test_cleanup_refuses_changed_first_file_or_unknown_sibling(self):
         files = self.staged()["files"]
