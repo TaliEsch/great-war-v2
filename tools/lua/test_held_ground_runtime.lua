@@ -1489,6 +1489,19 @@ local function test_save_reload_tie_in_between_and_stars_change_invalidation()
         hq_fell = false,
         flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2' },
     }, HGData)
+    local changed = make_kv_link(76, logs)
+    for k, v in pairs(link_tie.kv) do
+        changed.kv[k] = v
+    end
+    changed.api.region_state = function(region)
+        return { region = region, depth = 3, holder = 'F1' }
+    end
+    changed.set_returned(true)
+    local retired, phase = Standing.resume(senv, changed.api, Util.copy(reloaded), true)
+    check(phase == 'return' and retired.book.fields['19:2'] and not retired.held_ground.fields['19:2'])
+    check(has_log(logs, 'HG store 19:2 count=0 ticket=' .. retired.ticket))
+    check(not has_log(logs, 'HG store 19:2 count=1 ticket=' .. retired.ticket))
+
     link_tie.set_returned(true)
     local after_tie, tie_phase = Standing.resume(senv, link_tie.api, Util.copy(reloaded), true)
     check(

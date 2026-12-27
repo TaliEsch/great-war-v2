@@ -1670,7 +1670,12 @@ function runtime.standing_resume(env, link, saved, prior, ticket, field, phase)
                     hq_owners = data.hq_objects,
                     cp_owners = pkt.flags,
                 }, data, env.rt.util)
-                env.log(hg.log_store(pkt.region, pkt.depth, pkt.count, ticket))
+                -- A changed front can retire the packet on this very return. Report
+                -- only flags that survived, not the pre-reconciliation mailbox.
+                hg_book = reconcile_book(env, link, hg_book)
+                local kept = hg_book.fields[hg.address(pkt.region, pkt.depth)]
+                env.log(hg.log_store(pkt.region, pkt.depth, kept and pkt.count or 0, ticket))
+                return hg_book
             end
         end
     end
