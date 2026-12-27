@@ -122,6 +122,20 @@ local REGION_BITS = {
     [5] = 'Capturable_Region_German_02',
 }
 
+local EngineMocks = assert(dofile('tools/lua/engine_mocks.lua'), 'load engine_mocks')
+
+local unexpected_state_queries = {}
+
+local function assert_valid_object_state(st, record)
+    local ok, err = pcall(EngineMocks.assert_valid_object_state, st)
+    if not ok then
+        if record ~= false then
+            unexpected_state_queries[#unexpected_state_queries + 1] = tostring(st)
+        end
+        error(err, 0)
+    end
+end
+
 local function make_tactical_world(kv_api, field, human_is_f1)
     local p_f1, p_f2, p_env =
         { faction = 'Faction1', team = 1 }, { faction = 'Faction2', team = 2 }, { faction = 'Env' }
@@ -316,6 +330,7 @@ local function make_tactical_world(kv_api, field, human_is_f1)
                 return o.team
             end,
             Is_Object_In_State = function(o, st)
+                assert_valid_object_state(st)
                 return o.states and o.states[st] == true
             end,
             Create_ObjectSet = function()
@@ -369,10 +384,12 @@ local function make_tactical_world(kv_api, field, human_is_f1)
                 attr_history[#attr_history + 1] = { name = o.name, attr = attr, val = val }
             end,
             Remove_Object_State = function(o, st)
+                assert_valid_object_state(st)
                 o.states = o.states or {}
                 o.states[st] = false
             end,
             Add_Object_State = function(o, st)
+                assert_valid_object_state(st)
                 o.states = o.states or {}
                 o.states[st] = true
             end,
@@ -511,7 +528,7 @@ local function verify_battle2_limits_and_unlock(senv, link2, logs, reloaded)
     for i = 1, 5 do
         b2.add_company(100 + i, b2.p_f1, 'INFANTRY', 2100 + i, 4000, 16)
     end
-    b2.add_company(106, b2.p_f1, 'COMPANY_BRITISH_TANK_MARK_IV', 2200, 4000, 16, { Armor_Tank = true })
+    b2.add_company(106, b2.p_f1, 'COMPANY_BRITISH_TANK_MARK_IV', 2200, 4000, 16)
     d2.on_company()
     -- Consecutive 1 Hz Pre-Battle ticks must NOT spam repeat relocation orders; after 10 s cooldown,
     -- reminder order fires at most once more while HG cap relocate is still logged ONLY ONCE per company.
@@ -1116,7 +1133,7 @@ local function test_area_markers_enemy_relocation_nobuild_and_paid_turn_gate()
 
     -- Rule (1): non-owner (F2) inf & tank inside G1's 2200u radius (outside painted region) relocated zero-loss
     w.add_company(811, w.p_f2, 'GERMAN_INFANTRY', 3500, 4000, 0)
-    w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0, { Armor_Tank = true })
+    w.add_company(812, w.p_f2, 'COMPANY_GERMAN_A7V', 3600, 4000, 0)
     d.on_company()
     check(
         has_log(logs, 'HG cap relocate unit=811 type=GERMAN_INFANTRY reason=enemy_area count=0/0'),
@@ -1394,7 +1411,7 @@ local function test_differing_approach_swapped_roles_and_tank_passable_fallback(
     )
 
     -- Tank relocation when Get_Nearest_Passable_Point throws: falls back to HQ (0, 10000) and continues loop
-    w_metz.add_company(701, w_metz.p_f2, 'COMPANY_GERMAN_A7V', -2000, -4000, 4, { Armor_Tank = true })
+    w_metz.add_company(701, w_metz.p_f2, 'COMPANY_GERMAN_A7V', -2000, -4000, 4)
     w_metz.add_company(702, w_metz.p_f2, 'COMPANY_GERMAN_INFANTRY_REGULAR', 2500, 4000, 16)
     d_metz.on_tick(1)
     check(
@@ -1952,6 +1969,7 @@ local function make_hud_march_case(field, has_flag, human_is_f1)
         engine = env.V2Engine,
         spy = spy,
         misc = misc,
+        obj_sigs = obj_sigs,
         logs = logs,
     }
 end
@@ -2370,6 +2388,87 @@ local function test_dated_opening_flags()
     visit(site.early .. '_1917', 18, 2, false)
 end
 
+local function test_prebattle_queued_restore_capture_keeps_hud_notice()
+    -- P233d regression (step4 lines 238-248): engine dispatches ObjectCaptureEvent asynchronously
+    -- after restore_carried_cps() returns (still in PRE_BATTLE, t=0 rem=na). Queued pre-battle
+    -- capture callbacks must NOT hide designerTextGroup; only BATTLE/freeze/close may hide it.
+    local verdun = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        attacker = 'Faction2_Strategic',
+        defender = 'Faction1_Strategic',
+    }
+    local c = make_hud_march_case(verdun, true, false)
+    c.link.kv['df.hg.19.2'] = HG.encode_packet(c.ticket, {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        hq_fell = false,
+        flags = { CAPTURE_POINT_ALLIED_01_000 = 'F2', CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+    }, HGData)
+    local d = assert(
+        c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket),
+        'open two-flag held ground'
+    )
+    check(
+        c.spy.visible == true
+            and c.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c.spy.row2 == 'Held flags: max 4 infantry, no tanks',
+        'initial Pre-Battle HUD shows heading and plural limit'
+    )
+    -- Replay queued async ObjectCaptureEvent callbacks from restore_carried_cps in PRE_BATTLE
+    for _, cp_name in ipairs({ 'CAPTURE_POINT_ALLIED_01_000', 'CAPTURE_POINT_GERMAN_01_000' }) do
+        local cp = assert(c.w.host.game.Get_Object_By_Name(cp_name), 'carried CP ref')
+        local reg = assert(c.obj_sigs[cp], 'registered capture signal')
+        check(reg.sig == 'ObjectCaptureEvent', 'registered ObjectCaptureEvent')
+        reg.fn({ CaptureEventType = 'Captured', Object = cp })
+    end
+    check(
+        has_log(c.logs, 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=0 rem=na frozen=false')
+            and has_log(
+                c.logs,
+                'HG capture 19:2 cp=CAPTURE_POINT_GERMAN_01_000 owner=F1 t=0 rem=na frozen=false'
+            ),
+        'replayed P233d async restoration capture logs match real step4 lines'
+    )
+    check(
+        c.spy.visible == true
+            and c.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c.spy.row2 == 'Held flags: max 4 infantry, no tanks',
+        'queued PRE_BATTLE ObjectCaptureEvent must NOT hide designerTextGroup'
+    )
+    d.on_phase('GAME_PHASE_TACTICAL_PRE_BATTLE_EVENTS')
+    local cp_a1 = assert(c.w.host.game.Get_Object_By_Name('CAPTURE_POINT_ALLIED_01_000'), 'A1 ref')
+    c.obj_sigs[cp_a1].fn({ CaptureEventType = 'Captured', Object = cp_a1 })
+    check(c.spy.visible == true, 'EVENTS-phase capture also keeps Pre-Battle HUD visible')
+    local m, show_offer = run_march_offer_with_hud(c, verdun, true)
+    show_offer('Orders')
+    check(
+        c.spy.row1 == 'Held flags: max 4 infantry, no tanks'
+            and c.spy.row2 == 'Orders'
+            and c.spy.visible == true,
+        'live March offer stays on row 2 while Held limit moves to row 1'
+    )
+    m.close()
+    check(
+        c.spy.row1 == 'Attacking Verdun D1 Bois des Caures'
+            and c.spy.row2 == 'Held flags: max 4 infantry, no tanks'
+            and c.spy.visible == true,
+        'closing March restores heading and Held limit during Pre-Battle'
+    )
+    d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+    check(c.spy.visible == false, 'Begin battle hides Held Ground HUD cleanly')
+    -- Strict ObjectStateIndexType mock control: unknown state names (e.g. Armor_Tank) must be refused
+    local ok_bad, err_bad = pcall(assert_valid_object_state, 'Armor_Tank', false)
+    check(
+        not ok_bad and tostring(err_bad):find('unknown ObjectStateIndexType: Armor_Tank', 1, true) ~= nil,
+        'strict state validator refuses unknown ObjectStateIndexType Armor_Tank'
+    )
+end
+
 test_dated_opening_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
@@ -2394,4 +2493,10 @@ test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
 test_march_orders_show_held_rollback()
+test_prebattle_queued_restore_capture_keeps_hud_notice()
+check(
+    #unexpected_state_queries == 0,
+    'zero unknown ObjectStateIndexType queries during runtime suite: '
+        .. table.concat(unexpected_state_queries, ',')
+)
 print('test_held_ground_runtime: PASS')
