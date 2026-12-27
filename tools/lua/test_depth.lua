@@ -287,6 +287,8 @@ local function regional(confirm, rt, integrated)
 end
 
 local function routeChecks(confirm, rt, rule, integrated)
+    confirm(rule.army('Faction1_Strategic') == 'ALLIED' and rule.army('Faction2_Strategic') == 'GERMAN')
+    confirm(not rule.army('Faction1') and not rule.army('Faction3_Strategic'))
     local function rejectParent(value)
         local data = rule.for_region(integrated, 20, rt.util)
         data.sites.metza.parent = value
@@ -367,6 +369,7 @@ local function datedRows(rows, confirm, rule, integrated, rt, export)
     confirm(not rule.field(integrated, 32, 1, -1, 0))
     confirm(not rule.field(integrated, 32, 1, 0, -1))
     local bad = rule.for_region(integrated, 32, rt.util)
+    confirm(bad.fixedBanks == true)
     confirm(bad.newBorders == true and rule.field(bad, 32, 1, 0, 0).newBorders == true)
     for _, key in ipairs({ false, '', family .. '_1916', 'FAR_20X25_MAP_06_000_ALLIED' }) do
         bad.sites.opening.early = key
@@ -412,7 +415,27 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     datedRows(rows, confirm, rule, integrated, rt, export)
     local columns = table.remove(rows, 1)
     table.sort(rows)
-    confirm(export(integrated, rule) == columns .. table.concat(rows))
+    local inherited = { sites = integrated.sites, routes = integrated.routes }
+    confirm(export(inherited, rule) == columns .. table.concat(rows))
+    -- Independent of the exporter's HQ lookup. The campaign survey puts
+    -- the Allied HQ north in seven regions, including Meaux, south in five.
+    local north = { [14] = true, [16] = true, [23] = true, [24] = true, [37] = true, [91] = true, [105] = true }
+    local paired = {}
+    for _, row in ipairs(rows) do
+        local id = tonumber(row:match('^(%d+),'))
+        local marker = north[id] and 1 or 0
+        for side, index in pairs({ ALLIED = marker, GERMAN = 1 - marker }) do
+            local expected = row:gsub(',ANY,', ',' .. side .. ','):gsub(',%-1,', ',' .. index .. ',')
+            paired[#paired + 1] = expected
+        end
+    end
+    table.sort(paired)
+    confirm(#paired == 106 and export(integrated, rule) == columns .. table.concat(paired))
+    for _, y in ipairs({ 0, -5000 }) do
+        local wrong = rule.for_region(integrated, 19, rt.util)
+        wrong.sites.verduna.awayY = y
+        confirm(not pcall(export, wrong, rule))
+    end
 end
 
 -- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.

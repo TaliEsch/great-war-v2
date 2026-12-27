@@ -197,25 +197,26 @@ local function checkFlags(confirm, env, box, state, loaded)
 end
 
 local function checkReturns(confirm, env, standing, session, box, ticket)
+    local function takeRules(region, depth, held, site)
+        local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
+        for _, side in ipairs({ 'ALLIED', 'GERMAN' }) do
+            for _, leaf in ipairs(leaves) do
+                local key = table.concat({ region, depth, side, leaf }, ':')
+                confirm((box.rules[key] == true) == (depth ~= held), key .. ' hold=' .. held)
+                box.rules[key] = nil
+            end
+        end
+    end
     local returns = 0
     for region, route in pairs(env.depthData.routes) do
         local hold = session.latest(region)
-        local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
         for depth, name in pairs(route.sites) do
             local site = env.depthData.sites[name]
             local slot = 'df.g.' .. region .. '.' .. depth
             local visit = assert(session.visit(region, depth), 'missing saved visit')
             local report = env.carry.decode(box.values[slot], ticket, visit.field, env.rt.util)
             confirm(report.count == 192 and report.instance == visit.field.instance)
-            local prefix = table.concat({ region, depth, side, '' }, ':')
-            local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
-            for _, leaf in ipairs(leaves) do
-                confirm(
-                    (box.rules[prefix .. leaf] == true) == (depth ~= hold),
-                    prefix .. leaf .. ' hold=' .. hold
-                )
-                box.rules[prefix .. leaf] = nil
-            end
+            takeRules(region, depth, hold, site)
             if depth ~= hold then
                 local plan = standing.plan(env, box.api, ticket, visit.field)
                 confirm(plan.returning and plan.count > 0 and plan.report.instance == visit.field.instance)

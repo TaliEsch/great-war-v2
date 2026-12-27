@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Command sides](docs/FRONT.md), offline.** Each army starts at its own end, even after retaking a region. Deployment names the field on first arrival unless a held flag needs the space. Captured trenches show damage at handover and remaining health after an order. Check these notices as they come up in play.
+
 27 Dec · **[Other stock openings](docs/FRONT.md), offline.** Château-Thierry, Metz, Soissons, Stenay and Péronne now keep the same approach and use all three stages of wear. A new appearance does not add a battlefield or a second history. No play result.
 
 27 Dec · **[Thionville](docs/FRONT.md), offline.** At full strength the destination now selects Map 02 even when the border originally led to a different map. Its three appearances share one history. The other 40 selections stay fixed. No new play result.
@@ -120,7 +122,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.25 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.26 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
 
 **Next evidence:** Combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Check the missing battle-to-campaign setting only when the integrated build includes the page. No launch clearance from this ledger.
 
@@ -204,13 +206,12 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
-- #873, two medium and one low. Keep the packager’s army and opening checks independent of the Lua it checks. The live scripts repeat the army names and index parents twice, once for template lookup and once for orders. Share those runtime lookups when the approach rules change, with a replay of both seats. Do not change the pinned entries just to move code. Only the approach entry may rebind `InstanceInfo`; its two members stay read-only. Leave the named lint check in place rather than widen permission to every writable table.
+- #873. The live bridge now takes its army names from `depth.army`. Only the approach entry indexes aliases by parent and may rebind `InstanceInfo`; its two members stay read-only. Keep the packager’s army and opening checks independent of the Lua it checks and the named lint permission narrow.
 
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
 
 - #838, medium. The shallow-mouth check assumes every water-region bit at a wet join belongs to a measured open reach. A mixed join (wet hollow, Pit or unmeasured channel alongside a shallow course) could reject a valid bank or continue a dry channel. None of the 23 fields has one: only the Ornes → Thionville join has region water there, all seven cells on the surveyed shallows. Before admitting a mixed join, distinguish its water sources and test its actual widths. Do not loosen the existing gate.
 
-- #686, low. If forward `Deployment.open` fails after showing its stop notice, it returns no driver to hide the group on phase close. Cover that path in the pending upgrade-display fix with a failed-opening double. Avoid hiding unrelated stock objectives when no notice was shown. The existing correction covers successful opens, not this refusal.
 
 - #681, low. The late-anchor test checks eventual detection, not the exact sample number. A slow test host can see the delayed anchor on its third sample. Do not reintroduce a timing race for this assertion. Check sample order if the harness gets an explicit synchronisation point.
 

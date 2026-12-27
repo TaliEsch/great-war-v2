@@ -306,6 +306,16 @@ local function money(confirm, make)
         confirm(s.bills == ((op == 'debit' or op == 'changed') and 1 or 0))
     end
 end
+local function alliesNorth(s, map)
+    map.frame = 'compact'
+    map.homeX, map.homeY, map.awayX, map.awayY = 6260, 10020, -6700, -8380
+    s.oldAngle, s.newAngle = s.newAngle, s.oldAngle
+    s.from, s.to = s.to, s.from
+    for _, id in ipairs({ 30, 31 }) do
+        s.list[id].name, s.list[id].facing = s.from, s.oldAngle
+    end
+end
+
 return function(confirm, fixture, source, player)
     local carry, base, rt, lib = fixture.mechanic('carry', source)
     local rule, _, order = fixture.mechanic('parapet', source)
@@ -315,20 +325,14 @@ return function(confirm, fixture, source, player)
     local env = { rt = rt, carry = carry, roster = lib('Roster'), turn = lib('Turn'), orderRuntime = order }
     confirm(not orders.bind(false) and not orders.bind(true, env))
     rt.config.enabled = true
-    local function make(reverse, fault, deploy, defending, opening)
+    local function make(reverse, fault, deploy, defending, opening, region)
         return player(reverse, fault, function(s)
             local map = depth.field(routes, (reverse ~= (defending == true)) and 19 or 32, 2)
             if opening then
-                map = assert(depth.field(opening, 32, 1, 18, 2))
+                map = assert(depth.field(opening, region or 32, 1, 18, 2))
             end
             if fault == 'allies north' then
-                map.frame = 'compact'
-                map.homeX, map.homeY, map.awayX, map.awayY = 6260, 10020, -6700, -8380
-                s.oldAngle, s.newAngle = s.newAngle, s.oldAngle
-                s.from, s.to = s.to, s.from
-                for _, id in ipairs({ 30, 31 }) do
-                    s.list[id].name, s.list[id].facing = s.from, s.oldAngle
-                end
+                alliesNorth(s, map)
             end
             local field = carry.battle(base, map, 18, opening and 2 or 0, rt.util)
             board(s, field, reverse)

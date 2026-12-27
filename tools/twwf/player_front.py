@@ -36,7 +36,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "25"
+VERSION_LOW = "26"
 FRONT = (
     "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
@@ -44,9 +44,9 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "c2ecc67631eeaed00a17a14377542eafe4230c6e91f772f6759b3cae6c480ed8",
+    "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "4d95863a881471f0cfdd4bee0bb6267401d93d62e9fcea86123c71b0e49560ad",
+    "V2_MarchOrders": "f5ef93bae94de8d818b861e91bc681d3eacd7a6703c8b3aee4e6544af2e15b32",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 

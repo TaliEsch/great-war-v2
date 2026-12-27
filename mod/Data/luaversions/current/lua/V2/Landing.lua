@@ -15,6 +15,7 @@ local function matching(a, b)
         and a.region == b.region
         and a.depth == b.depth
         and a.defender == b.defender
+        and a.holder == b.holder
         and a.previous == b.previous
         and a.age == b.age
 end

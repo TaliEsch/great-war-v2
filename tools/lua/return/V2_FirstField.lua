@@ -321,10 +321,15 @@ local function install()
     local state, ticks, begin, armed = 'fresh', nil, nil, false
     local filled, filling, taken, claim, deferred = false, false, false, nil, nil
     local function candidate(leaf, routes)
+        local attacker
+        if routes and routes.fixedBanks then
+            local first = role()
+            attacker = known(PGGame.Get_Player_Faction(first), 'string', 'missing attacker') .. '_Strategic'
+        end
         return extension
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
-            and extension.returning(leaf, routes)
+            and extension.returning(leaf, routes, attacker, routes and require('V2.Mechanics.depth'))
     end
     local function decision(entry)
         if entry.deferred and driver and not claim then

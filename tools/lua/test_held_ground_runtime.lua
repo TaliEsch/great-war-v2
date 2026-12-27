@@ -2018,7 +2018,7 @@ local function run_march_offer_with_hud(c, field, attacking)
 end
 
 local function test_march_orders_held_hud_contract()
-    -- Real Survey.locate -> carry.battle supplies field.defender only (field.attacker is nil).
+    -- Survey supplies field.defender; field.holder identifies a retaken sector.
     local verdun = {
         region = 19,
         depth = 2,
@@ -2072,6 +2072,46 @@ local function test_march_orders_held_hud_contract()
     )
     d3.on_phase('GAME_PHASE_TACTICAL_BATTLE')
     check(c3.spy.visible == false, 'held-only stock HUD hides at Begin')
+end
+
+local function test_held_before_native_title()
+    local field = {
+        region = 19,
+        depth = 2,
+        instance = VERDUN_D1,
+        previous = 0,
+        defender = 'Faction1_Strategic',
+    }
+    for _, first in ipairs({ true, false }) do
+        local c = make_hud_march_case(field, true, false)
+        c.env.Phase01_ObjectiveObjects.Bonus_01 = { Obj = 'designerTextListBoxrow1' }
+        c.engine.Get_Native_Recreate_Suppressed = function()
+            return false
+        end
+        local function held()
+            return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
+        end
+        local d = first and held()
+        local driver = c.deploy_fn(c.senv, {
+            guard = function()
+                return true
+            end,
+            role = function()
+                return c.w.p_f2, c.w.p_f1, true
+            end,
+        }, { target = field, standing = true })
+        if first then
+            check(not driver, 'no competing native title while held')
+        else
+            check(driver and c.spy.row1 == 'Attacking Verdun D1 Bois des Caures', 'first native title')
+            d = held()
+            driver.close()
+        end
+        check(c.spy.visible and c.spy.row1 == 'Held flag: max 4 infantry, no tanks', 'limit takes priority')
+        check(c.spy.row2 == nil, 'stock objective untouched')
+        d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        check(c.spy.visible == false, 'no title after Begin')
+    end
 end
 
 local function test_march_orders_held_march_hud()
@@ -2153,7 +2193,14 @@ local function test_march_orders_held_title_both_seats()
         previous = 0,
         defender = 'Faction2_Strategic',
     }
+    local retaken = {}
+    for k, v in pairs(verdun) do
+        retaken[k] = v
+    end
+    retaken.holder = 'Faction2_Strategic'
     local seat_cases = {
+        { field = retaken, human_f1 = true, want = 'Attacking Verdun D1 Bois des Caures' },
+        { field = retaken, human_f1 = false, want = 'Defending Verdun D1 Bois des Caures' },
         { field = verdun, human_f1 = false, want = 'Attacking Verdun D1 Bois des Caures' },
         { field = verdun, human_f1 = true, want = 'Defending Verdun D1 Bois des Caures' },
         { field = thionville_d1, human_f1 = true, want = 'Attacking Thionville D1 Bezonvaux' },
@@ -2488,6 +2535,59 @@ local function test_dated_opening_flags()
     visit(site.early .. '_1917', 18, 2, false)
 end
 
+-- The armies have traded places at Chateau-Thierry. The French return
+-- to their captured German flag on a later appearance of the same field.
+local function test_retaken_approach_flags()
+    local logs = {}
+    local env = make_standing_env(logs)
+    local site = env.depthData.sites.chateauthierrya
+    local survey = load_mod('V2/Survey.lua')
+    local field = survey.locate(env, {
+        field = function()
+            return {
+                fresh = true,
+                campaign = true,
+                confirmed = true,
+                region = 16,
+                depth = 1,
+                year = 1916,
+                age = 17,
+                previous = 2,
+                instance = site.late,
+                attacker = 'Faction1_Strategic',
+                defender = 'Faction2_Strategic',
+            }
+        end,
+    })
+    local function visit(saved, holder, wanted)
+        local link = make_kv_link(21, logs)
+        local ticket = 'DF_8_3'
+        local raw = HG.encode_packet(ticket, {
+            region = 16,
+            depth = 1,
+            instance = saved,
+            previous = 1,
+            holder = holder,
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+        link.kv['df.in'], link.kv['df.hg.16.1'] = ticket, raw
+        local w = make_tactical_world(link.api, field, false)
+        local driver = assert(HGRuntime.open(env, w.host))
+        check(driver.active() == wanted and w.cp_g1.team == (wanted and 1 or 2), 'retaken ' .. saved)
+        driver.on_phase('GAME_PHASE_TACTICAL_BATTLE')
+        driver.on_close()
+        local closing = assert(HG.decode_packet(link.kv['df.hg.end'], ticket, HGData))
+        check(closing.holder == 'F2' and closing.instance == site.late, 'current owner and appearance')
+        check((closing.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1') == wanted, 'actual flag at close')
+        check(link.kv['df.hg.16.1'] == raw, 'prior closing appearance intact')
+    end
+    visit(site.instance, 'F2', true)
+    visit(site.instance, 'F1', false)
+    visit(site.parent, 'F2', false)
+    visit(env.depthData.sites.soissonsa.instance, 'F2', false)
+end
+
 local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     -- P233d/P233e regression: engine dispatches ObjectCaptureEvent asynchronously after
     -- restore_carried_cps() returns (still in PRE_BATTLE, t=0 rem=na), and stock's capture
@@ -2675,6 +2775,7 @@ local function test_relocate_order_rejected_errored_and_requested()
 end
 
 test_dated_opening_flags()
+test_retaken_approach_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()
@@ -2697,6 +2798,7 @@ test_decision_freeze_late_retake_duplicate_early_and_fallback()
 test_unpackable_freeze_leaves_close_fallback()
 test_march_orders_decision_wrapper_and_same_vm_cleanup()
 test_march_orders_held_hud_contract()
+test_held_before_native_title()
 test_march_orders_held_march_hud()
 test_march_orders_held_title_both_seats()
 test_march_orders_show_held_rollback()
