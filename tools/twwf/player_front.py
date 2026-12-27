@@ -36,7 +36,7 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "26"
+VERSION_LOW = "27"
 FRONT = (
     "PRIVATE. 1916: 41 fixed battlefields in twelve regions. Relief and Bread. Belleau and Bellicourt. New games only."
 )
