@@ -15,6 +15,8 @@
 ---@field cp_score_value integer
 ---@field max_fields integer
 ---@field kv_prefix string
+---@field nobuild_state string
+---@field setup_state_max_str integer
 ---@field ai_context_enabled boolean
 ---@field exempt_work_prefixes string[]
 ---@field removable_work_prefixes string[]
@@ -38,6 +40,10 @@ return {
     cp_score_value = 800,
     max_fields = 64,
     kv_prefix = 'df.hg',
+    -- Additive replicated ObjectState applied to carried CPs during Pre-Battle setup only.
+    nobuild_state = 'V2_HeldGroundNoBuild',
+    -- SaveLoad-safe plain-string/key bound (ARCHITECTURE.md / P107d <= 253 B cap).
+    setup_state_max_str = 128,
     -- Enabled now that AI VM carries V2_SetHeldGroundContext in V2_BestAI_Tactical.lua.
     ai_context_enabled = true,
     exempt_work_prefixes = {
