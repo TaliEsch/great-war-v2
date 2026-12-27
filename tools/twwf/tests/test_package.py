@@ -431,6 +431,28 @@ class CombinedTrialTest(DailyPair):
             self.assertNotEqual(call.args[1], (folder / "land.json").read_bytes())
             self.assertEqual(call.args[2], (folder / (layout + ".json")).read_bytes())
 
+    def _assert_tactical_objects(self, files):
+        bombers = ET.fromstring(files[player_front.BOMBERS])
+        self.assertEqual(
+            [
+                (
+                    n.attrib.get("Name"),
+                    n.attrib.get("Modify"),
+                    n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
+                    n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
+                )
+                for n in bombers
+            ],
+            [
+                ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+            ],
+        )
+        self.assertEqual(
+            files[player_front.SPECIALIST_AUDIO],
+            Path("mod", player_front.SPECIALIST_AUDIO).read_bytes(),
+        )
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
@@ -447,24 +469,16 @@ class CombinedTrialTest(DailyPair):
             additions = ["V2_Intel.xml", "V2_Railheads.xml", "V2_Trials.xml", "V2_Rain.xml"]
             self.assertEqual(
                 [node.text for node in objects],
-                ["V2_Reverse.xml", "V2_Bread.xml", *additions, "V2_Bombers.xml", "V2_AICheats.xml"],
-            )
-            bombers = ET.fromstring(files[player_front.BOMBERS])
-            self.assertEqual(
                 [
-                    (
-                        n.attrib.get("Name"),
-                        n.attrib.get("Modify"),
-                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomOffset"),
-                        n.findtext("WeaponAbilityComponent/VolleySpreadRandomDice"),
-                    )
-                    for n in bombers
-                ],
-                [
-                    ("Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
-                    ("German_Bomber_Anti_Structure_Attack_Ability", "", "900", "3"),
+                    "V2_Reverse.xml",
+                    "V2_Bread.xml",
+                    *additions,
+                    "V2_Bombers.xml",
+                    "V2_SpecialistAudio.xml",
+                    "V2_AICheats.xml",
                 ],
             )
+            self._assert_tactical_objects(files)
             localized = {r[0]: r[3] for r in rows(files)}
             self.assertEqual(len(localized), len(rows(files)))
             for leaf in additions:
@@ -3627,3 +3641,44 @@ class BombersStockTest(unittest.TestCase):
                 ["V2_Bombers.xml"],
             )
             self.assertIn("Data/XML/V2_Bombers.xml", seen)
+
+    def test_specialist_audio_xml_uses_append_modify_and_exact_mappings(self):
+        root = ET.fromstring(Path("mod", player_front.SPECIALIST_AUDIO).read_bytes())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        specialist_tags = {
+            "COMPANY_Infantry_American_Raider": "ARD",
+            "COMPANY_Infantry_British_Flamethrower": "BFT",
+            "COMPANY_Infantry_British_Raider": "RAI",
+            "COMPANY_Infantry_Canadian_Raider": "CRA",
+            "COMPANY_Infantry_French_Flamethrower": "FFT",
+            "COMPANY_Infantry_French_Raider": "FRD",
+            "COMPANY_Infantry_German_Grenadier": "GGR",
+            "COMPANY_Infantry_German_Stormtrooper": "STM",
+            "COMPANY_Infantry_Indian_Raider": "INR",
+        }
+        expected = {
+            name: [
+                ("Command_Stop", f"TEXT_SFX_{tag}_CONTROL_STOP"),
+                ("Company_Formation_Skirmish", f"TEXT_SFX_{tag}_CONTROL_SKIRMISH"),
+                ("Company_Formation_Column", f"TEXT_SFX_{tag}_CONTROL_COLUMN"),
+            ]
+            for name, tag in specialist_tags.items()
+        }
+        expected["COMPANY_Infantry_Indian"] = [
+            ("Company_Formation_Skirmish", "TEXT_SFX_INI_SKIRMISH"),
+            ("Company_Formation_Column", "TEXT_SFX_INI_COLUMN"),
+            ("Company_Formation_Skirmish_Tier_3", "TEXT_SFX_IUI_SKIRMISH"),
+            ("Company_Formation_Column_Tier_3", "TEXT_SFX_IUI_COLUMN"),
+        ]
+        seen = {}
+        for node in root:
+            self.assertEqual(node.tag, "ObjectTypeClass")
+            self.assertEqual(node.attrib.get("Modify"), "")
+            name = node.attrib["Name"]
+            self.assertNotIn(name, seen)
+            (sfx_map,) = node.findall("AudioComponent/SFXMap")
+            self.assertEqual(sfx_map.attrib, {"append": ""})
+            entries = [(e.findtext("key"), e.findtext("value")) for e in sfx_map.findall("entry")]
+            seen[name] = entries
+            self.assertEqual(entries, expected[name])
+        self.assertEqual(set(seen), set(expected))

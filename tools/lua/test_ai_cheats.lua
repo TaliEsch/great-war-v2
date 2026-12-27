@@ -519,6 +519,7 @@ end
 
 local function verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
     expect(#supply_deltas == 0, 'mid-battle supply_bonus change must not mutate live AI Supply')
+    expect(vstate.applied_battle_supply ~= true, 'unmutated battle must leave applied_battle_supply false')
     local decoded_late = CheatsRule.decode_kv(kv_mem['v2.ai_cheats'], CheatsData)
     expect(
         decoded_late ~= nil and decoded_late.values.supply_bonus == '50',
@@ -530,12 +531,17 @@ local function verify_midbattle_supply_closed(vstate, kv_mem, supply_deltas)
         #supply_deltas == 0 and decoded_off ~= nil and decoded_off.values.supply_bonus == 'off',
         'apply_tactical_setting supply_bonus toggle persists via KV without mutating live currency'
     )
+    -- A second init_tactical call after a mid-battle supply_bonus toggle must also not mutate currency.
+    Bridge.apply_tactical_setting('AI_LATE', vstate, 'supply_bonus', '50')
+    Bridge.init_tactical('AI_LATE', vstate)
+    expect(
+        #supply_deltas == 0 and vstate.applied_battle_supply ~= true,
+        'second init_tactical after mid-battle supply_bonus toggle respects closed window'
+    )
 end
 
-local function test_tactical_late_sync_fires_effects()
-    local env = getfenv(0)
-    local saved_misc, saved_game, saved_srv = env.Misc, env.PGGame, env.PGServer
-    local activated, deactivated, supply_deltas, upd_count = {}, {}, {}, 0
+local function setup_tactical_supply_env(env, activated, deactivated, supply_deltas, cur)
+    local saved = { env.Misc, env.PGGame, env.PGServer }
     env.Misc = {
         GetDifficulty = function()
             return 2
@@ -543,13 +549,82 @@ local function test_tactical_late_sync_fires_effects()
     }
     env.PGGame = {
         Get_Player_Currency = function()
-            return 1000
+            return cur
         end,
     }
     env.PGServer = make_effect_server_mock(activated, deactivated, supply_deltas)
     Server._reset_for_test()
     ModStore.set_bridge(nil)
     Bridge.set_kv_bridge(nil)
+    return saved
+end
+
+local function test_battle_supply_flag_separation_and_failure_safety()
+    local env = getfenv(0)
+    local activated, deactivated, supply_deltas = {}, {}, {}
+    local saved = setup_tactical_supply_env(env, activated, deactivated, supply_deltas, 1000)
+
+    -- 1. Early init_tactical(nil, vstate) must NOT lock out Supply before the real ai_player arrives.
+    Server.register(Spec)
+    Server.set('v2_ai_cheats', 'supply_bonus', '50')
+    local nil_vstate = {}
+    Bridge.init_tactical(nil, nil_vstate)
+    expect(
+        nil_vstate.applied_battle_supply ~= true and nil_vstate.battle_supply_window_closed ~= true,
+        'ai_player=nil call leaves both Supply flags unset'
+    )
+    Bridge.init_tactical('AI_REAL', nil_vstate)
+    expect(
+        #supply_deltas == 1
+            and supply_deltas[1] == 500
+            and nil_vstate.applied_battle_supply == true
+            and nil_vstate.battle_supply_window_closed == true,
+        'subsequent real ai_player call applies +500 Supply once and sets both flags'
+    )
+
+    -- 2. Currency API failure (Modify_Player_Currency error) must NOT set applied_battle_supply.
+    local fail_srv = make_effect_server_mock(activated, deactivated, supply_deltas)
+    fail_srv.Modify_Player_Currency = function()
+        error('currency API unavailable')
+    end
+    env.PGServer = fail_srv
+    local err_vstate = {}
+    Bridge.init_tactical('AI_ERR', err_vstate)
+    expect(
+        err_vstate.applied_battle_supply ~= true and err_vstate.battle_supply_window_closed == true,
+        'failed Modify_Player_Currency closes window without falsely setting applied_battle_supply'
+    )
+
+    -- 3. Zero/negative currency or missing API must NOT set applied_battle_supply.
+    env.PGGame = {
+        Get_Player_Currency = function()
+            return 0
+        end,
+    }
+    env.PGServer = make_effect_server_mock(activated, deactivated, supply_deltas)
+    local zero_vstate = {}
+    Bridge.init_tactical('AI_ZERO', zero_vstate)
+    expect(
+        zero_vstate.applied_battle_supply ~= true and zero_vstate.battle_supply_window_closed == true,
+        'zero starting currency closes window without falsely setting applied_battle_supply'
+    )
+    env.PGGame = {}
+    local noapi_vstate = {}
+    Bridge.init_tactical('AI_NOAPI', noapi_vstate)
+    expect(
+        noapi_vstate.applied_battle_supply ~= true and noapi_vstate.battle_supply_window_closed == true,
+        'missing currency API closes window without falsely setting applied_battle_supply'
+    )
+
+    env.Misc, env.PGGame, env.PGServer = saved[1], saved[2], saved[3]
+    Server._reset_for_test()
+end
+
+local function test_tactical_late_sync_fires_effects()
+    local env = getfenv(0)
+    local activated, deactivated, supply_deltas, upd_count = {}, {}, {}, 0
+    local saved = setup_tactical_supply_env(env, activated, deactivated, supply_deltas, 1000)
+    local saved_misc, saved_game, saved_srv = saved[1], saved[2], saved[3]
 
     local kv_mem = {}
     local kv_bridge = {
@@ -566,7 +641,10 @@ local function test_tactical_late_sync_fires_effects()
         upd_count = upd_count + 1
     end, kv_bridge)
     expect(next(res0) == nil and #activated == 0 and #supply_deltas == 0, 'default late-sync starts inert')
-    expect(vstate.applied_battle_supply == true, 'init_tactical closes one-shot battle Supply window')
+    expect(
+        vstate.battle_supply_window_closed == true and vstate.applied_battle_supply ~= true,
+        'init_tactical closes one-shot battle Supply window without marking currency scaled'
+    )
     Server.set('v2_ai_cheats', 'health_bonus', '50')
     Server.set('v2_ai_cheats', 'supply_bonus', '50')
     expect(upd_count == 2, 'late Server.set fired tactical on_update')
@@ -3508,6 +3586,7 @@ test_kv_codec_and_validation()
 test_zero_calls_under_defaults()
 test_save_lock_in_and_non_compounding_attrs()
 test_tactical_late_sync_fires_effects()
+test_battle_supply_flag_separation_and_failure_safety()
 test_tactical_effects_and_fog_bypass()
 test_strategic_and_tactical_hook_integration()
 test_ui_renders_all_8_ai_cheat_rows()
