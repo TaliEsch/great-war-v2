@@ -90,12 +90,13 @@ local function make_factions(opts)
     return side_a, side_b
 end
 
-local function make_signed_hg(ticket, flags)
+local function make_signed_hg(ticket, flags, holder)
     return HG.encode_packet(ticket, {
         region = 19,
         depth = 2,
         instance = VERDUN_D1,
         previous = 0,
+        holder = holder or 'F1',
         hq_fell = false,
         flags = flags,
     }, HGData)
@@ -428,7 +429,8 @@ local function test_battle2_fixture_and_controls()
         'Battle 2 fixture logs canonical count/cap/type/region receipt'
     )
 
-    -- Negative controls: unsigned packet, missing/wrong ticket, create refusal, type/owner/footprint/cap/occ/api
+    -- Negative controls: unsigned packet, missing/wrong ticket, wrong holder, create/type/owner/footprint/cap/occ/api
+    local wrong_holder = make_signed_hg('DF_7_2', { CAPTURE_POINT_ALLIED_01_000 = 'F2' }, 'F2')
     local cases = {
         {
             opts = { saved_hg = 'plain_string', ticket = 'DF_7_2' },
@@ -436,6 +438,10 @@ local function test_battle2_fixture_and_controls()
         },
         { opts = { saved_hg = both }, prefix = 'HG TEST stop reason=fixture_ticket' },
         { opts = { saved_hg = both, ticket = 'DF_WRONG' }, prefix = 'HG TEST stop reason=fixture_packet' },
+        {
+            opts = { saved_hg = wrong_holder, ticket = 'DF_7_2' },
+            prefix = 'HG TEST stop reason=fixture_packet',
+        },
         {
             opts = { saved_hg = both, ticket = 'DF_7_2', create_refuse = true },
             prefix = 'HG TEST stop reason=fixture_create',

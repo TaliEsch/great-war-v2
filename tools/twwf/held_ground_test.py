@@ -15,7 +15,7 @@ HELPER = "V2_TESTHeldGround.lua"
 
 
 def payload(rev, pair, order, art):
-    """Assemble the real player build, then bind only Verdun D1 to the Battle-1 TEST wrapper."""
+    """Assemble the real player build, then bind only Verdun D1 to the Held Ground TEST wrapper."""
     files = player_front.assemble(rev, pair, order, art)
     helper_path = march.SCRIPTS + HELPER
     pkg.require(helper_path not in files)
@@ -28,7 +28,7 @@ def payload(rev, pair, order, art):
     pkg._test_identity(
         files,
         "held-ground",
-        "Central Powers 1916, Verdun D1. Battle 1 flips A1/G1 and ends at 45s. Battle 2 is pure player Held Ground.",
+        "Central Powers 1916, Verdun D1. Battle 1 flips A1/G1 at 45s; Battle 2 adds 3 TEST A1 trenches when A1=F2.",
         "HELD GROUND",
         "GERMAN   /   VERDUN D1 1916",
     )

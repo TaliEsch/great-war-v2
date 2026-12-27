@@ -122,26 +122,17 @@ local REGION_BITS = {
     [5] = 'Capturable_Region_German_02',
 }
 
-local VALID_OBJECT_STATES = {
-    CanGarrison = true,
-    ReinforcementSpawnMagnet = true,
-    PlayerSurrendered = true,
-    PlayerLost = true,
-    Dead = true,
-    Damaged = true,
-    Company = true,
-    Structure = true,
-    IsWithdrawing = true,
-}
+local EngineMocks = assert(dofile('tools/lua/engine_mocks.lua'), 'load engine_mocks')
 
 local unexpected_state_queries = {}
 
 local function assert_valid_object_state(st, record)
-    if type(st) ~= 'string' or not VALID_OBJECT_STATES[st] then
+    local ok, err = pcall(EngineMocks.assert_valid_object_state, st)
+    if not ok then
         if record ~= false then
             unexpected_state_queries[#unexpected_state_queries + 1] = tostring(st)
         end
-        error('unknown ObjectStateIndexType: ' .. tostring(st), 0)
+        error(err, 0)
     end
 end
 

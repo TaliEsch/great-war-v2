@@ -145,6 +145,10 @@ local function valid_verdun_packet(pkt)
         stop('fixture_packet', 'verdun_d1_intact', tostring(pkt.region) .. ':' .. tostring(pkt.depth))
         return false
     end
+    if pkt.holder ~= nil and pkt.holder ~= 'F1' then
+        stop('fixture_packet', 'holder_F1', pkt.holder)
+        return false
+    end
     return true
 end
 
