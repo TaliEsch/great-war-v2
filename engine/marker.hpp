@@ -47,7 +47,7 @@ constexpr bool component(std::string_view name) {
     return !name.empty() && name.back() != '.' && std::ranges::all_of(name, simple) && !reserved(name);
 }
 constexpr bool route(std::string_view path, std::string_view run) {
-    constexpr std::string_view kTail = "\\step1-4294967295.log";
+    constexpr std::string_view kTail = "\\client-step4-4294967295.log";
     if (path.size() < 10 || !path.starts_with("Z:\\") || path.size() + kTail.size() >= 260 ||
         !path.ends_with("\\loader")) {
         return false;
