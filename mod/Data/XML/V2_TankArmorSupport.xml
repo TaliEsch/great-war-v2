@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Restore Armor Support (+50% tank morale aura radius), bad-weather sight reduction, and
+     matching morale aura rings across all 17 stock tank units (verified against
+     TECH_NODE_Armor_Support_1: "Increases the effect radius of tank morale influence aura by 50%.").
+     - Unit_VEH_Tank_German_FlakpanzerA7V_00: add missing AreaOfEffectValue1=0 and Armor Support
+       (already carries Universal_Weather_Sight_Reduction_Effect_Generator).
+     - Unit_VEH_Tank_German_Captured_MkIV_01: add missing AreaOfEffectValue1=0, Armor Support, and
+       Universal_Weather_Sight_Reduction_Effect_Generator, and fix ring EffectType (British ->
+       German). MaxHealth/repair tier left untouched.
+     - Unit_VEH_Tank_American_FT_00 / _01: inherit AreaOfEffectValue1=0 from French FT, but stock
+       StartingGeneratorSet overwrite="" dropped Armor Support and
+       Universal_Weather_Sight_Reduction_Effect_Generator, and inherited French ring; append both
+       missing generators once and fix ring EffectType (French -> American).
+     - Unit_VEH_Tank_British_MkI_00 / _01 and Unit_VEH_Tank_French_Heavy_00: fix ring EffectType
+       pointing to stale unused 1000-radius Mk1_Tank_Morale_Bonus_Effect_Generator (defined in
+       UNIT_VEH_TANK_BRITISH_MKI_00.XML, never expands with Armor Support) -> British / French.
+     Over the Top defines zero tank unit XMLs; uses Modify="" with append="" / client overwrite=""
+     so all other attributes, generators, weapon firing arcs, and HP/repair stats stay intact. -->
+<ObjectTypeList>
+  <ObjectTypeClass Name="Unit_VEH_Tank_American_FT_00" Modify="">
+    <EffectSystemComponent>
+      <StartingGeneratorSet append="">
+        <Entry>Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator</Entry>
+        <Entry>Universal_Weather_Sight_Reduction_Effect_Generator</Entry>
+      </StartingGeneratorSet>
+    </EffectSystemComponent>
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_FrenchFT_Attack_Ability</AbilityType>
+          <FireArcDegrees>360</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FIRINGARC_FADEIN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>American_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_American_FT_01" Modify="">
+    <EffectSystemComponent>
+      <StartingGeneratorSet append="">
+        <Entry>Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator</Entry>
+        <Entry>Universal_Weather_Sight_Reduction_Effect_Generator</Entry>
+      </StartingGeneratorSet>
+    </EffectSystemComponent>
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_FrenchFT_Attack_Ability</AbilityType>
+          <FireArcDegrees>360</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FIRINGARC_FADEIN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>American_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_British_MkI_00" Modify="">
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_British_MkI_Cannon_Attack_Ability</AbilityType>
+          <FireArcDegrees>270</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FiringArc_FadedEdges</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>British_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_British_MkI_01" Modify="">
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_British_MkI_Cannon_Attack_Ability</AbilityType>
+          <FireArcDegrees>270</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FiringArc_FadedEdges</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>British_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_French_Heavy_00" Modify="">
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_French_Heavy_Tank_Cannon_Attack_Ability</AbilityType>
+          <FireArcDegrees>360</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FiringArc_FadedEdges</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>French_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_German_Captured_MkIV_01" Modify="">
+    <AttributeDirectoryComponent>
+      <DynamicBaseValues append="">
+        <Entry>
+          <Key>AreaOfEffectValue1</Key>
+          <Value>
+            <OverrideValue>0</OverrideValue>
+          </Value>
+        </Entry>
+      </DynamicBaseValues>
+    </AttributeDirectoryComponent>
+    <EffectSystemComponent>
+      <StartingGeneratorSet append="">
+        <Entry>Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator</Entry>
+        <Entry>Universal_Weather_Sight_Reduction_Effect_Generator</Entry>
+      </StartingGeneratorSet>
+    </EffectSystemComponent>
+    <SelectComponent>
+      <SelectedAbilityFiringArcs network="client" overwrite="">
+        <Entry>
+          <AbilityType>Tank_British_MkIV_Cannon_Attack_Ability</AbilityType>
+          <FireArcDegrees>270</FireArcDegrees>
+          <Offset>
+            <X>0</X>
+            <Y>0</Y>
+          </Offset>
+          <Color>
+            <R>1.0</R>
+            <G>0.6</G>
+            <B>0.0</B>
+            <A>1.0</A>
+          </Color>
+          <Texture>I_FiringArc_FadedEdges</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+          <AlphaBlendedLines>true</AlphaBlendedLines>
+        </Entry>
+        <Entry>
+          <EffectType>German_Tank_Morale_Bonus_Effect_Generator</EffectType>
+          <Color>
+            <R>0.0</R>
+            <G>0.6</G>
+            <B>0.5</B>
+            <A>0.5</A>
+          </Color>
+          <Texture>I_FIRINGARC_BROKEN</Texture>
+          <DrawInnerOutline>false</DrawInnerOutline>
+        </Entry>
+      </SelectedAbilityFiringArcs>
+    </SelectComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="Unit_VEH_Tank_German_FlakpanzerA7V_00" Modify="">
+    <AttributeDirectoryComponent>
+      <DynamicBaseValues append="">
+        <Entry>
+          <Key>AreaOfEffectValue1</Key>
+          <Value>
+            <OverrideValue>0</OverrideValue>
+          </Value>
+        </Entry>
+      </DynamicBaseValues>
+    </AttributeDirectoryComponent>
+    <EffectSystemComponent>
+      <StartingGeneratorSet append="">
+        <Entry>Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator</Entry>
+      </StartingGeneratorSet>
+    </EffectSystemComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>

@@ -452,6 +452,10 @@ class CombinedTrialTest(DailyPair):
             files[player_front.SPECIALIST_AUDIO],
             Path("mod", player_front.SPECIALIST_AUDIO).read_bytes(),
         )
+        self.assertEqual(
+            files[player_front.TANK_ARMOR_SUPPORT],
+            Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes(),
+        )
 
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
@@ -475,6 +479,7 @@ class CombinedTrialTest(DailyPair):
                     *additions,
                     "V2_Bombers.xml",
                     "V2_SpecialistAudio.xml",
+                    "V2_TankArmorSupport.xml",
                     "V2_AICheats.xml",
                 ],
             )
@@ -3693,3 +3698,155 @@ class BombersStockTest(unittest.TestCase):
             seen[name] = entries
             self.assertEqual(entries, expected[name])
         self.assertEqual(set(seen), set(expected))
+
+
+class TankArmorSupportTest(unittest.TestCase):
+    _ARMOR_GEN = "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator"
+    _WEATHER_GEN = "Universal_Weather_Sight_Reduction_Effect_Generator"
+
+    def test_tank_armor_support_xml_uses_additive_modify_and_exact_omissions(self):
+        root = ET.fromstring(Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        both = [self._ARMOR_GEN, self._WEATHER_GEN]
+        expected = {
+            "Unit_VEH_Tank_American_FT_00": (
+                False,
+                both,
+                ("Tank_FrenchFT_Attack_Ability", "American_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_American_FT_01": (
+                False,
+                both,
+                ("Tank_FrenchFT_Attack_Ability", "American_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_British_MkI_00": (
+                False,
+                None,
+                ("Tank_British_MkI_Cannon_Attack_Ability", "British_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_British_MkI_01": (
+                False,
+                None,
+                ("Tank_British_MkI_Cannon_Attack_Ability", "British_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_French_Heavy_00": (
+                False,
+                None,
+                ("Tank_French_Heavy_Tank_Cannon_Attack_Ability", "French_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_German_Captured_MkIV_01": (
+                True,
+                both,
+                ("Tank_British_MkIV_Cannon_Attack_Ability", "German_Tank_Morale_Bonus_Effect_Generator"),
+            ),
+            "Unit_VEH_Tank_German_FlakpanzerA7V_00": (True, [self._ARMOR_GEN], None),
+        }
+        seen = set()
+        for node in root:
+            self.assertEqual(node.tag, "ObjectTypeClass")
+            self.assertEqual(node.attrib.get("Modify"), "")
+            name = node.attrib["Name"]
+            self.assertNotIn(name, seen)
+            seen.add(name)
+            want_aoe, want_gens, want_ring = expected[name]
+            self.assertIsNone(node.find("DamageableComponent"))
+            dbv = node.find("AttributeDirectoryComponent/DynamicBaseValues")
+            if want_aoe:
+                self.assertEqual(dbv.attrib, {"append": ""})
+                self.assertEqual(
+                    [(e.findtext("Key"), e.findtext("Value/OverrideValue")) for e in dbv.findall("Entry")],
+                    [("AreaOfEffectValue1", "0")],
+                )
+            else:
+                self.assertIsNone(dbv)
+            sgs = node.find("EffectSystemComponent/StartingGeneratorSet")
+            if want_gens is not None:
+                self.assertEqual(sgs.attrib, {"append": ""})
+                self.assertEqual([e.text for e in sgs.findall("Entry")], want_gens)
+            else:
+                self.assertIsNone(sgs)
+            arcs = node.find("SelectComponent/SelectedAbilityFiringArcs")
+            if want_ring is not None:
+                self.assertEqual(arcs.attrib, {"network": "client", "overwrite": ""})
+                entries = arcs.findall("Entry")
+                self.assertEqual(len(entries), 2)
+                self.assertEqual(entries[0].findtext("AbilityType"), want_ring[0])
+                self.assertEqual(entries[1].findtext("EffectType"), want_ring[1])
+            else:
+                self.assertIsNone(arcs)
+        self.assertEqual(seen, set(expected))
+
+    @staticmethod
+    def _resolve_tank_generators(objects: dict[str, ET.Element], mod_root: ET.Element) -> dict[str, list[str]]:
+        def resolve_base(name: str) -> list[str]:
+            node = objects[name]
+            var = node.attrib.get("Variant", "")
+            base = resolve_base(var) if var in objects else []
+            sgs = node.find("EffectSystemComponent/StartingGeneratorSet")
+            if sgs is None:
+                return list(base)
+            own = [(e.text or "").strip() for e in sgs]
+            return list(base) + own if "append" in sgs.attrib else own
+
+        resolved = {name: resolve_base(name) for name in objects if name.startswith("Unit_VEH_Tank_")}
+        for mod in mod_root.findall("ObjectTypeClass"):
+            name = mod.attrib["Name"]
+            sgs = mod.find("EffectSystemComponent/StartingGeneratorSet")
+            if name in resolved and sgs is not None:
+                own = [(e.text or "").strip() for e in sgs]
+                resolved[name] = resolved[name] + own if "append" in sgs.attrib else own
+        return resolved
+
+    def test_tank_armor_support_resolved_inheritance_has_exact_single_entries(self):
+        mod_root = ET.fromstring(Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes())
+        full_set = f"<Entry>{self._ARMOR_GEN}</Entry><Entry>{self._WEATHER_GEN}</Entry>"
+        synthetic = {
+            "Base_Unit": ET.fromstring('<ObjectTypeClass Name="Base_Unit"/>'),
+            "Unit_VEH_Tank_French_FT_00": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_00" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
+                f"</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_French_FT_01": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_01" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
+                f"</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_American_FT_00": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_American_FT_00" Variant="Unit_VEH_Tank_French_FT_00">'
+                '<EffectSystemComponent><StartingGeneratorSet overwrite=""/>'
+                "</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_American_FT_01": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_American_FT_01" Variant="Unit_VEH_Tank_French_FT_01">'
+                '<EffectSystemComponent><StartingGeneratorSet overwrite=""/>'
+                "</EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_German_Captured_MkIV_01": ET.fromstring(
+                '<ObjectTypeClass Name="Unit_VEH_Tank_German_Captured_MkIV_01" Variant="Base_Unit">'
+                "<EffectSystemComponent><StartingGeneratorSet/></EffectSystemComponent></ObjectTypeClass>"
+            ),
+            "Unit_VEH_Tank_German_FlakpanzerA7V_00": ET.fromstring(
+                f'<ObjectTypeClass Name="Unit_VEH_Tank_German_FlakpanzerA7V_00" Variant="Base_Unit">'
+                f"<EffectSystemComponent><StartingGeneratorSet><Entry>{self._WEATHER_GEN}</Entry>"
+                f"</StartingGeneratorSet></EffectSystemComponent></ObjectTypeClass>"
+            ),
+        }
+        for name, gens in self._resolve_tank_generators(synthetic, mod_root).items():
+            self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
+            self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
+        stock_units = package.WORK / "game/ModTools/src/xml/Objects/Units"
+        if stock_units.is_dir():
+            stock_objs: dict[str, ET.Element] = {}
+            for xml_path in stock_units.rglob("*.xml"):
+                if "Base_Unit" not in xml_path.name and "Unit_VEH_Tank_" not in xml_path.name:
+                    continue
+                for obj in ET.parse(xml_path).getroot().findall("ObjectTypeClass"):
+                    obj_name = obj.attrib.get("Name", "")
+                    if obj_name == "Base_Unit" or obj_name.startswith("Unit_VEH_Tank_"):
+                        stock_objs[obj_name] = obj
+            resolved = self._resolve_tank_generators(stock_objs, mod_root)
+            self.assertEqual(len(resolved), 17)
+            for name, gens in resolved.items():
+                self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
+                self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
