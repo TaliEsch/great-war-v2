@@ -2099,6 +2099,10 @@ local function normalize_hg_locked(raw_locked)
     return out
 end
 
+local function is_finite_num(n)
+    return type(n) == 'number' and math.abs(n) < math.huge
+end
+
 local function normalize_hg_zones(raw_zones)
     local out = {}
     if type(raw_zones) ~= 'table' then
@@ -2111,7 +2115,7 @@ local function normalize_hg_zones(raw_zones)
         local z = raw_zones[i]
         if type(z) == 'table' then
             local x, y, r = tonumber(z.x), tonumber(z.y), tonumber(z.radius)
-            if x and y and r and r > 0 then
+            if is_finite_num(x) and is_finite_num(y) and is_finite_num(r) and r > 0 then
                 out[#out + 1] = {
                     cp = type(z.cp) == 'string' and z.cp or '',
                     owner = type(z.owner) == 'string' and z.owner or '',
