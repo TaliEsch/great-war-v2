@@ -19,6 +19,7 @@
   to model [variants](bourlon2/README.md). A design is not a native field or a registration.
 - [First saves](first-saves.md): the first fourteen fields, ten still current.
 - [River fields](ridge-saves.md): four replacements and nine more western fields, each with its own six-layer pins.
+- [Wooded approaches](grove-saves.md): ten saved fields including the Loos spoil banks, plus five separate corrections.
 - [Played land](played-land.md): campaign input pins and trench checks for the detailed Bezonvaux and Ornes layers.
 
 ## Invariants

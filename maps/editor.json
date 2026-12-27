@@ -148,7 +148,17 @@
     "soissonsd": "V2_SOISSONS_D3_AIZY_JOUY_1916",
     "stenayb": "V2_STENAY_D1_CHASSOGNE_1916",
     "stenayc": "V2_STENAY_D2_VILLERS_1916",
-    "stenayd": "V2_STENAY_D3_TAILLY_1916"
+    "stenayd": "V2_STENAY_D3_TAILLY_1916",
+    "villersbretonneuxa": "V2_VILLERS_BRETONNEUX_D0_BOIS_DU_SART_1916",
+    "villersbretonneuxb": "V2_VILLERS_BRETONNEUX_D1_BAYONVILLERS_1916",
+    "villersbretonneuxc": "V2_VILLERS_BRETONNEUX_D2_LAMOTTE_EN_SANTERRE_1916",
+    "saintemenehoulda": "V2_SAINTE_MENEHOULD_D0_CHEPPY_1916",
+    "saintemenehouldb": "V2_SAINTE_MENEHOULD_D1_VAUQUOIS_1916",
+    "labuissierea": "V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916",
+    "labuissiereb": "V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916",
+    "compiegnea": "V2_COMPIEGNE_D0_DIVES_THIESCOURT_1916",
+    "compiegneb": "V2_COMPIEGNE_D1_THIESCOURT_HEIGHTS_1916",
+    "compiegnec": "V2_COMPIEGNE_D2_THIESCOURT_CREST_1916"
   },
   "default": "quentin",
   "ground": "thionville",
@@ -612,6 +622,46 @@
     "stenayd/save": {
       "mode": "crossing",
       "sha256": "d25a045d47bba9b43c44cd612c17d48d2d24a06ee871a1947d10c6fd70d0e41e"
+    },
+    "villersbretonneuxa/save": {
+      "mode": "crossing",
+      "sha256": "18521ba250589023e3054fb003168251afdb9e9daacf72b9534d11a102392ffc"
+    },
+    "villersbretonneuxb/save": {
+      "mode": "crossing",
+      "sha256": "28da9cd760b32f0f08a4a979d502b196845d7780661aebc322dafdde6dd273e9"
+    },
+    "villersbretonneuxc/save": {
+      "mode": "crossing",
+      "sha256": "f4388b5de723b3e667d2a621752a40df5576871aa105ba958e7d33a6a312f861"
+    },
+    "saintemenehoulda/save": {
+      "mode": "crossing",
+      "sha256": "39c0278df91084cd8df53e66bdc680fce5c9360872468ac124f3c5222b4f60a6"
+    },
+    "saintemenehouldb/save": {
+      "mode": "crossing",
+      "sha256": "0a1974eea2a7c87001200affafc63f27f2ff00389e0f59add136a82f218b3831"
+    },
+    "labuissierea/save": {
+      "mode": "crossing",
+      "sha256": "205d4bc42a54c824306ace0bf9f5564f17c140a3ee7163366fd7063968033955"
+    },
+    "labuissiereb/save": {
+      "mode": "crossing",
+      "sha256": "9ca5965af2016a6abcb089d864a04c0e49b5a98962c3c16818e43d874ce93449"
+    },
+    "compiegnea/save": {
+      "mode": "crossing",
+      "sha256": "4b44c4bb5edcf704ee18606e0988cef3180e48abd5d50c18fc298e23717f0446"
+    },
+    "compiegneb/save": {
+      "mode": "crossing",
+      "sha256": "f0f38624a424727638fe46f513fab25dc08faac1bf432de4a6e018e62ac713fc"
+    },
+    "compiegnec/save": {
+      "mode": "crossing",
+      "sha256": "8ffc0043d7aa6a583179cc940731d14633c2d862bf5b1b282ee0b6bf81789439"
     }
   }
 }
