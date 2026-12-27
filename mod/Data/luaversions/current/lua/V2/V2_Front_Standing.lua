@@ -84,6 +84,11 @@ local function request(env, link, region, depth, route)
     if site.stock then
         add(site.instance)
         add(assert(site.late, 'missing dated leaf'))
+        if site.early then
+            -- The same leaf can be native from one border and substituted from another.
+            add(site.early)
+            add(nil)
+        end
     else
         add(nil)
     end

@@ -5,6 +5,7 @@ local armies = {
     GERMAN = { side = 'F2', faction = 'Faction2' },
 }
 local pilots = {
+    FAR_20X25_MAP_02_000_ALLIED = 'opening',
     FAR_20X25_MAP_02_000_ALLIED_1916 = 'opening',
     FAR_20X25_MAP_02_000_ALLIED_1918 = 'opening',
     V2_THIONVILLE_EXT_SLICE2_ALLIED_1916 = 'bezonvaux',

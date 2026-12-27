@@ -2451,6 +2451,43 @@ local function test_march_orders_show_held_rollback()
     check(c6.spy.visible == false and c6.w.spawn_attempts.count == 0, 'battle stays hidden with zero spawns')
 end
 
+local function test_dated_opening_flags()
+    local logs = {}
+    local env = make_standing_env(logs)
+    local site = env.depthData.sites.opening
+    local function visit(saved, age, previous, wanted, holder, mismatch)
+        local map = assert(Depth.field(env.depthData, 32, 1, age, previous))
+        local field = Carry.battle(CarryData, map, age, previous, Util)
+        local link = make_kv_link(20, logs)
+        local ticket = 'DF_7_2'
+        local raw = HG.encode_packet(ticket, {
+            region = 32,
+            depth = 1,
+            instance = saved,
+            previous = 0,
+            holder = holder or 'F2',
+            hq_fell = false,
+            flags = { CAPTURE_POINT_GERMAN_01_000 = 'F1' },
+        }, HGData)
+        link.kv['df.in'], link.kv['df.hg.32.1'] = ticket, raw
+        if mismatch then
+            field.instance = site.instance
+        end
+        local w = make_tactical_world(link.api, field, true)
+        local driver = assert(HGRuntime.open(env, w.host))
+        check(driver.active() == wanted and w.cp_g1.team == (wanted and 1 or 2), 'opening ' .. saved)
+        check(link.kv['df.hg.32.1'] == raw, 'ticket still names original appearance')
+        driver.on_close()
+    end
+    visit(site.early, 12, 0, true)
+    visit(site.instance, 15, 2, true)
+    visit(site.late, 0, 0, true)
+    visit(site.early, 18, 2, false, 'F1')
+    visit(site.early, 18, 2, false, 'F2', true)
+    visit(VERDUN_D0, 18, 2, false)
+    visit(site.early .. '_1917', 18, 2, false)
+end
+
 local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     -- P233d/P233e regression: engine dispatches ObjectCaptureEvent asynchronously after
     -- restore_carried_cps() returns (still in PRE_BATTLE, t=0 rem=na), and stock's capture
@@ -2637,6 +2674,7 @@ local function test_relocate_order_rejected_errored_and_requested()
     end, 'requested', 'truthy return never claims delivery')
 end
 
+test_dated_opening_flags()
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
 test_missing_suppression_receipt()

@@ -5,6 +5,10 @@
 ---@return V2DepthData
 return function(data)
     -- D0 means full strength, not the first battle the player happens to see.
+    -- A newly exposed approach starts at age zero, even to an old battlefield.
+    data.newBorders = true
+    -- Every border into Thionville uses this family, including a newly opened front.
+    data.sites.opening.early = 'FAR_20X25_MAP_02_000_ALLIED'
     data.sites.bezonvaux.title = 'Thionville D1 Bezonvaux'
     data.sites.ornes.title = 'Thionville D2 Ornes'
     data.routes[19].sites = { 'verduna', 'verdunb', 'verdunc', 'verdund' }
@@ -219,7 +223,7 @@ return function(data)
         awayY = -9980,
         relief = {
             F1 = { { -7660, 7620 }, { 1460, 3620 } },
-            F2 = { { -8140, -5980 }, { 6740, -3580 } },
+            F2 = { { -8140, -5980 }, { 7220, -4380 } },
         },
     }
     data.sites.soissonsc = {
@@ -255,8 +259,8 @@ return function(data)
         awayX = 20,
         awayY = 12420,
         relief = {
-            F1 = { { -2860, -3580 }, { 4820, -3580 } },
-            F2 = { { -7180, 3620 }, { 1940, 6020 } },
+            F1 = { { -2860, -3580 }, { 1460, -5980 } },
+            F2 = { { -7180, 3620 }, { -940, 6020 } },
         },
     }
     data.routes[33] = {
