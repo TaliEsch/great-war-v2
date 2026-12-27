@@ -364,16 +364,19 @@ files['tools/lua/V2_TESTMarch.lua'] = {
 }
 local hg_test_side = {fields = {'PlayerRef','TeamRef','FactionRef'}}
 files['tools/lua/V2_TESTBellicourtGrid.lua'] = {
-    globals = {'GamePhaseStarted_Handler','SetObjectiveText'},
+    globals = {'GamePhaseStarted_Handler','ServerTacticalStrategicScriptEvent_Handler'},
     read_globals = {'require',
         MapData = {fields = {SideAInfo = hg_test_side, SideBInfo = hg_test_side}},
         'Get_Is_Campaign','Get_Instance_Name','Is_Player_Human','Get_Object_By_Name','Is_Object_Valid',
         'Get_Object_ID','Get_Object_Name','Get_Capture_Point_Owning_Team',
         'Get_Object_X','Get_Object_Y','Register_Global_Signal',
+        'Create_Timer','Start_Timer','Stop_Timer','Is_Timer_Active',
         V2Engine = {fields = {'Log','Clear_Work_Veto_Circles','Add_Work_Veto_Circle',
                               'Check_Structure_Placement','On_Before_Cache_Tactical'}},
         PGGame = {fields = {'Get_Terrain_Region_Name','Get_Terrain_Region_Bits_At_Location',
-                            'Get_Player_Currency','Get_Object_Type_Name','Is_Object_In_State'}},
+                            'Get_Player_Currency','Get_Object_Type_Name','Is_Object_In_State',
+                            'Get_Object_Owner_Player','Create_ObjectSet',
+                            'Collect_Objects_By_Classification','ObjectSet_Values'}},
         PGServer = {fields = {'Add_Object_State','Remove_Object_State'}}}
 }
 files['tools/lua/V2_TESTHeldGround.lua'] = {

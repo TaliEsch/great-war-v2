@@ -1,10 +1,14 @@
 -- Private Bellicourt Held Ground Grid TEST wrapper only (Copy 2 skirmish, zero campaign/saves).
--- Loads unmodified MapScripts.V2_BELLICOURT_00 first. On Central Powers human skirmish
--- Pre-Battle: discovers Capturable_Region_German_01 live by name (never hardcoding bit index,
--- never changing capture-point ownership), marks ONLY CAPTURE_POINT_GERMAN_01_000 (Village X)
--- with V2_HeldGroundNoBuild + schema-7 V2Engine.Add_Work_Veto_Circle (leaving Crossing Y clear),
--- probes the three surveyed horizontal Basic sites read-only (placing zero works), observes
--- TrenchObjectCreated read-only, and clears both state and veto on battle start or close.
+-- Loads unmodified MapScripts.V2_BELLICOURT_00 first. Remains strictly passive during initial
+-- Pre-Battle (no state on X, no veto, no creation hook) until the player accepts the offered
+-- default trench template (HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_01_Continue).
+-- After stock places the 6 known player sections and one short settle tick: verifies all 6
+-- exact player sites and expected 12 Supply debit (excluding opponent works), marks ONLY
+-- CAPTURE_POINT_GERMAN_01_000 (Village X) with V2_HeldGroundNoBuild (positive X readback +
+-- explicit false Y readback) + schema-7 V2Engine.Add_Work_Veto_Circle, runs one settled
+-- read-only stock-legality probe on the 3 surveyed horizontal Basic sites while veto_active,
+-- binds read-only TrenchObjectCreated (logging owner_id to separate AI works), and tears down
+-- cleanly on battle start or close.
 require('MapScripts.V2_BELLICOURT_00')
 
 local INSTANCE = 'V2_BELLICOURT_00'
@@ -12,10 +16,25 @@ local CP_X = 'CAPTURE_POINT_GERMAN_01_000'
 local CP_Y = 'CAPTURE_POINT_GERMAN_02_000'
 local NOBUILD_STATE = 'V2_HeldGroundNoBuild'
 local REGION_G1 = 'Capturable_Region_German_01'
+local TEMPLATE_CHOICE = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_01_Continue'
+local EXPECTED_TEMPLATE_DEBIT = 12
+local TEMPLATE_SETTLE_S = 1.0
+local SITE_TOL = 2.0
 local VETO_RADIUS = 2200
 local WORK_TYPE = 'FIRING_TRENCH_BASIC'
 local WORK_FACING = 269.97802734375
 local WORK_HALF = 960
+
+-- Exact 6 Central Powers (NORTH) player sites from V2_BELLICOURT_00_TMP_NORTH_000_PLAYER.lua.
+local TEMPLATE_SITES = {
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = 7620 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = 9220 },
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -1980 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -380 },
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -9980 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -8380 },
+}
+
 local PROBE_SITES = {
     { name = 'held_x', x = 4340, y = 2020 },
     { name = 'control_home', x = 4340, y = 5220 },
@@ -25,6 +44,12 @@ local PROBE_SITES = {
 local armed = false
 local marked_cp = nil
 local created_bound = false
+local in_battle = false
+local template_started = false
+local template_settled = false
+local settle_timer = nil
+local before_supply = -1
+local before_ids = {}
 
 local function emit(text)
     if type(V2Engine) == 'table' and type(V2Engine.Log) == 'function' then
@@ -70,6 +95,85 @@ end
 local function read_supply(player)
     local ok, val = pcall(PGGame.Get_Player_Currency, player)
     return ok and type(val) == 'number' and val or -1
+end
+
+local function collect_player_works(player_ref)
+    local out = {}
+    local set = PGGame.Create_ObjectSet()
+    pcall(PGGame.Collect_Objects_By_Classification, set, 'Building')
+    for obj in PGGame.ObjectSet_Values(set) do
+        local ok_o, owner = pcall(PGGame.Get_Object_Owner_Player, obj)
+        if ok_o and owner == player_ref then
+            local oid = Get_Object_ID(obj)
+            local ok_t, kind = pcall(PGGame.Get_Object_Type_Name, obj)
+            local x, y = Get_Object_X(obj), Get_Object_Y(obj)
+            if
+                type(oid) == 'number'
+                and ok_t
+                and type(kind) == 'string'
+                and type(x) == 'number'
+                and type(y) == 'number'
+            then
+                out[#out + 1] = { id = oid, kind = kind, x = x, y = y }
+            end
+        end
+    end
+    return out
+end
+
+local function match_template_site(works, used_ids, site)
+    for i = 1, #works do
+        local w = works[i]
+        if
+            not before_ids[w.id]
+            and not used_ids[w.id]
+            and w.kind == site.kind
+            and math.abs(w.x - site.x) <= SITE_TOL
+            and math.abs(w.y - site.y) <= SITE_TOL
+        then
+            used_ids[w.id] = true
+            return true
+        end
+    end
+    return false
+end
+
+local function verify_template_and_debit(ctx)
+    local works = collect_player_works(ctx.human.PlayerRef)
+    local new_count = 0
+    for i = 1, #works do
+        if not before_ids[works[i].id] then
+            new_count = new_count + 1
+        end
+    end
+    local matched, used_ids = 0, {}
+    for i = 1, #TEMPLATE_SITES do
+        if match_template_site(works, used_ids, TEMPLATE_SITES[i]) then
+            matched = matched + 1
+        end
+    end
+    local after_supply = read_supply(ctx.human.PlayerRef)
+    local debit = (before_supply >= 0 and after_supply >= 0) and (before_supply - after_supply) or -1
+    emit(
+        string.format(
+            'template matched=%d/%d supply_before=%d supply_after=%d debit=%d new_player_works=%d',
+            matched,
+            #TEMPLATE_SITES,
+            before_supply,
+            after_supply,
+            debit,
+            new_count
+        )
+    )
+    if matched ~= #TEMPLATE_SITES or debit ~= EXPECTED_TEMPLATE_DEBIT then
+        stop(
+            'template_verify',
+            tostring(#TEMPLATE_SITES) .. '_sites_debit_' .. tostring(EXPECTED_TEMPLATE_DEBIT),
+            tostring(matched) .. '_debit_' .. tostring(debit)
+        )
+        return false
+    end
+    return true
 end
 
 local function verify_cp(name, expected_team)
@@ -189,7 +293,15 @@ local function probe_sites(ctx, cp_x, cp_y)
     return true
 end
 
+local function stop_settle_timer()
+    if settle_timer ~= nil and type(Stop_Timer) == 'function' then
+        pcall(Stop_Timer, settle_timer)
+    end
+    settle_timer = nil
+end
+
 local function teardown()
+    stop_settle_timer()
     if not armed and not marked_cp then
         return
     end
@@ -210,6 +322,8 @@ local function on_trench_created(data)
     end
     local obj = data.Object
     local oid = Get_Object_ID(obj)
+    local ok_o, owner = pcall(PGGame.Get_Object_Owner_Player, obj)
+    local owner_id = (ok_o and owner) and Get_Object_ID(owner) or -1
     local ok_t, wtype = pcall(PGGame.Get_Object_Type_Name, obj)
     local x, y = Get_Object_X(obj), Get_Object_Y(obj)
     local mask = (type(x) == 'number' and type(y) == 'number') and region_bits_at(x, y) or -1
@@ -217,8 +331,9 @@ local function on_trench_created(data)
     local cur = human and read_supply(human) or -1
     emit(
         string.format(
-            'created id=%s type=%s x=%s y=%s mask=%d supply=%d',
+            'created id=%s owner_id=%s type=%s x=%s y=%s mask=%d supply=%d',
             tostring(oid),
+            tostring(owner_id),
             ok_t and tostring(wtype) or 'unknown',
             tostring(x),
             tostring(y),
@@ -263,7 +378,7 @@ local function apply_and_verify_state(cp_x, cp_y)
         return false
     end
     marked_cp = cp_x.ref
-    -- Add_Object_State returns nil even on success; verify positive X readback and Y clear.
+    -- Add_Object_State returns nil even on success; verify positive X readback and explicit false Y.
     local ok_x, x_marked = pcall(PGGame.Is_Object_In_State, cp_x.ref, NOBUILD_STATE)
     if not ok_x or x_marked ~= true then
         stop('state_readback', 'x_true', ok_x and tostring(x_marked) or 'error')
@@ -277,12 +392,12 @@ local function apply_and_verify_state(cp_x, cp_y)
     return true
 end
 
-local function arm_grid_test()
-    if armed then
+local function arm_grid_after_template()
+    if armed or in_battle then
         return
     end
     local ctx = check_skirmish_context()
-    if not ctx then
+    if not ctx or not verify_template_and_debit(ctx) then
         return
     end
     local cp_x = verify_cp(CP_X, ctx.human.TeamRef)
@@ -327,11 +442,61 @@ local function arm_grid_test()
     end
 end
 
-local stock_set_objective = SetObjectiveText
-if type(stock_set_objective) == 'function' then
-    function SetObjectiveText(...)
-        local r1, r2, r3 = stock_set_objective(...)
-        pcall(arm_grid_test)
+local function snapshot_before_template()
+    local ctx = check_skirmish_context()
+    if not ctx then
+        return false
+    end
+    before_supply = read_supply(ctx.human.PlayerRef)
+    local prior = collect_player_works(ctx.human.PlayerRef)
+    before_ids = {}
+    for i = 1, #prior do
+        before_ids[prior[i].id] = true
+    end
+    emit(string.format('template_begin supply_before=%d prior_works=%d', before_supply, #prior))
+    return true
+end
+
+local function schedule_template_settle()
+    if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
+        stop('timer_api', 'Create_Timer/Start_Timer', 'missing')
+        return
+    end
+    local t = Create_Timer()
+    settle_timer = t
+    Start_Timer(t, false, TEMPLATE_SETTLE_S, function()
+        if type(Is_Timer_Active) == 'function' and Is_Timer_Active(t) == true then
+            return
+        end
+        if template_settled or in_battle then
+            return
+        end
+        template_settled = true
+        settle_timer = nil
+        pcall(arm_grid_after_template)
+    end)
+end
+
+-- Wrap BEFORE stock GamePhaseStarted_Handler registers ServerTacticalStrategicScriptEvent_Handler.
+local stock_event = ServerTacticalStrategicScriptEvent_Handler
+if type(stock_event) == 'function' then
+    function ServerTacticalStrategicScriptEvent_Handler(data, ...)
+        local should_arm = false
+        if
+            not template_started
+            and not armed
+            and not in_battle
+            and type(data) == 'table'
+            and data.ScriptString == TEMPLATE_CHOICE
+        then
+            template_started = true
+            local ok_s, ready = pcall(snapshot_before_template)
+            should_arm = ok_s and ready == true
+        end
+        local r1, r2, r3 = stock_event(data, ...)
+        if should_arm then
+            pcall(schedule_template_settle)
+        end
         return r1, r2, r3
     end
 end
@@ -341,6 +506,7 @@ if type(stock_phase) == 'function' then
     function GamePhaseStarted_Handler(data, ...)
         local name = type(data) == 'table' and data.PhaseName or nil
         if name == 'GAME_PHASE_TACTICAL_BATTLE' then
+            in_battle = true
             pcall(teardown)
         end
         return stock_phase(data, ...)

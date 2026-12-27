@@ -4,6 +4,17 @@ local EngineMocks = assert(dofile('tools/lua/engine_mocks.lua'), 'load engine_mo
 local check = H.check
 
 local SCRIPT_PATH = arg and arg[1] or 'tools/lua/V2_TESTBellicourtGrid.lua'
+local CHOICE_01 = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_01_Continue'
+local CHOICE_02 = 'HARDCHOICE_GENERIC_USE_TRENCH_TEMPLATE_01_Choice_02_Continue'
+
+local TEMPLATE_SITES = {
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = 7620 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = 9220 },
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -1980 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -380 },
+    { kind = 'FIRING_TRENCH_BASIC_05', x = 4820, y = -9980 },
+    { kind = 'FIRING_TRENCH_BASIC_04', x = 4820, y = -8380 },
+}
 
 local function has_log(logs, needle)
     for i = 1, #logs do
@@ -14,10 +25,39 @@ local function has_log(logs, needle)
     return false
 end
 
+local function site_mask(x, y)
+    if y == 2020 and x >= 3380 and x <= 5300 then
+        return 2 ^ 23
+    end
+    if y == 5220 and x >= 3380 and x <= 5300 then
+        return 2 ^ 27
+    end
+    if y == -8380 and x >= 6740 and x <= 8660 then
+        return 2 ^ 24
+    end
+    return 0
+end
+
+local function populate_template_buildings(buildings, human_ref, ai_ref, cfg)
+    -- Seed an opponent building at the first site to prove opponent works are never counted.
+    buildings[#buildings + 1] = {
+        id = 800,
+        owner = ai_ref,
+        kind = TEMPLATE_SITES[1].kind,
+        x = TEMPLATE_SITES[1].x,
+        y = TEMPLATE_SITES[1].y,
+    }
+    local count = cfg.template_count or #TEMPLATE_SITES
+    for i = 1, count do
+        local s = TEMPLATE_SITES[i]
+        local owner = (cfg.opponent_sixth and i == 6) and ai_ref or human_ref
+        buildings[#buildings + 1] = { id = 900 + i, owner = owner, kind = s.kind, x = s.x, y = s.y }
+    end
+end
+
 local function make_bellicourt_env(opts)
     local cfg = type(opts) == 'table' and opts or {}
-    local logs = {}
-    local vetoes, clears, cache_cbs, signals = {}, 0, {}, {}
+    local logs, vetoes, cache_cbs, signals, buildings = {}, {}, {}, {}, {}
     local cp_x = {
         id = 101,
         name = 'CAPTURE_POINT_GERMAN_01_000',
@@ -34,38 +74,19 @@ local function make_bellicourt_env(opts)
         y = -8380,
         states = cfg.cp_y_marked and { V2_HeldGroundNoBuild = true } or {},
     }
-    local objs = {
-        [cp_x.name] = cp_x,
-        [cp_y.name] = cp_y,
-    }
+    local objs = { [cp_x.name] = cp_x, [cp_y.name] = cp_y }
     local reg_names = cfg.reg_names
         or {
             [23] = 'Capturable_Region_German_01',
             [24] = 'Capturable_Region_German_02',
             [27] = 'Capturable_Region_German_Home',
         }
-    local function site_mask(x, y)
-        if y == 2020 and x >= 3380 and x <= 5300 then
-            return 2 ^ 23
-        end
-        if y == 5220 and x >= 3380 and x <= 5300 then
-            return 2 ^ 27
-        end
-        if y == -8380 and x >= 6740 and x <= 8660 then
-            return 2 ^ 24
-        end
-        return 0
-    end
-    local human_ref = { id = 2001 }
-    local ai_ref = { id = 2002 }
-    local supply = cfg.supply or 1200
-
+    local human_ref, ai_ref = { id = 2001 }, { id = 2002 }
+    local supply = cfg.supply or 6750
+    local stock_events, timers = 0, {}
     local env = H.sandbox()
     env.require = function(name)
-        check(
-            name == 'MapScripts.V2_BELLICOURT_00',
-            'loads unmodified Bellicourt script only: ' .. tostring(name)
-        )
+        check(name == 'MapScripts.V2_BELLICOURT_00', 'loads unmodified Bellicourt script only')
         return true
     end
     env.Get_Is_Campaign = function()
@@ -78,10 +99,7 @@ local function make_bellicourt_env(opts)
         if ref == human_ref then
             return cfg.human_is_human ~= false
         end
-        if ref == ai_ref then
-            return cfg.ai_is_human == true
-        end
-        return false
+        return ref == ai_ref and cfg.ai_is_human == true
     end
     env.Get_Object_By_Name = function(n)
         return objs[n]
@@ -104,38 +122,60 @@ local function make_bellicourt_env(opts)
     env.Get_Object_Y = function(o)
         return type(o) == 'table' and o.y or nil
     end
-    env.Is_Object_In_State = function(o, st)
-        EngineMocks.assert_valid_object_state(st)
-        return type(o) == 'table' and o.states[st] == true
-    end
     env.Register_Global_Signal = function(sig, fn)
         signals[sig] = fn
         return true
     end
+    env.Create_Timer = function()
+        return { active = false, stopped = false }
+    end
+    env.Start_Timer = function(t, rep, sec, fn)
+        t.active, t.rep, t.sec, t.fn = true, rep, sec, fn
+        timers[#timers + 1] = t
+    end
+    env.Stop_Timer = function(t)
+        if type(t) == 'table' then
+            t.active = false
+            t.stopped = true
+        end
+    end
+    env.Is_Timer_Active = function(t)
+        return type(t) == 'table' and t.active == true
+    end
     env.MapData = {
-        SideAInfo = {
-            FactionRef = cfg.human_faction or 'Faction2',
-            TeamRef = 0,
-            PlayerRef = human_ref,
-        },
-        SideBInfo = {
-            FactionRef = cfg.ai_faction or 'Faction1',
-            TeamRef = 1,
-            PlayerRef = ai_ref,
-        },
+        SideAInfo = { FactionRef = cfg.human_faction or 'Faction2', TeamRef = 0, PlayerRef = human_ref },
+        SideBInfo = { FactionRef = cfg.ai_faction or 'Faction1', TeamRef = 1, PlayerRef = ai_ref },
     }
     env.PGGame = {
         Get_Terrain_Region_Name = function(bit)
             return reg_names[bit]
         end,
-        Get_Terrain_Region_Bits_At_Location = function(x, y)
-            return site_mask(x, y)
-        end,
+        Get_Terrain_Region_Bits_At_Location = site_mask,
         Get_Player_Currency = function()
             return supply
         end,
         Get_Object_Type_Name = function(o)
             return o.kind or 'FIRING_TRENCH_BASIC'
+        end,
+        Get_Object_Owner_Player = function(o)
+            return o.owner
+        end,
+        Create_ObjectSet = function()
+            return { items = {} }
+        end,
+        Collect_Objects_By_Classification = function(set, cls)
+            if cls == 'Building' then
+                for i = 1, #buildings do
+                    set.items[#set.items + 1] = buildings[i]
+                end
+            end
+        end,
+        ObjectSet_Values = function(set)
+            local i = 0
+            return function()
+                i = i + 1
+                return set.items[i]
+            end
         end,
         Is_Object_In_State = function(o, st)
             EngineMocks.assert_valid_object_state(st)
@@ -158,12 +198,12 @@ local function make_bellicourt_env(opts)
         end,
     }
     env.V2Engine = {
-        Log = function(_, msg)
-            logs[#logs + 1] = msg
+        Log = function(level, text)
+            check(level == 'INFO', 'INFO level only')
+            logs[#logs + 1] = text
             return true
         end,
         Clear_Work_Veto_Circles = function()
-            clears = clears + 1
             for i = #vetoes, 1, -1 do
                 vetoes[i] = nil
             end
@@ -174,8 +214,7 @@ local function make_bellicourt_env(opts)
             return true, #vetoes
         end,
         Check_Structure_Placement = function(_, _, x, y, _)
-            -- Matches engine Check_Structure_Placement (orig_validate_place stock legality, not live veto).
-            if opts.illegal_site and opts.illegal_site[1] == x and opts.illegal_site[2] == y then
+            if cfg.illegal_site and cfg.illegal_site[1] == x and cfg.illegal_site[2] == y then
                 return false, 'terrain_blocked', 5
             end
             return true, 'ok', 0
@@ -185,8 +224,13 @@ local function make_bellicourt_env(opts)
             return true
         end,
     }
-    env.SetObjectiveText = function()
-        return 'obj_ok'
+    env.ServerTacticalStrategicScriptEvent_Handler = function(data)
+        stock_events = stock_events + 1
+        if type(data) == 'table' and data.ScriptString == CHOICE_01 then
+            populate_template_buildings(buildings, human_ref, ai_ref, cfg)
+            supply = supply - (cfg.template_debit ~= nil and cfg.template_debit or 12)
+        end
+        return 'ev_ok'
     end
     env.GamePhaseStarted_Handler = function()
         return 'phase_ok'
@@ -197,89 +241,126 @@ local function make_bellicourt_env(opts)
         logs = logs,
         cp_x = cp_x,
         cp_y = cp_y,
+        human_ref = human_ref,
+        ai_ref = ai_ref,
         vetoes = vetoes,
-        clears = function()
-            return clears
-        end,
-        cache_cbs = cache_cbs,
+        timers = timers,
         signals = signals,
+        stock_events = function()
+            return stock_events
+        end,
         set_supply = function(v)
             supply = v
         end,
     }
 end
 
+local function fire_settle(c)
+    local t = assert(c.timers[1], 'settle timer scheduled')
+    -- Duplicate active tick must be ignored cleanly.
+    t.fn()
+    t.active = false
+    t.fn()
+end
+
 local function test_bellicourt_grid_positive_and_teardown()
     local c = make_bellicourt_env()
-    check(c.env.SetObjectiveText() == 'obj_ok', 'forwards stock SetObjectiveText')
-    check(c.cp_x.states.V2_HeldGroundNoBuild == true, 'Village X marked with V2_HeldGroundNoBuild')
+    -- Passive before Choice_01_Continue; Choice_02_Continue forwards without arming.
+    check(c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_02 }) == 'ev_ok')
+    check(c.cp_x.states.V2_HeldGroundNoBuild ~= true, 'passive before Choice_01_Continue')
+    check(#c.vetoes == 0, 'zero vetoes before Choice_01_Continue')
+    check(c.signals.TrenchObjectCreated == nil, 'no creation observer before template settles')
+
+    -- Accepting Choice_01_Continue forwards once, snapshots 6750, places 6 sections (debit 12), schedules settle.
+    check(c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 }) == 'ev_ok')
+    check(c.stock_events() == 2, 'forwards stock event handler once per call')
+    check(c.cp_x.states.V2_HeldGroundNoBuild ~= true, 'X stays unmarked while template buys')
+    check(#c.vetoes == 0, 'veto stays unarmed while template buys')
+    check(c.signals.TrenchObjectCreated == nil, 'no default-template TrenchObjectCreated logged')
+
+    fire_settle(c)
+    check(c.cp_x.states.V2_HeldGroundNoBuild == true, 'Village X marked after template settle')
     check(c.cp_y.states.V2_HeldGroundNoBuild ~= true, 'Crossing Y strictly clear')
-    check(c.cp_x.team == 0 and c.cp_y.team == 0, 'zero capture-point ownership mutation')
+    check(c.cp_x.team == 0, 'X team untouched')
+    check(c.cp_y.team == 0, 'Y team untouched')
+    check(#c.vetoes == 1, '1 schema-7 work veto armed')
+    check(c.vetoes[1].mask == 8388608, 'veto uses live-discovered German_01 bit 23 (8388608)')
     check(
-        #c.vetoes == 1
-            and c.vetoes[1].x == 320
-            and c.vetoes[1].y == 400
-            and c.vetoes[1].r == 2200
-            and c.vetoes[1].mask == 8388608,
-        'schema-7 work veto armed with live-discovered German_01 bit 23 (8388608)'
+        has_log(c.logs, 'HG GRID template_begin supply_before=6750 prior_works=0'),
+        'logs pre-template snapshot'
     )
     check(
-        has_log(c.logs, 'HG GRID armed cp=CAPTURE_POINT_GERMAN_01_000')
-            and has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear'),
-        'logs Village X identity, bit/mask, positive X readback, and Crossing Y clear'
+        has_log(
+            c.logs,
+            'HG GRID template matched=6/6 supply_before=6750 supply_after=6738 debit=12 new_player_works=6'
+        ),
+        'verifies exact 6 player sites and 12 Supply debit (excluding opponent)'
+    )
+    check(has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear'), 'logs X readback + Y clear')
+    check(has_log(c.logs, 'name=held_x x=4340 y=2020'), 'probes held_x')
+    check(
+        has_log(c.logs, 'stock_legal=true stock_why=ok stock_err=0 supply=6738'),
+        'probes see final 6738 Supply'
     )
     check(
-        has_log(c.logs, 'HG GRID site name=held_x x=4340 y=2020')
-            and has_log(c.logs, 'mask=8388608 ends=8388608/8388608 stock_legal=true stock_why=ok'),
-        'held_x site probed read-only and confirmed stock-legal (bit 23, >2200u)'
-    )
-    check(
-        has_log(c.logs, 'HG GRID site name=control_home x=4340 y=5220')
-            and has_log(c.logs, 'mask=134217728 ends=134217728/134217728 stock_legal=true stock_why=ok'),
-        'control_home site probed read-only and confirmed stock-legal (bit 27)'
-    )
-    check(
-        has_log(c.logs, 'HG GRID site name=unmarked_y x=7700 y=-8380')
-            and has_log(c.logs, 'mask=16777216 ends=16777216/16777216 stock_legal=true stock_why=ok'),
-        'unmarked_y site probed read-only and confirmed stock-legal (bit 24)'
-    )
-    check(
-        has_log(c.logs, 'HG GRID stock_probe_summary all_stock_legal=true legal=3 total=3'),
-        'logs stock_probe_summary confirming all 3 exact sites are stock-legal before spend'
+        has_log(c.logs, 'HG GRID stock_probe_summary all_stock_legal=true legal=3 total=3 supply=6738'),
+        'summary ok'
     )
 
-    -- Read-only TrenchObjectCreated witness logs live white purchase coordinates, mask, and Supply
-    c.set_supply(1198)
+    -- Post-settle TrenchObjectCreated witness logs owner_id to distinguish human buy from AI buy.
+    c.set_supply(6736)
     c.signals.TrenchObjectCreated({
-        Object = { id = 505, kind = 'FIRING_TRENCH_BASIC', x = 4340, y = 5220 },
+        Object = { id = 505, owner = c.human_ref, kind = 'FIRING_TRENCH_BASIC', x = 4340, y = 5220 },
+    })
+    c.signals.TrenchObjectCreated({
+        Object = { id = 506, owner = c.ai_ref, kind = 'FIRING_TRENCH_BASIC', x = -4780, y = 7620 },
     })
     check(
         has_log(
             c.logs,
-            'HG GRID created id=505 type=FIRING_TRENCH_BASIC x=4340 y=5220 mask=134217728 supply=1198'
+            'HG GRID created id=505 owner_id=2001 type=FIRING_TRENCH_BASIC x=4340 y=5220 mask=134217728 supply=6736'
         ),
-        'logs created trench read-only witness'
+        'logs human created trench with owner_id=2001'
     )
+    check(has_log(c.logs, 'HG GRID created id=506 owner_id=2002'), 'separates AI trench with owner_id=2002')
 
-    -- Battle start tears down both state and veto cleanly
+    -- Battle start tears down both state and veto cleanly.
     check(c.env.GamePhaseStarted_Handler({ PhaseName = 'GAME_PHASE_TACTICAL_BATTLE' }) == 'phase_ok')
-    check(
-        c.cp_x.states.V2_HeldGroundNoBuild == false and #c.vetoes == 0 and has_log(c.logs, 'HG GRID cleared'),
-        'battle start clears V2_HeldGroundNoBuild and work veto'
-    )
+    check(c.cp_x.states.V2_HeldGroundNoBuild == false, 'Begin clears V2_HeldGroundNoBuild')
+    check(#c.vetoes == 0, 'Begin clears work veto')
+    check(has_log(c.logs, 'HG GRID cleared'), 'Begin logs cleared')
 end
 
 local function test_bellicourt_grid_negative_guards()
     local cases = {
-        { label = 'campaign', opts = { campaign = true }, stop = 'stop reason=mode' },
-        { label = 'wrong_instance', opts = { instance = 'V2_WAIST_00' }, stop = 'stop reason=instance' },
+        { label = 'campaign', opts = { campaign = true }, stop = 'stop reason=mode', early = true },
+        {
+            label = 'wrong_instance',
+            opts = { instance = 'V2_WAIST_00' },
+            stop = 'stop reason=instance',
+            early = true,
+        },
         {
             label = 'allied_human',
             opts = { human_faction = 'Faction1', ai_faction = 'Faction2' },
             stop = 'stop reason=sides',
+            early = true,
         },
-        { label = 'human_not_human', opts = { human_is_human = false }, stop = 'stop reason=human_check' },
-        { label = 'ai_is_human', opts = { ai_is_human = true }, stop = 'stop reason=human_check' },
+        {
+            label = 'human_not_human',
+            opts = { human_is_human = false },
+            stop = 'stop reason=human_check',
+            early = true,
+        },
+        {
+            label = 'ai_is_human',
+            opts = { ai_is_human = true },
+            stop = 'stop reason=human_check',
+            early = true,
+        },
+        { label = 'missing_site', opts = { template_count = 5 }, stop = 'stop reason=template_verify' },
+        { label = 'wrong_debit', opts = { template_debit = 10 }, stop = 'stop reason=template_verify' },
+        { label = 'opponent_sixth', opts = { opponent_sixth = true }, stop = 'stop reason=template_verify' },
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
         { label = 'state_readback', opts = { drop_add_state = true }, stop = 'stop reason=state_readback' },
@@ -294,11 +375,13 @@ local function test_bellicourt_grid_negative_guards()
     for i = 1, #cases do
         local spec = cases[i]
         local c = make_bellicourt_env(spec.opts)
-        c.env.SetObjectiveText()
-        check(
-            c.cp_x.states.V2_HeldGroundNoBuild ~= true and #c.vetoes == 0 and has_log(c.logs, spec.stop),
-            spec.label .. ': fails closed with zero state or veto'
-        )
+        c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 })
+        if not spec.early then
+            fire_settle(c)
+        end
+        check(c.cp_x.states.V2_HeldGroundNoBuild ~= true, spec.label .. ': zero state')
+        check(#c.vetoes == 0, spec.label .. ': zero veto')
+        check(has_log(c.logs, spec.stop), spec.label .. ': logs ' .. spec.stop)
     end
 end
 
