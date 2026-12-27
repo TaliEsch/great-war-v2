@@ -335,10 +335,10 @@ local function prepare(t, offer, player)
     }
     t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
     if offer.relief then
-        local report, why, kept = e.reliefLine.plan(true, e, h, t.target, player, t.adapter)
-        if kept then
-            note(t, 'stock line kept')
-            h.notice('Existing trenches kept')
+        local report, why, kept, blocked = e.reliefLine.plan(true, e, h, t.target, player, t.adapter)
+        if kept or blocked then
+            note(t, kept and 'stock line kept' or 'no reserve site')
+            h.notice(kept and 'Existing trenches kept' or 'Reserve blocked - dig elsewhere')
             return callbacks(t)
         end
         pass.report, t.relief = assert(report, why), true

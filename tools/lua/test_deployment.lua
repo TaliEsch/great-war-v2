@@ -540,6 +540,22 @@ local function cards(confirm, lib, make)
     confirm(not table.concat(s.signals):match('need=settlement'))
 end
 
+local function reserveReceipt(confirm, t, notices, mode)
+    if mode == 'denied' then
+        confirm(#notices == 1 and notices[1] == 'Reserve blocked - dig elsewhere', t.log)
+        confirm(t.probes == 4 and t.writes == 0 and t.log:find('DF deployment no reserve site', 1, true))
+    elseif mode == 'stock' then
+        confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
+        confirm(t.log:find('DF deployment stock line kept', 1, true))
+    else
+        local expected = { complete = 2, partial = 1, blocked = 0 }
+        confirm(t.writes == expected[mode] and t.probes == 4, t.log)
+        local prefix = mode == 'complete' and 'Reserve' or 'Gaps - reserve'
+        confirm(notices[#notices] == prefix .. ' trenches built: ' .. t.writes, t.log)
+    end
+    confirm(not t.log:find('stop reason=', 1, true))
+end
+
 -- Use the real relief census, adapter and Push audit through Deployment.
 local function fallback(confirm, lib, fresh, env, german, mode)
     local t = fresh(german, 32, 1, 2)
@@ -553,6 +569,10 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     end
     if mode == 'stock' then
         t.add(t.name, t.player, -3820, german and 10820 or -9980, t.angle)
+    elseif mode == 'denied' then
+        t.refuse = function()
+            return true
+        end
     elseif mode == 'partial' or mode == 'blocked' then
         -- Both sites passed planning. One or both now fail before writing.
         t.refuse = function(_, _, probe)
@@ -564,23 +584,16 @@ local function fallback(confirm, lib, fresh, env, german, mode)
     for _ = 1, 11 do
         driver.tick()
     end
+    confirm(driver.restored(), t.log)
     driver.close()
-    if mode == 'stock' then
-        confirm(#notices == 1 and notices[1] == 'Existing trenches kept' and t.writes == 0 and t.probes == 0)
-        confirm(t.log:find('DF deployment stock line kept', 1, true))
-    else
-        local expected = { complete = 2, partial = 1, blocked = 0 }
-        confirm(t.writes == expected[mode] and t.probes == 4, t.log)
-        local prefix = mode == 'complete' and 'Reserve' or 'Gaps - reserve'
-        confirm(notices[#notices] == prefix .. ' trenches built: ' .. t.writes, t.log)
-    end
-    confirm(not t.log:find('stop reason=', 1, true))
+    confirm(not driver.restored())
+    reserveReceipt(confirm, t, notices, mode)
 end
 
 return function(confirm, fixture, source, make, fresh, relief)
     local _, _, rt, lib = fixture.mechanic('carry', source)
     rt.config.enabled = true
-    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked' }) do
+    for _, mode in ipairs({ 'stock', 'partial', 'complete', 'blocked', 'denied' }) do
         fallback(confirm, lib, fresh, relief, true, mode)
         fallback(confirm, lib, fresh, relief, false, mode)
     end
