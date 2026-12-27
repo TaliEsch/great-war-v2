@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. No campaign binding or play result yet.
+27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. [0.28](docs/FRONT.md) binds all five in the campaign. A full-strength attack on Longwy from Verdun goes to Beuveille, even if Verdun has already lost a star. Not yet played.
 
 27 Dec · **[Client bridge](docs/tests/bridge.md), P237b.** Claude and Gemini passed the stock skirmish with no mods selected. Tester2 opened the British Infantry card on Crossroads Town. Three client interfaces closed with matching callbacks. The final menu had no recorded close. Held Ground and scars were off. Both copies returned to stock. No mechanic credit.
 
