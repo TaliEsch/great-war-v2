@@ -16,8 +16,8 @@ return function(load, confirm, scripts)
             },
             TGWStrategicEventManager = { StrategicEventsFaction2 = pool },
         }
-        env.require = function(key)
-            confirm(key == 'MapScripts.V2_MarchLaunch')
+        env.require = function(moduleName)
+            confirm(moduleName == 'MapScripts.V2_MarchLaunch')
             imported = imported + 1
             env.Main = function()
                 count = count + 1
