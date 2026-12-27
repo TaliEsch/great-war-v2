@@ -511,6 +511,7 @@ local function in_nobuild_region(game, x, y, bits)
     if not ok or type(mask) ~= 'number' then
         return false
     end
+    -- Get_Terrain_Region_Bits_At_Location returns a signed 32-bit bitmask (BUG-028).
     local u = mask < 0 and (mask + 4294967296) or mask
     for i = 1, #bits do
         if (math.floor(u / (2 ^ bits[i])) % 2) == 1 then

@@ -1,6 +1,8 @@
 # V2 feature ledger · 27 December 2026 · day 10
 
-**Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
+**Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
+
+27 Dec · **[Enemy commander verified](docs/tests/enemy-commander.md) (E232).** Claude credited `better_ai` on existing campaign runs: it attacks, takes ground, builds and defends. Unit effects, balance and Over the Top units remain open.
 
 27 Dec · **[Rethel → Château-Thierry](docs/tests/rethel.md), P235a/b.** Claude and Gemini confirmed the German four-star opening and settlement on 0.26. Army Intel revealed four French corps. The first battle ended early in a network outage. In a fresh campaign a paid trench stayed occupied through the cease-fire. A minor loss left the town at four stars. No second visit or new verification count. The new deployment heading still needs a picture in play.
 
