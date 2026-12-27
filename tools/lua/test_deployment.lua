@@ -227,7 +227,16 @@ local function interruptions(confirm, make, deploy)
     intact.choose('KEEP_CONFIRM')
     confirm(intact.hud == 'Facing kept - free' and intact.sales == 0, intact.hud)
     intact.actions.close()
-    -- P218b June, vm10: the live bridge accepted a receipt before selection.
+    -- A surviving half point must not look like a destroyed trench.
+    local critical = make(false, 'deploy', function(state, env, field, bound, receipt)
+        state.list[31].hp = 0.5
+        return deploy(state, env, field, bound, receipt)
+    end)
+    critical.select()
+    critical.choose('KEEP')
+    critical.choose('KEEP_CONFIRM')
+    confirm(critical.hud == 'Facing kept - free - <1% HP' and critical.sales == 0, critical.hud)
+    critical.actions.close()
     local interrupted = make(false, 'deploy', deploy)
     -- P218b June, vm10: the live bridge accepted this receipt before selection.
     confirm(
