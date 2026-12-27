@@ -385,16 +385,19 @@ class CombinedTrialTest(DailyPair):
             list(player_front._surveys(files | {player_front.SURVEY: bad}))
         self.assertIn(b"unknown approach army", unknown.exception.stderr)
 
+    def _assert_pilot_bakes(self, bake):
+        pair = [("bezonvaux", "salient"), ("ornes", "revised-lines")]
+        for call, (site, layout) in zip(bake.call_args_list, pair, strict=True):
+            folder = Path("maps") / site
+            self.assertEqual(call.args[0], package.WORK / ("revised-" + site))
+            self.assertEqual(call.args[1], (folder / "revised.json").read_bytes())
+            self.assertNotEqual(call.args[1], (folder / "land.json").read_bytes())
+            self.assertEqual(call.args[2], (folder / (layout + ".json")).read_bytes())
+
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
             files = player_front.assemble(rev, self.pair, self.order, b"front")
-            pair = [("bezonvaux", "salient"), ("ornes", "revised-lines")]
-            for call, (site, layout) in zip(bake.call_args_list, pair, strict=True):
-                folder = Path("maps") / site
-                self.assertEqual(call.args[0], package.WORK / ("revised-" + site))
-                self.assertEqual(call.args[1], (folder / "revised.json").read_bytes())
-                self.assertNotEqual(call.args[1], (folder / "land.json").read_bytes())
-                self.assertEqual(call.args[2], (folder / (layout + ".json")).read_bytes())
+            self._assert_pilot_bakes(bake)
             self.assertNotIn(package.RELIEF_XML, files)
             self._assert_front_ai_files(rev, files)
             self._assert_ground(files)

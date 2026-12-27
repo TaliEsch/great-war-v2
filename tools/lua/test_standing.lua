@@ -194,6 +194,36 @@ local function checkFlags(confirm, env, box, state, loaded)
     confirm(packets == 12 and loaded.held_ground.serial == packets)
 end
 
+local function checkReturns(confirm, env, standing, session, box, ticket)
+    local returns = 0
+    for region, route in pairs(env.depthData.routes) do
+        local hold = session.latest(region)
+        local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
+        for depth, name in pairs(route.sites) do
+            local site = env.depthData.sites[name]
+            local slot = 'df.g.' .. region .. '.' .. depth
+            local visit = assert(session.visit(region, depth), 'missing saved visit')
+            local report = env.carry.decode(box.values[slot], ticket, visit.field, env.rt.util)
+            confirm(report.count == 192 and report.instance == visit.field.instance)
+            local prefix = table.concat({ region, depth, side, '' }, ':')
+            local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
+            for _, leaf in ipairs(leaves) do
+                confirm(
+                    (box.rules[prefix .. leaf] == true) == (depth ~= hold),
+                    prefix .. leaf .. ' hold=' .. hold
+                )
+                box.rules[prefix .. leaf] = nil
+            end
+            if depth ~= hold then
+                local plan = standing.plan(env, box.api, ticket, visit.field)
+                confirm(plan.returning and plan.count > 0 and plan.report.instance == visit.field.instance)
+                returns = returns + 1
+            end
+        end
+    end
+    confirm(returns == 29 and not next(box.rules))
+end
+
 -- After a cold restart, every old battlefield must be available at once.
 -- The one native hold per region is the latest tactical visit, not a fixed depth.
 local function fullFront(confirm, env, transport, standing, saved)
@@ -227,39 +257,13 @@ local function fullFront(confirm, env, transport, standing, saved)
     -- 41 reports, 12 captures, index, commit key and the unrelated value.
     confirm(keys == 56)
     local session = env.ground.open(env, loaded.book)
-    local returns = 0
-    for region, route in pairs(env.depthData.routes) do
-        local hold = session.latest(region)
-        local side = route.attacker == 'Faction1_Strategic' and 'ALLIED' or 'GERMAN'
-        for depth, name in pairs(route.sites) do
-            local site = env.depthData.sites[name]
-            local slot = 'df.g.' .. region .. '.' .. depth
-            local visit = assert(session.visit(region, depth))
-            local report = env.carry.decode(box.values[slot], loaded.ticket, visit.field, env.rt.util)
-            confirm(report.count == 192 and report.instance == visit.field.instance)
-            local prefix = table.concat({ region, depth, side, '' }, ':')
-            local leaves = site.stock and { site.instance, site.late, site.early, 'override' } or { 'override' }
-            for _, leaf in ipairs(leaves) do
-                confirm(
-                    (box.rules[prefix .. leaf] == true) == (depth ~= hold),
-                    prefix .. leaf .. ' hold=' .. hold
-                )
-                box.rules[prefix .. leaf] = nil
-            end
-            if depth ~= hold then
-                local plan = standing.plan(env, box.api, loaded.ticket, visit.field)
-                confirm(plan.returning and plan.count > 0 and plan.report.instance == visit.field.instance)
-                returns = returns + 1
-            end
-        end
-    end
-    confirm(returns == 29 and not next(box.rules))
+    checkReturns(confirm, env, standing, session, box, loaded.ticket)
 
     -- Lose one territory between saves. Its flag packet must vanish while
     -- its works and the other eleven front sectors remain available.
     local cold = bridge(transport)
     local lost = env.held_ground.kv_key(19, session.latest(19), env.held_groundData)
-    cold.values[lost] = assert(box.values[lost])
+    cold.values[lost] = assert(box.values[lost], 'missing Verdun flags')
     cold.api.region_state = function(region)
         local current = box.api.region_state(region)
         if region == 19 then
