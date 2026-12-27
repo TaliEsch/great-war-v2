@@ -383,7 +383,7 @@ local function maybe_adopt_tactical_kv(rt, root, st, vstate, ai)
         return st, false
     end
     local dec = CheatsRule.decode_kv(raw, CheatsData)
-    if not is_fresh_tactical_kv(dec, st) then
+    if dec == nil or not is_fresh_tactical_kv(dec, st) then
         return st, false
     end
     rt.core.dispatch(rt, root, {
