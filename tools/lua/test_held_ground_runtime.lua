@@ -2130,6 +2130,30 @@ local function test_veto_rollback()
     end
 end
 
+local function test_missing_suppression_receipt()
+    local field = { region = 19, depth = 2, instance = VERDUN_D1, previous = 0 }
+    local c = make_hud_march_case(field, true, false)
+    local spy = veto_spy(c.w.host)
+    c.engine.Clear_Work_Veto_Circles = c.w.host.clear_work_veto
+    c.engine.Add_Work_Veto_Circle = c.w.host.add_work_veto
+    c.engine.Get_Native_Recreate_Suppressed = function()
+        return nil, 'ERR_UNAVAILABLE'
+    end
+    check(not c.deploy_fn(c.senv, {}, { target = field, standing = true }))
+    check(has_log(c.logs, 'DF unknown restoration 19:2'))
+    local d = open_veto_case(c)
+    local work = c.w.add_building(551, c.w.p_f1, 'FIRING_TRENCH_BASIC', 2900, 4000, 0)
+    d.on_tick(1)
+    d.on_work({ Object = work })
+    check(spy.clears == 0 and #c.w.removed_works == 0, 'unknown receipt cannot arm veto or remove works')
+    c.engine.Get_Native_Recreate_Suppressed = function()
+        return false
+    end
+    d.on_tick(1)
+    check(spy.adds == 1, 'confirmed native fill enables work veto')
+    d.on_close()
+end
+
 local function test_relief_completion_before_veto()
     local field = { region = 19, depth = 1, instance = VERDUN_D0, previous = 1 }
     local c = make_hud_march_case(field, true, true)
@@ -2180,6 +2204,7 @@ end
 
 test_full_roundtrip_and_six_proving_logs()
 test_relief_completion_before_veto()
+test_missing_suppression_receipt()
 test_work_veto_lifetime()
 test_work_veto_restore()
 test_veto_rollback()

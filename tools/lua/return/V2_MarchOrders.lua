@@ -421,13 +421,18 @@ local function install()
         return require('V2.V2_HeldGround').attach(spec)
     end
     return bind(function(env, host, offer)
-        if offer.standing and V2Engine.Get_Native_Recreate_Suppressed() ~= true then
-            restored_ready = true
-            assert(
-                env.log('DF native field ' .. offer.target.region .. ':' .. offer.target.depth) == true,
-                'lost log'
-            )
-            return
+        if offer.standing then
+            local suppressed = V2Engine.Get_Native_Recreate_Suppressed()
+            if suppressed ~= true then
+                -- An unavailable receipt proves neither native fill nor completed restoration.
+                restored_ready = suppressed == false
+                local status = restored_ready and 'native field ' or 'unknown restoration '
+                assert(
+                    env.log('DF ' .. status .. offer.target.region .. ':' .. offer.target.depth) == true,
+                    'lost log'
+                )
+                return
+            end
         end
         if offer.standing and offer.target.depth == 1 then
             local data = env.depthData
