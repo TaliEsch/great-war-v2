@@ -840,7 +840,7 @@ end
 ---@param state table
 ---@return boolean
 local function removal_allowed(state)
-    return state.nobuild_spawned and state.baseline_ready and not state.removal_disabled
+    return state.nobuild_armed and state.baseline_ready and not state.removal_disabled
 end
 
 ---@param host table
@@ -869,118 +869,42 @@ end
 ---@param env table
 ---@param host table
 ---@param state table
----@param player any
----@param kind string
----@param cp_name string
----@param x number
----@param y number
----@return boolean
-local function spawn_area_marker(env, host, state, player, kind, cp_name, x, y)
-    if not player or type(host.spawn_marker) ~= 'function' then
-        return false
+local function show_held_notice(env, host, state)
+    if state.notice_shown or type(host.show_notice) ~= 'function' then
+        return
     end
-    local ok, ref = pcall(host.spawn_marker, player, kind, x, y)
-    if not ok or not ref then
-        log_fault_once(host, state, 'marker', ok and ('nil marker ' .. kind) or tostring(ref))
-        return false
+    local text = env.held_ground.notice_text(state.carried, env.held_groundData)
+    if not text then
+        return
     end
-    local ok_id, oid = pcall(host.game.Get_Object_ID, ref)
-    if ok_id and oid ~= nil then
-        state.spawned_markers[oid] = kind
-        state.marker_order[#state.marker_order + 1] = { id = oid, kind = kind }
-    else
-        log_fault_once(host, state, 'marker', 'missing marker id ' .. kind)
+    local ok, shown = pcall(host.show_notice, text)
+    if not ok or shown ~= true then
+        log_fault_once(host, state, 'notice', ok and 'notice not shown' or tostring(shown))
+        return
     end
-    log_line(host, env.held_ground.log_marker_spawn(kind, cp_name, x, y))
-    return true
+    state.notice_shown = true
+    log_line(host, env.held_ground.log_notice(text))
 end
 
 ---@param host table
 ---@param state table
-local function cleanup_markers(host, state)
-    if #state.marker_order == 0 then
+local function hide_held_notice(host, state)
+    if not state.notice_shown then
         return
     end
-    local list = state.marker_order
-    state.marker_order = {}
-    state.spawned_markers = {}
-    if type(host.remove_work) ~= 'function' then
+    state.notice_shown = false
+    if type(host.hide_notice) ~= 'function' then
         return
     end
-    for _, item in ipairs(list) do
-        local ok, res = pcall(host.remove_work, item.id)
-        if not ok or res == false then
-            log_fault_once(host, state, 'marker_cleanup', ok and 'remove returned false' or res)
-        end
+    local ok, err = pcall(host.hide_notice)
+    if not ok then
+        log_fault_once(host, state, 'notice_hide', err)
     end
 end
 
----@param env table
----@param host table
----@param sm table
 ---@param state table
-local function spawn_nobuild_zones(env, host, sm, state)
-    if state.nobuild_spawned or type(host.spawn_marker) ~= 'function' then
-        return
-    end
-    state.nobuild_spawned = true
-    local data = env.held_groundData
-    for _, cp_name in ipairs(data.cp_order) do
-        local owner = state.carried[cp_name]
-        local pos = owner and state.cp_positions[cp_name] or nil
-        if owner and pos then
-            spawn_area_marker(env, host, state, sm.env_player, data.nobuild_marker_type, cp_name, pos.x, pos.y)
-        end
-    end
-end
-
----@param env table
----@param host table
----@param sm table
----@param state table
----@param cp_name string
----@param x number?
----@param y number?
----@return boolean
-local function spawn_owner_notice(env, host, sm, state, cp_name, x, y)
-    local owner = state.carried[cp_name]
-    local owner_info = owner and sm.by_side[owner] or nil
-    if not owner_info or not owner_info.PlayerRef or not x or not y then
-        return false
-    end
-    return spawn_area_marker(
-        env,
-        host,
-        state,
-        owner_info.PlayerRef,
-        env.held_groundData.spawn_notice_type,
-        cp_name,
-        x,
-        y
-    )
-end
-
----@param env table
----@param host table
----@param sm table
----@param state table
-local function spawn_notice_markers(env, host, sm, state)
-    local data = env.held_groundData
-    if type(host.spawn_marker) ~= 'function' then
-        return
-    end
-    local noticed = {}
-    for _, mag in ipairs(state.magnets) do
-        if spawn_owner_notice(env, host, sm, state, mag.cp_name, mag.x, mag.y) then
-            noticed[mag.cp_name] = true
-        end
-    end
-    for _, cp_name in ipairs(data.cp_order) do
-        local pos = not noticed[cp_name] and state.cp_positions[cp_name] or nil
-        if pos then
-            spawn_owner_notice(env, host, sm, state, cp_name, pos.x, pos.y)
-        end
-    end
+local function arm_nobuild(state)
+    state.nobuild_armed = true
 end
 
 ---@param env table
@@ -994,7 +918,7 @@ local function candidate_new_work(env, host, state, obj)
         return nil, nil
     end
     local ok_id, oid = pcall(game.Get_Object_ID, obj)
-    if not ok_id or oid == nil or state.initial_works[oid] or state.spawned_markers[oid] then
+    if not ok_id or oid == nil or state.initial_works[oid] then
         return nil, nil
     end
     local ok_t, wtype = pcall(game.Get_Object_Type_Name, obj)
@@ -1114,11 +1038,11 @@ local function activate_if_carried(env, host, sm, state)
     state.suppress_capture = false
     state.magnets = lock_spawn_magnets(env, host, sm, state.lock)
     snapshot_initial_works(host, state)
-    spawn_notice_markers(env, host, sm, state)
+    show_held_notice(env, host, state)
     local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() == true
     state.defer_nobuild = deferred_restore
     if not deferred_restore then
-        spawn_nobuild_zones(env, host, sm, state)
+        arm_nobuild(state)
     end
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
@@ -1169,12 +1093,12 @@ end
 ---@param dt number?
 local function tick_pre_battle(env, host, sm, state, dt)
     state.pre_ticks = state.pre_ticks + (dt or 1)
-    -- When Deep Front restores works, defer NoBuild_Zone rollout & new-work audits until
-    -- host.is_restoring() confirms restoration finished (keeping tick-0 baseline + protect_work).
-    if state.defer_nobuild and not state.nobuild_spawned then
+    -- When Deep Front restores works, defer new-work audits until host.is_restoring()
+    -- confirms restoration finished (keeping tick-0 baseline + protect_work).
+    if state.defer_nobuild and not state.nobuild_armed then
         local still_restoring = type(host.is_restoring) == 'function' and host.is_restoring() == true
         if not still_restoring then
-            spawn_nobuild_zones(env, host, sm, state)
+            arm_nobuild(state)
         end
     end
     if removal_allowed(state) then
@@ -1294,7 +1218,7 @@ local function freeze_decision(env, host, sm, state, reason)
     state.frozen = true
     state.frozen_reason = reason
     stop_battle_timer(host, state)
-    cleanup_markers(host, state)
+    hide_held_notice(host, state)
     state.frozen_packet = pkt
     state.frozen_eval = eval
     log_line(
@@ -1360,9 +1284,8 @@ function runtime.open(env, host)
         cp_positions = {},
         initial_works = {},
         initial_sites = {},
-        spawned_markers = {},
-        marker_order = {},
-        nobuild_spawned = false,
+        notice_shown = false,
+        nobuild_armed = false,
         defer_nobuild = false,
         baseline_ready = false,
         removal_disabled = false,
@@ -1510,7 +1433,7 @@ function runtime.open(env, host)
         if state.frozen then
             return
         end
-        cleanup_markers(host, state)
+        hide_held_notice(host, state)
         handle_live_recapture(env, host, sm, state, cp_name)
     end
 
@@ -1528,7 +1451,7 @@ function runtime.open(env, host)
             state.phase = 'EVENTS'
         elseif phase_name == 'GAME_PHASE_TACTICAL_BATTLE' and state.phase ~= 'BATTLE' then
             state.phase = 'BATTLE'
-            cleanup_markers(host, state)
+            hide_held_notice(host, state)
             if state.active then
                 restore_cp_scores(env, host, state.carried)
             end
@@ -1549,7 +1472,7 @@ function runtime.open(env, host)
         end
         state.closed = true
         stop_battle_timer(host, state)
-        cleanup_markers(host, state)
+        hide_held_notice(host, state)
         if state.frozen then
             if state.frozen_packet then
                 pcall(host.link.KV_Set, data.kv_prefix .. '.end', state.frozen_packet)
