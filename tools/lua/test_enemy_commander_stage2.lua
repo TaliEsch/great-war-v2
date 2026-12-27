@@ -3038,6 +3038,16 @@ local function boot_shared_attack_world(enemies, company_count)
     return env, world
 end
 
+local function assert_shared_server_order_contracts(world, lead)
+    -- Verify build-17044257 (co, action, x, y) move signature & 5-arg ability facing capture.
+    world.server.Order_Company_With_Target_Position(lead, 'MoveToLocation', 120, 340)
+    local mv = world.orders.moves[#world.orders.moves]
+    confirm(mv ~= nil and mv.id == lead.id and mv.action == 'MoveToLocation' and mv.x == 120 and mv.y == 340)
+    world.server.Use_Ability_Item_With_Target_Position(nil, 'ROLLING', 100, 200, 90)
+    local ab = world.orders.abilities[#world.orders.abilities]
+    confirm(ab ~= nil and ab.ability == 'ROLLING' and ab.x == 100 and ab.y == 200 and ab.facing == 90)
+end
+
 local function test_engine_contract_p222c_p223b_p223c_via_shared_mocks()
     -- P222c + P223b: empty SpottedEnemyCompanies, absent PGGame.Get_Object_By_ID, IsInBrush == nil,
     -- nil-HP callbacks, and 46 per-soldier 6->0 ObjectHealthChanged callbacks.
@@ -3048,8 +3058,7 @@ local function test_engine_contract_p222c_p223b_p223c_via_shared_mocks()
     confirm(world.game.Is_Object_In_State(enemy_inf, 'IsInBrush') == nil)
     confirm(next(world.data.SpottedEnemyCompanies) == nil)
 
-    -- P222c: visible defender discovered from EnemyForces/Collect_Player_Objects triggers Attack
-    -- (not MoveToLocation-only).
+    -- P222c: visible defender discovered from EnemyForces/Collect_Player_Objects triggers Attack.
     local ctx = {
         game = world.game,
         server = world.server,
@@ -3077,12 +3086,15 @@ local function test_engine_contract_p222c_p223b_p223c_via_shared_mocks()
         env.V2_BestAI_DefenseTick()
     end
     local lead = world.ai_companies[1]
-    world.emit_nil_hp_hits(lead, 25)
-    world.emit_soldier_deaths(lead, 46, 6.0)
+    local nil_fired = world.emit_nil_hp_hits(lead, 25)
+    local death_fired = world.emit_soldier_deaths(lead, 46, 6.0)
+    confirm(nil_fired == 25 and death_fired == 46)
     lead.hp = 0.80
     env.V2_BestAI_DefenseTick()
     local atk = env.V2_BestAI_StoreRoot().slots.enemy_commander_attack.data
+    confirm(env.V2_BestAI_State.attack_fallback ~= true and atk.wave_launched == true)
     confirm(atk.called_off ~= true and atk.phase ~= 'HOLD_REBUILD')
+    assert_shared_server_order_contracts(world, lead)
 
     -- P223c: 251-object Late-War crowd routed through real V2/Core + V2/Util 2048-node budget never disables slot.
     local crowd_env, _ = boot_shared_attack_world(Mocks.late_war_enemy_crowd(), 20)
