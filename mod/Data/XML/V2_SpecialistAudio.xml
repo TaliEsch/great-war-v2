@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Restore Stop/Skirmish/Column order voiceovers on nine specialist infantry companies and
+     fix Indian Infantry Tier 1/Tier 3 formation replies.
+     Stock Company_Objects.xml requests 26 non-existent TEXT_SFX_<TAG>_{STOP,SKIRMISH,COLUMN}
+     names (and omits Command_Stop on British Flamethrower) while the real localized events
+     TEXT_SFX_<TAG>_CONTROL_{STOP,SKIRMISH,COLUMN} exist in all five languages. On
+     COMPANY_Infantry_Indian, Tier 3 (Urdu) omits _Tier_3 on Company_Formation_{Skirmish,Column},
+     overwriting Tier 1 (Hindi) and leaving Tier 3 unmapped; setting all four keys restores both.
+     Uses Modify="" + <SFXMap append=""> so all other SFX entries stay intact and Over the Top
+     company overrides (which never touch AudioComponent/SFXMap) remain unaffected. -->
+<ObjectTypeList>
+  <ObjectTypeClass Name="COMPANY_Infantry_American_Raider" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_ARD_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_ARD_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_ARD_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_British_Flamethrower" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_BFT_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_BFT_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_BFT_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_British_Raider" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_RAI_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_RAI_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_RAI_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_Canadian_Raider" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_CRA_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_CRA_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_CRA_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_French_Flamethrower" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_FFT_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_FFT_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_FFT_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_French_Raider" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_FRD_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_FRD_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_FRD_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_German_Grenadier" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_GGR_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_GGR_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_GGR_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_German_Stormtrooper" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_STM_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_STM_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_STM_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_Indian" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_INI_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_INI_COLUMN</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish_Tier_3</key>
+          <value>TEXT_SFX_IUI_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column_Tier_3</key>
+          <value>TEXT_SFX_IUI_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+  <ObjectTypeClass Name="COMPANY_Infantry_Indian_Raider" Modify="">
+    <AudioComponent>
+      <SFXMap append="">
+        <entry>
+          <key>Command_Stop</key>
+          <value>TEXT_SFX_INR_CONTROL_STOP</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Skirmish</key>
+          <value>TEXT_SFX_INR_CONTROL_SKIRMISH</value>
+        </entry>
+        <entry>
+          <key>Company_Formation_Column</key>
+          <value>TEXT_SFX_INR_CONTROL_COLUMN</value>
+        </entry>
+      </SFXMap>
+    </AudioComponent>
+  </ObjectTypeClass>
+</ObjectTypeList>
