@@ -555,8 +555,13 @@ const maps::MapEntry* select_swap_entry(const ObserveState& s, const SwapInput& 
         reason_out = "unknown_faction";
         return nullptr;
     }
-    const maps::MapEntry* entry = maps::lookup(
-        s.table, {.region = in.battle->region, .depth = in.battle->depth, .faction = in.battle->faction_key});
+    const maps::MapEntry* entry = maps::lookup(s.table, {
+                                                            .region = in.battle->region,
+                                                            .depth = in.battle->depth,
+                                                            .faction = in.battle->faction_key,
+                                                            .front_age = in.battle->front_age,
+                                                            .battle_count = in.battle->battle_count,
+                                                        });
     if (entry == nullptr) {
         reason_out = "no_entry";
         return nullptr;
