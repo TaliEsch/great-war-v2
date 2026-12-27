@@ -1342,12 +1342,12 @@ def _verify_optional_client_bridge(
         cb_text, cb_err = _read_spec_ascii("client_bridge.spec", mods / "client_bridge.spec")
         if cb_err is not None or cb_text is None:
             errors.append(cb_err or "client_bridge.spec:read_error")
-            return errors
-        rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
-        summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
-        errors.extend(rcb.errors)
-        if rch.log_only is not None and rcb.log_only is not None and rch.log_only != rcb.log_only:
-            errors.append("client_host:bridge_log_only_mismatch")
+        else:
+            rcb = verify_bridge_spec(client_pe, cb_text, expected_log_only, prefix="client_bridge")
+            summaries.append(_format_summary("client_bridge.spec", cb_text, rcb))
+            errors.extend(rcb.errors)
+            if rch.log_only is not None and rcb.log_only is not None and rch.log_only != rcb.log_only:
+                errors.append("client_host:bridge_log_only_mismatch")
     return errors
 
 
