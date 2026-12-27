@@ -961,15 +961,65 @@ local function release_veto(host, state)
     end
 end
 
+---@param game table?
+---@return table<string, integer>
+local function discover_region_bits(game)
+    local out = {}
+    if type(game) ~= 'table' or type(game.Get_Terrain_Region_Name) ~= 'function' then
+        return out
+    end
+    for i = 0, 31 do
+        local ok, name = pcall(game.Get_Terrain_Region_Name, i)
+        if ok and type(name) == 'string' and #name > 0 and out[name] == nil then
+            out[name] = i
+        end
+    end
+    return out
+end
+
+---@param data table
+---@param cp_name string
+---@param bit_map table<string, integer>
+---@param hg table
+---@return integer?
+local function carried_sector_mask(data, cp_name, bit_map, hg)
+    local meta = data.control_points[cp_name]
+    local reg = meta and meta.region or nil
+    if type(reg) ~= 'string' or data.home_regions[reg] then
+        return nil
+    end
+    return hg.region_bit_mask(bit_map[reg])
+end
+
+---@param host table
+---@param pos table
+---@param radius number
+---@param mask integer?
+---@return boolean, any, any, boolean
+local function add_veto_entry(host, pos, radius, mask)
+    if mask ~= nil then
+        local ok, added, total = pcall(host.add_work_veto, pos.x, pos.y, radius, mask)
+        if ok and added == nil and type(total) == 'string' and total:find('ERR_ARG_COUNT', 1, true) then
+            local ok3, added3, total3 = pcall(host.add_work_veto, pos.x, pos.y, radius)
+            return ok3, added3, total3, false
+        end
+        return ok, added, total, true
+    end
+    local ok3, added3, total3 = pcall(host.add_work_veto, pos.x, pos.y, radius)
+    return ok3, added3, total3, false
+end
+
 ---@param data table
 ---@param host table
 ---@param state table
-local function arm_nobuild(data, host, state)
+---@param hg table
+local function arm_nobuild(data, host, state, hg)
     state.nobuild_armed = true
     if not clear_veto(host, state) then
         return
     end
-    local count = 0
+    local bit_map = discover_region_bits(host.game)
+    local count, sectors = 0, 0
     for _, cp in ipairs(data.cp_order) do
         if state.carried[cp] then
             local pos = state.cp_positions[cp]
@@ -979,16 +1029,20 @@ local function arm_nobuild(data, host, state)
                 return
             end
             state.veto_pending = true
-            local ok, added, total = pcall(host.add_work_veto, pos.x, pos.y, data.area_radius)
+            local mask = carried_sector_mask(data, cp, bit_map, hg)
+            local ok, added, total, used_sector = add_veto_entry(host, pos, data.area_radius, mask)
             if not ok or added ~= true or total ~= count + 1 then
                 log_fault_once(host, state, 'veto_add', cp)
                 release_veto(host, state)
                 return
             end
             count = total
+            if used_sector then
+                sectors = sectors + 1
+            end
         end
     end
-    log_line(host, 'HG work veto count=' .. count .. ' radius=' .. data.area_radius)
+    log_line(host, 'HG work veto count=' .. count .. ' radius=' .. data.area_radius .. ' sectors=' .. sectors)
 end
 
 ---@param env table
@@ -1032,10 +1086,12 @@ local function remove_if_illegal_new_work(env, host, state, obj)
     end
     local hg, data = env.held_ground, env.held_groundData
     local regs = regions_at(host, hg, x, y)
-    local cp_name = hg.in_held_area(x, y, regs, state.cp_positions, state.carried, data)
+    local cp_name = hg.in_work_veto_area(x, y, regs, state.cp_positions, state.carried, data)
     if not cp_name then
         return
     end
+    -- Native Sell_Structure(force_sell=true) already refunds 100% Supply for newly built Pre-Battle works;
+    -- Lua fallback must never issue a second Supply refund.
     local ok_rm, removed = pcall(host.remove_work, oid)
     if ok_rm and removed == true then
         log_line(host, hg.log_nobuild_remove(oid, wtype, cp_name))
@@ -1131,7 +1187,7 @@ local function activate_if_carried(env, host, sm, state)
     local deferred_restore = type(host.is_restoring) == 'function' and host.is_restoring() ~= false
     state.defer_nobuild = deferred_restore
     if not deferred_restore then
-        arm_nobuild(env.held_groundData, host, state)
+        arm_nobuild(env.held_groundData, host, state, env.held_ground)
     end
     audit_forward_cap(env, host, sm, state)
     push_ai_context(env, host, sm, state)
@@ -1187,7 +1243,7 @@ local function tick_pre_battle(env, host, sm, state, dt)
     if state.defer_nobuild and not state.nobuild_armed then
         local still_restoring = type(host.is_restoring) == 'function' and host.is_restoring() ~= false
         if not still_restoring then
-            arm_nobuild(env.held_groundData, host, state)
+            arm_nobuild(env.held_groundData, host, state, env.held_ground)
         end
     end
     if removal_allowed(state) then
