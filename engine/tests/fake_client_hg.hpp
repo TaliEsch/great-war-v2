@@ -442,22 +442,47 @@ inline int verify_hg_previews(std::uint32_t val_mask, bool expect_x_allowed) {
     const std::array<float, 2> site_x{4340.0F, 2020.0F};
     const std::array<float, 2> site_home{4340.0F, 5220.0F};
     const std::array<float, 2> site_y{7700.0F, -8380.0F};
-    if (call_place_region_check(val_mask, site_x.data()) != expect_x_allowed) {
-        return 84;
+    for (int round = 0; round < 2; ++round) {
+        if (call_place_region_check(val_mask, site_x.data()) != expect_x_allowed) {
+            return 84;
+        }
+        if (!call_place_region_check(val_mask, site_home.data())) {
+            return 85;
+        }
+        if (!call_place_region_check(val_mask, site_y.data())) {
+            return 86;
+        }
     }
-    if (!call_place_region_check(val_mask, site_home.data())) {
-        return 85;
-    }
-    return call_place_region_check(val_mask, site_y.data()) ? 0 : 86;
+    return 0;
 }
 
-inline int verify_hg_live_toggle(ClientHgWorld& w) {
+inline int verify_hg_live_toggle(ClientHgWorld& w, std::uint32_t val_mask) {
+    const std::array<float, 2> site_x{4340.0F, 2020.0F};
+    // Returning to X after Home/Y settles must emit a fresh preview receipt (never erased by dedup).
+    Sleep(300UL);
+    if (call_place_region_check(val_mask, site_x.data())) {
+        return 89;
+    }
+    // Clear state: must restore full mask and suppress any stale post-clear preview log.
     w.obj_x.has_no_build = false;
     if (call_from_grid(&w.player_local) != kAllGermanMask) {
         return 87;
     }
+    if (!call_place_region_check(kAllGermanMask, site_x.data())) {
+        return 90;
+    }
+    // Re-arm state on reload and verify unreadable player entry fails closed without stale preview.
     w.obj_x.has_no_build = true;
-    return call_from_grid(&w.player_local) == (kBitCrossingY | kBitHome) ? 0 : 88;
+    if (call_from_grid(&w.player_local) != (kBitCrossingY | kBitHome)) {
+        return 88;
+    }
+    HgPlayer* const saved_other = w.player_ptrs[1];
+    std::uintptr_t bad_addr = 0x1000U;
+    std::memcpy(&w.player_ptrs[1], &bad_addr, sizeof(bad_addr));
+    const bool closed_ok = call_from_grid(&w.player_local) == kAllGermanMask;
+    const bool preview_after_fail_closed = call_place_region_check(kAllGermanMask, site_x.data());
+    w.player_ptrs[1] = saved_other;
+    return (closed_ok && preview_after_fail_closed) ? 0 : 91;
 }
 
 struct HgBaseline {
@@ -502,10 +527,13 @@ inline int exercise_client_hg(std::string_view mode, HgBaseline base) {
     ClientHgWorld& w = hg_world();
 
     const std::uint32_t expected_masked = passthrough ? kAllGermanMask : (kBitCrossingY | kBitHome);
-    const std::uint32_t val_mask = call_from_validate(&w.player_local);
-    if (call_from_grid(&w.player_local) != expected_masked || val_mask != expected_masked ||
-        call_from_chain(&w.player_local) != expected_masked) {
-        return 80;
+    std::uint32_t val_mask = 0U;
+    for (int round = 0; round < 3; ++round) {
+        val_mask = call_from_validate(&w.player_local);
+        if (call_from_grid(&w.player_local) != expected_masked || val_mask != expected_masked ||
+            call_from_chain(&w.player_local) != expected_masked) {
+            return 80;
+        }
     }
     // Unit deployment MUST NEVER be masked so players can deploy infantry into held-flag trenches.
     if (call_from_unit_deploy(&w.player_local) != kAllGermanMask) {
@@ -515,7 +543,7 @@ inline int exercise_client_hg(std::string_view mode, HgBaseline base) {
     if (prev_rc != 0) {
         return prev_rc;
     }
-    return (mode == "client-hg-live") ? verify_hg_live_toggle(w) : 0;
+    return (mode == "client-hg-live") ? verify_hg_live_toggle(w, val_mask) : 0;
 }
 
 } // namespace tgwv2::fake_client_hg

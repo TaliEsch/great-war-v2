@@ -719,12 +719,14 @@ done
             "$utc" "$pid" "$revision" "$line1" "$line2" | cmp -s - <(head -n 2 "${files[0]}") || fail "$name: header bytes"
         if [[ $name == client-hg-live ]]; then
             grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: hg module armed"
-            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}" || fail "$name: grid mask"
-            grep -q 'event=hg_client_mask caller=validate orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}" || fail "$name: validate mask"
-            grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x0 out=0x9800000 dry_run=0$' "${files[0]}" || fail "$name: reload clear"
-            grep -q 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9000000 blocked=0x800000 allowed=0 dry_run=0$' "${files[0]}" || fail "$name: preview x refused"
-            grep -q 'event=hg_client_preview x=4340 y=5220 site_bits=0x8000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}" || fail "$name: preview home allowed"
-            grep -q 'event=hg_client_preview x=7700 y=-8380 site_bits=0x1000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}" || fail "$name: preview y allowed"
+            [[ $(grep -c 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 2 ]] || fail "$name: grid mask count"
+            [[ $(grep -c 'event=hg_client_mask caller=validate orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: validate mask dedup"
+            [[ $(grep -c 'event=hg_client_mask caller=chain orig=0x9800000 blocked=0x800000 out=0x9000000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: chain mask dedup"
+            [[ $(grep -c 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x0 out=0x9800000 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: reload clear count"
+            [[ $(grep -c 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9000000 blocked=0x800000 allowed=0 dry_run=0$' "${files[0]}") == 2 ]] || fail "$name: preview x dedup + rehover"
+            [[ $(grep -c 'event=hg_client_preview x=4340 y=5220 site_bits=0x8000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: preview home dedup"
+            [[ $(grep -c 'event=hg_client_preview x=7700 y=-8380 site_bits=0x1000000 mask=0x9000000 blocked=0x800000 allowed=1 dry_run=0$' "${files[0]}") == 1 ]] || fail "$name: preview y dedup"
+            if grep -q 'event=hg_client_preview x=4340 y=2020 .* allowed=1' "${files[0]}"; then fail "$name: stale preview after clear or fail-closed"; fi
         elif [[ $name == client-hg-dry-run ]]; then
             grep -q 'event=hg_client_mask caller=grid orig=0x9800000 blocked=0x800000 out=0x9800000 dry_run=1$' "${files[0]}" || fail "$name: dry grid mask"
             grep -q 'event=hg_client_preview x=4340 y=2020 site_bits=0x800000 mask=0x9800000 blocked=0x800000 allowed=1 dry_run=1$' "${files[0]}" || fail "$name: dry preview x"

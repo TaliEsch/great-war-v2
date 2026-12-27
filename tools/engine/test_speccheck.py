@@ -616,19 +616,11 @@ class SpecCheckTests(unittest.TestCase):
         self.assertEqual(hg_kv["build"], speccheck.EXPECTED_BUILD)
         self.assertEqual(hg_kv["log_only"], "1")
 
-    def test_client_held_ground_spec_synthetic_pe_and_self_test(self) -> None:
+    @staticmethod
+    def _build_client_hg_pe_and_spec() -> tuple[bytes, str]:
         text = bytearray(TEXT_SIZE)
-        gf_rva = 0x1000
-        il_rva = 0x1400
-        ci_rva = 0x1500
-        pos_rva = 0x1540
-        tr_rva = 0x1580
-        st_rva = 0x15C0
-        sv_rva = 0x1600
-        gp_rva = 0x1640
-        ih_rva = 0x1700
-
-        # Synthetic get_friendly_bits body containing all expected instruction patterns.
+        gf_rva, il_rva = 0x1000, 0x1400
+        ci_rva, pos_rva, tr_rva, st_rva, sv_rva, gp_rva, ih_rva = 0x1500, 0x1540, 0x1580, 0x15C0, 0x1600, 0x1640, 0x1700
         gf_code = bytearray(
             b"\x40\x53\x56\x41\x55\x48\x81\xec\xa0\x00\x00\x00\x48\x8b\xd9\x48\x85\xc9"
             + b"\xff\x90\x28\x01\x00\x00"  # call [rax + 0x128]
@@ -666,66 +658,147 @@ class SpecCheckTests(unittest.TestCase):
             text[call_off + 1 : call_off + 5] = struct.pack("<i", target_rva - ret_rva)
 
         ret_grid, ret_val, ret_chain, ret_place = 0x2010, 0x2030, 0x2050, 0x2070
-        _put_call(ret_grid, gf_rva)
-        _put_call(ret_val, gf_rva)
-        _put_call(ret_chain, gf_rva)
-        _put_call(ret_place, il_rva)
+        for ret_rva, target_rva in ((ret_grid, gf_rva), (ret_val, gf_rva), (ret_chain, gf_rva), (ret_place, il_rva)):
+            _put_call(ret_rva, target_rva)
 
+        # Include bridge hook/API prologues so the same synthetic client PE exercises speccheck.main() end to end.
+        text[0x100:0x110] = b"\x48\x89\x5c\x24\x08\x57\x48\x83\xec\x20\x33\xc0\x48\x8b\xd9\x90"
+        text[0x120:0x130] = b"\x40\x53\x48\x83\xec\x20\x48\x8b\xd9\x85\xd2\x74\x05\x33\xc0\xc3"
+        text[0x300:0x308] = b"\x48\x8b\x41\x10\x0f\xb7\xd2\xc3"
         pe_bytes = _build_synthetic_pe(text, bytearray(DATA_SIZE))
+
+        def _hx(rva: int, n: int = 16) -> str:
+            return text[rva - TEXT_RVA : rva - TEXT_RVA + n].hex()
+
+        hg_spec = (
+            "\n".join(
+                [
+                    "schema=1",
+                    f"build={speccheck.EXPECTED_BUILD}",
+                    f"image_size={hex(IMAGE_SIZE)}",
+                    "log_only=1",
+                    f"get_friendly_bits_rva={hex(gf_rva)}",
+                    "get_friendly_bits_patch_len=5",
+                    f"get_friendly_bits_prologue={gf_code[:18].hex()}",
+                    f"is_loc_in_mask_rva={hex(il_rva)}",
+                    "is_loc_in_mask_patch_len=5",
+                    f"is_loc_in_mask_prologue={il_code.hex()}",
+                    f"fn_get_current_instance={hex(ci_rva)}:{_hx(ci_rva)}",
+                    f"fn_get_object_pos={hex(pos_rva)}:{_hx(pos_rva)}",
+                    f"fn_get_terrain_region_bits={hex(tr_rva)}:{_hx(tr_rva)}",
+                    f"fn_lua_is_object_in_state={hex(st_rva)}:{_hx(st_rva, 18)}",
+                    f"fn_lua_is_state_valid={hex(sv_rva)}:{_hx(sv_rva)}",
+                    f"fn_lua_get_players={hex(gp_rva)}:{gp_code[:16].hex()}",
+                    f"fn_lua_is_player_human={hex(ih_rva)}:{ih_code[:16].hex()}",
+                    f"rva_ret_grid_mask={hex(ret_grid)}",
+                    f"rva_ret_validate_place={hex(ret_val)}",
+                    f"rva_ret_validate_chain={hex(ret_chain)}",
+                    f"rva_ret_place_region_check={hex(ret_place)}",
+                    "off_player_cp_owner_vslot=0x128",
+                    "off_cp_owner_tree_head=0xb0",
+                    "off_inst_terrain_vslot=0xb8",
+                    "off_inst_player_mgr_vslot=0x98",
+                    "off_pmgr_begin=0x8",
+                    "off_pmgr_end=0x10",
+                    "off_player_is_human=0x12c",
+                    "off_obj_flags=0x48",
+                    "off_tree_left=0x0",
+                    "off_tree_parent=0x8",
+                    "off_tree_right=0x10",
+                    "off_tree_is_nil=0x19",
+                    "off_tree_obj=0x20",
+                ]
+            )
+            + "\n"
+        )
+        return pe_bytes, hg_spec
+
+    def test_client_held_ground_spec_synthetic_pe_and_self_test(self) -> None:
+        pe_bytes, hg_spec = self._build_client_hg_pe_and_spec()
         pe_sha = hashlib.sha256(pe_bytes).hexdigest()
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "client.bin"
             p.write_bytes(pe_bytes)
             pe = speccheck.PEImage(p, expected_sha256=pe_sha)
-
-            def _hx(rva: int, n: int = 16) -> str:
-                return text[rva - TEXT_RVA : rva - TEXT_RVA + n].hex()
-
-            hg_spec = (
-                "\n".join(
-                    [
-                        "schema=1",
-                        f"build={speccheck.EXPECTED_BUILD}",
-                        f"image_size={hex(pe.image_size)}",
-                        "log_only=1",
-                        f"get_friendly_bits_rva={hex(gf_rva)}",
-                        "get_friendly_bits_patch_len=5",
-                        f"get_friendly_bits_prologue={gf_code[:18].hex()}",
-                        f"is_loc_in_mask_rva={hex(il_rva)}",
-                        "is_loc_in_mask_patch_len=5",
-                        f"is_loc_in_mask_prologue={il_code.hex()}",
-                        f"fn_get_current_instance={hex(ci_rva)}:{_hx(ci_rva)}",
-                        f"fn_get_object_pos={hex(pos_rva)}:{_hx(pos_rva)}",
-                        f"fn_get_terrain_region_bits={hex(tr_rva)}:{_hx(tr_rva)}",
-                        f"fn_lua_is_object_in_state={hex(st_rva)}:{_hx(st_rva, 18)}",
-                        f"fn_lua_is_state_valid={hex(sv_rva)}:{_hx(sv_rva)}",
-                        f"fn_lua_get_players={hex(gp_rva)}:{gp_code[:16].hex()}",
-                        f"fn_lua_is_player_human={hex(ih_rva)}:{ih_code[:16].hex()}",
-                        f"rva_ret_grid_mask={hex(ret_grid)}",
-                        f"rva_ret_validate_place={hex(ret_val)}",
-                        f"rva_ret_validate_chain={hex(ret_chain)}",
-                        f"rva_ret_place_region_check={hex(ret_place)}",
-                        "off_player_cp_owner_vslot=0x128",
-                        "off_cp_owner_tree_head=0xb0",
-                        "off_inst_terrain_vslot=0xb8",
-                        "off_inst_player_mgr_vslot=0x98",
-                        "off_pmgr_begin=0x8",
-                        "off_pmgr_end=0x10",
-                        "off_player_is_human=0x12c",
-                        "off_obj_flags=0x48",
-                        "off_tree_left=0x0",
-                        "off_tree_parent=0x8",
-                        "off_tree_right=0x10",
-                        "off_tree_is_nil=0x19",
-                        "off_tree_obj=0x20",
-                    ]
-                )
-                + "\n"
-            )
             rep = speccheck.verify_client_held_ground_spec(pe, hg_spec, 1)
             self.assertEqual(rep.errors, [])
             self.assertEqual(rep.unproven_bounds_only, [])
             self.assertEqual(speccheck.run_client_hg_self_test(pe, hg_spec, 1), [])
+
+    def test_client_held_ground_cli_end_to_end(self) -> None:
+        pe_bytes, hg_spec = self._build_client_hg_pe_and_spec()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        srv_bytes, s2, br, co = _build_fixture_pe_and_specs()
+        srv_sha = hashlib.sha256(srv_bytes).hexdigest()
+        ch_spec = (
+            f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
+            f"file_sha256={pe_sha}\nimage_size={hex(IMAGE_SIZE)}\nlog_only=1\n"
+            "enable_bridge=1\nenable_held_ground=1\nenable_scars=0\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p, srv_p = root / "client.bin", root / "server.bin"
+            p.write_bytes(pe_bytes)
+            srv_p.write_bytes(srv_bytes)
+            bundle = root / "hg_bundle"
+            mods = bundle / "tgwv2_modules"
+            mods.mkdir(parents=True)
+            for rel in speccheck.CLIENT_HELD_GROUND_PIN_ORDER:
+                (bundle / rel).write_bytes(b"synthetic-dll\n")
+            spec_payloads = {
+                "step2.spec": s2,
+                "step2.maps": "schema=1\n",
+                "bridge.spec": br,
+                "carryover.spec": co,
+                "client_host.spec": ch_spec,
+                "client_bridge.spec": br,
+                "client_held_ground.spec": hg_spec,
+            }
+            for name, text in spec_payloads.items():
+                (mods / name).write_text(text, "ascii")
+            archive_sha = "c" * 64
+            pin_lines = [
+                f"P238a {archive_sha}",
+                *[
+                    f"{hashlib.sha256((bundle / rel).read_bytes()).hexdigest()}  {rel}"
+                    for rel in speccheck.CLIENT_HELD_GROUND_PIN_ORDER
+                ],
+            ]
+            pin_path = bundle / "pin"
+            pin_path.write_bytes(("\n".join(pin_lines) + "\n").encode("ascii"))
+            pin_path.chmod(speccheck.PIN_REQUIRED_MODE)
+
+            with mock.patch.object(speccheck, "EXPECTED_SERVER_SHA256", srv_sha):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = speccheck.main(
+                        [
+                            "--server-bin",
+                            str(srv_p),
+                            "--client-bin",
+                            str(p),
+                            "--bundle-dir",
+                            str(bundle),
+                            "--check-pin",
+                            "--expected-run-id",
+                            "P238a",
+                            "--expected-archive",
+                            archive_sha,
+                            "--self-test",
+                        ]
+                    )
+                self.assertEqual(rc, 0, out.getvalue())
+                self.assertIn("client_held_ground.spec", out.getvalue())
+                self.assertIn("VERDICT: PASS", out.getvalue())
+
+                (mods / "client_held_ground.spec").write_text(hg_spec.replace("log_only=1", "log_only=0"), "ascii")
+                out_bad = io.StringIO()
+                with contextlib.redirect_stdout(out_bad):
+                    rc_bad = speccheck.main(
+                        ["--server-bin", str(srv_p), "--client-bin", str(p), "--bundle-dir", str(bundle)]
+                    )
+                self.assertEqual(rc_bad, 1, out_bad.getvalue())
+                self.assertIn("client_host:held_ground_log_only_mismatch", out_bad.getvalue())
 
     def test_committed_engine_specs_offline_syntax_and_bounds(self) -> None:
         s2_order, s2_kv, s2_errs = speccheck.parse_spec_lines((ENGINE_SPECS_DIR / "step2.spec").read_text("ascii"))

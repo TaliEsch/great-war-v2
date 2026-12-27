@@ -25,6 +25,10 @@ constexpr std::uint32_t kSectorBitsMask = 0xFFF00000U;
 constexpr std::uint64_t kDestroyedFlagBit = 1ULL << 59U;
 constexpr std::size_t kMaxPlayers = 32U;
 constexpr std::size_t kMaxTreeNodes = 256U;
+constexpr std::size_t kMaskCallerCount = 3U;
+constexpr std::size_t kPreviewCacheSize = 16U;
+constexpr ULONGLONG kPreviewStaleMs = 250ULL;
+constexpr float kMaxCoordAbs = 1000000.0F;
 
 using GetFriendlyBitsFn = std::uint32_t(__fastcall*)(void* player);
 using IsLocInMaskFn = bool(__fastcall*)(std::uint32_t mask, const float* pos);
@@ -45,7 +49,6 @@ struct ResolvedFns {
 
 struct MaskLogKey {
     bool valid = false;
-    std::uint8_t caller = 0;
     std::uint32_t orig = 0;
     std::uint32_t blocked = 0;
     std::uint32_t out = 0;
@@ -61,6 +64,11 @@ struct PreviewLogKey {
     bool allowed = false;
 };
 
+struct PreviewCacheEntry {
+    PreviewLogKey key{};
+    ULONGLONG last_seen_ms = 0ULL;
+};
+
 struct ClientHgState {
     std::atomic<bool> armed{false};
     std::atomic<std::uint32_t> last_blocked_mask{0U};
@@ -70,8 +78,10 @@ struct ClientHgState {
     ResolvedFns fns{};
     void* orig_get_friendly_bits = nullptr;
     void* orig_is_loc_in_mask = nullptr;
-    MaskLogKey last_mask_log{};
-    PreviewLogKey last_preview_log{};
+    std::array<MaskLogKey, kMaskCallerCount> last_mask_log{};
+    std::uint32_t preview_cache_blocked = 0U;
+    std::size_t preview_cache_next = 0U;
+    std::array<PreviewCacheEntry, kPreviewCacheSize> preview_cache{};
 };
 
 ClientHgState& hg_state() {
@@ -149,16 +159,30 @@ struct MaskLogEntry {
     std::uint32_t out_mask = 0U;
 };
 
-void maybe_log_mask(ClientHgState& st, const MaskLogEntry& entry) {
+void clear_blocked_state(ClientHgState& st, bool reset_mask_log) {
+    st.last_blocked_mask.store(0U, std::memory_order_release);
     AcquireSRWLockExclusive(&st.log_lock);
-    const MaskLogKey prev = st.last_mask_log;
-    const bool same = prev.valid && prev.caller == entry.caller_id && prev.orig == entry.orig_mask &&
-                      prev.blocked == entry.blocked && prev.out == entry.out_mask;
-    const bool should_emit = !same && (entry.blocked != 0U || (prev.valid && prev.blocked != 0U));
+    st.preview_cache_blocked = 0U;
+    st.preview_cache_next = 0U;
+    st.preview_cache = {};
+    if (reset_mask_log) {
+        st.last_mask_log = {};
+    }
+    ReleaseSRWLockExclusive(&st.log_lock);
+}
+
+void maybe_log_mask(ClientHgState& st, const MaskLogEntry& entry) {
+    if (entry.caller_id == 0U || entry.caller_id > kMaskCallerCount) {
+        return;
+    }
+    AcquireSRWLockExclusive(&st.log_lock);
+    MaskLogKey& slot = st.last_mask_log[entry.caller_id - 1U];
+    const bool same =
+        slot.valid && slot.orig == entry.orig_mask && slot.blocked == entry.blocked && slot.out == entry.out_mask;
+    const bool should_emit = !same && (entry.blocked != 0U || (slot.valid && slot.blocked != 0U));
     if (should_emit) {
-        st.last_mask_log = {
+        slot = {
             .valid = true,
-            .caller = entry.caller_id,
             .orig = entry.orig_mask,
             .blocked = entry.blocked,
             .out = entry.out_mask,
@@ -176,16 +200,36 @@ void maybe_log_mask(ClientHgState& st, const MaskLogEntry& entry) {
     emit_hg_fmt(st, body.data(), n, body.size());
 }
 
-void maybe_log_preview(ClientHgState& st, const PreviewLogKey& key) {
-    AcquireSRWLockExclusive(&st.log_lock);
-    const PreviewLogKey prev = st.last_preview_log;
-    const bool same = prev.valid && prev.x == key.x && prev.y == key.y && prev.site_bits == key.site_bits &&
-                      prev.mask == key.mask && prev.blocked == key.blocked && prev.allowed == key.allowed;
-    if (!same) {
-        st.last_preview_log = key;
+bool same_preview_key(const PreviewLogKey& a, const PreviewLogKey& b) {
+    return a.valid && b.valid && a.x == b.x && a.y == b.y && a.site_bits == b.site_bits && a.mask == b.mask &&
+           a.blocked == b.blocked && a.allowed == b.allowed;
+}
+
+bool record_preview_cache(ClientHgState& st, const PreviewLogKey& key, ULONGLONG now) {
+    if (st.preview_cache_blocked != key.blocked) {
+        st.preview_cache_blocked = key.blocked;
+        st.preview_cache_next = 0U;
+        st.preview_cache = {};
     }
+    for (auto& slot : st.preview_cache) {
+        if (!same_preview_key(slot.key, key)) {
+            continue;
+        }
+        const bool stale = (now - slot.last_seen_ms) >= kPreviewStaleMs;
+        slot.last_seen_ms = now;
+        return stale;
+    }
+    st.preview_cache[st.preview_cache_next] = {.key = key, .last_seen_ms = now};
+    st.preview_cache_next = (st.preview_cache_next + 1U) % kPreviewCacheSize;
+    return true;
+}
+
+void maybe_log_preview(ClientHgState& st, const PreviewLogKey& key) {
+    const ULONGLONG now = GetTickCount64();
+    AcquireSRWLockExclusive(&st.log_lock);
+    const bool should_emit = record_preview_cache(st, key, now);
     ReleaseSRWLockExclusive(&st.log_lock);
-    if (same) {
+    if (!should_emit) {
         return;
     }
     std::array<char, 224> body{};
@@ -197,20 +241,27 @@ void maybe_log_preview(ClientHgState& st, const PreviewLogKey& key) {
     emit_hg_fmt(st, body.data(), n, body.size());
 }
 
-std::size_t count_human_players(const ClientHeldGroundSpec& sp, const void* begin_ptr, std::size_t count) {
+bool count_human_players(const ClientHeldGroundSpec& sp, const void* begin_ptr, std::size_t count,
+                         std::size_t& humans_out) {
     const unsigned long human_off = client_hg_spec::off(sp, OffId::kPlayerIsHuman);
-    std::size_t humans = 0U;
+    humans_out = 0U;
     for (std::size_t i = 0; i < count; ++i) {
         const void* player_ptr = nullptr;
-        if (!read_value<const void*>(begin_ptr, i * sizeof(const void*), player_ptr) || player_ptr == nullptr) {
+        if (!read_value<const void*>(begin_ptr, i * sizeof(const void*), player_ptr)) {
+            return false;
+        }
+        if (player_ptr == nullptr) {
             continue;
         }
         std::uint8_t is_human = 0U;
-        if (read_u8(player_ptr, human_off, is_human) && is_human != 0U) {
-            humans += 1U;
+        if (!read_u8(player_ptr, human_off, is_human)) {
+            return false;
+        }
+        if (is_human != 0U) {
+            humans_out += 1U;
         }
     }
-    return humans;
+    return true;
 }
 
 bool is_single_human_match(const ClientHgState& st, void* inst) {
@@ -233,7 +284,8 @@ bool is_single_human_match(const ClientHgState& st, void* inst) {
     if (count == 0U || count > kMaxPlayers || !readable_range(begin_ptr, span)) {
         return false;
     }
-    return count_human_players(st.spec, begin_ptr, count) == 1U;
+    std::size_t humans = 0U;
+    return count_human_players(st.spec, begin_ptr, count, humans) && humans == 1U;
 }
 
 bool object_has_no_build_state(const ClientHgState& st, void* obj) {
@@ -361,6 +413,9 @@ std::uint32_t compute_blocked_sector_mask(const ClientHgState& st, const SectorQ
 
 bool match_mask_caller(const ClientHeldGroundSpec& sp, unsigned long caller_rva, std::uint8_t& caller_id,
                        const char*& caller_name) {
+    if (caller_rva == 0UL) {
+        return false;
+    }
     if (caller_rva == client_hg_spec::addr(sp, AddrId::kRetGridMask)) {
         caller_id = 1U;
         caller_name = "grid";
@@ -379,11 +434,28 @@ bool match_mask_caller(const ClientHeldGroundSpec& sp, unsigned long caller_rva,
     return false;
 }
 
+void* resolve_hg_terrain_region(ClientHgState& st) {
+    if (!st.fns.lua_is_state_valid(kNoBuildStateName)) {
+        clear_blocked_state(st, true);
+        return nullptr;
+    }
+    void* inst = st.fns.get_current_instance();
+    if (inst == nullptr || !is_single_human_match(st, inst)) {
+        clear_blocked_state(st, true);
+        return nullptr;
+    }
+    void* terrain_region = call_vslot_ptr(inst, client_hg_spec::off(st.spec, OffId::kInstTerrainVslot));
+    if (terrain_region == nullptr) {
+        clear_blocked_state(st, false);
+    }
+    return terrain_region;
+}
+
 std::uint32_t __fastcall detour_get_friendly_bits(void* player) {
     ClientHgState& st = hg_state();
     auto* orig = reinterpret_cast<GetFriendlyBitsFn>(st.orig_get_friendly_bits);
     const std::uint32_t orig_mask = orig != nullptr ? orig(player) : 0U;
-    if (!st.armed.load(std::memory_order_acquire) || orig_mask == 0U || player == nullptr) {
+    if (!st.armed.load(std::memory_order_acquire) || player == nullptr) {
         return orig_mask;
     }
     const unsigned long caller_rva = bounded_caller_rva(st.host, __builtin_return_address(0));
@@ -392,22 +464,22 @@ std::uint32_t __fastcall detour_get_friendly_bits(void* player) {
     if (!match_mask_caller(st.spec, caller_rva, caller_id, caller_name)) {
         return orig_mask;
     }
-    if (!st.fns.lua_is_state_valid(kNoBuildStateName)) {
-        st.last_blocked_mask.store(0U, std::memory_order_release);
-        return orig_mask;
+    if (orig_mask == 0U) {
+        clear_blocked_state(st, false);
+        maybe_log_mask(st, {.caller_id = caller_id, .caller_name = caller_name});
+        return 0U;
     }
-    void* inst = st.fns.get_current_instance();
-    if (inst == nullptr || !is_single_human_match(st, inst)) {
-        st.last_blocked_mask.store(0U, std::memory_order_release);
-        return orig_mask;
-    }
-    void* terrain_region = call_vslot_ptr(inst, client_hg_spec::off(st.spec, OffId::kInstTerrainVslot));
+    void* terrain_region = resolve_hg_terrain_region(st);
     if (terrain_region == nullptr) {
         return orig_mask;
     }
     const SectorQuery query{.player = player, .terrain_region = terrain_region, .orig_mask = orig_mask};
     const std::uint32_t blocked = compute_blocked_sector_mask(st, query);
-    st.last_blocked_mask.store(blocked, std::memory_order_release);
+    if (blocked == 0U) {
+        clear_blocked_state(st, false);
+    } else {
+        st.last_blocked_mask.store(blocked, std::memory_order_release);
+    }
     const std::uint32_t out_mask = st.host.is_dry_run ? orig_mask : (orig_mask & ~blocked);
     maybe_log_mask(st, {
                            .caller_id = caller_id,
@@ -420,8 +492,11 @@ std::uint32_t __fastcall detour_get_friendly_bits(void* player) {
 }
 
 long round_coord(float coord) {
+    if (!std::isfinite(coord) || coord < -kMaxCoordAbs || coord > kMaxCoordAbs) {
+        return 0L;
+    }
     const double adjusted = static_cast<double>(coord) + (coord < 0.0F ? -0.5 : 0.5);
-    return std::isfinite(coord) ? static_cast<long>(adjusted) : 0L;
+    return static_cast<long>(adjusted);
 }
 
 bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
@@ -432,7 +507,7 @@ bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
         return allowed;
     }
     const unsigned long caller_rva = bounded_caller_rva(st.host, __builtin_return_address(0));
-    if (caller_rva != client_hg_spec::addr(st.spec, AddrId::kRetPlaceRegionCheck)) {
+    if (caller_rva == 0UL || caller_rva != client_hg_spec::addr(st.spec, AddrId::kRetPlaceRegionCheck)) {
         return allowed;
     }
     const std::uint32_t blocked = st.last_blocked_mask.load(std::memory_order_acquire);
@@ -508,7 +583,6 @@ HookErr install_one_hg_hook(const ClientHostApi& host, const bridge_spec::HookSp
     if (res.ok == 0UL || res.trampoline == nullptr) {
         return res.error;
     }
-    trampoline_out = res.trampoline;
     return HookErr::kNone;
 }
 

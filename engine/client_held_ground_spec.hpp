@@ -17,15 +17,13 @@ inline constexpr std::size_t kAddrCount = 4U;
 inline constexpr std::size_t kOffCount = 13U;
 inline constexpr unsigned long kMaxOffset = 0x1000UL;
 
-inline constexpr unsigned long kMinPatchLen = 5UL;
-inline constexpr unsigned long kMaxPatchLen = 16UL;
-
 enum class HelperId : std::uint8_t {
     kGetCurrentInstance = 0,
     kGetObjectPos = 1,
     kGetTerrainRegionBits = 2,
     kLuaIsObjectInState = 3,
     kLuaIsStateValid = 4,
+    // Runtime prologue pins and speccheck.py derivation anchors for player-manager offsets (not called directly).
     kLuaGetPlayers = 5,
     kLuaIsPlayerHuman = 6,
 };
@@ -118,8 +116,7 @@ inline bool read_hook_spec(const ClientHostApi& host, HookKeyNames keys, unsigne
     if (!spec::detail::parse_hex_bytes(pro, out.prologue, out.prologue_len)) {
         return false;
     }
-    return out.patch_len >= kMinPatchLen && out.patch_len <= kMaxPatchLen && out.patch_len <= out.prologue_len &&
-           out.rva < image_size && out.prologue_len <= image_size - out.rva;
+    return bridge_spec::detail::valid_hook(image_size, out);
 }
 
 inline bool read_api_spec(const ClientHostApi& host, const char* key, unsigned long image_size,
@@ -137,7 +134,7 @@ inline bool read_api_spec(const ClientHostApi& host, const char* key, unsigned l
     const std::string_view pro_sv = val.substr(sep + 1U);
     return spec::detail::parse_hex32(rva_sv, out.rva) &&
            spec::detail::parse_hex_bytes_min(pro_sv, out.prologue, out.prologue_len, spec::kMinApiPrologueBytes) &&
-           out.rva < image_size && out.prologue_len <= image_size - out.rva;
+           bridge_spec::detail::valid_api(image_size, out);
 }
 
 inline bool load_helpers(const ClientHostApi& host, ClientHeldGroundSpec& out) {
@@ -161,7 +158,7 @@ inline bool load_addrs(const ClientHostApi& host, ClientHeldGroundSpec& out) {
         "rva_ret_place_region_check",
     };
     for (std::size_t i = 0; i < kAddrCount; ++i) {
-        if (!read_hex_key(host, kNames[i], out.addrs[i]) || out.addrs[i] >= out.image_size) {
+        if (!read_hex_key(host, kNames[i], out.addrs[i]) || out.addrs[i] == 0UL || out.addrs[i] >= out.image_size) {
             return false;
         }
     }
