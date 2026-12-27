@@ -820,13 +820,15 @@ local function load_tactical_state(vstate)
         false
 end
 
-local function apply_tactical_effects(ai_player, resolved, vstate)
+local function apply_tactical_effects(ai_player, resolved, vstate, allow_battle_supply)
     if ai_player == nil or type(resolved) ~= 'table' then
         return
     end
     sync_effect_generator(ai_player, resolved.health_gen, vstate, 'applied_health_gen', 'applied_health_gen_id')
     sync_effect_generator(ai_player, resolved.damage_gen, vstate, 'applied_damage_gen', 'applied_damage_gen_id')
-    apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
+    if allow_battle_supply then
+        apply_battle_supply_once(ai_player, resolved.battle_supply_delta, vstate)
+    end
 end
 
 local function commit_tactical_values(vstate, vals, on_update)
@@ -849,7 +851,7 @@ local function commit_tactical_values(vstate, vals, on_update)
     }
     kv_write(vstate, CheatsRule.encode_kv(st, CheatsData, 'T'))
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
-    apply_tactical_effects(vstate.ai_player, resolved, vstate)
+    apply_tactical_effects(vstate.ai_player, resolved, vstate, false)
     if type(on_update) == 'function' then
         pcall(on_update, resolved, CheatsData)
     end
@@ -931,7 +933,10 @@ function M.init_tactical(ai_player, vstate, on_update, kv_bridge)
         vstate.difficulty = diff
     end
     local resolved = CheatsRule.resolve(st, diff, CheatsData)
-    apply_tactical_effects(ai_player, resolved, vstate)
+    apply_tactical_effects(ai_player, resolved, vstate, true)
+    -- Close the one-shot battle Supply window once init_tactical completes so mid-battle supply_bonus
+    -- edits persist via KV for the next battle/campaign return without mutating live currency.
+    vstate.applied_battle_supply = true
     if has_observer(vstate) then
         emit_obs(vstate, {
             kind = 'tactical_sync',

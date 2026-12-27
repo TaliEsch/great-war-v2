@@ -226,16 +226,6 @@ def register_modconfig(config_xml: bytes) -> bytes:
     return pkg.xml_bytes(root)
 
 
-def _merged_text_bytes(files: dict[str, bytes], tsv_bytes: bytes) -> bytes:
-    """Compute merged V2.csv bytes with V2_Presentation.tsv entries, rejecting duplicate IDs."""
-    existing = pkg.rows(files)
-    extra = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(tsv_bytes))})
-    require(existing[0] == extra[0], "text table header mismatch")
-    combined = existing + extra[1:]
-    require(len({row[0].casefold() for row in combined}) == len(combined), "duplicate presentation text ID")
-    return pkg.encode_rows(combined)
-
-
 def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
     """Attach verified Tiers 2-5 presentation assets & XML when media_dir is explicitly provided."""
     if media_dir is None:
@@ -269,7 +259,7 @@ def attach(rev: str, files: dict[str, bytes], media_dir: Path | None) -> None:
 
     updated_march = compose_march_xml(files[march.CAMPAIGN])
     updated_config = register_modconfig(files[pkg.CONFIG])
-    updated_csv = _merged_text_bytes(files, blobs[TEXT_TSV])
+    updated_csv = pkg.merge_labels(files, blobs[TEXT_TSV], kind="presentation")
 
     files.update(all_new)
     files[march.CAMPAIGN] = updated_march

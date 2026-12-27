@@ -125,16 +125,6 @@ def _build_remaining_relay_xml(declared_cf, seats_bound_cf):
     return pkg.xml_bytes(root)
 
 
-def _merge_labels(files, tsv_bytes):
-    """Append V2_ModSettings.tsv rows to Data/Text/V2.csv with zero key collisions."""
-    base_rows = pkg.rows(files)
-    extra_rows = pkg.rows({pkg.CSV: pkg.english_table(pkg.fallback_labels(tsv_bytes))})
-    require(extra_rows[0] == base_rows[0], "ModSettings CSV header mismatch")
-    combined = base_rows + extra_rows[1:]
-    require(len({row[0].casefold() for row in combined}) == len(combined), "duplicate ModSettings text key")
-    files[pkg.CSV] = pkg.encode_rows(combined)
-
-
 def attach(rev, files):
     """Attach Mod Settings, AI Cheats, pinned AICheatsKV, and additive relays to player_front files."""
     sources = [*(f"mod/{p}" for p in MOD_LUA), *WRAPPER_LUA, KV_ADAPTER_SRC, "mod/" + XML_PATH, TEXT_SRC]
@@ -160,7 +150,7 @@ def attach(rev, files):
 
     declared_cf, seats_bound_cf = _rewrite_existing_xmls(files)
     files[RELAY_XML_PATH] = _build_remaining_relay_xml(declared_cf, seats_bound_cf)
-    _merge_labels(files, blobs[TEXT_SRC])
+    files[pkg.CSV] = pkg.merge_labels(files, blobs[TEXT_SRC], kind="ModSettings")
 
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
@@ -175,6 +165,11 @@ def verify_and_strip(rest):
     require(KV_ADAPTER_PATH in rest, "missing pinned ModSettings/AICheatsKV.lua adapter")
     require(pkg.digest(rest.pop(KV_ADAPTER_PATH)) == KV_ADAPTER_PIN, "AICheatsKV.lua pin mismatch")
     require(XML_PATH in rest, "missing expanded Data/XML/V2_AICheats.xml")
+    gen_count = sum(1 for el in ET.fromstring(rest[XML_PATH]) if el.tag == "EffectGeneratorTypeClass")
+    require(
+        gen_count == ai_cheats.EXPECTED_GENERATORS,
+        f"expected {ai_cheats.EXPECTED_GENERATORS} expanded EffectGenerators in {XML_PATH}, got {gen_count}",
+    )
     require(RELAY_XML_PATH in rest, "missing additive Data/XML/V2_ModSettingsRelay.xml")
     require(
         not any("gameconstants" in k.lower() for k in rest),
@@ -186,7 +181,13 @@ def verify_and_strip(rest):
     )
     relay_root = ET.fromstring(rest[RELAY_XML_PATH])
     names_cf = {(el.get("Name") or "").casefold() for el in relay_root if el.tag == "Instance"}
-    require("v2_belleau" not in names_cf and "v2_cambrai" not in names_cf, "skirmishes must stay isolated")
+    skirmish_names_cf = {"v2_belleau", "v2_cambrai"}
+    if pkg.FIELDS in rest:
+        skirmish_names_cf |= {
+            (el.get("Name") or "").casefold() for el in ET.fromstring(rest[pkg.FIELDS]) if el.tag == "Instance"
+        }
+    skirmish_names_cf.discard("")
+    require(names_cf.isdisjoint(skirmish_names_cf), "skirmishes must stay isolated")
     # Every strategic seat must have V2_ModSettingsStratRelay bound (either in V2_March.xml or V2_ModSettingsRelay.xml).
     bound_seats = set()
     for xml_path in (march.CAMPAIGN, RELAY_XML_PATH):
