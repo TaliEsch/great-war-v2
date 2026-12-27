@@ -256,6 +256,27 @@ local function arm_veto(cp_x, bit_g1, mask_g1)
     return ok_a and added == true
 end
 
+local function apply_and_verify_state(cp_x, cp_y)
+    local ok_s = pcall(PGServer.Add_Object_State, cp_x.ref, NOBUILD_STATE)
+    if not ok_s then
+        stop('add_state', NOBUILD_STATE, 'error')
+        return false
+    end
+    marked_cp = cp_x.ref
+    -- Add_Object_State returns nil even on success; verify positive X readback and Y clear.
+    local ok_x, x_marked = pcall(PGGame.Is_Object_In_State, cp_x.ref, NOBUILD_STATE)
+    if not ok_x or x_marked ~= true then
+        stop('state_readback', 'x_true', ok_x and tostring(x_marked) or 'error')
+        return false
+    end
+    local ok_y, y_marked = pcall(PGGame.Is_Object_In_State, cp_y.ref, NOBUILD_STATE)
+    if not ok_y or y_marked == true then
+        stop('crossing_y_marked', 'clear', ok_y and tostring(y_marked) or 'error')
+        return false
+    end
+    return true
+end
+
 local function arm_grid_test()
     if armed then
         return
@@ -274,26 +295,14 @@ local function arm_grid_test()
         stop('region_bit', REGION_G1, 'not_found')
         return
     end
-    local ok_s = pcall(PGServer.Add_Object_State, cp_x.ref, NOBUILD_STATE)
-    if not ok_s then
-        stop('add_state', NOBUILD_STATE, 'error')
-        return
-    end
-    marked_cp = cp_x.ref
-    if not arm_veto(cp_x, bit_g1, mask_g1) then
-        teardown()
-        return
-    end
-    local y_marked = PGGame.Is_Object_In_State(cp_y.ref, NOBUILD_STATE) == true
-    if y_marked then
-        stop('crossing_y_marked', 'clear', 'marked')
+    if not apply_and_verify_state(cp_x, cp_y) or not arm_veto(cp_x, bit_g1, mask_g1) then
         teardown()
         return
     end
     armed = true
     emit(
         string.format(
-            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%d crossing_y=clear y_x=%d y_y=%d',
+            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%d x_state=true crossing_y=clear y_x=%d y_y=%d',
             CP_X,
             tostring(cp_x.id),
             tostring(cp_x.team),

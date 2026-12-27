@@ -32,7 +32,7 @@ local function make_bellicourt_env(opts)
         team = cfg.cp_y_team ~= nil and cfg.cp_y_team or 0,
         x = 4200,
         y = -8380,
-        states = {},
+        states = cfg.cp_y_marked and { V2_HeldGroundNoBuild = true } or {},
     }
     local objs = {
         [cp_x.name] = cp_x,
@@ -145,7 +145,9 @@ local function make_bellicourt_env(opts)
     env.PGServer = {
         Add_Object_State = function(o, st)
             EngineMocks.assert_valid_object_state(st)
-            o.states[st] = true
+            if not cfg.drop_add_state then
+                o.states[st] = true
+            end
         end,
         Remove_Object_State = function(o, st)
             EngineMocks.assert_valid_object_state(st)
@@ -220,8 +222,8 @@ local function test_bellicourt_grid_positive_and_teardown()
     )
     check(
         has_log(c.logs, 'HG GRID armed cp=CAPTURE_POINT_GERMAN_01_000')
-            and has_log(c.logs, 'bit=23 mask=8388608 crossing_y=clear'),
-        'logs Village X identity, bit/mask, and Crossing Y clear'
+            and has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear'),
+        'logs Village X identity, bit/mask, positive X readback, and Crossing Y clear'
     )
     check(
         has_log(c.logs, 'HG GRID site name=held_x x=4340 y=2020')
@@ -277,6 +279,8 @@ local function test_bellicourt_grid_negative_guards()
         { label = 'ai_is_human', opts = { ai_is_human = true }, stop = 'stop reason=human_check' },
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
+        { label = 'state_readback', opts = { drop_add_state = true }, stop = 'stop reason=state_readback' },
+        { label = 'crossing_y_marked', opts = { cp_y_marked = true }, stop = 'stop reason=crossing_y_marked' },
         {
             label = 'stock_illegal',
             opts = { illegal_site = { 4340, 2020 } },
