@@ -147,13 +147,13 @@ def checksums(files):
     return "".join(f"{digest(v)}  {k}\n" for k, v in sorted(files.items())).encode("ascii")
 
 
-def revision(guide):
+def revision(guide, *, extra=()):
     """Require clean build inputs and a user-private ignored output root."""
     info = WORK.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != PRIVATE_MODE:
         raise ValueError("Use a private, real 0700 work directory owned by this user")
     git("check-ignore", "-q", "work/preview-probe")
-    if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps"):
+    if git("status", "--porcelain", "--untracked-files=all", "--", "mod", guide, "tools", "maps", *extra):
         raise ValueError("Commit the payload, guide and tools first")
     return git("rev-parse", "HEAD").decode("ascii").strip()
 

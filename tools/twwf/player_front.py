@@ -440,7 +440,8 @@ def build(art, validate_pair, *, media_dir=None):
     """One clean revision and one checked extraction. No installer or launch path."""
     os.umask(0o077)
     pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
+    extra_clean = (presentation.CREDITS,) if media_dir is not None else ()
+    rev = pkg.revision(GUIDE, extra=extra_clean)
     stock = checked_stock()
     pair = pkg.original(pkg.PAIR_PIN)
     files = assemble(rev, pair, pkg.original(pkg.ORDER_PIN), art, media_dir=media_dir)
