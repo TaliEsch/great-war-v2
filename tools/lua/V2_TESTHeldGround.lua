@@ -4,10 +4,11 @@
 -- flip A1 -> F2 and G1 -> F1, log read1, wait 1 s on a one-shot settle timer, log read2, and
 -- call the prior MainObjectiveTimerComplete (freeze + stock end) exact once (falling back
 -- immediately and once on any refusal, flip error, or timer failure).
--- Battle 2 of Verdun 19:2 (when df.hg.19.2 decodes against signed df.in with A1=F2): places
--- three stock horizontal north FIRING_TRENCH_BASIC works (3 x 2 = 6 seats) at surveyed
--- Capturable_Region_Allied_01 sites during GAME_PHASE_TACTICAL_PRE_BATTLE (before
--- SetObjectiveText arms native work vetoes) and verifies faction, full footprint, capacity,
+-- Battle 2 of Verdun 19:2 (when df.hg.19.2 decodes against signed df.in with A1=F2): flips
+-- A1 to F2 before placement (matching Battle 1), probes read-only Check_Structure_Placement
+-- (with a single 0.5 s pre-SetObjectiveText settle fallback if territory/fog lags a tick),
+-- places three stock horizontal north FIRING_TRENCH_BASIC works (3 x 2 = 6 seats) at
+-- surveyed Capturable_Region_Allied_01 sites, and verifies faction, full footprint, capacity,
 -- and clear occupant counts so the 4-infantry forward cap can be tested without touching
 -- player code or gifting trenches in the normal build.
 local armed = require('MapScripts.V2_MarchOrders')
@@ -17,6 +18,8 @@ local VERDUN_D1_KEY = 'df.hg.19.2'
 local TICKET_KEY = 'df.in'
 local BATTLE1_TIMER_S = 45
 local SETTLE_DELAY_S = 1
+local FIXTURE_SETTLE_S = 0.5
+local FIXTURE_CP = 'CAPTURE_POINT_ALLIED_01_000'
 local FIXTURE_TYPE = 'FIRING_TRENCH_BASIC'
 local FIXTURE_FACING = 269.97802734375
 local FIXTURE_HALF_LEN = 960
@@ -202,9 +205,40 @@ local function verify_fixture_footprint(ref, site, hg)
     return true
 end
 
+local function probe_placement(german, site)
+    if type(V2Engine) ~= 'table' or type(V2Engine.Check_Structure_Placement) ~= 'function' then
+        return nil, nil
+    end
+    local ok_id, pid = pcall(PGGame.Get_Object_ID, german.PlayerRef)
+    if not ok_id or type(pid) ~= 'number' then
+        return nil, nil
+    end
+    local ok_p, valid, reason, code =
+        pcall(V2Engine.Check_Structure_Placement, FIXTURE_TYPE, pid, site.x, site.y, FIXTURE_FACING)
+    if not ok_p then
+        return false, 'probe_err:' .. tostring(valid)
+    end
+    if valid == true then
+        return true, 'ok'
+    end
+    local detail = tostring(reason or 'refused')
+    if code ~= nil then
+        detail = detail .. ':' .. tostring(code)
+    end
+    return false, detail
+end
+
+local function create_failure_detail(why, german, site)
+    if why ~= nil then
+        return why
+    end
+    local _, probed = probe_placement(german, site)
+    return probed or 'nil'
+end
+
 local function verify_fixture_work(ref, why, site, allied, german, hg)
     if not ref or PGGame.Is_Object_Valid(ref) ~= true then
-        stop('fixture_create', 'valid_ref', why or 'nil')
+        stop('fixture_create', 'valid_ref', create_failure_detail(why, german, site))
         return nil
     end
     if type(PGGame.Get_Object_ID(ref)) ~= 'number' then
@@ -245,6 +279,8 @@ local function fixture_apis_ready()
         return false
     end
     for _, name in ipairs({
+        'Get_Object_By_Name',
+        'Get_Capture_Point_Owning_Team',
         'Is_Object_Valid',
         'Get_Object_ID',
         'Get_Object_Type_Name',
@@ -265,18 +301,23 @@ local function fixture_apis_ready()
     return true
 end
 
-local function maybe_place_b2_fixture(raw_hg)
-    local allied, german = resolve_factions()
-    if not allied or not german then
+local function flip_fixture_a1(german)
+    local cp_a1 = PGGame.Get_Object_By_Name(FIXTURE_CP)
+    if not cp_a1 then
+        stop('fixture_cp', FIXTURE_CP, 'nil')
         return false
     end
-    local pkt, hg = load_signed_a1_packet(raw_hg)
-    if not pkt or not hg then
+    PGServer.Set_Capture_Point_Owning_Team(cp_a1, german.PlayerRef)
+    local team = PGGame.Get_Capture_Point_Owning_Team(cp_a1)
+    if german.TeamRef ~= nil and team ~= german.TeamRef then
+        stop('fixture_owner', tostring(german.TeamRef), team)
         return false
     end
-    if not fixture_apis_ready() then
-        return false
-    end
+    emit('battle2 flip A1=F2')
+    return true
+end
+
+local function place_fixture_sites(allied, german, hg)
     local placed, total_cap = 0, 0
     for _, site in ipairs(FIXTURE_SITES) do
         local ref, why = PGServer.Request_Create_Structure(
@@ -316,7 +357,60 @@ local function maybe_place_b2_fixture(raw_hg)
     return true
 end
 
-local function handle_prebattle()
+local function defer_fixture_placement(state, allied, german, hg, detail)
+    if type(Create_Timer) ~= 'function' or type(Start_Timer) ~= 'function' then
+        stop('fixture_create', 'valid_ref', detail)
+        return false
+    end
+    local handle = Create_Timer()
+    if not handle then
+        stop('fixture_create', 'valid_ref', detail)
+        return false
+    end
+    emit('battle2 defer detail=' .. tostring(detail):sub(1, 64))
+    local function on_ready()
+        if state.fixture_done or state.objective_seen then
+            return
+        end
+        state.fixture_done = true
+        state.fixture_timer = nil
+        local ok_p, err_p = pcall(place_fixture_sites, allied, german, hg)
+        if not ok_p then
+            stop('fixture_error', 'ok', err_p)
+        end
+    end
+    local ok_s = pcall(Start_Timer, handle, false, FIXTURE_SETTLE_S, on_ready)
+    if not ok_s then
+        stop('fixture_create', 'valid_ref', detail)
+        return false
+    end
+    if not state.fixture_done and not state.objective_seen then
+        state.fixture_timer = handle
+    end
+    return true
+end
+
+local function maybe_place_b2_fixture(raw_hg, state)
+    local allied, german = resolve_factions()
+    if not allied or not german then
+        return false
+    end
+    local pkt, hg = load_signed_a1_packet(raw_hg)
+    if not pkt or not hg then
+        return false
+    end
+    if not fixture_apis_ready() or not flip_fixture_a1(german) then
+        return false
+    end
+    local probed, detail = probe_placement(german, FIXTURE_SITES[1])
+    if probed == false then
+        return defer_fixture_placement(state, allied, german, hg, detail)
+    end
+    state.fixture_done = true
+    return place_fixture_sites(allied, german, hg)
+end
+
+local function handle_prebattle(state)
     if not is_verdun_d1_campaign() then
         return false
     end
@@ -331,7 +425,7 @@ local function handle_prebattle()
         stop('kv_value', 'nil_or_nonempty_string', type(raw_hg))
         return false
     end
-    local ok_fx, err_fx = pcall(maybe_place_b2_fixture, raw_hg)
+    local ok_fx, err_fx = pcall(maybe_place_b2_fixture, raw_hg, state)
     if not ok_fx then
         stop('fixture_error', 'ok', err_fx)
     end
@@ -482,24 +576,39 @@ local function install()
     end
     local state = {
         prebattle_done = false,
+        objective_seen = false,
+        fixture_done = false,
+        fixture_timer = nil,
         shortened = false,
         in_battle = false,
         triggered = false,
         completed = false,
         timer_handle = nil,
     }
+    local function disarm_fixture(reason)
+        local handle = state.fixture_timer
+        state.fixture_timer = nil
+        disarm_timer(handle)
+        if handle and not state.fixture_done and reason then
+            stop('fixture_late', 'pre_objective', reason)
+        end
+    end
     local function on_phase(data, ...)
         if type(data) == 'table' then
             local name = data.PhaseName
             if name == 'GAME_PHASE_TACTICAL_PRE_BATTLE' and not state.prebattle_done then
                 state.prebattle_done = true
-                local ok, done = pcall(handle_prebattle)
+                local ok, done = pcall(handle_prebattle, state)
                 if not ok then
                     stop('timer_error', 'ok', done)
                 end
                 state.shortened = ok and done == true
-            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' and state.shortened and not state.triggered then
-                state.in_battle = true
+            elseif name == 'GAME_PHASE_TACTICAL_BATTLE' then
+                state.objective_seen = true
+                disarm_fixture('battle_started')
+                if state.shortened and not state.triggered then
+                    state.in_battle = true
+                end
             elseif state.in_battle and name ~= 'GAME_PHASE_TACTICAL_BATTLE' then
                 state.in_battle = false
                 disarm_timer(state.timer_handle)
@@ -507,6 +616,14 @@ local function install()
             end
         end
         return ...
+    end
+    local stock_objective = SetObjectiveText
+    if type(stock_objective) == 'function' then
+        function SetObjectiveText(...)
+            state.objective_seen = true
+            disarm_fixture('objective_seen')
+            return stock_objective(...)
+        end
     end
     function GamePhaseStarted_Handler(data, ...)
         return on_phase(data, stock_phase(data, ...))

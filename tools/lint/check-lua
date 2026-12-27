@@ -690,15 +690,22 @@ accept 79 'local orig = MainObjectiveTimerComplete
 function MainObjectiveTimerComplete(...)
     return orig(...)
 end'
+accept 79 'local orig = SetObjectiveText
+function SetObjectiveText(...)
+    return orig(...)
+end'
 accept 79 'Phase01_ObjectiveObjects.MainObjective.main_timer_count = 45'
 accept 79 'Start_Timer(Create_Timer(), false, 1, function() end)'
 accept 79 'Stop_Timer(Create_Timer())'
 accept 79 'return V2Engine.Log("INFO", "ok"), V2Engine.KV_Get("df.hg.19.2")'
+accept 79 'return V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC", 1, -9580, -8380, 270)'
 for bad in io os debug Force_Team_Win PGServer.Create_Object PGServer.Get_Current_Front_Battle_Count V2Engine.Remove_Structure Misc; do
     forbid 79 "return $bad"
 done
 forbid 79 'PGServer.Request_Create_Structure = nil' W122 incorrect_standard_library_use
+forbid 79 'V2Engine.Check_Structure_Placement = nil' W122 incorrect_standard_library_use
 reject incorrect_standard_library_use 'return PGServer.Request_Create_Structure(MapData.SideAInfo.PlayerRef,"B",1,2,270,false)' check_selene 79 -
+reject incorrect_standard_library_use 'return V2Engine.Check_Structure_Placement("FIRING_TRENCH_BASIC",1,-9580,-8380)' check_selene 79 -
 
 accept 80 'return InstanceInfo.GetBaseInstance, InstanceInfo.GetTxtTagInstance'
 accept 80 'InstanceInfo = {GetBaseInstance = InstanceInfo.GetBaseInstance, GetTxtTagInstance = InstanceInfo.GetTxtTagInstance}'
