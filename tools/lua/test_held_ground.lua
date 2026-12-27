@@ -953,11 +953,11 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
     -- Safe Pre-Battle HUD notice formatting (plain English, <= 38 chars)
     check(HG.notice_text({}, HGData) == nil, 'empty carried -> nil notice')
     local t1 = assert(HG.notice_text({ CAPTURE_POINT_GERMAN_01_000 = 'F1' }, HGData))
-    check(t1 == 'Held flag: max 4 infantry, no tanks' and #t1 <= 38, '1-flag notice')
+    check(t1 == 'Held: no works, 4 infantry, no tanks' and #t1 <= 38, '1-flag notice')
     local t2 = assert(HG.notice_text(carried, HGData))
-    check(t2 == 'Held flags: max 4 infantry, no tanks' and #t2 <= 38, '2-flag notice')
-    check(HG.log_notice(t1) == 'HG notice shown text=Held flag: max 4 infantry, no tanks')
-    check(HG.log_notice(t2) == 'HG notice shown text=Held flags: max 4 infantry, no tanks')
+    check(t2 == 'Held: no works, 4 infantry, no tanks' and #t2 <= 38, '2-flag notice')
+    check(HG.log_notice(t1) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
+    check(HG.log_notice(t2) == 'HG notice shown text=Held: no works, 4 infantry, no tanks')
     check(
         HG.log_capture(19, 2, 'CAPTURE_POINT_ALLIED_01_000', 'F2', 41.2, 3.8, false)
             == 'HG capture 19:2 cp=CAPTURE_POINT_ALLIED_01_000 owner=F2 t=41 rem=4 frozen=false'
@@ -977,6 +977,63 @@ local function test_area_radius_enemy_relocation_and_work_edit_rules()
     check(HG.log_close(19, 2, false, true, 1) == 'HG close 19:2 frozen=false fallback=true count=1')
 end
 
+local function test_chateau_thierry_seam_and_ai_blocked_regions()
+    local carried = {
+        CAPTURE_POINT_GERMAN_01_000 = 'F1',
+        CAPTURE_POINT_ALLIED_01_000 = 'F2',
+    }
+    local cp_pos = {
+        CAPTURE_POINT_GERMAN_01_000 = { x = 2000, y = 4000 },
+        CAPTURE_POINT_ALLIED_01_000 = { x = -2000, y = -4000 },
+    }
+    local lock = HG.init_lockout(carried, HGData)
+    local ctx = assert(HG.ai_context(carried, lock, {}, 'F2', HGData, cp_pos))
+    check(
+        ctx.blocked_regions.Capturable_Region_Allied_01 == true
+            and ctx.blocked_regions.Capturable_Region_German_01 == true
+            and ctx.blocked_regions.Capturable_Region_German_Home == nil,
+        'ai_context carries blocked_regions without Home'
+    )
+    check(HG.region_bit_mask(23) == 8388608 and HG.region_bit_mask(0) == 1, 'region_bit_mask exact')
+    check(HG.region_bit_mask(-1) == nil and HG.region_bit_mask(32) == nil, 'region_bit_mask bounds')
+
+    -- Chateau-Thierry d2 (lead 12:28) 4-point seam: G1 at (-1800, -5320) bit 23.
+    local ct_pos = { CAPTURE_POINT_GERMAN_01_000 = { x = -1800, y = -5320 } }
+    local ct_car = { CAPTURE_POINT_GERMAN_01_000 = 'F1' }
+    check(
+        not HG.can_edit_work(-4280, -5320, { Capturable_Region_German_01 = true }, ct_pos, ct_car, HGData),
+        'Chateau-Thierry G1 sector-only (-4280,-5320) blocked'
+    )
+    check(
+        not HG.can_edit_work(360, -5320, { Capturable_Region_German_02 = true }, ct_pos, ct_car, HGData),
+        'Chateau-Thierry G2 circle-only (+360,-5320) blocked'
+    )
+    check(
+        HG.can_edit_work(520, -5320, { Capturable_Region_German_02 = true }, ct_pos, ct_car, HGData),
+        'Chateau-Thierry G2 outside both (+520,-5320) legal'
+    )
+    check(
+        not HG.can_edit_work(-1800, -5920, { Capturable_Region_German_Home = true }, ct_pos, ct_car, HGData),
+        'Chateau-Thierry German_Home inside 2200u circle (-1800,-5920) work-vetoed'
+    )
+    check(
+        HG.can_edit_work(-1800, -9000, { Capturable_Region_German_Home = true }, ct_pos, ct_car, HGData),
+        'Chateau-Thierry German_Home outside 2200u circle legal (Home not sector-vetoed)'
+    )
+    local hq_plan = HG.plan_forward_relocations({
+        {
+            id = 501,
+            side = 'F2',
+            unit_type = 'COMPANY_INFANTRY_GERMAN',
+            is_tank = false,
+            x = -1800,
+            y = -5920,
+            regions = { Capturable_Region_German_Home = true },
+        },
+    }, ct_car, HGData, ct_pos)
+    check(#hq_plan.relocate == 0, 'German_Home HQ unit deployment remains exempt from relocation')
+end
+
 test_defaults_and_config_validation()
 test_evaluate_end_symmetric_and_hq_rules()
 test_evaluate_end_hq_and_sweep_rules()
@@ -992,4 +1049,5 @@ test_antitank_enemy_home_and_infinite_dt()
 test_spawn_lockout_timer_and_recapture()
 test_reconcile_ai_context_and_log_lines()
 test_area_radius_enemy_relocation_and_work_edit_rules()
+test_chateau_thierry_seam_and_ai_blocked_regions()
 print('test_held_ground: PASS')
