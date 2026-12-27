@@ -287,6 +287,8 @@ local function regional(confirm, rt, integrated)
 end
 
 local function routeChecks(confirm, rt, rule, integrated)
+    confirm(rule.army('Faction1_Strategic') == 'ALLIED' and rule.army('Faction2_Strategic') == 'GERMAN')
+    confirm(not rule.army('Faction1') and not rule.army('Faction3_Strategic'))
     local function rejectParent(value)
         local data = rule.for_region(integrated, 20, rt.util)
         data.sites.metza.parent = value

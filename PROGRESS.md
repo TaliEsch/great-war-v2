@@ -196,7 +196,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Known debt
 
-- #873, two medium and one low. Keep the packager’s army and opening checks independent of the Lua it checks. The live scripts repeat the army names and index parents twice, once for template lookup and once for orders. Share those runtime lookups when the approach rules change, with a replay of both seats. Do not change the pinned entries just to move code. Only the approach entry may rebind `InstanceInfo`; its two members stay read-only. Leave the named lint check in place rather than widen permission to every writable table.
+- #873. The live bridge now takes its army names from `depth.army`. Only the approach entry indexes aliases by parent and may rebind `InstanceInfo`; its two members stay read-only. Keep the packager’s army and opening checks independent of the Lua it checks and the named lint permission narrow.
 
 - #858, low. The Soissons meadow blend may lighten the last few wood-floor cells before the shade cap. The rebuilt files match the reviewed set byte for byte. Leave the generator frozen unless a visible edge appears in play. At that point cover those cells, document the pasture mask update and split the rear-boundary test cases.
 

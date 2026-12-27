@@ -329,7 +329,7 @@ local function install()
         return extension
             and extension.returning
             and type(SpawnPlayerAssetsCount) == 'function'
-            and extension.returning(leaf, routes, attacker)
+            and extension.returning(leaf, routes, attacker, routes and require('V2.Mechanics.depth'))
     end
     local function decision(entry)
         if entry.deferred and driver and not claim then

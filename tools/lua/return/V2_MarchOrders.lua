@@ -199,8 +199,7 @@ local function deploy(host, offer, env, seat, remove_work, protect_work)
         end,
     }
 end
-local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
-local function returning(leaf, routes, attacker)
+local function returning(leaf, routes, attacker, rules)
     local live, region, depth, side, _, name = V2Engine.Get_Native_Recreate_Suppressed()
     if live ~= true or depth ~= 1 then
         return false
@@ -210,9 +209,9 @@ local function returning(leaf, routes, attacker)
         -- region, mapped alias and attacking army before reserving a line.
         local route = routes.routes[region]
         local site = route and routes.sites[route.sites[1]]
-        local army = route and approachArmies[route.attacker]
+        local army = route and rules.army(route.attacker)
         if route and routes.fixedBanks == true then
-            army = (attacker == route.attacker or attacker == route.defender) and approachArmies[attacker]
+            army = (attacker == route.attacker or attacker == route.defender) and rules.army(attacker)
         end
         if not army or side ~= army or not site then
             return false
@@ -457,16 +456,15 @@ local function install()
             local site = data.sites[route.sites[1]]
             if site.early then
                 local attacking = offer.target.holder and route.defender or route.attacker
-                assert(returning(offer.target.instance, data, attacking), 'wrong approach receipt')
+                assert(returning(offer.target.instance, data, attacking, env.depth), 'wrong approach receipt')
             end
         end
         assert(not active, 'repeated deployment')
         active = true
         local current = host.guard
         local attacker, defender, attacking = host.role()
-        local seats = { Faction1 = 'ALLIED', Faction2 = 'GERMAN' }
-        local seat =
-            assert(seats[host.game.Get_Player_Faction(attacking and attacker or defender)], 'unknown player')
+        local faction = host.game.Get_Player_Faction(attacking and attacker or defender)
+        local seat = assert(env.depth.army(faction .. '_Strategic'), 'unknown player')
         assert(attacking or offer.standing, 'legacy attack only')
         host.guard = function()
             if not active or not current() then

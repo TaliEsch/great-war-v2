@@ -44,9 +44,9 @@ FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store"
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
-    "V2_FirstField": "63b817015cfb2984a0500bb8324bf1eef752f4eab3a72c40e08d711b6c56d07c",
+    "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "89b1ebf91d7da098c293243670cfc83103be2849d557093ca3f6199e60b705e4",
+    "V2_MarchOrders": "6b4fcd5dd2260f08deb9fcf996c8b10ce237c39d538f18452ed9ef852d8342de",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 

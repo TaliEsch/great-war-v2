@@ -131,7 +131,14 @@ local function approach(route, region)
         and next(route.sites) ~= nil
 end
 
-local approachArmies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
+
+-- The engine names the army, not the human seat or the original map owner.
+---@param faction string
+---@return string?
+function rule.army(faction)
+    return armies[faction]
+end
 
 -- A native parent supplies the original templates, never a second route.
 ---@param site V2DepthSite
@@ -143,7 +150,7 @@ local function fits(site, route, depth)
         return false
     end
     if site.early ~= nil and site.parent == nil then
-        local side = approachArmies[route.attacker]
+        local side = rule.army(route.attacker)
         return site.stock == true
             and site.parent == nil
             and depth == 1
@@ -156,7 +163,7 @@ local function fits(site, route, depth)
     if site.parent == nil then
         return true
     end
-    local side = approachArmies[route.attacker]
+    local side = rule.army(route.attacker)
     if not side or depth ~= 1 or route.maximum ~= 4 or site.stock or type(site.parent) ~= 'string' then
         return false
     end

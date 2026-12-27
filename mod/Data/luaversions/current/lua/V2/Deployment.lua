@@ -222,7 +222,6 @@ local function callbacks(t)
     }
 end
 -- Engine rules identify the attacking faction. The human can be defending.
-local armies = { Faction1_Strategic = 'ALLIED', Faction2_Strategic = 'GERMAN' }
 local function standing(t, offer, player)
     local e, field = t.env, offer.target
     local route = e.depthData.routes[field.region]
@@ -231,8 +230,9 @@ local function standing(t, offer, player)
     if reversed then
         assert(e.depthData.fixedBanks == true and field.holder == route.attacker, 'unknown defender')
     end
-    local attacker = assert(armies[reversed and route.defender or route.attacker], 'unknown front')
-    local defender = assert(armies[field.holder or route.defender], 'unknown holder')
+    local army = e.depth.army
+    local attacker = assert(army(reversed and route.defender or route.attacker), 'unknown front')
+    local defender = assert(army(field.holder or route.defender), 'unknown holder')
     t.defending = attacker ~= player
     local human, other = t.host.sides()
     local function custody()
@@ -243,8 +243,8 @@ local function standing(t, offer, player)
         end
         return t.host.human(a) == true
             and t.host.human(b) == false
-            and armies[game.Get_Player_Faction(a) .. '_Strategic'] == player
-            and armies[game.Get_Player_Faction(b) .. '_Strategic']
+            and army(game.Get_Player_Faction(a) .. '_Strategic') == player
+            and army(game.Get_Player_Faction(b) .. '_Strategic')
                 == (t.defending and attacker or defender)
     end
     local function receipt(leaf)
