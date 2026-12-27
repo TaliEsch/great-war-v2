@@ -552,7 +552,7 @@ inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
     if (x == -100.0F && has_snap == 0U) {
         return 2U;
     }
-    if (x == 100.0F || x == 520.0F || x == -1800.0F) {
+    if (x == 100.0F || x == 520.0F || x == -1800.0F || x == -4280.0F) {
         return 0U;
     }
     if (x == 200.0F) {

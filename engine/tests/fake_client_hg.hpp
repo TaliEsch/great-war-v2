@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "../step.hpp"
+#include "fake_step1.hpp"
 
 namespace tgwv2::fake_client_hg {
 
@@ -353,6 +354,20 @@ inline bool probe_hg_return_sites(ClientHgWorld& w) {
            w.ret_place_region != nullptr;
 }
 
+inline DWORD hg_image_size(const unsigned char* base) {
+    if (base == nullptr) {
+        return 0UL;
+    }
+    IMAGE_DOS_HEADER dos{};
+    std::memcpy(&dos, base, sizeof(dos));
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew <= 0) {
+        return 0UL;
+    }
+    IMAGE_NT_HEADERS64 nt{};
+    std::memcpy(&nt, base + dos.e_lfanew, sizeof(nt));
+    return (nt.Signature == IMAGE_NT_SIGNATURE) ? nt.OptionalHeader.SizeOfImage : 0UL;
+}
+
 inline int write_client_hg_spec_file(const Path& path, unsigned long log_only, bool bad_prologue) {
     init_hg_world(true, false);
     ClientHgWorld& w = hg_world();
@@ -360,19 +375,26 @@ inline int write_client_hg_spec_file(const Path& path, unsigned long log_only, b
         return 70;
     }
     const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
-    const DWORD image_size = pe_image_size(base);
+    const DWORD image_size = hg_image_size(base);
     if (base == nullptr || image_size == 0UL) {
         return 71;
     }
     HgPrologueHex p{};
     collect_hg_prologues(bad_prologue, p);
+    const unsigned long gf_patch =
+        fake_step1::detect_patch_len(reinterpret_cast<const unsigned char*>(&fake_get_friendly_bits));
+    const unsigned long il_patch =
+        fake_step1::detect_patch_len(reinterpret_cast<const unsigned char*>(&fake_is_loc_in_mask));
+    if (gf_patch == 0UL || il_patch == 0UL) {
+        return 75;
+    }
 
     std::array<char, 4096> text{};
     const int len = _snprintf(
         text.data(), text.size(),
         "schema=1\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
-        "get_friendly_bits_rva=0x%lx\nget_friendly_bits_patch_len=5\nget_friendly_bits_prologue=%s\n"
-        "is_loc_in_mask_rva=0x%lx\nis_loc_in_mask_patch_len=5\nis_loc_in_mask_prologue=%s\n"
+        "get_friendly_bits_rva=0x%lx\nget_friendly_bits_patch_len=%lu\nget_friendly_bits_prologue=%s\n"
+        "is_loc_in_mask_rva=0x%lx\nis_loc_in_mask_patch_len=%lu\nis_loc_in_mask_prologue=%s\n"
         "fn_get_current_instance=0x%lx:%s\nfn_get_object_pos=0x%lx:%s\nfn_get_terrain_region_bits=0x%lx:%s\n"
         "fn_lua_is_object_in_state=0x%lx:%s\nfn_lua_is_state_valid=0x%lx:%s\n"
         "fn_lua_get_players=0x%lx:%s\nfn_lua_is_player_human=0x%lx:%s\n"
@@ -383,8 +405,8 @@ inline int write_client_hg_spec_file(const Path& path, unsigned long log_only, b
         "off_player_is_human=0x%lx\noff_obj_flags=0x%lx\noff_tree_left=0x%lx\noff_tree_parent=0x%lx\n"
         "off_tree_right=0x%lx\noff_tree_is_nil=0x%lx\noff_tree_obj=0x%lx\n",
         static_cast<unsigned long>(image_size), log_only,
-        fn_rva(base, reinterpret_cast<const void*>(&fake_get_friendly_bits)), p.gf.data(),
-        fn_rva(base, reinterpret_cast<const void*>(&fake_is_loc_in_mask)), p.il.data(),
+        fn_rva(base, reinterpret_cast<const void*>(&fake_get_friendly_bits)), gf_patch, p.gf.data(),
+        fn_rva(base, reinterpret_cast<const void*>(&fake_is_loc_in_mask)), il_patch, p.il.data(),
         fn_rva(base, reinterpret_cast<const void*>(&fake_get_current_instance)), p.ci.data(),
         fn_rva(base, reinterpret_cast<const void*>(&fake_get_object_pos)), p.pos.data(),
         fn_rva(base, reinterpret_cast<const void*>(&fake_get_terrain_region_bits)), p.tr.data(),
@@ -438,7 +460,41 @@ inline int verify_hg_live_toggle(ClientHgWorld& w) {
     return call_from_grid(&w.player_local) == (kBitCrossingY | kBitHome) ? 0 : 88;
 }
 
-inline int exercise_client_hg(std::string_view mode) {
+struct HgBaseline {
+    unsigned char gf = 0U;
+    unsigned char il = 0U;
+};
+
+inline unsigned char first_code_byte(const void* fn) {
+    unsigned char b = 0U;
+    std::memcpy(&b, fn, 1U);
+    return b;
+}
+
+inline HgBaseline capture_hg_baseline() {
+    return {
+        .gf = first_code_byte(reinterpret_cast<const void*>(&fake_get_friendly_bits)),
+        .il = first_code_byte(reinterpret_cast<const void*>(&fake_is_loc_in_mask)),
+    };
+}
+
+inline bool wait_for_hg_patch(HgBaseline base) {
+    for (int i = 0; i < 250; ++i) {
+        const bool gf_patched = first_code_byte(reinterpret_cast<const void*>(&fake_get_friendly_bits)) != base.gf;
+        const bool il_patched = first_code_byte(reinterpret_cast<const void*>(&fake_is_loc_in_mask)) != base.il;
+        if (gf_patched && il_patched) {
+            Sleep(20UL);
+            return true;
+        }
+        Sleep(20UL);
+    }
+    return false;
+}
+
+inline int exercise_client_hg(std::string_view mode, HgBaseline base) {
+    if (!wait_for_hg_patch(base)) {
+        return 79;
+    }
     const bool is_unmodded = mode == "client-hg-unmodded";
     const bool is_mp = mode == "client-hg-multiplayer";
     const bool passthrough = is_unmodded || is_mp || (mode == "client-hg-dry-run");

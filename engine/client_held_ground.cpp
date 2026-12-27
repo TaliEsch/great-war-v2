@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <utility>
 
 #include "client_held_ground_spec.hpp"
 #include "step.hpp"
@@ -86,14 +87,11 @@ template <typename Fn> Fn resolve_fn(const unsigned char* base, unsigned long rv
 }
 
 template <typename T> bool read_value(const void* base, std::size_t offset, T& out) {
-    if (base == nullptr) {
+    const auto* ptr = base != nullptr ? (static_cast<const unsigned char*>(base) + offset) : nullptr;
+    if (ptr == nullptr || !readable_range(ptr, sizeof(T))) {
         return false;
     }
-    const auto* ptr = static_cast<const unsigned char*>(base) + offset;
-    if (!readable_range(ptr, sizeof(T))) {
-        return false;
-    }
-    std::memcpy(static_cast<void*>(&out), ptr, sizeof(out));
+    std::memcpy(static_cast<void*>(&out), ptr, sizeof(T));
     return true;
 }
 
@@ -137,6 +135,12 @@ void emit_hg_log(const ClientHgState& st, std::string_view body) {
     }
 }
 
+void emit_hg_fmt(const ClientHgState& st, const char* body, int n, std::size_t cap) {
+    if (n > 0 && std::cmp_less(n, cap)) {
+        emit_hg_log(st, {body, static_cast<std::size_t>(n)});
+    }
+}
+
 struct MaskLogEntry {
     std::uint8_t caller_id = 0U;
     const char* caller_name = "";
@@ -169,9 +173,7 @@ void maybe_log_mask(ClientHgState& st, const MaskLogEntry& entry) {
         _snprintf(body.data(), body.size(), "event=hg_client_mask caller=%s orig=0x%x blocked=0x%x out=0x%x dry_run=%d",
                   entry.caller_name, static_cast<unsigned>(entry.orig_mask), static_cast<unsigned>(entry.blocked),
                   static_cast<unsigned>(entry.out_mask), st.host.is_dry_run ? 1 : 0);
-    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
-        emit_hg_log(st, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_hg_fmt(st, body.data(), n, body.size());
 }
 
 void maybe_log_preview(ClientHgState& st, const PreviewLogKey& key) {
@@ -192,9 +194,7 @@ void maybe_log_preview(ClientHgState& st, const PreviewLogKey& key) {
                             "dry_run=%d",
                             key.x, key.y, static_cast<unsigned>(key.site_bits), static_cast<unsigned>(key.mask),
                             static_cast<unsigned>(key.blocked), key.allowed ? 1 : 0, st.host.is_dry_run ? 1 : 0);
-    if (n > 0 && static_cast<std::size_t>(n) < body.size()) {
-        emit_hg_log(st, {body.data(), static_cast<std::size_t>(n)});
-    }
+    emit_hg_fmt(st, body.data(), n, body.size());
 }
 
 std::size_t count_human_players(const ClientHeldGroundSpec& sp, const void* begin_ptr, std::size_t count) {
@@ -419,6 +419,11 @@ std::uint32_t __fastcall detour_get_friendly_bits(void* player) {
     return out_mask;
 }
 
+long round_coord(float coord) {
+    const double adjusted = static_cast<double>(coord) + (coord < 0.0F ? -0.5 : 0.5);
+    return std::isfinite(coord) ? static_cast<long>(adjusted) : 0L;
+}
+
 bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
     ClientHgState& st = hg_state();
     auto* orig = reinterpret_cast<IsLocInMaskFn>(st.orig_is_loc_in_mask);
@@ -448,8 +453,8 @@ bool __fastcall detour_is_loc_in_mask(std::uint32_t mask, const float* pos) {
     const std::uint64_t site_bits = st.fns.get_terrain_region_bits(terrain_region, pos);
     const PreviewLogKey key{
         .valid = true,
-        .x = std::lround(static_cast<double>(fx)),
-        .y = std::lround(static_cast<double>(fy)),
+        .x = round_coord(fx),
+        .y = round_coord(fy),
         .site_bits = static_cast<std::uint32_t>(site_bits),
         .mask = mask,
         .blocked = blocked,
@@ -497,6 +502,7 @@ HookErr install_one_hg_hook(const ClientHostApi& host, const bridge_spec::HookSp
         .prologue_len = hs.prologue_len,
         .prologue = hs.prologue.data(),
         .detour = detour,
+        .trampoline_out = &trampoline_out,
     };
     const HookInstallResult res = host.install_hook(&req);
     if (res.ok == 0UL || res.trampoline == nullptr) {
@@ -521,13 +527,16 @@ void bind_resolved_fns(const ClientHostApi& host, const ClientHeldGroundSpec& sp
     };
 }
 
+DWORD check_client_hg_abi(DWORD host_abi, const char* revision) {
+    const bool ok = host_abi == kClientHostAbi && revision != nullptr && kRevision == revision;
+    return ok ? kClientHostAbi : 0UL;
+}
+
 } // namespace
 } // namespace tgwv2
 
 extern "C" __declspec(dllexport) DWORD tgwv2_client_module_info(DWORD host_abi, const char* revision) {
-    return (host_abi == tgwv2::kClientHostAbi && revision != nullptr && tgwv2::kRevision == revision)
-               ? tgwv2::kClientHostAbi
-               : 0UL;
+    return tgwv2::check_client_hg_abi(host_abi, revision);
 }
 
 extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::ClientHostApi* host,
