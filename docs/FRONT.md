@@ -6,7 +6,7 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-When a line carries over or returns, the Deep Front deployment notice shows how far the front has moved. A first visit with ordinary deployment has no such notice. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
+When a line carries over, returns or has a held flag, look for the location and depth in the deployment notice. A flag limit and a trench order can take up both lines. Finish the order to see the location again. A first visit with ordinary deployment has no such notice. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. For the four-star opening at Thionville, attack from Verdun. Other approaches can still give you a different starting battlefield.
 
