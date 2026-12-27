@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 8** ([ledger](features.json)). Latest: [deep front](docs/tests/march.md#24-dec--p218e) at 2026-12-24T16:47:00Z. 48 h after that result: **2026-12-26T16:47:00Z**.
 
+27 Dec · **[Rethel → Château-Thierry](docs/tests/rethel.md), P235a/b.** Claude and Gemini confirmed the German four-star opening and settlement on 0.26. Army Intel revealed four French corps. The first battle ended early in a network outage. In a fresh campaign a paid trench stayed occupied through the cease-fire. A minor loss left the town at four stars. No second visit or new verification count. The new deployment heading still needs a picture in play.
+
 27 Dec · **[Command sides](docs/FRONT.md), offline.** Each army starts at its own end, even after retaking a region. Deployment names the field on first arrival unless a held flag needs the space. Captured trenches show damage at handover and remaining health after an order. Check these notices as they come up in play.
 
 27 Dec · **[Other stock openings](docs/FRONT.md), offline.** Château-Thierry, Metz, Soissons, Stenay and Péronne now keep the same approach and use all three stages of wear. A new appearance does not add a battlefield or a second history. No play result.
@@ -118,13 +120,15 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 ## Active slots
 
 1. **[Deep Front](docs/designs/deep-front.md#production-plan):** fixed maps by region and depth, then stock seasons. Preserve works and damage. Restored first on 18 Dec. Started 19 Dec 07:00:40 UTC, [P82](docs/tests/E72.md) exercised capture at 09:55. [P96/E86](docs/tests/E86.md): client crash. [S1](docs/tests/E93.md) lost the opponent after the [new trigger](ARCHITECTURE.md#switch-timing). Never launch the early seal. [Guarded DLL setup](OWNER-DECISIONS.md#20-dec--field-switch-and-lua-bridge), same mechanic. Leave wire behind for a return. [P108i](docs/tests/advance.md) placed one trench. The wound and 29 links held on the advance. Show the damage to the player. The German advance passed in P135. The paid turn passed. The Allied chain reached a paid turn and recapture. A paid hold after restart is a different case, not a new drill. Keep all of Fort C on the earlier map.
-2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. No new verification count.
+2. **[Enemy Commander](PLAN.md#better-ai-and-fair-difficulty), Gemini.** Campaign AI, not a restart of the unmatched P124b reserve sample. Skirmish is a test bed. [Upkeep](docs/tests/longwy.md) and N1 depot commissioning remain closed. The [hospital orders and commander personalities](docs/tests/ai-stage6.md) and [French defence at Nancy](docs/tests/nancy.md#p232c--fort-overlook) have separate grades. They do not show how the German commander attacks in an ordinary campaign. Only an independent evaluator can promote `better_ai` in the ledger.
+
+**Held Ground belongs to Deep Front.** [P233d–f](docs/tests/held-ground.md) showed which flags survived, two refused trench orders, the deployment warning and the four-company limit. Neither a refusal outside the circle but inside the painted sector nor an accurate blocked preview has been seen in play. The [Rethel settlement](docs/tests/rethel.md) checks the four-star opening, not a second visit. Neither adds a separate mechanic.
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.26 candidate has 41 fixed battlefields in twelve regions. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No Mod Settings in this archive. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.27 candidate has 41 fixed battlefields in twelve regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. The return from battle with changed settings still needs a live check. No second-win drill or change to Day 10.
 
-**Next evidence:** Combine a scouting order, a genuine four-star approach and a paid, manned line in a normal campaign. Never force a different depth to stand in for the opening. Check the missing battle-to-campaign setting only when the integrated build includes the page. No launch clearance from this ledger.
+**Next evidence:** Defend against the first German attack in a normal Allied Soldier campaign. Keep a picture of the deployment heading. Change the AI settings in battle, then check both values on the campaign map before touching either. No replay of the paid trench, scouting or bonus rates. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 

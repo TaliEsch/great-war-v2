@@ -144,6 +144,18 @@ local function transferred(t, receipt)
         return { ids = ids, missing = missing, side = t.player, recaptured = t.defending }
     end
 end
+local function prompt(t, status)
+    if not t.orders.available then
+        local gap = 'Gaps - no trench ready to turn'
+        t.host.notice(status == 'partial' and gap or 'No captured trench ready to turn')
+    elseif status == 'partial' then
+        t.host.notice('Gaps - select empty captured trench')
+    elseif t.orders.damaged and t.orders.damaged > 0 then
+        t.host.notice('Select captured trench (' .. t.orders.damaged .. ' damaged)')
+    else
+        t.host.notice('Select an empty captured trench')
+    end
+end
 local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
@@ -163,15 +175,7 @@ local function release(t, status, receipt)
     t.audited = nil
     local host = orderHost(t)
     t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, orders or receipt))
-    if not t.orders.available then
-        t.host.notice('No captured trench ready to turn')
-    elseif status == 'partial' then
-        t.host.notice('Gaps - select empty captured trench')
-    elseif t.orders.damaged and t.orders.damaged > 0 then
-        t.host.notice('Select captured trench (' .. t.orders.damaged .. ' damaged)')
-    else
-        t.host.notice('Select an empty captured trench')
-    end
+    prompt(t, status)
 end
 local function tick(t)
     if t.step then

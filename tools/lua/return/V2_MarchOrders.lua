@@ -1,7 +1,7 @@
 -- Tactical entry for the mapped 1916 campaigns. No choice, damage or result is scripted.
 local bind = require('MapScripts.V2_FirstField')
 -- Stock supplies its own campaign heading only for maps in InstanceInfo.
-local function field_title(data, field, attacking)
+local function custom_site(data, field)
     local route = type(data) == 'table' and data.routes and data.routes[field.region] or nil
     local site = route and data.sites and data.sites[route.sites[field.depth]] or nil
     if not site or site.stock then
@@ -9,6 +9,19 @@ local function field_title(data, field, attacking)
     end
     local dated = site.parent and (site.early == field.instance or site.late == field.instance)
     assert(site.instance == field.instance or dated, 'changed field')
+    return site
+end
+local function field_title(data, field, attacking)
+    local site = custom_site(data, field)
+    if not site then
+        return nil
+    end
+    -- The raw client widget takes char*, not a documented UTF-8 string.
+    -- Send ASCII keys for accented names. Both roles use the game's UTF-16 table.
+    if site.title:find('[\128-\255]') then
+        local role = attacking and 'ATTACK' or 'DEFEND'
+        return 'TEXT_V2_FIELD_' .. role .. '_' .. field.region .. '_' .. field.depth
+    end
     return (attacking and 'Attacking ' or 'Defending ') .. site.title
 end
 local function make_hud()
@@ -26,7 +39,8 @@ local function make_hud()
         local row1 = state.held or state.native or state.title
         if type(row1) == 'string' then
             -- Stock campaign rewrites row 2 on capture events; keep the held limit on row 1.
-            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, false)
+            local translate = row1:find('^TEXT_V2_FIELD_') ~= nil
+            Misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow1', row1, translate)
         end
         if state.march ~= nil then
             assert(type(state.march) == 'string', 'HUD')
