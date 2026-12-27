@@ -16,6 +16,30 @@ def splice(text, replacements):
     return text
 
 
+RECOVERY = """def check_interrupted_stage():
+    if os.path.lexists(STATE_FILE):
+        return
+    blockers = [path.name for path in (STAGE_DIR, SETTINGS_BACKUP) if os.path.lexists(path)]
+    if blockers:
+        raise ValueError(
+            "no staging journal; blocked by " + ", ".join(blockers)
+            + ". Pre-journal staging never touched live settings or game files. "
+            "Keep both copies closed; request lead review to verify and quarantine these leftovers. "
+            "Do not delete them or run uninstall."
+        )
+
+
+def cmd_install(bundle, run_id, mod_zip, mod_sha, bridge_pin_sha=None):
+    check_interrupted_stage()
+    try:
+        return publish(bundle, run_id, mod_zip, mod_sha, bridge_pin_sha)
+    except Exception:
+        check_interrupted_stage()
+        raise
+
+
+"""
+
 ADMIT = """    if bridge_pin_sha is None:
         payload = read_bundle_manifest(bundle)
     else:
@@ -55,6 +79,7 @@ def _install(code):
     return splice(
         code,
         (
+            ("def cmd_install(", RECOVERY + "def publish("),
             ("mod_sha: str | None) -> int:", "mod_sha: str | None, bridge_pin_sha=None) -> int:"),
             ("    payload = read_bundle_manifest(bundle)\n    settings_meta = backup_settings()\n", ADMIT),
             (
@@ -146,7 +171,11 @@ def _withdraw(code):
     finally:
         if os.path.lexists(tmp_dst):
             tmp_dst.unlink()""",
-                """    require(not os.path.lexists(tmp_dst))
+                """    if os.path.lexists(tmp_dst):
+        raise ValueError(
+            f"settings restore blocked by {tmp_dst.name}; original still in {SETTINGS_BACKUP.name}. "
+            "Keep both copies closed; request lead review of the temporary file before retrying uninstall."
+        )
     write_exclusive(tmp_dst, backup_bytes, mode=orig_mode)
     require(regular(tmp_dst, MAX_SETTINGS_BYTES) == backup_bytes)
     os.replace(tmp_dst, settings_path)
@@ -185,6 +214,4 @@ def render(original):
     require(code.count(former) == CLEAN_CHECKS)
     code = code.replace(former, clean)
     require(code.count(clean) == STOCK_REPORTS)
-    return code.replace(
-        clean, "        require(not os.path.lexists(STAGE_DIR) and not os.path.lexists(SETTINGS_BACKUP))\n" + clean
-    ).encode()
+    return code.replace(clean, "        check_interrupted_stage()\n" + clean).encode()
