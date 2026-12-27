@@ -325,6 +325,14 @@ function Main()
     local saved, pending = V2_BreadOrder, V2_BreadPending
     V2_BreadSeen, V2_BreadPending, V2_BreadOrder = true, nil, nil
     V2_BreadBriefing = nil
+    -- Mechanized Warfare II does not prove the enemy owns a captured Mark IV
+    -- corps. Omit only that offer before stock copies the pool and subscribes.
+    if fresh and PGGame.Get_Instance_Name() == 'CAMPAIGN_STRATEGIC_ALLIES_01' then
+        local allied = TGWStrategicEventManager.StrategicEventsFaction1
+        if allied then
+            allied.EVENT_OBJ_F1_210 = nil
+        end
+    end
     V2_BreadStock()
     if fresh then
         V2_BreadTry('start', V2_BreadStart)

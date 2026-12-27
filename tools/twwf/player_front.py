@@ -88,7 +88,7 @@ def _register(files):
     pkg.require(allied.text == r"lua\MapScripts\V2_MarchLaunch.lua")
     allied.text = r"lua\MapScripts\V2_Bread.lua"
     seat = ET.SubElement(entries, "Instance", Name=pilot.GERMAN, Modify="")
-    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_MarchLaunch.lua"
+    ET.SubElement(seat, "LuaMapScriptName").text = r"lua\MapScripts\V2_Guided_German.lua"
     files[march.CAMPAIGN] = pkg.xml_bytes(entries)
     files[ORNES] = files[pilot.FIELDS].replace(march.TARGET, b"V2_THIONVILLE_EXT_SLICE3_ALLIED_1916")
     links = ET.fromstring(files[pkg.CONFIG])
@@ -266,8 +266,9 @@ def _allied(rev, files):
     pkg.require(battle(files[hooks]) == battle(blobs["mod/" + hooks]))
     files.update({name: blobs["mod/" + name] for name in names})
     stock = b"require('MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01')"
-    pkg.require(files[entry].count(stock) == 1)
-    files[entry] = files[entry].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
+    for seat in (entry, march.SCRIPTS + "V2_Guided_German.lua"):
+        pkg.require(files[seat].count(stock) == 1)
+        files[seat] = files[seat].replace(stock, b"require('MapScripts.V2_MarchLaunch')")
 
 
 def check_player(files):
@@ -341,7 +342,9 @@ def assemble(rev, pair, order, art, *, media_dir=None):
     meta.find("ModInfo/Description").text = FRONT
     files[pkg.META] = pkg.xml_bytes(meta)
     names = {pilot.FIELDS, GROUND, SURVEY, *(pkg.LUA + "V2/" + k + ".lua" for k in march.MODULES)}
-    names.update(march.SCRIPTS + script for script in ("V2_Ground_Frost.lua", "V2_Ground_Painted.lua"))
+    names.update(
+        march.SCRIPTS + script for script in ("V2_Ground_Frost.lua", "V2_Ground_Painted.lua", "V2_Guided_German.lua")
+    )
     targets = {"mod/" + name: name for name in names}
     targets.update(
         {f"tools/lua/return/{k}.lua": march.SCRIPTS + k + ".lua" for k in (*march.ENTRIES, "V2_ApproachOrders")}
