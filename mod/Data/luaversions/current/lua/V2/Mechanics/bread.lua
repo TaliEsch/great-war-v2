@@ -13,6 +13,7 @@
 ---@field supply? integer
 ---@class BreadData: V2RuleData
 ---@field reports string[]
+---@field intro_alt? string
 ---@field card string
 ---@field carts 'EVENT_V2_AMIENS_CARTS'
 ---@field stores 'EVENT_V2_AMIENS_STORES'
@@ -91,6 +92,13 @@ local function settle(state, event, cfg)
     return { phase = 7, seat = state.seat, choice = state.choice }, {}
 end
 
+local function matches_report(name, cfg, slot)
+    if name == cfg.reports[slot] then
+        return true
+    end
+    return slot == 1 and cfg.intro_alt ~= nil and name == cfg.intro_alt
+end
+
 ---@param state BreadOrder
 ---@param event BreadEvent
 ---@param cfg BreadData
@@ -105,10 +113,11 @@ function bread.step(state, event, cfg)
     end
     assert(state.choice == nil, 'already settled')
     local n = state.phase or 0
+    local slot = math.floor(n / 2) + 1
     if
         n < 4
         and event.kind == (n % 2 == 0 and 'shown' or 'closed')
-        and event.object_type == cfg.reports[math.floor(n / 2) + 1]
+        and matches_report(event.object_type, cfg, slot)
     then
         return { seat = state.seat, phase = n + 1 }, {}
     end
