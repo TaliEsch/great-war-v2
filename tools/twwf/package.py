@@ -333,9 +333,11 @@ def merge_labels(files, tsv_bytes, *, kind="text"):
     """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
     existing = rows(files)
     extra = rows({CSV: english_table(fallback_labels(tsv_bytes))})
-    require(existing[0] == extra[0], f"{kind} CSV header mismatch")
+    if existing[0] != extra[0]:
+        raise ValueError(f"{kind} CSV header mismatch")
     combined = existing + extra[1:]
-    require(len({row[0].casefold() for row in combined}) == len(combined), f"duplicate {kind} text key")
+    if len({row[0].casefold() for row in combined}) != len(combined):
+        raise ValueError(f"duplicate {kind} text key")
     return encode_rows(combined)
 
 

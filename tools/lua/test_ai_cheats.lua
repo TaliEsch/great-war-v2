@@ -1214,12 +1214,18 @@ local function verify_subtitle_header_render(net_handlers, mg)
     })
     expect(type(payload) == 'string' and #net_handlers >= 1, 'subtitle spec encoded and UI handler bound')
     for i = 1, #net_handlers do
-        net_handlers[i](nil, 'MODSETTINGS_REGISTER', payload)
+        net_handlers[i]('MODSETTINGS_REGISTER', payload)
     end
     local hdr1 = mg.children.V2ModHdr_1
     local hdr2 = mg.children.V2ModHdr_2
-    expect(hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'AI Cheats', 'AI Cheats title header rendered')
-    expect(hdr2 ~= nil and hdr2.hidden == false and hdr2.text == sub, 'no-add-on subtitle header rendered below title')
+    expect(
+        hdr1 ~= nil and hdr1.hidden == false and hdr1.text == 'TEXT_V2_MODS_RAW:AI Cheats',
+        'AI Cheats title header rendered'
+    )
+    expect(
+        hdr2 ~= nil and hdr2.hidden == false and hdr2.text == ('TEXT_V2_MODS_RAW:' .. sub),
+        'no-add-on subtitle header rendered below title'
+    )
 end
 
 local function test_ui_renders_all_8_ai_cheat_rows()
