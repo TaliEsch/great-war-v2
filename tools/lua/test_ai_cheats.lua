@@ -3155,6 +3155,211 @@ local function test_map_relay_manual_load_and_inflight_isolation()
     )
 end
 
+local function make_p234b_return_fixture(kv_store, tac_ret_box, strat_ai_player)
+    local kv_writes = {}
+    local bridge_logs = {}
+    local eng = {
+        KV_Get = function(k)
+            return kv_store[k]
+        end,
+        KV_Set = function(k, v)
+            kv_store[k] = v
+            kv_writes[#kv_writes + 1] = { key = k, val = v }
+            return true
+        end,
+        Is_Tactical_Return = function()
+            return tac_ret_box.val == true
+        end,
+        Log = function(_, msg)
+            bridge_logs[#bridge_logs + 1] = tostring(msg)
+        end,
+    }
+    -- Build real pre-battle saved globals from Turn 1 Veteran (base_supply_rate=0.3, diff=3 -> 0.4091).
+    local t1_attrs = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 }
+    local strat_ai1 = make_strat_ai_sandbox(eng, t1_attrs, strat_ai_player)
+    local _, ai1_by_fn = build_function_index_table(strat_ai1)
+    strat_ai1.InitializeAI(1, 1)
+    local strat_relay1, h1 = make_map_relay_sandbox('strategic', eng, strat_ai_player, function(_, fn, ...)
+        return strat_ai1[fn](...)
+    end)
+    local _, relay1_by_fn = build_function_index_table(strat_relay1)
+    dispatch_server_msg(h1, 'MODSETTINGS_REQUEST_SYNC', '')
+    dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', '50'))
+    dispatch_server_msg(h1, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'fast_reinforce', true))
+    expect(
+        approx(t1_attrs.ResourceToSupplyConversionRate, 0.30 * (1.50 / 1.10), 1e-4),
+        'P234b T1 scaled 0.30->0.4091'
+    )
+    local saved_ai = simulate_pg_save_globals(strat_ai1, ai1_by_fn)
+    local saved_relay = simulate_pg_save_globals(strat_relay1, relay1_by_fn)
+    -- Step4 L31 (09:53:21Z): Battle OFF writes src='T', same campaign_nonce, seq=3, supply=50, fast=false.
+    local pre_pkt = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    local battle_off_pkt = {
+        difficulty = 3,
+        kv_seq = 3,
+        campaign_nonce = pre_pkt.campaign_nonce,
+        values = { supply_bonus = '50', fast_reinforce = false, gold_bonus = 'preset' },
+    }
+    local battle_kv = CheatsRule.encode_kv(battle_off_pkt, CheatsData, 'T')
+    return eng, kv_writes, bridge_logs, saved_ai, saved_relay, battle_kv, pre_pkt.campaign_nonce
+end
+
+local function boot_p234b_return_pair(
+    eng,
+    kv_store,
+    kv_writes,
+    bridge_logs,
+    ai_player,
+    saved_ai,
+    saved_relay,
+    battle_kv
+)
+    -- Exact P234b step4-704.log order:
+    -- L37 (09:55:20Z) tactical_return kv_cleared=0 -> L38 attach vm=6 -> L39-40 provisional InitializeAI() BEFORE
+    -- L41 PG_Load vm=6 -> L45-46 relay_alive + PG_Load vm=8.
+    kv_store['v2.ai_cheats'] = battle_kv
+    local writes_before = #kv_writes
+    local logs_before = #bridge_logs
+    local ret_attrs =
+        { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local strat_ai2 = make_strat_ai_sandbox(eng, ret_attrs, ai_player)
+    local ai2_by_idx = build_function_index_table(strat_ai2)
+    -- L39-40 (09:55:21Z): engine invokes provisional InitializeAI() on throwaway root BEFORE PG_Load!
+    strat_ai2.InitializeAI(1, 1)
+    expect(#kv_writes == writes_before, 'provisional pre-PG_Load InitializeAI must NOT overwrite Battle T KV')
+    expect(
+        kv_store['v2.ai_cheats'] == battle_kv,
+        'Battle seq=3 fast=false KV stayed byte-identical through provisional init'
+    )
+    expect(
+        #bridge_logs == logs_before,
+        'provisional pre-PG_Load InitializeAI emitted zero throwaway strat_init logs'
+    )
+    -- L41 (09:55:21Z): PG_Load restores saved pre-battle V2_BestAI_StratState onto vm=6.
+    simulate_pg_load_set_new_env(strat_ai2, saved_ai, ai2_by_idx)
+    -- L45-46 (09:55:22Z): vm=8 MapRelay loads top-level (relay_alive) and PG_Load restores ModSettingsServer.
+    local relay2, h2, c2 = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return strat_ai2[fn](...)
+    end)
+    local relay2_by_idx = build_function_index_table(relay2)
+    simulate_pg_load_set_new_env(relay2, saved_relay, relay2_by_idx)
+    return strat_ai2, relay2, h2, c2, ret_attrs
+end
+
+local function test_p234b_provisional_init_return_trace()
+    local kv_store = {}
+    local tac_ret_box = { val = false }
+    local ai_player = { id = 'german_strat_ai' }
+    local eng, kv_writes, bridge_logs, saved_ai, saved_relay, battle_kv, orig_nonce =
+        make_p234b_return_fixture(kv_store, tac_ret_box, ai_player)
+
+    -- Case A: Exact P234b order (native Is_Tactical_Return stays true until 09:58:03Z L54):
+    -- MapRelay Options sync -> AI OnBattleReturn (09:56:45Z L47) -> Supply reset (09:57:18Z L48-50).
+    tac_ret_box.val = true
+    local ai_a, _, h_a, c_a, attrs_a = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    dispatch_server_msg(h_a, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_a, 'supply_bonus', '50') and has_sync_val(c_a, 'fast_reinforce', false),
+        'P234b Case A: MapRelay saw Battle fast_reinforce=false and supply_bonus=50 after provisional AI init'
+    )
+    ai_a.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_a.TGWStrategicAI })
+    dispatch_server_msg(h_a, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    local slot_a = ai_a.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        approx(attrs_a.ResourceToSupplyConversionRate, 0.30, 1e-4),
+        'P234b Case A: reset restored exact 0.3000'
+    )
+    expect(
+        slot_a.values.supply_bonus == 'preset' and slot_a.values.fast_reinforce == false,
+        'P234b Case A: reset preserved fast_reinforce=false'
+    )
+    local joined_a = table.concat(bridge_logs, '\n')
+    expect(
+        joined_a:find('%[V2_AICheats%] strat_return kv_applied=true', 1) ~= nil,
+        'P234b Case A logged strat_return'
+    )
+
+    -- Case B: AI-first after PG_Load (OnBattleReturn runs BEFORE MapRelay first Options sync).
+    local ai_b, _, h_b, c_b, attrs_b = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    ai_b.V2_BestAI_Strat_OnBattleReturn(nil, { self = ai_b.TGWStrategicAI })
+    local after_ai_b = assert(CheatsRule.decode_kv(kv_store['v2.ai_cheats'], CheatsData))
+    expect(
+        after_ai_b.src == 'S' and after_ai_b.values.fast_reinforce == false and after_ai_b.kv_seq == 3,
+        'P234b Case B: AI-first adopted T before publishing S'
+    )
+    dispatch_server_msg(h_b, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(
+        has_sync_val(c_b, 'supply_bonus', '50') and has_sync_val(c_b, 'fast_reinforce', false),
+        'P234b Case B: MapRelay accepted AI-first S with fast_reinforce=false'
+    )
+    dispatch_server_msg(h_b, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    expect(
+        approx(attrs_b.ResourceToSupplyConversionRate, 0.30, 1e-4),
+        'P234b Case B: reset restored exact 0.3000'
+    )
+
+    -- Case C: Immediate Supply reset BEFORE OnBattleReturn fires (V2_ModSetting_Strat adopts T first).
+    local ai_c, _, h_c, c_c, attrs_c = boot_p234b_return_pair(
+        eng,
+        kv_store,
+        kv_writes,
+        bridge_logs,
+        ai_player,
+        saved_ai,
+        saved_relay,
+        battle_kv
+    )
+    dispatch_server_msg(h_c, 'MODSETTINGS_REQUEST_SYNC', '')
+    expect(has_sync_val(c_c, 'fast_reinforce', false), 'P234b Case C: UI synced fast_reinforce=false')
+    dispatch_server_msg(h_c, 'MODSETTINGS_SET', Registry.encode_set('v2_ai_cheats', 'supply_bonus', 'preset'))
+    local slot_c = ai_c.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        approx(attrs_c.ResourceToSupplyConversionRate, 0.30, 1e-4) and slot_c.values.fast_reinforce == false,
+        'P234b Case C: immediate Supply reset adopted T first and kept fast_reinforce=false'
+    )
+
+    -- Case D: Manual-load veto preserved after df_vm_empty cleared_tactical_return=1 (Is_Tactical_Return==false).
+    tac_ret_box.val = false
+    kv_store['v2.ai_cheats'] = battle_kv -- abandoned Battle T packet from same campaign nonce
+    local attrs_d = { StrategicResourcesPerTurn = 1320, ResourceToSupplyConversionRate = 0.30 * (1.50 / 1.10) }
+    local ai_d = make_strat_ai_sandbox(eng, attrs_d, ai_player)
+    local ai_d_idx = build_function_index_table(ai_d)
+    ai_d.InitializeAI(1, 1) -- manual load (not tactical_return)
+    simulate_pg_load_set_new_env(ai_d, saved_ai, ai_d_idx)
+    local relay_d, h_d, c_d = make_map_relay_sandbox('strategic', eng, ai_player, function(_, fn, ...)
+        return ai_d[fn](...)
+    end)
+    simulate_pg_load_set_new_env(relay_d, saved_relay, build_function_index_table(relay_d))
+    kv_store['v2.ai_cheats'] = battle_kv -- even if abandoned T is still present on manual load
+    dispatch_server_msg(h_d, 'MODSETTINGS_REQUEST_SYNC', '')
+    ai_d.V2_BestAI_Strat_OnAIClearedToStart(nil, { self = ai_d.TGWStrategicAI })
+    local slot_d = ai_d.V2_BestAI_Strat_StoreRoot().slots.ai_cheats.data
+    expect(
+        has_sync_val(c_d, 'fast_reinforce', true)
+            and slot_d.values.fast_reinforce == true
+            and slot_d.campaign_nonce == orig_nonce,
+        'P234b Case D: manual-load veto still rejects abandoned T packet when Is_Tactical_Return==false'
+    )
+end
+
 test_spec_and_index()
 test_delta_math_all_difficulties()
 test_kv_codec_and_validation()
@@ -3171,4 +3376,5 @@ test_strategic_return_through_bestai_and_edge_cases()
 test_p234a_log_replay_and_three_sandbox_routing()
 test_map_relay_wrapper_composition()
 test_map_relay_manual_load_and_inflight_isolation()
+test_p234b_provisional_init_return_trace()
 print('test_ai_cheats: OK')
