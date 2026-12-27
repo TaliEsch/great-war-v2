@@ -233,13 +233,14 @@ local function regional(confirm, rt, integrated)
     local previous = first.data
     local function advance(origin, dest, french, stars, maximum, depth, limit)
         local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
+        local capacity = limit or (french and 2 or 4)
         local start = {
             source = origin,
             dest = dest,
             attacker = french and allied or german,
             defender = french and german or allied,
-            origin = limit or (french and 2 or 4),
-            originMaximum = limit or (french and 2 or 4),
+            origin = capacity,
+            originMaximum = capacity,
             stars = stars,
             maximum = maximum,
         }
@@ -285,16 +286,7 @@ local function regional(confirm, rt, integrated)
     first.data = previous
 end
 
--- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
-return function(confirm, fixture, source, export)
-    local rule, cfg, rt, lib = fixture.mechanic('depth', source)
-    confirm(not rt.config.enabled and not rt.config.effects)
-    rt.modules = { { rule = rule, data = cfg } }
-    rt.config.enabled = true
-    local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
-    local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
-    fixed(confirm, export, cfg, rule, rt, header)
-    local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+local function routeChecks(confirm, rt, rule, integrated)
     local function rejectParent(value)
         local data = rule.for_region(integrated, 20, rt.util)
         data.sites.metza.parent = value
@@ -313,6 +305,19 @@ return function(confirm, fixture, source, export)
     rejectParent('FAR_20X25_MAP_06_000_GERMAN_1916')
     rejectParent('FAR_20X25_MAP_06_000_ALLIED_1918')
     rejectParent('FAR_20X25_MAP_06_V2_000_ALLIED_1916')
+end
+
+-- The fixture supplies the uninterrupted history. Neither campaign nor observer emits it yet.
+return function(confirm, fixture, source, export)
+    local rule, cfg, rt, lib = fixture.mechanic('depth', source)
+    confirm(not rt.config.enabled and not rt.config.effects)
+    rt.modules = { { rule = rule, data = cfg } }
+    rt.config.enabled = true
+    local opening, deeper = 'FAR_20X25_MAP_02', 'V2_THIONVILLE_EXT_SLICE2'
+    local header = 'schema=1\nregion,depth,faction,instance_name,marker\n'
+    fixed(confirm, export, cfg, rule, rt, header)
+    local integrated = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
+    routeChecks(confirm, rt, rule, integrated)
     local rows = { header }
     rows[#rows + 1] = '105,1,ANY,V2_LABUISSIERE_D0_LOOS_EN_GOHELLE_1916,-1\n'
     rows[#rows + 1] = '105,2,ANY,V2_LABUISSIERE_D1_DOUBLE_CRASSIER_1916,-1\n'
