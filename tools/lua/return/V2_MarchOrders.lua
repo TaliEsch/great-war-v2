@@ -220,9 +220,10 @@ local function human_player()
     if not md then
         return nil
     end
+    local sides = { md.SideAInfo, md.SideBInfo }
     local found = nil
     for i = 1, 2 do
-        local side = i == 1 and md.SideAInfo or md.SideBInfo
+        local side = sides[i]
         local ref = type(side) == 'table' and side.PlayerRef or nil
         if ref then
             local ok, is_human = pcall(Is_Player_Human, ref)
