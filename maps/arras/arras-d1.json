@@ -1,0 +1,400 @@
+{
+  "schema_version": "1.1",
+  "map_id": "arras-d1",
+  "leaf": "V2_ARRAS_D1_BETHUNE_ROAD_1916",
+  "region": {
+    "slug": "arras",
+    "name": "Arras",
+    "region_id": 41,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 265.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Béthune road",
+  "previous_map": "arras-d0",
+  "battle_summary": "Pass the old command post and cross the open reverse slope to the Béthune road. Beyond it the ground falls away on either side of a long spur.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [683473.7811318098, 7030839.359805532]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -10780],
+      "reason": "The former command beyond the mines, on the same reverse slope.",
+      "elevation_m": 128.57
+    },
+    "N": {
+      "xy": [3380, 13220],
+      "reason": "The spur between two roads west of the crossing.",
+      "elevation_m": 137.35
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7230, -5340],
+        "reason": "Southern approach at the convergence of the paths down the long shoulder.",
+        "elevation_m": 125.28
+      },
+      "B": {
+        "xy": [7110, -4950],
+        "reason": "Northern approach to the bend in the main road.",
+        "elevation_m": 104.04
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6360, 5400],
+        "reason": "The outer lip beyond the old highway and the fork onto the spur.",
+        "elevation_m": 119.93
+      },
+      "Y": {
+        "xy": [5290, 5780],
+        "reason": "Sheltered side of the descending ridge road, covering the approach from the east.",
+        "elevation_m": 123.04
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2690, 3070],
+    [-9600, -2890, 2870],
+    [-6400, -2970, 2790],
+    [-3200, -2760, 3000],
+    [0, -2540, 3220],
+    [3200, -2740, 3020],
+    [6400, -3060, 2700],
+    [9600, -2930, 2830],
+    [12440, -2950, 2810]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-3220, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8160, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3920],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3800],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6850, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7820, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3900],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4280],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Route de Béthune",
+      "width_u": 360,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 660.506329],
+        [-10880, 940],
+        [-7600, 1180],
+        [-6640, 1500],
+        [-5120, 2020],
+        [-2480, 2380],
+        [-280, 2780],
+        [1440, 2700],
+        [4880, 2060],
+        [7360, 1940],
+        [9920, 1780],
+        [12000, 780],
+        [13640, -25.090909]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Ridge path",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -15017.575758],
+        [-11400, -14780],
+        [-8480, -14860],
+        [-5880, -15500],
+        [-5821.6, -15520],
+        [-2960, -16500],
+        [-1896.363636, -16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Crest crossroads",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [5648.695652, -16760],
+        [6960, -16180],
+        [9300, -15520],
+        [10080, -15300],
+        [13640, -13536.635514]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Givenchy lane",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -7854.285714],
+        [-11880, -8860],
+        [-9480, -10740],
+        [-7000, -12340],
+        [-4440, -13260],
+        [-2600, -14460],
+        [-715.6, -15520],
+        [-680, -15540],
+        [379.473684, -16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The high saddle",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -13480.487805],
+        [-10840, -12900],
+        [-7800, -12340],
+        [-3880, -11300],
+        [-2800, -10820],
+        [-880, -11460],
+        [2240, -11420],
+        [4680, -11780],
+        [6960, -12300],
+        [9400, -12060],
+        [11680, -11100],
+        [13640, -10610]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Hollow way to the north",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [5646.666667, -16760],
+        [5680, -16700],
+        [6960, -16180],
+        [7435.2, -15520],
+        [8400, -14180],
+        [9920, -12340],
+        [11240, -10780],
+        [12000, -8700],
+        [12344.3, -6880],
+        [12560, -5740],
+        [13640, -3100]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Track across the western spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -12340],
+        [-10280, -11500],
+        [-7480, -11020],
+        [-4640, -10900],
+        [-2800, -10820],
+        [-440, -9020],
+        [2000, -7380],
+        [4307.7, -6880],
+        [4400, -6860],
+        [7240, -6380],
+        [10000, -5300],
+        [13640, -3583.018868]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Path to the chalk road",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9521.818182],
+        [-12360, -8620],
+        [-9720, -7220],
+        [-8948.5, -6880],
+        [-7360, -6180],
+        [-4160, -4860],
+        [-2360, -3900],
+        [-560, -2900],
+        [2280, -2460],
+        [5400, -1900],
+        [8040, -1060],
+        [10640, -980],
+        [13360, 100],
+        [13640, 66.4]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "West of the highway",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2480, 2380],
+        [-2040, 4020],
+        [-1480, 5300],
+        [-480, 6060],
+        [960, 6860],
+        [2120, 8500],
+        [3760, 9700],
+        [6560, 11100],
+        [8960, 11700],
+        [11240, 12460],
+        [13640, 12996.842105]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "The far ridge road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2546, 16760],
+        [3800, 15620],
+        [4800, 14300],
+        [5240, 12700],
+        [6560, 11100],
+        [7400, 8500],
+        [8160, 5900],
+        [9680, 4380],
+        [11160, 2700],
+        [12000, 780]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "The long spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 8505.217391],
+        [-11360, 9100],
+        [-9560, 9740],
+        [-7280, 11380],
+        [-4880, 12660],
+        [-3480, 12980],
+        [-1400, 14180],
+        [960, 15460],
+        [2840, 16500]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Road to the crest of the spur",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11360, 9100],
+        [-11240, 8500],
+        [-10840, 7780],
+        [-10240, 7100],
+        [-8920, 5340],
+        [-7720, 3740],
+        [-6640, 1500]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 2.637,
+    "kept_blocking_wood_pct": 1.517,
+    "open_trees_pct": 0.0
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-7660, -3580],
+    "B": [6740, -3580],
+    "X": [-6220, 3620],
+    "Y": [5300, 3620]
+  }
+}
