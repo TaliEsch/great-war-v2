@@ -478,7 +478,7 @@ inline int verify_hg_live_toggle(ClientHgWorld& w, std::uint32_t val_mask) {
     }
     HgPlayer* const saved_other = w.player_ptrs[1];
     std::uintptr_t bad_addr = 0x1000U;
-    std::memcpy(&w.player_ptrs[1], &bad_addr, sizeof(bad_addr));
+    std::memcpy(static_cast<void*>(&w.player_ptrs[1]), &bad_addr, sizeof(bad_addr));
     const bool closed_ok = call_from_grid(&w.player_local) == kAllGermanMask;
     const bool preview_after_fail_closed = call_place_region_check(kAllGermanMask, site_x.data());
     w.player_ptrs[1] = saved_other;
