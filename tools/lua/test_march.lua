@@ -743,6 +743,8 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
     for _, defending in ipairs({ false, true }) do
         nativeTitle(confirm, open, exercise, configure, 16, 1, 'Château-Thierry', defending)
         nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz: Vionville', defending)
+        nativeTitle(confirm, open, exercise, configure, 57, 1, 'Hazebrouck: Wulvergem', defending)
+        nativeTitle(confirm, open, exercise, configure, 85, 1, 'Longwy: Beuveille', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
