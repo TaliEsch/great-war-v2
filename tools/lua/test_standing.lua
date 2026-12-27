@@ -120,12 +120,16 @@ local function deeper(confirm, env, transport, standing, north, deep)
     confirm(back(north.here).returning)
 end
 
+local function defender(route)
+    return route.defender == 'Faction1_Strategic' and 'F1' or 'F2'
+end
+
 -- Publish one contested result per region alongside the full works history.
 -- Capture names exercise the protocol, not a physical census of these fields.
 local function disputed(env, saved)
     local session = env.ground.open(env, saved)
     local book
-    for region in pairs(env.depthData.routes) do
+    for region, route in pairs(env.depthData.routes) do
         local depth = session.latest(region)
         local field = assert(session.visit(region, depth)).field
         book = env.held_ground.apply_snapshot(book, {
@@ -133,7 +137,7 @@ local function disputed(env, saved)
             depth = depth,
             instance = field.instance,
             previous = 3,
-            holder = 'F1',
+            holder = defender(route),
             hq_owners = { PLAYER_COMMAND_TRENCH = 'F1', GERMAN_COMMAND_TRNCH = 'F2' },
             cp_owners = { CAPTURE_POINT_GERMAN_01_000 = 'F1', CAPTURE_POINT_ALLIED_01_000 = 'F2' },
         }, env.held_groundData, env.rt.util)
@@ -152,6 +156,7 @@ local function checkFlags(confirm, env, box, state, loaded)
                 local pkt = assert(hg.decode_packet(raw, loaded.ticket, data))
                 local field = assert(session.visit(region, depth)).field
                 confirm(not hg.decode_packet(raw, state.ticket, data))
+                confirm(pkt.holder == defender(route))
                 confirm(pkt.region == region and pkt.depth == depth and pkt.instance == field.instance)
                 confirm(
                     pkt.flags.CAPTURE_POINT_GERMAN_01_000 == 'F1'
@@ -180,8 +185,14 @@ local function fullFront(confirm, env, transport, standing, saved)
         end
     end
     local state = { version = 3, ticket = 'DF_1_9', book = saved, held_ground = disputed(env, saved) }
+    local prior = env.ground.open(env, saved)
+    local reads = 0
+    box.api.region_state = function(region)
+        reads = reads + 1
+        return { region = region, depth = prior.latest(region), holder = defender(env.depthData.routes[region]) }
+    end
     local loaded, phase = standing.resume(env, box.api, state, true)
-    confirm(phase == 'load' and loaded.ticket ~= state.ticket)
+    confirm(phase == 'load' and loaded.ticket ~= state.ticket and reads == 12)
     standing.arm(env, box.api, loaded)
     checkFlags(confirm, env, box, state, loaded)
     confirm(box.values['other.mod'] == 'leave alone' and box.values['df.hg.end'] == nil)
@@ -220,6 +231,28 @@ local function fullFront(confirm, env, transport, standing, saved)
         end
     end
     confirm(returns == 29 and not next(box.rules))
+
+    -- Lose one territory between saves. Its flag packet must vanish while
+    -- its works and the other eleven front sectors remain available.
+    local cold = bridge(transport)
+    local lost = env.held_ground.kv_key(19, session.latest(19), env.held_groundData)
+    cold.values[lost] = assert(box.values[lost])
+    cold.api.region_state = function(region)
+        local current = box.api.region_state(region)
+        if region == 19 then
+            current.holder = 'F2'
+        end
+        return current
+    end
+    local changed = standing.resume(env, cold.api, loaded, true)
+    standing.arm(env, cold.api, changed)
+    confirm(reads == 24 and cold.values[lost] == nil)
+    for region in pairs(env.depthData.routes) do
+        local depth = session.latest(region)
+        confirm(cold.values['df.g.' .. region .. '.' .. depth] ~= nil)
+        local slot = env.held_ground.kv_key(region, depth, env.held_groundData)
+        confirm((cold.values[slot] ~= nil) == (region ~= 19))
+    end
 end
 
 return function(confirm, env, transport, lib, north, south, deep, campaign)
