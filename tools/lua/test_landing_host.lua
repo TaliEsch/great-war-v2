@@ -303,10 +303,9 @@ local function recovery(confirm, fixture, source, make)
         controller.close()
         local restored = fault == 'upgrade' or fault == 'pair'
         local trace = table.concat(h.logs, ';')
-        confirm(
-            h.hud == (restored and 'Both lines restored' or 'Some works could not be restored'),
-            fault .. trace
-        )
+        -- Failures on the other bank do not change the player's report.
+        confirm(h.hud == 'Your trenches restored: 0', fault .. trace)
+        confirm(not h.receipt.gaps.F1 and (not h.receipt.gaps.F2) == restored, fault)
         confirm(
             h.scans == (fault == 'human' and 0 or 1)
                 and h.writes == 2
@@ -314,6 +313,7 @@ local function recovery(confirm, fixture, source, make)
                 and not h.receipt.ids[601]
         )
         confirm((h.receipt.missing[601] == nil) == restored, fault)
+        confirm(h.receipt.trenches.F1 == 0 and (h.receipt.trenches.F2 == 2) == restored, fault)
         confirm((trace:find('Push audit upgraded 601 653 -> 791', 1, true) ~= nil) == restored, fault)
     end
 end
