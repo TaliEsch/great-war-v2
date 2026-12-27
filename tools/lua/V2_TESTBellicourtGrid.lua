@@ -156,7 +156,8 @@ local function verify_template_and_debit(ctx)
     local debit = (before_supply >= 0 and after_supply >= 0) and (before_supply - after_supply) or -1
     emit(
         string.format(
-            'template matched=%d/%d supply_before=%d supply_after=%d debit=%d new_player_works=%d',
+            'template owner_id=%d matched=%d/%d supply_before=%d supply_after=%d debit=%d new_player_works=%d',
+            ctx.human_id,
             matched,
             #TEMPLATE_SITES,
             before_supply,
@@ -259,9 +260,10 @@ local function probe_sites(ctx, cp_x, cp_y)
         end
         emit(
             string.format(
-                'site name=%s x=%d y=%d d_g1=%d d_g2=%d mask=%d ends=%d/%d'
+                'site name=%s owner_id=%d x=%d y=%d d_g1=%d d_g2=%d mask=%d ends=%d/%d'
                     .. ' stock_legal=%s stock_why=%s stock_err=%s supply=%d',
                 s.name,
+                ctx.human_id,
                 s.x,
                 s.y,
                 d1,

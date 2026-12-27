@@ -265,15 +265,18 @@ end
 
 local function test_bellicourt_grid_positive_and_teardown()
     local c = make_bellicourt_env()
-    -- Passive before Choice_01_Continue; Choice_02_Continue forwards without arming.
+    -- Passive before Choice_01_Continue; malformed inputs & Choice_02_Continue forward stock once without arming.
+    check(c.env.ServerTacticalStrategicScriptEvent_Handler(nil) == 'ev_ok')
+    check(c.env.ServerTacticalStrategicScriptEvent_Handler('bad') == 'ev_ok')
     check(c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_02 }) == 'ev_ok')
+    check(c.stock_events() == 3, 'forwards stock event handler once on malformed and Choice_02 inputs')
     check(c.cp_x.states.V2_HeldGroundNoBuild ~= true, 'passive before Choice_01_Continue')
     check(#c.vetoes == 0, 'zero vetoes before Choice_01_Continue')
     check(c.signals.TrenchObjectCreated == nil, 'no creation observer before template settles')
 
     -- Accepting Choice_01_Continue forwards once, snapshots 6750, places 6 sections (debit 12), schedules settle.
     check(c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 }) == 'ev_ok')
-    check(c.stock_events() == 2, 'forwards stock event handler once per call')
+    check(c.stock_events() == 4, 'forwards stock event handler once per call')
     check(c.cp_x.states.V2_HeldGroundNoBuild ~= true, 'X stays unmarked while template buys')
     check(#c.vetoes == 0, 'veto stays unarmed while template buys')
     check(c.signals.TrenchObjectCreated == nil, 'no default-template TrenchObjectCreated logged')
@@ -292,12 +295,12 @@ local function test_bellicourt_grid_positive_and_teardown()
     check(
         has_log(
             c.logs,
-            'HG GRID template matched=6/6 supply_before=6750 supply_after=6738 debit=12 new_player_works=6'
+            'HG GRID template owner_id=2001 matched=6/6 supply_before=6750 supply_after=6738 debit=12 new_player_works=6'
         ),
-        'verifies exact 6 player sites and 12 Supply debit (excluding opponent)'
+        'verifies exact 6 player sites, human owner_id=2001, and 12 Supply debit'
     )
     check(has_log(c.logs, 'bit=23 mask=8388608 x_state=true crossing_y=clear'), 'logs X readback + Y clear')
-    check(has_log(c.logs, 'name=held_x x=4340 y=2020'), 'probes held_x')
+    check(has_log(c.logs, 'name=held_x owner_id=2001 x=4340 y=2020'), 'probes held_x with human owner_id=2001')
     check(
         has_log(c.logs, 'stock_legal=true stock_why=ok stock_err=0 supply=6738'),
         'probes see final 6738 Supply'
