@@ -193,7 +193,7 @@ local function checkFlags(confirm, env, box, state, loaded)
             end
         end
     end
-    confirm(packets == 14 and loaded.held_ground.serial == packets)
+    confirm(packets == 19 and loaded.held_ground.serial == packets)
 end
 
 local function checkReturns(confirm, env, standing, session, box, ticket)
@@ -224,7 +224,7 @@ local function checkReturns(confirm, env, standing, session, box, ticket)
             end
         end
     end
-    confirm(returns == 32 and not next(box.rules))
+    confirm(returns == 37 and not next(box.rules))
 end
 
 -- After a cold restart, every old battlefield must be available at once.
@@ -248,7 +248,7 @@ local function fullFront(confirm, env, transport, standing, saved)
         return { region = region, depth = prior.latest(region), holder = defender(env.depthData.routes[region]) }
     end
     local loaded, phase = standing.resume(env, box.api, state, true)
-    confirm(phase == 'load' and loaded.ticket ~= state.ticket and reads == 14)
+    confirm(phase == 'load' and loaded.ticket ~= state.ticket and reads == 19)
     standing.arm(env, box.api, loaded)
     checkFlags(confirm, env, box, state, loaded)
     confirm(box.values['other.mod'] == 'leave alone' and box.values['df.hg.end'] == nil)
@@ -257,13 +257,13 @@ local function fullFront(confirm, env, transport, standing, saved)
         confirm(#key <= 64)
         keys = keys + 1
     end
-    -- 46 reports, 14 captures, index, commit key and the unrelated value.
-    confirm(keys == 63)
+    -- 56 reports, 19 captures, index, commit key and the unrelated value.
+    confirm(keys == 78)
     local session = env.ground.open(env, loaded.book)
     checkReturns(confirm, env, standing, session, box, loaded.ticket)
 
     -- Lose one territory between saves. Its flag packet must vanish while
-    -- its works and the other thirteen front sectors remain available.
+    -- its works and the other eighteen front sectors remain available.
     local cold = bridge(transport)
     local lost = env.held_ground.kv_key(19, session.latest(19), env.held_groundData)
     cold.values[lost] = assert(box.values[lost], 'missing Verdun flags')
@@ -276,7 +276,7 @@ local function fullFront(confirm, env, transport, standing, saved)
     end
     local changed = standing.resume(env, cold.api, loaded, true)
     standing.arm(env, cold.api, changed)
-    confirm(reads == 28 and cold.values[lost] == nil)
+    confirm(reads == 38 and cold.values[lost] == nil)
     for region in pairs(env.depthData.routes) do
         local depth = session.latest(region)
         confirm(cold.values['df.g.' .. region .. '.' .. depth] ~= nil)
