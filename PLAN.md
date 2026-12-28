@@ -36,6 +36,8 @@ Try five changes separately before including any in a player build:
 4. Let rain fall in showers.
 5. Give Indian guns Indian crews.
 
+**Modern graphics, on Tali's order of 28 Dec.** The Graphics chat builds a switchable DirectX 12 part of the add-on: natural light and sharp ground first, contact shadows second, then the shared base for new FSR and DLSS. Off by default until Tali has seen real pictures from the game; DirectX 11 and the stock look stay untouched. No film look, no new textures.
+
 **Dunkirk stays on paper.** The Yser needs one ford rule for all depths: accept water lying wholly on captured ground only when both maps agree. Keep both reserves passable. Finish the Colmar summit pair before the Yser.
 
 **Keep the approach to each HQ defensible.** The [Verdun return](docs/tests/held-ground.md) exposed a flag too close to headquarters. For every new layout keep every flag at least 5,000 game units from both HQs. [Eleven flags on ten fields](maps/hq-approaches.md) moved after the road and woodland review. Check the five [new fields](maps/crest-saves.md) against the same rule as the previous 35. Read the actual control layer, including any changes made when the campaign archive is built. The flag must stand on dry open ground on the original side, reachable by infantry from both directions. Trees and fords can lie inside its capture circle. Keep paid firing lines usable. Preserve these positions in all year and season variants.

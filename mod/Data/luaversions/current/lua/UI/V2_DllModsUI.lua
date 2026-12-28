@@ -1013,6 +1013,21 @@ local function update_details_panel(state)
     set_details_hidden(panel, false)
 end
 
+---@param modal DllWarnModal
+local function hide_fallback_modal_safe(modal)
+    for i = 1, #FALLBACK_MODAL_KEYS do
+        local w = modal[FALLBACK_MODAL_KEYS[i]]
+        if w then
+            if type(w.Set_Hidden) == 'function' then
+                pcall(w.Set_Hidden, w, true)
+            end
+            if type(w.Enable_Mouse_Collision) == 'function' then
+                pcall(w.Enable_Mouse_Collision, w, false)
+            end
+        end
+    end
+end
+
 ---@param state DllModsUIState
 ---@param hidden boolean
 local function set_fallback_modal_hidden(state, hidden)
@@ -1020,9 +1035,13 @@ local function set_fallback_modal_hidden(state, hidden)
     if not modal or modal.dialog_scene then
         return
     end
-    set_keys_hidden(modal, FALLBACK_MODAL_KEYS, hidden)
+    if hidden then
+        hide_fallback_modal_safe(modal)
+        return
+    end
+    set_keys_hidden(modal, FALLBACK_MODAL_KEYS, false)
     for i = 1, #FALLBACK_MODAL_INTERACTIVE_KEYS do
-        set_control_active(modal[FALLBACK_MODAL_INTERACTIVE_KEYS[i]], hidden, true)
+        set_control_active(modal[FALLBACK_MODAL_INTERACTIVE_KEYS[i]], false, true)
     end
 end
 
@@ -1090,7 +1109,7 @@ local function close_warning_modal(state)
         return
     end
     if modal.dont_show_chk then
-        sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, false, nil)
+        pcall(sync_toggle, state, modal.dont_show_chk, modal.dont_show_icon, false, nil)
     end
     set_fallback_modal_hidden(state, true)
 end
@@ -1506,6 +1525,15 @@ local function ensure_fallback_warning_modal(state)
 end
 
 ---@param state DllModsUIState
+---@param modal DllWarnModal
+local function reveal_warning_modal(state, modal)
+    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, false, nil, modal.dialog_scene ~= nil)
+    if not modal.dialog_scene then
+        set_fallback_modal_hidden(state, false)
+    end
+end
+
+---@param state DllModsUIState
 ---@param entry_idx integer
 local function open_warning_modal(state, entry_idx)
     local modal = open_stock_dialog_modal(state)
@@ -1520,9 +1548,10 @@ local function open_warning_modal(state, entry_idx)
     state.modal_open = true
     state.pending_enable_idx = entry_idx
     state.modal_dont_show = false
-    sync_toggle(state, modal.dont_show_chk, modal.dont_show_icon, false, nil, modal.dialog_scene ~= nil)
-    if not modal.dialog_scene then
-        set_fallback_modal_hidden(state, false)
+    local ok_show, show_err = pcall(reveal_warning_modal, state, modal)
+    if not ok_show then
+        close_warning_modal(state)
+        record_first_error('open_warning_modal', show_err)
     end
 end
 
@@ -2197,7 +2226,7 @@ local function check_attach_preconditions(scene, cfg)
     if active_state and active_state.scene == scene and UiCommon.is_scene_alive(active_state) then
         return false, true
     end
-    if get_child(scene, 'V2DllTab_Dlls_Button') then
+    if get_child(scene, 'V2DllTab_Mods_Button') or get_child(scene, 'V2DllTab_Dlls_Button') then
         return false, false
     end
     return true, false
