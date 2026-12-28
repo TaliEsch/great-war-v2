@@ -420,6 +420,17 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     StarUI._reset_for_test()
 end
 
+local function count_keys(tbl)
+    local n = 0
+    if type(tbl) ~= 'table' then
+        return n
+    end
+    for _ in pairs(tbl) do
+        n = n + 1
+    end
+    return n
+end
+
 local function test_strategic_ai_producer_and_relay()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -492,7 +503,7 @@ local function test_strategic_ai_producer_and_relay()
         end,
     }
     env.InitializeAI = function() end
-    env.V2_BestAI_StratState = nil
+    env.V2_BestAI_StratState = { disabled = false, sentinel = 42 }
 
     -- Load V2_BestAI_Strategic without modifying stock TGWStrategicAI require.
     local orig_loaded_stock = package.loaded['AI.TGWStrategicAI']
@@ -505,6 +516,9 @@ local function test_strategic_ai_producer_and_relay()
         chunk()
     end
 
+    local state_before = env.V2_BestAI_StratState
+    local keys_before = count_keys(state_before)
+
     -- 1. Before any normal heatmap finishes, V2_StarRecovery_Sync does NOTHING (zero Generate_Heat_Map!).
     env.V2_StarRecovery_Sync()
     expect(#client_msgs == 0 and generate_hm_calls == 0, 'reload/initial sync never forces Generate_Heat_Map')
@@ -513,7 +527,9 @@ local function test_strategic_ai_producer_and_relay()
     env.TGWStrategicAI.OnAIHeatMapFinished({}, { self = env.TGWStrategicAI })
     expect(stock_hm_calls == 1, 'stock OnAIHeatMapFinished ran unmodified')
     expect(#client_msgs == 1 and client_msgs[1].msg == StarRecovery.MSG_SYNC, 'pushed V2_STAR_RECOVERY_SYNC')
-    expect(env.V2_BestAI_StratState == nil, 'zero saved Lua state added by star recovery')
+    expect(env.V2_BestAI_StratState == state_before, 'existing AI state table identity preserved')
+    expect(count_keys(env.V2_BestAI_StratState) == keys_before, 'zero keys added to V2_BestAI_StratState')
+    expect(env.V2_BestAI_StratState.sentinel == 42, 'existing AI state sentinel preserved')
 
     -- 3. Now that current-round heatmap is fresh and non-dirty, V2_StarRecovery_Sync serves it cleanly.
     env.V2_StarRecovery_Sync()
@@ -527,6 +543,7 @@ local function test_strategic_ai_producer_and_relay()
     env.TGWStrategicAI.StrategicAttackFinished({}, { self = env.TGWStrategicAI })
     expect(stock_atk_calls == 1, 'stock StrategicAttackFinished ran')
     expect(#client_msgs == 3 and client_msgs[3].msg == StarRecovery.MSG_CLEAR, 'post-battle clear emitted')
+    expect(count_keys(env.V2_BestAI_StratState) == keys_before, 'still zero saved keys after battle clear')
 
     -- 5. While dirty after battle, V2_StarRecovery_Sync refuses to send stale pre-battle heatmap!
     env.V2_StarRecovery_Sync()
