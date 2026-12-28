@@ -14,7 +14,16 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily, finish
-from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front, stock_fixes
+from tools.twwf import (
+    bellicourt_grid_test,
+    game_data,
+    held_ground_test,
+    march,
+    package,
+    pilot,
+    player_front,
+    stock_fixes,
+)
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -3703,6 +3712,56 @@ class BombersStockTest(unittest.TestCase):
             seen[name] = entries
             self.assertEqual(entries, expected[name])
         self.assertEqual(set(seen), set(expected))
+
+    def test_bellicourt_grid_test_payload_closed_allowlist(self):
+        with daily_workspace() as (rev, _):
+            bellicourt = {
+                k: b"pin-" + k.encode()
+                for k in bellicourt_grid_test.EXPECTED_FILES
+                if k not in {bellicourt_grid_test.STATE_XML, march.SCRIPTS + bellicourt_grid_test.HELPER}
+            }
+            bellicourt[package.CONFIG] = (
+                b"<ModConfigs><ModConfig><AdditionalInstancesXMLFiles>"
+                b"<Entry>V2_Fields.xml</Entry>"
+                b"</AdditionalInstancesXMLFiles></ModConfig></ModConfigs>"
+            )
+            bellicourt[package.FIELDS] = (
+                b"<Instances><Instance Name='V2_BELLICOURT_00'>"
+                b"<LuaMapScriptName>lua\\MapScripts\\V2_BELLICOURT_00.lua</LuaMapScriptName>"
+                b"</Instance></Instances>"
+            )
+            bellicourt[package.META] = (
+                b"<GreatWarMods><ModInfo>"
+                b"<Name>The Great War V2</Name>"
+                b"<Description>PRIVATE SMOKE ONLY. Bellicourt.</Description>"
+                b"<Author>V2 project</Author>"
+                b"<VersionHigh>0</VersionHigh>"
+                b"<VersionLow>4</VersionLow>"
+                b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
+                b"</ModInfo></GreatWarMods>"
+            )
+            bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
+            files = bellicourt_grid_test.payload(rev, bellicourt)
+            self.assertEqual(tuple(sorted(files)), bellicourt_grid_test.EXPECTED_FILES)
+            self.assertEqual(
+                [
+                    e.text
+                    for e in ET.fromstring(files[package.CONFIG]).findall(
+                        "ModConfig/AdditionalObjectStateXMLFiles/Entry"
+                    )
+                ],
+                ["V2_HeldGroundState.xml"],
+            )
+            self.assertEqual(
+                ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
+                r"lua\MapScripts\V2_TESTBellicourtGrid.lua",
+            )
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST hg-grid")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertTrue((meta.findtext("Description") or "").startswith("TEST ONLY. "))
+            bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)
 
 
 class TankArmorSupportTest(unittest.TestCase):
