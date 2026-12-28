@@ -3,7 +3,7 @@
 Isolated Copy 2 skirmish TEST kit (`V2-TEST-scars-look-<rev>.zip`) over the pinned Bellicourt skirmish (`V2_BELLICOURT_00`, Central Powers human vs Allied AI, zero campaign or save access, zero client DLL). Sealed offline via `python3 -m tools.finish --TEST scars-look`.
 
 ## Purpose
-Settles the five open visual and engine questions from `flags/SCARS-PLAN.md` in **one ~10-minute Copy 2 skirmish run** before any save or client DLL code is built:
+Settles the five open visual and engine questions from `flags/SCARS-PLAN.md` in **one ~10-minute Copy 2 skirmish run** before any save or client DLL code is built. All placed ground patches, wood props, fallen soldiers, and debris in this kit are **framed look-test candidates only** — neither recorded from live combat nor persisted across battles, and arming zero real campaign import or client loader:
 
 1. **Q2 + Stock Ground Materials Look (Tali 27 Dec 13:01):** Spawns 18 silent self-destructing `SpellObject` ground patches during Pre-Battle Deployment using stock `ShadowBlobMaterials.xml` (`Shadowblob_Strategic_Map_Frontline_Craters`, `Shadowblob_Bump_Crater_Mud_00`, `Shadowblob_Bump_Crater_01`, `Shadowblob_Generic_Scortch_Mark`, `<FadeoutTime>0</FadeoutTime>`). Screenshots before and after clicking **Begin** verify whether Deployment patches render silently, survive Begin, and look convincingly churned without custom textures.
 2. **Full Player-Camera Battlefield Scene (Claude 28 Dec 02:31):** Stages one cohesive scene centered at `(2800, 3400)` — clear open ground directly in front of the Central Powers line:
