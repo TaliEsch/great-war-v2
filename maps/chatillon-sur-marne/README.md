@@ -20,7 +20,7 @@ Each `firing_banks` entry reserves a horizontal Basic in its own numbered sector
 2. **Relief.** Peak raw scaled grades beside the two cut lines 0.0751 and 0.0989. No steep belt. Seven playable D0 cells exceed 0.154 elsewhere; none on the banks.
 3. **Period ground.** Use the olive plateau woods, not the blue meadows or vines. Place Jonquery, Olizy and Violaine once on D0; Cuisles and La Maquerelle only on new D1 ground.
 4. **Roads.** No turn reaches 50°. Eight road lines in the overlap agree in course, width and surface. R12 through Bonval and R15 above La Maquerelle are interpretations of faint rides, kept as 160-unit tracks.
-5. **Ends.** Every road leaves play or meets another road. At the forward cut R01/02/03/04/07 continue into D1, including the turn from Violaine.
+5. **Ends.** Every road leaves play or meets another road. At the forward cut R01/02/03/04/07 continue into D1, including the turn from Violaine. R14 at Olizy ends on R05 and R06, only 340 and 100 units from the east edge. Mark both knots on both fields to prevent rim extension. Only the two through routes leave the field there; no width taper.
 6. **Forks.** Keep both Olizy village arms and their link (R05/06/14), R02 to Violaine and R07 uphill, Jonquery’s mill and ridge branches, and both mill approaches R08/09 at Cuisles.
 7. **Surface.** Apply the common ground treatment on new land; inspect wear and ruts across the transfer after generation.
 8. **Cover.** D0 real/blocking/open 15.087/4.584/1.366%, midfield 11.965/3.324/1.242%, largest stand 15.29 ha. D1 zero throughout. All entrances and sites connect at five-cell clearance, with two midfield approaches per site and a dry central HQ route.

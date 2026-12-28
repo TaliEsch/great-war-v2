@@ -25,7 +25,7 @@ Each side gets two staggered flags, two rear arrivals and two flank arrivals wit
 2. **Join.** One continuous relief sample; peak grades at the two strip boundaries are 0.035 and 0.097 at 2.5 units/m. Inspect the finished terrain for a ridge.
 3. **Period.** R01 passes the isolated enclosure between Hurlus and Perthes-lès-Hurlus. R05 follows the straight Roman road, not the stepped commune boundary.
 4. **Continuity.** Ten shared roads have identical traces and widths. At D0 y=15520 → D1 y=−6880, R02/04/06/13/20 cross at x=−1100/−7566/−8122/10388/11021 (rounded). No turn reaches 50°.
-5. **Ends.** Short field accesses end at the sheet’s headlands: R14 off R15, R22 above Perthes and R06 off the Hurlus lane. Other routes join a lane or leave the field.
+5. **Ends.** Short field accesses end at the sheet’s headlands: R14 off R15, R22 above Perthes and R06 off the Hurlus lane. Other routes join a lane or leave the field. On D0 stop R20 on R13 just outside play. Do not project this fork to the rim: the same junction lies inside D1 at (11040,−6300).
 6. **Junctions.** R01/02/08/09 meet above Hurlus; R24 and R25 link its inner lanes. R12 and R26 meet R01 beyond the Perthes street. R04 crosses R05 at (−600,2340) on D1.
 7. **Wear.** Preserve the open crest and dry folds. Check banks, craters and surface detail against the captured strip after generation.
 8. **Access.** D0 period wood 0.106% (middle 0.164%). The 0.8 ha Côte 197 copse at (12125,−4995) lies in the east arrival strip, just 315 units from the boundary. Leave the strip clear; do not move the trees. D1 has none. Both keep 0% blocking and 0% open trees. All arrivals and sites connect at two- and five-cell clearance.
