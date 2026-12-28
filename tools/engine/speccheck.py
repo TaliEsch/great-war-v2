@@ -39,6 +39,11 @@ CLIENT_HOST_KEYS = (
     "enable_scars",
 )
 
+CLIENT_HOST_KEYS_WITH_GRAPHICS = (
+    *CLIENT_HOST_KEYS,
+    "enable_graphics",
+)
+
 IMAGE_SCN_MEM_EXECUTE = 0x20000000
 PE_MAGIC_PE32PLUS = 0x20B
 PE_HEADER_MIN_BYTES = 0x100
@@ -1344,7 +1349,7 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
     rep.errors.extend(errs)
     if len(text) >= MAX_CLIENT_HOST_BYTES:
         rep.errors.append("client_host:file_too_large")
-    if tuple(order) != CLIENT_HOST_KEYS:
+    if tuple(order) not in (CLIENT_HOST_KEYS, CLIENT_HOST_KEYS_WITH_GRAPHICS):
         rep.errors.append("client_host:key_order_or_set_mismatch")
         return rep
     rep.total_keys = len(order)
@@ -1357,7 +1362,10 @@ def verify_client_host_spec(pe: PEImage, text: str, expected_log_only: int | Non
         rep.errors.append("client_host:file_size_mismatch")
     if not re.fullmatch(r"[0-9a-f]{64}", kv["file_sha256"]) or kv["file_sha256"] != pe.sha256:
         rep.errors.append("client_host:file_sha256_mismatch")
-    for flag in ("enable_bridge", "enable_held_ground", "enable_scars"):
+    flags = ("enable_bridge", "enable_held_ground", "enable_scars")
+    if "enable_graphics" in kv:
+        flags = (*flags, "enable_graphics")
+    for flag in flags:
         if parse_dec(kv[flag]) not in (0, 1):
             rep.errors.append(f"client_host.{flag}:flag_invalid")
     return rep

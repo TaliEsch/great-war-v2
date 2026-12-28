@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <string_view>
 
@@ -297,6 +298,32 @@ struct WorkshopBridgeOps {
     bool (*request_restart)() = nullptr;
     bool (*reset_core_crash_stop)() = nullptr;
     StoreBridgeErr (*invoke_mod_hook)(const ModHookReq* req, StoreOut* out) = nullptr;
+    bool (*graphics_crash_stopped)() = nullptr;
+    bool (*reset_graphics_crash_stop)() = nullptr;
+};
+inline constexpr DWORD kGraphicsBridgeAbi = 1UL;
+// Lock-free POD atomic block owned by TGWV2Host.dll to exchange clamped visual settings and telemetry
+// between TGWV2_LuaBridge.dll (client Lua TGWV2.Graphics) and TGWV2_ClientGraphics.dll without ever
+// passing lua_State* to the graphics module.
+struct GraphicsBridgeAtomicBlock {
+    DWORD abi = kGraphicsBridgeAbi;
+    DWORD size = sizeof(GraphicsBridgeAtomicBlock);
+    std::atomic<std::uint32_t> master_enabled{0U};
+    std::atomic<std::uint32_t> light_wb{0U};
+    std::atomic<std::uint32_t> neutral_tonemap{0U};
+    std::atomic<std::uint32_t> af16{0U};
+    std::atomic<std::uint32_t> ao_mode{0U};
+    std::atomic<std::uint32_t> contact_sss{0U};
+    std::atomic<std::uint32_t> wet_override{0U};
+    std::atomic<std::uint32_t> quality_tier{0U};
+    std::atomic<std::uint32_t> dx12_active{0U};
+    std::atomic<std::uint32_t> dxr_tier11{0U};
+    std::atomic<std::uint32_t> af_active{1U};
+    std::atomic<std::uint32_t> faulted{0U};
+    std::atomic<std::uint32_t> gpu_frame_us{0U};
+    std::atomic<std::uint32_t> normal_rt_format{0U};
+    std::atomic<std::uint32_t> hdr_rt_format{0U};
+    std::atomic<std::uint32_t> battle_frames_ok{0U};
 };
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
@@ -315,11 +342,13 @@ struct ObserveHost {
     const CarryoverOps* ext = nullptr;
     const WorkshopBridgeOps* workshop_ext = nullptr;
     bool client_only = false;
+    GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
 };
 inline constexpr DWORD kClientHostAbi = 1UL;
-// Versioned host interface passed to client plugins (held_ground, scars) during tgwv2_client_module_arm.
+// Versioned host interface passed to client plugins (held_ground, scars, graphics) during tgwv2_client_module_arm.
 // - install_hook and read_spec_key are init-time-only (valid only during tgwv2_client_module_arm).
 // - write_log is for runtime hooks after arming completes (do not invoke during tgwv2_client_module_arm).
+// - graphics_bridge and clear_graphics_latch are populated exclusively for the graphics slot (nullptr otherwise).
 struct ClientHostApi {
     DWORD abi = 0;
     DWORD size = 0;
@@ -332,6 +361,8 @@ struct ClientHostApi {
     bool (*verify_prologue)(unsigned long rva, const unsigned char* expected, unsigned long len) = nullptr;
     bool (*read_spec_key)(const char* spec_name, const char* key, char* out, DWORD cap, DWORD* out_len) = nullptr;
     const WorkshopBridgeOps* workshop_ext = nullptr;
+    GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
+    void (*clear_graphics_latch)() = nullptr;
 };
 using ClientModuleInfo = DWORD (*)(DWORD, const char*);
 using ClientModuleArm = DWORD (*)(const ClientHostApi*, HookErr*);
