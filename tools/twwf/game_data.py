@@ -233,6 +233,8 @@ STRUCTURE = {
     "TrackPassability",
     "TrackInBrush",
     "ActorAnimationComponent",
+    "SurfaceFXComponent",
+    "SurfaceFXName",
     "AssetName",
     "Scale",
     "IsOpaqueNonOccluding",
@@ -388,7 +390,8 @@ EXTERNAL = {
     "COMPANY_Infantry_German_Grenadier COMPANY_Infantry_German_Stormtrooper COMPANY_Infantry_Indian "
     "COMPANY_Infantry_Indian_Raider "
     "Unit_VEH_Tank_American_FT_00 Unit_VEH_Tank_American_FT_01 Unit_VEH_Tank_British_MkI_00 "
-    "Unit_VEH_Tank_British_MkI_01 Unit_VEH_Tank_French_Heavy_00 Unit_VEH_Tank_German_Captured_MkIV_01 "
+    "Unit_VEH_Tank_British_MkI_01 Unit_VEH_Tank_French_FT_00 Unit_VEH_Tank_French_FT_01 "
+    "Unit_VEH_Tank_French_Heavy_00 Unit_VEH_Tank_German_Captured_MkIV_01 "
     "Unit_VEH_Tank_German_FlakpanzerA7V_00 Tank_British_MkIV_Cannon_Attack_Ability "
     "Tank_British_MkI_Cannon_Attack_Ability Tank_FrenchFT_Attack_Ability "
     "Tank_French_Heavy_Tank_Cannon_Attack_Ability "

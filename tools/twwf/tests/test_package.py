@@ -3851,6 +3851,14 @@ class TankArmorSupportTest(unittest.TestCase):
                 ),
             ),
             "Unit_VEH_Tank_German_FlakpanzerA7V_00": (True, [self._ARMOR_GEN], None),
+            "Unit_VEH_Tank_French_FT_00": (False, None, None),
+            "Unit_VEH_Tank_French_FT_01": (False, None, None),
+        }
+        ft_tanks = {
+            "Unit_VEH_Tank_French_FT_00",
+            "Unit_VEH_Tank_French_FT_01",
+            "Unit_VEH_Tank_American_FT_00",
+            "Unit_VEH_Tank_American_FT_01",
         }
         seen = set()
         for node in root:
@@ -3876,6 +3884,8 @@ class TankArmorSupportTest(unittest.TestCase):
                 self.assertEqual([e.text for e in sgs.findall("Entry")], want_gens)
             else:
                 self.assertIsNone(sgs)
+            sfx = node.findtext("SurfaceFXComponent/SurfaceFXName")
+            self.assertEqual(sfx, "SurfaceFX_Tank_Track_Generic_SM" if name in ft_tanks else None, name)
             arcs = node.find("SelectComponent/SelectedAbilityFiringArcs")
             if want_ring is not None:
                 weapon, deg, tex, morale = want_ring
@@ -3920,12 +3930,16 @@ class TankArmorSupportTest(unittest.TestCase):
             "Unit_VEH_Tank_French_FT_00": ET.fromstring(
                 f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_00" Variant="Base_Unit">'
                 f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
-                f"</EffectSystemComponent></ObjectTypeClass>"
+                f"</EffectSystemComponent><SurfaceFXComponent>"
+                f"<SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
             ),
             "Unit_VEH_Tank_French_FT_01": ET.fromstring(
                 f'<ObjectTypeClass Name="Unit_VEH_Tank_French_FT_01" Variant="Base_Unit">'
                 f"<EffectSystemComponent><StartingGeneratorSet>{full_set}</StartingGeneratorSet>"
-                f"</EffectSystemComponent></ObjectTypeClass>"
+                f"</EffectSystemComponent><SurfaceFXComponent>"
+                f"<SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
             ),
             "Unit_VEH_Tank_American_FT_00": ET.fromstring(
                 '<ObjectTypeClass Name="Unit_VEH_Tank_American_FT_00" Variant="Unit_VEH_Tank_French_FT_00">'
@@ -3939,17 +3953,22 @@ class TankArmorSupportTest(unittest.TestCase):
             ),
             "Unit_VEH_Tank_German_Captured_MkIV_01": ET.fromstring(
                 '<ObjectTypeClass Name="Unit_VEH_Tank_German_Captured_MkIV_01" Variant="Base_Unit">'
-                "<EffectSystemComponent><StartingGeneratorSet/></EffectSystemComponent></ObjectTypeClass>"
+                "<EffectSystemComponent><StartingGeneratorSet/></EffectSystemComponent>"
+                "<SurfaceFXComponent><SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                "</SurfaceFXComponent></ObjectTypeClass>"
             ),
             "Unit_VEH_Tank_German_FlakpanzerA7V_00": ET.fromstring(
                 f'<ObjectTypeClass Name="Unit_VEH_Tank_German_FlakpanzerA7V_00" Variant="Base_Unit">'
                 f"<EffectSystemComponent><StartingGeneratorSet><Entry>{self._WEATHER_GEN}</Entry>"
-                f"</StartingGeneratorSet></EffectSystemComponent></ObjectTypeClass>"
+                f"</StartingGeneratorSet></EffectSystemComponent>"
+                f"<SurfaceFXComponent><SurfaceFXName>SurfaceFX_Tank_Track_Generic</SurfaceFXName>"
+                f"</SurfaceFXComponent></ObjectTypeClass>"
             ),
         }
         for name, gens in self._resolve_tank_generators(synthetic, mod_root).items():
             self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
             self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
+        self._assert_tank_tracks(synthetic, mod_root)
         stock_units = package.WORK / "game/ModTools/src/xml/Objects/Units"
         if stock_units.is_dir():
             stock_objs: dict[str, ET.Element] = {}
@@ -3966,6 +3985,32 @@ class TankArmorSupportTest(unittest.TestCase):
                 self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
                 self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
             self._assert_stock_tank_weapon_arcs(stock_objs, mod_root)
+            self._assert_tank_tracks(stock_objs, mod_root)
+
+    def _assert_tank_tracks(self, stock_objs: dict[str, ET.Element], mod_root: ET.Element):
+        def base_track(name: str) -> str:
+            node = stock_objs[name]
+            sfx = node.findtext("SurfaceFXComponent/SurfaceFXName")
+            if sfx is not None:
+                return sfx.strip()
+            var = node.attrib.get("Variant", "")
+            return base_track(var) if var in stock_objs else ""
+
+        resolved = {name: base_track(name) for name in stock_objs if name.startswith("Unit_VEH_Tank_")}
+        for mod in mod_root.findall("ObjectTypeClass"):
+            name = mod.attrib["Name"]
+            sfx = mod.findtext("SurfaceFXComponent/SurfaceFXName")
+            if name in resolved and sfx is not None:
+                resolved[name] = sfx.strip()
+        ft_tanks = {
+            "Unit_VEH_Tank_French_FT_00",
+            "Unit_VEH_Tank_French_FT_01",
+            "Unit_VEH_Tank_American_FT_00",
+            "Unit_VEH_Tank_American_FT_01",
+        }
+        for name, track in resolved.items():
+            want = "SurfaceFX_Tank_Track_Generic_SM" if name in ft_tanks else "SurfaceFX_Tank_Track_Generic"
+            self.assertEqual(track, want, name)
 
     def _assert_stock_tank_weapon_arcs(self, stock_objs: dict[str, ET.Element], mod_root: ET.Element):
         def stock_weapon_arc(name: str) -> ET.Element:

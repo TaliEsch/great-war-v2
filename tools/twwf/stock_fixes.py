@@ -9,6 +9,19 @@ _WEATHER_GEN = "Universal_Weather_Sight_Reduction_Effect_Generator"
 _AMMO_AURA = "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator"
 _MORTAR_CONCRETE = "Mortar_Concrete_Attack_Ability"
 _MORTAR_MIN = "Mortar_Min_Range_Dummy_Attack_Ability"
+_NARROW_TRACKS = "SurfaceFX_Tank_Track_Generic_SM"
+
+# Light Renault FT models ship narrow dust/tread attachments (FX_Unit_Tank_Trail_SM_00) but stock
+# binds wide 40-unit SurfaceFX_Tank_Track_Generic on both French FT parents; because Variant=
+# resolves before Modify="", both US FT variants must also carry the explicit narrow-track binding.
+_FT_NARROW_TRACKS = frozenset(
+    {
+        "Unit_VEH_Tank_French_FT_00",
+        "Unit_VEH_Tank_French_FT_01",
+        "Unit_VEH_Tank_American_FT_00",
+        "Unit_VEH_Tank_American_FT_01",
+    }
+)
 
 _TEAL = ("0.0", "0.6", "0.5", "0.5")
 _ORANGE = ("1.0", "0.6", "0.0", "1.0")
@@ -76,6 +89,8 @@ _TANK_SPEC = (
         ),
     ),
     ("Unit_VEH_Tank_German_FlakpanzerA7V_00", True, (_ARMOR_GEN,), None),
+    ("Unit_VEH_Tank_French_FT_00", False, (), None),
+    ("Unit_VEH_Tank_French_FT_01", False, (), None),
 )
 
 # Engine resolves Variant= before Modify="", so derived children (_01.._05 spurs, American/French
@@ -167,7 +182,7 @@ def _client_arcs(obj):
 
 
 def tank_armor_support_xml() -> bytes:
-    """Build additive Modify="" XML restoring Armor Support, weather sight, and morale rings on 7 stock tanks."""
+    """Build additive Modify="" XML restoring tank Armor Support, weather sight, morale rings, and FT narrow tracks."""
     root = ET.Element("ObjectTypeList")
     for name, need_aoe, gens, ring in _TANK_SPEC:
         obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
@@ -183,6 +198,9 @@ def tank_armor_support_xml() -> bytes:
             sgs = ET.SubElement(eff, "StartingGeneratorSet", append="")
             for gen in gens:
                 ET.SubElement(sgs, "Entry").text = gen
+        if name in _FT_NARROW_TRACKS:
+            sfx = ET.SubElement(obj, "SurfaceFXComponent")
+            ET.SubElement(sfx, "SurfaceFXName").text = _NARROW_TRACKS
         if ring is not None:
             weapon, degrees, texture, morale = ring
             arcs = _client_arcs(obj)
