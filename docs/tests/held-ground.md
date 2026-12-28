@@ -4,7 +4,7 @@ Isolated `TEST ONLY` campaign probe built verbatim over the integrated player bu
 
 ## P241b · continuation only
 
-`python3 -B -m tools.finish --TEST hg-return` continues the **V2_TEST held-ground 0.1** campaign. Check the sealed `P233-D-HG-VERDUN` header against the actual manager XML before sealing. No override. The TEST tile says **RETURN**. Every gameplay file comes from the integrated campaign, including the ordinary Verdun map binding. No flag flips, free trenches, timer changes or forced results. This kit cannot set up a campaign. Use the [sector criteria](sector-preview.md) on the saved orders only. Archive instructions are not launch permission.
+`python3 -B -m tools.finish --TEST hg-return` continues the **V2_TEST held-ground 0.1** campaign. Before sealing, match the manager name and both version numbers to the P233d capture ZIP identified by `P233-D-HG-VERDUN`’s sealed receipt. No override. The TEST tile says **RETURN**. Every gameplay file comes from the integrated campaign, including the ordinary Verdun map binding. No flag flips, free trenches, timer changes or forced results. This kit cannot set up a campaign. Use the [sector criteria](sector-preview.md) on the saved orders only. Archive instructions are not launch permission.
 
 ## What Is Modified (original setup only, not the continuation)
 

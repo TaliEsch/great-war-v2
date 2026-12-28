@@ -14,6 +14,7 @@ GUIDE = "docs/tests/held-ground.md"
 LEAF = "V2_VERDUN_D1_BOIS_DES_CAURES_1916"
 HELPER = "V2_TESTHeldGround.lua"
 CONTINUE = "P233-D-HG-VERDUN"
+CAPTURE = "V2-TEST-held-ground-b4f386f442fd.zip"
 
 
 def payload(rev, pair, order, art):
@@ -87,7 +88,7 @@ def _continuation(rev, pair, order, art):
         "HELD GROUND",
         "RETURN   /   VERDUN 1916",
     )
-    save_identity.verify(CONTINUE, files[pkg.META])
+    save_identity.verify(CONTINUE, files[pkg.META], CAPTURE)
     return files
 
 

@@ -360,7 +360,7 @@ class CombinedTrialTest(DailyPair):
                     ET.fromstring(bundle.read("V2_TEST/" + META)).findtext("ModInfo/Name"), "V2_TEST held-ground"
                 )
 
-    def test_verdun_return_checks_header_before_seal_and_keeps_every_gameplay_byte(self):
+    def test_verdun_return_checks_capture_before_seal_and_keeps_every_gameplay_byte(self):
         def seal():
             return finish.build(winner="hg-return", scale=None)
 
@@ -380,7 +380,7 @@ class CombinedTrialTest(DailyPair):
                 files = {
                     k.removeprefix("V2_TEST/"): bundle.read(k) for k in bundle.namelist() if k.startswith("V2_TEST/")
                 }
-            verify.assert_called_once_with("P233-D-HG-VERDUN", files[META])
+            verify.assert_called_once_with("P233-D-HG-VERDUN", files[META], "V2-TEST-held-ground-b4f386f442fd.zip")
             self.assertEqual(files.keys(), player.keys())
             self.assertEqual({k for k in files if files[k] != player[k]}, {META, package.ART})
             info = ET.fromstring(files[META]).find("ModInfo")
