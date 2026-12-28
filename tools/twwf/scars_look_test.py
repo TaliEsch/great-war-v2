@@ -1,9 +1,10 @@
 """Seal the isolated Copy 2 Battle Scars Look TEST archive over the pinned Bellicourt skirmish."""
 
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from tools.twwf import bellicourt_grid_test, march
+from tools.twwf import bellicourt_grid_test, march, pilot, player_front, stock_fixes
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/scars-look.md"
@@ -11,9 +12,29 @@ HELPER = "V2_TESTScarsLook.lua"
 SURFACE_FX_XML = "Data/XML/V2_TESTScarsSurfaceFX.xml"
 EFFECTS_XML = "Data/XML/V2_TESTScarsEffects.xml"
 OBJECTS_XML = "Data/XML/V2_TESTScarsObjects.xml"
+# Exact standalone skirmish tactical AI bundle (lead 28 Dec 04:43):
+# TACTICAL_AI_FILES + V2/{Core,Store,Util}.lua; no strategic AI, cheats bridge, campaigns, or OTT.
+SKIRMISH_AI_CORE = tuple(f"{pkg.LUA}V2/{name}.lua" for name in ("Core", "Store", "Util"))
+SKIRMISH_AI_FILES = (*player_front.TACTICAL_AI_FILES, *SKIRMISH_AI_CORE)
+TACTICAL_REPLAY_SUITES = (
+    "test_enemy_commander_stage2",
+    "test_trench_siting",
+    "test_unit_traits",
+)
 
 EXPECTED_FILES = tuple(
-    sorted((*bellicourt_grid_test.BASE_FILES, EFFECTS_XML, OBJECTS_XML, SURFACE_FX_XML, march.SCRIPTS + HELPER))
+    sorted(
+        (
+            *bellicourt_grid_test.BASE_FILES,
+            EFFECTS_XML,
+            OBJECTS_XML,
+            SURFACE_FX_XML,
+            player_front.TANK_ARMOR_SUPPORT,
+            player_front.TACTICAL_AI_XML,
+            march.SCRIPTS + HELPER,
+            *SKIRMISH_AI_FILES,
+        )
+    )
 )
 
 # Stock barrage overrides (Q1: lasting in-battle marks) + 4 silent stock-material patches (Q2/Q3).
@@ -151,42 +172,68 @@ def _objects_xml():
 
 
 def payload(rev, bellicourt):
-    """Wrap the pinned Bellicourt skirmish with the Battle Scars Look TEST XMLs and Lua only."""
+    """Wrap Bellicourt with scars look XMLs/Lua, stock_fixes armor XML, and standalone tactical AI."""
     files = dict(bellicourt)
     helper_path = march.SCRIPTS + HELPER
-    for extra in (helper_path, SURFACE_FX_XML, EFFECTS_XML, OBJECTS_XML):
-        pkg.require(extra not in files)
-    files[helper_path] = pkg.snapshot(rev, ["tools/lua/" + HELPER])["tools/lua/" + HELPER]
+    added = (
+        helper_path,
+        SURFACE_FX_XML,
+        EFFECTS_XML,
+        OBJECTS_XML,
+        player_front.TANK_ARMOR_SUPPORT,
+        player_front.TACTICAL_AI_XML,
+        *SKIRMISH_AI_FILES,
+    )
+    pkg.require(set(map(str.casefold, added)).isdisjoint(map(str.casefold, files)))
+    blobs = pkg.snapshot(rev, ["tools/lua/" + HELPER, *("mod/" + name for name in SKIRMISH_AI_FILES)])
+    files[helper_path] = blobs["tools/lua/" + HELPER]
+    for name in SKIRMISH_AI_FILES:
+        files[name] = blobs["mod/" + name]
     files[SURFACE_FX_XML] = _surface_fx_xml()
     files[EFFECTS_XML] = _effects_xml()
     files[OBJECTS_XML] = _objects_xml()
+    files[player_front.TANK_ARMOR_SUPPORT] = stock_fixes.tank_armor_support_xml()
+
+    # Bind Balanced to V2_BestAI_Tactical.lua while keeping stock BalancedStrategic untouched.
+    pers = pkg._personalities(silent=True)
+    pkg.require(pers.count(b"V2_TESTSilent.lua") == 1 and b"TGWStrategicAI.lua" in pers)
+    files[player_front.TACTICAL_AI_XML] = pers.replace(b"V2_TESTSilent.lua", b"V2_BestAI_Tactical.lua")
 
     config = ET.fromstring(files[pkg.CONFIG])
     mod_cfg = config.find("ModConfig")
     pkg.require(mod_cfg is not None)
     bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalSurfaceFXXMLFiles", Path(SURFACE_FX_XML).name)
-    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(EFFECTS_XML).name)
-    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(OBJECTS_XML).name)
+    for xml_path in (EFFECTS_XML, OBJECTS_XML, player_front.TANK_ARMOR_SUPPORT):
+        bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(xml_path).name)
     files[pkg.CONFIG] = pkg.xml_bytes(config)
     bellicourt_grid_test.retarget_bellicourt_script(files, HELPER)
 
     pkg._test_identity(
         files,
         "scars-look",
-        "Bellicourt skirmish look test: stock ground patches, shelled wood edge, debris, and 100/250/450 FPS tiers.",
+        "Bellicourt late-war look: scars scene, tank tracks/weather fix, tactical AI traits, and FPS tiers.",
         "SCARS LOOK",
-        "BELLICOURT / COPY 2 LOOK",
+        "BELLICOURT / P240A LOOK",
     )
     pkg.require(tuple(sorted(files)) == EXPECTED_FILES)
     return files
 
 
+def rehearse_tactical_ai(root, stock, lua=None, paths=None):
+    """Boot and exercise V2_BestAI_Tactical + V2 Core/Store/Util directly from the extracted archive."""
+    if lua is None or paths is None:
+        lua, paths = pilot.replay_inputs(root, stock)
+    args = [*paths, ""] if stock is None else list(paths)
+    for suite in TACTICAL_REPLAY_SUITES:
+        subprocess.run([lua, f"tools/lua/{suite}.lua", *args, "front"], cwd=pkg.ROOT, check=True)
+
+
 def build():
     """Seal V2-TEST-scars-look-<rev>.zip from one clean commit. No install or launch."""
     return bellicourt_grid_test.build_bellicourt_kit(
-        GUIDE,
-        "scars-look",
+        (GUIDE, "scars-look"),
         payload,
         EXPECTED_FILES,
         (HELPER, "tools/lua/test_scars_look_kit.lua"),
+        rehearse_tactical_ai,
     )
