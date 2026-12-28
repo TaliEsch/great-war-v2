@@ -5,6 +5,7 @@ Lazy = PG_Import('Utils.LazyAPI')
 
 local mod_settings_ui = nil
 local dll_mods_ui = nil
+local star_recovery_ui = nil
 
 local function get_mod_settings_ui()
     if mod_settings_ui == nil then
@@ -30,6 +31,20 @@ local function get_dll_mods_ui()
     return dll_mods_ui ~= false and dll_mods_ui or nil
 end
 
+local function get_star_recovery_ui()
+    if star_recovery_ui == nil then
+        local ok, ui = pcall(function()
+            return require('UI.V2_StarRecoveryUI')
+        end)
+        if ok and type(ui) == 'table' then
+            star_recovery_ui = ui
+        else
+            star_recovery_ui = false
+        end
+    end
+    return star_recovery_ui ~= false and star_recovery_ui or nil
+end
+
 ---@param file_name string
 ---@param ... any
 function Load_User_UI_File(file_name, ...)
@@ -46,6 +61,11 @@ function Load_User_UI_File(file_name, ...)
             local ui = get_dll_mods_ui()
             if ui and type(ui.attach) == 'function' then
                 pcall(ui.attach, (...), { require_bridge = true, lazy = Lazy })
+            end
+        elseif file_name == 'Strategic_UI' then
+            local ui = get_star_recovery_ui()
+            if ui and type(ui.attach) == 'function' then
+                pcall(ui.attach, (...), { lazy = Lazy })
             end
         end
     else
@@ -65,6 +85,10 @@ function Main_Common()
     local ui = get_mod_settings_ui()
     if ui and type(ui.init_client) == 'function' then
         pcall(ui.init_client, Lazy)
+    end
+    local star_ui = get_star_recovery_ui()
+    if star_ui and type(star_ui.init_client) == 'function' then
+        pcall(star_ui.init_client, Lazy)
     end
 end
 
