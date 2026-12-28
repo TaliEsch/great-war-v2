@@ -1726,18 +1726,33 @@ local function director_target_totals(targets)
     return true_total, first_val * #targets
 end
 
+local function count_active_attackers(assets)
+    if type(assets) ~= 'table' then
+        return 0
+    end
+    local af = assets.AttackForce and assets.AttackForce:Count() or 0
+    local rf = assets.RallyForce and assets.RallyForce:Count() or 0
+    return af + rf
+end
+
+local function has_defensive_companies(assets)
+    return type(assets) == 'table'
+        and assets.DefensiveCompanies ~= nil
+        and assets.DefensiveCompanies:Count() > 0
+end
+
 local function execute_director_rush(om, gd, targets)
     local ci = tonumber(gd.CombatIntensity) or 0
     gd.CombatIntensity = math.min(math.max(math.floor(ci * 0.5), 0), 4)
     local assets = om.Assets
-    local af = assets and assets.AttackForce and assets.AttackForce:Count() or 0
-    local rf = assets and assets.RallyForce and assets.RallyForce:Count() or 0
-    if af + rf > 0 and type(om.ReturnAttackers) == 'function' then
+    if count_active_attackers(assets) > 0 and type(om.ReturnAttackers) == 'function' then
         om:ReturnAttackers()
     end
+    local idx = 0
     local success = true
-    while assets and assets.DefensiveCompanies and assets.DefensiveCompanies:Count() > 0 and success do
-        local pick = targets[math.random(1, #targets)]
+    while has_defensive_companies(assets) and success do
+        idx = idx + 1
+        local pick = targets[((idx - 1) % #targets) + 1]
         success = om:ManualAttack({
             AnyInfantryCount = 1,
             Target = pick and pick.target or nil,
@@ -1745,19 +1760,31 @@ local function execute_director_rush(om, gd, targets)
     end
 end
 
-local function director_rush_inputs(game, om)
+local function valid_director_rush_env(game, om)
     local gd = type(om) == 'table' and om.GameplayData or nil
+    if type(gd) ~= 'table' or not gd.IsNotHistorical or gd.DisableAttack then
+        return nil
+    end
     if
-        type(gd) ~= 'table'
-        or not gd.IsNotHistorical
-        or gd.DisableAttack
-        or type(game) ~= 'table'
+        type(game) ~= 'table'
         or type(game.Get_Player_Currency) ~= 'function'
         or type(game.Get_Player_Population) ~= 'function'
-        or type(om.GetPriorityTargets) ~= 'function'
+    then
+        return nil
+    end
+    if
+        type(om.GetPriorityTargets) ~= 'function'
         or type(gd.EnemyForces) ~= 'table'
         or type(gd.EnemyForces.Count) ~= 'function'
     then
+        return nil
+    end
+    return gd
+end
+
+local function director_rush_inputs(game, om)
+    local gd = valid_director_rush_env(game, om)
+    if gd == nil then
         return nil
     end
     local pop = tonumber(game.Get_Player_Population(om.Player)) or 0
@@ -1827,11 +1854,6 @@ local function count_manual_attack_companies(gd)
 end
 
 local function pick_unscouted_target(om, targets)
-    local candidate = targets[math.random(1, #targets)]
-    local target = type(candidate) == 'table' and candidate.target or nil
-    if target ~= nil and not om.ScoutedTargets[target] then
-        return target
-    end
     for _, entry in pairs(targets) do
         local alt = type(entry) == 'table' and entry.target or nil
         if alt ~= nil and not om.ScoutedTargets[alt] then
@@ -1841,15 +1863,7 @@ local function pick_unscouted_target(om, targets)
     return nil
 end
 
----Fallback-only `OffenseManager:ScoutCheck` fix (`OffenseManager.lua:910-952`):
----marks a target scouted and completes the initial scouting pass ONLY when `ManualAttack`
----actually dispatches a company into `GameplayData.ManualAttackCompanies` (catching stock
----`OffenseManager.lua:1556-1570`, where `ManualAttack` can return `true` after `Attack()` returns nil).
----@param om table?
----@param reinforcements number?
----@param orig_scout? fun(self: table?, reinforcements: number?): any
----@return integer
-function M.run_fallback_scout_check(om, reinforcements, orig_scout)
+local function valid_fallback_scout_om(om)
     local gd = type(om) == 'table' and om.GameplayData or nil
     local assets = type(om) == 'table' and om.Assets or nil
     if
@@ -1858,34 +1872,27 @@ function M.run_fallback_scout_check(om, reinforcements, orig_scout)
         or type(om.GetPriorityTargets) ~= 'function'
         or type(om.ManualAttack) ~= 'function'
     then
-        if type(orig_scout) == 'function' then
-            orig_scout(om, reinforcements)
-        end
-        return 0
+        return nil, nil
     end
+    return gd, assets
+end
+
+local function fallback_scout_ready(om, gd, assets, reinforcements)
     if (tonumber(om.ScoutTimer) or 0) > 0 then
         om.ScoutTimer = om.ScoutTimer - 1
-        return 0
+        return false
     end
-    if (tonumber(gd.EnemyIsAdvancing) or 0) > 0 then
-        return 0
+    if (tonumber(gd.EnemyIsAdvancing) or 0) > 0 or count_active_attackers(assets) > 0 then
+        return false
     end
-    if (assets.AttackForce:Count() + assets.RallyForce:Count()) > 0 then
-        return 0
+    local min_co = gd.ScoutingPermissionMinimumCompanies or 25
+    if (assets.DefensiveCompanies:Count() + (tonumber(reinforcements) or 0)) < min_co then
+        return false
     end
-    if
-        (assets.DefensiveCompanies:Count() + (tonumber(reinforcements) or 0))
-        < (gd.ScoutingPermissionMinimumCompanies or 25)
-    then
-        return 0
-    end
-    if count_manual_attack_companies(gd) > 0 then
-        return 0
-    end
-    local targets = om:GetPriorityTargets(false, gd.Distance_ScoutTarget, nil, true)
-    if type(targets) ~= 'table' or not next(targets) then
-        return 0
-    end
+    return count_manual_attack_companies(gd) == 0
+end
+
+local function dispatch_fallback_scouts(om, gd, targets)
     local missions = om.FirstScoutingMissionsComplete and 1 or 3
     local dispatched = 0
     for _ = 1, missions do
@@ -1899,17 +1906,43 @@ function M.run_fallback_scout_check(om, reinforcements, orig_scout)
             Target = target,
             SkipAttackSignal = true,
         })
-        local after = count_manual_attack_companies(gd)
-        if ok and after > before then
+        if ok and count_manual_attack_companies(gd) > before then
             om.ScoutedTargets[target] = true
             dispatched = dispatched + 1
         else
             break
         end
     end
+    return dispatched
+end
+
+---Fallback-only `OffenseManager:ScoutCheck` fix (`OffenseManager.lua:910-952`):
+---marks a target scouted and completes the initial scouting pass ONLY when `ManualAttack`
+---actually dispatches a company into `GameplayData.ManualAttackCompanies` (catching stock
+---`OffenseManager.lua:1556-1570`, where `ManualAttack` can return `true` after `Attack()` returns nil).
+---@param om table?
+---@param reinforcements number?
+---@param orig_scout? fun(self: table?, reinforcements: number?): any
+---@return integer
+function M.run_fallback_scout_check(om, reinforcements, orig_scout)
+    local gd, assets = valid_fallback_scout_om(om)
+    if gd == nil then
+        if type(orig_scout) == 'function' then
+            orig_scout(om, reinforcements)
+        end
+        return 0
+    end
+    if not fallback_scout_ready(om, gd, assets, reinforcements) then
+        return 0
+    end
+    local targets = om:GetPriorityTargets(false, gd.Distance_ScoutTarget, nil, true)
+    if type(targets) ~= 'table' or not next(targets) then
+        return 0
+    end
+    local dispatched = dispatch_fallback_scouts(om, gd, targets)
     if dispatched > 0 then
         om.FirstScoutingMissionsComplete = true
-        om.ScoutTimer = math.random(4, 10)
+        om.ScoutTimer = 7
     end
     return dispatched
 end
@@ -1953,26 +1986,20 @@ function M.run_offense_attack_with_deviation_fix(game, om, attack_data, orig_att
     return res
 end
 
----Fix stock `DefenseManager.lua:268/392` (`local allocated` out of scope at line 392):
----prunes depleted or permanently-failed (`AvailableReinforcements[k] <= 0`) unit classes from
----`Allocations.PreBattle.DefensiveUnits` so in-battle draws never keep picking dead rows, while
----NEVER dropping classes whose stock is still `> 0` (e.g. temporary supply shortage or blocked spawn),
----and restoring a pruned class if its stock is ever refilled (`> 0`).
----@param gd table?
----@param backup table
-function M.sync_defensive_allocations(gd, backup)
-    local allocs = type(gd) == 'table'
-            and type(gd.Allocations) == 'table'
-            and type(gd.Allocations.PreBattle) == 'table'
-            and gd.Allocations.PreBattle.DefensiveUnits
-        or nil
-    local avail = type(gd) == 'table'
-            and type(gd.AvailableReinforcements) == 'table'
-            and gd.AvailableReinforcements
-        or nil
-    if type(allocs) ~= 'table' or type(avail) ~= 'table' or type(backup) ~= 'table' then
-        return
+local function resolve_defensive_allocs(gd)
+    if type(gd) ~= 'table' then
+        return nil, nil
     end
+    local pre = type(gd.Allocations) == 'table' and gd.Allocations.PreBattle or nil
+    local allocs = type(pre) == 'table' and pre.DefensiveUnits or nil
+    local avail = gd.AvailableReinforcements
+    if type(allocs) ~= 'table' or type(avail) ~= 'table' then
+        return nil, nil
+    end
+    return allocs, avail
+end
+
+local function restore_refilled_allocs(allocs, avail, backup)
     for k, saved_weight in pairs(backup) do
         if (tonumber(avail[k]) or 0) > 0 then
             if allocs[k] == nil then
@@ -1981,6 +2008,21 @@ function M.sync_defensive_allocations(gd, backup)
             backup[k] = nil
         end
     end
+end
+
+---Fix stock `DefenseManager.lua:268/392` (`local allocated` out of scope at line 392):
+---prunes depleted or permanently-failed (`AvailableReinforcements[k] <= 0`) unit classes from
+---`Allocations.PreBattle.DefensiveUnits` so in-battle draws never keep picking dead rows, while
+---NEVER dropping classes whose stock is still `> 0` (e.g. temporary supply shortage or blocked spawn),
+---and restoring a pruned class if its stock is ever refilled (`> 0`).
+---@param gd table?
+---@param backup table
+function M.sync_defensive_allocations(gd, backup)
+    local allocs, avail = resolve_defensive_allocs(gd)
+    if allocs == nil or type(backup) ~= 'table' then
+        return
+    end
+    restore_refilled_allocs(allocs, avail, backup)
     local drop = {}
     for k, weight in pairs(allocs) do
         if weight ~= nil and (tonumber(avail[k]) or 0) <= 0 then

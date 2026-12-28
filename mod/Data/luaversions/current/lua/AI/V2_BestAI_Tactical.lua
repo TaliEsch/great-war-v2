@@ -1272,6 +1272,15 @@ function V2_BestAI_DefenseInit(self, player, gd, ai_alloc)
     return res
 end
 
+local function should_sync_def_allocs(self, s)
+    return not s.disabled
+        and is_normal_battle()
+        and type(self) == 'table'
+        and self.GamePhaseStarted == true
+        and HOST.Defense ~= nil
+        and type(HOST.Defense.sync_defensive_allocations) == 'function'
+end
+
 ---Wrap `self:`-dispatched DefenseManager:SpawnDefenders to spawn a 2-company burst during live
 ---battle when `fast_reinforce` is enabled, without re-entering stock DefenseUpdate or leaking
 ---additional `Companies:NewList` global signals.
@@ -1282,12 +1291,7 @@ end
 ---@return table?
 function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_target)
     local s = ensure_state()
-    local sync_alloc = not s.disabled
-        and is_normal_battle()
-        and type(self) == 'table'
-        and self.GamePhaseStarted == true
-        and HOST.Defense
-        and type(HOST.Defense.sync_defensive_allocations) == 'function'
+    local sync_alloc = should_sync_def_allocs(self, s)
     if sync_alloc then
         HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs)
     end

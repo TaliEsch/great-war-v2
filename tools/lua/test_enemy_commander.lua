@@ -2337,7 +2337,7 @@ local function test_offense_manager_bugfixes()
     confirm(snapped_player == 'CPU_PLAYER' and saw_dt.x == 10250 and saw_dt.y == 3850)
     confirm(dev_om.GetPriorityTargets == orig_gpt)
 
-    -- Bug 5 (DefenseManager.lua:268/392): prune <=0 classes, NEVER drop temporary-shortage >0 classes, restore on refill.
+    -- Bug 5 (DefenseManager.lua:268/392): prune <=0 classes, preserve temporary-shortage >0, restore on refill.
     local gd_a = {
         AvailableReinforcements = { DEAD = 0, SHORTAGE = 5, READY = 3 },
         Allocations = { PreBattle = { DefensiveUnits = { DEAD = 10, SHORTAGE = 20, READY = 30 } } },
