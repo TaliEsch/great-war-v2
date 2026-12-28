@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -325,6 +326,14 @@ struct GraphicsBridgeAtomicBlock {
     std::atomic<std::uint32_t> hdr_rt_format{0U};
     std::atomic<std::uint32_t> battle_frames_ok{0U};
 };
+static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
+// Size-checked optional-tail helpers: safe even if a smaller pre-graphics ABI struct is inspected.
+inline bool has_workshop_graphics_ops(const WorkshopBridgeOps* ops) {
+    constexpr DWORD kMinSize = static_cast<DWORD>(offsetof(WorkshopBridgeOps, reset_graphics_crash_stop) +
+                                                  sizeof(ops->reset_graphics_crash_stop));
+    return ops != nullptr && ops->abi == kAbi && ops->size >= kMinSize && ops->graphics_crash_stopped != nullptr &&
+           ops->reset_graphics_crash_stop != nullptr;
+}
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
 struct ObserveHost {
@@ -364,6 +373,21 @@ struct ClientHostApi {
     GraphicsBridgeAtomicBlock* graphics_bridge = nullptr;
     void (*clear_graphics_latch)() = nullptr;
 };
+inline bool has_observe_graphics_bridge(const ObserveHost* host) {
+    constexpr DWORD kMinSize =
+        static_cast<DWORD>(offsetof(ObserveHost, graphics_bridge) + sizeof(host->graphics_bridge));
+    return host != nullptr && host->abi == kAbi && host->size >= kMinSize && host->graphics_bridge != nullptr &&
+           host->graphics_bridge->abi == kGraphicsBridgeAbi &&
+           host->graphics_bridge->size >= sizeof(GraphicsBridgeAtomicBlock);
+}
+inline bool has_client_graphics_api(const ClientHostApi* host) {
+    constexpr DWORD kMinSize =
+        static_cast<DWORD>(offsetof(ClientHostApi, clear_graphics_latch) + sizeof(host->clear_graphics_latch));
+    return host != nullptr && host->abi == kClientHostAbi && host->size >= kMinSize &&
+           host->graphics_bridge != nullptr && host->clear_graphics_latch != nullptr &&
+           host->graphics_bridge->abi == kGraphicsBridgeAbi &&
+           host->graphics_bridge->size >= sizeof(GraphicsBridgeAtomicBlock);
+}
 using ClientModuleInfo = DWORD (*)(DWORD, const char*);
 using ClientModuleArm = DWORD (*)(const ClientHostApi*, HookErr*);
 struct ObserveArgs {

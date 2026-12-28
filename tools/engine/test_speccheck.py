@@ -886,6 +886,8 @@ class SpecCheckTests(unittest.TestCase):
             "client_host:key_order_or_set_mismatch",
             speccheck.verify_client_host_spec(pe, base + "unknown_flag=1\n", 1).errors,
         )
+        self.assertEqual(speccheck.run_client_host_self_test(pe, base, 1), [])
+        self.assertEqual(speccheck.run_client_host_self_test(pe, base + "enable_graphics=1\n", 1), [])
 
 
 if __name__ == "__main__":

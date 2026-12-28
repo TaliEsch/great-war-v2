@@ -22,11 +22,7 @@ bool valid_graphics_host(const tgwv2::ClientHostApi* host) {
         host->verify_prologue == nullptr || host->read_spec_key == nullptr) {
         return false;
     }
-    if (host->workshop_ext != nullptr || host->graphics_bridge == nullptr || host->clear_graphics_latch == nullptr) {
-        return false;
-    }
-    return host->graphics_bridge->abi == tgwv2::kGraphicsBridgeAbi &&
-           host->graphics_bridge->size == sizeof(tgwv2::GraphicsBridgeAtomicBlock);
+    return host->workshop_ext == nullptr && tgwv2::has_client_graphics_api(host);
 }
 
 } // namespace
