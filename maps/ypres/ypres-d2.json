@@ -498,6 +498,7 @@
     },
     {
       "id": "Y63",
+      "fade_end": true,
       "name": "Gravenstafel – Zonnebeke",
       "width_u": 240,
       "class": "tertiary",
@@ -681,6 +682,7 @@
     },
     {
       "id": "Y71",
+      "fade_start": true,
       "name": "West valley lane",
       "width_u": 120,
       "class": "track",
@@ -856,15 +858,15 @@
       "movement": "open"
     }
   ],
-  "firing_banks_xy": {
-    "S": [
-      [-5740, -5180],
-      [3860, -5180]
-    ],
-    "N": [
-      [-6700, 6020],
-      [1940, 7620]
-    ]
+  "firing_banks": {
+    "A": [-6700, -3580],
+    "B": [3860, -5180],
+    "X": [-6700, 6020],
+    "Y": [1940, 7620]
+  },
+  "woodland_clearings": {
+    "S": [[-5740, -5180], [3860, -5180]],
+    "N": [[-6700, 6020], [1940, 7620]]
   },
   "water_sources": [
     {

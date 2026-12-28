@@ -53,8 +53,8 @@
   "woods_and_water_summary": {
     "real_period_wood_pct": 2.59,
     "real_period_wood_mid_pct": 7.29,
-    "kept_blocking_wood_pct": 1.184,
-    "open_trees_pct": 0.558
+    "kept_blocking_wood_pct": 1.154,
+    "open_trees_pct": 0.557
   },
   "hqs": {
     "S": {
@@ -844,17 +844,17 @@
       "movement": "open"
     }
   ],
-  "firing_banks_xy": {
-    "S": [
-      [-8620, -5180],
-      [20, -5180],
-      [7700, -5180]
-    ],
-    "N": [
-      [-8620, 6020],
-      [-1900, 7620],
-      [8660, 9220]
-    ]
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [1940, -3580],
+    "C": [7700, -3580],
+    "X": [-8620, 6020],
+    "Y": [-1900, 7620],
+    "Z": [8660, 9220]
+  },
+  "woodland_clearings": {
+    "S": [[-8620, -5180], [20, -5180], [7700, -5180], [-9580, -3580]],
+    "N": [[-8620, 6020], [-1900, 7620], [8660, 9220]]
   },
   "water_sources": [
     {
