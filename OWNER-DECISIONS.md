@@ -2,6 +2,8 @@
 
 ## Active rules
 
+- **28 Dec · Tali via Claude, 18:39 UTC. Graphics colour.** “How about C and B. With B default and C enableable in the mod settings”. Warm (B) is the graphics add-on’s default. Neutral daylight (C) goes under Options → Mods if it works in play. Use one summer view for stock and both looks. Verify daylight white balance before launch. If neutral fails, keep Warm only and hide the setting. Leave the normal player build alone until Tali has seen the originals.
+
 - **28 Dec · Tali, 15:24 UTC. German concrete mortar.** Asked whether to raise its health from 300 to 600: “Yes fix the German mother” (voice typing for mortar). Match the Allied turret. Keep the price and the trench unchanged.
 
 - **28 Dec · Tali, 15:18 UTC. Remember the fighting in the ground and woods.** After seeing both [P240b](docs/tests/scars-look-stock.md) pictures again: “you say yes, the ground and woods will remember where the fighting was / Yes”. Build the look of picture 1: patches of churned late-war ground where troops fought, individual shell holes only at the edges. Restore the last closing record for the actual region and depth. Fall back if needed, never refuse a return because of the battle count. No pre-shelled maps, `V2_Craters.lua` or scripted `Spell_Belt` craters. Realistic only. Keep cover, sight and movement unchanged. Expose new DLL abilities to modders through Lua. Small piles of fallen men, wrecks and crosses were not in the pictures. Show Tali each before building it. No explicit gore.
