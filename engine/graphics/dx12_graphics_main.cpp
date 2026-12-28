@@ -386,9 +386,16 @@ struct ToggleReceipt {
     std::uint64_t phase = 0ULL;
 };
 
+const char* toggle_reason_label(const ToggleReceipt& rec) {
+    if (rec.from_cycle) {
+        return "cycle";
+    }
+    return rec.vk_triggered ? "vk" : "bridge";
+}
+
 void log_toggle_event(GraphicsState& st, const ToggleReceipt& rec) {
     std::array<char, 256> body{};
-    const char* reason = rec.from_cycle ? "cycle" : (rec.vk_triggered ? "vk" : "bridge");
+    const char* reason = toggle_reason_label(rec);
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
                            "event=gfx_toggle from=%u to=%u frame=%llu vk=0x%lx reason=%s elapsed_ms=%llu phase=%llu "

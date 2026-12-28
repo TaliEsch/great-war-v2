@@ -1,10 +1,12 @@
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -485,6 +487,24 @@ void run_one_frame(bool do_postfx) {
     reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[6])(nullptr, 1U);
 }
 
+std::uint8_t invoke_h01_1280x720() {
+    const auto& env = fake_env();
+    auto* const h01 =
+        reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
+                                                   std::uint64_t, std::uint64_t)>(env.detours[0]);
+    return h01(nullptr, 0x14C9D600ULL, 1280U, 720U, 0ULL, 0ULL, 0ULL);
+}
+
+bool logs_contain_all(const std::string& logs, std::span<const char* const> needles) {
+    return std::ranges::all_of(needles, [&](const char* needle) {
+        if (logs.find(needle) == std::string::npos) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
+            return false;
+        }
+        return true;
+    });
+}
+
 bool check_dx11_noop_and_off_frames() {
     auto& env = fake_env();
     run_one_frame(true);
@@ -493,10 +513,7 @@ bool check_dx11_noop_and_off_frames() {
         static_cast<void>(std::fprintf(stderr, "FAIL: DX11 no-op mutated state\n"));
         return false;
     }
-    auto* const h01 =
-        reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
-                                                   std::uint64_t, std::uint64_t)>(env.detours[0]);
-    if (h01(nullptr, 0x14C9D600ULL, 1280U, 720U, 0ULL, 0ULL, 0ULL) != 1U || env.bridge.dx12_active.load() != 1U) {
+    if (invoke_h01_1280x720() != 1U || env.bridge.dx12_active.load() != 1U) {
         static_cast<void>(std::fprintf(stderr, "FAIL: H01 init failed\n"));
         return false;
     }
@@ -639,10 +656,7 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
         static_cast<void>(FreeLibrary(mod));
         return false;
     }
-    auto* const h01 =
-        reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
-                                                   std::uint64_t, std::uint64_t)>(env.detours[0]);
-    static_cast<void>(h01(nullptr, 0x14C9D600ULL, 1280U, 720U, 0ULL, 0ULL, 0ULL));
+    static_cast<void>(invoke_h01_1280x720());
     run_one_frame(true);
     Sleep(550UL);
     run_one_frame(true);
@@ -653,22 +667,17 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
     Sleep(550UL);
     run_one_frame(true);
     static_cast<void>(FreeLibrary(mod));
-    for (const char* needle : {
-             "width=1280 height=720",
-             "cycle_ms=1000",
-             "event=gfx_toggle from=0 to=1",
-             "reason=cycle",
-             "stalled=0 af_16x=1",
-             "event=gfx_present_state state=1",
-             "pso_swaps=2 wb_applied=1 af_16x=1",
-             "event=gfx_toggle from=1 to=0",
-         }) {
-        if (env.logs.find(needle) == std::string::npos) {
-            static_cast<void>(std::fprintf(stderr, "FAIL: live timed cycle missing needle: %s\n", needle));
-            return false;
-        }
-    }
-    return true;
+    constexpr std::array<const char*, 8> kCycleNeedles = {
+        "width=1280 height=720",
+        "cycle_ms=1000",
+        "event=gfx_toggle from=0 to=1",
+        "reason=cycle",
+        "stalled=0 af_16x=1",
+        "event=gfx_present_state state=1",
+        "pso_swaps=2 wb_applied=1 af_16x=1",
+        "event=gfx_toggle from=1 to=0",
+    };
+    return logs_contain_all(env.logs, kCycleNeedles);
 }
 
 } // namespace
@@ -721,24 +730,15 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    for (const char* needle : {
-             "event=gfx_dx12_init",
-             "width=1280 height=720",
-             "event=gfx_rt_formats",
-             "event=gfx_latch_cleared",
-             "event=gfx_toggle from=0 to=1",
-             "event=gfx_present_state state=1",
-             "event=gfx_toggle from=1 to=0",
-             "event=gfx_fault",
-         }) {
-        if (env.logs.find(needle) == std::string::npos) {
-            static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
-            static_cast<void>(FreeLibrary(mod));
-            return 1;
-        }
-    }
+    constexpr std::array<const char*, 8> kBaseNeedles = {
+        "event=gfx_dx12_init",          "width=1280 height=720",
+        "event=gfx_rt_formats",         "event=gfx_latch_cleared",
+        "event=gfx_toggle from=0 to=1", "event=gfx_present_state state=1",
+        "event=gfx_toggle from=1 to=0", "event=gfx_fault",
+    };
+    const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
     static_cast<void>(FreeLibrary(mod));
-    if (!check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host)) {
+    if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host)) {
         return 1;
     }
     static_cast<void>(
