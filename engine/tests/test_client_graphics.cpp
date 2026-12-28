@@ -1,16 +1,19 @@
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "graphics/d3d12_abi.hpp"
 #include "graphics/dx12_light_wb.hpp"
 #include "graphics/dx12_sampler_af.hpp"
+#include "graphics/dx12_trial_cycle.hpp"
 #include "step.hpp"
 
 namespace {
@@ -55,6 +58,8 @@ struct FakeD3d12Env {
     std::array<SamplerDesc, tgwv2::gfx::kEngineSamplerCount> live_samplers{};
     std::array<void*, 7> detours{};
     GraphicsBridgeAtomicBlock bridge{};
+    const char* spec_trial_vk = "0x0";
+    const char* spec_trial_cycle_ms = "0";
     std::string logs;
     HRESULT removed_reason = S_OK;
     std::uint32_t latch_clears = 0U;
@@ -252,17 +257,28 @@ void clear_fake_latch() {
 }
 
 bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD out_cap, DWORD* out_len) {
+    const auto& env = fake_env();
+    const std::string_view want(key);
+    if (want == "trial_toggle_vk" || want == "trial_cycle_ms") {
+        const char* dyn = want == "trial_toggle_vk" ? env.spec_trial_vk : env.spec_trial_cycle_ms;
+        const std::size_t n = std::strlen(dyn);
+        if (n + 1U > out_cap) {
+            return false;
+        }
+        std::memcpy(out, dyn, n + 1U);
+        *out_len = static_cast<DWORD>(n);
+        return true;
+    }
     struct Kv {
         const char* k;
         const char* v;
     };
-    constexpr std::array<Kv, 53> kTable = {
+    constexpr std::array<Kv, 52> kTable = {
         {
             {.k = "schema", .v = "1"},
             {.k = "build", .v = "17044257"},
             {.k = "image_size", .v = "0x10000"},
             {.k = "log_only", .v = "0"},
-            {.k = "trial_toggle_vk", .v = "0x0"},
             {.k = "h01_init_rva", .v = "0x1000"},
             {.k = "h01_init_patch_len", .v = "5"},
             {.k = "h01_init_prologue", .v = "90909090909090909090909090909090"},
@@ -313,7 +329,6 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "tempchromaluma_ps_md5", .v = "319b4a494e2afb8cff8805ad8865e4c6"},
         },
     };
-    const std::string_view want(key);
     for (const auto& kv : kTable) {
         if (want == kv.k) {
             const std::size_t n = std::strlen(kv.v);
@@ -330,12 +345,12 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
 
 HookInstallResult fake_install_hook(const HookRequest* req) {
     auto& env = fake_env();
-    using H01Fn = std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t,
+    using H01Fn = std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
                                             std::uint64_t, std::uint64_t);
     using H02Fn =
         std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t);
     H01Fn h01_ptr =
-        &orig_h01<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t>;
+        &orig_h01<void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
     H02Fn h02_ptr = &orig_h02<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
     const std::array<unsigned long, 7> rvas = {0x1000UL, 0x1040UL, 0x1080UL, 0x10C0UL, 0x1100UL, 0x1140UL, 0x1180UL};
     const std::array<void*, 7> origs = {
@@ -472,6 +487,24 @@ void run_one_frame(bool do_postfx) {
     reinterpret_cast<void(__fastcall*)(void*, std::uint8_t)>(env.detours[6])(nullptr, 1U);
 }
 
+std::uint8_t invoke_h01_1280x720() {
+    const auto& env = fake_env();
+    auto* const h01 =
+        reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
+                                                   std::uint64_t, std::uint64_t)>(env.detours[0]);
+    return h01(nullptr, 0x14C9D600ULL, 1280U, 720U, 0ULL, 0ULL, 0ULL);
+}
+
+bool logs_contain_all(const std::string& logs, std::span<const char* const> needles) {
+    return std::ranges::all_of(needles, [&](const char* needle) {
+        if (logs.find(needle) == std::string::npos) {
+            static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
+            return false;
+        }
+        return true;
+    });
+}
+
 bool check_dx11_noop_and_off_frames() {
     auto& env = fake_env();
     run_one_frame(true);
@@ -480,10 +513,7 @@ bool check_dx11_noop_and_off_frames() {
         static_cast<void>(std::fprintf(stderr, "FAIL: DX11 no-op mutated state\n"));
         return false;
     }
-    auto* const h01 =
-        reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t,
-                                                   std::uint64_t, std::uint64_t)>(env.detours[0]);
-    if (h01(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL, 0ULL) != 1U || env.bridge.dx12_active.load() != 1U) {
+    if (invoke_h01_1280x720() != 1U || env.bridge.dx12_active.load() != 1U) {
         static_cast<void>(std::fprintf(stderr, "FAIL: H01 init failed\n"));
         return false;
     }
@@ -563,6 +593,93 @@ bool check_off_restore_and_fault() {
     return true;
 }
 
+bool check_controlled_trial_cycle() {
+    tgwv2::gfx::TrialCycleClock clk{};
+    constexpr std::uint32_t kPeriod = 15000U;
+    const auto s0 = clk.step({.now_ms = 1000ULL, .cycle_ms = kPeriod});
+    const auto s1 = clk.step({.now_ms = 15999ULL, .cycle_ms = kPeriod});
+    const auto s2 = clk.step({.now_ms = 16000ULL, .cycle_ms = kPeriod});
+    const auto s3 = clk.step({.now_ms = 30999ULL, .cycle_ms = kPeriod});
+    const auto s4 = clk.step({.now_ms = 31000ULL, .cycle_ms = kPeriod});
+    const auto s5 = clk.step({.now_ms = 63000ULL, .cycle_ms = kPeriod});
+    const auto s6 = clk.step({.now_ms = 20000ULL, .cycle_ms = kPeriod});
+    const bool first_ok = s0.active && !s0.want_enabled && !s0.transitioned && !s1.want_enabled && !s1.transitioned &&
+                          s1.elapsed_ms == 14999ULL;
+    const bool flip_ok = s2.want_enabled && s2.transitioned && !s2.stalled && s2.phase == 1ULL && s3.want_enabled &&
+                         !s3.transitioned && !s4.want_enabled && s4.transitioned && !s4.stalled && s4.phase == 2ULL;
+    const bool edge_ok = s5.stalled && s5.transitioned && s5.phase == 4ULL && !s5.want_enabled && s6.clock_reverted &&
+                         !s6.transitioned && s6.phase == 4ULL;
+    if (!first_ok || !flip_ok || !edge_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: controlled 15000ms trial cycle boundary/stall check\n"));
+        return false;
+    }
+    return true;
+}
+
+bool check_cycle_fail_closed_and_arm(DWORD (*arm_fn)(const ClientHostApi*, HookErr*), const ClientHostApi& host) {
+    auto& env = fake_env();
+    HookErr err = HookErr::kNone;
+    env.spec_trial_vk = "0x91";
+    env.spec_trial_cycle_ms = "15000";
+    const bool rejected_both = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_vk = "0x0";
+    env.spec_trial_cycle_ms = "500";
+    const bool rejected_short = arm_fn(&host, &err) == 0UL;
+    env.spec_trial_cycle_ms = "1000";
+    const bool armed_ok = arm_fn(&host, &err) == 7UL && err == HookErr::kNone;
+    if (!rejected_both || !rejected_short || !armed_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: cycle fail-closed/arm check (%d,%d,%d)\n",
+                                       static_cast<int>(rejected_both), static_cast<int>(rejected_short),
+                                       static_cast<int>(armed_ok)));
+        return false;
+    }
+    return true;
+}
+
+bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
+    HMODULE mod = LoadLibraryA(dll_path);
+    if (mod == nullptr) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: reload DLL for timed cycle failed\n"));
+        return false;
+    }
+    auto* const arm_fn =
+        reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
+    auto& env = fake_env();
+    env.logs.clear();
+    env.bridge.master_enabled.store(0U);
+    env.bridge.dx12_active.store(0U);
+    env.bridge.faulted.store(0U);
+    env.removed_reason = S_OK;
+    env.fence_signals = 0U;
+    env.sampler_writes = 0U;
+    if (arm_fn == nullptr || !check_cycle_fail_closed_and_arm(arm_fn, host)) {
+        static_cast<void>(FreeLibrary(mod));
+        return false;
+    }
+    static_cast<void>(invoke_h01_1280x720());
+    run_one_frame(true);
+    Sleep(550UL);
+    run_one_frame(true);
+    Sleep(550UL);
+    run_one_frame(true);
+    Sleep(550UL);
+    run_one_frame(true);
+    Sleep(550UL);
+    run_one_frame(true);
+    static_cast<void>(FreeLibrary(mod));
+    constexpr std::array<const char*, 8> kCycleNeedles = {
+        "width=1280 height=720",
+        "cycle_ms=1000",
+        "event=gfx_toggle from=0 to=1",
+        "reason=cycle",
+        "stalled=0 af_16x=1",
+        "event=gfx_present_state state=1",
+        "pso_swaps=2 wb_applied=1 af_16x=1",
+        "event=gfx_toggle from=1 to=0",
+    };
+    return logs_contain_all(env.logs, kCycleNeedles);
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -613,23 +730,18 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    for (const char* needle : {
-             "event=gfx_dx12_init",
-             "event=gfx_rt_formats",
-             "event=gfx_latch_cleared",
-             "event=gfx_toggle from=0 to=1",
-             "event=gfx_present_state state=1",
-             "event=gfx_toggle from=1 to=0",
-             "event=gfx_fault",
-         }) {
-        if (env.logs.find(needle) == std::string::npos) {
-            static_cast<void>(std::fprintf(stderr, "FAIL: missing log needle: %s\n", needle));
-            static_cast<void>(FreeLibrary(mod));
-            return 1;
-        }
+    constexpr std::array<const char*, 8> kBaseNeedles = {
+        "event=gfx_dx12_init",          "width=1280 height=720",
+        "event=gfx_rt_formats",         "event=gfx_latch_cleared",
+        "event=gfx_toggle from=0 to=1", "event=gfx_present_state state=1",
+        "event=gfx_toggle from=1 to=0", "event=gfx_fault",
+    };
+    const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
+    static_cast<void>(FreeLibrary(mod));
+    if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host)) {
+        return 1;
     }
     static_cast<void>(
         std::printf("test_client_graphics: ALL PASS (hooks=%lu, logs=%zu bytes)\n", hooks, env.logs.size()));
-    static_cast<void>(FreeLibrary(mod));
     return 0;
 }

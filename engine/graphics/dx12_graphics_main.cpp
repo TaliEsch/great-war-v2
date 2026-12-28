@@ -15,6 +15,7 @@
 #include "graphics/dx12_light_wb.hpp"
 #include "graphics/dx12_sampler_af.hpp"
 #include "graphics/dx12_shader_override.hpp"
+#include "graphics/dx12_trial_cycle.hpp"
 #include "graphics/embedded_shaders.hpp"
 #include "step.hpp"
 
@@ -48,6 +49,7 @@ struct GraphicsState {
     GpuFrameTimer timer{};
     SamplerAfController sampler_af{};
     PsoOverrideTable pso_override{};
+    TrialCycleClock trial_cycle{};
     std::array<void*, static_cast<std::size_t>(HookId::kCount)> trampolines{};
     GetAsyncKeyStateFn get_async_key_state = nullptr;
     bool key_fn_resolved = false;
@@ -68,6 +70,9 @@ struct GraphicsState {
     std::uint32_t last_hdr_fmt = 0U;
     std::uint32_t clean_battle_frames = 0U;
     std::uint64_t frame_count = 0ULL;
+    std::uint64_t last_cycle_elapsed_ms = 0ULL;
+    std::uint64_t last_cycle_phase = 0ULL;
+    bool last_cycle_stalled = false;
 };
 
 GraphicsState& gfx_state() {
@@ -146,11 +151,14 @@ template <std::size_t N> void emit_gfx_buf(GraphicsState& st, const std::array<c
 }
 
 void log_gfx_state(GraphicsState& st, const char* event_name) {
-    std::array<char, 224> body{};
+    std::array<char, 256> body{};
     emit_gfx_buf(st, body,
                  _snprintf(body.data(), body.size(),
-                           "event=%s state=%u frame=%llu pso_swaps=%u wb_applied=%u af_16x=%u gpu_us=%u", event_name,
-                           st.active_enabled ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
+                           "event=%s state=%u frame=%llu elapsed_ms=%llu phase=%llu stalled=%u pso_swaps=%u "
+                           "wb_applied=%u af_16x=%u gpu_us=%u",
+                           event_name, st.active_enabled ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
+                           static_cast<unsigned long long>(st.last_cycle_elapsed_ms),
+                           static_cast<unsigned long long>(st.last_cycle_phase), st.last_cycle_stalled ? 1U : 0U,
                            st.frame_pso_swaps, st.frame_wb_applied ? 1U : 0U, st.sampler_af.active_16x() ? 1U : 0U,
                            st.last_gpu_us));
 }
@@ -368,12 +376,34 @@ bool read_or_flip_master_enabled(GraphicsState& st, bool vk_triggered) {
     return st.trial_enabled;
 }
 
-void log_toggle_event(GraphicsState& st, bool prev, bool want, bool vk_triggered) {
-    std::array<char, 192> body{};
+struct ToggleReceipt {
+    bool prev = false;
+    bool want = false;
+    bool vk_triggered = false;
+    bool from_cycle = false;
+    bool stalled = false;
+    std::uint64_t elapsed_ms = 0ULL;
+    std::uint64_t phase = 0ULL;
+};
+
+const char* toggle_reason_label(const ToggleReceipt& rec) {
+    if (rec.from_cycle) {
+        return "cycle";
+    }
+    return rec.vk_triggered ? "vk" : "bridge";
+}
+
+void log_toggle_event(GraphicsState& st, const ToggleReceipt& rec) {
+    std::array<char, 256> body{};
+    const char* reason = toggle_reason_label(rec);
     emit_gfx_buf(st, body,
-                 _snprintf(body.data(), body.size(), "event=gfx_toggle from=%u to=%u frame=%llu vk=0x%lx af_16x=%u",
-                           prev ? 1U : 0U, want ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
-                           vk_triggered ? st.spec.trial_toggle_vk : 0UL, st.sampler_af.active_16x() ? 1U : 0U));
+                 _snprintf(body.data(), body.size(),
+                           "event=gfx_toggle from=%u to=%u frame=%llu vk=0x%lx reason=%s elapsed_ms=%llu phase=%llu "
+                           "stalled=%u af_16x=%u",
+                           rec.prev ? 1U : 0U, rec.want ? 1U : 0U, static_cast<unsigned long long>(st.frame_count),
+                           rec.vk_triggered ? st.spec.trial_toggle_vk : 0UL, reason,
+                           static_cast<unsigned long long>(rec.elapsed_ms), static_cast<unsigned long long>(rec.phase),
+                           rec.stalled ? 1U : 0U, st.sampler_af.active_16x() ? 1U : 0U));
 }
 
 void sync_sampler_af(GraphicsState& st, bool want) {
@@ -387,8 +417,51 @@ void sync_sampler_af(GraphicsState& st, bool want) {
     }
 }
 
+void apply_desired_state(GraphicsState& st, bool want) {
+    if (want == st.active_enabled) {
+        return;
+    }
+    sync_sampler_af(st, want);
+    st.active_enabled = want;
+    st.wb_force_dirty = true;
+}
+
+void poll_cycle_and_sync_state(GraphicsState& st) {
+    const TrialCycleStep step = st.trial_cycle.step({
+        .now_ms = GetTickCount64(),
+        .cycle_ms = static_cast<std::uint32_t>(st.spec.trial_cycle_ms),
+    });
+    const bool stalled = step.stalled || step.clock_reverted;
+    st.last_cycle_elapsed_ms = step.elapsed_ms;
+    st.last_cycle_phase = step.phase;
+    st.last_cycle_stalled = stalled;
+    const bool want = step.want_enabled;
+    if (has_client_graphics_api(&st.host)) {
+        st.host.graphics_bridge->master_enabled.store(want ? 1U : 0U, std::memory_order_release);
+    }
+    if (!step.transitioned && !stalled && want == st.active_enabled) {
+        return;
+    }
+    const bool prev = st.active_enabled;
+    apply_desired_state(st, want);
+    st.pending_present_receipt = true;
+    log_toggle_event(st, {
+                             .prev = prev,
+                             .want = want,
+                             .vk_triggered = false,
+                             .from_cycle = true,
+                             .stalled = stalled,
+                             .elapsed_ms = step.elapsed_ms,
+                             .phase = step.phase,
+                         });
+}
+
 void poll_toggle_and_sync_state(GraphicsState& st) {
     if (st.host.is_dry_run) {
+        return;
+    }
+    if (st.spec.trial_cycle_ms != 0UL) {
+        poll_cycle_and_sync_state(st);
         return;
     }
     const bool vk_triggered = poll_trial_toggle_edge(st);
@@ -397,14 +470,10 @@ void poll_toggle_and_sync_state(GraphicsState& st) {
         return;
     }
     const bool prev = st.active_enabled;
-    if (want != st.active_enabled) {
-        sync_sampler_af(st, want);
-        st.active_enabled = want;
-        st.wb_force_dirty = true;
-    }
+    apply_desired_state(st, want);
     // Always emit toggle + next-present receipt on every keypress, even if state/effect was unchanged.
     st.pending_present_receipt = true;
-    log_toggle_event(st, prev, want, vk_triggered);
+    log_toggle_event(st, {.prev = prev, .want = want, .vk_triggered = vk_triggered});
 }
 
 void capture_stock_samplers(GraphicsState& st) {
@@ -428,13 +497,14 @@ void publish_dx12_init_telemetry(GraphicsState& st, bool dxr11, std::uint32_t wi
     }
     const std::uint32_t embedded_cnt =
         (kEmbeddedToneMapPs.size >= 32U ? 1U : 0U) + (kEmbeddedTempChromaLumaPs.size >= 32U ? 1U : 0U);
-    std::array<char, 224> body{};
+    std::array<char, 256> body{};
     emit_gfx_buf(
         st, body,
         _snprintf(body.data(), body.size(),
-                  "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u af_stock=%u log_only=%lu",
+                  "event=gfx_dx12_init dxr11=%u width=%u height=%u timer=%u shaders=%u af_stock=%u log_only=%lu "
+                  "cycle_ms=%lu",
                   dxr11 ? 1U : 0U, width, height, st.timer.ready() ? 1U : 0U, embedded_cnt,
-                  st.sampler_af.stock_captured() ? 1U : 0U, st.spec.log_only));
+                  st.sampler_af.stock_captured() ? 1U : 0U, st.spec.log_only, st.spec.trial_cycle_ms));
 }
 
 void on_dx12_init_complete(GraphicsState& st, std::uint32_t width, std::uint32_t height) {
@@ -508,11 +578,12 @@ LightWbOffsets build_light_wb_offsets(const ClientGraphicsSpec& spec) {
 }
 
 template <typename... Args>
-std::uint8_t __fastcall detour_h01_init(void* self, std::uint32_t width, std::uint32_t height, Args... rest) {
-    using OrigFn = std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, Args...);
+std::uint8_t __fastcall detour_h01_init(void* arg1, std::uint64_t arg2, std::uint32_t width, std::uint32_t height,
+                                        Args... rest) {
+    using OrigFn = std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, Args...);
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<OrigFn>(st, HookId::kH01Init);
-    const std::uint8_t ok = orig != nullptr ? orig(self, width, height, rest...) : 0U;
+    const std::uint8_t ok = orig != nullptr ? orig(arg1, arg2, width, height, rest...) : 0U;
     if (ok != 0U && st.armed.load(std::memory_order_acquire) && !st.faulted.load(std::memory_order_acquire)) {
         on_dx12_init_complete(st, width, height);
     }
@@ -675,11 +746,11 @@ bool preflight_all_hooks(const ClientHostApi& host, const ClientGraphicsSpec& sp
 }
 
 bool install_all_hooks(GraphicsState& st, HookErr& out_err) {
-    using H01InstFn = std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t,
+    using H01InstFn = std::uint8_t(__fastcall*)(void*, std::uint64_t, std::uint32_t, std::uint32_t, std::uint64_t,
                                                 std::uint64_t, std::uint64_t);
     using H02InstFn =
         std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t);
-    H01InstFn h01_fn = &detour_h01_init<std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t>;
+    H01InstFn h01_fn = &detour_h01_init<std::uint64_t, std::uint64_t, std::uint64_t>;
     H02InstFn h02_fn = &detour_h02_resize<std::uint64_t, std::uint64_t, std::uint64_t>;
     const std::array<void*, static_cast<std::size_t>(HookId::kCount)> detours = {
         reinterpret_cast<void*>(h01_fn),
