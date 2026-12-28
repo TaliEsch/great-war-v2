@@ -4,6 +4,28 @@ Isolated Copy 2 skirmish-only TEST kit (`V2-TEST-scars-look-<rev>.zip`, exact 42
 
 **Server only.** Use the eight server files with the checked-in `bridge.spec` and `carryover.spec` both at `log_only=1`. The host refuses mixed modes. Logging and registration of the before-cache callback are available without live writes. Check the actual receipts: registering a callback does not prove the skirmish triggered it.
 
+## 28 December · stop on the loading screen
+
+Do not launch this kit again. Drop the spell objects and timed placement. Use an existing late-war battlefield for the next comparison. Its damage setting and the units available are separate choices. The earlier instructions below describe intended observations, not results.
+
+On `e513eb9d` the player activated the General mod alone and chose the Allies, Summer and the Infantry template. **Destruction Level** stayed at **Early War** after both arrows. Do not use that label as evidence of the technology available in battle. The start at 07:34:14 UTC led to an error dialog, not a deployment view. The last original is `04_battle_load.png` at 07:34:53. Tester2 logged STOP at 07:35:02, left the dialog alone and closed through the guard. Zero programs remained at 07:37:12. There is no ground, tank, AI or frame-rate observation.
+
+The server loaded the bridge, both script hosts and the 18 tactical scripts. At 07:34:23.631, after the ready message, it logged the creation of `V2_TEST_SCAR_SPELL_BELT` (object 55). The last record starts network initialisation for that object (6366). The client stayed at 90% and retried contact. This identifies the last recorded operation, not the failing instruction. The campaign has neither this object nor the scene script. The shared tank changes affect nine existing tanks. None had spawned.
+
+The build files and settings were restored, but one mod remained enabled in the isolated test profile. At 07:51 UTC Claude confirmed a one-time guarded repair. Only the Mods section changed, back to its previous zero count. Settings stayed identical. Both copies were closed and stock. Check the enabled count on withdrawal, not just the files.
+
+## Next comparison · ordinary shell fire
+
+Use **French Countryside, Late War** (`FAR_30X22_MAP_01`) once. Keep its own ground, units and orders. Only change the surface events the chosen barrage actually fires. No scripted placements, map edits, AI or tank changes.
+
+Photograph the German groups and single British bodies, wrecks and shell cases, broken poles and dead trees, flat crater marks and sculpted craters. No British groups on this field. Keep pictures private and exclude anything showing explicit gore from the proposed set. At normal distance, halfway in and close, compare clear ground before an ordinary barrage, immediately after and at the same angle three minutes later. Before a normal exit, switch the mod off and confirm it is no longer loaded. On error stop instead, without another click.
+
+The offline reading of build 17044257 is that zero fade time stops both fading and expiry. There is no general limit on the number of marks. Use zero only for this short comparison. Visibility in one battle is not persistence. Tali reviews the pictures before work on saving or drawing marks resumes.
+
+## Retired scene · how to interpret the log
+
+Keep the two failure stages separate. The [grid comparison](sector-preview.md) loaded this field under different conditions. The look kit adds XML at load. Only after the tactical preparation event does the [wrapper](../../tools/lua/V2_TESTScarsLook.lua) schedule its first scene, two seconds later. Its scene count follows the entire batch. A missing count alone cannot tell us whether creation started. Do not infer a missing asset, a failed AI or a healthy client from a server attachment.
+
 ## Purpose
 Combines the Battle Scars visual/engine questions (`flags/SCARS-PLAN.md`), stock `#960` tank visual fixes (`V2_TankArmorSupport.xml`), and incidental stock late-war tactical AI specialist observations (`V2_BestAI_Tactical.lua` + `V2_AI_UnitTraits.lua` bound via `AIDefaultPersonalities.xml` `Balanced` with stock `BalancedStrategic` untouched) in **one cold Copy 2 launch** before any save or client DLL scar code is built. All placed scars, wood props, fallen soldiers, and debris are **framed look-test candidates only** — neither recorded from live combat nor persisted across battles:
 
