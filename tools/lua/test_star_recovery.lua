@@ -394,7 +394,10 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     StarUI._reset_for_test()
 
     local scene, info = h.make_strategic_scene()
-    expect(StarUI.attach(scene, { lazy = pggame, trace = h.trace }) == true, 'StarUI attaches cleanly to Strategic_UI')
+    expect(
+        StarUI.attach(scene, { lazy = pggame, trace = h.trace }) == true,
+        'StarUI attaches cleanly to Strategic_UI'
+    )
     local st = assert(StarUI.get_active_state(), 'active state after attach')
     expect(st.label == nil and h.clone_calls == 0, 'binds early and defers label clone until needed')
     expect(#h.sent_to_server == 1 and h.sent_to_server[1].msg == StarRecovery.MSG_REQ, 'requests initial sync')
@@ -523,7 +526,10 @@ local function test_client_ui_scene_link_reload_and_unhidden()
             return nil
         end,
     }
-    expect(StarUI.attach(broken, { lazy = pggame, trace = h.trace }) == false, 'nil Get_Scene_Link fails closed')
+    expect(
+        StarUI.attach(broken, { lazy = pggame, trace = h.trace }) == false,
+        'nil Get_Scene_Link fails closed'
+    )
     expect(h.has_trace('attach_fail no_info_scene'), 'logs attach_fail reason')
     for _ = 1, 30 do
         expect(not StarUI.attach(broken, { lazy = pggame, trace = h.trace }), 'bad scene remains closed')
@@ -533,7 +539,10 @@ local function test_client_ui_scene_link_reload_and_unhidden()
     -- 2. GUISceneReference + Component_Unhidden lazily lays out and reveals when C++ unhides panel/stars.
     local scene1, info1, info_ref1 = h.make_strategic_scene()
     info_ref1:Set_Hidden(true)
-    expect(StarUI.attach(scene1, { lazy = pggame, trace = h.trace }) == true, 'attaches via GUISceneReference:Get_Scene_Link')
+    expect(
+        StarUI.attach(scene1, { lazy = pggame, trace = h.trace }) == true,
+        'attaches via GUISceneReference:Get_Scene_Link'
+    )
     local st1 = assert(StarUI.get_active_state(), 'active state after scene1 attach')
     expect(st1.info_ref == info_ref1 and st1.info_scene == info1, 'stores both ref and link')
 
@@ -561,7 +570,10 @@ local function test_client_ui_scene_link_reload_and_unhidden()
     -- 3. Same-round new Strategic_UI scene (manual reload / campaign switch) invalidates cached_snapshot!
     local scene2, info2 = h.make_strategic_scene()
     info2.kids.TerritoryHeaderMorale_Text.no_formatted_text = true
-    expect(StarUI.attach(scene2, { lazy = pggame, trace = h.trace }) == true, 're-attaches to new Strategic_UI scene')
+    expect(
+        StarUI.attach(scene2, { lazy = pggame, trace = h.trace }) == true,
+        're-attaches to new Strategic_UI scene'
+    )
     local st2 = assert(StarUI.get_active_state(), 'active state after scene2 attach')
     expect(StarUI.get_cached_snapshot() == nil, 'clears stale cached_snapshot across new Strategic_UI scene')
     expect(#h.sent_to_server == 2 and h.sent_to_server[2].msg == StarRecovery.MSG_REQ, 'requests fresh sync')
@@ -863,7 +875,19 @@ local function test_strategic_ai_producer_and_relay()
     Server._reset_for_test()
 end
 
-local function load_best_ai_strat()
+local function load_best_ai_strat(env, sim, hm_ud)
+    -- Build 17044257 re-executes the stock entry. Reusing its old table here would
+    -- stack yesterday's wrapper on the new one and send the same forecast twice.
+    env.TGWStrategicAI = {
+        HeatMap = hm_ud,
+        HeatMapSize = 1,
+        GameRound = 16,
+        OnAIHeatMapFinished = function()
+            sim.stock_calls = sim.stock_calls + 1
+        end,
+        StrategicAttackFinished = function() end,
+    }
+    env.InitializeAI = function() end
     package.loaded['AI.TGWStrategicAI'] = true
     package.loaded['AI.V2_BestAI_Strategic'] = nil
     local chunk, err = loadfile('mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua')
@@ -880,6 +904,7 @@ local function make_p244a_env(h, pggame)
         month = 5,
         generate_hm_calls = 0,
         pushed = 0,
+        stock_calls = 0,
         hm_backing = {
             [0] = { RegionID = 19, CurStars = 3, MaxStars = 4, AttackedThisTurn = false, Surrounded = false },
         },
@@ -939,14 +964,6 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
             sim.generate_hm_calls = sim.generate_hm_calls + 1
         end,
     }
-    env.TGWStrategicAI = {
-        HeatMap = hm_ud,
-        HeatMapSize = 1,
-        GameRound = 16,
-        OnAIHeatMapFinished = function() end,
-        StrategicAttackFinished = function() end,
-    }
-    env.InitializeAI = function() end
     env.V2_BestAI_StratState = { disabled = false }
     env.Register_GUI_Event_Signal = function(event_name, widget, fn)
         h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
@@ -954,10 +971,13 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
     StarUI._reset_for_test()
 
     -- Phase 09: mid-turn manual load (round=0 at attach, dirty server, zero HeatMapFinished).
-    load_best_ai_strat()
+    load_best_ai_strat(env, sim, hm_ud)
     local scene09, _, info_ref09 = h.make_strategic_scene()
     info_ref09:Set_Hidden(true)
-    expect(StarUI.attach(scene09, { lazy = pggame, trace = h.trace }) == true, '09 attaches early while hidden and round=0')
+    expect(
+        StarUI.attach(scene09, { lazy = pggame, trace = h.trace }) == true,
+        '09 attaches early while hidden and round=0'
+    )
     sim.round = 16
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     info_ref09:Set_Hidden(false)
@@ -969,10 +989,13 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
     expect(h.has_trace('hide no_snapshot round=16'), '09 logs bounded no_snapshot reason')
 
     -- Phase 34: human tactical return (same round 16, fresh Strategic_UI + dirty server).
-    load_best_ai_strat()
+    load_best_ai_strat(env, sim, hm_ud)
     local scene34, _, info_ref34 = h.make_strategic_scene()
     info_ref34:Set_Hidden(true)
-    expect(StarUI.attach(scene34, { lazy = pggame, trace = h.trace }) == true, '34 attaches cleanly after tactical return')
+    expect(
+        StarUI.attach(scene34, { lazy = pggame, trace = h.trace }) == true,
+        '34 attaches cleanly after tactical return'
+    )
     h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
     info_ref34:Set_Hidden(false)
     h.fire_gui_signal('Component_Unhidden', info_ref34)
@@ -1010,6 +1033,7 @@ local function test_p244a_dirty_load_return_and_end_turn_refresh()
     local st34 = assert(StarUI.get_active_state(), 'active state after end-turn refresh')
     expect(
         sim.pushed == 1
+            and sim.stock_calls == 1
             and sim.generate_hm_calls == 0
             and st34.label ~= nil
             and st34.label.hidden == false
