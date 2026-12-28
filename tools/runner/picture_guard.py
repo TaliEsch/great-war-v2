@@ -1,4 +1,4 @@
-"""Render the private P243b Copy 2 admission check in memory only. No install or launch."""
+"""Render the private P243c Copy 2 admission check in memory only. No install or launch."""
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from tools.runner.guard_files import digest, require
 
 PREVIOUS = "0bc3e89858a4176258b9d69ed1a93ec001df50ac7db24cc9db84e89557508cc0"
 
-PICTURE = r"""PICTURE_RUN = "P243b"
+PICTURE = r"""PICTURE_RUN = "P243c"
 PICTURE_SPEC = "client_graphics.spec"
 PICTURE_HOST = "@HOST_DIGEST@"
 
