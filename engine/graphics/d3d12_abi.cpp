@@ -1,0 +1,41 @@
+#include "graphics/d3d12_abi.hpp"
+
+#include <cstddef>
+
+namespace tgwv2::d3d12 {
+
+// Verify exact Win64 MSVC ABI field offsets for structures shared with the engine and D3D12 runtime.
+static_assert(offsetof(SamplerDesc, mip_lod_bias) == 16U);
+static_assert(offsetof(SamplerDesc, max_anisotropy) == 20U);
+static_assert(offsetof(SamplerDesc, border_color) == 28U);
+static_assert(offsetof(SamplerDesc, max_lod) == 48U);
+
+static_assert(offsetof(ResourceDesc, alignment) == 8U);
+static_assert(offsetof(ResourceDesc, width) == 16U);
+static_assert(offsetof(ResourceDesc, height) == 24U);
+static_assert(offsetof(ResourceDesc, depth_or_array_size) == 28U);
+static_assert(offsetof(ResourceDesc, mip_levels) == 30U);
+static_assert(offsetof(ResourceDesc, format) == 32U);
+static_assert(offsetof(ResourceDesc, sample_desc) == 36U);
+static_assert(offsetof(ResourceDesc, layout) == 44U);
+static_assert(offsetof(ResourceDesc, flags) == 48U);
+
+static_assert(offsetof(ResourceBarrier, transition) == 8U);
+static_assert(offsetof(ResourceTransitionBarrier, subresource) == 8U);
+static_assert(offsetof(ResourceTransitionBarrier, state_before) == 12U);
+static_assert(offsetof(ResourceTransitionBarrier, state_after) == 16U);
+
+static_assert(offsetof(ComputePipelineStateDesc, cs) == 8U);
+static_assert(offsetof(ComputePipelineStateDesc, node_mask) == 24U);
+static_assert(offsetof(ComputePipelineStateDesc, cached_pso) == 32U);
+static_assert(offsetof(ComputePipelineStateDesc, flags) == 48U);
+
+static_assert(offsetof(ShaderResourceViewDesc, shader_4_component_mapping) == 8U);
+static_assert(offsetof(ShaderResourceViewDesc, tex2d) == 16U);
+static_assert(offsetof(UnorderedAccessViewDesc, tex2d) == 8U);
+
+bool abi_layout_verified() {
+    return sizeof(ResourceDesc) == 56U && sizeof(SamplerDesc) == 52U && sizeof(ResourceBarrier) == 32U;
+}
+
+} // namespace tgwv2::d3d12
