@@ -11,7 +11,7 @@ from zipfile import ZipFile
 from tools import finish
 from tools.twwf import game_data, trench_shock_test
 from tools.twwf import package as pkg
-from tools.twwf.tests import registered
+from tools.twwf.tests import isolated_finish, read_tracked, registered
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -66,6 +66,8 @@ class TrenchShockTest(unittest.TestCase):
             raw.replace(b'network="server"', b'network="client"'),
             raw.replace(b">1<", b">0<"),
             raw.replace(b">1<", b">10<"),
+            raw.replace(b"<ObjectTypeList>", b'<ObjectTypeList Extra="true">'),
+            raw.replace(b">1<", b">1<TrenchDamagePerSecond>9</TrenchDamagePerSecond><"),
             raw.replace(b"COMPANY_Infantry_British_Raider", b"COMPANY_Infantry_Indian_Raider"),
             raw.replace(
                 b"</CompanyComponent>",
@@ -95,10 +97,7 @@ class TrenchShockTest(unittest.TestCase):
             trench_shock_test.check_stock(Path(sample) / "ModTools/src")
 
     def test_isolated_payload_and_xml_validation(self):
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        with patch.object(pkg, "snapshot", side_effect=fake_snapshot):
+        with patch.object(pkg, "snapshot", side_effect=read_tracked()):
             files = trench_shock_test.payload("0" * 40)
 
         self.assertEqual(tuple(sorted(files)), trench_shock_test.EXPECTED_FILES)
@@ -128,27 +127,15 @@ class TrenchShockTest(unittest.TestCase):
     def test_seal_trench_shock_via_finish(self):
         rev = "c" * 40
 
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        def fake_git(*args):
-            if args[0] == "show" and ":" in args[1]:
-                return (ROOT / args[1].split(":", 1)[1]).read_bytes()
-            raise AssertionError(f"unexpected git call: {args}")
-
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp)
-            work = fake_root / "work"
-            _write_stock_fixture(work / "game/ModTools/src")
-            with (
-                patch.object(pkg, "ROOT", fake_root),
-                patch.object(pkg, "WORK", work),
-                patch.object(Path, "cwd", return_value=fake_root),
-                patch.object(pkg, "revision", return_value=rev) as rev_mock,
-                patch.object(pkg, "snapshot", side_effect=fake_snapshot),
-                patch.object(pkg, "git", side_effect=fake_git),
-                patch.object(game_data, "check_xml", return_value=1) as xml_mock,
-            ):
+            _write_stock_fixture(fake_root / "work/game/ModTools/src")
+            with isolated_finish(
+                pkg,
+                fake_root,
+                rev,
+                extra_patches=(patch.object(game_data, "check_xml", return_value=1),),
+            ) as (work, rev_mock, (xml_mock,)):
                 rel, digest = finish.build(winner="trench-shock", scale=None)
             rev_mock.assert_called_once_with(trench_shock_test.GUIDE)
             self.assertEqual(rel.name, f"V2-TEST-trench-shock-{rev[:12]}.zip")
@@ -162,6 +149,12 @@ class TrenchShockTest(unittest.TestCase):
                     "V2_TEST trench-shock",
                 )
                 trench_shock_test.check_rule(bundle.read("V2_TEST/" + trench_shock_test.XML_PATH))
+
+    def test_cli_trench_shock(self):
+        parsed = finish.parse_args(["--TEST", "trench-shock"])
+        self.assertEqual(parsed.winner, "trench-shock")
+        self.assertIsNone(parsed.scale)
+        self.assertIsNone(parsed.multiplier)
 
 
 load_tests = registered(TrenchShockTest)

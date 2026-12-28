@@ -1,4 +1,4 @@
-"""Seal the isolated private TEST archive for Trench Shock (raider morale shock, no extra kills)."""
+"""Seal the isolated private TEST archive for Trench Shock (raider morale shock, unchanged physical rate)."""
 
 import os
 import tempfile
@@ -48,7 +48,7 @@ def check_stock(src: Path) -> None:
 def check_rule(xml_bytes: bytes) -> None:
     """Verify V2_TrenchShock.xml sets only TrenchMoraleDamagePerSecond=1 on British Raiders."""
     root = ET.fromstring(xml_bytes)
-    pkg.require(root.tag == "ObjectTypeList")
+    pkg.require(root.tag == "ObjectTypeList" and not root.attrib)
     (obj,) = list(root)
     pkg.require(obj.tag == "ObjectTypeClass" and obj.attrib == {"Name": TARGET_COMPANY, "Modify": ""})
     (comp,) = list(obj)
@@ -57,12 +57,13 @@ def check_rule(xml_bytes: bytes) -> None:
     pkg.require(
         morale.tag == "TrenchMoraleDamagePerSecond"
         and morale.attrib == {"network": "server"}
+        and len(morale) == 0
         and (morale.text or "").strip() == TRIAL_MORALE_DPS
     )
 
 
 def payload(rev: str) -> dict[str, bytes]:
-    """Assemble the isolated 4-file Trench Shock TEST payload with zero lethality changes."""
+    """Assemble the isolated 4-file Trench Shock TEST payload with the stock physical rate."""
     source = pkg.snapshot(rev, ["mod/" + pkg.META])
     xml_bytes = trench_shock_xml()
     check_rule(xml_bytes)
@@ -73,7 +74,7 @@ def payload(rev: str) -> dict[str, bytes]:
     pkg._test_identity(
         files,
         "trench-shock",
-        "Verify British Raider melee shakes morale (rate 1 vs stock 0) with no extra kills (rate 8 unchanged).",
+        "British Raiders deal 1 morale damage per second in trench combat. Physical damage stays at 8.",
         "TRENCH SHOCK",
         "RAIDER MELEE    /    MORALE ONLY",
     )
