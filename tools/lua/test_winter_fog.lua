@@ -132,7 +132,7 @@ local function run_unit_tests()
         return 0.1
     end
     load_chunk(entry_path, env)
-    local bound = assert(env.V2_TEST_SelectWinterWeather)
+    local bound = assert(env.V2_TEST_SelectWinterWeather, 'weather method not registered')
     assert(bound == fake_ai.SelectWeatherType and bound ~= orig, 'install succeeds')
     load_chunk(entry_path, env)
     assert(fake_ai.SelectWeatherType == bound, 'second install is idempotent')
@@ -309,7 +309,8 @@ local function run_seasonal_grid_and_wrapper_replay()
         end
         assert(
             ai.SelectWeatherType ~= before.SelectWeatherType
-                and ai.SelectWeatherType == env.V2_TEST_SelectWinterWeather
+                and ai.SelectWeatherType == env.V2_TEST_SelectWinterWeather,
+            'fresh script must index its own winter method'
         )
         return env
     end
@@ -340,10 +341,11 @@ local function run_seasonal_grid_and_wrapper_replay()
     local second = fresh_vm()
     local _, registry = global_functions(second)
     local ai = second.TGWStrategicAI
-    ai.SelectWeatherType = assert(registry[index])
+    ai.SelectWeatherType = assert(registry[index], 'saved callback index missing on reload')
     assert(
         ai.SelectWeatherType == second.V2_TEST_SelectWinterWeather
-            and ai.SelectWeatherType ~= first.TGWStrategicAI.SelectWeatherType
+            and ai.SelectWeatherType ~= first.TGWStrategicAI.SelectWeatherType,
+        'restored method must come from the second VM'
     )
     ai.WEATHER_CHANCE_WINTER_FOG = chance
     assert(ai:SelectWeatherType(12) == Data.heavy_fog, 'December fog lost on tactical return')
