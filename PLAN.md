@@ -77,7 +77,7 @@ Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239
 
 Try five changes separately before including any in a player build:
 
-1. Give Legion Sappers the final grenade range upgrade.
+1. Give [Legion Sappers](docs/tests/sappers.md) the final grenade range upgrade. P242a showed neither throw. Locate a gun post first. Infantry in a trench will not trigger the ability.
 2. Let winter weather bring fog instead of always bringing a blizzard.
 3. Let trench raiders shake morale without extra kills.
 4. Let rain fall in showers.

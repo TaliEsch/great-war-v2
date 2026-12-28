@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[Legion Sappers](docs/tests/sappers.md), P242a · range open.** On Ridgeline both companies deployed and the stationary FT showed its ring. No exposed gun post or grenade throw. Tester2 could not issue the move order. Gemini confirmed the server loaded both changes cleanly. Deactivation overwrote the client log. Both copies returned to stock. Rehearse the order and identify the target before another visit.
+
 28 Dec · **[Bois des Caures](docs/tests/sector-preview.md), P241b · client refused a real trench.** On the German return to Verdun, the whole held sector turned orange. One Basic trench click outside both circles cost nothing. A rear trench cost 2 Supply and stood at Begin. Claude, Flags and Gemini confirmed prevention at the client, not a server veto. Both flags survived. The field heading was missing. No separate mechanic credit.
 
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239c · Cancel and General restored.** On `7bd1c5ef`, the full warning was visible and Cancel left Hello off. General deactivated the test. OTT passed the visual correction with cosmetic notes. Claude confirmed the warning and Cancel. Gemini confirmed no example started, no stored error and both copies stock. No player promotion.
