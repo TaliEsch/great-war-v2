@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Retain the long rides and the clearings between the Ourscamps stands. No play claim.
 11. 1 traced reaches. The Dordonne is passable.
+
+## Saved field · 28 December 2026
+
+`maps2-noyonb`. [Six layer hashes](land.json). Mesh 15: 456,804 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009848 units.
+The editor kept the source bounds. No restoration was needed.
+
+SHARED SOB before Save As: `14c0557b2949bb4ae0c877a4ab052074055aa034fd31482530f49a6bfc23ca8e`.
+Raw saved SHARED SOB: `4057299afe0aff6c2cc123b8449ac0c151985ebe796fd091a9b45c58fba41cf4`.
