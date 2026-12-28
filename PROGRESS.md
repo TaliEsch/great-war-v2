@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **River and Fields, P243b · lighting still on hold.** DirectX 12, GTX 1660 SUPER, 1280×720 full screen, all six details Ultra High, FSR 1.0 off. The same view went off → on → off (05, 08, 11). The logs confirm two shader swaps and 16× filtering, but no white balance. Gemini saw clearer detail in dark areas. Claude and Graphics saw sharper tracks but rejected the yellow-green grass and flatter shadows. Tali also rejected the colour. The pictures do not establish the cause. Both copies returned to stock. All 358 display fields matched.
+
 28 Dec · **[Metz to Verdun](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), P244a.** The attack heading and the four-company limit fit together and cleared at Begin. Each army recaptured a home point. Cease Fire froze zero away flags before close. The return cleared both old flags. No recovery date appeared on selected Verdun before or after combat. No new mechanic credit.
 
 28 Dec · **River and Fields, P243a · all four pictures show the effects off.** DirectX 12 ran at 1280×720 on the GTX 1660 SUPER, six Ultra High settings, FSR 1.0 off. Gemini found both one-millisecond key taps in the game log. The add-on missed both between frames. All 70 samples recorded the stock look. Its first log line also gave the wrong screen size. No comparison to show Tali. Both copies returned to stock and all 358 display fields matched.
