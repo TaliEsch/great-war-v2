@@ -1,0 +1,527 @@
+{
+  "schema_version": "1.1",
+  "map_id": "lille-d0",
+  "leaf": "V2_LILLE_D0_FAUQUISSART_1916",
+  "region": {
+    "slug": "lille",
+    "name": "Lille",
+    "region_id": 43,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 110.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Fauquissart",
+  "previous_map": null,
+  "battle_summary": "The cottages along the Picantin road offer a covered approach to Fauquissart. Beyond them the fields lie open to the Layes. Cross by the Delval road or push directly across the meadows beyond the mill lane.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [686883.618, 7057233.927]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-3820, -13180],
+      "reason": "Behind the bend of Rue Plate, with the Bannois crossing to the left and the mill lane to the right.",
+      "elevation_m": 18.87
+    },
+    "N": {
+      "xy": [1460, 11620],
+      "reason": "In the pasture between the Layes and the bend of the lane behind La Vallée, clear of both crossings.",
+      "elevation_m": 19.83
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5620, -4480],
+        "reason": "In the fields between the head of the Bannois and the cottages on the Picantin road.",
+        "elevation_m": 18.81
+      },
+      "B": {
+        "xy": [4860, -5580],
+        "reason": "Beside the approach from the old mill to the Fauquissart crossroads.",
+        "elevation_m": 19.44
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7150, 6460],
+        "reason": "In front of the water meadows, covering the left approach to the Delval crossing.",
+        "elevation_m": 19.09
+      },
+      "Y": {
+        "xy": [2200, 5140],
+        "reason": "On the open bank facing the mill lane, before the Layes bends towards Trivelet.",
+        "elevation_m": 18.78
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2880, 2880],
+    [-9600, -3020, 2740],
+    [-6400, -2940, 2820],
+    [-3200, -2630, 3130],
+    [0, -2780, 2980],
+    [3200, -2940, 2820],
+    [6400, -3170, 2590],
+    [9600, -3020, 2740],
+    [12440, -2770, 2990]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7750, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [4580, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3910],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4280],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-4530, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [6850, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4550],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4690],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Picantin to Fauquissart",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 2919.487179],
+        [-12160, 2540],
+        [-11160, 2460],
+        [-10120, 1780],
+        [-6760, 740],
+        [-4480, -20],
+        [-1280, -1020],
+        [1600, -2140],
+        [5240, -3460],
+        [6640, -3940],
+        [10480, -5300],
+        [13640, -6314.320988]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Rue Plate and La Vangerie",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9829.032258],
+        [-11240, -10100],
+        [-9400, -10740],
+        [-9040, -10780],
+        [-7360, -10620],
+        [-4840, -11660],
+        [-2800, -11740],
+        [320, -11700],
+        [2560, -12180],
+        [3760, -12980],
+        [6280, -14740],
+        [7800, -15260],
+        [9261.538462, -16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Rue des Bannois",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9040, -10780],
+        [-9480, -13100],
+        [-9480, -13820],
+        [-9320, -14700],
+        [-9436.603774, -16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Rue de Lille",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11240, -10100],
+        [-10760, -7540],
+        [-10440, -5260],
+        [-9680, -2460],
+        [-9680, -2220],
+        [-9800, -2020],
+        [-10160, -1860],
+        [-10280, -1700],
+        [-10320, -1460],
+        [-10240, -340],
+        [-10320, -100],
+        [-10440, 140],
+        [-10400, 580],
+        [-10120, 1780]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Vangerie farm lane",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9320, -14700],
+        [-7680, -15660],
+        [-7480, -15700],
+        [-7240, -15580],
+        [-7040, -15380],
+        [-5760, -13180],
+        [-4840, -11660]
+      ]
+    },
+    {
+      "id": "R06",
+      "fade_start": true,
+      "fade_reason": "The south lane starts at the fork on Vangerie farm lane (R05), not at the rim behind it.",
+      "name": "Vangerie south lane",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7480, -15700],
+        [-8388.571429, -16760]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Rue Masselot and the mill lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1600, -2140],
+        [880, -4740],
+        [360, -6860],
+        [200, -9420],
+        [480, -10540],
+        [320, -11700],
+        [360, -13020],
+        [1147.368421, -16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "fade_start": true,
+      "fade_reason": "Rue du Vieux Moulin starts on R02 at La Vangerie. Only R02 continues to the rear edge.",
+      "name": "Rue du Vieux Moulin",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [7800, -15260],
+        [8400, -11700],
+        [6920, -9060],
+        [6080, -7620],
+        [5960, -7100],
+        [6640, -3940]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Rue du Trivelet",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6640, -3940],
+        [7800, -500],
+        [8960, 1620],
+        [9760, 2780]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Delval bridge road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 9927.692308],
+        [-12680, 12180],
+        [-11800, 14340],
+        [-11559.6, 15520],
+        [-11360, 16500],
+        [-11236.842105, 16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Rue de Leval",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7820, 16760],
+        [-6640, 15580],
+        [-6623.6, 15520],
+        [-6520, 15140],
+        [-6200, 14420],
+        [-6000, 14100],
+        [-4520, 13220],
+        [-3720, 12700],
+        [-3360, 12620],
+        [-2560, 13220],
+        [-1600, 14780]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "La Vallée lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1600, 14780],
+        [1000, 13460],
+        [2960, 12340],
+        [3280, 12340],
+        [3600, 12700],
+        [4600, 14460],
+        [5880, 15420],
+        [5934.9, 15520],
+        [6615.379245, 16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "fade_start": true,
+      "fade_reason": "The La Bicotte ride starts on Rue de Leval (R11), just beyond the playable edge. Keep the same fork on D1.",
+      "name": "La Bicotte ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6640, 15580],
+        [-5600, 16620],
+        [-5360, 16740],
+        [-5320, 16760]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Rue Neuve",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [11632, 16760],
+        [11036.8, 15520],
+        [10720, 14860],
+        [9240, 12060],
+        [9120, 11780],
+        [9320, 11500],
+        [12000, 10460],
+        [13640, 9697.209302]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Rue Plate farm track",
+      "width_u": 120,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7360, -10620],
+        [-6880, -9420],
+        [-6560, -8500],
+        [-6400, -7220],
+        [-6240, -5420]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Rivière des Layes",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-13640, 14639.574468],
+        [-11840, 14180],
+        [-9960, 13420],
+        [-8240, 12700],
+        [-7800, 12500],
+        [-5680, 11580],
+        [-3360, 10540],
+        [280, 8700],
+        [2480, 7380],
+        [3066.5, 6880],
+        [4920, 5300],
+        [5640, 4540],
+        [7840, 3020],
+        [8360, 3340],
+        [10080, 3420],
+        [11800, 3300],
+        [13640, 3338.333333]
+      ]
+    },
+    {
+      "name": "Leval ditch",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 40,
+      "pts_xy": [
+        [-5360, 16340],
+        [-5732.7, 15520],
+        [-5760, 15460],
+        [-6480, 14940],
+        [-7080, 14260],
+        [-7480, 13220],
+        [-7800, 12500]
+      ]
+    },
+    {
+      "name": "Courant des Bannois",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 60,
+      "pts_xy": [
+        [-7200, -2700],
+        [-8080, -5100],
+        [-8960, -7500],
+        [-9280, -10020],
+        [-9400, -10740],
+        [-9400, -11820],
+        [-9560, -12380],
+        [-9840, -14260],
+        [-9840, -16760]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-7200, -2700],
+      "kind": "marsh",
+      "evidence": "Head of the surveyed drain in the low pastures between Rue Plate and Picantin, south of the line of houses on the État-major sheet."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.381,
+    "kept_blocking_wood_pct": 0.098,
+    "open_trees_pct": 0.013
+  },
+  "places": [
+    {
+      "name": "Rue Plate",
+      "xy": [-9400, -10780],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "La Vangerie",
+      "xy": [320, -11700],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Picantin",
+      "xy": [-10120, 1780],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Fauquissart",
+      "xy": [6640, -3940],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Leval",
+      "xy": [-6000, 14100],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Trivelet farm",
+      "xy": [9760, 2780],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Rue Plate farm",
+      "xy": [-6240, -5420],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-2860, -3580],
+    "B": [3860, -3580],
+    "X": [-6700, 4420],
+    "Y": [2420, 3620]
+  }
+}

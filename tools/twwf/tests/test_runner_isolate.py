@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from pathlib import Path
 from unittest.mock import patch
 
@@ -119,30 +119,50 @@ class IsolateTest(unittest.TestCase):
 
     def test_pdeathsig_kills_child_when_parent_sigkilled(self):
         # Verify SETPRIV_PDEATH prevents orphaned gamescope/link-host children on parent SIGKILL.
-        child_pid_file = self.host / "child.pid"
+        ready_file = self.host / "child.ready"
+        ready_tmp = self.host / "child.ready.tmp"
+        child_code = (
+            "import os, pathlib, time; "
+            f"tmp = pathlib.Path({str(ready_tmp)!r}); "
+            "tmp.write_text(str(os.getpid())); "
+            f"tmp.replace({str(ready_file)!r}); "
+            "time.sleep(30)"
+        )
         parent_code = (
-            "import runpy, subprocess, time; "
+            "import runpy, subprocess, sys, time; "
             f"m = runpy.run_path({str(SCRIPT)!r}); "
-            "p = subprocess.Popen([*m['SETPRIV_PDEATH'], 'sleep', '30']); "
-            f"open({str(child_pid_file)!r}, 'w').write(str(p.pid)); "
+            f"subprocess.Popen([*m['SETPRIV_PDEATH'], sys.executable, '-c', {child_code!r}]); "
             "time.sleep(30)"
         )
         parent = subprocess.Popen([sys.executable, "-c", parent_code])
+        child_pidfd = None
         try:
-            deadline = time.monotonic() + 4.0
-            while time.monotonic() < deadline and not child_pid_file.is_file():
-                time.sleep(0.05)
-            child_pid = int(child_pid_file.read_text())
+            deadline = time.monotonic() + 8.0
+            while time.monotonic() < deadline and not ready_file.is_file():
+                self.assertIsNone(parent.poll(), "parent exited before child armed PDEATHSIG")
+                time.sleep(0.02)
+            self.assertTrue(ready_file.is_file(), "child did not signal post-setpriv readiness")
+            child_pid = int(ready_file.read_text().strip())
+            self.assertTrue(Path(f"/proc/{child_pid}").exists())
+            if hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal"):
+                with suppress(OSError):
+                    child_pidfd = os.pidfd_open(child_pid, 0)
             parent.kill()
             parent.wait(timeout=4)
-            deadline = time.monotonic() + 3.0
+            deadline = time.monotonic() + 4.0
             while time.monotonic() < deadline and Path(f"/proc/{child_pid}").exists():
-                time.sleep(0.05)
+                time.sleep(0.02)
             self.assertFalse(Path(f"/proc/{child_pid}").exists())
         finally:
             if parent.poll() is None:
                 parent.kill()
                 parent.wait(timeout=4)
+            if child_pidfd is not None:
+                try:
+                    with suppress(OSError):
+                        signal.pidfd_send_signal(child_pidfd, signal.SIGKILL)
+                finally:
+                    os.close(child_pidfd)
 
     def test_write_private_refuses_existing_and_sets_0600(self):
         target = self.host / ".game-session-screen"
@@ -288,6 +308,18 @@ class IsolateTest(unittest.TestCase):
             probe.bind(("127.0.0.1", 0))
             return probe.getsockname()[1]
 
+    def _wait_net_tokens(self, proc, net_file, expected=3, timeout=4.0):
+        deadline = time.monotonic() + timeout
+        tokens = []
+        while time.monotonic() < deadline:
+            self.assertIsNone(proc.poll(), "link-inner exited before publishing net anchor")
+            if net_file.is_file():
+                tokens = net_file.read_text().split()
+                if len(tokens) == expected:
+                    return tokens
+            time.sleep(0.05)
+        return tokens
+
     def test_steam_link_roundtrip_and_inner_publishes_3_token_anchor(self):
         echo_sock, echo_port = self._start_echo_server()
         unix_sock = self.host / ".game-session-steam.sock"
@@ -310,15 +342,14 @@ class IsolateTest(unittest.TestCase):
             try:
                 deadline = time.monotonic() + 4.0
                 while time.monotonic() < deadline and not unix_sock.is_socket():
+                    self.assertIsNone(host_proc.poll(), "link-host exited before creating unix socket")
                     time.sleep(0.05)
                 self.assertTrue(unix_sock.is_socket())
                 self.assertEqual(stat.S_IMODE(unix_sock.lstat().st_mode), 0o600)
                 inner_proc = subprocess.Popen([sys.executable, "-c", boot, "inner", str(self.host), str(inner_port)])
-                deadline = time.monotonic() + 4.0
-                while time.monotonic() < deadline and not net_file.is_file():
-                    time.sleep(0.05)
-                tokens = net_file.read_text().split()
-                self.assertEqual((len(tokens), int(tokens[0])), (3, inner_proc.pid))
+                tokens = self._wait_net_tokens(inner_proc, net_file)
+                self.assertEqual(len(tokens), 3)
+                self.assertEqual(int(tokens[0]), inner_proc.pid)
                 self.assertEqual(stat.S_IMODE(net_file.lstat().st_mode), 0o600)
                 with socket.create_connection(("127.0.0.1", inner_port), timeout=2) as client:
                     client.sendall(b"ping")

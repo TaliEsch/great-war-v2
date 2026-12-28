@@ -552,7 +552,7 @@ inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
     if (x == -100.0F && has_snap == 0U) {
         return 2U;
     }
-    if (x == 100.0F) {
+    if (x == 100.0F || x == 520.0F || x == -1800.0F || x == -4280.0F) {
         return 0U;
     }
     if (x == 200.0F) {
@@ -685,6 +685,26 @@ inline std::uint32_t synth_place_reason(float x, std::uint8_t has_snap) {
     ctx->alive = 0U;
     world4().damage_dtor_calls += 1;
     return ctx;
+}
+
+template <typename... Args>
+[[gnu::noinline]] inline std::uint32_t __fastcall fake_get_terrain_region_bits(Args... args) {
+    const volatile int tag = 4017;
+    static_cast<void>(tag);
+    const auto tup = std::make_tuple(args...);
+    const float x = std::get<0>(tup);
+    const float y = std::get<1>(tup);
+    // Synthetic Château-Thierry d2 seam:
+    // G1 bit 23: (-1800, -5320) flag & (-4280, -5320) sector-only
+    // G2 bit 24: (+360, -5320) circle-only & (+520, -5320) adjacent legal
+    // German_Home bit 27: (-1800, -5920)
+    if (y < -5600.0F) {
+        return 1U << 27U;
+    }
+    if (y < -4500.0F) {
+        return x < 0.0F ? (1U << 23U) : (1U << 24U);
+    }
+    return 0U;
 }
 
 [[gnu::noinline]] inline float __fastcall fake_apply_damage(FakeDamageable* comp, const FakeDamageCtx* ctx) {
@@ -967,6 +987,7 @@ inline bool append_helpers(SpecBuf& buf, bool bad_helper) {
         reinterpret_cast<const void*>(&fake_find_snap<FakeRbTree*, const void*>),
         reinterpret_cast<const void*>(&fake_engine_alloc),
         reinterpret_cast<const void*>(&fake_set_clear),
+        reinterpret_cast<const void*>(&fake_get_terrain_region_bits<float, float>),
     };
     for (std::size_t i = 0; i < helpers.size(); ++i) {
         std::array<char, 25> hex{};
@@ -1090,7 +1111,7 @@ inline int write_carryover_spec_file(const Path& path, CarryoverSpecOpts opts) {
     fake_step1::encode_hex(val_fn, 16U, false, val_hex.data());
     const int head = _snprintf(
         raw.data(), raw.size(),
-        "schema=6\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
+        "schema=7\nbuild=17044257\nimage_size=0x%lx\nlog_only=%lu\n"
         "recreate_rva=0x%lx\nrecreate_patch_len=%lu\nrecreate_prologue=%s\n"
         "cache_data_rva=0x%lx\ncache_data_patch_len=%lu\ncache_data_prologue=%s\n"
         "load_save_rva=0x%lx\nload_save_patch_len=%lu\nload_save_prologue=%s\n"
@@ -1640,10 +1661,11 @@ inline std::array<fake_step3::FakeVal, 3> make_veto_args(VetoCircleArg c) {
     };
 }
 
-inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, VetoCircleArg c, double want_count) {
-    const auto args = make_veto_args(c);
-    if (fake_step3::invoke_prim(vm, "Add_Work_Veto_Circle", args.data(), 3, fake_step3::LuaNResults::kTwo) !=
-        bridge::kLuaOk) {
+template <std::size_t N>
+inline bool expect_add_veto_arr(fake_step3::FakeVm& vm, const std::array<fake_step3::FakeVal, N>& args,
+                                double want_count) {
+    if (fake_step3::invoke_prim(vm, "Add_Work_Veto_Circle", args.data(), static_cast<int>(N),
+                                fake_step3::LuaNResults::kTwo) != bridge::kLuaOk) {
         return false;
     }
     const fake_step3::FakeVal ok = fake_step3::read_slot(&vm, -2);
@@ -1651,6 +1673,11 @@ inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, VetoCircleArg c, double w
     vm.top -= 2;
     return ok.type == bridge::kLuaTBoolean && ok.bool_val == 1 && cnt.type == bridge::kLuaTNumber &&
            cnt.num_val == want_count;
+}
+
+inline bool expect_add_veto_ok(fake_step3::FakeVm& vm, VetoCircleArg c, double want_count) {
+    const auto args = make_veto_args(c);
+    return expect_add_veto_arr(vm, args, want_count);
 }
 
 struct SynthPos {
@@ -1701,6 +1728,10 @@ inline int verify_step4_work_veto_log_only(fake_step3::FakeVm& vm) {
     const bool build_ok = call_validate_build_impl(q_in.data(), &res);
     free_place_result_eff(res);
     if (!build_ok || res.reason != 0U || w.validate_place_calls != val_before + 1) {
+        return 163;
+    }
+    if (!expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 100.0, .y = 200.0, .facing = 30.0},
+                          {.ok = true, .reason = "Success", .code = 0.0})) {
         return 163;
     }
     if (!expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true) || w.engine_alloc_balance != 0) {
@@ -1829,6 +1860,115 @@ inline int verify_step4_veto_auto_clear(fake_step3::FakeVm& vm, Step4World& w) {
     return (expect_sell10_allowed(w) && w.engine_alloc_balance == 0) ? 0 : 177;
 }
 
+inline std::array<fake_step3::FakeVal, 4> make_veto_args4(VetoCircleArg c, fake_step3::FakeVal fourth) {
+    const auto base = make_veto_args(c);
+    return {{base[0], base[1], base[2], fourth}};
+}
+
+struct VetoMaskExpect {
+    VetoCircleArg circle{};
+    double mask = 0.0;
+    double want_count = 0.0;
+};
+
+inline bool expect_add_veto_mask_ok(fake_step3::FakeVm& vm, VetoMaskExpect req) {
+    const auto args = make_veto_args4(req.circle, {.type = bridge::kLuaTNumber, .num_val = req.mask});
+    return expect_add_veto_arr(vm, args, req.want_count);
+}
+
+inline int verify_step4_veto_mask_args(fake_step3::FakeVm& vm) {
+    constexpr auto kBit23 = static_cast<double>(1U << 23U);
+    constexpr VetoCircleArg kBase{.x = 0.0, .y = 0.0, .r = 100.0};
+    const auto a4 = make_veto_args4(kBase, {.type = bridge::kLuaTNumber, .num_val = kBit23});
+    const std::array<fake_step3::FakeVal, 5> too_many = {{a4[0], a4[1], a4[2], a4[3], a4[0]}};
+    const auto bad_str = make_veto_args4(kBase, fake_step3::make_str("mask"));
+    const auto bad_frac = make_veto_args4(kBase, {.type = bridge::kLuaTNumber, .num_val = 1.5});
+    const auto bad_neg = make_veto_args4(kBase, {.type = bridge::kLuaTNumber, .num_val = -1.0});
+    const auto bad_big = make_veto_args4(kBase, {.type = bridge::kLuaTNumber, .num_val = 4294967296.0});
+    const auto nil_mask = make_veto_args4({.x = 100.0, .y = 200.0, .r = 150.0}, {.type = bridge::kLuaTNil});
+    if (!expect_err_prefix(vm, "Add_Work_Veto_Circle", too_many.data(), 5, "ERR_ARG_COUNT") ||
+        !expect_err_prefix(vm, "Add_Work_Veto_Circle", bad_str.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Add_Work_Veto_Circle", bad_frac.data(), 4, "ERR_ARG_VALUE") ||
+        !expect_err_prefix(vm, "Add_Work_Veto_Circle", bad_neg.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_err_prefix(vm, "Add_Work_Veto_Circle", bad_big.data(), 4, "ERR_ARG_RANGE") ||
+        !expect_add_veto_arr(vm, nil_mask, 1.0)) {
+        return 178;
+    }
+    return expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true) ? 0 : 178;
+}
+
+inline bool verify_step4_veto_sector_probes(fake_step3::FakeVm& vm) {
+    return expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = -4280.0, .y = -5320.0, .facing = 0.0},
+                            {.ok = true, .reason = "Success", .code = 0.0}) &&
+           expect_place_res(vm, {.type_name = "TRENCH_BASIC", .x = 520.0, .y = -5320.0, .facing = 0.0},
+                            {.ok = true, .reason = "Success", .code = 0.0});
+}
+
+inline int verify_step4_veto_sector_seam(fake_step3::FakeVm& vm, Step4World& w) {
+    constexpr auto kBit23 = static_cast<double>(1U << 23U);
+    if (!expect_add_veto_mask_ok(
+            vm, {.circle = {.x = -1800.0, .y = -5320.0, .r = 2200.0}, .mask = kBit23, .want_count = 1.0})) {
+        return 179;
+    }
+    const auto q_sec = make_synth_place_query({.x = -4280.0F, .y = -5320.0F});
+    const auto q_ovl = make_synth_place_query({.x = 360.0F, .y = -5320.0F});
+    const auto q_leg = make_synth_place_query({.x = 520.0F, .y = -5320.0F});
+    const auto q_hom = make_synth_place_query({.x = -1800.0F, .y = -5920.0F});
+    const int val_before = w.validate_place_calls;
+    FakePlaceRawResult r_sec_i{};
+    FakePlaceRawResult r_sec_a{};
+    FakePlaceRawResult r_sec_w{};
+    FakePlaceRawResult r_ovl{};
+    FakePlaceRawResult r_hom_c{};
+    if (call_validate_build_impl(q_sec.data(), &r_sec_i) || r_sec_i.reason != 13U ||
+        call_validate_build_ai(q_sec.data(), &r_sec_a) || r_sec_a.reason != 13U ||
+        call_validate_build_alt(q_sec.data(), &r_sec_w) || r_sec_w.reason != 13U ||
+        call_validate_build_impl(q_ovl.data(), &r_ovl) || r_ovl.reason != 13U ||
+        call_validate_build_impl(q_hom.data(), &r_hom_c) || r_hom_c.reason != 13U ||
+        w.validate_place_calls != val_before) {
+        return 180;
+    }
+    FakePlaceRawResult r_leg{};
+    const bool leg_ok = call_validate_build_impl(q_leg.data(), &r_leg);
+    free_place_result_eff(r_leg);
+    if (!leg_ok || r_leg.reason != 0U || w.validate_place_calls != val_before + 1 ||
+        !verify_step4_veto_sector_probes(vm)) {
+        return 181;
+    }
+    const float saved_x = w.pos10.x;
+    const float saved_y = w.pos10.y;
+    w.pos10.x = -4280.0F;
+    w.pos10.y = -5320.0F;
+    const int sell_b = w.struct10.sell_count;
+    const int upg_b = w.upgrade_calls;
+    const bool sec_su_ok = !call_sell_user(&w.struct10, false) && w.struct10.sell_count == sell_b &&
+                           call_fake_upgrade(&w.obj10) == 0xFFFFU && w.upgrade_calls == upg_b;
+    w.pos10.x = saved_x;
+    w.pos10.y = saved_y;
+    if (!sec_su_ok || !expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true)) {
+        return 182;
+    }
+    if (!expect_add_veto_mask_ok(vm, {.circle = {.x = 0.0, .y = 0.0, .r = 0.0}, .mask = kBit23, .want_count = 1.0})) {
+        return 183;
+    }
+    FakePlaceRawResult r_hom{};
+    const bool hom_ok = call_validate_build_impl(q_hom.data(), &r_hom);
+    free_place_result_eff(r_hom);
+    FakePlaceRawResult r_sec2{};
+    const bool sec2_refused = !call_validate_build_impl(q_sec.data(), &r_sec2) && r_sec2.reason == 13U;
+    return (hom_ok && r_hom.reason == 0U && sec2_refused &&
+            expect_bool_res(vm, "Clear_Work_Veto_Circles", nullptr, 0, true))
+               ? 0
+               : 184;
+}
+
+inline int verify_step4_veto_sector_mask(fake_step3::FakeVm& vm, Step4World& w) {
+    if (const int rc = verify_step4_veto_mask_args(vm); rc != 0) {
+        return rc;
+    }
+    return verify_step4_veto_sector_seam(vm, w);
+}
+
 inline int verify_step4_work_veto_live(fake_step3::FakeVm& vm) {
     if (const int arg_rc = verify_step4_work_veto_args_and_cap(vm); arg_rc != 0) {
         return arg_rc;
@@ -1843,7 +1983,10 @@ inline int verify_step4_work_veto_live(fake_step3::FakeVm& vm) {
     if (const int b_rc = verify_step4_veto_build(vm, w); b_rc != 0) {
         return b_rc;
     }
-    return verify_step4_veto_auto_clear(vm, w);
+    if (const int ac_rc = verify_step4_veto_auto_clear(vm, w); ac_rc != 0) {
+        return ac_rc;
+    }
+    return verify_step4_veto_sector_mask(vm, w);
 }
 
 inline int verify_step4_log_only(fake_step3::FakeVm& vm) {

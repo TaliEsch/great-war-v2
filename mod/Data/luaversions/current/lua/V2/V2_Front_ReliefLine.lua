@@ -222,7 +222,15 @@ local function plan(t, player)
     else
         surveyed(t, rows, survey)
     end
-    assert(#rows > 2, 'no clear sites')
+    if #rows == 2 then
+        -- Both commands and no offer. A verified refusal ends restoration;
+        -- an uncertain preview, lost lease or failed write must never do so.
+        t.adapter.commands()
+        guard(t)
+        log(t, 'no clear sites')
+        guard(t)
+        return nil, true
+    end
     assert(#works + #rows - 2 <= f.limit, 'field full')
     report.rows, report.count = rows, #rows
     local n, why = env.push.check(env, f, report)
@@ -238,14 +246,17 @@ end
 ---@param target table # Confirmed ordinary campaign field.
 ---@param player string # ALLIED or GERMAN, independent of attack/defence.
 ---@param adapter V2PushHost # Both leases on this deployment.
----@return table?,string?,boolean? # Push.back input or reason. True only for a verified existing line.
+---@return table?,string?,boolean?,boolean? # Report, reason, existing line, all reserve sites refused.
 function relief.plan(enabled, env, host, target, player, adapter)
     if enabled ~= true then
         return nil, 'disabled'
     end
     local t = { env = env, host = host, field = target, adapter = adapter, occupied = {} }
-    local ok, result = pcall(plan, t, player)
+    local ok, result, noSites = pcall(plan, t, player)
     if ok then
+        if noSites then
+            return nil, 'no clear sites', false, true
+        end
         if not result then
             return nil, 'player line present', true
         end

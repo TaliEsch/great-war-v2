@@ -193,6 +193,16 @@ local function banks(confirm, env, make)
     end
 end
 
+local function noClearSite(confirm, denied, probes)
+    denied.refuse = function()
+        return true
+    end
+    local report, why, kept, blocked = denied.plan()
+    confirm(not report and why == 'no clear sites' and not kept and blocked == true)
+    confirm(denied.probes == probes and denied.writes == 0)
+    return denied.log
+end
+
 local function alternatives(confirm, fresh)
     local t = fresh()
     t.add('TURRET_FORT_MACHINE_GUN_ALLIES', t.player, -3820, -9980)
@@ -210,13 +220,9 @@ local function alternatives(confirm, fresh)
     t.add('Supply Dump', t.other, 980, -9980)
     land(confirm, t, 1)
     confirm(t.probes == 2 and t.log:find('planned=1', 1, true))
-    local denied = fresh()
-    denied.refuse = function()
-        return true
-    end
-    confirm(not denied.plan() and denied.probes == 4 and denied.writes == 0)
-    local _, n = denied.log:gsub('blocked', '')
-    confirm(n == 4 and denied.log:find('no clear sites', 1, true))
+    local log = noClearSite(confirm, fresh(), 4)
+    local _, n = log:gsub('blocked', '')
+    confirm(n == 4 and log:find('no clear sites', 1, true))
 end
 
 local function refusals(confirm, fresh)
@@ -332,6 +338,24 @@ local function outOfOrder(confirm, fresh, env)
     confirm(t.probes == 0 and t.writes == 0)
 end
 
+local function changedDuringProbe(confirm, fresh)
+    for _, change in ipairs({ 'phase', 'command' }) do
+        local late = fresh()
+        late.refuse = function(_, _, probe)
+            if probe == 4 then
+                if change == 'phase' then
+                    late.closed = true
+                else
+                    late.host.units[1] = nil
+                end
+            end
+            return true
+        end
+        local report, why, kept, blocked = late.plan()
+        confirm(not report and why and not kept and not blocked and late.probes == 4 and late.writes == 0)
+    end
+end
+
 local function uncertain(confirm, fresh)
     local t = fresh()
     t.adapter.preview = function()
@@ -428,11 +452,7 @@ local function surveyed(confirm, fresh, site)
     end
     delivered(confirm, t, { south[2] })
     confirm(t.probes == 4)
-    local denied = fresh(true)
-    denied.refuse = function()
-        return true
-    end
-    confirm(not denied.plan() and denied.probes == 2 and denied.writes == 0)
+    noClearSite(confirm, fresh(true), 2)
     t = fresh(true)
     t.add('Supply Dump', t.other, north[2][1], north[2][2])
     land(confirm, t, 1)
@@ -511,6 +531,7 @@ return function(confirm, fixture, source, make)
     alternatives(confirm, fresh)
     refusals(confirm, fresh)
     outOfOrder(confirm, fresh, env)
+    changedDuringProbe(confirm, fresh)
     uncertain(confirm, fresh)
     surveyed(confirm, fresh, env.depthData.sites.bezonvaux)
     newFields(confirm, fresh, env)

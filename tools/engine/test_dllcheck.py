@@ -262,7 +262,7 @@ class DllCheckTests(unittest.TestCase):
             (ev1 / "loader" / "step1-420.log").write_text(_step1_log(), encoding="utf-8")
             self.assertEqual(self._grade(ev1, step=1).verdict, "PASS")
 
-    def test_step2_pass_and_depth_lt_2_override_fail(self) -> None:
+    def test_step2_pass_and_depth_lt_1_override_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ok_dir = Path(tmp) / "P106ok"
             _write_common_engine_logs(ok_dir, include_save=False, include_tactical_battle=True)
@@ -270,13 +270,19 @@ class DllCheckTests(unittest.TestCase):
             (ok_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=2, override=1), encoding="utf-8")
             self.assertEqual(self._grade(ok_dir, step=2).verdict, "PASS")
 
+            ok_d1_dir = Path(tmp) / "P106ok_d1"
+            _write_common_engine_logs(ok_d1_dir, include_save=False, include_tactical_battle=True)
+            (ok_d1_dir / "loader").mkdir(parents=True)
+            (ok_d1_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=1, override=1), encoding="utf-8")
+            self.assertEqual(self._grade(ok_d1_dir, step=2).verdict, "PASS")
+
             bad_dir = Path(tmp) / "P106bad"
             _write_common_engine_logs(bad_dir, include_save=False, include_tactical_battle=True)
             (bad_dir / "loader").mkdir(parents=True)
-            (bad_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=1, override=1), encoding="utf-8")
+            (bad_dir / "loader" / "step2-420.log").write_text(_step2_log(depth=0, override=1), encoding="utf-8")
             bad = self._grade(bad_dir, step=2)
             self.assertEqual(bad.verdict, "FAIL")
-            self.assertEqual(bad.code, "DEPTH_LT_2_OVERRIDDEN")
+            self.assertEqual(bad.code, "DEPTH_LT_1_OVERRIDDEN")
 
     def test_step3_pass_and_bridge_pcall_err_fails_hygiene(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -309,10 +315,11 @@ class DllCheckTests(unittest.TestCase):
             _write_common_engine_logs(ok_dir)
             (ok_dir / "loader").mkdir(parents=True)
             veto_lines = [
-                f"utc={UTC1} event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 count=1",
+                f"utc={UTC1} event=df_veto_add dry_run=0 idx=0 x=100 y=200 r=150 mask=0x1800000 count=1",
                 (
                     f"utc={UTC1} event=df_work_veto action=sell refused=1 dry_run=0 "
-                    "obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 caller_rva=0x1234"
+                    "obj_id=10 x=100 y=200 circle=0 cx=100 cy=200 r=150 mask=0x1800000 "
+                    "bits=0x800000 by=sector caller_rva=0x1234"
                 ),
                 f"utc={UTC2} event=df_veto_clear dry_run=0 cleared=1",
             ]
@@ -345,16 +352,25 @@ class DllCheckTests(unittest.TestCase):
                 self.assertEqual(rep.verdict, "FAIL", f"{tag} should fail C5 hygiene")
                 self.assertEqual(rep.code, "HYGIENE_ERROR")
 
+            ok_d1_swap = Path(tmp) / "P109_ok_d1"
+            _write_common_engine_logs(ok_d1_swap)
+            (ok_d1_swap / "loader").mkdir(parents=True)
+            (ok_d1_swap / "loader" / "step4-420.log").write_text(
+                _step4_log(swap_spec=(1, 1, 0)),
+                encoding="utf-8",
+            )
+            self.assertEqual(self._grade(ok_d1_swap, step=4, expected_log_only=0).verdict, "PASS")
+
             bad_swap = Path(tmp) / "P109_badswap"
             _write_common_engine_logs(bad_swap)
             (bad_swap / "loader").mkdir(parents=True)
             (bad_swap / "loader" / "step4-420.log").write_text(
-                _step4_log(swap_spec=(1, 1, 0)),
+                _step4_log(swap_spec=(0, 1, 0)),
                 encoding="utf-8",
             )
             rep_swap = self._grade(bad_swap, step=4, expected_log_only=0)
             self.assertEqual(rep_swap.verdict, "FAIL")
-            self.assertEqual(rep_swap.code, "DEPTH_LT_2_OVERRIDDEN")
+            self.assertEqual(rep_swap.code, "DEPTH_LT_1_OVERRIDDEN")
 
             bad_rev = Path(tmp) / "P109_badrev"
             _write_common_engine_logs(bad_rev)

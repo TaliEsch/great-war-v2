@@ -268,6 +268,37 @@ return lib
         )
         with self.assertRaisesRegex(ValueError, "invalid difficulty Key"):
             data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<SurfaceEffects><SurfaceFXEventClass Name='V2_BadKey'>"
+            "<Settings><Entry><Key>BogusSurface</Key><Value/></Entry></Settings>"
+            "</SurfaceFXEventClass></SurfaceEffects>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid SurfaceFX Key"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<SurfaceEffects><SurfaceFXEventClass Name='V2_BadBlob'>"
+            "<Settings><Entry><Key>DEFAULT</Key><Value>"
+            "<TerrainBlob><BlobMaterial>Shadowblob_Does_Not_Exist</BlobMaterial></TerrainBlob>"
+            "</Value></Entry></Settings></SurfaceFXEventClass></SurfaceEffects>"
+        )
+        with self.assertRaisesRegex(ValueError, "unresolved ShadowBlobMtl"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<ObjectTypeList><ObjectTypeClass Name='V2_BadEnv' Classification='Attachment'>"
+            "<ActorAnimationComponent><AssetName>p_casepile_00.alo</AssetName>"
+            "<EnvironmentAssetNames><Entry><Key>Monsoon</Key><Value>p_casepile_00.alo</Value></Entry>"
+            "</EnvironmentAssetNames></ActorAnimationComponent></ObjectTypeClass></ObjectTypeList>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid EnvironmentAssetNames Key"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<ObjectTypeList><EffectTypeClass Name='V2_BadSfx'><Class>AlwaysEffectClass</Class>"
+            "<ComponentTypes><Entry type='SurfaceFXEffectComponentTypeClass'>"
+            "<SurfaceFXName>SURFACEFX_Does_Not_Exist</SurfaceFXName>"
+            "</Entry></ComponentTypes></EffectTypeClass></ObjectTypeList>"
+        )
+        with self.assertRaisesRegex(ValueError, "unresolved SurfaceFXEventClass"):
+            data.check_xml(self.mod, None)
 
     def lua(self, source):
         self.script.write_text(source)
@@ -451,6 +482,22 @@ Known_Timer()
             with self.assertRaisesRegex(ValueError, "duplicate registration group"):
                 list(data.references(root, "config"))
 
+    def test_endless_probe_belongs_only_to_campaign_entries(self):
+        folder = self.script.parent / "MapScripts"
+        folder.mkdir()
+        for script in ("V2_Bread", "V2_Guided_German", "V2_BreadCopy"):
+            entry = folder / f"{script}.lua"
+            entry.write_text("PGGame.Get_Campaign_Custom_Difficulty_Endless()")
+            # A local exception cannot override a supplied API reference.
+            with self.assertRaisesRegex(ValueError, "Endless"):
+                data.check_lua(self.mod, self.stock, self.manual)
+            if script == "V2_BreadCopy":
+                with self.assertRaisesRegex(ValueError, "Endless"):
+                    data.check_lua(self.mod, None, None)
+            else:
+                self.assertEqual(data.check_lua(self.mod, None, None), 1)
+            entry.unlink()
+
     def test_bread_chain_has_one_source_of_main(self):
         folder = self.script.parent / "MapScripts"
         folder.mkdir()
@@ -473,6 +520,13 @@ Known_Timer()
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Main"):
                 data.check_lua(self.mod, self.stock, self.manual)
             path.write_text(source)
+        guided = bread.rename(folder / "V2_Guided_German.lua")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        guided.write_text("Main()")
+        with self.assertRaisesRegex(ValueError, "Main"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        guided.rename(bread)
+        bread.write_text("require('MapScripts.V2_MarchLaunch')\nMain()")
         bread.rename(folder / "V2_Similar.lua")
         with self.assertRaisesRegex(ValueError, "Main"):
             data.check_lua(self.mod, self.stock, self.manual)

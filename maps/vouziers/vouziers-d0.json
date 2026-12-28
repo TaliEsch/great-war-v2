@@ -1,0 +1,745 @@
+{
+  "schema_version": "1.1",
+  "map_id": "vouziers-d0",
+  "leaf": "V2_VOUZIERS_D0_MARVAUX_1916",
+  "region": {
+    "slug": "vouziers",
+    "name": "Vouziers",
+    "region_id": 21,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 20.0,
+    "stock_map_family": "FAR_20X25_MAP_02",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Marvaux and Vieux",
+  "previous_map": null,
+  "battle_summary": "Take the high spur above Marvaux or work round it from Vieux by the Bouillon bridge. Beyond the crest the lanes fall away to the Dues crossing and the open fields of Monthois.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 745,
+    "playable_rows": 776,
+    "playable_cols": 683,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-13660, -15520],
+      [13660, 15520]
+    ],
+    "full_bounds_xy": [
+      [-14880, -16760],
+      [14880, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [823300.45, 6912477.945]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 28,
+    "side_edge_u": 1120,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [500, -12380],
+      "reason": "In the fold between Marvaux and Vieux, behind the slope up to the Bouillon crossing.",
+      "elevation_m": 153.28
+    },
+    "N": {
+      "xy": [-2380, 11620],
+      "reason": "On the reverse slope behind the chalk spur, between the Dues valley and the Monthois road.",
+      "elevation_m": 163.21
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7020, -6120],
+        "reason": "The shoulder above the church lane, covering the climb out of Marvaux.",
+        "elevation_m": 137.47
+      },
+      "B": {
+        "xy": [4440, -4920],
+        "reason": "In the fork on the Vieux side above the Bouillon, covering the approach to the bridge.",
+        "elevation_m": 125.44
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5980, 5060],
+        "reason": "The saddle between the bare promontory and the next chalk spur.",
+        "elevation_m": 165.95
+      },
+      "Y": {
+        "xy": [7620, 6020],
+        "reason": "The lower fields east of the ridge road, covering the track round the head of the spur.",
+        "elevation_m": 125.36
+      }
+    }
+  },
+  "front_lines": [
+    [-13660, -2980, 2780],
+    [-10400, -3130, 2630],
+    [-7040, -2690, 3070],
+    [-3840, -2640, 3120],
+    [-800, -2830, 2930],
+    [2560, -3150, 2610],
+    [5760, -2990, 2770],
+    [9120, -2740, 3020],
+    [13660, -2820, 2940]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6480, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6120, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, -4210],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [13100, -4020],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7320, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [7440, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, 3960],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [13100, 4920],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Marvaux to Monthois (D 306)",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -12758.75],
+        [-13640, -12100],
+        [-12040, -11380],
+        [-10800, -10980],
+        [-9080, -10380],
+        [-8040, -9940],
+        [-6640, -9260],
+        [-5600, -8860],
+        [-4720, -8500],
+        [-4040, -8060],
+        [-3440, -7500],
+        [-2360, -6620],
+        [-1520, -6180],
+        [-800, -5940],
+        [40, -5900],
+        [640, -5940],
+        [960, -5740],
+        [1240, -5300],
+        [1480, -4220],
+        [1320, -3220],
+        [1480, -2500],
+        [2000, -1940],
+        [2720, -1500],
+        [2920, -1220],
+        [3160, 20],
+        [3160, 740],
+        [2760, 1620],
+        [2320, 2660],
+        [1960, 3740],
+        [1960, 4700],
+        [2320, 6020],
+        [2638.5, 6880],
+        [3120, 8180],
+        [3680, 10020],
+        [4000, 11740],
+        [4080, 13780],
+        [3800, 15500],
+        [3796.7, 15520],
+        [3720, 15980],
+        [3800, 16500],
+        [4078.571429, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Dues bridge to the village street (D 15)",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 11316.551724],
+        [-13760, 11780],
+        [-12920, 12420],
+        [-12520, 12780],
+        [-12040, 12940],
+        [-11520, 12980],
+        [-11120, 13180],
+        [-9320, 14260],
+        [-7120, 15500],
+        [-7085.5, 15520],
+        [-5600, 16380],
+        [-4921.428571, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Monthois to the north road (D 982)",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [14880, 6360.006429],
+        [14648.9, 6880],
+        [14160, 7980],
+        [13400, 9780],
+        [12640, 11660],
+        [11640, 13580],
+        [10720, 15220],
+        [10520, 15520],
+        [9693.333333, 16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Chemin des Monts",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -9070],
+        [-13800, -8260],
+        [-12520, -6980],
+        [-11840, -5940],
+        [-11400, -4820],
+        [-11280, -3500],
+        [-10440, -1740],
+        [-9160, -620],
+        [-7720, 740],
+        [-6520, 2460],
+        [-5280, 3980],
+        [-3680, 6260],
+        [-3184, 6880],
+        [-2080, 8260],
+        [-920, 10020],
+        [400, 11460],
+        [1480, 12900],
+        [2280, 14620],
+        [3007.7, 15520],
+        [3800, 16500]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Western hillside track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 14165],
+        [-13640, 13700],
+        [-12520, 12780]
+      ]
+    },
+    {
+      "id": "R30",
+      "name": "West spur above Marvaux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11520, 12980],
+        [-10960, 11500],
+        [-10440, 9900],
+        [-10160, 8260],
+        [-10257.2, 6880],
+        [-10360, 5420],
+        [-10400, 2380],
+        [-10440, -20],
+        [-10440, -1740],
+        [-9560, -3300],
+        [-9600, -5380],
+        [-9120, -7060],
+        [-8600, -8540],
+        [-8040, -9940]
+      ]
+    },
+    {
+      "id": "R31",
+      "name": "Southwest lane at Marvaux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8040, -9940],
+        [-8680, -10740],
+        [-9400, -11500],
+        [-10080, -12380],
+        [-11320, -13740],
+        [-12960, -15020],
+        [-14880, -16391.428571]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Spur west of Marvaux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 6888.256881],
+        [-14876.4, 6880],
+        [-14240, 5420],
+        [-13440, 3540],
+        [-12680, 1500],
+        [-11840, -820],
+        [-11280, -2500],
+        [-11280, -3500]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Marvaux church lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6520, 2460],
+        [-5400, 1900],
+        [-4600, 1460],
+        [-4200, 500],
+        [-4000, -940],
+        [-4120, -3180],
+        [-4640, -5420],
+        [-4720, -7540],
+        [-4720, -8500],
+        [-4560, -9900],
+        [-3560, -10580],
+        [-2440, -11740],
+        [-1280, -13300],
+        [-600, -14620]
+      ]
+    },
+    {
+      "id": "R17",
+      "name": "Marvaux to the Vieux road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8040, -9940],
+        [-6920, -11100],
+        [-5000, -12660],
+        [-3640, -14340],
+        [-2960, -15740],
+        [-1800, -16340],
+        [-715, -16760]
+      ]
+    },
+    {
+      "id": "R18",
+      "name": "Vieux and the Cheppe bridge",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5400, -16760],
+        [-4160, -16140],
+        [-2960, -15740],
+        [-600, -14620],
+        [1120, -14100],
+        [2640, -14020],
+        [4520, -14180],
+        [5760, -13900],
+        [7320, -13380],
+        [8680, -12900],
+        [9960, -12260],
+        [10640, -11860],
+        [10880, -11580],
+        [10960, -10940],
+        [10960, -10380],
+        [11000, -9180],
+        [10720, -8300],
+        [9920, -7820],
+        [8720, -7660],
+        [8360, -7340],
+        [8000, -6460],
+        [7360, -6060],
+        [5480, -5620],
+        [4280, -5260],
+        [3400, -4820]
+      ]
+    },
+    {
+      "id": "R32",
+      "name": "Fork below the Bouillon bridge",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [3400, -4820],
+        [2560, -5580],
+        [1720, -6060],
+        [960, -6140],
+        [40, -5900]
+      ]
+    },
+    {
+      "id": "R19",
+      "name": "Vieux château lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [10880, -11580],
+        [11360, -12540],
+        [12040, -13540],
+        [12880, -14540],
+        [13720, -15180],
+        [14880, -15591.612903]
+      ]
+    },
+    {
+      "id": "R20",
+      "name": "Vieux village ring",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8680, -12900],
+        [8960, -13700],
+        [9240, -14380],
+        [9600, -14740],
+        [9960, -14780],
+        [10440, -14660],
+        [11280, -14220],
+        [12040, -13540]
+      ]
+    },
+    {
+      "id": "R21",
+      "name": "South lane at Vieux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [9600, -14740],
+        [9560, -15940],
+        [9783.636364, -16760]
+      ]
+    },
+    {
+      "id": "R22",
+      "name": "East track below Vieux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [10720, -8300],
+        [11720, -7020],
+        [12920, -5020],
+        [14120, -3020],
+        [14880, -2187.619048]
+      ]
+    },
+    {
+      "id": "R23",
+      "name": "Bouillon bank road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [3400, -4820],
+        [4440, -4180],
+        [5760, -3820],
+        [7320, -3780],
+        [8480, -3660],
+        [9560, -3180],
+        [10880, -2260],
+        [11080, -300],
+        [11280, 1340],
+        [11560, 2220],
+        [12320, 2780],
+        [13400, 3140],
+        [14880, 3405.641026]
+      ]
+    },
+    {
+      "id": "R24",
+      "name": "Bouillon hill track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2760, 1620],
+        [4080, 1980],
+        [5520, 2500],
+        [6920, 2980],
+        [8000, 3180],
+        [8520, 3460],
+        [8960, 4660],
+        [9840, 5620],
+        [11240, 6880],
+        [11440, 7060],
+        [13040, 8220],
+        [13880, 8500],
+        [14880, 8722.222222]
+      ]
+    },
+    {
+      "id": "R25",
+      "name": "Eastern chalk lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [5861.212121, 16760],
+        [6200, 15900],
+        [6390, 15520],
+        [6760, 14780],
+        [7200, 13020],
+        [7640, 10940],
+        [8200, 9140],
+        [8920, 7260],
+        [9133.2, 6880],
+        [9840, 5620],
+        [10160, 4940]
+      ]
+    },
+    {
+      "id": "R26",
+      "name": "Lane from the eastern ridge",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8520, 3460],
+        [9120, 3940],
+        [10160, 4940],
+        [11640, 5940],
+        [13402.5, 6880],
+        [13440, 6900],
+        [14880, 7582.105263]
+      ]
+    },
+    {
+      "id": "R27",
+      "name": "Marvaux west street",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8040, -9940],
+        [-6960, -8060],
+        [-6160, -7620],
+        [-5400, -7460],
+        [-4720, -7540],
+        [-4040, -8060]
+      ]
+    },
+    {
+      "id": "R28",
+      "name": "Western field road",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -4647.317073],
+        [-13280, -4140],
+        [-11280, -3500],
+        [-10160, -3100],
+        [-9000, -2780],
+        [-6840, -2020],
+        [-4000, -940],
+        [-2080, -180],
+        [40, 620],
+        [1720, 1260],
+        [2760, 1620]
+      ]
+    },
+    {
+      "id": "R29",
+      "name": "South approach to Marvaux",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3375.555556, -16760],
+        [-2960, -15740],
+        [-3080, -13620],
+        [-3400, -12020],
+        [-3560, -10580]
+      ]
+    },
+    {
+      "id": "R37",
+      "name": "West approach to the church lane",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -5532.631579],
+        [-13400, -5260],
+        [-12240, -5460],
+        [-11080, -6020],
+        [-10120, -6700],
+        [-9120, -7060],
+        [-7960, -7580],
+        [-6960, -8060]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Le Bouillon",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [-5160, -5860],
+        [-4280, -6020],
+        [-3720, -5860],
+        [-2600, -5300],
+        [-1280, -4860],
+        [-520, -4340],
+        [0, -4300],
+        [640, -3500],
+        [1320, -3220],
+        [3080, -2500],
+        [4600, -1740],
+        [6040, -900],
+        [6840, -180],
+        [7800, 260],
+        [9520, 1860],
+        [10400, 2220],
+        [11160, 2460],
+        [12200, 3260],
+        [13440, 3620],
+        [14200, 3700],
+        [14880, 3628.421053]
+      ]
+    },
+    {
+      "name": "Ruisseau de la Cheppe",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [7920, -12380],
+        [8560, -12100],
+        [9320, -11820],
+        [9920, -11820],
+        [10400, -11620],
+        [10880, -11580],
+        [12120, -10900],
+        [13120, -9860],
+        [14320, -8220],
+        [14480, -7780],
+        [14880, -6913.333333]
+      ]
+    },
+    {
+      "name": "Ruisseau des Dues",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [-14880, 3278.181818],
+        [-14080, 5860],
+        [-13788.6, 6880],
+        [-13440, 8100],
+        [-12600, 10220],
+        [-12360, 10780],
+        [-12120, 11860],
+        [-12040, 12940],
+        [-11880, 13820],
+        [-11397.9, 15520],
+        [-11120, 16500],
+        [-11074.5, 16760]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-5160, -5860],
+      "kind": "marsh",
+      "evidence": "Head of the wet swale immediately above Marvaux on the État-major sheet, at the head of the surveyed brook."
+    },
+    {
+      "xy": [7920, -12380],
+      "kind": "marsh",
+      "evidence": "Wet meadow behind the western houses of Vieux on the État-major sheet; the surveyed Cheppe rises here."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Marvaux",
+      "xy": [-5817, -7824],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Vieux",
+      "xy": [7871, -13162],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Ancien Château",
+      "xy": [11280, -13540],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-7180, -4380],
+    "B": [5780, -3580],
+    "X": [-6220, 3620],
+    "Y": [7700, 4420]
+  }
+}

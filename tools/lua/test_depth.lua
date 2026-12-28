@@ -231,7 +231,7 @@ end
 local function regional(confirm, rt, integrated)
     local first = rt.modules[1]
     local previous = first.data
-    local function advance(origin, dest, french, stars, maximum, depth, limit)
+    local function advance(origin, dest, french, stars, maximum, depth, limit, strength)
         local allied, german = 'Faction1_Strategic', 'Faction2_Strategic'
         local capacity = limit or (french and 2 or 4)
         local start = {
@@ -239,7 +239,7 @@ local function regional(confirm, rt, integrated)
             dest = dest,
             attacker = french and allied or german,
             defender = french and german or allied,
-            origin = capacity,
+            origin = strength or capacity,
             originMaximum = capacity,
             stars = stars,
             maximum = maximum,
@@ -281,6 +281,24 @@ local function regional(confirm, rt, integrated)
         for stars = maximum, 1, -1 do
             advance(from, to, false, stars, maximum, maximum + 1 - stars, limit)
         end
+    end
+    -- In May both sides of the Verdun–Stenay front have three stars.
+    -- A fourth star at Verdun changes nothing on the German bank.
+    advance(19, 33, true, 3, 4, 2, 4, 3)
+    advance(19, 33, true, 4, 4, 1, 4, 3)
+    -- In May Verdun starts one star down. Longwy is still at full strength.
+    -- Neither the home loss nor an order from a restored HQ skips Beuveille.
+    for stars = 2, 1, -1 do
+        advance(19, 85, true, stars, 2, 3 - stars, 4, 3)
+        advance(19, 85, true, stars, 2, 3 - stars, 4)
+        advance(62, 15, false, stars, 2, 3 - stars, 2)
+        advance(104, 21, true, stars, 2, 3 - stars, 2)
+        advance(43, 41, false, stars, 2, 3 - stars, 2)
+        advance(57, 43, true, stars, 2, 3 - stars, 3)
+        advance(21, 104, false, stars, 2, 3 - stars, 2)
+    end
+    for stars = 3, 1, -1 do
+        advance(43, 57, false, stars, 3, 4 - stars, 2)
     end
     advance(19, 32, true, 1, 4, 4, 4)
     first.data = previous
@@ -347,9 +365,24 @@ local function expectedRows(header)
     rows[#rows + 1] = '40,2,ANY,V2_PERONNE_D1_HARDECOURT_1916,-1\n'
     rows[#rows + 1] = '40,3,ANY,V2_PERONNE_D2_MAUREPAS_1916,-1\n'
     rows[#rows + 1] = '40,4,ANY,V2_PERONNE_D3_COMBLES_1916,-1\n'
+    rows[#rows + 1] = '57,1,ANY,V2_HAZEBROUCK_D0_WULVERGEM_1916,-1\n'
+    rows[#rows + 1] = '57,2,ANY,V2_HAZEBROUCK_D1_KEMMELBERG_1916,-1\n'
+    rows[#rows + 1] = '57,3,ANY,V2_HAZEBROUCK_D2_LOKER_1916,-1\n'
+    rows[#rows + 1] = '85,1,ANY,V2_LONGWY_D0_BEUVEILLE_DONCOURT_1916,-1\n'
+    rows[#rows + 1] = '85,2,ANY,V2_LONGWY_D1_LA_CAURE_PRAUCOURT_1916,-1\n'
     for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
         rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
     end
+    rows[#rows + 1] = '15,1,ANY,V2_CHATILLON_SUR_MARNE_D0_JONQUERY_1916,-1\n'
+    rows[#rows + 1] = '15,2,ANY,V2_CHATILLON_SUR_MARNE_D1_CUISLES_1916,-1\n'
+    rows[#rows + 1] = '21,1,ANY,V2_VOUZIERS_D0_MARVAUX_1916,-1\n'
+    rows[#rows + 1] = '21,2,ANY,V2_VOUZIERS_D1_MONTHOIS_1916,-1\n'
+    rows[#rows + 1] = '41,1,ANY,V2_ARRAS_D0_VIMY_RIDGE_1916,-1\n'
+    rows[#rows + 1] = '41,2,ANY,V2_ARRAS_D1_BETHUNE_ROAD_1916,-1\n'
+    rows[#rows + 1] = '43,1,ANY,V2_LILLE_D0_FAUQUISSART_1916,-1\n'
+    rows[#rows + 1] = '43,2,ANY,V2_LILLE_D1_FROMELLES_1916,-1\n'
+    rows[#rows + 1] = '104,1,ANY,V2_CHALONS_EN_CHAMPAGNE_D0_PERTHES_1916,-1\n'
+    rows[#rows + 1] = '104,2,ANY,V2_CHALONS_EN_CHAMPAGNE_D1_CHAUSSEE_1916,-1\n'
     return rows
 end
 
@@ -399,6 +432,11 @@ local function aliases(confirm, rule, integrated, rt, export)
 end
 
 local function campaignRows(confirm, rule, integrated, rt, export, header)
+    local obsolete = rule.for_region(integrated, 19, rt.util)
+    for _, title in ipairs({ 'Verdun D0', 'Verdun D1 Bois des Caures', 'D2: Beaumont' }) do
+        obsolete.sites.verduna.title = title
+        confirm(not pcall(export, obsolete, rule), title)
+    end
     local rows = expectedRows(header)
     rows[1] = 'schema=2\nregion,depth,faction,instance_name,marker,weight,min_score,max_score\n'
     for i = 2, #rows do
@@ -418,8 +456,20 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     local inherited = { sites = integrated.sites, routes = integrated.routes }
     confirm(export(inherited, rule) == columns .. table.concat(rows))
     -- Independent of the exporter's HQ lookup. The campaign survey puts
-    -- the Allied HQ north in seven regions, including Meaux, south in five.
-    local north = { [14] = true, [16] = true, [23] = true, [24] = true, [37] = true, [91] = true, [105] = true }
+    -- the Allied HQ north in eleven regions, including Arras, south in eight.
+    local north = {
+        [14] = true,
+        [15] = true,
+        [16] = true,
+        [23] = true,
+        [24] = true,
+        [37] = true,
+        [41] = true,
+        [57] = true,
+        [91] = true,
+        [104] = true,
+        [105] = true,
+    }
     local paired = {}
     for _, row in ipairs(rows) do
         local id = tonumber(row:match('^(%d+),'))
@@ -430,7 +480,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
         end
     end
     table.sort(paired)
-    confirm(#paired == 106 and export(integrated, rule) == columns .. table.concat(paired))
+    confirm(#paired == 136 and export(integrated, rule) == columns .. table.concat(paired))
     for _, y in ipairs({ 0, -5000 }) do
         local wrong = rule.for_region(integrated, 19, rt.util)
         wrong.sites.verduna.awayY = y

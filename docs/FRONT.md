@@ -1,4 +1,4 @@
-# The Great War V2 0.27 · Deep Front and campaign orders
+# The Great War V2 0.29 · Deep Front and campaign orders
 
 **Do not play the 26 December builds `55a69f042fc3` or `2541c34bbd73`.** Both can crash when you return to a captured flag. The replacement showed the limit on the [return to Verdun](tests/held-ground.md). It is still for controlled tests only.
 
@@ -6,34 +6,55 @@ Private English single-player build. Start a **new 1916 campaign**, Allied or Ce
 
 ## Campaign · where to fight
 
-Look for the location and depth above the objective during deployment, even on your first visit. If you hold a flag behind enemy lines, the four-company limit takes priority over the location. In **Defending Thionville D2 Ornes**, D2 means the town is two stars below full strength. D0 means full strength. A campaign can start partway along the route. The original Thionville opening keeps its usual name.
+During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, the four-company limit takes priority. The original Thionville opening keeps its usual name.
 
 Fight a battle yourself. At Verdun, three stars put you in **Bois des Caures**. A German push can take the fight south to Beaumont, then Louvemont. At four stars the field is Ville-devant-Chaumont. Both armies fight over the same ground. If you approach from another town, you still start on your army’s side of the battlefield. On the Thionville side the Allied advance runs from Bezonvaux through Ornes to Grémilly and Azannes. The brook crosses the old front near Bezonvaux. At Ornes the meadows beyond the captured trenches are open ground. At four stars, attacking Thionville from Longwy now brings you to the same battlefield as attacking from Verdun. The ground can look more battered on one front than on the other. It is still the same place.
 
 At **Metz**, both armies now fight on the same approach at four stars. With three stars, fight at Vionville, then at Rezonville and Gravelotte as the Allies advance. At **Meaux**, follow the German advance from Trocy through Étrépilly to Barcy and Chambry. Here the Allied army starts at the top of the battlefield, not the bottom.
 
-As at Metz, these four regions each open on one of the game’s original battlefields. The choice is fixed even if you approach from a different town. As at Metz and Thionville, repeated fighting can change how the ground looks. You can still find your old line there. At three, two and one stars, look for these places:
+**Check the stars before choosing your attack.** At the start of May 1916, Soissons, Stenay and Péronne already have three stars out of four. You can fight at Pargny, Chassogne or Hardécourt without winning a battle first. Château-Thierry still has four stars. To reach Monthiers, the Germans need to take a star there, not at Rethel.
+
+At four stars all four towns use an original battlefield. The approach is fixed even if you attack from a different town. Repeated fighting can change how the ground looks without losing your line. At three, two and one stars, look for these places:
 
 - **Château-Thierry:** Monthiers, Givry, then the Bois de Belleau. More of the old line fits on the next field here because the advance is shorter.
 - **Soissons:** Pargny, the Chemin des Dames, then Aizy-Jouy. As at Château-Thierry, the Germans attack from the bottom.
 - **Stenay:** Chassogne, Villers-devant-Dun, then the Bois de Tailly.
-- **Péronne:** Hardecourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
+- **Péronne:** Hardécourt, Maurepas, then Combles. Here and at Stenay the Allies attack from the bottom.
 
-In four more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
+In eight more regions the German advance runs from the bottom of the screen towards the Allied lines. Count down from full strength:
 
 - **Compiègne (three stars):** follow the mill stream out of Dives. Use the tracks through Thiescourt forest to reach Ridge 171.
 - **Villers-Bretonneux (three stars):** from Bois du Sart to Bayonvillers, then Lamotte-en-Santerre.
 - **Sainte-Menehould (two):** follow the road through Cheppy to the mine craters on the Butte de Vauquois.
 - **Labuissière (two):** head through Loos. At the Double Crassier, try the gap between the spoil banks or go around. The Germans must first reach this part of the front.
+- **Hazebrouck (three):** start in Wulvergem, cross the saddle between Kemmelberg and Monteberg or go the long way round through Kemmel. Beyond the ridge, the road leads to Loker.
+- **Châtillon-sur-Marne (two):** take the open climb to the Signal or use the spurs above Jonquery. At one star, the roads drop into the Cuisles hollow.
+- **Châlons-sur-Marne (two):** push through Hurlus towards the open chalk downs by the Roman road.
+- **Arras (two):** climb the steep face of Vimy Ridge from Petit Vimy. Take the command post beyond the crest to fight on the longer slopes towards the Béthune road.
+
+The Allies advance from the bottom at **Lille** and **Vouziers**. At Lille, choose between the houses at Fauquissart and the Delval crossing. The next field leads to Fromelles. At Vouziers, climb the bare spur above Marvaux or take the Bouillon bridge. At one star look for the two woods on the right as you approach Monthois.
+
+At **Longwy** the French advance from the bottom. Verdun’s missing star does not bring the French any closer to La Caure. With two stars at Longwy, cross the brook above Beuveille or stay high under Guémont. With one, the fight moves to La Caure. The farm hollow lies between the lines. Don’t count on buildings for cover there. Take the drier saddle beside Grand Bois if you want to stay on high ground.
 
 Look for the enemy’s old line on your side of the field. Take care where you dig: if you lose that ground, your opponent can inherit your trenches too.
 
-- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours in the next fight. You can deploy up to four infantry companies there, but only in existing trenches. No space means no deployment. The flag gives you no free trench. **Stop at four.** The game can charge you for a fifth company and keep its icon over the trench until you begin. At Verdun the fifth company cost five Supply and the trench was empty when fighting started. Check your HQ before ordering another company. Tanks must stay outside. The other side must deploy outside the area. Leave the trenches around a held flag as you found them. Neither army may build, upgrade, sell or turn them during deployment. The game blocked both an enemy trench and a player trench. We haven’t verified every edit in play. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
-- **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. On a complete landing, the damage count covers empty captured trenches outside protected areas that face the wrong way. Keep shows health at selection. A successful turn shows health after the change. Neither repairs a damaged trench.
-- **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. Watch the deployment notice: an obstructed trench may not come back. A reserve line is not a restored line.
+- **[Hold a flag](tests/held-ground.md) (experimental).** If the front stays put, a flag you captured stays yours in the next fight. You can deploy up to four infantry companies there, but only in existing trenches. No space means no deployment. The flag gives you no free trench. **Stop at four.** The game can charge you for a fifth company and keep its icon over the trench until you begin. At Verdun the fifth company cost five Supply and the trench was empty when fighting started. Check your HQ before ordering another company. Tanks must stay outside. The other side must deploy outside the area. Leave the works in the flag’s sector and capture circle as you found them. Neither army should build, upgrade, sell or turn them during deployment. The new add-on checks both areas. At Verdun we saw the earlier version refuse a player trench and an enemy trench inside the circle. We haven’t yet checked the rest of the sector in play. A clear placement preview may still lead to a refused order. Once the battle starts, use your home entry for reinforcements during the first three minutes. A flag does not travel to the next field.
+- **Keep or turn.** During deployment select a captured firing trench you control. If offered, leave it facing its old way for free or spend **one Supply** to turn it around. Wait for confirmation before giving another order. On a complete landing, the damage count covers empty captured trenches outside protected areas that face the wrong way. If a held flag protects every trench you could otherwise turn, the notice tells you why no order is available. Keep shows health at selection. A successful turn shows health after the change. Neither repairs a damaged trench.
+- **Fight your way back.** The field remembers the works left behind. Recent fighting in the strip shared with the next battlefield can change what survives. On a return without a trench order, **Your trenches restored** counts your firing and communication trenches, not headquarters or enemy works. **Gaps** on return means one or more of your trenches could not be confirmed. Guns and other posts withdrawn on capture do not count as gaps. An obstructed trench may not come back, even if the rest of the line is intact. A reserve line is not a restored line.
+- **Check your fallback.** If the game leaves you without a firing trench and there is no usable line to restore, look for **Reserve trenches built**. The number counts new trenches on your bank, not planned sites. If it says zero, dig before placing your infantry. **Reserve blocked** means none of the planned sites was clear. Choose another spot behind your line.
 - **Stay on the same ground.** The game handles a repeat battle there, including any repairs. Auto-resolving can change control but records no new trenches. The rest of the front uses the usual maps. Do not count on wire, shell holes or seasonal variants moving with your line.
 
-A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. The new fields and fixed openings since 0.19 have not been tested in a campaign. Deep Front needs the matching map table and a separately guarded engine. The ZIP does not include that engine. The other campaign orders and skirmishes do not depend on it.
+A [German attack at Bois des Caures](tests/verdun.md#26-dec--p227a-on-the-player-field) reached the campaign result screen on 0.18. On 0.19 an [Allied attack at Vionville](tests/vionville.md) earned the Field Trials reward. Neither battle crossed to the next map. On 0.26 a [German attack from Rethel](tests/rethel.md) reached Château-Thierry. The trench we dug stayed occupied through the cease-fire. A minor loss left the town at four stars. We have not revisited that trench or played every new field. Deep Front needs the matching map table and a separately guarded engine. The ZIP does not include that engine. Skirmishes do not need it. Campaign settings use it to carry your choices between screens.
+
+## Campaign · objectives on both sides
+
+In a new 1916 Central Powers campaign, take Sainte-Menehould and Bar-le-Duc to open the Verdun objective. The northern route goes through Dunkirk, Calais, Villers-Bretonneux and Amiens to Labuissière. If both final objectives are available, the northern one takes priority unless it was the last offer. Finish your active mission before looking for a new offer.
+
+In a fresh Allied 1916 campaign you will not draw **Stolen Marks**. It asks for three captured Mark IV kills in five turns. Research does not tell us whether the German army actually has any. Existing orders on load are left alone.
+
+In a new 1916 campaign, either army can draw **Buying Happiness** through turn 43. The five turns include the turn of the offer. If it comes on turn 43, make the final purchase by turn 47: the exchange closes on turn 48. Endless mode keeps the original offer dates.
+
+**Liberating Belgium** pays the Allies 30 National Will once. Hold all 16 regions on the campaign map at the same time. If you lose one, take it back. Capturing a flag or taking a star off a region is not enough. A previous award is final. The loss check applies to new Allied 1916 games. Older saves keep their original rules.
 
 ## Campaign · ground under fire
 
@@ -50,7 +71,7 @@ Look for a June report after the town receives the flour. Closing a choice witho
 
 ## Campaign · where to spend a research point
 
-- **Scouting.** In May 1916, one intelligence section can start one espionage mission per turn across the whole front. Choose the sector before spending Gold. Research **Agent Housing** for a second, riskier attempt that turn. You do not have to build the Safe House to gain the extra mission.
+- **Scouting.** In May 1916, one intelligence section can start one espionage mission per turn across the whole front. Choose a friendly town next to the enemy you want to inspect. For example, send **Army Intel** from Rethel to find out what is defending Château-Thierry. The mission costs 300 Gold before discounts. On success, it reveals the number and type of corps in neighbouring enemy regions for up to three turns. Research **Agent Housing** for a second, riskier attempt that turn. You do not have to build the Safe House to gain the extra mission.
 - **Rain.** Check the rain icon before ordering a new Airfield I. Pick a dry region or wait. Existing airfields still operate and can upgrade.
 - **Volunteers.** Need the men now? The Allies receive a British corps at Abbeville and a French corps in Paris. The Central Powers receive a corps at Ghent and another at Kreuznach. Check the routes from those towns before buying. The troops still need orders to reach the front.
 - **Field Trials.** If this optional mission appears, deploy two regular French or German infantry companies for your side. Elites and conscripts do not count. Acknowledge the report after battle to collect one research point, even after a defeat.
@@ -73,17 +94,17 @@ Choose by name. Try Central Powers, Early War, Summer, Soldier, Infantry, 20:00.
 - **V2 | Bellicourt: Three approaches** — Central east with Village and Crossing, Allies west with Station. Three flags against two including HQs. No playable tunnel. The southern route hasn't been proved passable.
 - **V2 | Setup only: Belleau** — Central north, Allies south. Two points plus a command each. Green paint gives no forest cover.
 
-## Battle & campaign · Enemy Commander (Stage 1+2+5 tactical + Stage 4 personas + Stage 6a+6b strategic)
+## Enemy Commander
 
-Tactical battles (Campaign and Skirmish) use the additive V2 tactical AI (`V2_BestAI_Tactical.lua`), and campaigns use the additive V2 strategic AI (`V2_BestAI_Strategic.lua`), both pairing Stage 4 general personas (`general_personas{,Data}.lua`) at full strength with stock difficulty presets and weather untouched and zero fog-of-war cheats: Stage 5 Design-C doctrine-and-persona tactical trench siting (`trench_siting{,Data}.lua` + `V2_AI_TrenchSiting.lua`, zero free-Supply supplements, strict kept-trench & wrong-way capture protection), yield-ground defence with prepared rear lines and defensive artillery killboxes, fog-honest combined-arms attacks with recon, timed suppression/smoke/rolling barrages, live combat engagement/trench storming, and polled-loss call-off + rebuild cycles, plus four locked-pole seeded personas with decaying fog-legal habit adaptation, dynamic campaign corps/attack limits with two-tier gold floors, and need-based frontline building (capped at 2 structures/turn).
+Expect the same opponent on every difficulty. The difficulty sets bonuses, not how well the generals play. Their tactics can differ. On attack, look for scouts and supporting fire before the infantry advance. An attack that stalls can break off. On defence, taking the forward trench may draw a counterattack or reveal a prepared line behind it. In a campaign the enemy also chooses where to send corps and spend Gold.
 
-## Campaign & battle · Mod Settings and AI Cheats
+## Campaign · AI Cheats
 
-Open the **MODS** button from the campaign or battle options menu to view **AI Cheats**. Every setting starts off or on its ordinary difficulty preset, so nothing changes in a normal campaign or skirmish unless you turn an option on.
+Open **Options → MODS → AI Cheats** on the campaign map or in battle. This is where you change the opponent’s advantages, not where you enable the mod.
 
-- **Available options.** Adjust campaign AI Supply conversion, AI battle Supply bonus, faster AI reinforcement cadence, two-company reinforcement bursts, and AI unit health or damage modifiers. Skirmishes keep their usual rules and do not load the campaign settings relays.
-- **Without the add-on.** You can still open and change the settings on the current screen, and the panel notes that changes will not carry over between the campaign map and battles unless the Great War V2 add-on is installed.
-- **Test status.** Campaign and mid-battle toggles, live Supply and reinforcement changes, and mid-battle resets passed in [isolated play](tests/ai-cheats.md). Returning a mid-battle toggle back to the campaign map with the post-test fix is verified offline only and has not yet been checked in a live campaign.
+- **Difficulty Default** keeps the usual bonus for that level. Choose **Off (Fair)** to remove that bonus, or pick a percentage. Gold affects income. Supply affects conversion on the campaign map and can add battle Supply with the engine add-on. Health and damage affect units in battle.
+- **Four switches start off.** You can let the enemy see through fog, grant free technologies, raise build limits or speed up reinforcements. **AI Faster Reinforcements** halves the delay and allows two companies at once. These are campaign options, not skirmish rules.
+- **Changing your mind in battle?** With the add-on, the campaign [kept both changes](tests/first-defence.md) when the player returned to the map. Without it the page works only on the current screen. We saw [extra Supply and a shorter delay](tests/ai-cheats.md) in a separate battle, not two companies arriving together.
 
 ## Internal access only
 

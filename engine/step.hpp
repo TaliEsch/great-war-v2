@@ -10,6 +10,7 @@
 
 #include "bridge_spec.hpp"
 #include "carryover_spec.hpp"
+#include "client_host_spec.hpp"
 #include "maps.hpp"
 #include "spec.hpp"
 
@@ -64,6 +65,7 @@ enum class RunMode : std::uint8_t {
     kSwap = 2,
     kBridge = 3,
     kCarryover = 4,
+    kClientHost = 5,
 };
 constexpr const char* spec_err_name(SpecErr err) {
     switch (err) {
@@ -205,6 +207,7 @@ struct VetoCircle {
     float x = 0.0F;
     float y = 0.0F;
     float r = 0.0F;
+    std::uint32_t region_mask = 0U;
 };
 struct RegionStateOut {
     DWORD region = 0;
@@ -276,6 +279,14 @@ struct StoreOut {
     DWORD cap = 0;
     DWORD length = 0;
 };
+struct ModHookReq {
+    const char* mod_id = nullptr;
+    DWORD mod_len = 0;
+    const char* hook_name = nullptr;
+    DWORD hook_len = 0;
+    const char* arg = nullptr;
+    DWORD arg_len = 0;
+};
 struct WorkshopBridgeOps {
     DWORD abi = 0;
     DWORD size = 0;
@@ -284,6 +295,8 @@ struct WorkshopBridgeOps {
     StoreBridgeErr (*dll_state_read)(StoreOut* out) = nullptr;
     StoreBridgeErr (*dll_list_write)(const char* json, DWORD length) = nullptr;
     bool (*request_restart)() = nullptr;
+    bool (*reset_core_crash_stop)() = nullptr;
+    StoreBridgeErr (*invoke_mod_hook)(const ModHookReq* req, StoreOut* out) = nullptr;
 };
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);
@@ -301,7 +314,27 @@ struct ObserveHost {
     void (*kv_clear)() = nullptr;
     const CarryoverOps* ext = nullptr;
     const WorkshopBridgeOps* workshop_ext = nullptr;
+    bool client_only = false;
 };
+inline constexpr DWORD kClientHostAbi = 1UL;
+// Versioned host interface passed to client plugins (held_ground, scars) during tgwv2_client_module_arm.
+// - install_hook and read_spec_key are init-time-only (valid only during tgwv2_client_module_arm).
+// - write_log is for runtime hooks after arming completes (do not invoke during tgwv2_client_module_arm).
+struct ClientHostApi {
+    DWORD abi = 0;
+    DWORD size = 0;
+    const char* revision = nullptr;
+    const unsigned char* image_base = nullptr;
+    DWORD image_size = 0;
+    bool is_dry_run = true;
+    bool (*write_log)(const char* text, DWORD length) = nullptr;
+    HookInstallResult (*install_hook)(const HookRequest* request) = nullptr;
+    bool (*verify_prologue)(unsigned long rva, const unsigned char* expected, unsigned long len) = nullptr;
+    bool (*read_spec_key)(const char* spec_name, const char* key, char* out, DWORD cap, DWORD* out_len) = nullptr;
+    const WorkshopBridgeOps* workshop_ext = nullptr;
+};
+using ClientModuleInfo = DWORD (*)(DWORD, const char*);
+using ClientModuleArm = DWORD (*)(const ClientHostApi*, HookErr*);
 struct ObserveArgs {
     HANDLE log = INVALID_HANDLE_VALUE;
     const char* line1 = nullptr;
@@ -311,6 +344,11 @@ struct ObserveArgs {
     const maps::MapTable* map_table = nullptr;
     const bridge_spec::BridgeSpec* bridge_layout = nullptr;
     const carryover_spec::CarryoverSpec* carryover_layout = nullptr;
+    const client_host_spec::ClientHostSpec* client_host_layout = nullptr;
+    SpecErr client_bridge_spec_err = SpecErr::kNone;
+    char* disarmed_diag = nullptr;
+    DWORD disarmed_diag_cap = 0;
+    DWORD* disarmed_diag_len = nullptr;
 };
 struct ObserveResult {
     DWORD module = 0;
@@ -443,17 +481,13 @@ inline bool valid_observe_host(const ObserveHost* host, DWORD expected_image_siz
            kRevision == host->revision && host->image_base != nullptr && host->image_size == expected_image_size &&
            host->install_hook != nullptr && host->write_log != nullptr;
 }
-inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
-    if (host.write_log == nullptr || body.empty()) {
-        return;
+inline std::size_t format_utc_log_line(std::array<char, 768>& line, std::string_view body) {
+    constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
+    if (body.empty() || body.size() + kPrefix + 1U >= line.size()) {
+        return 0U;
     }
     SYSTEMTIME t{};
     GetSystemTime(&t);
-    constexpr std::size_t kPrefix = 25U; // "utc=YYYY-MM-DDTHH:MM:SSZ "
-    std::array<char, 768> line{};
-    if (body.size() + kPrefix + 1U >= line.size()) {
-        return;
-    }
     const auto put2 = [&](std::size_t pos, WORD val) {
         line[pos] = static_cast<char>('0' + ((val / 10U) % 10U));
         line[pos + 1U] = static_cast<char>('0' + (val % 10U));
@@ -479,7 +513,17 @@ inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
     std::ranges::copy(body, line.begin() + static_cast<std::ptrdiff_t>(kPrefix));
     const std::size_t total = kPrefix + body.size();
     line[total] = '\n';
-    static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(total + 1U)));
+    return total + 1U;
+}
+inline void emit_utc_log_line(const ObserveHost& host, std::string_view body) {
+    if (host.write_log == nullptr) {
+        return;
+    }
+    std::array<char, 768> line{};
+    const std::size_t len = format_utc_log_line(line, body);
+    if (len != 0U) {
+        static_cast<void>(host.write_log(line.data(), static_cast<DWORD>(len)));
+    }
 }
 inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
     DWORD written = 0;
@@ -487,6 +531,7 @@ inline bool write_flushed(HANDLE log, const char* data, DWORD length) {
            WriteFile(log, data, length, &written, nullptr) != 0 && written == length && FlushFileBuffers(log) != 0;
 }
 PinStatus verify_pin(const Path& executable);
+PinStatus verify_client_pin(const Path& executable, unsigned long expected_bytes, std::string_view expected_sha256);
 void start_probe(HMODULE self, bool from_attach);
 DWORD pe_image_size(const unsigned char* base);
 HookInstallResult install_x64_hook(const unsigned char* base, DWORD image_size, const HookRequest& request);

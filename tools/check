@@ -178,9 +178,13 @@ LUA
 "$v/usr/bin/lua5.1" tools/lua/test_enemy_commander_strategic.lua
 "$v/usr/bin/lua5.1" tools/lua/test_general_personas.lua
 "$v/usr/bin/lua5.1" tools/lua/test_trench_siting.lua
+"$v/usr/bin/lua5.1" tools/lua/test_unit_traits.lua
+"$v/usr/bin/lua5.1" tools/lua/test_ott_unit_traits.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_runtime.lua
 "$v/usr/bin/lua5.1" tools/lua/test_held_ground_kit.lua
+"$v/usr/bin/lua5.1" tools/lua/test_bellicourt_grid_kit.lua
+"$v/usr/bin/lua5.1" tools/lua/test_scars_look_kit.lua
 "$v/usr/bin/lua5.1" tools/lua/test_route.lua
 "$v/usr/bin/lua5.1" tools/lua/test_wallet.lua
 "$v/usr/bin/lua5.1" tools/lua/bounds.lua

@@ -144,16 +144,39 @@ local function transferred(t, receipt)
         return { ids = ids, missing = missing, side = t.player, recaptured = t.defending }
     end
 end
+local function prompt(t, status)
+    if t.orders.protected then
+        local gap = 'Gaps - held flags block turns'
+        t.host.notice(status == 'partial' and gap or 'Held flags block trench turns')
+    elseif not t.orders.available then
+        local gap = 'Gaps - no trench ready to turn'
+        t.host.notice(status == 'partial' and gap or 'No captured trench ready to turn')
+    elseif status == 'partial' then
+        t.host.notice('Gaps - select empty captured trench')
+    elseif t.orders.damaged and t.orders.damaged > 0 then
+        t.host.notice('Select captured trench (' .. t.orders.damaged .. ' damaged)')
+    else
+        t.host.notice('Select an empty captured trench')
+    end
+end
 local function release(t, status, receipt)
     assert(receipt.side == t.side and not t.closed, 'unexpected army')
     note(t, status .. ' ' .. t.side)
     if t.relief then
-        t.host.notice(status == 'complete' and 'Reserve trenches built' or 'Reserve line incomplete')
+        local prefix = status == 'partial' and 'Gaps - reserve' or 'Reserve'
+        t.host.notice(prefix .. ' trenches built: ' .. receipt.trenches[t.player])
         return
+    end
+    -- A mixed audit can be partial because of the other army alone,
+    -- or because emplacements were deliberately withdrawn on capture.
+    if t.back and status == 'partial' and not receipt.gaps[t.player] then
+        status = 'complete'
     end
     local orders = transferred(t, receipt)
     if t.back and not orders then
-        t.host.notice(status == 'complete' and 'Both lines restored' or 'Some works could not be restored')
+        -- Both commands are required, not two trench lines.
+        local prefix = status == 'partial' and 'Gaps - your' or 'Your'
+        t.host.notice(prefix .. ' trenches restored: ' .. receipt.trenches[t.player])
         return
     end
     assert(t.adapter.guard(t.target, t.side), 'lost deployment')
@@ -163,15 +186,7 @@ local function release(t, status, receipt)
     t.audited = nil
     local host = orderHost(t)
     t.orders = assert(t.env.orders.bind(true, t.env, host, t.target, t.adapter, orders or receipt))
-    if not t.orders.available then
-        t.host.notice('No captured trench ready to turn')
-    elseif status == 'partial' then
-        t.host.notice('Gaps - select empty captured trench')
-    elseif t.orders.damaged and t.orders.damaged > 0 then
-        t.host.notice('Select captured trench (' .. t.orders.damaged .. ' damaged)')
-    else
-        t.host.notice('Select an empty captured trench')
-    end
+    prompt(t, status)
 end
 local function tick(t)
     if t.step then
@@ -320,10 +335,10 @@ local function prepare(t, offer, player)
     }
     t.adapter = assert(e.landing.bind(true, e, bound, t.target, t.side))
     if offer.relief then
-        local report, why, kept = e.reliefLine.plan(true, e, h, t.target, player, t.adapter)
-        if kept then
-            note(t, 'stock line kept')
-            h.notice('Existing trenches kept')
+        local report, why, kept, blocked = e.reliefLine.plan(true, e, h, t.target, player, t.adapter)
+        if kept or blocked then
+            note(t, kept and 'stock line kept' or 'no reserve site')
+            h.notice(kept and 'Existing trenches kept' or 'Reserve blocked - dig elsewhere')
             return callbacks(t)
         end
         pass.report, t.relief = assert(report, why), true

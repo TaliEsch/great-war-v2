@@ -104,20 +104,94 @@ class ModSettingsTests(unittest.TestCase):
         self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
         self.assertEqual(labels["TEXT_V2_DLL_TAB_MODS"], "MODS")
         self.assertEqual(labels["TEXT_V2_DLL_TAB_DLLS"], "DLL MODS")
-        self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY & RESTART")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_TITLE"], "ENABLE DLL MOD?")
+        self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY AND RESTART")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_TITLE"], "ENABLE CODE MOD?")
         self.assertEqual(
             labels["TEXT_V2_DLL_WARN_BODY"],
-            "DLL mods run native code with full access to your PC. Only enable DLL mods from authors you trust"
-            " — a bad or broken DLL can crash the game or harm your files.",
+            "This mod runs the mod maker's own program code on your computer. Only turn it on if you trust"
+            " the author. A broken mod can crash the game or harm your files.",
         )
         self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not show this again")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "CONFIRM")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "CANCEL")
+        self.assertEqual(labels["TEXT_V2_DLL_STATUS_BUILTIN"], "Built-in (Always On)")
+        self.assertIn("TEXT_V2_DLL_CORE_META", labels)
+        self.assertIn("TEXT_V2_DLL_CORE_DESC", labels)
+        self.assertIn("TEXT_V2_DLL_DEFAULT_META", labels)
+        self.assertIn("TEXT_V2_DLL_DEFAULT_DESC", labels)
+        self.assertIn("TEXT_V2_DLL_STATUS_CORE_CRASHED", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_CORE_CRASH", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_MOD_CRASH", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH", labels)
         self.assertIn("TEXT_V2_DLL_QUIT_NOTICE", labels)
         self.assertIn("TEXT_V2_DLL_SAVE_FAILED", labels)
         self.assertIn("TEXT_V2_DLL_PAGE_PREV", labels)
         self.assertIn("TEXT_V2_DLL_PAGE_NEXT", labels)
+
+    def test_warning_modal_ten_language_offline_fit(self):
+        """Verify DialogBox warning geometry fits all 10 game UI languages without clipping."""
+        raw = (ROOT / "mod/Data/Text/V2_ModSettings.tsv").read_bytes()
+        labels = pkg.fallback_labels(raw)
+        # Confirm english_table populates every supported language column cleanly in V2.csv.
+        table_rows = pkg.rows({pkg.CSV: pkg.english_table(labels)})
+        by_id = {row[0]: row[3:] for row in table_rows[1:]}
+        for key in (
+            "TEXT_V2_DLL_WARN_TITLE",
+            "TEXT_V2_DLL_WARN_BODY",
+            "TEXT_V2_DLL_WARN_DONT_SHOW",
+            "TEXT_V2_DLL_WARN_CONFIRM",
+            "TEXT_V2_DLL_WARN_CANCEL",
+        ):
+            self.assertEqual(len(by_id[key]), len(pkg.LANGUAGES))
+            self.assertTrue(all(cell == labels[key] for cell in by_id[key]))
+
+        # Read actual exported WARN_MODAL_LAYOUT geometry from V2_DllModsUI.lua so layout regressions fail here.
+        lua_expr = (
+            "package.path='mod/Data/luaversions/current/lua/?.lua;'..package.path; "
+            "local L=require('UI.V2_DllModsUI').WARN_MODAL_LAYOUT; "
+            "print(L.dialog_group.width, L.dialog_group.height, "
+            "L.caption.width, L.caption.height, "
+            "L.button_group.width, L.confirm_btn.width, L.cancel_btn.width)"
+        )
+        out = subprocess.check_output([str(lua51()), "-e", lua_expr], cwd=ROOT, text=True).strip()
+        dlg_w, dlg_h, cap_w, cap_h, bgrp_w, cbtn_w, xbtn_w = (float(x) for x in out.split())
+        screen_w, screen_h = 1280.0, 720.0
+        dlg_w_px, dlg_h_px = dlg_w * screen_w, dlg_h * screen_h
+        caption_w_px = int(dlg_w_px * cap_w)
+        caption_h_px = int(dlg_h_px * cap_h)
+        line_h_px = 20
+        max_lines = caption_h_px // line_h_px
+        self.assertGreaterEqual(max_lines, 6)
+
+        # Check all 10 supported game UI languages (Latin + Cyrillic + CJK/Korean wide-glyph budgets)
+        # against conservative worst-case expansion (1.45x European, 16 px wide CJK/Korean glyphs).
+        ten_languages = (
+            ("ENGLISH", 1.00, 9.0),
+            ("FRENCH", 1.35, 9.0),
+            ("GERMAN", 1.45, 9.5),
+            ("SPANISH", 1.35, 9.0),
+            ("ITALIAN", 1.30, 9.0),
+            ("POLISH", 1.35, 9.0),
+            ("RUSSIAN", 1.45, 9.5),
+            ("PORTUGUESE", 1.35, 9.0),
+            ("CHINESE", 0.55, 16.0),
+            ("KOREAN", 0.65, 16.0),
+        )
+        body_chars = len(labels["TEXT_V2_DLL_WARN_BODY"])
+        for lang, scale, glyph_px in ten_languages:
+            est_chars = int(body_chars * scale) + 1
+            chars_per_line = max(1, int((caption_w_px * 0.92) // glyph_px))
+            est_lines = (est_chars + chars_per_line - 1) // chars_per_line
+            self.assertLessEqual(
+                est_lines,
+                max_lines - 1,
+                f"{lang} body estimate ({est_lines} lines) must keep >=1 line spare inside {max_lines}-line box",
+            )
+        # Confirm both button widths fit stock-capitalized CONFIRM/CANCEL even at 1.45x expansion.
+        for key, btn_frac in (("TEXT_V2_DLL_WARN_CONFIRM", cbtn_w), ("TEXT_V2_DLL_WARN_CANCEL", xbtn_w)):
+            btn_w_px = dlg_w_px * bgrp_w * btn_frac
+            self.assertEqual(labels[key], labels[key].upper(), f"{key} must use stock capitals")
+            self.assertLessEqual(len(labels[key]) * 1.45 * 14, btn_w_px)
 
     def test_modsettings_archive(self):
         """package.modsettings_archive seals the TEST-only probes, XML map, and CSV cleanly."""

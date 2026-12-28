@@ -1,5 +1,5 @@
 -- Isolate each candidate opening. Real host calls are never made here.
-return function(trial, confirm, path)
+return function(trial, confirm, path, liberation, luxury)
     local intro, grant = 'EVENT_CAMPAIGN_INTRO_F1_1916', 'EVENT_SYS_INCREASE_RESEARCH_GRANT'
     local stops = {
         opening = 'start need=Allied-1916 got=other',
@@ -12,6 +12,10 @@ return function(trial, confirm, path)
         ['off turn'] = 'shown need=player-turn got=inactive',
         next = 'shown need=player-turn got=inactive',
         ['grant first'] = 'shown need=ordered-opening got=mismatch',
+        ['unknown intro'] = 'shown need=ordered-opening got=mismatch',
+        ['ott slot2'] = 'shown need=ordered-opening got=mismatch',
+        ['cross intro'] = 'closed need=ordered-opening got=mismatch',
+        ['cross ott'] = 'closed need=ordered-opening got=mismatch',
         ['extra objective'] = 'shown need=ordered-opening got=mismatch',
         ['still eligible'] = 'shown need=ordered-opening got=mismatch',
         ['wrong kind'] = 'shown need=ordered-opening got=mismatch',
@@ -71,7 +75,11 @@ return function(trial, confirm, path)
         local valid = r.modules[1].rule.valid
         for _, bad in ipairs({
             { phase = 0 },
+            { phase = 1 },
+            { phase = 1, intro = 'OTHER' },
+            { phase = 2, intro = intro },
             { phase = 6 },
+            { phase = 6, choice = 0, intro = intro },
             { phase = 4, extra = 0 },
             { request = data.card },
             { phase = 4, request = data.card },
@@ -84,6 +92,8 @@ return function(trial, confirm, path)
             bad.seat = 71
             confirm(not valid(bad, data, 18, r.util))
         end
+        confirm(valid({ seat = 71, phase = 1, intro = intro }, data, 18, r.util))
+        confirm(valid({ seat = 71, phase = 1, intro = 'OTT_CAMPAIGN_INTRO' }, data, 18, r.util))
     end
     local excluded = { load = true, opening = true, year = true, month = true, ['bad id'] = true }
     local names = {
@@ -102,6 +112,10 @@ return function(trial, confirm, path)
         end
         local stock = e.Register_Global_Signal
         e.Register_Global_Signal = function(name, handler, params)
+            if name == 'ServerStrategicRegionOwnershipChanged' and handler == e.V2_ZonedRegion then
+                confirm(not host.region and params.self == e.TGWStrategicEventManager and not e.PG.IsLoad)
+                host.region = handler
+            end
             if handler ~= e.V2_BreadReport then
                 return stock(name, handler, params)
             end
@@ -130,6 +144,56 @@ return function(trial, confirm, path)
             [second] = { eventType = 'SecondaryMission', active = false },
         }
     end
+    -- Use the real stock callbacks on private replays, never any live tech grant.
+    local function research(manager, allied)
+        if not manager.OnStrategicResearchEvent then
+            return -- CI supplies only the initial pools.
+        end
+        local function ballot(faction, id, human, level, expected)
+            local copy = {}
+            for key, value in pairs(faction[id] or {}) do
+                copy[key] = value
+            end
+            local state = {
+                StrategicEventsList = { [id] = faction[id] and copy },
+                ActiveObjectiveEvents = 0,
+                EventTurnTracker = 18,
+                PlayerTurnActive = human,
+                Print = function() end,
+            }
+            manager.OnStrategicResearchEvent(
+                { Tech = 'TECH_NODE_MECHANIZED_WARFARE_' .. level },
+                { self = state }
+            )
+            local _, _, _, options = manager.PoolViableEvents(state)
+            confirm(#options == (expected and 1 or 0) and options[1] == expected)
+        end
+        for _, human in ipairs({ true, false }) do
+            ballot(allied, 'EVENT_OBJ_F1_210', human, 2, nil)
+            ballot(allied, 'EVENT_OBJ_F1_209', human, 3, not human and 'EVENT_OBJ_F1_209' or nil)
+            ballot(
+                manager.StrategicEventsFaction2,
+                'EVENT_OBJ_F2_210',
+                human,
+                2,
+                not human and 'EVENT_OBJ_F2_210' or nil
+            )
+        end
+    end
+    local function mission_pool(e, fault, host)
+        local roster = e.TGWStrategicEventManager
+        local pool = roster.StrategicEventsFaction1
+        local unchanged = fault == 'opening' or fault == 'load' or host.endless
+        luxury.verify(roster, confirm, unchanged and 48 or 43)
+        confirm(pool.EVENT_OBJ_F1_209 and roster.StrategicEventsFaction2.EVENT_OBJ_F2_210)
+        confirm((pool.EVENT_OBJ_F1_210 ~= nil) == (fault == 'opening' or fault == 'load'))
+        if fault == 'ok' then
+            research(roster, pool)
+            liberation(e, confirm, host.region)
+        elseif fault == 'opening' or fault == 'load' then
+            confirm(not host.region and not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
+        end
+    end
     local function run(fault, host)
         host = host or { round = 18, seat = 71, registered = 0, signals = {}, fault = fault }
         host.stops = {}
@@ -140,6 +204,9 @@ return function(trial, confirm, path)
             signals(e, host)
             game.Get_Campaign_Game_Round = function()
                 return host.round
+            end
+            game.Get_Campaign_Custom_Difficulty_Endless = function()
+                return host.endless == true
             end
             game.Get_Instance_Name = function()
                 if fault == 'opening' or fault == 'changed' and fire then
@@ -218,6 +285,7 @@ return function(trial, confirm, path)
             round = 18,
             reload = fault == 'load',
         })
+        mission_pool(e, fault, host)
         if excluded[fault] then
             confirm(not shown and not closed)
             check_stop(host, fault)
@@ -227,6 +295,20 @@ return function(trial, confirm, path)
             confirm(host.registered == 3 and not next(host.signals))
         end
         invalid(e)
+        local function intro_reports()
+            local map = {
+                ['ott intro'] = { 'OTT_CAMPAIGN_INTRO', 'OTT_CAMPAIGN_INTRO', grant },
+                ['cross ott'] = { 'OTT_CAMPAIGN_INTRO', intro, grant },
+                ['unknown intro'] = { 'EVENT_UNKNOWN_MOD_INTRO', 'EVENT_UNKNOWN_MOD_INTRO', grant },
+                ['cross intro'] = { intro, 'OTT_CAMPAIGN_INTRO', grant },
+                ['ott slot2'] = { intro, intro, 'OTT_CAMPAIGN_INTRO' },
+            }
+            local row = map[fault]
+            if row then
+                return row[1], row[2], row[3]
+            end
+            return intro, intro, grant
+        end
         local function deliver()
             local m = e.TGWStrategicEventManager
             m.IntroComplete = fault ~= 'intro'
@@ -248,7 +330,8 @@ return function(trial, confirm, path)
             if fault == 'grant first' then
                 shown(grant)
             end
-            shown(intro)
+            local first, first_close, second_report = intro_reports()
+            shown(first)
             if host.signals[names.round] then
                 local pending = e.V2_BreadPending
                 emit(host, 'round', { Round = 18 })
@@ -257,9 +340,9 @@ return function(trial, confirm, path)
             if fault == 'early report' then
                 emit(host, 'round', { Round = 19 })
             end
-            closed(intro)
-            shown(grant)
-            closed(grant)
+            closed(first_close)
+            shown(second_report)
+            closed(second_report)
         end
         deliver()
         if host.missions then
@@ -303,7 +386,10 @@ return function(trial, confirm, path)
         shown(grant)
         closed(grant)
         local function check_offer()
-            local offered = fault == 'ok' or fault == 'refusal' or fault == 'choice error'
+            local offered = fault == 'ok'
+                or fault == 'ott intro'
+                or fault == 'refusal'
+                or fault == 'choice error'
             confirm(
                 requests == (offered and 1 or 0) and timers <= (host.expected or 1) and not e.V2_BreadPending,
                 fault
@@ -313,7 +399,7 @@ return function(trial, confirm, path)
             end
             check_stop(host, fault)
             if offered then
-                local expected = fault == 'ok' and 'V2 bread requested'
+                local expected = (fault == 'ok' or fault == 'ott intro') and 'V2 bread requested'
                     or 'V2 bread stop reason=' .. stops[fault]
                 confirm(marks[#marks] == expected)
             end
@@ -323,6 +409,11 @@ return function(trial, confirm, path)
     end
     for _, fault in ipairs({
         'ok',
+        'ott intro',
+        'unknown intro',
+        'ott slot2',
+        'cross intro',
+        'cross ott',
         'refusal',
         'opening',
         'changed',
@@ -364,6 +455,10 @@ return function(trial, confirm, path)
         wake()
         closed(second)
     end
+    run(
+        'ok',
+        { round = 18, seat = 71, registered = 0, signals = {}, expected = 3, missions = sedan, endless = true }
+    )
     replay_missions('May ended', 1, function() end)
     replay_missions('ok', 3, sedan)
     replay_missions('changed funds', 3, sedan)
@@ -400,6 +495,9 @@ return function(trial, confirm, path)
                 local module = require_module(key)
                 if key == 'MapScripts.FAR_STRATEGIC_EVENTS_FACTION_01' then
                     local m = e.TGWStrategicEventManager
+                    m.BelgianRegions = { [54] = false, [61] = false, [74] = false }
+                    m.ConqueredRegions = { [54] = false, [61] = true, [19] = false }
+                    m.PlayerActionEventsTriggered = { EVENT_PLAYER_F1_25 = host.round == 19 }
                     m.IntroComplete, m.StartingTurn, m.EventTurnTracker = true, 18, host.round
                     m.PlayerTurnActive = before.TGWStrategicEventManager.PlayerTurnActive
                     m.TutorialActive, m.StoredPlayerEvents = false, {}
@@ -413,6 +511,11 @@ return function(trial, confirm, path)
             round = host.round,
             reload = true,
         })
+        local m = e.TGWStrategicEventManager
+        local waiting = m.BelgianRegions
+        confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
+        confirm(waiting[54] == false and waiting[61] == false and waiting[74] == false)
+        confirm(waiting[19] == nil and m.PlayerActionEventsTriggered.EVENT_PLAYER_F1_25 == (host.round == 19))
         confirm(host.registered == 4 and not e.V2_BreadPending)
         for _, sub in pairs(host.signals) do
             sub.handler = e.V2_BreadReport
