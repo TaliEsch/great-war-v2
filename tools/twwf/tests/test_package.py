@@ -656,17 +656,22 @@ class CombinedTrialTest(DailyPair):
         fields = ET.fromstring(files[player_front.SECTORS])
         counts = {
             "arras": [2, 2],
+            "barleduc": [2, 2],
             "chalonsenchampagne": [2, 2],
             "chateauthierry": [0, 2, 3, 2],
             "chatillonsurmarne": [2, 2],
             "compiegne": [3, 2, 3],
+            "ghent": [2, 2],
             "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
             "lille": [2, 2],
             "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
+            "morhange": [2, 2],
+            "noyon": [2, 2],
             "peronne": [0, 2, 2, 3],
+            "rethel": [2, 2],
             "saintemenehould": [2, 2],
             "soissons": [0, 2, 2, 3],
             "stenay": [0, 2, 2, 3],
@@ -701,6 +706,7 @@ class CombinedTrialTest(DailyPair):
             self.assertEqual((pins, width), (Path("maps", name, "land.json").read_bytes(), 960))
             leaf = entry.attrib["Name"]
             slug = {
+                "barleduc": "BAR_LE_DUC",
                 "chalonsenchampagne": "CHALONS_EN_CHAMPAGNE",
                 "chateauthierry": "CHATEAU_THIERRY",
                 "chatillonsurmarne": "CHATILLON_SUR_MARNE",
@@ -717,6 +723,7 @@ class CombinedTrialTest(DailyPair):
                 self.assertTrue(all(y * sign > 0 for _, y in starts))
             north = city in {
                 "arras",
+                "barleduc",
                 "chalonsenchampagne",
                 "chatillonsurmarne",
                 "chateauthierry",
@@ -729,7 +736,7 @@ class CombinedTrialTest(DailyPair):
                 "hazebrouck",
             }
             self.assertEqual(spec["home"][1] > 0, north)
-            advance = {"verdun": -22400, "chateauthierry": 19200}.get(city, 22400)
+            advance = {"verdun": -22400, "chateauthierry": 19200, "rethel": 19200}.get(city, 22400)
             rear, far = ("away", "home") if north or advance < 0 else ("home", "away")
             if city in last:
                 x, y = last[city]
