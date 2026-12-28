@@ -19,7 +19,7 @@
 
 **Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither picture set proves a campaign.
 
-**Next campaign evidence:** Check the defensive heading as it occurs. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the date on a damaged region after a real End Turn and a fresh campaign update. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
+**Next campaign evidence:** Play an Allied defence through the return to campaign. Check the defensive heading and match German rifle damage to the French company under fire. Account for new works against actual Supply spent. After End Turn compare the next-star date on a damaged region with the fresh campaign report. Keep [P241b](docs/tests/sector-preview.md) as the evidence for the blocked sector, the refusal beyond 2,200 and unchanged Supply. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Recent results · 28 Dec UTC
 
