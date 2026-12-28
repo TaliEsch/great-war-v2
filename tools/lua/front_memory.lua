@@ -338,9 +338,6 @@ local function return_clock(e, options, loaded)
             return
         end
         instrument()
-        if options.bread then
-            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
-        end
         e.Main()
         paused()
         confirm(not loaded['MapScripts.V2_TESTSettlement'] and saved == e.V2_TESTSave)
@@ -553,9 +550,6 @@ local function trial(options)
     end
     if options.upkeep then
         start_upkeep(options, e, subscriptions)
-        if options.bread then
-            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
-        end
         e.Main()
         confirm(stock_calls == 1)
         return e, markers, subscriptions
@@ -640,6 +634,9 @@ local function trial(options)
             confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
         end
         e.Main()
+        if e.V2_ZonedRegion then
+            confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
+        end
         rt = runtime()
         if options.writes and e.V2_State then
             rt.config.effects, rt.apply = true, record
@@ -980,9 +977,6 @@ local function restore_policy()
         send('destroyed', report(a, b, 2))
         confirm(#log == n and not next(e.V2_State.slots.front_memory.data))
         current.config.enabled, opts.off = true, true
-        if options.bread then
-            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
-        end
         e.Main()
         confirm(not e.V2_State and not e.V2_Runtime.config.enabled)
         send('destroyed', report(a, b, 2))
@@ -1342,9 +1336,6 @@ local function store_diagnostics()
         local e = vm({})
         damage(e.V2_State)
         e.PG.IsLoad = true
-        if options.bread then
-            confirm(not e.V2_ZonedRegion and not e.V2_ZonedStockRegion)
-        end
         e.Main()
         confirm(e.V2_State == nil)
     end

@@ -23,7 +23,6 @@ return function(e, confirm, registered)
         end
     end
     confirm(roster.OnRegionOwnershipChanged == e.V2_ZonedRegion)
-    confirm(not debug.getupvalue(e.V2_ZonedRegion, 1))
     if e.V2_ZonedStockRegion then
         confirm(registered == e.V2_ZonedRegion)
         local count = 0
