@@ -275,7 +275,7 @@ local function probe_sites(ctx, cp_x, cp_y)
         end
         emit(
             string.format(
-                'site name=%s owner_id=%d x=%d y=%d d_g1=%d d_g2=%d mask=%d ends=%d/%d'
+                'site name=%s owner_id=%d x=%d y=%d d_g1=%d d_g2=%d mask=%.0f ends=%.0f/%.0f'
                     .. ' stock_legal=%s stock_why=%s stock_err=%s supply=%d',
                 s.name,
                 ctx.human_id,
@@ -363,7 +363,7 @@ local function on_trench_created(data)
     end
     emit(
         string.format(
-            'created id=%s owner_id=%s type=%s x=%s y=%s mask=%d supply=%d',
+            'created id=%s owner_id=%s type=%s x=%s y=%s mask=%.0f supply=%d',
             tostring(oid),
             tostring(safe_owner_id(obj)),
             ok_t and tostring(wtype) or 'unknown',
@@ -392,7 +392,7 @@ local function arm_veto(cp_x, bit_g1, mask_g1)
     local ok_a, added, count_or_err = pcall(V2Engine.Add_Work_Veto_Circle, cp_x.x, cp_x.y, VETO_RADIUS, mask_g1)
     emit(
         string.format(
-            'veto bit=%d mask=%d radius=%d added=%s count=%s',
+            'veto bit=%d mask=%.0f radius=%d added=%s count=%s',
             bit_g1,
             mask_g1,
             VETO_RADIUS,
@@ -400,7 +400,11 @@ local function arm_veto(cp_x, bit_g1, mask_g1)
             tostring(count_or_err)
         )
     )
-    return ok_a and added == true
+    if not ok_a or added ~= true then
+        stop('veto_add', 'true', ok_a and count_or_err or added)
+        return false
+    end
+    return true
 end
 
 local function apply_and_verify_state(cp_x, cp_y)
@@ -430,7 +434,11 @@ local function resolve_target_cps(ctx)
         return nil, nil
     end
     local cp_y = verify_cp(CP_Y, ctx.human.TeamRef)
-    if not cp_y or cp_x.id == cp_y.id then
+    if not cp_y then
+        return nil, nil
+    end
+    if cp_x.id == cp_y.id then
+        stop('duplicate_cp', 'distinct_ids', cp_x.id)
         return nil, nil
     end
     return cp_x, cp_y
@@ -470,7 +478,7 @@ local function arm_grid_after_template()
     armed = true
     emit(
         string.format(
-            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%d x_state=true crossing_y=clear y_x=%d y_y=%d ai_id=%d',
+            'armed cp=%s id=%s team=%s x=%d y=%d bit=%d mask=%.0f x_state=true crossing_y=clear y_x=%d y_y=%d ai_id=%d',
             CP_X,
             tostring(cp_x.id),
             tostring(cp_x.team),
@@ -521,7 +529,11 @@ local function schedule_template_settle()
         end
         template_settled = true
         settle_timer = nil
-        pcall(arm_grid_after_template)
+        local ok_arm, err = pcall(arm_grid_after_template)
+        if not ok_arm then
+            stop('arm_error', 'ok', err)
+            pcall(teardown)
+        end
     end)
 end
 
@@ -539,6 +551,9 @@ if type(stock_event) == 'function' then
         then
             template_started = true
             local ok_s, ready = pcall(snapshot_before_template)
+            if not ok_s then
+                stop('snapshot_error', 'ok', ready)
+            end
             should_arm = ok_s and ready == true
         end
         local r1, r2, r3 = stock_event(data, ...)

@@ -66,7 +66,12 @@ local function make_pg_game(reg_names, buildings, cp_y, cfg, get_supply)
         Get_Terrain_Region_Name = function(bit)
             return reg_names[bit]
         end,
-        Get_Terrain_Region_Bits_At_Location = site_mask,
+        Get_Terrain_Region_Bits_At_Location = function(x, y)
+            if cfg.bit31_water then
+                return -2147483648
+            end
+            return site_mask(x, y)
+        end,
         Get_Player_Currency = get_supply,
         Get_Object_Type_Name = function(o)
             return o.kind or 'FIRING_TRENCH_BASIC'
@@ -102,7 +107,7 @@ local function make_pg_game(reg_names, buildings, cp_y, cfg, get_supply)
 end
 
 local function make_v2_engine(logs, vetoes, cache_cbs, cfg)
-    return {
+    local eng = {
         Log = function(level, text)
             check(level == 'INFO', 'INFO level only')
             logs[#logs + 1] = text
@@ -115,6 +120,9 @@ local function make_v2_engine(logs, vetoes, cache_cbs, cfg)
             return true
         end,
         Add_Work_Veto_Circle = function(x, y, r, mask)
+            if cfg.fail_add_veto then
+                return false, 'circle_limit'
+            end
             vetoes[#vetoes + 1] = { x = x, y = y, r = r, mask = mask }
             return true, #vetoes
         end,
@@ -129,6 +137,20 @@ local function make_v2_engine(logs, vetoes, cache_cbs, cfg)
             return true
         end,
     }
+    if cfg.throw_on_arm_veto then
+        eng.Clear_Work_Veto_Circles = nil
+        local threw = false
+        setmetatable(eng, {
+            __index = function(_, key)
+                if key == 'Clear_Work_Veto_Circles' and not threw then
+                    threw = true
+                    error('injected_arm_boom')
+                end
+                return nil
+            end,
+        })
+    end
+    return eng
 end
 
 local function opt_or(val, fallback)
@@ -148,7 +170,7 @@ local function make_cps(cfg)
         states = {},
     }
     local cp_y = {
-        id = 102,
+        id = cfg.cp_y_same_id and 101 or 102,
         name = 'CAPTURE_POINT_GERMAN_02_000',
         team = opt_or(cfg.cp_y_team, 0),
         x = 4200,
@@ -177,6 +199,9 @@ local function make_bellicourt_env(opts)
         return true
     end
     env.Get_Is_Campaign = function()
+        if cfg.throw_on_snapshot then
+            error('injected_snapshot_boom')
+        end
         return cfg.campaign == true
     end
     env.Get_Instance_Name = function()
@@ -270,6 +295,7 @@ local function make_bellicourt_env(opts)
         human_ref = human_ref,
         ai_ref = ai_ref,
         vetoes = vetoes,
+        cache_cbs = cache_cbs,
         timers = timers,
         signals = signals,
         stock_events = function()
@@ -398,7 +424,16 @@ local function test_bellicourt_grid_negative_guards()
         { label = 'opponent_sixth', opts = { opponent_sixth = true }, stop = 'stop reason=template_verify' },
         { label = 'cp_x_wrong_owner', opts = { cp_x_team = 1 }, stop = 'stop reason=cp_mismatch' },
         { label = 'missing_bit', opts = { reg_names = {} }, stop = 'stop reason=region_bit' },
+        { label = 'duplicate_cp', opts = { cp_y_same_id = true }, stop = 'stop reason=duplicate_cp' },
         { label = 'state_readback', opts = { drop_add_state = true }, stop = 'stop reason=state_readback' },
+        { label = 'veto_add_fail', opts = { fail_add_veto = true }, stop = 'stop reason=veto_add' },
+        { label = 'arm_error', opts = { throw_on_arm_veto = true }, stop = 'stop reason=arm_error' },
+        {
+            label = 'snapshot_error',
+            opts = { throw_on_snapshot = true },
+            stop = 'stop reason=snapshot_error',
+            early = true,
+        },
         { label = 'crossing_y_marked', opts = { cp_y_marked = true }, stop = 'stop reason=crossing_y_state' },
         { label = 'crossing_y_nil', opts = { cp_y_nil = true }, stop = 'stop reason=crossing_y_state' },
         {
@@ -420,6 +455,59 @@ local function test_bellicourt_grid_negative_guards()
     end
 end
 
+local function test_bellicourt_grid_cache_and_u32_masks()
+    -- Cache-time teardown callback must clear state, vetoes, and emit cleared.
+    local c = make_bellicourt_env({
+        reg_names = { [31] = 'Capturable_Region_German_01' },
+        bit31_water = true,
+    })
+    check(c.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 }) == 'ev_ok')
+    fire_settle(c)
+    check(c.cp_x.states.V2_HeldGroundNoBuild == true, 'armed with bit-31 region')
+    check(#c.vetoes == 1 and c.vetoes[1].mask == 2147483648, 'bit-31 veto mask stays exact uint32')
+    check(has_log(c.logs, 'HG GRID veto bit=31 mask=2147483648'), 'formats bit-31 veto mask with %.0f')
+    check(has_log(c.logs, 'bit=31 mask=2147483648 x_state=true'), 'formats bit-31 armed mask with %.0f')
+    check(has_log(c.logs, 'mask=2147483648 ends=2147483648/2147483648'), 'formats bit-31 probe masks with %.0f')
+    c.signals.TrenchObjectCreated({
+        Object = { id = 507, owner = c.human_ref, kind = 'FIRING_TRENCH_BASIC', x = 4340, y = 5220 },
+    })
+    check(
+        has_log(
+            c.logs,
+            'HG GRID created id=507 owner_id=2001 type=FIRING_TRENCH_BASIC x=4340 y=5220 mask=2147483648'
+        )
+    )
+    check(#c.cache_cbs == 1, 'registers one On_Before_Cache_Tactical teardown callback')
+    c.cache_cbs[1]()
+    check(c.cp_x.states.V2_HeldGroundNoBuild == false, 'cache callback clears V2_HeldGroundNoBuild')
+    check(#c.vetoes == 0, 'cache callback clears work veto')
+    check(has_log(c.logs, 'HG GRID cleared'), 'cache callback logs cleared')
+
+    -- Veto add failure must roll back the previously applied state explicitly (false, not nil).
+    local vf = make_bellicourt_env({ fail_add_veto = true })
+    vf.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 })
+    fire_settle(vf)
+    check(vf.cp_x.states.V2_HeldGroundNoBuild == false, 'veto_add failure rolls back state via teardown')
+    check(has_log(vf.logs, 'HG GRID stop reason=veto_add need=true got=circle_limit'), 'logs veto_add stop')
+    check(has_log(vf.logs, 'HG GRID cleared'), 'veto_add failure emits cleared')
+
+    -- Unexpected arm error after state set must emit arm_error and roll back state via teardown.
+    local ae = make_bellicourt_env({ throw_on_arm_veto = true })
+    ae.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 })
+    fire_settle(ae)
+    check(ae.cp_x.states.V2_HeldGroundNoBuild == false, 'arm_error rolls back state via teardown')
+    check(has_log(ae.logs, 'HG GRID stop reason=arm_error need=ok'), 'logs arm_error stop')
+    check(has_log(ae.logs, 'HG GRID cleared'), 'arm_error emits cleared')
+
+    -- Unexpected snapshot error still forwards stock once and schedules zero settle timer.
+    local se = make_bellicourt_env({ throw_on_snapshot = true })
+    check(se.env.ServerTacticalStrategicScriptEvent_Handler({ ScriptString = CHOICE_01 }) == 'ev_ok')
+    check(se.stock_events() == 1, 'snapshot_error still forwards stock event handler once')
+    check(#se.timers == 0, 'snapshot_error schedules no settle timer')
+    check(has_log(se.logs, 'HG GRID stop reason=snapshot_error need=ok'), 'logs snapshot_error stop')
+end
+
 test_bellicourt_grid_positive_and_teardown()
 test_bellicourt_grid_negative_guards()
+test_bellicourt_grid_cache_and_u32_masks()
 print('test_bellicourt_grid_kit: PASS')
