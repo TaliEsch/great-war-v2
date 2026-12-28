@@ -3,6 +3,7 @@ build=17044257
 image_size=0x4c29000
 log_only=1
 trial_toggle_vk=0x0
+trial_cycle_ms=0
 h01_init_rva=0x0105deb0
 h01_init_patch_len=5
 h01_init_prologue=48895c241044894c2420448944241848
