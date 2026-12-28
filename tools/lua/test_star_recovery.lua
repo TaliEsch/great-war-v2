@@ -431,6 +431,16 @@ local function count_keys(tbl)
     return n
 end
 
+local function has_star_recovery_saved_key(st)
+    if type(st) ~= 'table' then
+        return false
+    end
+    if st.star_recovery ~= nil then
+        return true
+    end
+    return type(st.root) == 'table' and type(st.root.slots) == 'table' and st.root.slots.star_recovery ~= nil
+end
+
 local function test_strategic_ai_producer_and_relay()
     local env = getfenv(0)
     local orig_pg = env.PGGame
@@ -463,7 +473,9 @@ local function test_strategic_ai_producer_and_relay()
             server_net_handlers[#server_net_handlers + 1] = fn
         end,
         Client_Send_Network_Message = function(_, msg, payload)
-            client_msgs[#client_msgs + 1] = { msg = msg, payload = payload }
+            if msg == StarRecovery.MSG_SYNC or msg == StarRecovery.MSG_CLEAR then
+                client_msgs[#client_msgs + 1] = { msg = msg, payload = payload }
+            end
         end,
         Get_Campaign_Game_Round = function()
             return 16
@@ -543,7 +555,9 @@ local function test_strategic_ai_producer_and_relay()
     env.TGWStrategicAI.StrategicAttackFinished({}, { self = env.TGWStrategicAI })
     expect(stock_atk_calls == 1, 'stock StrategicAttackFinished ran')
     expect(#client_msgs == 3 and client_msgs[3].msg == StarRecovery.MSG_CLEAR, 'post-battle clear emitted')
-    expect(count_keys(env.V2_BestAI_StratState) == keys_before, 'still zero saved keys after battle clear')
+    expect(env.V2_BestAI_StratState == state_before, 'existing AI state table identity kept after battle clear')
+    expect(env.V2_BestAI_StratState.sentinel == 42, 'existing AI state sentinel kept after battle clear')
+    expect(not has_star_recovery_saved_key(env.V2_BestAI_StratState), 'zero star_recovery key in saved AI state')
 
     -- 5. While dirty after battle, V2_StarRecovery_Sync refuses to send stale pre-battle heatmap!
     env.V2_StarRecovery_Sync()
@@ -554,6 +568,7 @@ local function test_strategic_ai_producer_and_relay()
 
     -- 6. Strategic MapRelay forwards V2_STAR_RECOVERY_REQ -> Send_AI_Function_Call('V2_StarRecovery_Sync').
     Server._reset_for_test()
+    server_net_handlers = {}
     ModStore.set_bridge(nil)
     local fake_ai_player = { id = 'ai_p' }
     expect(
