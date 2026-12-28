@@ -1,0 +1,426 @@
+{
+  "schema_version": "1.1",
+  "map_id": "ghent-d0",
+  "leaf": "V2_GHENT_D0_AARSELE_1916",
+  "region": {
+    "slug": "ghent",
+    "name": "Ghent",
+    "region_id": 61,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 63.965032,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The rise at Aarsele",
+  "previous_map": null,
+  "battle_summary": "The villages sit high and the road dips towards the Reigerbeek. Hold the lane at Vosse Brug to keep troops moving between the farms.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [730599.784, 7101106.337]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-3340, -12380],
+      "reason": "On the open shoulder west of the village approaches.",
+      "elevation_m": 36.05
+    },
+    "N": {
+      "xy": [3380, 11620],
+      "reason": "A sheltered fold on the low ground beyond the first farms.",
+      "elevation_m": 21.64
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6290, -4920],
+        "reason": "The downhill approach to the bridge and the pastures.",
+        "elevation_m": 18.28
+      },
+      "B": {
+        "xy": [5940, -5620],
+        "reason": "The eastern side of the hill overlooking Aarsele.",
+        "elevation_m": 35.88
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6550, 5480],
+        "reason": "Across the meadow from the ford at Vosse Brug.",
+        "elevation_m": 15.31
+      },
+      "Y": {
+        "xy": [4640, 5160],
+        "reason": "The farm lanes coming off the rise.",
+        "elevation_m": 27.95
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2680, 3080],
+    [-9600, -2680, 3080],
+    [-6400, -2780, 2980],
+    [-3200, -2970, 2790],
+    [0, -3040, 2720],
+    [3200, -2930, 2830],
+    [6400, -2760, 3000],
+    [9600, -2670, 3090],
+    [12440, -2690, 3070]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8310, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [4890, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3840],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3630],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-4150, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8660, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3900],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3920],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Aarsele chaussée",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [3505.588235, -16760],
+        [4960, -14460],
+        [6520, -11980],
+        [8680, -8620],
+        [9840, -6620],
+        [11080, -4540],
+        [13640, -350.909091]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Aarsele church road",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, -13244.657534],
+        [-11120, -12140],
+        [-8840, -11060],
+        [-6560, -10060],
+        [-4600, -8900],
+        [-3000, -7900],
+        [-1200, -6500],
+        [-160, -6420],
+        [1200, -6260],
+        [2800, -5940],
+        [4120, -5580],
+        [5160, -5780],
+        [7080, -7060],
+        [8680, -8620]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Vinktstraat",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [4120, -5580],
+        [5000, -4300],
+        [6400, -1740],
+        [7440, -60],
+        [9040, 1220],
+        [10040, 2700],
+        [11080, 5740],
+        [11650, 6880],
+        [12320, 8220],
+        [13520, 9660],
+        [13640, 9709.411765]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Kazernestraat",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [6436.969697, -16760],
+        [6280, -16020],
+        [5400, -14380],
+        [5000, -13100],
+        [5160, -11420],
+        [4720, -9300],
+        [4320, -7860],
+        [4120, -5580],
+        [3280, -3460],
+        [2400, -1500],
+        [2040, -220],
+        [2280, 1220],
+        [3120, 3140],
+        [3320, 4700],
+        [3200, 6340],
+        [3042, 6880],
+        [2720, 7980],
+        [3400, 9980],
+        [5080, 11820],
+        [6080, 13340],
+        [7240, 15340],
+        [7256.4, 15520],
+        [7369.10495, 16760]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Artemeersstraat",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-7798.461538, -16760],
+        [-5920, -14540],
+        [-4520, -12580],
+        [-3360, -10540],
+        [-2520, -9380],
+        [-1200, -6500],
+        [480, -5020],
+        [1120, -3780],
+        [1360, -1580],
+        [2040, -220],
+        [2520, 2340],
+        [2080, 3380],
+        [880, 5260],
+        [-40, 6780],
+        [-146.9, 6880],
+        [-1280, 7940],
+        [-2320, 8580],
+        [-3360, 9620],
+        [-4600, 10140],
+        [-6040, 10540],
+        [-6840, 11220],
+        [-7200, 12180],
+        [-7720, 14980],
+        [-7855, 15520],
+        [-8080, 16420],
+        [-8080, 16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Haantjesstraat",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, -320],
+        [-12080, -60],
+        [-10280, -100],
+        [-8440, -180],
+        [-6040, -140],
+        [-4080, -1140],
+        [-2360, -1860],
+        [-80, -1980],
+        [1360, -1580]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Vosse Brug",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, 5348.75],
+        [-12720, 5780],
+        [-10560, 6460],
+        [-9405, 6880],
+        [-9240, 6940],
+        [-7480, 7860],
+        [-6160, 8860],
+        [-4600, 10140]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Kanegemstraat",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-5734.285714, 16760],
+        [-2880, 16220],
+        [-1240, 15740],
+        [-14.3, 15520],
+        [320, 15460],
+        [2840, 15460],
+        [4840, 15260],
+        [7240, 15340]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R04."
+    },
+    {
+      "id": "R10",
+      "name": "The farm lane to Vinkt",
+      "width_u": 220,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [499.327948, 16760],
+        [328.3, 15520],
+        [320, 15460]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R08."
+    },
+    {
+      "id": "R12",
+      "name": "Neringenstraat",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Vandermaelen 1846–54",
+      "pts_xy": [
+        [-13640, -8758.666667],
+        [-11560, -9140],
+        [-9480, -9460],
+        [-7400, -9220],
+        [-5400, -8740],
+        [-3000, -7900]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Reigerbeek",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-12552, -16760],
+        [-11880, -15780],
+        [-11240, -14460],
+        [-11000, -12500],
+        [-11040, -11380],
+        [-11840, -10140],
+        [-11560, -9140],
+        [-11160, -8620],
+        [-9920, -8420],
+        [-9280, -6460],
+        [-9880, -4940],
+        [-9520, -3660],
+        [-10200, -2300],
+        [-10280, -100],
+        [-9800, 1220],
+        [-9640, 2780],
+        [-8960, 4340],
+        [-8520, 5860],
+        [-9200, 6340],
+        [-10560, 6460],
+        [-10501.4, 6880],
+        [-10320, 8180],
+        [-9360, 8780],
+        [-9360, 9940],
+        [-9800, 12060],
+        [-9320, 12860],
+        [-8520, 13140],
+        [-8185.3, 15520],
+        [-8160, 15700],
+        [-8326.27451, 16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 5.222,
+    "kept_blocking_wood_pct": 2.686,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Aarsele",
+      "xy": [3806, -5487],
+      "source": "Vandermaelen 1846–54"
+    }
+  ],
+  "firing_banks": {
+    "A": [-3340, -4380],
+    "B": [5780, -3580],
+    "X": [-6220, 3620],
+    "Y": [5300, 3620]
+  }
+}

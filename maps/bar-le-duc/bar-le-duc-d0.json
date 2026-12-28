@@ -1,0 +1,348 @@
+{
+  "schema_version": "1.1",
+  "map_id": "bar-le-duc-d0",
+  "leaf": "V2_BAR_LE_DUC_D0_BELRAIN_1916",
+  "region": {
+    "slug": "bar-le-duc",
+    "name": "Bar-le-Duc",
+    "region_id": 88,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Belrain hollow",
+  "previous_map": null,
+  "battle_summary": "The high road descends through the open hills to cross the Belrain brook. The tracks on the left offer a way around the head of the hollow.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [870116.613, 6862269.206]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-460, -12380],
+      "reason": "By the track across the long spur on the approach to Belrain.",
+      "elevation_m": 291.74
+    },
+    "N": {
+      "xy": [3380, 11620],
+      "reason": "The upper shoulder east of the road fork, behind the rise out of the hollow.",
+      "elevation_m": 354.26
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6380, -5970],
+        "reason": "The approach to the west track above the head of the brook.",
+        "elevation_m": 301.92
+      },
+      "B": {
+        "xy": [6280, -4410],
+        "reason": "Where the high road begins its descent to the crossing.",
+        "elevation_m": 308.83
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-3780, 4650],
+        "reason": "Hold the ridge road above the meadow and the upper reach of the stream.",
+        "elevation_m": 311.19
+      },
+      "Y": {
+        "xy": [7870, 6020],
+        "reason": "The spur on the right, overlooking the valley.",
+        "elevation_m": 333.13
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2760, 3000],
+    [-9600, -2790, 2970],
+    [-6400, -2940, 2820],
+    [-3200, -2910, 2850],
+    [0, -2740, 3020],
+    [3200, -2650, 3110],
+    [6400, -2720, 3040],
+    [9600, -3090, 2670],
+    [12440, -2850, 2910]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6970, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6860, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3970],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3850],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7610, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [9080, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3990],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4410],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Belrain to the Bar road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6422.325581, -16760],
+        [-6280, -13700],
+        [-5600, -11100],
+        [-5160, -8700],
+        [-4760, -5940],
+        [-4360, -3580],
+        [-3880, -940],
+        [-3240, 1300],
+        [-3000, 3620],
+        [-3080, 6100],
+        [-3201.9, 6880],
+        [-3480, 8660],
+        [-3760, 10980],
+        [-4200, 15020],
+        [-4412.5, 15520],
+        [-4880, 16620],
+        [-4835, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Petit-Rumont road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4880, 16620],
+        [-4488, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01 and R10."
+    },
+    {
+      "id": "R03",
+      "name": "Head of the Belrain hollow",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 555.774648],
+        [-11160, 940],
+        [-9240, 1260],
+        [-7600, 1940],
+        [-6520, 2220],
+        [-5600, 2020],
+        [-4480, 1580],
+        [-3240, 1300]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The field track",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -9470.958904],
+        [-11080, -8980],
+        [-8520, -8060],
+        [-7120, -8140],
+        [-5160, -8700],
+        [-3240, -7740],
+        [-2240, -8020],
+        [-440, -9220],
+        [760, -9820],
+        [3600, -11300],
+        [5760, -11860],
+        [7720, -12140],
+        [9960, -12540],
+        [11240, -12500],
+        [12200, -12220],
+        [13640, -11576.595745]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Across the hollow",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [2137.878788, 16760],
+        [2200, 16660],
+        [2713, 15520],
+        [2920, 15060],
+        [4400, 12140],
+        [6040, 8620],
+        [6730, 6880],
+        [7880, 3980],
+        [8840, 2060],
+        [9400, 500],
+        [10560, -2340],
+        [11840, -5340],
+        [13240, -9140],
+        [13640, -10340]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The western ridge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4895.098039, 16760],
+        [-4880, 16620]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01 and R02."
+    },
+    {
+      "id": "R11",
+      "name": "Upper Belrain ridge",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4200, 15020],
+        [-2840, 13860],
+        [-1160, 12060],
+        [1320, 8980],
+        [2550, 6880],
+        [2960, 6180],
+        [4080, 4060],
+        [4760, 2660],
+        [5120, 180],
+        [6640, -2220],
+        [7760, -4420],
+        [9400, -6060],
+        [12280, -8740],
+        [13640, -10011.304348]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R01."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Ruisseau de Belrain",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-5000, 1260],
+        [-4000, 1380],
+        [-1600, 940],
+        [-1120, 1100],
+        [1360, 620],
+        [2880, 300],
+        [3720, 460],
+        [5120, 180],
+        [5920, 420],
+        [6200, 260],
+        [6200, 20],
+        [7040, -260],
+        [7800, 100],
+        [9040, 1180],
+        [9400, 1580],
+        [9080, 1820],
+        [11640, 2340],
+        [12760, 2060],
+        [13640, 2120.689655]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-5000, 1260],
+      "kind": "marsh",
+      "evidence": "Marsh at the head of the Belrain hollow: green flush along the floor on the staff sheet, matched by the surveyed start of the open watercourse."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-6220, -4380],
+    "B": [3860, -3580],
+    "X": [-6220, 3620],
+    "Y": [7700, 4420]
+  }
+}
