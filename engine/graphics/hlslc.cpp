@@ -1,10 +1,12 @@
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ranges>
 #include <string_view>
 
 #include "graphics/d3d12_abi.hpp"
@@ -34,18 +36,37 @@ bool to_wide(std::string_view utf8, std::array<wchar_t, kMaxWidePath>& out) {
     return true;
 }
 
+bool read_source_chunks(HANDLE file, std::array<char, kMaxSourceBytes>& buf, DWORD& total) {
+    total = 0UL;
+    while (total < kMaxSourceBytes) {
+        DWORD got = 0UL;
+        const DWORD remain = kMaxSourceBytes - total;
+        if (ReadFile(file, buf.data() + total, remain, &got, nullptr) == 0) {
+            return false;
+        }
+        if (got == 0UL) {
+            return total > 0UL;
+        }
+        total += got;
+    }
+    char extra = 0;
+    DWORD extra_got = 0UL;
+    return ReadFile(file, &extra, 1UL, &extra_got, nullptr) != 0 && extra_got == 0UL;
+}
+
 bool read_source_file(const wchar_t* path, std::array<char, kMaxSourceBytes>& buf, DWORD& out_size) {
     out_size = 0UL;
+    const DWORD attrs = GetFileAttributesW(path);
+    if (attrs == INVALID_FILE_ATTRIBUTES ||
+        (attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0UL) {
+        return false;
+    }
     HANDLE file =
         CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         return false;
     }
-    LARGE_INTEGER sz{};
-    const bool ok = GetFileSizeEx(file, &sz) != 0 && sz.QuadPart > 0 &&
-                    sz.QuadPart <= static_cast<LONGLONG>(buf.size()) &&
-                    ReadFile(file, buf.data(), static_cast<DWORD>(sz.QuadPart), &out_size, nullptr) != 0 &&
-                    out_size == static_cast<DWORD>(sz.QuadPart);
+    const bool ok = read_source_chunks(file, buf, out_size);
     static_cast<void>(CloseHandle(file));
     return ok;
 }
@@ -75,16 +96,12 @@ bool valid_ident(std::string_view ident) {
     if (ident.empty() || ident.size() > 64U) {
         return false;
     }
-    for (const char c : ident) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(ident, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+    });
 }
 
-void print_errors(d3d12::ComObject* err_blob) {
+void print_errors(const d3d12::ComObject* err_blob) {
     const void* ptr = d3d12::blob_data(err_blob);
     const std::size_t sz = d3d12::blob_size(err_blob);
     if (ptr != nullptr && sz > 0U) {
@@ -149,7 +166,7 @@ int compile_hlsl(const CompileArgs& args) {
 } // namespace
 } // namespace tgwv2::hlslc
 
-int main(int argc, char** argv) {
+int main(int argc, const char* const* argv) {
     if (argc != 5) {
         static_cast<void>(std::fputs("usage: hlslc <input.hlsl> <entry> <profile> <output.dxbc>\n", stderr));
         return 1;

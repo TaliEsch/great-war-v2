@@ -22,17 +22,41 @@ struct Guid {
 };
 
 inline constexpr Guid kIidId3d12Device5 = {
-    0x8B4F173BU, 0x2FEAU, 0x4B80U, {0x8FU, 0x58U, 0x43U, 0x07U, 0x19U, 0x1AU, 0xB9U, 0x5DU}};
+    .data1 = 0x8B4F173BU,
+    .data2 = 0x2FEAU,
+    .data3 = 0x4B80U,
+    .data4 = {0x8FU, 0x58U, 0x43U, 0x07U, 0x19U, 0x1AU, 0xB9U, 0x5DU},
+};
 inline constexpr Guid kIidId3d12Resource = {
-    0x696442BEU, 0xA72EU, 0x4059U, {0xBCU, 0x79U, 0x5BU, 0x5CU, 0x98U, 0x04U, 0x0FU, 0xADU}};
+    .data1 = 0x696442BEU,
+    .data2 = 0xA72EU,
+    .data3 = 0x4059U,
+    .data4 = {0xBCU, 0x79U, 0x5BU, 0x5CU, 0x98U, 0x04U, 0x0FU, 0xADU},
+};
 inline constexpr Guid kIidId3d12QueryHeap = {
-    0x0D9658AEU, 0xED45U, 0x469EU, {0xA6U, 0x1DU, 0x97U, 0x0EU, 0xC5U, 0x83U, 0xCAU, 0xB4U}};
+    .data1 = 0x0D9658AEU,
+    .data2 = 0xED45U,
+    .data3 = 0x469EU,
+    .data4 = {0xA6U, 0x1DU, 0x97U, 0x0EU, 0xC5U, 0x83U, 0xCAU, 0xB4U},
+};
 inline constexpr Guid kIidId3d12PipelineState = {
-    0x765A30F3U, 0xF624U, 0x4C6FU, {0xA8U, 0x28U, 0xACU, 0xE9U, 0x48U, 0x62U, 0x24U, 0x45U}};
+    .data1 = 0x765A30F3U,
+    .data2 = 0xF624U,
+    .data3 = 0x4C6FU,
+    .data4 = {0xA8U, 0x28U, 0xACU, 0xE9U, 0x48U, 0x62U, 0x24U, 0x45U},
+};
 inline constexpr Guid kIidId3d12RootSignature = {
-    0xC54A6B66U, 0x72DFU, 0x4EE8U, {0x8BU, 0xE5U, 0xA9U, 0x46U, 0xA1U, 0x42U, 0x92U, 0x14U}};
+    .data1 = 0xC54A6B66U,
+    .data2 = 0x72DFU,
+    .data3 = 0x4EE8U,
+    .data4 = {0x8BU, 0xE5U, 0xA9U, 0x46U, 0xA1U, 0x42U, 0x92U, 0x14U},
+};
 inline constexpr Guid kIidId3d12DescriptorHeap = {
-    0x8EFB471DU, 0x616CU, 0x4F49U, {0x90U, 0xF7U, 0x12U, 0x7BU, 0xB7U, 0x63U, 0xFAU, 0x51U}};
+    .data1 = 0x8EFB471DU,
+    .data2 = 0x616CU,
+    .data3 = 0x4F49U,
+    .data4 = {0x90U, 0xF7U, 0x12U, 0x7BU, 0xB7U, 0x63U, 0xFAU, 0x51U},
+};
 
 inline constexpr std::uint32_t kFilterAnisotropic = 0x55U;
 inline constexpr std::uint32_t kResourceBarrierTypeTransition = 0U;
@@ -291,70 +315,76 @@ inline ULONG com_release(ComObject*& obj) {
     return refs;
 }
 
-inline HRESULT com_query_interface(ComObject* obj, const Guid& iid, void** out) {
-    if (obj == nullptr || obj->vtbl == nullptr || out == nullptr) {
+inline HRESULT com_query_interface(const ComObject* obj, const Guid& iid, ComObject*& out) {
+    out = nullptr;
+    if (obj == nullptr || obj->vtbl == nullptr) {
         return E_POINTER;
     }
-    using QiFn = HRESULT(WINAPI*)(ComObject*, const Guid*, void**);
-    return vtbl_fn<QiFn>(obj, kSlotQueryInterface)(obj, &iid, out);
+    void* raw = nullptr;
+    using QiFn = HRESULT(WINAPI*)(const ComObject*, const Guid*, void**);
+    const HRESULT hr = vtbl_fn<QiFn>(obj, kSlotQueryInterface)(obj, &iid, &raw);
+    if (hr_ok(hr)) {
+        out = static_cast<ComObject*>(raw);
+    }
+    return hr;
 }
 
-inline const void* blob_data(ComObject* blob) {
+inline const void* blob_data(const ComObject* blob) {
     if (blob == nullptr || blob->vtbl == nullptr) {
         return nullptr;
     }
-    using PtrFn = void*(WINAPI*)(ComObject*);
+    using PtrFn = void*(WINAPI*)(const ComObject*);
     return vtbl_fn<PtrFn>(blob, kSlotBlobGetBufferPointer)(blob);
 }
 
-inline std::size_t blob_size(ComObject* blob) {
+inline std::size_t blob_size(const ComObject* blob) {
     if (blob == nullptr || blob->vtbl == nullptr) {
         return 0U;
     }
-    using SizeFn = std::size_t(WINAPI*)(ComObject*);
+    using SizeFn = std::size_t(WINAPI*)(const ComObject*);
     return vtbl_fn<SizeFn>(blob, kSlotBlobGetBufferSize)(blob);
 }
 
-inline ResourceDesc resource_get_desc(ComObject* resource) {
+inline ResourceDesc resource_get_desc(const ComObject* resource) {
     ResourceDesc out{};
     if (resource != nullptr && resource->vtbl != nullptr) {
-        using GetDescFn = ResourceDesc*(WINAPI*)(ComObject*, ResourceDesc*);
+        using GetDescFn = ResourceDesc*(WINAPI*)(const ComObject*, ResourceDesc*);
         static_cast<void>(vtbl_fn<GetDescFn>(resource, kSlotResourceGetDesc)(resource, &out));
     }
     return out;
 }
 
-inline CpuDescriptorHandle heap_cpu_start(ComObject* heap) {
+inline CpuDescriptorHandle heap_cpu_start(const ComObject* heap) {
     CpuDescriptorHandle out{};
     if (heap != nullptr && heap->vtbl != nullptr) {
-        using CpuStartFn = CpuDescriptorHandle*(WINAPI*)(ComObject*, CpuDescriptorHandle*);
+        using CpuStartFn = CpuDescriptorHandle*(WINAPI*)(const ComObject*, CpuDescriptorHandle*);
         static_cast<void>(vtbl_fn<CpuStartFn>(heap, kSlotHeapGetCpuStart)(heap, &out));
     }
     return out;
 }
 
-inline GpuDescriptorHandle heap_gpu_start(ComObject* heap) {
+inline GpuDescriptorHandle heap_gpu_start(const ComObject* heap) {
     GpuDescriptorHandle out{};
     if (heap != nullptr && heap->vtbl != nullptr) {
-        using GpuStartFn = GpuDescriptorHandle*(WINAPI*)(ComObject*, GpuDescriptorHandle*);
+        using GpuStartFn = GpuDescriptorHandle*(WINAPI*)(const ComObject*, GpuDescriptorHandle*);
         static_cast<void>(vtbl_fn<GpuStartFn>(heap, kSlotHeapGetGpuStart)(heap, &out));
     }
     return out;
 }
 
-inline HRESULT queue_get_timestamp_frequency(ComObject* queue, std::uint64_t* out_freq) {
+inline HRESULT queue_get_timestamp_frequency(const ComObject* queue, std::uint64_t* out_freq) {
     if (queue == nullptr || queue->vtbl == nullptr || out_freq == nullptr) {
         return E_POINTER;
     }
-    using FreqFn = HRESULT(WINAPI*)(ComObject*, std::uint64_t*);
+    using FreqFn = HRESULT(WINAPI*)(const ComObject*, std::uint64_t*);
     return vtbl_fn<FreqFn>(queue, kSlotQueueGetTimestampFrequency)(queue, out_freq);
 }
 
-inline HRESULT device_get_removed_reason(ComObject* device) {
+inline HRESULT device_get_removed_reason(const ComObject* device) {
     if (device == nullptr || device->vtbl == nullptr) {
         return E_POINTER;
     }
-    using ReasonFn = HRESULT(WINAPI*)(ComObject*);
+    using ReasonFn = HRESULT(WINAPI*)(const ComObject*);
     return vtbl_fn<ReasonFn>(device, kSlotDeviceGetDeviceRemovedReason)(device);
 }
 
