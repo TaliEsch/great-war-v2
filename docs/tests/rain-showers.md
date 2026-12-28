@@ -24,7 +24,9 @@ before Begin, interpolate between phases or choose a different scenario.
    In build 17044257 the field inherits the same weather script as the earlier war version.
    Running its `Check_Weather` with the [lobby controls](../../tools/lua/lobby.lua) gave rain and
    summer ground on all 16 Spring cases (`map_weather_index=0`) out of 64 cases. The script sets
-   the rain penalties for both sides but does not identify the native scenario by name.
+   the rain penalties for both sides but does not identify the native scenario by name. The stock
+   Late War field (`FAR_30x22_MAP_01_1918`) lists `Rain_Constant` as its only rain scenario.
+   That is why we chose this field. It does not prove what the engine selected in the match.
 3. At normal speed, keep one readable view over dark ground through a wet spell, a lull and a
    second shower. Record clock times and separate original pictures. Look for streaks against the
    same background, not fog, shadows or the rain icon. Stop after four minutes of observation.
