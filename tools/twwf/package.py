@@ -329,16 +329,82 @@ def english_table(strings):
     return encode_rows([header, *lines])
 
 
-def merge_labels(files, tsv_bytes, *, kind="text"):
-    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+SHIPPED_LANGUAGES = (
+    "ENGLISH",
+    "UNITED_KINGDOM",
+    "GERMAN",
+    "FRENCH",
+    "SPANISH",
+    "ITALIAN",
+    "CHINESE",
+    "RUSSIAN",
+    "POLISH",
+    "TURKISH",
+)
+LOCALIZED_LABEL_LIMIT = 512
+
+
+def localized_labels(source):
+    """Parse reviewable UTF-8 CSV with TEXT ID + shipped language columns (single-line values)."""
+    reader = csv.reader(StringIO(source.decode("utf-8"), newline=""), strict=True)
+    header = next(reader, None)
+    expected = ["TEXT ID", *SHIPPED_LANGUAGES]
+    if header != expected:
+        raise ValueError("invalid localized labels header")
+    result = {}
+    for row in reader:
+        if len(row) != len(expected):
+            raise ValueError("invalid localized labels row width")
+        key = label(row[0])
+        if key.strip() != key or key in result:
+            raise ValueError(f"duplicate/invalid localized key {key!r}")
+        translations = {}
+        for lang, value in zip(SHIPPED_LANGUAGES, row[1:], strict=True):
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or len(value) > LOCALIZED_LABEL_LIMIT
+                or "\n" in value
+                or "\r" in value
+                or "\t" in value
+            ):
+                raise ValueError(f"invalid localized text for {key} ({lang})")
+            translations[lang] = value
+        result[key] = translations
+    require(bool(result))
+    return result
+
+
+def localized_table(entries):
+    """Fill each shipped language column with its own translation and unshipped columns with English."""
+    header = ["TEXT ID", "AUDIO TAG", "CHARACTER", *LANGUAGES]
+    lines = (
+        [tag, "", "", *(translations.get(lang, translations["ENGLISH"]) for lang in LANGUAGES)]
+        for tag, translations in entries.items()
+    )
+    return encode_rows([header, *lines])
+
+
+def _append_label_rows(files, extra_csv_bytes, *, kind):
+    """Append encoded UTF-16 table rows onto Data/Text/V2.csv, rejecting header or key collisions."""
     existing = rows(files)
-    extra = rows({CSV: english_table(fallback_labels(tsv_bytes))})
+    extra = rows({CSV: extra_csv_bytes})
     if existing[0] != extra[0]:
         raise ValueError(f"{kind} CSV header mismatch")
     combined = existing + extra[1:]
     if len({row[0].casefold() for row in combined}) != len(combined):
         raise ValueError(f"duplicate {kind} text key")
     return encode_rows(combined)
+
+
+def merge_labels(files, tsv_bytes, *, kind="text"):
+    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+    return _append_label_rows(files, english_table(fallback_labels(tsv_bytes)), kind=kind)
+
+
+def merge_localized_labels(files, csv_bytes, *, kind="localized text"):
+    """Append localized UTF-8 CSV rows to Data/Text/V2.csv, keeping each shipped player language."""
+    return _append_label_rows(files, localized_table(localized_labels(csv_bytes)), kind=kind)
 
 
 def xml_bytes(root):

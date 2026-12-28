@@ -44,6 +44,7 @@ STRATEGIC_AI_FILES = (
 )
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
+TEXT_FIXES = "tools/twwf/data/V2_TextFixes.csv"
 NATIVE = ("intel", "railheads", "trials", "rain")
 VERSION_LOW = "28"
 FRONT = "PRIVATE. 1916: 46 fixed battlefields in 14 regions. Relief and Bread. Belleau and Bellicourt. New games only."
@@ -239,7 +240,7 @@ def _captions(rev, files, headings):
     labels = pkg.rows(files)
     del files[pkg.CSV]
     bread = "mod/Data/Text/V2_Bread.tsv"
-    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread])
+    docs = pkg.snapshot(rev, ["mod/" + CARD, TEXT, bread, TEXT_FIXES])
     pkg.bind_quote(files, CARD, docs["mod/" + CARD], pkg.fallback_labels(docs[TEXT]))
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")
@@ -254,6 +255,7 @@ def _captions(rev, files, headings):
     combined = labels + card[1:] + extra[1:] + fields[1:]
     pkg.require(len({row[0].casefold() for row in combined}) == len(combined))
     files[pkg.CSV] = pkg.encode_rows(combined)
+    files[pkg.CSV] = pkg.merge_localized_labels(files, docs[TEXT_FIXES], kind="text fixes")
 
 
 def _allied(rev, files):
