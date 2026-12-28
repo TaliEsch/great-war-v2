@@ -232,6 +232,8 @@ STRUCTURE = {
     "WeaponAbilityComponent",
     "VolleySpreadRandomOffset",
     "VolleySpreadRandomDice",
+    "CompanyComponent",
+    "TrenchMoraleDamagePerSecond",
     "ObjectStateComponent",
     "PositionComponent",
     "Extent",
@@ -462,6 +464,7 @@ PROJECT_NETWORK_ATTRS = {
     ("Instance", "Instance", "RegionEffectGenerators"): "server",
     ("GameConstantsClass", "GameConstantsClass", "StrategicRegionEffectStatesToTextIDs"): "client",
     ("GameConstantsClass", "GameConstantsClass", "LoadingScreenHintTextIDs"): "client",
+    ("ObjectTypeClass", "CompanyComponent", "TrenchMoraleDamagePerSecond"): "server",
     ("ObjectTypeClass", "SelectComponent", "SelectedAbilityFiringArcs"): "client",
 }
 SKIRMISH_INSTANCE_TAGS = ("MPSkirmishAttackerFaction", "MPSkirmishDefenderFaction", "MPSkirmishTechLevel")

@@ -14,6 +14,7 @@ from tools.twwf import (
     game_data,
     held_ground_test,
     scars_look_test,
+    trench_shock_test,
 )
 from tools.twwf import (
     package as pkg,
@@ -24,6 +25,7 @@ _MODULE_BUILDERS = {
     "held-ground": held_ground_test.build,
     "hg-grid": bellicourt_grid_test.build,
     "scars-look": scars_look_test.build,
+    "trench-shock": trench_shock_test.build,
 }
 
 
@@ -352,6 +354,7 @@ if __name__ == "__main__":
             "held-ground",
             "hg-grid",
             "scars-look",
+            "trench-shock",
             "entry",
             "route",
             "march",
