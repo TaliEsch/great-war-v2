@@ -540,8 +540,8 @@ local function test_nationality_and_flamethrower_guards()
     local can =
         make_ref(1103, 'COMPANY_Infantry_Canadian', { AR_TYPE_INFANTRY = true, Canadian = true }, 3800, 0)
     local far_flame =
-        make_ref(1104, 'COMPANY_Infantry_British_Flamethrower', { AR_TYPE_INFANTRY = true }, 2400, 0)
-    local near_flame = make_ref(1105, 'COMPANY_MOD_FLAMMENWERFER', { AR_TYPE_INFANTRY = true }, 4400, 0)
+        make_ref(1104, 'COMPANY_Infantry_British_Flamethrower', { AR_TYPE_INFANTRY = true }, 2900, 0)
+    local near_flame = make_ref(1105, 'COMPANY_MOD_FLAMMENWERFER', { AR_TYPE_INFANTRY = true }, 0, 0)
     local car = make_ref(1106, 'COMPANY_MOD_ARMORED_CAR', { AR_TYPE_TANK_LIGHT = true }, 4500, 0)
     local pioneer = make_ref(1107, 'COMPANY_Infantry_Pioneer', { AR_TYPE_INFANTRY = true }, 4100, 0)
     local g = make_game()
