@@ -109,11 +109,16 @@ local function make_hud()
             end
             return true
         end,
-        hide_held = function()
-            if state.held == nil then
+        hide_held = function(force)
+            if state.held == nil and force ~= true then
                 return
             end
             state.held = nil
+            if force == true and not state.native and state.march == nil then
+                Misc.ListBoxText_Set_Hidden('designerTextGroup', true)
+                state.shown = false
+                return
+            end
             render()
         end,
     }
@@ -327,6 +332,7 @@ local function hg_host(link, base_game, locate, ticket, ops)
     game.Get_Nearest_Passable_Point = PGGame.Get_Nearest_Passable_Point
     game.Get_Trench_Occupation = PGGame.Get_Trench_Occupation
     game.Get_Trench_Max_Occupation = PGGame.Get_Trench_Max_Occupation
+    game.Is_Object_State_String_Valid = PGGame.Is_Object_State_String_Valid
     local timers
     if type(Create_Timer) == 'function' and type(Start_Timer) == 'function' then
         timers = {
@@ -360,18 +366,19 @@ local function hg_host(link, base_game, locate, ticket, ops)
         hide_notice = ops.hide_notice,
         remove_work = ops.remove_work,
         is_restoring = ops.is_restoring,
+        save_setup_state = ops.save_setup_state,
+        read_setup_state = ops.read_setup_state,
+        is_campaign = ops.is_campaign,
+        is_pre_battle = ops.is_pre_battle,
+        live_region = ops.live_region,
+        live_instance = ops.live_instance,
+        live_age = ops.live_age,
+        live_previous = ops.live_previous,
         clear_work_veto = V2Engine.Clear_Work_Veto_Circles,
         add_work_veto = V2Engine.Add_Work_Veto_Circle,
-        register_capture = function(ref, fn)
-            if type(Register_Object_Signal) == 'function' then
-                pcall(Register_Object_Signal, ref, 'ObjectCaptureEvent', fn)
-            end
-        end,
-        register_state = function(ref, fn)
-            if type(Register_Object_Signal) == 'function' then
-                pcall(Register_Object_Signal, ref, 'ObjectStateChanged', fn)
-            end
-        end,
+        register_capture = ops.register_capture,
+        register_state = ops.register_state,
+        unregister_signal = ops.unregister_signal,
         remaining_time = function()
             local timer = type(MapData) == 'table' and MapData.MainTimer or nil
             if not timer or type(Get_Timer_Remaining_Time) ~= 'function' then
@@ -408,9 +415,19 @@ local function install()
     end
     local stock = ServerTacticalStrategicScriptEvent_Handler
     assert(type(stock) == 'function', 'no stock answer')
-    local driver, hg_driver, active, restored_ready, uncertain_place
+    local driver, hg_driver, hg_spec, reload_cache_armed, hg_globals_armed
+    local active, restored_ready, uncertain_place
     local hud = make_hud()
     local remove_work = V2Engine.Remove_Structure
+    local function save_setup_state(val)
+        V2_HeldGround_SetupState = val
+    end
+    local function read_setup_state()
+        return V2_HeldGround_SetupState
+    end
+    local function is_pre_battle()
+        return type(MapData) == 'table' and MapData.MainTimer == nil
+    end
     local function is_restoring()
         if V2Engine.Get_Native_Recreate_Suppressed() == false then
             return false
@@ -461,18 +478,73 @@ local function install()
             driver.selection(data, false)
         end
     end
-    local function on_company()
-        if hg_driver then
+    function V2_HeldGround_OnCompany()
+        if hg_driver and type(hg_driver.on_company) == 'function' then
             pcall(hg_driver.on_company)
         end
     end
-    local function on_work(data)
-        if hg_driver then
+    function V2_HeldGround_OnWork(data)
+        if hg_driver and type(hg_driver.on_work) == 'function' then
             pcall(hg_driver.on_work, data)
         end
     end
+    function V2_HeldGround_OnCapture(ev)
+        if hg_driver and type(hg_driver.on_capture) == 'function' then
+            pcall(hg_driver.on_capture, ev)
+        end
+    end
+    function V2_HeldGround_OnState(ev)
+        if hg_driver and type(hg_driver.on_state) == 'function' then
+            pcall(hg_driver.on_state, ev)
+        end
+    end
+    local function register_obj_signal(ref, kind, fn)
+        if type(Register_Object_Signal) == 'function' then
+            local ok, handle = pcall(Register_Object_Signal, ref, kind, fn)
+            if ok then
+                return handle
+            end
+        end
+        return nil
+    end
+    local function register_capture(ref)
+        return register_obj_signal(ref, 'ObjectCaptureEvent', V2_HeldGround_OnCapture)
+    end
+    local function register_state(ref)
+        return register_obj_signal(ref, 'ObjectStateChanged', V2_HeldGround_OnState)
+    end
+    local function unregister_signal(handle)
+        if handle ~= nil and type(Unregister_Object_Signal) == 'function' then
+            pcall(Unregister_Object_Signal, handle)
+        end
+    end
+    local function hg_ops(title)
+        return {
+            remove_work = remove_work,
+            is_restoring = is_restoring,
+            save_setup_state = save_setup_state,
+            read_setup_state = read_setup_state,
+            is_campaign = Get_Is_Campaign,
+            is_pre_battle = is_pre_battle,
+            live_region = PGServer.Get_Current_Defender_Strategic_Region,
+            live_instance = Get_Instance_Name,
+            live_age = PGServer.Get_Current_Front_Age,
+            live_previous = PGServer.Get_Current_Front_Battle_Count,
+            register_capture = register_capture,
+            register_state = register_state,
+            unregister_signal = unregister_signal,
+            show_notice = function(text)
+                return hud.show_held(text, title)
+            end,
+            hide_notice = hud.hide_held,
+        }
+    end
     local function open_hg(env, link, base_game, locate, ticket)
-        if not env.held_ground_rt then
+        if
+            not env.held_ground_rt
+            or (type(PG) == 'table' and PG.IsLoad == true)
+            or (hg_driver and hg_driver.is_reload and hg_driver.is_reload())
+        then
             return nil
         end
         if hg_driver and type(hg_driver.on_close) == 'function' then
@@ -480,30 +552,68 @@ local function install()
         end
         hg_driver = nil
         local title = held_title(env, base_game, locate)
-        local opened = env.held_ground_rt.open(
-            env,
-            hg_host(link, base_game, locate, ticket, {
-                remove_work = remove_work,
-                is_restoring = is_restoring,
-                show_notice = function(text)
-                    return hud.show_held(text, title)
-                end,
-                hide_notice = hud.hide_held,
-            })
-        )
+        local opened = env.held_ground_rt.open(env, hg_host(link, base_game, locate, ticket, hg_ops(title)))
         if opened then
             hg_driver = opened
             if uncertain_place then
                 opened.disable_removal('uncertain restore placement')
             end
-            if opened.active() and type(Register_Global_Signal) == 'function' then
-                pcall(Register_Global_Signal, 'CompanyObjectCreated', on_company)
-                pcall(Register_Global_Signal, 'TrenchObjectCreated', on_work)
+            if opened.active() and not hg_globals_armed and type(Register_Global_Signal) == 'function' then
+                hg_globals_armed = true
+                pcall(Register_Global_Signal, 'CompanyObjectCreated', V2_HeldGround_OnCompany)
+                pcall(Register_Global_Signal, 'TrenchObjectCreated', V2_HeldGround_OnWork)
             end
         end
         return opened
     end
+    local function reload_hg()
+        if not hg_spec then
+            return nil
+        end
+        if hg_driver and type(hg_driver.on_close) == 'function' then
+            pcall(hg_driver.on_close, true)
+        end
+        hg_driver = nil
+        local link, base_game = hg_spec.bridge()
+        local env = hg_spec.env(link)
+        if not env or not env.held_ground_rt then
+            return nil
+        end
+        local reloaded = env.held_ground_rt.on_setup_load(env, hg_host(link, base_game, nil, nil, hg_ops(nil)))
+        if reloaded then
+            hg_driver = reloaded
+            if not reload_cache_armed and type(hg_spec.register_cache) == 'function' then
+                reload_cache_armed = true
+                pcall(hg_spec.register_cache, function()
+                    if hg_driver and hg_driver.is_reload and hg_driver.is_reload() then
+                        pcall(hg_driver.on_close, false)
+                    end
+                end)
+            end
+        end
+        return reloaded
+    end
+    local stock_load = Main_Load
+    function Main_Load(...)
+        if type(stock_load) == 'function' then
+            stock_load(...)
+        end
+        if type(PG) == 'table' and PG.IsLoad == true then
+            pcall(reload_hg)
+        end
+    end
+    local stock_phase = GamePhaseStarted_Handler
+    if type(stock_phase) == 'function' then
+        function GamePhaseStarted_Handler(data, ...)
+            local name = type(data) == 'table' and data.PhaseName
+            if name and hg_driver and hg_driver.is_reload and hg_driver.is_reload() then
+                pcall(hg_driver.on_phase, name)
+            end
+            return stock_phase(data, ...)
+        end
+    end
     local function bind_hg(spec)
+        hg_spec = spec
         spec.open = open_hg
         return require('V2.V2_HeldGround').attach(spec)
     end
