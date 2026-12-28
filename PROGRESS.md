@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239a · keep out of player builds.** Across three cold menu visits on `bceed3c3`, Gemini verified that the player could turn Hello on and off, Broken failed safely and V2 stayed on. OTT and Claude rejected the layout and the warning: it cut off after “Only turn”. Both copies returned to stock. No new mechanic or campaign result.
+
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
 27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. [0.28](docs/FRONT.md) binds all five in the campaign. A full-strength attack on Longwy from Verdun goes to Beuveille, even if Verdun has already lost a star. Not yet played.
@@ -138,7 +140,9 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.28 candidate has 46 fixed battlefields in fourteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Next evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt skirmish. No separate heading or settings drill. No launch clearance from this ledger.
+**Private checks still needed:** correct the [DLL warning](docs/tests/dll-loader.md) and tabs, then compare the screens once without enabling anything. Separately, check whether the stock marks on the [test wood](docs/tests/scars-look.md) are visible from the normal camera. A stock skirmish cannot verify persistence or campaign AI.
+
+**Next campaign evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
@@ -162,7 +166,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 ## Roadmap · order, not deadlines
 
-[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The limited Better AI trial ended without promotion. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). No further AI studies in the campaign sample.
+[Plan](PLAN.md) · [binding checks](docs/SANITY.md) · [earlier results and Days 1–2](docs/archive/PROGRESS-archive.md). [Thionville Depth 1 (internal 2)](docs/tests/advance.md#first-placement--20-dec) reached after a push; both depot routes cut. The early limited AI trial ended without promotion. The later [campaign evidence](docs/tests/enemy-commander.md) earned credit for Enemy Commander alone. Preserve [entry](docs/tests/E56.md), [empty control](docs/tests/E58.md) and both ordinary roles ([E59](docs/tests/E59.md), [E65](docs/tests/E65.md)). Do not revisit those controls for a new AI grade.
 
 - **Cut · [Technology prepayment](docs/research/unlock-payment.md).** Earlier cut: no shared gate for both buyers. The [same-turn proposal](OWNER-DECISIONS.md#17-dec--mechanics-and-lua-studies) is unverified. A completion event cannot refuse a purchase. Keep stock unlocks.
 - **Cut · [XML-only lab scaling](docs/research/scale-parity.md)**: the AI's literal `< 5` RP stop cannot scale via XML. At ×4, 2 becomes 8, admitting a later purchase that was previously skipped. Keep stock RP. No verification credit.
