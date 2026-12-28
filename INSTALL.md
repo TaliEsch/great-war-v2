@@ -19,6 +19,10 @@ The archived `tools.package` preview has its own Skirmish card, version 0.3. It 
 
 Never install, remove or edit game files manually. Only a dispatched play-test worker with an agreed contract and explicit release can run a sealed build through `../real-game-run --mod`. The guard stages and removes the mod and restores saves. There is no such release for this prototype. Do not select a substitute build.
 
+## Campaign saves in later previews
+
+A change to the mod name or version can disable **Load** for an older campaign. The game offers a mismatch override. Leave it off: a campaign that loads may still lose progress. See the [current campaign notes](docs/FRONT.md).
+
 ## Known limits
 
 * Discovery, field selection, HUD fit, timer behaviour at exact ties, actual starts, AI pressure and balance remain unverified in game. English only, including fallback columns. No saved-game, campaign, multiplayer or other-mod compatibility claim.

@@ -1,0 +1,15 @@
+TEXT ID	ENGLISH	UNITED_KINGDOM	GERMAN	FRENCH	SPANISH	ITALIAN	CHINESE	RUSSIAN	POLISH	TURKISH
+TEXT_V2_STAR_NEXT_QUIET	Next star: ##0 ##1 (if quiet)	Next star: ##0 ##1 (if quiet)	Nächster Stern: ##0 ##1 (ruhig)	Étoile : ##0 ##1 (si calme)	Estrella: ##0 ##1 (si calma)	Stella: ##0 ##1 (se calmo)	下颗星：##1年##0（若平静）	Звезда: ##0 ##1 (если тихо)	Gwiazdka: ##0 ##1 (spokój)	Yıldız: ##0 ##1 (sakinse)
+TEXT_V2_STAR_EARLIEST_QUIET	Earliest return: ##0 ##1 (if quiet)	Earliest return: ##0 ##1 (if quiet)	Frühestens: ##0 ##1 (ruhig)	Au plus tôt : ##0 ##1 (calme)	Como pronto: ##0 ##1 (calma)	Al più presto: ##0 ##1 (calmo)	最早恢复：##1年##0（若平静）	Не ранее: ##0 ##1 (если тихо)	Najwcześniej: ##0 ##1 (spokój)	En erken: ##0 ##1 (sakinse)
+TEXT_V2_STAR_MONTH_01	Jan	Jan	Jan	jan	ene	gen	1月	янв	sty	Oca
+TEXT_V2_STAR_MONTH_02	Feb	Feb	Feb	fév	feb	feb	2月	фев	lut	Şub
+TEXT_V2_STAR_MONTH_03	Mar	Mar	Mär	mar	mar	mar	3月	мар	mar	Mar
+TEXT_V2_STAR_MONTH_04	Apr	Apr	Apr	avr	abr	apr	4月	апр	kwi	Nis
+TEXT_V2_STAR_MONTH_05	May	May	Mai	mai	may	mag	5月	май	maj	May
+TEXT_V2_STAR_MONTH_06	Jun	Jun	Jun	jun	jun	giu	6月	июн	cze	Haz
+TEXT_V2_STAR_MONTH_07	Jul	Jul	Jul	jul	jul	lug	7月	июл	lip	Tem
+TEXT_V2_STAR_MONTH_08	Aug	Aug	Aug	aoû	ago	ago	8月	авг	sie	Ağu
+TEXT_V2_STAR_MONTH_09	Sep	Sep	Sep	sep	sep	set	9月	сен	wrz	Eyl
+TEXT_V2_STAR_MONTH_10	Oct	Oct	Okt	oct	oct	ott	10月	окт	paź	Eki
+TEXT_V2_STAR_MONTH_11	Nov	Nov	Nov	nov	nov	nov	11月	ноя	lis	Kas
+TEXT_V2_STAR_MONTH_12	Dec	Dec	Dez	déc	dic	dic	12月	дек	gru	Ara

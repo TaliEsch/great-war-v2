@@ -2588,6 +2588,71 @@ local function test_partial_stock_hide_and_modal_fault_recovery()
     h3.fire('Button_Set_Checked', st3.rows[2].chk)
     expect(st3.modal_open == true, 'next row click opens warning modal after busy recovery')
     h3.fire('Button_Clicked', st3.modal.cancel_btn)
+    -- 6. Repeat attach after failing on V2DllTab_Dlls_Button (only V2DllTab_Mods_Button abandoned) returns false!
+    local _, h_tab, sc_tab, tab_hits = make_stock_click_harness()
+    fail_clone_nil(sc_tab, 'V2DllTab_Dlls_Button')
+    ModStore.set_bridge(make_single_mod_bridge())
+    DllUI._reset_for_test()
+    expect(DllUI.attach(sc_tab) == false, 'attach failed on V2DllTab_Dlls_Button')
+    expect(
+        sc_tab:Get_Local_Component('V2DllTab_Mods_Button') ~= nil
+            and sc_tab:Get_Local_Component('V2DllTab_Dlls_Button') == nil,
+        'only abandoned V2DllTab_Mods_Button present on scene'
+    )
+    local clones_after_tab1_fail = #h_tab.clones
+    expect(DllUI.attach(sc_tab) == false, 'repeat attach with abandoned V2DllTab_Mods_Button returns false')
+    expect(#h_tab.clones == clones_after_tab1_fail, 'repeat attach spawns zero duplicate V2DllTab_Mods_Button')
+    h_tab.fire('Button_Clicked', sc_tab.map.Confirm_Button)
+    expect(tab_hits.confirm == 1, 'Confirm_Button still clickable after abandoned tab1 repeat attach')
+    ModStore.set_bridge(nil)
+    DllUI._reset_for_test()
+
+    -- 7. open_warning_modal failing inside reveal (mid-show fallback modal) closes cleanly without trapping modal_open.
+    local _, h4, sc4, hits4 = make_stock_click_harness()
+    ModStore.set_bridge(make_single_mod_bridge())
+    DllUI._reset_for_test()
+    expect(DllUI.attach(sc4), 'attach for open/close modal reveal throw test')
+    local st4 = DllUI.get_active_state()
+    h4.fire('Button_Clicked', st4.tab_dlls_btn)
+    wrap_scene_clones(sc4, function(orig, self, parent, name)
+        local c = orig(self, parent, name)
+        if name == 'V2DllWarn_CancelBtn' then
+            local orig_hide = c.Set_Hidden
+            local threw = false
+            function c.Set_Hidden(w, v)
+                if v == false and not threw then
+                    threw = true
+                    error('C:\\Steam\\V2_DllModsUI.lua:410: cancel btn reveal boom')
+                end
+                orig_hide(w, v)
+            end
+        end
+        return c
+    end)
+    h4.fire('Button_Set_Checked', st4.rows[2].chk)
+    expect(st4.modal_open == false, 'open_warning_modal throw cleared modal_open (no trap)')
+    expect(
+        st4.modal.backdrop.hidden == true and st4.modal.backdrop.mouse == false,
+        'backdrop hidden and mouse-disabled after open_warning_modal throw'
+    )
+    assert_sanitized_no_paths(DllUI.get_first_error(), 'open_warning_modal reveal throw recorded')
+    -- Next click opens modal cleanly; throwing inside sync_toggle during close STILL hides backdrop!
+    h4.fire('Button_Set_Checked', st4.rows[2].chk)
+    expect(st4.modal_open == true and st4.modal.backdrop.hidden == false, 'modal reopened cleanly')
+    local dchk = st4.modal.dont_show_chk
+    dchk.checked = 1
+    function dchk.Set_Checked()
+        error('close sync_toggle boom')
+    end
+    h4.fire('Button_Clicked', st4.modal.cancel_btn)
+    expect(
+        st4.modal_open == false and st4.modal.backdrop.hidden == true and st4.modal.backdrop.mouse == false,
+        'close_warning_modal still hid backdrop when sync_toggle threw'
+    )
+    h4.fire('Button_Clicked', st4.tab_mods_btn)
+    expect(st4.active_tab == 'mods', 'tab switching works freely after modal error recovery')
+    h4.fire('Button_Clicked', sc4.map.Confirm_Button)
+    expect(hits4.confirm == 1, 'stock Confirm_Button clickable after modal error recovery')
     ModStore.set_bridge(nil)
     DllUI._reset_for_test()
 end

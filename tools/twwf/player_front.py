@@ -23,6 +23,7 @@ BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
 HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
 SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
+LEGION_SAPPERS = "Data/XML/V2_LegionSappers.xml"
 TANK_ARMOR_SUPPORT = "Data/XML/V2_TankArmorSupport.xml"
 UNIT_OMISSIONS = "Data/XML/V2_UnitOmissions.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
@@ -51,15 +52,15 @@ STRATEGIC_AI_FILES = (
 CARD = "Data/XML/V2_Reverse.xml"
 TEXT = "mod/Data/Text/V2_Reverse.tsv"
 NATIVE = ("intel", "railheads", "trials", "rain")
-VERSION_LOW = "29"
-FRONT = "PRIVATE. 1916: 56 fixed battlefields in 19 regions. Relief and Bread. Belleau and Bellicourt. New games only."
+VERSION_LOW = "30"
+FRONT = "PRIVATE. 1916: 66 fixed battlefields in 24 regions. Relief and Bread. Belleau and Bellicourt. New games only."
 FRESH = {pkg.LUA + "V2/" + k + ".lua" for k in ("Config", "Core", "Log", "Store", "Util")}
 # Only these four reviewed adapters can talk to the engine. Pin the final bytes,
 # not just API names: a second use or a changed condition needs review too.
 ADAPTERS = {
     "V2_FirstField": "11953be7fe7c0c14af3e63c11775028ad2f99f1b9234477e0518485cee5bd423",
     "V2_MarchLaunch": "139a05ea76afe4e737cee341f6cef0dd6b70fc2eab481364f5816f550efa0e7e",
-    "V2_MarchOrders": "e9cc90a8a703a645eb51917c846378942d75bb6fde87f4a18847e42934a234d2",
+    "V2_MarchOrders": "1b42a94b3adf609a756a501a63a652036e414e1b17548c5d5d620ee881af60de",
     "V2_Return": "a3a622cadc648bf5de9552419a38bc5d559aea8059dcfc770a14de6d4ba7b0f0",
 }
 
@@ -197,6 +198,7 @@ end
                 tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
                 pkg.require(tag not in headings)
                 headings[tag] = f"{prefix} {title}"
+                headings[tag + "_HELD"] = "Held: no works, 4 infantry, no tanks | " + headings[tag]
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,
@@ -309,7 +311,7 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    static_paths = (BOMBERS, SPECIALIST_AUDIO)
+    static_paths = (BOMBERS, SPECIALIST_AUDIO, LEGION_SAPPERS)
     generated = {
         TANK_ARMOR_SUPPORT: stock_fixes.tank_armor_support_xml(),
         UNIT_OMISSIONS: stock_fixes.unit_omissions_xml(),

@@ -1,0 +1,160 @@
+#!/bin/bash
+# Reproducible authored-HLSL -> DXBC (sm_5_0) compiler + verifier.
+# Uses pinned ziglang 0.17.1 (engine/graphics/hlslc.cpp) + isolated private headless Wine (d3dcompiler_47.dll).
+# Never run while any game copy is active, staged, played, or withdrawn (requires a dedicated private Wine window).
+set -euo pipefail
+umask 077
+unset CDPATH
+export LC_ALL=C
+
+fail() { echo "compile-shaders: $1" >&2; exit 1; }
+
+find_wine() {
+    if [[ -x /usr/lib/x86_64-linux-gnu/wine/wine && -x /usr/lib/x86_64-linux-gnu/wine/wineserver ]]; then
+        wine_bin=/usr/lib/x86_64-linux-gnu/wine/wine
+        wineserver_bin=/usr/lib/x86_64-linux-gnu/wine/wineserver
+        return 0
+    fi
+    wine_bin=$(command -v wine64 || command -v wine || true)
+    wineserver_bin=$(command -v wineserver || true)
+    [[ -n $wine_bin && -n $wineserver_bin ]] || fail 'headless Wine binaries not found'
+}
+
+to_wine_path() {
+    local p=$1
+    printf 'Z:%s' "${p//\//\\}"
+}
+
+check_no_game_active() {
+    local common main host_root work_parent
+    common=$(git rev-parse --path-format=absolute --git-common-dir)
+    main=${common%/*}
+    host_root=${main%/*}
+    work_parent=${root%/*}
+    [[ ! -e "$host_root/.game-run-active" && ! -L "$host_root/.game-run-active" ]] ||
+        fail 'refusing to run Wine while .game-run-active exists'
+    if [[ $work_parent != "$host_root" ]]; then
+        [[ ! -e "$work_parent/.game-run-active" && ! -L "$work_parent/.game-run-active" ]] ||
+            fail 'refusing to run Wine while .game-run-active exists'
+    fi
+}
+
+usage() {
+    cat >&2 <<'EOF'
+usage:
+  tools/engine/compile-shaders --self-test <private-dir>
+  tools/engine/compile-shaders <private-dir> <hlsl-path> <entry> <profile> <symbol> <out-hpp>
+EOF
+    exit 2
+}
+
+[[ $# -ge 2 ]] || usage
+root=$(git rev-parse --show-toplevel)
+[[ $PWD == "$root" ]] || fail 'run at repository root'
+[[ ${TWWF_CHECK_ENV:-} == /* && -x "$TWWF_CHECK_ENV/bin/python3" ]] || fail 'need absolute TWWF_CHECK_ENV'
+check_no_game_active
+find_wine
+
+self_test=0
+if [[ $1 == --self-test ]]; then
+    [[ $# == 2 ]] || usage
+    self_test=1
+    parent=$2
+else
+    [[ $# == 6 ]] || usage
+    parent=$1
+    in_hlsl=$(realpath -e -- "$2")
+    entry=$3
+    profile=$4
+    symbol=$5
+    out_hpp=$6
+    [[ $out_hpp == /* ]] || fail 'out-hpp must be an absolute path'
+fi
+
+[[ $parent == /* && $parent == "$(realpath -e -- "$parent")" && -d $parent && -O $parent &&
+    $(stat -c %a -- "$parent") == 700 && $parent/ != "$root/"* && $parent/ != */work/* &&
+    $(stat -f -c %T -- "$parent") =~ ^(ext2/ext3|xfs|btrfs)$ ]] || fail 'need private physical 0700 scratch parent'
+
+scratch=$(mktemp -d "$parent/shaders.XXXXXXXX")
+w_home=$scratch/home
+w_runtime=$scratch/runtime
+w_prefix=$scratch/prefix
+mkdir -m 700 -- "$w_home" "$w_runtime" "$w_prefix" "$scratch/zig_g" "$scratch/zig_l"
+
+cleanup() {
+    local rc=$?
+    local teardown_ok=1
+    if [[ -n ${wineserver_bin:-} && -d ${w_prefix:-} ]]; then
+        env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+            WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
+            "$wineserver_bin" -k >/dev/null 2>&1 || true
+        if ! timeout 20 env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+            WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINEDEBUG=-all LC_ALL=C \
+            "$wineserver_bin" -w >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
+        if command -v pgrep >/dev/null 2>&1 && pgrep -f "$scratch/" >/dev/null 2>&1; then
+            teardown_ok=0
+        fi
+    fi
+    if (( teardown_ok )); then
+        rm -rf -- "$scratch"
+    else
+        echo "compile-shaders: ERROR: private Wine teardown incomplete; preserved $scratch for inspection" >&2
+        if (( rc == 0 )); then
+            exit 1
+        fi
+    fi
+}
+trap cleanup EXIT
+
+py="$TWWF_CHECK_ENV/bin/python3"
+zig=(env -i PATH=/usr/bin:/bin HOME="$scratch" TMPDIR="$scratch" LC_ALL=C
+    ZIG_GLOBAL_CACHE_DIR="$scratch/zig_g" ZIG_LOCAL_CACHE_DIR="$scratch/zig_l"
+    "$py" -IB -m ziglang)
+[[ $("${zig[@]}" version) == 0.17.1 ]] || fail 'expected ziglang 0.17.1'
+
+"${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -I"$root/engine" -O2 -g0 -fno-exceptions -fno-rtti \
+    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wcast-qual -Wformat=2 -Wundef -Werror \
+    "$root/engine/graphics/hlslc.cpp" -o "$scratch/hlslc.exe"
+
+run_hlslc() {
+    local src=$1 ent=$2 prof=$3 dst=$4
+    env -i PATH=/usr/bin:/bin HOME="$w_home" TMPDIR="$scratch" XDG_RUNTIME_DIR="$w_runtime" \
+        WINEPREFIX="$w_prefix" WINESERVER="$wineserver_bin" WINELOADER="$wine_bin" \
+        WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml,winedbg=' LC_ALL=C \
+        "$wine_bin" "$scratch/hlslc.exe" "$(to_wine_path "$src")" "$ent" "$prof" "$(to_wine_path "$dst")"
+}
+
+if (( self_test )); then
+    cat >"$scratch/test_ps.hlsl" <<'HLSL'
+Texture2D<float4> g_src : register(t0);
+SamplerState g_samp : register(s0);
+float4 ps_main(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target0 {
+    return g_src.Sample(g_samp, uv);
+}
+HLSL
+    cat >"$scratch/test_cs.hlsl" <<'HLSL'
+RWTexture2D<float> g_out : register(u0);
+[numthreads(8, 8, 1)]
+void cs_main(uint3 tid : SV_DispatchThreadID) {
+    g_out[tid.xy] = 1.0f;
+}
+HLSL
+    run_hlslc "$scratch/test_ps.hlsl" ps_main ps_5_0 "$scratch/test_ps.dxbc"
+    run_hlslc "$scratch/test_cs.hlsl" cs_main cs_5_0 "$scratch/test_cs.dxbc"
+    "$py" -IB "$root/tools/engine/dxbc.py" verify "$scratch/test_ps.dxbc" --expect-model ps_5_0 --require-code
+    "$py" -IB "$root/tools/engine/dxbc.py" verify "$scratch/test_cs.dxbc" --expect-model cs_5_0 --require-code
+    "$py" -IB "$root/tools/engine/dxbc.py" emit-header "$scratch/test_ps.dxbc" --symbol test_ps --out "$scratch/test_ps.hpp"
+    "$py" -IB "$root/tools/engine/dxbc.py" emit-header "$scratch/test_cs.dxbc" --symbol test_cs --out "$scratch/test_cs.hpp"
+    echo "compile-shaders: self-test OK (ps_5_0 + cs_5_0)"
+    exit 0
+fi
+
+dxbc_out="$scratch/$symbol.dxbc"
+run_hlslc "$in_hlsl" "$entry" "$profile" "$dxbc_out"
+"$py" -IB "$root/tools/engine/dxbc.py" verify "$dxbc_out" --expect-model "$profile" --require-code
+"$py" -IB "$root/tools/engine/dxbc.py" emit-header "$dxbc_out" --symbol "$symbol" --out "$out_hpp"
+if [[ -x "$TWWF_CHECK_ENV/bin/clang-format" ]]; then
+    "$TWWF_CHECK_ENV/bin/clang-format" -i "$out_hpp"
+fi

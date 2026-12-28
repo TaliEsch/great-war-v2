@@ -185,6 +185,12 @@ local function handle_network_message(my_id, msg, param)
         end
         return
     end
+    if msg == 'V2_STAR_RECOVERY_REQ' then
+        if is_primary then
+            run_before_dispatch(msg, param)
+        end
+        return
+    end
     if msg ~= 'MODSETTINGS_SET' then
         return
     end
