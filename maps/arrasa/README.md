@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Petit Vimy, the mine line and the short eastern face below Hill 145. No play claim.
 11. 0 traced reaches. No mapped watercourse. Keep the four mine depressions dry.
+
+## Saved field · 28 December 2026
+
+`maps1-arrasa`. [Six layer hashes](land.json). Mesh 15: 460,704 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.007895 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `2504d493556232cec322785bdfc5490eed9eca1b8c09900eaf87adb85396737c`.
+Raw saved SHARED SOB: `e23fdb33b9f60b0259cfd3bdfdb189e9db3a69e197476887e886818d4190c8d7`.

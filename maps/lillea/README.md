@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Fauquissart crossroads and the drains. No play claim.
 11. 3 traced reaches. Keep the Rivière des Layes, Leval ditch and Courant des Bannois at Rue Plate passable. No deep-water barrier between the headquarters.
+
+## Saved field · 28 December 2026
+
+`maps1-lillea`. [Six layer hashes](land.json). Mesh 15: 477,714 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009848 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `38fc2eb99eee8daa29577cffcf73f5d8d7c80e2d150b59807b5dfcab71351d5c`.
+Raw saved SHARED SOB: `2fca52e43583e2e166023cb8148335462413cf055d74bb7783d0585e3cf085b7`.

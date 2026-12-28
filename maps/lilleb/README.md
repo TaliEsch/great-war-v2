@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Fromelles approaches and the farm junctions. No play claim.
 11. 2 traced reaches. Keep the inherited crossings open: the Rivière des Layes at Delval bridge and the Leval ditch.
+
+## Saved field · 28 December 2026
+
+`maps1-lilleb`. [Six layer hashes](land.json). Mesh 15: 455,524 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009688 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `f7e2da73e7d428792d4f8ae935f0e484d80cd89e3bacbe211a1d930e8fb55daf`.
+Raw saved SHARED SOB: `9a70b12a6e6cfa51ce20b2871c26612d93d317c6370b73fc538ae94082a19cad`.
