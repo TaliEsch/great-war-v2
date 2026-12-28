@@ -4,11 +4,13 @@ At Verdun the player saw a white preview and [lost the order without paying](hel
 
 ## One comparison at deployment
 
+P238a uses `2f808731` and the [Bellicourt test](../../tools/twwf/bellicourt_grid_test.py), not the campaign package. The terrain, controls, templates and map script match the earlier archive byte for byte. Only the [test listener](../../tools/lua/V2_TESTBellicourtGrid.lua) chooses the sector. Its choice does not prove a flag survived a campaign return.
+
 Use the German bank of **Bellicourt: Three approaches**. Keep the six default trench sections. The test marks Village X without changing ownership, resources or terrain. Crossing Y stays unmarked. Confirm the [interface bridge](bridge.md) and the live placement checks, not just the module list.
 
 Record the default layout before trying to build. Match all six new player-owned sections to the German template and the 12 Supply it costs. Start the comparison from the balance **after** that purchase. Enemy construction is not part of the bill. Only then mark X and read the three placement checks.
 
-Look between the middle trench bend and the bend towards Station A. They are at (4340, −1180) and (4340, 8420). Face the same way for both sections. Each extends 960 units either side of centre.
+Look between the middle trench bend and the bend towards Station A. They are at (4340, −1180) and (4340, 8420). On the German view, north is down. Use a horizontal Basic firing trench (the probe faces 269.98°) for every comparison. Each extends 960 units either side of centre.
 
 - **One third along**, (4340, 2020), the entire span lies in Village X, bit 23. Even the near end is more than 3,460 units from the flag at (320, 400). The old 2,200 circle cannot explain a refusal.
 - **Two thirds along**, (4340, 5220), it lies in the home sector, bit 27. This is the paid comparison.
