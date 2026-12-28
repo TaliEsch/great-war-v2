@@ -1,0 +1,310 @@
+{
+  "schema_version": "1.1",
+  "map_id": "rethel-d0",
+  "leaf": "V2_RETHEL_D0_BERGNICOURT_1916",
+  "region": {
+    "slug": "rethel",
+    "name": "Rethel",
+    "region_id": 62,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 40.0,
+    "stock_map_family": "FAR_20X22_MAP_03",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Bergnicourt downs",
+  "previous_map": null,
+  "battle_summary": "One long rise shelters the next on these open downs. Climb the paired knolls or turn the line on the lower ground by the old lanes.",
+  "grid": {
+    "raster_rows": 745,
+    "raster_cols": 683,
+    "playable_rows": 683,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -13660],
+      [12440, 13660]
+    ],
+    "full_bounds_xy": [
+      [-13640, -14900],
+      [13640, 14900]
+    ],
+    "corridor_y_center": -3200.0,
+    "origin_en_epsg2154": [790319.949, 6927664.247]
+  },
+  "shift": {
+    "rows": 480,
+    "units": 19200,
+    "overlap_playable_rows": 203,
+    "overlap_units": 8120,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [3380, -10780],
+      "reason": "In the lee of the first long swell north of Bergnicourt.",
+      "elevation_m": 115.85
+    },
+    "N": {
+      "xy": [-4300, 10020],
+      "reason": "In the fold short of the crossing of the two old roads.",
+      "elevation_m": 109.61
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6420, -4380],
+        "reason": "The open approach from the low ground beyond the Arbre de la Comtesse.",
+        "elevation_m": 117.81
+      },
+      "B": {
+        "xy": [7810, -5270],
+        "reason": "The approach to the first round hill, below its exposed crown.",
+        "elevation_m": 134.83
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7570, 5710],
+        "reason": "Cover the long approach to the road over the left shoulder.",
+        "elevation_m": 116.04
+      },
+      "Y": {
+        "xy": [5360, 4860],
+        "reason": "The back of the second rise on the eastern skyline.",
+        "elevation_m": 128.21
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2850, 2910],
+    [-9600, -2660, 3100],
+    [-6400, -2790, 2970],
+    [-3200, -3020, 2740],
+    [0, -3100, 2660],
+    [3200, -2970, 2790],
+    [6400, -2690, 3070],
+    [9600, -2810, 2950],
+    [12440, -2960, 2800]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7210, -13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8770, -13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3870],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3950],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-9040, 13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [5400, 13140],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3940],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4140],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Bergnicourt road over the downs",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6262.44898, -14900],
+        [4640, -13400],
+        [1440, -10440],
+        [-1800, -7400],
+        [-3680, -5800],
+        [-6120, -3440],
+        [-8720, -680],
+        [-11480, 2800],
+        [-13640, 5447.698296]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Arbre de la Comtesse track",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 97.54386],
+        [-11680, -40],
+        [-9240, -360],
+        [-7240, -520],
+        [-5360, -720],
+        [-3000, -1880],
+        [-520, -3360],
+        [2200, -4760],
+        [4520, -6160],
+        [7320, -7280],
+        [10280, -7760],
+        [13640, -8636.521739]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Bergnicourt field way",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -8328.627451],
+        [-11920, -6440],
+        [-9800, -3200],
+        [-8320, -2080],
+        [-6480, -1400],
+        [-5360, -720],
+        [-3840, -160],
+        [-1880, 0],
+        [160, 440],
+        [2640, 840],
+        [6160, 1760],
+        [8360, 2200],
+        [10240, 2520],
+        [13640, 2913.684211]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The two ridges",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 13218.199219],
+        [-13165.9, 13660],
+        [-12200, 14560],
+        [-11802.12766, 14900]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Road to Saint-Loup",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 9524.745763],
+        [-11640, 10440],
+        [-9080, 11120],
+        [-7800, 12120],
+        [-6760, 13560],
+        [-6526.7, 13660],
+        [-5080, 14280],
+        [-3960, 14800],
+        [-3646.666667, 14900]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Old way from the Garenne",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4053.478261, 14900],
+        [-3960, 14800],
+        [-2862.2, 13660],
+        [-1880, 12640],
+        [40, 11480],
+        [2440, 10040],
+        [5560, 7880],
+        [8256.9, 5540],
+        [8280, 5520],
+        [10800, 3640],
+        [13640, 1107.951807]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The western hollows",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 4774.400796],
+        [-11589.3, 5540],
+        [-11000, 5760],
+        [-8760, 7080],
+        [-6400, 7920],
+        [-4040, 8440],
+        [-2880, 8760],
+        [-1680, 10000],
+        [40, 11480],
+        [1240, 12800],
+        [2200, 13480],
+        [4120, 13280],
+        [6440, 12680],
+        [8800, 12440],
+        [11280, 12920],
+        [13640, 13178.630137]
+      ]
+    }
+  ],
+  "streams": [],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-3820, -3580],
+    "B": [7700, -3580],
+    "X": [-7180, 3620],
+    "Y": [7220, 3620]
+  }
+}

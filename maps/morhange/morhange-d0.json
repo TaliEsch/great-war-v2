@@ -1,0 +1,381 @@
+{
+  "schema_version": "1.1",
+  "map_id": "morhange-d0",
+  "leaf": "V2_MORHANGE_D0_BURLIONCOURT_1916",
+  "region": {
+    "slug": "morhange",
+    "name": "Morhange",
+    "region_id": 100,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 45.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "Burlioncourt ridge",
+  "previous_map": null,
+  "battle_summary": "The road runs under the bare spine. Climb above Vannecourt to see the far side or use the fold by Burlioncourt to reach the meadow road.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [962128.924, 6869821.209]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -12380],
+      "reason": "The back of the low spur, short of the climb from Dalhain.",
+      "elevation_m": 232.25
+    },
+    "N": {
+      "xy": [-2380, 11620],
+      "reason": "Open fields on the northern shoulder, above the Petite Seille.",
+      "elevation_m": 227.36
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6960, -4500],
+        "reason": "Where the approach from Vannecourt starts up the long spur.",
+        "elevation_m": 226.23
+      },
+      "B": {
+        "xy": [3920, -5680],
+        "reason": "The low crest above the road into Burlioncourt.",
+        "elevation_m": 246.86
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5260, 4700],
+        "reason": "The reverse slope below the highest point of the ridge.",
+        "elevation_m": 249.27
+      },
+      "Y": {
+        "xy": [8120, 6010],
+        "reason": "The descent to the wet meadows west of the valley road.",
+        "elevation_m": 217.06
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3000, 2760],
+    [-9600, -3080, 2680],
+    [-6400, -2820, 2940],
+    [-3200, -2550, 3210],
+    [0, -2710, 3050],
+    [3200, -2900, 2860],
+    [6400, -3100, 2660],
+    [9600, -2960, 2800],
+    [12440, -2780, 2980]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-4920, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7820, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4110],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3720],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8240, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [5440, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4240],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4370],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Burlioncourt to Haboudange",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, -3396],
+        [12360, -1700],
+        [11480, 260],
+        [11040, 1100],
+        [10640, 1700],
+        [10520, 3220],
+        [10200, 4500],
+        [9800, 5660],
+        [9769.5, 6880],
+        [9760, 7260],
+        [10320, 10740],
+        [10560, 13900],
+        [10489.6, 15520],
+        [10440, 16660],
+        [10416.785714, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Mill road over the ridge",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 9843.529412],
+        [-11320, 8820],
+        [-9120, 7820],
+        [-7080, 7060],
+        [-5200, 6980],
+        [-4000, 7340],
+        [-2960, 7300],
+        [-1630, 6880],
+        [-1440, 6820],
+        [440, 5820],
+        [2280, 5140],
+        [4760, 4780],
+        [6120, 4900],
+        [7120, 5140],
+        [7800, 5020],
+        [8560, 4300],
+        [10640, 1700]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Moulin de Dalhain",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11320, 8820],
+        [-10720, 11420],
+        [-9640, 14220],
+        [-9128.5, 15520],
+        [-8680, 16660],
+        [-8634.166667, 16760]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Route de Dalhain",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13640, -243.030303],
+        [12720, -20],
+        [11480, 260],
+        [10160, -140],
+        [8600, -740],
+        [6280, -940],
+        [2720, -820],
+        [40, -1180],
+        [-2640, -1660],
+        [-4400, -2260],
+        [-6600, -3620],
+        [-7680, -4500],
+        [-9280, -5220],
+        [-11680, -5580],
+        [-13640, -5343.448276]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Track across the spur",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3592.5, 16760],
+        [-3747.5, 15520],
+        [-3800, 15100],
+        [-3440, 13100],
+        [-2200, 10300],
+        [-1453.1, 6880],
+        [-1440, 6820],
+        [-1720, 4180],
+        [-1400, 1900],
+        [-680, -140],
+        [40, -1180],
+        [480, -4100],
+        [520, -6420],
+        [800, -8660],
+        [2120, -11300],
+        [2760, -13580],
+        [3184, -16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Vannecourt track",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 372.238806],
+        [-11360, 100],
+        [-9000, 60],
+        [-7240, -620],
+        [-5600, -1260],
+        [-4400, -2260],
+        [-3440, -3980],
+        [-2320, -5300],
+        [-1160, -6180],
+        [520, -6420],
+        [3400, -6260],
+        [6680, -7180],
+        [9560, -7380],
+        [13640, -6542.142857]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Farm lane to the meadow",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7680, -4500],
+        [-7360, -5500],
+        [-6440, -7220],
+        [-5360, -8060],
+        [-4040, -9180],
+        [-3120, -11020],
+        [-2520, -13500],
+        [-1920, -15580],
+        [-1713.5, -16760]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Burlioncourt hollow way",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8600, -740],
+        [8520, -2740],
+        [7520, -4820],
+        [6680, -7180],
+        [6760, -8820],
+        [7840, -9820],
+        [8720, -11140],
+        [8840, -12740],
+        [8320, -15100],
+        [8160.384615, -16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Pasture lane",
+      "width_u": 140,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-7080, 7060],
+        [-7189.6, 6880],
+        [-8200, 5220],
+        [-9280, 2900],
+        [-9000, 60]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Petite Seille",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 110,
+      "pts_xy": [
+        [9149.883099, 16760],
+        [9631.3, 15520],
+        [10400, 13540],
+        [11880, 11660],
+        [13640, 8705.714286]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Burlioncourt",
+      "xy": [11470, 270],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [3860, -3580],
+    "X": [-7180, 3620],
+    "Y": [7220, 3620]
+  }
+}
