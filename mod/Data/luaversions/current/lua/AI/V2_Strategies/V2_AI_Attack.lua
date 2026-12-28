@@ -1377,7 +1377,7 @@ local function is_overwatch_infantry(profile, tags)
 end
 
 local function can_storm_trench(ctx, attacker_role, profile, tags)
-    if attacker_role ~= 'infantry' then
+    if attacker_role ~= 'infantry' or (type(tags) == 'table' and tags.flamethrower == true) then
         return false
     end
     if is_overwatch_infantry(profile, tags) then
@@ -1839,10 +1839,7 @@ local function has_rifle_fire_target(ctx, ref, visible_refs)
         local e = visible_refs[i]
         local dx, dy = cx - e.x, cy - e.y
         local d2 = dx * dx + dy * dy
-        if
-            d2 <= SELF_DEFENSE_ENGAGE_RANGE_SQ
-            and in_firing_range(ctx, ref, e.ref, d2, SELF_DEFENSE_ENGAGE_RANGE_SQ)
-        then
+        if in_firing_range(ctx, ref, e.ref, d2, SELF_DEFENSE_ENGAGE_RANGE_SQ) then
             return true
         end
     end
@@ -2000,6 +1997,16 @@ local function partition_wave_forces(ctx, companies, visible_refs)
     return tanks, infantry
 end
 
+local function has_wire_crusher_tank(ordered_tanks)
+    for i = 1, #ordered_tanks do
+        local p = ordered_tanks[i].profile
+        if p == nil or type(p.tags) ~= 'table' or p.tags.wire_crusher ~= false then
+            return true
+        end
+    end
+    return false
+end
+
 ---Launch a synchronized multi-company assault wave using the closest healthy companies to `axis`
 ---(pulls back shattered infantry below `retreat_frac`, clears stock ControlArea trench-sitting
 ---behaviors, ungarrisons, engages role-matched spotted enemies, and orders `MoveToLocation`).
@@ -2024,7 +2031,8 @@ function M.execute_wave(ctx, companies, axis, min_wave, max_wave, visible_refs, 
     for i = 1, #ordered do
         ordered[i].profile = company_profile(ctx, ordered[i].ref)
     end
-    local inf_scored = sort_infantry_by_traits(ctx, infantry, axis, #ordered > 0, visible_refs)
+    local inf_scored =
+        sort_infantry_by_traits(ctx, infantry, axis, has_wire_crusher_tank(ordered), visible_refs)
     for i = 1, #inf_scored do
         ordered[#ordered + 1] = inf_scored[i]
     end

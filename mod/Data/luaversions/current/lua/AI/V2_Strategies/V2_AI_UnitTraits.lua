@@ -47,11 +47,28 @@ local active_cfg = DEFAULT_CFG
 local custom_traits = {}
 local reserve_counters = {}
 local startup_hooks = {}
+local ran_startup_hooks = {}
+local shared_cache = nil
 
 ---Bind the static `unit_traitsData` config table (called once by `V2_BestAI_Tactical.lua` or tests).
 ---@param cfg table?
 function M.set_config(cfg)
     active_cfg = type(cfg) == 'table' and cfg or DEFAULT_CFG
+end
+
+---Bind a battle-scoped shared profile cache used automatically whenever callers omit `cache`.
+---@param cache table?
+function M.set_cache(cache)
+    shared_cache = type(cache) == 'table' and cache or nil
+end
+
+---Clear all entries in the bound shared profile cache (if any).
+function M.clear_cache()
+    if type(shared_cache) == 'table' then
+        for k in pairs(shared_cache) do
+            shared_cache[k] = nil
+        end
+    end
 end
 
 local function copy_tags(src, dst)
@@ -174,6 +191,9 @@ function M.register_traits(entries)
             end
         end
     end
+    if added > 0 then
+        M.clear_cache()
+    end
     return added
 end
 
@@ -181,6 +201,7 @@ end
 function M.clear_registered_traits()
     custom_traits = {}
     reserve_counters = {}
+    M.clear_cache()
 end
 
 ---Register a mod startup hook `fn(UnitTraits, game, mod_company_data)` invoked after `LoadGameplayData`
@@ -200,39 +221,54 @@ function M.register_startup_hook(fn)
     return true
 end
 
----Run all registered mod startup hooks safely (`pcall`-isolated).
+---Run all registered mod startup hooks safely (`pcall`-isolated), executing each hook at most
+---once per battle lifecycle (cleared on `clear_startup_hooks`) so repeated `LoadGameplayData`
+---and `activate_mode` calls never double-register closures.
 ---@param game table
 ---@param mod_company_data table?
 ---@return integer ran
 function M.run_startup_hooks(game, mod_company_data)
     local ran = 0
     for i = 1, #startup_hooks do
-        if pcall(startup_hooks[i], M, game, mod_company_data) then
-            ran = ran + 1
+        local fn = startup_hooks[i]
+        if not ran_startup_hooks[fn] then
+            ran_startup_hooks[fn] = true
+            if pcall(fn, M, game, mod_company_data) then
+                ran = ran + 1
+            end
         end
     end
     return ran
 end
 
----Clear registered mod startup hooks (for tests and VM rollback).
+---Clear registered mod startup hooks and their execution markers (for tests and VM rollback).
 function M.clear_startup_hooks()
     startup_hooks = {}
+    ran_startup_hooks = {}
 end
 
 ---Register an optional extra reserve counter callback `fn(game, data) -> integer` for third-party
----mods whose companies track reserves outside stock `InfantryCompanyCount`.
+---mods whose companies track reserves outside stock `InfantryCompanyCount`. Pass an optional
+---string `key` to replace an existing counter idempotently across reloads or repeated hooks.
 ---@param fn fun(game: table, data: table?): number?
+---@param key string?
 ---@return boolean
-function M.register_reserve_counter(fn)
+function M.register_reserve_counter(fn, key)
     if type(fn) ~= 'function' then
         return false
     end
+    local clean_key = (type(key) == 'string' and key ~= '') and key or nil
     for i = 1, #reserve_counters do
-        if reserve_counters[i] == fn then
+        local row = reserve_counters[i]
+        if (clean_key ~= nil and row.key == clean_key) or row.fn == fn then
+            row.fn = fn
+            if clean_key ~= nil then
+                row.key = clean_key
+            end
             return true
         end
     end
-    reserve_counters[#reserve_counters + 1] = fn
+    reserve_counters[#reserve_counters + 1] = { key = clean_key, fn = fn }
     return true
 end
 
@@ -243,7 +279,7 @@ end
 function M.count_extra_reserves(game, data)
     local total = 0
     for i = 1, #reserve_counters do
-        local ok, n = pcall(reserve_counters[i], game, data)
+        local ok, n = pcall(reserve_counters[i].fn, game, data)
         if ok and type(n) == 'number' and n > 0 and n == n then
             total = total + math.floor(n)
         end
@@ -447,7 +483,8 @@ local function resolve_static_profile(cfg, game, data, ref)
     return profile
 end
 
----Get or compute the cached static capability profile for a company (`O(1)` when `cache` is provided).
+---Get or compute the cached static capability profile for a company (`O(1)` via explicit `cache`
+---or the battle-scoped cache bound with `set_cache`).
 ---@param game table
 ---@param data table?
 ---@param ref any
@@ -455,13 +492,14 @@ end
 ---@param cfg table?
 ---@return table
 function M.get_profile(game, data, ref, cache, cfg)
+    local active_cache = type(cache) == 'table' and cache or shared_cache
     local id = safe_object_id(game, ref)
-    if type(cache) == 'table' and id ~= nil and cache[id] ~= nil then
-        return cache[id]
+    if type(active_cache) == 'table' and id ~= nil and active_cache[id] ~= nil then
+        return active_cache[id]
     end
     local profile = resolve_static_profile(cfg or active_cfg, game, data, ref)
-    if type(cache) == 'table' and id ~= nil then
-        cache[id] = profile
+    if type(active_cache) == 'table' and id ~= nil then
+        active_cache[id] = profile
     end
     return profile
 end

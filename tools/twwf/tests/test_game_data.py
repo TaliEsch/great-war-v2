@@ -268,6 +268,37 @@ return lib
         )
         with self.assertRaisesRegex(ValueError, "invalid difficulty Key"):
             data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<SurfaceEffects><SurfaceFXEventClass Name='V2_BadKey'>"
+            "<Settings><Entry><Key>BogusSurface</Key><Value/></Entry></Settings>"
+            "</SurfaceFXEventClass></SurfaceEffects>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid SurfaceFX Key"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<SurfaceEffects><SurfaceFXEventClass Name='V2_BadBlob'>"
+            "<Settings><Entry><Key>DEFAULT</Key><Value>"
+            "<TerrainBlob><BlobMaterial>Shadowblob_Does_Not_Exist</BlobMaterial></TerrainBlob>"
+            "</Value></Entry></Settings></SurfaceFXEventClass></SurfaceEffects>"
+        )
+        with self.assertRaisesRegex(ValueError, "unresolved ShadowBlobMtl"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<ObjectTypeList><ObjectTypeClass Name='V2_BadEnv' Classification='Attachment'>"
+            "<ActorAnimationComponent><AssetName>p_casepile_00.alo</AssetName>"
+            "<EnvironmentAssetNames><Entry><Key>Monsoon</Key><Value>p_casepile_00.alo</Value></Entry>"
+            "</EnvironmentAssetNames></ActorAnimationComponent></ObjectTypeClass></ObjectTypeList>"
+        )
+        with self.assertRaisesRegex(ValueError, "invalid EnvironmentAssetNames Key"):
+            data.check_xml(self.mod, None)
+        self.xml.write_text(
+            "<ObjectTypeList><EffectTypeClass Name='V2_BadSfx'><Class>AlwaysEffectClass</Class>"
+            "<ComponentTypes><Entry type='SurfaceFXEffectComponentTypeClass'>"
+            "<SurfaceFXName>SURFACEFX_Does_Not_Exist</SurfaceFXName>"
+            "</Entry></ComponentTypes></EffectTypeClass></ObjectTypeList>"
+        )
+        with self.assertRaisesRegex(ValueError, "unresolved SurfaceFXEventClass"):
+            data.check_xml(self.mod, None)
 
     def lua(self, source):
         self.script.write_text(source)

@@ -13,7 +13,7 @@ GUIDE = "docs/tests/held-ground.md"
 HELPER = "V2_TESTBellicourtGrid.lua"
 STATE_XML = player_front.HELD_GROUND_STATE
 
-EXPECTED_FILES = (
+BASE_FILES = (
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_ALLIED_CTRL.cpd",
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_ALLIED_CTRL.gpd",
     "Data/Art/Maps/Passability/V2_BELLICOURT_00_SHARED.cpd",
@@ -25,9 +25,7 @@ EXPECTED_FILES = (
     "Data/Text/V2.csv",
     "Data/XML/ModConfig.xml",
     "Data/XML/V2_Fields.xml",
-    "Data/XML/V2_HeldGroundState.xml",
     "Data/luaversions/current/lua/MapScripts/V2_BELLICOURT_00.lua",
-    "Data/luaversions/current/lua/MapScripts/V2_TESTBellicourtGrid.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_NORTH_000.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_NORTH_000_PLAYER.lua",
     "Data/luaversions/current/lua/TrenchTemplates/V2_BELLICOURT_00_TMP_SOUTH_000.lua",
@@ -35,6 +33,25 @@ EXPECTED_FILES = (
     "TheGreatWar_Mod.jpg",
     "TheGreatWar_Mod.xml",
 )
+
+EXPECTED_FILES = tuple(sorted((*BASE_FILES, STATE_XML, march.SCRIPTS + HELPER)))
+
+
+def add_modconfig_entry(mod_cfg, group_tag, filename):
+    """Append an XML filename entry to a ModConfig file list group."""
+    group = mod_cfg.find(group_tag)
+    if group is None:
+        group = ET.SubElement(mod_cfg, group_tag)
+    ET.SubElement(group, "Entry").text = filename
+
+
+def retarget_bellicourt_script(files, helper):
+    """Point V2_BELLICOURT_00's LuaMapScriptName at a Bellicourt TEST wrapper script."""
+    fields = ET.fromstring(files[pkg.FIELDS])
+    entry = fields.find("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName")
+    pkg.require(entry is not None and entry.text == r"lua\MapScripts\V2_BELLICOURT_00.lua")
+    entry.text = rf"lua\MapScripts\{helper}"
+    files[pkg.FIELDS] = pkg.xml_bytes(fields)
 
 
 def payload(rev, bellicourt):
@@ -49,17 +66,9 @@ def payload(rev, bellicourt):
     config = ET.fromstring(files[pkg.CONFIG])
     mod_cfg = config.find("ModConfig")
     pkg.require(mod_cfg is not None)
-    states = mod_cfg.find("AdditionalObjectStateXMLFiles")
-    if states is None:
-        states = ET.SubElement(mod_cfg, "AdditionalObjectStateXMLFiles")
-    ET.SubElement(states, "Entry").text = Path(STATE_XML).name
+    add_modconfig_entry(mod_cfg, "AdditionalObjectStateXMLFiles", Path(STATE_XML).name)
     files[pkg.CONFIG] = pkg.xml_bytes(config)
-
-    fields = ET.fromstring(files[pkg.FIELDS])
-    entry = fields.find("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName")
-    pkg.require(entry is not None and entry.text == r"lua\MapScripts\V2_BELLICOURT_00.lua")
-    entry.text = rf"lua\MapScripts\{HELPER}"
-    files[pkg.FIELDS] = pkg.xml_bytes(fields)
+    retarget_bellicourt_script(files, HELPER)
 
     pkg._test_identity(
         files,
@@ -72,33 +81,49 @@ def payload(rev, bellicourt):
     return files
 
 
-def _verify_unchanged_bellicourt(files, bellicourt):
+def verify_unchanged_base(files, bellicourt, expected_files):
     """Confirm terrain, templates, CTRL, art, text, and Bellicourt script stayed byte-identical."""
-    pkg.require(tuple(sorted(files)) == EXPECTED_FILES)
+    pkg.require(tuple(sorted(files)) == expected_files)
     mutable = {pkg.CONFIG, pkg.FIELDS, pkg.META, pkg.ART}
     for key, data in bellicourt.items():
         if key not in mutable:
             pkg.require(files[key] == data)
 
 
-def _exercise(root, stock, bellicourt):
-    """Validate XML, closed 20-file Bellicourt allowlist, and offline Lua kit replay."""
-    files = pkg.readback(root)
-    _verify_unchanged_bellicourt(files, bellicourt)
-    game_data.check_xml(root, stock)
-    lua, _ = pilot.replay_inputs(root, stock)
-    script = root / march.SCRIPTS / HELPER
-    subprocess.run([lua, "tools/lua/test_bellicourt_grid_kit.lua", str(script)], cwd=pkg.ROOT, check=True)
+def _verify_unchanged_bellicourt(files, bellicourt):
+    verify_unchanged_base(files, bellicourt, EXPECTED_FILES)
+
+
+def build_bellicourt_kit(meta, payload_fn, expected_files, scripts, extra_exercise=None):
+    """Seal and validate a Bellicourt-based TEST archive from one clean commit."""
+    guide, slug = meta
+    helper, test_lua = scripts
+    os.umask(0o077)
+    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
+    rev = pkg.revision(guide)
+    stock = pkg.WORK / "game/ModTools/src"
+    stem, rel, sha = pkg.KITS["bellicourt"]
+    bellicourt = pkg.original((rel, sha), stem=stem)
+    files = payload_fn(rev, bellicourt)
+    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
+
+    def exercise(root):
+        verify_unchanged_base(pkg.readback(root), bellicourt, expected_files)
+        game_data.check_xml(root, stock)
+        lua, paths = pilot.replay_inputs(root, stock)
+        script = root / march.SCRIPTS / helper
+        subprocess.run([lua, test_lua, str(script)], cwd=pkg.ROOT, check=True)
+        if extra_exercise is not None:
+            extra_exercise(root, stock, lua, paths)
+
+    return pkg._test_archive(rev, out, files, slug, exercise)
 
 
 def build():
     """Seal V2-TEST-hg-grid-<rev>.zip from one clean commit. No install or launch."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
-    stock = pkg.WORK / "game/ModTools/src"
-    stem, rel, sha = pkg.KITS["bellicourt"]
-    bellicourt = pkg.original((rel, sha), stem=stem)
-    files = payload(rev, bellicourt)
-    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-    return pkg._test_archive(rev, out, files, "hg-grid", lambda root: _exercise(root, stock, bellicourt))
+    return build_bellicourt_kit(
+        (GUIDE, "hg-grid"),
+        payload,
+        EXPECTED_FILES,
+        (HELPER, "tools/lua/test_bellicourt_grid_kit.lua"),
+    )

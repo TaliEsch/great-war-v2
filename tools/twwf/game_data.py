@@ -31,9 +31,13 @@ ROOTS = {
     "GameConstants": {"GameConstantsClass"},
     "AI_Personalities": {"AIPersonalityTypeClass"},
     "MusicEvents": {"MusicEvent"},
+    "SurfaceEffects": {"SurfaceFXEventClass"},
+    "Shadow_Blob_Materials": {"ShadowBlobMtl"},
 }
 DIFFICULTY_GROUPS = {"ProgressiveCampaignDifficultyInfo", "SkirmishDifficultyInfo", "HistoricDifficultyInfo"}
 DIFFICULTY_KEYS = {"VeryEasy", "Easy", "Normal", "Hard", "VeryHard"}
+SURFACE_FX_KEYS = {"DEFAULT"}
+ENVIRONMENT_KEYS = {"Summer", "Winter", "Fall"}
 SCALARS = {
     "Key": "StandardAttribute",
     "Attribute": "StandardAttribute",
@@ -53,6 +57,8 @@ SCALARS = {
     "EffectGeneratorName": GENERATOR,
     "EffectType": GENERATOR,
     "Class": "EffectClassClass",
+    "SurfaceFXName": "SurfaceFXEventClass",
+    "BlobMaterial": "ShadowBlobMtl",
     "text_id": "text",
     **{f"Choice0{i}{field}TextID": "text" for i in (1, 2) for field in ("Title", "Description", "Button", "Result")},
     "Objective01TextID": "text",
@@ -94,6 +100,7 @@ LISTS = {
     "AdditionalGameConstantsXMLFiles": "file:GameConstants",
     "AdditionalObjectStateXMLFiles": "file:ObjectStates",
     "AdditionalMusicEventXMLFiles": "file:MusicEvents",
+    "AdditionalSurfaceFXXMLFiles": "file:SurfaceEffects",
 }
 # Unknown vocabulary is not implicitly a scalar. Extend alongside new features.
 STRUCTURE = {
@@ -233,8 +240,21 @@ STRUCTURE = {
     "TrackPassability",
     "TrackInBrush",
     "ActorAnimationComponent",
+    "EnvironmentAssetNames",
+    "SelfDestructComponent",
+    "Delay",
     "SurfaceFXComponent",
-    "SurfaceFXName",
+    "Settings",
+    "ParticleMinEnergy",
+    "TerrainBlob",
+    "Intensity",
+    "Size",
+    "SizeVariation",
+    "IsRandomlyRotated",
+    "FadeoutTime",
+    "IgnoreFOW",
+    "UseTeamColor",
+    "RandomlyRotateTransform",
     "AssetName",
     "Scale",
     "IsOpaqueNonOccluding",
@@ -411,6 +431,12 @@ EXTERNAL = {
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
+    "SurfaceFXEventClass": "SURFACEFX_Alt_Generic_Artillrey SURFACEFX_Alt_Muddy_Artillery "
+    "SURFACEFX_Artillrey_Suppressed SURFACEFX_Artillrey_Suppressed_Muddy "
+    "SURFACEFX_GENERIC_ARTILLERY_HIT_MD SURFACEFX_ROLLING_BARRAGE_HIT "
+    "SurfaceFX_Tank_Track_Generic SurfaceFX_Tank_Track_Generic_SM",
+    "ShadowBlobMtl": "Shadowblob_Strategic_Map_Frontline_Craters Shadowblob_Bump_Crater_01 "
+    "Shadowblob_Bump_Crater_Mud_00 Shadowblob_Generic_Scortch_Mark Shadowblob_Bump_Test",
     STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",
     "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth AreaOfEffectValue1",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
@@ -418,11 +444,13 @@ EXTERNAL = {
     "Instance": "Base_SimpleRTS_Skirmish_Instance Base_SimpleRTS_Campaign_Region_Instance "
     "CAMPAIGN_STRATEGIC_ALLIES_00 CAMPAIGN_STRATEGIC_ALLIES_01 "
     "CAMPAIGN_STRATEGIC_CENTRAL_POWERS_00 CAMPAIGN_STRATEGIC_CENTRAL_POWERS_01 " + " ".join(CAMPAIGN_BATTLEFIELDS),
-    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building",
+    "Classification": "StrategicRegionEffect Faction StrategicStructure Corps StrategicEvent Building "
+    "SpellObject Attachment",
     "EffectClassClass": "AlwaysEffectClass",
     "GeneratorEntryTypes": "EffectGeneratorEntryTypeClass",
     "ComponentTypes": "ModifyPlayerObjectPriceEffectComponentTypeClass "
-    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass",
+    "AttributeModifierEffectComponentTypeClass AddDamageModificationEffectComponentTypeClass "
+    "SurfaceFXEffectComponentTypeClass",
     "script": "AI/TGWStrategicAI.lua",
     "text": " ".join(f"TEXT_LOADING_SCREEN_HINT_{i:02d}" for i in range(16)),
 }
@@ -679,6 +707,18 @@ def references(node, path, parent=None):
                 f"{path}: invalid difficulty Key {child.text!r}",
             )
             kind = None
+        elif parent == "Settings" and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in SURFACE_FX_KEYS,
+                f"{path}: invalid SurfaceFX Key {child.text!r}",
+            )
+            kind = None
+        elif parent == "EnvironmentAssetNames" and node.tag == "Entry" and tag == "Key":
+            require(
+                not len(child) and (child.text or "").strip() in ENVIRONMENT_KEYS,
+                f"{path}: invalid EnvironmentAssetNames Key {child.text!r}",
+            )
+            kind = None
         else:
             kind = SCALARS.get(tag)
         if kind:
@@ -686,7 +726,9 @@ def references(node, path, parent=None):
             yield kind, (child.text or "").strip()
         else:
             require(
-                tag in STRUCTURE or tag in LISTS or (parent in DIFFICULTY_GROUPS and tag == "Key"),
+                tag in STRUCTURE
+                or tag in LISTS
+                or (parent in (*DIFFICULTY_GROUPS, "Settings", "EnvironmentAssetNames") and tag == "Key"),
                 f"{path}: unsupported tag {tag}",
             )
         yield from references(child, path, node.tag)

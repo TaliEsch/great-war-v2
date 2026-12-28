@@ -171,8 +171,10 @@ local function test_positive_price_hook_and_idempotency()
         return 0
     end)
     assert(UnitTraits.register_startup_hook(OTT.register_if_active) == true, 'startup hook must register')
-    assert(UnitTraits.run_startup_hooks(game, {}) == 1, 'first startup hook run must succeed')
-    assert(UnitTraits.run_startup_hooks(game, {}) == 1, 'second startup hook run must succeed')
+    assert(UnitTraits.run_startup_hooks(game, {}) == 1, 'first startup hook run must execute')
+    assert(UnitTraits.run_startup_hooks(game, {}) == 0, 'second startup hook run must be idempotent no-op')
+    local active_again, count_again = OTT.register_if_active(UnitTraits, game, {})
+    assert(active_again == true and count_again == 4, 'direct repeat registration must remain idempotent')
 
     local data = {
         AIPlayer = 'AI',
