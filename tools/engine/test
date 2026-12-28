@@ -5,7 +5,7 @@ source tools/engine/common.sh
 prepare "$1"
 prod=$scratch/production
 tools/engine/build "$prod"
-git archive "$revision" -- engine/tests | tar -xf - -C "$scratch"
+git archive "$revision" -- engine/tests engine/examples | tar -xf - -C "$scratch"
 cd "$scratch"
 compile tests/fake
 "${zig[@]}" rc -- engine/tests/fake.rc fake.res
@@ -491,6 +491,23 @@ done
         "Z:${scratch//\//\\}\\dummy_workshop.dll" >cases/workshop/output 2>&1 || fail "workshop_test failed ($?)"
     grep -q '^workshop_test: PASS' cases/workshop/output || fail "workshop_test missing PASS line"
     echo "Workshop loader synthetic: PASS"
+
+    # Harmless example DLL + contained init-failure example DLL end-to-end Wine check.
+    for unit in examples/example_hello_dll tests/example_broken_dll; do compile "$unit"; done
+    dll TGWV2_ExampleHello example_hello_dll.o
+    dll TGWV2_ExampleBroken example_broken_dll.o
+    "${zig[@]}" c++ -target x86_64-windows-gnu -std=c++20 -Iengine -O2 -Wall -Wextra -Werror \
+        -o example_dll_test.exe engine/tests/example_dll_test.cpp settings_store.o crash_latch.o workshop_loader.o \
+        -lkernel32 -ladvapi32
+    mkdir -p cases/workshop-examples/store cases/workshop-examples/mods
+    timeout 30 "${isolated[@]}" "$wine/wine" "$scratch/example_dll_test.exe" \
+        "Z:${scratch//\//\\}\\cases\\workshop-examples\\store" \
+        "Z:${scratch//\//\\}\\cases\\workshop-examples\\mods" \
+        "Z:${scratch//\//\\}\\TGWV2_ExampleHello.dll" \
+        "Z:${scratch//\//\\}\\engine\\examples\\tgwv2_dll.json" \
+        "Z:${scratch//\//\\}\\TGWV2_ExampleBroken.dll" >cases/workshop-examples/output 2>&1 || fail "example_dll_test failed ($?)"
+    grep -q '^example_dll_test: PASS' cases/workshop-examples/output || fail "example_dll_test missing PASS line"
+    echo "Workshop example DLLs synthetic: PASS"
 
     # End-to-end host.cpp maybe_run_workshop_loader with sibling workshop.spec (log_only=1 -> dry_run=1, utc= prefix).
     mkdir -p cases/workshop-host/play-evidence/P107w/loader
