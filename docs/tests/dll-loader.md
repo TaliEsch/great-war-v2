@@ -1,6 +1,6 @@
 # Copy 2 Live Test Plan (`P239a`) — Generic DLL Loader & `DLL MODS` Tab
 
-**Status:** Menu-only 3-visit Copy 2 verification plan (`P239a`) using synthetic examples only. No staging, no kit build, and no game launch until Claude issues explicit kit clearance.
+**Status:** Menu-only 3-visit Copy 2 verification plan (`P239a`) using synthetic examples only. Offline kit builds happen only on Lead's call after squash; no staging or launch occurs before Claude clears the exact kit by SHA, and staging and launch each require separate handbacks.
 
 ---
 
@@ -9,7 +9,7 @@
 - Copy 2 is verified clean `STOCK` and closed (`programs left: 0`).
 - Sealed test kit cleared by Claude, containing:
   - Approved installer/loader bundle (`TGWV2Host.dll`, `TGWV2_LuaBridge.dll`, `client_host.spec`, `client_bridge.spec`, `workshop.spec` with `allow_steam_restart=0` pointing to a fixed private Copy 2 test `store_dir` and private test `workshop_root` — **never** any real Steam Workshop path).
-  - Menu-only 11-file `V2_TEST` archive carrying the Mod Manager `DLL MODS` UI (`V2_ModSettings.tsv`, `SetupEmptyUI.lua`, `UI/V2_UiCommon.lua`, `UI/V2_DllModsUI.lua`, `ModSettings/ModStore.lua`, etc.; Steam stays offline, nothing written outside the private folder and Copy 2).
+  - Menu-only 11-file `V2_TEST` archive carrying the Mod Manager `DLL MODS` UI (compiled `Data/Text/V2_ModSettings.csv` from `V2_ModSettings.tsv`, `SetupEmptyUI.lua`, `UI/V2_UiCommon.lua`, `UI/V2_DllModsUI.lua`, `ModSettings/ModStore.lua`, etc.; Steam stays offline, nothing written outside the private folder and Copy 2).
   - Test `workshop_root` containing two pinned synthetic test mods:
     - `2001/tgwv2_dll.json` + `2001/TGWV2_ExampleHello.dll` (`example_hello`, logs `hello from example_hello` on `InstanceServerG64.exe` startup and registers the `ping` server Lua hook).
     - `2002/tgwv2_dll.json` + `2002/TGWV2_ExampleBroken.dll` (`example_broken`, **contained init refusal**: logs `example_broken refused startup` and returns `0` — no real crash and no extra crash relaunch; startup crash-latch recovery is verified offline in `workshop_test.exe` and `client-stale-latch`).
