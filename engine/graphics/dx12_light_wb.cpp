@@ -139,8 +139,10 @@ bool neutralize_sh_matrices(unsigned char* cb_bytes, const ShNeutralizeReq& req)
         gain = req.fallback_gain;
     }
     for (std::size_t ch = 0; ch < kSphChannels; ++ch) {
-        scale_matrix_f32(cb_bytes, {.mat_off = req.base_off + (static_cast<unsigned long>(ch) * kSphMatrixBytes),
-                                    .factor = gain[ch]});
+        scale_matrix_f32(cb_bytes, {
+                                       .mat_off = req.base_off + (static_cast<unsigned long>(ch) * kSphMatrixBytes),
+                                       .factor = gain[ch],
+                                   });
     }
     return true;
 }
@@ -170,16 +172,20 @@ bool apply_daylight_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, floa
         apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
         mutated = true;
     }
-    if (neutralize_sh_matrices(cb_bytes, {.base_off = offs.cb_sph_all,
-                                          .mix_strength = strength * 0.85F,
-                                          .fallback_gain = sun_gain,
-                                          .has_fallback = has_sun})) {
+    if (neutralize_sh_matrices(cb_bytes, {
+                                             .base_off = offs.cb_sph_all,
+                                             .mix_strength = strength * 0.85F,
+                                             .fallback_gain = sun_gain,
+                                             .has_fallback = has_sun,
+                                         })) {
         mutated = true;
     }
-    if (neutralize_sh_matrices(cb_bytes, {.base_off = offs.cb_sph_fill,
-                                          .mix_strength = strength * 0.85F,
-                                          .fallback_gain = sun_gain,
-                                          .has_fallback = has_sun})) {
+    if (neutralize_sh_matrices(cb_bytes, {
+                                             .base_off = offs.cb_sph_fill,
+                                             .mix_strength = strength * 0.85F,
+                                             .fallback_gain = sun_gain,
+                                             .has_fallback = has_sun,
+                                         })) {
         mutated = true;
     }
     return mutated;

@@ -689,7 +689,7 @@ LightWbConfig build_light_wb_cfg(const GraphicsState& st) {
     };
 }
 
-bool match_perframe_cb_upload(const GraphicsState& st, void* src_data, std::uint32_t size_bytes,
+bool match_perframe_cb_upload(const GraphicsState& st, const void* src_data, std::uint32_t size_bytes,
                               unsigned char*& out_cb) {
     out_cb = nullptr;
     if (!is_dx12_live(st) || st.host.is_dry_run || src_data == nullptr || size_bytes != kPerFrameCbSize) {
@@ -697,7 +697,7 @@ bool match_perframe_cb_upload(const GraphicsState& st, void* src_data, std::uint
     }
     unsigned char* cb_ptr = nullptr;
     if (!read_global(st, GlobalId::kPerFrameCb, cb_ptr) || cb_ptr == nullptr ||
-        static_cast<void*>(cb_ptr) != src_data || !writable_range(cb_ptr, kPerFrameCbGuardSize)) {
+        static_cast<const void*>(cb_ptr) != src_data || !writable_range(cb_ptr, kPerFrameCbGuardSize)) {
         return false;
     }
     out_cb = cb_ptr;
