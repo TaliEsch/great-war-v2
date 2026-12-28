@@ -862,6 +862,33 @@ class SpecCheckTests(unittest.TestCase):
         speccheck.check_carryover_offset_bounds(off_vals, speccheck.SCHEMA_CARRYOVER_V7, bound_errs)
         self.assertEqual(bound_errs, [])
 
+    def test_client_host_spec_optional_enable_graphics(self) -> None:
+        pe_bytes, _, br, _ = _build_fixture_pe_and_specs()
+        pe_sha = hashlib.sha256(pe_bytes).hexdigest()
+        _, br_kv, _ = speccheck.parse_spec_lines(br)
+        with tempfile.TemporaryDirectory() as tmp:
+            pe_path = Path(tmp) / "client.bin"
+            pe_path.write_bytes(pe_bytes)
+            pe = speccheck.PEImage(pe_path, expected_sha256=pe_sha)
+        base = (
+            f"schema=1\nbuild={speccheck.EXPECTED_BUILD}\nfile_size={len(pe_bytes)}\n"
+            f"file_sha256={pe_sha}\nimage_size={br_kv['image_size']}\nlog_only=1\n"
+            "enable_bridge=1\nenable_held_ground=0\nenable_scars=0\n"
+        )
+        self.assertEqual(speccheck.verify_client_host_spec(pe, base, 1).errors, [])
+        self.assertEqual(speccheck.verify_client_host_spec(pe, base + "enable_graphics=0\n", 1).errors, [])
+        self.assertEqual(speccheck.verify_client_host_spec(pe, base + "enable_graphics=1\n", 1).errors, [])
+        self.assertIn(
+            "client_host.enable_graphics:flag_invalid",
+            speccheck.verify_client_host_spec(pe, base + "enable_graphics=2\n", 1).errors,
+        )
+        self.assertIn(
+            "client_host:key_order_or_set_mismatch",
+            speccheck.verify_client_host_spec(pe, base + "unknown_flag=1\n", 1).errors,
+        )
+        self.assertEqual(speccheck.run_client_host_self_test(pe, base, 1), [])
+        self.assertEqual(speccheck.run_client_host_self_test(pe, base + "enable_graphics=1\n", 1), [])
+
 
 if __name__ == "__main__":
     unittest.main()
