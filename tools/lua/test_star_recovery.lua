@@ -168,6 +168,32 @@ local function test_codec_and_heatmap_proxy()
     expect(StarRecovery.parse_region_type_id('Other_Object_1') == nil, 'reject non-region type')
 end
 
+local function test_unknown_month_is_not_quiet()
+    local bad = { RegionID = 19, CurStars = 3, MaxStars = 4, Surrounded = false }
+    local proxy = newproxy(true)
+    getmetatable(proxy).__index = function(_, key)
+        if key == 'Surrounded' then
+            error('reading unavailable')
+        end
+        return bad[key]
+    end
+    local map = {
+        [0] = bad,
+        [1] = { RegionID = 20, CurStars = 2, MaxStars = 4, AttackedThisTurn = true, Surrounded = 0 },
+        [2] = { RegionID = 42, CurStars = 1, MaxStars = 3, AttackedThisTurn = false, Surrounded = false },
+    }
+    local rows = StarRecovery.collect_damaged_from_heatmap(map, 3)
+    expect(#rows == 1 and rows[1].region_id == 42, 'missing attack or ambiguous encirclement omitted')
+    bad.AttackedThisTurn = false
+    map[0] = proxy
+    rows = StarRecovery.collect_damaged_from_heatmap(map, 3)
+    expect(#rows == 1 and rows[1].region_id == 42, 'unreadable flag does not lose the other regions')
+    rows[2] = { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false }
+    rows[3] = { region_id = 20, cur_stars = 2, max_stars = 4, attacked = 1, surrounded = false }
+    local wire = StarRecovery.encode_snapshot(16, 1916, 5, rows)
+    expect(wire == 'v1|16|1916|5|42:1:3:0:0', 'only a known quiet month travels as quiet')
+end
+
 local function test_non_overlapping_geometry()
     local info_wb = { x = 0.02, y = 0.15, width = 0.28, height = 0.50 }
     local stars_wb = { x = 0.03, y = 0.20, width = 0.10, height = 0.024 }
@@ -707,6 +733,7 @@ end
 test_calendar_math()
 test_compute_rules()
 test_codec_and_heatmap_proxy()
+test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
 test_client_ui_lifecycle_visibility_and_invalidation()
 test_client_ui_scene_link_reload_and_unhidden()
