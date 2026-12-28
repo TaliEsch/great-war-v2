@@ -1,0 +1,519 @@
+{
+  "schema_version": "1.1",
+  "map_id": "laon-d0",
+  "leaf": "V2_LAON_D0_LIERVAL_1916",
+  "region": {
+    "slug": "laon",
+    "name": "Laon",
+    "region_id": 39,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 25.0,
+    "stock_map_family": "FAR_20X25_MAP_02",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Lierval heights",
+  "previous_map": null,
+  "battle_summary": "Take the high road between two steep-sided valleys. The open plateau on the left offers another way to the ridge above Lierval.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 745,
+    "playable_rows": 776,
+    "playable_cols": 683,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-13660, -15520],
+      [13660, 15520]
+    ],
+    "full_bounds_xy": [
+      [-14880, -16760],
+      [14880, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [743850.887, 6932460.794]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 28,
+    "side_edge_u": 1120,
+    "west_trench_gap_u": 80,
+    "east_trench_gap_u": 40
+  },
+  "hqs": {
+    "S": {
+      "xy": [20, -13180],
+      "reason": "Low ground at the village approach from Chevregny, behind the wooded slopes.",
+      "elevation_m": 95.89
+    },
+    "N": {
+      "xy": [2420, 11620],
+      "reason": "Beyond the avenue on the broad back of the chalk ridge.",
+      "elevation_m": 179.34
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6590, -4380],
+        "reason": "A way up by the fork of the old road, above the wooded hollow.",
+        "elevation_m": 170.08
+      },
+      "B": {
+        "xy": [8030, -4840],
+        "reason": "The narrow shoulder overlooking Trucy, on the right of the avenue.",
+        "elevation_m": 169.87
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-5280, 5270],
+        "reason": "The plateau above the western descent, before the lane to Laval.",
+        "elevation_m": 174.3
+      },
+      "Y": {
+        "xy": [3500, 6060],
+        "reason": "The crest above the Lierval road, overlooking La Cense Madame.",
+        "elevation_m": 185.2
+      }
+    }
+  },
+  "front_lines": [
+    [-13660, -2860, 2900],
+    [-10900, -2940, 2820],
+    [-8000, -2900, 2860],
+    [-5200, -2730, 3030],
+    [-2400, -2540, 3220],
+    [0, -2550, 3210],
+    [2700, -2590, 3170],
+    [5600, -2690, 3070],
+    [8500, -2930, 2830],
+    [11000, -3040, 2720],
+    [13660, -2920, 2840]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6660, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7260, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, -3930],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [13100, -4060],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8470, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8430, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-13100, 4110],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [13100, 4180],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Chevregny to the Laon road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-1598.536585, -16760],
+        [-1440, -15460],
+        [-1680, -14300],
+        [-2480, -13700],
+        [-3800, -12940],
+        [-6160, -12140],
+        [-7440, -11300],
+        [-8720, -10500],
+        [-9960, -9460],
+        [-10640, -7660],
+        [-11040, -6500],
+        [-11240, -5340],
+        [-10920, -4820],
+        [-9840, -4580],
+        [-7240, -4540],
+        [-5200, -3460],
+        [-2760, -2420],
+        [0, -1020],
+        [1840, -1020],
+        [3560, -380],
+        [5040, 380],
+        [6640, 60],
+        [7800, -1660],
+        [9560, -2620],
+        [12680, -2860],
+        [14880, -2196.507937]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Laval ridge road",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 10173.207547],
+        [-13080, 9460],
+        [-11440, 8860],
+        [-9560, 8940],
+        [-7400, 9460],
+        [-5840, 10660],
+        [-3080, 11260],
+        [-2080, 12500],
+        [-840, 13300],
+        [840, 13740],
+        [3440, 13260],
+        [5080, 12060],
+        [5840, 11580],
+        [6280, 11420],
+        [6920, 11580],
+        [7760, 12140],
+        [8760, 13260],
+        [9760, 15500],
+        [9764.7, 15520],
+        [10056.467407, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "The great avenue",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8817.894737, -16760],
+        [7880, -14780],
+        [6120, -12700],
+        [4160, -11140],
+        [2560, -9500],
+        [1840, -7660],
+        [1840, -5460],
+        [2040, -3180],
+        [1840, -1020],
+        [1640, 1740],
+        [1680, 3420],
+        [2280, 5500],
+        [2577.6, 6880],
+        [2720, 7540],
+        [3200, 9460],
+        [3440, 10700],
+        [3440, 13260],
+        [4080, 15140],
+        [4270, 15520],
+        [4890, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Rue du Village at Lierval",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [14880, -12333.333333],
+        [13280, -11100],
+        [11880, -9980],
+        [11600, -8060],
+        [11840, -6380],
+        [11400, -3980],
+        [9560, -2620],
+        [8800, -1460],
+        [8880, -220],
+        [9480, 1220],
+        [11080, 1940],
+        [12160, 3100],
+        [12440, 4220],
+        [12160, 5340],
+        [11440, 5940],
+        [10720, 6340],
+        [10369, 6880],
+        [9680, 7940],
+        [8760, 10020],
+        [8760, 13260]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Laval to Nouvion",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, 11922.222222],
+        [-13760, 13260],
+        [-12400, 14340],
+        [-11440, 15180],
+        [-11047.7, 15520],
+        [-10240, 16220],
+        [-9379.375, 16760]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Montampteuil track",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-14880, -4070],
+        [-13680, -3860],
+        [-12920, -4020],
+        [-12240, -4500],
+        [-11240, -5340],
+        [-9320, -5500],
+        [-6800, -5180],
+        [-5680, -4060],
+        [-5200, -3460],
+        [-5120, -2700],
+        [-5480, -1460],
+        [-6000, 580],
+        [-6440, 3100],
+        [-6120, 4660],
+        [-5560, 6340],
+        [-5209.7, 6880],
+        [-4600, 7820],
+        [-3600, 9300],
+        [-3120, 10420],
+        [-3080, 11260],
+        [-3560, 11940],
+        [-4720, 13220],
+        [-6590.1, 15520],
+        [-7598.320202, 16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Path by La Cense Madame",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3600, 9300],
+        [-2080, 9780],
+        [-240, 10300],
+        [1240, 10500],
+        [3440, 10700],
+        [5280, 11660],
+        [6280, 11420],
+        [7600, 9220],
+        [9680, 7940]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The crest path",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6440, 3100],
+        [-3720, 3980],
+        [-920, 5420],
+        [1040, 6860],
+        [1089.4, 6880],
+        [2720, 7540],
+        [4987, 6880],
+        [5880, 6620],
+        [7880, 4900],
+        [9480, 3100],
+        [9480, 1220]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Laval church lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11440, 15180],
+        [-10520, 14180],
+        [-9360, 12860],
+        [-8200, 11740],
+        [-5840, 10660]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R05."
+    },
+    {
+      "id": "R12",
+      "name": "Nouvion mill path",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2482.666667, 16760],
+        [-2152, 15520],
+        [-2040, 15100],
+        [-2080, 12500]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "The old highway to Laon",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10240, 16220],
+        [-10428.181818, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R05."
+    },
+    {
+      "id": "R15",
+      "name": "Trucy to the southern fork",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [14880, -8233.333333],
+        [13280, -8900],
+        [11880, -9980],
+        [9960, -11180],
+        [8080, -12020],
+        [6120, -12700],
+        [4120, -14020],
+        [2200, -14900],
+        [-80, -15460],
+        [-1440, -15460]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R16",
+      "name": "The lower lane",
+      "width_u": 150,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6792.173913, 16760],
+        [-6840, 16540],
+        [-6947.4, 15520],
+        [-7000, 15020],
+        [-6520, 14020],
+        [-5840, 13460],
+        [-4720, 13220]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Laval brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [-10760, 11980],
+        [-10320, 12980],
+        [-10040, 13860],
+        [-10680, 14500],
+        [-11440, 15180],
+        [-11515.6, 15520],
+        [-11600, 15900],
+        [-11347.058824, 16760]
+      ]
+    },
+    {
+      "name": "Trucy rill",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 80,
+      "pts_xy": [
+        [12480, -9180],
+        [13000, -10180],
+        [13880, -11180],
+        [14280, -11780],
+        [14880, -13303.076923]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-10760, 11980],
+      "kind": "marsh",
+      "evidence": "The surveyed hollow above Rue de l’Église. The stream runs out of the wet ground under the two village bridges."
+    },
+    {
+      "xy": [12480, -9180],
+      "kind": "marsh",
+      "evidence": "The village drainage leaves the valley floor east of the Rue Georges Posset crossing."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 9.976,
+    "kept_blocking_wood_pct": 3.39,
+    "open_trees_pct": 0.423
+  },
+  "places": [
+    {
+      "name": "Lierval",
+      "xy": [10600, 3710],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Trucy",
+      "xy": [12459, -11069],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Laval-en-Laonnois",
+      "xy": [-11984, 14918],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [4820, -3580],
+    "X": [-5260, 3620],
+    "Y": [3860, 4420]
+  }
+}
