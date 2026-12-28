@@ -97,7 +97,7 @@ def check_rule(xml_bytes: bytes, stock_bytes: bytes) -> None:
     """Verify only Rain_Constant changed, carries the 7 shower/lull phases, and keeps zero lightning."""
     patched = ET.fromstring(xml_bytes)
     stock = ET.fromstring(stock_bytes)
-    pkg.require(patched.tag == "WeatherScenarios")
+    pkg.require(patched.tag == "WeatherScenarios" and not patched.attrib)
     pkg.require(tuple(node.attrib.get("name", "") for node in patched) == EXPECTED_SCENARIOS)
 
     for p_node, s_node in zip(patched, stock, strict=True):
@@ -111,6 +111,17 @@ def check_rule(xml_bytes: bytes, stock_bytes: bytes) -> None:
         phases = p_node.findall("./Patterns/Phase")
         pkg.require(len(phases) == len(EXPECTED_PHASES))
         pkg.require(all((p.findtext("LightningIntensity") or "").strip() == "0.0" for p in phases))
+        # Compare the entire modified scenario: phase order, fade, fog and every other field.
+        (original,) = s_node.findall("Patterns")
+        (actual,) = p_node.findall("Patterns")
+        (source,) = stock.findall("WeatherScenarioClass[@name='Rain_Random']/Patterns")
+        pkg.require(len(phases) == len(source))
+        for phase, template in zip(phases, source, strict=True):
+            (lightning,) = phase.findall("LightningIntensity")
+            lightning.text = template.findtext("LightningIntensity")
+        pkg.require(_canonical(actual) == _canonical(source))
+        p_node[list(p_node).index(actual)] = original
+    pkg.require(_canonical(patched) == _canonical(stock))
 
 
 def payload(rev: str, stock_bytes: bytes) -> dict[str, bytes]:

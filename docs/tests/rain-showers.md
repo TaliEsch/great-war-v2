@@ -1,36 +1,37 @@
-# Rain in Showers Weather Trial (`--TEST rain-showers`)
+# Rain in showers · private skirmish trial
 
-**Decision:** Tali, 28 Dec. Isolated private TEST kit substituting only the `<Patterns>` phase list
-on `Rain_Constant` in `Data/XML/WeatherScenarios.xml` (derived at build time from pinned stock
-`WeatherScenarios.xml`, never committing stock XML) with stock `Rain_Random`'s 7-phase passing-front
-cycle (`CLEAR 10s -> RAIN 5s/90s/10s -> CLEAR 50s -> RAIN 10s -> CLEAR 40s`, `EmitterName =
-FX_Weather_Rain_00.alo`, `RandomizePatternSelection = false`) while clamping `LightningIntensity`
-to `0.0` across all phases to prevent flashing hazards. All other scenarios (`Default_Always_Clear`,
-`Rain_Random`, `Rain_Constant_NoFog`, `Snow_Constant`, `Snow_Flurries_Constant`) stay byte-identical
-to stock. Not included in `player_front` or base `ModConfig.xml`.
+Will a player see a shower pass, the sky clear and rain return during a wet battle?
+[Tali approved a trial](../../OWNER-DECISIONS.md#active-rules), not a change to aircraft or mud.
 
-**Scope note:** This changes visual rain cadence only; map-script wet-weather gameplay states
-(aircraft lockout, movement speed, artillery modifiers in `FAR_20x22_MAP_03.lua`) stay governed by
-the battle script and are not claimed to toggle dynamically during dry lulls.
+## What changes
 
-## Build
-On clean reviewed master: `python3 -B -m tools.finish --TEST rain-showers`.
-Seals four files only: manager metadata, tile art, empty `ModConfig.xml`, and
-`Data/XML/WeatherScenarios.xml`.
+[The builder](../../tools/twwf/rain_showers_test.py) checks the installed weather file against build
+17044257. In the private copy it replaces only the phases of `Rain_Constant`. The seven phases come
+from `Rain_Random`, in order, with lightning set to zero. The steady-rain emitter stays. The other
+five scenarios, including `Rain_Constant_NoFog`, keep the same XML values. The archive contains
+only the manager entry, tile, empty registration and `Data/XML/WeatherScenarios.xml`.
+It does not change the normal player archive.
 
-## Play (Disposable Copy — Skirmish, NO real saves)
-1. Enable **V2_TEST rain-showers** alone in Mod Manager and restart once; verify sole Loaded.
-2. Start a local **Spring** (Rain) Skirmish on a plain stock map that binds `Rain_Constant`
-   (e.g., `FAR_20x22_MAP_03` / standard Hill skirmish).
-3. Observe the sky and rain particles over the first **3–4 minutes** without skipping time, and
-   compare against stock steady rain.
-4. On a normal run, deactivate **V2_TEST rain-showers** in Mod Manager, restart once to confirm all
-   mods Not Loaded, and exit cleanly (on any STOP/error, never click extra UI — follow guarded
-   shutdown).
+The phase durations are 10 seconds clear, 5 rising, 90 wet, 10 easing, 50 clear, 10 wet and
+40 clear. These are settings, not a prediction of shutter times. The game may start the effect
+before Begin, interpolate between phases or choose a different scenario.
 
-## Pass Criteria
-- `WeatherScenarios.xml` loads cleanly with `0` XML or schema errors in `Mod_Log_Client0.txt` /
-  `InstanceErrorLog_16000.txt`.
-- Rain builds in, runs steadily for ~1.5 min, eases out into a clear dry lull (~50 s), resumes for
-  a brief passing shower (~10 s), and clears again — with **zero** lightning flashes.
-- Clear and Winter/Snow skirmishes behave identically to stock.
+## One visit
+
+1. Seal `python3 -B -m tools.finish --TEST rain-showers` on the reviewed squash. Only after
+   clearance, verify **V2_TEST rain-showers** alone and its Loaded state on the disposable copy.
+2. Choose Spring in an ordinary local stock skirmish. Show the selected season and field.
+   The stock tactical script requests rain and summer ground at `map_weather_index=0`.
+   It does not identify the native scenario by name.
+3. At normal speed, keep one readable view over dark ground through a wet spell, a lull and a
+   second shower. Record clock times and separate original pictures. Look for streaks against the
+   same background, not fog, shadows or the rain icon. Stop after four minutes of observation.
+4. Exit normally. On error follow the [stop rule](../../docs/rules/run-game-test.md), never click
+   through it. Do not restart for a better draw.
+
+## What counts
+
+Check that the archive loaded without XML errors. Require visible rain, a clear lull and renewed
+rain, with no observed flash. If precipitation is indistinct or stays steady, leave the result open.
+A pause in the rain is not proof that aircraft can fly again. Seasonal penalties still come from
+the battle script. Snow and clear scenarios are checked offline, not by a second launch.

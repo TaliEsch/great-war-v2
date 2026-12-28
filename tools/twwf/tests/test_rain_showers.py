@@ -11,7 +11,7 @@ from zipfile import ZipFile
 from tools import finish
 from tools.twwf import game_data, rain_showers_test
 from tools.twwf import package as pkg
-from tools.twwf.tests import registered
+from tools.twwf.tests import isolated_finish, read_tracked, registered
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -93,6 +93,31 @@ class RainShowersTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rain_showers_test.check_rule(bad, stock_bytes)
 
+    def test_only_the_intended_scenario_and_phase_values_change(self):
+        stock = _make_stock_weather_xml()
+        for tag, replacement in (("FogPlaneInterpolationAlpha", "0.9"), ("LightningIntensity", "1.0")):
+            xml = ET.fromstring(rain_showers_test.patch_weather_scenarios(stock))
+            patched = xml.find("WeatherScenarioClass[@name='Rain_Constant']")
+            patched.find("Patterns/Phase/" + tag).text = replacement
+            with self.assertRaises(ValueError):
+                rain_showers_test.check_rule(ET.tostring(xml), stock)
+        patched = ET.fromstring(rain_showers_test.patch_weather_scenarios(stock)).find(
+            "WeatherScenarioClass[@name='Rain_Constant']"
+        )
+        extra = ET.SubElement(patched, "Patterns")
+        extra.append(ET.Element("Phase"))
+        with self.assertRaises(ValueError):
+            list(game_data.references(patched, "weather"))
+        unrelated = ET.fromstring("<ModConfig><EmitterIntensity>1</EmitterIntensity></ModConfig>")
+        with self.assertRaises(ValueError):
+            list(game_data.references(unrelated, "unrelated"))
+
+    def test_cli_rain_showers(self):
+        parsed = finish.parse_args(["--TEST", "rain-showers"])
+        self.assertEqual(parsed.winner, "rain-showers")
+        self.assertIsNone(parsed.scale)
+        self.assertIsNone(parsed.multiplier)
+
     def test_stock_pin_synthetic_and_private(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -116,10 +141,7 @@ class RainShowersTest(unittest.TestCase):
     def test_isolated_payload_and_xml_validation(self):
         stock_bytes = _make_stock_weather_xml()
 
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        with patch.object(pkg, "snapshot", side_effect=fake_snapshot):
+        with patch.object(pkg, "snapshot", side_effect=read_tracked()):
             files = rain_showers_test.payload("0" * 40, stock_bytes)
 
         self.assertEqual(tuple(sorted(files)), rain_showers_test.EXPECTED_FILES)
@@ -138,30 +160,20 @@ class RainShowersTest(unittest.TestCase):
         rev = "d" * 40
         stock_bytes = _make_stock_weather_xml()
 
-        def fake_snapshot(_rev, paths):
-            return {p: (ROOT / p).read_bytes() for p in paths}
-
-        def fake_git(*args):
-            if args[0] == "show" and ":" in args[1]:
-                return (ROOT / args[1].split(":", 1)[1]).read_bytes()
-            raise AssertionError(f"unexpected git call: {args}")
-
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp)
-            work = fake_root / "work"
-            xml_dir = work / "game/ModTools/src/xml"
-            xml_dir.mkdir(parents=True, exist_ok=True)
+            xml_dir = fake_root / "work/game/ModTools/src/xml"
+            xml_dir.mkdir(parents=True)
             (xml_dir / "WeatherScenarios.xml").write_bytes(stock_bytes)
-            with (
-                patch.object(pkg, "ROOT", fake_root),
-                patch.object(pkg, "WORK", work),
-                patch.object(Path, "cwd", return_value=fake_root),
-                patch.object(pkg, "revision", return_value=rev) as rev_mock,
-                patch.object(pkg, "snapshot", side_effect=fake_snapshot),
-                patch.object(pkg, "git", side_effect=fake_git),
-                patch.object(rain_showers_test, "STOCK_SHA256", pkg.digest(stock_bytes)),
-                patch.object(game_data, "check_xml", return_value=0) as xml_mock,
-            ):
+            with isolated_finish(
+                pkg,
+                fake_root,
+                rev,
+                extra_patches=(
+                    patch.object(rain_showers_test, "STOCK_SHA256", pkg.digest(stock_bytes)),
+                    patch.object(game_data, "check_xml", return_value=0),
+                ),
+            ) as (work, rev_mock, (_, xml_mock)):
                 rel, digest = finish.build(winner="rain-showers", scale=None)
             rev_mock.assert_called_once_with(rain_showers_test.GUIDE)
             self.assertEqual(rel.name, f"V2-TEST-rain-showers-{rev[:12]}.zip")
