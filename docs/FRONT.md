@@ -4,6 +4,8 @@
 
 Private English single-player build. Start a **new 1916 campaign**, Allied or Central Powers, or choose a skirmish. No multiplayer, old saves, manual installation or distribution.
 
+**Continuing after an update.** The game compares the mod name and version with the ones in your save. Even a new version of V2 can leave **Load** greyed out. The mismatch checkbox only lets you try to load. It does not make the save compatible. Leave it off for this preview.
+
 ## Campaign · where to fight
 
 During deployment, look above the objective for your role and the battlefield. **Defending Thionville: Ornes** means you are defending Thionville on the ground around Ornes. **Attacking Château-Thierry** names the town just once. If you hold a flag behind enemy lines, the four-company limit takes priority. The original Thionville opening keeps its usual name.
