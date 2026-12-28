@@ -449,6 +449,13 @@ files['tools/lua/V2_TESTStrategic.lua'] = {
         TGWStrategicAI = {fields = {'AIPlayer','CampaignNumber','StartingTurn','GameRound',
                                     'TutorialActive','Precipitation'}}}
 }
+files['tools/lua/V2_TESTWinterFog.lua'] = {
+    globals = {'V2_TEST_SelectWinterWeather'},
+    read_globals = {'require', math = {fields = {'random'}}, TGWStrategicAI = {fields = {
+        'WEATHER_CHANCE_WINTER_FOG',
+        SelectWeatherType = {read_only = false}
+    }}}
+}
 files['tools/lua/V2_TESTTactical.lua'] = {
     globals = {'V2_EntryRead'},
     read_globals = {'require','InitializeAI', PGGame = {fields = {'Get_Is_Campaign','Get_Is_Human_Attacker'}},
@@ -591,7 +598,7 @@ for _, path in ipairs({
     'maps/historical/bellicourt/test_probe', 'maps/historical/bellicourt_start/delivery', 'maps/historical/bellicourt_start/fixture', 'lint/selene-std',
     'lua/crises', 'lua/field_refs', 'lua/finish', 'lua/fort', 'lua/front', 'lua/front_memory', 'lua/ground',
     'lua/handover', 'lua/harness', 'lua/layouts', 'lua/lobby', 'lua/june', 'lua/march', 'lua/offset', 'lua/orders', 'lua/pilot', 'lua/preparation', 'lua/salvage', 'lua/starts', 'lua/test_state',
-    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
+    'lua/block', 'lua/bounds', 'lua/survey', 'lua/test_ai_cheats', 'lua/test_breach', 'lua/test_drill', 'lua/test_enemy_commander', 'lua/test_enemy_commander_prebattle', 'lua/test_enemy_commander_stage2', 'lua/test_enemy_commander_strategic', 'lua/test_general_personas', 'lua/test_trench_siting', 'lua/test_unit_traits', 'lua/test_ott_unit_traits', 'lua/test_winter_fog', 'lua/test_held_ground', 'lua/test_held_ground_runtime', 'lua/test_held_ground_kit', 'lua/test_bellicourt_grid_kit', 'lua/test_scars_look_kit', 'lua/test_mod_settings', 'lua/test_dll_mods', 'lua/test_star_recovery', 'lua/test_upkeep', 'lua/test_token', 'lua/test_switch', 'lua/test_entry', 'lua/test_route', 'lua/test_wallet', 'lua/test_verdun', 'lua/work'
 }) do
     files['tools/' .. path .. '.lua'] = {std = 'lua51'}
 end
@@ -786,6 +793,19 @@ files['mod/Data/luaversions/current/lua/UI/V2_DllModsUI.lua'] = {
         'GUI_Construct_Dialog_Params', 'GUI_Display_Dialog_Box'
     }
 }
+files['mod/Data/luaversions/current/lua/UI/V2_StarRecoveryUI.lua'] = {
+    read_globals = {
+        'require',
+        PGGame = {fields = {
+            'Register_Network_Message_Handler',
+            'Server_Send_Network_Message',
+            'Register_Global_Signal',
+            'Get_Object_Type_Name',
+            'Get_Campaign_Game_Round',
+            'Localize'
+        }}
+    }
+}
 files['tools/lua/V2_TESTModSettingsProbeA.lua'] = {
     globals = {'ModSettingsPending'},
     read_globals = {
@@ -801,6 +821,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
         'InitializeAI', 'V2_BestAI_StratState',
         'V2_BestAI_Strat_AttachWitness', 'V2_BestAI_Strat_StoreRoot',
         'V2_BestAI_Strat_ConductEspionage', 'V2_BestAI_Strat_OnAIClearedToStart',
+        'V2_BestAI_Strat_OnAIHeatMapFinished', 'V2_StarRecovery_Sync',
         'V2_BestAI_Strat_StrategicAttackFinished', 'V2_BestAI_Strat_OnBattleReturn',
         'V2_ModSetting_Strat',
         'V2_BestAI_Strat_EndTurn', 'V2_BestAI_Strat_ConvertCurrency',
@@ -840,6 +861,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             GameOver = {read_only = false},
             OnStrategicVictoryDetected = {read_only = false},
             OnAIClearedToStart = {read_only = false},
+            OnAIHeatMapFinished = {read_only = false},
             StrategicAttackFinished = {read_only = false},
             EndTurn = {read_only = false},
             ConvertCurrencyToSupply = {read_only = false},
@@ -853,7 +875,11 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Strategic.lua'] = {
             EnforcedTechProgression = {read_only = false},
             UpdateSupply = {read_only = false},
         }},
-        PGGame = {fields = {'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString', 'Register_Global_Signal'}},
+        PGGame = {fields = {
+            'Get_Object_Attribute_Value', 'Char_Ptr_To_LuaString', 'Register_Global_Signal',
+            'Client_Send_Network_Message', 'Get_Campaign_Game_Round',
+            'Get_Campaign_Date_Year', 'Get_Campaign_Date_Month'
+        }},
         PGAI = {fields = {
             'AIUtilStrategic_Get_Buildable_Object_List_Count',
             'AIUtilStrategic_Get_Buildable_Object_List',

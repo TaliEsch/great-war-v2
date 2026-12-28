@@ -329,16 +329,58 @@ def english_table(strings):
     return encode_rows([header, *lines])
 
 
-def merge_labels(files, tsv_bytes, *, kind="text"):
-    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+def _append_csv_rows(files, extra_csv, *, kind):
+    """Append encoded V2.csv rows to files[CSV], rejecting header or key collisions."""
     existing = rows(files)
-    extra = rows({CSV: english_table(fallback_labels(tsv_bytes))})
+    extra = rows({CSV: extra_csv})
     if existing[0] != extra[0]:
         raise ValueError(f"{kind} CSV header mismatch")
     combined = existing + extra[1:]
     if len({row[0].casefold() for row in combined}) != len(combined):
         raise ValueError(f"duplicate {kind} text key")
     return encode_rows(combined)
+
+
+def merge_labels(files, tsv_bytes, *, kind="text"):
+    """Append UTF-8 TSV labels to Data/Text/V2.csv bytes, rejecting header or key collisions."""
+    return _append_csv_rows(files, english_table(fallback_labels(tsv_bytes)), kind=kind)
+
+
+def localized_table(source):
+    """Parse a headered multi-language UTF-8 TSV and fill unshipped slots with ENGLISH."""
+    lines = source.decode("utf-8").splitlines()
+    require(len(lines) >= MIN_TEXT_ROWS)
+    cols = lines[0].split("\t")
+    require(cols[0] == "TEXT ID" and "ENGLISH" in cols[1:] and len(set(cols)) == len(cols))
+    lang_idx = {}
+    for idx, col in enumerate(cols[1:], start=1):
+        require(col in LANGUAGES)
+        lang_idx[col] = idx
+    header = ["TEXT ID", "AUDIO TAG", "CHARACTER", *LANGUAGES]
+    out = [header]
+    seen = set()
+    for raw in lines[1:]:
+        parts = raw.split("\t")
+        require(len(parts) == len(cols))
+        key = label(parts[0])
+        require(key.strip() == key and key.casefold() not in seen)
+        seen.add(key.casefold())
+        en = label(parts[lang_idx["ENGLISH"]])
+        values = [label(parts[lang_idx[lang]]) if lang in lang_idx else en for lang in LANGUAGES]
+        out.append([key, "", "", *values])
+    return encode_rows(out)
+
+
+def tsv_keys(source):
+    """Return all TEXT ID keys from either a 2-column or headered multi-language UTF-8 TSV."""
+    if source.startswith(b"TEXT ID\t"):
+        return [row[0] for row in rows({CSV: localized_table(source)})[1:]]
+    return list(fallback_labels(source))
+
+
+def merge_localized_labels(files, tsv_bytes, *, kind="localized text"):
+    """Append headered multi-language UTF-8 TSV labels to Data/Text/V2.csv bytes."""
+    return _append_csv_rows(files, localized_table(tsv_bytes), kind=kind)
 
 
 def xml_bytes(root):
@@ -3281,6 +3323,8 @@ def _test_archive(rev, out, files, name, validate):
         "rain-showers": "docs/tests/rain-showers.md",
         "sappers": "docs/tests/sappers.md",
         "scars-look": "docs/tests/scars-look.md",
+        "scars-stock": "docs/tests/scars-look-stock.md",
+        "winter-fog": "docs/tests/winter-fog.md",
         "breach": "docs/tests/breach.md",
     }.get(name, TEST_GUIDE)
 

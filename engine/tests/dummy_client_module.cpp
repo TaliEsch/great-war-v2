@@ -23,8 +23,8 @@ extern "C" __declspec(dllexport) DWORD tgwv2_client_module_arm(const tgwv2::Clie
         host->verify_prologue == nullptr || host->read_spec_key == nullptr) {
         return 0UL;
     }
-    // Non-bridge client modules MUST NEVER receive workshop_ext.
-    if (host->workshop_ext != nullptr) {
+    // Non-bridge client modules MUST NEVER receive workshop_ext or graphics-only host slots.
+    if (host->workshop_ext != nullptr || host->graphics_bridge != nullptr || host->clear_graphics_latch != nullptr) {
         return 0UL;
     }
     std::array<char, 64> val{};
