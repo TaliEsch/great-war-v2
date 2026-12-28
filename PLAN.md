@@ -80,7 +80,7 @@ Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239
 Try five changes separately before including any in a player build:
 
 1. [Legion Sappers](docs/tests/sappers.md) received the final grenade range upgrade in P242a. Keep that one change, not the test grant. No dedicated throw trial.
-2. Check for Heavy Fog in a December campaign. If an attack is possible, look for an explicit weather restriction on balloons. Never restart to get fog.
+2. [Winter fog](docs/tests/winter-fog.md) drew 11 markers in P245a. No clicked region showed Heavy Fog. On an ordinary winter turn, use a full map refresh to find the tooltip. Check balloon restrictions only in an eligible battle. No repeat.
 3. Let British Raiders shake morale without raising physical damage. Distinguish direct morale hits from the cost of losing men.
 4. Let rain fall in showers.
 5. Give Indian guns Indian crews.
