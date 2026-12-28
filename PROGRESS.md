@@ -25,7 +25,7 @@
 
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
-28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
+28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator and Flags matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
 
 28 Dec · **[Next star](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), offline fix.** In May, Verdun showed no date on either side of the battle. The panel now waits for the stars to have a size and can repeat one unanswered request on first selection. It still needs a fresh campaign report. Check a damaged region after End Turn, not by reopening the same battle.
 
