@@ -20,7 +20,8 @@ Survey digests begin `42173a5f0949` and `29bcafe9fdf9`; heights
   a stream. Leave out the modern turbines and monuments.
 - Follow the old ways on the D26 and D38 axes. Both fields are dry.
   No artificial crossing, village or planting to fill a bare horizon.
-- Use the compact 745 × 683 raster. A 480-row step leaves **203** shared
+- Use the compact 745 × 683 raster. Keep the native 26-cell rim, not the
+  larger field’s 31. A 480-row step leaves **213** shared
   playable rows, not 216. Preserve that ground and the captured post;
   both are translated 19,200 units, not stretched to fill a larger field.
 
@@ -33,14 +34,27 @@ at one. Do not exchange banks when the front changes hands. Use the
 for style only. Follow the road towards Saint-Loup across the handover;
 the two tracks leave the heights separately, one to each flank.
 
+## Compact frame
+
+The playable edges are at ±12,620 across and ±13,860 along the march.
+Keep the original entrance positions and extend the front lines level at
+either end. Leave 80 units clear on the west and 40 on the east. At the
+handover, the north limit of Bergnicourt becomes y = −5,340 on the
+second field. Split the roads at the new playable limits so
+that neither field redraws a bend on its own.
+
+The full surveys run from 91.78 to 138.38 metres and 91.23 to 146.56
+metres. Choose one datum below the lower hollow on D1 for both fields,
+including the margins. Keep ten game units of clearance below it.
+
 ## Paper measurements
 
-621 × 683 playable cells at four metres. Advance 480 rows (19,200 units) north on screen. Carry 203 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
+631 × 693 playable cells at four metres. Advance 480 rows (19,200 units) north on screen. Carry 213 playable rows. Distances below are centre to centre in game units. Cell counts exclude edge strips, blocking woodland, closed water and survey slopes above 0.154.
 
 | Field | HQ separation | Closest flag to either HQ | Diggable cells S / N | Blocking / open trees |
 |---|---:|---:|---:|---:|
-| D0 · Bergnicourt downs | 22,173 | 5,410 | 134,759 / 135,039 | 0.00% / 0.00% |
-| D1 · Garenne Saint-Loup | 22,523 | 5,698 | 135,370 / 132,445 | 0.71% / 0.00% |
+| D0 · Bergnicourt downs | 22,173 | 5,410 | 143,753 / 144,010 | 0.00% / 0.00% |
+| D1 · Garenne Saint-Loup | 22,523 | 5,698 | 144,298 / 141,482 | 0.69% / 0.00% |
 
 D0 → D1: the captured HQ moves from (-4,300, 10,020) to (-4,300, -9,180). Shared centrelines: 3 roads.
 
