@@ -2,6 +2,7 @@
 
 ## Active rules
 
+- **28 Dec · Tali via Claude, on the P243b picture with effects on.** “What effects are enabled in that graphics image? It does look off”. Tone mapping, the colour and brightness pass, and 16× filtering were on. Daylight white balance did not run. Hold the colour. Compare the original, the rejected look and a clearly labelled calculated preview before another visit.
 - **28 Dec · Tali via Claude, 17:44 UTC. Combine the work.** “Neon and over the top can be closed or ported to astra”. Both chats closed. Lead takes over their open work, winter fog and the star date first. Gemini owns the client host and bridge. Over the Top remains optional.
 - **28 Dec · Tali, 15:24 UTC. German concrete mortar.** Asked whether to raise its health from 300 to 600: “Yes fix the German mother” (voice typing for mortar). Match the Allied turret. Keep the price and the trench unchanged.
 
