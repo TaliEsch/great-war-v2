@@ -1,5 +1,19 @@
 # DLL MODS · a tick and a cold start
 
+## 28 Dec · P239b, General controls blocked
+
+**Keep DLL MODS out of the player build.** A player must be able to turn a General mod off even if the extra tab never opens. In this visit the new buttons covered the controls needed to do that.
+
+Tester2 made one visit on Copy 2 (`f0c137fc`, archive `e7cd22a8`). This included the first layout correction, not the later template changes in `c4bf0707`. OTT and Claude failed the visual check on the private 1280 × 720 originals:
+
+- **Before activation** (`01_stock_mods_off.png`), all nine General entries were off. After one normal reload (`02_stock_mods_loaded.png`), only the menu test was loaded. The tabs covered the title. Try Again covered the first type, Previous covered Cancel, Next covered part of the legend and Apply and Restart covered Confirm.
+- **The new tab never opened.** `03_dll_mods_try2.png` still showed the General list. We have no new comparison of the DLL list, warning or Cancel. Neither example was selected.
+- **Turning the test off** (`04_untick_check.png`) left a pending change. A click where Confirm belonged produced no prompt (`04b_confirm_untick_b.png`). Tester2 left by Escape and exited normally. Closing the game is not evidence that General reloaded with the test off.
+
+Gemini confirmed two clean client and server starts, no example loaded and no stored choices. The pending General entry survived exit. Guarded withdrawal reset the list to zero enabled mods and restored the settings file byte for byte. Both copies checked stock. This is a recovery, not an in-menu deactivation.
+
+The pictures fit a build that stopped halfway. They do not tell us which call failed. For the next version, assemble the page under one hidden parent. Show the tabs only after success, clear of the title and pictures. On failure remove the parent and record the first error, function and line. Inject a failure at each build step offline. Check for no remaining controls and working stock Confirm and Cancel every time. Before another kit, OTT and Claude need evidence for each engine call in the main menu. Do not repeat the loader sequence.
+
 ## 28 Dec · P239a, menu only
 
 **Keep the page out of the player archive.** The warning cut off after “Only turn”. A player could press Confirm without seeing the whole risk. Claude compared the stock list with the new one and rejected the look. The comparison is separate from whether a module starts.

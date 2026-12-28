@@ -318,7 +318,13 @@ local function extract_entry_prototypes(entry_root, temp_scene, container)
         local src = get_child(entry_root, comp_name)
         if src then
             -- Clone hidden prototypes under container so ModList refreshes never invalidate templates.
-            out[k] = clone_hidden_proto(src, container, 'V2DllProto_' .. comp_name) or src
+            local proto = clone_hidden_proto(src, container, 'V2DllProto_' .. comp_name)
+            if proto then
+                out[k] = proto
+            elseif not temp_scene then
+                -- Never keep raw handles from a temporary UI_ModList_Entry scene about to be destroyed.
+                out[k] = src
+            end
         end
     end
     if temp_scene and type(temp_scene.Destroy) == 'function' then
@@ -665,23 +671,49 @@ local function make_invisible_hitbox(btn)
     end
 end
 
+local ROW_WIDGET_KEYS = {
+    'bg',
+    'selected_bg',
+    'icon',
+    'chk',
+    'select_btn',
+    'name_lbl',
+    'status_lbl',
+}
+
+local DETAILS_WIDGET_KEYS = { 'bg', 'title', 'author', 'status', 'sep', 'desc' }
+
+local FALLBACK_MODAL_KEYS = {
+    'backdrop',
+    'panel',
+    'title',
+    'body',
+    'dont_show_icon',
+    'dont_show_chk',
+    'dont_show_lbl',
+    'confirm_btn',
+    'cancel_btn',
+}
+
+---@param tbl table?
+---@param keys string[]
+---@param hidden boolean
+local function set_keys_hidden(tbl, keys, hidden)
+    if not tbl then
+        return
+    end
+    for i = 1, #keys do
+        local widget = tbl[keys[i]]
+        if widget then
+            widget:Set_Hidden(hidden)
+        end
+    end
+end
+
 ---@param slot DllRowSlot
 ---@param hidden boolean
 local function set_row_hidden(slot, hidden)
-    local parts = {
-        slot.bg,
-        slot.selected_bg,
-        slot.icon,
-        slot.chk,
-        slot.select_btn,
-        slot.name_lbl,
-        slot.status_lbl,
-    }
-    for i = 1, #parts do
-        if parts[i] then
-            parts[i]:Set_Hidden(hidden)
-        end
-    end
+    set_keys_hidden(slot, ROW_WIDGET_KEYS, hidden)
 end
 
 ---@param state DllModsUIState
@@ -772,15 +804,7 @@ end
 ---@param panel DllDetailsPanel?
 ---@param hidden boolean
 local function set_details_hidden(panel, hidden)
-    if not panel then
-        return
-    end
-    local parts = { panel.bg, panel.title, panel.author, panel.status, panel.sep, panel.desc }
-    for i = 1, #parts do
-        if parts[i] then
-            parts[i]:Set_Hidden(hidden)
-        end
-    end
+    set_keys_hidden(panel, DETAILS_WIDGET_KEYS, hidden)
 end
 
 ---@param state DllModsUIState
@@ -895,22 +919,7 @@ local function set_fallback_modal_hidden(state, hidden)
     if not modal or modal.dialog_scene then
         return
     end
-    local parts = {
-        modal.backdrop,
-        modal.panel,
-        modal.title,
-        modal.body,
-        modal.dont_show_icon,
-        modal.dont_show_chk,
-        modal.dont_show_lbl,
-        modal.confirm_btn,
-        modal.cancel_btn,
-    }
-    for i = 1, #parts do
-        if parts[i] then
-            parts[i]:Set_Hidden(hidden)
-        end
-    end
+    set_keys_hidden(modal, FALLBACK_MODAL_KEYS, hidden)
 end
 
 ---@param dialog_name string
@@ -1743,9 +1752,15 @@ local function create_attached_state(scene, container, templates, opts, load_gui
     local core_reset_btn =
         UiCommon.spawn_widget(templates.btn, container, 'V2DllCoreReset_Button', reset_rect, true)
     UiCommon.set_text_label(core_reset_btn, 'TEXT_V2_DLL_CORE_RESET')
-    notice_bg:Set_Hidden(true)
-    notice_lbl:Set_Hidden(true)
-    core_reset_btn:Set_Hidden(true)
+    if notice_bg then
+        notice_bg:Set_Hidden(true)
+    end
+    if notice_lbl then
+        notice_lbl:Set_Hidden(true)
+    end
+    if core_reset_btn then
+        core_reset_btn:Set_Hidden(true)
+    end
 
     ---@type DllModsUIState
     local state = {
