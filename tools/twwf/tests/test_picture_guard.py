@@ -7,11 +7,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.runner import picture_guard
+from tools.runner import module_guard, picture_guard
 from tools.runner.guard_files import digest
 from tools.twwf.tests import registered
 from tools.twwf.tests import test_bridge_baseline as baseline
 from tools.twwf.tests import test_bridge_guard as host
+from tools.twwf.tests import test_module_guard as menu
 
 RUN = "P243a"
 GRAPHICS = "client_graphics.spec"
@@ -61,6 +62,7 @@ def check_stock_inventory(game, expect_installed):
         bridge_check(STAGE_DIR, STEP4_LIBS, record)""",
         )
     )
+    base = base.replace(b"    if args.cmd == 'install':", b'\n    if args.cmd == "install":')
     return (
         b"""checks = []
 def grid_idle(): checks.append('idle')
@@ -145,6 +147,45 @@ class PictureGuard(unittest.TestCase):
             self.assertRaises(ValueError, self.run_cli, [*args, opt, self.kit.approval])
         self.assertRaises(ValueError, self.run_cli, [*self.args, PIN, "0" * 64])
         self.assertFalse(self.api["STATE_FILE"].exists())
+
+    def test_reject_before_grid_or_module_dispatch(self):
+        # Real grid -> menu -> look -> residual -> transaction dispatch, not
+        # the single-process bridge fixture used to exercise publication.
+        original = menu.residual_host()
+        with patch.object(module_guard, "PREVIOUS_PLAIN", digest(original)):
+            cli = module_guard.render_transaction(original).decode("ascii")
+        cli = cli.replace(
+            "    for opt in ('--run-id','--mod-sha256','--bridge-pin-sha256'): ins.add_argument(opt)",
+            '    ins.add_argument("--run-id")\n    ins.add_argument("--mod-sha256")\n'
+            '    ins.add_argument("--bridge-pin-sha256")',
+        ).replace(
+            "    if args.cmd:",
+            '\n    if args.cmd == "install":\n        if args.bridge_pin_sha256 is not None:\n'
+            "            require(args.loader_only)\n    if args.cmd:",
+        )
+        late = cli.replace(
+            '    if args.cmd == "install":',
+            '    if args.grid_pin_sha256: return grid_install(args)\n    if args.cmd == "install":',
+        )
+        self.assertRaises(ValueError, picture_guard.admission, late)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            script = root / "stage.py"
+            script.write_text(picture_guard.admission(cli))
+            api = runpy.run_path(str(script), init_globals={"PICTURE_RUN": RUN})
+            run = api["main"]
+            digest_arg = "a" * 64
+            inputs = ["install", "--bundle", str(root), "--mod", str(script), "--mod-sha256", digest_arg, "--run-id"]
+            with patch.dict(run.__globals__, grid_install=lambda _: self.fail("reached publication")):
+                for opt in ("--grid-pin-sha256", "--module-pin-sha256"):
+                    for name, extra in ((RUN, []), (RUN, [PIN, digest_arg]), ("P239c", [PIN, digest_arg])):
+                        args = [*inputs, name, opt, digest_arg, *extra]
+                        with self.subTest(args=args):
+                            self.assertRaises(ValueError, run, args)
+                            for folder in ("game", "mods_dir"):
+                                self.assertFalse(any(api[folder].iterdir()))
+                            for key in ("COPY2_EVIDENCE", "SETTINGS_BACKUP", "STATE_FILE", "STAGE_DIR"):
+                                self.assertFalse(api[key].exists())
 
     def test_resealed_modes_and_extra_file(self):
         self.configure()

@@ -69,6 +69,22 @@ SELECT = """        require((args.run_id == PICTURE_RUN) == (args.graphics_pin_s
         if args.bridge_pin_sha256 is not None:"""
 
 
+def admission(code):
+    # Match the FIRST statement after parsing, not a test in the later
+    # dispatch under the staging lock. Reject even a single intervening line.
+    preflight = '    args = parser.parse_args(argv)\n\n    if args.cmd == "install":\n'
+    return splice(
+        code,
+        (
+            (
+                '    ins.add_argument("--bridge-pin-sha256")',
+                '    ins.add_argument("--graphics-pin-sha256")\n    ins.add_argument("--bridge-pin-sha256")',
+            ),
+            (preflight + "        if args.bridge_pin_sha256 is not None:", preflight + SELECT),
+        ),
+    )
+
+
 def render(previous):
     require(digest(previous) == PREVIOUS)
     base = Path(__file__).resolve().parents[2] / "engine/specs/client_host.spec"
@@ -144,11 +160,6 @@ def render(previous):
                 "        bridge_check(game, STEP4_LIBS, record)",
                 '        picture_idle(record["run_id"])\n        bridge_check(game, STEP4_LIBS, record)',
             ),
-            (
-                '    ins.add_argument("--bridge-pin-sha256")',
-                '    ins.add_argument("--graphics-pin-sha256")\n    ins.add_argument("--bridge-pin-sha256")',
-            ),
-            ("        if args.bridge_pin_sha256 is not None:", SELECT),
         ),
     )
-    return code.encode("ascii")
+    return admission(code).encode("ascii")
