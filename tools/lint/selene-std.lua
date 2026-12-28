@@ -216,6 +216,7 @@ local signatures = {
     ['PGGame.Register_Network_Message_Handler'] = 'function',
     ['PGGame.Client_Send_Network_Message'] = 'bool string string',
     ['PGGame.Server_Send_Network_Message'] = 'string string',
+    ['PGGame.Localize'] = 'string',
     ['ModSettings.Register'] = 'table',
     ['ModSettings.Set'] = 'string string any',
     ['TGWV2.Settings_Read'] = '',
