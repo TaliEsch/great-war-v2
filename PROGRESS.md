@@ -2,6 +2,8 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
+28 Dec · **[Bois des Caures](docs/tests/sector-preview.md), P241a · stopped at Load Game.** The German save requires the Held Ground test, not the player build. Tester1 left the override off. No deployment or order.
+
 28 Dec · **[Bellicourt](docs/tests/scars-look.md), P240a stopped while loading.** Tester2 activated only the look kit on `e513eb9d`. An error dialog appeared before the player saw the battlefield. Guarded closure left no programs running. A separate guarded repair cleared the remaining enabled mod. No picture of the wood, tank observation or battle result. Do not repeat the combined kit.
 
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239b · General controls blocked.** On `f0c137fc` the new tab would not open. Apply and Restart covered Confirm, so unticking the test left a pending change on screen. OTT, Claude and Gemini failed the visual check. Neither example started. Guarded withdrawal cleared the pending change and restored both copies to stock. The revised warning went unseen. No campaign or mechanic credit.

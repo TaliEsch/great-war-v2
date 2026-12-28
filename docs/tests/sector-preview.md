@@ -38,7 +38,9 @@ On the next suitable **ordinary campaign** return, record the field heading and 
 
 ## Bois des Caures · one order on a return
 
-P241a uses the German May save from [P233d](held-ground.md) and the normal 0.29 campaign at `dd800294`. No test ownership or free trenches. Match the attack from Metz to Verdun at three stars. Read the [heading and limit](../../ARCHITECTURE.md#selector-history) separately. At Begin the timer must take over. Keep the active campaign and the earlier Bellicourt skirmish distinct.
+**P241a stopped at Load Game, 28 December.** Tester1 loaded only The Great War V2 0.29 (`dd800294`). The German May save from [P233d](held-ground.md) requires `V2_TEST held-ground 0.1`. The tooltip identified both names. Load Game stayed grey. Tester1 left the override unchecked and exited. No battle, order or new save. The file passing the runner’s checks does not mean the game accepts the loaded mod.
+
+For a compatible return, use ordinary deployment with no gifted works or change of ownership by the test. Match the attack from Metz to Verdun at three stars. Read the [heading and limit](../../ARCHITECTURE.md#selector-history) separately. At Begin the timer must take over. Keep the active campaign and the earlier Bellicourt skirmish distinct.
 
 The old survey fixes open ground at (−4780, −8380). Match the terrain and scale, not the relocated flag. A1 now stands at (−8520, −5740) and G1 at (−7200, 3800). A horizontal Basic spans 960 units each way. The nearer end is about 3,834 units from A1. Check the full footprint against the southern sector boundary at −9380, allowing for registration and snapping. Position error of 600 units or more leaves the comparison open.
 
