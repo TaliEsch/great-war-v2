@@ -266,7 +266,7 @@
     {
       "id": "R15",
       "fade_end": true,
-      "fade_reason": "Plouich lane stops at the Fromelles to Aubers road (R16), not across the field beyond it."
+      "fade_reason": "Plouich lane stops at the Fromelles to Aubers road (R16), not across the field beyond it.",
       "name": "Plouich lane",
       "width_u": 160,
       "surface": "track",
