@@ -197,6 +197,7 @@ end
                 tag = f"TEXT_V2_FIELD_{role}_{region}_{level}"
                 pkg.require(tag not in headings)
                 headings[tag] = f"{prefix} {title}"
+                headings[tag + "_HELD"] = "Held: no works, 4 infantry, no tanks | " + headings[tag]
         pkg.require(re.fullmatch("[a-z][a-z0-9]*", name))
         yield (
             name,

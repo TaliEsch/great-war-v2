@@ -2087,6 +2087,9 @@ local function run_march_offer_with_hud(c, field, attacking)
     return drv, assert(captured_notice, 'captured march notice')
 end
 
+local held_limit = 'Held: no works, 4 infantry, no tanks'
+local held_verdun = held_limit .. ' | Attacking Verdun: Bois des Caures'
+
 local function test_march_orders_held_hud_contract()
     -- Survey supplies field.defender; field.holder identifies a retaken sector.
     local verdun = {
@@ -2100,7 +2103,7 @@ local function test_march_orders_held_hud_contract()
     local c1 = make_hud_march_case(verdun, true, false)
     local d1 = assert(c1.spec.open(c1.senv, c1.link.api, c1.w.host.game, c1.w.host.locate, c1.ticket))
     check(
-        c1.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c1.spy.row2 == nil and c1.spy.visible == true,
+        c1.spy.row1 == held_verdun and c1.spy.row2 == nil and c1.spy.visible == true,
         'held-only custom field puts limit on row 1 and leaves row 2 to stock objective'
     )
     -- Late stock objective rewrite on row 2 must leave row 1 intact
@@ -2111,7 +2114,7 @@ local function test_march_orders_held_hud_contract()
         false
     )
     check(
-        c1.spy.row1 == 'Held: no works, 4 infantry, no tanks'
+        c1.spy.row1 == held_verdun
             and c1.spy.row2 == 'Capture ALL Control Points to Secure Region (3/6)'
             and c1.spy.visible == true,
         'late stock row 2 write preserves Held limit on row 1'
@@ -2159,7 +2162,7 @@ local function test_held_before_native_title()
         if mode ~= 'stock' then
             local write = c.misc.ListBoxText_Set_Text
             c.misc.ListBoxText_Set_Text = function(box, id, ...)
-                if id == 'designerTextListBoxrow3' then
+                if id == 'designerTextListBoxrow1' and (...) == 'TEXT_V2_FIELD_ATTACK_19_2_HELD' then
                     if mode == 'missing' then
                         return false
                     end
@@ -2169,11 +2172,11 @@ local function test_held_before_native_title()
             end
         end
         local d = assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
-        local expected = mode == 'stock' and 'TEXT_V2_FIELD_ATTACK_19_2' or nil
-        check(c.spy.row3 == expected and c.spy.row2 == nil, 'translate on stock third row')
-        check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit survives')
+        local expected = mode == 'stock' and 'TEXT_V2_FIELD_ATTACK_19_2_HELD' or held_limit
+        check(c.spy.row3 == nil and c.spy.row2 == nil, 'neither stock goal nor timer touched')
+        check(c.spy.visible and c.spy.row1 == expected, 'translated line or standalone limit')
         d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
-        check(c.spy.visible == false, 'close even when third row unavailable')
+        check(c.spy.visible == false, 'close even when translation unavailable')
     end
     for _, first in ipairs({ true, false }) do
         local c = make_hud_march_case(field, true, false)
@@ -2184,7 +2187,14 @@ local function test_held_before_native_title()
         local function held()
             return assert(c.spec.open(c.senv, c.link.api, c.w.host.game, c.w.host.locate, c.ticket))
         end
+        if first then
+            -- A survey before the human is known can only show the rule.
+            c.env.MapData.SideAInfo = nil
+        end
         local d = first and held()
+        if first then
+            check(c.spy.row1 == held_limit, 'wait for reliable role')
+        end
         local driver = c.deploy_fn(c.senv, {
             guard = function()
                 return true
@@ -2200,9 +2210,9 @@ local function test_held_before_native_title()
             d = held()
             driver.close()
         end
-        check(c.spy.visible and c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'limit takes priority')
+        check(c.spy.visible and c.spy.row1 == held_verdun, 'limit takes priority')
         check(c.spy.row2 == nil, 'stock objective untouched')
-        check(c.spy.row3 == 'Attacking Verdun: Bois des Caures', 'field and limit shown together')
+        check(c.spy.row3 == nil, 'field and limit share first row without timer')
         c.misc.ListBoxText_Set_Text('designerTextListBox', 'designerTextListBoxrow3', '30:00', false)
         d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
         check(c.spy.visible == false, 'no title after Begin')
@@ -2231,14 +2241,14 @@ local function test_march_orders_held_march_hud()
     local m4, show4 = run_march_offer_with_hud(c4, verdun, true)
     show4('Orders')
     check(
-        c4.spy.row1 == 'Held: no works, 4 infantry, no tanks'
+        c4.spy.row1 == held_verdun
             and c4.spy.row2 == 'Orders'
             and c4.spy.visible == true,
         'live March offer stays on row2 while Held limit stays on row1'
     )
     m4.close()
     check(
-        c4.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c4.spy.row2 == '' and c4.spy.visible == true,
+        c4.spy.row1 == held_verdun and c4.spy.row2 == '' and c4.spy.visible == true,
         'closing March clears stale row2 and keeps Held limit on row1 during Pre-Battle'
     )
     d4.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -2308,8 +2318,8 @@ local function test_march_orders_held_title_both_seats()
             local ms, show_s = run_march_offer_with_hud(cs, stock_field, true)
             show_s('Orders')
             local ds = assert(cs.spec.open(cs.senv, cs.link.api, cs.w.host.game, cs.w.host.locate, cs.ticket))
-            check(cs.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'held limit on row1 before hide')
-            check(cs.spy.row3 == sc.want, 'March, Held and heading coexist for both seats')
+            check(cs.spy.row1 == held_limit .. ' | ' .. sc.want, 'held limit on row1 before hide')
+            check(cs.spy.row3 == nil and cs.spy.row2 == 'Orders', 'March, Held and heading coexist for both seats')
             ds.on_phase('GAME_PHASE_TACTICAL_BATTLE')
             check(
                 cs.spy.row1 == sc.want and cs.spy.row2 == 'Orders' and cs.spy.visible == true,
@@ -2714,7 +2724,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
         'open two-flag held ground'
     )
     check(
-        c.spy.visible == true and c.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c.spy.row2 == nil,
+        c.spy.visible == true and c.spy.row1 == held_verdun and c.spy.row2 == nil,
         'initial Pre-Battle HUD puts plural limit on row 1 and leaves row 2 to stock'
     )
     -- Replay queued async ObjectCaptureEvent callbacks AND stock's late row-2 objective write
@@ -2740,7 +2750,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     )
     check(
         c.spy.visible == true
-            and c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
+            and c.spy.row1 == held_verdun
             and c.spy.row2 == 'Capture ALL Control Points to Secure Region (3/6)',
         'queued PRE_BATTLE ObjectCaptureEvent and late stock row-2 write keep row-1 limit visible'
     )
@@ -2751,14 +2761,14 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     local m, show_offer = run_march_offer_with_hud(c, verdun, true)
     show_offer('Orders')
     check(
-        c.spy.row1 == 'Held: no works, 4 infantry, no tanks'
+        c.spy.row1 == held_verdun
             and c.spy.row2 == 'Orders'
             and c.spy.visible == true,
         'live March offer stays on row 2 while Held limit stays on row 1'
     )
     m.close()
     check(
-        c.spy.row1 == 'Held: no works, 4 infantry, no tanks' and c.spy.row2 == '' and c.spy.visible == true,
+        c.spy.row1 == held_verdun and c.spy.row2 == '' and c.spy.visible == true,
         'closing March clears stale row 2 and keeps Held limit on row 1 during Pre-Battle'
     )
     d.on_phase('GAME_PHASE_TACTICAL_BATTLE')
@@ -3599,7 +3609,7 @@ local function test_march_orders_setup_load_idempotence_abort_and_negatives()
     check(not has_nobuild_state(c.w.cp_a1), 'Main_Load leaves uncarried A1 unmarked')
     check(#spy.circles == 1, 'Main_Load re-arms 1 veto circle')
     check(spy.circles[1].region_mask == 16, 'Main_Load re-arms G1 sector mask')
-    check(c.spy.row1 == 'Held: no works, 4 infantry, no tanks', 'Main_Load restores HUD notice')
+    check(c.spy.row1 == held_limit, 'Main_Load restores HUD notice without stale role')
     check(c.spy.visible == true, 'Main_Load shows HUD notice')
     check(#c.env._cache_cbs == 1, 'Main_Load registers 1 cache callback')
     check(c.env._sig_stats.reg == open_regs, 'Main_Load adds zero duplicate object signal handles')
