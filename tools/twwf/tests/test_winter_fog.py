@@ -216,5 +216,11 @@ class WinterFogTest(unittest.TestCase):
                 self.assertEqual(meta.findtext("ModInfo/Name"), "V2_TEST winter-fog")
                 self.assertEqual(zf.read("INSTALL.md"), (ROOT / winter_fog_test.GUIDE).read_bytes())
 
+    def test_cli_argparse_winter_fog(self):
+        parsed = finish.parse_args(["--TEST", "winter-fog"])
+        self.assertEqual(parsed.winner, "winter-fog")
+        self.assertIsNone(parsed.scale)
+        self.assertIsNone(parsed.multiplier)
+
 
 load_tests = registered(WinterFogTest)
