@@ -2255,7 +2255,8 @@ local function test_march_orders_held_march_hud()
     -- Losing the only held flag before selecting a trench must not erase
     -- the field title bound for March or let its first notice revive the limit.
     local lost = make_hud_march_case(verdun, true, false)
-    local held = assert(lost.spec.open(lost.senv, lost.link.api, lost.w.host.game, lost.w.host.locate, lost.ticket))
+    local held =
+        assert(lost.spec.open(lost.senv, lost.link.api, lost.w.host.game, lost.w.host.locate, lost.ticket))
     local march, select_trench = run_march_offer_with_hud(lost, verdun, true)
     check(lost.spy.row1 == held_verdun and lost.spy.visible, 'held before first selection')
     lost.w.cp_g1.team = lost.w.p_f2.team
