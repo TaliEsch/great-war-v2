@@ -158,7 +158,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.30 candidate has 66 fixed battlefields in 24 regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private comparisons:** Tali judges [the stock ground](docs/tests/scars-look-stock.md) before any further work on scars. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither check proves a campaign.
+**Private comparisons:** Tali chose [the first view](docs/tests/scars-look-stock.md) for ground and woods. Saving and drawing the damage can start. The fallen, wrecks and crosses await separate pictures. Check the graphics add-on separately, at normal camera height with the same view off, on and off again. Neither picture set proves a campaign.
 
 **Next campaign evidence:** Read **Attacking/Defending Region: Battlefield** beside the four-company limit on a normal return. Keep P241b’s full-sector view, refused order beyond 2,200 and Supply before and after. Match new works to paid orders. Check the star return date if available. No repeat of the sector or grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
