@@ -1372,14 +1372,5 @@
       ]
     }
   ],
-  "water_sources": [
-    {
-      "xy": [
-        2520,
-        16060
-      ],
-      "kind": "spring",
-      "evidence": "IGN État-major 1820–66: head of the narrow meadow beside the forest buildings at about 407 m. The exact spring is inferred; the east outlet alone has later corroboration."
-    }
-  ]
+  "water_sources": []
 }
