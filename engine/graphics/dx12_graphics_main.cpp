@@ -27,7 +27,8 @@ using client_gfx_spec::HookId;
 using client_gfx_spec::OffId;
 
 constexpr std::uint32_t kCleanBattleFramesToClear = 3U;
-constexpr std::uint64_t kGpuLogIntervalFrames = 300ULL;
+constexpr std::uint64_t kGpuLogIntervalFrames = 120ULL;
+constexpr std::uint32_t kToggleDebounceFrames = 10U;
 
 using BeginFrameFn = void(__fastcall*)(void* self);
 using EndFrameFn = void(__fastcall*)(void* self);
@@ -62,6 +63,7 @@ struct GraphicsState {
     bool key_fn_resolved = false;
     bool toggle_baseline_ready = false;
     bool prev_toggle_bit = false;
+    std::uint32_t toggle_cooldown = 0U;
     bool trial_enabled = false;
     bool active_enabled = false;
     bool wb_force_dirty = false;
@@ -278,27 +280,30 @@ bool poll_trial_toggle_edge(GraphicsState& st) {
     }
     resolve_key_fn(st);
     const int vk = static_cast<int>(st.spec.trial_toggle_vk);
+    bool lock_flipped = false;
+    bool async_pressed = false;
     if (is_lock_key(st.spec.trial_toggle_vk) && st.get_key_state != nullptr) {
-        // Latching lock key (e.g. VK_SCROLL 0x91): bit 0 flips on even a 1 ms tap across frame boundaries.
         const bool toggled = (static_cast<unsigned short>(st.get_key_state(vk)) & 0x0001U) != 0U;
-        if (!st.toggle_baseline_ready) {
-            st.prev_toggle_bit = toggled;
-            st.toggle_baseline_ready = true;
-            return false;
+        if (st.toggle_baseline_ready && toggled != st.prev_toggle_bit) {
+            lock_flipped = true;
         }
-        if (toggled != st.prev_toggle_bit) {
-            st.prev_toggle_bit = toggled;
-            return true;
-        }
-        return false;
+        st.prev_toggle_bit = toggled;
     }
     if (st.get_async_key_state != nullptr) {
         const unsigned short bits = static_cast<unsigned short>(st.get_async_key_state(vk));
-        if (!st.toggle_baseline_ready) {
-            st.toggle_baseline_ready = true;
-            return false;
-        }
-        return (bits & 0x0001U) != 0U;
+        async_pressed = st.toggle_baseline_ready && ((bits & 0x0001U) != 0U);
+    }
+    if (!st.toggle_baseline_ready) {
+        st.toggle_baseline_ready = true;
+        return false;
+    }
+    if (st.toggle_cooldown > 0U) {
+        st.toggle_cooldown -= 1U;
+        return false;
+    }
+    if (lock_flipped || async_pressed) {
+        st.toggle_cooldown = kToggleDebounceFrames;
+        return true;
     }
     return false;
 }
@@ -536,7 +541,7 @@ void __fastcall detour_h05_perframe_cb() {
     }
     if (has_cb && prepared) {
         restore_perframe_light_wb(cb_ptr, offs, backup);
-        st.frame_wb_applied = st.active_enabled;
+        st.frame_wb_applied = st.active_enabled && backup.mutated;
     }
 }
 
@@ -606,12 +611,13 @@ void __fastcall detour_h15_page_flip(void* self, std::uint8_t do_present) {
         st.pending_present_receipt = false;
         log_present_state(st);
     }
-    if ((st.frame_count % kGpuLogIntervalFrames) == 0ULL && has_client_graphics_api(&st.host)) {
-        const std::uint32_t us = st.host.graphics_bridge->last_gpu_us.load(std::memory_order_acquire);
-        std::array<char, 160> body{};
-        const int n = _snprintf(body.data(), body.size(), "event=gfx_perf frame=%llu gpu_us=%u state=%u af_16x=%u",
-                                static_cast<unsigned long long>(st.frame_count), us, st.active_enabled ? 1U : 0U,
-                                st.sampler_af.active_16x() ? 1U : 0U);
+    if ((st.frame_count % kGpuLogIntervalFrames) == 0ULL) {
+        std::array<char, 224> body{};
+        const int n =
+            _snprintf(body.data(), body.size(),
+                      "event=gfx_perf frame=%llu state=%u pso_swaps=%u wb_applied=%u af_16x=%u gpu_us=%u",
+                      static_cast<unsigned long long>(st.frame_count), st.active_enabled ? 1U : 0U, st.frame_pso_swaps,
+                      st.frame_wb_applied ? 1U : 0U, st.sampler_af.active_16x() ? 1U : 0U, st.last_gpu_us);
         if (n > 0 && std::cmp_less(n, body.size())) {
             log_gfx_line(st, {body.data(), static_cast<std::size_t>(n)});
         }

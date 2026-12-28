@@ -78,14 +78,14 @@ void apply_gain_vec4(unsigned char* cb_bytes, unsigned long off, const std::arra
     write_vec4(cb_bytes, off, v);
 }
 
-void neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float mix_strength,
+bool neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float mix_strength,
                          const std::array<float, 3>& fallback_gain, bool has_fallback) {
     std::array<float, 4> dc{};
     std::array<float, 3> gain{1.0F, 1.0F, 1.0F};
     const bool dc_ok = read_vec4(cb_bytes, base_off, dc) && compute_wb_gain(dc, mix_strength, gain);
     if (!dc_ok) {
         if (!has_fallback) {
-            return;
+            return false;
         }
         gain = fallback_gain;
     }
@@ -93,6 +93,7 @@ void neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float 
     for (std::size_t i = 0; i < kSphBands; ++i) {
         apply_gain_vec4(cb_bytes, base_off + static_cast<unsigned long>(i) * 16UL, gain);
     }
+    return true;
 }
 
 float compute_mood_strength(const std::array<float, 4>& day_night, const std::array<float, 4>& wet) {
@@ -134,14 +135,20 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
             read_vec4(cb_bytes, offs.cb_light0_diff, sun) && compute_wb_gain(sun, strength * 0.85F, sun_gain);
         if (has_sun) {
             apply_gain_vec4(cb_bytes, offs.cb_light0_diff, sun_gain);
+            backup.mutated = true;
         }
         std::array<float, 4> amb{};
         std::array<float, 3> amb_gain{1.0F, 1.0F, 1.0F};
         if (read_vec4(cb_bytes, offs.cb_ambient, amb) && compute_wb_gain(amb, strength * 0.65F, amb_gain)) {
             apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
+            backup.mutated = true;
         }
-        neutralize_sh_probe(cb_bytes, offs.cb_sph_all, strength * 0.90F, sun_gain, has_sun);
-        neutralize_sh_probe(cb_bytes, offs.cb_sph_fill, strength * 0.90F, sun_gain, has_sun);
+        if (neutralize_sh_probe(cb_bytes, offs.cb_sph_all, strength * 0.90F, sun_gain, has_sun)) {
+            backup.mutated = true;
+        }
+        if (neutralize_sh_probe(cb_bytes, offs.cb_sph_fill, strength * 0.90F, sun_gain, has_sun)) {
+            backup.mutated = true;
+        }
     }
 
     if (has_wet && cfg.wet_override >= 1U && cfg.wet_override <= 3U) {
@@ -150,6 +157,7 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
             wet[1] = 0.75F;
         }
         write_vec4(cb_bytes, offs.cb_wet_params, wet);
+        backup.mutated = true;
     }
     if (offs.cb_dirty >= kPerFrameCbSize && offs.cb_dirty < kPerFrameCbGuardSize) {
         cb_bytes[offs.cb_dirty] = 1U;

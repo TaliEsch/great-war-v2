@@ -23,6 +23,7 @@ struct LightWbOffsets {
 
 struct LightWbBackup {
     bool valid = false;
+    bool mutated = false;
     std::array<unsigned char, kLightSliceBytes> light_slice{};
     std::array<unsigned char, 16> wet_slice{};
 };
