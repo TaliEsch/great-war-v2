@@ -1265,11 +1265,11 @@ end
 ---Validate persisted V2/Core scars rule state on load and after every step.
 ---@param state V2ScarsState
 ---@param cfg ScarsData
----@param _round integer
+---@param round integer
 ---@param util V2Util
 ---@return boolean
-function scars.valid(state, cfg, _round, util)
-    if type(state) ~= 'table' then
+function scars.valid(state, cfg, round, util)
+    if type(state) ~= 'table' or not util.integer(round, 0, 9999) then
         return false
     end
     local saved = state.book

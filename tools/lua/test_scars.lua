@@ -221,7 +221,7 @@ local function test_placement_rear_graves_and_fifo_ring()
         campaign_seed = 77,
         profile = 'normal',
         season = 'Winter',
-        is_rear_cell = function(_c, r)
+        is_rear_cell = function(_, r)
             return r <= 2
         end,
     })
