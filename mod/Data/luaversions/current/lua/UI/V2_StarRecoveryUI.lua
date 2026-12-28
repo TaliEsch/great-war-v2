@@ -649,14 +649,14 @@ local function ensure_region_signal_bound()
         return true
     end
     local api = resolve_game_api()
-    local ok_sig = api
-        and type(api.Register_Global_Signal) == 'function'
-        and pcall(api.Register_Global_Signal, 'StrategicRegionSelected', on_region_selected)
-    if ok_sig then
-        region_signal_registered = true
-        return true
+    if not api or type(api.Register_Global_Signal) ~= 'function' then
+        return false
     end
-    return false
+    -- GameSignals returns a registration reference (also when queued) or nil on refusal.
+    -- Don't latch an early failed bind and lose every selection after the next attach.
+    local ok, ref = pcall(api.Register_Global_Signal, 'StrategicRegionSelected', on_region_selected)
+    region_signal_registered = ok and not not ref
+    return region_signal_registered
 end
 
 ---@param info_ref any

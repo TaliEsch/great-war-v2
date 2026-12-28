@@ -368,6 +368,7 @@ local function make_ui_harness()
         end,
         Register_Global_Signal = function(sig, fn)
             h.signals[sig] = fn
+            return { handler = fn }
         end,
         Get_Object_Type_Name = function(obj)
             return obj.type_name
@@ -496,6 +497,28 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     env.PGGame = orig_pg
     env.Unregister_GUI_Event_Signal = orig_unreg
     StarUI._reset_for_test()
+end
+
+local function test_retry_refused_region_signal()
+    local env = getfenv(0)
+    local original = env.PGGame
+    local h, api = make_ui_harness()
+    env.PGGame = api
+    StarUI._reset_for_test()
+    local scene = h.make_strategic_scene()
+    local register = api.Register_Global_Signal
+    api.Register_Global_Signal = function()
+        return nil
+    end
+    expect(not StarUI.attach(scene), 'unbound selection signal is not a live campaign panel')
+    expect(not StarUI.get_active_state() and #h.sent_to_server == 0, 'no orphaned forecast request')
+    api.Register_Global_Signal = register
+    expect(StarUI.attach(scene), 'next scene load can bind the signal')
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    local state = assert(StarUI.get_active_state())
+    expect(state.selected_region == 19 and #h.net_handlers == 1, 'single listener recovers selection')
+    StarUI._reset_for_test()
+    env.PGGame = original
 end
 
 local function test_inline_reply_and_rejected_label_move()
@@ -1131,6 +1154,7 @@ test_codec_and_heatmap_proxy()
 test_unknown_month_is_not_quiet()
 test_non_overlapping_geometry()
 test_client_ui_lifecycle_visibility_and_invalidation()
+test_retry_refused_region_signal()
 test_inline_reply_and_rejected_label_move()
 test_client_ui_scene_link_reload_and_unhidden()
 test_hidden_layout_retries_same_click_and_badge_guards()
