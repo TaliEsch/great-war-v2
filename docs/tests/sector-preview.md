@@ -1,6 +1,6 @@
 # Can I see where the trench will fit?
 
-At Verdun the player saw a white preview and [lost the order without paying](held-ground.md). That proved the old refusal, not a useful preview. On Bellicourt a Basic trench should turn orange as it crosses into the protected sector, well before it reaches the flag.
+At Verdun the player saw a white preview and [lost the order without paying](held-ground.md). That proved the old refusal, not a useful preview. On Bellicourt the grid should turn orange and the Basic trench red as it crosses into the protected sector, well before it reaches the flag.
 
 ## One comparison at deployment
 
@@ -21,3 +21,11 @@ First compare the painted grid **and** the trench itself with stock forbidden gr
 Before spending, compare the snapped previews in order: X, home, Y and the same X again. Use the live coordinates and sectors, not a guess from the picture. Without a match, skip both clicks. Otherwise try X once. Look for no trench, debit or refund. Only after a clean refusal, buy once at home. Match the new trench to the exact price paid. A click stopped at the preview does not prove a server order was intercepted.
 
 Leave before Begin. Restore the mod list. This checks one kind of construction, not sales, upgrades or a campaign return.
+
+## 28 December · previews without a purchase
+
+The default trenches took Supply from 6,750 to 6,738. The player selected a horizontal Basic trench for 2. Frame 17 shows the game's own refusal on no man's land. Frames 18 and 21 show the same orange grid and red trench at the two attempts over X. In between, the home and Y previews were white on a blue grid (19 and 20). The balance stayed at 6,738 through all four hovers. A hover costs nothing.
+
+The live comparison stopped before authorising a purchase. Neither the refused click nor the paid control was tried. This is **not** evidence of a sector-only server refusal. [P233e](held-ground.md) caught a real build order, but only inside the old circle.
+
+On the next suitable **ordinary campaign** return, record the field heading and the held flag. Pick otherwise legal ground wholly in the marked sector, beyond all carried circles. Try one Basic trench. Compare the snapped position, Supply, works and server orders before and after. A red preview and no order reaching the server can establish client prevention only. Do not force an order or repeat this skirmish.

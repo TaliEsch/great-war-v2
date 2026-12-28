@@ -136,7 +136,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.28 candidate has 46 fixed battlefields in fourteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Next evidence:** Compare the held-sector preview and the actual price of a Basic trench on each side of the limit at Bellicourt. On a normal campaign visit to custom ground, look for the field name and check a held sector outside the circle if the opportunity arises. No separate heading or settings drill. No launch clearance from this ledger.
+**Next evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt skirmish. No separate heading or settings drill. No launch clearance from this ledger.
 
 ## Latest results · 24 Dec UTC
 
@@ -217,6 +217,8 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 **Daily integrated build · 22 Dec trial cancelled · no freeze or fixed final deadline.** Keep all eight and maps in scope as backlog, not simultaneous designs. A skirmish does not verify a campaign feature. Play-tests run in play-test workers via `../real-game-run` (AGENTS, owner 16 Dec). At risk: precise physical damage replay, permanent point control and the cross-battle state bridge. No full railway simulator or per-unit XP system forecast.
 
 ## Known debt
+
+- [Bezonvaux](maps/bezonvaux/README.md), Thionville depth 1. Next time this field changes, check the 3,842 open wet cells outside the reserve on the Allied bank. Start at (+8240, −14020). Block deep water and slow the shallows as at Ornes. Check the joins and paid starts again before replacing the field.
 
 - #932, medium. The [La Caure search point](maps/longwy/d1-places.json) falls between the lines. Keep it on the period farm rather than moving it to a different fork. Neither pass could place a building. The [hollow stays open](maps/crest-saves.md).
 
