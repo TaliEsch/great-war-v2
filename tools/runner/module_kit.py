@@ -55,6 +55,7 @@ def module_examples(root):
         require(out[f"examples/{number}/{dll}"].startswith(b"MZ"))
         manifest = json.loads(out[f"examples/{number}/tgwv2_dll.json"].decode("utf8"), object_pairs_hook=module_unique)
         require(manifest["mod_id"] == name and manifest["dll"] == dll)
+        require(type(manifest["target_build"]) is int and type(manifest["abi"]) is int)
         require(manifest["target_build"] == MODULE_BUILD and manifest["abi"] == 1)
         require(set(manifest) == {"mod_id", "name", "version", "dll", "target_build", "abi"})
     return dict(sorted(out.items()))
@@ -88,6 +89,8 @@ def module_choices(raw, examples, enabled):
         row = rows[number]
         require(row["mod_id"] == name and row["enabled"] is enabled)
         require(row["sha256"] == digest(examples[f"examples/{number}/{dll}"]))
+    # Requires the loader that disables an add-on on init refusal and the UI
+    # that preserves that reason. Never work around an older loader by clicking it off.
     states = ("pending_on", "pending_on") if enabled else ("pending_off", "init_failed")
     require((rows["2001"]["status"], rows["2002"]["status"]) == states)
 

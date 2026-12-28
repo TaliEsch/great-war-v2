@@ -10,6 +10,8 @@ PREVIOUS_GRID = "fd53f0f2a1841131fb017e86e0d276e5ff88974233f9c0de2c00f9de4161f3a
 MENU = r"""
 MODULE_RUN = "P239a"
 MODULE_LUA = "V2_TEST/Data/luaversions/current/lua/"
+# Menu-only manifest: the seal uses plain _manifest with a General TEST title,
+# not the illustrated campaign _test_identity. No TheGreatWar_Mod.jpg here.
 MODULE_FILES = sorted([
     "V2_TEST/TheGreatWar_Mod.xml", "V2_TEST/Data/XML/ModConfig.xml", "V2_TEST/Data/Text/V2.csv",
     *(MODULE_LUA + name + ".lua" for name in (
@@ -59,12 +61,18 @@ def module_store(root, visit):
     folder = root / "store"
     files = {path.name for path in folder.iterdir()}
     # No pending boot/client latch, failure sentinel, temporary file or extra preference.
-    require({MODULE_CHOICES, MODULE_PREFS} <= files <= {MODULE_CHOICES, MODULE_PREFS, MODULE_REPORT})
+    expected = {MODULE_CHOICES, MODULE_PREFS}
+    if visit == 2:
+        expected.add(MODULE_REPORT)
+    require(files == expected)
     rows = {name: regular(folder / name, MODULE_STORE_LIMIT) for name in files}
     module_preferences(rows[MODULE_PREFS])
     module_choices(rows[MODULE_CHOICES], module_examples(root), visit == 1)
     if visit == 2:
-        require(b"mod=example_broken status=init_failed" in rows[MODULE_REPORT])
+        events = [line.partition(b" detail=")[0] for line in rows[MODULE_REPORT].splitlines()
+                  if line.startswith(b"[TGWV2] mod=")]
+        require(sorted(events) == [b"[TGWV2] mod=example_broken status=init_failed",
+                                   b"[TGWV2] mod=example_hello status=loaded"])
     return rows
 
 

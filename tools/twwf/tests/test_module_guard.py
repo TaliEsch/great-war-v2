@@ -104,7 +104,10 @@ class ColdVisits(unittest.TestCase):
         (store / module_kit.MODULE_CHOICES).write_text(json.dumps({"mods": rows}))
         (store / module_kit.MODULE_PREFS).write_text('{"schema":1,"ui":{"do_not_show_dll_warning":false},"mods":{}}')
         if visit != 1:
-            (store / module_kit.MODULE_REPORT).write_text("[TGWV2] mod=example_broken status=init_failed\n")
+            (store / module_kit.MODULE_REPORT).write_text(
+                "[TGWV2] mod=example_hello status=loaded detail=1.0\n"
+                "[TGWV2] mod=example_broken status=init_failed detail=tgwv2_workshop_init_returned_0\n"
+            )
 
     def test_binding_before_publish_matches_guarded_checkpoints(self):
         # The operator can independently check the signed source without invoking the stager.
@@ -189,6 +192,90 @@ class ColdVisits(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.main(["checkpoint", "2"])
         self.main(["uninstall", "--unexpected-grid-exit"])
+        self.stager.stock()
+
+    def test_refuse_even_when_bad_payload_was_repinned(self):
+        for leaf, old, new in (
+            (module_kit.MODULE_SPEC, b"allow_steam_restart=0", b"allow_steam_restart=1"),
+            (f"{fixture.MODS}/client_host.spec", b"enable_held_ground=0", b"enable_held_ground=1"),
+            (f"{fixture.MODS}/client_host.spec", b"enable_scars=0", b"enable_scars=1"),
+            (f"{fixture.MODS}/bridge.spec", b"log_only=0", b"log_only=1"),
+            ("examples/2002/tgwv2_dll.json", b'"abi": 1', b'"abi": true'),
+            ("examples/2001/tgwv2_dll.json", b"17044257", b"17044257.0"),
+        ):
+            path = self.root / leaf
+            original = path.read_bytes()
+            self.assertIn(old, original)
+            wrong = original.replace(old, new)
+            path.write_bytes(wrong)
+            pin = fixture.grid.grid_pin(RUN, self.args[-3], self.hashes | {leaf: digest(wrong)})
+            receipt = self.root / "pin"
+            receipt.chmod(0o600)
+            receipt.write_bytes(pin)
+            receipt.chmod(0o400)
+            with self.subTest(leaf=leaf, value=new), self.assertRaises(ValueError):
+                module_kit.module_source(self.root, fixture.SERVER, self.base, self.args[-3], digest(pin))
+            path.write_bytes(original)
+        self.stager.stock()
+
+    def reject_checkpoint(self, visit):
+        with self.assertRaises(ValueError):
+            self.main(["checkpoint", str(visit)])
+        self.assertFalse((self.base / f"visit{visit}").exists())
+        self.assertTrue((self.base / "loader" / SERVER_LOG).is_file())
+
+    def test_no_early_report_or_visit_out_of_order(self):
+        self.main(self.args)
+        self.cold(1)
+        self.stager.registry.write_bytes(self.stager.off)
+        self.reject_checkpoint(1)
+        self.cold(1)
+        report = self.base / "store" / module_kit.MODULE_REPORT
+        report.touch()
+        self.reject_checkpoint(1)
+        self.cold(2)
+        self.reject_checkpoint(2)
+        self.main(["uninstall", "--unexpected-grid-exit"])
+        self.stager.stock()
+
+    def test_both_real_outcomes_required_once(self):
+        self.main(self.args)
+        self.cold(1)
+        self.main(["checkpoint", "1"])
+        self.cold(2)
+        report = self.base / "store" / module_kit.MODULE_REPORT
+        data = report.read_bytes()
+        report.unlink()
+        self.reject_checkpoint(2)
+        for malformed in (
+            b"",
+            data.replace(b"init_failed", b"loaded"),
+            data.replace(b"loaded", b"missing"),
+            data + data,
+        ):
+            report.write_bytes(malformed)
+            self.reject_checkpoint(2)
+        report.write_bytes(data)
+        choices = self.base / "store" / module_kit.MODULE_CHOICES
+        raw = json.loads(choices.read_bytes())
+        raw["mods"][-1]["enabled"] = True
+        choices.write_text(json.dumps(raw))
+        self.reject_checkpoint(2)
+        self.main(["uninstall", "--unexpected-grid-exit"])
+        self.stager.stock()
+
+    def test_publish_failure_rolls_back_menu(self):
+        with self.stager.interrupt(self.api["MARKER"], self.api["game"]), self.assertRaises(OSError):
+            self.main(self.args)
+        self.stager.stock()
+
+    def test_interrupted_module_withdrawal_is_recoverable(self):
+        self.main(self.args)
+        with self.stager.interrupt("withdrawn"), self.assertRaises(OSError):
+            self.main(["uninstall"])
+        self.assertTrue(self.api["STATE_FILE"].is_file())
+        self.assertFalse((self.api["game"] / self.api["ENTRY"]).exists())
+        self.main(["uninstall"])
         self.stager.stock()
 
 
