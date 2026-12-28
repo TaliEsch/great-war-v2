@@ -2,22 +2,29 @@
 -- lead 12:43 negative controls, realistic stock per-company PlayerAttributes non-double-counting,
 -- keyed reserve-counter idempotency, and `V2_BestAI_Tactical.lua` host integration (startup,
 -- mid-battle save hydration, and rollback). Supports `player_front.replay` `front` args.
-local fixture, confirm = dofile('tools/lua/harness.lua')
+local function cli_arg(index)
+    return type(arg) == 'table' and type(arg[index]) == 'string' and arg[index] or ''
+end
+
+local mod_lua = cli_arg(1) ~= '' and cli_arg(1) or 'mod/Data/luaversions/current/lua/'
+local is_front_mode = cli_arg(3) == 'front'
 local Mocks = dofile('tools/lua/engine_mocks.lua')
-local mod_lua = (type(arg) == 'table' and type(arg[1]) == 'string' and arg[1] ~= '') and arg[1]
-    or 'mod/Data/luaversions/current/lua/'
-local load_mod, make_env = fixture((type(arg) == 'table' and arg[2] or ''):match('.+'))
-local is_front_mode = (type(arg) == 'table' and arg[3] == 'front')
+local fixture, confirm = dofile('tools/lua/harness.lua')
+local load_mod, make_env = fixture(cli_arg(2):match('.+'))
 
-local UnitTraitsData = load_mod(mod_lua .. 'V2/Mechanics/unit_traitsData.lua', make_env())
-local UnitTraits = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_UnitTraits.lua', make_env())
-local Defense = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_Defense.lua', make_env())
-local OTTData = load_mod(mod_lua .. 'V2/Mechanics/ott_unit_traitsData.lua', make_env())
-local OTT = load_mod(mod_lua .. 'AI/V2_Strategies/V2_AI_OTTUnitTraits.lua', make_env())
+local function load_mod_lua(rel_path, env)
+    return load_mod(mod_lua .. rel_path, env or make_env())
+end
 
+local OTTData = load_mod_lua('V2/Mechanics/ott_unit_traitsData.lua')
+local OTT = load_mod_lua('AI/V2_Strategies/V2_AI_OTTUnitTraits.lua')
+local UnitTraitsData = load_mod_lua('V2/Mechanics/unit_traitsData.lua')
+local UnitTraits = load_mod_lua('AI/V2_Strategies/V2_AI_UnitTraits.lua')
+local Defense = load_mod_lua('AI/V2_Strategies/V2_AI_Defense.lua')
+
+OTT.set_config(OTTData)
 UnitTraits.set_config(UnitTraitsData)
 Defense.set_unit_traits(UnitTraits)
-OTT.set_config(OTTData)
 
 local function reset_registry()
     UnitTraits.clear_registered_traits()
@@ -361,10 +368,11 @@ local function boot_tactical_host(ott_enabled)
         return default or 0
     end
     local env = make_env()
-    Mocks.bind_tactical_env(env, world, function(name)
-        return load_mod(mod_lua .. string.gsub(name, '%.', '/') .. '.lua', env)
-    end)
-    load_mod(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    local function require_mod(mod_name)
+        return load_mod_lua(string.gsub(mod_name, '%.', '/') .. '.lua', env)
+    end
+    Mocks.bind_tactical_env(env, world, require_mod)
+    load_mod_lua('AI/V2_BestAI_Tactical.lua', env)
     ---@type table?
     local captured = nil
     confirm(env.V2_RegisterUnitTraitsHook(function(traits)
