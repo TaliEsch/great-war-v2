@@ -743,6 +743,11 @@ local function valid_grid_header(grid, data)
     return frame, nil
 end
 
+---@param grid ScarGrid
+---@param frame ScarFrame
+---@param data ScarsData
+---@return table?
+---@return string?
 local function collect_encoded_cells(grid, frame, data)
     local cols = math.ceil((frame.half_x * 2) / data.cell_size)
     local rows = math.ceil((frame.half_y * 2) / data.cell_size)
@@ -751,6 +756,7 @@ local function collect_encoded_cells(grid, frame, data)
         if type(cell) ~= 'table' then
             return nil, 'bad_cell'
         end
+        ---@cast cell ScarCell
         local c, r = parse_cell_key(k)
         if not (c and r and c >= 0 and c < cols and r >= 0 and r < rows) then
             return nil, 'bad_cell'
