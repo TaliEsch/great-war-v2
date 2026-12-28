@@ -1,0 +1,1554 @@
+{
+  "schema_version": "1.1",
+  "map_id": "luneville-d1",
+  "leaf": "V2_LUNEVILLE_D1_EMBERMENIL_PARROY_1916",
+  "region": {
+    "slug": "luneville",
+    "name": "Lunéville",
+    "region_id": 101,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 245,
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "Emberménil and the Forêt de Parroy",
+  "previous_map": "luneville-d0",
+  "battle_summary": "The D19 approach divides at Emberménil. Follow the valley shelf along D161 or work round under the 311 m Parroy crest towards Mont Laval.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_bounds_xy": [
+      [
+        -12440,
+        -15520
+      ],
+      [
+        12440,
+        15520
+      ]
+    ],
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "full_bounds_xy": [
+      [
+        -13660,
+        -16760
+      ],
+      [
+        13660,
+        16760
+      ]
+    ],
+    "corridor_y_center": 16000,
+    "origin_en_epsg2154": [
+      972879.541,
+      6844160.807
+    ],
+    "vertical_scale": 0.16,
+    "z_min_m": 237.51
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [
+        -2380,
+        -10780
+      ],
+      "elevation_m": 259.2,
+      "reason": "The captured terrace now covers the approach to Emberménil from the east."
+    },
+    "N": {
+      "xy": [
+        -4300,
+        11620
+      ],
+      "elevation_m": 254.9,
+      "reason": "The shelf behind the orchard hollow overlooks the lower approaches without sitting on the D161 crossing."
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [
+          -7780,
+          -5480
+        ],
+        "elevation_m": 260.8,
+        "reason": "The first houses command the split between the village street and the road up to Parroy."
+      },
+      "B": {
+        "xy": [
+          3890,
+          -4970
+        ],
+        "elevation_m": 286.8,
+        "reason": "Hold the bend below the crest to turn the flank of anyone defending the street."
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [
+          -7500,
+          6250
+        ],
+        "elevation_m": 257.8,
+        "reason": "The low spur beyond the D161 fork covers the way to the Vaudrecourt crossing."
+      },
+      "Y": {
+        "xy": [
+          3920,
+          6100
+        ],
+        "elevation_m": 261.6,
+        "reason": "On the open side of Mont Laval, this post watches troops emerging from the wood."
+      }
+    }
+  },
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S1",
+        "edge": "south",
+        "xy": [
+          -6700,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S2",
+        "edge": "south",
+        "xy": [
+          1760,
+          -15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S3",
+        "edge": "west",
+        "xy": [
+          -11400,
+          -4030
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S4",
+        "edge": "east",
+        "xy": [
+          11800,
+          -3980
+        ],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N1",
+        "edge": "north",
+        "xy": [
+          -7500,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N2",
+        "edge": "north",
+        "xy": [
+          2200,
+          15000
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N3",
+        "edge": "west",
+        "xy": [
+          -11400,
+          4600
+        ],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N4",
+        "edge": "east",
+        "xy": [
+          11800,
+          4860
+        ],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "front_lines": [
+    [
+      -12440,
+      -3010,
+      2750
+    ],
+    [
+      -9400,
+      -2910,
+      2850
+    ],
+    [
+      -6400,
+      -2600,
+      3160
+    ],
+    [
+      -3200,
+      -2680,
+      3080
+    ],
+    [
+      0,
+      -2800,
+      2960
+    ],
+    [
+      3300,
+      -2970,
+      2790
+    ],
+    [
+      6400,
+      -3120,
+      2640
+    ],
+    [
+      9400,
+      -3040,
+      2720
+    ],
+    [
+      12440,
+      -2890,
+      2870
+    ]
+  ],
+  "firing_banks": {
+    "A": [
+      -5740,
+      -5180
+    ],
+    "B": [
+      1460,
+      -4380
+    ],
+    "X": [
+      -6700,
+      4420
+    ],
+    "Y": [
+      2420,
+      5220
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "D19 · Emberménil",
+      "pts_xy": [
+        [
+          13660,
+          -7680
+        ],
+        [
+          13060,
+          -7200
+        ],
+        [
+          12420,
+          -6360
+        ],
+        [
+          12100,
+          -6040
+        ],
+        [
+          10380,
+          -5200
+        ],
+        [
+          8300,
+          -4480
+        ],
+        [
+          7300,
+          -3920
+        ],
+        [
+          6460,
+          -3480
+        ],
+        [
+          5940,
+          -3360
+        ],
+        [
+          5140,
+          -3520
+        ],
+        [
+          2500,
+          -4480
+        ],
+        [
+          1100,
+          -4880
+        ],
+        [
+          100,
+          -4920
+        ],
+        [
+          -1340,
+          -4400
+        ],
+        [
+          -2300,
+          -4160
+        ],
+        [
+          -3660,
+          -4080
+        ],
+        [
+          -5420,
+          -4200
+        ],
+        [
+          -7180,
+          -4480
+        ],
+        [
+          -8260,
+          -4560
+        ],
+        [
+          -8980,
+          -4800
+        ],
+        [
+          -9060,
+          -5440
+        ],
+        [
+          -10140,
+          -5680
+        ],
+        [
+          -11300,
+          -6120
+        ],
+        [
+          -12380,
+          -6040
+        ],
+        [
+          -12620,
+          -6560
+        ],
+        [
+          -13660,
+          -6960
+        ]
+      ],
+      "width_u": 280,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R02",
+      "name": "D185",
+      "pts_xy": [
+        [
+          -12380,
+          -6040
+        ],
+        [
+          -12460,
+          -7320
+        ],
+        [
+          -12180,
+          -8040
+        ],
+        [
+          -11980,
+          -8680
+        ],
+        [
+          -11660,
+          -10040
+        ],
+        [
+          -11420,
+          -11200
+        ],
+        [
+          -11060,
+          -13560
+        ],
+        [
+          -10500,
+          -15360
+        ],
+        [
+          -10520,
+          -16340
+        ],
+        [
+          -10462.5,
+          -16760.0
+        ]
+      ],
+      "width_u": 220,
+      "source": "IGN État-major 1820–1866",
+      "class": "tertiary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R03",
+      "name": "Xousse – Emberménil",
+      "pts_xy": [
+        [
+          0,
+          -16760
+        ],
+        [
+          -940,
+          -16220
+        ],
+        [
+          -1420,
+          -15640
+        ],
+        [
+          -2020,
+          -15180
+        ],
+        [
+          -2860,
+          -14300
+        ],
+        [
+          -3500,
+          -13920
+        ],
+        [
+          -4880,
+          -13480
+        ],
+        [
+          -5120,
+          -13160
+        ],
+        [
+          -5280,
+          -11680
+        ],
+        [
+          -5440,
+          -10840
+        ],
+        [
+          -5760,
+          -10260
+        ],
+        [
+          -7480,
+          -8460
+        ],
+        [
+          -8220,
+          -7840
+        ]
+      ],
+      "width_u": 220,
+      "source": "IGN État-major 1820–1866",
+      "class": "tertiary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R12",
+      "name": "Amis meadow approach",
+      "pts_xy": [
+        [
+          -13660,
+          -11080
+        ],
+        [
+          -12660,
+          -11200
+        ],
+        [
+          -11420,
+          -11200
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R13",
+      "name": "D185 meadow fork",
+      "pts_xy": [
+        [
+          -13660,
+          -15960
+        ],
+        [
+          -12140,
+          -16280
+        ],
+        [
+          -11320,
+          -16300
+        ],
+        [
+          -10520,
+          -16340
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R14",
+      "name": "D19 · Xousse edge",
+      "pts_xy": [
+        [
+          13660,
+          -11960
+        ],
+        [
+          13420,
+          -13000
+        ],
+        [
+          13380,
+          -15440
+        ],
+        [
+          13457.6,
+          -16760.0
+        ]
+      ],
+      "width_u": 280,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R15",
+      "name": "Xousse spring lane",
+      "pts_xy": [
+        [
+          12804.0,
+          -16760.0
+        ],
+        [
+          12780,
+          -16520
+        ],
+        [
+          11060,
+          -15760
+        ],
+        [
+          10580,
+          -16040
+        ],
+        [
+          8500,
+          -16480
+        ],
+        [
+          7870,
+          -15460
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "fade_end": true,
+      "fade_reason": "IGN État-major 1820–66: the R14 branch reaches the meadow above the Xousse brook. No lane identified across the water.",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R17",
+      "name": "D161",
+      "pts_xy": [
+        [
+          -8980,
+          -4800
+        ],
+        [
+          -9220,
+          -3840
+        ],
+        [
+          -9500,
+          -2480
+        ],
+        [
+          -9820,
+          -1280
+        ],
+        [
+          -10180,
+          -280
+        ],
+        [
+          -9540,
+          480
+        ],
+        [
+          -9060,
+          1760
+        ],
+        [
+          -9020,
+          3160
+        ],
+        [
+          -9020,
+          5000
+        ],
+        [
+          -9060,
+          6520
+        ],
+        [
+          -9140,
+          8120
+        ],
+        [
+          -9900,
+          8680
+        ],
+        [
+          -9900,
+          9360
+        ],
+        [
+          -9620,
+          10400
+        ],
+        [
+          -9580,
+          11380
+        ],
+        [
+          -9300,
+          12920
+        ],
+        [
+          -9620,
+          14920
+        ],
+        [
+          -9450.2,
+          16760.0
+        ]
+      ],
+      "width_u": 280,
+      "source": "IGN État-major 1820–1866",
+      "class": "secondary",
+      "surface": "macadam"
+    },
+    {
+      "id": "R18",
+      "name": "Amis path bridge",
+      "pts_xy": [
+        [
+          -11980,
+          -8680
+        ],
+        [
+          -11460,
+          -8840
+        ],
+        [
+          -10930,
+          -8900
+        ],
+        [
+          -10660,
+          -8880
+        ],
+        [
+          -9700,
+          -8640
+        ],
+        [
+          -8980,
+          -8120
+        ],
+        [
+          -8220,
+          -7840
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R19",
+      "name": "Emberménil village approach",
+      "pts_xy": [
+        [
+          -8980,
+          -4800
+        ],
+        [
+          -8540,
+          -5480
+        ],
+        [
+          -8180,
+          -7000
+        ],
+        [
+          -8220,
+          -7840
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R20",
+      "name": "Mont Laval",
+      "pts_xy": [
+        [
+          -9020,
+          5000
+        ],
+        [
+          -7340,
+          5400
+        ],
+        [
+          -5500,
+          5440
+        ],
+        [
+          -3300,
+          5440
+        ],
+        [
+          -1820,
+          5200
+        ],
+        [
+          -900,
+          4840
+        ],
+        [
+          180,
+          4000
+        ],
+        [
+          980,
+          3840
+        ],
+        [
+          3340,
+          3640
+        ],
+        [
+          4340,
+          4560
+        ],
+        [
+          5780,
+          4720
+        ],
+        [
+          6900,
+          4840
+        ],
+        [
+          7700,
+          4440
+        ],
+        [
+          9100,
+          4840
+        ],
+        [
+          10980,
+          5400
+        ],
+        [
+          12260,
+          5720
+        ],
+        [
+          13660,
+          5400
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R21",
+      "name": "Laval ride",
+      "pts_xy": [
+        [
+          10980,
+          5400
+        ],
+        [
+          10580,
+          3520
+        ],
+        [
+          10460,
+          2560
+        ],
+        [
+          10420,
+          -640
+        ],
+        [
+          10260,
+          -1760
+        ],
+        [
+          10540,
+          -2760
+        ],
+        [
+          11220,
+          -3760
+        ],
+        [
+          11580,
+          -4800
+        ],
+        [
+          12100,
+          -6040
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R22",
+      "name": "Forest skirt",
+      "pts_xy": [
+        [
+          -900,
+          4840
+        ],
+        [
+          -460,
+          7640
+        ],
+        [
+          -20,
+          9680
+        ],
+        [
+          420,
+          10720
+        ],
+        [
+          1180,
+          11800
+        ],
+        [
+          1260,
+          12800
+        ],
+        [
+          740,
+          14120
+        ],
+        [
+          180,
+          15120
+        ],
+        [
+          -340,
+          16760
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R22E",
+      "name": "Forest skirt",
+      "pts_xy": [
+        [
+          5221.2,
+          16760.0
+        ],
+        [
+          5940,
+          15840
+        ],
+        [
+          6391.6,
+          16760.0
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    },
+    {
+      "id": "R29",
+      "name": "Laval fork",
+      "pts_xy": [
+        [
+          12260,
+          5720
+        ],
+        [
+          12860,
+          7560
+        ],
+        [
+          13660,
+          8760
+        ]
+      ],
+      "width_u": 120,
+      "source": "IGN État-major 1820–1866",
+      "class": "track",
+      "surface": "dirt"
+    }
+  ],
+  "streams": [
+    {
+      "name": "Amis",
+      "kind": "stream",
+      "width_u": 80,
+      "pts_xy": [
+        [
+          4260,
+          -6700
+        ],
+        [
+          3720,
+          -8160
+        ],
+        [
+          3500,
+          -8920
+        ],
+        [
+          2700,
+          -10080
+        ],
+        [
+          2360,
+          -10680
+        ],
+        [
+          2000,
+          -11860
+        ],
+        [
+          1580,
+          -12040
+        ],
+        [
+          1640,
+          -13140
+        ],
+        [
+          1460,
+          -13500
+        ],
+        [
+          1000,
+          -13760
+        ],
+        [
+          420,
+          -14920
+        ],
+        [
+          540,
+          -15620
+        ],
+        [
+          380,
+          -15980
+        ],
+        [
+          0,
+          -16760
+        ],
+        [
+          -9912.6,
+          -16760.0
+        ],
+        [
+          -9980,
+          -16660
+        ],
+        [
+          -10040,
+          -16320
+        ],
+        [
+          -9960,
+          -15120
+        ],
+        [
+          -9640,
+          -14920
+        ],
+        [
+          -9980,
+          -13860
+        ],
+        [
+          -10680,
+          -13500
+        ],
+        [
+          -10540,
+          -12940
+        ],
+        [
+          -10720,
+          -12140
+        ],
+        [
+          -10780,
+          -11140
+        ],
+        [
+          -10940,
+          -10640
+        ],
+        [
+          -10740,
+          -10280
+        ],
+        [
+          -11220,
+          -9580
+        ],
+        [
+          -10930,
+          -8900
+        ],
+        [
+          -11200,
+          -8420
+        ],
+        [
+          -11640,
+          -7800
+        ],
+        [
+          -11520,
+          -7140
+        ],
+        [
+          -11760,
+          -7100
+        ],
+        [
+          -11300,
+          -6120
+        ],
+        [
+          -11650,
+          -5550
+        ],
+        [
+          -12620,
+          -3900
+        ],
+        [
+          -12830,
+          -2010
+        ],
+        [
+          -12860,
+          -360
+        ],
+        [
+          -12460,
+          700
+        ],
+        [
+          -12600,
+          1900
+        ],
+        [
+          -12300,
+          2750
+        ],
+        [
+          -12440,
+          3620
+        ],
+        [
+          -12400,
+          4990
+        ],
+        [
+          -11550,
+          7220
+        ],
+        [
+          -10990,
+          8000
+        ],
+        [
+          -10670,
+          9540
+        ],
+        [
+          -10540,
+          11220
+        ],
+        [
+          -11030,
+          12190
+        ],
+        [
+          -12070,
+          13670
+        ],
+        [
+          -12200,
+          14720
+        ],
+        [
+          -12130,
+          15580
+        ],
+        [
+          -12220,
+          16160
+        ],
+        [
+          -11993.3,
+          16760.0
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Village brook",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          -2820,
+          -5840
+        ],
+        [
+          -2860,
+          -7600
+        ],
+        [
+          -3060,
+          -8760
+        ],
+        [
+          -3460,
+          -9200
+        ],
+        [
+          -3940,
+          -9640
+        ],
+        [
+          -4900,
+          -10040
+        ],
+        [
+          -5620,
+          -10560
+        ],
+        [
+          -6420,
+          -11200
+        ],
+        [
+          -6980,
+          -11960
+        ],
+        [
+          -7660,
+          -12360
+        ],
+        [
+          -8340,
+          -12920
+        ],
+        [
+          -8860,
+          -13200
+        ],
+        [
+          -9580,
+          -13560
+        ],
+        [
+          -10100,
+          -13320
+        ],
+        [
+          -10540,
+          -12940
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "North head",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          60,
+          -11620
+        ],
+        [
+          140,
+          -13960
+        ],
+        [
+          420,
+          -14920
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Xousse hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          10340,
+          -13180
+        ],
+        [
+          9860,
+          -14060
+        ],
+        [
+          9400,
+          -14640
+        ],
+        [
+          8720,
+          -14980
+        ],
+        [
+          7640,
+          -15100
+        ],
+        [
+          6280,
+          -14760
+        ],
+        [
+          5200,
+          -15040
+        ],
+        [
+          4240,
+          -15360
+        ],
+        [
+          3600,
+          -15340
+        ],
+        [
+          2760,
+          -15620
+        ],
+        [
+          1920,
+          -15580
+        ],
+        [
+          380,
+          -15980
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Vaudrecourt",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          13660,
+          16740
+        ],
+        [
+          13040,
+          14820
+        ],
+        [
+          9100,
+          11590
+        ],
+        [
+          6870,
+          10650
+        ],
+        [
+          4150,
+          10970
+        ],
+        [
+          1350,
+          9450
+        ],
+        [
+          -190,
+          9870
+        ],
+        [
+          -2270,
+          12130
+        ],
+        [
+          -4710,
+          13270
+        ],
+        [
+          -5100,
+          14040
+        ],
+        [
+          -6420,
+          13120
+        ],
+        [
+          -6780,
+          11700
+        ],
+        [
+          -7840,
+          11350
+        ],
+        [
+          -9580,
+          11380
+        ],
+        [
+          -10540,
+          11220
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Orchard hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          1580,
+          1040
+        ],
+        [
+          820,
+          680
+        ],
+        [
+          -380,
+          720
+        ],
+        [
+          -1300,
+          320
+        ],
+        [
+          -1780,
+          360
+        ],
+        [
+          -2220,
+          200
+        ],
+        [
+          -3100,
+          520
+        ],
+        [
+          -4260,
+          1000
+        ],
+        [
+          -5180,
+          2400
+        ],
+        [
+          -5940,
+          3120
+        ],
+        [
+          -7540,
+          3000
+        ],
+        [
+          -7860,
+          2440
+        ],
+        [
+          -9020,
+          1840
+        ],
+        [
+          -9940,
+          1440
+        ],
+        [
+          -11060,
+          1000
+        ],
+        [
+          -12300,
+          800
+        ],
+        [
+          -12460,
+          700
+        ]
+      ],
+      "movement": "open"
+    },
+    {
+      "name": "Laval hollow",
+      "kind": "stream",
+      "width_u": 40,
+      "pts_xy": [
+        [
+          2660,
+          6400
+        ],
+        [
+          2140,
+          7000
+        ],
+        [
+          1860,
+          7880
+        ],
+        [
+          1220,
+          8480
+        ],
+        [
+          1350,
+          9450
+        ]
+      ],
+      "movement": "open"
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [
+        -2820,
+        -5840
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Emberménil brook — meadow head south of D19. Spring inferred from the mapped hollow, not a surveyed outlet."
+    },
+    {
+      "xy": [
+        60,
+        -11620
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Parroy spur rill — headwater east of the village brook. Spring inferred from the mapped hollow, not a surveyed outlet."
+    },
+    {
+      "xy": [
+        1580,
+        1040
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Orchard brook — meadow under the western end of Parroy. Spring inferred from the mapped hollow, not a surveyed outlet."
+    },
+    {
+      "xy": [
+        2660,
+        6400
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Mont Laval rill — hollow falling towards Vaudrecourt. Spring inferred from the mapped hollow, not a surveyed outlet."
+    },
+    {
+      "xy": [
+        4260,
+        -6700
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Ruisseau des Amis — head of the hollow below the eastern tongue of Parroy. Spring inferred from the mapped hollow, not a surveyed outlet."
+    },
+    {
+      "xy": [
+        10340,
+        -13180
+      ],
+      "kind": "spring",
+      "evidence": "IGN État-major 1820–66: Xousse brook — meadow below the bend in the eastern lane. Spring inferred from the mapped hollow, not a surveyed outlet."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 11.89,
+    "note": "Living woodland from the corrected État-major sheet. Unblocked brooks; verify dry road crossings against the finished curves."
+  }
+}
