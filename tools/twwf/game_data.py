@@ -388,7 +388,7 @@ EXTERNAL = {
     "COMPANY_Infantry_American_Raider COMPANY_Infantry_British_Flamethrower COMPANY_Infantry_British_Raider "
     "COMPANY_Infantry_Canadian_Raider COMPANY_Infantry_French_Flamethrower COMPANY_Infantry_French_Raider "
     "COMPANY_Infantry_German_Grenadier COMPANY_Infantry_German_Stormtrooper COMPANY_Infantry_Indian "
-    "COMPANY_Infantry_Indian_Raider "
+    "COMPANY_Infantry_Indian_Raider COMPANY_Tank_British_Whippet "
     "Unit_VEH_Tank_American_FT_00 Unit_VEH_Tank_American_FT_01 Unit_VEH_Tank_British_MkI_00 "
     "Unit_VEH_Tank_British_MkI_01 Unit_VEH_Tank_French_FT_00 Unit_VEH_Tank_French_FT_01 "
     "Unit_VEH_Tank_French_Heavy_00 Unit_VEH_Tank_German_Captured_MkIV_01 "
@@ -1665,7 +1665,8 @@ def _extra_local_calls(mod, calls):
     lua = mod / package.LUA
     return {
         str(lua / "MapScripts/V2_Handover.lua"): calls | HANDOVER_CALLS,
-        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS,
+        str(lua / "MapScripts/V2_Bread.lua"): calls | BREAD_CALLS | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
+        str(lua / "MapScripts/V2_Guided_German.lua"): calls | {"PGGame.Get_Campaign_Custom_Difficulty_Endless"},
         str(lua / "MapScripts/V2_Joints.lua"): calls | JOINT_CALLS,
         str(lua / "MapScripts/V2_FirstField.lua"): calls | FIELD_CALLS,
         str(lua / "MapScripts/V2_MarchOrders.lua"): calls

@@ -61,26 +61,27 @@ files['mod/Data/luaversions/current/lua/MapScripts/V2_Craters.lua'] = {
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Guided_German.lua'] = {
     globals = {'Main','V2_GuidedStart'},
-    read_globals = {'require', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name'}},
-        TGWStrategicEventManager = {fields = {StrategicEventsFaction2 = {fields = {
+    read_globals = {'require', PG = {fields = {'IsLoad'}}, PGGame = {fields = {'Get_Instance_Name','Get_Campaign_Custom_Difficulty_Endless'}},
+        TGWStrategicEventManager = {fields = {'StrategicEventsShared',StrategicEventsFaction2 = {fields = {
             EVENT_GUIDED_F2_CALAIS_CHAIN_05 = {read_only = false, fields = {'targetRegion','priority','requiredRegions'}},
             EVENT_GUIDED_F2_VERDUN_CHAIN_03 = {read_only = false}
         }}}}}
 }
 files['mod/Data/luaversions/current/lua/MapScripts/V2_Bread.lua'] = {
-    globals = {'Main','V2_BreadStock','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
+    globals = {'Main','V2_BreadStock','V2_ZonedStockRegion','V2_ZonedRegion','V2_BreadRuntime','V2_BreadHuman','V2_BreadSignal','V2_BreadShown',
                'V2_BreadClosed','V2_BreadReady','V2_BreadStart','V2_BreadPending','V2_BreadSeen',
                'V2_BreadBriefing','V2_BreadWait','V2_BreadTry','V2_BreadOrder','V2_BreadSending','V2_BreadUpdate','V2_BreadReport','V2_BreadDeliver'},
     read_globals = {'Create_Timer','Start_Timer','Is_Player_Human','Register_Global_Signal',
         'Unregister_Global_Signal',PG = {fields = {'IsLoad'}},
         PGServer = {fields = {'Server_Register_Strategic_Event_Popped_Up',
                              'Server_Register_Strategic_Event_Closed','Start_Strategic_Event'}},
-        PGGame = {fields = {'Get_Player_Faction','Get_Campaign_Game_Round','Get_Instance_Name',
+        PGGame = {fields = {'Get_Player_Faction','Get_Campaign_Game_Round','Get_Instance_Name','Get_Campaign_Custom_Difficulty_Endless',
                             'Get_Campaign_Date_Year','Get_Campaign_Date_Month','Get_Player_Currency',
                             'Get_Player_Strategic_Currency','Is_Object_Valid','Get_Object_ID'}},
-        TGWStrategicEventManager = {fields = {'PlayerID','PlayerFaction','PlayerTurnActive','TutorialActive',
+        TGWStrategicEventManager = {fields = {'StrategicEventsShared','PlayerID','PlayerFaction','PlayerTurnActive','TutorialActive',
             'StartingTurn','EventTurnTracker','IntroComplete','StoredPlayerEvents',
             'StrategicEventsList','ActivePrimaryMission','ActiveObjectiveEvents',
+            OnRegionOwnershipChanged = {read_only = false},
             StrategicEventsFaction1 = {fields = {EVENT_OBJ_F1_210 = {read_only = false}}},
             CampaignInstances = {fields = {'CAMPAIGN_STRATEGIC_ALLIES_01'}}}}
     }
