@@ -3752,6 +3752,7 @@ class SpecialistAudioTest(unittest.TestCase):
             b"<ModTypeText>TEXT_MOD_MANAGER_MOD_TYPE_SKIRMISH</ModTypeText>"
             b"</ModInfo></GreatWarMods>"
         )
+        bellicourt[package.CSV] = "TEXT ID,English\r\n".encode("utf-16")
         bellicourt[package.ART] = b"\xff\xd8\xff\xd9"
         return bellicourt
 
@@ -3811,8 +3812,7 @@ class SpecialistAudioTest(unittest.TestCase):
             objs_root = ET.fromstring(files[scars_look_test.OBJECTS_XML])
             self.assertTrue(all(n.get("Classification") == "Attachment" for n in objs_root))
             root = Path(tmp) / "V2"
-            xml_only = {k: v for k, v in files.items() if k.endswith(".xml")}
-            stage(root, xml_only)
+            stage(root, files)
             game_data.check_xml(root, None)
 
 
