@@ -11,6 +11,7 @@ local Registry = require('ModSettings.Registry')
 
 ---@class ModSettingsUiPrefs
 ---@field do_not_show_dll_warning boolean
+---@field last_ui_error string?
 
 ---@class DllModEntry
 ---@field mod_id string
@@ -41,6 +42,7 @@ local M = {}
 
 local MAX_BYTES = 65536
 local MAX_JSON_DEPTH = 32
+local MAX_UI_ERROR_LEN = 160
 local CORE_MOD_ID = 'tgwv2_core'
 local EMPTY_ARRAY_TAG = {}
 
@@ -478,23 +480,29 @@ function M.json_decode(raw)
 end
 
 ---@param bridge ModSettingsBridge?
----@return ModSettingsUiPrefs, table<string, table<string, any>>
+---@return ModSettingsUiPrefs, table<string, table<string, any>>, boolean
 local function read_settings_blob(bridge)
     local prefs = { do_not_show_dll_warning = false }
     local mods = {}
     if not bridge or type(bridge.Settings_Read) ~= 'function' then
-        return prefs, mods
+        return prefs, mods, true
     end
     local ok, raw = pcall(bridge.Settings_Read)
-    if not ok or type(raw) ~= 'string' or #raw == 0 then
-        return prefs, mods
+    if not ok then
+        return prefs, mods, false
+    end
+    if type(raw) ~= 'string' or #raw == 0 then
+        return prefs, mods, true
     end
     local doc = M.json_decode(raw)
     if type(doc) ~= 'table' then
-        return prefs, mods
+        return prefs, mods, false
     end
     if type(doc.ui) == 'table' then
         prefs.do_not_show_dll_warning = doc.ui.do_not_show_dll_warning == true
+        if type(doc.ui.last_ui_error) == 'string' and #doc.ui.last_ui_error > 0 then
+            prefs.last_ui_error = string.sub(doc.ui.last_ui_error, 1, MAX_UI_ERROR_LEN)
+        end
     end
     if type(doc.mods) == 'table' then
         for mod_id, kv in pairs(doc.mods) do
@@ -503,7 +511,7 @@ local function read_settings_blob(bridge)
             end
         end
     end
-    return prefs, mods
+    return prefs, mods, true
 end
 
 ---@param reg ModSettingsRegistry
@@ -578,11 +586,15 @@ function M.save_settings(reg, ui_prefs)
     if type(ui_prefs) == 'table' then
         do_not_show = ui_prefs.do_not_show_dll_warning == true
     end
+    local ui_doc = {
+        do_not_show_dll_warning = do_not_show,
+    }
+    if type(existing_prefs.last_ui_error) == 'string' and #existing_prefs.last_ui_error > 0 then
+        ui_doc.last_ui_error = existing_prefs.last_ui_error
+    end
     local doc = {
         schema = 1,
-        ui = {
-            do_not_show_dll_warning = do_not_show,
-        },
+        ui = ui_doc,
         mods = merge_mod_values(existing_mods, reg),
     }
     local payload, err = M.json_encode(doc)
@@ -597,6 +609,64 @@ function M.save_settings(reg, ui_prefs)
         return false, 'write_failed'
     end
     return true, nil
+end
+
+---Strip filesystem paths and control characters, bounding diagnostic text for mod_settings.json.
+---@param step string?
+---@param raw_err any
+---@return string
+function M.sanitize_ui_error(step, raw_err)
+    local msg = tostring(raw_err or 'unknown_error')
+    msg = string.gsub(msg, '[%z\1-\31]+', ' ')
+    local lua_tail = string.match(msg, '^.-([%w_%-%.]+%.lua:%d+:.*)$')
+    if lua_tail then
+        msg = lua_tail
+    end
+    msg = string.gsub(msg, '[A-Za-z]:[/\\][^:\r\n]*[/\\][^%s,:;"\']*', '<path>')
+    msg = string.gsub(msg, '[A-Za-z]:[/\\][^%s,:;"\']*', '<path>')
+    msg = string.gsub(msg, '[^%s,:;"\']*[/\\][^%s,:;"\']*', '<path>')
+    msg = string.gsub(msg, '%s+', ' ')
+    msg = string.gsub(msg, '^%s+', '')
+    msg = string.gsub(msg, '%s+$', '')
+    if #msg == 0 then
+        msg = 'unknown_error'
+    end
+    local prefix = type(step) == 'string' and #step > 0 and string.gsub(step, '[^%w_%-%.]', '') or ''
+    local combined = #prefix > 0 and (prefix .. ': ' .. msg) or msg
+    if #combined > MAX_UI_ERROR_LEN then
+        combined = string.sub(combined, 1, MAX_UI_ERROR_LEN)
+    end
+    return combined
+end
+
+---Record the first bounded, path-free UI diagnostic in mod_settings.json without touching enable choices.
+---@param step string?
+---@param raw_err any
+---@return boolean, string
+function M.record_ui_error(step, raw_err)
+    local sanitized = M.sanitize_ui_error(step, raw_err)
+    local bridge = get_bridge()
+    if not bridge or type(bridge.Settings_Write) ~= 'function' then
+        return false, sanitized
+    end
+    local existing_prefs, existing_mods, ok_read = read_settings_blob(bridge)
+    if not ok_read then
+        return false, sanitized
+    end
+    local doc = {
+        schema = 1,
+        ui = {
+            do_not_show_dll_warning = existing_prefs.do_not_show_dll_warning == true,
+            last_ui_error = sanitized,
+        },
+        mods = existing_mods,
+    }
+    local payload = M.json_encode(doc)
+    if not payload or #payload > MAX_BYTES then
+        return false, sanitized
+    end
+    local ok_write, written = pcall(bridge.Settings_Write, payload)
+    return ok_write and written == true, sanitized
 end
 
 ---Persist UI preferences while preserving all previously saved mod settings.
