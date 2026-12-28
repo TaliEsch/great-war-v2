@@ -13,6 +13,10 @@ UnitTraits.set_config(UnitTraitsData)
 Defense.set_unit_traits(UnitTraits)
 Attack.set_unit_traits(UnitTraits)
 
+local function confirm(ok, msg)
+    assert(ok, msg or 'assertion failed')
+end
+
 local function make_ref(id, name, states, x, y, trench)
     return {
         id = id,
@@ -68,13 +72,13 @@ local function test_non_infantry_slot_safety()
     }
     for i = 1, #non_inf do
         local p = UnitTraits.get_profile(g, {}, non_inf[i])
-        assert(p.role ~= 'infantry', 'Non-infantry landed in infantry: ' .. non_inf[i].name)
-        assert(p.wave_slot ~= 'lead_assault' and p.wave_slot ~= 'lead_wire', 'Non-infantry got infantry slot')
-        assert(p.tags.storm ~= true and p.tags.wire_cutter ~= true, 'Non-infantry got infantry tag')
+        confirm(p.role ~= 'infantry', 'Non-infantry landed in infantry: ' .. non_inf[i].name)
+        confirm(p.wave_slot ~= 'lead_assault' and p.wave_slot ~= 'lead_wire', 'Non-infantry got infantry slot')
+        confirm(p.tags.storm ~= true and p.tags.wire_cutter ~= true, 'Non-infantry got infantry tag')
     end
     local flak = UnitTraits.get_profile(g, {}, non_inf[2])
-    assert(flak.role == 'tank' and flak.wave_slot == 'overwatch' and flak.tags.flak_aa == true)
-    assert(flak.tags.wire_crusher == false and flak.tags.armor_aura == false)
+    confirm(flak.role == 'tank' and flak.wave_slot == 'overwatch' and flak.tags.flak_aa == true)
+    confirm(flak.tags.wire_crusher == false and flak.tags.armor_aura == false)
 end
 
 -- 2. All 7 Elite Snipers recognize AR_TYPE_ELITE_INFANTRY (including German_Elite & Jaeger_Elite
@@ -94,13 +98,13 @@ local function test_elite_sniper_states()
     for i = 1, #elites do
         local r = make_ref(100 + i, elites[i], { AR_TYPE_ELITE_INFANTRY = true })
         local p = UnitTraits.get_profile(g_off, { AIPlayer = 'AI_PLAYER' }, r)
-        assert(p.role == 'infantry' and p.tags.sniper_capable == true, elites[i])
-        assert(UnitTraits.is_sniper_active(g_off, { AIPlayer = 'AI_PLAYER' }, r, p) == false)
-        assert(UnitTraits.is_sniper_active(g_on, { AIPlayer = 'AI_PLAYER' }, r, p) == true)
+        confirm(p.role == 'infantry' and p.tags.sniper_capable == true, elites[i])
+        confirm(UnitTraits.is_sniper_active(g_off, { AIPlayer = 'AI_PLAYER' }, r, p) == false)
+        confirm(UnitTraits.is_sniper_active(g_on, { AIPlayer = 'AI_PLAYER' }, r, p) == true)
     end
     local r_direct =
         make_ref(120, 'COMPANY_Mod_Marksman', { AR_TYPE_INFANTRY = true, SniperAbilityActive = true })
-    assert(UnitTraits.is_sniper_active(g_off, { AIPlayer = 'AI_PLAYER' }, r_direct) == true)
+    confirm(UnitTraits.is_sniper_active(g_off, { AIPlayer = 'AI_PLAYER' }, r_direct) == true)
 end
 
 -- 3. Modder registration API + unknown third-party modded unit defaults safely with 0 errors.
@@ -109,7 +113,7 @@ local function test_modder_registration_api()
     local g = make_game()
     local unknown = make_ref(200, 'COMPANY_Unknown_ThirdParty_Unit', {})
     local pu = UnitTraits.get_profile(g, {}, unknown)
-    assert(pu.role == 'infantry' and pu.known == false and pu.wave_slot == 'main')
+    confirm(pu.role == 'infantry' and pu.known == false and pu.wave_slot == 'main')
 
     local added = UnitTraits.register_traits({
         COMPANY_Custom_Weapons = {
@@ -124,13 +128,13 @@ local function test_modder_registration_api()
         COMPANY_Bad_Spec = { role = 'invalid_role' },
         COMPANY_Bad_Speed = { speed = -10 },
     })
-    assert(added == 1, 'Only valid spec must register')
+    confirm(added == 1, 'Only valid spec must register')
     local wep = make_ref(201, 'COMPANY_Custom_Weapons', { AR_TYPE_INFANTRY = true })
     local data = { ObjectsToTrack = { COMPANY_Custom_Weapons = 'INFANTRY_STORMTROOPER' } }
     local pw = UnitTraits.get_profile(g, data, wep)
-    assert(pw.role == 'infantry' and pw.class == 'fire_support' and pw.wave_slot == 'overwatch')
-    assert(pw.tags.overwatch == true and pw.speed == 155 and pw.min_range == 2700)
-    assert(
+    confirm(pw.role == 'infantry' and pw.class == 'fire_support' and pw.wave_slot == 'overwatch')
+    confirm(pw.tags.overwatch == true and pw.speed == 155 and pw.min_range == 2700)
+    confirm(
         pw.tags.storm ~= true and pw.tags.morale_hold ~= true,
         'override_tracked must block storm/morale_hold'
     )
@@ -156,10 +160,10 @@ local function test_live_firing_range_fallback()
         end,
     }
     local a, b = make_ref(301, 'A'), make_ref(302, 'B')
-    assert(UnitTraits.is_target_in_firing_range(s_false, a, b, 1000 * 1000, 3500 * 3500, true) == false)
-    assert(UnitTraits.is_target_in_firing_range(s_nil, a, b, 1000 * 1000, 3500 * 3500, true) == true)
-    assert(UnitTraits.is_target_in_firing_range(s_err, a, b, 1000 * 1000, 3500 * 3500, true) == true)
-    assert(UnitTraits.is_target_in_firing_range(nil, a, b, 4000 * 4000, 3500 * 3500, true) == false)
+    confirm(UnitTraits.is_target_in_firing_range(s_false, a, b, 1000 * 1000, 3500 * 3500, true) == false)
+    confirm(UnitTraits.is_target_in_firing_range(s_nil, a, b, 1000 * 1000, 3500 * 3500, true) == true)
+    confirm(UnitTraits.is_target_in_firing_range(s_err, a, b, 1000 * 1000, 3500 * 3500, true) == true)
+    confirm(UnitTraits.is_target_in_firing_range(nil, a, b, 4000 * 4000, 3500 * 3500, true) == false)
 end
 
 -- 5. Regression guards #2 & #3:
@@ -204,7 +208,7 @@ local function test_hq_cap_and_trench_storm()
         1,
         { { ref = far_off_axis, x = 2500, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(sent1 == 1 and eng1 == 0 and stm1 == 0 and orders[#orders].kind == 'MoveToLocation')
+    confirm(sent1 == 1 and eng1 == 0 and stm1 == 0 and orders[#orders].kind == 'MoveToLocation')
 
     -- Guard #3: Near occupied trench at (500, 0) (dist 500 <= 1200) is STILL stormed despite live range == false.
     orders = {}
@@ -216,7 +220,7 @@ local function test_hq_cap_and_trench_storm()
         1,
         { { ref = near_enemy, x = 500, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(sent2 == 1 and eng2 == 1 and stm2 == 1 and orders[#orders].kind == 'storm')
+    confirm(sent2 == 1 and eng2 == 1 and stm2 == 1 and orders[#orders].kind == 'storm')
 end
 
 -- 6. Specialist wave behavior: Flakpanzer held back, active sniper held back, Pioneers lead on wired axis
@@ -275,12 +279,12 @@ local function test_specialist_wave_ordering()
         3,
         { { ref = spot_enemy, x = 2500, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(sent == 3, 'Expected 3 companies sent')
-    assert(moved[1] == 505, 'Pioneer must lead on wired axis without tanks')
-    assert(moved[2] == 504, 'Idle Stormtrooper must follow ahead of line & firing garrisoned stormtrooper')
-    assert(moved[3] == 503, 'Idle line infantry must be picked ahead of garrisoned firing unit')
+    confirm(sent == 3, 'Expected 3 companies sent')
+    confirm(moved[1] == 505, 'Pioneer must lead on wired axis without tanks')
+    confirm(moved[2] == 504, 'Idle Stormtrooper must follow ahead of line & firing garrisoned stormtrooper')
+    confirm(moved[3] == 503, 'Idle line infantry must be picked ahead of garrisoned firing unit')
     for i = 1, #moved do
-        assert(moved[i] ~= 501 and moved[i] ~= 502, 'Flakpanzer and in-range trench sniper must hold')
+        confirm(moved[i] ~= 501 and moved[i] ~= 502, 'Flakpanzer and in-range trench sniper must hold')
     end
     -- Rear garrisoned sniper (7500 u from enemy) MUST advance with the wave instead of benching at 1.5 DPS.
     moved = {}
@@ -292,7 +296,7 @@ local function test_specialist_wave_ordering()
         1,
         { { ref = spot_enemy, x = 2500, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(sent_rear == 1 and moved[1] == 507, 'Out-of-rifle-range rear sniper must advance')
+    confirm(sent_rear == 1 and moved[1] == 507, 'Out-of-rifle-range rear sniper must advance')
 end
 
 -- 7. Live-game OTT/mod unit discovery: sync_tracked_types populates missing ObjectsToTrack keys without
@@ -304,13 +308,13 @@ local function test_ott_discovery_and_reserves()
         COMPANY_CUSTOM_SUPER_TANK = { role = 'tank' },
         COMPANY_INFANTRY_GERMAN = { role = 'infantry' },
     })
-    assert(added == 3)
+    confirm(added == 3)
     local tracked = { COMPANY_INFANTRY_GERMAN = 'INFANTRY_CUSTOM_STOCK' }
     local synced = UnitTraits.sync_tracked_types({ ObjectsToTrack = tracked })
-    assert(synced == 2)
-    assert(tracked.COMPANY_WEAPONS_GERMAN == 'INFANTRY')
-    assert(tracked.COMPANY_CUSTOM_SUPER_TANK == 'TANK')
-    assert(tracked.COMPANY_INFANTRY_GERMAN == 'INFANTRY_CUSTOM_STOCK')
+    confirm(synced == 2)
+    confirm(tracked.COMPANY_WEAPONS_GERMAN == 'INFANTRY')
+    confirm(tracked.COMPANY_CUSTOM_SUPER_TANK == 'TANK')
+    confirm(tracked.COMPANY_INFANTRY_GERMAN == 'INFANTRY_CUSTOM_STOCK')
 
     local ai_player = { id = 99 }
     local ott_comp = make_ref(601, 'COMPANY_WEAPONS_GERMAN', { AR_TYPE_INFANTRY = true }, 1000, 500)
@@ -339,7 +343,7 @@ local function test_ott_discovery_and_reserves()
     end
     local forces =
         Attack.collect_attack_forces(g, { AIPlayer = ai_player, OwnedForces = { stock_comp } }, Defense)
-    assert(
+    confirm(
         #forces.infantry == 2,
         'Collect_Player_Objects fallback must discover custom/OTT company missing from OwnedForces'
     )
@@ -382,7 +386,7 @@ local function test_live_firing_range_no_shrink()
         1,
         { { ref = mid_enemy, x = 3000, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(
+    confirm(
         sent == 1 and eng == 1 and orders[1] == 'Attack',
         'live_firing_range must not shrink 4200 u attack acquisition'
     )
@@ -439,11 +443,11 @@ local function test_fire_support_overwatch_standoff()
         2,
         { { ref = close_enemy, x = 800, y = 0, is_tank = false, is_turret = false } }
     )
-    assert(
+    confirm(
         sent == 1 and eng == 1 and stm == 0,
         'Trench weapons holds cover; open weapons fires without storming'
     )
-    assert(#orders == 1 and orders[1].id == 801 and orders[1].kind == 'Attack')
+    confirm(#orders == 1 and orders[1].id == 801 and orders[1].kind == 'Attack')
     UnitTraits.clear_registered_traits()
 end
 
@@ -452,23 +456,23 @@ local function test_ott_case_and_extra_reserves()
     UnitTraits.clear_registered_traits()
     local tracked = { COMPANY_Infantry_German = 'INFANTRY_STOCK' }
     UnitTraits.register_traits({ COMPANY_INFANTRY_GERMAN = { role = 'infantry' } })
-    assert(UnitTraits.sync_tracked_types({ ObjectsToTrack = tracked }) == 0)
+    confirm(UnitTraits.sync_tracked_types({ ObjectsToTrack = tracked }) == 0)
     local mixed_ref = make_ref(901, 'COMPANY_Custom_Mixed', {})
     local p =
         UnitTraits.get_profile(make_game(), { ObjectsToTrack = { COMPANY_CUSTOM_MIXED = 'TANK' } }, mixed_ref)
-    assert(p.role == 'tank' and p.known == true)
+    confirm(p.role == 'tank' and p.known == true)
 
     local g = make_game()
     g.Get_Object_Attribute_Value = function()
         return 0
     end
-    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
-    assert(UnitTraits.register_reserve_counter(function()
+    confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
+    confirm(UnitTraits.register_reserve_counter(function()
         return 4
     end) == true)
-    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 4)
+    confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 4)
     UnitTraits.clear_registered_traits()
-    assert(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
+    confirm(Defense.read_reserves(g, { AIPlayer = 'AI_PLAYER' }) == 0)
 end
 
 test_non_infantry_slot_safety()
