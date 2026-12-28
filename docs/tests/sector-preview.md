@@ -35,3 +35,11 @@ The client recorded the exact home and Y positions. Neither red preview produced
 The comparison stopped before authorising a purchase. Neither the refused click nor the paid control was tried. This is **not** evidence of a sector-only server refusal. [P233e](held-ground.md) caught a real build order, but only inside the old circle.
 
 On the next suitable **ordinary campaign** return, record the field heading and the held flag. Pick otherwise legal ground wholly in the marked sector, beyond all carried circles. Try one Basic trench. Compare the snapped position, Supply, works and server orders before and after. A red preview and no order reaching the server can establish client prevention only. Do not force an order or repeat this skirmish.
+
+## Bois des Caures · one order on a return
+
+P241a uses the German May save from [P233d](held-ground.md) and the normal 0.29 campaign at `dd800294`. No test ownership or free trenches. Match the attack from Metz to Verdun at three stars. Read the [heading and limit](../../ARCHITECTURE.md#selector-history) separately. At Begin the timer must take over. Keep the active campaign and the earlier Bellicourt skirmish distinct.
+
+The old survey fixes open ground at (−4780, −8380). Match the terrain and scale, not the relocated flag. A1 now stands at (−8520, −5740) and G1 at (−7200, 3800). A horizontal Basic spans 960 units each way. The nearer end is about 3,834 units from A1. Check the full footprint against the southern sector boundary at −9380, allowing for registration and snapping. Position error of 600 units or more leaves the comparison open.
+
+Check that the German placement mask loses A1’s bit 20. Correlate the actual click with the preview, balances and orders. A blocked click without a server order needs a paid comparison elsewhere on clear ground. No debit, refund or new work at the blocked site. Do not infer a server refusal from the absence of an order.
