@@ -707,11 +707,15 @@ bool check_off_restore_and_fault() {
         return false;
     }
     env.bridge.neutral_tonemap.store(1U);
+    env.bridge.light_wb.store(1U);
     env.bridge.master_enabled.store(1U);
     env.removed_reason = tgwv2::d3d12::kDxgiErrorDeviceRemoved;
     run_one_frame(false);
-    if (env.bridge.faulted.load() != 1U || env.bridge.master_enabled.load() != 0U) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: DEVICE_REMOVED fail-closed latch did not trip\n"));
+    const bool fault_clean = env.bridge.faulted.load() == 1U && env.bridge.master_enabled.load() == 0U &&
+                             env.bridge.neutral_tonemap.load() == 0U && env.bridge.light_wb.load() == 0U &&
+                             env.bridge.af_active.load() == 1U;
+    if (!fault_clean) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: DEVICE_REMOVED fail-closed latch left stale fields\n"));
         return false;
     }
     return true;
@@ -813,6 +817,79 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
     return logs_contain_all(env.logs, kCycleNeedles);
 }
 
+void seed_bridge_for_boot(bool seed_neutral_c) {
+    auto& env = fake_env();
+    init_fake_image_and_state();
+    env.logs.clear();
+    env.spec_trial_vk = "0x0";
+    env.spec_trial_cycle_ms = "0";
+    const std::uint32_t want_neutral = seed_neutral_c ? 1U : 0U;
+    env.bridge.neutral_tonemap.store(want_neutral);
+    env.bridge.light_wb.store(want_neutral);
+    env.bridge.master_enabled.store(1U);
+    env.bridge.dx12_active.store(0U);
+    env.bridge.faulted.store(0U);
+    env.bridge.af_active.store(1U);
+    env.removed_reason = S_OK;
+    env.fence_signals = 0U;
+    env.sampler_writes = 0U;
+    env.last_applied_ps_ptr = nullptr;
+    env.last_uploaded_sun_b = 0.0F;
+}
+
+bool verify_seeded_frame1_logs(const std::string& logs, bool seed_neutral_c) {
+    constexpr std::array<const char*, 4> kWarmNeedles = {
+        "event=gfx_toggle from=0 to=2 look=b",
+        "reason=bridge",
+        "event=gfx_present_state state=2 look=b",
+        "pso_swaps=2 wb_applied=0 wb_uploads=1 af_16x=1",
+    };
+    constexpr std::array<const char*, 4> kNeutralNeedles = {
+        "event=gfx_toggle from=0 to=1 look=c",
+        "reason=bridge",
+        "event=gfx_present_state state=1 look=c",
+        "pso_swaps=2 wb_applied=1 wb_uploads=1 af_16x=1",
+    };
+    return logs_contain_all(logs, seed_neutral_c ? std::span<const char* const>(kNeutralNeedles)
+                                                 : std::span<const char* const>(kWarmNeedles));
+}
+
+bool arm_and_verify_seeded_bridge(HMODULE mod, const ClientHostApi& host, std::uint32_t want_neutral) {
+    auto* const arm_fn =
+        reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
+    auto& env = fake_env();
+    HookErr err = HookErr::kBounds;
+    if (arm_fn == nullptr || arm_fn(&host, &err) != 7UL || err != HookErr::kNone || invoke_h01_1280x720() != 1U) {
+        return false;
+    }
+    return env.bridge.master_enabled.load() == 1U && env.bridge.neutral_tonemap.load() == want_neutral &&
+           env.bridge.light_wb.load() == want_neutral;
+}
+
+bool check_first_frame_seeded_look(const char* dll_path, const ClientHostApi& host, bool seed_neutral_c) {
+    seed_bridge_for_boot(seed_neutral_c);
+    HMODULE mod = LoadLibraryA(dll_path);
+    if (mod == nullptr) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: reload DLL for seeded first-frame check failed\n"));
+        return false;
+    }
+    const std::uint32_t want_neutral = seed_neutral_c ? 1U : 0U;
+    const bool preserved_ok = arm_and_verify_seeded_bridge(mod, host, want_neutral);
+    if (preserved_ok) {
+        run_one_frame(true);
+    }
+    static_cast<void>(FreeLibrary(mod));
+    const auto& env = fake_env();
+    const bool wb_ok = seed_neutral_c ? (env.last_uploaded_sun_b > 0.78F)
+                                      : (std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F);
+    if (!preserved_ok || env.live_samplers[1].max_anisotropy != 16U || !wb_ok ||
+        env.last_applied_ps_ptr == env.stock_tcl_dxbc.data()) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: seeded first-frame look check (neutral=%u)\n", want_neutral));
+        return false;
+    }
+    return verify_seeded_frame1_logs(env.logs, seed_neutral_c);
+}
+
 } // namespace
 
 int main(int argc, const char* const* argv) {
@@ -879,7 +956,8 @@ int main(int argc, const char* const* argv) {
     };
     const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
     static_cast<void>(FreeLibrary(mod));
-    if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host)) {
+    if (!base_ok || !check_controlled_trial_cycle() || !check_live_timed_cycle(argv[1], host) ||
+        !check_first_frame_seeded_look(argv[1], host, false) || !check_first_frame_seeded_look(argv[1], host, true)) {
         return 1;
     }
     static_cast<void>(

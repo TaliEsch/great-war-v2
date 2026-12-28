@@ -175,6 +175,9 @@ void trigger_fail_closed(GraphicsState& st, const char* reason, HRESULT hr) {
     if (has_client_graphics_api(&st.host)) {
         st.host.graphics_bridge->faulted.store(1U, std::memory_order_release);
         st.host.graphics_bridge->master_enabled.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->neutral_tonemap.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->light_wb.store(0U, std::memory_order_release);
+        st.host.graphics_bridge->af_active.store(1U, std::memory_order_release);
     }
     st.timer.release();
     std::array<char, 192> body{};
