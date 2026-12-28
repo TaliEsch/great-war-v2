@@ -2,7 +2,11 @@
 
 Isolated `TEST ONLY` campaign probe built verbatim over the integrated player build (`player_front.assemble`) to verify **Held Ground** persistent flag carry-over, area rules, forward cap, 180 s forward spawn lockout, and Pre-Battle on-screen limit notice in-game without altering any player adapter.
 
-## What Is Modified (TEST Kit Only)
+## P241b · continuation only
+
+`python3 -B -m tools.finish --TEST hg-return` continues the **V2_TEST held-ground 0.1** campaign. Before sealing, match the manager name and both version numbers to the P233d capture ZIP identified by `P233-D-HG-VERDUN`’s sealed receipt. No override. The TEST tile says **RETURN**. Every gameplay file comes from the integrated campaign, including the ordinary Verdun map binding. No flag flips, free trenches, timer changes or forced results. This kit cannot set up a campaign. Use the [sector criteria](sector-preview.md) on the saved orders only. Archive instructions are not launch permission.
+
+## What Is Modified (original setup only, not the continuation)
 
 - Adds `Data/luaversions/current/lua/MapScripts/V2_TESTHeldGround.lua` and binds **only** `V2_VERDUN_D1_BOIS_DES_CAURES_1916` in `Data/XML/V2_CampaignFields.xml`.
 - `V2_TESTHeldGround.lua` loads the unmodified player `MapScripts/V2_MarchOrders.lua` first and acts on Verdun `19:2` (`V2_VERDUN_D1_BOIS_DES_CAURES_1916`, fresh non-load Central Powers 1916 attack on `region == 19`, never reading border `battle_count`):
