@@ -924,7 +924,7 @@ class SpecCheckTests(unittest.TestCase):
             "off_cb_ambient": "0x20",
             "off_cb_light0_diff": "0x40",
             "off_cb_sph_all": "0x60",
-            "off_cb_sph_fill": "0xf0",
+            "off_cb_sph_fill": "0x120",
             "off_cb_day_night": "0x200",
             "off_cb_wet_params": "0x370",
             "off_cb_dirty": "0x398",
@@ -944,7 +944,7 @@ class SpecCheckTests(unittest.TestCase):
             "client_gfx.tonemap_ps_md5:digest_invalid",
             speccheck.verify_client_graphics_spec(pe, bad_digest, 0).errors,
         )
-        bad_slice = gfx_text.replace("off_cb_sph_fill=0xf0", "off_cb_sph_fill=0x100")
+        bad_slice = gfx_text.replace("off_cb_sph_fill=0x120", "off_cb_sph_fill=0x130")
         self.assertIn(
             "client_gfx.off_cb_sph_fill:outside_backup_light_slice",
             speccheck.verify_client_graphics_spec(pe, bad_slice, 0).errors,
