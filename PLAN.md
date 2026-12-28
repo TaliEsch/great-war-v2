@@ -81,7 +81,7 @@ Try five changes separately before including any in a player build:
 
 1. [Legion Sappers](docs/tests/sappers.md) received the final grenade range upgrade in P242a. Keep that one change, not the test grant. No dedicated throw trial.
 2. [Winter fog](docs/tests/winter-fog.md) drew 11 markers in P245a. No clicked region showed Heavy Fog. On an ordinary winter turn, use a full map refresh to find the tooltip. Check balloon restrictions only in an eligible battle. No repeat.
-3. Let [British Raiders](docs/tests/trench-shock.md) shake one company in a trench without raising physical damage. Match the two companies on successive melee updates. Separate direct hits to morale from the cost of losing men.
+3. In [P246a](docs/tests/trench-shock.md#p246a--ridgeline-28-december) one British Raider company dealt 4.4 points of direct morale damage. The Bavarians dealt none back. Keep the trial separate from any decision on balance.
 4. Let rain fall in showers. From one fixed view, look for rain, a clear spell and rain again. The weather icon alone cannot tell us which pattern ran.
 5. Give Indian guns Indian crews. Use an Indian-only roster. Check the men at light and heavy guns separately, including how they move and reload.
 

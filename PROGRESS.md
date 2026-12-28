@@ -25,6 +25,8 @@
 
 [24–27 December, earlier milestones and daily builds](docs/archive/PROGRESS-dec27.md) · [15–23 December](docs/archive/PROGRESS-archive.md)
 
+28 Dec · **[Trench shock](docs/tests/trench-shock.md#p246a--ridgeline-28-december), P246a · private skirmish.** One British Raider company cost 20 Supply. The Coordinator matched 22 direct morale hits to the Bavarians at B. The return hits did no direct morale damage. Losses cost the Bavarians more morale than the Raiders did directly. No claim that the change caused the surrender.
+
 28 Dec · **[Next star](docs/tests/held-ground.md#p244a--metz-to-verdun-28-december), offline fix.** In May, Verdun showed no date on either side of the battle. The panel now waits for the stars to have a size and can repeat one unanswered request on first selection. It still needs a fresh campaign report. Check a damaged region after End Turn, not by reopening the same battle.
 
 28 Dec · **[River and Fields](docs/tests/graphics-dx12.md), P243c · stock, Neutral daylight, Warm, stock.** The Coordinator matched four originals (08, 11, 14, 17) to consecutive 15-second phases on the same summer view. The road and curving tracks gained detail. Neutral removed much of the amber and Warm kept it. Gemini checked a second frame in each phase (09, 12, 15, 18). The grass in Neutral looked cooler, not yellow-green. The solid part of the HUD stayed unchanged. Both used two shader swaps and 16× filtering. Only Neutral applied daylight white balance. DirectX 12, GTX 1660 SUPER, 1280×720 full screen, six Ultra High settings, FSR 1.0 off. Both copies returned to stock. All 358 display fields matched. No settings control, performance or release claim.
