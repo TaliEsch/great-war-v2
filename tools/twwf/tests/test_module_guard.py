@@ -106,6 +106,23 @@ class ColdVisits(unittest.TestCase):
         if visit != 1:
             (store / module_kit.MODULE_REPORT).write_text("[TGWV2] mod=example_broken status=init_failed\n")
 
+    def test_binding_before_publish_matches_guarded_checkpoints(self):
+        # The operator can independently check the signed source without invoking the stager.
+        files, examples = module_kit.module_source(self.root, fixture.SERVER, self.base, self.args[-3], self.args[-1])
+        self.assertEqual(set(files), set(module_kit.module_order(fixture.SERVER)))
+        self.assertEqual(len(examples), 4)
+        self.main(self.args)
+        self.cold(1)
+        prefs = (self.base / "store" / module_kit.MODULE_PREFS).read_bytes()
+        self.assertLess(len(prefs), module_kit.MODULE_STORE_LIMIT)
+        module_kit.module_preferences(prefs)
+        choices = (self.base / "store" / module_kit.MODULE_CHOICES).read_bytes()
+        module_kit.module_choices(choices, examples, True)
+        with self.assertRaises(ValueError):
+            module_kit.module_choices(choices, examples, False)
+        self.main(["uninstall", "--unexpected-grid-exit"])
+        self.stager.stock()
+
     def test_same_pids_fresh_files_three_starts(self):
         self.assertEqual(self.main(self.args), 0)
         self.assertEqual(self.api["cmd_verify"](), 0)
