@@ -97,37 +97,50 @@ void apply_gain_vec4(unsigned char* cb_bytes, unsigned long off, const std::arra
     write_vec4(cb_bytes, off, v);
 }
 
-void scale_matrix_f32(unsigned char* cb_bytes, unsigned long mat_off, float factor) {
+struct MatrixScaleReq {
+    unsigned long mat_off = 0UL;
+    float factor = 1.0F;
+};
+
+struct ShNeutralizeReq {
+    unsigned long base_off = 0UL;
+    float mix_strength = 0.0F;
+    std::array<float, 3> fallback_gain{1.0F, 1.0F, 1.0F};
+    bool has_fallback = false;
+};
+
+void scale_matrix_f32(unsigned char* cb_bytes, const MatrixScaleReq& req) {
     for (std::size_t i = 0; i < kSphMatrixFloats; ++i) {
-        const unsigned long off = mat_off + (static_cast<unsigned long>(i) * static_cast<unsigned long>(sizeof(float)));
+        const unsigned long off =
+            req.mat_off + (static_cast<unsigned long>(i) * static_cast<unsigned long>(sizeof(float)));
         float val = 0.0F;
         if (read_f32(cb_bytes, off, val)) {
-            val *= factor;
+            val *= req.factor;
             std::memcpy(cb_bytes + off, &val, sizeof(val));
         }
     }
 }
 
-bool neutralize_sh_matrices(unsigned char* cb_bytes, unsigned long base_off, float mix_strength,
-                            const std::array<float, 3>& fallback_gain, bool has_fallback) {
+bool neutralize_sh_matrices(unsigned char* cb_bytes, const ShNeutralizeReq& req) {
     // g_SphLightAll / g_SphLightFill are float4x4[3] (M_R, M_G, M_B quadratic SH irradiance matrices).
     // Read isotropic DC coefficients from [3][3] of each channel matrix and scale each 4x4 matrix linearly.
     float dc_r = 0.0F;
     float dc_g = 0.0F;
     float dc_b = 0.0F;
-    const bool dc_read = read_f32(cb_bytes, base_off + kSphDcOffsetInMatrix, dc_r) &&
-                         read_f32(cb_bytes, base_off + kSphMatrixBytes + kSphDcOffsetInMatrix, dc_g) &&
-                         read_f32(cb_bytes, base_off + (2UL * kSphMatrixBytes) + kSphDcOffsetInMatrix, dc_b);
+    const bool dc_read = read_f32(cb_bytes, req.base_off + kSphDcOffsetInMatrix, dc_r) &&
+                         read_f32(cb_bytes, req.base_off + kSphMatrixBytes + kSphDcOffsetInMatrix, dc_g) &&
+                         read_f32(cb_bytes, req.base_off + (2UL * kSphMatrixBytes) + kSphDcOffsetInMatrix, dc_b);
     std::array<float, 3> gain{1.0F, 1.0F, 1.0F};
-    const bool dc_ok = dc_read && compute_wb_gain({dc_r, dc_g, dc_b, 1.0F}, mix_strength, gain);
+    const bool dc_ok = dc_read && compute_wb_gain({dc_r, dc_g, dc_b, 1.0F}, req.mix_strength, gain);
     if (!dc_ok) {
-        if (!has_fallback) {
+        if (!req.has_fallback) {
             return false;
         }
-        gain = fallback_gain;
+        gain = req.fallback_gain;
     }
     for (std::size_t ch = 0; ch < kSphChannels; ++ch) {
-        scale_matrix_f32(cb_bytes, base_off + (static_cast<unsigned long>(ch) * kSphMatrixBytes), gain[ch]);
+        scale_matrix_f32(cb_bytes, {.mat_off = req.base_off + (static_cast<unsigned long>(ch) * kSphMatrixBytes),
+                                    .factor = gain[ch]});
     }
     return true;
 }
@@ -157,10 +170,16 @@ bool apply_daylight_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, floa
         apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
         mutated = true;
     }
-    if (neutralize_sh_matrices(cb_bytes, offs.cb_sph_all, strength * 0.85F, sun_gain, has_sun)) {
+    if (neutralize_sh_matrices(cb_bytes, {.base_off = offs.cb_sph_all,
+                                          .mix_strength = strength * 0.85F,
+                                          .fallback_gain = sun_gain,
+                                          .has_fallback = has_sun})) {
         mutated = true;
     }
-    if (neutralize_sh_matrices(cb_bytes, offs.cb_sph_fill, strength * 0.85F, sun_gain, has_sun)) {
+    if (neutralize_sh_matrices(cb_bytes, {.base_off = offs.cb_sph_fill,
+                                          .mix_strength = strength * 0.85F,
+                                          .fallback_gain = sun_gain,
+                                          .has_fallback = has_sun})) {
         mutated = true;
     }
     return mutated;

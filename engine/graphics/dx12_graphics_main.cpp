@@ -689,20 +689,27 @@ LightWbConfig build_light_wb_cfg(const GraphicsState& st) {
     };
 }
 
+bool match_perframe_cb_upload(const GraphicsState& st, void* src_data, std::uint32_t size_bytes,
+                              unsigned char*& out_cb) {
+    out_cb = nullptr;
+    if (!is_dx12_live(st) || st.host.is_dry_run || src_data == nullptr || size_bytes != kPerFrameCbSize) {
+        return false;
+    }
+    unsigned char* cb_ptr = nullptr;
+    if (!read_global(st, GlobalId::kPerFrameCb, cb_ptr) || cb_ptr == nullptr ||
+        static_cast<void*>(cb_ptr) != src_data || !writable_range(cb_ptr, kPerFrameCbGuardSize)) {
+        return false;
+    }
+    out_cb = cb_ptr;
+    return true;
+}
+
 void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint32_t size_bytes,
                                        std::uint64_t* out_gpu_va) {
     GraphicsState& st = gfx_state();
     auto orig = load_trampoline<UploadCbFn>(st, HookId::kH05PerFrameCb);
-    if (!is_dx12_live(st) || st.host.is_dry_run || src_data == nullptr || size_bytes != kPerFrameCbSize) {
-        if (orig != nullptr) {
-            orig(dx12_ctx, src_data, size_bytes, out_gpu_va);
-        }
-        return;
-    }
     unsigned char* cb_ptr = nullptr;
-    const bool is_perframe = read_global(st, GlobalId::kPerFrameCb, cb_ptr) && cb_ptr != nullptr &&
-                             static_cast<void*>(cb_ptr) == src_data && writable_range(cb_ptr, kPerFrameCbGuardSize);
-    if (!is_perframe) {
+    if (!match_perframe_cb_upload(st, src_data, size_bytes, cb_ptr)) {
         if (orig != nullptr) {
             orig(dx12_ctx, src_data, size_bytes, out_gpu_va);
         }
@@ -716,9 +723,7 @@ void __fastcall detour_h05_perframe_cb(void* dx12_ctx, void* src_data, std::uint
     }
     if (prepared) {
         restore_perframe_light_wb(cb_ptr, offs, backup);
-        if (st.active_look == LookMode::kNeutralC && backup.mutated) {
-            st.frame_wb_applied = true;
-        }
+        st.frame_wb_applied = st.frame_wb_applied || (st.active_look == LookMode::kNeutralC && backup.mutated);
     }
     st.frame_wb_uploads += 1U;
 }
