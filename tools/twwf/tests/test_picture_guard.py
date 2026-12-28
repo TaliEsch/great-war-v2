@@ -103,7 +103,9 @@ class PictureGuard(unittest.TestCase):
             (LIB, b"MZ-inert-light"),
             (
                 GRAPHICS,
-                b"schema=1\nbuild=17044257\n" + host_header[-1] + b"log_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=15000\n",
+                b"schema=1\nbuild=17044257\n"
+                + host_header[-1]
+                + b"log_only=0\ntrial_toggle_vk=0x0\ntrial_cycle_ms=15000\n",
             ),
             (
                 "client_host.spec",
