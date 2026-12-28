@@ -1679,4 +1679,550 @@ function M.launch_counterattack(ctx, target_obj, fallback_x, fallback_y, rear)
     return sent
 end
 
+---Compute affordable infantry/stormtrooper reinforcement companies from `AvailableReinforcements`.
+---Fixes stock `OffenseManager.lua:954-970`, which charged 10/20 once per company TYPE (including
+---0-amount rows left behind by `DefenseManager:378-388`) instead of per company. Budgets cheapest
+---first (`INFANTRY` at 10 Supply, then `INFANTRY_STORMTROOPER` at 20 Supply).
+---@param gd table?
+---@param currency number?
+---@return integer
+function M.reinforcements_available(gd, currency)
+    if
+        type(gd) ~= 'table'
+        or type(gd.AvailableReinforcements) ~= 'table'
+        or type(gd.ObjectsToTrack) ~= 'table'
+    then
+        return 0
+    end
+    local budget = tonumber(currency) or 0
+    if budget < 10 then
+        return 0
+    end
+    local inf_avail, storm_avail = 0, 0
+    for company_type, amount in pairs(gd.AvailableReinforcements) do
+        local qty = tonumber(amount) or 0
+        if qty > 0 then
+            local track = gd.ObjectsToTrack[company_type]
+            if track == 'INFANTRY' then
+                inf_avail = inf_avail + math.floor(qty)
+            elseif track == 'INFANTRY_STORMTROOPER' then
+                storm_avail = storm_avail + math.floor(qty)
+            end
+        end
+    end
+    local buy_inf = math.min(inf_avail, math.floor(budget / 10))
+    local rem = budget - (buy_inf * 10)
+    local buy_storm = math.min(storm_avail, math.floor(rem / 20))
+    return buy_inf + buy_storm
+end
+
+local function count_active_attackers(assets)
+    if type(assets) ~= 'table' then
+        return 0
+    end
+    local af = assets.AttackForce and assets.AttackForce:Count() or 0
+    local rf = assets.RallyForce and assets.RallyForce:Count() or 0
+    return af + rf
+end
+
+local function has_count_container(tbl)
+    return type(tbl) == 'table' and type(tbl.Count) == 'function'
+end
+
+local function is_weak_opponent_rush_check(game, om)
+    local gd = type(om) == 'table' and om.GameplayData or nil
+    if type(gd) ~= 'table' or not gd.IsNotHistorical or gd.DisableAttack then
+        return false
+    end
+    if
+        type(game) ~= 'table'
+        or type(game.Get_Player_Currency) ~= 'function'
+        or type(game.Get_Player_Population) ~= 'function'
+        or type(om.GetPriorityTargets) ~= 'function'
+        or not has_count_container(gd.EnemyForces)
+    then
+        return false
+    end
+    local pop = tonumber(game.Get_Player_Population(om.Player)) or 0
+    local enemy_fielded = tonumber(gd.EnemyForces:Count()) or 0
+    local enemy_reinf = tonumber(gd.EnemyReinforcementCount) or 0
+    local enemy_curr = tonumber(game.Get_Player_Currency(gd.HumanPlayer)) or 0
+    return (enemy_fielded + math.min(enemy_reinf, enemy_curr * 0.1)) < math.ceil(pop * 0.25)
+end
+
+local function average_priority_targets(res)
+    local total = 0
+    for i = 1, #res do
+        local entry = res[i]
+        total = total + (type(entry) == 'table' and tonumber(entry.value) or 0)
+    end
+    local out = {}
+    for i = 1, #res do
+        out[i] = res[i]
+    end
+    local first = {}
+    if type(res[1]) == 'table' then
+        for k, v in pairs(res[1]) do
+            first[k] = v
+        end
+    end
+    first.value = total / #res
+    out[1] = first
+    return out
+end
+
+---Guard stock `OffenseManager.Director` against `OffenseManager.lua:463` (`targets[1].value`
+---instead of `targets[i].value` in the weak-opponent rush check). Only when the weak-opponent
+---precondition holds, intercepts the first `GetPriorityTargets(false, nil, nil, true)` call
+---(line 459, leaving line 518 untouched) and sets a shallow-copied `res[1].value = total / #res`
+---so stock's `targets[1].value * #targets` evaluates to the exact sum and stock runs its own rush.
+---@param game table?
+---@param data table?
+---@param orig_director fun(data: table?): any
+---@return any
+function M.run_director_with_rush_fix(game, data, orig_director)
+    local om = type(data) == 'table' and data.self or nil
+    if type(om) ~= 'table' or not is_weak_opponent_rush_check(game, om) then
+        return orig_director(data)
+    end
+    local orig_gpt = om.GetPriorityTargets
+    local adjusted = false
+    om.GetPriorityTargets = function(self, a, b, c, only_enemy)
+        local res, owned = orig_gpt(self, a, b, c, only_enemy)
+        if
+            not adjusted
+            and a == false
+            and b == nil
+            and c == nil
+            and only_enemy == true
+            and type(res) == 'table'
+            and #res > 0
+        then
+            adjusted = true
+            return average_priority_targets(res), owned
+        end
+        return res, owned
+    end
+    local ok, res = pcall(orig_director, data)
+    om.GetPriorityTargets = orig_gpt
+    if not ok then
+        error(res)
+    end
+    return res
+end
+
+local function count_manual_attack_companies(gd)
+    local n = 0
+    if type(gd) == 'table' and type(gd.ManualAttackCompanies) == 'table' then
+        for _, v in pairs(gd.ManualAttackCompanies) do
+            if v then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
+local function pick_unscouted_target(om, targets)
+    for i = 1, #targets do
+        local entry = targets[i]
+        local alt = type(entry) == 'table' and entry.target or nil
+        if alt ~= nil and not om.ScoutedTargets[alt] then
+            return alt
+        end
+    end
+    return nil
+end
+
+local function valid_fallback_scout_om(om)
+    local gd = type(om) == 'table' and om.GameplayData or nil
+    local assets = type(om) == 'table' and om.Assets or nil
+    if
+        type(gd) ~= 'table'
+        or type(assets) ~= 'table'
+        or type(om) ~= 'table'
+        or type(om.ScoutedTargets) ~= 'table'
+        or type(om.GetPriorityTargets) ~= 'function'
+        or type(om.ManualAttack) ~= 'function'
+    then
+        return nil, nil
+    end
+    if
+        not has_count_container(assets.DefensiveCompanies)
+        or not has_count_container(assets.AttackForce)
+        or not has_count_container(assets.RallyForce)
+    then
+        return nil, nil
+    end
+    return gd, assets
+end
+
+local function fallback_scout_ready(om, gd, assets, reinforcements)
+    if (tonumber(om.ScoutTimer) or 0) > 0 then
+        om.ScoutTimer = om.ScoutTimer - 1
+        return false
+    end
+    if (tonumber(gd.EnemyIsAdvancing) or 0) > 0 or count_active_attackers(assets) > 0 then
+        return false
+    end
+    local min_co = gd.ScoutingPermissionMinimumCompanies or 25
+    if (assets.DefensiveCompanies:Count() + (tonumber(reinforcements) or 0)) < min_co then
+        return false
+    end
+    return count_manual_attack_companies(gd) == 0
+end
+
+local function dispatch_fallback_scouts(om, gd, targets)
+    local missions = om.FirstScoutingMissionsComplete and 1 or 3
+    local dispatched = 0
+    for _ = 1, missions do
+        local target = pick_unscouted_target(om, targets)
+        if target == nil then
+            break
+        end
+        local before = count_manual_attack_companies(gd)
+        local ok = om:ManualAttack({
+            AnyInfantryCount = 1,
+            Target = target,
+            SkipAttackSignal = true,
+        })
+        if ok and count_manual_attack_companies(gd) > before then
+            om.ScoutedTargets[target] = true
+            dispatched = dispatched + 1
+        else
+            break
+        end
+    end
+    return dispatched
+end
+
+---Fallback-only `OffenseManager:ScoutCheck` fix (`OffenseManager.lua:910-952`):
+---marks a target scouted and completes the initial scouting pass ONLY when `ManualAttack`
+---actually dispatches a company into `GameplayData.ManualAttackCompanies` (catching stock
+---`OffenseManager.lua:1556-1570`, where `ManualAttack` can return `true` after `Attack()` returns nil).
+---@param om table?
+---@param reinforcements number?
+---@param orig_scout? fun(self: table?, reinforcements: number?): any
+---@return integer
+function M.run_fallback_scout_check(om, reinforcements, orig_scout)
+    local gd, assets = valid_fallback_scout_om(om)
+    if gd == nil or type(om) ~= 'table' then
+        if type(orig_scout) == 'function' then
+            orig_scout(om, reinforcements)
+        end
+        return 0
+    end
+    if not fallback_scout_ready(om, gd, assets, reinforcements) then
+        return 0
+    end
+    local targets = om:GetPriorityTargets(false, gd.Distance_ScoutTarget, nil, true)
+    if type(targets) ~= 'table' or not next(targets) then
+        return 0
+    end
+    local dispatched = dispatch_fallback_scouts(om, gd, targets)
+    if dispatched > 0 then
+        om.FirstScoutingMissionsComplete = true
+        om.ScoutTimer = 7
+    end
+    return dispatched
+end
+
+---Guard stock `OffenseManager:Attack` against `OffenseManager.lua:1265` (`Get_Nearest_Passable_Point`
+---called with unset global `player` == nil instead of `self.Player` on long >6000u deviation routes).
+---Snaps `deviationTarget` with `self.Player` right before stock line 1265 runs.
+---@param game table?
+---@param om table?
+---@param attack_data table?
+---@param orig_attack fun(self: table?, attack_data: table?): any
+---@return any
+function M.run_offense_attack_with_deviation_fix(game, om, attack_data, orig_attack)
+    if
+        type(om) ~= 'table'
+        or type(attack_data) ~= 'table'
+        or attack_data.deviation ~= true
+        or type(om.GetPriorityTargets) ~= 'function'
+        or om.Player == nil
+        or type(game) ~= 'table'
+    then
+        return orig_attack(om, attack_data)
+    end
+    local orig_gpt = om.GetPriorityTargets
+    local ctx = { game = game, data = { AIPlayer = om.Player } }
+    om.GetPriorityTargets = function(self, a, b, positions, d)
+        local res, owned = orig_gpt(self, a, b, positions, d)
+        if type(positions) == 'table' and type(res) == 'table' and type(res[1]) == 'table' then
+            local dt = res[1]
+            if type(dt.x) == 'number' and type(dt.y) == 'number' then
+                dt.x, dt.y = adjust_passable_point(ctx, dt.x, dt.y)
+            end
+        end
+        return res, owned
+    end
+    local ok, res = pcall(orig_attack, om, attack_data)
+    om.GetPriorityTargets = orig_gpt
+    if not ok then
+        error(res)
+    end
+    return res
+end
+
+local function resolve_defensive_allocs(gd)
+    if type(gd) ~= 'table' then
+        return nil, nil
+    end
+    local pre = type(gd.Allocations) == 'table' and gd.Allocations.PreBattle or nil
+    local allocs = type(pre) == 'table' and pre.DefensiveUnits or nil
+    local avail = gd.AvailableReinforcements
+    if type(allocs) ~= 'table' or type(avail) ~= 'table' then
+        return nil, nil
+    end
+    return allocs, avail
+end
+
+local function resolve_ai_alloc_tables(ai_alloc, allocs)
+    if type(ai_alloc) ~= 'table' then
+        return nil, nil
+    end
+    local base_map = type(ai_alloc.BaseAllocations) == 'table' and ai_alloc.BaseAllocations or nil
+    local cur_map = type(ai_alloc.CurrentAllocations) == 'table' and ai_alloc.CurrentAllocations or nil
+    local base_tbl = base_map ~= nil and type(base_map[allocs]) == 'table' and base_map[allocs] or nil
+    local cur_tbl = cur_map ~= nil and type(cur_map[allocs]) == 'table' and cur_map[allocs] or nil
+    return base_tbl, cur_tbl
+end
+
+local function has_positive_alloc(tbl)
+    if type(tbl) ~= 'table' then
+        return false
+    end
+    for _, weight in pairs(tbl) do
+        if (tonumber(weight) or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function restore_refilled_allocs(allocs, avail, backup, base_tbl, cur_tbl)
+    for k, saved_weight in pairs(backup) do
+        if (tonumber(avail[k]) or 0) > 0 then
+            if allocs[k] == nil then
+                allocs[k] = saved_weight
+            end
+            if base_tbl ~= nil and base_tbl[k] == nil then
+                base_tbl[k] = saved_weight
+            end
+            if cur_tbl ~= nil and cur_tbl[k] == nil then
+                cur_tbl[k] = saved_weight
+            end
+            backup[k] = nil
+        end
+    end
+end
+
+local function ensure_nonempty_current_allocs(base_tbl, cur_tbl)
+    if cur_tbl == nil or base_tbl == nil then
+        return
+    end
+    if not has_positive_alloc(cur_tbl) and has_positive_alloc(base_tbl) then
+        for k, weight in pairs(base_tbl) do
+            cur_tbl[k] = weight
+        end
+    end
+end
+
+---Fix stock `DefenseManager.lua:268/392` (`local allocated` out of scope at line 392):
+---prunes depleted or permanently-failed (`AvailableReinforcements[k] <= 0`) unit classes from
+---`Allocations.PreBattle.DefensiveUnits` and stock `AIAllocation.{Base,Current}Allocations`
+---so in-battle draws never keep rolling dead rows (repopulating `CurrentAllocations` from
+---`BaseAllocations` if pruning empties mid-cycle entries, avoiding `math.random(0)`), while
+---NEVER dropping classes whose stock is still `> 0` and restoring pruned classes on refill.
+---@param gd table?
+---@param backup table
+---@param ai_alloc table?
+function M.sync_defensive_allocations(gd, backup, ai_alloc)
+    local allocs, avail = resolve_defensive_allocs(gd)
+    if allocs == nil or avail == nil or type(backup) ~= 'table' then
+        return
+    end
+    local base_tbl, cur_tbl = resolve_ai_alloc_tables(ai_alloc, allocs)
+    restore_refilled_allocs(allocs, avail, backup, base_tbl, cur_tbl)
+    local drop = {}
+    for k, weight in pairs(allocs) do
+        if weight ~= nil and (tonumber(avail[k]) or 0) <= 0 then
+            drop[#drop + 1] = k
+        end
+    end
+    for i = 1, #drop do
+        local k = drop[i]
+        backup[k] = allocs[k]
+        allocs[k] = nil
+        if base_tbl ~= nil then
+            base_tbl[k] = nil
+        end
+        if cur_tbl ~= nil then
+            cur_tbl[k] = nil
+        end
+    end
+    ensure_nonempty_current_allocs(base_tbl, cur_tbl)
+end
+
+---Fix stock `Trench_Equivalents.lua:190` (A11): unsuffixed `TRENCH_SPUR_MG_VICKERS` is
+---mislabeled `'Faction2'` instead of `'Faction1'`, causing `PreBattleManager:GetBaseObjectType`
+---to swap it to German for Allies and leave it Allied for Germans across 44 template mentions.
+---@param pbm table?
+---@return boolean
+function M.fix_vickers_nationality(pbm)
+    local eq = type(pbm) == 'table' and pbm.EquivalenceData or nil
+    local nat = type(eq) == 'table' and eq.Nationalities or nil
+    if type(nat) == 'table' and nat.TRENCH_SPUR_MG_VICKERS == 'Faction2' then
+        nat.TRENCH_SPUR_MG_VICKERS = 'Faction1'
+        return true
+    end
+    return false
+end
+
+local DEMOLITION_TARGET_PRIORITY = {
+    TURRET_MG_VICKERS = 1,
+    TURRET_MG_GERMAN = 1,
+    TURRET_MORTAR_BRITISH_HEAVY = 1,
+    TURRET_MORTAR_GERMAN = 1,
+    COMPANY_ARTY_GERMAN_HOWITZER_00 = 2,
+    COMPANY_ARTY_GERMAN_LIGHT_FIELD_GUN_00 = 2,
+    COMPANY_ARTY_FRENCH_75 = 2,
+    COMPANY_ARTY_BRITISH_BL60 = 2,
+    GRID_PLACE_RAZORWIRE_00 = 3,
+    GRID_PLACE_RAZORWIRE_01 = 3,
+    GRID_PLACE_RAZORWIRE_02 = 3,
+    GRID_PLACE_RAZORWIRE_03 = 3,
+    GRID_PLACE_RAZORWIRE_04 = 3,
+    GRID_PLACE_RAZORWIRE_05 = 3,
+    GRID_PLACE_BARBWIRE_00 = 4,
+    GRID_PLACE_BARBWIRE_01 = 4,
+    GRID_PLACE_BARBWIRE_02 = 4,
+    GRID_PLACE_BARBWIRE_03 = 4,
+    GRID_PLACE_BARBWIRE_04 = 4,
+    GRID_PLACE_BARBWIRE_05 = 4,
+}
+
+local function is_dead_target(game, obj)
+    if type(game.Is_Object_In_State) ~= 'function' then
+        return false
+    end
+    local ok, dead = pcall(game.Is_Object_In_State, obj, 'Dead')
+    return ok and dead == true
+end
+
+local function dist_sq_to_hq(game, obj, hqx, hqy)
+    local ox, oy = M.target_pos(game, obj)
+    if ox == nil or oy == nil then
+        return 0
+    end
+    local dx, dy = ox - hqx, oy - hqy
+    return dx * dx + dy * dy
+end
+
+local function collect_demolition_candidates(game, objs, human_player, hq)
+    local hqx, hqy = M.target_pos(game, hq)
+    local entries = {}
+    for _, obj in pairs(objs) do
+        if
+            obj ~= nil
+            and game.Is_Object_Valid(obj) == true
+            and game.Get_Object_Owner_Player(obj) == human_player
+            and not is_dead_target(game, obj)
+        then
+            local prio = DEMOLITION_TARGET_PRIORITY[game.Get_Object_Type_Name(obj)]
+            if prio ~= nil then
+                local d2 = (hqx ~= nil and hqy ~= nil) and dist_sq_to_hq(game, obj, hqx, hqy) or 0
+                entries[#entries + 1] = { obj = obj, prio = prio, d2 = d2 }
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.prio ~= b.prio then
+            return a.prio < b.prio
+        end
+        return a.d2 > b.d2
+    end)
+    return entries
+end
+
+local function pick_lowest_hp_turret(game, entries)
+    if type(game.Get_Company_Health) ~= 'function' then
+        return nil
+    end
+    local focus, focus_hp = nil, math.huge
+    for i = 1, #entries do
+        if entries[i].prio == 1 then
+            local hp = tonumber(game.Get_Company_Health(entries[i].obj)) or 0
+            if hp > 0 and hp < focus_hp then
+                focus, focus_hp = entries[i].obj, hp
+            end
+        end
+    end
+    return focus
+end
+
+local function valid_demolition_env(game, misc, mgr, targets)
+    local gd = type(mgr) == 'table' and mgr.GameplayData or nil
+    if
+        type(gd) ~= 'table'
+        or gd.HumanPlayer == nil
+        or type(targets) ~= 'table'
+        or targets[1] == nil
+        or type(misc) ~= 'table'
+        or type(misc.GetObjectsInRadius) ~= 'function'
+    then
+        return nil
+    end
+    if
+        type(game) ~= 'table'
+        or type(game.Is_Object_Valid) ~= 'function'
+        or type(game.Get_Object_Owner_Player) ~= 'function'
+        or type(game.Get_Object_Type_Name) ~= 'function'
+    then
+        return nil
+    end
+    return gd
+end
+
+---Fix stock `AbilityManager.lua:373-381` (A07): stock DEMOLITION `targetFilter` duplicated
+---`GRID_PLACE_RAZORWIRE_03` and `GRID_PLACE_BARBWIRE_04`, omitting `_02` razorwire and `_03`
+---barbwire shapes. Keeps all viable priority 1-4 targets ordered by `(prio ASC, HQ dist DESC)`
+---and focuses the lowest positive-HP live turret when present (matching stock lines 390-414).
+---@param game table?
+---@param misc table?
+---@param mgr table?
+---@param targets table?
+---@param distance number?
+---@param orig_sort fun(self: table?, targets: table?, style: string?, distance: number?): table
+---@return table
+function M.sort_demolition_artillery_targets(game, misc, mgr, targets, distance, orig_sort)
+    local gd = valid_demolition_env(game, misc, mgr, targets)
+    if gd == nil or type(game) ~= 'table' or type(misc) ~= 'table' or type(targets) ~= 'table' then
+        return orig_sort(mgr, targets, 'DEMOLITION', distance)
+    end
+    local cx, cy = M.target_pos(game, targets[1])
+    if cx == nil or cy == nil then
+        return orig_sort(mgr, targets, 'DEMOLITION', distance)
+    end
+    local objs = misc.GetObjectsInRadius({ x = cx, y = cy }, distance or 0)
+    if type(objs) ~= 'table' or not next(objs) then
+        return {}
+    end
+    local entries = collect_demolition_candidates(game, objs, gd.HumanPlayer, gd.MyHQTrench)
+    if #entries == 0 then
+        return {}
+    end
+    local focus = pick_lowest_hp_turret(game, entries)
+    if focus ~= nil then
+        return { focus }
+    end
+    local ordered = {}
+    for i = 1, #entries do
+        ordered[i] = entries[i].obj
+    end
+    return ordered
+end
+
 return M

@@ -1176,6 +1176,8 @@ AI_TACTICAL_WRITES = {
     "OffenseManager.Init",
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.ReinforcementsAvailable",
+    "OffenseManager.Attack",
     "OffenseManager.CoordinateAttackers",
     "DefenseManager.Init",
     "DefenseManager.SpawnDefenders",
@@ -1184,6 +1186,7 @@ AI_TACTICAL_WRITES = {
     "DefenseManager.DefenseTick",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
+    "AbilityManager.SortArtilleryTargets",
     "AIData.OffensiveMode",
     "AIData.MaxActiveTanks",
     "AIData.DefensePulse",
@@ -1210,6 +1213,8 @@ AI_TACTICAL_READS = {
     "OffenseManager.Init",
     "OffenseManager.Director",
     "OffenseManager.ScoutCheck",
+    "OffenseManager.ReinforcementsAvailable",
+    "OffenseManager.Attack",
     "OffenseManager.CoordinateAttackers",
     "DefenseManager",
     "DefenseManager.GamePhaseStarted",
@@ -1223,6 +1228,7 @@ AI_TACTICAL_READS = {
     "AbilityManager",
     "AbilityManager.LaunchAirMission",
     "AbilityManager.RequestArtillery",
+    "AbilityManager.SortArtilleryTargets",
 }
 AI_STRATEGIC_CALLS = {
     "PGAI.AIUtilStrategic_Convert_Resources_To_Supply",
