@@ -12,4 +12,4 @@
 8. 2 flags per side. Keep visibly blocking banks and woods clear of sites and entrances. Recheck every entrance and objective on both principal meshes after saving.
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Fromelles approaches and the farm junctions. No play claim.
-11. 2 traced reaches. Keep the Leval crossing and the Bannois on Rue Plate open.
+11. 2 traced reaches. Keep the inherited crossings open: the Rivière des Layes at Delval bridge and the Leval ditch.

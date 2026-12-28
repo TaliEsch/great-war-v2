@@ -12,4 +12,4 @@
 8. 2 flags per side. Keep visibly blocking banks and woods clear of sites and entrances. Recheck every entrance and objective on both principal meshes after saving.
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Fauquissart crossroads and the drains. No play claim.
-11. 3 traced reaches. Keep the Layes and the Delval and Leval drains passable. No deep-water barrier between the headquarters.
+11. 3 traced reaches. Keep the Rivière des Layes, Leval ditch and Courant des Bannois at Rue Plate passable. No deep-water barrier between the headquarters.
