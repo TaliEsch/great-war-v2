@@ -197,6 +197,7 @@ local function make_ui_harness()
     local h = {
         net_handlers = {},
         signals = {},
+        gui_signals = {},
         sent_to_server = {},
         destroy_calls = 0,
         unregister_calls = 0,
@@ -206,6 +207,14 @@ local function make_ui_harness()
             TEXT_V2_STAR_MONTH_05 = 'May',
         },
     }
+    function h.fire_gui_signal(event_name, widget)
+        for i = 1, #h.gui_signals do
+            local rec = h.gui_signals[i]
+            if rec.event == event_name and rec.widget == widget then
+                rec.fn()
+            end
+        end
+    end
     local function new_widget(name, world_rect)
         local w = {
             name = name,
@@ -274,7 +283,7 @@ local function make_ui_harness()
         function root:Is_Valid()
             return self.valid
         end
-        local info = new_widget('RegionInfopanel_Scene', { x = 0.02, y = 0.15, width = 0.28, height = 0.50 })
+        local info = new_widget('RegionInfopanel_Link', { x = 0.02, y = 0.15, width = 0.28, height = 0.50 })
         info.kids.TerritoryTitle_Text =
             new_widget('TerritoryTitle_Text', { x = 0.03, y = 0.16, width = 0.24, height = 0.03 })
         info.kids.Stars_Group = new_widget('Stars_Group', { x = 0.03, y = 0.20, width = 0.10, height = 0.024 })
@@ -284,8 +293,22 @@ local function make_ui_harness()
             new_widget('TerritoryHeaderMorale_Text', { x = 0.03, y = 0.26, width = 0.08, height = 0.02 })
         info.kids.InfopanelMorale_Group =
             new_widget('InfopanelMorale_Group', { x = 0.03, y = 0.26, width = 0.24, height = 0.04 })
-        root.kids.RegionInfopanel_Scene = info
-        return root, info
+        -- Real build-17044257 embedded sub-scenes are GUISceneReference wrappers exposing Get_Scene_Link().
+        local info_ref = {
+            name = 'RegionInfopanel_Scene',
+            hidden = false,
+        }
+        function info_ref.Get_Scene_Link()
+            return info
+        end
+        function info_ref:Set_Hidden(v)
+            self.hidden = v == true
+        end
+        function info_ref:Get_Hidden()
+            return self.hidden
+        end
+        root.kids.RegionInfopanel_Scene = info_ref
+        return root, info, info_ref
     end
 
     local pggame = {
@@ -416,6 +439,86 @@ local function test_client_ui_lifecycle_visibility_and_invalidation()
     )
 
     env.PGGame = orig_pg
+    env.Unregister_GUI_Event_Signal = orig_unreg
+    StarUI._reset_for_test()
+end
+
+local function test_client_ui_scene_link_reload_and_unhidden()
+    local env = getfenv(0)
+    local orig_pg = env.PGGame
+    local orig_reg = env.Register_GUI_Event_Signal
+    local orig_unreg = env.Unregister_GUI_Event_Signal
+    local h, pggame = make_ui_harness()
+    env.PGGame = pggame
+    env.Register_GUI_Event_Signal = function(event_name, widget, fn)
+        h.gui_signals[#h.gui_signals + 1] = { event = event_name, widget = widget, fn = fn }
+    end
+    env.Unregister_GUI_Event_Signal = function()
+        h.unregister_calls = h.unregister_calls + 1
+    end
+    StarUI._reset_for_test()
+
+    -- 1. Broken GUISceneReference returning nil fails closed.
+    local broken = {
+        Get_Local_Component = function(_, name)
+            if name == 'RegionInfopanel_Scene' then
+                return {
+                    Get_Scene_Link = function()
+                        return nil
+                    end,
+                }
+            end
+            return nil
+        end,
+    }
+    expect(StarUI.attach(broken, { lazy = pggame }) == false, 'nil Get_Scene_Link fails closed')
+
+    -- 2. GUISceneReference + Component_Unhidden re-runs refresh when C++ reveals panel/stars after click.
+    local scene1, info1, info_ref1 = h.make_strategic_scene()
+    info_ref1:Set_Hidden(true)
+    expect(StarUI.attach(scene1, { lazy = pggame }) == true, 'attaches via GUISceneReference:Get_Scene_Link')
+    local st1 = assert(StarUI.get_active_state(), 'active state after scene1 attach')
+    expect(st1.info_ref == info_ref1 and st1.info_scene == info1, 'stores both ref and link')
+
+    local wire16 = StarRecovery.encode_snapshot(16, 1916, 3, {
+        { region_id = 19, cur_stars = 3, max_stars = 4, attacked = false, surrounded = false },
+    })
+    h.net_handlers[1](StarRecovery.MSG_SYNC, wire16)
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    expect(st1.label.hidden == true, 'stays hidden while RegionInfopanel_Scene ref is hidden')
+
+    info_ref1:Set_Hidden(false)
+    h.fire_gui_signal('Component_Unhidden', info_ref1)
+    expect(st1.label.hidden == false, 'Component_Unhidden on info_ref reveals label without extra click')
+
+    info1.kids.Stars_Tooltip_Quad:Set_Hidden(true)
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    expect(st1.label.hidden == true, 'hides when Stars_Tooltip_Quad hidden')
+    info1.kids.Stars_Tooltip_Quad:Set_Hidden(false)
+    h.fire_gui_signal('Component_Unhidden', info1.kids.Stars_Tooltip_Quad)
+    expect(st1.label.hidden == false, 'Component_Unhidden on stars_anchor restores label')
+
+    -- 3. Same-round new Strategic_UI scene (manual reload / campaign switch) invalidates cached_snapshot!
+    local scene2 = h.make_strategic_scene()
+    expect(StarUI.attach(scene2, { lazy = pggame }) == true, 're-attaches to new Strategic_UI scene')
+    local st2 = assert(StarUI.get_active_state(), 'active state after scene2 attach')
+    expect(StarUI.get_cached_snapshot() == nil, 'clears stale cached_snapshot across new Strategic_UI scene')
+    expect(#h.sent_to_server == 2 and h.sent_to_server[2].msg == StarRecovery.MSG_REQ, 'requests fresh sync')
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    expect(st2.label.hidden == true, 'stays hidden on same-round reload when server is silent')
+
+    -- 4. Missing Set_Formatted_Text fails closed instead of rendering raw ##0 ##1 placeholders via Set_Text.
+    st2.label.Set_Formatted_Text = nil
+    h.net_handlers[1](StarRecovery.MSG_SYNC, wire16)
+    h.signals.StrategicRegionSelected({ Object = { type_name = 'STRATEGIC_REGION_19' } })
+    expect(
+        st2.label.hidden == true and st2.label.text == nil,
+        'fails closed without calling Set_Text when Set_Formatted_Text is absent'
+    )
+    expect(h.destroy_calls == 0 and h.unregister_calls == 0, 'zero Destroy/Unregister calls on scene switch')
+
+    env.PGGame = orig_pg
+    env.Register_GUI_Event_Signal = orig_reg
     env.Unregister_GUI_Event_Signal = orig_unreg
     StarUI._reset_for_test()
 end
@@ -606,5 +709,6 @@ test_compute_rules()
 test_codec_and_heatmap_proxy()
 test_non_overlapping_geometry()
 test_client_ui_lifecycle_visibility_and_invalidation()
+test_client_ui_scene_link_reload_and_unhidden()
 test_strategic_ai_producer_and_relay()
 print('test_star_recovery: OK')

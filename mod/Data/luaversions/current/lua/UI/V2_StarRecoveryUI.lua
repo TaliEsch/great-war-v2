@@ -7,6 +7,7 @@ local UiCommon = require('UI.V2_UiCommon')
 
 ---@class StarRecoveryUIState
 ---@field scene any
+---@field info_ref any
 ---@field info_scene any
 ---@field stars_anchor any
 ---@field label any
@@ -176,17 +177,22 @@ end
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
 local function apply_display_text(state, info)
-    if not (info.show and info.text_id and info.month and info.year) then
+    if
+        not (
+            info.show
+            and info.text_id
+            and info.month
+            and info.year
+            and state.label
+            and type(state.label.Set_Formatted_Text) == 'function'
+        )
+    then
         hide_label(state)
         return
     end
     local month_str = localize_month(info.month_key or '', StarRecovery.FALLBACK_MONTHS[info.month] or '')
     local ok_set = pcall(function()
-        if type(state.label.Set_Formatted_Text) == 'function' then
-            state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year))
-        elseif type(state.label.Set_Text) == 'function' then
-            state.label:Set_Text(info.text_id)
-        end
+        state.label:Set_Formatted_Text(info.text_id, month_str, tostring(info.year))
         state.label:Set_Hidden(false)
     end)
     if not ok_set then
@@ -202,6 +208,7 @@ local function refresh_display(state)
     -- Respect stock panel & star-strip visibility strictly (show zero hidden intel).
     if
         state.selected_region == nil
+        or is_widget_hidden(state.info_ref)
         or is_widget_hidden(state.info_scene)
         or is_widget_hidden(state.stars_anchor)
     then
@@ -358,6 +365,36 @@ local function ensure_region_signal_bound()
     return false
 end
 
+---@param info_ref any
+---@return any
+local function unwrap_info_scene(info_ref)
+    if not info_ref then
+        return nil
+    end
+    if type(info_ref.Get_Scene_Link) == 'function' then
+        local ok, linked = pcall(info_ref.Get_Scene_Link, info_ref)
+        if ok and linked ~= nil then
+            return linked
+        end
+        return nil
+    end
+    return info_ref
+end
+
+---@param state StarRecoveryUIState
+local function bind_unhidden_signals(state)
+    local function on_unhidden()
+        if active_state == state and UiCommon.is_scene_alive(state) then
+            refresh_display(state)
+        end
+    end
+    UiCommon.bind_signal('Component_Unhidden', state.info_ref, on_unhidden)
+    if state.info_scene ~= state.info_ref then
+        UiCommon.bind_signal('Component_Unhidden', state.info_scene, on_unhidden)
+    end
+    UiCommon.bind_signal('Component_Unhidden', state.stars_anchor, on_unhidden)
+end
+
 ---@param scene any
 ---@param opts? { lazy?: table }
 ---@return boolean
@@ -366,7 +403,8 @@ function M.attach(scene, opts)
         return false
     end
     M.init_client(type(opts) == 'table' and opts.lazy or nil)
-    local info_scene = get_child(scene, 'RegionInfopanel_Scene')
+    local info_ref = get_child(scene, 'RegionInfopanel_Scene')
+    local info_scene = unwrap_info_scene(info_ref)
     if not info_scene then
         return false
     end
@@ -386,8 +424,11 @@ function M.attach(scene, opts)
         inert_hide_widget(label)
         return false
     end
+    -- Invalidate any prior session/campaign snapshot before binding the new Strategic_UI scene.
+    cached_snapshot = nil
     active_state = {
         scene = scene,
+        info_ref = info_ref,
         info_scene = info_scene,
         stars_anchor = stars_anchor,
         label = label,
@@ -395,8 +436,9 @@ function M.attach(scene, opts)
         last_req_round = nil,
         closed = false,
     }
+    bind_unhidden_signals(active_state)
     local cur_round = live_campaign_round()
-    if cur_round and (not cached_snapshot or cached_snapshot.round ~= cur_round) then
+    if cur_round then
         maybe_request_sync(active_state, cur_round)
     end
     return true
