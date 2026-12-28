@@ -473,6 +473,13 @@ Known_Timer()
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Main"):
                 data.check_lua(self.mod, self.stock, self.manual)
             path.write_text(source)
+        guided = bread.rename(folder / "V2_Guided_German.lua")
+        self.assertEqual(data.check_lua(self.mod, self.stock, self.manual), 0)
+        guided.write_text("Main()")
+        with self.assertRaisesRegex(ValueError, "Main"):
+            data.check_lua(self.mod, self.stock, self.manual)
+        guided.rename(bread)
+        bread.write_text("require('MapScripts.V2_MarchLaunch')\nMain()")
         bread.rename(folder / "V2_Similar.lua")
         with self.assertRaisesRegex(ValueError, "Main"):
             data.check_lua(self.mod, self.stock, self.manual)
