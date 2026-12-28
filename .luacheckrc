@@ -631,6 +631,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
         'V2_BestAI_OffenseAttack', 'V2_BestAI_CoordinateAttackers',
         'V2_BestAI_AllocateDefenses', 'V2_BestAI_AllocateTrenches', 'V2_BestAI_ObjectDamaged',
         'V2_BestAI_LaunchAirMission', 'V2_BestAI_RequestArtillery', 'V2_BestAI_SortArtilleryTargets',
+        'V2_BestAI_CheckForDanger', 'V2_BestAI_ControlAreaIdleEnter',
         'V2_BestAI_DefenseTick',
         'V2_BestAI_DefenseInit', 'V2_BestAI_SpawnDefenders', 'V2_BestAI_AttachWitness',
         'V2_BestAI_AttachTrenchSiting', 'V2_BestAI_StoreRoot', 'V2_ModSetting_Tac',
@@ -657,7 +658,7 @@ files['mod/Data/luaversions/current/lua/AI/V2_BestAI_Tactical.lua'] = {
             AllocateDefenses = {read_only = false}, AllocateTrenches = {read_only = false},
             DefenseTick = {read_only = false}
         }},
-        CompanyBehaviors = {fields = {'SetBehaviors'}},
+        CompanyBehaviors = {fields = {'SetBehaviors', 'GetEngageCombat', 'GetControlArea'}},
         AbilityManager = {fields = {
             LaunchAirMission = {read_only = false}, RequestArtillery = {read_only = false},
             SortArtilleryTargets = {read_only = false}

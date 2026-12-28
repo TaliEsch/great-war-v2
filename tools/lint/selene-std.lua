@@ -227,6 +227,8 @@ local signatures = {
     ['TGWV2.Request_Restart'] = '',
     ['TGWV2.Core_Reset_Crash_Stop'] = '',
     ['TGWV2.Mod_Call'] = 'string string ?string',
+    ['CompanyBehaviors.GetEngageCombat'] = '',
+    ['CompanyBehaviors.GetControlArea'] = '',
 }
 
 local must_use = {
