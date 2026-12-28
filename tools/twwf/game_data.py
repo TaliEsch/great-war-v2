@@ -43,6 +43,7 @@ SCALARS = {
     "MPSkirmishDefenderFaction": "Faction",
     "ObjectType": OBJECT,
     "ObjectTypeName": OBJECT,
+    "CompanyReferenceType": OBJECT,
     "AbilityType": OBJECT,
     "StartingStrategicRegion": OBJECT,
     "UpgradesTo": OBJECT,
@@ -242,8 +243,10 @@ STRUCTURE = {
     "SelectComponent",
     "SelectedAbilityFiringArcs",
     "FireArcDegrees",
+    "RotateDegrees",
     "Offset",
     "Color",
+    "RadarColor",
     "R",
     "G",
     "B",
@@ -360,6 +363,7 @@ EXTERNAL = {
                 "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator",
                 "Universal_Weather_Sight_Reduction_Effect_Generator",
                 "American_Tank_Morale_Bonus_Effect_Generator",
+                "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator",
                 "British_Tank_Morale_Bonus_Effect_Generator",
                 "French_Tank_Morale_Bonus_Effect_Generator",
                 "German_Tank_Morale_Bonus_Effect_Generator",
@@ -388,10 +392,17 @@ EXTERNAL = {
     "Unit_VEH_Tank_German_FlakpanzerA7V_00 Tank_British_MkIV_Cannon_Attack_Ability "
     "Tank_British_MkI_Cannon_Attack_Ability Tank_FrenchFT_Attack_Ability "
     "Tank_French_Heavy_Tank_Cannon_Attack_Ability "
+    "Structure_AmmoDump_British_Brush_Proxy "
+    "Structure_AmmoDump_German Structure_AmmoDump_German_Brush_Proxy Trench_Spur_AmmoDump_German "
+    "Turret_AntiAir_British_Brush_Proxy Turret_AntiAir_German_Brush_Proxy "
+    "AA_Turret_Attack_Ability German_AA_Nest_Attack_Ability "
+    "Turret_Mortar_Concrete_Allies Turret_Mortar_Concrete_German Turret_Mortar_Concrete_German_Brush_Proxy "
+    "Mortar_Concrete_Attack_Ability Mortar_Min_Range_Dummy_Attack_Ability "
+    "COMPANY_Aircraft_German COMPANY_Infantry_German_Elite COMPANY_Infantry_Jaeger_Elite "
     "Base_Structure_Object EVENT_CAMPAIGN_INTRO_F1_1916 EVENT_CAMPAIGN_INTRO_F2_1916",
     "MusicEvent": "Music_Main_Menu Music_Strategic_Map_Theme Music_Tactical_Pre_Battle_Theme "
     "Music_Faction_01_Pre_Battle Music_Faction_02_Pre_Battle Music_Faction_01_Battle Music_Faction_02_Battle",
-    STATE: "Insignificant Structure DamageInvulnerable NotTargetable",
+    STATE: "Insignificant Structure DamageInvulnerable NotTargetable AirPatrolCompany Veteran",
     "StandardAttribute": "TacticalPrice StrategicPrice MaxHealth AreaOfEffectValue1",
     "SettableAttribute": "MaxStartNewEspionageMissionsPerTurn",
     "Faction": "Faction1 Faction2 Faction1_Strategic Faction2_Strategic",

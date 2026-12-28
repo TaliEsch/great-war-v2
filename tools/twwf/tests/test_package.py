@@ -456,6 +456,10 @@ class CombinedTrialTest(DailyPair):
             files[player_front.TANK_ARMOR_SUPPORT],
             Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes(),
         )
+        self.assertEqual(
+            files[player_front.UNIT_OMISSIONS],
+            Path("mod", player_front.UNIT_OMISSIONS).read_bytes(),
+        )
 
     def test_player_front_both_seats_and_original_skirmishes(self):
         with self._front_patches() as (rev, bake, deploy):
@@ -480,6 +484,7 @@ class CombinedTrialTest(DailyPair):
                     "V2_Bombers.xml",
                     "V2_SpecialistAudio.xml",
                     "V2_TankArmorSupport.xml",
+                    "V2_UnitOmissions.xml",
                     "V2_AICheats.xml",
                 ],
             )
@@ -3850,3 +3855,77 @@ class TankArmorSupportTest(unittest.TestCase):
             for name, gens in resolved.items():
                 self.assertEqual(gens.count(self._ARMOR_GEN), 1, name)
                 self.assertEqual(gens.count(self._WEATHER_GEN), 1, name)
+
+
+class UnitOmissionsTest(unittest.TestCase):
+    _AMMO_AURA = "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator"
+
+    def test_unit_omissions_xml_uses_additive_modify_and_exact_fixes(self):
+        root = ET.fromstring(Path("mod", player_front.UNIT_OMISSIONS).read_bytes())
+        self.assertEqual(root.tag, "ObjectTypeList")
+        self.assertEqual(root.findall("EffectGeneratorTypeClass"), [])
+        self.assertEqual(root.findall("EffectTypeClass"), [])
+        objs = {n.attrib["Name"]: n for n in root.findall("ObjectTypeClass")}
+        for node in objs.values():
+            self.assertEqual(node.attrib.get("Modify"), "")
+            self.assertIsNone(node.find("DamageableComponent"))
+        self.assertEqual(
+            set(objs),
+            {
+                "Structure_AmmoDump_British_Brush_Proxy",
+                "Structure_AmmoDump_German",
+                "Structure_AmmoDump_German_Brush_Proxy",
+                "Trench_Spur_AmmoDump_German",
+                "Turret_AntiAir_British_Brush_Proxy",
+                "Turret_AntiAir_German_Brush_Proxy",
+                "Turret_Mortar_Concrete_Allies",
+                "Turret_Mortar_Concrete_German",
+                "Turret_Mortar_Concrete_German_Brush_Proxy",
+                "COMPANY_Aircraft_German",
+                "COMPANY_Infantry_German_Elite",
+                "COMPANY_Infantry_Jaeger_Elite",
+            },
+        )
+        self.assertEqual(
+            objs["Trench_Spur_AmmoDump_German"].findtext("EncyclopediaComponent/CompanyReferenceType"),
+            "Structure_AmmoDump_German_Brush_Proxy",
+        )
+        expected_arcs = {
+            "Structure_AmmoDump_British_Brush_Proxy": [("EffectType", self._AMMO_AURA)],
+            "Structure_AmmoDump_German": [("EffectType", self._AMMO_AURA)],
+            "Structure_AmmoDump_German_Brush_Proxy": [("EffectType", self._AMMO_AURA)],
+            "Trench_Spur_AmmoDump_German": [("EffectType", self._AMMO_AURA)],
+            "Turret_AntiAir_British_Brush_Proxy": [("AbilityType", "AA_Turret_Attack_Ability")],
+            "Turret_AntiAir_German_Brush_Proxy": [("AbilityType", "German_AA_Nest_Attack_Ability")],
+            "Turret_Mortar_Concrete_Allies": [
+                ("AbilityType", "Mortar_Concrete_Attack_Ability"),
+                ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),
+            ],
+            "Turret_Mortar_Concrete_German": [
+                ("AbilityType", "Mortar_Concrete_Attack_Ability"),
+                ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),
+            ],
+            "Turret_Mortar_Concrete_German_Brush_Proxy": [
+                ("AbilityType", "Mortar_Concrete_Attack_Ability"),
+                ("AbilityType", "Mortar_Min_Range_Dummy_Attack_Ability"),
+            ],
+        }
+        for name, want in expected_arcs.items():
+            arcs = objs[name].find("SelectComponent/SelectedAbilityFiringArcs")
+            self.assertEqual(arcs.attrib, {"network": "client", "overwrite": ""})
+            got = [
+                ("EffectType", e.findtext("EffectType"))
+                if e.find("EffectType") is not None
+                else ("AbilityType", e.findtext("AbilityType"))
+                for e in arcs.findall("Entry")
+            ]
+            self.assertEqual(got, want, name)
+        expected_props = {
+            "COMPANY_Aircraft_German": ["AirPatrolCompany"],
+            "COMPANY_Infantry_German_Elite": ["Veteran"],
+            "COMPANY_Infantry_Jaeger_Elite": ["Veteran"],
+        }
+        for name, want in expected_props.items():
+            props = objs[name].find("ObjectStateComponent/DefaultProperties")
+            self.assertEqual(props.attrib, {"append": ""})
+            self.assertEqual([e.text for e in props.findall("Entry")], want, name)
