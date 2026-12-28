@@ -4,11 +4,11 @@
 -- behind own lines or on former no man's land after the front moves past, light 1916/1918
 -- starting seeds only (no pre-shelled map versions), render bounds match carry.lua:452-454.
 ---@class ScarFrameSpec
----@field width integer
----@field height integer
----@field clearX integer
----@field clearY integer
----@field advance integer
+---@field half_x integer
+---@field half_y integer
+---@field clear_x integer
+---@field clear_y integer
+---@field shift_rows integer
 
 ---@class ScarBudgetProfile
 ---@field max_patches integer
@@ -55,11 +55,11 @@ return {
     max_wood = 3,
     max_dead = 3,
     max_quiet = 15,
-    -- Playable half-extents and inner render clear bounds matching carry.lua:452-454.
+    -- Playable half-extents, inner render margins, and exact 1,600 u advance rows (14 = 22,400 u; 12 = 19,200 u).
     frames = {
-        wide = { width = 13660, height = 15520, clearX = 12540, clearY = -14480, advance = 22400 },
-        standard = { width = 12440, height = 15520, clearX = 11080, clearY = -14480, advance = 22400 },
-        compact = { width = 12620, height = 13860, clearX = 11580, clearY = -12820, advance = 19200 },
+        wide = { half_x = 13660, half_y = 15520, clear_x = 12540, clear_y = 14480, shift_rows = 14 },
+        standard = { half_x = 12440, half_y = 15520, clear_x = 11080, clear_y = 14480, shift_rows = 14 },
+        compact = { half_x = 12620, half_y = 13860, clear_x = 11580, clear_y = 12820, shift_rows = 12 },
     },
     -- Performance presets only (no none/few/realistic dead toggle per owner 27 Dec 12:55).
     budgets = {

@@ -20,8 +20,8 @@
 ---@field rows integer
 ---@field x_origin number
 ---@field y_origin number
----@field clearX number
----@field clearY number
+---@field clear_x number
+---@field clear_y number
 ---@field advance integer
 ---@field world_row_offset integer
 ---@field battles integer
@@ -218,19 +218,19 @@ function scars.new_grid(region, depth, frame_name, data, opts)
         return nil, 'unknown_frame'
     end
     local cfg = type(opts) == 'table' and opts or {}
-    local cols = math.ceil((frame.width * 2) / data.cell_size)
-    local rows = math.ceil((frame.height * 2) / data.cell_size)
+    local cols = math.ceil((frame.half_x * 2) / data.cell_size)
+    local rows = math.ceil((frame.half_y * 2) / data.cell_size)
     return {
         region = clamp_int(region, 1, 999),
         depth = clamp_int(depth, 0, 9),
         frame = frame_name,
         cols = cols,
         rows = rows,
-        x_origin = -frame.width,
-        y_origin = -frame.height,
-        clearX = frame.clearX,
-        clearY = frame.clearY,
-        advance = frame.advance,
+        x_origin = -frame.half_x,
+        y_origin = -frame.half_y,
+        clear_x = frame.clear_x,
+        clear_y = frame.clear_y,
+        advance = frame.shift_rows * data.cell_size,
         world_row_offset = clamp_int(cfg.world_row_offset or 0, -256, 256),
         battles = clamp_int(cfg.battles or 0, 0, 255),
         last_month = clamp_int(cfg.last_month or 0, 0, 255),
@@ -251,8 +251,7 @@ function scars.in_render_bounds(grid, x, y)
     if type(x) ~= 'number' or type(y) ~= 'number' then
         return false
     end
-    local max_y = math.abs(grid.clearY)
-    return math.abs(x) <= grid.clearX and y >= grid.clearY and y <= max_y
+    return math.abs(x) <= grid.clear_x and math.abs(y) <= grid.clear_y
 end
 
 ---Map world (x, y) to 0-based (col, row) inside the grid, or nil if outside.
@@ -436,8 +435,8 @@ function scars.copy_grid(grid)
         rows = grid.rows,
         x_origin = grid.x_origin,
         y_origin = grid.y_origin,
-        clearX = grid.clearX,
-        clearY = grid.clearY,
+        clear_x = grid.clear_x,
+        clear_y = grid.clear_y,
         advance = grid.advance,
         world_row_offset = grid.world_row_offset,
         battles = grid.battles,
@@ -514,19 +513,22 @@ function scars.shift_grid(src, target_region, target_depth, target_frame, signed
         return nil, 'geo_mismatch_shift'
     end
     local row_delta = math.floor(signed_shift_u / data.cell_size)
-    local out
+    local out, err
     if existing_target then
         if existing_target.region ~= target_region or existing_target.frame ~= target_frame then
             return nil, 'geo_mismatch_existing'
         end
         out = scars.copy_grid(existing_target)
     else
-        out = scars.new_grid(target_region, target_depth, target_frame, data, {
+        out, err = scars.new_grid(target_region, target_depth, target_frame, data, {
             world_row_offset = src.world_row_offset + row_delta,
             era = src.era,
             last_month = src.last_month,
             front_passed = true,
         })
+        if not out then
+            return nil, err
+        end
     end
     out.front_passed = true
     for k, cell in pairs(src.cells) do
