@@ -1,0 +1,409 @@
+{
+  "schema_version": "1.1",
+  "map_id": "freiburg-d1",
+  "leaf": "V2_FREIBURG_D1_TUNIBERG_1916",
+  "region": {
+    "slug": "freiburg",
+    "name": "Freiburg",
+    "region_id": 154,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 110.6225,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "At the foot of the Tuniberg",
+  "previous_map": "freiburg-d0",
+  "battle_summary": "The Fohrenwald screens the limestone bluff above the plain. Press through the wood or follow the open road to Merdingen round its left flank.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [1046091.769, 6779028.58]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [2420, -10780],
+      "reason": "The captured ground beyond the western end of Gündlingen.",
+      "elevation_m": 193.67
+    },
+    "N": {
+      "xy": [-3340, 11620],
+      "reason": "Between the village approach and the foot of the vineyard slope.",
+      "elevation_m": 194.82
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5310, -4790],
+        "reason": "The plain below the western edge of the forest.",
+        "elevation_m": 201.39
+      },
+      "B": {
+        "xy": [7150, -5720],
+        "reason": "The approach to the southern rides of the Fohrenwald.",
+        "elevation_m": 199.21
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8110, 5850],
+        "reason": "Hold the turn towards Merdingen and the Scheidgraben.",
+        "elevation_m": 193.32
+      },
+      "Y": {
+        "xy": [3370, 5240],
+        "reason": "The open ground between the forest and the limestone workings.",
+        "elevation_m": 198.46
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2890, 2870],
+    [-9600, -3070, 2690],
+    [-6400, -3150, 2610],
+    [-3200, -2930, 2830],
+    [0, -2790, 2970],
+    [3200, -2540, 3220],
+    [6400, -2720, 3040],
+    [9600, -2830, 2930],
+    [12440, -2940, 2820]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7280, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [9240, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4050],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4510],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8520, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [2730, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3890],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4590],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "The road through Gündlingen",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-13640, -14300],
+        [-12360, -15260],
+        [-11385, -15520],
+        [-11160, -15580],
+        [-11040, -15520],
+        [-9720, -14860],
+        [-7360, -14580],
+        [-4880, -13500],
+        [-2440, -14100],
+        [-40, -14500],
+        [1480, -14820],
+        [2440, -14660],
+        [3480, -14500],
+        [5080, -14900],
+        [6680, -15340],
+        [8720, -15220],
+        [9840, -14860],
+        [10720, -13900],
+        [12000, -13620],
+        [13640, -12957.021484375]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "The eastern road to the village",
+      "width_u": 310,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [8400, -5300],
+        [9232.5, -6880],
+        [10360, -9020],
+        [11040, -11300],
+        [10720, -13900],
+        [10947.7998046875, -15520],
+        [11080, -16460],
+        [11147.3466796875, -16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Fohrenwald ride",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [3480, -14500],
+        [3440, -10380],
+        [3440, -6940],
+        [3443.7998046875, -6880],
+        [3600, -4380],
+        [4680, -1100],
+        [3240, 1900],
+        [960, 4180],
+        [-320, 5460],
+        [-2520, 8300],
+        [-4720, 9620],
+        [-7880, 11860],
+        [-10520, 12780],
+        [-12440, 13260],
+        [-13640, 13941.0810546875]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Limestone road",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-13640, -7713.3330078125],
+        [-13015, -6880],
+        [-12520, -6220],
+        [-11440, -4820],
+        [-10760, -2860],
+        [-9600, -1780],
+        [-5520, 380],
+        [-2320, 2580],
+        [960, 4180],
+        [4600, 5700],
+        [7720, 7220],
+        [10480, 8380],
+        [13640, 9889.77734375]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Streitried lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-10520, 12780],
+        [-11200, 10020],
+        [-12760, 9060],
+        [-13640, 8301.37890625]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The plough road",
+      "width_u": 200,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-7880, 11860],
+        [-8000, 8220],
+        [-7160, 4780],
+        [-5520, 380],
+        [-6000, -2660],
+        [-7080, -4180],
+        [-9040, -4700],
+        [-11440, -4820]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Crossing the pine wood",
+      "width_u": 210,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [6678, -16760],
+        [8680, -16500],
+        [11080, -16460]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R02."
+    },
+    {
+      "id": "R08",
+      "name": "The southern approach",
+      "width_u": 290,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [5080, -14900],
+        [5338.2998046875, -15520],
+        [5480, -15860],
+        [5583.845703125, -16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Eastern ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [4680, -1100],
+        [7840, -940],
+        [10880, -60],
+        [12480, 1180],
+        [13640, 2548.205078125]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "Woodland paths to the bluff",
+      "width_u": 180,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [8400, -5300],
+        [7000, -3940],
+        [4680, -1100],
+        [2840, -1060],
+        [1800, -1700],
+        [120, -3300],
+        [-2440, -5660],
+        [-3329.2001953125, -6880],
+        [-4160, -8020],
+        [-5440, -9340],
+        [-6120, -11540],
+        [-4880, -13500]
+      ]
+    },
+    {
+      "id": "R15",
+      "name": "Merdingen village street",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-10520, 12780],
+        [-10120, 14940],
+        [-9776.603515625, 16760]
+      ]
+    },
+    {
+      "id": "R16",
+      "name": "Below the Tuniberg",
+      "width_u": 230,
+      "surface": "track",
+      "source": "Topographischer Atlas Baden 1838–49",
+      "pts_xy": [
+        [-320, 5460],
+        [-2960, 6060],
+        [-6000, 7300],
+        [-8000, 8220],
+        [-10560, 9180],
+        [-11200, 10020]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Scheidgraben",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 85,
+      "pts_xy": [
+        [-6960, 10420],
+        [-9440, 10060],
+        [-10960, 9700],
+        [-12600, 9340],
+        [-13640, 8116.470703125]
+      ]
+    }
+  ],
+  "water_sources": [
+    {
+      "xy": [-6960, 10420],
+      "kind": "marsh",
+      "evidence": "Short drainage ditch rising in the low fields before Merdingen; the Krebsbach lies on the far side of the buildable frame."
+    }
+  ],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 34.098,
+    "kept_blocking_wood_pct": 6.376,
+    "open_trees_pct": 2.043
+  },
+  "places": [
+    {
+      "name": "Merdingen",
+      "xy": [-11644, 11305],
+      "source": "Topographischer Atlas Baden 1838–49"
+    }
+  ],
+  "firing_banks": {
+    "A": [-8620, -3580],
+    "B": [4340, -5980],
+    "X": [-8620, 4420],
+    "Y": [-940, 4420]
+  }
+}

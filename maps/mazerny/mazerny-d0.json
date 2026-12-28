@@ -1,0 +1,370 @@
+{
+  "schema_version": "1.1",
+  "map_id": "mazerny-d0",
+  "leaf": "V2_MAZERNY_D0_SAINT_LOUP_1916",
+  "region": {
+    "slug": "mazerny",
+    "name": "Mazerny",
+    "region_id": 109,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 10.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Saint-Lambert hollow",
+  "previous_map": null,
+  "battle_summary": "The brook winds away from Saint-Loup and divides the slopes. Climb towards La Haute Maison by the open spur or work along the wood above the hollow.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [816821.92, 6944614.687]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [-2380, -12380],
+      "reason": "On the approach to Saint-Loup, clear of the village crossing.",
+      "elevation_m": 202.76
+    },
+    "N": {
+      "xy": [1460, 11620],
+      "reason": "On the shoulder towards La Haute Maison, overlooking the brook.",
+      "elevation_m": 215.58
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-5910, -5340],
+        "reason": "On the open approach to the western spur.",
+        "elevation_m": 193.16
+      },
+      "B": {
+        "xy": [8070, -4620],
+        "reason": "The approach from Saint-Loup to the edge of the wood.",
+        "elevation_m": 211.09
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-7210, 4980],
+        "reason": "The western slope beyond the orchard ground.",
+        "elevation_m": 200.03
+      },
+      "Y": {
+        "xy": [6190, 5620],
+        "reason": "Between the hollow and the Bois de Saint Loup.",
+        "elevation_m": 181.9
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -3070, 2690],
+    [-9600, -2940, 2820],
+    [-6400, -2520, 3240],
+    [-3200, -2540, 3220],
+    [0, -2910, 2850],
+    [3200, -3180, 2580],
+    [6400, -3040, 2720],
+    [9600, -2700, 3060],
+    [12440, -2630, 3130]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-8100, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [6680, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4090],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3780],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-7820, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [5710, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4160],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3920],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "La Haute Maison and Mainbu",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 292.727273],
+        [-11840, 2060],
+        [-10320, 3620],
+        [-8640, 5740],
+        [-7200, 6740],
+        [-6908.3, 6880],
+        [-5200, 7700],
+        [-4040, 7740],
+        [-2680, 8340],
+        [-1560, 9380],
+        [200, 11140],
+        [2600, 10780],
+        [4560, 10740],
+        [7200, 11100],
+        [10280, 9820],
+        [12760, 9220],
+        [13640, 9244.444444]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Saint-Loup to the Orme de Paradis",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -940],
+        [-11520, -3060],
+        [-9080, -5820],
+        [-7120, -7700],
+        [-5120, -9820],
+        [-3400, -11300],
+        [-2040, -13100],
+        [-1520, -15580],
+        [-620.952381, -16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Road from the southern farms",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -11808.695652],
+        [-12160, -9460],
+        [-10760, -8140],
+        [-9080, -5820]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "Saint-Loup village street",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -13700.481928],
+        [-10640, -12580],
+        [-7800, -11940],
+        [-4880, -11700],
+        [-3400, -11300],
+        [-920, -10220],
+        [1560, -9660],
+        [3880, -8620],
+        [5600, -7340],
+        [8120, -5820],
+        [10800, -2460],
+        [13520, -1860],
+        [13640, -1847.368421]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "The mill lane",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [3880, -8620],
+        [5520, -10780],
+        [6200, -13500],
+        [8200, -15700],
+        [9747.027027, -16760]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "Orchard way",
+      "width_u": 170,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [3880, -8620],
+        [2240, -7140],
+        [-280, -5380],
+        [-2560, -3420],
+        [-5600, -1540],
+        [-7320, -260],
+        [-9720, 620],
+        [-11840, 2060]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R07",
+      "name": "The ridge track",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [200, 11140],
+        [720, 13780],
+        [873.5, 15520],
+        [960, 16500],
+        [885.714286, 16760]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "The wood road from Mainbu",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [4560, 10740],
+        [4360, 12900],
+        [4600, 15140],
+        [4829.4, 15520],
+        [5578.103448, 16760]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Spur above the orchard",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5200, 7700],
+        [-5040, 10860],
+        [-4400, 13220],
+        [-3440, 15500],
+        [-3437.1, 15520],
+        [-3259.981081, 16760]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Saint-Lambert",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [5248.013483, 16760],
+        [4531.6, 15520],
+        [4520, 15500],
+        [4000, 13740],
+        [4520, 12060],
+        [4360, 10100],
+        [3600, 9100],
+        [2040, 7820],
+        [2600, 6900],
+        [2610.3, 6880],
+        [3240, 5660],
+        [2640, 4220],
+        [3480, 2900],
+        [3520, 1900],
+        [2600, 820],
+        [1440, 180],
+        [880, -1780],
+        [1520, -3620],
+        [2360, -5500],
+        [2560, -7300],
+        [3080, -8340],
+        [4120, -9380],
+        [5160, -11100],
+        [5800, -12780],
+        [6920, -13740],
+        [7720, -15580],
+        [9520, -16740],
+        [9616, -16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 10.611,
+    "kept_blocking_wood_pct": 3.923,
+    "open_trees_pct": 0.374
+  },
+  "places": [
+    {
+      "name": "Saint-Loup",
+      "xy": [3571, -9364],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-5740, -3580],
+    "B": [5780, -3580],
+    "X": [-8140, 3620],
+    "Y": [5300, 3620]
+  }
+}

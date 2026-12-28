@@ -1,0 +1,411 @@
+{
+  "schema_version": "1.1",
+  "map_id": "mazerny-d1",
+  "leaf": "V2_MAZERNY_D1_LOCHES_1916",
+  "region": {
+    "slug": "mazerny",
+    "name": "Mazerny",
+    "region_id": 109,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 10.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Mazerny plateau",
+  "previous_map": "mazerny-d0",
+  "battle_summary": "The paths divide at the foot of the plateau. One climbs into Mazerny. The other skirts the estate at Loches, under cover of the wood.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [816821.92, 6944614.687]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -10780],
+      "reason": "The old command position on the shoulder south of the hollow.",
+      "elevation_m": 215.58
+    },
+    "N": {
+      "xy": [-4300, 11620],
+      "reason": "On the plateau past Mazerny, west of the Mainbu crossing.",
+      "elevation_m": 232.67
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7110, -4780],
+        "reason": "The first rise on the Mazerny side of the hollow.",
+        "elevation_m": 198.92
+      },
+      "B": {
+        "xy": [4550, -5460],
+        "reason": "Short of the track crossing towards Loches.",
+        "elevation_m": 183.38
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4260, 5020],
+        "reason": "On the climb into Mazerny, below the first houses.",
+        "elevation_m": 221.77
+      },
+      "Y": {
+        "xy": [8200, 5400],
+        "reason": "The open flank of the Loches estate, below the wood.",
+        "elevation_m": 230.53
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2930, 2830],
+    [-9600, -2750, 3010],
+    [-6400, -2770, 2990],
+    [-3200, -2940, 2820],
+    [0, -3150, 2610],
+    [3200, -3040, 2720],
+    [6400, -2750, 3010],
+    [9600, -2450, 3310],
+    [12440, -2640, 3120]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7080, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [8240, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3810],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3740],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-8880, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [4540, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4220],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4050],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "La Haute Maison and Mainbu",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8719.245283, -16760],
+        [-8640, -16660],
+        [-7200, -15660],
+        [-6908.3, -15520],
+        [-5200, -14700],
+        [-4040, -14660],
+        [-2680, -14060],
+        [-1560, -13020],
+        [200, -11260],
+        [2600, -11620],
+        [4560, -11660],
+        [7200, -11300],
+        [10280, -12580],
+        [12760, -13180],
+        [13640, -13155.555556]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "The ridge track",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [200, -11260],
+        [720, -8620],
+        [873.5, -6880],
+        [960, -5900],
+        [320, -3660],
+        [-1120, -980],
+        [-1520, 820],
+        [-3160, 2740],
+        [-6840, 3820],
+        [-8520, 3740],
+        [-10440, 2860],
+        [-12600, 2700],
+        [-13640, 2210.588235]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Road through Mazerny",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 6768.108108],
+        [-11000, 6340],
+        [-8160, 5780],
+        [-5800, 5580],
+        [-3840, 4020],
+        [-1440, 3940],
+        [-160, 4020],
+        [400, 5500],
+        [840, 7300],
+        [1680, 8340],
+        [2440, 9300],
+        [4320, 9940],
+        [5160, 11340],
+        [4600, 13620],
+        [3300.689655, 16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Pré Hurlin way",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6840, 3820],
+        [-5800, 5580],
+        [-4280, 6580],
+        [-2720, 7980],
+        [-1440, 8740],
+        [1680, 8340]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "The Loches estate",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-160, 4020],
+        [1920, 3180],
+        [4120, 2700],
+        [5960, 2700],
+        [8800, 3900],
+        [10560, 4100],
+        [12520, 3700],
+        [13640, 2962.439024]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "The wood road from Mainbu",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [4560, -11660],
+        [4360, -9500],
+        [4600, -7260],
+        [4829.4, -6880],
+        [5880, -5140],
+        [6680, -3940],
+        [8960, -2660],
+        [10880, -1660],
+        [12520, -260],
+        [13640, -8]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Loches to the hollow",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6680, -3940],
+        [6120, -2180],
+        [6760, 220],
+        [5960, 2700]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Spur above the orchard",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-5200, -14700],
+        [-5040, -11540],
+        [-4400, -9180],
+        [-3440, -6900],
+        [-3437.1, -6880],
+        [-3120, -4660],
+        [-3560, -2300],
+        [-3880, 660],
+        [-3160, 2740]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Pré Hurlin and Fontaine aux Chênes",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [-6130.508475, 16760],
+        [-5480, 14740],
+        [-4000, 13300],
+        [-3000, 11700],
+        [-2040, 8860],
+        [-1400, 6780],
+        [-840, 4140],
+        [-40, 1820],
+        [1480, 20],
+        [2840, -460],
+        [4880, -60],
+        [5600, -260]
+      ]
+    },
+    {
+      "name": "Gaupuy",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 110,
+      "pts_xy": [
+        [4161.538462, 16760],
+        [3880, 15540],
+        [4200, 13300],
+        [4760, 11460],
+        [5480, 8820],
+        [5880, 6460],
+        [6040, 4180],
+        [5800, 1580],
+        [5600, -260],
+        [6320, -1740],
+        [7720, -2260],
+        [8760, -2660]
+      ]
+    },
+    {
+      "name": "Fond Cahors",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [13640, -4813.571429],
+        [11840, -4460],
+        [10200, -3820],
+        [8760, -2660]
+      ]
+    },
+    {
+      "name": "Saint-Lambert",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 140,
+      "pts_xy": [
+        [8760, -2660],
+        [7760, -3300],
+        [6680, -4100],
+        [5560, -5100],
+        [4531.6, -6880],
+        [4520, -6900],
+        [4000, -8660],
+        [4520, -10340],
+        [4360, -12300],
+        [3600, -13300],
+        [2040, -14580],
+        [2600, -15500],
+        [2610.3, -15520],
+        [3240, -16740],
+        [3231.666667, -16760]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 14.443,
+    "kept_blocking_wood_pct": 6.408,
+    "open_trees_pct": 0.778
+  },
+  "places": [
+    {
+      "name": "Mazerny",
+      "xy": [-6152, 6117],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Château des Loches",
+      "xy": [10693, 4478],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-4780, -3580],
+    "B": [4820, -3580],
+    "X": [-4300, 3620],
+    "Y": [3860, 4420]
+  }
+}
