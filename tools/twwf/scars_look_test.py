@@ -1,12 +1,9 @@
 """Seal the isolated Copy 2 Battle Scars Look TEST archive over the pinned Bellicourt skirmish."""
 
-import os
-import subprocess
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from tools.twwf import bellicourt_grid_test, game_data, march, pilot
+from tools.twwf import bellicourt_grid_test, march
 from tools.twwf import package as pkg
 
 GUIDE = "docs/tests/scars-look.md"
@@ -158,13 +155,6 @@ def _objects_xml():
     return pkg.xml_bytes(root)
 
 
-def _add_modconfig_entry(mod_cfg, group_tag, filename):
-    group = mod_cfg.find(group_tag)
-    if group is None:
-        group = ET.SubElement(mod_cfg, group_tag)
-    ET.SubElement(group, "Entry").text = filename
-
-
 def payload(rev, bellicourt):
     """Wrap the pinned Bellicourt skirmish with the Battle Scars Look TEST XMLs and Lua only."""
     files = dict(bellicourt)
@@ -179,16 +169,11 @@ def payload(rev, bellicourt):
     config = ET.fromstring(files[pkg.CONFIG])
     mod_cfg = config.find("ModConfig")
     pkg.require(mod_cfg is not None)
-    _add_modconfig_entry(mod_cfg, "AdditionalSurfaceFXXMLFiles", Path(SURFACE_FX_XML).name)
-    _add_modconfig_entry(mod_cfg, "AdditionalEffectClassesXMLFiles", Path(EFFECTS_XML).name)
-    _add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(OBJECTS_XML).name)
+    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalSurfaceFXXMLFiles", Path(SURFACE_FX_XML).name)
+    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalEffectClassesXMLFiles", Path(EFFECTS_XML).name)
+    bellicourt_grid_test.add_modconfig_entry(mod_cfg, "AdditionalGameObjectXMLFiles", Path(OBJECTS_XML).name)
     files[pkg.CONFIG] = pkg.xml_bytes(config)
-
-    fields = ET.fromstring(files[pkg.FIELDS])
-    entry = fields.find("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName")
-    pkg.require(entry is not None and entry.text == r"lua\MapScripts\V2_BELLICOURT_00.lua")
-    entry.text = rf"lua\MapScripts\{HELPER}"
-    files[pkg.FIELDS] = pkg.xml_bytes(fields)
+    bellicourt_grid_test.retarget_bellicourt_script(files, HELPER)
 
     pkg._test_identity(
         files,
@@ -201,24 +186,12 @@ def payload(rev, bellicourt):
     return files
 
 
-def _exercise(root, stock, bellicourt):
-    """Validate XML, closed 22-file Bellicourt allowlist, and offline Lua kit replay."""
-    files = pkg.readback(root)
-    bellicourt_grid_test.verify_unchanged_base(files, bellicourt, EXPECTED_FILES)
-    game_data.check_xml(root, stock)
-    lua, _ = pilot.replay_inputs(root, stock)
-    script = root / march.SCRIPTS / HELPER
-    subprocess.run([lua, "tools/lua/test_scars_look_kit.lua", str(script)], cwd=pkg.ROOT, check=True)
-
-
 def build():
     """Seal V2-TEST-scars-look-<rev>.zip from one clean commit. No install or launch."""
-    os.umask(0o077)
-    pkg.require(__debug__ and Path.cwd() == pkg.ROOT)
-    rev = pkg.revision(GUIDE)
-    stock = pkg.WORK / "game/ModTools/src"
-    stem, rel, sha = pkg.KITS["bellicourt"]
-    bellicourt = pkg.original((rel, sha), stem=stem)
-    files = payload(rev, bellicourt)
-    out = Path(tempfile.mkdtemp(prefix="TEST-", dir=pkg.WORK))
-    return pkg._test_archive(rev, out, files, "scars-look", lambda root: _exercise(root, stock, bellicourt))
+    return bellicourt_grid_test.build_bellicourt_kit(
+        GUIDE,
+        "scars-look",
+        payload,
+        EXPECTED_FILES,
+        (HELPER, "tools/lua/test_scars_look_kit.lua"),
+    )

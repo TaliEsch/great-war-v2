@@ -1,5 +1,5 @@
 -- Offline verification for tools/lua/V2_TESTScarsLook.lua (Copy 2 Battle Scars Look TEST kit).
-local harness, check = dofile('tools/lua/harness.lua')
+local harness, check, helpers = dofile('tools/lua/harness.lua')
 local loader, sandbox = harness()
 
 local SCRIPT_PATH = arg and arg[1] or 'tools/lua/V2_TESTScarsLook.lua'
@@ -30,32 +30,9 @@ local function make_env(opts)
     env.Get_Instance_Name = function()
         return cfg.instance or 'V2_BELLICOURT_00'
     end
-    env.Get_Object_X = function(o)
-        return type(o) == 'table' and o.x or nil
-    end
-    env.Get_Object_Y = function(o)
-        return type(o) == 'table' and o.y or nil
-    end
-    env.Register_Global_Signal = function(sig, fn)
-        signals[sig] = fn
-        return true
-    end
-    env.Create_Timer = function()
-        return { active = false, stopped = false }
-    end
-    env.Start_Timer = function(t, rep, sec, fn)
-        t.active, t.rep, t.sec, t.due, t.fn = true, rep, sec, now + sec, fn
-        timers[#timers + 1] = t
-    end
-    env.Stop_Timer = function(t)
-        if type(t) == 'table' then
-            t.active = false
-            t.stopped = true
-        end
-    end
-    env.Is_Timer_Active = function(t)
-        return type(t) == 'table' and t.active == true
-    end
+    helpers.skirmish_runtime(env, signals, timers, function()
+        return now
+    end)
     env.MapData = cfg.no_sides and {}
         or {
             SideAInfo = { PlayerRef = owner_ref },
