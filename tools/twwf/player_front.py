@@ -32,11 +32,16 @@ TACTICAL_AI_FILES = (
     *(f"{pkg.LUA}V2/Mechanics/general_personas{s}.lua" for s in ("", "Data")),
     *(f"{pkg.LUA}V2/Mechanics/trench_siting{s}.lua" for s in ("", "Data")),
     f"{pkg.LUA}V2/Mechanics/unit_traitsData.lua",
-    f"{pkg.LUA}V2/Mechanics/ott_unit_traitsData.lua",
     *(
         f"{pkg.LUA}AI/V2_Strategies/V2_AI_{n}.lua"
-        for n in ("Fortify", "Defense", "Attack", "TrenchSiting", "UnitTraits", "OTTUnitTraits")
+        for n in ("Fortify", "Defense", "Attack", "TrenchSiting", "UnitTraits")
     ),
+)
+# Optional positive-only Over the Top compatibility modules shipped in the player front build
+# only (excluded from stock-only skirmish test kits that reuse `TACTICAL_AI_FILES`).
+OPTIONAL_OTT_AI_FILES = (
+    f"{pkg.LUA}V2/Mechanics/ott_unit_traitsData.lua",
+    f"{pkg.LUA}AI/V2_Strategies/V2_AI_OTTUnitTraits.lua",
 )
 STRATEGIC_AI_FILES = (
     pkg.AI_STRATEGIC_ENTRY,
@@ -337,7 +342,7 @@ def _held_ground_state(rev, files):
 def _tactical_ai(rev, files):
     # Promote tested Stage 1+2(+3b)+5 tactical, Stage 4 personas, and Stage 6a+6b strategic AI verbatim:
     # zero TEST scripts/receipts, stock difficulty presets & weather untouched.
-    ai_files = (*TACTICAL_AI_FILES, *STRATEGIC_AI_FILES)
+    ai_files = (*TACTICAL_AI_FILES, *OPTIONAL_OTT_AI_FILES, *STRATEGIC_AI_FILES)
     names = (TACTICAL_AI_XML, *ai_files)
     pkg.require(set(map(str.casefold, names)).isdisjoint(map(str.casefold, files)))
     blobs = pkg.snapshot(rev, ["mod/" + name for name in ai_files])
