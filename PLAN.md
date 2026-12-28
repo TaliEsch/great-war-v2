@@ -73,7 +73,7 @@ Closed, along with the upkeep test and the unmatched reserve sample. Preserve th
 
 **Delivery.** Neon keeps gameplay options under Options → Mods. DLL choices belong in a separate **DLL MODS** tab in the Mod Manager. Match the stock Mods page layout, ticks, buttons and dialogs. Compare the two pages at the same scale. V2 is built in. No tick, warning or restart is needed for it. Other mods start off. On enabling one, explain that its maker’s code runs on the player’s PC. Offer Confirm, Cancel and “Do not show this again”. Cancel leaves the mod off. Show which changes await a restart. Signed setup is the only master switch. No agent installation or Workshop access.
 
-Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239c](docs/tests/dll-loader.md) showed the whole warning, Cancel left Hello off and General could turn the test off again. Wait for Tali on tab placement. Review cosmetic changes incidentally, not in another dedicated game. Neon can now show when the next star returns.
+Keep Options → Mods in the campaign. Keep DLL MODS out of player builds. [P239c](docs/tests/dll-loader.md) showed the whole warning, Cancel left Hello off and General could turn the test off again. Keep the tabs above the window as in P239c, per Tali on 28 Dec. Review cosmetic changes incidentally, not in another dedicated game. Neon can now show when the next star returns.
 
 Try five changes separately before including any in a player build:
 
