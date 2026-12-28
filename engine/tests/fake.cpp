@@ -480,11 +480,34 @@ constexpr bool client_host_spec_check() {
         "schema=1\nbuild=17044257\nfile_size=65536\n"
         "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
         "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\n";
+    constexpr std::string_view kWithGfx0 =
+        "schema=1\nbuild=17044257\nfile_size=65536\n"
+        "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\nenable_graphics=0\n";
+    constexpr std::string_view kWithGfx1 =
+        "schema=1\nbuild=17044257\nfile_size=65536\n"
+        "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\nenable_graphics=1\n";
+    constexpr std::string_view kBadGfx2 =
+        "schema=1\nbuild=17044257\nfile_size=65536\n"
+        "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\nenable_graphics=2\n";
+    constexpr std::string_view kBadTrail =
+        "schema=1\nbuild=17044257\nfile_size=65536\n"
+        "file_sha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "image_size=0x10000\nlog_only=1\nenable_bridge=1\nenable_held_ground=0\nenable_scars=0\nunexpected_key=0\n";
     tgwv2::client_host_spec::ClientHostSpec parsed{};
-    return tgwv2::client_host_spec::parse(kGoodClientHost, parsed) && parsed.schema == 1UL &&
-           parsed.file_size == 65536UL && parsed.enable_bridge == 1UL && parsed.enable_held_ground == 0UL &&
-           parsed.enable_scars == 0UL && !tgwv2::client_host_spec::parse(kGoodClientHost.substr(1), parsed) &&
-           !tgwv2::client_host_spec::parse(kGoodClientHost.substr(0, kGoodClientHost.size() - 1U), parsed);
+    const bool base_ok = tgwv2::client_host_spec::parse(kGoodClientHost, parsed) && parsed.schema == 1UL &&
+                         parsed.file_size == 65536UL && parsed.enable_bridge == 1UL &&
+                         parsed.enable_held_ground == 0UL && parsed.enable_scars == 0UL &&
+                         parsed.enable_graphics == 0UL;
+    const bool gfx_ok = tgwv2::client_host_spec::parse(kWithGfx0, parsed) && parsed.enable_graphics == 0UL &&
+                        tgwv2::client_host_spec::parse(kWithGfx1, parsed) && parsed.enable_graphics == 1UL;
+    const bool reject_ok =
+        !tgwv2::client_host_spec::parse(kBadGfx2, parsed) && !tgwv2::client_host_spec::parse(kBadTrail, parsed) &&
+        !tgwv2::client_host_spec::parse(kGoodClientHost.substr(1), parsed) &&
+        !tgwv2::client_host_spec::parse(kGoodClientHost.substr(0, kGoodClientHost.size() - 1U), parsed);
+    return base_ok && gfx_ok && reject_ok;
 }
 static_assert(client_host_spec_check());
 

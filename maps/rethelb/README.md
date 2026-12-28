@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Keep the small patch of cover at Garenne Saint-Loup. No play claim.
 11. 0 traced reaches. Dry downs. The boundary wash is not a stream.
+
+## Saved field · 28 December 2026
+
+`maps2-rethelb`. [Six layer hashes](land.json). Mesh 15: 427,254 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.007421 units.
+The editor moved the bounds by up to 16 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `6bb6ea7499382441e87433ee3dbe5c7d3a7335bd1f1c1aeb0ab5a10f5a6ffffb`.
+Raw saved SHARED SOB: `0d4a85e77cc12df0b61db0fb7db67eaf0d1cbf125200cae5b0d3b8a798ecf782`.

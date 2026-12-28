@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Aarsele rise above the farms at Vosse Brug. No play claim.
 11. 1 traced reaches. Leave the Reigerbeek open.
+
+## Saved field · 28 December 2026
+
+`maps2-ghenta`. [Six layer hashes](land.json). Mesh 15: 466,139 cells in the main open component.
+All eight entrances, both headquarters and all four objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.008513 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `80e12819fc9fe176e1d06a1b8280e65628b0cc4172e9766b65b25576f0dcf3a8`.
+Raw saved SHARED SOB: `b82de843040ec6c68dbef6d9de599d18531ea84dd922285bb867b6ca5feb512a`.
