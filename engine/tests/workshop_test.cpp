@@ -90,9 +90,9 @@ void test_settings_store(std::wstring_view store_dir) {
 void test_colour_look_tokens_and_splice(std::wstring_view dir) {
     tgwv2::ColourLook parsed = tgwv2::ColourLook::kWarm;
     require_true(tgwv2::parse_colour_look_token("warm", parsed) && parsed == tgwv2::ColourLook::kWarm, "parse warm");
-    require_true(
-        tgwv2::parse_colour_look_token("neutral_daylight", parsed) && parsed == tgwv2::ColourLook::kNeutralDaylight,
-        "parse neutral_daylight");
+    require_true(tgwv2::parse_colour_look_token("neutral_daylight", parsed) &&
+                     parsed == tgwv2::ColourLook::kNeutralDaylight,
+                 "parse neutral_daylight");
     require_true(!tgwv2::parse_colour_look_token("", parsed) && !tgwv2::parse_colour_look_token("Warm", parsed) &&
                      !tgwv2::parse_colour_look_token("off", parsed),
                  "reject bad colour look tokens");
@@ -102,24 +102,22 @@ void test_colour_look_tokens_and_splice(std::wstring_view dir) {
     static tgwv2::JsonBuffer spliced{};
     require_true(tgwv2::splice_colour_look_json("", tgwv2::ColourLook::kWarm, spliced) == tgwv2::StoreErr::kInvalidJson,
                  "splice rejects empty");
-    require_true(
-        tgwv2::splice_colour_look_json(R"({"ui":123})", tgwv2::ColourLook::kWarm, spliced) ==
-            tgwv2::StoreErr::kInvalidJson,
-        "splice rejects non-object ui");
-    require_true(
-        tgwv2::splice_colour_look_json(R"({"ui":{},"ui":{}})", tgwv2::ColourLook::kWarm, spliced) ==
-            tgwv2::StoreErr::kInvalidJson,
-        "splice rejects duplicate ui");
-    require_true(
-        tgwv2::splice_colour_look_json(R"({"ui":{"colour_look":"warm","colour_look":"warm"}})",
-                                       tgwv2::ColourLook::kNeutralDaylight, spliced) == tgwv2::StoreErr::kInvalidJson,
-        "splice rejects duplicate colour_look");
+    require_true(tgwv2::splice_colour_look_json(R"({"ui":123})", tgwv2::ColourLook::kWarm, spliced) ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "splice rejects non-object ui");
+    require_true(tgwv2::splice_colour_look_json(R"({"ui":{},"ui":{}})", tgwv2::ColourLook::kWarm, spliced) ==
+                     tgwv2::StoreErr::kInvalidJson,
+                 "splice rejects duplicate ui");
+    require_true(tgwv2::splice_colour_look_json(R"({"ui":{"colour_look":"warm","colour_look":"warm"}})",
+                                                tgwv2::ColourLook::kNeutralDaylight,
+                                                spliced) == tgwv2::StoreErr::kInvalidJson,
+                 "splice rejects duplicate colour_look");
     require_true(tgwv2::splice_colour_look_json("{}", tgwv2::ColourLook::kNeutralDaylight, spliced) ==
-                     tgwv2::StoreErr::kOk &&
+                         tgwv2::StoreErr::kOk &&
                      tgwv2::buf_view(spliced) == R"({"ui":{"colour_look":"neutral_daylight"}})",
                  "splice empty object");
     require_true(tgwv2::splice_colour_look_json(R"({"ui":{}})", tgwv2::ColourLook::kWarm, spliced) ==
-                     tgwv2::StoreErr::kOk &&
+                         tgwv2::StoreErr::kOk &&
                      tgwv2::buf_view(spliced) == R"({"ui":{"colour_look":"warm"}})",
                  "splice empty ui object");
 }
@@ -144,7 +142,8 @@ void test_colour_look_precedence(std::wstring_view dir) {
                  "unrelated settings saved alongside preserved look");
     require_true(
         tgwv2::write_mod_settings_preserving_colour_look(
-            dir, R"({"schema":1,"ui":{"do_not_show_dll_warning":false,"colour_look":"warm"},"mods":{"srv":{"k":2}}})") ==
+            dir,
+            R"({"schema":1,"ui":{"do_not_show_dll_warning":false,"colour_look":"warm"},"mods":{"srv":{"k":2}}})") ==
             tgwv2::StoreErr::kOk,
         "preserve colour_look on stale warm write");
     require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kNeutralDaylight,
@@ -158,11 +157,10 @@ void test_colour_look_precedence(std::wstring_view dir) {
     require_true(tgwv2::read_store_file(dir, tgwv2::StoreFile::kModSettings, buf) == tgwv2::StoreErr::kOk &&
                      tgwv2::buf_view(buf).find(R"("k":3)") != std::string_view::npos,
                  "mods.srv.k=3 preserved");
-    require_true(
-        tgwv2::write_mod_settings_preserving_colour_look(
-            dir, R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"srv":{"k":4}}})") ==
-            tgwv2::StoreErr::kOk,
-        "stale neutral_daylight write after warm");
+    require_true(tgwv2::write_mod_settings_preserving_colour_look(
+                     dir, R"({"schema":1,"ui":{"colour_look":"neutral_daylight"},"mods":{"srv":{"k":4}}})") ==
+                     tgwv2::StoreErr::kOk,
+                 "stale neutral_daylight write after warm");
     require_true(tgwv2::read_colour_look_default_warm(dir) == tgwv2::ColourLook::kWarm,
                  "stale neutral_daylight cannot revert warm");
 }

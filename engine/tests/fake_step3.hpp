@@ -1322,7 +1322,8 @@ inline bool expect_gfx_set(FakeVm& vm, const FakeVal* arg, int nargs, bool want_
 }
 
 inline bool check_gfx_look_boot1(FakeVm& vm) {
-    if (!expect_gfx_caps(vm, {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
+    if (!expect_gfx_caps(vm,
+                         {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
         !expect_gfx_look(vm, "warm")) {
         return false;
     }
@@ -1336,7 +1337,8 @@ inline bool check_gfx_look_boot1(FakeVm& vm) {
     if (!expect_gfx_set(vm, &neutral, 1, true) || !expect_gfx_look(vm, "neutral_daylight")) {
         return false;
     }
-    const FakeVal stale = make_str(R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})");
+    const FakeVal stale =
+        make_str(R"({"schema":1,"ui":{"do_not_show_dll_warning":true,"colour_look":"warm"},"mods":{"m":1}})");
     if (!expect_tgwv2_bool(vm, "Settings_Write", &stale, LuaNResults::kOne, 1)) {
         return false;
     }
@@ -1355,7 +1357,8 @@ inline bool check_gfx_look_boot1(FakeVm& vm) {
 }
 
 inline bool check_gfx_look_boot2(FakeVm& vm) {
-    if (!expect_gfx_caps(vm, {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
+    if (!expect_gfx_caps(vm,
+                         {.dx12_active = true, .faulted = false, .crash_stopped = false, .live_look_switch = true}) ||
         !expect_gfx_look(vm, "neutral_daylight")) {
         return false;
     }

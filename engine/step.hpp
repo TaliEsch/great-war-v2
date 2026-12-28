@@ -337,10 +337,9 @@ inline bool has_workshop_graphics_ops(const WorkshopBridgeOps* ops) {
            ops->reset_graphics_crash_stop != nullptr;
 }
 inline bool has_workshop_colour_look_ops(const WorkshopBridgeOps* ops) {
-    constexpr auto kMinSize =
-        static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_colour_look) + sizeof(std::uintptr_t));
-    return has_workshop_graphics_ops(ops) && ops->size >= kMinSize &&
-           ops->graphics_live_switch_allowed != nullptr && ops->set_colour_look != nullptr;
+    constexpr auto kMinSize = static_cast<DWORD>(offsetof(WorkshopBridgeOps, set_colour_look) + sizeof(std::uintptr_t));
+    return has_workshop_graphics_ops(ops) && ops->size >= kMinSize && ops->graphics_live_switch_allowed != nullptr &&
+           ops->set_colour_look != nullptr;
 }
 // Internal TGWV2_DeepFront handoff between Step 2 swap launch and Step 4 recreate gate.
 void record_tactical_launch(TacticalLaunchInfo info);

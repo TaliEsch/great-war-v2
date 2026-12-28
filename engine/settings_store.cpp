@@ -426,17 +426,15 @@ StoreErr splice_inside_ui_object(std::string_view existing_json, const ObjectSca
     if (cl_scan.status == MemberFindStatus::kFound) {
         const std::size_t abs_start = ui_scan.val_start + cl_scan.val_start;
         const std::size_t abs_end = ui_scan.val_start + cl_scan.val_end;
-        return assemble_validated_json(
-            {sv_slice(existing_json, {.pos = 0U, .count = abs_start}), "\"", tok, "\"",
-             sv_slice(existing_json, {.pos = abs_end})},
-            out_buf);
+        return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = abs_start}), "\"", tok, "\"",
+                                        sv_slice(existing_json, {.pos = abs_end})},
+                                       out_buf);
     }
     const std::size_t insert_pos = ui_scan.val_start + cl_scan.close_brace_pos;
     const std::string_view prefix = cl_scan.empty_object ? R"("colour_look":")" : R"(,"colour_look":")";
-    return assemble_validated_json(
-        {sv_slice(existing_json, {.pos = 0U, .count = insert_pos}), prefix, tok, "\"",
-         sv_slice(existing_json, {.pos = insert_pos})},
-        out_buf);
+    return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = insert_pos}), prefix, tok, "\"",
+                                    sv_slice(existing_json, {.pos = insert_pos})},
+                                   out_buf);
 }
 
 StoreErr build_default_colour_look_json(ColourLook look, JsonBuffer& out_buf) {
@@ -899,10 +897,10 @@ StoreErr splice_colour_look_json(std::string_view existing_json, ColourLook look
         return splice_inside_ui_object(existing_json, ui_scan, look, out_buf);
     }
     const std::string_view prefix = ui_scan.empty_object ? R"("ui":{"colour_look":")" : R"(,"ui":{"colour_look":")";
-    return assemble_validated_json(
-        {sv_slice(existing_json, {.pos = 0U, .count = ui_scan.close_brace_pos}), prefix, colour_look_token(look),
-         R"("})", sv_slice(existing_json, {.pos = ui_scan.close_brace_pos})},
-        out_buf);
+    return assemble_validated_json({sv_slice(existing_json, {.pos = 0U, .count = ui_scan.close_brace_pos}), prefix,
+                                    colour_look_token(look), R"("})",
+                                    sv_slice(existing_json, {.pos = ui_scan.close_brace_pos})},
+                                   out_buf);
 }
 
 ColourLook read_colour_look_default_warm(std::wstring_view base_dir) {
