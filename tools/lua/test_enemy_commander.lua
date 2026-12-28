@@ -2912,9 +2912,13 @@ local function test_tank_patrol_anchor_safety()
     local cp_a = { x = 0, y = 0, owner = 1 }
     local cp_b = { x = 0, y = 4000, owner = 1 }
     local beh_prox = { memorizedDestination = cp_a, v2PatrolIdx = 1 }
-    misc.CheckProximity = function(_, dest, _)
-        return dest == cp_a
-    end
+    local misc_prox = {
+        IsObjectValid = misc.IsObjectValid,
+        MoveToAdjustedPosition = misc.MoveToAdjustedPosition,
+        CheckProximity = function(_, dest, _)
+            return dest == cp_a
+        end,
+    }
     local gd_prox = {
         AIPlayer = 1,
         MyHQTrench = { x = 10000, y = 4000 },
@@ -2922,7 +2926,7 @@ local function test_tank_patrol_anchor_safety()
         Distance_Capture = 1000,
         Distance_Combat = 500,
     }
-    Defense.control_area_enter_fixed(game, misc, beh_prox, {
+    Defense.control_area_enter_fixed(game, misc_prox, beh_prox, {
         Company = tank_g,
         CompanyType = 'TANK',
         Trench = { id = 1 },
@@ -2930,9 +2934,6 @@ local function test_tank_patrol_anchor_safety()
         DestinationScatter = { x = 0, y = 0 },
         GameplayData = gd_prox,
     }, orig_ca)
-    misc.CheckProximity = function(_, _, _)
-        return false
-    end
     confirm(
         #moves == 2
             and beh_prox.memorizedDestination == cp_b

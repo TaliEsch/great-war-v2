@@ -2390,7 +2390,10 @@ end
 ---@param orig_fn fun(self: table?, params: table?): boolean?
 ---@return boolean?
 function M.check_for_danger_fixed(game, misc, self_beh, params, orig_fn)
-    local gd = type(params) == 'table' and params.GameplayData or nil
+    if type(params) ~= 'table' then
+        return orig_fn(self_beh, params)
+    end
+    local gd = params.GameplayData
     if
         type(gd) ~= 'table'
         or type(game) ~= 'table'
@@ -2456,6 +2459,7 @@ local function pick_tank_patrol_anchor(game, misc, self_beh, params, gd)
     local old_dest = type(self_beh) == 'table' and self_beh.memorizedDestination or nil
     local old_idx = type(self_beh) == 'table' and tonumber(self_beh.v2PatrolIdx) or 0
     local dest = old_dest
+    ---@type number?
     local next_idx = old_idx
     if not is_valid_owned_cp(game, misc, dest, gd.AIPlayer) then
         dest, next_idx = find_next_owned_cp(game, misc, gd.MyControlPoints, old_idx, gd.AIPlayer)
@@ -2468,7 +2472,7 @@ local function pick_tank_patrol_anchor(game, misc, self_beh, params, gd)
         and misc.CheckProximity(params.Company, dest, gd.Distance_Combat)
     then
         local nxt, nxt_idx = find_next_owned_cp(game, misc, gd.MyControlPoints, next_idx, gd.AIPlayer)
-        if nxt ~= nil then
+        if nxt ~= nil and nxt_idx ~= nil then
             dest, next_idx = nxt, nxt_idx
         end
     end
@@ -2532,8 +2536,12 @@ end
 ---@param params table?
 ---@param orig_fn fun(self: table?, params: table?)
 function M.control_area_enter_fixed(game, misc, self_beh, params, orig_fn)
-    local gd = type(params) == 'table' and params.GameplayData or nil
-    if type(game) ~= 'table' or not tank_control_area_ready(misc, params, gd) then
+    if type(game) ~= 'table' or type(misc) ~= 'table' or type(params) ~= 'table' then
+        return orig_fn(self_beh, params)
+    end
+    ---@type table?
+    local gd = params.GameplayData
+    if type(gd) ~= 'table' or not tank_control_area_ready(misc, params, gd) then
         return orig_fn(self_beh, params)
     end
     if not misc.IsObjectValid(params.Company) or not misc.IsObjectValid(params.Target) then
