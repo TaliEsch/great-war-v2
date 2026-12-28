@@ -28,6 +28,7 @@ using tgwv2::d3d12::CpuDescriptorHandle;
 using tgwv2::d3d12::ResourceDesc;
 using tgwv2::d3d12::SamplerDesc;
 using tgwv2::d3d12::ShaderBytecode;
+using tgwv2::gfx::LookMode;
 
 constexpr std::size_t kFakeImageSize = 0x10000U;
 constexpr unsigned long kOffRtRes = 0xA0UL;
@@ -38,6 +39,12 @@ constexpr unsigned long kOffSampCpu = 0x1300UL;
 constexpr unsigned long kOffSampGpu = 0x1308UL;
 constexpr std::uint64_t kHeapCpuBase = 0x100000ULL;
 constexpr std::uint64_t kHeapGpuBase = 0x200000ULL;
+
+// Exact FAR_30X22_MAP_01_1918 Summer Clear daytime sun colour (R/B = 1.228) and day_night = 0.0.
+constexpr std::array<float, 4> kSummerDaySun = {0.8863F, 0.8275F, 0.7216F, 1.0F};
+constexpr std::array<float, 4> kWinterSun = {0.6824F, 0.7373F, 0.7922F, 1.0F};
+constexpr std::array<float, 4> kDayFactor = {0.0F, 0.0F, 0.0F, 0.0F};
+constexpr std::array<float, 4> kNightFactor = {1.0F, 1.0F, 1.0F, 1.0F};
 
 constexpr std::array<unsigned char, 16> kToneMapMd5 = {
     0xA0U, 0x89U, 0x80U, 0x2EU, 0x1EU, 0x02U, 0xFEU, 0x8AU, 0x76U, 0x68U, 0x7AU, 0x20U, 0x8DU, 0x43U, 0x4EU, 0x10U,
@@ -50,6 +57,7 @@ struct FakeD3d12Env {
     alignas(64) std::array<unsigned char, kFakeImageSize> image{};
     alignas(64) std::array<unsigned char, 0x2000> dx12_ctx{};
     alignas(64) std::array<unsigned char, 0x400> perframe_cb{};
+    alignas(64) std::array<unsigned char, 0x300> perdraw_cb{};
     alignas(64) std::array<unsigned char, 0x200> rt_hdr{};
     alignas(64) std::array<unsigned char, 0x200> rt_normal{};
     alignas(64) std::array<unsigned char, 0x40> stock_tm_dxbc{};
@@ -67,9 +75,12 @@ struct FakeD3d12Env {
     std::uint32_t sampler_writes = 0U;
     std::uint32_t timer_releases = 0U;
     std::uint32_t orig_h02_saw_releases = 0U;
+    std::uint32_t perdraw_uploads = 0U;
     float last_uploaded_sun_r = 0.0F;
     float last_uploaded_sun_b = 0.0F;
-    float last_uploaded_sh1_r = 0.0F;
+    float last_uploaded_sh_r00 = 0.0F;
+    float last_uploaded_sh_all_b33 = 0.0F;
+    float last_uploaded_sh_fill_b33 = 0.0F;
     const void* last_applied_ps_ptr = nullptr;
     std::size_t last_applied_ps_len = 0U;
     bool last_applied_dirty = false;
@@ -194,7 +205,7 @@ ResourceDesc* WINAPI fake_res_desc_hdr(const ComObject* /*r*/, ResourceDesc* out
 }
 
 ResourceDesc* WINAPI fake_res_desc_normal(const ComObject* /*r*/, ResourceDesc* out) {
-    *out = {.format = 11U};
+    *out = {.format = 28U};
     return out;
 }
 
@@ -213,15 +224,27 @@ void __fastcall orig_h03(const void* /*self*/) {
 void __fastcall orig_h03b(const void* /*self*/) {
 }
 
-void __fastcall orig_h05() {
+void __fastcall orig_h05_upload_cb(const void* /*dx12_ctx*/, const void* src_data, std::uint32_t size_bytes,
+                                   std::uint64_t* out_gpu_va) {
     auto& env = fake_env();
+    if (out_gpu_va != nullptr) {
+        *out_gpu_va = 0x400000ULL;
+    }
+    if (src_data == env.perdraw_cb.data() && size_bytes == 0x2C0U) {
+        env.perdraw_uploads += 1U;
+        return;
+    }
+    if (src_data != env.perframe_cb.data() || size_bytes != tgwv2::gfx::kPerFrameCbSize) {
+        return;
+    }
+    const auto* bytes = static_cast<const unsigned char*>(src_data);
     std::array<float, 4> sun{};
-    std::array<float, 4> sh1{};
-    std::memcpy(sun.data(), env.perframe_cb.data() + 0x40U, sizeof(sun));
-    std::memcpy(sh1.data(), env.perframe_cb.data() + 0x70U, sizeof(sh1));
+    std::memcpy(sun.data(), bytes + 0x40U, sizeof(sun));
     env.last_uploaded_sun_r = sun[0];
     env.last_uploaded_sun_b = sun[2];
-    env.last_uploaded_sh1_r = sh1[0];
+    std::memcpy(&env.last_uploaded_sh_r00, bytes + 0x60U, sizeof(float));
+    std::memcpy(&env.last_uploaded_sh_all_b33, bytes + 0x60U + 0xBCU, sizeof(float));
+    std::memcpy(&env.last_uploaded_sh_fill_b33, bytes + 0x120U + 0xBCU, sizeof(float));
 }
 
 void __fastcall orig_h07(const void* ctx) {
@@ -292,7 +315,7 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "h03b_end_frame_patch_len", .v = "6"},
             {.k = "h03b_end_frame_prologue", .v = "90909090909090909090909090909090"},
             {.k = "h05_perframe_cb_rva", .v = "0x1100"},
-            {.k = "h05_perframe_cb_patch_len", .v = "6"},
+            {.k = "h05_perframe_cb_patch_len", .v = "5"},
             {.k = "h05_perframe_cb_prologue", .v = "90909090909090909090909090909090"},
             {.k = "h07_apply_pso_rva", .v = "0x1140"},
             {.k = "h07_apply_pso_patch_len", .v = "6"},
@@ -321,7 +344,7 @@ bool read_fake_spec_key(const char* /*file*/, const char* key, char* out, DWORD 
             {.k = "off_cb_ambient", .v = "0x20"},
             {.k = "off_cb_light0_diff", .v = "0x40"},
             {.k = "off_cb_sph_all", .v = "0x60"},
-            {.k = "off_cb_sph_fill", .v = "0xf0"},
+            {.k = "off_cb_sph_fill", .v = "0x120"},
             {.k = "off_cb_day_night", .v = "0x200"},
             {.k = "off_cb_wet_params", .v = "0x370"},
             {.k = "off_cb_dirty", .v = "0x398"},
@@ -354,8 +377,12 @@ HookInstallResult fake_install_hook(const HookRequest* req) {
     H02Fn h02_ptr = &orig_h02<void*, std::uint32_t, std::uint32_t, std::uint64_t, std::uint64_t, std::uint64_t>;
     const std::array<unsigned long, 7> rvas = {0x1000UL, 0x1040UL, 0x1080UL, 0x10C0UL, 0x1100UL, 0x1140UL, 0x1180UL};
     const std::array<void*, 7> origs = {
-        reinterpret_cast<void*>(h01_ptr),    reinterpret_cast<void*>(h02_ptr),   reinterpret_cast<void*>(&orig_h03),
-        reinterpret_cast<void*>(&orig_h03b), reinterpret_cast<void*>(&orig_h05), reinterpret_cast<void*>(&orig_h07),
+        reinterpret_cast<void*>(h01_ptr),
+        reinterpret_cast<void*>(h02_ptr),
+        reinterpret_cast<void*>(&orig_h03),
+        reinterpret_cast<void*>(&orig_h03b),
+        reinterpret_cast<void*>(&orig_h05_upload_cb),
+        reinterpret_cast<void*>(&orig_h07),
         reinterpret_cast<void*>(&orig_h15),
     };
     for (std::size_t i = 0; i < rvas.size(); ++i) {
@@ -423,6 +450,25 @@ void init_fake_vtables() {
     env.res_normal.vtbl = norm_vtbl.data();
 }
 
+void write_summer_day_lights(FakeD3d12Env& env) {
+    // Populate realistic FAR_30X22_MAP_01_1918 Summer Clear daytime CB:
+    // day_night = 0.0 (daytime), Ambient = 0, Sun = (0.8863, 0.8275, 0.7216), float4x4[3] SH matrices.
+    std::memset(env.perframe_cb.data(), 0, env.perframe_cb.size());
+    std::memcpy(env.perframe_cb.data() + 0x40U, kSummerDaySun.data(), sizeof(kSummerDaySun));
+    std::memcpy(env.perframe_cb.data() + 0x200U, kDayFactor.data(), sizeof(kDayFactor));
+    // g_SphLightAll (+0x60): M_R[0][0]=-0.25, M_R[3][3]=0.85, M_G[3][3]=0.78, M_B[3][3]=0.62
+    store_val(env.perframe_cb.data() + 0x60U, -0.25F);
+    store_val(env.perframe_cb.data() + 0x60U + 0x3CU, 0.85F);
+    store_val(env.perframe_cb.data() + 0x60U + 0x7CU, 0.78F);
+    store_val(env.perframe_cb.data() + 0x60U + 0xBCU, 0.62F);
+    // g_SphLightFill (+0x120): M_R[3][3]=0.60, M_G[3][3]=0.56, M_B[3][3]=0.44
+    store_val(env.perframe_cb.data() + 0x120U + 0x3CU, 0.60F);
+    store_val(env.perframe_cb.data() + 0x120U + 0x7CU, 0.56F);
+    store_val(env.perframe_cb.data() + 0x120U + 0xBCU, 0.44F);
+    env.perframe_cb[0x398U] = 1U;
+    store_val(env.perframe_cb.data() + 0x3A0U, 999ULL);
+}
+
 void init_fake_image_and_state() {
     init_fake_vtables();
     auto& env = fake_env();
@@ -451,15 +497,7 @@ void init_fake_image_and_state() {
 
     store_ptr(env.rt_hdr.data() + kOffRtRes, &env.res_hdr);
     store_ptr(env.rt_normal.data() + kOffRtRes, &env.res_normal);
-
-    const std::array<float, 4> orange_sun = {0.976F, 0.871F, 0.635F, 1.0F};
-    const std::array<float, 4> sh_dc = {0.827F, 0.557F, 0.016F, 1.0F};
-    const std::array<float, 4> sh_neg = {-0.25F, -0.10F, -0.05F, 0.0F};
-    const std::array<float, 4> day = {1.0F, 0.0F, 0.0F, 0.0F};
-    std::memcpy(env.perframe_cb.data() + 0x40U, orange_sun.data(), sizeof(orange_sun));
-    std::memcpy(env.perframe_cb.data() + 0x60U, sh_dc.data(), sizeof(sh_dc));
-    std::memcpy(env.perframe_cb.data() + 0x70U, sh_neg.data(), sizeof(sh_neg));
-    std::memcpy(env.perframe_cb.data() + 0x200U, day.data(), sizeof(day));
+    write_summer_day_lights(env);
 
     std::memcpy(env.stock_tm_dxbc.data(), "DXBC", 4U);
     std::memcpy(env.stock_tm_dxbc.data() + 4U, kToneMapMd5.data(), kToneMapMd5.size());
@@ -470,7 +508,12 @@ void init_fake_image_and_state() {
 void run_one_frame(bool do_postfx) {
     auto& env = fake_env();
     reinterpret_cast<void(__fastcall*)(void*)>(env.detours[2])(nullptr);
-    reinterpret_cast<void(__fastcall*)()>(env.detours[4])();
+    auto* const upload_cb =
+        reinterpret_cast<void(__fastcall*)(void*, void*, std::uint32_t, std::uint64_t*)>(env.detours[4]);
+    std::uint64_t gpu_va = 0ULL;
+    // Also exercise non-perframe CB pass-through alongside real 0x390 per-frame upload.
+    upload_cb(env.dx12_ctx.data(), env.perdraw_cb.data(), 0x2C0U, &gpu_va);
+    upload_cb(env.dx12_ctx.data(), env.perframe_cb.data(), tgwv2::gfx::kPerFrameCbSize, &gpu_va);
     if (do_postfx) {
         auto* const apply_pso = reinterpret_cast<void(__fastcall*)(void*)>(env.detours[5]);
         const ShaderBytecode tm_ps{.bytecode = env.stock_tm_dxbc.data(), .length = env.stock_tm_dxbc.size()};
@@ -509,7 +552,7 @@ bool check_dx11_noop_and_off_frames() {
     auto& env = fake_env();
     run_one_frame(true);
     if (env.sampler_writes != 0U || env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() ||
-        std::fabs(env.last_uploaded_sun_r - 0.976F) > 1e-4F) {
+        std::fabs(env.last_uploaded_sun_r - kSummerDaySun[0]) > 1e-4F) {
         static_cast<void>(std::fprintf(stderr, "FAIL: DX11 no-op mutated state\n"));
         return false;
     }
@@ -527,23 +570,64 @@ bool check_dx11_noop_and_off_frames() {
     return true;
 }
 
-bool check_on_state() {
+bool check_mode_c(const void*& out_mode_c_ps) {
     auto& env = fake_env();
+    store_val(env.perframe_cb.data() + 0x3A0U, 777ULL);
+    env.bridge.neutral_tonemap.store(1U);
     env.bridge.master_enabled.store(1U);
     run_one_frame(true);
+    std::uint64_t stamp_after_c = 1ULL;
+    std::memcpy(&stamp_after_c, env.perframe_cb.data() + 0x3A0U, sizeof(stamp_after_c));
     std::array<float, 4> restored_sun{};
     std::memcpy(restored_sun.data(), env.perframe_cb.data() + 0x40U, sizeof(restored_sun));
     ShaderBytecode restored_ps{};
     std::memcpy(&restored_ps, env.dx12_ctx.data() + kOffPsoPs, sizeof(restored_ps));
+
     const bool af_ok = env.fence_signals == 1U && env.live_samplers[1].max_anisotropy == 16U &&
                        env.live_samplers[4].max_anisotropy == 1U;
-    const bool wb_ok = env.last_uploaded_sun_b > 0.65F && env.last_uploaded_sh1_r < 0.0F &&
-                       std::fabs(restored_sun[0] - 0.976F) <= 1e-4F;
-    const bool pso_ok =
+    const bool wb_ok = stamp_after_c == 0ULL && env.last_uploaded_sun_r < 0.87F && env.last_uploaded_sun_b > 0.78F &&
+                       env.last_uploaded_sh_r00 < 0.0F && env.last_uploaded_sh_all_b33 > 0.66F &&
+                       env.last_uploaded_sh_fill_b33 > 0.47F &&
+                       std::fabs(restored_sun[0] - kSummerDaySun[0]) <= 1e-4F && env.perdraw_uploads > 0U;
+    const bool pso_c_ok =
         env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() && restored_ps.bytecode == env.stock_tcl_dxbc.data();
-    if (!af_ok || !wb_ok || !pso_ok) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: ON state check (af=%d wb=%d pso=%d)\n", static_cast<int>(af_ok),
-                                       static_cast<int>(wb_ok), static_cast<int>(pso_ok)));
+    out_mode_c_ps = env.last_applied_ps_ptr;
+    if (!af_ok || !wb_ok || !pso_c_ok) {
+        static_cast<void>(std::fprintf(
+            stderr, "FAIL: Mode C check (af=%d wb=%d pso=%d sun=%.3f/%.3f sh=%.3f/%.3f)\n", static_cast<int>(af_ok),
+            static_cast<int>(wb_ok), static_cast<int>(pso_c_ok), static_cast<double>(env.last_uploaded_sun_r),
+            static_cast<double>(env.last_uploaded_sun_b), static_cast<double>(env.last_uploaded_sh_all_b33),
+            static_cast<double>(env.last_uploaded_sh_fill_b33)));
+        return false;
+    }
+    return true;
+}
+
+bool check_mood_guards_and_mode_b(const void* mode_c_ps) {
+    auto& env = fake_env();
+    // Verify Night (day_night=1.0) and Winter (cool R/B=0.86) do NOT mutate lights in Mode C.
+    std::memcpy(env.perframe_cb.data() + 0x200U, kNightFactor.data(), sizeof(kNightFactor));
+    run_one_frame(true);
+    const bool night_untouched = std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F;
+    std::memcpy(env.perframe_cb.data() + 0x200U, kDayFactor.data(), sizeof(kDayFactor));
+    std::memcpy(env.perframe_cb.data() + 0x40U, kWinterSun.data(), sizeof(kWinterSun));
+    run_one_frame(true);
+    const bool winter_untouched = std::fabs(env.last_uploaded_sun_b - kWinterSun[2]) <= 1e-4F;
+    write_summer_day_lights(env);
+    if (!night_untouched || !winter_untouched) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: mood guard failed (night=%d winter=%d)\n",
+                                       static_cast<int>(night_untouched), static_cast<int>(winter_untouched)));
+        return false;
+    }
+    // Switch to Mode B (Warm Film Enhanced — default when neutral_tonemap=0): distinct PS blob, 16x AF ON, zero WB.
+    env.bridge.neutral_tonemap.store(0U);
+    env.bridge.master_enabled.store(1U);
+    run_one_frame(true);
+    const bool mode_b_ok = env.live_samplers[1].max_anisotropy == 16U &&
+                           std::fabs(env.last_uploaded_sun_b - kSummerDaySun[2]) <= 1e-4F &&
+                           env.last_applied_ps_ptr != env.stock_tcl_dxbc.data() && env.last_applied_ps_ptr != mode_c_ps;
+    if (!mode_b_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: Mode B check failed\n"));
         return false;
     }
     return true;
@@ -553,13 +637,11 @@ bool check_h02_resize_order() {
     auto& env = fake_env();
     auto* const h02 = reinterpret_cast<std::uint8_t(__fastcall*)(void*, std::uint32_t, std::uint32_t, std::uint64_t,
                                                                  std::uint64_t, std::uint64_t)>(env.detours[1]);
-    // 0x0 minimize resize must NOT release in-flight timer resources.
     env.timer_releases = 0U;
     if (h02(nullptr, 0U, 0U, 0ULL, 0ULL, 0ULL) != 1U || env.timer_releases != 0U) {
         static_cast<void>(std::fprintf(stderr, "FAIL: H02 0x0 resize released timer (%u)\n", env.timer_releases));
         return false;
     }
-    // Non-zero resize must NOT release timer BEFORE orig drains the GPU, and MUST re-init AFTER orig succeeds.
     if (h02(nullptr, 1280U, 720U, 0ULL, 0ULL, 0ULL) != 1U || env.orig_h02_saw_releases != 0U ||
         env.timer_releases == 0U) {
         static_cast<void>(std::fprintf(stderr, "FAIL: H02 resize order (before=%u after=%u)\n",
@@ -572,10 +654,11 @@ bool check_h02_resize_order() {
 bool check_off_restore_and_fault() {
     auto& env = fake_env();
     env.bridge.master_enabled.store(0U);
+    env.bridge.neutral_tonemap.store(0U);
     run_one_frame(true);
     const bool off_ok = env.live_samplers[1].max_anisotropy == 1U && env.last_applied_dirty &&
                         env.last_applied_ps_ptr == env.stock_tcl_dxbc.data() &&
-                        std::fabs(env.last_uploaded_sun_r - 0.976F) <= 1e-4F;
+                        std::fabs(env.last_uploaded_sun_r - kSummerDaySun[0]) <= 1e-4F;
     if (!off_ok) {
         static_cast<void>(std::fprintf(stderr, "FAIL: OFF restore check failed\n"));
         return false;
@@ -583,6 +666,7 @@ bool check_off_restore_and_fault() {
     if (!check_h02_resize_order()) {
         return false;
     }
+    env.bridge.neutral_tonemap.store(1U);
     env.bridge.master_enabled.store(1U);
     env.removed_reason = tgwv2::d3d12::kDxgiErrorDeviceRemoved;
     run_one_frame(false);
@@ -599,18 +683,19 @@ bool check_controlled_trial_cycle() {
     const auto s0 = clk.step({.now_ms = 1000ULL, .cycle_ms = kPeriod});
     const auto s1 = clk.step({.now_ms = 15999ULL, .cycle_ms = kPeriod});
     const auto s2 = clk.step({.now_ms = 16000ULL, .cycle_ms = kPeriod});
-    const auto s3 = clk.step({.now_ms = 30999ULL, .cycle_ms = kPeriod});
-    const auto s4 = clk.step({.now_ms = 31000ULL, .cycle_ms = kPeriod});
-    const auto s5 = clk.step({.now_ms = 63000ULL, .cycle_ms = kPeriod});
+    const auto s3 = clk.step({.now_ms = 31000ULL, .cycle_ms = kPeriod});
+    const auto s4 = clk.step({.now_ms = 46000ULL, .cycle_ms = kPeriod});
+    const auto s5 = clk.step({.now_ms = 78000ULL, .cycle_ms = kPeriod});
     const auto s6 = clk.step({.now_ms = 20000ULL, .cycle_ms = kPeriod});
-    const bool first_ok = s0.active && !s0.want_enabled && !s0.transitioned && !s1.want_enabled && !s1.transitioned &&
-                          s1.elapsed_ms == 14999ULL;
-    const bool flip_ok = s2.want_enabled && s2.transitioned && !s2.stalled && s2.phase == 1ULL && s3.want_enabled &&
-                         !s3.transitioned && !s4.want_enabled && s4.transitioned && !s4.stalled && s4.phase == 2ULL;
-    const bool edge_ok = s5.stalled && s5.transitioned && s5.phase == 4ULL && !s5.want_enabled && s6.clock_reverted &&
-                         !s6.transitioned && s6.phase == 4ULL;
-    if (!first_ok || !flip_ok || !edge_ok) {
-        static_cast<void>(std::fprintf(stderr, "FAIL: controlled 15000ms trial cycle boundary/stall check\n"));
+    const bool first_ok = s0.active && s0.want_look == LookMode::kOff && !s0.transitioned &&
+                          s1.want_look == LookMode::kOff && !s1.transitioned && s1.elapsed_ms == 14999ULL;
+    const bool seq_ok = s2.want_look == LookMode::kNeutralC && s2.transitioned && !s2.stalled && s2.phase == 1ULL &&
+                        s3.want_look == LookMode::kWarmB && s3.transitioned && !s3.stalled && s3.phase == 2ULL &&
+                        s4.want_look == LookMode::kOff && s4.transitioned && !s4.stalled && s4.phase == 3ULL;
+    const bool edge_ok = s5.stalled && s5.transitioned && s5.phase == 5ULL && s5.want_look == LookMode::kWarmB &&
+                         s6.clock_reverted && !s6.transitioned && s6.phase == 5ULL;
+    if (!first_ok || !seq_ok || !edge_ok) {
+        static_cast<void>(std::fprintf(stderr, "FAIL: controlled 15000ms 3-state trial cycle check\n"));
         return false;
     }
     return true;
@@ -646,7 +731,9 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
         reinterpret_cast<DWORD (*)(const ClientHostApi*, HookErr*)>(GetProcAddress(mod, "tgwv2_client_module_arm"));
     auto& env = fake_env();
     env.logs.clear();
+    write_summer_day_lights(env);
     env.bridge.master_enabled.store(0U);
+    env.bridge.neutral_tonemap.store(0U);
     env.bridge.dx12_active.store(0U);
     env.bridge.faulted.store(0U);
     env.removed_reason = S_OK;
@@ -657,25 +744,27 @@ bool check_live_timed_cycle(const char* dll_path, const ClientHostApi& host) {
         return false;
     }
     static_cast<void>(invoke_h01_1280x720());
-    run_one_frame(true);
-    Sleep(550UL);
-    run_one_frame(true);
-    Sleep(550UL);
-    run_one_frame(true);
-    Sleep(550UL);
-    run_one_frame(true);
-    Sleep(550UL);
-    run_one_frame(true);
+    // Step ~3.3s across 7 frames (~550ms apart) so phase advances 0 (OFF) -> 1 (C) -> 2 (B) -> 3 (OFF).
+    for (int i = 0; i < 7; ++i) {
+        run_one_frame(true);
+        if (i < 6) {
+            Sleep(550UL);
+        }
+    }
     static_cast<void>(FreeLibrary(mod));
-    constexpr std::array<const char*, 8> kCycleNeedles = {
+    constexpr std::array<const char*, 12> kCycleNeedles = {
         "width=1280 height=720",
+        "shaders=4",
         "cycle_ms=1000",
-        "event=gfx_toggle from=0 to=1",
+        "event=gfx_toggle from=0 to=1 look=c",
         "reason=cycle",
         "stalled=0 af_16x=1",
-        "event=gfx_present_state state=1",
-        "pso_swaps=2 wb_applied=1 af_16x=1",
-        "event=gfx_toggle from=1 to=0",
+        "event=gfx_present_state state=1 look=c",
+        "pso_swaps=2 wb_applied=1 wb_uploads=1 af_16x=1",
+        "event=gfx_toggle from=1 to=2 look=b",
+        "event=gfx_present_state state=2 look=b",
+        "pso_swaps=2 wb_applied=0 wb_uploads=1 af_16x=1",
+        "event=gfx_toggle from=2 to=0 look=off",
     };
     return logs_contain_all(env.logs, kCycleNeedles);
 }
@@ -726,15 +815,23 @@ int main(int argc, const char* const* argv) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    if (!check_dx11_noop_and_off_frames() || !check_on_state() || !check_off_restore_and_fault()) {
+    const void* mode_c_ps = nullptr;
+    if (!check_dx11_noop_and_off_frames() || !check_mode_c(mode_c_ps) || !check_mood_guards_and_mode_b(mode_c_ps) ||
+        !check_off_restore_and_fault()) {
         static_cast<void>(FreeLibrary(mod));
         return 1;
     }
-    constexpr std::array<const char*, 8> kBaseNeedles = {
-        "event=gfx_dx12_init",          "width=1280 height=720",
-        "event=gfx_rt_formats",         "event=gfx_latch_cleared",
-        "event=gfx_toggle from=0 to=1", "event=gfx_present_state state=1",
-        "event=gfx_toggle from=1 to=0", "event=gfx_fault",
+    constexpr std::array<const char*, 10> kBaseNeedles = {
+        "event=gfx_dx12_init",
+        "width=1280 height=720",
+        "shaders=4",
+        "event=gfx_rt_formats",
+        "event=gfx_latch_cleared",
+        "event=gfx_toggle from=0 to=1 look=c",
+        "event=gfx_present_state state=1 look=c",
+        "event=gfx_toggle from=1 to=2 look=b",
+        "event=gfx_toggle from=2 to=0 look=off",
+        "event=gfx_fault",
     };
     const bool base_ok = logs_contain_all(env.logs, kBaseNeedles);
     static_cast<void>(FreeLibrary(mod));

@@ -14,10 +14,11 @@ constexpr float kMinLuma = 1e-5F;
 constexpr float kMinChannel = 1e-4F;
 constexpr float kOrangeBiasRatio = 1.12F;
 constexpr float kMaxChannelGain = 2.25F;
+constexpr unsigned long kSphDcOffsetInMatrix = 0x3CUL; // float4x4[3][3] isotropic DC coefficient
 constexpr std::array<float, 3> kDaylightTarget = {1.00F, 0.99F, 0.98F};
 
 struct MoodParams {
-    std::array<float, 4> day_night{1.0F, 0.0F, 0.0F, 0.0F};
+    std::array<float, 4> day_night{0.0F, 0.0F, 0.0F, 0.0F};
     std::array<float, 4> wet{0.0F, 0.0F, 0.0F, 0.0F};
 };
 
@@ -35,6 +36,14 @@ float smoothstep01(float edge0, float edge1, float x) {
 
 bool finite_f32(float x) {
     return (std::bit_cast<std::uint32_t>(x) & 0x7F800000U) != 0x7F800000U;
+}
+
+bool read_f32(const unsigned char* base, unsigned long off, float& out) {
+    if (base == nullptr || off > kPerFrameCbSize || sizeof(out) > kPerFrameCbSize - off) {
+        return false;
+    }
+    std::memcpy(&out, base + off, sizeof(out));
+    return finite_f32(out);
 }
 
 bool read_vec4(const unsigned char* base, unsigned long off, std::array<float, 4>& out) {
@@ -88,26 +97,45 @@ void apply_gain_vec4(unsigned char* cb_bytes, unsigned long off, const std::arra
     write_vec4(cb_bytes, off, v);
 }
 
-bool neutralize_sh_probe(unsigned char* cb_bytes, unsigned long base_off, float mix_strength,
-                         const std::array<float, 3>& fallback_gain, bool has_fallback) {
-    std::array<float, 4> dc{};
+void scale_matrix_f32(unsigned char* cb_bytes, unsigned long mat_off, float factor) {
+    for (std::size_t i = 0; i < kSphMatrixFloats; ++i) {
+        const unsigned long off = mat_off + (static_cast<unsigned long>(i) * static_cast<unsigned long>(sizeof(float)));
+        float val = 0.0F;
+        if (read_f32(cb_bytes, off, val)) {
+            val *= factor;
+            std::memcpy(cb_bytes + off, &val, sizeof(val));
+        }
+    }
+}
+
+bool neutralize_sh_matrices(unsigned char* cb_bytes, unsigned long base_off, float mix_strength,
+                            const std::array<float, 3>& fallback_gain, bool has_fallback) {
+    // g_SphLightAll / g_SphLightFill are float4x4[3] (M_R, M_G, M_B quadratic SH irradiance matrices).
+    // Read isotropic DC coefficients from [3][3] of each channel matrix and scale each 4x4 matrix linearly.
+    float dc_r = 0.0F;
+    float dc_g = 0.0F;
+    float dc_b = 0.0F;
+    const bool dc_read = read_f32(cb_bytes, base_off + kSphDcOffsetInMatrix, dc_r) &&
+                         read_f32(cb_bytes, base_off + kSphMatrixBytes + kSphDcOffsetInMatrix, dc_g) &&
+                         read_f32(cb_bytes, base_off + (2UL * kSphMatrixBytes) + kSphDcOffsetInMatrix, dc_b);
     std::array<float, 3> gain{1.0F, 1.0F, 1.0F};
-    const bool dc_ok = read_vec4(cb_bytes, base_off, dc) && compute_wb_gain(dc, mix_strength, gain);
+    const bool dc_ok = dc_read && compute_wb_gain({dc_r, dc_g, dc_b, 1.0F}, mix_strength, gain);
     if (!dc_ok) {
         if (!has_fallback) {
             return false;
         }
         gain = fallback_gain;
     }
-    // Scale all 9 SH bands linearly by the DC white-balance factor so negative directional lobes stay exact.
-    for (std::size_t i = 0; i < kSphBands; ++i) {
-        apply_gain_vec4(cb_bytes, base_off + (static_cast<unsigned long>(i) * 16UL), gain);
+    for (std::size_t ch = 0; ch < kSphChannels; ++ch) {
+        scale_matrix_f32(cb_bytes, base_off + (static_cast<unsigned long>(ch) * kSphMatrixBytes), gain[ch]);
     }
     return true;
 }
 
 float compute_mood_strength(const MoodParams& mood) {
-    const float day_weight = smoothstep01(0.25F, 0.75F, mood.day_night[0]);
+    // g_DayNightFactor.x is 0.0 in daytime and increases toward 1.0 at night (added by night additive shaders).
+    const float night_weight = smoothstep01(0.25F, 0.75F, mood.day_night[0]);
+    const float day_weight = 1.0F - night_weight;
     const bool wet_scene = mood.wet[0] >= 0.5F && mood.wet[0] < 2.5F;
     const float weather_weight = wet_scene ? 0.35F : 1.0F;
     return day_weight * weather_weight;
@@ -129,10 +157,10 @@ bool apply_daylight_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, floa
         apply_gain_vec4(cb_bytes, offs.cb_ambient, amb_gain);
         mutated = true;
     }
-    if (neutralize_sh_probe(cb_bytes, offs.cb_sph_all, strength * 0.90F, sun_gain, has_sun)) {
+    if (neutralize_sh_matrices(cb_bytes, offs.cb_sph_all, strength * 0.85F, sun_gain, has_sun)) {
         mutated = true;
     }
-    if (neutralize_sh_probe(cb_bytes, offs.cb_sph_fill, strength * 0.90F, sun_gain, has_sun)) {
+    if (neutralize_sh_matrices(cb_bytes, offs.cb_sph_fill, strength * 0.85F, sun_gain, has_sun)) {
         mutated = true;
     }
     return mutated;
@@ -149,12 +177,6 @@ bool apply_wet_override(unsigned char* cb_bytes, unsigned long off_wet, std::arr
     }
     write_vec4(cb_bytes, off_wet, wet);
     return true;
-}
-
-void mark_dirty_if_valid(unsigned char* cb_bytes, unsigned long off_dirty) {
-    if (off_dirty >= kPerFrameCbSize && off_dirty < kPerFrameCbGuardSize) {
-        cb_bytes[off_dirty] = 1U;
-    }
 }
 
 struct ByteSlice {
@@ -180,13 +202,23 @@ bool offsets_within_backup_slice(const LightWbOffsets& offs) {
         .start = offs.cb_ambient,
         .end = offs.cb_ambient + static_cast<unsigned long>(kLightSliceBytes),
     };
-    constexpr unsigned long kSphBytes = static_cast<unsigned long>(kSphBands) * 16UL;
     return slice_contains(slice, {.off = offs.cb_light0_diff, .bytes = 16UL}) &&
-           slice_contains(slice, {.off = offs.cb_sph_all, .bytes = kSphBytes}) &&
-           slice_contains(slice, {.off = offs.cb_sph_fill, .bytes = kSphBytes});
+           slice_contains(slice, {.off = offs.cb_sph_all, .bytes = kSphTotalBytes}) &&
+           slice_contains(slice, {.off = offs.cb_sph_fill, .bytes = kSphTotalBytes});
 }
 
 } // namespace
+
+void mark_perframe_cb_dirty(unsigned char* cb_bytes, unsigned long off_dirty) {
+    if (cb_bytes == nullptr || off_dirty < kPerFrameCbSize || off_dirty >= kPerFrameCbGuardSize) {
+        return;
+    }
+    cb_bytes[off_dirty] = 1U;
+    const unsigned long stamp_off = off_dirty + 8UL;
+    if (stamp_off + sizeof(std::uint64_t) <= kPerFrameCbGuardSize) {
+        std::memset(cb_bytes + stamp_off, 0, sizeof(std::uint64_t));
+    }
+}
 
 bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& offs, const LightWbConfig& cfg,
                                LightWbBackup& backup) {
@@ -195,7 +227,7 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
         return false;
     }
     if (cfg.force_dirty) {
-        mark_dirty_if_valid(cb_bytes, offs.cb_dirty);
+        mark_perframe_cb_dirty(cb_bytes, offs.cb_dirty);
     }
     if (!cfg.enabled && cfg.wet_override == 0U) {
         return false;
@@ -213,7 +245,6 @@ bool prepare_perframe_light_wb(unsigned char* cb_bytes, const LightWbOffsets& of
     if (has_wet && apply_wet_override(cb_bytes, offs.cb_wet_params, mood.wet, cfg.wet_override)) {
         backup.mutated = true;
     }
-    mark_dirty_if_valid(cb_bytes, offs.cb_dirty);
     return true;
 }
 
