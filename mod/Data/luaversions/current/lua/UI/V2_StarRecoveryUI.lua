@@ -418,8 +418,9 @@ end
 
 ---@param state StarRecoveryUIState
 ---@param info StarRecoveryDisplay
----@param snap_round integer
-local function apply_display_text(state, info, snap_round)
+---@param snap StarRecoverySnapshot
+---@param row StarRecoveryRegion
+local function apply_display_text(state, info, snap, row)
     local month = info.month
     if not (state.label and info.text_id and month and info.year) then
         hide_label(state)
@@ -442,17 +443,24 @@ local function apply_display_text(state, info, snap_round)
         trace_reason(state, 'hide', 'set_formatted_text_error')
         return
     end
+    -- Keep the selected source and result together in the existing bounded trace.
+    -- No unselected rows, unsuccessful displays or guesses from the campaign calendar.
     trace_reason(
         state,
         'show',
-        'round='
-            .. tostring(snap_round)
-            .. ' region='
-            .. tostring(state.selected_region)
-            .. ' date='
-            .. tostring(month)
-            .. '/'
-            .. tostring(info.year)
+        string.format(
+            'round=%d region=%d date=%d/%d from=%d/%d stars=%d/%d attacked=%s surrounded=%s',
+            snap.round,
+            row.region_id,
+            month,
+            info.year,
+            snap.month,
+            snap.year,
+            row.cur_stars,
+            row.max_stars,
+            tostring(row.attacked),
+            tostring(row.surrounded)
+        )
     )
 end
 
@@ -534,8 +542,9 @@ refresh_display = function(state, source)
         hide_label(state)
         return
     end
-    local info = StarRecovery.compute_next_star(snap.regions[state.selected_region], snap.year, snap.month)
-    if not (info.show and info.text_id and info.month and info.year) then
+    local row = snap.regions[state.selected_region]
+    local info = StarRecovery.compute_next_star(row, snap.year, snap.month)
+    if not (row and info.show and info.text_id and info.month and info.year) then
         hide_label(state)
         trace_reason(
             state,
@@ -548,7 +557,7 @@ refresh_display = function(state, source)
         hide_label(state)
         return
     end
-    apply_display_text(state, info, snap.round)
+    apply_display_text(state, info, snap, row)
 end
 
 ---@param regions table<integer, StarRecoveryRegion>
