@@ -808,6 +808,19 @@ done
                 write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
                 line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
                 line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=3 hook_err=none armed=1 shutdown=0' ;;
+            client-gfx-partial-hook)
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec-writes >spec-output 2>&1 || fail "$name: write spec"
+                timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-hg-write-spec >hg-spec-output 2>&1 || fail "$name: write hg spec"
+                local p_rva p_len p_pro
+                p_rva=$(awk -F= '$1=="get_friendly_bits_rva"{print $2}' tgwv2_modules/client_held_ground.spec)
+                p_len=$(awk -F= '$1=="get_friendly_bits_patch_len"{print $2}' tgwv2_modules/client_held_ground.spec)
+                p_pro=$(awk -F= '$1=="get_friendly_bits_prologue"{print $2}' tgwv2_modules/client_held_ground.spec)
+                printf 'schema=1\nmode=synthetic_ok\n' > tgwv2_modules/client_held_ground.spec
+                printf 'schema=1\nmode=partial_hook_fail\nhook_rva=%s\nhook_patch_len=%s\nhook_prologue=%s\n' \
+                    "$p_rva" "$p_len" "$p_pro" > tgwv2_modules/client_graphics.spec
+                write_client_host_spec 0 1 1 0 "$fake_client_sha" 1
+                line1='step=4 trigger=attach marker=1 path=1 match=1 pin_err=0'
+                line2='host=1 host_abi=1 module=1 module_abi=1 spec=1 spec_err=none mode=client_host log_only=0 hooks=3 hook_err=none armed=1 shutdown=0' ;;
             client-gfx-dry-run-stale)
                 printf '{"mod_id":"graphics","workshop_id":"client"}\n' > "$PWD/store/boot_pending_graphics.json"
                 timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-write-spec >spec-output 2>&1 || fail "$name: write spec"
@@ -852,6 +865,19 @@ done
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=prologue_mismatch$' "${files[0]}" || fail "$name: clean refuse diag"
             [[ ! -e "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: clean refuse must clear deferred latch"
             [[ ! -e "$PWD/store/graphics_disabled.json" ]] || fail "$name: clean refuse must not write graphics_disabled.json"
+        elif [[ $name == client-gfx-partial-hook ]]; then
+            grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=prologue_mismatch$' "${files[0]}" || fail "$name: partial hook diag"
+            [[ -f "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: partial hook must keep deferred graphics latch armed"
+            # Boot 2 verifies stale latch from partial hook auto-disables ONLY graphics while core slots stay armed.
+            rm -f "$dir"/*
+            timeout 30 "${isolated[@]}" "$wine/wine" "$PWD/ClientG64.exe" client-writes >wine-output-2 2>&1 || fail "$name: boot 2 ($?)"
+            files=("$dir"/*)
+            [[ ${#files[@]} == 1 ]] || fail "$name: expected one log on boot 2"
+            grep -q 'event=client_module name=bridge enabled=1 armed=1 hooks=2 reason=ok$' "${files[0]}" || fail "$name: bridge must survive partial hook"
+            grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: held_ground must survive partial hook"
+            grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: graphics must auto-disable on boot 2"
+            [[ -f "$PWD/store/graphics_disabled.json" ]] || fail "$name: graphics_disabled.json missing on boot 2"
+            [[ ! -e "$PWD/store/client_disabled.json" ]] || fail "$name: partial hook must not touch client_disabled.json"
         elif [[ $name == client-gfx-dry-run-stale ]]; then
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: dry-run stale diag"
             [[ -f "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: dry-run must not delete boot_pending_graphics.json"
@@ -859,7 +885,7 @@ done
         fi
         echo "Client graphics host synthetic: $name"
     )
-    for scenario in client-gfx-deferred-latch client-gfx-clear-ok client-gfx-clean-refuse client-gfx-dry-run-stale; do
+    for scenario in client-gfx-deferred-latch client-gfx-clear-ok client-gfx-clean-refuse client-gfx-partial-hook client-gfx-dry-run-stale; do
         check_client_gfx_case "$scenario"
     done
 )

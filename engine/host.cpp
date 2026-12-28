@@ -1232,8 +1232,8 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
                                  .map_skipped_to_abi = false,
                              },
                              rec, last_err);
-    // Clean arm refusal (hooks == 0) must not leave a stale deferred graphics latch behind.
-    if (rec.armed == 0UL) {
+    // Clear the deferred graphics latch only on a clean arm refusal with zero partial hooks installed.
+    if (rec.armed == 0UL && ctx.state->hook_count == hooks_before) {
         host_clear_graphics_latch();
     }
 }
@@ -1404,6 +1404,25 @@ bool is_workshop_dry_run(const ObserveArgs& args) {
     return false;
 }
 
+void reset_graphics_bridge(GraphicsBridgeAtomicBlock& block) {
+    block.master_enabled.store(0U, std::memory_order_relaxed);
+    block.light_wb.store(0U, std::memory_order_relaxed);
+    block.neutral_tonemap.store(0U, std::memory_order_relaxed);
+    block.af16.store(0U, std::memory_order_relaxed);
+    block.ao_mode.store(0U, std::memory_order_relaxed);
+    block.contact_sss.store(0U, std::memory_order_relaxed);
+    block.wet_override.store(0U, std::memory_order_relaxed);
+    block.quality_tier.store(0U, std::memory_order_relaxed);
+    block.dx12_active.store(0U, std::memory_order_relaxed);
+    block.dxr_tier11.store(0U, std::memory_order_relaxed);
+    block.af_active.store(1U, std::memory_order_relaxed);
+    block.faulted.store(0U, std::memory_order_relaxed);
+    block.gpu_frame_us.store(0U, std::memory_order_relaxed);
+    block.normal_rt_format.store(0U, std::memory_order_relaxed);
+    block.hdr_rt_format.store(0U, std::memory_order_relaxed);
+    block.battle_frames_ok.store(0U, std::memory_order_relaxed);
+}
+
 void init_workshop_state(const ObserveArgs& args) {
     HostState& state = host_state();
     AcquireSRWLockExclusive(&state.store_lock);
@@ -1416,6 +1435,7 @@ void init_workshop_state(const ObserveArgs& args) {
     state.graphics_crash_stopped = false;
     state.graphics_latch_armed = false;
     state.graphics_latch_cleared.store(true, std::memory_order_release);
+    reset_graphics_bridge(state.graphics_bridge);
     state.is_client_host = (args.mode == RunMode::kClientHost);
     HMODULE host = nullptr;
     constexpr DWORD kOwn = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
