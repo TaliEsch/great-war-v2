@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Jonquery, Bonval and the valley roads. No play claim.
 11. 1 traced reaches. Keep the wet meadow brook open below Jonquery.
+
+## Saved field · 28 December 2026
+
+`maps1-chatillonsurmarnea`. [Six layer hashes](land.json). Mesh 15: 500,487 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009756 units.
+The editor kept the source bounds.
+
+SHARED SOB before Save As: `06c9185531627fee0c714ae534cb88fbc27aea6c114f0d74480c07683d505ffc`.
+Raw saved SHARED SOB: `9e5bfe652d33e389faa04aa88c668e93908f8c01b99fc8afa8e755aadb2d05e2`.

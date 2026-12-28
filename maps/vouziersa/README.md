@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: Vieux fork, château lane and stream crossings. No play claim.
 11. 3 traced reaches. Keep the Bouillon, Cheppe and Dues as shallow mud beds, not movement barriers. Both inland heads rise in meadow.
+
+## Saved field · 28 December 2026
+
+`maps1-vouziersa`. [Six layer hashes](land.json). Mesh 15: 524,094 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.008283 units.
+The editor kept the source bounds.
+
+SHARED SOB before Save As: `30fb7a98b30c050f92c2034d8cb74672731956a533e7c52c512ca369d288826a`.
+Raw saved SHARED SOB: `ae21479d90cb3c526276e25006c94070db02e7dc80f01a36104b645ab71fb0b7`.

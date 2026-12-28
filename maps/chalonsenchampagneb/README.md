@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: the approach to the Chaussée romaine. No play claim.
 11. 0 traced reaches. No water crossing. Carry dry ground through the overlap.
+
+## Saved field · 28 December 2026
+
+`maps1-chalonsenchampagneb`. [Six layer hashes](land.json). Mesh 15: 477,714 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.010000 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `2526c292aecd544b4300e2b9d417b2c66cfc773471c0eb810304dd877a319b25`.
+Raw saved SHARED SOB: `51bac933fb98683f714774d87a28678da52b031f5430ffac0fac9f0d44c0f0da`.

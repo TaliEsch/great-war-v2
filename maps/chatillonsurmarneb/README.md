@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: the mill and La Maquerelle approaches. No play claim.
 11. 1 traced reaches. The brook continues through Cuisles. Keep the mill reach shallow and passable.
+
+## Saved field · 28 December 2026
+
+`maps1-chatillonsurmarneb`. [Six layer hashes](land.json). Mesh 15: 524,094 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009603 units.
+The editor kept the source bounds.
+
+SHARED SOB before Save As: `58c28738ccd1ef2606b404958d8ae34885a26ec832eba175d24565df2a51b5de`.
+Raw saved SHARED SOB: `5ccef5b6d751c93793bd3d11576878db7f4dd9f3d5ed88096baaa1ce4c10e5eb`.

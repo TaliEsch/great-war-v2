@@ -13,3 +13,13 @@
 9. Keep paid firing positions on both banks. Only firing and communication trenches and HQs cross the join.
 10. Period overlay: the reverse slope and the Béthune road. No play claim.
 11. 0 traced reaches. No mapped watercourse. The folds on the reverse slope are dry.
+
+## Saved field · 28 December 2026
+
+`maps1-arrasb`. [Six layer hashes](land.json). Mesh 15: 474,378 cells in the main open component.
+All eight entrances and all objectives touch the main component on meshes 15 and 17.
+The editor retained all 16 shared objects at their original horizontal positions. Maximum height change: 0.009511 units.
+The editor moved the bounds by up to 20 units. The final SHARED SOB restores the source bounds.
+
+SHARED SOB before Save As: `0abc340f235ed0b7c3254def96f76720e54a4d56ec508a04732bd50de9149f63`.
+Raw saved SHARED SOB: `92bc7c3a6bc12974936bd5879058a89c20a028ad5c291e742a3e1898246a6e65`.
