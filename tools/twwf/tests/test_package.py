@@ -291,7 +291,7 @@ class CombinedTrialTest(DailyPair):
             xml.assert_called_once_with(archive.parent / "V2", package.WORK / "game/ModTools/src")
             with ZipFile(archive) as bundle:
                 self.assertEqual(bundle.read("INSTALL.md"), Path("docs/FRONT.md").read_bytes())
-                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "30")
+                self.assertEqual(ET.fromstring(bundle.read("V2/" + META)).findtext("ModInfo/VersionLow"), "31")
                 tile = bundle.read("V2/" + package.ART)
             self.assertEqual(tile, art)
             with Image.open(BytesIO(tile)) as frame:
@@ -667,6 +667,7 @@ class CombinedTrialTest(DailyPair):
             "chateauthierry": [0, 2, 3, 2],
             "chatillonsurmarne": [2, 2],
             "compiegne": [3, 2, 3],
+            "freiburg": [2, 2],
             "ghent": [2, 2],
             "hazebrouck": [3, 2, 2],
             "labuissiere": [3, 2],
@@ -674,13 +675,16 @@ class CombinedTrialTest(DailyPair):
             "longwy": [2, 2],
             "meaux": [3, 2, 3],
             "metz": [0, 2, 3, 2],
+            "montmirail": [2, 2],
             "morhange": [2, 2],
             "noyon": [2, 2],
             "peronne": [0, 2, 2, 3],
             "rethel": [2, 2],
             "saintemenehould": [2, 2],
             "soissons": [0, 2, 2, 3],
+            "stavold": [2, 2],
             "stenay": [0, 2, 2, 3],
+            "strasbourg": [2, 2],
             "thionville": [0, 0, 0, 2],
             "verdun": [3, 2, 3, 2],
             "villersbretonneux": [3, 2, 3],
@@ -717,6 +721,7 @@ class CombinedTrialTest(DailyPair):
                 "chateauthierry": "CHATEAU_THIERRY",
                 "chatillonsurmarne": "CHATILLON_SUR_MARNE",
                 "saintemenehould": "SAINTE_MENEHOULD",
+                "stavold": "ST_AVOLD",
                 "villersbretonneux": "VILLERS_BRETONNEUX",
             }.get(city, city.upper())
             self.assertTrue(leaf.startswith(f"V2_{slug}_D{depth}_"))
@@ -734,6 +739,7 @@ class CombinedTrialTest(DailyPair):
                 "chatillonsurmarne",
                 "chateauthierry",
                 "meaux",
+                "montmirail",
                 "soissons",
                 "villersbretonneux",
                 "saintemenehould",
