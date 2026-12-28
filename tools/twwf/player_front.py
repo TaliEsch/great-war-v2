@@ -23,6 +23,7 @@ BREAD = "Data/XML/V2_Bread.xml"
 BOMBERS = "Data/XML/V2_Bombers.xml"
 HELD_GROUND_STATE = "Data/XML/V2_HeldGroundState.xml"
 SPECIALIST_AUDIO = "Data/XML/V2_SpecialistAudio.xml"
+LEGION_SAPPERS = "Data/XML/V2_LegionSappers.xml"
 TANK_ARMOR_SUPPORT = "Data/XML/V2_TankArmorSupport.xml"
 UNIT_OMISSIONS = "Data/XML/V2_UnitOmissions.xml"
 TACTICAL_AI_XML = "Data/XML/AIDefaultPersonalities.xml"
@@ -310,7 +311,7 @@ def check_player(files):
 
 
 def _tactical_objects(rev, files):
-    static_paths = (BOMBERS, SPECIALIST_AUDIO)
+    static_paths = (BOMBERS, SPECIALIST_AUDIO, LEGION_SAPPERS)
     generated = {
         TANK_ARMOR_SUPPORT: stock_fixes.tank_armor_support_xml(),
         UNIT_OMISSIONS: stock_fixes.unit_omissions_xml(),
