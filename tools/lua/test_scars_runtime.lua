@@ -49,7 +49,10 @@ local function make_kv_mailbox(max_entries, max_bytes)
     function api.rule()
         return true
     end
-    return { store = store, api = api }
+    local function used()
+        return count
+    end
+    return { store = store, api = api, used = used }
 end
 
 local function make_standing_env(opts)
@@ -219,8 +222,8 @@ local function test_coexistence_with_full_16384b_works_and_hg()
     check(phase == 'fresh' and type(state.scars) == 'table', 'fresh start initializes scars book')
     standing.arm(env, box.api, state)
     check(
-        box.store['df.sc.32.1'] == nil and box.store['df.sc.end'] == nil,
-        'clean start publishes no scar keys'
+        box.store['df.sc.b1'] == nil and box.store['df.sc.end'] == nil,
+        'clean start publishes no scar buckets'
     )
 
     -- Battle 1 on 32:1: fresh field, live shelling including woods, close writes df.sc.end.
@@ -260,7 +263,7 @@ local function test_coexistence_with_full_16384b_works_and_hg()
     standing.arm(env, box.api, state2)
     check(#box.store['df.g.32.1'] == 16384, 'full 16,384-byte df.g.32.1 intact')
     check(type(box.store['df.hg.32.1']) == 'string', 'df.hg.32.1 intact')
-    check(type(box.store['df.sc.32.1']) == 'string', 'separate df.sc.32.1 published alongside full works & HG')
+    check(type(box.store['df.sc.b1']) == 'string', 'packed df.sc.b1 published alongside full works & HG')
 
     -- Battle 2 (battle_count = 0) and Battle 3 (battle_count = 99) never refuse returns over battle_count.
     local hooks, calls = make_hook_recorder(nil)
@@ -300,7 +303,7 @@ local function test_coexistence_with_full_16384b_works_and_hg()
     set_return({ region = 32, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 1 }, 'return')
     local state3 = standing.resume(env, box.api, state2, true)
     standing.arm(env, box.api, state3)
-    check(box.store['df.sc.32.1'] == nil, 'empty closing record clears df.sc.32.1 on next publish')
+    check(box.store['df.sc.b1'] == nil, 'empty closing record clears df.sc.b1 on next publish')
 end
 
 local function test_fault_isolation_and_refusals()
@@ -316,7 +319,7 @@ local function test_fault_isolation_and_refusals()
     set_return({ region = 19, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 0 }, 'return')
     state = standing.resume(env, box.api, state, true)
     standing.arm(env, box.api, state)
-    check(type(box.store['df.sc.19.2']) == 'string', '19:2 published')
+    check(type(box.store['df.sc.b1']) == 'string', '19:2 published into df.sc.b1')
 
     -- Wrong ticket, corrupt checksum, and mismatched (region, depth) closing records are ignored cleanly.
     local wrong_ticket = assert(scars_rt.encode_kv('OTHER_TICKET', pkt19, scarsData))
@@ -342,8 +345,8 @@ local function test_fault_isolation_and_refusals()
         'valid 19:2 survives wrong-ticket, corrupt, and mismatched closing packets'
     )
 
-    -- Corrupt df.sc.19.2 on tactical open falls back cleanly to a fresh empty grid (never throws or switches off).
-    box.api.KV_Set('df.sc.19.2', state.ticket .. '\nSCAR1:corrupt:00000000')
+    -- Corrupt df.sc.b1 on tactical open falls back cleanly to a fresh empty grid (never throws or switches off).
+    box.api.KV_Set('df.sc.b1', state.ticket .. '\nSCAR1:19:2:standard:corrupt:00000000')
     local drv_fb = assert(scars_rt.open(env, {
         link = box.api,
         ticket = state.ticket,
@@ -435,8 +438,79 @@ local function test_old_save_without_scars_field()
     check(box.store['df.in'] == state.ticket, 'old save arms cleanly')
 end
 
+local function test_shared_kv_320_pressure_and_headroom()
+    -- Simulate heavy shared KV pressure (248 works + 59 HG/other = 307/320 occupied) with 80
+    -- scarred fields in saved.scars. Scars MUST preserve >= 8 spare slots before df.in, leave
+    -- zero probe keys behind, never fail standing.arm, and still allow df.sc.end writes.
+    local env, logs = make_standing_env({})
+    env.depthData.routes = {}
+    local book = scars.open_book(nil, scarsData)
+    for r = 1, 40 do
+        env.depthData.routes[r] =
+            { attacker = 'ALLIED', defender = 'GERMAN', sites = { [1] = 's1', [2] = 's2' } }
+        for d = 1, 2 do
+            local g = assert(scars.new_grid(r, d, 'standard', scarsData, { era = 1916 }))
+            local imps = {}
+            for k = 1, 20 do
+                imps[#imps + 1] = { x = -6000 + k * 600, y = -6000 + d * 1600, weight = 8 }
+            end
+            g = scars.record_battle(g, imps, {}, scarsData, { month = r * 2 + d })
+            assert(scars.apply_closing_record(book, r, d, g, 'p-' .. r .. '-' .. d, scarsData))
+        end
+    end
+    local saved_scars = scars.save_book(book, scarsData)
+    local box = make_kv_mailbox(320, 16384)
+    for i = 1, 307 do
+        assert(box.api.KV_Set('bg.k.' .. tostring(i), 'v'))
+    end
+    check(box.used() == 307, 'pre-filled 307/320 shared KV slots')
+
+    local state = { version = 3, ticket = 'DF_PRESS_1', book = { visits = {} }, scars = saved_scars }
+    standing.arm(env, box.api, state)
+    check(box.store['df.in'] == 'DF_PRESS_1', 'df.in ALWAYS succeeds under 307/320 pressure')
+    check(box.store['df.g'] ~= nil, 'df.g ALWAYS succeeds under pressure')
+    check(box.used() <= 320 - scars_rt.MIN_SPARE_KV_SLOTS + 1, 'guaranteed spare headroom preserved')
+    for k in pairs(box.store) do
+        check(not k:match('^df%.sc%._r'), 'zero probe keys left behind in KV')
+    end
+    local drv = assert(scars_rt.open(env, {
+        link = box.api,
+        ticket = 'DF_PRESS_1',
+        field = { region = 40, depth = 2, frame = 'standard', era = 1916, month = 83 },
+    }))
+    check(drv.stats().load_mode == 'matched', 'hottest scarred front packed into df.sc.b1 and matched')
+    check(
+        drv.on_begin() and drv.on_impact(0, 0, 8, false) and drv.on_close() == true,
+        'df.sc.end write succeeds'
+    )
+
+    local roomy = make_kv_mailbox(320, 16384)
+    local nb = scars_rt.standing_publish(env, roomy.api, 'DF_ROOMY_1', saved_scars)
+    check(nb >= 1 and nb <= scars_rt.MAX_KV_BUCKETS and roomy.used() == nb, '80 fields pack into <=16 buckets')
+    local drv_old = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 5 },
+    }))
+    check(drv_old.stats().load_mode == 'matched' and #logs >= 1, 'earliest front also matched in roomy KV')
+
+    -- Extreme 313/320 pressure: scars yields 0 buckets (reclaiming any prior df.sc.b1) so df.in never fails.
+    local tight = make_kv_mailbox(320, 16384)
+    for i = 1, 312 do
+        assert(tight.api.KV_Set('bg.t.' .. tostring(i), 'v'))
+    end
+    assert(tight.api.KV_Set('df.sc.b1', 'stale'))
+    local t_state = { version = 3, ticket = 'DF_TIGHT_1', book = { visits = {} }, scars = saved_scars }
+    standing.arm(env, tight.api, t_state)
+    check(
+        tight.store['df.in'] == 'DF_TIGHT_1' and tight.store['df.sc.b1'] == nil,
+        'reclaims old bucket at 313/320'
+    )
+end
+
 test_coexistence_with_full_16384b_works_and_hg()
 test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
 test_old_save_without_scars_field()
+test_shared_kv_320_pressure_and_headroom()
 print('test_scars_runtime: PASS')
