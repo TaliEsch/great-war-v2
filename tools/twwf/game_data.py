@@ -779,7 +779,7 @@ def text_ids(mod):
     ):
         ids.update(symbol("text", n) for n in group)
     for path in files(mod, ".tsv", required=False):
-        for name in package.fallback_labels(path.read_bytes()):
+        for name in package.tsv_keys(path.read_bytes()):
             key = symbol("text", name)
             require(key not in ids, f"{path}: duplicate text {name}")
             ids.add(key)
@@ -1283,6 +1283,9 @@ AI_STRATEGIC_CALLS = {
     "PGAI.AIUtilStrategic_Build_Object",
     "PGAI.AIUtilStrategic_Get_Espionage_Mission_Resource_Cost",
     "PGGame.Register_Global_Signal",
+    "PGGame.Get_Campaign_Date_Year",
+    "PGGame.Get_Campaign_Date_Month",
+    "PGGame.Client_Send_Network_Message",
 }
 AI_STRATEGIC_WRITES = {
     "InitializeAI",
@@ -1337,15 +1340,16 @@ FORT_IMPORTS = {
     for family in ("02_TMP_FORT_A", "02_TMP_FORT_B", "02_TMP_FORT_C", "06_TMP_FORT")
     for variant in (1, 2)
 }
-# Staged optional AI Cheats modules loaded via pcall by Strategic/Tactical AI;
+# Staged optional AI Cheats / Star Recovery modules loaded via pcall;
 # permitted absent only in partial archives before player_front bundles ModSettings.
 OPTIONAL_AI_CHEATS_IMPORTS = {
     "V2.Mechanics.ai_cheats",
     "V2.Mechanics.ai_cheatsData",
     "ModSettings.AICheatsBridge",
 }
+OPTIONAL_STAR_RECOVERY_IMPORT = "V2.Mechanics.star_recovery"
 OPTIONAL_KV_ADAPTER_IMPORT = "ModSettings.AICheatsKV"
-OPTIONAL_DLL_MODS_UI_IMPORT = "UI.V2_DllModsUI"
+OPTIONAL_UI_IMPORTS = {"UI.V2_DllModsUI", "UI.V2_StarRecoveryUI"}
 MAP_IMPORTS = {
     "AI.TGWAI": {"InitializeAI", "LoadGameplayData"},
     "AI.TGWStrategicAI": {"InitializeAI", "UpdateAI"},
@@ -1424,6 +1428,18 @@ def _map_callbacks(mod, source, name):
     return offered
 
 
+def _optional_import_callers(mod, name):
+    """Return the exact allowed Lua caller paths for a staged optional module, or None."""
+    lua = mod / package.LUA
+    if name in OPTIONAL_AI_CHEATS_IMPORTS:
+        return {str(lua / "AI/V2_BestAI_Strategic.lua"), str(lua / "AI/V2_BestAI_Tactical.lua")}
+    if name == OPTIONAL_STAR_RECOVERY_IMPORT:
+        return {str(lua / "AI/V2_BestAI_Strategic.lua")}
+    if name in OPTIONAL_UI_IMPORTS:
+        return {str(lua / "SetupEmptyUI.lua")}
+    return None
+
+
 def imports(mod, scripts, rows, stock):
     """Resolve literal modules and scope stock callbacks to their importing scripts."""
     callbacks = set()
@@ -1450,12 +1466,9 @@ def imports(mod, scripts, rows, stock):
                 require((source, "Check_Weather") in callbacks, f"{loc}: no stock weather")
                 callbacks.add((str(mod / package.LUA / "MapScripts/V2_Ground_Frost.lua"), "Check_Weather"))
             continue
-        if name in OPTIONAL_AI_CHEATS_IMPORTS:
-            ai_callers = {
-                str(mod / package.LUA / "AI/V2_BestAI_Strategic.lua"),
-                str(mod / package.LUA / "AI/V2_BestAI_Tactical.lua"),
-            }
-            require(loc.rsplit(":", 1)[0] in ai_callers, f"{loc}: unexpected optional cheats import {name}")
+        optional_callers = _optional_import_callers(mod, name)
+        if optional_callers is not None:
+            require(loc.rsplit(":", 1)[0] in optional_callers, f"{loc}: unexpected optional import {name}")
             repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
             require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
@@ -1463,12 +1476,6 @@ def imports(mod, scripts, rows, stock):
             bridge = str(mod / package.LUA / "ModSettings/AICheatsBridge.lua")
             require(loc.rsplit(":", 1)[0] == bridge, f"{loc}: unexpected optional KV adapter import {name}")
             require((package.ROOT / "tools/lua/V2_AICheatsKV.lua").is_file(), f"{loc}: unresolved require {name}")
-            continue
-        if name == OPTIONAL_DLL_MODS_UI_IMPORT:
-            setup_ui = str(mod / package.LUA / "SetupEmptyUI.lua")
-            require(loc.rsplit(":", 1)[0] == setup_ui, f"{loc}: unexpected optional DLL Mods UI import {name}")
-            repo_mod = package.ROOT / "mod" / package.LUA / Path(*name.split(".")).with_suffix(".lua")
-            require(repo_mod.is_file(), f"{loc}: unresolved require {name}")
             continue
         require(name in MAP_IMPORTS, f"{loc}: unresolved require {name}")
         source = loc.rsplit(":", 1)[0]
@@ -1652,6 +1659,7 @@ MODSETTINGS_DLL_UI_READS = {
     "GUI_Construct_Dialog_Params",
     "GUI_Display_Dialog_Box",
 }
+MODSETTINGS_STAR_UI_READS = {"PGGame"}
 MODSETTINGS_STORE_READS = {
     "TGWV2",
     "TGWV2.Settings_Read",
@@ -1715,6 +1723,7 @@ def _is_modsettings_ref(mod, path, kind, name):
         str(lua / "UI/V2_UiCommon.lua"): ((), MODSETTINGS_UI_COMMON_READS),
         str(lua / "UI/V2_ModSettingsUI.lua"): (MODSETTINGS_UI_WRITES, MODSETTINGS_UI_READS),
         str(lua / "UI/V2_DllModsUI.lua"): ((), MODSETTINGS_DLL_UI_READS),
+        str(lua / "UI/V2_StarRecoveryUI.lua"): ((), MODSETTINGS_STAR_UI_READS),
         str(lua / "ModSettings/ModStore.lua"): ((), MODSETTINGS_STORE_READS),
         str(lua / "ModSettings/Server.lua"): (MODSETTINGS_SRV_WRITES, MODSETTINGS_SRV_READS),
         str(lua / "ModSettings/AICheatsBridge.lua"): ((), MODSETTINGS_AI_CHEATS_READS),

@@ -19,6 +19,7 @@ KV_ADAPTER_PATH = ai_cheats.KV_ADAPTER_PATH
 KV_ADAPTER_PIN = ai_cheats.KV_ADAPTER_PIN
 XML_PATH = ai_cheats.XML_PATH
 TEXT_SRC = "mod/" + ai_cheats.TEXT_PATH
+STAR_TEXT_SRC = "mod/Data/Text/V2_StarRecovery.tsv"
 RELAY_XML_PATH = "Data/XML/V2_ModSettingsRelay.xml"
 STRAT_RELAY_SCRIPT = ai_cheats.STRAT_RELAY_SCRIPT
 TAC_RELAY_SCRIPT = ai_cheats.TAC_RELAY_SCRIPT
@@ -51,8 +52,10 @@ MOD_LUA = (
     pkg.LUA + "ModSettings/Specs/V2_AICheatsSpec.lua",
     pkg.LUA + "UI/V2_UiCommon.lua",
     pkg.LUA + "UI/V2_ModSettingsUI.lua",
+    pkg.LUA + "UI/V2_StarRecoveryUI.lua",
     pkg.LUA + "V2/Mechanics/ai_cheats.lua",
     pkg.LUA + "V2/Mechanics/ai_cheatsData.lua",
+    pkg.LUA + "V2/Mechanics/star_recovery.lua",
     march.SCRIPTS + "V2_ModSettingsStratRelay.lua",
     march.SCRIPTS + "V2_ModSettingsTacRelay.lua",
     march.SCRIPTS + "V2_ModSettingsPaintedRelay.lua",
@@ -127,7 +130,7 @@ def _build_remaining_relay_xml(declared_cf, seats_bound_cf):
 
 def attach(rev, files):
     """Attach Mod Settings, AI Cheats, pinned AICheatsKV, and additive relays to player_front files."""
-    sources = [*(f"mod/{p}" for p in MOD_LUA), *WRAPPER_LUA, KV_ADAPTER_SRC, "mod/" + XML_PATH, TEXT_SRC]
+    sources = [*(f"mod/{p}" for p in MOD_LUA), *WRAPPER_LUA, KV_ADAPTER_SRC, "mod/" + XML_PATH, TEXT_SRC, STAR_TEXT_SRC]
     dests = {
         *MOD_LUA,
         *WRAPPER_LUA.values(),
@@ -151,6 +154,7 @@ def attach(rev, files):
     declared_cf, seats_bound_cf = _rewrite_existing_xmls(files)
     files[RELAY_XML_PATH] = _build_remaining_relay_xml(declared_cf, seats_bound_cf)
     files[pkg.CSV] = pkg.merge_labels(files, blobs[TEXT_SRC], kind="ModSettings")
+    files[pkg.CSV] = pkg.merge_localized_labels(files, blobs[STAR_TEXT_SRC], kind="StarRecovery")
 
     links = ET.fromstring(files[pkg.CONFIG])
     (objects,) = links.findall("ModConfig/AdditionalGameObjectXMLFiles")

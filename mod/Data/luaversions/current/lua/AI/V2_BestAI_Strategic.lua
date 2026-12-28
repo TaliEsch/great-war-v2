@@ -17,6 +17,7 @@ local stock_ok = ok_stock
 local Core, Store, Util, StratData, StratRule, StratAdapter
 local PersonasData, PersonasRule
 local CheatsData, CheatsRule, CheatsBridge
+local StarRecovery
 local deps_ok = stock_ok
 
 local function require_table(fn)
@@ -68,6 +69,19 @@ local function load_optional_deps()
     if not (CheatsData and CheatsRule and CheatsBridge and type(CheatsBridge.sync_strategic) == 'function') then
         CheatsData, CheatsRule, CheatsBridge = nil, nil, nil
     end
+    StarRecovery = require_optional_table(function()
+        return require('V2.Mechanics.star_recovery')
+    end)
+    if
+        not (
+            StarRecovery
+            and type(StarRecovery.collect_damaged_from_heatmap) == 'function'
+            and type(StarRecovery.encode_snapshot) == 'function'
+            and type(StarRecovery.encode_clear) == 'function'
+        )
+    then
+        StarRecovery = nil
+    end
 end
 
 if deps_ok then
@@ -97,6 +111,7 @@ local function capture_stock_origs(host)
         return
     end
     host.orig_on_cleared = TGWStrategicAI.OnAIClearedToStart
+    host.orig_heatmap_finished = TGWStrategicAI.OnAIHeatMapFinished
     host.orig_attack_finished = TGWStrategicAI.StrategicAttackFinished
     host.orig_end_turn = TGWStrategicAI.EndTurn
     host.orig_conduct_move = TGWStrategicAI.ConductMovement
@@ -122,6 +137,9 @@ local function init_host()
         cheats_data = CheatsData,
         cheats_rule = CheatsRule,
         cheats_bridge = CheatsBridge,
+        star_recovery = StarRecovery,
+        star_recovery_dirty = true,
+        star_recovery_round = nil,
         cheats = {},
         cheat_vstate = {},
         runtime = nil,
@@ -695,7 +713,94 @@ function V2_BestAI_Strat_OnAIClearedToStart(data, params)
     end
 end
 
+local function read_campaign_date()
+    if type(PGGame) ~= 'table' then
+        return nil, nil, nil
+    end
+    if
+        type(PGGame.Get_Campaign_Game_Round) ~= 'function'
+        or type(PGGame.Get_Campaign_Date_Year) ~= 'function'
+        or type(PGGame.Get_Campaign_Date_Month) ~= 'function'
+    then
+        return nil, nil, nil
+    end
+    local ok_r, round = pcall(PGGame.Get_Campaign_Game_Round)
+    local ok_y, year = pcall(PGGame.Get_Campaign_Date_Year)
+    local ok_m, month = pcall(PGGame.Get_Campaign_Date_Month)
+    if not (ok_r and ok_y and ok_m) then
+        return nil, nil, nil
+    end
+    return round, year, month
+end
+
+local function send_star_recovery_clear()
+    HOST.star_recovery_dirty = true
+    local sr = HOST.star_recovery
+    if not (sr and type(PGGame) == 'table' and type(PGGame.Client_Send_Network_Message) == 'function') then
+        return
+    end
+    local ok_r, round = false, nil
+    if type(PGGame.Get_Campaign_Game_Round) == 'function' then
+        ok_r, round = pcall(PGGame.Get_Campaign_Game_Round)
+    end
+    local payload = sr.encode_clear(ok_r and round or 0)
+    if payload then
+        pcall(PGGame.Client_Send_Network_Message, true, sr.MSG_CLEAR, payload)
+    end
+end
+
+local function push_star_recovery_from_heatmap(ai)
+    local sr = HOST.star_recovery
+    if
+        not (
+            sr
+            and type(ai) == 'table'
+            and type(PGGame) == 'table'
+            and type(PGGame.Client_Send_Network_Message) == 'function'
+        )
+    then
+        return
+    end
+    local hm_size = num(ai.HeatMapSize, 0)
+    if hm_size <= 0 or not HOST.adapter.is_indexable(ai.HeatMap) then
+        return
+    end
+    local round, year, month = read_campaign_date()
+    local rows = sr.collect_damaged_from_heatmap(ai.HeatMap, hm_size, HOST.adapter.is_indexable)
+    local payload = sr.encode_snapshot(round, year, month, rows)
+    if not payload then
+        return
+    end
+    HOST.star_recovery_dirty = false
+    HOST.star_recovery_round = round
+    pcall(PGGame.Client_Send_Network_Message, true, sr.MSG_SYNC, payload)
+end
+
+function V2_BestAI_Strat_OnAIHeatMapFinished(data, params)
+    local res
+    if type(HOST.orig_heatmap_finished) == 'function' then
+        res = HOST.orig_heatmap_finished(data, params)
+    end
+    local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
+    pcall(push_star_recovery_from_heatmap, ai)
+    return res
+end
+
+-- Display-only on-demand sync: reads ONLY an already-current, non-dirty HeatMap matching the live
+-- round; never calls Generate_Heat_Map and never binds new AI callbacks on reload.
+function V2_StarRecovery_Sync()
+    if HOST.star_recovery_dirty or type(TGWStrategicAI) ~= 'table' then
+        return
+    end
+    local round = read_campaign_date()
+    if not round or HOST.star_recovery_round ~= round then
+        return
+    end
+    pcall(push_star_recovery_from_heatmap, TGWStrategicAI)
+end
+
 function V2_BestAI_Strat_StrategicAttackFinished(data, params)
+    pcall(send_star_recovery_clear)
     local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
     if type(ai) == 'table' then
         sync_ai_cheats(ai, true)
@@ -706,6 +811,7 @@ function V2_BestAI_Strat_StrategicAttackFinished(data, params)
 end
 
 function V2_BestAI_Strat_OnBattleReturn(_, params)
+    pcall(send_star_recovery_clear)
     local ai = (type(params) == 'table' and params.self) or TGWStrategicAI
     if type(ai) == 'table' then
         sync_ai_cheats(ai, true)
@@ -991,6 +1097,7 @@ local function install_hooks(ai)
     end
     ai.ConductEspionage = V2_BestAI_Strat_ConductEspionage
     ai.OnAIClearedToStart = V2_BestAI_Strat_OnAIClearedToStart
+    ai.OnAIHeatMapFinished = V2_BestAI_Strat_OnAIHeatMapFinished
     ai.StrategicAttackFinished = V2_BestAI_Strat_StrategicAttackFinished
     ai.EndTurn = V2_BestAI_Strat_EndTurn
     ai.ConvertCurrencyToSupply = V2_BestAI_Strat_ConvertCurrency
