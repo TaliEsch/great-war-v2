@@ -145,6 +145,17 @@ local function set_cp_setup_nobuild(cp_ref, blocked)
 end
 ```
 
+## P244a · Metz to Verdun, 28 December
+
+The compatible `held-ground` TEST on `970f8b37` continued `P233-D-HG-VERDUN` without a mismatch override. It used the 0.30 campaign files, not a prepared battle. Only the manager identity and picture differed from the extracted player kit. The attack from Metz cost 100 Supply. Three of four stars put the fight in **Bois des Caures** (`19:2`).
+
+- **Deployment.** Originals 13 and 15 show `Held: no works, 4 infantry, no tanks | Attacking Verdun: Bois des Caures`. The clock and the capture goal remain legible. One German company cost 5 (1,013 + 337 to 1,008 + 337). At Begin, 18 shows the live clock, 1,345 Supply and neither deployment message. Keep the [earlier sector order](sector-preview.md) separate.
+- **Ownership.** A began German and X Allied. The Allies retook A at 160 seconds. That released its reinforcement lock. X unlocked on the timer at 180. Germany retook X at 273. The first Cease Fire request failed during a contest. At acceptance, both sides held their own points.
+- **Settlement.** At 17:07:20 UTC `PlayerSurrendered` froze zero away flags. Close followed 93 seconds later with `frozen=true fallback=false`. Ticket `DF_7_4` cleared the old `19:2` record. The stalemate cost both sides two Will. Verdun remained French at three stars. This proves an empty return after a player cease-fire, not preservation of a nonempty set or the fallback path.
+- **Missing date.** Originals 09 and 34 show no recovery date on selected Verdun before or after combat. The month was May 1916 both times. Neither image proves what the attack or encirclement inputs were. No change to star rules.
+
+Flags and Gemini checked the original views and the tactical and campaign records independently. Both HQs finished at 2,000 health. The run closed normally with no engine Lua error. The runner withdrew the extension and TEST files and Gemini checked both copies back at stock. No repeat to force a different result.
+
 ## Proof still needed on a safe return
 
 - `P233d`, `P233e`, and `P233f` have now proved end-to-end Battle-1 decision freeze/store, Battle-2 differing-border restore (`score_zeroed=true`), Pre-Battle row-1 HUD notice + Begin hide, native player & AI new-build work veto (`df_work_veto action=build refused=1`, zero trench/Supply loss, outside rear control trench clean, `df_veto_clear` at Begin without releasing the independent 180 s timer unlock), 4-infantry forward cap relocation (`Field begin` occupancy + live empty Trench 3), enemy-area relocation, 180 s timer unlock (`G1`), early recapture unlock (`A1`), and `ALL_ZERO` hygiene.
