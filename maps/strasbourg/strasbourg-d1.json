@@ -1,0 +1,493 @@
+{
+  "schema_version": "1.1",
+  "map_id": "strasbourg-d1",
+  "leaf": "V2_STRASBOURG_D1_IRMSTETT_1916",
+  "region": {
+    "slug": "strasbourg",
+    "name": "Strasbourg",
+    "region_id": 153,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 90.0,
+    "stock_map_family": "FAR_20X25_MAP_06",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The Scharrachberg",
+  "previous_map": "strasbourg-d0",
+  "battle_summary": "The bare hill dominates the Mossig crossings. Follow the mill road to turn its flank or fight through Irmstett and up the slope.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [1028777.614, 6840930.864]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [3380, -10780],
+      "reason": "The old command between the village roads, looking down to the river.",
+      "elevation_m": 203.36
+    },
+    "N": {
+      "xy": [1460, 11620],
+      "reason": "On the ground behind the mill road, clear of the steep cone.",
+      "elevation_m": 268.61
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7260, -4930],
+        "reason": "The approach to Irmstett and the lower bridge.",
+        "elevation_m": 195.77
+      },
+      "B": {
+        "xy": [5710, -4890],
+        "reason": "On the roads towards the mill above the near bank.",
+        "elevation_m": 190.34
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-6190, 5660],
+        "reason": "Across the river at the foot of the Scharrachberg.",
+        "elevation_m": 215.99
+      },
+      "Y": {
+        "xy": [3880, 5210],
+        "reason": "On the mill side before the climb to the ridge.",
+        "elevation_m": 199.37
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2600, 3160],
+    [-9600, -2810, 2950],
+    [-6400, -3070, 2690],
+    [-3200, -3130, 2630],
+    [0, -2900, 2860],
+    [3200, -2590, 3170],
+    [6400, -2670, 3090],
+    [9600, -2870, 2890],
+    [12440, -3080, 2680]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6360, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7740, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3670],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -4130],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6090, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [9010, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 5180],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 3890],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Balbronn to Traenheim",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6129.0244140625, -16760],
+        [-6440, -15740],
+        [-6590.5, -15520],
+        [-8000, -13460],
+        [-9680, -12020],
+        [-11120, -11300],
+        [-13640, -10448.1689453125]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "The Bergbieten road",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [8364.5947265625, -16760],
+        [9423.7998046875, -15520],
+        [9680, -15220],
+        [10880, -13780],
+        [12080, -12740],
+        [13640, -12172.7275390625]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Irmstett mill bridge",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11120, -11300],
+        [-9600, -9220],
+        [-7600, -7100],
+        [-7380, -6880],
+        [-6000, -5500],
+        [-4080, -3500],
+        [-3600, -2100],
+        [-3360, 740],
+        [-3600, 2580],
+        [-4440, 4340],
+        [-5600, 6060],
+        [-7560, 7660],
+        [-8960, 8980],
+        [-9600, 10940],
+        [-9880, 13140],
+        [-10567.7998046875, 16760]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "High road along the Mossig",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 7081.5380859375],
+        [-11240, 5900],
+        [-8640, 4700],
+        [-6280, 3780],
+        [-4000, 2660],
+        [-2360, 1900],
+        [-400, 1100],
+        [1640, 900],
+        [3240, 1460],
+        [4760, 2300],
+        [6480, 3340],
+        [8760, 4580],
+        [10560, 5780],
+        [12040, 7580],
+        [13640, 8960.392578125]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Scharrachbergheim crossing",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -1805],
+        [-11960, -1140],
+        [-10680, 620],
+        [-9920, 1660],
+        [-9120, 2660],
+        [-8640, 4700],
+        [-8720, 6820],
+        [-8960, 8980]
+      ]
+    },
+    {
+      "id": "R06",
+      "name": "The riverside lane",
+      "width_u": 200,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 1317.048828125],
+        [-11520, 900],
+        [-9920, 1660],
+        [-8200, 1060],
+        [-6560, 340],
+        [-5400, -700],
+        [-3600, -2100],
+        [-1040, -2620],
+        [1400, -3420],
+        [4400, -3540],
+        [6200, -3020],
+        [7480, -2540],
+        [9160, -1620],
+        [10960, -180],
+        [12400, 1660],
+        [13640, 2963.58984375]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Mossig ford at the hill foot",
+      "width_u": 230,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [4400, -3540],
+        [3960, -2340],
+        [3920, -1300],
+        [4280, -20],
+        [4760, 2300],
+        [4880, 3500],
+        [5000, 4980],
+        [5480, 6620],
+        [6400, 8380],
+        [7560, 9340],
+        [9080, 10340],
+        [11360, 12620],
+        [13640, 14281.142578125]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Bridge on the far bend",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [12080, -12740],
+        [12160, -10180],
+        [11800, -7540],
+        [11707.400390625, -6880],
+        [11480, -5260],
+        [10960, -2740],
+        [10960, -180],
+        [11080, 2380],
+        [11360, 4860],
+        [12040, 7580],
+        [12200, 9740],
+        [11960, 11380],
+        [11360, 12620],
+        [10080, 15020],
+        [9732, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R02."
+    },
+    {
+      "id": "R09",
+      "name": "Irmstett to Bergbieten",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-4080, -3500],
+        [-1840, -4100],
+        [440, -4300],
+        [2200, -5220],
+        [3680, -6660],
+        [3848.5, -6880],
+        [5120, -8540],
+        [7040, -10860],
+        [8720, -12980],
+        [9680, -15220]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R02."
+    },
+    {
+      "id": "R12",
+      "name": "The western vines",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-10664.3916015625, -16760],
+        [-11032.2998046875, -15520],
+        [-11240, -14820],
+        [-11120, -11300]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "Traenheim to Bergbieten",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-11120, -11300],
+        [-9520, -10820],
+        [-7080, -10140],
+        [-4320, -10220],
+        [-1000, -10420],
+        [1880, -9780],
+        [3560, -9260],
+        [5120, -8540],
+        [7200, -7700],
+        [8293.2998046875, -6880],
+        [9600, -5900],
+        [11480, -5260]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "La Mossig",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 280,
+      "pts_xy": [
+        [-13640, 4987.6923828125],
+        [-12880, 4900],
+        [-11920, 4500],
+        [-11440, 3580],
+        [-10400, 2780],
+        [-9120, 2660],
+        [-8240, 2620],
+        [-7280, 2060],
+        [-6680, 1980],
+        [-6120, 2180],
+        [-5520, 2140],
+        [-5160, 1900],
+        [-4640, 1940],
+        [-4280, 1660],
+        [-4000, 980],
+        [-3360, 740],
+        [-3000, 260],
+        [-1760, 100],
+        [-1160, -220],
+        [-480, -60],
+        [-160, -380],
+        [160, -140],
+        [480, -500],
+        [1040, -460],
+        [1360, -660],
+        [1680, -60],
+        [2480, -20],
+        [3120, -620],
+        [3400, -180],
+        [4280, -20],
+        [4600, 580],
+        [5920, 1180],
+        [7240, 2420],
+        [7320, 2860],
+        [7880, 3180],
+        [8520, 3340],
+        [9280, 2660],
+        [9760, 3140],
+        [10400, 4420],
+        [11360, 4860],
+        [12040, 5460],
+        [12680, 7140],
+        [13240, 7900],
+        [13640, 7990.9091796875]
+      ],
+      "crossings": [
+        {
+          "road": "R03",
+          "xy": [-3360, 740],
+          "width_u": 1040
+        },
+        {
+          "road": "R05",
+          "xy": [-9120, 2660],
+          "width_u": 1040
+        },
+        {
+          "road": "R07",
+          "xy": [4280, -20],
+          "width_u": 1040
+        },
+        {
+          "road": "R08",
+          "xy": [11360, 4860],
+          "width_u": 1040
+        }
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 0.0,
+    "kept_blocking_wood_pct": 0.0,
+    "open_trees_pct": 0.0
+  },
+  "places": [
+    {
+      "name": "Traenheim",
+      "xy": [-11436, -11838],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Bergbieten",
+      "xy": [9326, -15277],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Irmstett",
+      "xy": [-3773, -952],
+      "source": "IGN État-major 1820–1866"
+    },
+    {
+      "name": "Scharrachbergheim",
+      "xy": [-11698, 8617],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-7660, -3580],
+    "B": [7700, -3580],
+    "X": [-6220, 3620],
+    "Y": [3380, 3620]
+  }
+}

@@ -1,0 +1,379 @@
+{
+  "schema_version": "1.1",
+  "map_id": "montmirail-d1",
+  "leaf": "V2_MONTMIRAIL_D1_ROUGE_FOSSE_1916",
+  "region": {
+    "slug": "montmirail",
+    "name": "Montmirail",
+    "region_id": 134,
+    "owner_at_start": "Allied",
+    "attacker": "German",
+    "defender": "Allied",
+    "attack_bearing_deg": 185.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 1,
+  "label": "The rides of Rouge Fossé",
+  "previous_map": "montmirail-d0",
+  "battle_summary": "The rides meet in an octagon. Hold their mouths before crossing the open ground or take the farm lanes around the flank of the forest.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": 16000.0,
+    "origin_en_epsg2154": [740306.127, 6869030.629]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": -6880
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [2420, -10780],
+      "reason": "The captured command inside the first forest belt.",
+      "elevation_m": 186.12
+    },
+    "N": {
+      "xy": [-1420, 11620],
+      "reason": "Beyond the hunting rides in the far wood.",
+      "elevation_m": 206.23
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-7320, -5580],
+        "reason": "Where the farm tracks approach the rides from the left.",
+        "elevation_m": 198.3
+      },
+      "B": {
+        "xy": [6010, -4760],
+        "reason": "The entrance to the wood beyond the junction.",
+        "elevation_m": 197.94
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-4630, 4840],
+        "reason": "On the flank facing the open farms.",
+        "elevation_m": 203.01
+      },
+      "Y": {
+        "xy": [7410, 5920],
+        "reason": "The other end of the long ride through the wood.",
+        "elevation_m": 207.47
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2860, 2900],
+    [-9600, -3050, 2710],
+    [-6400, -3130, 2630],
+    [-3200, -2850, 2910],
+    [0, -2620, 3140],
+    [3200, -2590, 3170],
+    [6400, -2860, 2900],
+    [9600, -3070, 2690],
+    [12440, -2910, 2850]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-6870, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [7800, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -4180],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3920],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6930, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [6170, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 3940],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4130],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Montflobert to Artonges",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6320.2255859375, -16760],
+        [7776.5, -15520],
+        [7800, -15500],
+        [10800, -13860],
+        [13640, -12024.390625]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "La Verrerie road",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2828.7998046875, -16760],
+        [-2600, -16100],
+        [-2388.2998046875, -15520],
+        [-1680, -13580],
+        [-2200, -11300],
+        [-2960, -9420],
+        [-3760, -7340],
+        [-4046.599609375, -6880],
+        [-5280, -4900],
+        [-8120, -3540],
+        [-11320, -2140],
+        [-13640, -1482.08984375]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "La Verrerie crossroads",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -13864.7822265625],
+        [-10320, -13540],
+        [-7320, -13660],
+        [-4640, -14300],
+        [-1680, -13580],
+        [1000, -12260],
+        [4200, -11260],
+        [7600, -10220],
+        [10600, -8540],
+        [13505, -6880],
+        [13640, -6802.857421875]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Long ride of the Rouge Fossé",
+      "width_u": 220,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-2200, -11300],
+        [-1360, -8140],
+        [-997.900390625, -6880],
+        [-360, -4660],
+        [760, -820],
+        [1880, 2580],
+        [3000, 6180],
+        [3560, 7980],
+        [5320, 11380],
+        [7640, 14500],
+        [9482.76953125, 16760]
+      ]
+    },
+    {
+      "id": "R09",
+      "name": "Ride towards the keeper's house",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -4294.5458984375],
+        [-10520, -2380],
+        [-6920, 260],
+        [-3720, 2300],
+        [-120, 5100],
+        [3560, 7980],
+        [6520, 9820],
+        [8640, 11180],
+        [11520, 12300],
+        [13640, 13223.2255859375]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Northern ride",
+      "width_u": 190,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 13626.5673828125],
+        [-11360, 12980],
+        [-8920, 12620],
+        [-5720, 12100],
+        [-2840, 11740],
+        [40, 11660],
+        [2600, 11500],
+        [5320, 11380],
+        [8640, 11180],
+        [10840, 9300],
+        [12640, 7700],
+        [13640, 6922.22265625]
+      ]
+    },
+    {
+      "id": "R11",
+      "name": "Cross ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 8171.111328125],
+        [-10440, 8100],
+        [-7320, 7980],
+        [-4080, 7900],
+        [-1080, 7980],
+        [3560, 7980],
+        [6480, 7740],
+        [8360, 7500],
+        [10840, 7100],
+        [13640, 4714.814453125]
+      ]
+    },
+    {
+      "id": "R12",
+      "name": "Long diagonal through the wood",
+      "width_u": 170,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-6318.2607421875, 16760],
+        [-3680, 14300],
+        [-800, 11780],
+        [1160, 9860],
+        [3560, 7980],
+        [6320, 4820],
+        [8040, 2540],
+        [9880, -260],
+        [11640, -3220],
+        [13080, -5380],
+        [13640, -6169.0908203125]
+      ]
+    },
+    {
+      "id": "R13",
+      "name": "The transverse ride at the rond-point",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, -6170.76953125],
+        [-9800, -5580],
+        [-5280, -4900],
+        [-2840, -4820],
+        [-360, -4660],
+        [2600, -4620],
+        [5600, -4500],
+        [8720, -4340],
+        [11640, -4260],
+        [13640, -4325.57421875]
+      ]
+    },
+    {
+      "id": "R14",
+      "name": "The far ride",
+      "width_u": 160,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1850.541015625, 16760],
+        [2240, 14140],
+        [2600, 11500],
+        [3560, 7980],
+        [4560, 4180],
+        [5120, 540],
+        [5600, -4500],
+        [5743.400390625, -6880],
+        [5800, -7820],
+        [7600, -10220]
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "name": "Woodland brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 100,
+      "pts_xy": [
+        [-6378.9189453125, 16760],
+        [-7360, 15660],
+        [-7960, 14060],
+        [-10200, 14020],
+        [-11920, 12740],
+        [-13640, 12902.263671875]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 59.44,
+    "kept_blocking_wood_pct": 11.5,
+    "open_trees_pct": 7.9
+  },
+  "places": [],
+  "firing_banks": {
+    "A": [-9100, -4380],
+    "B": [9140, -5980],
+    "X": [-6220, 3620],
+    "Y": [7700, 4420]
+  }
+}

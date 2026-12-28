@@ -1,0 +1,441 @@
+{
+  "schema_version": "1.1",
+  "map_id": "st-avold-d0",
+  "leaf": "V2_ST_AVOLD_D0_CREHANGE_1916",
+  "region": {
+    "slug": "st-avold",
+    "name": "Saint-Avold",
+    "region_id": 29,
+    "owner_at_start": "German",
+    "attacker": "Allied",
+    "defender": "German",
+    "attack_bearing_deg": 60.0,
+    "stock_map_family": "FAR_20X25_MAP_05",
+    "first_field_status": "NEW_REAL_TERRAIN_D0"
+  },
+  "depth": 0,
+  "label": "The Créhange road",
+  "previous_map": null,
+  "battle_summary": "Road and railway run between the woods. Beyond them, crossing the Nied by the château gives a way round the flank of the next position.",
+  "grid": {
+    "raster_rows": 838,
+    "raster_cols": 683,
+    "playable_rows": 776,
+    "playable_cols": 621,
+    "cell_size_u": 40,
+    "metres_per_cell": 4,
+    "playable_bounds_xy": [
+      [-12440, -15520],
+      [12440, 15520]
+    ],
+    "full_bounds_xy": [
+      [-13640, -16760],
+      [13640, 16760]
+    ],
+    "corridor_y_center": -6400.0,
+    "origin_en_epsg2154": [961298.469, 6888151.287]
+  },
+  "shift": {
+    "rows": 560,
+    "units": 22400,
+    "overlap_playable_rows": 216,
+    "overlap_units": 8640,
+    "captured_seam_y": null
+  },
+  "strips": {
+    "back_margin_u": 1040,
+    "back_margin_cells": 26,
+    "side_edge_cells": 34,
+    "side_edge_u": 1360,
+    "west_trench_gap_u": 60,
+    "east_trench_gap_u": 20
+  },
+  "hqs": {
+    "S": {
+      "xy": [1460, -12380],
+      "reason": "On the low approach where the road enters the gap between the woods.",
+      "elevation_m": 250.48
+    },
+    "N": {
+      "xy": [3380, 11620],
+      "reason": "On the valley approach east of the château crossing.",
+      "elevation_m": 241.33
+    }
+  },
+  "flags": {
+    "attacker": {
+      "A": {
+        "xy": [-6440, -5100],
+        "reason": "At the forward edge of Gememenwald.",
+        "elevation_m": 256.38
+      },
+      "B": {
+        "xy": [4860, -4980],
+        "reason": "The gate into the meadow beside Mainvillers wood.",
+        "elevation_m": 253.0
+      }
+    },
+    "defender": {
+      "X": {
+        "xy": [-8130, 5980],
+        "reason": "The approach to the Rue de Puttlingen crossing.",
+        "elevation_m": 250.47
+      },
+      "Y": {
+        "xy": [5770, 6300],
+        "reason": "The open ground towards the railway.",
+        "elevation_m": 256.22
+      }
+    }
+  },
+  "front_lines": [
+    [-12440, -2070, 3690],
+    [-9600, -2300, 3460],
+    [-6400, -2570, 3190],
+    [-3200, -2570, 3190],
+    [0, -2350, 3410],
+    [3200, -2010, 3750],
+    [6400, -2130, 3630],
+    [9600, -2410, 3350],
+    [12440, -2490, 3270]
+  ],
+  "entrances": {
+    "attacker": [
+      {
+        "id": "S_BACK_W",
+        "edge": "south",
+        "xy": [-7420, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_BACK_E",
+        "edge": "south",
+        "xy": [5740, -15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, -3940],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "S_SIDE_E",
+        "edge": "east",
+        "xy": [11800, -3790],
+        "has_map_spawn_zone": true
+      }
+    ],
+    "defender": [
+      {
+        "id": "N_BACK_W",
+        "edge": "north",
+        "xy": [-6530, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_BACK_E",
+        "edge": "north",
+        "xy": [8120, 15000],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_W",
+        "edge": "west",
+        "xy": [-11800, 4510],
+        "has_map_spawn_zone": true
+      },
+      {
+        "id": "N_SIDE_E",
+        "edge": "east",
+        "xy": [11800, 4150],
+        "has_map_spawn_zone": true
+      }
+    ]
+  },
+  "roads": [
+    {
+      "id": "R01",
+      "name": "Main road to Faulquemont",
+      "width_u": 340,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [1075.583984375, -16760],
+        [1040, -14020],
+        [1240, -11060],
+        [1480, -6300],
+        [1760, -1340],
+        [1920, 1980],
+        [2040, 4660],
+        [2294.400390625, 6880],
+        [2480, 8500],
+        [2760, 11780],
+        [3055.2998046875, 15520],
+        [3120, 16340],
+        [3194.6669921875, 16760]
+      ]
+    },
+    {
+      "id": "R02",
+      "name": "Rue de Puttlingen",
+      "width_u": 300,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 5174.2861328125],
+        [-11480, 5380],
+        [-9280, 4780],
+        [-8480, 4140],
+        [-8040, 5220],
+        [-8960, 6380],
+        [-9216.099609375, 6880],
+        [-9800, 8020],
+        [-9880, 11540],
+        [-9200, 12300],
+        [-8400, 13460],
+        [-7160, 14500],
+        [-5400, 15460],
+        [-5124, 15520],
+        [-3560, 15860],
+        [-2480, 16260],
+        [-1744.7060546875, 16760]
+      ]
+    },
+    {
+      "id": "R03",
+      "name": "Mainvillers lane",
+      "width_u": 210,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-9642.20703125, -16760],
+        [-10320, -11300],
+        [-10240, -7700],
+        [-9800, -5060],
+        [-8880, -3820],
+        [-6600, -2660],
+        [-6000, -1420],
+        [-5640, 1220],
+        [-6720, 3020],
+        [-8040, 5220]
+      ]
+    },
+    {
+      "id": "R04",
+      "name": "The château road",
+      "width_u": 240,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8040, 5220],
+        [-5960, 5060],
+        [-3640, 5140],
+        [-1320, 5180],
+        [40, 5460],
+        [2040, 4660],
+        [3520, 3740],
+        [5200, 2540],
+        [7400, 1220],
+        [9360, 220],
+        [13640, -1303.3896484375]
+      ]
+    },
+    {
+      "id": "R05",
+      "name": "Créhange crossroad",
+      "width_u": 250,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-13640, 12160.3076171875],
+        [-11360, 12020],
+        [-9880, 11540],
+        [-7960, 10860],
+        [-6400, 11060],
+        [-5280, 11900],
+        [-4560, 12940],
+        [-4560, 14100],
+        [-4080, 15220],
+        [-3836.2001953125, 15520],
+        [-3560, 15860]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R02."
+    },
+    {
+      "id": "R06",
+      "name": "Farm road east of the railway",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [6507, -16760],
+        [5440, -14820],
+        [5360, -13180],
+        [6480, -9900],
+        [6720, -7500],
+        [6240, -5420],
+        [5680, -2900],
+        [5400, 300],
+        [5200, 2540],
+        [5120, 5940],
+        [5267.900390625, 6880],
+        [5680, 9500],
+        [5680, 11620],
+        [5920, 14540],
+        [6189, 15520],
+        [6480, 16580],
+        [6579, 16760]
+      ]
+    },
+    {
+      "id": "R07",
+      "name": "Rue de Metz to Faulquemont",
+      "width_u": 320,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [13076.36328125, 16760],
+        [13640, 16415.5556640625]
+      ]
+    },
+    {
+      "id": "R08",
+      "name": "Rue du Moulin",
+      "width_u": 280,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-3630, 16760],
+        [-4680, 16340],
+        [-6680, 15660],
+        [-8400, 16580],
+        [-8640, 16760]
+      ]
+    },
+    {
+      "id": "R10",
+      "name": "Mill bridge",
+      "width_u": 260,
+      "surface": "gravel",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [3071.5380859375, 16760],
+        [3120, 16340]
+      ],
+      "fade_end": true,
+      "fade_reason": "Do not extend to the rim: the end meets R01."
+    },
+    {
+      "id": "R11",
+      "name": "Steinbesch ride",
+      "width_u": 180,
+      "surface": "track",
+      "source": "IGN État-major 1820–1866",
+      "pts_xy": [
+        [-8400, 16580],
+        [-8417.142578125, 16760]
+      ],
+      "fade_start": true,
+      "fade_reason": "Do not extend to the rim: the start meets R08."
+    }
+  ],
+  "streams": [
+    {
+      "name": "Nied Allemande",
+      "kind": "river",
+      "movement": "Pit",
+      "width_u": 300,
+      "pts_xy": [
+        [1098.044921875, 16760],
+        [946.7998046875, 15520],
+        [920, 15300],
+        [1520, 12660],
+        [1080, 10940],
+        [1400, 9580],
+        [280, 8700],
+        [-840, 8300],
+        [-2560, 8540],
+        [-3600, 8740],
+        [-3880, 9300],
+        [-3640, 9980],
+        [-2640, 11220],
+        [-2640, 12460],
+        [-3640, 14100],
+        [-4560, 14100],
+        [-6000, 13580],
+        [-7440, 11740],
+        [-7960, 10860],
+        [-7720, 9380],
+        [-8080, 8460],
+        [-9560, 7980],
+        [-9800, 8020],
+        [-10880, 8580],
+        [-12040, 9980],
+        [-12920, 10300],
+        [-13640, 9740]
+      ],
+      "crossings": [
+        {
+          "road": "R02",
+          "xy": [-9800, 8020],
+          "width_u": 1040
+        },
+        {
+          "road": "R05",
+          "xy": [-7960, 10860],
+          "width_u": 1040
+        },
+        {
+          "road": "R05",
+          "xy": [-4560, 14100],
+          "width_u": 1040
+        }
+      ]
+    },
+    {
+      "name": "Mainvillers brook",
+      "kind": "stream",
+      "movement": "open",
+      "width_u": 120,
+      "pts_xy": [
+        [3850, -16760],
+        [3600, -15260],
+        [3440, -12540],
+        [2880, -10820],
+        [2800, -6860],
+        [2440, -1700],
+        [1960, 780],
+        [1680, 1300],
+        [1440, 2420],
+        [600, 2540],
+        [-1720, 3580],
+        [-4800, 4180],
+        [-6320, 4940],
+        [-6920, 5820],
+        [-7385.7998046875, 6880],
+        [-8080, 8460]
+      ]
+    }
+  ],
+  "water_sources": [],
+  "woods_and_water_summary": {
+    "real_etatmajor_woodland_pct": 35.059,
+    "kept_blocking_wood_pct": 6.839,
+    "open_trees_pct": 2.174
+  },
+  "places": [
+    {
+      "name": "Château de Créhange",
+      "xy": [-9102, 10216],
+      "source": "IGN État-major 1820–1866"
+    }
+  ],
+  "firing_banks": {
+    "A": [-9580, -3580],
+    "B": [4340, -2780],
+    "X": [-8620, 4420],
+    "Y": [4820, 4420]
+  }
+}
