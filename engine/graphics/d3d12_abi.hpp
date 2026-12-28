@@ -212,8 +212,25 @@ struct ResourceUavBarrier {
 struct ResourceBarrier {
     std::uint32_t type = kResourceBarrierTypeTransition;
     std::uint32_t flags = 0;
-    ResourceTransitionBarrier transition{};
+    union {
+        ResourceTransitionBarrier transition{};
+        ResourceUavBarrier uav;
+    };
 };
+
+constexpr ResourceBarrier make_transition_barrier(const ResourceTransitionBarrier& transition) {
+    ResourceBarrier out{};
+    out.type = kResourceBarrierTypeTransition;
+    out.transition = transition;
+    return out;
+}
+
+constexpr ResourceBarrier make_uav_barrier(ComObject* resource) {
+    ResourceBarrier out{};
+    out.type = kResourceBarrierTypeUav;
+    out.uav = {.resource = resource};
+    return out;
+}
 
 struct Range {
     std::size_t begin = 0;

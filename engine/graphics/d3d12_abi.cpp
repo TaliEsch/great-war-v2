@@ -21,6 +21,7 @@ static_assert(offsetof(ResourceDesc, layout) == 44U);
 static_assert(offsetof(ResourceDesc, flags) == 48U);
 
 static_assert(offsetof(ResourceBarrier, transition) == 8U);
+static_assert(offsetof(ResourceBarrier, uav) == 8U);
 static_assert(offsetof(ResourceTransitionBarrier, subresource) == 8U);
 static_assert(offsetof(ResourceTransitionBarrier, state_before) == 12U);
 static_assert(offsetof(ResourceTransitionBarrier, state_after) == 16U);
