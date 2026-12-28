@@ -291,6 +291,11 @@ local function regional(confirm, rt, integrated)
     for stars = 2, 1, -1 do
         advance(19, 85, true, stars, 2, 3 - stars, 4, 3)
         advance(19, 85, true, stars, 2, 3 - stars, 4)
+        advance(62, 15, false, stars, 2, 3 - stars, 2)
+        advance(104, 21, true, stars, 2, 3 - stars, 2)
+        advance(43, 41, false, stars, 2, 3 - stars, 2)
+        advance(57, 43, true, stars, 2, 3 - stars, 3)
+        advance(21, 104, false, stars, 2, 3 - stars, 2)
     end
     for stars = 3, 1, -1 do
         advance(43, 57, false, stars, 3, 4 - stars, 2)
@@ -368,6 +373,16 @@ local function expectedRows(header)
     for i, name in ipairs({ 'TROCY_EN_MULTIEN', 'ETREPILLY_THEROUANNE', 'BARCY_CHAMBRY' }) do
         rows[#rows + 1] = '91,' .. i .. ',ANY,V2_MEAUX_D' .. (i - 1) .. '_' .. name .. '_1916,-1\n'
     end
+    rows[#rows + 1] = '15,1,ANY,V2_CHATILLON_SUR_MARNE_D0_JONQUERY_1916,-1\n'
+    rows[#rows + 1] = '15,2,ANY,V2_CHATILLON_SUR_MARNE_D1_CUISLES_1916,-1\n'
+    rows[#rows + 1] = '21,1,ANY,V2_VOUZIERS_D0_MARVAUX_1916,-1\n'
+    rows[#rows + 1] = '21,2,ANY,V2_VOUZIERS_D1_MONTHOIS_1916,-1\n'
+    rows[#rows + 1] = '41,1,ANY,V2_ARRAS_D0_VIMY_RIDGE_1916,-1\n'
+    rows[#rows + 1] = '41,2,ANY,V2_ARRAS_D1_BETHUNE_ROAD_1916,-1\n'
+    rows[#rows + 1] = '43,1,ANY,V2_LILLE_D0_FAUQUISSART_1916,-1\n'
+    rows[#rows + 1] = '43,2,ANY,V2_LILLE_D1_FROMELLES_1916,-1\n'
+    rows[#rows + 1] = '104,1,ANY,V2_CHALONS_EN_CHAMPAGNE_D0_PERTHES_1916,-1\n'
+    rows[#rows + 1] = '104,2,ANY,V2_CHALONS_EN_CHAMPAGNE_D1_CHAUSSEE_1916,-1\n'
     return rows
 end
 
@@ -441,15 +456,18 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
     local inherited = { sites = integrated.sites, routes = integrated.routes }
     confirm(export(inherited, rule) == columns .. table.concat(rows))
     -- Independent of the exporter's HQ lookup. The campaign survey puts
-    -- the Allied HQ north in eight regions, including Hazebrouck, south in six.
+    -- the Allied HQ north in eleven regions, including Arras, south in eight.
     local north = {
         [14] = true,
+        [15] = true,
         [16] = true,
         [23] = true,
         [24] = true,
         [37] = true,
+        [41] = true,
         [57] = true,
         [91] = true,
+        [104] = true,
         [105] = true,
     }
     local paired = {}
@@ -462,7 +480,7 @@ local function campaignRows(confirm, rule, integrated, rt, export, header)
         end
     end
     table.sort(paired)
-    confirm(#paired == 116 and export(integrated, rule) == columns .. table.concat(paired))
+    confirm(#paired == 136 and export(integrated, rule) == columns .. table.concat(paired))
     for _, y in ipairs({ 0, -5000 }) do
         local wrong = rule.for_region(integrated, 19, rt.util)
         wrong.sites.verduna.awayY = y

@@ -4,6 +4,8 @@
 
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239a · keep out of player builds.** Across three cold menu visits on `bceed3c3`, Gemini verified that the player could turn Hello on and off, Broken failed safely and V2 stayed on. OTT and Claude rejected the layout and the warning: it cut off after “Only turn”. Both copies returned to stock. No new mechanic or campaign result.
 
+28 Dec · **[Vimy Ridge to Hurlus](docs/FRONT.md), offline.** Ten saved fields give Arras, Lille, Vouziers, Châtillon-sur-Marne and Châlons-sur-Marne two fixed battlefields each. Losing a star moves the fight beyond the first command post. The [two Vimy fields](maps/arras/README.md) keep the steep eastern face. The [deployment tests](tools/lua/test_march.lua) check both armies on each field. The [archive tests](tools/lua/test_ground_book.lua) check each of the five joins twice per mode: on the original approach and after a return at age zero. No play claim.
+
 28 Dec · **[Bellicourt](docs/tests/sector-preview.md), P238a.** OTT passed the visible comparison: the marked sector showed the same orange grid and red trench as no man’s land. Both controls stayed blue. Gemini confirmed that the server’s three placement checks excluded only the marked site, by sector. Neither purchase was tried. All nine mods off on exit. No separate mechanic credit.
 
 27 Dec · **[Kemmelberg and Longwy](maps/crest-saves.md), offline.** Five fields saved in isolation. Both main meshes connect every command, flag and entrance. Three strips carry through with their buildings. [0.28](docs/FRONT.md) binds all five in the campaign. A full-strength attack on Longwy from Verdun goes to Beuveille, even if Verdun has already lost a star. Not yet played.
@@ -138,7 +140,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Ground effects.** Campaign fields request the game’s cover and shallow-water rules. Nancy showed slowing and a defending commander, not a measured cover bonus. No winter crossing was measured at Nancy. Later builds mirror winter to the terrain owner. Check the first winter crossing and the spring thaw during normal play. No new verification credit.
 
-**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.28 candidate has 46 fixed battlefields in fourteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
+**Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.29 candidate has 56 fixed battlefields in nineteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
 **Private checks still needed:** correct the [DLL warning](docs/tests/dll-loader.md) and tabs, then compare the screens once without enabling anything. Separately, check whether the stock marks on the [test wood](docs/tests/scars-look.md) are visible from the normal camera. A stock skirmish cannot verify persistence or campaign AI.
 

@@ -146,7 +146,7 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         for _, region in ipairs({ 16, 20, 23, 33, 40 }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, north)
         end
-        for _, region in ipairs({ 14, 85, 105 }) do
+        for _, region in ipairs({ 14, 15, 21, 41, 43, 85, 104, 105 }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, north)
         end
         for depth = 1, 2 do
@@ -160,7 +160,7 @@ local function checkDirections(confirm, fixture, source, observed, env, book)
         -- Re-enter each opening via a newly exposed border. Earlier age,
         -- same wound and links. A second cold load must still reach the next field.
         local fresh = { campaign = true, direction = 1, returnAge = 0 }
-        for _, region in ipairs({ 16, 20, 23, 32, 33, 40, 57, 85 }) do
+        for _, region in ipairs({ 15, 16, 20, 21, 23, 32, 33, 40, 41, 43, 57, 85, 104 }) do
             projection(confirm, fixture, source, observed, env, book, region, 1, mode, fresh)
         end
         -- A new direction of attack can expose Kemmelberg, not just Wulvergem.
@@ -214,8 +214,8 @@ return function(confirm, fixture, source, observed, transport, rules)
     capacity(confirm, book, env, transport, 5)
     local pilot = env.depthData
     env.depthData = lib('Mechanics/V2_CampaignFields')(lib('Mechanics/depthData'))
-    -- 45 replacement fields and the original Thionville opening.
-    local campaign = capacity(confirm, book, env, transport, 46)
+    -- 55 replacement fields and the original Thionville opening.
+    local campaign = capacity(confirm, book, env, transport, 56)
     env.depthData = pilot
     checkDirections(confirm, fixture, source, observed, env, book)
     local session = book.open(env)

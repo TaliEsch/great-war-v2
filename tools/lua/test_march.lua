@@ -379,7 +379,15 @@ end
 -- a stock fact, not a property of the leaf or the campaign the human chose.
 local function roles(confirm, open, exercise, region, defending, fault, level, configure)
     local depth = level or 2
-    local alliedAttack = ({ [20] = true, [32] = true, [33] = true, [40] = true, [85] = true })[region] == true
+    local alliedAttack = ({
+        [20] = true,
+        [21] = true,
+        [32] = true,
+        [33] = true,
+        [40] = true,
+        [43] = true,
+        [85] = true,
+    })[region] == true
     local reversed = fault == 'retaken'
     alliedAttack = alliedAttack ~= reversed
     local titles = { [2] = region == 32 and 'Bezonvaux' or 'Ornes' }
@@ -433,6 +441,11 @@ local function roles(confirm, open, exercise, region, defending, fault, level, c
                 'Péronne: Maurepas',
                 'Péronne: Combles',
             },
+            [15] = { 'Châtillon-sur-Marne: Signal', 'Châtillon-sur-Marne: Hollow' },
+            [21] = { 'Vouziers: Marvaux', 'Vouziers: Monthois' },
+            [41] = { 'Arras: Vimy Ridge', 'Arras: Béthune road' },
+            [43] = { 'Lille: Fauquissart', 'Lille: Fromelles' },
+            [104] = { 'Châlons-sur-Marne: Hurlus', 'Châlons-sur-Marne: Roman Rd' },
             [57] = { 'Hazebrouck: Wulvergem', 'Hazebrouck: Kemmelberg', 'Hazebrouck: Loker' },
             [85] = { 'Longwy: Beuveille', 'Longwy: La Caure' },
             [91] = {
@@ -745,6 +758,10 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         nativeTitle(confirm, open, exercise, configure, 20, 2, 'Metz: Vionville', defending)
         nativeTitle(confirm, open, exercise, configure, 57, 1, 'Hazebrouck: Wulvergem', defending)
         nativeTitle(confirm, open, exercise, configure, 85, 1, 'Longwy: Beuveille', defending)
+        nativeTitle(confirm, open, exercise, configure, 15, 2, 'Châtillon-sur-Marne: Hollow', defending)
+        nativeTitle(confirm, open, exercise, configure, 41, 1, 'Arras: Vimy Ridge', defending)
+        nativeTitle(confirm, open, exercise, configure, 41, 2, 'Arras: Béthune road', defending)
+        nativeTitle(confirm, open, exercise, configure, 104, 2, 'Châlons-sur-Marne: Roman Rd', defending)
         nativeTitle(confirm, open, exercise, configure, 32, 1, nil, defending)
     end
     for _, fault in ipairs({ 'row', 'missing' }) do
@@ -758,7 +775,7 @@ local function regionalRoles(confirm, open, exercise, fixture, source)
         confirm(lookup(data, region, 3) and not lookup(data, region, 4))
         levels[region] = { 1, 2, 3 }
     end
-    for _, region in ipairs({ 14, 85, 105 }) do
+    for _, region in ipairs({ 14, 15, 21, 41, 43, 85, 104, 105 }) do
         confirm(lookup(data, region, 2) and not lookup(data, region, 3))
         levels[region] = { 1, 2 }
     end
