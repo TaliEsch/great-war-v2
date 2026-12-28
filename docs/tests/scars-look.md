@@ -6,13 +6,19 @@ Isolated Copy 2 skirmish-only TEST kit (`V2-TEST-scars-look-<rev>.zip`, exact 42
 
 ## 28 December · stop on the loading screen
 
-Do not launch this kit again. Drop the spell objects and timed placement. For another look, use only surface marks and props with a known stock map-load example. Confirm late-war equipment before using it as a comparison. The earlier instructions below describe intended observations, not results.
+Do not launch this kit again. Drop the spell objects and timed placement. Use an existing late-war battlefield for the next comparison. Its damage setting and the units available are separate choices. The earlier instructions below describe intended observations, not results.
 
 On `e513eb9d` the player activated the General mod alone and chose the Allies, Summer and the Infantry template. **Destruction Level** stayed at **Early War** after both arrows. Do not use that label as evidence of the technology available in battle. The start at 07:34:14 UTC led to an error dialog, not a deployment view. The last original is `04_battle_load.png` at 07:34:53. Tester2 logged STOP at 07:35:02, left the dialog alone and closed through the guard. Zero programs remained at 07:37:12. There is no ground, tank, AI or frame-rate observation.
 
 The server loaded the bridge, both script hosts and the 18 tactical scripts. At 07:34:23.631, after the ready message, it logged the creation of `V2_TEST_SCAR_SPELL_BELT` (object 55). The last record starts network initialisation for that object (6366). The client stayed at 90% and retried contact. This identifies the last recorded operation, not the failing instruction. The campaign has neither this object nor the scene script. The shared tank changes affect nine existing tanks. None had spawned.
 
-The build files and settings were restored, but one mod remained enabled in the isolated test profile. Keep that copy out of use until a guarded recovery is confirmed.
+The build files and settings were restored, but one mod remained enabled in the isolated test profile. At 07:51 UTC Claude confirmed a one-time guarded repair. Only the Mods section changed, back to its previous zero count. Settings stayed identical. Both copies were closed and stock. Check the enabled count on withdrawal, not just the files.
+
+## Next comparison · ordinary shell fire
+
+Before another kit, find a stock example of zero fade time. Establish what zero means and how many marks the game keeps. If those checks support it, change only the six surface marks. No added objects or scripts. Show unmarked ground beside the shattered wood before firing. Order one or two ordinary heavy barrages. Compare the same view at normal distance, halfway in and close up, then again after three minutes. If practical, time the unmodified marks on the same field. This tests visibility in one battle, not bodies, crosses or persistence. Tali reviews the pictures before work on saving or drawing marks resumes.
+
+## Retired scene · how to interpret the log
 
 Keep the two failure stages separate. The [grid comparison](sector-preview.md) loaded this field under different conditions. The look kit adds XML at load. Only after the tactical preparation event does the [wrapper](../../tools/lua/V2_TESTScarsLook.lua) schedule its first scene, two seconds later. Its scene count follows the entire batch. A missing count alone cannot tell us whether creation started. Do not infer a missing asset, a failed AI or a healthy client from a server attachment.
 

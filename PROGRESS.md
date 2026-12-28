@@ -2,7 +2,7 @@
 
 **Mechanics verified in-game: 9** ([ledger](features.json)). Latest: [better ai](docs/tests/enemy-commander.md) at 2026-12-26T07:41:00Z. 48 h after that result: **2026-12-28T07:41:00Z**.
 
-28 Dec · **[Bellicourt](docs/tests/scars-look.md), P240a stopped while loading.** Tester2 activated only the look kit on `e513eb9d`. An error dialog appeared before the player saw the battlefield. Guarded closure left no programs running. No picture of the wood, tank observation or battle result. Do not repeat the combined kit.
+28 Dec · **[Bellicourt](docs/tests/scars-look.md), P240a stopped while loading.** Tester2 activated only the look kit on `e513eb9d`. An error dialog appeared before the player saw the battlefield. Guarded closure left no programs running. A separate guarded repair cleared the remaining enabled mod. No picture of the wood, tank observation or battle result. Do not repeat the combined kit.
 
 28 Dec · **[DLL MODS](docs/tests/dll-loader.md), P239b · General controls blocked.** On `f0c137fc` the new tab would not open. Apply and Restart covered Confirm, so unticking the test left a pending change on screen. OTT, Claude and Gemini failed the visual check. Neither example started. Guarded withdrawal cleared the pending change and restored both copies to stock. The revised warning went unseen. No campaign or mechanic credit.
 
@@ -146,7 +146,7 @@ No new full mechanic in the 48 hours after the 21 Dec result. [Informational onl
 
 **Player archive on hold:** never play the two [0.22](docs/FRONT.md) builds with retired markers. The 0.29 candidate has 56 fixed battlefields in nineteen regions and Options → Mods. Keep the played Ornes field for skirmish. The integrated commander, campaign choices, pilots, skirmishes and terrain are not a verified full campaign. No second-win drill or change to Day 10.
 
-**Private checks still needed:** protect the General list and Confirm from a failed [DLL tab](docs/tests/dll-loader.md) before another look at the warning. Separately, isolate the [load failure](docs/tests/scars-look.md) before another look at the wood. A stock skirmish cannot verify persistence or campaign AI.
+**Private checks still needed:** protect the General list and Confirm from a failed [DLL tab](docs/tests/dll-loader.md) before another look at the warning. Separately, check [marks from ordinary shell fire](docs/tests/scars-look.md) on a stock late-war field, without a scripted scene. A stock skirmish cannot verify persistence or campaign AI.
 
 **Next campaign evidence:** On a normal campaign return to custom ground, record the field name and attempt one Basic trench inside a held sector, outside all carried circles. Match Supply and works to actual orders. No repeat of the Bellicourt grid test. No separate heading or settings drill. No launch clearance from this ledger.
 
