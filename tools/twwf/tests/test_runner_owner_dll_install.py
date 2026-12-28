@@ -92,7 +92,11 @@ def _build_synthetic_host(tmp_root: Path) -> tuple[Path, Path, Path, Path, Path]
 
     manifest_lines: list[str] = []
     for rel in STEP_FILES[4]:
-        raw = (b"MZ_SYNTH_" if rel.endswith(".dll") else b"schema=6\n") + rel.encode("ascii") + b"\n"
+        prefix = b"MZ_SYNTH_"
+        if not rel.endswith(".dll"):
+            spec = REPO_ROOT / "engine" / "specs" / Path(rel).name
+            prefix = spec.read_bytes().splitlines(keepends=True)[0]
+        raw = prefix + rel.encode("ascii") + b"\n"
         dst = bundle_dir / rel
         dst.write_bytes(raw)
         dst.chmod(0o600)
@@ -187,10 +191,12 @@ class OwnerDllInstallTests(unittest.TestCase):
                     "--spec-dir",
                     str(host / ".owner-dll-stage" / "tgwv2_modules"),
                     "--expected-carryover-schema",
-                    "6",
+                    "7",
                     "--self-test",
                 ],
             )
+            schema = (game / "tgwv2_modules" / "carryover.spec").read_text("ascii").splitlines()[0]
+            self.assertEqual(schema, f"schema={argv_lines[5]}")
             self.assertEqual(main(["verify"], context_factory=_factory), 0)
             self.assertEqual(main(["uninstall"], context_factory=_factory), 0)
             self.assertEqual(_snapshot(game), before)
