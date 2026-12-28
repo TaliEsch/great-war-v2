@@ -449,7 +449,7 @@ local function test_v2_core_and_store_lifecycle()
     check(root.slots.scars and not root.slots.scars.disabled, 'V2/Store boots scars slot cleanly')
 
     -- Drive battle (with duplicate delivery_id check), close (zeroing), shift, age, year, and seed events.
-    core.dispatch(runtime, root, {
+    local battle_ev = {
         kind = 'scars_battle',
         round = 0,
         payload = {
@@ -461,20 +461,9 @@ local function test_v2_core_and_store_lifecycle()
             deaths = { { x = 2000, y = 10000, count = 4, side = 'F1' } },
             opts = { month = 1 },
         },
-    })
-    core.dispatch(runtime, root, {
-        kind = 'scars_battle',
-        round = 0,
-        payload = {
-            region = 32,
-            depth = 2,
-            frame = 'standard',
-            delivery_id = 'b-32-2-1',
-            impacts = { { x = 2000, y = 10000, weight = 12, in_wood = true } },
-            deaths = { { x = 2000, y = 10000, count = 4, side = 'F1' } },
-            opts = { month = 1 },
-        },
-    })
+    }
+    core.dispatch(runtime, root, battle_ev)
+    core.dispatch(runtime, root, battle_ev)
     local after_dup = scars.open_book(root.slots.scars.data.book, data)
     check(after_dup.fields['32:2'].battles == 1, 'duplicate scars_battle delivery_id does not double-count')
     core.dispatch(runtime, root, {
