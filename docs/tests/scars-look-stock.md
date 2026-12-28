@@ -163,7 +163,10 @@ or a client total cap) and measure frame time under heavy shelling before releas
   - **Strict `>= 180` unpaused battle-seconds (`OPEN`, no repeat):** Match ended in `ROUT!`
     (`07c_plus157s.png`, `14:01:21.901 UTC`) before `180 s` elapsed and the HUD battle clock stayed
     at `18:53` on the contested capture point; no `>= 180 s` claim is inferred from wall time.
-- **Look note & hold:** Compared to the sculpted churned terrain of `04e`, the flat dynamic
+- **Look note:** Compared to the sculpted churned terrain of `04e`, the flat dynamic
   `Shadowblob_Bump_Crater_01` marks read as dark, round, stamped circles on flat wheatfield. The
-  private originals were passed to the owner for visual judgment; all further Battle Scars work
-  (including save and client components and held PR `#981`) remains paused pending that decision.
+  owner saw both private originals again and chose picture 1 at 15:18 UTC on 28 Dec.
+- **[Decision](../../OWNER-DECISIONS.md#active-rules):** Build the churned patches and broken woods
+  where the fighting was, with single holes only at the edges. This permits the save and client
+  work, not a claim that these marks already persist. The fallen, wrecks and crosses need separate
+  pictures and approval before work starts.
