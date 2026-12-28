@@ -2241,9 +2241,7 @@ local function test_march_orders_held_march_hud()
     local m4, show4 = run_march_offer_with_hud(c4, verdun, true)
     show4('Orders')
     check(
-        c4.spy.row1 == held_verdun
-            and c4.spy.row2 == 'Orders'
-            and c4.spy.visible == true,
+        c4.spy.row1 == held_verdun and c4.spy.row2 == 'Orders' and c4.spy.visible == true,
         'live March offer stays on row2 while Held limit stays on row1'
     )
     m4.close()
@@ -2319,7 +2317,10 @@ local function test_march_orders_held_title_both_seats()
             show_s('Orders')
             local ds = assert(cs.spec.open(cs.senv, cs.link.api, cs.w.host.game, cs.w.host.locate, cs.ticket))
             check(cs.spy.row1 == held_limit .. ' | ' .. sc.want, 'held limit on row1 before hide')
-            check(cs.spy.row3 == nil and cs.spy.row2 == 'Orders', 'March, Held and heading coexist for both seats')
+            check(
+                cs.spy.row3 == nil and cs.spy.row2 == 'Orders',
+                'March, Held and heading coexist for both seats'
+            )
             ds.on_phase('GAME_PHASE_TACTICAL_BATTLE')
             check(
                 cs.spy.row1 == sc.want and cs.spy.row2 == 'Orders' and cs.spy.visible == true,
@@ -2761,9 +2762,7 @@ local function test_prebattle_queued_restore_capture_keeps_hud_notice()
     local m, show_offer = run_march_offer_with_hud(c, verdun, true)
     show_offer('Orders')
     check(
-        c.spy.row1 == held_verdun
-            and c.spy.row2 == 'Orders'
-            and c.spy.visible == true,
+        c.spy.row1 == held_verdun and c.spy.row2 == 'Orders' and c.spy.visible == true,
         'live March offer stays on row 2 while Held limit stays on row 1'
     )
     m.close()
