@@ -460,7 +460,11 @@ local function trial(options)
         if file == stock then
             e.PGGame, e.Misc = game, misc
             e.PGServer = e.PG_Import('Libs.PGServer')
-            e.TGWStrategicEventManager = { CampaignInstances = { CAMPAIGN_STRATEGIC_ALLIES_01 = 3 } }
+            e.TGWStrategicEventManager = {
+                CampaignInstances = { CAMPAIGN_STRATEGIC_ALLIES_01 = 3 },
+                StrategicEventsFaction1 = { EVENT_OBJ_F1_210 = {}, EVENT_OBJ_F1_209 = {} },
+                StrategicEventsFaction2 = { EVENT_OBJ_F2_210 = {} },
+            }
             e.Main = function()
                 stock_calls = stock_calls + 1
                 if options.bread or options.upkeep then

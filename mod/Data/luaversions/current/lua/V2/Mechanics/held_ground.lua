@@ -1570,4 +1570,234 @@ function rule.log_close(region, depth, frozen, fallback, count)
     )
 end
 
+---@param count integer
+---@return string
+function rule.log_nobuild_state(count)
+    return 'HG nobuild state count=' .. tostring(count)
+end
+
+---@param region integer
+---@param depth integer
+---@param count integer
+---@param states integer
+---@return string
+function rule.log_reload_restore(region, depth, count, states)
+    return string.format('HG reload restore %d:%d count=%d states=%d', region, depth, count, states)
+end
+
+---@param reason string
+---@return string
+function rule.log_reload_skip(reason)
+    return 'HG reload skip reason=' .. tostring(reason)
+end
+
+local function is_finite_num(v)
+    return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function is_bounded_str(v, max_len)
+    return type(v) == 'string' and #v > 0 and #v <= max_len
+end
+
+local SETUP_STATE_KEYS = {
+    version = 'number',
+    active = 'boolean',
+    phase = 'string',
+    region = 'number',
+    depth = 'number',
+    instance = 'string',
+    side_a = 'string',
+    side_b = 'string',
+    cps = 'table',
+}
+
+local SETUP_CP_KEYS = {
+    cp = 'string',
+    owner = 'string',
+    x = 'number',
+    y = 'number',
+}
+
+local function valid_schema_value(v, expected, max_len)
+    if type(v) ~= expected then
+        return false
+    end
+    if expected == 'string' then
+        return is_bounded_str(v, max_len)
+    end
+    if expected == 'number' then
+        return is_finite_num(v)
+    end
+    return true
+end
+
+local function valid_schema_table(tbl, schema, max_len)
+    if type(tbl) ~= 'table' then
+        return false
+    end
+    for k, v in pairs(tbl) do
+        local expected = type(k) == 'string' and schema[k] or nil
+        if not expected or not valid_schema_value(v, expected, max_len) then
+            return false
+        end
+    end
+    return true
+end
+
+local function pack_setup_cp(cp_name, owner, cp_positions, data, max_len)
+    local meta = data.control_points[cp_name]
+    if not meta or data.home_regions[meta.region] then
+        return nil
+    end
+    local pos = type(cp_positions) == 'table' and cp_positions[cp_name] or nil
+    if type(pos) ~= 'table' or not is_finite_num(pos.x) or not is_finite_num(pos.y) then
+        return nil
+    end
+    if not is_bounded_str(cp_name, max_len) or not data.sides[owner] then
+        return nil
+    end
+    return { cp = cp_name, owner = owner, x = pos.x, y = pos.y }
+end
+
+local function valid_setup_pack_instance(field, carried, sides, max_len)
+    if type(field) ~= 'table' or type(carried) ~= 'table' or type(sides) ~= 'table' then
+        return nil
+    end
+    local inst = type(field.instance) == 'string' and field.instance:upper() or nil
+    if
+        not is_int(field.region, 1, 999999)
+        or not is_int(field.depth, 1, 999)
+        or not is_bounded_str(inst, max_len)
+        or not is_bounded_str(sides.side_a, max_len)
+        or not is_bounded_str(sides.side_b, max_len)
+    then
+        return nil
+    end
+    return inst
+end
+
+-- Build a Save/Load-safe plain-data setup snapshot (all keys/strings <= 128 B, zero handles).
+---@param field table
+---@param carried table<string, 'F1'|'F2'>
+---@param cp_positions table<string, {x:number,y:number}>
+---@param sides {side_a:string, side_b:string}
+---@param data HeldGroundData
+---@return table?
+function rule.pack_setup_state(field, carried, cp_positions, sides, data)
+    local max_len = data.setup_state_max_str or 128
+    local inst = valid_setup_pack_instance(field, carried, sides, max_len)
+    if not inst then
+        return nil
+    end
+    local cps = {}
+    for _, cp_name in ipairs(data.cp_order) do
+        local owner = carried[cp_name]
+        if owner then
+            local row = pack_setup_cp(cp_name, owner, cp_positions, data, max_len)
+            if not row then
+                return nil
+            end
+            cps[#cps + 1] = row
+        end
+    end
+    if #cps == 0 then
+        return nil
+    end
+    return {
+        version = 1,
+        active = true,
+        phase = 'PRE_BATTLE',
+        region = field.region,
+        depth = field.depth,
+        instance = inst,
+        side_a = sides.side_a,
+        side_b = sides.side_b,
+        cps = cps,
+    }
+end
+
+local function validate_live_setup_match(saved, live_ctx, max_len)
+    if not is_int(saved.region, 1, 999999) or not is_int(saved.depth, 1, 999) then
+        return 'bad_state'
+    end
+    if not is_bounded_str(saved.side_a, max_len) or not is_bounded_str(saved.side_b, max_len) then
+        return 'bad_state'
+    end
+    if saved.region ~= live_ctx.region or saved.depth ~= live_ctx.depth then
+        return 'field_mismatch'
+    end
+    if not is_bounded_str(saved.instance, max_len) or saved.instance ~= live_ctx.instance then
+        return 'instance_mismatch'
+    end
+    if saved.side_a ~= live_ctx.side_a or saved.side_b ~= live_ctx.side_b then
+        return 'sides_mismatch'
+    end
+    return nil
+end
+
+local function validate_setup_header(saved, live_ctx, max_len)
+    if not valid_schema_table(saved, SETUP_STATE_KEYS, max_len) then
+        return 'bad_state'
+    end
+    if saved.version ~= 1 or saved.active ~= true or saved.phase ~= 'PRE_BATTLE' then
+        return 'inactive_state'
+    end
+    if type(live_ctx) ~= 'table' or live_ctx.campaign ~= true or live_ctx.active_battle ~= true then
+        return 'inactive_battle'
+    end
+    if live_ctx.phase ~= 'PRE_BATTLE' then
+        return 'not_pre_battle'
+    end
+    return validate_live_setup_match(saved, live_ctx, max_len)
+end
+
+local function validate_setup_cp(row, live_owners, data, seen, max_len)
+    if not valid_schema_table(row, SETUP_CP_KEYS, max_len) or not is_bounded_str(row.cp, max_len) then
+        return nil, 'bad_cp_row'
+    end
+    local meta = data.control_points[row.cp]
+    if not meta or data.home_regions[meta.region] or seen[row.cp] then
+        return nil, 'invalid_cp'
+    end
+    if not data.sides[row.owner] or not is_finite_num(row.x) or not is_finite_num(row.y) then
+        return nil, 'bad_cp_fields'
+    end
+    if type(live_owners) ~= 'table' or live_owners[row.cp] ~= row.owner then
+        return nil, 'owner_mismatch'
+    end
+    seen[row.cp] = true
+    return { cp = row.cp, owner = row.owner, x = row.x, y = row.y }, nil
+end
+
+-- Strictly validate a saved setup snapshot against live tactical state on PG_Load.
+---@param saved any
+---@param live_ctx table
+---@param data HeldGroundData
+---@return table[]?, string?
+function rule.validate_setup_state(saved, live_ctx, data)
+    local max_len = data.setup_state_max_str or 128
+    local header_err = validate_setup_header(saved, live_ctx, max_len)
+    if header_err then
+        return nil, header_err
+    end
+    local raw_cps = saved.cps
+    if type(raw_cps) ~= 'table' or #raw_cps == 0 or #raw_cps > #data.cp_order then
+        return nil, 'bad_cps'
+    end
+    local seen, out = {}, {}
+    for k in pairs(raw_cps) do
+        if type(k) ~= 'number' or k < 1 or k > #raw_cps or math.floor(k) ~= k then
+            return nil, 'bad_cps_keys'
+        end
+    end
+    for i = 1, #raw_cps do
+        local entry, err = validate_setup_cp(raw_cps[i], live_ctx.cp_owners, data, seen, max_len)
+        if not entry then
+            return nil, err
+        end
+        out[#out + 1] = entry
+    end
+    return out, nil
+end
+
 return rule

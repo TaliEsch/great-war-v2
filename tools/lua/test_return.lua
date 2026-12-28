@@ -87,8 +87,14 @@ local function campaign(context, box, saved, fault)
                 end
                 env.Main_NoLoad = function()
                     confirm(not env.PG.IsLoad)
+                    if context.guided then
+                        context.guided(env.TGWStrategicEventManager)
+                    end
                 end
             else
+                env.TGWStrategicEventManager = {
+                    StrategicEventsFaction2 = { EVENT_GUIDED_F2_CALAIS_CHAIN_05 = { targetRegion = 105 } },
+                }
                 env.Main = called
             end
             return true
