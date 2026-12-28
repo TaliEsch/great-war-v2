@@ -351,7 +351,7 @@ local function test_fault_isolation_and_refusals()
     for _ in pairs(kept19.cells) do
         before19_cells = before19_cells + 1
     end
-    box.api.KV_Set('df.sc.b1', state.ticket .. ':full\nSCAR1:19:2:standard:corrupt:00000000')
+    box.api.KV_Set('df.sc.b1', state.ticket .. '\nSCAR1:19:2:standard:corrupt:00000000')
     local drv_fb = assert(scars_rt.open(env, {
         link = box.api,
         ticket = state.ticket,
@@ -533,8 +533,8 @@ local function test_shared_kv_partial_bucket_and_delta_merge()
     check(box.used() <= 320 - scars_rt.MIN_SPARE_KV_SLOTS + 1, 'guaranteed spare headroom preserved')
     assert_prefix_intact(box.store, 'bg.k.', 310)
     check(
-        type(box.store['df.sc.b1']) == 'string' and box.store['df.sc.b1']:sub(1, 19) == 'DF_PRESS_1:partial\n',
-        'paused multi-bucket publish downgrades df.sc.b1 header to :partial'
+        type(box.store['df.sc.b1']) == 'string' and box.store['df.sc.b1']:sub(1, 11) == 'DF_PRESS_1\n',
+        'paused multi-bucket publish writes plain ticket-signed df.sc.b1'
     )
     local drv = assert(scars_rt.open(env, {
         link = box.api,
@@ -596,14 +596,14 @@ local function test_shared_kv_partial_bucket_and_delta_merge()
     assert_cells_preserved(orig_1_1, merged_omit)
 end
 
-local function test_shared_kv_roomy_replace_and_zero_bucket_pause()
+local function test_shared_kv_trailing_bucket_damaged_tag_and_replace()
     local env, logs, set_return = make_standing_env({})
-    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
+    local saved_scars, _, orig_1_1_cells = build_80_scarred_fields(env)
 
     local roomy = make_kv_mailbox(320, 16384)
     local nb = scars_rt.standing_publish(env, roomy.api, 'DF_ROOMY_1', saved_scars)
     check(nb >= 2 and nb <= scars_rt.MAX_KV_BUCKETS and roomy.used() == nb, '80 fields pack into 2..16 buckets')
-    check(roomy.store['df.sc.b1']:sub(1, 16) == 'DF_ROOMY_1:full\n', 'complete publish stamps :full header')
+    check(roomy.store['df.sc.b1']:sub(1, 11) == 'DF_ROOMY_1\n', 'bucket header is plain ticket-signed')
     local drv_old = assert(scars_rt.open(env, {
         link = roomy.api,
         ticket = 'DF_ROOMY_1',
@@ -613,7 +613,55 @@ local function test_shared_kv_roomy_replace_and_zero_bucket_pause()
         drv_old.stats().load_mode == 'matched' and drv_old.stats().close_mode == 'replace' and #logs >= 1,
         'earliest front matched in replace mode in roomy KV'
     )
-    -- Legitimate empty :replace close on a known matched field still clears stale scars cleanly.
+    -- Missing trailing bucket (df.sc.b2 dropped after valid df.sc.b1): 1:1 opens fresh/delta,
+    -- so empty close preserves 1:1 untouched without erasing prior cells.
+    roomy.api.KV_Del('df.sc.b2')
+    local drv_drop_b2 = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 1, depth = 1, frame = 'standard', era = 1916, month = 88 },
+    }))
+    check(
+        drv_drop_b2.stats().load_mode == 'fresh'
+            and drv_drop_b2.stats().close_mode == 'delta'
+            and drv_drop_b2.on_begin()
+            and drv_drop_b2.on_close() == true,
+        'missing trailing df.sc.b2 after valid df.sc.b1 closes 1:1 in delta mode'
+    )
+    local b2_state = { version = 3, ticket = 'DF_ROOMY_1', book = { visits = {} }, scars = saved_scars }
+    set_return({ region = 1, depth = 1, instance = 'V2_TEST_D1', age = 17, previous = 2 }, 'return')
+    local after_drop_b2 = standing.resume(env, roomy.api, b2_state, true)
+    local kept_b2 = assert(scars.resolve_field(scars.open_book(after_drop_b2.scars, scarsData), 1, 1))
+    check(
+        count_grid_cells(kept_b2) == orig_1_1_cells,
+        'empty delta close after missing trailing df.sc.b2 preserves all prior 1:1 scars'
+    )
+
+    -- Damaged field tag inside an otherwise valid bucket: 40:2 opens fresh/delta and preserves saved scars.
+    local orig_40_2 = assert(scars.resolve_field(scars.open_book(saved_scars, scarsData), 40, 2))
+    local orig_40_2_cells = count_grid_cells(orig_40_2)
+    roomy.api.KV_Set('df.sc.b1', (roomy.store['df.sc.b1']:gsub('SCAR1:40:2:', 'SCARX:40:2:', 1)))
+    local drv_bad_tag = assert(scars_rt.open(env, {
+        link = roomy.api,
+        ticket = 'DF_ROOMY_1',
+        field = { region = 40, depth = 2, frame = 'standard', era = 1916, month = 89 },
+    }))
+    check(
+        drv_bad_tag.stats().load_mode == 'fresh'
+            and drv_bad_tag.stats().close_mode == 'delta'
+            and drv_bad_tag.on_begin()
+            and drv_bad_tag.on_close() == true,
+        'damaged field tag inside valid df.sc.b1 falls back to delta mode'
+    )
+    set_return({ region = 40, depth = 2, instance = 'V2_TEST_D2', age = 17, previous = 2 }, 'return')
+    local after_bad_tag = standing.resume(env, roomy.api, b2_state, true)
+    local kept_40_2 = assert(scars.resolve_field(scars.open_book(after_bad_tag.scars, scarsData), 40, 2))
+    check(
+        count_grid_cells(kept_40_2) == orig_40_2_cells,
+        'empty delta close after damaged field tag preserves all prior 40:2 scars'
+    )
+
+    -- Legitimate empty :replace close on a positively matched field still clears stale scars cleanly.
     local empty_1_1 = assert(scars.new_grid(1, 1, 'standard', scarsData, { era = 1916 }))
     local empty_wire = assert(
         scars_rt.encode_kv('DF_ROOMY_1', assert(scars.encode_grid(empty_1_1, scarsData)), scarsData, 'replace')
@@ -624,6 +672,11 @@ local function test_shared_kv_roomy_replace_and_zero_bucket_pause()
     local after_replace = standing.resume(env, roomy.api, roomy_state, true)
     local cleared_1_1 = scars.resolve_field(scars.open_book(after_replace.scars, scarsData), 1, 1)
     check(cleared_1_1 == nil, 'legitimate empty :replace close still clears 1:1 cleanly')
+end
+
+local function test_shared_kv_313_zero_bucket_pause()
+    local env, _, set_return = make_standing_env({})
+    local saved_scars, orig_1_1, orig_1_1_cells = build_80_scarred_fields(env)
 
     -- Extreme 313/320 pressure: scars yields 0 buckets (reclaiming any prior df.sc.b1) so df.in never fails,
     -- works/HG stay 100% untouched, and omitted 1:1 preserves/merges scars via :delta on return.
@@ -685,5 +738,6 @@ test_fault_isolation_and_refusals()
 test_shift_age_and_year_transitions()
 test_old_save_without_scars_field()
 test_shared_kv_partial_bucket_and_delta_merge()
-test_shared_kv_roomy_replace_and_zero_bucket_pause()
+test_shared_kv_trailing_bucket_damaged_tag_and_replace()
+test_shared_kv_313_zero_bucket_pause()
 print('test_scars_runtime: PASS')

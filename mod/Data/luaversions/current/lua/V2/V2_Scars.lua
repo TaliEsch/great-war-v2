@@ -407,12 +407,11 @@ end
 ---@param ticket string
 ---@param items table[]
 ---@param max_buckets integer
----@return string[], boolean
+---@return string[]
 local function pack_buckets(ticket, items, max_buckets)
     local buckets = {}
     local cur = ''
-    local omitted = false
-    local header_len = #ticket + 9 -- ':partial\n'
+    local header_len = #ticket + 1
     for i = 1, #items do
         local pkt = items[i].packet
         local candidate = cur == '' and pkt or (cur .. '\n' .. pkt)
@@ -422,30 +421,24 @@ local function pack_buckets(ticket, items, max_buckets)
             if cur ~= '' then
                 buckets[#buckets + 1] = cur
                 if #buckets >= max_buckets then
-                    return buckets, true
+                    return buckets
                 end
             end
             if header_len + #pkt <= MAX_KV_BYTES then
                 cur = pkt
             else
                 cur = ''
-                omitted = true
             end
         end
     end
-    if cur ~= '' then
-        if #buckets < max_buckets then
-            buckets[#buckets + 1] = cur
-        else
-            omitted = true
-        end
+    if cur ~= '' and #buckets < max_buckets then
+        buckets[#buckets + 1] = cur
     end
-    return buckets, omitted
+    return buckets
 end
 
 ---Publish scarred fields into <= 16 packed ticket-signed `df.sc.b*` KV buckets while
 ---guaranteeing >= 8 spare KV slots remain free for `df.in`, works, HG, and closing packets.
----Stamps bucket headers `:full` only when every scarred field is published, else `:partial`.
 ---@param env table
 ---@param link table
 ---@param ticket string
@@ -459,16 +452,13 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
     kv_del(link, runtime.end_key(data))
     local book = env.scars.open_book(saved_scars, data)
     local items = collect_publish_packets(env, book)
-    local bodies, omitted = pack_buckets(ticket, items, MAX_KV_BUCKETS)
+    local bodies = pack_buckets(ticket, items, MAX_KV_BUCKETS)
     local written = 0
-    local paused = false
     for i = 1, #bodies do
-        local tag = omitted and ':partial\n' or ':full\n'
-        local wire = ticket .. tag .. bodies[i]
+        local wire = ticket .. '\n' .. bodies[i]
         if put_bucket_with_headroom(link, runtime.bucket_key(i, data), wire, MIN_SPARE_KV_SLOTS, data) then
             written = i
         else
-            paused = true
             emit_log(
                 env,
                 'Scars publish paused at bucket '
@@ -480,12 +470,6 @@ function runtime.standing_publish(env, link, ticket, saved_scars)
                     .. ' spare KV slots'
             )
             break
-        end
-    end
-    if paused and written > 0 and not omitted then
-        -- Downgrade already-written bucket headers to :partial so tactical knows not all fields fit.
-        for i = 1, written do
-            kv_put(link, runtime.bucket_key(i, data), ticket .. ':partial\n' .. bodies[i])
         end
     end
     for i = written + 1, MAX_KV_BUCKETS do
@@ -654,66 +638,54 @@ end
 ---@param raw string
 ---@param expected_ticket string
 ---@param tag string
----@return ScarGrid?, string?, string?
+---@return ScarGrid?, string?
 local function find_packet_in_bucket(env, raw, expected_ticket, tag)
     if #raw > MAX_KV_BYTES then
-        return nil, 'bad_wire', nil
+        return nil, 'bad_wire'
     end
     local nl = raw:find('\n', 1, true)
     if not nl then
-        return nil, 'bad_wire', nil
+        return nil, 'bad_wire'
     end
-    local header = raw:sub(1, nl - 1)
-    local ticket, scope = header:match('^([^:]+):([a-z]+)$')
-    if not ticket then
-        ticket, scope = header, 'partial'
-    end
-    if ticket ~= expected_ticket or (scope ~= 'full' and scope ~= 'partial') then
-        return nil, 'ticket_mismatch', nil
+    if raw:sub(1, nl - 1) ~= expected_ticket then
+        return nil, 'ticket_mismatch'
     end
     for line in raw:sub(nl + 1):gmatch('[^\n]+') do
         if line:sub(1, #tag) == tag then
-            local g, err = env.scars.decode_grid(line, env.scarsData)
-            return g, err, scope
+            return env.scars.decode_grid(line, env.scarsData)
         end
     end
-    return nil, nil, scope
+    return nil, nil
 end
 
 ---@param env table
 ---@param host table
 ---@param frame string
----@return ScarGrid?, string?, boolean
+---@return ScarGrid?, string?
 local function lookup_published_grid(env, host, frame)
     if not valid_ticket(host.ticket) then
-        return nil, nil, false
+        return nil, nil
     end
     local field = host.field
     local tag = 'SCAR1:' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ':'
     local last_err = nil
-    local saw_any, all_full = false, true
     for i = 1, MAX_KV_BUCKETS do
         local raw = kv_get(host.link, runtime.bucket_key(i, env.scarsData))
         if type(raw) ~= 'string' then
             break
         end
-        saw_any = true
-        local decoded, err, scope = find_packet_in_bucket(env, raw, host.ticket, tag)
-        if scope ~= 'full' then
-            all_full = false
-        end
+        local decoded, err = find_packet_in_bucket(env, raw, host.ticket, tag)
         if decoded then
             if decoded.region == field.region and decoded.depth == field.depth and decoded.frame == frame then
-                return decoded, nil, true
+                return decoded, nil
             end
-            return nil, 'field_mismatch', false
+            return nil, 'field_mismatch'
         end
         if err then
             last_err = err
-            all_full = false
         end
     end
-    return nil, last_err, (saw_any and all_full and last_err == nil)
+    return nil, last_err
 end
 
 ---@param env table
@@ -721,11 +693,10 @@ end
 ---@param frame string
 ---@return ScarGrid
 ---@return string
----@return boolean
 local function load_tactical_grid(env, host, frame)
     local field = host.field
     local data = env.scarsData
-    local decoded, err, trust_base = lookup_published_grid(env, host, frame)
+    local decoded, err = lookup_published_grid(env, host, frame)
     if decoded then
         emit_log(
             env,
@@ -738,7 +709,7 @@ local function load_tactical_grid(env, host, frame)
                 .. ' battles='
                 .. tostring(decoded.battles)
         )
-        return decoded, 'matched', true
+        return decoded, 'matched'
     end
     if err then
         emit_log(env, 'Scars fallback ' .. tostring(field.region) .. ':' .. tostring(field.depth) .. ' ' .. err)
@@ -752,7 +723,7 @@ local function load_tactical_grid(env, host, frame)
         }),
         'invalid scars field'
     )
-    return fresh, 'fresh', trust_base
+    return fresh, 'fresh'
 end
 
 ---@param host table
@@ -811,8 +782,8 @@ function runtime.open(env, host)
     end
     local data = env.scarsData
     local field = host.field
-    local grid, load_mode, trust_base = load_tactical_grid(env, host, frame)
-    local close_mode = trust_base and 'replace' or 'delta'
+    local grid, load_mode = load_tactical_grid(env, host, frame)
+    local close_mode = load_mode == 'matched' and 'replace' or 'delta'
     local profile = host.profile == 'weak' and 'weak' or 'normal'
     local budget = data.budgets[profile]
     local plan = env.scars.plan_placements(grid, data, {
