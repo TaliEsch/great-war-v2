@@ -206,3 +206,12 @@ def _publish():
 def render(original):
     require(digest(original) == PREVIOUS_GRID)
     return splice(original.decode(), (*_inventory(), *_publish())).encode()
+
+
+PREVIOUS_MENU = "5d8d2b7dde915786411d5a4d0b0c595ec2320c5b402fa6479a08b6ebe9fd774e"
+
+
+def render_look(original):
+    """Reserve fresh evidence for the corrected warning. Never reopen the three cold visits."""
+    require(digest(original) == PREVIOUS_MENU)
+    return splice(original.decode(), (('MODULE_RUN = "P239a"', 'MODULE_RUN = "P239b"'),)).encode()
