@@ -3737,4 +3737,9 @@ class BombersStockTest(unittest.TestCase):
                 ET.fromstring(files[package.FIELDS]).findtext("Instance[@Name='V2_BELLICOURT_00']/LuaMapScriptName"),
                 r"lua\MapScripts\V2_TESTBellicourtGrid.lua",
             )
+            meta = ET.fromstring(files[package.META]).find("ModInfo")
+            self.assertEqual(meta.findtext("Name"), "V2_TEST hg-grid")
+            self.assertEqual(meta.findtext("VersionLow"), "1")
+            self.assertEqual(meta.findtext("ModTypeText"), package.GENERAL)
+            self.assertTrue((meta.findtext("Description") or "").startswith("TEST ONLY. "))
             bellicourt_grid_test._verify_unchanged_bellicourt(files, bellicourt)
