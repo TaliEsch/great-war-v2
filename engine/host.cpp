@@ -616,9 +616,9 @@ bool clear_disabled_store(StoreFile disabled_file, bool& stopped_flag, bool clea
         const std::wstring_view store_dir = spec_store_dir(state.workshop_spec);
         ok = write_store_json(store_dir, disabled_file, "{}") == StoreErr::kOk;
         if (ok) {
-            if (clear_gfx_latch) {
+            // Never disarm a live deferred graphics latch while graphics is actively armed on this boot.
+            if (clear_gfx_latch && !state.graphics_latch_armed) {
                 static_cast<void>(clear_boot_latch(store_dir, StoreFile::kGraphicsBootPending));
-                state.graphics_latch_armed = false;
             }
             stopped_flag = false;
         }
@@ -1201,15 +1201,19 @@ void arm_client_graphics_slot(const ClientArmContext& ctx, ClientSlotRecord& rec
         return;
     }
     if (ctx.use_latch) {
+        AcquireSRWLockExclusive(&ctx.state->store_lock);
         const std::wstring_view store_dir = spec_store_dir(ctx.state->workshop_spec);
-        if (arm_boot_latch(store_dir, "graphics", "client", StoreFile::kGraphicsBootPending) != StoreErr::kOk) {
+        const bool latch_ok =
+            arm_boot_latch(store_dir, "graphics", "client", StoreFile::kGraphicsBootPending) == StoreErr::kOk;
+        if (latch_ok) {
+            ctx.state->graphics_latch_armed = true;
+            ctx.state->graphics_latch_cleared.store(false, std::memory_order_release);
+        }
+        ReleaseSRWLockExclusive(&ctx.state->store_lock);
+        if (!latch_ok) {
             rec.reason = "latch_error";
             return;
         }
-        AcquireSRWLockExclusive(&ctx.state->store_lock);
-        ctx.state->graphics_latch_armed = true;
-        ctx.state->graphics_latch_cleared.store(false, std::memory_order_release);
-        ReleaseSRWLockExclusive(&ctx.state->store_lock);
     }
     const DWORD hooks_before = ctx.state->hook_count;
     HMODULE mod = load_feature_module(L"TGWV2_ClientGraphics.dll");
