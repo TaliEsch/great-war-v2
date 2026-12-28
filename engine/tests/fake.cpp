@@ -545,21 +545,29 @@ bool is_client_hg_mode(std::string_view mode) {
 bool is_step3_only_mode(std::string_view mode) {
     return mode == "step3-positive" || mode == "step3-writes" || mode == "step3-workshop-host" ||
            mode == "step3-workshop-writes" || mode == "client-positive" || mode == "client-writes" ||
-           mode == "client-core-disabled" || mode == "client-stale-latch";
+           mode == "client-core-disabled" || mode == "client-stale-latch" || mode == "client-stale-latch-reset";
 }
 
 int run_step3_mode(std::string_view mode, const Step3Baseline& step3_base) {
     if (mode == "client-positive" || mode == "client-writes" || mode == "client-core-disabled" ||
-        mode == "client-stale-latch") {
-        return tgwv2::fake_step3::verify_client_bridge(
-            step3_base.orig_cg, step3_base.orig_lc,
-            {.log_only = mode == "client-positive", .core_loaded = mode != "client-core-disabled"});
+        mode == "client-stale-latch" || mode == "client-stale-latch-reset") {
+        const bool is_stale = mode == "client-stale-latch" || mode == "client-stale-latch-reset";
+        return tgwv2::fake_step3::verify_client_bridge(step3_base.orig_cg, step3_base.orig_lc,
+                                                       {
+                                                           .log_only = mode == "client-positive",
+                                                           .core_loaded = !is_stale,
+                                                           .core_crash_stopped = is_stale,
+                                                           .reset_core_stop = mode == "client-stale-latch-reset",
+                                                       });
     }
     const bool is_workshop = mode == "step3-workshop-host" || mode == "step3-workshop-writes";
+    if (is_workshop) {
+        if (const int wait_rc = wait_for_workshop_log_line(); wait_rc != 0) {
+            return wait_rc;
+        }
+    }
     const bool log_only = mode != "step3-writes" && mode != "step3-workshop-writes";
-    const int rc =
-        tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, log_only, is_workshop);
-    return (rc == 0 && is_workshop) ? wait_for_workshop_log_line() : rc;
+    return tgwv2::fake_step3::verify_step3_bridge(step3_base.orig_cg, step3_base.orig_lc, log_only, is_workshop);
 }
 
 struct RunBaselines {

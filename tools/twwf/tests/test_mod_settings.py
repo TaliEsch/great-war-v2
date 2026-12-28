@@ -104,16 +104,21 @@ class ModSettingsTests(unittest.TestCase):
         self.assertEqual(labels["TEXT_V2_MODS_RAW"], "##0")
         self.assertEqual(labels["TEXT_V2_DLL_TAB_MODS"], "MODS")
         self.assertEqual(labels["TEXT_V2_DLL_TAB_DLLS"], "DLL MODS")
-        self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY & RESTART")
-        self.assertEqual(labels["TEXT_V2_DLL_WARN_TITLE"], "ENABLE DLL MOD?")
+        self.assertEqual(labels["TEXT_V2_DLL_APPLY_RESTART"], "APPLY AND RESTART")
+        self.assertEqual(labels["TEXT_V2_DLL_WARN_TITLE"], "ENABLE CODE MOD?")
         self.assertEqual(
             labels["TEXT_V2_DLL_WARN_BODY"],
-            "DLL mods run native code with full access to your PC. Only enable DLL mods from authors you trust"
-            " — a bad or broken DLL can crash the game or harm your files.",
+            "This mod runs the mod maker's own program code on your computer. Only turn it on if you trust"
+            " the author. A broken mod can crash the game or harm your files.",
         )
         self.assertEqual(labels["TEXT_V2_DLL_WARN_DONT_SHOW"], "Do not show this again")
         self.assertEqual(labels["TEXT_V2_DLL_WARN_CONFIRM"], "Confirm")
         self.assertEqual(labels["TEXT_V2_DLL_WARN_CANCEL"], "Cancel")
+        self.assertEqual(labels["TEXT_V2_DLL_STATUS_BUILTIN"], "Built-in (Always On)")
+        self.assertIn("TEXT_V2_DLL_STATUS_CORE_CRASHED", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_CORE_CRASH", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_MOD_CRASH", labels)
+        self.assertIn("TEXT_V2_DLL_NOTICE_UNKNOWN_CRASH", labels)
         self.assertIn("TEXT_V2_DLL_QUIT_NOTICE", labels)
         self.assertIn("TEXT_V2_DLL_SAVE_FAILED", labels)
         self.assertIn("TEXT_V2_DLL_PAGE_PREV", labels)
