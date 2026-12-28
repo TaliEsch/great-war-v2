@@ -2441,6 +2441,166 @@ local function test_vickers_and_demolition_wire_bugfixes()
     confirm(#r_zero == 3 and r_zero[2] == rw2 and r_zero[3] == bw3)
 end
 
+local function make_stock_ai_allocation()
+    local alloc = { BaseAllocations = {}, CurrentAllocations = {} }
+    function alloc:SetAllocation(tbl)
+        if self.BaseAllocations[tbl] == nil then
+            local copy = {}
+            for k, v in pairs(tbl) do
+                copy[k] = v
+            end
+            self.BaseAllocations[tbl] = copy
+        end
+        local cur = {}
+        for k, v in pairs(self.BaseAllocations[tbl]) do
+            cur[k] = v
+        end
+        self.CurrentAllocations[tbl] = cur
+    end
+    function alloc:GetAllocatedItem(tbl)
+        if next(tbl) == nil then
+            return nil
+        end
+        local items = {}
+        for k, v in pairs(self.CurrentAllocations[tbl]) do
+            for _ = 1, v do
+                items[#items + 1] = k
+            end
+        end
+        confirm(#items > 0)
+        local pick = items[1]
+        self.CurrentAllocations[tbl][pick] = self.CurrentAllocations[tbl][pick] - 1
+        if #items <= 1 then
+            self:SetAllocation(tbl)
+        end
+        return pick
+    end
+    return alloc
+end
+
+local function test_spawn_defenders_ai_allocation_sync()
+    local env, _, _, _, objs = make_live_env(nil)
+    local ai_alloc = make_stock_ai_allocation()
+    local def_units = { DEAD = 1, READY = 2 }
+    objs.gd.AvailableReinforcements = { DEAD = 0, READY = 3 }
+    objs.gd.Allocations = { PreBattle = { DefensiveUnits = def_units } }
+    ai_alloc:SetAllocation(def_units)
+    -- Simulate mid-cycle state where READY already hit 0 in CurrentAllocations and only DEAD remains positive.
+    ai_alloc.CurrentAllocations[def_units].READY = 0
+    local drawn = {}
+    env.DefenseManager.GamePhaseStarted = true
+    env.DefenseManager.GameplayData = objs.gd
+    env.DefenseManager.AIAllocation = ai_alloc
+    env.DefenseManager.SpawnDefenders = function(self, _, _, _)
+        drawn[#drawn + 1] =
+            self.AIAllocation:GetAllocatedItem(self.GameplayData.Allocations.PreBattle.DefensiveUnits)
+        return {}
+    end
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    -- Pruning DEAD must drop it from Base+CurrentAllocations and repopulate READY from Base so #items > 0.
+    env.DefenseManager:SpawnDefenders(1, nil, nil)
+    confirm(drawn[1] == 'READY' and def_units.DEAD == nil)
+    confirm(
+        ai_alloc.BaseAllocations[def_units].DEAD == nil and ai_alloc.CurrentAllocations[def_units].DEAD == nil
+    )
+    -- Refilling DEAD restores it across DefensiveUnits, BaseAllocations, and CurrentAllocations.
+    objs.gd.AvailableReinforcements.DEAD = 2
+    env.DefenseManager:SpawnDefenders(1, nil, nil)
+    confirm(def_units.DEAD == 1 and ai_alloc.BaseAllocations[def_units].DEAD == 1)
+    confirm(ai_alloc.CurrentAllocations[def_units].DEAD == 1)
+end
+
+local function test_offense_fixes_active_wrappers()
+    local env, _, _, _, objs = make_live_env(nil)
+    local saw = { dir_v1 = nil, dev_x = nil, scout_called = false }
+    local raw_ts = { { value = 0, target = 1 }, { value = 4, target = 2 }, { value = 6, target = 3 } }
+    local zero_cnt = {
+        Count = function(_)
+            return 0
+        end,
+    }
+    objs.gd.IsNotHistorical = true
+    objs.gd.EnemyForces = zero_cnt
+    objs.gd.EnemyReinforcementCount = 0
+    objs.gd.HumanPlayer = 2
+    objs.gd.MyHQTrench = { id = 1, x = 0, y = 0 }
+    objs.gd.EnemyIsAdvancing = 0
+    objs.gd.ScoutingPermissionMinimumCompanies = 5
+    objs.gd.ManualAttackCompanies = {}
+    env.PGGame.Get_Player_Population = function(_)
+        return 24
+    end
+    env.PGGame.Get_Player_Currency = function(_)
+        return 0
+    end
+    env.PGGame.Get_Map_Playable_Boundary_Coordinates = function()
+        return { MinX = -10000, MaxX = 10000, MinY = -10000, MaxY = 10000 }
+    end
+    env.PGGame.Get_Nearest_Passable_Point = function(p, mode, x, y)
+        if p == 1 and mode == 'GroundNormal' then
+            return true, x + 100, y - 50
+        end
+        return nil, x, y
+    end
+    local rw2 = { id = 99, x = 1000, y = 0, owner = 2, type_name = 'GRID_PLACE_RAZORWIRE_02', hp = 5 }
+    objs.by_id[99] = rw2
+    env.PGGame.Get_Object_Owner_Player = function(o)
+        return o.owner
+    end
+    env.PGGame.Get_Object_Type_Name = function(o)
+        return o.type_name
+    end
+    env.Misc.GetObjectsInRadius = function(_, _)
+        return { rw2 }
+    end
+    env.OffenseManager.Player = 1
+    env.OffenseManager.GameplayData = objs.gd
+    env.OffenseManager.Assets = { AttackForce = zero_cnt, RallyForce = zero_cnt, DefensiveCompanies = zero_cnt }
+    env.OffenseManager.ScoutTimer = 0
+    env.OffenseManager.ScoutedTargets = {}
+    env.OffenseManager.GetPriorityTargets = function(_, _, _, pos, only_enemy)
+        if only_enemy == true then
+            return raw_ts
+        end
+        if type(pos) == 'table' then
+            return { { x = 12000, y = 4000 } }, false
+        end
+        return {}
+    end
+    env.OffenseManager.ManualAttack = function(_, _)
+        return true
+    end
+    env.OffenseManager.Director = function(data)
+        local ts = data.self:GetPriorityTargets(false, nil, nil, true)
+        saw.dir_v1 = ts[1].value
+        return 'dir_ok'
+    end
+    env.OffenseManager.Attack = function(self, _)
+        local res = self:GetPriorityTargets(false, 3000, { { x = 12000, y = 4000 } }, false)
+        saw.dev_x = res[1].x
+        return 'atk_ok'
+    end
+    env.OffenseManager.ScoutCheck = function(_, _)
+        saw.scout_called = true
+        return 'orig_scout'
+    end
+    env.AbilityManager.GameplayData = objs.gd
+    env.AbilityManager.SortArtilleryTargets = function(_, _, _, _)
+        return {}
+    end
+    load(mod_lua .. 'AI/V2_BestAI_Tactical.lua', env)
+    -- Active wrappers: Director rush average, Attack deviation snap, DEMOLITION wire _02, fallback ScoutCheck.
+    confirm(env.OffenseManager.Director({ self = env.OffenseManager }) == 'dir_ok')
+    confirm(math.abs(saw.dir_v1 - (10 / 3)) < 1e-6 and raw_ts[1].value == 0)
+    confirm(env.OffenseManager:Attack({ deviation = true }) == 'atk_ok' and saw.dev_x == 10100)
+    local demo = env.AbilityManager:SortArtilleryTargets({ rw2 }, 'DEMOLITION', 500)
+    confirm(#demo == 1 and demo[1] == rw2)
+    env.V2_BestAI_State.mode = 'attack'
+    env.V2_BestAI_State.attack_fallback = true
+    env.OffenseManager:ScoutCheck(10)
+    confirm(not saw.scout_called and next(env.OffenseManager.ScoutedTargets) == nil)
+end
+
 local function test_offense_fixes_wrapper_routing_and_rollback()
     local env, _, _, _, objs = make_live_env(nil)
     local stock_flags = { reinf = false, atk = false, sort = false, scout = false }
@@ -2496,5 +2656,7 @@ test_patch07_solo_tank_yield_guard()
 test_patch07_live_rear_killbox_and_other_sector_bleed()
 test_offense_manager_bugfixes()
 test_vickers_and_demolition_wire_bugfixes()
+test_spawn_defenders_ai_allocation_sync()
+test_offense_fixes_active_wrappers()
 test_offense_fixes_wrapper_routing_and_rollback()
 print('test_enemy_commander: PASS')

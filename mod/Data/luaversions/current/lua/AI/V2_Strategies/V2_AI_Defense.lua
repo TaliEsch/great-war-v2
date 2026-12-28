@@ -1979,30 +1979,73 @@ local function resolve_defensive_allocs(gd)
     return allocs, avail
 end
 
-local function restore_refilled_allocs(allocs, avail, backup)
+local function resolve_ai_alloc_tables(ai_alloc, allocs)
+    if type(ai_alloc) ~= 'table' then
+        return nil, nil
+    end
+    local base_map = type(ai_alloc.BaseAllocations) == 'table' and ai_alloc.BaseAllocations or nil
+    local cur_map = type(ai_alloc.CurrentAllocations) == 'table' and ai_alloc.CurrentAllocations or nil
+    local base_tbl = base_map ~= nil and type(base_map[allocs]) == 'table' and base_map[allocs] or nil
+    local cur_tbl = cur_map ~= nil and type(cur_map[allocs]) == 'table' and cur_map[allocs] or nil
+    return base_tbl, cur_tbl
+end
+
+local function has_positive_alloc(tbl)
+    if type(tbl) ~= 'table' then
+        return false
+    end
+    for _, weight in pairs(tbl) do
+        if (tonumber(weight) or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function restore_refilled_allocs(allocs, avail, backup, base_tbl, cur_tbl)
     for k, saved_weight in pairs(backup) do
         if (tonumber(avail[k]) or 0) > 0 then
             if allocs[k] == nil then
                 allocs[k] = saved_weight
+            end
+            if base_tbl ~= nil and base_tbl[k] == nil then
+                base_tbl[k] = saved_weight
+            end
+            if cur_tbl ~= nil and cur_tbl[k] == nil then
+                cur_tbl[k] = saved_weight
             end
             backup[k] = nil
         end
     end
 end
 
+local function ensure_nonempty_current_allocs(base_tbl, cur_tbl)
+    if cur_tbl == nil or base_tbl == nil then
+        return
+    end
+    if not has_positive_alloc(cur_tbl) and has_positive_alloc(base_tbl) then
+        for k, weight in pairs(base_tbl) do
+            cur_tbl[k] = weight
+        end
+    end
+end
+
 ---Fix stock `DefenseManager.lua:268/392` (`local allocated` out of scope at line 392):
 ---prunes depleted or permanently-failed (`AvailableReinforcements[k] <= 0`) unit classes from
----`Allocations.PreBattle.DefensiveUnits` so in-battle draws never keep picking dead rows, while
----NEVER dropping classes whose stock is still `> 0` (e.g. temporary supply shortage or blocked spawn),
----and restoring a pruned class if its stock is ever refilled (`> 0`).
+---`Allocations.PreBattle.DefensiveUnits` and stock `AIAllocation.{Base,Current}Allocations`
+---so in-battle draws never keep rolling dead rows (repopulating `CurrentAllocations` from
+---`BaseAllocations` if pruning empties mid-cycle entries, avoiding `math.random(0)`), while
+---NEVER dropping classes whose stock is still `> 0` and restoring pruned classes on refill.
 ---@param gd table?
 ---@param backup table
-function M.sync_defensive_allocations(gd, backup)
+---@param ai_alloc table?
+function M.sync_defensive_allocations(gd, backup, ai_alloc)
     local allocs, avail = resolve_defensive_allocs(gd)
     if allocs == nil or avail == nil or type(backup) ~= 'table' then
         return
     end
-    restore_refilled_allocs(allocs, avail, backup)
+    local base_tbl, cur_tbl = resolve_ai_alloc_tables(ai_alloc, allocs)
+    restore_refilled_allocs(allocs, avail, backup, base_tbl, cur_tbl)
     local drop = {}
     for k, weight in pairs(allocs) do
         if weight ~= nil and (tonumber(avail[k]) or 0) <= 0 then
@@ -2013,7 +2056,14 @@ function M.sync_defensive_allocations(gd, backup)
         local k = drop[i]
         backup[k] = allocs[k]
         allocs[k] = nil
+        if base_tbl ~= nil then
+            base_tbl[k] = nil
+        end
+        if cur_tbl ~= nil then
+            cur_tbl[k] = nil
+        end
     end
+    ensure_nonempty_current_allocs(base_tbl, cur_tbl)
 end
 
 ---Fix stock `Trench_Equivalents.lua:190` (A11): unsuffixed `TRENCH_SPUR_MG_VICKERS` is

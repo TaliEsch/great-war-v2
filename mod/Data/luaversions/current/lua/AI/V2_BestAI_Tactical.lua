@@ -1298,11 +1298,11 @@ function V2_BestAI_SpawnDefenders(self, space_available, composition, manual_tar
     local s = ensure_state()
     local sync_alloc = should_sync_def_allocs(self, s)
     if sync_alloc then
-        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs)
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs, self.AIAllocation)
     end
     local first = HOST.orig_spawn_defenders(self, space_available, composition, manual_target)
     if sync_alloc then
-        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs)
+        HOST.Defense.sync_defensive_allocations(self.GameplayData, HOST.pruned_def_allocs, self.AIAllocation)
     end
     if
         HOST.in_burst_spawn
