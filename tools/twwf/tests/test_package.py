@@ -14,7 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from PIL import Image
 
 from tools import daily, finish
-from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front
+from tools.twwf import game_data, held_ground_test, march, package, pilot, player_front, stock_fixes
 from tools.twwf.package import CSV, FIELDS, META, compare, compose, rows, stage
 
 
@@ -454,11 +454,11 @@ class CombinedTrialTest(DailyPair):
         )
         self.assertEqual(
             files[player_front.TANK_ARMOR_SUPPORT],
-            Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes(),
+            stock_fixes.tank_armor_support_xml(),
         )
         self.assertEqual(
             files[player_front.UNIT_OMISSIONS],
-            Path("mod", player_front.UNIT_OMISSIONS).read_bytes(),
+            stock_fixes.unit_omissions_xml(),
         )
 
     def test_player_front_both_seats_and_original_skirmishes(self):
@@ -3710,7 +3710,7 @@ class TankArmorSupportTest(unittest.TestCase):
     _WEATHER_GEN = "Universal_Weather_Sight_Reduction_Effect_Generator"
 
     def test_tank_armor_support_xml_uses_additive_modify_and_exact_omissions(self):
-        root = ET.fromstring(Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes())
+        root = ET.fromstring(stock_fixes.tank_armor_support_xml())
         self.assertEqual(root.tag, "ObjectTypeList")
         both = [self._ARMOR_GEN, self._WEATHER_GEN]
         expected = {
@@ -3803,7 +3803,7 @@ class TankArmorSupportTest(unittest.TestCase):
         return resolved
 
     def test_tank_armor_support_resolved_inheritance_has_exact_single_entries(self):
-        mod_root = ET.fromstring(Path("mod", player_front.TANK_ARMOR_SUPPORT).read_bytes())
+        mod_root = ET.fromstring(stock_fixes.tank_armor_support_xml())
         full_set = f"<Entry>{self._ARMOR_GEN}</Entry><Entry>{self._WEATHER_GEN}</Entry>"
         synthetic = {
             "Base_Unit": ET.fromstring('<ObjectTypeClass Name="Base_Unit"/>'),
@@ -3861,7 +3861,7 @@ class UnitOmissionsTest(unittest.TestCase):
     _AMMO_AURA = "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator"
 
     def test_unit_omissions_xml_uses_additive_modify_and_exact_fixes(self):
-        root = ET.fromstring(Path("mod", player_front.UNIT_OMISSIONS).read_bytes())
+        root = ET.fromstring(stock_fixes.unit_omissions_xml())
         self.assertEqual(root.tag, "ObjectTypeList")
         self.assertEqual(root.findall("EffectGeneratorTypeClass"), [])
         self.assertEqual(root.findall("EffectTypeClass"), [])
@@ -3929,3 +3929,15 @@ class UnitOmissionsTest(unittest.TestCase):
             props = objs[name].find("ObjectStateComponent/DefaultProperties")
             self.assertEqual(props.attrib, {"append": ""})
             self.assertEqual([e.text for e in props.findall("Entry")], want, name)
+
+    def test_generated_stock_fixes_pass_game_data_check_xml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xml_dir = root / "Data/XML"
+            xml_dir.mkdir(parents=True)
+            (xml_dir / "V2_TankArmorSupport.xml").write_bytes(stock_fixes.tank_armor_support_xml())
+            (xml_dir / "V2_UnitOmissions.xml").write_bytes(stock_fixes.unit_omissions_xml())
+            self.assertGreater(game_data.check_xml(root, None), 0)
+            stock = package.WORK / "game/ModTools/src"
+            if stock.is_dir():
+                self.assertGreater(game_data.check_xml(root, stock), 0)

@@ -1,0 +1,185 @@
+"""Generate additive Modify="" XML fixes for verified stock tank and unit/structure omissions."""
+
+import xml.etree.ElementTree as ET
+
+from tools.twwf import package as pkg
+
+_ARMOR_GEN = "Armor_Support_Bonus_Aura_Radius_From_Tech_Effect_Generator"
+_WEATHER_GEN = "Universal_Weather_Sight_Reduction_Effect_Generator"
+_AMMO_AURA = "Ammo_Dump_Ability_Cost_Reduction_Aura_Effect_Generator"
+_MORTAR_CONCRETE = "Mortar_Concrete_Attack_Ability"
+_MORTAR_MIN = "Mortar_Min_Range_Dummy_Attack_Ability"
+
+_TEAL = ("0.0", "0.6", "0.5", "0.5")
+_ORANGE = ("1.0", "0.6", "0.0", "1.0")
+_MIN_COLOR = ("0.8", "0.4", "0.0", "0.5")
+_MIN_RADAR = ("0.8", "0.4", "0.0", "0.8")
+
+_TANK_SPEC = (
+    (
+        "Unit_VEH_Tank_American_FT_00",
+        False,
+        (_ARMOR_GEN, _WEATHER_GEN),
+        ("Tank_FrenchFT_Attack_Ability", "360", "I_FIRINGARC_FADEIN", "American_Tank_Morale_Bonus_Effect_Generator"),
+    ),
+    (
+        "Unit_VEH_Tank_American_FT_01",
+        False,
+        (_ARMOR_GEN, _WEATHER_GEN),
+        ("Tank_FrenchFT_Attack_Ability", "360", "I_FIRINGARC_FADEIN", "American_Tank_Morale_Bonus_Effect_Generator"),
+    ),
+    (
+        "Unit_VEH_Tank_British_MkI_00",
+        False,
+        (),
+        (
+            "Tank_British_MkI_Cannon_Attack_Ability",
+            "270",
+            "I_FiringArc_FadedEdges",
+            "British_Tank_Morale_Bonus_Effect_Generator",
+        ),
+    ),
+    (
+        "Unit_VEH_Tank_British_MkI_01",
+        False,
+        (),
+        (
+            "Tank_British_MkI_Cannon_Attack_Ability",
+            "270",
+            "I_FiringArc_FadedEdges",
+            "British_Tank_Morale_Bonus_Effect_Generator",
+        ),
+    ),
+    (
+        "Unit_VEH_Tank_French_Heavy_00",
+        False,
+        (),
+        (
+            "Tank_French_Heavy_Tank_Cannon_Attack_Ability",
+            "140",
+            "I_FiringArc_FadedEdges",
+            "French_Tank_Morale_Bonus_Effect_Generator",
+        ),
+    ),
+    (
+        "Unit_VEH_Tank_German_Captured_MkIV_01",
+        True,
+        (_ARMOR_GEN, _WEATHER_GEN),
+        (
+            "Tank_British_MkIV_Cannon_Attack_Ability",
+            "270",
+            "I_FiringArc_FadedEdges",
+            "German_Tank_Morale_Bonus_Effect_Generator",
+        ),
+    ),
+    ("Unit_VEH_Tank_German_FlakpanzerA7V_00", True, (_ARMOR_GEN,), None),
+)
+
+_TEAL_RING_FIXES = (
+    ("Structure_AmmoDump_British_Brush_Proxy", "EffectType", _AMMO_AURA, None),
+    ("Structure_AmmoDump_German", "EffectType", _AMMO_AURA, None),
+    ("Structure_AmmoDump_German_Brush_Proxy", "EffectType", _AMMO_AURA, None),
+    ("Trench_Spur_AmmoDump_German", "EffectType", _AMMO_AURA, "Structure_AmmoDump_German_Brush_Proxy"),
+    ("Turret_AntiAir_British_Brush_Proxy", "AbilityType", "AA_Turret_Attack_Ability", None),
+    ("Turret_AntiAir_German_Brush_Proxy", "AbilityType", "German_AA_Nest_Attack_Ability", None),
+)
+
+_MORTAR_RING_FIXES = (
+    "Turret_Mortar_Concrete_Allies",
+    "Turret_Mortar_Concrete_German",
+    "Turret_Mortar_Concrete_German_Brush_Proxy",
+)
+
+_STATE_PARITY_FIXES = (
+    ("COMPANY_Aircraft_German", "AirPatrolCompany"),
+    ("COMPANY_Infantry_German_Elite", "Veteran"),
+    ("COMPANY_Infantry_Jaeger_Elite", "Veteran"),
+)
+
+
+def _rgba(parent, tag, values):
+    box = ET.SubElement(parent, tag)
+    for channel, val in zip(("R", "G", "B", "A"), values, strict=True):
+        ET.SubElement(box, channel).text = val
+
+
+def _add_teal_ring(arcs, kind, target):
+    entry = ET.SubElement(arcs, "Entry")
+    ET.SubElement(entry, kind).text = target
+    _rgba(entry, "Color", _TEAL)
+    ET.SubElement(entry, "Texture").text = "I_FIRINGARC_BROKEN"
+    ET.SubElement(entry, "DrawInnerOutline").text = "false"
+
+
+def _add_weapon_arc(arcs, ability, degrees, texture, style=(False, True, _ORANGE, None)):
+    rotate, offset, color, radar = style
+    entry = ET.SubElement(arcs, "Entry")
+    ET.SubElement(entry, "AbilityType").text = ability
+    ET.SubElement(entry, "FireArcDegrees").text = degrees
+    if rotate:
+        ET.SubElement(entry, "RotateDegrees").text = "0"
+    if offset:
+        off = ET.SubElement(entry, "Offset")
+        ET.SubElement(off, "X").text = "0"
+        ET.SubElement(off, "Y").text = "0"
+    _rgba(entry, "Color", color)
+    if radar is not None:
+        _rgba(entry, "RadarColor", radar)
+    ET.SubElement(entry, "Texture").text = texture
+    ET.SubElement(entry, "DrawInnerOutline").text = "false"
+    ET.SubElement(entry, "AlphaBlendedLines").text = "true"
+
+
+def _add_mortar_arcs(arcs):
+    _add_weapon_arc(arcs, _MORTAR_CONCRETE, "360", "I_FIRINGARC_FADEIN", (True, False, _ORANGE, None))
+    _add_weapon_arc(arcs, _MORTAR_MIN, "360", "I_FIRINGARC_FADEIN", (False, True, _MIN_COLOR, _MIN_RADAR))
+
+
+def _client_arcs(obj):
+    select = ET.SubElement(obj, "SelectComponent")
+    return ET.SubElement(select, "SelectedAbilityFiringArcs", network="client", overwrite="")
+
+
+def tank_armor_support_xml() -> bytes:
+    """Build additive Modify="" XML restoring Armor Support, weather sight, and morale rings on 7 stock tanks."""
+    root = ET.Element("ObjectTypeList")
+    for name, need_aoe, gens, ring in _TANK_SPEC:
+        obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        if need_aoe:
+            attrs = ET.SubElement(obj, "AttributeDirectoryComponent")
+            dbv = ET.SubElement(attrs, "DynamicBaseValues", append="")
+            row = ET.SubElement(dbv, "Entry")
+            ET.SubElement(row, "Key").text = "AreaOfEffectValue1"
+            val = ET.SubElement(row, "Value")
+            ET.SubElement(val, "OverrideValue").text = "0"
+        if gens:
+            eff = ET.SubElement(obj, "EffectSystemComponent")
+            sgs = ET.SubElement(eff, "StartingGeneratorSet", append="")
+            for gen in gens:
+                ET.SubElement(sgs, "Entry").text = gen
+        if ring is not None:
+            weapon, degrees, texture, morale = ring
+            arcs = _client_arcs(obj)
+            _add_weapon_arc(arcs, weapon, degrees, texture)
+            _add_teal_ring(arcs, "EffectType", morale)
+    return pkg.xml_bytes(root)
+
+
+def unit_omissions_xml() -> bytes:
+    """Build additive Modify="" XML restoring verified non-tank UI rings, CompanyReferenceType, and state parity."""
+    root = ET.Element("ObjectTypeList")
+    for name, kind, target, ref in _TEAL_RING_FIXES:
+        obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        if ref is not None:
+            enc = ET.SubElement(obj, "EncyclopediaComponent")
+            ET.SubElement(enc, "CompanyReferenceType").text = ref
+        _add_teal_ring(_client_arcs(obj), kind, target)
+    for name in _MORTAR_RING_FIXES:
+        obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        _add_mortar_arcs(_client_arcs(obj))
+    for name, state in _STATE_PARITY_FIXES:
+        obj = ET.SubElement(root, "ObjectTypeClass", Name=name, Modify="")
+        osc = ET.SubElement(obj, "ObjectStateComponent")
+        props = ET.SubElement(osc, "DefaultProperties", append="")
+        ET.SubElement(props, "Entry").text = state
+    return pkg.xml_bytes(root)

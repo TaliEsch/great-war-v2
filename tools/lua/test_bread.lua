@@ -283,6 +283,20 @@ return function(trial, confirm, path)
             confirm(host.registered == 3 and not next(host.signals))
         end
         invalid(e)
+        local function intro_reports()
+            local map = {
+                ['ott intro'] = { 'OTT_CAMPAIGN_INTRO', 'OTT_CAMPAIGN_INTRO', grant },
+                ['cross ott'] = { 'OTT_CAMPAIGN_INTRO', intro, grant },
+                ['unknown intro'] = { 'EVENT_UNKNOWN_MOD_INTRO', 'EVENT_UNKNOWN_MOD_INTRO', grant },
+                ['cross intro'] = { intro, 'OTT_CAMPAIGN_INTRO', grant },
+                ['ott slot2'] = { intro, intro, 'OTT_CAMPAIGN_INTRO' },
+            }
+            local row = map[fault]
+            if row then
+                return row[1], row[2], row[3]
+            end
+            return intro, intro, grant
+        end
         local function deliver()
             local m = e.TGWStrategicEventManager
             m.IntroComplete = fault ~= 'intro'
@@ -304,13 +318,7 @@ return function(trial, confirm, path)
             if fault == 'grant first' then
                 shown(grant)
             end
-            local first = (fault == 'ott intro' or fault == 'cross ott') and 'OTT_CAMPAIGN_INTRO'
-                or fault == 'unknown intro' and 'EVENT_UNKNOWN_MOD_INTRO'
-                or intro
-            local first_close = fault == 'cross intro' and 'OTT_CAMPAIGN_INTRO'
-                or fault == 'cross ott' and intro
-                or first
-            local second_report = fault == 'ott slot2' and 'OTT_CAMPAIGN_INTRO' or grant
+            local first, first_close, second_report = intro_reports()
             shown(first)
             if host.signals[names.round] then
                 local pending = e.V2_BreadPending
