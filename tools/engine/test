@@ -857,7 +857,8 @@ done
             [[ ! -e "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: stale graphics latch not cleared"
             [[ -f "$PWD/store/graphics_disabled.json" ]] || fail "$name: graphics_disabled.json not written"
             grep -q '"graphics":true' "$PWD/store/graphics_disabled.json" || fail "$name: graphics_disabled.json missing true"
-            [[ ! -e "$PWD/store/client_disabled.json" ]] || fail "$name: graphics crash must not touch client_disabled.json"
+            # Note: fake_step3 client-writes invokes Core_Reset_Crash_Stop() which writes "{}".
+            [[ ! -e "$PWD/store/client_disabled.json" || $(cat "$PWD/store/client_disabled.json") == '{}' ]] || fail "$name: graphics crash must not disable core slots in client_disabled.json"
         elif [[ $name == client-gfx-clear-ok ]]; then
             grep -q 'event=client_module name=graphics enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: gfx armed"
             [[ ! -e "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: clear_graphics_latch did not clear latch"
@@ -878,7 +879,7 @@ done
             grep -q 'event=client_module name=held_ground enabled=1 armed=1 hooks=1 reason=ok$' "${files[0]}" || fail "$name: held_ground must survive partial hook"
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: graphics must auto-disable on boot 2"
             [[ -f "$PWD/store/graphics_disabled.json" ]] || fail "$name: graphics_disabled.json missing on boot 2"
-            [[ ! -e "$PWD/store/client_disabled.json" ]] || fail "$name: partial hook must not touch client_disabled.json"
+            [[ ! -e "$PWD/store/client_disabled.json" || $(cat "$PWD/store/client_disabled.json") == '{}' ]] || fail "$name: partial hook must not disable core slots in client_disabled.json"
         elif [[ $name == client-gfx-dry-run-stale ]]; then
             grep -q 'event=client_module name=graphics enabled=1 armed=0 hooks=0 reason=crashed_auto_disabled$' "${files[0]}" || fail "$name: dry-run stale diag"
             [[ -f "$PWD/store/boot_pending_graphics.json" ]] || fail "$name: dry-run must not delete boot_pending_graphics.json"
